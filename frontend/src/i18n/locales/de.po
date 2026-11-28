@@ -6983,8 +6983,9 @@ msgstr "Bestseller"
 
 #. Beside the heading.
 #, fuzzy
+#| msgid "realised plat · multi-item sales split by quantity"
 msgctxt "ledger.topSellersNote"
-msgid "realised plat · multi-item sales split by quantity"
+msgid "realised plat · a prime set counts as one item · multi-item sales split by quantity"
 msgstr "tatsächliches Platin · Verkäufe mehrerer Gegenstände nach Menge aufgeteilt"
 
 #. Last bar of the chart.

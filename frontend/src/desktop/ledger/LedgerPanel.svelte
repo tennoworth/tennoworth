@@ -7,8 +7,9 @@
 
 import { RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT } from '../../contracts/events';
 import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeRow } from '../../contracts/desktop';
+import type { Market } from '../../contracts/data';
 
-  import { totals, since, soldByItem, describeItems, topSellers, weeklySales, medianWeek } from '../../domain/ledger';
+  import { totals, since, soldByItem, describeItems, itemSegments, ledgerSets, tradeLines, topSellers, weeklySales, medianWeek } from '../../domain/ledger';
   import { outcomeRows, outcomeHeadline } from './outcomes';
   import { formatLocale, t as tr } from '../../i18n/i18n.svelte';
   import Rich from '../../ui/Rich.svelte';
@@ -24,8 +25,12 @@ import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeR
     /** Persist the auto-close preference (App writes the `auto-close-sold`
      *  setting the Rust tailer reads). */
     onsetautoclose?: (on: boolean) => Promise<void> | void;
+    /** The snapshot names the prime sets, so a set traded as its parts reads
+     *  as the set. Without it, trades show the parts the log named. */
+    market?: Pick<Market, 'catalog' | 'set_to_parts'> | null;
   }
-  let { onsetautoclose }: Props = $props();
+  let { onsetautoclose, market = null }: Props = $props();
+  let sets = $derived(ledgerSets(market));
 
   let trades = $state<TradeRow[]>([]);
   let status = $state<EeLogStatus | null>(null);
@@ -85,7 +90,7 @@ import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeR
       const kind = d.trade.kind;
       const head = kind === 'sale' ? tr('ledger.soldFor', { price: d.trade.plat }) : kind === 'purchase' ? tr('ledger.boughtFor', { price: d.trade.plat }) : tr('ledger.tradeDone');
       const adjusted = d.adjusted.length ? tr('ledger.listingsUpdated', { count: d.adjusted.length }) : '';
-      pushToast(tr('ledger.tradeToast', { head, items: describeItems(d.trade), partner: d.trade.partner, adjusted }));
+      pushToast(tr('ledger.tradeToast', { head, items: describeItems(d.trade, sets), partner: d.trade.partner, adjusted }));
       void load();
     });
     // A pause emits no trade event, so without this the notice would only appear
@@ -133,7 +138,7 @@ import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeR
   let weeks = $derived(weeklySales(trades, 12, Date.now()));
   let weekMedian = $derived(medianWeek(weeks));
   let weekMax = $derived(Math.max(1, ...weeks.map((w) => w.plat)));
-  let sellers = $derived(topSellers(soldByItem(trades), 8));
+  let sellers = $derived(topSellers(soldByItem(trades, sets), 8));
   let sellerMax = $derived(Math.max(1, sellers.top[0]?.plat ?? 0));
   const weekLabel = (ms: number) => new Date(ms).toLocaleDateString(formatLocale(), { month: 'short', day: 'numeric' });
   const weekTitle = (w: (typeof weeks)[number]) =>
@@ -141,7 +146,11 @@ import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeR
   let page = $state(0);
   let historyEl = $state<HTMLElement>();
   let win = $derived(pageWindow(trades.length, page));
-  let shown = $derived(trades.slice(win.start, win.end));
+  let shown = $derived.by(() => {
+    const page = trades.slice(win.start, win.end);
+    const lines = tradeLines(page, sets);
+    return page.map((trade, i) => ({ trade, items: itemSegments(trade.kind, lines[i] ?? []) }));
+  });
 
   const when = (unixSecs: number) => shortStamp(unixSecs * 1000);
   function kindLabel(k: TradeRow['kind']): string {
@@ -289,11 +298,11 @@ import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeR
         <colgroup><col style="width:11rem" /><col style="width:6rem" /><col /><col style="width:11rem" /><col style="width:7rem" /><col style="width:8rem" /></colgroup>
         <thead><tr><th>{tr('ledger.col.when')}</th><th>{tr('ledger.col.trade')}</th><th class="l">{tr('ledger.col.items')}</th><th class="l">{tr('ledger.col.with')}</th><th class="r">{tr('ledger.col.plat')}</th><th>{tr('ledger.col.listing')}</th></tr></thead>
         <tbody>
-          {#each shown as t (t.id)}
+          {#each shown as { trade: t, items } (t.id)}
             <tr>
               <td class="mono muted">{when(t.at)}</td>
               <td><span class="kind {t.kind}">{kindLabel(t.kind)}</span></td>
-              <td class="l">{describeItems(t)}</td>
+              <td class="l">{#each items as item, i}{i ? ', ' : ''}{item.label}{#if item.parts}{' '}<span class="parts">({item.parts})</span>{/if}{:else}-{/each}</td>
               <td class="l muted">{t.partner}</td>
               <td class="mono r" class:good={t.kind === 'sale'} class:bad={t.kind === 'purchase'}>{platCell(t)}</td>
               <td>{#if t.wfm_closed}<span class="muted" title={tr('ledger.listingUpdatedTitle')}>{tr('ledger.listingUpdated')}</span>{/if}</td>
@@ -362,6 +371,7 @@ import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeR
   .good, .v.good { color: var(--good); }
   .bad, .v.bad { color: var(--bad); }
   .muted { color: var(--muted); font-family: var(--font-body); }
+  .parts { color: var(--muted); }
   .empty { padding: 10px 0; }
   .scroll { overflow: auto; }
 </style>

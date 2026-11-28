@@ -154,7 +154,8 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     }],
     list_trades: empty ? [] : Array.from({ length: longHistory ? LONG : 1 }, (_, i) => ({
       id: (longHistory ? LONG : 1) - i, at: now - i * 3_600, partner: 'Sample trading partner with a long name', kind: 'sale', plat: 90 + i,
-      items: [{ name: 'Pyrana Prime Set', qty: 1, direction: 'given' }], log_stamp: null, wfm_closed: true,
+      // The game trades a set as its parts; the ledger reads them as the set.
+      items: ['Pyrana Prime Barrel', 'Pyrana Prime Blueprint', 'Pyrana Prime Receiver'].map(name => ({ name, qty: 1, direction: 'given' })), log_stamp: null, wfm_closed: true,
     })),
     eelog_status: {
       path: '/sample/Warframe/EE.log',

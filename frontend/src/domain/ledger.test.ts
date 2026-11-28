@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { describe, it, expect } from 'vitest';
-import { totals, since, soldByItem, describeItems, topSellers, weeklySales, medianWeek } from './ledger.js';
+import { totals, since, soldByItem, describeItems, itemSegments, ledgerSets, tradeLines, topSellers, weeklySales, medianWeek } from './ledger.js';
 
 const t = (kind, plat, at, items) => ({ id: at, at, partner: 'P', kind, plat, items, log_stamp: null, wfm_closed: false });
 const g = (name, qty = 1) => ({ name, qty, direction: 'given' });
@@ -44,6 +44,57 @@ describe('ledger', () => {
     expect(describeItems(t('purchase', 1, 1, [r('Ash Prime Blueprint', 2)]))).toBe('Ash Prime Blueprint ×2');
     expect(describeItems(t('trade', 0, 1, [g('A'), r('B')]))).toBe('A');
     expect(describeItems(t('sale', 0, 1, []))).toBe('-');
+  });
+});
+
+describe('ledger sets', () => {
+  const market = {
+    catalog: {
+      'pyrana prime barrel': 'pyrana_prime_barrel', 'pyrana prime blueprint': 'pyrana_prime_blueprint', 'pyrana prime receiver': 'pyrana_prime_receiver',
+      'dual kamas prime blade': 'dual_kamas_prime_blade', 'dual kamas prime blueprint': 'dual_kamas_prime_blueprint', 'dual kamas prime handle': 'dual_kamas_prime_handle',
+    },
+    set_to_parts: {
+      pyrana_prime_set: { name: 'Pyrana Prime', parts: [
+        { slug: 'pyrana_prime_barrel', component_name: 'Barrel', quantity: 1 },
+        { slug: 'pyrana_prime_blueprint', component_name: 'Blueprint', quantity: 1 },
+        { slug: 'pyrana_prime_receiver', component_name: 'Receiver', quantity: 1 },
+      ] },
+      dual_kamas_prime_set: { name: 'Dual Kamas Prime', parts: [
+        { slug: 'dual_kamas_prime_blade', component_name: 'Blade', quantity: 2 },
+        { slug: 'dual_kamas_prime_blueprint', component_name: 'Blueprint', quantity: 1 },
+        { slug: 'dual_kamas_prime_handle', component_name: 'Handle', quantity: 2 },
+      ] },
+    },
+  };
+  const sets = ledgerSets(market);
+  const pyrana = [g('Pyrana Prime Barrel'), g('Pyrana Prime Blueprint'), g('Pyrana Prime Receiver')];
+
+  it('reads a complete set traded as its parts as the set', () => {
+    expect(describeItems(t('sale', 90, 1, pyrana), sets)).toBe('Pyrana Prime Set');
+    const [lines] = tradeLines([t('sale', 90, 1, [g('Dual Kamas Prime Blade', 2), g('Dual Kamas Prime Blueprint'), g('Dual Kamas Prime Handle', 2), g('Primed Flow')])], sets);
+    expect(itemSegments('sale', lines)).toEqual([
+      { label: 'Dual Kamas Prime Set', parts: 'Blade ×2, Blueprint, Handle ×2' },
+      { label: 'Primed Flow', parts: null },
+    ]);
+  });
+
+  it('keeps the parts when the snapshot is missing or a part is', () => {
+    expect(ledgerSets(null)).toEqual([]);
+    expect(ledgerSets({ catalog: market.catalog })).toEqual([]);
+    expect(describeItems(t('sale', 90, 1, pyrana))).toBe('Pyrana Prime Barrel, Pyrana Prime Blueprint, Pyrana Prime Receiver');
+    expect(describeItems(t('sale', 60, 1, pyrana.slice(1)), sets)).toBe('Pyrana Prime Blueprint, Pyrana Prime Receiver');
+    expect(tradeLines([], sets)).toEqual([]);
+  });
+
+  it('credits a set sale to the set in top sellers', () => {
+    expect(soldByItem([t('sale', 90, 1, pyrana), t('sale', 20, 2, [g('Pyrana Prime Barrel')])], sets)).toEqual([
+      { name: 'Pyrana Prime Set', qty: 1, plat: 90, trades: 1 },
+      { name: 'Pyrana Prime Barrel', qty: 1, plat: 20, trades: 1 },
+    ]);
+  });
+
+  it('reads a purchase by what was received', () => {
+    expect(describeItems(t('purchase', 70, 1, pyrana.map((i) => ({ ...i, direction: 'received' }))), sets)).toBe('Pyrana Prime Set');
   });
 });
 

@@ -66,6 +66,21 @@ describe('LedgerPanel', () => {
     expect(screen.getByText('Ash Prime Blueprint ×2')).toBeTruthy();
   });
 
+  it('shows a set traded as its parts as the set, with the parts it covers', async () => {
+    const parts = ['Pyrana Prime Barrel', 'Pyrana Prime Blueprint', 'Pyrana Prime Receiver'];
+    install({ path: '/x/EE.log', auto_close: true }, [
+      { id: 3, at: NOW - 60, partner: 'Buyer', kind: 'sale', plat: 90, items: parts.map((name) => ({ name, qty: 1, direction: 'given' })), log_stamp: null, wfm_closed: false },
+    ]);
+    const market = {
+      catalog: Object.fromEntries(parts.map((name) => [name.toLowerCase(), name.toLowerCase().replaceAll(' ', '_')])),
+      set_to_parts: { pyrana_prime_set: { name: 'Pyrana Prime', parts: parts.map((name) => ({ slug: name.toLowerCase().replaceAll(' ', '_'), component_name: name.split(' ').at(-1)!, quantity: 1 })) } },
+    };
+    render(LedgerPanel, { props: { market } });
+    const cell = await screen.findByText('Pyrana Prime Set', { selector: 'td' });
+    expect(cell.textContent).toBe('Pyrana Prime Set (Barrel, Blueprint, Receiver)');
+    expect(screen.getByText('Pyrana Prime Set', { selector: '.sname' })).toBeTruthy();
+  });
+
   it('explains when the game log was not found and disables the toggle', async () => {
     install({ path: null, auto_close: true }, []);
     render(LedgerPanel, { props: {} });
