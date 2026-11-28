@@ -16,6 +16,13 @@ async function assertCorner(page: Page) {
       return rect.width > 0 && rect.top < 40 && rect.right > (left as number) + 1;
     }).map(cell => cell.textContent?.trim()), box.x);
   expect(overlapping, 'strip content under the window buttons').toEqual([]);
+  // The Linux resize bands hug the window's edges and nothing more.
+  const bands = await page.locator('.resize-edge').evaluateAll(edges => edges.map(edge => {
+    const rect = edge.getBoundingClientRect();
+    return Math.min(rect.width, rect.height);
+  }));
+  expect(bands).toHaveLength(8);
+  for (const thickness of bands) expect(thickness).toBeLessThanOrEqual(10);
 }
 
 for (const width of [1200, 1600]) {

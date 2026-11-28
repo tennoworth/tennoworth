@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window, and the window controls the tray + close-to-tray lifecycle and the startup probe drive (close/hide/show), and the strip's own minimize, maximize and drag, since the main window has no system title bar. App commands are granted through the main-window set (permissions/main-window.toml); Rust-fired plugin calls (notification, updater, opener) need no ACL entry; core:default covers the window basics, including is-visible, and the event listen the update-available banner uses.",
+  "description": "The main window, and the window controls the tray + close-to-tray lifecycle and the startup probe drive (close/hide/show), and the strip's own minimize, maximize, drag and Linux edge resizing, since the main window has no system title bar. App commands are granted through the main-window set (permissions/main-window.toml); Rust-fired plugin calls (notification, updater, opener) need no ACL entry; core:default covers the window basics, including is-visible, and the event listen the update-available banner uses.",
   "windows": [
     "main"
   ],
@@ -13,6 +13,7 @@
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",
     "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
     "main-window"
   ]
 }

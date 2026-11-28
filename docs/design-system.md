@@ -175,15 +175,18 @@ the tree; when even that would clip (enlarged text), the strip wraps instead.
 This is the one intentional exception to strips growing vertically.
 The desktop window has no system title bar, so it looks the same on Windows
 and every Linux desktop: the strip is the title bar. It ends in the window's
-own Minimize, Maximize (Restore while maximized) and Close, strip-high square
-buttons in the top-right corner behind an outline rule, whose width the strip
-reserves so nothing runs under them, even when it wraps. Hover is the quiet
-`--panel-2` step, and Close inverts to the ink pair; Close still hides to the
+own Minimize, Maximize (Restore while maximized) and Close: small outlined
+squares (26px, the control radius) grouped in the top-right corner behind an
+outline rule, whose width the strip reserves so nothing runs under them, even
+when it wraps. Hover is the quiet `--panel-2` step, and Close inverts to the
+ink pair; Close still hides to the
 tray. Anything in the strip that is not a control drags the window, and a
 double-click maximizes; its menus do not. On the first-run page the strip is
 the window's top edge too, full width and unframed, with the reading column
-below it. Edge resizing is the platform's; Windows draws the outline and
-Windows 11 rounds the corners. Windows 11's snap layouts flyout on Maximize
+below it. On Windows the platform resizes from outside the window, draws the
+outline and (Windows 11) rounds the corners; on Linux invisible 5px bands
+inside the edges, 10px at the corners, carry the resize cursors, and are gone
+while the window is maximized. Windows 11's snap layouts flyout on Maximize
 and the Alt+Space system menu are not offered. Below 900px (the browser
 preview only) the buttons take a row of their own above the stacked strip.
 The desktop window opens 880px tall, so every view in the sidebar and its foot
