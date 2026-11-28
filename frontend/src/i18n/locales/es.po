@@ -2071,6 +2071,72 @@ msgctxt "table.pill.vaulted"
 msgid "vaulted"
 msgstr "en Bóveda"
 
+#. Tag on a row that is a complete prime set made from your parts.
+#. Max 6 characters.
+msgctxt "table.pill.set"
+msgid "set"
+msgstr ""
+
+#. Tooltip of the set tag.
+msgctxt "table.badge.set"
+msgid "A complete set your parts make: {parts}"
+msgstr ""
+
+#. Under a set price: what its parts ask for together.
+#. Max 12 characters.
+msgctxt "table.set.partsAsk"
+msgid "parts {plat}"
+msgstr ""
+
+#. Tooltip.
+msgctxt "table.set.partsTitle"
+msgid "What one set's worth of parts asks for together, at each part's lowest ask"
+msgstr ""
+
+#. Verdict tag: sell the complete set, not its parts.
+#. Max 10 characters.
+msgctxt "table.set.set"
+msgid "set"
+msgstr ""
+
+#. Under the set verdict: how much more the winner asks.
+#. Max 8 characters.
+msgctxt "table.set.gap"
+msgid "+{plat}p"
+msgstr ""
+
+#. Tooltip of the parts verdict.
+msgctxt "table.set.partsWinTitle"
+msgid "Its parts ask {plat}p more than the set: sell the parts."
+msgstr ""
+
+#. Verdict tag: sell the parts, not the set.
+#. Max 12 characters.
+msgctxt "table.set.parts"
+msgid "parts"
+msgstr ""
+
+#. Tooltip of the set verdict.
+msgctxt "table.set.winsTitle"
+msgid "The set asks {plat}p more than its parts and sold {vol} times in 48 hours, so its parts are offered as the set."
+msgstr ""
+
+#. Tooltip of the parts verdict.
+msgctxt "table.set.closeTitle"
+msgid "The set asks only {plat}p more than its parts, or sold {vol} times in 48 hours: not enough to be worth selling as a set."
+msgstr ""
+
+#. Tag on a part a set row is selling.
+#. Max 10 characters.
+msgctxt "table.set.inSet"
+msgid "in set"
+msgstr ""
+
+#. Tooltip of the in-set tag.
+msgctxt "table.set.inSetTitle"
+msgid "{count, plural, one {# copy goes into a set row} other {# copies go into a set row}}"
+msgstr ""
+
 #. Tooltip of the vaulted filter chip.
 #, fuzzy
 msgctxt "table.pill.vaulted.what"

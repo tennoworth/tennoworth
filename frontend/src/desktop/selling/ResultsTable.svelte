@@ -173,6 +173,7 @@
   // possible badge (vault + relic + aug + timing) doesn't crowd the name.
   function rowBadges(r: Row): BadgeDef[] {
     const out: BadgeDef[] = [];
+    if (r.set) out.push({ cls: 'set', label: t('table.pill.set'), title: t('table.badge.set', { parts: r.set.parts }) });
     if (r.vault_status === 'vaulted') {
       out.push({ cls: 'vaulted', label: t('table.pill.vaulted'), title: t('table.badge.vaulted') });
     } else if (r.vault_status === 'vaulting-soon') {
@@ -200,6 +201,14 @@
     return out;
   }
   const BADGE_CAP = 2;
+  /** A set's verdict and a part's "in set" share the Advice column. */
+  const hasAdviceCell = (r: Row) => !!(r.advice || r.set || r.in_sets);
+  // Why parts won, when it was not the price: the set's margin or its market.
+  function setVerdictTitle(set: NonNullable<Row['set']>): string {
+    if (set.setWins) return t('table.set.winsTitle', { plat: Math.round(set.gap), vol: set.setVol });
+    if (set.gap > 0) return t('table.set.closeTitle', { plat: Math.round(set.gap), vol: set.setVol });
+    return t('table.set.partsWinTitle', { plat: Math.round(-set.gap) });
+  }
 
   let columnsOpen = $state(false);
   $effect(() => {
@@ -314,7 +323,7 @@
     let cols = hasDeltas ? ALL_COLUMNS : ALL_COLUMNS.filter((c) => c.key !== 'delta');
     // The advice column earns its width only when some row has a verdict
     // (calendar-dated primes) - same drop-when-absent shape as delta.
-    if (!results.some((r) => r.advice)) cols = cols.filter((c) => c.key !== 'advice');
+    if (!results.some(hasAdviceCell)) cols = cols.filter((c) => c.key !== 'advice');
     if (Array.isArray(visibleColumns) && visibleColumns.length > 0) {
       const byKey = new Map(cols.map((c) => [c.key, c]));
       cols = visibleColumns.map((k) => byKey.get(k)).filter((c): c is ColumnDef => Boolean(c));
@@ -329,7 +338,7 @@
 
   // Columns this data can fill; Item is always shown so it is not offered.
   let choosableColumns = $derived(ALL_COLUMNS.filter((c) => c.key !== 'name'
-    && (c.key !== 'delta' || hasDeltas) && (c.key !== 'advice' || results.some((r) => r.advice))));
+    && (c.key !== 'delta' || hasDeltas) && (c.key !== 'advice' || results.some(hasAdviceCell))));
   function toggleColumn(key: string, show: boolean): void {
     // Start from the saved list, not the rendered one: Δ and Advice drop out of
     // the render when this data has none, and must survive in the choice.
@@ -541,6 +550,7 @@
             aria-label={t('table.moreBadges', { count: hiddenCount, item: r.name || r.slug })}
           >+{hiddenCount}</button>
         {/if}
+        {#if r.set}<span class="set-parts">{r.set.parts}</span>{/if}
       </span>
     </span>
     {#if badges.length > BADGE_CAP && openBadgeOverflow === rowKey}
@@ -553,7 +563,9 @@
   {:else if col.key === 'owned'}
     {fmt(r.owned, col.key)}
     {#if quantityStatus}
-      {@const quantity = allocation?.items[r.slug]}
+      <!-- A set has no allocation of its own, and a part a set row sells has
+           fewer copies left than its allocation says: both read the row. -->
+      {@const quantity = r.set ? { estimated: r.sellable, available: r.sellable, protected: 0 } : r.in_sets && allocation?.items[r.slug] ? { ...allocation.items[r.slug], estimated: r.sellable, available: r.sellable } : allocation?.items[r.slug]}
       {@const sellText = quantity?.estimated == null ? null : estimatedGuidance ? t('table.sellEstimated', { count: quantity.estimated }) : quantity.available ?? null}
       {@const keepText = quantity?.protected == null ? t('table.keepUnknown') : t('table.keep', { count: quantity.protected })}
       <!-- Only the sell count on the row: with the keep count too it wrapped
@@ -572,6 +584,14 @@
     {:else}
       <span class="delta zero">·</span>
     {/if}
+  {:else if col.key === 'low_sell' && r.set}
+    {fmt(r.low_sell, col.key)}
+    <span class="set-sub" title={t('table.set.partsTitle')}>{t('table.set.partsAsk', { plat: fmt(r.set.partsLowSell, col.key) })}</span>
+  {:else if col.key === 'advice' && r.set}
+    <span class="tag set-verdict" class:set-wins={r.set.setWins} title={setVerdictTitle(r.set)}>{r.set.setWins ? t('table.set.set') : t('table.set.parts')}</span>
+    {#if Math.round(Math.abs(r.set.gap))}<span class="set-sub">{t('table.set.gap', { plat: Math.round(Math.abs(r.set.gap)) })}</span>{/if}
+  {:else if col.key === 'advice' && r.in_sets && r.sellable === 0}
+    <span class="tag set-verdict" title={t('table.set.inSetTitle', { count: r.in_sets })}>{t('table.set.inSet')}</span>
   {:else if col.key === 'advice'}
     {#if r.advice}
       <span class="tag advice advice-{r.advice}" title={(r.advice_reasons ?? []).join(' · ')}>
@@ -1248,6 +1268,10 @@
   }
   /* Alone in its cell, so no leading gap; the reasons live in the title. */
   .tag.advice { margin-inline-start: 0; cursor: help; }
+  /* A set row names the parts it is made of under its name, and prices them
+     under the set's ask, both quiet: the set's own numbers lead. */
+  .set-parts, .set-sub { display: block; color: var(--muted); font-size: var(--text-caption); font-weight: 400; }
+  .tag.set-verdict { margin-inline-start: 0; cursor: help; }
   .scope-row, .narrow-row, .result-actions { padding-block: var(--s2); gap: var(--s3); }
   .col-chooser { position: relative; }
   .col-panel {

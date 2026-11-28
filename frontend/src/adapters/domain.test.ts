@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { baroValue, buildPlan, callDomain, ducatPlan, evaluateAdvisor, evaluateTradeSession, relicPlan, setRecos } from './domain';
+import { baroValue, buildPlan, callDomain, ducatPlan, evaluateAdvisor, evaluateTradeSession, relicPlan, setRecos, completeSets } from './domain';
 import { DesktopCmdError } from '../contracts/errors';
 import marketKeys from '../../../tests/fixtures/planners/market-keys.json';
 import type { Market } from '../contracts/data';
@@ -61,6 +61,7 @@ describe('planner requests', () => {
     const owned = new Map([['a', { slug: 'a', name: 'A', count: 1, subtype: null, type: 'Misc', kept_lvl: null, leveled: 0 }]]);
     await relicPlan(new Map([['relic', { ...owned.get('a')!, subtype: 'intact' }]]), market);
     await setRecos(owned, market);
+    await completeSets(owned, market);
     await ducatPlan(owned, market, 0);
     await baroValue([], market, owned);
     await buildPlan('a_set', 'A', [], market, owned, null);

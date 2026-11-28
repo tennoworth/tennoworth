@@ -10,7 +10,8 @@ import type { FilterController, View } from './filters.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { DesktopServices } from '../../contracts/services';
 import type { SellRow } from '../../contracts/selling';
-import type { RelicPlanEntry, SetReco, Verdict, ScoredInventoryFact } from '../../contracts/generated/domain';
+import type { CompleteSet, RelicPlanEntry, SetReco, Verdict, ScoredInventoryFact } from '../../contracts/generated/domain';
+import { withSets } from './set-rows';
 import type { History } from '../../domain/history';
 import { DomainResult } from './domain-result.svelte';
 import { computeResults as computeFilteredResults, computeAvailableTags, computeEmptyReason, type FilterState } from '../../domain/filter-engine';
@@ -19,8 +20,8 @@ import { baroPhase } from '../../domain/baro-board';
 import { baroLocation } from '../../ui/format';
 import { lookup } from '../../domain/market';
 
-export function createSellWorkspace({ inventory, filters, protection, listing, transport, services, getView, getNow }: { inventory: InventoryController; filters: FilterController; protection: ProtectionController; listing: ListingController; transport: DesktopCapabilities; services: Pick<DesktopServices, 'scoreInventoryNative' | 'evaluateAdvisor' | 'setRecos' | 'relicPlan' | 'baroValue'>; getView: () => View; getNow: () => number }) {
-  const { scoreInventoryNative, evaluateAdvisor, setRecos: loadSetRecos, relicPlan: loadRelicPlan } = services;
+export function createSellWorkspace({ inventory, filters, protection, listing, transport, services, getView, getNow }: { inventory: InventoryController; filters: FilterController; protection: ProtectionController; listing: ListingController; transport: DesktopCapabilities; services: Pick<DesktopServices, 'scoreInventoryNative' | 'evaluateAdvisor' | 'setRecos' | 'completeSets' | 'relicPlan' | 'baroValue'>; getView: () => View; getNow: () => number }) {
+  const { scoreInventoryNative, evaluateAdvisor, setRecos: loadSetRecos, completeSets: loadCompleteSets, relicPlan: loadRelicPlan } = services;
   let supportedOwned = $derived(new Map([...inventory.resolved.owned].filter(([, row]) => !row.subtype && !row.slug.endsWith('_set') && !row.slug.endsWith('_relic') && inventory.market?.items[row.slug])));
   let allocationMatches = $derived(protection.matchesInventory(inventory.resolved.owned, inventory.nativeSnapshotId));
   let unknownSlugs = $derived(new Set([...supportedOwned.values()].filter(row => !allocationMatches || protection.state?.items[row.slug]?.estimated == null).map(row => row.slug)));
@@ -56,6 +57,19 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   ])));
   let guidanceOwned = $derived(new Map([...inventory.resolved.owned].filter(([, row]) => !unknownSlugs.has(row.slug))));
   let availableOwned = $derived(new Map([...guidanceOwned].map(([key, row]) => [key, { ...row, count: guidanceAvailability.get(key) ?? 0, leveled: 0 }])));
+  // Complete sets are judged on the copies that may be sold. A set that sells
+  // better than its parts becomes a row of its own and takes its copies from
+  // its parts; one that does not shows only in the Sets view. Spares mode is
+  // about spare copies of items, so sets stay out of it.
+  const completeResult = new DomainResult<CompleteSet[]>(() => []);
+  let completeSets = $derived(completeResult.value.filter(set => !set.parts.some(part => unknownSlugs.has(part.slug))));
+  let showLosingSets = $derived(filters.activePreset === 'sets');
+  // Scoring sees only the sets that win, so opening the Sets view (which adds
+  // the losing ones, with nothing to sell) does not rescore the inventory.
+  let scoredSets = $derived(withSets(PRESETS[filters.activePreset ?? '']?.sparesOnly ? [] : completeSets, guidanceOwned, guidanceAvailability, false));
+  let guidedSets = $derived(withSets(PRESETS[filters.activePreset ?? '']?.sparesOnly ? [] : completeSets, guidanceOwned, guidanceAvailability, showLosingSets));
+  let listedSets = $derived(withSets(PRESETS[filters.activePreset ?? '']?.sparesOnly ? [] : completeSets, guidanceOwned, availability, showLosingSets));
+  let sellOwned = $derived(new Map([...guidanceOwned, ...guidedSets.sets]));
 
   let results = $state<SellRow[]>([]);
   // The Sell table pushes its filtered+sorted rows up here so the "List on WFM"
@@ -118,7 +132,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get availableOwned() { return availableOwned; },
     get market() { return inventory.market; },
     get reserve() { return filters.reserveCopies; },
-    get available() { return guidanceAvailability; },
+    get available() { return scoredSets.availability; },
     get sparesOnly() { return sparesOnly; },
     get advisorHistory() { return advisorHistory; },
   };
@@ -161,9 +175,10 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     void inventory.clear();
     results = [];
     tableView = { rows: [], active: false };
-    for (const result of [defaultFacts, spareFacts, previousFacts, advisorResult, setResult, relicResult]) result.clear();
+    for (const result of [defaultFacts, spareFacts, previousFacts, advisorResult, setResult, completeResult, setFacts, relicResult]) result.clear();
   }
 
+  let setsSettled = $derived(completeResult.phase === 'done' || completeResult.phase === 'error' || !!PRESETS[filters.activePreset ?? '']?.sparesOnly || guidanceUnavailable || !setInput(calcInputs));
   const defaultFacts = new DomainResult<Map<string, ScoredInventoryFact>>(() => new Map());
   const spareFacts = new DomainResult<Map<string, ScoredInventoryFact>>(() => new Map());
   const previousFacts = new DomainResult<Map<string, ScoredInventoryFact>>(() => new Map());
@@ -174,6 +189,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     void calculationEpoch;
     const run = scoreInput(calcInputs, 'default');
     if (!run) { untrack(() => defaultFacts.clear()); return; }
+    // Which parts a set row takes is known once complete sets are in; scoring
+    // before then would be thrown away a moment later.
+    if (!setsSettled) return;
     return untrack(() => defaultFacts.start(() => scoreInventoryNative(run.owned, run.market, run.reserve, run.sparesOnly, run.available)));
   });
   $effect(() => {
@@ -211,7 +229,12 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     return visible.filter(row => !row.subtype && row.sellable > 0);
   });
   $effect(() => {
-    results = computeFilteredResults(guidanceOwned, inventory.market, filterState, currentFacts.value, adviceMap, guidanceAvailability);
+    const facts = guidedSets.sets.size ? new Map([...currentFacts.value, ...setFacts.value]) : currentFacts.value;
+    results = computeFilteredResults(sellOwned, inventory.market, filterState, facts, adviceMap, guidedSets.availability).map(row => {
+      const set = guidedSets.info.get(row.slug);
+      const inSets = guidedSets.inSets.get(row.key ?? row.slug);
+      return set ? { ...row, set } : inSets ? { ...row, in_sets: inSets } : row;
+    });
   });
   $effect(() => {
     void calculationEpoch;
@@ -225,6 +248,26 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     if (!run) { untrack(() => relicResult.clear()); return; }
     return untrack(() => relicResult.start(() => loadRelicPlan(run.owned, run.market, Number.MAX_SAFE_INTEGER)));
   });
+  $effect(() => {
+    void calculationEpoch;
+    const run = setInput(calcInputs);
+    if (!run || guidanceUnavailable) { untrack(() => completeResult.clear()); return; }
+    return untrack(() => completeResult.start(() => loadCompleteSets(run.owned, run.market)));
+  });
+  // Set rows are scored on their own with no reserve: the copies kept back
+  // were already taken from their parts.
+  const setFacts = new DomainResult<Map<string, ScoredInventoryFact>>(() => new Map());
+  $effect(() => {
+    void calculationEpoch;
+    const owned = guidedSets.sets;
+    const market = inventory.market;
+    if (!owned.size || !market) { untrack(() => setFacts.clear()); return; }
+    const available = guidedSets.availability;
+    // Only the sets being scored, not the snapshot's whole recipe book.
+    const pick = <T,>(source: Record<string, T> | null | undefined) => Object.fromEntries([...owned.values()].flatMap(rec => source?.[rec.slug] ? [[rec.slug, source[rec.slug]]] : []));
+    const scoped = { ...market, set_to_parts: pick(market.set_to_parts), usage: pick(market.usage) };
+    return untrack(() => setFacts.start(() => scoreInventoryNative(owned, scoped, 0, false, available)));
+  });
   let setRecos = $derived(setResult.value.filter(reco => !(inventory.market?.set_to_parts?.[reco.set_slug]?.parts ?? []).some(part => unknownSlugs.has(part.slug))));
 
 
@@ -235,7 +278,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // went. Sorted by count desc, then alphabetical.
   let availableTags = $derived.by(() => {
     if (!inventory.resolved.owned.size || !inventory.market) return [];
-    return computeAvailableTags(inventory.resolved.owned, inventory.market, filterState, adviceMap);
+    return computeAvailableTags(new Map([...inventory.resolved.owned, ...guidedSets.sets]), inventory.market, filterState, adviceMap);
   });
 
   // Auto-derived options for the type dropdown: every category that has at
@@ -327,7 +370,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get estimatedGuidance() { return estimatedGuidance; },
     get listingActionLabel() { return listingActionLabel; },
     get listingAction() { return listingAction; },
-    get availability() { return availability; },
+    get availability() { return listedSets.availability; },
     get guidanceAvailability() { return guidanceAvailability; },
     get guidanceOwned() { return guidanceOwned; },
     get availableOwned() { return availableOwned; },

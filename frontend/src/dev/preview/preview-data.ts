@@ -41,6 +41,12 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       const name = slug.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
       owned.set(slug, { count: required * 2 + (slug.endsWith('barrel') ? 1 : 0), name, type: 'Misc', slug, subtype: null, kept_lvl: null, leveled: 0 });
     }
+    // One Pyrana Prime's worth of parts: a set that sells for more than its
+    // parts, beside Akbolto, whose parts sell for more than the set.
+    for (const part of ['Barrel', 'Blueprint', 'Receiver']) {
+      const slug = `pyrana_prime_${part.toLowerCase()}`;
+      owned.set(slug, { count: 1, name: `Pyrana Prime ${part}`, type: 'Weapon', slug, subtype: null, kept_lvl: null, leveled: 0 });
+    }
   }
   const sampleRivens: OwnedRiven[] = [{
     path: '/Lotus/Upgrades/Mods/Randomized/LotusRifleRandomModRare',

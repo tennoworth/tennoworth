@@ -206,3 +206,31 @@ describe('plat cells', () => {
     expect(cells).toContain('2500');
   });
 });
+
+describe('set rows', () => {
+  const setRow: SellRow = {
+    ...ROW, slug: 'x_prime_set', name: 'X Prime Set', owned: 1, sellable: 1, low_sell: 63, advice: null,
+    set: { parts: 'Barrel, Blueprint, Receiver', partsLowSell: 42, gap: 21, setWins: true, setVol: 42 },
+  };
+  const part: SellRow = { ...ROW, slug: 'x_prime_barrel', name: 'X Prime Barrel', owned: 1, sellable: 0, advice: null, in_sets: 1 };
+
+  it('names the parts, prices them under the set, and says which sells better', () => {
+    const { getByText, container } = render(ResultsTable, { results: [setRow, part], deltas: new Map(), visibleColumns: ['name', 'owned', 'low_sell', 'advice'] });
+    expect(getByText('Barrel, Blueprint, Receiver')).toBeTruthy();
+    expect(getByText('parts 42')).toBeTruthy();
+    expect(container.querySelector('.set-verdict')?.textContent).toBe('set');
+    expect(container.querySelector('.set-verdict')?.classList.contains('set-wins')).toBe(true);
+    expect(getByText('+21p')).toBeTruthy();
+    expect(getByText('in set')).toBeTruthy();
+    expect(container.querySelector('.tag.set')?.textContent).toBe('set');
+  });
+
+  it('reads parts when the set loses, with the reason in its tooltip', () => {
+    const losing = { ...setRow, sellable: 0, set: { ...setRow.set!, gap: -12, setWins: false } };
+    const { getByText } = render(ResultsTable, { results: [losing], deltas: new Map(), visibleColumns: ['name', 'advice'] });
+    const tag = getByText('parts');
+    expect(tag.classList.contains('set-wins')).toBe(false);
+    expect(getByText('+12p')).toBeTruthy();
+    expect(tag.getAttribute('title')).toBe('Its parts ask 12p more than the set: sell the parts.');
+  });
+});

@@ -1,6 +1,10 @@
 import type { DemandRead } from './generated/domain';
 export interface SellRow {
   key?: string;
+  /** A complete set the owned parts make, with its set-or-parts verdict. */
+  set?: import('../desktop/selling/set-rows').SetRowInfo;
+  /** Copies of this part a set row above is selling. */
+  in_sets?: number;
   slug: string;
   subtype: string | null;
   name: string;
