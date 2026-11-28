@@ -331,6 +331,7 @@ mod tests {
                 "trade".to_string(),
                 "trade_allowance".to_string(),
                 "trade_log_event".to_string(),
+                "trade_reading".to_string(),
                 "watch".to_string(),
             ]
         );
@@ -443,7 +444,7 @@ mod tests {
     fn an_older_store_is_backed_up_before_it_is_migrated() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("tennoworth.db");
-        let old = MIGRATIONS.len() - 1;
+        let old = before_fold();
         store_at(&path, old);
 
         let db = Db::open(&path).unwrap();
@@ -489,7 +490,7 @@ mod tests {
     fn an_existing_backup_for_the_version_is_not_replaced() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("tennoworth.db");
-        let old = MIGRATIONS.len() - 1;
+        let old = before_fold();
         store_at(&path, old);
         let earlier = dir.path().join(format!("tennoworth.db.schema-v{old}.bak"));
         std::fs::write(&earlier, b"first attempt").unwrap();
@@ -522,7 +523,7 @@ mod tests {
         }
         let unrelated = dir.path().join("other.db.schema-v1.bak");
         std::fs::write(&unrelated, b"not ours").unwrap();
-        let old = MIGRATIONS.len() - 1;
+        let old = before_fold();
         store_at(&path, old);
 
         Db::open(&path).unwrap();
@@ -550,7 +551,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("tennoworth.db");
-        let old = MIGRATIONS.len() - 1;
+        let old = before_fold();
         store_at(&path, old);
         // Read-only directory: the store itself stays writable, but no new
         // file can be created beside it.
@@ -619,11 +620,20 @@ mod tests {
         assert_eq!(db.get_setting("view").unwrap().as_deref(), Some("relics"));
     }
 
+    /// The schema version just before the reserve fold, found by what the fold
+    /// does so migrations appended after it leave these tests pointed at it.
+    fn before_fold() -> usize {
+        MIGRATIONS
+            .iter()
+            .position(|sql| sql.contains("DROP TABLE reserve"))
+            .unwrap()
+    }
+
     /// Opens a database whose schema stops just before the reserve fold, seeded
     /// by `seed`, and returns it after the fold ran.
     fn folded(seed: &str) -> Db {
         let conn = Connection::open_in_memory().unwrap();
-        let previous = MIGRATIONS.len() - 1;
+        let previous = before_fold();
         for sql in MIGRATIONS.iter().take(previous) {
             conn.execute_batch(sql).unwrap();
         }
@@ -1214,6 +1224,60 @@ mod tests {
         }
         assert_eq!(db.list_trades(100).unwrap().len(), 3);
         assert_eq!(db.trade_allowance(110).unwrap().remaining, Some(5));
+    }
+
+    #[test]
+    fn a_reading_sits_beside_the_trade_and_reverts_to_it() {
+        use market_domain::ledger::TradeReading;
+        let db = Db::open_in_memory().unwrap();
+        let position = crate::services::game_log::eelog::LogPosition {
+            session: "log".into(),
+            start: 201,
+            end: 220,
+            observed_after: 103,
+        };
+        let item = |name: &str| crate::services::game_log::eelog::TradeItem {
+            name: name.into(),
+            qty: 1,
+            direction: "given".into(),
+        };
+        let mut sale = allowance_trade("sale");
+        sale.items = vec![item("A"), item("B")];
+        let id = db.insert_trade(&sale, 110, &position).unwrap().unwrap();
+        assert_eq!(db.list_trades(10).unwrap()[0].reading, None);
+
+        let reading = TradeReading {
+            shares: Some([("A".to_string(), 10.0), ("B".to_string(), 2.0)].into()),
+            hidden: true,
+            as_parts: true,
+        };
+        assert!(db.set_trade_reading(id, Some(&reading), 200).unwrap());
+        let row = db.list_trades(10).unwrap().remove(0);
+        assert_eq!(row.reading.as_ref(), Some(&reading));
+        assert_eq!(
+            (row.plat, row.items.len()),
+            (12, 2),
+            "the trade itself never changes"
+        );
+        assert!(
+            db.sales_since(0).unwrap().is_empty(),
+            "a hidden sale is no listing's outcome"
+        );
+
+        let mut wrong = reading.clone();
+        wrong.shares = Some([("A".to_string(), 10.0)].into());
+        assert!(db.set_trade_reading(id, Some(&wrong), 201).is_err());
+        assert_eq!(
+            db.list_trades(10).unwrap()[0].reading.as_ref(),
+            Some(&reading)
+        );
+
+        assert!(db
+            .set_trade_reading(id, Some(&TradeReading::default()), 202)
+            .unwrap());
+        assert_eq!(db.list_trades(10).unwrap()[0].reading, None);
+        assert_eq!(db.sales_since(0).unwrap().len(), 1);
+        assert!(!db.set_trade_reading(id + 1, None, 203).unwrap());
     }
 
     #[test]

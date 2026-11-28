@@ -41,6 +41,7 @@ fn trade(id: i64, at: i64, kind: &str, plat: i64, items: Vec<TradeItem>) -> Trad
         items,
         log_stamp: Some("1234.5".into()),
         wfm_closed: false,
+        reading: None,
     }
 }
 

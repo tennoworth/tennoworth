@@ -1,5 +1,6 @@
 import type { PingResponse, PlanItemInput, OrderPatch, PendingPlan, PlanResponse, ItemResult, Market, OverlaySettings, OverlayStatus } from './data';
 import type { History } from '../domain/history';
+import type { TradeReading } from './generated/web';
 
 /**
  * Result of a desktop market refresh. `updated` is true only when a validated
@@ -271,6 +272,8 @@ export interface TradeRow {
   log_stamp: string | null;
   /** A WFM listing was adjusted after this trade. */
   wfm_closed: boolean;
+  /** The user's correction of how the trade is read; the fields above stay as logged. */
+  reading: TradeReading | null;
 }
 
 export interface EeLogStatus {

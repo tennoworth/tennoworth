@@ -75,6 +75,24 @@ pub fn list_trades(db: State<'_, Db>, limit: Option<i64>) -> Result<Vec<TradeRow
         .map_err(|e| CmdError::internal(format!("list trades: {e}")))
 }
 
+/// Correct how a recorded trade is read, or (`reading: null`) go back to the
+/// trade as the game logged it. The trade itself never changes.
+#[tauri::command]
+pub fn set_trade_reading(
+    db: State<'_, Db>,
+    id: i64,
+    reading: Option<market_domain::ledger::TradeReading>,
+) -> Result<(), CmdError> {
+    match db.set_trade_reading(id, reading.as_ref(), crate::services::unix_now()) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(CmdError::of(
+            "not_found",
+            "That trade is no longer in the ledger.",
+        )),
+        Err(e) => Err(CmdError::of("bad_request", e)),
+    }
+}
+
 #[tauri::command]
 pub fn listing_outcomes(
     app: AppHandle,

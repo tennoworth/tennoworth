@@ -363,6 +363,10 @@ export async function desktopListTrades(limit = 200): Promise<TradeRow[]> {
   try { return await resolveInvoke()<TradeRow[]>('list_trades', { limit }); } catch (e) { rethrowInvoke(e); }
 }
 
+export async function desktopSetTradeReading(id: number, reading: import('../contracts/generated/web').TradeReading | null): Promise<void> {
+  try { await resolveInvoke()('set_trade_reading', { id, reading }); } catch (e) { rethrowInvoke(e); }
+}
+
 export async function desktopListingOutcomes(): Promise<ListingOutcomes> {
   try { return await resolveInvoke()<ListingOutcomes>('listing_outcomes'); } catch (e) { rethrowInvoke(e); }
 }

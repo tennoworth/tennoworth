@@ -1,5 +1,5 @@
 /// A ledger row, as handed to the SPA.
-#[derive(Debug, Clone, serde::Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, serde::Serialize, PartialEq)]
 pub struct TradeRow {
     pub id: i64,
     pub at: i64,
@@ -9,6 +9,8 @@ pub struct TradeRow {
     pub items: Vec<crate::contracts::trading::TradeItem>,
     pub log_stamp: Option<String>,
     pub wfm_closed: bool,
+    /// The user's correction of how the trade is read, if any.
+    pub reading: Option<market_domain::ledger::TradeReading>,
 }
 
 /// Whether a listing came out of a Trade Session batch, so the two flows can be

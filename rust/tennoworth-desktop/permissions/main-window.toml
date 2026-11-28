@@ -58,6 +58,7 @@ permissions = [
   "allow-delete-watch",
   "allow-check-watches-now",
   "allow-list-trades",
+  "allow-set-trade-reading",
   "allow-eelog-status",
   "allow-listing-outcomes",
   "allow-set-listing-outcomes",

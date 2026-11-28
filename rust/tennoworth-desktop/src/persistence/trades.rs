@@ -173,7 +173,7 @@ impl Db {
     /// Newest first.
     pub fn list_trades(&self, limit: i64) -> rusqlite::Result<Vec<TradeRow>> {
         self.query_trades(
-            "SELECT id, at, partner, kind, plat, items, log_stamp, wfm_closed FROM trade ORDER BY at DESC, id DESC LIMIT ?1",
+            "SELECT id, at, partner, kind, plat, items, log_stamp, wfm_closed, r.as_parts, r.shares, r.hidden FROM trade LEFT JOIN trade_reading r ON r.trade_id = trade.id ORDER BY at DESC, id DESC LIMIT ?1",
             [limit],
         )
     }
@@ -181,9 +181,56 @@ impl Db {
     /// Oldest first, by id: the order trades were recorded in.
     pub fn trades_after(&self, id: i64, limit: i64) -> rusqlite::Result<Vec<TradeRow>> {
         self.query_trades(
-            "SELECT id, at, partner, kind, plat, items, log_stamp, wfm_closed FROM trade WHERE id > ?1 ORDER BY id LIMIT ?2",
+            "SELECT id, at, partner, kind, plat, items, log_stamp, wfm_closed, r.as_parts, r.shares, r.hidden FROM trade LEFT JOIN trade_reading r ON r.trade_id = trade.id WHERE id > ?1 ORDER BY id LIMIT ?2",
             [id, limit],
         )
+    }
+
+    /// Store the user's correction of how trade `id` is read; `None`, or a
+    /// reading that changes nothing, goes back to the trade as logged.
+    /// `Ok(false)` when there is no such trade.
+    pub fn set_trade_reading(
+        &self,
+        id: i64,
+        reading: Option<&market_domain::ledger::TradeReading>,
+        now: i64,
+    ) -> Result<bool, String> {
+        let conn = guard(&self.conn);
+        let plat: Option<i64> = conn
+            .query_row("SELECT plat FROM trade WHERE id = ?1", [id], |r| r.get(0))
+            .map(Some)
+            .or_else(|e| match e {
+                rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                e => Err(e),
+            })
+            .map_err(|e| e.to_string())?;
+        let Some(plat) = plat else {
+            return Ok(false);
+        };
+        match reading.filter(|r| !r.is_unchanged()) {
+            None => {
+                conn.execute("DELETE FROM trade_reading WHERE trade_id = ?1", [id])
+                    .map_err(|e| e.to_string())?;
+            }
+            Some(reading) => {
+                reading.check(plat as f64)?;
+                let shares = reading
+                    .shares
+                    .as_ref()
+                    .map(serde_json::to_string)
+                    .transpose()
+                    .map_err(|e| e.to_string())?;
+                conn.execute(
+                    "INSERT INTO trade_reading (trade_id, as_parts, shares, hidden, updated_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5)
+                     ON CONFLICT(trade_id) DO UPDATE SET as_parts = excluded.as_parts,
+                       shares = excluded.shares, hidden = excluded.hidden, updated_at = excluded.updated_at",
+                    (id, reading.as_parts, shares, reading.hidden, now),
+                )
+                .map_err(|e| e.to_string())?;
+            }
+        }
+        Ok(true)
     }
 
     pub fn last_trade_id(&self) -> rusqlite::Result<i64> {
@@ -208,6 +255,18 @@ impl Db {
                 items: serde_json::from_str(&items_json).unwrap_or_default(),
                 log_stamp: r.get(6)?,
                 wfm_closed: r.get::<_, i64>(7)? != 0,
+                reading: match r.get::<_, Option<i64>>(8)? {
+                    None => None,
+                    Some(as_parts) => Some(market_domain::ledger::TradeReading {
+                        as_parts: as_parts != 0,
+                        // Shares that no longer parse are dropped, not fatal:
+                        // the ledger falls back to the split by quantity.
+                        shares: r
+                            .get::<_, Option<String>>(9)?
+                            .and_then(|json| serde_json::from_str(&json).ok()),
+                        hidden: r.get::<_, i64>(10)? != 0,
+                    }),
+                },
             })
         })?;
         rows.collect()

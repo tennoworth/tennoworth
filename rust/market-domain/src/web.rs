@@ -250,6 +250,10 @@ web_operations! {
         ledger::ledger_sets(&input)
     ),
     #[cfg(feature = "desktop-views")]
+    LedgerShares: ledger::LedgerSharesRequest => Vec<ledger::ItemShare> = |input: ledger::LedgerSharesRequest| Ok::<_, String>(
+        ledger::ledger_shares(&input)
+    ),
+    #[cfg(feature = "desktop-views")]
     LedgerLines: ledger::LedgerLinesRequest => Vec<Vec<ledger::LedgerLine>> = |input: ledger::LedgerLinesRequest| Ok::<_, String>(
         ledger::ledger_lines(&input)
     ),
