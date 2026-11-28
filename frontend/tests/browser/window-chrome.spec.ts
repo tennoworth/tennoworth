@@ -1,0 +1,45 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// The main window has no system title bar: the status strip is its title bar
+// and ends in the window's own buttons. They belong in the top-right corner
+// at every width, and no strip content may run under them.
+async function assertCorner(page: Page) {
+  const width = page.viewportSize()!.width;
+  const controls = page.locator('.statusbar .window-controls');
+  await expect(controls.getByRole('button')).toHaveCount(3);
+  const box = (await controls.boundingBox())!;
+  expect(box.y).toBe(0);
+  expect(Math.round(box.x + box.width)).toBe(width);
+  const overlapping = await page.locator('.statusbar > :not(.window-controls)').evaluateAll((cells, left) =>
+    cells.filter(cell => {
+      const rect = cell.getBoundingClientRect();
+      return rect.width > 0 && rect.top < 40 && rect.right > (left as number) + 1;
+    }).map(cell => cell.textContent?.trim()), box.x);
+  expect(overlapping, 'strip content under the window buttons').toEqual([]);
+}
+
+for (const width of [1200, 1600]) {
+  test(`the workspace strip ends in the window buttons on one line at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto('/?preview-desktop&sample');
+    await expect(page.locator('header.statusbar.shell-strip')).toBeVisible();
+    await assertCorner(page);
+    expect((await page.locator('header.statusbar').boundingBox())!.height).toBeLessThan(44);
+  });
+
+  test(`the first-run strip is the window's top edge at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto('/?preview-desktop');
+    await expect(page.getByTestId('desktop-first-run')).toBeVisible();
+    await assertCorner(page);
+    const strip = (await page.locator('header.statusbar').boundingBox())!;
+    expect([strip.x, strip.width]).toEqual([0, width]);
+  });
+}
+
+test('the strip drags the window but its controls and menus do not', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('header.statusbar')).toHaveAttribute('data-tauri-drag-region', 'deep');
+  await page.locator('.refresh-trigger').click();
+  await expect(page.locator('#refresh-pop')).toHaveAttribute('data-tauri-drag-region', 'false');
+});

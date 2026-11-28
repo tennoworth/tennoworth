@@ -375,6 +375,31 @@ msgctxt "strip.signIn"
 msgid "Sign in"
 msgstr "Accedi"
 
+#. Accessible name of the minimize, maximize and close buttons at the end of the status bar.
+msgctxt "window.controls"
+msgid "Window"
+msgstr ""
+
+#. Window button.
+msgctxt "window.minimize"
+msgid "Minimize"
+msgstr ""
+
+#. Window button.
+msgctxt "window.maximize"
+msgid "Maximize"
+msgstr ""
+
+#. Window button: back from maximized to the earlier size.
+msgctxt "window.restore"
+msgid "Restore"
+msgstr ""
+
+#. Window button. TennoWorth keeps running in the tray when it has one.
+msgctxt "window.close"
+msgid "Close"
+msgstr ""
+
 #. An age under a minute. Reads after a word like "updated", "Market", "recorded".
 #. Max 12 characters.
 #, fuzzy

@@ -173,6 +173,19 @@ Refresh menu repeats the scan name. The last step stops wrapping and lets the
 status note and the activity message end in an ellipsis, with the full text in
 the tree; when even that would clip (enlarged text), the strip wraps instead.
 This is the one intentional exception to strips growing vertically.
+The desktop window has no system title bar, so it looks the same on Windows
+and every Linux desktop: the strip is the title bar. It ends in the window's
+own Minimize, Maximize (Restore while maximized) and Close, strip-high square
+buttons in the top-right corner behind an outline rule, whose width the strip
+reserves so nothing runs under them, even when it wraps. Hover is the quiet
+`--panel-2` step, and Close inverts to the ink pair; Close still hides to the
+tray. Anything in the strip that is not a control drags the window, and a
+double-click maximizes; its menus do not. On the first-run page the strip is
+the window's top edge too, full width and unframed, with the reading column
+below it. Edge resizing is the platform's; Windows draws the outline and
+Windows 11 rounds the corners. Windows 11's snap layouts flyout on Maximize
+and the Alt+Space system menu are not offered. Below 900px (the browser
+preview only) the buttons take a row of their own above the stacked strip.
 The desktop window opens 880px tall, so every view in the sidebar and its foot
 show without scrolling, and shrinks to the screen's usable height on a shorter
 screen. Only the workspace scrolls: the page itself never does, so content
@@ -181,7 +194,8 @@ The desktop window's minimum width is 1200px: the widest view, Sell, fits
 beside the full sidebar from 1360px and beside the icon rail from 1200px,
 and every other view fits beside the full sidebar at 1200px. The workspace
 never scrolls sideways; a table that still cannot fit scrolls inside its own
-box. The strip's fullest state fits from 960px, and the narrow stacked strip
+box. The strip's fullest state fits from 960px plus the 120px of the window's
+own buttons, inside the 1200px minimum, and the narrow stacked strip
 remains for the hosted preview and small browser windows. A cell never shrinks below its content and paints over
 its neighbour. Orders to
 fix and Baro's countdown are sidebar badges beside the views they open; the

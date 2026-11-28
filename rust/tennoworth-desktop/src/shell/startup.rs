@@ -361,7 +361,13 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             let mut b = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("TennoWorth")
                 .inner_size(window_size::WIDTH, window_size::HEIGHT)
-                .min_inner_size(window_size::MIN_WIDTH, window_size::MIN_HEIGHT);
+                .min_inner_size(window_size::MIN_WIDTH, window_size::MIN_HEIGHT)
+                // The status strip is the title bar (WindowControls.svelte), so
+                // the window looks the same on Windows and every Linux desktop.
+                // Tauri keeps edge resizing; on Windows the shadow adds the
+                // outline and Windows 11's rounded corners.
+                .decorations(false)
+                .shadow(true);
             // Without an explicit icon the window (and its taskbar/switcher
             // entry) falls back to a generic WM avatar. The App icon setting's
             // last applied colour, so the window opens in it.

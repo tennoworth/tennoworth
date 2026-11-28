@@ -124,12 +124,16 @@ for (const theme of ['light', 'dark'] as const) {
       await page.evaluate(() => document.fonts.ready);
       for (const width of [1502, 1233, 1100, 1000, 901, 900, 899, 768, 560, 559, 320, 1233, 1502]) {
         await page.setViewportSize({ width, height: width <= 768 ? 480 : 800 });
+        // The strip picks its fit step on the next frame; measure after it.
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const header = (await strip.boundingBox())!;
         const account = (await cell.boundingBox())!;
         const action = (await control.boundingBox())!;
         const padding = await cell.evaluate(node => parseFloat(getComputedStyle(node).paddingRight));
-        expect(account.x + account.width, `account cell at ${width}px`).toBeCloseTo(header.x + header.width, 0);
-        expect(action.x + action.width, `account controls at ${width}px`).toBeCloseTo(header.x + header.width - padding, 0);
+        // The strip reserves its right end for the window's own buttons.
+        const edge = header.x + header.width - await strip.evaluate(node => parseFloat(getComputedStyle(node).paddingRight));
+        expect(account.x + account.width, `account cell at ${width}px`).toBeCloseTo(edge, 0);
+        expect(action.x + action.width, `account controls at ${width}px`).toBeCloseTo(edge - padding, 0);
         expect(action.x).toBeGreaterThanOrEqual(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
         if ([1502, 1233, 320].includes(width)) {

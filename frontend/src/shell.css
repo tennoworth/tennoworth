@@ -13,6 +13,13 @@
     min-width: 0;
   }
 
+  /* Without a system title bar the first-run strip is the window's top edge
+     too: full width and unframed, as in the workspace, with the reading
+     column below it. */
+  .desktop-landing.own-chrome[data-shell] { max-width: none; padding-top: 0; padding-inline: 0; }
+  .desktop-landing.own-chrome > :not(.statusbar)[data-shell] { box-sizing: border-box; width: 100%; max-width: 76rem; margin-inline: auto; padding-inline: var(--gutter); }
+  .desktop-landing.own-chrome > .statusbar[data-shell] { border-width: 0 0 1px; border-radius: 0; }
+
   .desktop-landing > main.landing[data-shell] {
     max-width: none;
     margin: 0;
@@ -142,6 +149,30 @@
   .statusbar.shell-strip .brand + .cell[data-shell] { border-left: none; }
   .statusbar .cell.end[data-shell] { padding-right: var(--inset); }
   .statusbar.shell-strip .cell.end[data-shell] { margin-left: auto; justify-content: flex-end; }
+  /* The window's own minimize, maximize and close: square strip-high
+     buttons after the last cell, separated by the outline rule. Hover is the
+     quiet panel step; close inverts, as a consequential action. */
+  /* They sit in the strip's top-right corner, outside the flow, with their
+     width reserved: when the strip wraps (enlarged text, the first-run strip)
+     they stay where a window's buttons belong. */
+  .statusbar.has-chrome[data-shell] { padding-right: calc(3 * var(--strip)); }
+  .statusbar.has-chrome:not(.shell-strip)[data-shell] { position: relative; }
+  .statusbar .window-controls[data-shell] { position: absolute; top: 0; right: 0; display: flex; border-left: 1px solid var(--border); }
+  /* The stacked strip of a narrow page (the browser preview; the desktop
+     window is never this narrow) gives them a row of their own on top. */
+  @media (max-width: 900px) {
+    .statusbar.has-chrome[data-shell] { padding-right: 0; }
+    .statusbar .window-controls[data-shell] { position: static; order: -1; flex: 1 0 100%; justify-content: flex-end; border-left: 0; border-bottom: 1px var(--rule) var(--hairline); }
+  }
+  .statusbar .window-controls button[data-shell] {
+    display: grid; place-items: center;
+    width: var(--strip); min-height: var(--strip); padding: 0;
+    color: var(--muted); background-color: transparent; border: 0; border-radius: 0; cursor: default;
+  }
+  .statusbar .window-controls button:hover[data-shell] { background-color: var(--panel-2); color: var(--fg); }
+  .statusbar .window-controls button.close:hover[data-shell] { background-color: var(--ink-bar); color: var(--on-ink); }
+  .statusbar .window-controls button:focus-visible[data-shell] { outline: 2px solid var(--fg); outline-offset: -3px; }
+  .statusbar .window-controls svg[data-shell] { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.2; shape-rendering: crispEdges; }
   .statusbar .cell b[data-shell] {
     color: var(--fg);
     font-weight: 600;

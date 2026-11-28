@@ -9,10 +9,12 @@ import type { FilterController } from '../selling/filters.svelte';
 import { baroPhase } from '../../domain/baro-board';
 import { humanWindow, shortStamp } from '../../ui/format';
 import PresenceMenu from '../presence/PresenceMenu.svelte';
+import WindowControls from './WindowControls.svelte';
+import type { WindowChrome } from '../../adapters/window';
 import { busy, closeOnFocusOut, focusLater } from '../../ui/keyboard-actions';
 import type { ActivityLog } from './activity.svelte';
 import type { PresenceController } from '../presence/presence.svelte';
-  let { inShell, inventory, listing, filters, unresolvedCount, unresolvedSummary, inventoryFreshness, inventoryStaleness, inventoryTimestamp, marketFreshness, marketStaleness, baroState, unreadNotifications, wfmLabel, projectLinkAnchors, onexport, onimport, onclear, onupdates, onfeedback, onauth, presence, onpresencesettings, activity, keyboardTools }: {
+  let { inShell, inventory, listing, filters, unresolvedCount, unresolvedSummary, inventoryFreshness, inventoryStaleness, inventoryTimestamp, marketFreshness, marketStaleness, baroState, unreadNotifications, wfmLabel, projectLinkAnchors, onexport, onimport, onclear, onupdates, onfeedback, onauth, presence, onpresencesettings, activity, keyboardTools, chrome }: {
     inShell: boolean;
     inventory: InventoryController;
     listing: ListingController;
@@ -40,6 +42,8 @@ import type { PresenceController } from '../presence/presence.svelte';
     onpresencesettings?: () => void;
     /** Desktop only: what the app is doing, or last finished. */
     activity?: ActivityLog;
+    /** Desktop only: the window's own buttons, since it has no system title bar. */
+    chrome?: WindowChrome;
   } = $props();
   function headerClearance(node: HTMLElement, inShell: boolean) {
     const root = document.documentElement;
@@ -156,7 +160,9 @@ import type { PresenceController } from '../presence/presence.svelte';
        inventory age, market age, orders to fix, Baro, WFM session. Rare
        inventory actions (Export / Restore / Clear) live one click deeper in
        the Refresh menu. -->
-  <header data-shell class="statusbar" class:shell-strip={inShell} use:headerClearance={inShell} use:fitOneLine={inShell}>
+  <!-- With its own buttons the strip is also the window's title bar: drag it
+       by anything that is not a control, double-click to maximize. -->
+  <header data-shell class="statusbar" class:shell-strip={inShell} class:has-chrome={!!chrome} data-tauri-drag-region={chrome ? 'deep' : undefined} use:headerClearance={inShell} use:fitOneLine={inShell}>
     <div data-shell class="brand">
       <h1 data-shell>TennoWorth</h1>
       {#if !inShell}<span data-shell class="sub">{t('strip.tagline')}</span>{/if}
@@ -194,7 +200,7 @@ import type { PresenceController } from '../presence/presence.svelte';
               : t('strip.refreshTitle')}
           >{inventory.pullingInventory ? t('strip.refreshing') : t('strip.refresh')}</button>
           {#if refreshOpen}
-            <div data-shell id="refresh-pop" class="refresh-pop" use:closeOnFocusOut={{ trigger: () => refreshTrigger, close: () => { refreshOpen = false; confirmingClear = false; } }}>
+            <div data-shell id="refresh-pop" class="refresh-pop" data-tauri-drag-region="false" use:closeOnFocusOut={{ trigger: () => refreshTrigger, close: () => { refreshOpen = false; confirmingClear = false; } }}>
               {#if inventory.inventoryName}<p data-shell class="rp-name">{inventory.inventoryName}</p>{/if}
               <p data-shell class="rp-lede">{t('strip.menuLede')}</p>
               <button data-shell class="rp-primary" data-testid="desktop-scan" onclick={refreshFromGame} use:busy={inventory.pullingInventory}>
@@ -257,7 +263,7 @@ import type { PresenceController } from '../presence/presence.svelte';
       <div data-shell class="cell end more">
         <button data-shell type="button" class="cellbtn more-trigger" bind:this={moreTrigger} aria-expanded={moreOpen} aria-controls="more-pop" onclick={() => (moreOpen = !moreOpen)}>{t('strip.more')}</button>
         {#if moreOpen}
-          <div data-shell id="more-pop" class="more-pop" use:closeOnFocusOut={{ trigger: () => moreTrigger, close: () => (moreOpen = false) }}>
+          <div data-shell id="more-pop" class="more-pop" data-tauri-drag-region="false" use:closeOnFocusOut={{ trigger: () => moreTrigger, close: () => (moreOpen = false) }}>
             <button data-shell type="button" onclick={() => { moreTrigger?.focus(); moreOpen = false; onupdates(); }}>{t('strip.checkUpdates')}</button>
             <button data-shell type="button" onclick={() => { moreTrigger?.focus(); moreOpen = false; onfeedback(); }}>{t('strip.sendFeedback')}</button>
             <hr data-shell />
@@ -287,4 +293,5 @@ import type { PresenceController } from '../presence/presence.svelte';
         {#if listing.ordersSummary}<span data-shell class="fit-2">· {listing.ordersSummary.live} live</span>{/if}
       </div>
     {/if}
+    {#if chrome}<WindowControls {chrome} />{/if}
   </header>

@@ -105,7 +105,7 @@
       <span class="sizer btn primary xs go" aria-hidden="true">{t('presence.goOnline')}</span>
     </span>
     {#if open}
-      <div id="presence-menu" class="pop" role="dialog" aria-label={t('presence.menu')} bind:this={pop} style:translate="{shift}px 0" use:closeOnFocusOut={{ trigger: () => trigger, close: () => (open = false) }}>
+      <div id="presence-menu" class="pop" data-tauri-drag-region="false" role="dialog" aria-label={t('presence.menu')} bind:this={pop} style:translate="{shift}px 0" use:closeOnFocusOut={{ trigger: () => trigger, close: () => (open = false) }}>
         <p class="head">{t('presence.buyersSee')}</p>
         <fieldset bind:this={choices} disabled={!usable}>
           <legend class="visually-hidden">{t('presence.status')}</legend>
