@@ -42,8 +42,8 @@ tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-notification = "2"
 # C5 auto-update against the GitHub-releases latest.json. Driven entirely from
 # Rust through app-defined commands (check_update / install_update) - check on
-# launch, notify, download+install only on explicit confirmation, apply on
-# restart. The signature pubkey lives in tauri.conf.json; the private key is
+# launch, notify, download+install only on explicit confirmation (or by itself
+# when the user turned automatic updates on), apply on restart. The signature pubkey lives in tauri.conf.json; the private key is
 # generated offline and never enters the repo.
 # Updates ship as raw NSIS executables and AppImages; archive extraction is unused.
 tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls"] }

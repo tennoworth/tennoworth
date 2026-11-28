@@ -134,6 +134,14 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
         .manage(crate::overlay::notice::NoticeState::default())
         .manage(crate::services::watches::offer::OfferState::default())
         .manage(crate::shell::update::UpdateState::default())
+        .manage(crate::shell::update_notes::MainWindowFocus::default())
+        // Registered before any window exists, so the first focus event of the
+        // main window is not missed; update notes wait on it.
+        .on_window_event(|window, event| {
+            if let Some(focus) = window.try_state::<crate::shell::update_notes::MainWindowFocus>() {
+                focus.observe(window.label(), event);
+            }
+        })
         .manage(Arc::new(WfmSession::new()))
         // Item pictures by slug (`art://localhost/<slug>`); the lookup may hit
         // the network, so it runs off the webview's thread.
@@ -465,9 +473,10 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             }
 
             // C5: launch update check, off the main thread so it can never
-            // block startup. NO silent install - a found update only stores
-            // status + emits `update-available`; the SPA asks the user, and
-            // only their explicit confirmation invokes install_update. Any
+            // block startup. No install from here - a found update only stores
+            // status + emits `update-available`; the SPA asks the user (or,
+            // with automatic updates on, installs it), and only the SPA invokes
+            // install_update. Any
             // failure inside check() (offline, bad manifest) already reads as
             // "no update", so this task cannot take the app down.
             let update_handle = app.handle().clone();

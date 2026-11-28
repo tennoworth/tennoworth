@@ -471,6 +471,12 @@
         {/if}
       </div>
     </div>
+    {#if updates?.canAutomate}
+      <div class="ui-setting-row">
+        <div class="ui-setting-copy"><label for="auto-update">{t('settings.autoUpdate')}</label><p>{t('settings.autoUpdateHelp')}</p></div>
+        <label class="ui-setting-check"><input id="auto-update" type="checkbox" checked={updates.automatic} onchange={(event) => void updates!.setAutomatic(event.currentTarget.checked)}><span>{t('settings.enabled')}</span></label>
+      </div>
+    {/if}
     {#if updates?.linuxRequirement}
       {@const requirement = updates.linuxRequirement}
       <p class="warning manual" data-testid="settings-linux-requirement">{[t('settings.linuxRequirement', { required: requirement.glibc_required }), requirement.glibc_found ? t('settings.linuxRequirementFound', { found: requirement.glibc_found }) : ''].filter(Boolean).join(' ')}</p>

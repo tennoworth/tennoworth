@@ -1,7 +1,8 @@
 //! C5 auto-update: check the GitHub-releases `latest.json`, notify, install
-//! only on explicit confirmation, apply on restart. NO silent updates - the
-//! check is the only thing that runs unprompted (at launch), and it downloads
-//! nothing but the manifest.
+//! only when the SPA asks, apply on restart. The check is the only thing that
+//! runs unprompted (at launch), and it downloads nothing but the manifest. The
+//! SPA asks for an install on the user's click, or by itself only when the user
+//! turned on automatic updates (the `auto-update` setting, off by default).
 //!
 //! Failure posture mirrors market.rs: `check` never panics and never returns
 //! Err. Offline, DNS failure, HTTP error, a malformed/truncated manifest, an
@@ -248,9 +249,9 @@ pub async fn check_and_emit(app: &AppHandle) -> UpdateStatus {
     status
 }
 
-/// Download + install the update the last check found. Explicit-confirmation
-/// only - nothing calls this but the SPA's "Install update" button. Unlike
-/// `check`, failures here ARE surfaced (the user asked for this action): a
+/// Download + install the update the last check found. Nothing calls this but
+/// `install_update`, which the SPA invokes on "Install update" or under the
+/// user's automatic-updates choice. Unlike `check`, failures here ARE surfaced: a
 /// download error or a signature mismatch becomes the banner text, the running
 /// app is untouched, and the pending update stays retryable. On success nothing
 /// restarts by itself - the new version applies when the user restarts (the
@@ -286,8 +287,9 @@ pub fn update_status(state: State<'_, UpdateState>) -> UpdateStatus {
     state.last()
 }
 
-/// C5: download + install the pending update - only ever invoked from the
-/// SPA's explicit "Install update" confirmation. Errors (download failure, bad
+/// C5: download + install the pending update - invoked from the SPA's "Install
+/// update" button, or by the SPA alone when the user turned on automatic
+/// updates. Errors (download failure, bad
 /// signature) surface verbatim in the SPA's banner; the running app is
 /// untouched and the update stays retryable.
 #[tauri::command]

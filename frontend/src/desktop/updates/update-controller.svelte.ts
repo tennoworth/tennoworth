@@ -7,12 +7,13 @@
  * could install.
  *
  * Contract with the Rust side is in adapters/desktop-update.ts: a check never
- * rejects for "no update", and only an install the user confirmed downloads
- * anything.
+ * rejects for "no update", and only `install()` downloads anything. It runs on
+ * a click, or by itself only when the user turned automatic updates on.
  */
 import type { DesktopServices } from '../../contracts/services';
 import { UPDATE_CHECK_INTERVAL_MS, type LinuxRequirement, type UpdateStatus } from '../../contracts/update';
 import { humanError } from '../../contracts/errors';
+import type { SettingsStore } from '../../contracts/state-store';
 
 export type UpdateServices = Pick<
   DesktopServices,
@@ -40,8 +41,34 @@ export class UpdateController {
   dismissed = $state(false);
   /** A check was asked for from a surface that reports through the banner. */
   announced = $state(false);
+  /** Download and install an offered update without waiting for a click. Off unless the user chose it. */
+  automatic = $state(false);
+  /** Whether this install can save the automatic choice (the desktop shell's store). */
+  readonly canAutomate: boolean;
+  // On Windows the installer closes the app, so an automatic install waits
+  // out a listing review or trade session rather than throwing it away.
+  #held = false;
+  // One automatic attempt per offered version: a failed download is reported
+  // once, not retried every periodic check.
+  #attempted: string | null = null;
 
-  constructor(private services: UpdateServices) {}
+  constructor(private services: UpdateServices, private store?: SettingsStore) {
+    this.canAutomate = store !== undefined;
+    this.automatic = store?.getSetting('auto-update') === 'on';
+  }
+
+  async setAutomatic(on: boolean): Promise<void> {
+    if (!this.store) return;
+    this.automatic = on;
+    await this.store.setSetting('auto-update', on ? 'on' : 'off');
+    this.#installAutomatically();
+  }
+
+  /** Pause automatic installs while the user is in the middle of something. */
+  hold(held: boolean): void {
+    this.#held = held;
+    this.#installAutomatically();
+  }
 
   /** Listen for launch pushes, read the stored status, and keep checking. Returns a disposer. */
   start(): () => void {
@@ -52,6 +79,7 @@ export class UpdateController {
       (s) => {
         this.linuxRequirement = s.linux_requirement ?? null;
         if (s.available && !this.info?.available) this.info = s;
+        this.#installAutomatically();
       },
       (e) => console.error('update status read failed', e),
     );
@@ -87,9 +115,11 @@ export class UpdateController {
     } finally {
       this.checking = false;
     }
+    this.#installAutomatically();
   }
 
-  // Explicit confirmation is THE gate: install_update rejects on a download
+  // The only download path: a click, or the user's automatic-updates choice.
+  // install_update rejects on a download
   // failure or a bad bundle signature, which is shown while the running app
   // stays intact (and the update stays retryable).
   async install(): Promise<void> {
@@ -122,5 +152,14 @@ export class UpdateController {
     if (!s.available || this.installing || this.installed) return;
     this.info = s;
     this.dismissed = false;
+    this.#installAutomatically();
+  }
+
+  #installAutomatically(): void {
+    const version = this.info?.available ? this.info.version ?? '' : null;
+    if (!this.automatic || this.#held || version === null || this.#attempted === version) return;
+    if (this.checking || this.installing || this.installed) return;
+    this.#attempted = version;
+    void this.install();
   }
 }

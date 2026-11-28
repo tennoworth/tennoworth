@@ -443,7 +443,8 @@ worth interrupting play (price watches); other rows leave the cell empty.
 Pausing popups pauses In game too. Settings → Updates and the update banner read one
 shared update state: a check from Settings offers Install update and then
 Restart now in that row, with install failures beside it, so nobody has to
-scroll back to the banner.
+scroll back to the banner. Below it, Automatic updates is an ordinary labelled
+checkbox row, off by default: until it is on, nothing downloads before the click.
 `.ui-setting-row`, `.ui-setting-copy`, `.ui-setting-control`, and
 `.ui-setting-check` align labels, help text, and controls; they stack below
 760px without remounting the controls. `.ui-section-group` separates related

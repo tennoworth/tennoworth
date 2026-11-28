@@ -8500,9 +8500,20 @@ msgstr "Aktualizacje aplikacji"
 
 #. Setting help.
 #, fuzzy
+#| msgid "On Windows and Linux AppImage, TennoWorth also checks every 30 minutes while it is running. Updates are downloaded and installed only after you confirm."
 msgctxt "settings.appUpdatesHelp"
-msgid "On Windows and Linux AppImage, TennoWorth also checks every 30 minutes while it is running. Updates are downloaded and installed only after you confirm."
+msgid "On Windows and Linux AppImage, TennoWorth also checks every 30 minutes while it is running. Unless automatic updates are on, an update is downloaded and installed only after you choose Install update."
 msgstr "W systemie Windows i w Linux AppImage TennoWorth sprawdza też co 30 minut, gdy działa. Aktualizacje są pobierane i instalowane dopiero po twoim potwierdzeniu."
+
+#. Setting.
+msgctxt "settings.autoUpdate"
+msgid "Automatic updates"
+msgstr ""
+
+#. Setting help.
+msgctxt "settings.autoUpdateHelp"
+msgid "Download and install a new version as soon as TennoWorth finds one, without asking. It waits until you finish reviewing listings or a trade session. On Windows the installer closes and reopens the app; on Linux the new version takes over the next time it starts."
+msgstr ""
 
 #. Button.
 #, fuzzy

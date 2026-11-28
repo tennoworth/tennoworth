@@ -51,7 +51,10 @@ export type SettingKey =
   | 'settings-collapsed'
   /** Desktop layout: 'gaming' (controller layout) or 'desktop'. Missing means
    *  the controller layout under Steam Gaming Mode and desktop elsewhere. */
-  | 'layout';
+  | 'layout'
+  /** Desktop: install updates without asking ('on' | 'off'). Missing means off,
+   *  so nothing downloads until the user clicks Install update. */
+  | 'auto-update';
 
 
 /** The scalar settings every build persists. */
