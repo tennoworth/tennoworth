@@ -1,5 +1,5 @@
 import type { DesktopWfmStatus, LiveTopQuery, LiveTop, RivenAuction, RivenStatFilter, Watch, NewWatch, WatchOutcome, TradeRow, EeLogStatus, NotificationEntry, NotificationPreferences, ListingOutcomes } from './desktop';
-import type { UpdateNotesServices, UpdateStatus } from './update';
+import type { UpdateNotesServices, UpdateProgress, UpdateStatus } from './update';
 import type { EncryptedBlob } from './encrypted-snapshot';
 import type { BaroStock, Inventory, Market, OwnedRecord } from './data';
 import type { Catalogs } from './catalogs';
@@ -27,6 +27,7 @@ export interface DesktopServices extends UpdateNotesServices {
   installUpdate(): Promise<void>;
   restartApp(): Promise<void>;
   onUpdateAvailable(cb: (s: UpdateStatus) => void): () => void;
+  onUpdateProgress(cb: (p: UpdateProgress) => void): () => void;
   desktopNotifications(): Promise<NotificationEntry[]>;
   desktopAnnouncements(): Promise<import('./generated/desktop').AnnouncementFeed | null>;
   desktopWfmStatus(): Promise<DesktopWfmStatus>;

@@ -11,14 +11,24 @@
  * a click, or by itself only when the user turned automatic updates on.
  */
 import type { DesktopServices } from '../../contracts/services';
-import { UPDATE_CHECK_INTERVAL_MS, type LinuxRequirement, type UpdateStatus } from '../../contracts/update';
+import { UPDATE_CHECK_INTERVAL_MS, type LinuxRequirement, type UpdateProgress, type UpdateStatus } from '../../contracts/update';
 import { humanError } from '../../contracts/errors';
 import type { SettingsStore } from '../../contracts/state-store';
 
 export type UpdateServices = Pick<
   DesktopServices,
-  'updateStatus' | 'checkUpdate' | 'installUpdate' | 'restartApp' | 'onUpdateAvailable'
+  'updateStatus' | 'checkUpdate' | 'installUpdate' | 'restartApp' | 'onUpdateAvailable' | 'onUpdateProgress'
 >;
+
+/** What the progress bar draws: bytes so far and the speed over the last few seconds. */
+export interface DownloadProgress extends UpdateProgress {
+  /** Bytes per second, or null until two reports are far enough apart to say. */
+  rate: number | null;
+}
+
+// Long enough to smooth one stalled chunk, short enough to follow a real
+// change in speed.
+const RATE_WINDOW_MS = 3000;
 
 export const LATEST_RELEASE_URL = 'https://github.com/tennoworth/tennoworth/releases/latest';
 
@@ -43,6 +53,9 @@ export class UpdateController {
   announced = $state(false);
   /** Download and install an offered update without waiting for a click. Off unless the user chose it. */
   automatic = $state(false);
+  /** The running download, while `installing`; null before the first report. */
+  progress = $state<DownloadProgress | null>(null);
+  #samples: Array<{ at: number; bytes: number }> = [];
   /** Whether this install can save the automatic choice (the desktop shell's store). */
   readonly canAutomate: boolean;
   // On Windows the installer closes the app, so an automatic install waits
@@ -75,6 +88,7 @@ export class UpdateController {
     // Best-effort throughout: a failure here must never disturb boot, and
     // "no update" needs no UI at all.
     const unlisten = this.services.onUpdateAvailable((s) => this.offer(s));
+    const unlistenProgress = this.services.onUpdateProgress((p) => this.report(p));
     void this.services.updateStatus().then(
       (s) => {
         this.linuxRequirement = s.linux_requirement ?? null;
@@ -93,6 +107,7 @@ export class UpdateController {
     return () => {
       window.clearInterval(timer);
       unlisten();
+      unlistenProgress();
     };
   }
 
@@ -127,6 +142,8 @@ export class UpdateController {
     this.error = null;
     this.needsManualInstall = false;
     this.installing = true;
+    this.progress = null;
+    this.#samples = [];
     try {
       await this.services.installUpdate();
       this.installed = true;
@@ -136,7 +153,18 @@ export class UpdateController {
       else this.error = message;
     } finally {
       this.installing = false;
+      this.progress = null;
     }
+  }
+
+  /** A progress report from the download. `now` is for tests. */
+  report(p: UpdateProgress, now = Date.now()): void {
+    if (!this.installing) return;
+    this.#samples.push({ at: now, bytes: p.downloaded });
+    while (this.#samples.length > 2 && now - this.#samples[1].at >= RATE_WINDOW_MS) this.#samples.shift();
+    const first = this.#samples[0];
+    const span = now - first.at;
+    this.progress = { ...p, rate: span >= 250 ? ((p.downloaded - first.bytes) * 1000) / span : null };
   }
 
   async restart(): Promise<void> {

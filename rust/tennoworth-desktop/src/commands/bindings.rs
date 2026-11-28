@@ -65,6 +65,10 @@ fn desktop_bindings_match_rust() {
             "UPDATE_AVAILABLE_EVENT",
             crate::shell::update::EVENT_UPDATE_AVAILABLE,
         ),
+        (
+            "UPDATE_PROGRESS_EVENT",
+            crate::shell::update::EVENT_UPDATE_PROGRESS,
+        ),
         ("RELIC_OVERLAY_UPDATE_EVENT", crate::overlay::EVENT_UPDATE),
         ("RELIC_OVERLAY_HIDE_EVENT", crate::overlay::EVENT_HIDE),
         (

@@ -226,6 +226,8 @@ export const TRAY_HINT_EVENT = "tray-hint" as const;
 
 export const UPDATE_AVAILABLE_EVENT = "update-available" as const;
 
+export const UPDATE_PROGRESS_EVENT = "update-progress" as const;
+
 export const RELIC_OVERLAY_UPDATE_EVENT = "relic-overlay:update" as const;
 
 export const RELIC_OVERLAY_HIDE_EVENT = "relic-overlay:hide" as const;

@@ -51,7 +51,7 @@ export async function installPreview() {
   };
   // An offered update; with `update-signature` its install fails the way a
   // release signed by a key this install does not trust does.
-  const updateOffered = scenario === 'feedback-update-error' || scenario === 'update-signature';
+  const updateOffered = scenario === 'feedback-update-error' || scenario === 'update-signature' || scenario === 'update-download';
   const empties: Record<string, unknown> = {
     wfm_access_status: { revision: 0, reason: '', cooldown_until_ms: 0, queue_count: 0, outstanding: 0, requests: 0, throttles: 0, cache_hits: 0, cache_misses: 0, queue_rejections: 0, restrictions: defaults },
     // `&gaming` previews the layout Steam Gaming Mode opens.
@@ -183,6 +183,9 @@ export async function installPreview() {
     if (cmd === 'auto_scan_status') return Promise.resolve({
       ...autoScanSettings, held: false, gameRunning: false, lastScanAt: null, lastError: null, nextCheckAt: null,
     });
+    // The download never ends on its own: a browser check drives the bar with
+    // __TENNOWORTH_PREVIEW_EMIT__('update-progress', …).
+    if (cmd === 'install_update' && scenario === 'update-download') return new Promise(() => {});
     if (cmd === 'install_update' && scenario === 'update-signature') {
       return Promise.reject('Signature verification failed: the update was not signed by a trusted key.');
     }

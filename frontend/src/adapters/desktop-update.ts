@@ -1,5 +1,5 @@
 import { diagnosticError } from '../contracts/errors';
-import { UPDATE_AVAILABLE_EVENT, type UpdateStatus } from '../contracts/update';
+import { UPDATE_AVAILABLE_EVENT, UPDATE_PROGRESS_EVENT, type UpdateProgress, type UpdateStatus } from '../contracts/update';
 // C5 desktop auto-update surface. Desktop-only by construction - every entry
 // point invokes a Tauri command, so nothing here is reachable in the hosted
 // build (the update banner renders only in desktop mode; the hosted SPA
@@ -56,6 +56,11 @@ export async function restartApp(): Promise<void> {
  */
 export function onUpdateAvailable(cb: (s: UpdateStatus) => void): () => void {
   return listenForTauriEvent(UPDATE_AVAILABLE_EVENT, cb);
+}
+
+/** Download progress while `installUpdate` runs. */
+export function onUpdateProgress(cb: (p: UpdateProgress) => void): () => void {
+  return listenForTauriEvent(UPDATE_PROGRESS_EVENT, cb);
 }
 
 /**

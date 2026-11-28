@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import DesktopUpdateBanner from './DesktopUpdateBanner.svelte';
 import { UpdateController } from './update-controller.svelte';
-import type { UpdateStatus } from '../../contracts/update';
+import type { UpdateProgress, UpdateStatus } from '../../contracts/update';
 import type { SettingKey, SettingsStore } from '../../contracts/state-store';
 
 const available: UpdateStatus = {
@@ -31,6 +31,7 @@ function mount(installUpdate: () => Promise<void>, store?: SettingsStore, before
     installUpdate: vi.fn(installUpdate),
     restartApp: vi.fn(async () => {}),
     onUpdateAvailable: vi.fn(() => () => {}),
+    onUpdateProgress: vi.fn((cb: (p: UpdateProgress) => void) => { progress = cb; return () => {}; }),
   };
   const updates = new UpdateController(services, store);
   before?.(updates);
@@ -41,6 +42,7 @@ function mount(installUpdate: () => Promise<void>, store?: SettingsStore, before
 }
 
 const stops: Array<() => void> = [];
+let progress: ((p: UpdateProgress) => void) | null = null;
 afterEach(() => { stops.splice(0).forEach((stop) => stop()); cleanup(); vi.restoreAllMocks(); });
 
 describe('desktop update banner install failures', () => {
@@ -98,5 +100,46 @@ describe('automatic updates', () => {
     await updates.check();
     updates.hold(false);
     expect(services.installUpdate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('download progress', () => {
+  it('draws the bar and the speed over the last few seconds, then the install', async () => {
+    let finish!: () => void;
+    const { updates } = mount(() => new Promise<void>((resolve) => { finish = resolve; }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install update' }));
+    updates.report({ downloaded: 0, total: 50_000_000, finished: false }, 0);
+    expect((await screen.findByTestId('update-progress')).textContent).toContain('measuring speed');
+    updates.report({ downloaded: 2_000_000, total: 50_000_000, finished: false }, 1000);
+    updates.report({ downloaded: 6_000_000, total: 50_000_000, finished: false }, 2000);
+    await waitFor(() => expect(screen.getByTestId('update-progress').textContent).toContain('6 MB of 50 MB · 3 MB/s'));
+    expect(screen.getByRole('meter').getAttribute('aria-valuenow')).toBe('6000000');
+    // Samples older than the window drop out, so a slowdown shows.
+    updates.report({ downloaded: 7_000_000, total: 50_000_000, finished: false }, 5500);
+    updates.report({ downloaded: 7_500_000, total: 50_000_000, finished: false }, 6000);
+    expect(updates.progress?.rate).toBeLessThan(1_000_000);
+    updates.report({ downloaded: 50_000_000, total: 50_000_000, finished: true }, 9000);
+    await waitFor(() => expect(screen.getByTestId('update-progress').textContent).toContain('50 MB downloaded'));
+    finish();
+    await waitFor(() => expect(screen.queryByTestId('update-progress')).toBeNull());
+  });
+
+  it('comes through the Rust event, and is ignored when nothing is installing', async () => {
+    const { updates } = mount(() => new Promise<void>(() => {}));
+    progress!({ downloaded: 1, total: 2, finished: false });
+    expect(updates.progress).toBeNull();
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install update' }));
+    progress!({ downloaded: 1, total: 2, finished: false });
+    expect(updates.progress?.downloaded).toBe(1);
+  });
+
+  it('says an offered update will install by itself only when automatic updates are on', async () => {
+    mount(() => new Promise<void>(() => {}), settings(), (updates) => { updates.hold(true); });
+    expect((await screen.findByTestId('update-banner')).textContent).toContain('Nothing downloads until you install');
+    cleanup();
+    mount(() => new Promise<void>(() => {}), settings({ 'auto-update': 'on' }), (updates) => { updates.hold(true); });
+    const banner = await screen.findByTestId('update-banner');
+    expect(banner.textContent).toContain('installs by itself');
+    expect(banner.textContent).not.toContain('Nothing downloads');
   });
 });

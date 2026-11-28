@@ -8569,6 +8569,11 @@ msgctxt "settings.update.available"
 msgid "Version {version} is available (you have v{current}). Nothing downloads until you install."
 msgstr "A versão {version} está disponível (tem a v{current}). Nada é transferido até instalar."
 
+#. Update status, when automatic updates are on.
+msgctxt "settings.update.availableAuto"
+msgid "Version {version} is available (you have v{current}). It installs by itself once no listing review or trade session is open."
+msgstr ""
+
 #. Update status.
 #, fuzzy
 msgctxt "settings.update.current"
@@ -12399,6 +12404,44 @@ msgstr "<b>A procurar atualizações…</b>"
 msgctxt "update.available"
 msgid "<b>Update available:</b> TennoWorth v{version} (you have v{current}). Nothing downloads until you install."
 msgstr "<b>Atualização disponível:</b> TennoWorth v{version} (tem a v{current}). Nada é transferido até instalar."
+
+#. Banner, when the user turned on automatic updates.
+msgctxt "update.availableAuto"
+msgid "<b>Update available:</b> TennoWorth v{version} (you have v{current}). Automatic updates are on: it installs by itself once no listing review or trade session is open."
+msgstr ""
+
+#. Label over the update download bar.
+#. Max 16 characters.
+msgctxt "update.progress.downloading"
+msgid "Downloading"
+msgstr ""
+
+#. Label over the update bar once the download is complete.
+#. Max 16 characters.
+msgctxt "update.progress.installing"
+msgid "Installing"
+msgstr ""
+
+#. Download progress: bytes so far, the size, and the current speed, all already formatted.
+msgctxt "update.progress.sized"
+msgid "{done} of {total} · {rate}"
+msgstr ""
+
+#. Download progress when the size is unknown.
+msgctxt "update.progress.unsized"
+msgid "{done} · {rate}"
+msgstr ""
+
+#. In place of the speed until it can be worked out.
+#. Max 18 characters.
+msgctxt "update.progress.measuring"
+msgid "measuring speed…"
+msgstr ""
+
+#. Under the full bar while the installer runs.
+msgctxt "update.progress.done"
+msgid "{total} downloaded"
+msgstr ""
 
 #. Banner.
 #, fuzzy

@@ -137,6 +137,7 @@ export const SETTINGS = {
   'settings.update.installed': m('Version {version} is installed and takes over the next time TennoWorth starts.', 'Update status.'),
   'settings.update.installing': m('Installing version {version}… Keep TennoWorth open until it finishes.', 'Update status.'),
   'settings.update.available': m('Version {version} is available (you have v{current}). Nothing downloads until you install.', 'Update status.'),
+  'settings.update.availableAuto': m('Version {version} is available (you have v{current}). It installs by itself once no listing review or trade session is open.', 'Update status, when automatic updates are on.'),
   'settings.update.current': m('You’re up to date · v{current}', 'Update status.'),
   'settings.update.appimage': m('This install can’t update itself. Download and run the TennoWorth AppImage to receive updates.', 'Update status.'),
   'settings.update.disabled': m('Updates are disabled in this test build.', 'Update status.'),

@@ -36,6 +36,18 @@ export { TRAY_HINT_EVENT } from './generated/desktop';
 /** Event name the Rust launch check emits when it finds an update. */
 export { UPDATE_AVAILABLE_EVENT } from './generated/desktop';
 
+/** Event name `install_update` emits while it downloads. */
+export { UPDATE_PROGRESS_EVENT } from './generated/desktop';
+
+/** One paced report from the download (`UpdateProgress` in update.rs). */
+export interface UpdateProgress {
+  downloaded: number;
+  /** Null when the server sent no size. */
+  total: number | null;
+  /** The download is complete and the installer is running. */
+  finished: boolean;
+}
+
 export interface UpdateChange {
   id: string;
   kind: 'improved' | 'fixed' | 'action';
