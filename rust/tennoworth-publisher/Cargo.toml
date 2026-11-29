@@ -15,8 +15,6 @@ path = "src/dev.rs"
 required-features = ["dev-server"]
 
 [dependencies]
-# One process owns publication state and its atomic export at a time.
-fs2 = "0.4"
 announcement-feed = { path = "../announcement-feed" }
 anyhow = { workspace = true }
 axum = { workspace = true }

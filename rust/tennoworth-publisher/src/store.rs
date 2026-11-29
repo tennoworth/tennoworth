@@ -71,7 +71,8 @@ impl Store {
             options.mode(0o600);
         }
         let lock = options.open(path.with_extension("lock"))?;
-        fs2::FileExt::try_lock_exclusive(&lock)?;
+        // One process owns publication state and its atomic export at a time.
+        lock.try_lock()?;
         // Losing the publication database must not silently erase the live feed.
         if !path.exists() && export.exists() {
             anyhow::bail!("existing feed requires database restoration before startup");
@@ -743,7 +744,7 @@ pub fn recover_publication(path: &Path, export: &Path) -> anyhow::Result<()> {
         options.mode(0o600);
     }
     let lock = options.open(path.with_extension("lock"))?;
-    fs2::FileExt::try_lock_exclusive(&lock)?;
+    lock.try_lock()?;
     let mut db = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     let disk = parse(&fs::read_to_string(export)?)
         .ok_or_else(|| anyhow::anyhow!("invalid public feed"))?;
