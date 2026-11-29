@@ -35,7 +35,7 @@ resolver = "2"
 # see tennoworth-desktop's Cargo.toml).
 [workspace.dependencies]
 # Signature checks for the offline-signed policy and the box-signed live data.
-minisign-verify = "0.2.5"
+minisign-verify = "0.3.0"
 url = "2.5"
 # RS256 verification for private Cloudflare Access requests; AWS-LC avoids system OpenSSL and the RSA timing advisory.
 jsonwebtoken = { version = "12.0", default-features = false, features = ["aws_lc_rs"] }
