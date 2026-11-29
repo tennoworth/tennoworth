@@ -1050,6 +1050,26 @@ mod tests {
         assert_eq!(pick_game_pid([]), None);
     }
 
+    /// Definitions patterns are parsed with `regex-syntax` to check their
+    /// capture groups, then compiled by `regex`. Once `regex` moves to a newer
+    /// `regex-syntax` than ours, the lockfile carries two and the two steps can
+    /// disagree about what a pattern means.
+    #[test]
+    fn the_lockfile_carries_one_regex_syntax() {
+        let lock = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../Cargo.lock"),
+        )
+        .unwrap();
+        let copies = lock
+            .lines()
+            .filter(|line| line.trim() == r#"name = "regex-syntax""#)
+            .count();
+        assert_eq!(
+            copies, 1,
+            "Cargo.lock carries {copies} regex-syntax versions"
+        );
+    }
+
     /// A process table that fails to build reads as "not running" and is built
     /// again on the next lookup, instead of panicking or staying broken.
     #[test]

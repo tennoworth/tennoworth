@@ -62,7 +62,8 @@ tungstenite = { version = "0.30", default-features = false, features = ["rustls-
 # required capture groups always participate before the pattern is accepted.
 # Already in the tree at this version as `regex`'s dependency, so this promotes a
 # transitive crate rather than introducing one; keep the version in step with
-# `regex` so the parse and the compile agree on syntax.
+# `regex` so the parse and the compile agree on syntax. A test in game-acquisition
+# (`the_lockfile_carries_one_regex_syntax`) fails once Cargo.lock carries two.
 regex-syntax = "0.8"
 # Minimal HTTP server for the host collectors: no request tracing, no
 # cookie/session middleware.
