@@ -1131,6 +1131,9 @@ main.reading-view > .key-legend.key-legend { width: auto; max-width: none; }
    below 900px wide the sidebar foot's Keyboard shortcuts takes its place. */
 @media (max-width: 900px), (max-height: 420px) { .key-legend { display: none; } }
 
+/* The desktop title bar (the status strip) measures the page to span it. */
+#app:has(.statusbar.has-chrome) { container-type: inline-size; }
+
 /* ==========================================================================
    Frameless window (Linux desktop)
    The window is transparent and the page insets itself while the window is

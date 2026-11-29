@@ -55,6 +55,23 @@ test('the strip drags the window but its controls and menus do not', async ({ pa
   await expect(page.locator('#refresh-pop')).toHaveAttribute('data-tauri-drag-region', 'false');
 });
 
+test('past the shell width cap the title bar still spans the window, its cells over the columns', async ({ page }) => {
+  // A maximized window on a wide screen: the shell caps at 122.5rem and centres.
+  await page.setViewportSize({ width: 2400, height: 900 });
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('header.statusbar.shell-strip')).toBeVisible();
+  await assertCorner(page);
+  const strip = (await page.locator('header.statusbar').boundingBox())!;
+  expect([strip.x, strip.width]).toEqual([0, 2400]);
+  // Painted and draggable out to the window edges, not clipped by the shell.
+  const hits = await page.evaluate(() => [20, innerWidth - 200].map(x => document.elementFromPoint(x, 10)?.closest('header.statusbar') !== null));
+  expect(hits).toEqual([true, true]);
+  const sidebar = (await page.locator('.sidebar').boundingBox())!;
+  expect(sidebar.x, 'the shell still centres').toBeGreaterThan(100);
+  expect((await page.locator('.statusbar .brand').boundingBox())!.x).toBeCloseTo(sidebar.x, 0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 // On Linux the window is transparent and larger by this margin (window_size.rs);
 // the page draws its shadow and outline in it, and it is the resize border.
 // The preview has no transparent window, so the test turns the frame on.
