@@ -367,10 +367,24 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             app.manage(crate::services::market::art::ArtStore::new(data_dir.join("item-art")));
             app.manage(MarketCache::new(data_dir));
 
+            let (frame_width, frame_height) = window_size::frame();
             let mut b = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("TennoWorth")
-                .inner_size(window_size::WIDTH, window_size::HEIGHT)
-                .min_inner_size(window_size::MIN_WIDTH, window_size::MIN_HEIGHT);
+                .inner_size(window_size::WIDTH + frame_width, window_size::HEIGHT + frame_height)
+                .min_inner_size(window_size::MIN_WIDTH + frame_width, window_size::MIN_HEIGHT + frame_height)
+                // The status strip is the title bar (WindowControls.svelte), so
+                // the window looks the same on Windows and every Linux desktop.
+                // On Windows the shadow adds the outline and Windows 11's
+                // rounded corners. Linux draws neither for a frameless window,
+                // so there the window is transparent and the page insets
+                // itself to draw its own shadow and outline (app.css,
+                // "Frameless window").
+                .decorations(false)
+                .shadow(true);
+            #[cfg(target_os = "linux")]
+            {
+                b = b.transparent(true);
+            }
             // Without an explicit icon the window (and its taskbar/switcher
             // entry) falls back to a generic WM avatar. The App icon setting's
             // last applied colour, so the window opens in it.

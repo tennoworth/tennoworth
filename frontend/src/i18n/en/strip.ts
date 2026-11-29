@@ -51,4 +51,9 @@ export const STRIP = {
   'strip.signedOut': m('Signed out', 'Status bar, warframe.market account cell.', 12),
   'strip.unlock': m('Unlock', 'Status bar button.', 12),
   'strip.signIn': m('Sign in', 'Status bar button: sign in to warframe.market.', 12),
+  'window.controls': m('Window', 'Accessible name of the minimize, maximize and close buttons at the end of the status bar.'),
+  'window.minimize': m('Minimize', 'Window button.'),
+  'window.maximize': m('Maximize', 'Window button.'),
+  'window.restore': m('Restore', 'Window button: back from maximized to the earlier size.'),
+  'window.close': m('Close', 'Window button. TennoWorth keeps running in the tray when it has one.'),
 } satisfies Record<string, Source>;

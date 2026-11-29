@@ -13,6 +13,13 @@
     min-width: 0;
   }
 
+  /* Without a system title bar the first-run strip is the window's top edge
+     too: full width and unframed, as in the workspace, with the reading
+     column below it. */
+  .desktop-landing.own-chrome[data-shell] { max-width: none; padding-top: 0; padding-inline: 0; }
+  .desktop-landing.own-chrome > :not(.statusbar, .resize-edge)[data-shell] { box-sizing: border-box; width: 100%; max-width: 76rem; margin-inline: auto; padding-inline: var(--gutter); }
+  .desktop-landing.own-chrome > .statusbar[data-shell] { border-width: 0 0 1px; border-radius: 0; }
+
   .desktop-landing > main.landing[data-shell] {
     max-width: none;
     margin: 0;
@@ -142,6 +149,70 @@
   .statusbar.shell-strip .brand + .cell[data-shell] { border-left: none; }
   .statusbar .cell.end[data-shell] { padding-right: var(--inset); }
   .statusbar.shell-strip .cell.end[data-shell] { margin-left: auto; justify-content: flex-end; }
+  /* The window's own minimize, maximize and close: small outlined
+     squares after the last cell, separated by the outline rule. Hover is the
+     quiet panel step; close inverts, as a consequential action. */
+  /* They sit in the strip's top-right corner, outside the flow, with their
+     width reserved: when the strip wraps (enlarged text, the first-run strip)
+     they stay where a window's buttons belong. */
+  .statusbar.has-chrome[data-shell] { --window-controls: calc(3 * var(--window-button) + 2 * var(--s1) + 2 * var(--s2) + 1px); --window-button: 1.625rem; padding-right: var(--window-controls); }
+  .statusbar.has-chrome:not(.shell-strip)[data-shell] { position: relative; }
+  /* Past the shell's width cap the shell centres, but the title bar still
+     spans the window, buttons in its corner; its cells stay over the
+     columns below. 50% is half the shell, 50cqw half the page (#app). The
+     shell clips only vertically so the bar can reach past its sides. Below
+     the cap there is nothing to reach. */
+  @media (min-width: 122.5rem) {
+    .shell:has(> .statusbar.has-chrome)[data-shell] { overflow-x: visible; overflow-y: clip; }
+  }
+  @media (min-width: 122.5rem) {
+    .statusbar.shell-strip.has-chrome[data-shell] {
+      --bleed: calc(50cqw - 50%);
+      box-sizing: border-box;
+      width: calc(100% + 2 * var(--bleed));
+      max-width: none;
+      margin-inline: calc(-1 * var(--bleed));
+      padding-left: var(--bleed);
+      padding-right: calc(var(--window-controls) + var(--bleed));
+    }
+  }
+  .statusbar .window-controls[data-shell] { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: var(--s1); height: var(--strip); padding-inline: var(--s2); border-left: 1px solid var(--border); }
+  /* The stacked strip of a narrow page (the browser preview; the desktop
+     window is never this narrow) gives them a row of their own on top. */
+  @media (max-width: 900px) {
+    .statusbar.has-chrome[data-shell] { padding-right: 0; }
+    .statusbar .window-controls[data-shell] { position: static; order: -1; flex: 1 0 100%; box-sizing: border-box; justify-content: flex-end; border-left: 0; border-bottom: 1px var(--rule) var(--hairline); }
+  }
+  .statusbar .window-controls button[data-shell] {
+    display: grid; place-items: center;
+    width: var(--window-button); height: var(--window-button); min-height: 0; padding: 0;
+    color: var(--muted); background-color: transparent; border: 1px solid var(--border); border-radius: var(--radius-ctl); cursor: default;
+  }
+  .statusbar .window-controls button:hover[data-shell] { background-color: var(--panel-2); color: var(--fg); }
+  .statusbar .window-controls button.close:hover[data-shell] { background-color: var(--ink-bar); border-color: var(--ink-bar); color: var(--on-ink); }
+  .statusbar .window-controls button:focus-visible[data-shell] { outline: 2px solid var(--fg); outline-offset: 1px; }
+  .statusbar .window-controls svg[data-shell] { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.2; shape-rendering: crispEdges; }
+  /* Linux resize bands (ResizeEdges.svelte): invisible, above everything.
+     With the window inset they fill its margin (app.css, "Frameless
+     window"), so they cover no content. */
+  .resize-edge[data-shell] { position: fixed; z-index: 2147483000; }
+  .resize-edge[data-edge="North"][data-shell], .resize-edge[data-edge="South"][data-shell] { left: 10px; right: 10px; height: 5px; cursor: ns-resize; }
+  .resize-edge[data-edge="East"][data-shell], .resize-edge[data-edge="West"][data-shell] { top: 10px; bottom: 10px; width: 5px; cursor: ew-resize; }
+  .resize-edge[data-edge="North"][data-shell] { top: 0; }
+  .resize-edge[data-edge="South"][data-shell] { bottom: 0; }
+  .resize-edge[data-edge="East"][data-shell] { right: 0; }
+  .resize-edge[data-edge="West"][data-shell] { left: 0; }
+  .resize-edge[data-edge$="East"][data-edge^="North"][data-shell], .resize-edge[data-edge$="West"][data-edge^="South"][data-shell] { width: 10px; height: 10px; cursor: nesw-resize; }
+  .resize-edge[data-edge$="West"][data-edge^="North"][data-shell], .resize-edge[data-edge$="East"][data-edge^="South"][data-shell] { width: 10px; height: 10px; cursor: nwse-resize; }
+  .resize-edge[data-edge="NorthEast"][data-shell] { top: 0; right: 0; }
+  .resize-edge[data-edge="NorthWest"][data-shell] { top: 0; left: 0; }
+  .resize-edge[data-edge="SouthEast"][data-shell] { bottom: 0; right: 0; }
+  .resize-edge[data-edge="SouthWest"][data-shell] { bottom: 0; left: 0; }
+  :root[data-window-inset] .resize-edge[data-edge="North"][data-shell] { height: var(--window-inset-top); }
+  :root[data-window-inset] .resize-edge[data-edge="South"][data-shell] { height: var(--window-inset-bottom); }
+  :root[data-window-inset] .resize-edge:is([data-edge="East"], [data-edge="West"])[data-shell] { width: var(--window-inset-side); }
+  :root[data-window-inset] .resize-edge:is([data-edge="NorthEast"], [data-edge="NorthWest"], [data-edge="SouthEast"], [data-edge="SouthWest"])[data-shell] { width: calc(2 * var(--window-inset-side)); height: calc(2 * var(--window-inset-side)); }
+
   .statusbar .cell b[data-shell] {
     color: var(--fg);
     font-weight: 600;
@@ -164,16 +235,21 @@
   .statusbar .cell .file[data-shell] { max-width: 16rem; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   /* One-line fit steps, set by StatusStrip as data-fit. Hidden words stay in
      the accessibility tree. */
-  .statusbar[data-fit="1"] .fit-1[data-shell],
-  .statusbar[data-fit="2"] :is(.fit-1, .fit-2)[data-shell],
-  .statusbar:is([data-fit="3"], [data-fit="4"]) :is(.fit-1, .fit-2, .fit-3)[data-shell] {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  /* Only the one-line strip steps; StatusStrip clears data-fit on the next
+     frame after the window narrows, and a stale step must not squeeze the
+     stacked strip meanwhile. */
+  @media (min-width: 901px) {
+    .statusbar[data-fit="1"] .fit-1[data-shell],
+    .statusbar[data-fit="2"] :is(.fit-1, .fit-2)[data-shell],
+    .statusbar:is([data-fit="3"], [data-fit="4"]) :is(.fit-1, .fit-2, .fit-3)[data-shell] {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+    }
+    .statusbar[data-fit="4"][data-shell] { flex-wrap: nowrap; overflow: hidden; }
+    .statusbar[data-fit="4"] > *[data-shell] { flex-shrink: 0; }
+    .statusbar[data-fit="4"] > .cell.inv[data-shell] { flex-shrink: 1; flex-wrap: nowrap; }
+    .statusbar[data-fit="4"] > .cell.act[data-shell] { flex-shrink: 1; min-width: 3rem; overflow: hidden; }
+    .statusbar[data-fit="4"] .cell.inv .note[data-shell] { display: block; flex: 1 1 0; width: 0; min-width: 3rem; white-space: nowrap; text-overflow: ellipsis; }
   }
-  .statusbar[data-fit="4"][data-shell] { flex-wrap: nowrap; overflow: hidden; }
-  .statusbar[data-fit="4"] > *[data-shell] { flex-shrink: 0; }
-  .statusbar[data-fit="4"] > .cell.inv[data-shell] { flex-shrink: 1; flex-wrap: nowrap; }
-  .statusbar[data-fit="4"] > .cell.act[data-shell] { flex-shrink: 1; min-width: 3rem; overflow: hidden; }
-  .statusbar[data-fit="4"] .cell.inv .note[data-shell] { display: block; flex: 1 1 0; width: 0; min-width: 3rem; white-space: nowrap; text-overflow: ellipsis; }
   .statusbar .cell .dot[data-shell] { flex: none; }
   .statusbar .cell.act[data-shell] { flex-wrap: nowrap; }
   .statusbar .cell.act .act-label[data-shell] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

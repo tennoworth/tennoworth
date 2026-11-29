@@ -173,6 +173,30 @@ Refresh menu repeats the scan name. The last step stops wrapping and lets the
 status note and the activity message end in an ellipsis, with the full text in
 the tree; when even that would clip (enlarged text), the strip wraps instead.
 This is the one intentional exception to strips growing vertically.
+The desktop window has no system title bar, so it looks the same on Windows
+and every Linux desktop: the strip is the title bar. It ends in the window's
+own Minimize, Maximize (Restore while maximized) and Close: small outlined
+squares (26px, the control radius) grouped in the top-right corner behind an
+outline rule, whose width the strip reserves so nothing runs under them, even
+when it wraps. Hover is the quiet `--panel-2` step, and Close inverts to the
+ink pair; Close still hides to the
+tray. Anything in the strip that is not a control drags the window, and a
+double-click maximizes; its menus do not. On the first-run page the strip is
+the window's top edge too, full width and unframed, with the reading column
+below it. On Windows the platform resizes from outside the window, draws the
+outline and (Windows 11) rounds the corners. Linux draws none of that for a
+frameless window, so there the window is transparent and, unless maximized,
+the page sits inset in it: a drop shadow (`--shadow-window`) in the margin
+shows where the window ends against other windows, a 1px `--accent` outline
+draws its edge, and the margin (`--window-inset-*`) is the resize border,
+with the resize cursors. The window is larger by the margin, so the page keeps
+its 1200×480 minimum; the numbers live in `tests/fixtures/main-window.json`.
+Maximized, the page is flush, with no shadow or outline. Past the shell's
+width cap (a maximized window on a wide screen) the shell centres but the
+strip still spans the window, buttons in its corner, with its cells kept over
+the columns below. Windows 11's snap layouts flyout on Maximize
+and the Alt+Space system menu are not offered. Below 900px (the browser
+preview only) the buttons take a row of their own above the stacked strip.
 The desktop window opens 880px tall, so every view in the sidebar and its foot
 show without scrolling, and shrinks to the screen's usable height on a shorter
 screen. Only the workspace scrolls: the page itself never does, so content
@@ -181,7 +205,8 @@ The desktop window's minimum width is 1200px: the widest view, Sell, fits
 beside the full sidebar from 1360px and beside the icon rail from 1200px,
 and every other view fits beside the full sidebar at 1200px. The workspace
 never scrolls sideways; a table that still cannot fit scrolls inside its own
-box. The strip's fullest state fits from 960px, and the narrow stacked strip
+box. The strip's fullest state fits from 960px plus the 120px of the window's
+own buttons, inside the 1200px minimum, and the narrow stacked strip
 remains for the hosted preview and small browser windows. A cell never shrinks below its content and paints over
 its neighbour. Orders to
 fix and Baro's countdown are sidebar badges beside the views they open; the

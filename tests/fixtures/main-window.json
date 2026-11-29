@@ -2,5 +2,10 @@
   "width": 1200,
   "height": 880,
   "min_width": 1200,
-  "min_height": 480
+  "min_height": 480,
+  "linux_inset": {
+    "top": 10,
+    "side": 14,
+    "bottom": 18
+  }
 }
