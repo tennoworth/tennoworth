@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { Buffer } from "node:buffer";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,11 +10,13 @@ import { fileURLToPath } from "node:url";
 import {
   appNotesCatalog,
   liveMarketDecision,
+  lockedTauriVersion,
   nextVersion,
   releaseNotesBody,
   releaseVersionProblem,
   releaseNotesTemplate,
   splitSnapshotFrame,
+  tauriCliPinProblems,
   validateReleaseNotes,
   validateSnapshotValues,
 } from "./release";
@@ -530,6 +532,62 @@ describe('release signing isolation', () => {
     const downloads = (jobs.publish.steps ?? []).filter(step => step.uses?.includes('download-artifact'));
     expect(downloads, 'publish must download exactly one artifact').toHaveLength(1);
     expect(downloads[0].with?.name, 'publish must consume only the signed bundles').toBe('signed-bundles');
+  });
+});
+
+describe('Tauri CLI pin', () => {
+  const lock = (version: string) => `[[package]]\nname = "tauri"\nversion = "${version}"\n`;
+  const release = (pin: string, script = 'bun x ${{ env.TAURI_CLI }}') => ({
+    path: 'release.yml',
+    text: [
+      'env:',
+      `  TAURI_CLI: '${pin}'`,
+      'jobs:',
+      '  build:',
+      '    steps:',
+      '      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5',
+      '        with:',
+      `          tauriScript: ${script}`,
+      '      - run: bun x "$TAURI_CLI" signer sign app',
+    ].join('\n'),
+  });
+
+  test('accepts one exact pin on the crate line', () => {
+    expect(lockedTauriVersion(lock('2.11.5'))).toBe('2.11.5');
+    expect(tauriCliPinProblems([release('@tauri-apps/cli@2.11.5')], lock('2.11.5'))).toEqual([]);
+    expect(tauriCliPinProblems([release('@tauri-apps/cli@2.11.0')], lock('2.11.5'))).toEqual([]);
+  });
+
+  test('a tauri crate bump without a CLI bump names the CLI line to move to', () => {
+    const problems = tauriCliPinProblems([release('@tauri-apps/cli@2.11.5')], lock('2.12.7'));
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('has tauri 2.12.7');
+    expect(problems[0]).toContain('newest @tauri-apps/cli 2.12.x');
+    expect(tauriCliPinProblems([release('@tauri-apps/cli@2.13.0')], lock('2.11.5'))).toHaveLength(1);
+  });
+
+  test('rejects a range, a second pin, workflows that disagree and an unpinned build', () => {
+    expect(tauriCliPinProblems([release('@tauri-apps/cli@v2')], lock('2.11.5'))[0]).toContain('exact');
+    expect(tauriCliPinProblems([release('@tauri-apps/cli@^2.11.5')], lock('2.11.5'))[0]).toContain('exact');
+    const second = release('@tauri-apps/cli@2.11.5');
+    second.text += '\n      - run: bun x @tauri-apps/cli@2.11.4 signer sign app';
+    expect(tauriCliPinProblems([second], lock('2.11.5'))[0]).toContain('outside TAURI_CLI');
+    const other = { ...release('@tauri-apps/cli@2.11.4'), path: 'other.yml' };
+    expect(tauriCliPinProblems([release('@tauri-apps/cli@2.11.5'), other], lock('2.11.5'))[0]).toContain('different Tauri CLIs');
+    expect(tauriCliPinProblems([release('@tauri-apps/cli@2.11.5', 'npx tauri')], lock('2.11.5'))[0]).toContain('tauriScript');
+    const bare = { path: 'bare.yml', text: 'jobs:\n  b:\n    steps:\n      - uses: tauri-apps/tauri-action@x\n' };
+    expect(tauriCliPinProblems([bare], lock('2.11.5'))[0]).toContain('declares no workflow-level TAURI_CLI');
+    expect(tauriCliPinProblems([bare], '')).toHaveLength(1);
+    expect(tauriCliPinProblems([release('@tauri-apps/cli@2.11.5')], '')[0]).toContain('no tauri package');
+  });
+
+  test('the repository workflows agree with rust/Cargo.lock', () => {
+    const dir = new URL('../.github/workflows/', import.meta.url);
+    const workflows = readdirSync(dir).filter(name => name.endsWith('.yml'))
+      .map(name => ({ path: name, text: readFileSync(new URL(name, dir), 'utf8') }));
+    expect(tauriCliPinProblems(workflows, readFileSync(new URL('../rust/Cargo.lock', import.meta.url), 'utf8'))).toEqual([]);
+    const pinned = workflows.filter(w => w.text.includes('tauri-apps/tauri-action@')).map(w => w.path).sort();
+    expect(pinned).toEqual(['ocr-windows-test.yml', 'release-desktop.yml']);
   });
 });
 

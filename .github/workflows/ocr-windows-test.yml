@@ -16,6 +16,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Same pin as release-desktop.yml, so a test installer is built the way a
+  # release is; `bun scripts/release.ts check` holds the two equal.
+  TAURI_CLI: '@tauri-apps/cli@2.11.5'
+
 jobs:
   build-and-probe:
     runs-on: windows-latest
@@ -49,6 +54,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         with:
           projectPath: rust/tennoworth-desktop
+          tauriScript: bun x ${{ env.TAURI_CLI }}
           args: --config tauri.ocr-test.conf.json --bundles nsis
 
       - name: Install silently and run installed OCR boot probe
@@ -122,6 +128,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         with:
           projectPath: rust/tennoworth-desktop
+          tauriScript: bun x ${{ env.TAURI_CLI }}
           args: --config tauri.ocr-test.conf.json --bundles appimage
 
       - name: Inspect bundle and run installed-resource OCR probe

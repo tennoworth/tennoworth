@@ -47,6 +47,10 @@ name: release-desktop
 # ---------------------------------------------------------------------------
 
 env:
+  # The one Tauri CLI that builds and signs this release. Its major.minor must
+  # equal the tauri crate's in rust/Cargo.lock, which `release.ts check`
+  # enforces in preflight and in audit's version-pins.
+  TAURI_CLI: '@tauri-apps/cli@2.11.5'
   TENNOWORTH_WFM_POLICY_PUBLIC_KEY: ${{ vars.TENNOWORTH_WFM_POLICY_PUBLIC_KEY }}
   # The box's live-data key. Builds carrying it accept market.json and
   # history.json only with the box's signature (services/market/cache.rs).
@@ -267,9 +271,10 @@ jobs:
       # is the `publish` job's single responsibility.
       #
       # projectPath is the dir holding tauri.conf.json - this repo has no
-      # `src-tauri` layout and no npm-side @tauri-apps/cli, so the action
-      # installs its own CLI rather than shelling out to `bun tauri`. Local
-      # builds still use `cargo tauri`; both drive the same tauri.conf.json.
+      # `src-tauri` layout and no npm-side @tauri-apps/cli. Without tauriScript
+      # the action would install whatever 2.x CLI npm serves that day, so it
+      # runs the pinned TAURI_CLI instead. Local builds still use
+      # `cargo tauri`; both drive the same tauri.conf.json.
       - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
         id: tauri
         env:
@@ -279,6 +284,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         with:
           projectPath: rust/tennoworth-desktop
+          tauriScript: bun x ${{ env.TAURI_CLI }}
           # Built unsigned on purpose. The key used to live in this job's
           # environment, so every setup, dependency-install and build step below
           # could read it - and a build step compiles third-party code. The
@@ -459,6 +465,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         with:
           projectPath: rust/tennoworth-desktop
+          tauriScript: bun x ${{ env.TAURI_CLI }}
           # Unsigned here for the same reason as Windows: the key must not be
           # readable by the steps that install dependencies and compile.
           args: >-
@@ -634,10 +641,10 @@ jobs:
             echo "::error title=No updater signing key::TAURI_SIGNING_PRIVATE_KEY is not set. Generate the keypair offline (tauri signer generate) and add it as a secret. Publishing unsigned bundles would produce a latest.json no installed app can ever accept."
             exit 1
           fi
-          # Pinned deliberately. `bun x` with no version resolves whatever is
-          # latest at release time, which would let a registry change decide what
-          # signs our updates.
-          cli='@tauri-apps/cli@2.11.4'
+          # The workflow's TAURI_CLI, the CLI that built both packages. `bun x`
+          # with no version resolves whatever is latest at release time, which
+          # would let a registry change decide what signs our updates.
+          cli="$TAURI_CLI"
           exe=$(find bundles/windows -maxdepth 1 -name '*.exe' | head -1)
           app='bundles/linux/TennoWorth-x86_64.AppImage'
           [ -n "$exe" ] || { echo "::error title=Missing installer::no .exe under bundles/windows"; exit 1; }

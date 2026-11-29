@@ -5,8 +5,9 @@ Run TypeScript tools with Bun from the repository root. Script tests are
 fixtures. Use ../CONTRIBUTING.md for required checks and ../docs/releasing.md
 for release preparation.
 
-- `release.ts` (+ `release/`) - release preparation, snapshot validation and
-  bundled app notes; keep its contracts covered by `release.test.ts`.
+- `release.ts` (+ `release/`) - release preparation, snapshot validation,
+  bundled app notes and the Tauri CLI pin (`release/tauri-cli.ts`); keep its
+  contracts covered by `release.test.ts`.
 - `deploy-layout.test.ts` covers ../deploy/: `install-pipeline.sh`,
   `setup-container.sh`, the box scripts in `bin/`, the units in `systemd/` and
   the Caddy config in `caddy/`. Those must preserve live data. On the host it
