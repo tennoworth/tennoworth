@@ -312,7 +312,7 @@ mod tests {
                 &encode(
                     &header,
                     &claims,
-                    &EncodingKey::from_secret(b"test-secret-only")
+                    &EncodingKey::from_secret(b"test-secret-only").unwrap()
                 )
                 .unwrap(),
                 &keys
