@@ -412,15 +412,21 @@ jobs:
         working-directory: rust
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # No rust-cache: this job compiles nothing. Its archive existed only to
+      # keep a cargo-audit binary that `cargo install` otherwise compiled from
+      # source on every cache miss: 202 s against a 26 s median over 12
+      # pull-request runs (2026-11-29), while this job's and cargo-shear's
+      # archives held about 350 MB of the repository's 10 GB cache budget.
       - uses: ./.github/actions/setup-rust
-      # Compiles cargo-audit from source whenever setup-rust's ~/.cargo/bin
-      # cache misses, which was every pull request while the default branch had
-      # no seeded cache: re-measured 2026-09-13 on run 34728226930 at 2m51s of a
-      # 3m07s job, against the 0m10s the job takes once that cache is warm.
-      # setup-rust now keeps the default branch seeded (see the develop trigger),
-      # so re-measure before replacing this with a prebuilt-binary action.
-      - name: Install cargo-audit (cached by setup-rust)
-        run: cargo install --locked cargo-audit
+        with:
+          cache: 'false'
+      # A prebuilt, checksum-verified release binary. The tool's version comes
+      # from the manifest at this pinned commit, and fallback is off so a missing
+      # prebuilt fails here instead of quietly compiling from source again.
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-audit
+          fallback: none
       - name: cargo audit
         run: cargo audit --deny warnings
       # .cargo/audit.toml ignores RUSTSEC-2026-0543 because chrono is only a
@@ -450,9 +456,14 @@ jobs:
         working-directory: rust
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Prebuilt for the same reasons as cargo-audit above.
       - uses: ./.github/actions/setup-rust
-      - name: Install cargo-shear (cached by setup-rust)
-        run: cargo install --locked cargo-shear
+        with:
+          cache: 'false'
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-shear
+          fallback: none
       - name: cargo shear
         run: cargo shear
 
