@@ -4,7 +4,7 @@
 
 import type { TradeRow } from '../contracts/desktop';
 import type { Market } from '../contracts/data';
-import type { LedgerLine, LedgerSet, LedgerTotals, SoldItemTotal } from '../contracts/generated/web';
+import type { ItemShare, LedgerLine, LedgerSet, LedgerTotals, SoldItemTotal, TradeReading } from '../contracts/generated/web';
 import { call } from './native';
 
 // The trade store's rows go as they are: they carry every field the rules
@@ -27,10 +27,19 @@ export function ledgerSets(market: Pick<Market, 'catalog' | 'set_to_parts'> | nu
   return call({ op: 'ledger_sets', input: { catalog: market.catalog, set_to_parts: market.set_to_parts } });
 }
 
-/** Each trade's items with complete sets folded into one line, by trade. */
-export function tradeLines(trades: Pick<TradeRow, 'kind' | 'plat' | 'items'>[], sets: LedgerSet[]): LedgerLine[][] {
+type Readable = Pick<TradeRow, 'kind' | 'plat' | 'items'> & { reading?: TradeReading | null };
+
+/** Each trade's items with complete sets folded into one line, by trade,
+ *  unless the user asked to read that trade's sets as parts. */
+export function tradeLines(trades: Readable[], sets: LedgerSet[]): LedgerLine[][] {
   if (trades.length === 0) return [];
   return call({ op: 'ledger_lines', input: { trades, sets } });
+}
+
+/** The whole plat each item given in a sale is credited with: the user's
+ *  shares while they still fit, else the split by quantity. */
+export function ledgerShares(trade: Readable, sets: LedgerSet[]): ItemShare[] {
+  return call({ op: 'ledger_shares', input: { trade, sets } });
 }
 
 /** Realised plat per item across SALES, largest first; a set sold whole is one item. */
@@ -79,7 +88,7 @@ export function weeklySales(trades: TradeRow[], weeks: number, nowMs: number): W
   }
   const byStart = new Map(out.map((w) => [w.start, w]));
   for (const t of trades) {
-    if (t.kind !== 'sale') continue;
+    if (t.kind !== 'sale' || t.reading?.hidden) continue;
     const week = byStart.get(weekStart(t.at * 1000));
     if (week) { week.plat += t.plat; week.sales += 1; }
   }

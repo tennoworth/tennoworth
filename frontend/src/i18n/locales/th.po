@@ -7121,6 +7121,88 @@ msgctxt "ledger.listingUpdated"
 msgid "listing updated"
 msgstr "อัปเดตรายการแล้ว"
 
+#. Screen reader name of the ✎ button on a trade row.
+msgctxt "ledger.edit"
+msgid "Edit how this trade counts: {items}"
+msgstr ""
+
+#. Tooltip of the ✎ button.
+msgctxt "ledger.editTitle"
+msgid "Edit how this trade counts"
+msgstr ""
+
+#. Mark on a trade whose reading the user changed.
+#. Max 10 characters.
+msgctxt "ledger.edited"
+msgid "edited"
+msgstr ""
+
+#. Mark on a trade the user left out of the totals.
+#. Max 14 characters.
+msgctxt "ledger.notCounted"
+msgid "not counted"
+msgstr ""
+
+#. Screen reader name of the edit row.
+msgctxt "ledger.readingLabel"
+msgid "How this trade counts"
+msgstr ""
+
+#. Note in the edit row.
+msgctxt "ledger.readingNote"
+msgid "What the game logged stays as it is: the plat, the items and who you traded with."
+msgstr ""
+
+#. Heading of the share fields.
+msgctxt "ledger.shares"
+msgid "Plat per item"
+msgstr ""
+
+#. Screen reader name of one share field.
+msgctxt "ledger.shareFor"
+msgid "Plat for {item}"
+msgstr ""
+
+#. Status under the share fields.
+msgctxt "ledger.sharesLeft"
+msgid "{plat}p left to place"
+msgstr ""
+
+#. Status under the share fields.
+msgctxt "ledger.sharesOver"
+msgid "{plat}p over the trade"
+msgstr ""
+
+#. Status under the share fields.
+msgctxt "ledger.sharesDone"
+msgid "Adds up to {plat}p"
+msgstr ""
+
+#. Checkbox.
+msgctxt "ledger.asParts"
+msgid "Show sets as the parts the game logged"
+msgstr ""
+
+#. Checkbox; for a wrongly logged trade.
+msgctxt "ledger.leaveOut"
+msgid "Leave this trade out of totals, charts and top sellers"
+msgstr ""
+
+#. Button.
+msgctxt "ledger.save"
+msgid "Save"
+msgstr ""
+
+#. Button.
+msgctxt "ledger.cancel"
+msgid "Cancel"
+msgstr ""
+
+#. Button: go back to the trade as logged.
+msgctxt "ledger.revert"
+msgid "Undo edits"
+msgstr ""
+
 #. Screen reader name of the pager.
 #, fuzzy
 msgctxt "ledger.pages"

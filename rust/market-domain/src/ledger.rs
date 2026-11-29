@@ -35,6 +35,81 @@ pub struct LedgerTrade {
     pub kind: TradeKind,
     pub plat: f64,
     pub items: Vec<LedgerItem>,
+    /// The user's correction of how this trade is read, if any.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub reading: Option<TradeReading>,
+}
+
+/// How the user corrected the reading of one trade. What the game confirmed
+/// (plat, items, partner, time) is never part of it: only how the ledger
+/// groups the items, shares the plat between them, and whether it counts.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+pub struct TradeReading {
+    /// Show complete sets as the parts the log named.
+    #[serde(default)]
+    pub as_parts: bool,
+    /// Plat per item given in a sale, by the item's name as the ledger shows
+    /// it, in place of the split by quantity. Adds up to the trade's plat.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub shares: Option<BTreeMap<String, f64>>,
+    /// Left out of the totals, the weekly chart and top sellers.
+    #[serde(default)]
+    pub hidden: bool,
+}
+
+impl TradeReading {
+    /// A reading that changes nothing is no reading: store none.
+    pub fn is_unchanged(&self) -> bool {
+        !self.as_parts && self.shares.is_none() && !self.hidden
+    }
+
+    /// Whole, non-negative shares that add up to the trade's plat. Which
+    /// names they cover is checked where the items are read, because that
+    /// depends on the sets the snapshot knows.
+    pub fn check(&self, plat: f64) -> Result<(), String> {
+        let Some(shares) = &self.shares else {
+            return Ok(());
+        };
+        if shares.is_empty() || shares.keys().any(|name| name.trim().is_empty()) {
+            return Err("Each share needs the item it belongs to.".into());
+        }
+        if shares
+            .values()
+            .any(|plat| !plat.is_finite() || *plat < 0.0 || plat.fract() != 0.0)
+        {
+            return Err("Each share is a whole number of platinum, zero or more.".into());
+        }
+        let total: f64 = shares.values().sum();
+        if total != plat {
+            return Err(format!(
+                "The shares add up to {total}p; the trade was {plat}p."
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl LedgerTrade {
+    fn hidden(&self) -> bool {
+        self.reading.as_ref().is_some_and(|r| r.hidden)
+    }
+
+    fn lines(&self, sets: &[LedgerSet]) -> Vec<LedgerLine> {
+        let as_parts = self.reading.as_ref().is_some_and(|r| r.as_parts);
+        trade_lines(&self.items, if as_parts { &[] } else { sets })
+    }
+
+    /// The user's shares, when they still name exactly the items given.
+    fn shares(&self, given: &[LedgerLine]) -> Option<&BTreeMap<String, f64>> {
+        let reading = self.reading.as_ref()?;
+        let shares = reading.shares.as_ref()?;
+        reading.check(self.plat).ok()?;
+        let names: HashSet<&str> = given.iter().map(|l| l.name_and_qty().0).collect();
+        let keys: HashSet<&str> = shares.keys().map(String::as_str).collect();
+        (names == keys).then_some(shares)
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
@@ -51,7 +126,7 @@ pub struct LedgerTotals {
 
 pub fn totals(trades: &[LedgerTrade]) -> LedgerTotals {
     let mut t = LedgerTotals::default();
-    for trade in trades {
+    for trade in trades.iter().filter(|t| !t.hidden()) {
         match trade.kind {
             TradeKind::Sale => {
                 t.sales += 1;
@@ -338,7 +413,78 @@ pub fn ledger_lines(request: &LedgerLinesRequest) -> Vec<Vec<LedgerLine>> {
     request
         .trades
         .iter()
-        .map(|trade| trade_lines(&trade.items, &request.sets))
+        .map(|trade| trade.lines(&request.sets))
+        .collect()
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct ItemShare {
+    pub name: String,
+    pub plat: f64,
+}
+
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct LedgerSharesRequest {
+    pub trade: LedgerTrade,
+    #[serde(default)]
+    pub sets: Vec<LedgerSet>,
+}
+
+/// The plat each item given in a sale is credited with, in whole plat: the
+/// user's shares when they still fit, else the split by quantity, rounded so
+/// the shares add up to the trade (largest remainder first). What the edit
+/// form starts from.
+pub fn ledger_shares(request: &LedgerSharesRequest) -> Vec<ItemShare> {
+    let trade = &request.trade;
+    let given: Vec<LedgerLine> = trade
+        .lines(&request.sets)
+        .into_iter()
+        .filter(|l| l.direction() == ItemDirection::Given)
+        .collect();
+    let mut units: Vec<(String, f64)> = Vec::new();
+    for line in &given {
+        let (name, qty) = line.name_and_qty();
+        match units.iter_mut().find(|(n, _)| n == name) {
+            Some((_, u)) => *u += js::max(1.0, qty),
+            None => units.push((name.to_string(), js::max(1.0, qty))),
+        }
+    }
+    if let Some(shares) = trade.shares(&given) {
+        return units
+            .into_iter()
+            .map(|(name, _)| ItemShare {
+                plat: shares.get(&name).copied().unwrap_or(0.0),
+                name,
+            })
+            .collect();
+    }
+    let total: f64 = units.iter().map(|(_, u)| u).sum();
+    if total <= 0.0 {
+        return vec![];
+    }
+    let plat = trade.plat.max(0.0).floor();
+    let exact: Vec<f64> = units.iter().map(|(_, u)| plat * u / total).collect();
+    let mut shares: Vec<f64> = exact.iter().map(|x| x.floor()).collect();
+    let mut left = plat - shares.iter().sum::<f64>();
+    let mut order: Vec<usize> = (0..exact.len()).collect();
+    order.sort_by(|a, b| {
+        let fa = exact.get(*a).map_or(0.0, |x| x.fract());
+        let fb = exact.get(*b).map_or(0.0, |x| x.fract());
+        fb.total_cmp(&fa).then(a.cmp(b))
+    });
+    for i in order {
+        if left < 1.0 {
+            break;
+        }
+        if let Some(share) = shares.get_mut(i) {
+            *share += 1.0;
+            left -= 1.0;
+        }
+    }
+    units
+        .into_iter()
+        .zip(shares)
+        .map(|((name, _), plat)| ItemShare { name, plat })
         .collect()
 }
 
@@ -360,20 +506,34 @@ pub struct SoldItemTotal {
 pub fn sold_by_item(request: &LedgerLinesRequest) -> Vec<SoldItemTotal> {
     let mut out: Vec<SoldItemTotal> = Vec::new();
     let mut index: HashMap<String, usize> = HashMap::new();
-    for trade in request.trades.iter().filter(|t| t.kind == TradeKind::Sale) {
-        let given: Vec<LedgerLine> = trade_lines(&trade.items, &request.sets)
+    for trade in request
+        .trades
+        .iter()
+        .filter(|t| t.kind == TradeKind::Sale && !t.hidden())
+    {
+        let given: Vec<LedgerLine> = trade
+            .lines(&request.sets)
             .into_iter()
             .filter(|line| line.direction() == ItemDirection::Given)
             .collect();
         let units = given
             .iter()
             .fold(0.0, |n, line| n + js::max(1.0, line.name_and_qty().1));
+        let shares = trade.shares(&given);
+        let mut credited: HashSet<&str> = HashSet::new();
         for line in &given {
             let (name, qty) = line.name_and_qty();
-            let share = if units > 0.0 {
-                trade.plat * js::max(1.0, qty) / units
-            } else {
-                0.0
+            let share = match shares {
+                // A name the log wrote on two lines has one share; credit it once.
+                Some(shares) => {
+                    if credited.insert(name) {
+                        shares.get(name).copied().unwrap_or(0.0)
+                    } else {
+                        0.0
+                    }
+                }
+                None if units > 0.0 => trade.plat * js::max(1.0, qty) / units,
+                None => 0.0,
             };
             let at = *index.entry(name.to_string()).or_insert_with(|| {
                 out.push(SoldItemTotal {
@@ -656,6 +816,7 @@ mod tests {
             kind: TradeKind::Sale,
             plat,
             items: items(rows),
+            reading: None,
         };
         let sold = sold_by_item(&lines(
             vec![sale(100.0, &loki("given")), sale(120.0, &given)],
@@ -675,6 +836,150 @@ mod tests {
             sold_by_item(&lines(vec![sale(100.0, &loki("given"))], vec![])).len(),
             4
         );
+    }
+
+    fn sale(plat: f64, rows: &[(&str, f64, &str)], reading: Option<TradeReading>) -> LedgerTrade {
+        LedgerTrade {
+            kind: TradeKind::Sale,
+            plat,
+            items: items(rows),
+            reading,
+        }
+    }
+
+    fn shares(pairs: &[(&str, f64)]) -> Option<BTreeMap<String, f64>> {
+        Some(pairs.iter().map(|(n, p)| (n.to_string(), *p)).collect())
+    }
+
+    #[test]
+    fn a_hidden_trade_counts_nowhere() {
+        let hide = TradeReading {
+            hidden: true,
+            ..Default::default()
+        };
+        let trades = vec![
+            sale(40.0, &[("Primed Flow", 1.0, "given")], None),
+            sale(500.0, &[("Primed Flow", 1.0, "given")], Some(hide)),
+        ];
+        assert_eq!(totals(&trades).plat_in, 40.0);
+        assert_eq!(totals(&trades).sales, 1);
+        let sold = sold_by_item(&lines(trades, vec![]));
+        assert_eq!((sold[0].plat, sold[0].trades), (40.0, 1));
+    }
+
+    #[test]
+    fn as_parts_keeps_the_parts_the_log_named() {
+        let parts = TradeReading {
+            as_parts: true,
+            ..Default::default()
+        };
+        let trade = sale(100.0, &loki("given"), Some(parts));
+        let request = lines(vec![trade], sets());
+        assert_eq!(ledger_lines(&request)[0].len(), 4);
+        assert_eq!(sold_by_item(&request).len(), 4);
+    }
+
+    #[test]
+    fn the_users_shares_replace_the_split_by_quantity() {
+        let rows = [
+            ("Primed Flow", 1.0, "given"),
+            ("Lith C5 Relic", 2.0, "given"),
+        ];
+        let split = TradeReading {
+            shares: shares(&[("Primed Flow", 80.0), ("Lith C5 Relic", 10.0)]),
+            ..Default::default()
+        };
+        let sold = sold_by_item(&lines(vec![sale(90.0, &rows, Some(split))], vec![]));
+        assert_eq!(
+            sold.iter()
+                .map(|r| (r.name.as_str(), r.plat))
+                .collect::<Vec<_>>(),
+            [("Primed Flow", 80.0), ("Lith C5 Relic", 10.0)]
+        );
+        // Shares that no longer name the items given, or no longer add up,
+        // fall back to the split by quantity rather than inventing one.
+        for stale in [
+            shares(&[("Primed Flow", 90.0)]),
+            shares(&[("Primed Flow", 80.0), ("Lith C5 Relic", 20.0)]),
+        ] {
+            let reading = TradeReading {
+                shares: stale,
+                ..Default::default()
+            };
+            let sold = sold_by_item(&lines(vec![sale(90.0, &rows, Some(reading))], vec![]));
+            assert_eq!((sold[0].plat, sold[1].plat), (30.0, 60.0));
+        }
+    }
+
+    #[test]
+    fn a_set_can_take_its_own_share() {
+        let mut rows = loki("given");
+        rows.push(("Primed Flow", 1.0, "given"));
+        let split = TradeReading {
+            shares: shares(&[("Loki Prime Set", 100.0), ("Primed Flow", 20.0)]),
+            ..Default::default()
+        };
+        let sold = sold_by_item(&lines(vec![sale(120.0, &rows, Some(split))], sets()));
+        assert_eq!((sold[0].plat, sold[1].plat), (100.0, 20.0));
+    }
+
+    #[test]
+    fn the_edit_form_starts_from_whole_shares_that_add_up() {
+        let rows = [
+            ("A", 1.0, "given"),
+            ("B", 1.0, "given"),
+            ("C", 1.0, "given"),
+            ("A", 1.0, "given"),
+            ("Plat", 1.0, "received"),
+        ];
+        let start = ledger_shares(&LedgerSharesRequest {
+            trade: sale(101.0, &rows, None),
+            sets: vec![],
+        });
+        assert_eq!(
+            start
+                .iter()
+                .map(|s| (s.name.as_str(), s.plat))
+                .collect::<Vec<_>>(),
+            [("A", 51.0), ("B", 25.0), ("C", 25.0)]
+        );
+        let saved = TradeReading {
+            shares: shares(&[("A", 1.0), ("B", 0.0), ("C", 100.0)]),
+            ..Default::default()
+        };
+        let again = ledger_shares(&LedgerSharesRequest {
+            trade: sale(101.0, &rows, Some(saved)),
+            sets: vec![],
+        });
+        assert_eq!(
+            again.iter().map(|s| s.plat).collect::<Vec<_>>(),
+            [1.0, 0.0, 100.0]
+        );
+        assert!(ledger_shares(&LedgerSharesRequest {
+            trade: sale(5.0, &[], None),
+            sets: vec![]
+        })
+        .is_empty());
+    }
+
+    #[test]
+    fn a_reading_checks_its_shares_against_the_trade() {
+        let with = |pairs: &[(&str, f64)]| TradeReading {
+            shares: shares(pairs),
+            ..Default::default()
+        };
+        assert!(with(&[("A", 60.0), ("B", 30.0)]).check(90.0).is_ok());
+        assert!(TradeReading::default().check(90.0).is_ok());
+        assert!(TradeReading::default().is_unchanged());
+        for bad in [
+            with(&[("A", 60.0), ("B", 20.0)]),
+            with(&[("A", 90.5), ("B", -0.5)]),
+            with(&[("A", f64::NAN)]),
+            with(&[(" ", 90.0)]),
+            with(&[]),
+        ] {
+            assert!(bad.check(90.0).is_err(), "{bad:?}");
+        }
     }
 
     #[test]

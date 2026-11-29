@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { describe, it, expect } from 'vitest';
-import { totals, since, soldByItem, describeItems, itemSegments, ledgerSets, tradeLines, topSellers, weeklySales, medianWeek } from './ledger.js';
+import { totals, since, soldByItem, describeItems, itemSegments, ledgerSets, ledgerShares, tradeLines, topSellers, weeklySales, medianWeek } from './ledger.js';
 
 const t = (kind, plat, at, items) => ({ id: at, at, partner: 'P', kind, plat, items, log_stamp: null, wfm_closed: false });
 const g = (name, qty = 1) => ({ name, qty, direction: 'given' });
@@ -95,6 +95,25 @@ describe('ledger sets', () => {
 
   it('reads a purchase by what was received', () => {
     expect(describeItems(t('purchase', 70, 1, pyrana.map((i) => ({ ...i, direction: 'received' }))), sets)).toBe('Pyrana Prime Set');
+  });
+});
+
+describe('trade readings', () => {
+  const sale = (plat, items, reading) => ({ ...t('sale', plat, 1000, items), reading });
+
+  it('a hidden trade leaves the totals, top sellers and the weekly chart', () => {
+    const now = 1000 * 1000 + 86400 * 1000;
+    const rows = [sale(40, [g('A')], null), sale(500, [g('A')], { as_parts: false, shares: null, hidden: true })];
+    expect(totals(rows).platIn).toBe(40);
+    expect(soldByItem(rows)).toEqual([{ name: 'A', plat: 40, qty: 1, trades: 1 }]);
+    expect(weeklySales(rows, 1, now).map((w) => w.plat)).toEqual([40]);
+  });
+
+  it('the user\'s shares credit each item, and the form starts from whole plat', () => {
+    const items = [g('A'), g('B', 2)];
+    expect(ledgerShares(sale(91, items, null), [])).toEqual([{ name: 'A', plat: 30 }, { name: 'B', plat: 61 }]);
+    const edited = sale(91, items, { as_parts: false, shares: { A: 90, B: 1 }, hidden: false });
+    expect(soldByItem([edited]).map((s) => [s.name, s.plat])).toEqual([['A', 90], ['B', 1]]);
   });
 });
 

@@ -12,8 +12,8 @@ afterEach(() => { cleanup(); removeTauri(); vi.restoreAllMocks(); });
 
 const NOW = Math.floor(Date.now() / 1000);
 const trades = [
-  { id: 2, at: NOW - 60, partner: 'Buyer', kind: 'sale', plat: 45, items: [{ name: 'Primed Flow', qty: 1, direction: 'given' }], log_stamp: null, wfm_closed: true },
-  { id: 1, at: NOW - 30 * 86400, partner: 'Seller', kind: 'purchase', plat: 20, items: [{ name: 'Ash Prime Blueprint', qty: 2, direction: 'received' }], log_stamp: null, wfm_closed: false },
+  { id: 2, at: NOW - 60, partner: 'Buyer', kind: 'sale', plat: 45, items: [{ name: 'Primed Flow', qty: 1, direction: 'given' }], log_stamp: null, wfm_closed: true, reading: null },
+  { id: 1, at: NOW - 30 * 86400, partner: 'Seller', kind: 'purchase', plat: 20, items: [{ name: 'Ash Prime Blueprint', qty: 2, direction: 'received' }], log_stamp: null, wfm_closed: false, reading: null },
 ];
 
 type Recording = 'off' | 'recording' | { paused: { ledger: { error: string } } | { log: { error: string } } };
@@ -66,10 +66,92 @@ describe('LedgerPanel', () => {
     expect(screen.getByText('Ash Prime Blueprint ×2')).toBeTruthy();
   });
 
+  describe('editing how a trade counts', () => {
+    const multi = { id: 5, at: NOW - 60, partner: 'Buyer', kind: 'sale', plat: 90, items: [
+      { name: 'Primed Flow', qty: 1, direction: 'given' }, { name: 'Lith C5 Relic', qty: 2, direction: 'given' },
+    ], log_stamp: null, wfm_closed: false, reading: null as unknown };
+    function editable(row = multi) {
+      let current = structuredClone(row);
+      const invoke = vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+        if (cmd === 'list_trades') return [current];
+        if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: true, recording: 'recording' };
+        if (cmd === 'set_trade_reading') { current = { ...current, reading: args?.reading ?? null }; return null; }
+        throw new Error(`unexpected ${cmd}`);
+      });
+      installTauri(invoke, undefined);
+      return invoke;
+    }
+
+    it('starts from the split by quantity and saves only shares that add up', async () => {
+      const invoke = editable();
+      render(LedgerPanel, { props: {} });
+      await fireEvent.click(await screen.findByRole('button', { name: /Edit how this trade counts/ }));
+      const flow = screen.getByLabelText('Plat for Primed Flow') as HTMLInputElement;
+      const relic = screen.getByLabelText('Plat for Lith C5 Relic') as HTMLInputElement;
+      expect([flow.value, relic.value]).toEqual(['30', '60']);
+      await waitFor(() => expect(document.activeElement).toBe(flow));
+      await fireEvent.input(flow, { target: { value: '85' } });
+      expect(screen.getByText('55p over the trade')).toBeTruthy();
+      expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+      await fireEvent.input(relic, { target: { value: '5' } });
+      expect(screen.getByText('Adds up to 90p')).toBeTruthy();
+      await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(invoke).toHaveBeenCalledWith('set_trade_reading', { id: 5, reading: { as_parts: false, shares: { 'Primed Flow': 85, 'Lith C5 Relic': 5 }, hidden: false } }));
+      expect(await screen.findByText('· edited')).toBeTruthy();
+      expect(screen.getByText('85p', { selector: '.sval' })).toBeTruthy();
+    });
+
+    it('leaves a trade out of the totals, and Undo edits brings it back', async () => {
+      const invoke = editable();
+      render(LedgerPanel, { props: {} });
+      await screen.findAllByText('+90p', { selector: '.v' });
+      await fireEvent.click(await screen.findByRole('button', { name: /Edit how this trade counts/ }));
+      await fireEvent.click(screen.getByRole('checkbox', { name: /Leave this trade out/ }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(invoke).toHaveBeenCalledWith('set_trade_reading', { id: 5, reading: { as_parts: false, shares: null, hidden: true } }));
+      expect(await screen.findByText('· not counted')).toBeTruthy();
+      expect(screen.getAllByText('0p', { selector: '.v' }).length).toBeGreaterThan(0);
+      await fireEvent.click(screen.getByRole('button', { name: /Edit how this trade counts/ }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Undo edits' }));
+      await waitFor(() => expect(invoke).toHaveBeenCalledWith('set_trade_reading', { id: 5, reading: null }));
+      await screen.findAllByText('+90p', { selector: '.v' });
+      expect(screen.queryByText('· not counted')).toBeNull();
+    });
+
+    it('saves nothing for an edit that changes nothing, and Escape returns to the button', async () => {
+      const invoke = editable();
+      render(LedgerPanel, { props: {} });
+      const edit = await screen.findByRole('button', { name: /Edit how this trade counts/ });
+      await fireEvent.click(edit);
+      const flow = screen.getByLabelText('Plat for Primed Flow');
+      await fireEvent.keyDown(flow, { key: 'Escape' });
+      expect(screen.queryByLabelText('Plat for Primed Flow')).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(edit));
+      await fireEvent.click(edit);
+      await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(invoke).toHaveBeenCalledWith('set_trade_reading', { id: 5, reading: null }));
+    });
+
+    it('shows the error and keeps the form when the save is refused', async () => {
+      installTauri(vi.fn(async (cmd: string) => {
+        if (cmd === 'list_trades') return [multi];
+        if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: true, recording: 'recording' };
+        if (cmd === 'set_trade_reading') throw { code: 'not_found', message: 'That trade is no longer in the ledger.' };
+        throw new Error(`unexpected ${cmd}`);
+      }), undefined);
+      render(LedgerPanel, { props: {} });
+      await fireEvent.click(await screen.findByRole('button', { name: /Edit how this trade counts/ }));
+      await fireEvent.click(screen.getByRole('checkbox', { name: /Leave this trade out/ }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText(/no longer in the ledger/)).toBeTruthy();
+      expect(screen.getByRole('checkbox', { name: /Leave this trade out/ })).toBeTruthy();
+    });
+  });
+
   it('shows a set traded as its parts as the set, with the parts it covers', async () => {
     const parts = ['Pyrana Prime Barrel', 'Pyrana Prime Blueprint', 'Pyrana Prime Receiver'];
     install({ path: '/x/EE.log', auto_close: true }, [
-      { id: 3, at: NOW - 60, partner: 'Buyer', kind: 'sale', plat: 90, items: parts.map((name) => ({ name, qty: 1, direction: 'given' })), log_stamp: null, wfm_closed: false },
+      { id: 3, at: NOW - 60, partner: 'Buyer', kind: 'sale', plat: 90, items: parts.map((name) => ({ name, qty: 1, direction: 'given' })), log_stamp: null, wfm_closed: false, reading: null },
     ]);
     const market = {
       catalog: Object.fromEntries(parts.map((name) => [name.toLowerCase(), name.toLowerCase().replaceAll(' ', '_')])),
