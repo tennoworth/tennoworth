@@ -1006,7 +1006,10 @@ median does. Weeks before the first recorded trade are not drawn: the ledger
 was not running then, so they are unknown rather than empty. A "Show as table"
 disclosure holds the exact values. Beside it, top sellers are ranked bars on
 the largest seller's scale, with everything past the eighth folded into an
-Other row. Below 760px the two panels stack. Select `sample=long-history` in
+Other row. The game trades a prime set as its parts, so a side of a trade
+holding every part of a set reads as the set: the history names it, with the
+parts it covers after it in `--muted` text, and top sellers counts it as one
+item. Without the market snapshot, trades show the parts the log named. Below 760px the two panels stack. Select `sample=long-history` in
 the desktop preview and open Ledger to see the production chart.
 
 ## Trade presence

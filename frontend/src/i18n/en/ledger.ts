@@ -41,7 +41,7 @@ export const LEDGER = {
   'ledger.col.realised': m('Realised', 'Column header.', 10),
   'ledger.col.sales': m('Sales', 'Column header.', 8),
   'ledger.topSellers': m('Top sellers', 'Panel heading.'),
-  'ledger.topSellersNote': m('realised plat · multi-item sales split by quantity', 'Beside the heading.'),
+  'ledger.topSellersNote': m('realised plat · a prime set counts as one item · multi-item sales split by quantity', 'Beside the heading.'),
   'ledger.other': m('{count, plural, one {Other · # item} other {Other · # items}}', 'Last bar of the chart.'),
   'ledger.noSales': m('No sales recorded yet.', 'Empty chart.'),
   'ledger.history': m('Trade history', 'Panel heading.'),
