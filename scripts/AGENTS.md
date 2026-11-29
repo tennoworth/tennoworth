@@ -21,6 +21,8 @@ for release preparation.
   prebuild. `--raster` (`bun run icons` from `frontend/`) also rewrites the
   PNG/ICO/ICNS set and needs `rsvg-convert` and ImageMagick 7; CI cannot
   rasterise, so commit those files with their SVGs.
+- `flaky-tests.ts` - lists the browser tests that passed only on Playwright's
+  CI retry, as warnings and in the `responsive` job summary.
 - `check-probe-report.ts` - the gate for the TENNOWORTH_PROBE smoke run
   (ui-smoke.yml) in the real system webview; the assertions are the script.
 - `check-public-surface.ts` - the publication gate stated in ../AGENTS.md. It

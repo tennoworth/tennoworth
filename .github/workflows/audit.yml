@@ -99,6 +99,8 @@ jobs:
               - 'scripts/build-domain-wasm.ts'
               - 'scripts/sync-csp.ts'
               - 'scripts/check-admin-build.ts'
+              - 'scripts/flaky-tests.ts'
+              - 'scripts/flaky-tests.test.ts'
               # The prebuild --check compares these with what build-icons.ts generates.
               - 'scripts/build-icons.ts'
               - 'frontend/public/favicon.svg'
@@ -352,8 +354,16 @@ jobs:
           targets: wasm32-unknown-unknown
       - name: Build the preview's native calculations
         run: bun run build:domain-wasm
+      - name: Flaky-test listing regression
+        working-directory: .
+        run: bun test scripts/flaky-tests.test.ts
       - name: responsive browser gate (${{ matrix.browser }})
         run: bun run test:responsive:all --project="$BROWSER"
+      # playwright.config.ts retries a failed test once in CI. A test that then
+      # passes is a flake: green, but named here so it is recorded, not lost.
+      - name: List flaky tests
+        if: ${{ !cancelled() }}
+        run: bun ../scripts/flaky-tests.ts test-results/responsive-report.json
       - name: Upload browser failure evidence
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

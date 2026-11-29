@@ -150,6 +150,9 @@ Playwright starts the development server itself unless `RESPONSIVE_BASE_URL`
 is set. Its browser dependencies require a supported host; the matching
 Playwright container is an alternative on other Linux distributions.
 Failure screenshots and traces are in `frontend/test-results/responsive/`.
+In CI a failed browser test is retried once; one that then passes is a flake,
+and the `responsive` job lists it as a warning and in its summary. Report it
+rather than relying on the retry.
 The committed visual baselines are Linux Chromium/WebKit baselines. Inspect
 intentional changes before updating them, then rerun without updating snapshots.
 
