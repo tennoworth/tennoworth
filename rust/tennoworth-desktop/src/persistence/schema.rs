@@ -175,4 +175,15 @@ UPDATE setting SET value = json_set(value, '$.reserves', json_patch(
     AND EXISTS (SELECT 1 FROM reserve WHERE keep > 0);
 DROP TABLE reserve;
 "#,
+    // The user's correction of how a trade is read. The trade row stays as the
+    // game logged it; this sits beside it and goes with it.
+    r#"
+CREATE TABLE trade_reading (
+  trade_id INTEGER PRIMARY KEY REFERENCES trade(id) ON DELETE CASCADE,
+  as_parts INTEGER NOT NULL DEFAULT 0,
+  shares TEXT,                        -- JSON {item name: plat}, adding up to the trade's plat
+  hidden INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+"#,
 ];

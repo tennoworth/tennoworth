@@ -3,7 +3,8 @@
 // the item text stay here, with the page that knows the time zone and locale.
 
 import type { TradeRow } from '../contracts/desktop';
-import type { LedgerTotals, SoldItemTotal } from '../contracts/generated/web';
+import type { Market } from '../contracts/data';
+import type { ItemShare, LedgerLine, LedgerSet, LedgerTotals, SoldItemTotal, TradeReading } from '../contracts/generated/web';
 import { call } from './native';
 
 // The trade store's rows go as they are: they carry every field the rules
@@ -19,9 +20,31 @@ export function since(trades: TradeRow[], days: number, nowSecs: number): TradeR
   return call({ op: 'ledger_since', input: { at: trades.map((t) => t.at), days, now_secs: nowSecs } }).map((i) => trades[i]!);
 }
 
-/** Realised plat per item across SALES, largest first. */
-export function soldByItem(trades: TradeRow[]): SoldItemTotal[] {
-  return call({ op: 'sold_by_item', input: trades })
+/** The prime sets a trade can be read as. The game trades a set as its parts,
+ *  so without the snapshot every trade stays as the parts the log named. */
+export function ledgerSets(market: Pick<Market, 'catalog' | 'set_to_parts'> | null | undefined): LedgerSet[] {
+  if (!market?.set_to_parts || !market.catalog) return [];
+  return call({ op: 'ledger_sets', input: { catalog: market.catalog, set_to_parts: market.set_to_parts } });
+}
+
+type Readable = Pick<TradeRow, 'kind' | 'plat' | 'items'> & { reading?: TradeReading | null };
+
+/** Each trade's items with complete sets folded into one line, by trade,
+ *  unless the user asked to read that trade's sets as parts. */
+export function tradeLines(trades: Readable[], sets: LedgerSet[]): LedgerLine[][] {
+  if (trades.length === 0) return [];
+  return call({ op: 'ledger_lines', input: { trades, sets } });
+}
+
+/** The whole plat each item given in a sale is credited with: the user's
+ *  shares while they still fit, else the split by quantity. */
+export function ledgerShares(trade: Readable, sets: LedgerSet[]): ItemShare[] {
+  return call({ op: 'ledger_shares', input: { trade, sets } });
+}
+
+/** Realised plat per item across SALES, largest first; a set sold whole is one item. */
+export function soldByItem(trades: TradeRow[], sets: LedgerSet[] = []): SoldItemTotal[] {
+  return call({ op: 'sold_by_item', input: { trades, sets } })
     .sort((a, b) => b.plat - a.plat || a.name.localeCompare(b.name));
 }
 
@@ -65,7 +88,7 @@ export function weeklySales(trades: TradeRow[], weeks: number, nowMs: number): W
   }
   const byStart = new Map(out.map((w) => [w.start, w]));
   for (const t of trades) {
-    if (t.kind !== 'sale') continue;
+    if (t.kind !== 'sale' || t.reading?.hidden) continue;
     const week = byStart.get(weekStart(t.at * 1000));
     if (week) { week.plat += t.plat; week.sales += 1; }
   }
@@ -77,10 +100,27 @@ export function medianWeek(weeks: WeekTotal[]): number | null {
   return call({ op: 'median_week', input: weeks.map(({ plat, partial }) => ({ plat, partial })) });
 }
 
-/** "Primed Flow, Lith C5 Relic ×3" for the side of the trade that matters. */
-export function describeItems(t: Pick<TradeRow, 'kind' | 'items'>): string {
-  const side = t.kind === 'purchase' ? 'received' : 'given';
-  const picked = t.items.filter((i) => i.direction === side);
-  const list = (picked.length ? picked : t.items).map((i) => (i.qty > 1 ? `${i.name} ×${i.qty}` : i.name));
-  return list.join(', ') || '-';
+const counted = (name: string, qty: number) => (qty > 1 ? `${name} ×${qty}` : name);
+
+export interface ItemSegment {
+  /** "Loki Prime Set", "Lith C5 Relic ×3". */
+  label: string;
+  /** For a set, the parts it covers: "Blade ×2, Blueprint, Handle ×2". */
+  parts: string | null;
+}
+
+/** The side of the trade that matters, one segment per item or set. */
+export function itemSegments(kind: TradeRow['kind'], lines: LedgerLine[]): ItemSegment[] {
+  const side = kind === 'purchase' ? 'received' : 'given';
+  const picked = lines.filter((l) => l.direction === side);
+  return (picked.length ? picked : lines).map((l) => ({
+    label: counted(l.name, l.qty),
+    parts: l.kind === 'set' ? l.parts.map((p) => counted(p.component, p.qty)).join(', ') : null,
+  }));
+}
+
+/** "Loki Prime Set, Lith C5 Relic ×3" for the side of the trade that matters. */
+export function describeItems(t: Pick<TradeRow, 'kind' | 'items'>, sets: LedgerSet[] = []): string {
+  const [lines = []] = tradeLines([{ kind: t.kind, plat: 0, items: t.items }], sets);
+  return itemSegments(t.kind, lines).map((s) => s.label).join(', ') || '-';
 }

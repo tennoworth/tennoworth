@@ -788,7 +788,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('ledger')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'ledger')}>
-      <LedgerPanel onsetautoclose={(on) => store.setSetting('auto-close-sold', on ? 'on' : 'off')} />
+      <LedgerPanel market={inventory.market} onsetautoclose={(on) => store.setSetting('auto-close-sold', on ? 'on' : 'off')} />
     </div>
     {/if}
     {#if visited.has('install')}

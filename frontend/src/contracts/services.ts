@@ -6,6 +6,7 @@ import type { Catalogs } from './catalogs';
 import type { SessionCandidate, SessionPlan } from '../domain/trade-session';
 import type { BuildPath, BuildPlan, DucatPlan, RecipeEntry, RelicPlanEntry, ScrapCandidate, SetPart, SetReco, CompleteSet, Verdict } from './generated/domain';
 import type { AdvisorRequest, SessionRequest, ScoredInventoryFact } from './generated/domain';
+import type { TradeReading } from './generated/web';
 export const DESKTOP_CONTEXT = 'tennoworth.desktop';
 export interface DesktopServices extends UpdateNotesServices {
   desktopAccessStatus(): Promise<import('./generated/desktop').AccessStatus>;
@@ -39,6 +40,8 @@ export interface DesktopServices extends UpdateNotesServices {
   desktopListWatches(): Promise<Watch[]>;
   desktopEelogStatus(): Promise<EeLogStatus>;
   desktopListTrades(limit?: number): Promise<TradeRow[]>;
+  /** Null goes back to the trade as the game logged it. */
+  desktopSetTradeReading(id: number, reading: TradeReading | null): Promise<void>;
   desktopListingOutcomes(): Promise<ListingOutcomes>;
   desktopSetListingOutcomes(enabled: boolean): Promise<void>;
   currentOverlayResult(): Promise<import('./data').RelicOverlayResult | null>;

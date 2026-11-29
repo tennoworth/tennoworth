@@ -242,8 +242,20 @@ web_operations! {
         ledger::since(&input)
     ),
     #[cfg(feature = "desktop-views")]
-    SoldByItem: Vec<ledger::LedgerTrade> => Vec<ledger::SoldItemTotal> = |input: Vec<ledger::LedgerTrade>| Ok::<_, String>(
+    SoldByItem: ledger::LedgerLinesRequest => Vec<ledger::SoldItemTotal> = |input: ledger::LedgerLinesRequest| Ok::<_, String>(
         ledger::sold_by_item(&input)
+    ),
+    #[cfg(feature = "desktop-views")]
+    LedgerSets: ledger::LedgerSetsRequest => Vec<ledger::LedgerSet> = |input: ledger::LedgerSetsRequest| Ok::<_, String>(
+        ledger::ledger_sets(&input)
+    ),
+    #[cfg(feature = "desktop-views")]
+    LedgerShares: ledger::LedgerSharesRequest => Vec<ledger::ItemShare> = |input: ledger::LedgerSharesRequest| Ok::<_, String>(
+        ledger::ledger_shares(&input)
+    ),
+    #[cfg(feature = "desktop-views")]
+    LedgerLines: ledger::LedgerLinesRequest => Vec<Vec<ledger::LedgerLine>> = |input: ledger::LedgerLinesRequest| Ok::<_, String>(
+        ledger::ledger_lines(&input)
     ),
     #[cfg(feature = "desktop-views")]
     TopSellers: ledger::TopSellersRequest => ledger::TopSellers = |input: ledger::TopSellersRequest| Ok::<_, String>(
