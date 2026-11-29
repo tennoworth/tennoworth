@@ -703,13 +703,13 @@ table.tw tr.busy td { color: var(--muted); }
   vertical-align: middle; color: var(--muted);
 }
 /* Advice */
-.tag:is(.peak, .flip, .advice-sell_now, .roll-sellable) { color: var(--good); }
+.tag:is(.peak, .flip, .advice-sell_now, .roll-sellable, .set-wins) { color: var(--good); }
 .tag:is(.hold, .drop, .advice-hold, .roll-almost) { color: var(--warn); }
 .tag.deal { color: var(--ducat); }
 /* Stale data is a caution to act on (refresh), so it takes the solid edge. */
 .tag.stale { color: var(--warn); }
 /* Facts */
-.tag:is(.vaulted, .soon, .vaulting-soon, .aug, .augment, .thin, .unpriced, .relic-tag, .auto) { border-style: dotted; }
+.tag:is(.vaulted, .soon, .vaulting-soon, .aug, .augment, .thin, .unpriced, .relic-tag, .auto, .set) { border-style: dotted; }
 .tag.vaulted { color: var(--vault); }
 .tag:is(.soon, .vaulting-soon, .thin) { color: var(--warn); }
 .tag:is(.aug, .augment) { color: var(--fg); }

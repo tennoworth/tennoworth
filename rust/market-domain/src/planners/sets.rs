@@ -56,6 +56,91 @@ pub struct SetReco {
     pub extras_plat: Option<f64>,
     pub net_plat: f64,
 }
+/// A set is the better sale only when it beats its parts by at least this
+/// much plat and this share of the parts' total, whichever is more: a few plat
+/// over the parts does not pay for the set's thinner market.
+const SET_EDGE_PLAT: f64 = 5.0;
+const SET_EDGE_SHARE: f64 = 0.10;
+/// Under this many sales in 48h a set is the thin market Set picks warns
+/// about, and the parts win whatever the price says.
+const SET_LIQUID_VOL: f64 = 5.0;
+
+/// A set the owned parts complete, and which sells better: the set or its
+/// parts. Prices are per set; `parts_low_sell` is what one set's worth of
+/// parts asks for together.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct CompleteSet {
+    pub set_slug: String,
+    pub set_name: String,
+    /// Whole sets the owned parts make.
+    pub copies: f64,
+    pub parts: Vec<SetRecoPart>,
+    pub set_low_sell: f64,
+    pub set_vol: f64,
+    pub parts_low_sell: f64,
+    pub set_wins: bool,
+}
+
+/// Every set the owned parts complete, with its set-or-parts verdict. Parts
+/// win unless the set is ahead by the margin and sells often enough. A set
+/// whose price, or one of whose parts' prices, is unknown gets no verdict.
+pub fn complete_sets(r: &PlannerRequest) -> Vec<CompleteSet> {
+    let Some(sets) = r.market.get("set_to_parts").and_then(Value::as_object) else {
+        return vec![];
+    };
+    let mut out = Vec::new();
+    for (slug, info) in sets {
+        let Some(parts) = info["parts"].as_array().filter(|p| !p.is_empty()) else {
+            continue;
+        };
+        let mut rows = Vec::new();
+        for p in parts {
+            let part_slug = name(p, "slug");
+            let count: f64 = r
+                .owned
+                .iter()
+                .filter(|rec| {
+                    rec.subtype.as_deref().is_none_or(str::is_empty) && rec.slug == part_slug
+                })
+                .map(|rec| rec.count)
+                .sum();
+            rows.push(SetRecoPart {
+                name: name(p, "component_name"),
+                low_sell: field(entry(&r.market, &part_slug), "low_sell"),
+                required: field(p, "quantity").floor().max(1.0),
+                slug: part_slug,
+                count,
+            });
+        }
+        let copies = rows
+            .iter()
+            .map(|p| (p.count / p.required).floor())
+            .fold(f64::INFINITY, f64::min);
+        let set_entry = entry(&r.market, slug);
+        let set_low_sell = field(set_entry, "low_sell");
+        if !(copies >= 1.0 && copies.is_finite())
+            || set_low_sell <= 0.0
+            || rows.iter().any(|p| p.low_sell <= 0.0)
+        {
+            continue;
+        }
+        let parts_low_sell: f64 = rows.iter().map(|p| p.required * p.low_sell).sum();
+        let set_vol = field(set_entry, "vol");
+        let edge = SET_EDGE_PLAT.max(SET_EDGE_SHARE * parts_low_sell);
+        out.push(CompleteSet {
+            set_slug: slug.clone(),
+            set_name: name(info, "name"),
+            copies,
+            parts: rows,
+            set_low_sell,
+            set_vol,
+            parts_low_sell,
+            set_wins: set_low_sell - parts_low_sell >= edge && set_vol >= SET_LIQUID_VOL,
+        });
+    }
+    out
+}
+
 pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
     let Some(sets) = r.market.get("set_to_parts").and_then(Value::as_object) else {
         return vec![];
@@ -169,4 +254,70 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
     }
     out.sort_by(|a, b| b.net_plat.total_cmp(&a.net_plat));
     cap(out, r.limit.unwrap_or(24))
+}
+
+#[cfg(test)]
+mod complete_set_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn request(
+        owned: &[(&str, f64)],
+        set: (f64, f64),
+        parts: &[(&str, f64, f64)],
+    ) -> PlannerRequest {
+        let mut items = serde_json::Map::new();
+        items.insert("x_set".into(), json!({"low_sell": set.0, "vol": set.1}));
+        for (slug, _, low) in parts {
+            items.insert((*slug).into(), json!({"low_sell": low, "vol": 50}));
+        }
+        serde_json::from_value(json!({
+            "owned": owned.iter().map(|(slug, count)| json!({"slug": slug, "name": slug, "count": count, "subtype": null})).collect::<Vec<_>>(),
+            "market": {"items": items, "set_to_parts": {"x_set": {"name": "X Prime", "parts":
+                parts.iter().map(|(slug, q, _)| json!({"slug": slug, "component_name": slug, "quantity": q})).collect::<Vec<_>>()}}},
+        }))
+        .unwrap()
+    }
+    const PARTS: [(&str, f64, f64); 2] = [("a", 2.0, 10.0), ("b", 1.0, 20.0)];
+
+    #[test]
+    fn counts_whole_sets_and_prices_one_set_of_parts() {
+        let sets = complete_sets(&request(&[("a", 5.0), ("b", 3.0)], (60.0, 40.0), &PARTS));
+        assert_eq!(sets.len(), 1);
+        let set = &sets[0];
+        assert_eq!(
+            (set.copies, set.parts_low_sell, set.set_wins),
+            (2.0, 40.0, true)
+        );
+        assert_eq!(set.set_name, "X Prime");
+    }
+
+    #[test]
+    fn parts_win_unless_the_set_clears_the_margin_and_sells() {
+        let verdict = |set: (f64, f64)| {
+            complete_sets(&request(&[("a", 2.0), ("b", 1.0)], set, &PARTS))[0].set_wins
+        };
+        assert!(verdict((45.0, 40.0)), "5p over 40p parts is the 5p floor");
+        assert!(!verdict((44.0, 40.0)), "4p over is under the floor");
+        assert!(
+            !verdict((45.0, 4.0)),
+            "a set under 5 sales in 48h is too thin"
+        );
+        let big = [("a", 2.0, 100.0), ("b", 1.0, 200.0)];
+        let wins = |set| complete_sets(&request(&[("a", 2.0), ("b", 1.0)], set, &big))[0].set_wins;
+        assert!(wins((440.0, 40.0)), "10% of 400p parts is 40p");
+        assert!(!wins((439.0, 40.0)));
+    }
+
+    #[test]
+    fn no_verdict_without_a_whole_set_or_a_price() {
+        assert!(
+            complete_sets(&request(&[("a", 1.0), ("b", 9.0)], (60.0, 40.0), &PARTS)).is_empty()
+        );
+        assert!(complete_sets(&request(&[("a", 2.0), ("b", 1.0)], (0.0, 40.0), &PARTS)).is_empty());
+        let unpriced = [("a", 2.0, 10.0), ("b", 1.0, 0.0)];
+        assert!(
+            complete_sets(&request(&[("a", 2.0), ("b", 1.0)], (60.0, 40.0), &unpriced)).is_empty()
+        );
+    }
 }

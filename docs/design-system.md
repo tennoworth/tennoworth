@@ -141,8 +141,8 @@ do not globally restyle similarly named legacy component classes by accident.
 Inline status tags use the one `.tag` primitive in `app.css`; components may
 position a tag but never recolour it. The border style carries the kind as well
 as the hue: solid for advice (`peak`, `flip`, `hold`, `drop`, `deal`, `stale`, advisor
-verdicts, the Rivens roll verdicts `roll-sellable`, `roll-almost` and `roll-weak`, and neutral `patience`/`crowded`/`cheap`/`skip`), dotted for facts (`vaulted`, `soon`, `auto`,
-`aug`, `thin`, `unpriced`, `relic-tag`). Vaulted uses `--vault`; no tag uses
+verdicts, the Rivens roll verdicts `roll-sellable`, `roll-almost` and `roll-weak`, the set-or-parts verdict `set-wins`, and neutral `patience`/`crowded`/`cheap`/`skip`), dotted for facts (`vaulted`, `soon`, `auto`,
+`aug`, `thin`, `unpriced`, `relic-tag`, `set`). Vaulted uses `--vault`; no tag uses
 `--bad`. Filter chips that select by a tag reuse its class.
 Use `table.tw.fixed` when declaring fixed column proportions; setting only
 `table-layout: fixed` leaves the automatic item-column sizing rule active and
@@ -544,6 +544,13 @@ of a column. Three marks on a header cell define its column, and
 - `data-group` starts a group of related columns with a faint solid line on
   its left, from the header to the last row. Mark groups, never every column:
   Sell is item | holdings | priority | market | advice and value.
+- A complete prime set the owned parts make is a Sell row of its own, tagged
+  `set`, with its parts named in a muted line under the name and their
+  combined ask under the set's low ask. Its Advice cell carries the verdict -
+  `set` (good) or `parts` (neutral) with the gap on a muted second line,
+  since a gap inside the tag would not fit the column - and the reason in its
+  tooltip. A set that loses is listed only in the Sets view, with nothing to
+  sell; a part a winning set uses reads `in set` once none of it is left.
 - `data-key` washes the column the table is about, header included
   (`--col-key`, `--col-key-head`): Verdict on Rivens and Baro, Potential on
   Trade Session, Health on My orders, Margin on Bargains, the price being set in

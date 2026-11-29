@@ -64,7 +64,7 @@ export const PRESETS: Record<string, Preset> = {
   sets: {
     minPrice: 0, hideAtLvl: 11, typeFilter: 'all', activeTags: ['set'],
     label: 'Sets', hint: 'only set-tagged rows',
-    columns: ['name', 'owned', 'sell_score', 'low_sell', 'top_buy', 'potential_plat'],
+    columns: ['name', 'owned', 'sell_score', 'low_sell', 'top_buy', 'advice', 'potential_plat'],
     defaultSort: { key: 'sell_score', dir: -1 },
   },
   holdsell: {

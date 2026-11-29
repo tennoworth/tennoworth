@@ -32,11 +32,17 @@ export type BuildResult = { plan: BuildPlan, cheapest: BuildPath | null, };
 
 export type CatalogItem = { name: string, category: string | null, };
 
+export type CompleteSet = { set_slug: string, set_name: string,
+/**
+ * Whole sets the owned parts make.
+ */
+copies: number, parts: Array<SetRecoPart>, set_low_sell: number, set_vol: number, parts_low_sell: number, set_wins: boolean, };
+
 export type DemandRead = { usage: UsageEntry | null, inherited: boolean, liquidity: Liquidity, band: MasteryBand | null, };
 
-export type DomainRequest = { "operation": "normalize_inventory", "input": InventoryRequest } | { "operation": "score_inventory", "input": ScoreInventoryRequest } | { "operation": "trade_session", "input": SessionRequest } | { "operation": "advisor", "input": AdvisorRequest } | { "operation": "history", "input": HistoryRequest } | { "operation": "relic_plan", "input": PlannerRequest } | { "operation": "set_recos", "input": PlannerRequest } | { "operation": "ducat_plan", "input": DucatRequest } | { "operation": "baro_value", "input": BaroRequest } | { "operation": "build_plan", "input": BuildRequest };
+export type DomainRequest = { "operation": "normalize_inventory", "input": InventoryRequest } | { "operation": "score_inventory", "input": ScoreInventoryRequest } | { "operation": "trade_session", "input": SessionRequest } | { "operation": "advisor", "input": AdvisorRequest } | { "operation": "history", "input": HistoryRequest } | { "operation": "relic_plan", "input": PlannerRequest } | { "operation": "set_recos", "input": PlannerRequest } | { "operation": "complete_sets", "input": PlannerRequest } | { "operation": "ducat_plan", "input": DucatRequest } | { "operation": "baro_value", "input": BaroRequest } | { "operation": "build_plan", "input": BuildRequest };
 
-export type DomainResponse = { "operation": "normalize_inventory", "result": NormalizedInventory } | { "operation": "score_inventory", "result": Array<ScoredInventoryFact> } | { "operation": "trade_session", "result": SessionPlan } | { "operation": "advisor", "result": { [key in string]: Verdict } } | { "operation": "history", "result": HistoryAnalysis } | { "operation": "relic_plan", "result": Array<RelicPlanEntry> } | { "operation": "set_recos", "result": Array<SetReco> } | { "operation": "ducat_plan", "result": DucatResult } | { "operation": "baro_value", "result": BaroValue } | { "operation": "build_plan", "result": BuildResult };
+export type DomainResponse = { "operation": "normalize_inventory", "result": NormalizedInventory } | { "operation": "score_inventory", "result": Array<ScoredInventoryFact> } | { "operation": "trade_session", "result": SessionPlan } | { "operation": "advisor", "result": { [key in string]: Verdict } } | { "operation": "history", "result": HistoryAnalysis } | { "operation": "relic_plan", "result": Array<RelicPlanEntry> } | { "operation": "set_recos", "result": Array<SetReco> } | { "operation": "complete_sets", "result": Array<CompleteSet> } | { "operation": "ducat_plan", "result": DucatResult } | { "operation": "baro_value", "result": BaroValue } | { "operation": "build_plan", "result": BuildResult };
 
 export type DucatPlan = { picks: Array<ScrapCandidate>, ducats: number, platGivenUp: number, short: number, heldBack: Array<ScrapCandidate>, };
 
