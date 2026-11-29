@@ -34,7 +34,7 @@ url = { workspace = true }
 [dev-dependencies]
 market-domain = { path = "../market-domain" }
 base64 = { workspace = true }
-tempfile = "3"
+tempfile = { workspace = true }
 tower = { version = "0.5", features = ["util"] }
 
 [lints]

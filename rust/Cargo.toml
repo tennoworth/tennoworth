@@ -71,6 +71,9 @@ axum = { version = "0.8", default-features = false, features = ["http1", "json",
 rusqlite = { version = "0.43", features = ["bundled", "fallible_uint"] }
 sha2 = "0.10"
 hmac = "0.12"
+libc = "0.2"
+rand = "0.10"
+tempfile = "3.27"
 
 # A panic in a Tauri command crashes the process and poisons its mutexes, so
 # production code denies the crash family workspace-wide. Tests re-allow the
