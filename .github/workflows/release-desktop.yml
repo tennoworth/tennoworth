@@ -119,6 +119,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
 
       - uses: ./.github/actions/setup-rust
 
@@ -248,6 +250,8 @@ jobs:
           ref: ${{ needs.preflight.outputs.sha }}
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
 
 
       - uses: ./.github/actions/setup-windows-ocr
@@ -419,6 +423,8 @@ jobs:
           ref: ${{ needs.preflight.outputs.sha }}
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
 
       - name: Identify runner image
         id: runner-image
@@ -611,11 +617,16 @@ jobs:
     environment: desktop-release
     steps:
       # Only the updater public key the release was built with, from the exact
-      # commit preflight captured - the signatures below are checked against it.
+      # commit preflight captured - the signatures below are checked against it -
+      # and the Bun pin.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.preflight.outputs.sha }}
-          sparse-checkout: rust/tennoworth-desktop/tauri.conf.json
+          # .bun-version too: setup-bun falls back to the newest Bun, silently,
+          # when the file it is pointed at is absent.
+          sparse-checkout: |
+            rust/tennoworth-desktop/tauri.conf.json
+            .bun-version
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -630,6 +641,8 @@ jobs:
           path: bundles/linux
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
 
       - name: Sign the updater payloads
         env:

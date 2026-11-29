@@ -162,6 +162,8 @@ jobs:
             ci:
               - '.github/workflows/**'
               - '.github/actions/**'
+              # Read by every setup-bun step, so it reaches every job.
+              - '.bun-version'
               # Run by pr-metadata.yml, which tests it on every pull request.
               - 'scripts/check-pr-metadata.ts'
               - 'scripts/check-pr-metadata.test.ts'
@@ -229,6 +231,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       # Vitest runs under Node, not Bun, and the runner image's Node floats.
       # Pinned so an image update cannot change it: Node 25+ put an empty
       # localStorage on globalThis that broke the jsdom suite under Vitest 4.
@@ -319,6 +323,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       # Build and test tooling runs on contributor machines and CI; all frontend
       # packages are devDependencies, so --prod would audit an empty graph.
@@ -486,6 +492,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       - name: Version pins and release notes agree
         run: bun scripts/release.ts check
 
@@ -537,6 +545,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       - name: Snapshot validator tests
         run: bun test scripts/release.test.ts
       - name: Validate committed data
@@ -555,6 +565,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       - name: Deployment layout regression tests
         run: bun test scripts/deploy-layout.test.ts
       - name: Cloudflare site matches the box
@@ -610,6 +622,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       # No install step: the checks read the git index and the filesystem only.
       - name: Documentation path filter regression
         run: bun test scripts/ci-filters.test.ts
@@ -628,6 +642,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       - name: commit messages and pull request body
         env:
           GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}

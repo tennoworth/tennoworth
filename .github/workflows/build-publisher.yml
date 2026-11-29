@@ -19,6 +19,8 @@ jobs:
         with:
           node-version-file: .node-version
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       - uses: ./.github/actions/setup-rust
       - name: Build private dashboard
         working-directory: frontend

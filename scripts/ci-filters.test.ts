@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 function load(name: string) {
   const workflow = Bun.YAML.parse(readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8')) as any;
@@ -52,4 +52,32 @@ test('live DE availability is checked on its own schedule, outside the audit gat
   expect(workflow.jobs['de-endpoints']).toBeUndefined();
   expect(JSON.stringify(workflow.jobs)).not.toContain('de_endpoints_are_still_alive');
   expect(workflow.jobs['audit-gate'].needs).not.toContain('de-endpoints');
+});
+
+test('every setup-bun use installs the Bun in .bun-version', () => {
+  // setup-bun falls back to the newest Bun, with only a warning, when the
+  // version file is missing, so the checkout before it must include the file.
+  expect(readFileSync(new URL('../.bun-version', import.meta.url), 'utf8')).toMatch(/^\d+\.\d+\.\d+\n$/);
+  const dir = new URL('../.github/workflows/', import.meta.url);
+  let uses = 0;
+  for (const name of readdirSync(dir).filter(name => name.endsWith('.yml'))) {
+    const workflow = Bun.YAML.parse(readFileSync(new URL(name, dir), 'utf8')) as any;
+    for (const [job, body] of Object.entries<any>(workflow.jobs ?? {})) {
+      const steps: any[] = body.steps ?? [];
+      steps.forEach((step, index) => {
+        if (!String(step.uses ?? '').startsWith('oven-sh/setup-bun@')) return;
+        uses++;
+        expect({ name, job, file: step.with?.['bun-version-file'] }).toEqual({ name, job, file: '.bun-version' });
+        expect({ name, job, version: step.with?.['bun-version'] }).toEqual({ name, job, version: undefined });
+        const checkout = steps.slice(0, index).findLast(s => String(s.uses ?? '').startsWith('actions/checkout@'));
+        expect({ name, job, checkout: Boolean(checkout) }).toEqual({ name, job, checkout: true });
+        const sparse = checkout.with?.['sparse-checkout'];
+        if (sparse !== undefined && checkout.with?.['sparse-checkout-cone-mode'] === false) {
+          expect({ name, job, sparse: String(sparse).split('\n').map(s => s.trim()).includes('.bun-version') })
+            .toEqual({ name, job, sparse: true });
+        }
+      });
+    }
+  }
+  expect(uses).toBeGreaterThan(0);
 });

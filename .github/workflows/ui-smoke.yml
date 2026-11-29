@@ -93,6 +93,7 @@ jobs:
               - '.github/actions/setup-windows-ocr/**'
               - '.github/actions/stage-tessdata/**'
               - '.github/workflows/ui-smoke.yml'
+              - '.bun-version'
               # Instruction files under the Rust crates are
               # documentation; without this a prose edit runs both probes.
               - '!**/AGENTS.md'
@@ -143,6 +144,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
 
       - name: Probe readiness regression
         run: bun test scripts/probe-readiness.test.ts
@@ -247,6 +250,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       - name: Probe readiness regression
         run: bun test scripts/probe-readiness.test.ts
       - name: Identify runner image

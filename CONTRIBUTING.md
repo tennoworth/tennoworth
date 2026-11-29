@@ -7,7 +7,7 @@ more reliable, or easier to maintain.
 ## Start with the smallest working environment
 
 For documentation, frontend work, and the hosted-site preview, you need Git and
-Bun. Use the committed `frontend/bun.lock`; do not create another package lock.
+Bun; CI installs the version in `.bun-version`. Use the committed `frontend/bun.lock`; do not create another package lock.
 Rust is needed for native code, the market pipeline, and the desktop preview
 below.
 
