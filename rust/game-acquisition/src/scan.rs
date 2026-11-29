@@ -899,15 +899,14 @@ pub(super) fn ptrace_open_error(mem_path: &str, pid: u32, e: std::io::Error) -> 
 #[cfg(target_os = "windows")]
 pub fn scan_session(pid: u32) -> Result<SessionInfo> {
     use anyhow::Context;
-    use windows::Win32::Foundation::{CloseHandle, BOOL, HANDLE};
-    use windows::Win32::System::Memory::{
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::System::Diagnostics::Debug::ReadProcessMemory;
+    use windows_sys::Win32::System::Memory::{
         VirtualQueryEx, MEMORY_BASIC_INFORMATION, MEM_COMMIT, PAGE_GUARD, PAGE_NOACCESS,
     };
-    use windows::Win32::System::Threading::{
+    use windows_sys::Win32::System::Threading::{
         OpenProcess, PROCESS_QUERY_INFORMATION, PROCESS_VM_READ,
     };
-
-    use windows::Win32::System::Diagnostics::Debug::ReadProcessMemory;
 
     // One snapshot for the whole scan - see the Linux leg.
     let pats = current_patterns();
@@ -919,15 +918,16 @@ pub fn scan_session(pid: u32) -> Result<SessionInfo> {
         fn drop(&mut self) {
             // SAFETY: the handle came from a successful OpenProcess and is
             // closed exactly once, here.
-            let _ = unsafe { CloseHandle(self.0) };
+            unsafe { CloseHandle(self.0) };
         }
     }
 
     unsafe {
-        let process = ProcessHandle(
-            OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, BOOL(0), pid)
-                .context(OPEN_PROCESS_FAILED)?,
-        );
+        let opened = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, 0, pid);
+        if opened.is_null() {
+            return Err(std::io::Error::last_os_error()).context(OPEN_PROCESS_FAILED);
+        }
+        let process = ProcessHandle(opened);
         let handle: HANDLE = process.0;
 
         let mut counts = PatternCounts::default();
@@ -948,14 +948,14 @@ pub fn scan_session(pid: u32) -> Result<SessionInfo> {
         let mut hay = vec![0u8; overlap + CHUNK];
 
         loop {
-            let q = VirtualQueryEx(handle, Some(addr as *const _), &mut mbi, mbi_size);
+            let q = VirtualQueryEx(handle, addr as *const _, &mut mbi, mbi_size);
             if q == 0 {
                 break;
             }
             let base = mbi.BaseAddress as usize;
             let next = base.wrapping_add(mbi.RegionSize);
             let readable =
-                mbi.State == MEM_COMMIT && (mbi.Protect.0 & (PAGE_NOACCESS.0 | PAGE_GUARD.0)) == 0;
+                mbi.State == MEM_COMMIT && (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) == 0;
             // A zero-sized or wrapping region would make `next` never advance;
             // it is skipped and the walk bails below.
             if readable && next > base {
@@ -974,11 +974,11 @@ pub fn scan_session(pid: u32) -> Result<SessionInfo> {
                         offset as *const _,
                         hay[tail_len..].as_mut_ptr() as *mut _,
                         want,
-                        Some(&mut read_n),
+                        &mut read_n,
                     );
                     // A short or failed read ends THIS region (a guard page or
                     // decommit mid-region), never the walk - skip-don't-fail.
-                    if ok.is_err() || read_n == 0 {
+                    if ok == 0 || read_n == 0 {
                         break;
                     }
                     let total = tail_len + read_n;
