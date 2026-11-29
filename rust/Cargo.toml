@@ -67,7 +67,7 @@ regex-syntax = "0.8"
 # Minimal HTTP server for the host collectors: no request tracing, no
 # cookie/session middleware.
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
-rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
+rusqlite = { version = "0.43", features = ["bundled", "fallible_uint"] }
 sha2 = "0.10"
 hmac = "0.12"
 
