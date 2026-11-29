@@ -191,10 +191,11 @@ shows where the window ends against other windows, a 1px `--accent` outline
 draws its edge, and the margin (`--window-inset-*`) is the resize border,
 with the resize cursors. The window is larger by the margin, so the page keeps
 its 1200×480 minimum; the numbers live in `tests/fixtures/main-window.json`.
-Maximized, the page is flush, with no shadow or outline. Past the shell's
-width cap (a maximized window on a wide screen) the shell centres but the
-strip still spans the window, buttons in its corner, with its cells kept over
-the columns below. Windows 11's snap layouts flyout on Maximize
+Maximized, the page is flush, with no shadow or outline. The shell has no
+width cap: maximized on any screen, the sidebar, workspace and strip fill the
+window edge to edge, and the workspace scrollbar sits at the window's edge.
+Reading width is each view's own (a settings panel, a table), never the
+shell's. Windows 11's snap layouts flyout on Maximize
 and the Alt+Space system menu are not offered. Below 900px (the browser
 preview only) the buttons take a row of their own above the stacked strip.
 The desktop window opens 880px tall, so every view in the sidebar and its foot
