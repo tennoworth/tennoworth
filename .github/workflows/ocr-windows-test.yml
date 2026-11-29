@@ -128,7 +128,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          img=$(find rust/target/release/bundle/appimage -name '*.AppImage' -print -quit)
+          img=$(find rust/target/release/bundle/appimage -maxdepth 1 -type f -name '*.AppImage' -print -quit)
           test -n "$img"
           chmod +x "$img"
           probe_root="$RUNNER_TEMP/tennoworth-ocr-appimage"

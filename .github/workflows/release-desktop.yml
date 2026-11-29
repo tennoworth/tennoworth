@@ -504,8 +504,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          img=$(find rust/target/release/bundle/appimage -name '*.AppImage' | head -1)
-          [ -n "$img" ] || { echo "::error title=Missing AppImage::tauri build did not emit an AppImage"; exit 1; }
+          # Only the bundle directory itself: Tauri keeps its linuxdeploy
+          # AppImages in bundle/appimage/tools, and a recursive search can pick
+          # one of those instead of the app.
+          mapfile -t imgs < <(find rust/target/release/bundle/appimage -maxdepth 1 -type f -name '*.AppImage')
+          [ "${#imgs[@]}" -eq 1 ] || { echo "::error title=Expected one AppImage::found ${#imgs[@]}: ${imgs[*]}"; exit 1; }
+          img=${imgs[0]}
           chmod +x "$img"
           "$img" --appimage-extract >/dev/null
           removed=0
