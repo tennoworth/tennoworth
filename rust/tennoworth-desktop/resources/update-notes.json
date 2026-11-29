@@ -1,5 +1,5 @@
 {
-  "version": "0.10.107",
+  "version": "0.10.108",
   "coverage_since": "0.7.1",
   "releases": [
     {
@@ -2451,6 +2451,110 @@
           "kind": "fixed",
           "title": "Updated dependencies",
           "body": "A library the app relies on is updated to fix a published vulnerability (RUSTSEC-2026-0594).",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        }
+      ]
+    },
+    {
+      "version": "0.10.108",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "id": "sell-prime-sets",
+          "kind": "improved",
+          "title": "Complete prime sets in Sell now",
+          "body": "When you hold every part of a prime set, the set gets its own row next to what its parts fetch, and the app says whether to sell it whole or in parts. A winning set is listed as one item.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "riven-roll-guide",
+          "kind": "improved",
+          "title": "Riven roll verdicts",
+          "body": "Each riven you own is marked Sellable, Almost or Weak, with the reason: a missing stat buyers want, or a negative that hurts on that weapon. The roll guide is based on 44bananas' \"good rolls for selling\" sheet, and players can suggest corrections.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "ledger-prime-sets",
+          "kind": "improved",
+          "title": "Set sales count as sets",
+          "body": "A prime set traded as its parts is shown and counted as the set, so a 90p set sale is no longer three 30p parts in Top sellers. Earlier trades regroup too.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "ledger-trade-edits",
+          "kind": "improved",
+          "title": "Correct how a trade counts",
+          "body": "From the pencil on a trade, split the plat between its items, show a set as its parts, or leave a wrongly logged trade out of your totals. The trade the game logged is never changed, and Undo edits restores it.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "own-window-chrome",
+          "kind": "improved",
+          "title": "Its own title bar",
+          "body": "The status strip is now the window's title bar, with Minimize, Maximize and Close in the corner, so the app looks the same on Windows and every Linux desktop. Drag the strip to move the window; on Linux, drag the outlined edge to resize it.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "desktop-full-width",
+          "kind": "fixed",
+          "title": "Fills the screen when maximized",
+          "body": "On wide screens the app now stretches edge to edge instead of staying a centred column, with the scrollbar at the window's edge.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "auto-update-setting",
+          "kind": "improved",
+          "title": "Automatic updates, if you want them",
+          "body": "A new setting in Settings → Updates, off by default, installs an offered update by itself. It waits while a listing review or Trade Session is open.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "update-notes-windows",
+          "kind": "fixed",
+          "title": "Update notes and progress on Windows",
+          "body": "The \"What's new\" notes open again after an update on Windows, and a download shows its progress.",
+          "platforms": [
+            "windows"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "late-reward-log",
+          "kind": "fixed",
+          "title": "No scan of the wrong screen",
+          "body": "When the game logs the reward screen late, as it can under Proton, the automatic scan no longer reads the mission results instead. Press your shortcut while the rewards are shown to scan them.",
           "platforms": [
             "windows",
             "linux"
