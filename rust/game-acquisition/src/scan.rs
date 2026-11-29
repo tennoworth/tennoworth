@@ -36,8 +36,23 @@ pub struct SessionInfo {
 /// as the app runs. Rebuilding the table each time read memory, CPU, disk and
 /// exe for every process and every thread on the machine - thousands of
 /// entries under Proton - to answer a question that needs process names.
-static FINDER: LazyLock<std::sync::Mutex<(System, Option<u32>)>> =
-    LazyLock::new(|| std::sync::Mutex::new((System::new(), None)));
+///
+/// The table is built on the first lookup rather than at startup, because
+/// building it can fail. A failed build reads as "not running" and is retried
+/// on the next lookup, so a transient error costs one poll, not the session.
+static FINDER: std::sync::Mutex<Finder> = std::sync::Mutex::new(Finder {
+    sys: None,
+    last: None,
+    reported: false,
+});
+
+struct Finder {
+    sys: Option<System>,
+    last: Option<u32>,
+    /// Whether a failed build has been reported; polls repeat every 15-30
+    /// seconds, and one line is enough to explain a game that is never found.
+    reported: bool,
+}
 
 /// What a lookup reads: the name, which every refresh carries, and the exe
 /// path once per process for setups whose comm differs from the file name.
@@ -57,8 +72,28 @@ pub fn find_wf_pid() -> Option<u32> {
     let mut guard = FINDER
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let (sys, last) = &mut *guard;
-    locate(sys, last, matches_warframe)
+    find_with(&mut guard, System::new, matches_warframe)
+}
+
+/// `new_system` is a parameter so a test can make the build fail.
+fn find_with(
+    finder: &mut Finder,
+    new_system: impl FnOnce() -> Result<System, sysinfo::Error>,
+    is_game: fn(&sysinfo::Process) -> bool,
+) -> Option<u32> {
+    let sys = match &mut finder.sys {
+        Some(sys) => sys,
+        slot => match new_system() {
+            Ok(sys) => slot.insert(sys),
+            Err(e) => {
+                if !std::mem::replace(&mut finder.reported, true) {
+                    eprintln!("tennoworth: could not read the process list: {e}");
+                }
+                return None;
+            }
+        },
+    };
+    locate(sys, &mut finder.last, is_game)
 }
 
 /// `is_game` is a parameter so a test can look for its own stand-in while a
@@ -1015,6 +1050,32 @@ mod tests {
         assert_eq!(pick_game_pid([]), None);
     }
 
+    /// A process table that fails to build reads as "not running" and is built
+    /// again on the next lookup, instead of panicking or staying broken.
+    #[test]
+    fn a_failed_process_table_reads_as_not_running_and_is_retried() {
+        fn is_this_test(process: &sysinfo::Process) -> bool {
+            process.pid().as_u32() == std::process::id()
+        }
+        let mut finder = Finder {
+            sys: None,
+            last: None,
+            reported: false,
+        };
+        let failed = find_with(
+            &mut finder,
+            || Err(sysinfo::Error::Unsupported),
+            is_this_test,
+        );
+        assert_eq!(failed, None);
+        assert!(finder.sys.is_none() && finder.reported);
+        assert_eq!(
+            find_with(&mut finder, System::new, is_this_test),
+            Some(std::process::id())
+        );
+        assert!(finder.sys.is_some());
+    }
+
     /// A lookup lists processes only. Listing every thread multiplied the work
     /// by the machine's thread count, and Proton gives the game dozens.
     #[cfg(target_os = "linux")]
@@ -1024,7 +1085,7 @@ mod tests {
         let worker = std::thread::spawn(move || {
             let _ = parked.recv();
         });
-        let mut sys = System::new();
+        let mut sys = System::new().unwrap();
         refresh(&mut sys, sysinfo::ProcessesToUpdate::All);
         let own = sysinfo::Pid::from_u32(std::process::id());
         assert!(
@@ -1086,7 +1147,7 @@ mod tests {
             .spawn()
             .unwrap();
 
-        let mut sys = System::new();
+        let mut sys = System::new().unwrap();
         let mut last = None;
         assert_eq!(locate(&mut sys, &mut last, is_stand_in), Some(game.id()));
         assert_eq!(last, Some(game.id()));
