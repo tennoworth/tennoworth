@@ -43,6 +43,9 @@ limits or backoff.
   back through the transport. Do not add a third.
 - **Mutation reconciliation is not transport**: it stays in
   `wfm-trading`, and an ambiguous create is never replayed.
+- Clients start from `blocking_client_builder()` or `client_builder()`, which
+  install the TLS provider first (see "One TLS provider" in
+  [`../AGENTS.md`](../AGENTS.md)); clippy refuses a raw reqwest constructor.
 - Clients carry the descriptive `user_agent()`; in `wfm-trading` they are built by
   `wfm_trading::http::wfm_client()`, so the user-agent and timeout policy applies
   uniformly there.

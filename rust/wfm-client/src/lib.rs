@@ -48,6 +48,36 @@ pub const HEADER_CROSSPLAY: &str = "Crossplay";
 pub const HEADER_PLATFORM: &str = "Platform";
 pub const HEADER_LANGUAGE: &str = "Language";
 
+/// Makes ring rustls's process-wide provider. reqwest is built with
+/// `rustls-no-provider` and panics when it builds a client without one, and
+/// tungstenite's TLS config panics when it cannot choose between compiled-in
+/// providers; installing explicitly settles both whatever features the build
+/// unifies. Later calls, or a provider installed first by a dependency, leave
+/// the default as it is.
+pub fn install_tls_provider() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
+/// The way to start a blocking client: the TLS provider is installed first.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the one sanctioned construction: install_tls_provider runs first"
+)]
+pub fn blocking_client_builder() -> reqwest::blocking::ClientBuilder {
+    install_tls_provider();
+    reqwest::blocking::Client::builder()
+}
+
+/// The async counterpart of [`blocking_client_builder`].
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the one sanctioned construction: install_tls_provider runs first"
+)]
+pub fn client_builder() -> reqwest::ClientBuilder {
+    install_tls_provider();
+    reqwest::Client::builder()
+}
+
 /// Build a blocking reqwest client with the project UA and a shared timeout.
 pub fn build_client(timeout_secs: u64) -> Result<reqwest::blocking::Client, reqwest::Error> {
     build_client_with_user_agent(timeout_secs, default_user_agent())
@@ -58,7 +88,7 @@ pub fn build_client_with_user_agent(
     timeout_secs: u64,
     user_agent: impl Into<String>,
 ) -> Result<reqwest::blocking::Client, reqwest::Error> {
-    reqwest::blocking::Client::builder()
+    blocking_client_builder()
         .retry(reqwest::retry::never())
         .redirect(redirect_policy())
         .user_agent(user_agent.into())

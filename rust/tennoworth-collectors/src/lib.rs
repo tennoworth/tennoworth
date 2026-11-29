@@ -12,6 +12,19 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 
+/// The HTTP client the collector tests call their servers with. reqwest is
+/// built with `rustls-no-provider` and panics building a client unless a
+/// rustls provider is installed first.
+#[cfg(test)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the one sanctioned construction: the provider is installed first"
+)]
+pub(crate) fn test_client() -> reqwest::Client {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    reqwest::Client::new()
+}
+
 /// The UTC calendar day of an instant.
 pub(crate) fn utc_date(at: Timestamp) -> Date {
     at.to_zoned_datetime(TimeZone::UTC).date()

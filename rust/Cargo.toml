@@ -50,7 +50,12 @@ base64 = "0.22"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ts-rs = { version = "12.0.1", features = ["serde-json-impl"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "blocking", "gzip", "json", "cookies"] }
+# rustls-no-provider: one TLS provider (ring, below) installed explicitly; see
+# "TLS provider" in rust/AGENTS.md. `query` builds the DE inventory request.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "blocking", "gzip", "json", "cookies", "query"] }
+# ring only: tauri-plugin-updater already compiles it into the desktop app, and a
+# second provider would leave rustls unable to choose a process default.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 # Blocking WebSocket client for WFM's live order stream (rustls to match reqwest).
 tungstenite = { version = "0.30", default-features = false, features = ["rustls-tls-webpki-roots", "handshake"] }
 # The regex crate's own parser, used to prove that a remote definitions pattern's
@@ -82,6 +87,8 @@ string_slice = "deny"
 panic_in_result_fn = "deny"
 panic = "deny"
 exit = "deny"
+# A forgotten TLS provider install panics for the user; see clippy.toml.
+disallowed_methods = "deny"
 
 # Both platforms compile the desktop crate, so a helper whose callers are
 # platform-gated but whose definition is not becomes unreachable on the other

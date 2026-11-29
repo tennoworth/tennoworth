@@ -4,3 +4,21 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
+
+# reqwest is built with `rustls-no-provider` and panics building a client
+# before a rustls provider is installed, and tungstenite panics choosing one if
+# a second provider is compiled in. Each crate's sanctioned constructor
+# installs ring first and allows itself; everything else goes through it.
+disallowed-methods = [
+    { path = "reqwest::Client::new", reason = "use the crate's client builder helper, which installs the TLS provider" },
+    { path = "reqwest::Client::builder", reason = "use the crate's client builder helper, which installs the TLS provider" },
+    { path = "reqwest::ClientBuilder::new", reason = "use the crate's client builder helper, which installs the TLS provider" },
+    { path = "reqwest::get", reason = "builds a client without installing the TLS provider" },
+    { path = "reqwest::blocking::Client::new", reason = "use the crate's client builder helper, which installs the TLS provider" },
+    { path = "reqwest::blocking::Client::builder", reason = "use the crate's client builder helper, which installs the TLS provider" },
+    { path = "reqwest::blocking::ClientBuilder::new", reason = "use the crate's client builder helper, which installs the TLS provider" },
+    { path = "reqwest::blocking::get", reason = "builds a client without installing the TLS provider" },
+    { path = "tungstenite::connect", reason = "use wfm_trading::http::connect_websocket, which installs the TLS provider" },
+    { path = "tungstenite::client_tls", reason = "use wfm_trading::http::connect_websocket, which installs the TLS provider" },
+    { path = "rustls::ClientConfig::builder", reason = "install the ring provider first (wfm_client::install_tls_provider)" },
+]

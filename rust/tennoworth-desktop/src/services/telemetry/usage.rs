@@ -145,7 +145,7 @@ fn confirm(db: &Db, day: &str, token: &str) {
     }
 }
 pub(crate) fn client() -> Result<reqwest::Client, reqwest::Error> {
-    reqwest::Client::builder()
+    wfm_client::client_builder()
         .timeout(Duration::from_secs(5))
         .retry(reqwest::retry::never())
         .redirect(reqwest::redirect::Policy::none())
