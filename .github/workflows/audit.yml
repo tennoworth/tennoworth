@@ -217,7 +217,10 @@ jobs:
             echo "value=false" >> "$GITHUB_OUTPUT"
           fi
 
-  frontend-check:
+  # The responsive browser suite runs in its own job per browser, beside this
+  # one, because it was the critical path of the whole audit when they shared a
+  # runner (docs/ci.md, "Browser suite split").
+  frontend-unit:
     needs: changes
     if: >-
       needs.changes.outputs.frontend_runtime == 'true' ||
@@ -247,18 +250,21 @@ jobs:
       # The OS release is in the key too: Playwright downloads a WebKit built
       # for the runner's Ubuntu, and `install` keeps whatever the cache holds,
       # so a 24.04 WebKit restored onto 26.04 failed to launch (libicudata.so.74).
+      # This job is the only writer: it installs both browsers, while each
+      # responsive job installs one and would save a cache missing the other.
       - name: Read runner OS release
         id: os-release
         run: echo "release=$(. /etc/os-release && echo "$ID-$VERSION_ID")" >> "$GITHUB_OUTPUT"
-      - name: Restore responsive-test browsers
+      - name: Restore browsers
         id: playwright-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ steps.os-release.outputs.release }}-playwright-${{ hashFiles('frontend/bun.lock') }}
-      - name: Install responsive-test browsers
+      # The public-page and dashboard gates run in both browsers too.
+      - name: Install browsers
         run: bunx playwright install --with-deps chromium webkit
-      - name: Save responsive-test browsers
+      - name: Save browsers
         if: github.event_name != 'pull_request' && steps.playwright-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -266,29 +272,13 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
       # Every frontend script (test, dev, build) first compiles the view rules,
-      # rust/market-domain-web, to wasm32, and the browser suite's
-      # ?preview-desktop runs market-domain-wasm. Both are built here from the
-      # current tree rather than committed.
+      # rust/market-domain-web, to wasm32 from the current tree rather than a
+      # committed copy.
       - uses: ./.github/actions/setup-rust
         with:
           targets: wasm32-unknown-unknown
       - name: tests
         run: bun run test
-      - name: Build the preview's native calculations
-        run: bun run build:domain-wasm
-      - name: responsive browser gate
-        run: bun run test:responsive:all
-      - name: private dashboard browser gate
-        run: bun run test:admin
-      - name: Upload browser failure evidence
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: responsive-test-evidence
-          path: |
-            frontend/test-results/responsive
-            frontend/test-results/admin
-          if-no-files-found: ignore
       - name: type-check
         run: bunx svelte-check --threshold error
       # Dead exports. Neither gate above can see them: noUnusedLocals flags
@@ -297,18 +287,80 @@ jobs:
         run: bun run knip
       - name: public page build and browser gate
         run: bun run test:public-site
-      - name: Upload public page failure evidence
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: public-page-test-evidence
-          path: frontend/test-results/public
-          if-no-files-found: ignore
       - name: private dashboard build and artifact boundaries
         run: |
           bun run build:desktop
           bun run build:admin
           bun ../scripts/check-admin-build.ts
+      - name: private dashboard browser gate
+        run: bun run test:admin
+      - name: Upload browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-unit-test-evidence
+          path: |
+            frontend/test-results/public
+            frontend/test-results/admin
+          if-no-files-found: ignore
+
+  # The same 448 tests as one job, split by Playwright project. WebKit stays:
+  # it is the engine the Linux app runs (WebKitGTK).
+  responsive:
+    needs: changes
+    if: >-
+      needs.changes.outputs.frontend_runtime == 'true' ||
+      needs.changes.outputs.frontend_deps == 'true' ||
+      needs.changes.outputs.ci == 'true' ||
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-26.04
+    strategy:
+      # A failure in one engine says nothing about the other; let both finish.
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      # Playwright's CLI runs under Node, the same pinned one as the unit tests.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - run: bun install --frozen-lockfile
+      - name: Read runner OS release
+        id: os-release
+        run: echo "release=$(. /etc/os-release && echo "$ID-$VERSION_ID")" >> "$GITHUB_OUTPUT"
+      # Restore-only: frontend-unit writes this cache with both browsers.
+      - name: Restore browsers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ steps.os-release.outputs.release }}-playwright-${{ hashFiles('frontend/bun.lock') }}
+      - name: Install ${{ matrix.browser }}
+        run: bunx playwright install --with-deps "$BROWSER"
+      # The dev server compiles the view rules, and the suite's ?preview-desktop
+      # runs market-domain-wasm; both are built from the current tree.
+      - uses: ./.github/actions/setup-rust
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build the preview's native calculations
+        run: bun run build:domain-wasm
+      - name: responsive browser gate (${{ matrix.browser }})
+        run: bun run test:responsive:all --project="$BROWSER"
+      - name: Upload browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: responsive-test-evidence-${{ matrix.browser }}
+          path: frontend/test-results/responsive
+          if-no-files-found: ignore
 
   bun-audit:
     needs: changes
@@ -658,7 +710,8 @@ jobs:
     if: ${{ always() }}
     needs:
       - changes
-      - frontend-check
+      - frontend-unit
+      - responsive
       - bun-audit
       - cargo-audit
       - cargo-shear

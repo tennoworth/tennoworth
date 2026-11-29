@@ -132,7 +132,7 @@ jobs:
         with:
           bun-version-file: .bun-version
 
-      # The same Node that audit.yml's frontend-check tests the bundle with.
+      # The same Node that audit.yml's frontend jobs test the bundle with.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
@@ -145,7 +145,7 @@ jobs:
 
       # The browser suite is not repeated here. main advances only by
       # fast-forwarding a promotion PR that must be up to date and pass
-      # audit-gate, whose frontend-check runs it against the same tree - and
+      # audit-gate, whose responsive jobs run it against the same tree - and
       # across 95 runs this copy never failed, while adding ~5 minutes and the
       # suite's flake to every deploy. The unit tests stay: they take seconds,
       # and they are the last check on a commit pushed through the admin bypass.

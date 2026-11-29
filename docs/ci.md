@@ -229,21 +229,28 @@ requests against 324), but most tests failed or timed out against it. Caching
 the admin gate's cold publisher build (43 s per run) was not added because the
 repository's Actions cache already held 9.86 of its 10 GB.
 
+### Browser suite split (November 29)
+
+The Playwright workers change kept one job, `frontend-check`, and by late
+November it was again the gate a pull request waited on once the Windows
+probe was warm: 927-1443 s, median 1385 s, over 12 successful pull-request
+runs, of which the responsive suite (448 tests, 224 per browser, 4 workers)
+took 651-1046 s, median 980 s. The sharding entry this replaces had rejected
+a matrix because audit was not the critical path; that premise no longer held.
+
+The job is now `frontend-unit` (install, Vitest, type-check, knip, the public
+page and dashboard gates, artifact boundaries) beside `responsive`, a matrix of
+one Playwright project per job (`chromium`, `webkit`) with 4 workers each.
+The same tests run, and both jobs report into `audit-gate`. Each extra job
+repeats about 1.5 minutes of setup and restores the 357 MB browser cache,
+which `frontend-unit` alone saves. Expected: about 7-10.5 minutes per
+`responsive` job and 6-8 for `frontend-unit`, so audit falls from a median of
+about 23 minutes to about 10 and warm `ui-smoke` decides the wait again.
+Compare medians over the next six pull-request runs; runner speed varies by
+about 1.45x between runs.
+
 ## Measured and rejected
 
-- Playwright sharding: splitting the responsive gate across a matrix would cut
-  it from about 2m58s to roughly 1m55s per shard, but it cannot shorten a pull
-  request. Both gates are required and run in parallel, so the wait is
-  `max(audit, ui-smoke)`, and the Windows probe dominates at a 31m31s cold
-  median against audit's 6m. Once the cache fix warms the probe, audit is
-  expected near 4m20s against roughly 9-12m for `ui-smoke`, so sharding would
-  buy nothing on the critical path while adding a matrix job, per-shard artifact
-  names and a `CONTRIBUTING.md` update. Revisit if `ui-smoke` falls below about
-  5 minutes, at which point audit becomes the gate that decides the wait.
-  By November 2026 the suite had grown until audit decided the wait without
-  that (see "Playwright workers" above). Sharding would shorten it further, but
-  each shard repeats about two minutes of setup, so it adds runner work; using
-  all four cores of one runner came first.
 - `arithmetic_side_effects`: roughly 31 distinct sites, dominated by index
   counters and deliberate date arithmetic; no useful finding.
 - `as_conversions`: roughly 15 sites, mostly date math and bounded conversions.
