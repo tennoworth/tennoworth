@@ -8649,9 +8649,20 @@ msgstr "Actualizaciones de la aplicación"
 
 #. Setting help.
 #, fuzzy
+#| msgid "On Windows and Linux AppImage, TennoWorth also checks every 30 minutes while it is running. Updates are downloaded and installed only after you confirm."
 msgctxt "settings.appUpdatesHelp"
-msgid "On Windows and Linux AppImage, TennoWorth also checks every 30 minutes while it is running. Updates are downloaded and installed only after you confirm."
+msgid "On Windows and Linux AppImage, TennoWorth also checks every 30 minutes while it is running. Unless automatic updates are on, an update is downloaded and installed only after you choose Install update."
 msgstr "En Windows y en el AppImage de Linux, TennoWorth también comprueba cada 30 minutos mientras está en ejecución. Las actualizaciones solo se descargan e instalan cuando confirmas."
+
+#. Setting.
+msgctxt "settings.autoUpdate"
+msgid "Automatic updates"
+msgstr ""
+
+#. Setting help.
+msgctxt "settings.autoUpdateHelp"
+msgid "Download and install a new version as soon as TennoWorth finds one, without asking. It waits until you finish reviewing listings or a trade session. On Windows the installer closes and reopens the app; on Linux the new version takes over the next time it starts."
+msgstr ""
 
 #. Button.
 #, fuzzy
@@ -8706,6 +8717,11 @@ msgstr "Instalando la versión {version}… Mantén TennoWorth abierto hasta que
 msgctxt "settings.update.available"
 msgid "Version {version} is available (you have v{current}). Nothing downloads until you install."
 msgstr "La versión {version} está disponible (tienes la v{current}). No se descarga nada hasta que la instales."
+
+#. Update status, when automatic updates are on.
+msgctxt "settings.update.availableAuto"
+msgid "Version {version} is available (you have v{current}). It installs by itself once no listing review or trade session is open."
+msgstr ""
 
 #. Update status.
 #, fuzzy
@@ -12537,6 +12553,44 @@ msgstr "<b>Buscando actualizaciones…</b>"
 msgctxt "update.available"
 msgid "<b>Update available:</b> TennoWorth v{version} (you have v{current}). Nothing downloads until you install."
 msgstr "<b>Actualización disponible:</b> TennoWorth v{version} (tienes la v{current}). No se descarga nada hasta que la instales."
+
+#. Banner, when the user turned on automatic updates.
+msgctxt "update.availableAuto"
+msgid "<b>Update available:</b> TennoWorth v{version} (you have v{current}). Automatic updates are on: it installs by itself once no listing review or trade session is open."
+msgstr ""
+
+#. Label over the update download bar.
+#. Max 16 characters.
+msgctxt "update.progress.downloading"
+msgid "Downloading"
+msgstr ""
+
+#. Label over the update bar once the download is complete.
+#. Max 16 characters.
+msgctxt "update.progress.installing"
+msgid "Installing"
+msgstr ""
+
+#. Download progress: bytes so far, the size, and the current speed, all already formatted.
+msgctxt "update.progress.sized"
+msgid "{done} of {total} · {rate}"
+msgstr ""
+
+#. Download progress when the size is unknown.
+msgctxt "update.progress.unsized"
+msgid "{done} · {rate}"
+msgstr ""
+
+#. In place of the speed until it can be worked out.
+#. Max 18 characters.
+msgctxt "update.progress.measuring"
+msgid "measuring speed…"
+msgstr ""
+
+#. Under the full bar while the installer runs.
+msgctxt "update.progress.done"
+msgid "{total} downloaded"
+msgstr ""
 
 #. Banner.
 #, fuzzy

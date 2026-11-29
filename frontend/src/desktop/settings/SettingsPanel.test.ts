@@ -255,6 +255,21 @@ describe('SettingsPanel', () => {
     expect(await screen.findByText('You’re up to date · v0.6.1')).toBeTruthy();
   });
 
+  it('offers automatic updates off by default and saves the choice', async () => {
+    const { theme } = fakeTheme();
+    const values = new Map<string, string>();
+    const store = { mode: 'tauri' as const, hydrate: async () => {}, getSetting: (key: string) => values.get(key) ?? null, setSetting: vi.fn(async (key: string, value: string) => { values.set(key, value); }) };
+    installTauri(vi.fn(async (command: string) => { throw new Error(`unexpected command: ${command}`); }), undefined);
+    render(SettingsPanel, { props: { theme, updates: new UpdateController(createDesktopServices(), store) } });
+
+    const toggle = screen.getByLabelText('Automatic updates') as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    await fireEvent.click(toggle);
+    expect(store.setSetting).toHaveBeenCalledWith('auto-update', 'on');
+    await fireEvent.click(toggle);
+    expect(store.setSetting).toHaveBeenLastCalledWith('auto-update', 'off');
+  });
+
   it('does not call an unsupported non-AppImage Linux install up to date', async () => {
     const { theme } = fakeTheme();
     installTauri(vi.fn().mockResolvedValue({

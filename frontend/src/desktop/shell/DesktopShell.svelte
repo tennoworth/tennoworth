@@ -108,9 +108,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   const transport = new TauriTransport();
   const marketAccess = new WfmAccessController({ desktopAccessStatus, listenForTauriEvent });
   onMount(() => marketAccess.start());
-  const updates = new UpdateController(notesServices);
-  onMount(() => updates.start());
-
   // Persistence seam: localStorage in the browser, SQLite-over-IPC in desktop.
   // Selected + primed (scalar settings loaded into cache) in main.ts and passed
   // in, so the scalar-setting `$state` initializers below can read it
@@ -118,6 +115,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   // `theme` is the boot-time ThemeController (src/lib/theme.ts) that the mode
   // control in Settings → Appearance (and its footer twin) drives.
   let { store, theme }: { store: StateStore; theme: ThemeController } = $props();
+  const updates = untrack(() => new UpdateController(notesServices, store));
+  onMount(() => updates.start());
   const filters = untrack(() => new FilterController(store));
   const prompts = untrack(() => new PromptSession(store, PROMPT_ORDER));
   const routines = untrack(() => new RoutineController(store));
@@ -286,6 +285,10 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     // is open, and only when the answer changes.
     const interactive = listing.listingOpen || effectiveView === 'session';
     untrack(() => void autoScan.setInteractive(interactive));
+  });
+  $effect(() => {
+    const interactive = listing.listingOpen || effectiveView === 'session';
+    untrack(() => updates.hold(interactive));
   });
   $effect(() => {
     // A scan the app already has on screen makes an offer redundant - adopting

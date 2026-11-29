@@ -19,6 +19,7 @@
   import type { AutoScanController } from '../inventory/auto-scan.svelte';
   import { OVERLAY_LANGUAGES, type OverlayLanguage, type OverlaySettings, type OverlayStatus } from '../../contracts/data';
   import { LATEST_RELEASE_URL, type UpdateController } from '../updates/update-controller.svelte';
+  import UpdateProgress from '../updates/UpdateProgress.svelte';
   import { humanError } from '../../contracts/errors';
   import { formatLocale, i18n, t } from '../../i18n/i18n.svelte';
   import { LANGUAGES, type LanguageCode } from '../../i18n/languages';
@@ -463,14 +464,21 @@
           <span class="status" role="status">
             {#if updates.installed}{t('settings.update.installed', { version: info?.version ?? '' })}
             {:else if updates.installing}{t('settings.update.installing', { version: info?.version ?? '' })}
-            {:else if info?.available}{t('settings.update.available', { version: info.version ?? '', current: info.current_version })}
+            {:else if info?.available}{t(updates.automatic ? 'settings.update.availableAuto' : 'settings.update.available', { version: info.version ?? '', current: info.current_version })}
             {:else if info?.checked && info.support === 'supported'}{t('settings.update.current', { current: info.current_version })}
             {:else if info?.checked && info.support === 'appimage_required'}{t('settings.update.appimage')}
             {:else if info?.checked && info.support === 'disabled_test_build'}{t('settings.update.disabled')}{/if}
           </span>
+          {#if updates.installing && updates.progress}<UpdateProgress progress={updates.progress} />{/if}
         {/if}
       </div>
     </div>
+    {#if updates?.canAutomate}
+      <div class="ui-setting-row">
+        <div class="ui-setting-copy"><label for="auto-update">{t('settings.autoUpdate')}</label><p>{t('settings.autoUpdateHelp')}</p></div>
+        <label class="ui-setting-check"><input id="auto-update" type="checkbox" checked={updates.automatic} onchange={(event) => void updates!.setAutomatic(event.currentTarget.checked)}><span>{t('settings.enabled')}</span></label>
+      </div>
+    {/if}
     {#if updates?.linuxRequirement}
       {@const requirement = updates.linuxRequirement}
       <p class="warning manual" data-testid="settings-linux-requirement">{[t('settings.linuxRequirement', { required: requirement.glibc_required }), requirement.glibc_found ? t('settings.linuxRequirementFound', { found: requirement.glibc_found }) : ''].filter(Boolean).join(' ')}</p>

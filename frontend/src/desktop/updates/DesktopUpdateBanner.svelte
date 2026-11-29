@@ -5,6 +5,7 @@
   import { LATEST_RELEASE_URL, type UpdateController } from './update-controller.svelte';
   import { t } from '../../i18n/i18n.svelte';
   import Rich from '../../ui/Rich.svelte';
+  import UpdateProgress from './UpdateProgress.svelte';
 
   let { updates }: { updates: UpdateController } = $props();
 </script>
@@ -16,10 +17,11 @@
         <Rich text={t('update.installed', { version: updates.info?.version ?? '' })} />
       {:else if updates.installing}
         <Rich text={t('update.installing')} />
+        {#if updates.progress}<UpdateProgress progress={updates.progress} />{/if}
       {:else if updates.checking}
         <Rich text={t('update.checking')} />
       {:else if updates.info?.available}
-        <Rich text={t('update.available', { version: updates.info.version ?? '', current: updates.info.current_version })} />
+        <Rich text={t(updates.automatic ? 'update.availableAuto' : 'update.available', { version: updates.info.version ?? '', current: updates.info.current_version })} />
       {:else if !updates.error}
         {#if updates.info?.support === 'appimage_required'}
           {t('settings.update.appimage')}

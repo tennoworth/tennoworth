@@ -61,6 +61,17 @@ export function plat(
   if (v == null || !Number.isFinite(v)) return '-';
   return platFormat(options.useGrouping !== false).format(Math.round(v));
 }
+/** A size or a speed in the user's locale: "12.3 MB", "850 kB/s". */
+export function bytes(v: number, perSecond = false): string {
+  const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const;
+  let value = Math.max(0, Number.isFinite(v) ? v : 0);
+  let i = 0;
+  while (value >= 1000 && i < units.length - 1) { value /= 1000; i += 1; }
+  return new Intl.NumberFormat(formatLocale(), {
+    style: 'unit', unit: perSecond ? `${units[i]}-per-second` : units[i], unitDisplay: 'short',
+    maximumFractionDigits: i === 0 || value >= 100 ? 0 : 1,
+  }).format(value);
+}
 // toLocaleString with options builds a formatter per call; the market browser
 // formats thousands of prices on load.
 const platFormats = new Map<string, Intl.NumberFormat>();

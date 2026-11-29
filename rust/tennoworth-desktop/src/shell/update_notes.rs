@@ -2,8 +2,9 @@
 use crate::persistence::Db;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use tauri::{Manager, State, WebviewWindow};
+use tauri::{Manager, State, WebviewWindow, WindowEvent};
 
 const HISTORY: &str = "update-notes.history-v1";
 const BUNDLE: &str = include_str!("../../resources/update-notes.json");
@@ -325,11 +326,38 @@ pub fn acknowledge_update_notes(
 ) -> Result<(), String> {
     acknowledge(&db, &state, &version)
 }
+/// Whether the main window has focus, as Tauri's `Focused` window events say.
+///
+/// `WebviewWindow::is_focused` cannot answer this on Windows: it reads the
+/// top-level window's Win32 focus, and WebView2 moves that focus into its own
+/// child window as soon as the page takes it, so the query stays false the
+/// whole time the app is in use. Tauri builds its `Focused` events from
+/// WebView2's own focus changes instead, so those events are the one signal
+/// that holds on both platforms.
+#[derive(Default)]
+pub struct MainWindowFocus(AtomicBool);
+impl MainWindowFocus {
+    pub fn observe(&self, label: &str, event: &WindowEvent) {
+        if let (MAIN_WINDOW, WindowEvent::Focused(focused)) = (label, event) {
+            self.0.store(*focused, Ordering::Relaxed);
+        }
+    }
+    fn focused(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+}
+const MAIN_WINDOW: &str = "main";
+fn presentable(label: &str, visible: bool, reported_focus: bool, focus: &MainWindowFocus) -> bool {
+    label == MAIN_WINDOW && visible && (focus.focused() || reported_focus)
+}
 #[tauri::command]
-pub fn update_notes_can_present(window: WebviewWindow) -> bool {
-    window.label() == "main"
-        && window.is_visible().unwrap_or(false)
-        && window.is_focused().unwrap_or(false)
+pub fn update_notes_can_present(window: WebviewWindow, focus: State<'_, MainWindowFocus>) -> bool {
+    presentable(
+        window.label(),
+        window.is_visible().unwrap_or(false),
+        window.is_focused().unwrap_or(false),
+        &focus,
+    )
 }
 
 #[cfg(test)]
@@ -519,6 +547,21 @@ mod tests {
         );
         drop(db);
         std::fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn a_focused_main_window_presents_even_when_the_native_focus_query_says_otherwise() {
+        let focus = MainWindowFocus::default();
+        assert!(!presentable("main", true, false, &focus));
+        // Windows: the page holds focus, so the top-level window reports none.
+        focus.observe("main", &WindowEvent::Focused(true));
+        assert!(presentable("main", true, false, &focus));
+        assert!(!presentable("main", false, false, &focus));
+        assert!(!presentable("overlay", true, false, &focus));
+        focus.observe("overlay", &WindowEvent::Focused(false));
+        assert!(presentable("main", true, false, &focus));
+        focus.observe("main", &WindowEvent::Focused(false));
+        assert!(!presentable("main", true, false, &focus));
+        assert!(presentable("main", true, true, &focus));
     }
     #[test]
     fn the_bundle_matches_the_installed_version_and_rejects_missing_or_future_notes() {

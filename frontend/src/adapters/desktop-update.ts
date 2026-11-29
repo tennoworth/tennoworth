@@ -1,5 +1,5 @@
 import { diagnosticError } from '../contracts/errors';
-import { UPDATE_AVAILABLE_EVENT, type UpdateStatus } from '../contracts/update';
+import { UPDATE_AVAILABLE_EVENT, UPDATE_PROGRESS_EVENT, type UpdateProgress, type UpdateStatus } from '../contracts/update';
 // C5 desktop auto-update surface. Desktop-only by construction - every entry
 // point invokes a Tauri command, so nothing here is reachable in the hosted
 // build (the update banner renders only in desktop mode; the hosted SPA
@@ -9,7 +9,7 @@ import { UPDATE_AVAILABLE_EVENT, type UpdateStatus } from '../contracts/update';
 // Contract with the Rust side (tennoworth-desktop/src/update.rs): the check
 // never rejects - offline / malformed manifest / bad endpoint all read as
 // `available: false`. Only `installUpdate` can reject (download failure, bad
-// signature), and only after the user explicitly confirmed; the caller shows
+// signature), and only after the user clicked or turned automatic updates on; the caller shows
 // the message and the running app is untouched.
 
 import { resolveInvoke } from './runtime';
@@ -38,7 +38,7 @@ export function checkUpdate(): Promise<UpdateStatus> {
   return trackedUpdate<UpdateStatus>('check', 'check_update');
 }
 
-/** Download + install the pending update. Explicit user confirmation only. */
+/** Download + install the pending update: on the user's click, or under their automatic-updates choice. */
 export async function installUpdate(): Promise<void> {
   await trackedUpdate('install', 'install_update');
 }
@@ -56,6 +56,11 @@ export async function restartApp(): Promise<void> {
  */
 export function onUpdateAvailable(cb: (s: UpdateStatus) => void): () => void {
   return listenForTauriEvent(UPDATE_AVAILABLE_EVENT, cb);
+}
+
+/** Download progress while `installUpdate` runs. */
+export function onUpdateProgress(cb: (p: UpdateProgress) => void): () => void {
+  return listenForTauriEvent(UPDATE_PROGRESS_EVENT, cb);
 }
 
 /**

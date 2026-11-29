@@ -1,7 +1,8 @@
 //! C5 auto-update: check the GitHub-releases `latest.json`, notify, install
-//! only on explicit confirmation, apply on restart. NO silent updates - the
-//! check is the only thing that runs unprompted (at launch), and it downloads
-//! nothing but the manifest.
+//! only when the SPA asks, apply on restart. The check is the only thing that
+//! runs unprompted (at launch), and it downloads nothing but the manifest. The
+//! SPA asks for an install on the user's click, or by itself only when the user
+//! turned on automatic updates (the `auto-update` setting, off by default).
 //!
 //! Failure posture mirrors market.rs: `check` never panics and never returns
 //! Err. Offline, DNS failure, HTTP error, a malformed/truncated manifest, an
@@ -15,7 +16,7 @@
 
 use crate::poison::guard;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
@@ -23,6 +24,59 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 /// update. The SPA also reads `update_status` at mount, so a listener
 /// registered after the launch emit still sees the result.
 pub const EVENT_UPDATE_AVAILABLE: &str = "update-available";
+
+/// Emitted while `install_pending` downloads, so the SPA can draw a progress
+/// bar and the current speed. Speed is the SPA's to work out from the
+/// timestamps it receives; this side reports bytes only.
+pub const EVENT_UPDATE_PROGRESS: &str = "update-progress";
+
+/// Chunks arrive every few KiB; the webview needs a few frames a second.
+const PROGRESS_EVERY: Duration = Duration::from_millis(100);
+
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+pub struct UpdateProgress {
+    pub downloaded: u64,
+    /// None when the server sent no Content-Length.
+    pub total: Option<u64>,
+    /// The download is complete and the installer is running.
+    pub finished: bool,
+}
+
+/// Turns the updater's per-chunk callback into a paced event stream: the first
+/// chunk, then at most one report per `PROGRESS_EVERY`, and always the last
+/// byte, so the bar ends full.
+#[derive(Default)]
+struct ProgressPacer {
+    downloaded: u64,
+    last: Option<Instant>,
+}
+
+impl ProgressPacer {
+    fn chunk(&mut self, len: usize, total: Option<u64>, now: Instant) -> Option<UpdateProgress> {
+        self.downloaded = self.downloaded.saturating_add(len as u64);
+        let complete = total.is_some_and(|t| self.downloaded >= t);
+        let due = self
+            .last
+            .is_none_or(|last| now.duration_since(last) >= PROGRESS_EVERY);
+        if !(due || complete) {
+            return None;
+        }
+        self.last = Some(now);
+        Some(UpdateProgress {
+            downloaded: self.downloaded,
+            total,
+            finished: false,
+        })
+    }
+
+    fn finished(&self, total: Option<u64>) -> UpdateProgress {
+        UpdateProgress {
+            downloaded: self.downloaded,
+            total: total.or(Some(self.downloaded)),
+            finished: true,
+        }
+    }
+}
 
 /// Manifest fetch cap - a hung check must never hold a pending `check_update`
 /// invoke (or the launch task) open indefinitely.
@@ -248,9 +302,9 @@ pub async fn check_and_emit(app: &AppHandle) -> UpdateStatus {
     status
 }
 
-/// Download + install the update the last check found. Explicit-confirmation
-/// only - nothing calls this but the SPA's "Install update" button. Unlike
-/// `check`, failures here ARE surfaced (the user asked for this action): a
+/// Download + install the update the last check found. Nothing calls this but
+/// `install_update`, which the SPA invokes on "Install update" or under the
+/// user's automatic-updates choice. Unlike `check`, failures here ARE surfaced: a
 /// download error or a signature mismatch becomes the banner text, the running
 /// app is untouched, and the pending update stays retryable. On success nothing
 /// restarts by itself - the new version applies when the user restarts (the
@@ -261,8 +315,24 @@ pub async fn install_pending(app: &AppHandle) -> Result<(), String> {
         .state::<UpdateState>()
         .pending()
         .ok_or("No update is pending - check for updates first.")?;
+    let pacer = Mutex::new(ProgressPacer::default());
+    let total = Mutex::new(None::<u64>);
+    let report = |progress: UpdateProgress| {
+        if let Err(e) = app.emit(EVENT_UPDATE_PROGRESS, &progress) {
+            eprintln!("tennoworth: update-progress emit failed: {e}");
+        }
+    };
     update
-        .download_and_install(|_, _| {}, || {})
+        .download_and_install(
+            |len, content_length| {
+                *guard(&total) = content_length;
+                let progress = guard(&pacer).chunk(len, content_length, Instant::now());
+                if let Some(progress) = progress {
+                    report(progress);
+                }
+            },
+            || report(guard(&pacer).finished(*guard(&total))),
+        )
         .await
         .map_err(|e| format!("Update could not be installed: {e}"))
 }
@@ -286,8 +356,9 @@ pub fn update_status(state: State<'_, UpdateState>) -> UpdateStatus {
     state.last()
 }
 
-/// C5: download + install the pending update - only ever invoked from the
-/// SPA's explicit "Install update" confirmation. Errors (download failure, bad
+/// C5: download + install the pending update - invoked from the SPA's "Install
+/// update" button, or by the SPA alone when the user turned on automatic
+/// updates. Errors (download failure, bad
 /// signature) surface verbatim in the SPA's banner; the running app is
 /// untouched and the update stays retryable.
 #[tauri::command]
@@ -305,6 +376,49 @@ pub fn restart_app(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn progress_is_paced_but_always_reports_the_first_and_last_bytes() {
+        let start = Instant::now();
+        let mut pacer = ProgressPacer::default();
+        let at = |ms| start + Duration::from_millis(ms);
+        assert_eq!(
+            pacer.chunk(10, Some(100), at(0)).map(|p| p.downloaded),
+            Some(10)
+        );
+        assert_eq!(pacer.chunk(10, Some(100), at(50)), None, "inside the pace");
+        assert_eq!(
+            pacer.chunk(10, Some(100), at(100)).map(|p| p.downloaded),
+            Some(30)
+        );
+        assert_eq!(
+            pacer.chunk(60, Some(100), at(120)),
+            None,
+            "still inside the pace"
+        );
+        let last = pacer
+            .chunk(10, Some(100), at(130))
+            .expect("the last byte always reports");
+        assert_eq!(
+            (last.downloaded, last.total, last.finished),
+            (100, Some(100), false)
+        );
+        assert_eq!(
+            pacer.finished(Some(100)),
+            UpdateProgress {
+                downloaded: 100,
+                total: Some(100),
+                finished: true
+            }
+        );
+    }
+
+    #[test]
+    fn an_unsized_download_finishes_at_what_arrived() {
+        let mut pacer = ProgressPacer::default();
+        assert_eq!(pacer.chunk(5, None, Instant::now()).unwrap().total, None);
+        assert_eq!(pacer.finished(None).total, Some(5));
+    }
 
     #[cfg(target_os = "linux")]
     #[test]
