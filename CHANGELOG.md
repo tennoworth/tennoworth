@@ -54,6 +54,44 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
+## 0.10.108 - 2026-11-29
+
+# 🧩 TennoWorth Desktop 0.10.108
+
+TennoWorth Desktop 0.10.108 is ready.
+
+This release is for anyone who sells prime sets or rivens. Sell now shows a complete set beside its parts and says which sells better, the Ledger counts a set sale as the set, and the Rivens screen tells you whether a roll is one buyers want. Thanks to aeryl1999, who asked for prime sets in Sell and the Ledger, to Lawr on the TennoWorth Discord, who suggested judging riven rolls, and to 44bananas, whose roll sheet the verdicts start from. The window also has its own title bar, fills the screen when maximized, and can install updates by itself if you ask it to.
+
+## Changelog (9)
+
+### Selling
+
+- **Complete prime sets in Sell now** When you hold every part of a prime set, the set gets its own row next to what its parts fetch, and the app says whether to sell it whole or in parts. A winning set is listed as one item. Suggested by aeryl1999 (#556). <!-- app-note {"id":"sell-prime-sets","kind":"improved"} -->
+- **Riven roll verdicts** Each riven you own is marked Sellable, Almost or Weak, with the reason: a missing stat buyers want, or a negative that hurts on that weapon. The roll guide starts from 44bananas' "good rolls for selling" sheet, and players can suggest corrections. Suggested by Lawr on the TennoWorth Discord. <!-- app-note {"id":"riven-roll-guide","kind":"improved"} -->
+
+### Ledger
+
+- **Set sales count as sets** A prime set traded as its parts is shown and counted as the set, so a 90p set sale is no longer three 30p parts in Top sellers. Earlier trades regroup too. Suggested by aeryl1999 (#556). <!-- app-note {"id":"ledger-prime-sets","kind":"improved"} -->
+- **Correct how a trade counts** From the pencil on a trade, split the plat between its items, show a set as its parts, or leave a wrongly logged trade out of your totals. The trade the game logged is never changed, and Undo edits restores it. Suggested by aeryl1999 (#556). <!-- app-note {"id":"ledger-trade-edits","kind":"improved"} -->
+
+### Window
+
+- **Its own title bar** The status strip is now the window's title bar, with Minimize, Maximize and Close in the corner, so the app looks the same on Windows and every Linux desktop. Drag the strip to move the window; on Linux, drag the outlined edge to resize it. <!-- app-note {"id":"own-window-chrome","kind":"improved"} -->
+- **Fills the screen when maximized** On wide screens the app now stretches edge to edge instead of staying a centred column, with the scrollbar at the window's edge. <!-- app-note {"id":"desktop-full-width","kind":"fixed"} -->
+
+### Updates
+
+- **Automatic updates, if you want them** A new setting in Settings → Updates, off by default, installs an offered update by itself. It waits while a listing review or Trade Session is open. <!-- app-note {"id":"auto-update-setting","kind":"improved"} -->
+- **Update notes and progress on Windows** The "What's new" notes open again after an update on Windows, and a download shows its progress. <!-- app-note {"id":"update-notes-windows","kind":"fixed","platforms":["windows"]} -->
+
+### Relic overlay
+
+- **No scan of the wrong screen** When the game logs the reward screen late, as it can under Proton, the automatic scan no longer reads the mission results instead. Press your shortcut while the rewards are shown to scan them. <!-- app-note {"id":"late-reward-log","kind":"fixed"} -->
+
+## Updating
+
+TennoWorth checks for updates automatically at launch and every 30 minutes while it is open. Downloads for Windows and Linux, including Steam Deck, are available in the assets below.
+
 ## 0.10.107 - 2026-11-23
 
 # 🎲 TennoWorth Desktop 0.10.107
