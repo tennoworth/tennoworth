@@ -2071,6 +2071,72 @@ msgctxt "table.pill.vaulted"
 msgid "vaulted"
 msgstr "Caveau"
 
+#. Tag on a row that is a complete prime set made from your parts.
+#. Max 6 characters.
+msgctxt "table.pill.set"
+msgid "set"
+msgstr ""
+
+#. Tooltip of the set tag.
+msgctxt "table.badge.set"
+msgid "A complete set your parts make: {parts}"
+msgstr ""
+
+#. Under a set price: what its parts ask for together.
+#. Max 12 characters.
+msgctxt "table.set.partsAsk"
+msgid "parts {plat}"
+msgstr ""
+
+#. Tooltip.
+msgctxt "table.set.partsTitle"
+msgid "What one set's worth of parts asks for together, at each part's lowest ask"
+msgstr ""
+
+#. Verdict tag: sell the complete set, not its parts.
+#. Max 10 characters.
+msgctxt "table.set.set"
+msgid "set"
+msgstr ""
+
+#. Under the set verdict: how much more the winner asks.
+#. Max 8 characters.
+msgctxt "table.set.gap"
+msgid "+{plat}p"
+msgstr ""
+
+#. Tooltip of the parts verdict.
+msgctxt "table.set.partsWinTitle"
+msgid "Its parts ask {plat}p more than the set: sell the parts."
+msgstr ""
+
+#. Verdict tag: sell the parts, not the set.
+#. Max 12 characters.
+msgctxt "table.set.parts"
+msgid "parts"
+msgstr ""
+
+#. Tooltip of the set verdict.
+msgctxt "table.set.winsTitle"
+msgid "The set asks {plat}p more than its parts and sold {vol} times in 48 hours, so its parts are offered as the set."
+msgstr ""
+
+#. Tooltip of the parts verdict.
+msgctxt "table.set.closeTitle"
+msgid "The set asks only {plat}p more than its parts, or sold {vol} times in 48 hours: not enough to be worth selling as a set."
+msgstr ""
+
+#. Tag on a part a set row is selling.
+#. Max 10 characters.
+msgctxt "table.set.inSet"
+msgid "in set"
+msgstr ""
+
+#. Tooltip of the in-set tag.
+msgctxt "table.set.inSetTitle"
+msgid "{count, plural, one {# copy goes into a set row} other {# copies go into a set row}}"
+msgstr ""
+
 #. Tooltip of the vaulted filter chip.
 #, fuzzy
 msgctxt "table.pill.vaulted.what"
@@ -6983,8 +7049,9 @@ msgstr "Più venduti"
 
 #. Beside the heading.
 #, fuzzy
+#| msgid "realised plat · multi-item sales split by quantity"
 msgctxt "ledger.topSellersNote"
-msgid "realised plat · multi-item sales split by quantity"
+msgid "realised plat · a prime set counts as one item · multi-item sales split by quantity"
 msgstr "platino incassato · vendite di più oggetti divise per quantità"
 
 #. Last bar of the chart.
@@ -7119,6 +7186,88 @@ msgstr "Un’inserzione su warframe.market è stata ridotta o rimossa dopo quest
 msgctxt "ledger.listingUpdated"
 msgid "listing updated"
 msgstr "inserz. aggiorn."
+
+#. Screen reader name of the ✎ button on a trade row.
+msgctxt "ledger.edit"
+msgid "Edit how this trade counts: {items}"
+msgstr ""
+
+#. Tooltip of the ✎ button.
+msgctxt "ledger.editTitle"
+msgid "Edit how this trade counts"
+msgstr ""
+
+#. Mark on a trade whose reading the user changed.
+#. Max 10 characters.
+msgctxt "ledger.edited"
+msgid "edited"
+msgstr ""
+
+#. Mark on a trade the user left out of the totals.
+#. Max 14 characters.
+msgctxt "ledger.notCounted"
+msgid "not counted"
+msgstr ""
+
+#. Screen reader name of the edit row.
+msgctxt "ledger.readingLabel"
+msgid "How this trade counts"
+msgstr ""
+
+#. Note in the edit row.
+msgctxt "ledger.readingNote"
+msgid "What the game logged stays as it is: the plat, the items and who you traded with."
+msgstr ""
+
+#. Heading of the share fields.
+msgctxt "ledger.shares"
+msgid "Plat per item"
+msgstr ""
+
+#. Screen reader name of one share field.
+msgctxt "ledger.shareFor"
+msgid "Plat for {item}"
+msgstr ""
+
+#. Status under the share fields.
+msgctxt "ledger.sharesLeft"
+msgid "{plat}p left to place"
+msgstr ""
+
+#. Status under the share fields.
+msgctxt "ledger.sharesOver"
+msgid "{plat}p over the trade"
+msgstr ""
+
+#. Status under the share fields.
+msgctxt "ledger.sharesDone"
+msgid "Adds up to {plat}p"
+msgstr ""
+
+#. Checkbox.
+msgctxt "ledger.asParts"
+msgid "Show sets as the parts the game logged"
+msgstr ""
+
+#. Checkbox; for a wrongly logged trade.
+msgctxt "ledger.leaveOut"
+msgid "Leave this trade out of totals, charts and top sellers"
+msgstr ""
+
+#. Button.
+msgctxt "ledger.save"
+msgid "Save"
+msgstr ""
+
+#. Button.
+msgctxt "ledger.cancel"
+msgid "Cancel"
+msgstr ""
+
+#. Button: go back to the trade as logged.
+msgctxt "ledger.revert"
+msgid "Undo edits"
+msgstr ""
 
 #. Screen reader name of the pager.
 #, fuzzy

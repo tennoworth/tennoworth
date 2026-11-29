@@ -73,8 +73,9 @@ impl Db {
     /// Sales recorded at or after `since`, oldest first.
     pub fn sales_since(&self, since: i64) -> rusqlite::Result<Vec<super::TradeRow>> {
         self.query_trades(
-            "SELECT id, at, partner, kind, plat, items, log_stamp, wfm_closed FROM trade
-             WHERE kind = 'sale' AND at >= ?1 ORDER BY at, id",
+            "SELECT id, at, partner, kind, plat, items, log_stamp, wfm_closed, r.as_parts, r.shares, r.hidden
+             FROM trade LEFT JOIN trade_reading r ON r.trade_id = trade.id
+             WHERE kind = 'sale' AND at >= ?1 AND COALESCE(r.hidden, 0) = 0 ORDER BY at, id",
             [since],
         )
     }

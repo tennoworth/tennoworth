@@ -6,7 +6,7 @@ import type { BaroStock, Inventory, Market, OwnedRecord } from '../contracts/dat
 import type { Catalogs } from '../contracts/catalogs';
 import type {
   AdvisorRequest, BuildPath, BuildPlan, DomainRequest, DomainResponse, DucatPlan, OwnedItem, RecipeEntry,
-  RelicPlanEntry, ScoringMarketEntry, ScrapCandidate, SessionRequest, SetPart, SetReco,
+  RelicPlanEntry, ScoringMarketEntry, ScrapCandidate, SessionRequest, SetPart, SetReco, CompleteSet,
 } from '../contracts/generated/domain';
 import type { SessionCandidate, SessionPlan } from '../domain/trade-session';
 import marketKeys from '../../../tests/fixtures/planners/market-keys.json';
@@ -125,6 +125,21 @@ export function relicPlan(owned: Map<string, OwnedRecord> | null, market: Market
 }
 export function setRecos(owned: Map<string, OwnedRecord> | null, market: Market | null, limit = 24): Promise<SetReco[]> {
   return callDomain('set_recos', { owned: records(owned), market: plannerMarket('set_recos', market), limit: Number.isFinite(limit) ? limit : Object.keys(market?.set_to_parts ?? {}).length });
+}
+export function completeSets(owned: Map<string, OwnedRecord> | null, market: Market | null): Promise<CompleteSet[]> {
+  // Only sets whose every part is owned can be whole, so the request carries
+  // just those sets and their prices rather than the whole snapshot.
+  const full = plannerMarket('complete_sets', market);
+  if (!full || !market) return callDomain('complete_sets', { owned: records(owned), market: full, limit: null });
+  const have = new Set(Array.from(owned?.values() ?? [], row => row.slug));
+  const sets = Object.entries(market.set_to_parts ?? {}).filter(([, set]) => set.parts.length > 0 && set.parts.every(part => have.has(part.slug)));
+  const slugs = new Set(sets.flatMap(([slug, set]) => [slug, ...set.parts.map(part => part.slug)]));
+  const items = full.items as Record<string, unknown>;
+  return callDomain('complete_sets', {
+    owned: records(owned).filter(row => !row.subtype && slugs.has(row.slug)),
+    market: { ...full, set_to_parts: Object.fromEntries(sets), items: Object.fromEntries([...slugs].filter(slug => slug in items).map(slug => [slug, items[slug]])) },
+    limit: null,
+  });
 }
 export async function ducatPlan(owned: Map<string, OwnedRecord> | null, market: Market | null, target: number, keepAbove = 15, availability?: ReadonlyMap<string, number>): Promise<{ candidates: ScrapCandidate[]; plan: DucatPlan }> {
   const availableOwned = availability && owned ? new Map([...owned].map(([key, row]) => [key, { ...row, count: row.subtype || row.slug.endsWith('_set') ? 0 : availability.get(key) ?? 0 }])) : owned;

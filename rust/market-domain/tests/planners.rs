@@ -175,6 +175,7 @@ fn planners_answer_the_same_from_their_declared_market_keys() {
     let mut inputs: Vec<(&str, Value)> = vec![
         ("relic_plan", json!({"owned": owned, "limit": 400})),
         ("set_recos", json!({"owned": owned, "limit": 400})),
+        ("complete_sets", json!({"owned": owned})),
         (
             "ducat_plan",
             json!({"owned": owned, "target": 900, "keepAbove": 15}),

@@ -1,14 +1,16 @@
 <script lang="ts">
-  import { busy } from '../../ui/keyboard-actions';
+  import { busy, focusLater } from '../../ui/keyboard-actions';
   import { fitTable } from '../../ui/table-fit';
   import { useDesktopServices } from '../shell/desktop-context';
-  const { desktopEelogStatus, desktopListTrades, desktopListingOutcomes, desktopSetListingOutcomes, listenForTauriEvent } = useDesktopServices();
+  const { desktopEelogStatus, desktopListTrades, desktopSetTradeReading, desktopListingOutcomes, desktopSetListingOutcomes, listenForTauriEvent } = useDesktopServices();
   import { onMount, onDestroy } from 'svelte';
 
 import { RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT } from '../../contracts/events';
 import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeRow } from '../../contracts/desktop';
+import type { Market } from '../../contracts/data';
+import type { TradeReading } from '../../contracts/generated/web';
 
-  import { totals, since, soldByItem, describeItems, topSellers, weeklySales, medianWeek } from '../../domain/ledger';
+  import { totals, since, soldByItem, describeItems, itemSegments, ledgerSets, ledgerShares, tradeLines, topSellers, weeklySales, medianWeek } from '../../domain/ledger';
   import { outcomeRows, outcomeHeadline } from './outcomes';
   import { formatLocale, t as tr } from '../../i18n/i18n.svelte';
   import Rich from '../../ui/Rich.svelte';
@@ -24,8 +26,12 @@ import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeR
     /** Persist the auto-close preference (App writes the `auto-close-sold`
      *  setting the Rust tailer reads). */
     onsetautoclose?: (on: boolean) => Promise<void> | void;
+    /** The snapshot names the prime sets, so a set traded as its parts reads
+     *  as the set. Without it, trades show the parts the log named. */
+    market?: Pick<Market, 'catalog' | 'set_to_parts'> | null;
   }
-  let { onsetautoclose }: Props = $props();
+  let { onsetautoclose, market = null }: Props = $props();
+  let sets = $derived(ledgerSets(market));
 
   let trades = $state<TradeRow[]>([]);
   let status = $state<EeLogStatus | null>(null);
@@ -85,7 +91,7 @@ import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeR
       const kind = d.trade.kind;
       const head = kind === 'sale' ? tr('ledger.soldFor', { price: d.trade.plat }) : kind === 'purchase' ? tr('ledger.boughtFor', { price: d.trade.plat }) : tr('ledger.tradeDone');
       const adjusted = d.adjusted.length ? tr('ledger.listingsUpdated', { count: d.adjusted.length }) : '';
-      pushToast(tr('ledger.tradeToast', { head, items: describeItems(d.trade), partner: d.trade.partner, adjusted }));
+      pushToast(tr('ledger.tradeToast', { head, items: describeItems(d.trade, sets), partner: d.trade.partner, adjusted }));
       void load();
     });
     // A pause emits no trade event, so without this the notice would only appear
@@ -133,7 +139,7 @@ import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeR
   let weeks = $derived(weeklySales(trades, 12, Date.now()));
   let weekMedian = $derived(medianWeek(weeks));
   let weekMax = $derived(Math.max(1, ...weeks.map((w) => w.plat)));
-  let sellers = $derived(topSellers(soldByItem(trades), 8));
+  let sellers = $derived(topSellers(soldByItem(trades, sets), 8));
   let sellerMax = $derived(Math.max(1, sellers.top[0]?.plat ?? 0));
   const weekLabel = (ms: number) => new Date(ms).toLocaleDateString(formatLocale(), { month: 'short', day: 'numeric' });
   const weekTitle = (w: (typeof weeks)[number]) =>
@@ -141,7 +147,77 @@ import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeR
   let page = $state(0);
   let historyEl = $state<HTMLElement>();
   let win = $derived(pageWindow(trades.length, page));
-  let shown = $derived(trades.slice(win.start, win.end));
+  let shown = $derived.by(() => {
+    const page = trades.slice(win.start, win.end);
+    const lines = tradeLines(page, sets);
+    return page.map((trade, i) => ({ trade, items: itemSegments(trade.kind, lines[i] ?? []) }));
+  });
+
+  // Editing changes how a trade is read, never what the game logged: the
+  // shares, the set grouping and whether it counts. Native storage checks the
+  // shares again; the form only keeps an impossible save out of reach.
+  interface Draft { id: number; asParts: boolean; hidden: boolean; shares: { name: string; plat: number | null }[] }
+  let draft = $state<Draft | null>(null);
+  let savingReading = $state(false);
+  let editorEl = $state<HTMLElement>();
+  const editButton = (id: number) => () => historyEl?.querySelector<HTMLElement>(`button.edit[data-trade="${id}"]`);
+
+  function startShares(t: TradeRow, asParts: boolean) {
+    const reading = { as_parts: asParts, shares: t.reading?.shares ?? null, hidden: false };
+    return ledgerShares({ ...t, reading }, sets).map((s) => ({ name: s.name, plat: s.plat }));
+  }
+  function openEditor(t: TradeRow): void {
+    draft = { id: t.id, asParts: t.reading?.as_parts ?? false, hidden: t.reading?.hidden ?? false, shares: startShares(t, t.reading?.as_parts ?? false) };
+    focusLater(() => editorEl?.querySelector<HTMLElement>('input'));
+  }
+  function closeEditor(): void {
+    const id = draft?.id;
+    draft = null;
+    if (id !== undefined) focusLater(editButton(id));
+  }
+  function setAsParts(t: TradeRow, on: boolean): void {
+    if (draft) draft = { ...draft, asParts: on, shares: startShares(t, on) };
+  }
+  /** Whether the trade reads as at least one set before any edit. */
+  const hasSet = (t: TradeRow) => (tradeLines([{ ...t, reading: null }], sets)[0] ?? []).some((l) => l.kind === 'set');
+  const splits = (t: TradeRow) => t.kind === 'sale' && (draft?.shares.length ?? 0) > 1;
+  const valid = (n: number | null) => n !== null && Number.isInteger(n) && n >= 0;
+  let left = $derived.by(() => {
+    const t = draft && trades.find((row) => row.id === draft!.id);
+    return t ? t.plat - draft!.shares.reduce((sum, s) => sum + (valid(s.plat) ? s.plat! : 0), 0) : 0;
+  });
+  function canSave(t: TradeRow): boolean {
+    return !!draft && (!splits(t) || (draft.shares.every((s) => valid(s.plat)) && left === 0));
+  }
+
+  async function saveReading(t: TradeRow, reading: TradeReading | null): Promise<void> {
+    if (savingReading) return;
+    savingReading = true;
+    try {
+      await desktopSetTradeReading(t.id, reading);
+      await load();
+      closeEditor();
+    } catch (e) {
+      pushToast(tr('ledger.saveFailed', { error: humanError(e) }), 'error');
+    } finally {
+      savingReading = false;
+    }
+  }
+  function save(t: TradeRow): void {
+    if (!draft || !canSave(t)) return;
+    // Shares equal to the split by quantity are no edit: store none, so the
+    // trade keeps following the default if the grouping later changes.
+    const plain = ledgerShares({ ...t, reading: { as_parts: draft.asParts, shares: null, hidden: false } }, sets);
+    const same = plain.length === draft.shares.length && plain.every((s, i) => s.name === draft!.shares[i]?.name && s.plat === draft!.shares[i]?.plat);
+    const shares = splits(t) && !same ? Object.fromEntries(draft.shares.map((s) => [s.name, s.plat!])) : null;
+    const reading = { as_parts: draft.asParts, shares, hidden: draft.hidden };
+    void saveReading(t, !reading.as_parts && !reading.shares && !reading.hidden ? null : reading);
+  }
+  function editorKeys(event: KeyboardEvent, t: TradeRow): void {
+    if (event.isComposing) return;
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeEditor(); }
+    else if (event.key === 'Enter' && (event.target as HTMLElement).matches('input[type="number"]')) { event.preventDefault(); save(t); }
+  }
 
   const when = (unixSecs: number) => shortStamp(unixSecs * 1000);
   function kindLabel(k: TradeRow['kind']): string {
@@ -286,18 +362,48 @@ import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeR
   {:else}
     <div class="scroll" use:fitTable bind:this={historyEl}>
       <table class="tw fixed trade-history">
-        <colgroup><col style="width:11rem" /><col style="width:6rem" /><col /><col style="width:11rem" /><col style="width:7rem" /><col style="width:8rem" /></colgroup>
-        <thead><tr><th>{tr('ledger.col.when')}</th><th>{tr('ledger.col.trade')}</th><th class="l">{tr('ledger.col.items')}</th><th class="l">{tr('ledger.col.with')}</th><th class="r">{tr('ledger.col.plat')}</th><th>{tr('ledger.col.listing')}</th></tr></thead>
+        <colgroup><col style="width:11rem" /><col style="width:6rem" /><col /><col style="width:11rem" /><col style="width:7rem" /><col style="width:8rem" /><col style="width:2.75rem" /></colgroup>
+        <thead><tr><th>{tr('ledger.col.when')}</th><th>{tr('ledger.col.trade')}</th><th class="l">{tr('ledger.col.items')}</th><th class="l">{tr('ledger.col.with')}</th><th class="r">{tr('ledger.col.plat')}</th><th>{tr('ledger.col.listing')}</th><th></th></tr></thead>
         <tbody>
-          {#each shown as t (t.id)}
-            <tr>
+          {#each shown as { trade: t, items } (t.id)}
+            {@const out = t.reading?.hidden ?? false}
+            <tr class:left-out={out}>
               <td class="mono muted">{when(t.at)}</td>
               <td><span class="kind {t.kind}">{kindLabel(t.kind)}</span></td>
-              <td class="l">{describeItems(t)}</td>
+              <td class="l">{#each items as item, i}{i ? ', ' : ''}{item.label}{#if item.parts}{' '}<span class="parts">({item.parts})</span>{/if}{:else}-{/each}{#if t.reading}{' '}<span class="mark">· {tr(out ? 'ledger.notCounted' : 'ledger.edited')}</span>{/if}</td>
               <td class="l muted">{t.partner}</td>
-              <td class="mono r" class:good={t.kind === 'sale'} class:bad={t.kind === 'purchase'}>{platCell(t)}</td>
+              <td class="mono r" class:good={t.kind === 'sale' && !out} class:bad={t.kind === 'purchase' && !out}>{platCell(t)}</td>
               <td>{#if t.wfm_closed}<span class="muted" title={tr('ledger.listingUpdatedTitle')}>{tr('ledger.listingUpdated')}</span>{/if}</td>
+              <td class="act"><button class="btn xs ghost edit" data-trade={t.id} aria-expanded={draft?.id === t.id} onclick={() => (draft?.id === t.id ? closeEditor() : openEditor(t))} title={tr('ledger.editTitle')} aria-label={tr('ledger.edit', { items: items.map((s) => s.label).join(', ') || '-' })}>✎</button></td>
             </tr>
+            {#if draft?.id === t.id}
+              <tr class="editor">
+                <td colspan="7">
+                  <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape backs out; Enter in a share saves.) -->
+                  <div class="reading" role="group" aria-label={tr('ledger.readingLabel')} bind:this={editorEl} onkeydown={(e) => editorKeys(e, t)}>
+                    <p class="muted note">{tr('ledger.readingNote')}</p>
+                    {#if splits(t)}
+                      <div class="shares" role="group" aria-labelledby="ledger-shares-{t.id}">
+                        <span class="k" id="ledger-shares-{t.id}">{tr('ledger.shares')}</span>
+                        {#each draft.shares as share (share.name)}
+                          <label class="share"><span>{share.name}</span><input type="number" min="0" step="1" bind:value={share.plat} aria-label={tr('ledger.shareFor', { item: share.name })} /><span class="unit">p</span></label>
+                        {/each}
+                        <span class="left mono" class:bad={left !== 0} aria-live="polite">{left > 0 ? tr('ledger.sharesLeft', { plat: plat(left) }) : left < 0 ? tr('ledger.sharesOver', { plat: plat(-left) }) : tr('ledger.sharesDone', { plat: plat(t.plat) })}</span>
+                      </div>
+                    {/if}
+                    {#if hasSet(t)}
+                      <label class="check"><input type="checkbox" checked={draft.asParts} onchange={(e) => setAsParts(t, e.currentTarget.checked)} /> {tr('ledger.asParts')}</label>
+                    {/if}
+                    <label class="check"><input type="checkbox" bind:checked={draft.hidden} /> {tr('ledger.leaveOut')}</label>
+                    <div class="actions">
+                      <button class="btn xs" onclick={() => save(t)} disabled={!canSave(t)} use:busy={savingReading}>{tr('ledger.save')}</button>
+                      <button class="btn xs ghost" onclick={closeEditor}>{tr('ledger.cancel')}</button>
+                      {#if t.reading}<button class="btn xs ghost" onclick={() => saveReading(t, null)} use:busy={savingReading}>{tr('ledger.revert')}</button>{/if}
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            {/if}
           {/each}
         </tbody>
       </table>
@@ -324,7 +430,29 @@ import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeR
   .outcomes .note { margin: var(--s2) 0 0; font-size: var(--text-control); max-width: 70ch; }
   .outcomes .setting-line { border-block-end: 0; }
   /* Fits the 1200px window; below that it scrolls in its box. */
-  table.trade-history { min-width: 56rem; }
+  table.trade-history { min-width: 58rem; }
+  /* A trade left out of the totals stays readable but stops claiming colour. */
+  tr.left-out td { color: var(--muted); }
+  .mark { color: var(--muted); font-size: var(--text-caption); white-space: nowrap; }
+  td.act { text-align: right; }
+  td.act .edit { color: var(--muted); border-color: transparent; }
+  td.act .edit:hover, td.act .edit[aria-expanded="true"] { color: var(--fg); border-color: var(--border); }
+  tr.editor > td { background-color: var(--panel-2); }
+  .reading { display: grid; gap: var(--s2); padding: var(--s2) 0; font: var(--text-control) var(--font-body); letter-spacing: normal; text-transform: none; white-space: normal; text-align: left; }
+  .reading .note { margin: 0; }
+  .reading .check { display: inline-flex; align-items: flex-start; gap: var(--s2); color: var(--fg); }
+  .shares { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+  .shares .k { color: var(--fg); font-weight: 600; }
+  .share { display: inline-flex; align-items: center; gap: var(--s1); }
+  .share input {
+    font: inherit; font-family: var(--font-mono); font-size: var(--text-caption);
+    height: var(--ctl-xs); width: 4.5rem; padding: 0 var(--s1);
+    background: var(--panel); color: var(--fg);
+    border: 1px solid var(--border); border-radius: var(--radius-input);
+  }
+  .share .unit, .shares .left { color: var(--muted); font-size: var(--text-caption); }
+  .shares .left.bad { color: var(--bad); }
+  .reading .actions { display: flex; gap: var(--s1); }
   .outcome-groups { margin-top: var(--s2); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--s3) var(--s5); }
   .og { display: grid; gap: var(--s2); align-content: start; min-width: 0; }
   .og h4 { margin: 0; font-size: var(--text-control); font-weight: 600; color: var(--fg); }
@@ -362,6 +490,7 @@ import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeR
   .good, .v.good { color: var(--good); }
   .bad, .v.bad { color: var(--bad); }
   .muted { color: var(--muted); font-family: var(--font-body); }
+  .parts { color: var(--muted); }
   .empty { padding: 10px 0; }
   .scroll { overflow: auto; }
 </style>

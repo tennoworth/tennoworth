@@ -41,6 +41,12 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       const name = slug.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
       owned.set(slug, { count: required * 2 + (slug.endsWith('barrel') ? 1 : 0), name, type: 'Misc', slug, subtype: null, kept_lvl: null, leveled: 0 });
     }
+    // One Pyrana Prime's worth of parts: a set that sells for more than its
+    // parts, beside Akbolto, whose parts sell for more than the set.
+    for (const part of ['Barrel', 'Blueprint', 'Receiver']) {
+      const slug = `pyrana_prime_${part.toLowerCase()}`;
+      owned.set(slug, { count: 1, name: `Pyrana Prime ${part}`, type: 'Weapon', slug, subtype: null, kept_lvl: null, leveled: 0 });
+    }
   }
   const sampleRivens: OwnedRiven[] = [{
     path: '/Lotus/Upgrades/Mods/Randomized/LotusRifleRandomModRare',
@@ -154,7 +160,8 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     }],
     list_trades: empty ? [] : Array.from({ length: longHistory ? LONG : 1 }, (_, i) => ({
       id: (longHistory ? LONG : 1) - i, at: now - i * 3_600, partner: 'Sample trading partner with a long name', kind: 'sale', plat: 90 + i,
-      items: [{ name: 'Pyrana Prime Set', qty: 1, direction: 'given' }], log_stamp: null, wfm_closed: true,
+      // The game trades a set as its parts; the ledger reads them as the set.
+      items: ['Pyrana Prime Barrel', 'Pyrana Prime Blueprint', 'Pyrana Prime Receiver'].map(name => ({ name, qty: 1, direction: 'given' })), log_stamp: null, wfm_closed: true, reading: null,
     })),
     eelog_status: {
       path: '/sample/Warframe/EE.log',
@@ -251,6 +258,10 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     if (command === 'recheck_watch_offer') {
       if (watchOffer && watchOffer.rechecked_at == null) watchOffer = { ...watchOffer, rechecked_at: Math.floor(Date.now() / 1000), still_listed: scenario !== 'watch-offer-gone' };
       return structuredClone(watchOffer);
+    }
+    if (command === 'set_trade_reading') {
+      responses.list_trades = (responses.list_trades as Array<{ id: number }>).map(row => row.id === args?.id ? { ...row, reading: args?.reading ?? null } : row);
+      return null;
     }
     if (command === 'listing_outcomes') return structuredClone(listingOutcomes);
     if (command === 'set_listing_outcomes') { listingOutcomes = { ...listingOutcomes, enabled: Boolean(args?.enabled), session: noOutcome, manual: noOutcome }; return null; }

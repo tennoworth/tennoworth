@@ -209,6 +209,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             crate::services::watches::offer::recheck_watch_offer,
             crate::commands::trades::list_trades,
             crate::commands::trades::eelog_status,
+            crate::commands::trades::set_trade_reading,
             crate::commands::trades::listing_outcomes,
             crate::commands::trades::set_listing_outcomes,
             crate::commands::trades::trade_session_state,

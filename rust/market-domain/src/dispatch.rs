@@ -31,6 +31,7 @@ operations! {
     History: HistoryRequest => HistoryAnalysis = |input| Ok::<_, String>(analyze_history(input)),
     RelicPlan: PlannerRequest => Vec<RelicPlanEntry> = |input| Ok::<_, String>(relic_plan(&input)),
     SetRecos: PlannerRequest => Vec<SetReco> = |input| Ok::<_, String>(set_recos(&input)),
+    CompleteSets: PlannerRequest => Vec<CompleteSet> = |input| Ok::<_, String>(complete_sets(&input)),
     DucatPlan: DucatRequest => DucatResult = |input| Ok::<_, String>(ducat_plan(&input)),
     BaroValue: BaroRequest => BaroValue = |input| baro_value(&input),
     BuildPlan: BuildRequest => BuildResult = |input| Ok::<_, String>(build_plan(&input)),
@@ -69,7 +70,7 @@ impl DomainRequest {
             }
         }
         let (owned, market) = match self {
-            Self::RelicPlan(request) | Self::SetRecos(request) => {
+            Self::RelicPlan(request) | Self::SetRecos(request) | Self::CompleteSets(request) => {
                 (Some(&request.owned), Some(&request.market))
             }
             Self::DucatPlan(request) => (Some(&request.owned), Some(&request.market)),
