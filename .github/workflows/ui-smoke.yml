@@ -30,8 +30,11 @@ on:
       - '.github/workflows/ui-smoke.yml'
   schedule:
     # Keeps a default-branch vcpkg cache available to pull requests. PR-created
-    # caches are scoped to their merge ref and cannot seed later PRs.
-    - cron: '47 5 * * 1'
+    # caches are scoped to their merge ref and cannot seed later PRs. Daily, so
+    # a runner-image roll that changes the toolchain leaves pull requests cold
+    # for at most a day: after the 20261123 roll, 19 consecutive pull-request
+    # runs rebuilt tesseract (11-18 minutes each) until a develop push seeded it.
+    - cron: '47 5 * * *'
   workflow_dispatch:
     inputs:
       cache-namespace:

@@ -80,9 +80,14 @@ Do not run another build after cleanup.
 ## Desktop CI caches
 
 Windows release, smoke and OCR installer jobs use `setup-windows-ocr` with
-`x64-windows-static-md`. Its files cache includes the hosted vcpkg revision
-and runner image version; `vcpkg install` always validates/restores compatible
-packages. Model downloads retain their checksums in each workflow.
+`x64-windows-static-md`. Its files cache is keyed on the hosted vcpkg
+revision, the MSVC toolset and the Windows SDK, and falls back to an archive
+from the same revision and then any revision; `vcpkg install` validates every
+restored package's ABI hash and rebuilds what no longer matches, and the
+archive is pruned to the installed packages before it is saved. The action's
+`compatibility-key` output, which the Windows Rust groups below are keyed on,
+is the toolset, the SDK and a digest of the installed packages' ABI hashes,
+with no fallback. Model downloads retain their checksums in each workflow.
 
 Rust caches retain compiler, manifest, lockfile and environment hashing and
 exclude workspace crates. The pinned rust-cache action ignores `key` when
@@ -95,7 +100,7 @@ and audit jobs keep their existing job-specific caches.
 
 The default branch (`develop`) is the only scope a pull request can restore from
 beyond its own merge ref, so it must be seeded by a non-PR run. Two triggers do
-that: the weekly smoke/audit crons, and a `push` trigger on `develop` filtered to
+that: the daily smoke and weekly audit crons, and a `push` trigger on `develop` filtered to
 the files that rotate a cached key (Cargo manifests and lockfiles,
 `frontend/bun.lock`, and the setup actions themselves). The weekly cron alone
 proved insufficient - see "Cache scope fix" below. A cache a pull request writes
@@ -120,6 +125,35 @@ restore/save durations, vcpkg restored-package counts, build time and total
 job time. Check cache retention during ordinary CI activity as well as
 consecutive warm runs. A GitHub cache hit alone does not establish package
 reuse or current-source compilation.
+
+### Windows cache identity (November 29)
+
+The vcpkg archive and the Windows Rust groups were keyed on the runner image
+version, so every image roll rotated both, whatever had changed. Evidence from
+the `probe-smoke` logs on the two images either side of the last roll:
+
+| | 20261116.315.1 | 20261123.321.1 |
+|---|---|---|
+| MSVC toolset (vcpkg's "Compiler found") | 14.52.37025 | 14.52.37025 |
+| Windows SDK | unchanged (absent from the image release notes' diff) | |
+| Visual Studio | 18.12.12405.243 | 18.12.12412.261 |
+| Hosted vcpkg revision | 0df93a05 | 0bd8ac74 |
+| Package ABIs | | all 16 differ, `zlib` 1.4 included |
+
+The toolset and SDK did not move, but the vcpkg revision did, and with it
+every package ABI vcpkg computes, so no cache key could have avoided that
+rebuild. What made it expensive was the wait for a seed: all 19 pull-request
+runs from 2026-11-28 12:12 to 2026-11-29 01:09 rebuilt tesseract, 11-18
+minutes each, until a `develop` push at 01:45 saved the new archive; the next
+nine restored 19 packages in 2-6 s.
+
+So the keys now name what the packages are built from (revision, toolset,
+SDK), the restore falls back across revisions because vcpkg's ABI check
+decides what is reusable, the Rust groups follow the installed ABIs rather
+than the revision, and `ui-smoke`'s cron runs daily instead of weekly, which
+caps a cold window at about a day. The action prints all three inputs, so the
+next roll's log shows which one moved. Measure it there: the restored and
+matched keys, vcpkg's restored-package count and the step times.
 
 ### Audit cache experiment (September 9)
 
