@@ -17,7 +17,9 @@ immutable `desktop-v*` tag during publication), `build-web`,
 `republish-rolling` (which re-dispatches `build-web`, `build-usage` and
 `build-reports`), the hourly `refresh-web` (which dispatches `build-web` on
 `main` when the box serves a newer market snapshot than the published pages
-were prerendered from), and the on-demand
+were prerendered from), the weekly `de-endpoints` (the live Digital Extremes
+export check, kept out of `audit` so an outage is visible without reddening
+the run that seeds the default-branch caches), and the on-demand
 `ocr-windows-test` and `publish-wfm-policy`. Shared composite actions live in
 `.github/actions/`: `setup-rust`, `setup-windows-ocr`, `stage-tessdata` and
 `publish-rolling-release`, which the workflows above call into. The host-only scrape pipeline has no workflow: it is

@@ -371,9 +371,9 @@ same way with `TENNOWORTH_TESSDATA_DIR` naming a directory that holds
 `fra.traineddata` (same `tessdata_fast` 4.1.0 revision). Both need Tesseract 5.
 
 Install the separate check tools with `cargo install cargo-nextest cargo-shear cargo-audit --locked`. The ordinary
-suite uses local fixtures and mock servers. The weekly audit runs the opt-in
-live DE endpoint test in a separate job; external availability failures still
-fail the audit gate. Mock HTTP tests need permission to bind localhost. Diagnose
+suite uses local fixtures and mock servers. The weekly `de-endpoints` workflow
+runs the opt-in live DE endpoint test on its own, so an external outage fails
+that workflow visibly without failing the audit gate. Mock HTTP tests need permission to bind localhost. Diagnose
 permission or disk-space failures before changing product code.
 
 On Linux, from the repository root, run `bash scripts/probe-smoke-linux.sh`.

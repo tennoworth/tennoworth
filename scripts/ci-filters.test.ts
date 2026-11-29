@@ -41,13 +41,15 @@ test('a README-only diff runs instruction and public-surface checks', () => {
   expect(workflow.jobs['audit-gate'].needs).toContain('instruction-check');
 });
 
-test('live DE availability fails the audit independently of the Rust suite', () => {
-  const { workflow } = load('audit.yml');
-  const live = workflow.jobs['de-endpoints'];
-  expect(live.if).toBe("github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'");
+test('live DE availability is checked on its own schedule, outside the audit gate', () => {
+  const live = Bun.YAML.parse(readFileSync(new URL('../.github/workflows/de-endpoints.yml', import.meta.url), 'utf8')) as any;
+  expect(Object.keys(live.on).sort()).toEqual(['schedule', 'workflow_dispatch']);
+  const job = live.jobs['de-endpoints'];
   const command = 'cargo test -p wfm-scrape --test surfaces_gate -- --ignored de_endpoints_are_still_alive';
-  expect(live.steps.some((step: any) => step.run === command)).toBe(true);
-  expect(live['continue-on-error']).not.toBe(true);
-  expect(workflow.jobs['cargo-test'].steps.some((step: any) => step.run === command)).toBe(false);
-  expect(workflow.jobs['audit-gate'].needs).toContain('de-endpoints');
+  expect(job.steps.some((step: any) => step.run === command)).toBe(true);
+  expect(job['continue-on-error']).not.toBe(true);
+  const { workflow } = load('audit.yml');
+  expect(workflow.jobs['de-endpoints']).toBeUndefined();
+  expect(JSON.stringify(workflow.jobs)).not.toContain('de_endpoints_are_still_alive');
+  expect(workflow.jobs['audit-gate'].needs).not.toContain('de-endpoints');
 });
