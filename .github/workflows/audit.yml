@@ -1,6 +1,7 @@
 name: audit
 
-# Runs the full applicable gate set on pull requests, weekly, and on demand.
+# Runs the full applicable gate set on pull requests, weekly, and on demand,
+# and the two advisory audits daily.
 # Deployment workflows remain responsible for producing artifacts from main.
 #
 # The develop trigger is not here to re-validate a merge - the pull request
@@ -24,7 +25,12 @@ on:
       - '.github/actions/setup-rust/**'
       - '.github/workflows/audit.yml'
   schedule:
-    - cron: '17 4 * * 1'  # every Monday at 04:17 UTC
+    - cron: '17 4 * * 1'  # every Monday at 04:17 UTC: every job
+    # Daily, advisories only. A new RustSec or npm advisory then shows on
+    # develop the morning it lands instead of first turning an unrelated pull
+    # request red; that happened 26 times in five clusters over 60 days.
+    # Selected through github.event.schedule in each job's condition.
+    - cron: '41 5 * * *'
   workflow_dispatch:
 
 permissions:
@@ -228,7 +234,7 @@ jobs:
       needs.changes.outputs.frontend_runtime == 'true' ||
       needs.changes.outputs.frontend_deps == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     defaults:
       run:
@@ -314,7 +320,7 @@ jobs:
       needs.changes.outputs.frontend_runtime == 'true' ||
       needs.changes.outputs.frontend_deps == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     strategy:
       # A failure in one engine says nothing about the other; let both finish.
@@ -449,7 +455,7 @@ jobs:
     if: >-
       needs.changes.outputs.rust_deps == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     defaults:
       run:
@@ -473,7 +479,7 @@ jobs:
       needs.changes.outputs.rust_code == 'true' ||
       needs.changes.outputs.rust_deps == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     defaults:
       run:
@@ -560,7 +566,7 @@ jobs:
     if: >-
       needs.changes.outputs.version == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -579,7 +585,7 @@ jobs:
       needs.changes.outputs.rust_code == 'true' ||
       needs.changes.outputs.rust_deps == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     defaults:
       run:
@@ -613,7 +619,7 @@ jobs:
     if: >-
       needs.changes.outputs.market_data == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -633,7 +639,7 @@ jobs:
     if: >-
       needs.changes.outputs.deploy == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -690,7 +696,7 @@ jobs:
     if: >-
       needs.changes.outputs.instructions == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

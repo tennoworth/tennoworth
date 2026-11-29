@@ -81,3 +81,28 @@ test('every setup-bun use installs the Bun in .bun-version', () => {
   }
   expect(uses).toBeGreaterThan(0);
 });
+
+test('the daily audit schedule runs the advisory audits and nothing else', () => {
+  const { workflow } = load('audit.yml');
+  const crons: string[] = workflow.on.schedule.map((entry: any) => entry.cron);
+  const weekly = crons.find(cron => cron.endsWith(' 1'));
+  const daily = crons.find(cron => cron.endsWith('* * *'));
+  expect(crons).toHaveLength(2);
+  expect(weekly).toBeDefined();
+  expect(daily).toBeDefined();
+  // A condition that names the event alone runs on every cron; one that names a
+  // cron string runs on that cron only, so that string must be a real one.
+  const onEverySchedule: string[] = [];
+  for (const [name, job] of Object.entries<any>(workflow.jobs)) {
+    if (name === 'changes' || name === 'audit-gate') continue;
+    const condition = String(job.if ?? '');
+    for (const named of condition.matchAll(/github\.event\.schedule == '([^']+)'/g)) {
+      expect({ name, cron: named[1] }).toEqual({ name, cron: weekly! });
+    }
+    if (condition.includes("github.event_name == 'schedule'")) onEverySchedule.push(name);
+  }
+  expect(onEverySchedule.sort()).toEqual(['bun-audit', 'cargo-audit']);
+  for (const name of ['cargo-test', 'cargo-clippy', 'frontend-unit', 'responsive', 'cargo-shear']) {
+    expect(workflow.jobs[name].if).toContain(`github.event.schedule == '${weekly}'`);
+  }
+});

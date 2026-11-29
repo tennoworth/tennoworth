@@ -13,7 +13,9 @@ repository rulesets are in [github-rulesets/](github-rulesets/).
 `release-desktop` (manual dispatch bound to an approved commit; creates the
 immutable `desktop-v*` tag during publication), `build-web`,
 `build-usage` and `build-reports` (thin callers of the shared
-`collector-build`), the manual `build-publisher`, `audit`, `ui-smoke`, the weekly
+`collector-build`), the manual `build-publisher`, `audit` (which also runs only `cargo-audit` and
+`bun-audit` on a daily schedule, so a new advisory shows on `develop` before it
+reaches a pull request), `ui-smoke`, the weekly
 `republish-rolling` (which re-dispatches `build-web`, `build-usage` and
 `build-reports`), the hourly `refresh-web` (which dispatches `build-web` on
 `main` when the box serves a newer market snapshot than the published pages
