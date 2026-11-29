@@ -173,8 +173,9 @@
   .statusbar .window-controls button.close:hover[data-shell] { background-color: var(--ink-bar); border-color: var(--ink-bar); color: var(--on-ink); }
   .statusbar .window-controls button:focus-visible[data-shell] { outline: 2px solid var(--fg); outline-offset: 1px; }
   .statusbar .window-controls svg[data-shell] { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.2; shape-rendering: crispEdges; }
-  /* Linux resize bands (ResizeEdges.svelte): invisible, above everything,
-     as thin as the platform's own inset so they barely cover content. */
+  /* Linux resize bands (ResizeEdges.svelte): invisible, above everything.
+     With the window inset they fill its margin (app.css, "Frameless
+     window"), so they cover no content. */
   .resize-edge[data-shell] { position: fixed; z-index: 2147483000; }
   .resize-edge[data-edge="North"][data-shell], .resize-edge[data-edge="South"][data-shell] { left: 10px; right: 10px; height: 5px; cursor: ns-resize; }
   .resize-edge[data-edge="East"][data-shell], .resize-edge[data-edge="West"][data-shell] { top: 10px; bottom: 10px; width: 5px; cursor: ew-resize; }
@@ -188,6 +189,10 @@
   .resize-edge[data-edge="NorthWest"][data-shell] { top: 0; left: 0; }
   .resize-edge[data-edge="SouthEast"][data-shell] { bottom: 0; right: 0; }
   .resize-edge[data-edge="SouthWest"][data-shell] { bottom: 0; left: 0; }
+  :root[data-window-inset] .resize-edge[data-edge="North"][data-shell] { height: var(--window-inset-top); }
+  :root[data-window-inset] .resize-edge[data-edge="South"][data-shell] { height: var(--window-inset-bottom); }
+  :root[data-window-inset] .resize-edge:is([data-edge="East"], [data-edge="West"])[data-shell] { width: var(--window-inset-side); }
+  :root[data-window-inset] .resize-edge:is([data-edge="NorthEast"], [data-edge="NorthWest"], [data-edge="SouthEast"], [data-edge="SouthWest"])[data-shell] { width: calc(2 * var(--window-inset-side)); height: calc(2 * var(--window-inset-side)); }
 
   .statusbar .cell b[data-shell] {
     color: var(--fg);

@@ -51,6 +51,20 @@ describe('window controls', () => {
 });
 
 describe('resize edges', () => {
+  it('inset the page while the window is not maximized, unless told not to', async () => {
+    const { api, state, resize } = chrome();
+    const first = render(ResizeEdges, { chrome: api });
+    await waitFor(() => expect(document.documentElement.hasAttribute('data-window-inset')).toBe(true));
+    state.maximized = true;
+    resize();
+    await waitFor(() => expect(document.documentElement.hasAttribute('data-window-inset')).toBe(false));
+    first.unmount();
+    state.maximized = false;
+    render(ResizeEdges, { chrome: api, inset: false });
+    await waitFor(() => expect(api.isMaximized).toHaveBeenCalled());
+    expect(document.documentElement.hasAttribute('data-window-inset')).toBe(false);
+  });
+
   it('start a resize from the grabbed edge, and only with the primary button', async () => {
     const { api } = chrome();
     const { container } = render(ResizeEdges, { chrome: api });

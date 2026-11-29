@@ -184,9 +184,14 @@ tray. Anything in the strip that is not a control drags the window, and a
 double-click maximizes; its menus do not. On the first-run page the strip is
 the window's top edge too, full width and unframed, with the reading column
 below it. On Windows the platform resizes from outside the window, draws the
-outline and (Windows 11) rounds the corners; on Linux invisible 5px bands
-inside the edges, 10px at the corners, carry the resize cursors, and are gone
-while the window is maximized. Windows 11's snap layouts flyout on Maximize
+outline and (Windows 11) rounds the corners. Linux draws none of that for a
+frameless window, so there the window is transparent and, unless maximized,
+the page sits inset in it: a drop shadow (`--shadow-window`) in the margin
+shows where the window ends against other windows, a 1px `--accent` outline
+draws its edge, and the margin (`--window-inset-*`) is the resize border,
+with the resize cursors. The window is larger by the margin, so the page keeps
+its 1200×480 minimum; the numbers live in `tests/fixtures/main-window.json`.
+Maximized, the page is flush, with no shadow or outline. Windows 11's snap layouts flyout on Maximize
 and the Alt+Space system menu are not offered. Below 900px (the browser
 preview only) the buttons take a row of their own above the stacked strip.
 The desktop window opens 880px tall, so every view in the sidebar and its foot

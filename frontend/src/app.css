@@ -72,6 +72,9 @@
   --rule-ink: var(--border);
   /* Popover / toast lift. Paper looks set it to none: depth = ink vs paper. */
   --shadow-pop: 0 12px 28px rgba(0, 0, 0, 0.45);
+  /* The frameless Linux window's own shadow, drawn in its transparent margin. */
+  --shadow-window: 0 5px 14px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.4);
+  --window-inset-top: 10px; --window-inset-side: 14px; --window-inset-bottom: 18px;
   /* Button + table-header hover fill, nav-item hover wash. Derived so a look
      only has to set its surfaces. */
   --hover: color-mix(in srgb, var(--fg) 6%, var(--panel-2));
@@ -1127,3 +1130,29 @@ main.reading-view > .key-legend.key-legend { width: auto; max-width: none; }
 /* The desktop window's minimum height is 480px, where the legend still fits;
    below 900px wide the sidebar foot's Keyboard shortcuts takes its place. */
 @media (max-width: 900px), (max-height: 420px) { .key-legend { display: none; } }
+
+/* ==========================================================================
+   Frameless window (Linux desktop)
+   The window is transparent and the page insets itself while the window is
+   not maximized (data-window-inset, set by ResizeEdges.svelte): a drop
+   shadow in the margin shows where the window ends against other windows,
+   and an accent outline draws its edge. The margin is the resize border,
+   and the window is that much larger (window_size.rs, LINUX_INSET; the
+   numbers are in tests/fixtures/main-window.json).
+   ========================================================================== */
+html[data-window-inset], html[data-window-inset] body { background: transparent; }
+html[data-window-inset] body { padding: var(--window-inset-top) var(--window-inset-side) var(--window-inset-bottom); }
+html[data-window-inset] #app {
+  overflow: auto;
+  /* The page scrolls here now, so it keeps the sticky strip's clearance. */
+  scroll-padding-top: var(--sticky-header-clearance, 0px);
+  background-color: var(--bg);
+  border: 1px solid var(--accent);
+  box-shadow: var(--shadow-window);
+}
+html[data-window-inset] .shell { height: 100%; }
+html[data-window-inset] .landing-loading { min-height: 100%; }
+html[data-look="yorha"][data-window-inset]:not(.relic-overlay-surface, .game-notice-surface) body::before,
+html[data-window-inset] ::backdrop {
+  inset: var(--window-inset-top) var(--window-inset-side) var(--window-inset-bottom);
+}

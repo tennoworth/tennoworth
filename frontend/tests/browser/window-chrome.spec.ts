@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+
+const WINDOW = JSON.parse(readFileSync(new URL('../../../tests/fixtures/main-window.json', import.meta.url), 'utf8'));
+const INSET = WINDOW.linux_inset as { top: number; side: number; bottom: number };
 
 // The main window has no system title bar: the status strip is its title bar
 // and ends in the window's own buttons. They belong in the top-right corner
@@ -49,4 +53,32 @@ test('the strip drags the window but its controls and menus do not', async ({ pa
   await expect(page.locator('header.statusbar')).toHaveAttribute('data-tauri-drag-region', 'deep');
   await page.locator('.refresh-trigger').click();
   await expect(page.locator('#refresh-pop')).toHaveAttribute('data-tauri-drag-region', 'false');
+});
+
+// On Linux the window is transparent and larger by this margin (window_size.rs);
+// the page draws its shadow and outline in it, and it is the resize border.
+// The preview has no transparent window, so the test turns the frame on.
+test('the Linux frame keeps the page at the minimum size and makes its margin the resize border', async ({ page }) => {
+  const width = WINDOW.min_width + 2 * INSET.side;
+  const height = WINDOW.min_height + INSET.top + INSET.bottom;
+  await page.setViewportSize({ width, height });
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('header.statusbar.shell-strip')).toBeVisible();
+  await page.evaluate(() => document.documentElement.setAttribute('data-window-inset', ''));
+  const tokens = await page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    return ['top', 'side', 'bottom'].map(side => parseFloat(style.getPropertyValue('--window-inset-' + side)));
+  });
+  expect(tokens, 'app.css matches tests/fixtures/main-window.json').toEqual([INSET.top, INSET.side, INSET.bottom]);
+  expect(await page.locator('#app').boundingBox()).toEqual({ x: INSET.side, y: INSET.top, width: WINDOW.min_width, height: WINDOW.min_height });
+  const app = (await page.locator('#app').boundingBox())!;
+  const controls = (await page.locator('.statusbar .window-controls').boundingBox())!;
+  expect(Math.round(controls.x + controls.width)).toBe(app.x + app.width - 1);
+  expect((await page.locator('header.statusbar').boundingBox())!.height).toBeLessThan(44);
+  const band = (edge: string) => page.locator(`.resize-edge[data-edge="${edge}"]`).boundingBox();
+  expect((await band('North'))!.height).toBe(INSET.top);
+  expect((await band('South'))!.height).toBe(INSET.bottom);
+  expect((await band('East'))!.width).toBe(INSET.side);
+  expect((await band('West'))!.width).toBe(INSET.side);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

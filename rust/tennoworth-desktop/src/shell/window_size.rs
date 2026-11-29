@@ -14,6 +14,30 @@ pub(crate) const HEIGHT: f64 = 880.0;
 pub(crate) const MIN_WIDTH: f64 = 1200.0;
 pub(crate) const MIN_HEIGHT: f64 = 480.0;
 
+/// On Linux the frameless window is transparent and the page draws its own
+/// shadow in a margin this wide around itself (app.css, "Frameless window"),
+/// so the window grows by it and the page keeps the sizes above.
+pub(crate) const LINUX_INSET: Inset = Inset {
+    top: 10.0,
+    side: 14.0,
+    bottom: 18.0,
+};
+
+pub(crate) struct Inset {
+    pub top: f64,
+    pub side: f64,
+    pub bottom: f64,
+}
+
+/// The margin the page draws around itself on this platform.
+pub(crate) const fn frame() -> (f64, f64) {
+    if cfg!(target_os = "linux") {
+        (2.0 * LINUX_INSET.side, LINUX_INSET.top + LINUX_INSET.bottom)
+    } else {
+        (0.0, 0.0)
+    }
+}
+
 /// The opening height on a screen whose usable area leaves `available`
 /// logical pixels for the page: the full height where it fits, never below
 /// the minimum.
@@ -33,9 +57,10 @@ pub(crate) fn fit_to_screen(window: &WebviewWindow) {
         (Ok(outer), Ok(inner)) => f64::from(outer.height.saturating_sub(inner.height)) / scale,
         _ => 0.0,
     };
-    let height = opening_height(area.height - chrome);
+    let (frame_width, frame_height) = frame();
+    let height = opening_height(area.height - chrome - frame_height);
     if height < HEIGHT {
-        let _ = window.set_size(LogicalSize::new(WIDTH, height));
+        let _ = window.set_size(LogicalSize::new(WIDTH + frame_width, height + frame_height));
     }
 }
 
@@ -56,6 +81,10 @@ mod tests {
         ] {
             assert_eq!(fixture[key].as_f64(), Some(value), "{key}");
         }
+        let inset = &fixture["linux_inset"];
+        assert_eq!(inset["top"].as_f64(), Some(LINUX_INSET.top));
+        assert_eq!(inset["side"].as_f64(), Some(LINUX_INSET.side));
+        assert_eq!(inset["bottom"].as_f64(), Some(LINUX_INSET.bottom));
     }
 
     #[test]
