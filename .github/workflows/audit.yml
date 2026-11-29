@@ -236,7 +236,7 @@ jobs:
       # Vitest runs under Node, not Bun, and the runner image's Node floats.
       # Pinned so an image update cannot change it: Node 25+ put an empty
       # localStorage on globalThis that broke the jsdom suite under Vitest 4.
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
       - run: bun install --frozen-lockfile
@@ -282,7 +282,7 @@ jobs:
         run: bun run test:admin
       - name: Upload browser failure evidence
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: responsive-test-evidence
           path: |
@@ -299,7 +299,7 @@ jobs:
         run: bun run test:public-site
       - name: Upload public page failure evidence
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: public-page-test-evidence
           path: frontend/test-results/public
