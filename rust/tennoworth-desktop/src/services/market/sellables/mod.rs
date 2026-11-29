@@ -155,6 +155,8 @@ struct SetPart {
     #[serde(default)]
     slug: String,
     #[serde(default)]
+    component_name: String,
+    #[serde(default)]
     quantity: Option<u32>,
 }
 
@@ -233,6 +235,27 @@ fn lenient_rivens<'de, D: Deserializer<'de>>(
 mod tests {
     use super::*;
     use market_domain::inventory::path_name_guess;
+
+    #[test]
+    fn the_snapshot_names_the_sets_a_trade_can_be_read_as() {
+        let market: MarketData = serde_json::from_value(serde_json::json!({
+            "items": {},
+            "catalog": {"nova prime set": "nova_prime_set", "nova prime blueprint": "nova_prime_blueprint"},
+            "set_to_parts": {"nova_prime_set": {"name": "Nova Prime", "parts": [
+                {"slug": "nova_prime_blueprint", "component_name": "Blueprint", "quantity": 1}
+            ]}}
+        }))
+        .expect("market");
+        let sets = market.ledger_sets();
+        assert_eq!(sets.len(), 1);
+        let set = &sets[0];
+        assert_eq!(
+            (set.slug.as_str(), set.name.as_str()),
+            ("nova_prime_set", "Nova Prime Set")
+        );
+        assert_eq!(set.parts[0].names, vec!["nova prime blueprint".to_string()]);
+        assert_eq!(set.parts[0].component, "Blueprint");
+    }
 
     #[derive(Deserialize)]
     struct CompositionInventoryRow {
