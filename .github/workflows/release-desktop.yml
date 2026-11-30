@@ -637,7 +637,7 @@ jobs:
           # Pinned deliberately. `bun x` with no version resolves whatever is
           # latest at release time, which would let a registry change decide what
           # signs our updates.
-          cli='@tauri-apps/cli@2.11.4'
+          cli='@tauri-apps/cli@2.12.6'
           exe=$(find bundles/windows -maxdepth 1 -name '*.exe' | head -1)
           app='bundles/linux/TennoWorth-x86_64.AppImage'
           [ -n "$exe" ] || { echo "::error title=Missing installer::no .exe under bundles/windows"; exit 1; }
