@@ -184,9 +184,9 @@ mod taskbar {
     fn create(image: &Image<'_>) -> Result<HICON, String> {
         let mut bgra = image.rgba().to_vec();
         let mut and_mask = Vec::with_capacity(bgra.len() / 4);
-        for pixel in bgra.chunks_exact_mut(4) {
-            and_mask.push(pixel[3].wrapping_sub(u8::MAX));
-            pixel.swap(0, 2);
+        for [red, _, blue, alpha] in bgra.as_chunks_mut::<4>().0 {
+            and_mask.push(alpha.wrapping_sub(u8::MAX));
+            std::mem::swap(red, blue);
         }
         let (width, height) = (
             i32::try_from(image.width()).map_err(|e| e.to_string())?,
