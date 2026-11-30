@@ -232,7 +232,7 @@ pub(crate) fn open_socket(tick: Duration) -> Result<Socket> {
             .parse()
             .context("ua header")?,
     );
-    let (socket, _resp) = tungstenite::connect(req).context("ws connect")?;
+    let (socket, _resp) = crate::http::connect_websocket(req).context("ws connect")?;
     // The TLS wrapper exposes the raw TcpStream for the timeout.
     match socket.get_ref() {
         MaybeTlsStream::Plain(s) => set_read_timeout(s, tick)?,

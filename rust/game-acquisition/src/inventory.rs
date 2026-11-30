@@ -2,7 +2,7 @@
 //! call `inventory.php` with them.
 
 use anyhow::{anyhow, bail, Context, Result};
-use reqwest::blocking::Client;
+use reqwest::blocking::{Client, ClientBuilder};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -36,6 +36,19 @@ pub fn fetch_inventory_bytes(
 /// reachable from a test: the public entry point cannot be exercised without a
 /// running game, and this is the part that must never put the query string - and
 /// with it `accountId` and `nonce` - into an error.
+/// Starts this crate's HTTP clients with ring installed as rustls's provider:
+/// reqwest is built with `rustls-no-provider` and panics building a client
+/// without one. The crate keeps its own installer because it stays off the
+/// warframe.market transport crate.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the one sanctioned construction: the provider is installed first"
+)]
+fn client_builder() -> ClientBuilder {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    Client::builder()
+}
+
 fn get_inventory(url: &str, info: &SessionInfo, ct: &str) -> Result<Vec<u8>> {
     let mut params: Vec<(&str, &str)> = vec![
         ("accountId", &info.account_id),
@@ -48,7 +61,7 @@ fn get_inventory(url: &str, info: &SessionInfo, ct: &str) -> Result<Vec<u8>> {
     // A deliberate exception to the descriptive project user agent: this one
     // request presents itself as the game. No recorded reason exists, and
     // whether it should stay is open - see game-acquisition/AGENTS.md.
-    let client = Client::builder()
+    let client = client_builder()
         .user_agent(format!(
             "Warframe/{}",
             info.build.as_deref().unwrap_or("unknown")
@@ -145,7 +158,7 @@ mod tests {
     /// request puts on the wire. Port 1 on loopback refuses immediately, so
     /// this is deterministic and never reaches the network.
     fn send_failure_with_session_creds() -> reqwest::Error {
-        let client = Client::builder().build().expect("build client");
+        let client = client_builder().build().expect("build client");
         client
             .get("http://127.0.0.1:1/api/inventory.php")
             .query(&[("accountId", SENTINEL_AID), ("nonce", SENTINEL_NONCE)])

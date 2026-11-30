@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 function load(name: string) {
   const workflow = Bun.YAML.parse(readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8')) as any;
@@ -41,13 +41,68 @@ test('a README-only diff runs instruction and public-surface checks', () => {
   expect(workflow.jobs['audit-gate'].needs).toContain('instruction-check');
 });
 
-test('live DE availability fails the audit independently of the Rust suite', () => {
-  const { workflow } = load('audit.yml');
-  const live = workflow.jobs['de-endpoints'];
-  expect(live.if).toBe("github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'");
+test('live DE availability is checked on its own schedule, outside the audit gate', () => {
+  const live = Bun.YAML.parse(readFileSync(new URL('../.github/workflows/de-endpoints.yml', import.meta.url), 'utf8')) as any;
+  expect(Object.keys(live.on).sort()).toEqual(['schedule', 'workflow_dispatch']);
+  const job = live.jobs['de-endpoints'];
   const command = 'cargo test -p wfm-scrape --test surfaces_gate -- --ignored de_endpoints_are_still_alive';
-  expect(live.steps.some((step: any) => step.run === command)).toBe(true);
-  expect(live['continue-on-error']).not.toBe(true);
-  expect(workflow.jobs['cargo-test'].steps.some((step: any) => step.run === command)).toBe(false);
-  expect(workflow.jobs['audit-gate'].needs).toContain('de-endpoints');
+  expect(job.steps.some((step: any) => step.run === command)).toBe(true);
+  expect(job['continue-on-error']).not.toBe(true);
+  const { workflow } = load('audit.yml');
+  expect(workflow.jobs['de-endpoints']).toBeUndefined();
+  expect(JSON.stringify(workflow.jobs)).not.toContain('de_endpoints_are_still_alive');
+  expect(workflow.jobs['audit-gate'].needs).not.toContain('de-endpoints');
+});
+
+test('every setup-bun use installs the Bun in .bun-version', () => {
+  // setup-bun falls back to the newest Bun, with only a warning, when the
+  // version file is missing, so the checkout before it must include the file.
+  expect(readFileSync(new URL('../.bun-version', import.meta.url), 'utf8')).toMatch(/^\d+\.\d+\.\d+\n$/);
+  const dir = new URL('../.github/workflows/', import.meta.url);
+  let uses = 0;
+  for (const name of readdirSync(dir).filter(name => name.endsWith('.yml'))) {
+    const workflow = Bun.YAML.parse(readFileSync(new URL(name, dir), 'utf8')) as any;
+    for (const [job, body] of Object.entries<any>(workflow.jobs ?? {})) {
+      const steps: any[] = body.steps ?? [];
+      steps.forEach((step, index) => {
+        if (!String(step.uses ?? '').startsWith('oven-sh/setup-bun@')) return;
+        uses++;
+        expect({ name, job, file: step.with?.['bun-version-file'] }).toEqual({ name, job, file: '.bun-version' });
+        expect({ name, job, version: step.with?.['bun-version'] }).toEqual({ name, job, version: undefined });
+        const checkout = steps.slice(0, index).findLast(s => String(s.uses ?? '').startsWith('actions/checkout@'));
+        expect({ name, job, checkout: Boolean(checkout) }).toEqual({ name, job, checkout: true });
+        const sparse = checkout.with?.['sparse-checkout'];
+        if (sparse !== undefined && checkout.with?.['sparse-checkout-cone-mode'] === false) {
+          expect({ name, job, sparse: String(sparse).split('\n').map(s => s.trim()).includes('.bun-version') })
+            .toEqual({ name, job, sparse: true });
+        }
+      });
+    }
+  }
+  expect(uses).toBeGreaterThan(0);
+});
+
+test('the daily audit schedule runs the advisory audits and nothing else', () => {
+  const { workflow } = load('audit.yml');
+  const crons: string[] = workflow.on.schedule.map((entry: any) => entry.cron);
+  const weekly = crons.find(cron => cron.endsWith(' 1'));
+  const daily = crons.find(cron => cron.endsWith('* * *'));
+  expect(crons).toHaveLength(2);
+  expect(weekly).toBeDefined();
+  expect(daily).toBeDefined();
+  // A condition that names the event alone runs on every cron; one that names a
+  // cron string runs on that cron only, so that string must be a real one.
+  const onEverySchedule: string[] = [];
+  for (const [name, job] of Object.entries<any>(workflow.jobs)) {
+    if (name === 'changes' || name === 'audit-gate') continue;
+    const condition = String(job.if ?? '');
+    for (const named of condition.matchAll(/github\.event\.schedule == '([^']+)'/g)) {
+      expect({ name, cron: named[1] }).toEqual({ name, cron: weekly! });
+    }
+    if (condition.includes("github.event_name == 'schedule'")) onEverySchedule.push(name);
+  }
+  expect(onEverySchedule.sort()).toEqual(['bun-audit', 'cargo-audit']);
+  for (const name of ['cargo-test', 'cargo-clippy', 'frontend-unit', 'responsive', 'cargo-shear']) {
+    expect(workflow.jobs[name].if).toContain(`github.event.schedule == '${weekly}'`);
+  }
 });

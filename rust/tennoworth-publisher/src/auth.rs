@@ -48,7 +48,7 @@ impl Access {
         {
             anyhow::bail!("invalid Access configuration");
         }
-        let client = reqwest::Client::builder()
+        let client = crate::http_client_builder()
             .timeout(Duration::from_secs(5))
             .redirect(reqwest::redirect::Policy::none())
             .user_agent("TennoWorth publisher")
@@ -312,7 +312,7 @@ mod tests {
                 &encode(
                     &header,
                     &claims,
-                    &EncodingKey::from_secret(b"test-secret-only")
+                    &EncodingKey::from_secret(b"test-secret-only").unwrap()
                 )
                 .unwrap(),
                 &keys

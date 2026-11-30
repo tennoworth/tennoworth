@@ -13,7 +13,7 @@ name = "tennoworth-desktop"
 # Do not edit by hand: `bun scripts/release.ts prepare <bump>` writes this and
 # the pin derived from it (Cargo.lock's own entry) in one go, and
 # `bun scripts/release.ts check` fails a PR if the two drift apart.
-version = "0.10.108"
+version = "0.10.109"
 edition = "2021"
 description = "TennoWorth desktop shell (Tauri v2). Webview loads the SPA; game-acquisition and wfm-trading invoked via Tauri commands."
 license = "MIT"
@@ -25,7 +25,7 @@ tauri-build = { version = "2", features = [] }
 announcement-feed = { path = "../announcement-feed" }
 tokio = { workspace = true }
 # Fallible OS randomness keeps counting failures off the app startup path.
-rand = "0.10"
+rand = { workspace = true }
 # Weekly price-report ids are derived from a local key, so the service never
 # sees anything that links one week to the next.
 hmac = { workspace = true }
@@ -117,16 +117,17 @@ strsim = "0.11"
 # Keep the exact Windows capture backend used for physical validation. Linux
 # uses X11/XWayland directly below, avoiding xcap's unused PipeWire recorder
 # dependency and its distro-header compatibility constraints.
-xcap = "0.8"
+xcap = "0.9"
 # The taskbar and Alt+Tab use the window's big icon, which Tauri never sets
 # (its set_icon is the small title-bar icon). Same version and features as
-# tauri's own dependency, so this adds no crate.
-windows = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+# tauri's own dependency, so this adds no crate; it must move with tauri,
+# because window.hwnd() hands over tauri's HWND type.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # gnu_get_libc_version, to show the glibc this system has beside the minimum
 # the AppImage needs. Already in the lockfile through wfm-trading.
-libc = "0.2"
+libc = { workspace = true }
 # Keep the passive overlay from accepting focus when GTK maps it.
 gtk = "0.18"
 # Enumerate and capture the Warframe X11/XWayland window without pulling in a
@@ -145,7 +146,7 @@ wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 # Parse native dependency paths without treating comments or fixtures as code.
 syn = { version = "2", features = ["full", "visit"] }
 # Isolated on-disk state for consent failure and restart regressions.
-tempfile = "3.27"
+tempfile = { workspace = true }
 # The service's own validator judges the payloads this app builds.
 tennoworth-collectors = { path = "../tennoworth-collectors" }
 axum = { workspace = true }

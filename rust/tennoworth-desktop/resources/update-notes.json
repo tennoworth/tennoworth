@@ -1,5 +1,5 @@
 {
-  "version": "0.10.108",
+  "version": "0.10.109",
   "coverage_since": "0.7.1",
   "releases": [
     {
@@ -2555,6 +2555,45 @@
           "kind": "fixed",
           "title": "No scan of the wrong screen",
           "body": "When the game logs the reward screen late, as it can under Proton, the automatic scan no longer reads the mission results instead. Press your shortcut while the rewards are shown to scan them.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        }
+      ]
+    },
+    {
+      "version": "0.10.109",
+      "date": "2026-11-30",
+      "changes": [
+        {
+          "id": "system-certificates",
+          "kind": "improved",
+          "title": "Connections trust your system's certificates",
+          "body": "Market data and warframe.market sign-in and listings now verify certificates against the certificate store Windows or Linux already keeps, so a network that relies on its own trusted certificate works as it does in your browser.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "foundations-2026-11",
+          "kind": "improved",
+          "title": "Up-to-date foundations",
+          "body": "The window toolkit and the libraries behind connections, encryption, storage and game detection are updated to their current versions. Your saved sign-in and settings carry over unchanged.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "strip-account-clip",
+          "kind": "fixed",
+          "title": "Account controls no longer clipped",
+          "body": "In a window about 900 pixels wide, with market data a few hours old, the title bar cut a sliver off the account corner. It now wraps onto a second line instead.",
           "platforms": [
             "windows",
             "linux"

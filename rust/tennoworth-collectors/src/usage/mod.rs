@@ -410,7 +410,7 @@ mod tests {
         let state = Collector::new(Store::new(Connection::open_in_memory().unwrap()).unwrap());
         state.tick().unwrap();
         let task = tokio::spawn(axum::serve(listener, router(state)).into_future());
-        let client = reqwest::Client::new();
+        let client = crate::test_client();
         let token = format!("{}.{}", utc_date(Timestamp::now()), "c".repeat(64));
         for _ in 0..2 {
             assert_eq!(
@@ -523,7 +523,7 @@ mod tests {
         );
         state.tick().unwrap();
         let task = tokio::spawn(axum::serve(listener, router(state)).into_future());
-        let client = reqwest::Client::new();
+        let client = crate::test_client();
         for _ in 0..3 {
             let _ = client
                 .get(format!("{url}/api/usage/daily"))
@@ -562,7 +562,7 @@ mod tests {
         );
         state.tick().unwrap();
         let task = tokio::spawn(axum::serve(listener, router(state)).into_future());
-        let client = reqwest::Client::new();
+        let client = crate::test_client();
         let token = format!("{}.{}", utc_date(Timestamp::now()), "d".repeat(64));
 
         // The first request takes the whole window.

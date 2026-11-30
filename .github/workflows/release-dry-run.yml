@@ -1,0 +1,30 @@
+name: release-dry-run
+
+# Runs the release's own builds on a release preparation pull request, so
+# packaging breaks there rather than on main mid-release. 0.10.108 failed twice
+# in the AppImage repack after promotion and needed a hotfix; the repack, the
+# glibc floor, the AppImage permission check and both installed-package probes
+# run only inside these builds. It calls the same release-build workflow that
+# release-desktop does, on the pull request's merge commit, and stops there:
+# no secrets are passed, nothing is signed, tagged or published.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-dry-run-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # A pull_request trigger cannot filter on the head branch, so the condition
+  # sits here: release preparation branches are release/<version>. Every other
+  # pull request shows this one job as skipped.
+  build:
+    if: startsWith(github.head_ref, 'release/')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-build.yml
+    with:
+      sha: ${{ github.sha }}

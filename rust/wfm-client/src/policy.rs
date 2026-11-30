@@ -190,7 +190,7 @@ impl PolicyStore {
         Ok(())
     }
     pub fn fetch(&self, etag: &mut Option<String>) -> Result<(), AccessError> {
-        let client = reqwest::blocking::Client::builder()
+        let client = crate::blocking_client_builder()
             .user_agent(crate::default_user_agent())
             .timeout(Duration::from_secs(5))
             .redirect(reqwest::redirect::Policy::none())

@@ -7,7 +7,7 @@ more reliable, or easier to maintain.
 ## Start with the smallest working environment
 
 For documentation, frontend work, and the hosted-site preview, you need Git and
-Bun. Use the committed `frontend/bun.lock`; do not create another package lock.
+Bun; CI installs the version in `.bun-version`. Use the committed `frontend/bun.lock`; do not create another package lock.
 Rust is needed for native code, the market pipeline, and the desktop preview
 below.
 
@@ -150,6 +150,9 @@ Playwright starts the development server itself unless `RESPONSIVE_BASE_URL`
 is set. Its browser dependencies require a supported host; the matching
 Playwright container is an alternative on other Linux distributions.
 Failure screenshots and traces are in `frontend/test-results/responsive/`.
+In CI a failed browser test is retried once; one that then passes is a flake,
+and the `responsive` job lists it as a warning and in its summary. Report it
+rather than relying on the retry.
 The committed visual baselines are Linux Chromium/WebKit baselines. Inspect
 intentional changes before updating them, then rerun without updating snapshots.
 
@@ -298,7 +301,7 @@ for its runtime boundaries. Host activation is a separate reviewed operation.
 
 Install the Rust toolchain with Cargo. Native dependencies differ by platform;
 the current build definitions are in [ui-smoke.yml](.github/workflows/ui-smoke.yml)
-and [release-desktop.yml](.github/workflows/release-desktop.yml).
+and [release-build.yml](.github/workflows/release-build.yml).
 
 On Ubuntu 24.04, install the build and display packages:
 
@@ -371,9 +374,9 @@ same way with `TENNOWORTH_TESSDATA_DIR` naming a directory that holds
 `fra.traineddata` (same `tessdata_fast` 4.1.0 revision). Both need Tesseract 5.
 
 Install the separate check tools with `cargo install cargo-nextest cargo-shear cargo-audit --locked`. The ordinary
-suite uses local fixtures and mock servers. The weekly audit runs the opt-in
-live DE endpoint test in a separate job; external availability failures still
-fail the audit gate. Mock HTTP tests need permission to bind localhost. Diagnose
+suite uses local fixtures and mock servers. The weekly `de-endpoints` workflow
+runs the opt-in live DE endpoint test on its own, so an external outage fails
+that workflow visibly without failing the audit gate. Mock HTTP tests need permission to bind localhost. Diagnose
 permission or disk-space failures before changing product code.
 
 On Linux, from the repository root, run `bash scripts/probe-smoke-linux.sh`.

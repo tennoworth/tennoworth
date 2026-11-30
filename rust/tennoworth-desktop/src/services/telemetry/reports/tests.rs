@@ -889,3 +889,27 @@ async fn an_install_that_opted_in_before_rivens_sends_none_until_it_includes_the
         "rivens need price sharing on"
     );
 }
+
+/// The week identities the service has already stored. A crate upgrade that
+/// changed them would split one install into two contributors and leave its
+/// earlier reports unerasable.
+#[test]
+fn stored_report_identities_are_stable() {
+    let ids = week_ids(&key(), "2026-W41");
+    assert_eq!(
+        ids.contributor,
+        "783d986935ccd86cc9c8a9b87ff2800e9a40ce935b8b50e471ddd0a67a78f95d"
+    );
+    assert_eq!(
+        ids.erase_secret,
+        "bfa7a97934180e2b417cdf862eb007f67dbe5bc32a52df13bbba17f5496051e2"
+    );
+    assert_eq!(
+        ids.erase,
+        "8f07aae068593959180783af94d83afdc2b70598844ee07554722de8ea46a445"
+    );
+    assert_eq!(
+        sale_ref(&key(), 42),
+        "c17039b0892315bfa93fe36ebedd9a28f91b1eabb5009f5c6416d29900589223"
+    );
+}

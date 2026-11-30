@@ -2,6 +2,10 @@
 // Settings group behind "Presence settings". The preview transport pushes the
 // same status payloads the Rust loop does, so this drives the real event wiring.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const market = JSON.parse(readFileSync(new URL('../../public/market.json', import.meta.url), 'utf8'));
+const taken = new Date(market.updated_at).getTime();
 
 async function within(page: Page, element: Locator): Promise<void> {
   const box = await element.boundingBox();
@@ -98,7 +102,12 @@ test('a signed-out session names the step instead of a status', async ({ page })
 
 for (const theme of ['light', 'dark'] as const) {
   for (const session of ['locked', 'signed-out', 'unlocked'] as const) {
-    test(`${theme} ${session} account stays on the right when the header wraps`, async ({ page }, info) => {
+    // The market cell's words follow the snapshot's age, which used to move
+    // with the wall clock: at 901px the aging state overflowed by under a
+    // pixel only once the committed snapshot was hours old. Pin every age.
+    for (const [age, hours] of [['fresh', 1], ['aging', 11], ['stale', 48]] as const) {
+    test(`${theme} ${session} account stays on the right when the header wraps, ${age} market`, async ({ page }, info) => {
+      await page.clock.install({ time: taken + hours * 3_600_000 });
       await page.emulateMedia({ colorScheme: theme });
       if (session === 'locked') {
         await page.addInitScript(() => {
@@ -121,6 +130,7 @@ for (const theme of ['light', 'dark'] as const) {
       const cell = strip.locator('.cell.end');
       const control = session === 'unlocked' ? cell.locator('.presence') : cell.getByRole('button', { name: session === 'locked' ? 'Unlock' : 'Sign in' });
       await expect(control).toBeVisible();
+      await expect(strip.locator('.cell').filter({ hasText: /market/i })).toContainText(new RegExp(age, 'i'));
       await page.evaluate(() => document.fonts.ready);
       for (const width of [1502, 1233, 1100, 1000, 901, 900, 899, 768, 560, 559, 320, 1233, 1502]) {
         await page.setViewportSize({ width, height: width <= 768 ? 480 : 800 });
@@ -137,10 +147,11 @@ for (const theme of ['light', 'dark'] as const) {
         expect(action.x).toBeGreaterThanOrEqual(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
         if ([1502, 1233, 320].includes(width)) {
-          await page.screenshot({ path: info.outputPath(`account-${theme}-${session}-${width}.png`), clip: { x: header.x, y: header.y, width: header.width, height: header.height } });
+          await page.screenshot({ path: info.outputPath(`account-${theme}-${session}-${age}-${width}.png`), clip: { x: header.x, y: header.y, width: header.width, height: header.height } });
         }
       }
     });
+    }
   }
 }
 

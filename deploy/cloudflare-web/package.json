@@ -7,9 +7,6 @@
     "check": "wrangler deploy --dry-run"
   },
   "devDependencies": {
-    "wrangler": "4.151.0"
-  },
-  "overrides": {
-    "undici": "^7.30.1"
+    "wrangler": "4.169.1"
   }
 }

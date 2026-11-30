@@ -129,9 +129,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
 
-      # The same Node that audit.yml's frontend-check tests the bundle with.
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      # The same Node that audit.yml's frontend jobs test the bundle with.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
 
@@ -143,7 +145,7 @@ jobs:
 
       # The browser suite is not repeated here. main advances only by
       # fast-forwarding a promotion PR that must be up to date and pass
-      # audit-gate, whose frontend-check runs it against the same tree - and
+      # audit-gate, whose responsive jobs run it against the same tree - and
       # across 95 runs this copy never failed, while adding ~5 minutes and the
       # suite's flake to every deploy. The unit tests stay: they take seconds,
       # and they are the last check on a commit pushed through the admin bypass.
@@ -178,7 +180,7 @@ jobs:
       - name: Package
         run: tar -C frontend/dist -czf dist.tgz .
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-bundle
           path: dist.tgz
@@ -219,7 +221,7 @@ jobs:
           sparse-checkout: .github/actions
           persist-credentials: false
 
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: web-bundle
           path: dist

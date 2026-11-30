@@ -103,7 +103,11 @@ used by `run-scrape.sh`) rather than unsetting the variable.
    Commit the resulting snapshot diff, version pins, and completed changelog
    entry together. One file may be byte-identical to the previous copy; the
    command still captured and validated the pair. Open the normal
-   release-preparation PR into `develop`.
+   release-preparation PR into `develop` from a `release/<version>` branch:
+   `release-dry-run` then runs the release's own builds on it (the same
+   `release-build` workflow, with no secrets and nothing signed or published),
+   so the repack, glibc floor, AppImage permission check and installed-package
+   probes fail on the PR rather than on `main`.
 4. Promote. Open a production PR from `develop` to `main` and satisfy its
    required checks and approval; promotion additionally requires explicit
    maintainer authorization naming the candidate commit. For a maintainer's
@@ -138,7 +142,12 @@ used by `run-scrape.sh`) rather than unsetting the variable.
    authorization. The workflow's
    preflight rejects a repository snapshot older than 24 hours, so skipping the
    explicit refresh is visible before either platform starts compiling.
-6. Let the workflow build and sign both packages. The `sign` job verifies both
+6. Let the workflow build and sign both packages. Both builds and the signing
+   step run the Tauri CLI pinned as `TAURI_CLI` in the workflow, never whatever
+   npm serves that day. `bun scripts/release.ts check`, run by preflight and by
+   audit's `version-pins`, refuses a pin whose major.minor differs from the
+   `tauri` crate in `rust/Cargo.lock`, so a Tauri bump moves the pin in the
+   same pull request. The `sign` job verifies both
    signatures against the updater public key in `tauri.conf.json` and stops if
    they do not match, so a signing secret holding a different key than the one
    installed apps trust cannot publish updates they would reject. The private

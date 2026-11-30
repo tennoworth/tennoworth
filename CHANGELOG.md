@@ -54,6 +54,29 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
+## 0.10.109 - 2026-11-30
+
+# 🔒 TennoWorth Desktop 0.10.109
+
+TennoWorth Desktop 0.10.109 is ready.
+
+This release is for everyone and changes little you will see. It brings the app's foundations up to date, so its connections, encryption and game detection run on current, maintained libraries, and it checks its connections to warframe.market and TennoWorth against your computer's own trusted certificates. It also stops the title bar clipping your account controls at one window width.
+
+## Changelog (3)
+
+### Security
+
+- **Connections trust your system's certificates** Market data and warframe.market sign-in and listings now verify certificates against the certificate store Windows or Linux already keeps, so a network that relies on its own trusted certificate works as it does in your browser. <!-- app-note {"id":"system-certificates","kind":"improved"} -->
+- **Up-to-date foundations** The window toolkit and the libraries behind connections, encryption, storage and game detection are updated to their current versions. Your saved sign-in and settings carry over unchanged. <!-- app-note {"id":"foundations-2026-11","kind":"improved"} -->
+
+### Window
+
+- **Account controls no longer clipped** In a window about 900 pixels wide, with market data a few hours old, the title bar cut a sliver off the account corner. It now wraps onto a second line instead. <!-- app-note {"id":"strip-account-clip","kind":"fixed"} -->
+
+## Updating
+
+TennoWorth checks for updates automatically at launch and every 30 minutes while it is open. Downloads for Windows and Linux, including Steam Deck, are available in the assets below.
+
 ## 0.10.108 - 2026-11-29
 
 # 🧩 TennoWorth Desktop 0.10.108
