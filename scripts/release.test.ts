@@ -488,39 +488,68 @@ describe('bundled app notes', () => {
 
 describe('release signing isolation', () => {
   type Step = { name?: string; uses?: string; env?: Record<string, string>; run?: string; with?: Record<string, unknown> };
-  type Job = { needs?: string[]; environment?: string; env?: Record<string, string>; steps?: Step[] };
-  const workflow = Bun.YAML.parse(
-    readFileSync(new URL('../.github/workflows/release-desktop.yml', import.meta.url), 'utf8'),
-  ) as { jobs: Record<string, Job> };
-  const jobs = workflow.jobs;
+  type Job = {
+    needs?: string[] | string; environment?: string; env?: Record<string, string>; steps?: Step[];
+    uses?: string; with?: Record<string, unknown>; secrets?: unknown; if?: string; permissions?: Record<string, string>;
+  };
+  type Workflow = { on: Record<string, any>; permissions?: Record<string, string>; jobs: Record<string, Job> };
+  const load = (name: string) => Bun.YAML.parse(
+    readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8'),
+  ) as Workflow;
+  const release = load('release-desktop.yml');
+  const build = load('release-build.yml');
+  const dryRun = load('release-dry-run.yml');
+  const jobs = release.jobs;
 
   /** Whether a job can read the updater signing key, at job or step level. */
-  const carriesKey = (job: string): boolean =>
-    JSON.stringify(jobs[job]?.env ?? {}).includes('TAURI_SIGNING_PRIVATE_KEY')
-    || (jobs[job]?.steps ?? []).some(step => JSON.stringify(step.env ?? {}).includes('TAURI_SIGNING_PRIVATE_KEY'));
+  const carriesKey = (job: Job | undefined): boolean =>
+    JSON.stringify(job?.env ?? {}).includes('TAURI_SIGNING_PRIVATE_KEY')
+    || (job?.steps ?? []).some(step => JSON.stringify(step.env ?? {}).includes('TAURI_SIGNING_PRIVATE_KEY'));
 
   const buildArgs = (job: string): string =>
-    String((jobs[job]?.steps ?? []).find(step => step.with?.args)?.with?.args ?? '');
+    String((build.jobs[job]?.steps ?? []).find(step => step.with?.args)?.with?.args ?? '');
 
   test('the build jobs cannot read the updater signing key', () => {
     // It used to be a job-level environment variable on both build jobs, so every
     // setup, dependency-install and build step could read it - and a build step
     // compiles third-party code.
-    for (const job of ['build-windows', 'build-linux']) {
-      expect(carriesKey(job), `${job} must not expose the signing key`).toBe(false);
+    expect(Object.keys(build.jobs).sort()).toEqual(['build-linux', 'build-windows']);
+    for (const [name, job] of Object.entries(build.jobs)) {
+      expect(carriesKey(job), `${name} must not expose the signing key`).toBe(false);
+      expect(job.environment, `${name} must not enter a protected environment`).toBeUndefined();
     }
+    expect(JSON.stringify(build), 'release-build must never name a secret').not.toContain('secrets.');
+    expect(Object.keys(build.on)).toEqual(['workflow_call']);
+    expect(build.on.workflow_call.secrets, 'release-build must accept no secrets').toBeUndefined();
+    expect(build.permissions).toEqual({ contents: 'read' });
+  });
+
+  test('both callers build the same workflow and pass it no secrets', () => {
+    expect(jobs.build.uses).toBe('./.github/workflows/release-build.yml');
+    expect(jobs.build.with).toEqual({ sha: '${{ needs.preflight.outputs.sha }}' });
+    expect(jobs.build.needs).toBe('preflight');
+    expect(jobs.build.secrets).toBeUndefined();
+    expect(jobs.build.permissions).toEqual({ contents: 'read' });
+
+    expect(Object.keys(dryRun.on)).toEqual(['pull_request']);
+    expect(Object.keys(dryRun.jobs)).toEqual(['build']);
+    expect(dryRun.jobs.build.uses).toBe('./.github/workflows/release-build.yml');
+    expect(dryRun.jobs.build.if).toBe("startsWith(github.head_ref, 'release/')");
+    expect(dryRun.jobs.build.secrets).toBeUndefined();
+    expect(dryRun.permissions).toEqual({ contents: 'read' });
+    expect(dryRun.jobs.build.permissions).toEqual({ contents: 'read' });
   });
 
   test('one dedicated protected job is the only place the key appears', () => {
     expect(jobs.sign, 'expected a dedicated sign job').toBeDefined();
     expect(jobs.sign.environment, 'the sign job must sit behind the protected environment').toBe('desktop-release');
-    expect([...(jobs.sign.needs ?? [])].sort()).toEqual(['build-linux', 'build-windows', 'preflight']);
+    expect([...(jobs.sign.needs ?? [])].sort()).toEqual(['build', 'preflight']);
     // Scoped to the signing step, not the whole job.
     expect(JSON.stringify(jobs.sign.env ?? {}), 'sign job env must be key-free').not.toContain('TAURI_SIGNING_PRIVATE_KEY');
-    expect(carriesKey('sign'), 'the sign job must actually sign').toBe(true);
+    expect(carriesKey(jobs.sign), 'the sign job must actually sign').toBe(true);
     for (const name of Object.keys(jobs)) {
       if (name === 'sign') continue;
-      expect(carriesKey(name), `${name} must not carry the signing key`).toBe(false);
+      expect(carriesKey(jobs[name]), `${name} must not carry the signing key`).toBe(false);
     }
   });
 
@@ -528,7 +557,7 @@ describe('release signing isolation', () => {
     for (const job of ['build-windows', 'build-linux']) {
       expect(buildArgs(job), `${job} must disable build-time updater signing`).toContain('"createUpdaterArtifacts":false');
     }
-    expect([...(jobs.publish.needs ?? [])].sort()).toEqual(['build-linux', 'build-windows', 'preflight', 'sign']);
+    expect([...(jobs.publish.needs ?? [])].sort()).toEqual(['build', 'preflight', 'sign']);
     const downloads = (jobs.publish.steps ?? []).filter(step => step.uses?.includes('download-artifact'));
     expect(downloads, 'publish must download exactly one artifact').toHaveLength(1);
     expect(downloads[0].with?.name, 'publish must consume only the signed bundles').toBe('signed-bundles');
@@ -587,7 +616,7 @@ describe('Tauri CLI pin', () => {
       .map(name => ({ path: name, text: readFileSync(new URL(name, dir), 'utf8') }));
     expect(tauriCliPinProblems(workflows, readFileSync(new URL('../rust/Cargo.lock', import.meta.url), 'utf8'))).toEqual([]);
     const pinned = workflows.filter(w => w.text.includes('tauri-apps/tauri-action@')).map(w => w.path).sort();
-    expect(pinned).toEqual(['ocr-windows-test.yml', 'release-desktop.yml']);
+    expect(pinned).toEqual(['ocr-windows-test.yml', 'release-build.yml']);
   });
 });
 

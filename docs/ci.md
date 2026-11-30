@@ -10,7 +10,9 @@ repository rulesets are in [github-rulesets/](github-rulesets/).
 `.github/workflows/` holds the release and verification workflows:
 `pr-metadata` (on every pull request event that changes its metadata; see
 [CONTRIBUTING.md](../CONTRIBUTING.md#submit-a-pull-request)),
-`release-desktop` (manual dispatch bound to an approved commit; creates the
+`release-desktop` (manual dispatch bound to an approved commit; its two builds
+are the reusable `release-build`, which `release-dry-run` also runs, unsigned
+and unpublished, on pull requests from `release/` branches; creates the
 immutable `desktop-v*` tag during publication), `build-web`,
 `build-usage` and `build-reports` (thin callers of the shared
 `collector-build`), the manual `build-publisher`, `audit` (which also runs only `cargo-audit` and

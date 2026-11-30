@@ -301,7 +301,7 @@ for its runtime boundaries. Host activation is a separate reviewed operation.
 
 Install the Rust toolchain with Cargo. Native dependencies differ by platform;
 the current build definitions are in [ui-smoke.yml](.github/workflows/ui-smoke.yml)
-and [release-desktop.yml](.github/workflows/release-desktop.yml).
+and [release-build.yml](.github/workflows/release-build.yml).
 
 On Ubuntu 24.04, install the build and display packages:
 
