@@ -1,6 +1,7 @@
 name: audit
 
-# Runs the full applicable gate set on pull requests, weekly, and on demand.
+# Runs the full applicable gate set on pull requests, weekly, and on demand,
+# and the two advisory audits daily.
 # Deployment workflows remain responsible for producing artifacts from main.
 #
 # The develop trigger is not here to re-validate a merge - the pull request
@@ -24,7 +25,12 @@ on:
       - '.github/actions/setup-rust/**'
       - '.github/workflows/audit.yml'
   schedule:
-    - cron: '17 4 * * 1'  # every Monday at 04:17 UTC
+    - cron: '17 4 * * 1'  # every Monday at 04:17 UTC: every job
+    # Daily, advisories only. A new RustSec or npm advisory then shows on
+    # develop the morning it lands instead of first turning an unrelated pull
+    # request red; that happened 26 times in five clusters over 60 days.
+    # Selected through github.event.schedule in each job's condition.
+    - cron: '41 5 * * *'
   workflow_dispatch:
 
 permissions:
@@ -99,6 +105,8 @@ jobs:
               - 'scripts/build-domain-wasm.ts'
               - 'scripts/sync-csp.ts'
               - 'scripts/check-admin-build.ts'
+              - 'scripts/flaky-tests.ts'
+              - 'scripts/flaky-tests.test.ts'
               # The prebuild --check compares these with what build-icons.ts generates.
               - 'scripts/build-icons.ts'
               - 'frontend/public/favicon.svg'
@@ -162,6 +170,8 @@ jobs:
             ci:
               - '.github/workflows/**'
               - '.github/actions/**'
+              # Read by every setup-bun step, so it reaches every job.
+              - '.bun-version'
               # Run by pr-metadata.yml, which tests it on every pull request.
               - 'scripts/check-pr-metadata.ts'
               - 'scripts/check-pr-metadata.test.ts'
@@ -215,13 +225,16 @@ jobs:
             echo "value=false" >> "$GITHUB_OUTPUT"
           fi
 
-  frontend-check:
+  # The responsive browser suite runs in its own job per browser, beside this
+  # one, because it was the critical path of the whole audit when they shared a
+  # runner (docs/ci.md, "Browser suite split").
+  frontend-unit:
     needs: changes
     if: >-
       needs.changes.outputs.frontend_runtime == 'true' ||
       needs.changes.outputs.frontend_deps == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     defaults:
       run:
@@ -229,10 +242,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       # Vitest runs under Node, not Bun, and the runner image's Node floats.
       # Pinned so an image update cannot change it: Node 25+ put an empty
       # localStorage on globalThis that broke the jsdom suite under Vitest 4.
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
       - run: bun install --frozen-lockfile
@@ -243,18 +258,21 @@ jobs:
       # The OS release is in the key too: Playwright downloads a WebKit built
       # for the runner's Ubuntu, and `install` keeps whatever the cache holds,
       # so a 24.04 WebKit restored onto 26.04 failed to launch (libicudata.so.74).
+      # This job is the only writer: it installs both browsers, while each
+      # responsive job installs one and would save a cache missing the other.
       - name: Read runner OS release
         id: os-release
         run: echo "release=$(. /etc/os-release && echo "$ID-$VERSION_ID")" >> "$GITHUB_OUTPUT"
-      - name: Restore responsive-test browsers
+      - name: Restore browsers
         id: playwright-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ steps.os-release.outputs.release }}-playwright-${{ hashFiles('frontend/bun.lock') }}
-      - name: Install responsive-test browsers
+      # The public-page and dashboard gates run in both browsers too.
+      - name: Install browsers
         run: bunx playwright install --with-deps chromium webkit
-      - name: Save responsive-test browsers
+      - name: Save browsers
         if: github.event_name != 'pull_request' && steps.playwright-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -262,29 +280,13 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
       # Every frontend script (test, dev, build) first compiles the view rules,
-      # rust/market-domain-web, to wasm32, and the browser suite's
-      # ?preview-desktop runs market-domain-wasm. Both are built here from the
-      # current tree rather than committed.
+      # rust/market-domain-web, to wasm32 from the current tree rather than a
+      # committed copy.
       - uses: ./.github/actions/setup-rust
         with:
           targets: wasm32-unknown-unknown
       - name: tests
         run: bun run test
-      - name: Build the preview's native calculations
-        run: bun run build:domain-wasm
-      - name: responsive browser gate
-        run: bun run test:responsive:all
-      - name: private dashboard browser gate
-        run: bun run test:admin
-      - name: Upload browser failure evidence
-        if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: responsive-test-evidence
-          path: |
-            frontend/test-results/responsive
-            frontend/test-results/admin
-          if-no-files-found: ignore
       - name: type-check
         run: bunx svelte-check --threshold error
       # Dead exports. Neither gate above can see them: noUnusedLocals flags
@@ -293,18 +295,88 @@ jobs:
         run: bun run knip
       - name: public page build and browser gate
         run: bun run test:public-site
-      - name: Upload public page failure evidence
-        if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: public-page-test-evidence
-          path: frontend/test-results/public
-          if-no-files-found: ignore
       - name: private dashboard build and artifact boundaries
         run: |
           bun run build:desktop
           bun run build:admin
           bun ../scripts/check-admin-build.ts
+      - name: private dashboard browser gate
+        run: bun run test:admin
+      - name: Upload browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-unit-test-evidence
+          path: |
+            frontend/test-results/public
+            frontend/test-results/admin
+          if-no-files-found: ignore
+
+  # The same 448 tests as one job, split by Playwright project. WebKit stays:
+  # it is the engine the Linux app runs (WebKitGTK).
+  responsive:
+    needs: changes
+    if: >-
+      needs.changes.outputs.frontend_runtime == 'true' ||
+      needs.changes.outputs.frontend_deps == 'true' ||
+      needs.changes.outputs.ci == 'true' ||
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-26.04
+    strategy:
+      # A failure in one engine says nothing about the other; let both finish.
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      # Playwright's CLI runs under Node, the same pinned one as the unit tests.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - run: bun install --frozen-lockfile
+      - name: Read runner OS release
+        id: os-release
+        run: echo "release=$(. /etc/os-release && echo "$ID-$VERSION_ID")" >> "$GITHUB_OUTPUT"
+      # Restore-only: frontend-unit writes this cache with both browsers.
+      - name: Restore browsers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ steps.os-release.outputs.release }}-playwright-${{ hashFiles('frontend/bun.lock') }}
+      - name: Install ${{ matrix.browser }}
+        run: bunx playwright install --with-deps "$BROWSER"
+      # The dev server compiles the view rules, and the suite's ?preview-desktop
+      # runs market-domain-wasm; both are built from the current tree.
+      - uses: ./.github/actions/setup-rust
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build the preview's native calculations
+        run: bun run build:domain-wasm
+      - name: Flaky-test listing regression
+        working-directory: .
+        run: bun test scripts/flaky-tests.test.ts
+      - name: responsive browser gate (${{ matrix.browser }})
+        run: bun run test:responsive:all --project="$BROWSER"
+      # playwright.config.ts retries a failed test once in CI. A test that then
+      # passes is a flake: green, but named here so it is recorded, not lost.
+      - name: List flaky tests
+        if: ${{ !cancelled() }}
+        run: bun ../scripts/flaky-tests.ts test-results/responsive-report.json
+      - name: Upload browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: responsive-test-evidence-${{ matrix.browser }}
+          path: frontend/test-results/responsive
+          if-no-files-found: ignore
 
   bun-audit:
     needs: changes
@@ -319,22 +391,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       # Build and test tooling runs on contributor machines and CI; all frontend
       # packages are devDependencies, so --prod would audit an empty graph.
-      # GHSA-fc5q-39xc-vjpf (picomatch ReDoS, <=4.0.7) has no fixed release.
-      # picomatch reaches only build and test tooling (knip, vite, vitest,
-      # svelte-check), never a shipped bundle, and matches globs this
-      # repository writes. The ignore holds only while 4.0.7 is the newest
-      # release; a newer one fails here so it is adopted and the ignore goes.
       - name: Audit all frontend dependencies (moderate+)
-        run: |
-          latest=$(curl -fsS https://registry.npmjs.org/picomatch/latest | jq -r .version)
-          if [ "$latest" != "4.0.7" ]; then
-            echo "::error::picomatch $latest is published; update it and remove the GHSA-fc5q-39xc-vjpf ignore"
-            exit 1
-          fi
-          bun audit --audit-level=moderate --ignore=GHSA-fc5q-39xc-vjpf
+        run: bun audit --audit-level=moderate
       # The website deploy tool, installed only by build-web's deploy step.
       - name: Audit the website deploy tool (moderate+)
         working-directory: deploy/cloudflare-web
@@ -355,15 +418,21 @@ jobs:
         working-directory: rust
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # No rust-cache: this job compiles nothing. Its archive existed only to
+      # keep a cargo-audit binary that `cargo install` otherwise compiled from
+      # source on every cache miss: 202 s against a 26 s median over 12
+      # pull-request runs (2026-11-29), while this job's and cargo-shear's
+      # archives held about 350 MB of the repository's 10 GB cache budget.
       - uses: ./.github/actions/setup-rust
-      # Compiles cargo-audit from source whenever setup-rust's ~/.cargo/bin
-      # cache misses, which was every pull request while the default branch had
-      # no seeded cache: re-measured 2026-09-13 on run 34728226930 at 2m51s of a
-      # 3m07s job, against the 0m10s the job takes once that cache is warm.
-      # setup-rust now keeps the default branch seeded (see the develop trigger),
-      # so re-measure before replacing this with a prebuilt-binary action.
-      - name: Install cargo-audit (cached by setup-rust)
-        run: cargo install --locked cargo-audit
+        with:
+          cache: 'false'
+      # A prebuilt, checksum-verified release binary. The tool's version comes
+      # from the manifest at this pinned commit, and fallback is off so a missing
+      # prebuilt fails here instead of quietly compiling from source again.
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-audit
+          fallback: none
       - name: cargo audit
         run: cargo audit --deny warnings
       # .cargo/audit.toml ignores RUSTSEC-2026-0543 because chrono is only a
@@ -386,16 +455,21 @@ jobs:
     if: >-
       needs.changes.outputs.rust_deps == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     defaults:
       run:
         working-directory: rust
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Prebuilt for the same reasons as cargo-audit above.
       - uses: ./.github/actions/setup-rust
-      - name: Install cargo-shear (cached by setup-rust)
-        run: cargo install --locked cargo-shear
+        with:
+          cache: 'false'
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-shear
+          fallback: none
       - name: cargo shear
         run: cargo shear
 
@@ -405,7 +479,7 @@ jobs:
       needs.changes.outputs.rust_code == 'true' ||
       needs.changes.outputs.rust_deps == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     defaults:
       run:
@@ -476,22 +550,6 @@ jobs:
           cargo test -p tennoworth-desktop \
             real_french_capture_reads_a_two_line_title_on_common_display_shapes -- --ignored --nocapture
 
-  # External availability must stay visible without making a successful Rust
-  # suite look broken or preventing its cache from being saved.
-  de-endpoints:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    # DE returns 403 to the Ubuntu runner while the production host answers
-    # 200. Use a separate runner network for the external contract check.
-    runs-on: macos-latest
-    defaults:
-      run:
-        working-directory: rust
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup-rust
-      - name: DE endpoints still answer
-        run: cargo test -p wfm-scrape --test surfaces_gate -- --ignored de_endpoints_are_still_alive
-
   # The desktop version is pinned in two places (Cargo.toml and Cargo.lock's
   # own entry). Until this job existed the only thing that checked
   # them was the release workflow, so drift was discovered while shipping:
@@ -508,11 +566,13 @@ jobs:
     if: >-
       needs.changes.outputs.version == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       - name: Version pins and release notes agree
         run: bun scripts/release.ts check
 
@@ -525,7 +585,7 @@ jobs:
       needs.changes.outputs.rust_code == 'true' ||
       needs.changes.outputs.rust_deps == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     defaults:
       run:
@@ -559,11 +619,13 @@ jobs:
     if: >-
       needs.changes.outputs.market_data == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       - name: Snapshot validator tests
         run: bun test scripts/release.test.ts
       - name: Validate committed data
@@ -577,11 +639,13 @@ jobs:
     if: >-
       needs.changes.outputs.deploy == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       - name: Deployment layout regression tests
         run: bun test scripts/deploy-layout.test.ts
       - name: Cloudflare site matches the box
@@ -632,11 +696,13 @@ jobs:
     if: >-
       needs.changes.outputs.instructions == 'true' ||
       needs.changes.outputs.ci == 'true' ||
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       # No install step: the checks read the git index and the filesystem only.
       - name: Documentation path filter regression
         run: bun test scripts/ci-filters.test.ts
@@ -655,6 +721,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       - name: commit messages and pull request body
         env:
           GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -669,12 +737,12 @@ jobs:
     if: ${{ always() }}
     needs:
       - changes
-      - frontend-check
+      - frontend-unit
+      - responsive
       - bun-audit
       - cargo-audit
       - cargo-shear
       - cargo-test
-      - de-endpoints
       - cargo-clippy
       - version-pins
       - market-data

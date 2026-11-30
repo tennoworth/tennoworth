@@ -31,10 +31,12 @@ import { join } from "node:path";
 import { ROOT, CARGO_TOML, CHANGELOG, SEMVER, read, write, fail } from "./release/files";
 import { cmdSnapshot, cmdSnapshotCheck, cmdSnapshotLive, validateSnapshotDirectory, printSnapshotSummary } from "./release/snapshot";
 import { allPins, cargoTomlVersion, publishedVersions, compareVersions, nextVersion, releaseVersionProblem } from "./release/versions";
+import { repositoryTauriCliPinProblems } from "./release/tauri-cli";
 import { APP_NOTES_SINCE, appNotesCatalog, syncAppNotes, releaseNotesBody, releaseNotesTemplate, validateReleaseNotes, type ReleaseNotesSummary } from "./release/notes";
 
 export { liveMarketDecision, splitSnapshotFrame, validateSnapshotValues, type SnapshotSummary } from "./release/snapshot";
 export { nextVersion, releaseVersionProblem } from "./release/versions";
+export { lockedTauriVersion, tauriCliPinProblems } from "./release/tauri-cli";
 export { appNotesCatalog, releaseNotesBody, releaseNotesTemplate, validateReleaseNotes, type ReleaseNotesSummary } from "./release/notes";
 
 function checkedReleaseNotes(version: string): { body: string; summary: ReleaseNotesSummary } {
@@ -156,6 +158,11 @@ function cmdCheck(argv: string[]) {
       if (compareVersions(released, APP_NOTES_SINCE) > 0 && compareVersions(released, version) <= 0 && !catalog.releases.some(r => r.version === released)) throw new Error(`published release ${released} is missing from bundled app notes`);
     }
   } catch (error) { console.error((error as Error).message); bad = true; }
+
+  for (const problem of repositoryTauriCliPinProblems()) {
+    console.error(`Tauri CLI pin: ${problem}`);
+    bad = true;
+  }
   if (bad) process.exit(1);
   console.log(
     `version ${version} agrees across ${pins.length} pins` +

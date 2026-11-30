@@ -1,0 +1,28 @@
+name: de-endpoints
+
+# Digital Extremes' public export endpoints, checked live once a week. The box's
+# sweep warns and keeps its prior DE data when DE is unreachable or an endpoint
+# moves, so a failed sweep alert never reports this; this check does. It runs
+# apart from audit because a DE outage is not a code failure: inside audit it
+# turned the weekly run red, the run that also seeds the default-branch caches.
+on:
+  schedule:
+    - cron: '17 4 * * 1'  # every Monday at 04:17 UTC, beside the weekly audit
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  de-endpoints:
+    # DE returns 403 to the Ubuntu runner while the production host answers
+    # 200. Use a separate runner network for the external contract check.
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-rust
+      - name: DE endpoints still answer
+        run: cargo test -p wfm-scrape --test surfaces_gate -- --ignored de_endpoints_are_still_alive
