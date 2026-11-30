@@ -54,6 +54,29 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
+## 0.10.110 - 2026-11-30
+
+# 🖼️ TennoWorth Desktop 0.10.110
+
+TennoWorth Desktop 0.10.110 is ready.
+
+This release is for everyone who lists and trades from the app. Clicking an item's picture now opens it large with its name, description and stats ready to copy into trade chat, and selling a prime set as its parts now closes and credits the set's listing.
+
+## Changelog (3)
+
+### Items
+
+- **Open an item's picture large** In the Visual display, click a picture in Sell, Set picks, Relics or My orders to see it full size with the item's name, description and, for mods and arcanes, its stats at every rank and their cost. Copy the name, the description or both as one line for trade chat. The name beside the picture still opens warframe.market. <!-- app-note {"id":"item-picture-viewer","kind":"improved"} -->
+- **Pictures and text for nearly every item** Sets, their parts, mods, fish, gems and Vanguard relics now find their pictures, and relics list their rewards, so almost every tradeable item has a picture and a description. <!-- app-note {"id":"item-art-coverage","kind":"improved"} -->
+
+### Trading
+
+- **Selling a set closes its listing** The game trades a prime set as its parts. When the parts you sold make a complete set, your set listing is reduced or removed, the sale counts for it in listing outcomes, and the notification names the set. <!-- app-note {"id":"set-sale-closes-set-listing","kind":"fixed"} -->
+
+## Updating
+
+TennoWorth checks for updates automatically at launch and every 30 minutes while it is open. Downloads for Windows and Linux, including Steam Deck, are available in the assets below.
+
 ## 0.10.109 - 2026-11-30
 
 # 🔒 TennoWorth Desktop 0.10.109
