@@ -15,7 +15,7 @@
 use crate::persistence::{Db, TradeRow};
 use crate::services::market::sellables::MarketData;
 use crate::services::telemetry::usage;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use jiff::civil::Date;
 use jiff::Timestamp;
 use market_domain::rivens::sold::{sold_riven, HeldRiven, SaleVerdict};

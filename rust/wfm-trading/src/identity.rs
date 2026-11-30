@@ -21,5 +21,5 @@ pub fn local_fingerprint(domain: &str, bytes: &[u8]) -> String {
     hash.update(domain.as_bytes());
     hash.update([0]);
     hash.update(bytes);
-    format!("{:x}", hash.finalize())
+    hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }

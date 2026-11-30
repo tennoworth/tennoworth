@@ -39,8 +39,7 @@ pub const JWT_FORMAT: &str = "wfminv-jwt-v2";
 /// this device" put in the keyring. It decrypts with that key exactly as a
 /// current file does; the desktop rewrites it as [`JWT_FORMAT`] once opened.
 pub const JWT_FORMAT_V1: &str = "wfminv-jwt-v1";
-/// AES-GCM's nonce size. `Nonce::from_slice` panics on any other length, and
-/// release builds abort on panic, so a damaged file must be refused first.
+/// AES-GCM's nonce size; a stored IV of any other length is a damaged file.
 const JWT_IV_BYTES: usize = 12;
 
 /// The on-disk encrypted-JWT envelope. Field names + shape are a compat
@@ -86,9 +85,9 @@ pub fn new_jwt_key() -> Result<[u8; 32]> {
 
 pub fn encrypt_jwt(jwt: &str, key: &[u8; 32], platform: &str) -> Result<EncryptedJwt> {
     let iv: [u8; JWT_IV_BYTES] = random_bytes()?;
-    let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(key));
+    let cipher = Aes256Gcm::new(&Key::<Aes256Gcm>::from(*key));
     let ciphertext = cipher
-        .encrypt(Nonce::from_slice(&iv), jwt.as_bytes())
+        .encrypt(&Nonce::from(iv), jwt.as_bytes())
         .map_err(|e| anyhow!("AES-GCM encrypt failed: {e}"))?;
     Ok(EncryptedJwt {
         format: JWT_FORMAT.into(),
@@ -107,19 +106,19 @@ pub fn decrypt_jwt_with_key(blob: &EncryptedJwt, key_bytes: &[u8; 32]) -> Result
         bail!("Unknown JWT blob format: {}", blob.format);
     }
     let iv = B64.decode(&blob.cipher.iv).context("decoding IV")?;
-    if iv.len() != JWT_IV_BYTES {
-        bail!(
-            "The saved WFM sign-in file is damaged (IV length {}).",
-            iv.len()
-        );
-    }
     let ciphertext = B64
         .decode(&blob.ciphertext)
         .context("decoding ciphertext")?;
 
-    let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(key_bytes));
+    let nonce = Nonce::try_from(iv.as_slice()).map_err(|_| {
+        anyhow!(
+            "The saved WFM sign-in file is damaged (IV length {}).",
+            iv.len()
+        )
+    })?;
+    let cipher = Aes256Gcm::new(&Key::<Aes256Gcm>::from(*key_bytes));
     let plaintext = cipher
-        .decrypt(Nonce::from_slice(&iv), ciphertext.as_ref())
+        .decrypt(&nonce, ciphertext.as_ref())
         .map_err(|_| anyhow!("The saved key does not open this sign-in file."))?;
     String::from_utf8(plaintext).context("JWT plaintext was not valid UTF-8")
 }

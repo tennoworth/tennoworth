@@ -241,7 +241,7 @@ impl Store {
 
     pub fn apply(&mut self, change: &Change, actor: &str, now: i64) -> Result<Snapshot, Error> {
         check_request_id(&change.request_id)?;
-        let digest = format!("{:x}", Sha256::digest(encode(change)?.as_bytes()));
+        let digest = request_digest(&encode(change)?);
         let tx = self.db.transaction()?;
         let old: Option<String> = tx
             .query_row(
@@ -402,7 +402,7 @@ impl Store {
         now: i64,
     ) -> Result<Snapshot, Error> {
         check_request_id(&change.request_id)?;
-        let digest = format!("{:x}", Sha256::digest(encode(change)?.as_bytes()));
+        let digest = request_digest(&encode(change)?);
         let tx = self.db.transaction()?;
         let old: Option<String> = tx
             .query_row(
@@ -733,6 +733,16 @@ fn snapshot_name(name: &str) -> bool {
                     _ => b.is_ascii_digit(),
                 })
         })
+}
+
+/// Lowercase hex SHA-256 of a request's canonical text, as stored in
+/// `requests.digest`. Spelled out because the digest type no longer formats
+/// as hex itself.
+fn request_digest(text: &str) -> String {
+    Sha256::digest(text.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 pub fn recover_publication(path: &Path, export: &Path) -> anyhow::Result<()> {
