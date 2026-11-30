@@ -1,5 +1,6 @@
-//! Item pictures for the lists, answered through the webview's `art` protocol
-//! (`art://localhost/<slug>`; `http://art.localhost/<slug>` on Windows).
+//! Item pictures, answered through the webview's `art` protocol: the list size at
+//! `art://localhost/<slug>` and the picture viewer's at
+//! `art://localhost/large/<slug>` (`http://art.localhost/…` on Windows).
 //!
 //! The host downloads them from the Warframe wiki and re-serves them
 //! (`tennoworth-pipeline art`); the app asks only tennoworth.app, never the
@@ -17,6 +18,7 @@ const BASE: &str = "https://tennoworth.app";
 const INDEX_FILE: &str = "item-art.json";
 const MAX_INDEX: usize = 1024 * 1024;
 const MAX_IMAGE: usize = 256 * 1024;
+const MAX_LARGE_IMAGE: usize = 2 * 1024 * 1024;
 /// The host rewrites the index once a day; asking more often finds nothing new.
 const INDEX_FRESH: Duration = Duration::from_secs(24 * 3600);
 /// After a failed index fetch, wait this long before asking again.
@@ -25,8 +27,21 @@ const INDEX_RETRY: Duration = Duration::from_secs(3600);
 pub struct ArtStore {
     dir: PathBuf,
     base: String,
-    /// slug → `item-art/<name>`, and when to ask the host again.
-    index: Mutex<Option<(Instant, HashMap<String, String>)>>,
+    /// What the host's index lists, and when to ask the host again.
+    index: Mutex<Option<(Instant, Index)>>,
+}
+
+/// slug → `item-art/<name>`, per size.
+#[derive(Debug, Default, PartialEq)]
+struct Index {
+    items: HashMap<String, String>,
+    large: HashMap<String, String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Size {
+    Small,
+    Large,
 }
 
 impl ArtStore {
@@ -40,12 +55,13 @@ impl ArtStore {
         }
     }
 
-    /// The picture for `slug` and its MIME type, or `None` when there is none.
-    pub fn picture(&self, slug: &str) -> Option<(Vec<u8>, &'static str)> {
+    /// The picture for `slug` at `size` and its MIME type, or `None` when
+    /// there is none.
+    pub fn picture(&self, slug: &str, size: Size) -> Option<(Vec<u8>, &'static str)> {
         if !valid_slug(slug) {
             return None;
         }
-        let rel = self.lookup(slug)?;
+        let rel = self.lookup(slug, size)?;
         let name = rel.strip_prefix("item-art/")?;
         let path = self.dir.join(name);
         if let Ok(bytes) = std::fs::read(&path) {
@@ -53,7 +69,11 @@ impl ArtStore {
                 return Some((bytes, mime));
             }
         }
-        let bytes = self.fetch(&rel, MAX_IMAGE)?;
+        let max = match size {
+            Size::Small => MAX_IMAGE,
+            Size::Large => MAX_LARGE_IMAGE,
+        };
+        let bytes = self.fetch(&rel, max)?;
         let mime = image_type(&bytes)?;
         if std::fs::create_dir_all(&self.dir).is_ok() {
             let _ = super::cache::write_atomic(&path, &bytes);
@@ -61,7 +81,7 @@ impl ArtStore {
         Some((bytes, mime))
     }
 
-    fn lookup(&self, slug: &str) -> Option<String> {
+    fn lookup(&self, slug: &str, size: Size) -> Option<String> {
         let mut guard = self.index.lock().ok()?;
         let due = guard
             .as_ref()
@@ -89,7 +109,12 @@ impl ArtStore {
             };
             *guard = next;
         }
-        guard.as_ref()?.1.get(slug).cloned()
+        let index = &guard.as_ref()?.1;
+        match size {
+            Size::Small => index.items.get(slug),
+            Size::Large => index.large.get(slug),
+        }
+        .cloned()
     }
 
     fn fetch(&self, rel: &str, max: usize) -> Option<Vec<u8>> {
@@ -105,7 +130,7 @@ impl ArtStore {
     }
 
     #[cfg(test)]
-    fn with_index(dir: PathBuf, index: HashMap<String, String>) -> Self {
+    fn with_index(dir: PathBuf, index: Index) -> Self {
         ArtStore {
             dir,
             base: "http://127.0.0.1:9".into(),
@@ -133,18 +158,26 @@ fn valid_rel(rel: &str) -> bool {
     })
 }
 
-fn parse_index(body: &[u8]) -> Option<HashMap<String, String>> {
+/// `items` is required; `large` is optional, since an index written before
+/// the host kept large pictures has none.
+fn parse_index(body: &[u8]) -> Option<Index> {
     let doc: serde_json::Value = serde_json::from_slice(body).ok()?;
-    let items = doc.get("items")?.as_object()?;
-    Some(
-        items
-            .iter()
+    let entries = |map: &serde_json::Map<String, serde_json::Value>| -> HashMap<String, String> {
+        map.iter()
             .filter_map(|(slug, rel)| {
                 let rel = rel.as_str()?;
                 (valid_slug(slug) && valid_rel(rel)).then(|| (slug.clone(), rel.to_string()))
             })
-            .collect(),
-    )
+            .collect()
+    };
+    Some(Index {
+        items: entries(doc.get("items")?.as_object()?),
+        large: doc
+            .get("large")
+            .and_then(|l| l.as_object())
+            .map(entries)
+            .unwrap_or_default(),
+    })
 }
 
 fn image_type(bytes: &[u8]) -> Option<&'static str> {
@@ -161,14 +194,21 @@ fn image_type(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
-/// The slug a protocol request asks for: the path without its leading slash.
-pub fn slug_from_path(path: &str) -> &str {
-    path.trim_start_matches('/')
+/// The slug and size a protocol request asks for. The webview builds the URL
+/// with `convertFileSrc('large/<slug>', 'art')`, which encodes the slash, so
+/// `/large%2F<slug>` and `/large/<slug>` both ask for the large picture.
+pub fn request_from_path(path: &str) -> (&str, Size) {
+    let path = path.trim_start_matches('/');
+    ["large/", "large%2F", "large%2f"]
+        .iter()
+        .find_map(|prefix| path.strip_prefix(prefix))
+        .map_or((path, Size::Small), |slug| (slug, Size::Large))
 }
 
 /// Answer one `art` protocol request.
 pub fn respond(store: Option<&ArtStore>, path: &str) -> tauri::http::Response<Vec<u8>> {
-    let found = store.and_then(|s| s.picture(slug_from_path(path)));
+    let (slug, size) = request_from_path(path);
+    let found = store.and_then(|s| s.picture(slug, size));
     let built = match found {
         Some((bytes, mime)) => tauri::http::Response::builder()
             .status(200)
@@ -197,27 +237,51 @@ mod tests {
         p
     }
 
+    fn small(entries: &[(&str, &str)]) -> Index {
+        Index {
+            items: entries
+                .iter()
+                .map(|(s, r)| (s.to_string(), r.to_string()))
+                .collect(),
+            large: HashMap::new(),
+        }
+    }
+
     #[test]
     fn the_index_keeps_only_plain_slugs_and_local_picture_paths() {
         let body = br#"{"items":{"abating_link":"item-art/0a1b.png","bad slug":"item-art/x.png",
-            "escape":"item-art/../market.json","remote":"https://example.com/x.png","hidden":"item-art/.x"}}"#;
+            "escape":"item-art/../market.json","remote":"https://example.com/x.png","hidden":"item-art/.x"},
+            "large":{"abating_link":"item-art/9f8e.png","escape":"item-art/../market.json","Bad":"item-art/y.png"}}"#;
         let index = parse_index(body).unwrap();
-        assert_eq!(index.len(), 1);
-        assert_eq!(index["abating_link"], "item-art/0a1b.png");
+        assert_eq!(index.items.len(), 1);
+        assert_eq!(index.items["abating_link"], "item-art/0a1b.png");
+        assert_eq!(index.large.len(), 1);
+        assert_eq!(index.large["abating_link"], "item-art/9f8e.png");
         assert!(parse_index(b"[]").is_none());
         assert!(parse_index(b"not json").is_none());
+        assert!(parse_index(br#"{"large":{}}"#).is_none());
+    }
+
+    #[test]
+    fn an_index_from_before_large_pictures_still_serves_the_small_ones() {
+        let dir = temp_dir();
+        std::fs::write(dir.join("0a1b.png"), PNG).unwrap();
+        let index = parse_index(br#"{"items":{"abating_link":"item-art/0a1b.png"}}"#).unwrap();
+        assert!(index.large.is_empty());
+        let store = ArtStore::with_index(dir.clone(), index);
+        assert_eq!(respond(Some(&store), "/abating_link").status(), 200);
+        assert_eq!(respond(Some(&store), "/large/abating_link").status(), 404);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_cached_picture_is_served_without_the_network() {
         let dir = temp_dir();
         std::fs::write(dir.join("0a1b.png"), PNG).unwrap();
-        let store = ArtStore::with_index(
-            dir.clone(),
-            [("abating_link".to_string(), "item-art/0a1b.png".to_string())].into(),
-        );
+        let store =
+            ArtStore::with_index(dir.clone(), small(&[("abating_link", "item-art/0a1b.png")]));
         assert_eq!(
-            store.picture("abating_link"),
+            store.picture("abating_link", Size::Small),
             Some((PNG.to_vec(), "image/png"))
         );
         let resp = respond(Some(&store), "/abating_link");
@@ -227,23 +291,59 @@ mod tests {
     }
 
     #[test]
+    fn the_large_picture_is_served_from_the_cache_under_either_path_form() {
+        let dir = temp_dir();
+        std::fs::write(dir.join("0a1b.png"), PNG).unwrap();
+        let big = b"\x89PNG\r\n\x1a\nlarge body";
+        std::fs::write(dir.join("9f8e.png"), big).unwrap();
+        let mut index = small(&[("abating_link", "item-art/0a1b.png")]);
+        index
+            .large
+            .insert("abating_link".into(), "item-art/9f8e.png".into());
+        let store = ArtStore::with_index(dir.clone(), index);
+        for path in [
+            "/large/abating_link",
+            "/large%2Fabating_link",
+            "/large%2fabating_link",
+        ] {
+            let resp = respond(Some(&store), path);
+            assert_eq!(resp.status(), 200, "{path}");
+            assert_eq!(resp.body().as_slice(), big, "{path}");
+        }
+        assert_eq!(
+            respond(Some(&store), "/abating_link").body().as_slice(),
+            PNG
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn unknown_or_malformed_requests_are_a_plain_404() {
         let dir = temp_dir();
         std::fs::write(dir.join("0a1b.png"), b"<html>not a picture").unwrap();
-        let store = ArtStore::with_index(
-            dir.clone(),
-            [("broken".to_string(), "item-art/0a1b.png".to_string())].into(),
-        );
+        let mut index = small(&[("broken", "item-art/0a1b.png")]);
+        index
+            .large
+            .insert("broken".into(), "item-art/0a1b.png".into());
+        let store = ArtStore::with_index(dir.clone(), index);
         for path in [
             "/no_such_item",
             "/../market.json",
             "/Abating_Link",
             "/",
             "/broken",
+            "/large/broken",
+            "/large/",
+            "/large%2F",
+            "/large/../x",
+            "/large%2F..%2Fx",
+            "/large/large/broken",
+            "/large",
         ] {
             assert_eq!(respond(Some(&store), path).status(), 404, "{path}");
         }
         assert_eq!(respond(None, "/abating_link").status(), 404);
+        assert_eq!(respond(None, "/large/abating_link").status(), 404);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

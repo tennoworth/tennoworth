@@ -596,6 +596,45 @@ test('every hosted table fits from phone width up', async ({ page }) => {
   expect(failures).toEqual([]);
 });
 
+test('a picture opens the viewer with its name ready to copy, and the name still opens warframe.market', async ({ page, browserName }) => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+  await page.route('**/item-art/*', route => route.fulfill({ body: png, contentType: 'image/png' }));
+  await page.route('**/item-art.json', route => route.fulfill({
+    json: {
+      items: Object.fromEntries(Object.keys(baseMarket.items).map(slug => [slug, 'item-art/small.png'])),
+      large: Object.fromEntries(Object.keys(baseMarket.items).map(slug => [slug, 'item-art/large.png'])),
+    },
+  }));
+  if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/?preview-desktop&sample');
+  await previewShell(page);
+  await page.locator('.sidebar').getByRole('button', { name: /^Sell/ }).click();
+  await page.getByRole('button', { name: 'Visual', exact: true }).first().click();
+  const picture = page.locator('.results').getByRole('button', { name: /^Show the picture of / }).first();
+  await expect(picture).toBeVisible();
+  const name = (await picture.getAttribute('aria-label'))!.replace('Show the picture of ', '');
+  const row = picture.locator('xpath=ancestor::tr');
+  await expect(row.getByRole('link', { name, exact: true })).toHaveAttribute('href', /warframe\.market\/items\//);
+
+  await picture.click();
+  const viewer = page.getByRole('dialog', { name });
+  await expect(viewer).toBeVisible();
+  await expect(viewer.locator('.stage img')).toHaveAttribute('src', /item-art\/large\.png$/);
+  await expect(viewer.getByRole('textbox', { name: 'Item name' })).toHaveText(name);
+  await expect(viewer.getByRole('link', { name: 'Open on warframe.market' })).toHaveAttribute('href', /warframe\.market\/items\//);
+  await viewer.getByRole('button', { name: 'Copy name' }).click();
+  await expect(viewer.getByRole('status')).toHaveText('Name copied. Paste it into trade chat.');
+  if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(name);
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 480 });
+    const box = (await viewer.boundingBox())!;
+    expect(box.x >= 0 && box.x + box.width <= width, `viewer inside a ${width}px window`).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
+  await expect(picture).toBeFocused();
+});
+
 test('item names wrap beside their pictures, never under them', async ({ page }) => {
   // A 1x1 PNG for every item, so each row draws a picture.
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');

@@ -143,7 +143,8 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             }
         })
         .manage(Arc::new(WfmSession::new()))
-        // Item pictures by slug (`art://localhost/<slug>`); the lookup may hit
+        // Item pictures by slug (`art://localhost/<slug>`, or `large/<slug>`
+        // for the picture viewer); the lookup may hit
         // the network, so it runs off the webview's thread.
         .register_asynchronous_uri_scheme_protocol("art", |ctx, request, responder| {
             let app = ctx.app_handle().clone();

@@ -2,10 +2,12 @@
 //!
 //! The wiki (wiki.warframe.com, run by Weird Gloop) hosts the art; the art is
 //! Digital Extremes'. We fetch politely and re-serve rather than hotlink:
-//! - only `/images/thumb/…` paths, which robots.txt allows (never `api.php` or
-//!   `Special:` pages), at 64px - twice the 28px the lists draw;
-//! - one request at a time, a pause between them, and a per-run cap, so the
-//!   first fill spreads over several days;
+//! - only `/images/` paths, which robots.txt allows (never `api.php` or
+//!   `Special:` pages): 64px thumbnails - twice the 28px the lists draw - and
+//!   512px ones for the picture viewer, or the original upload when it is
+//!   smaller than that and the wiki will not scale it up;
+//! - one request at a time, a pause between them, and one per-run cap for
+//!   both sizes, so the first fill spreads over several days;
 //! - rechecks are conditional (`If-Modified-Since`; the wiki sends no ETag),
 //!   so an unchanged file costs a 304 and no body;
 //! - a missing file is remembered and retried after a month, not every run;
@@ -22,6 +24,8 @@ use std::time::Duration;
 
 pub const WIKI: &str = "https://wiki.warframe.com";
 pub const THUMB_PX: u32 = 64;
+/// The picture viewer's size.
+pub const LARGE_PX: u32 = 512;
 pub const SOURCES_FILE: &str = "item-art-sources.json";
 pub const STATE_FILE: &str = "item-art-state.json";
 pub const MANIFEST_FILE: &str = "item-art.json";
@@ -30,6 +34,8 @@ pub const CREDIT: &str =
     "Item images: Warframe Wiki (wiki.warframe.com) / © Digital Extremes. Not affiliated with Digital Extremes.";
 /// Largest body accepted as a 64px thumbnail; anything bigger is not one.
 const MAX_BYTES: usize = 256 * 1024;
+/// Largest body accepted as a large picture.
+const MAX_LARGE_BYTES: usize = 2 * 1024 * 1024;
 /// How long a replaced picture stays on disk for clients holding the old index.
 const KEEP_REPLACED: Duration = Duration::from_secs(7 * 24 * 3600);
 
@@ -121,20 +127,93 @@ const NAMED_LIKE_ITEM: &[&str] = &[
     "Arch-Melee",
     "Archwing",
     "Sentinels",
+    "Fish",
+    "Resources",
+    "Misc",
+    "Skins",
+    "Arcanes",
 ];
-const RELIC_ERAS: &[&str] = &["lith", "meso", "neo", "axi", "requiem"];
+const RELIC_ERAS: &[&str] = &["lith", "meso", "neo", "axi", "requiem", "vanguard"];
+/// Trailing words that name a part of an item rather than the item, taken from
+/// the part names in the market snapshot: `Aeolak Receiver Blueprint` and
+/// `Furax Wraith Right Gauntlet` are pictured by `Aeolak` and `Furax Wraith`.
+/// Only these words are ever dropped, so `Carving Mantis` never becomes
+/// `Carving`.
+const COMPONENT_WORDS: &[&str] = &[
+    "set",
+    "blueprint",
+    "barrel",
+    "barrels",
+    "receiver",
+    "receivers",
+    "stock",
+    "blade",
+    "blades",
+    "handle",
+    "hilt",
+    "guard",
+    "aegis",
+    "head",
+    "link",
+    "string",
+    "grip",
+    "upper",
+    "lower",
+    "limb",
+    "limbs",
+    "left",
+    "right",
+    "gauntlet",
+    "chain",
+    "stars",
+    "pouch",
+    "disc",
+    "boot",
+    "ornament",
+    "chassis",
+    "neuroptics",
+    "systems",
+    "harness",
+    "wings",
+    "carapace",
+    "cerebrum",
+    "subcortex",
+    "engine",
+    "engines",
+    "avionics",
+    "fuselage",
+    "capsule",
+    "casing",
+    "weapon",
+    "pod",
+    "motor",
+    "core",
+    "bracket",
+    "stabilizer",
+    "heatsink",
+    "locator",
+    "band",
+    "buckle",
+    "collar",
+];
+
+fn compact(name: &str) -> String {
+    name.chars().filter(|c| c.is_ascii_alphanumeric()).collect()
+}
 
 fn named_file(name: &str) -> String {
-    let compact: String = name.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
-    format!("{compact}.png")
+    format!("{}.png", compact(name))
 }
 
 /// Which wiki file pictures each tradeable slug in the snapshot.
 ///
 /// In order: a file warframestat names for the item's game path, then for its
 /// name; a set and its parts share the set's picture (the wiki only has
-/// generic part icons); frames and weapons without a recorded file use their
-/// name; a relic uses its era's intact icon. Only slugs in `items` appear.
+/// generic part icons); a part or set still without one uses the item its name
+/// starts with, a recorded file before a guessed one; an item without a
+/// recorded file uses its name (mods their card, `<Name>Mod.png`); a relic
+/// uses its era's intact icon. A guess never beats a file reached through a
+/// recorded one. Only slugs in `items` appear.
 pub fn resolve(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<String, String> {
     let Some(items) = market.get("items").and_then(|i| i.as_object()) else {
         return BTreeMap::new();
@@ -158,20 +237,34 @@ pub fn resolve(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<Strin
         })
         .unwrap_or_default();
 
-    let file_of = |s: &Source| -> Option<String> {
-        s.wiki.clone().or_else(|| {
-            s.category
-                .as_deref()
-                .filter(|c| NAMED_LIKE_ITEM.contains(c))
-                .map(|_| named_file(&s.name))
-        })
+    let guess = |s: &Source| -> Option<String> {
+        match s.category.as_deref() {
+            Some("Mods") => Some(format!("{}Mod.png", compact(&s.name))),
+            Some(c) if NAMED_LIKE_ITEM.contains(&c) => Some(named_file(&s.name)),
+            _ => None,
+        }
     };
-    let mut by_name: HashMap<String, String> = HashMap::new();
+    let mut recorded: HashMap<String, &str> = HashMap::new();
+    let mut guessed: HashMap<String, String> = HashMap::new();
     for s in sources {
-        if let Some(file) = file_of(s) {
-            by_name.entry(s.name.to_lowercase()).or_insert(file);
+        let name = s.name.to_lowercase();
+        match &s.wiki {
+            Some(file) => {
+                recorded.entry(name).or_insert(file);
+            }
+            None => {
+                if let Some(file) = guess(s) {
+                    guessed.entry(name).or_insert(file);
+                }
+            }
         }
     }
+    let by_name = |name: &str| -> Option<&str> {
+        recorded
+            .get(name)
+            .copied()
+            .or_else(|| guessed.get(name).map(String::as_str))
+    };
 
     let mut out: BTreeMap<String, String> = BTreeMap::new();
     let mut put = |slug: &str, file: &str| {
@@ -195,7 +288,7 @@ pub fn resolve(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<Strin
             let Some(file) = info
                 .get("name")
                 .and_then(|n| n.as_str())
-                .and_then(|n| by_name.get(&n.to_lowercase()))
+                .and_then(|n| by_name(&n.to_lowercase()))
             else {
                 continue;
             };
@@ -212,8 +305,41 @@ pub fn resolve(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<Strin
             }
         }
     }
+    let mut slug_to_name: HashMap<&str, &str> = HashMap::new();
+    for (name, slug) in &name_to_slug {
+        slug_to_name
+            .entry(slug)
+            .and_modify(|n| {
+                if name.as_str() < *n {
+                    *n = name;
+                }
+            })
+            .or_insert(name);
+    }
+    for slug in items.keys() {
+        let Some(name) = slug_to_name.get(slug.as_str()) else {
+            continue;
+        };
+        let mut words: Vec<&str> = name.split_whitespace().collect();
+        let mut bases = Vec::new();
+        while words.last().is_some_and(|w| COMPONENT_WORDS.contains(w)) {
+            words.pop();
+            bases.push(words.join(" "));
+        }
+        let file = bases
+            .iter()
+            .find_map(|b| recorded.get(b).copied())
+            .or_else(|| {
+                bases
+                    .iter()
+                    .find_map(|b| guessed.get(b).map(String::as_str))
+            });
+        if let Some(file) = file {
+            put(slug, file);
+        }
+    }
     for s in sources {
-        if let (Some(file), Some(slug)) = (file_of(s), name_to_slug.get(&s.name.to_lowercase())) {
+        if let (Some(file), Some(slug)) = (guess(s), name_to_slug.get(&s.name.to_lowercase())) {
             put(slug, &file);
         }
     }
@@ -238,7 +364,7 @@ pub fn resolve(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<Strin
     out
 }
 
-/// What we know about one wiki file.
+/// What we know about one wiki file at one size.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
     /// Published path (`item-art/<hash>.png`); `None` while the wiki has no file.
@@ -248,18 +374,48 @@ pub struct Entry {
     pub last_modified: Option<String>,
     /// RFC 3339 time of the last request for this file.
     pub checked_at: String,
+    /// The stored large picture is the original upload, because the wiki would
+    /// not scale it up; its recheck asks for the original directly.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub original: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct State {
     #[serde(default)]
     pub last_run: Option<String>,
+    /// The 64px thumbnails.
     #[serde(default)]
     pub files: BTreeMap<String, Entry>,
+    /// The large pictures.
+    #[serde(default)]
+    pub large: BTreeMap<String, Entry>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Size {
+    Thumb,
+    Large,
+}
+
+impl State {
+    fn entries(&self, size: Size) -> &BTreeMap<String, Entry> {
+        match size {
+            Size::Thumb => &self.files,
+            Size::Large => &self.large,
+        }
+    }
+
+    fn entries_mut(&mut self, size: Size) -> &mut BTreeMap<String, Entry> {
+        match size {
+            Size::Thumb => &mut self.files,
+            Size::Large => &mut self.large,
+        }
+    }
 }
 
 pub struct Options {
-    /// Requests per run, at most.
+    /// Requests per run, at most, across both sizes.
     pub budget: usize,
     /// Pause between requests.
     pub pace: Duration,
@@ -275,49 +431,57 @@ impl Default for Options {
             budget: 600,
             pace: Duration::from_secs(1),
             // Wiki pictures rarely change; a monthly look keeps steady load near
-            // 60 conditional requests a day across ~1,700 files.
+            // 110 conditional requests a day across ~1,600 files at two sizes.
             recheck: market_domain::stamp::days(30),
             retry_missing: market_domain::stamp::days(30),
         }
     }
 }
 
-/// Which files to request this run: never-seen files first, then due
-/// rechecks, then due retries of missing files, oldest first, up to `budget`.
+/// Which files to request this run, up to `budget`: thumbnails before large
+/// pictures, and within each size never-seen files first, then due rechecks,
+/// then due retries of missing files, oldest first.
 pub fn plan(
     wanted: &BTreeMap<String, String>,
     state: &State,
     now: jiff::Timestamp,
     opts: &Options,
-) -> Vec<String> {
+) -> Vec<(Size, String)> {
     let mut files: Vec<&String> = wanted.values().collect();
     files.sort();
     files.dedup();
     let age = |e: &Entry| crate::clock::parse_stamp(&e.checked_at).map(|t| now.duration_since(t));
-    let mut fresh = Vec::new();
-    let mut due: Vec<(jiff::SignedDuration, u8, &String)> = Vec::new();
-    for f in files {
-        match state.files.get(f) {
-            None => fresh.push(f.clone()),
-            Some(e) => {
-                let (limit, rank) = if e.stored.is_some() {
-                    (opts.recheck, 0)
-                } else {
-                    (opts.retry_missing, 1)
-                };
-                match age(e) {
-                    Some(a) if a < limit => {}
-                    a => due.push((a.unwrap_or(jiff::SignedDuration::MAX), rank, f)),
+    let mut out = Vec::new();
+    for size in [Size::Thumb, Size::Large] {
+        let known = state.entries(size);
+        let mut fresh = Vec::new();
+        let mut due: Vec<(jiff::SignedDuration, u8, &String)> = Vec::new();
+        for f in &files {
+            match known.get(*f) {
+                None => fresh.push(*f),
+                Some(e) => {
+                    let (limit, rank) = if e.stored.is_some() {
+                        (opts.recheck, 0)
+                    } else {
+                        (opts.retry_missing, 1)
+                    };
+                    match age(e) {
+                        Some(a) if a < limit => {}
+                        a => due.push((a.unwrap_or(jiff::SignedDuration::MAX), rank, f)),
+                    }
                 }
             }
         }
+        due.sort_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)).then(a.2.cmp(b.2)));
+        out.extend(
+            fresh
+                .into_iter()
+                .chain(due.into_iter().map(|(_, _, f)| f))
+                .map(|f| (size, f.clone())),
+        );
     }
-    due.sort_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)).then(a.2.cmp(b.2)));
-    fresh
-        .into_iter()
-        .chain(due.into_iter().map(|(_, _, f)| f.clone()))
-        .take(opts.budget)
-        .collect()
+    out.truncate(opts.budget);
+    out
 }
 
 pub enum Fetched {
@@ -329,17 +493,34 @@ pub enum Fetched {
     Missing,
 }
 
-/// One wiki thumbnail request; `Err` means stop the run (rate limit, outage).
-pub trait Fetch {
-    fn thumb(&self, file: &str, if_modified_since: Option<&str>) -> Result<Fetched, String>;
+/// What to ask the wiki for: a thumbnail of a width, or the uploaded file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ask {
+    Thumb(u32),
+    Original,
 }
 
-pub fn thumb_url(file: &str) -> Result<String, String> {
+/// One wiki image request; `Err` means stop the run (rate limit, outage).
+pub trait Fetch {
+    fn get(&self, ask: Ask, file: &str, if_modified_since: Option<&str>)
+        -> Result<Fetched, String>;
+}
+
+pub fn image_url(ask: Ask, file: &str) -> Result<String, String> {
     let mut url = reqwest::Url::parse(WIKI).map_err(|e| e.to_string())?;
-    let px = format!("{THUMB_PX}px-{file}");
-    url.path_segments_mut()
-        .map_err(|()| "wiki URL cannot take a path".to_string())?
-        .extend(["images", "thumb", file, px.as_str()]);
+    let mut segments = url
+        .path_segments_mut()
+        .map_err(|()| "wiki URL cannot take a path".to_string())?;
+    match ask {
+        Ask::Thumb(px) => {
+            let name = format!("{px}px-{file}");
+            segments.extend(["images", "thumb", file, name.as_str()]);
+        }
+        Ask::Original => {
+            segments.extend(["images", file]);
+        }
+    }
+    drop(segments);
     Ok(url.into())
 }
 
@@ -362,8 +543,14 @@ impl LiveFetch {
 }
 
 impl Fetch for LiveFetch {
-    fn thumb(&self, file: &str, if_modified_since: Option<&str>) -> Result<Fetched, String> {
-        let url = thumb_url(file)?;
+    fn get(
+        &self,
+        ask: Ask,
+        file: &str,
+        if_modified_since: Option<&str>,
+    ) -> Result<Fetched, String> {
+        use std::io::Read;
+        let url = image_url(ask, file)?;
         let mut req = self.client.get(&url);
         if let Some(lm) = if_modified_since {
             req = req.header(reqwest::header::IF_MODIFIED_SINCE, lm);
@@ -373,8 +560,8 @@ impl Fetch for LiveFetch {
         if status == reqwest::StatusCode::NOT_MODIFIED {
             return Ok(Fetched::NotModified);
         }
-        // 404 is a missing file; MediaWiki answers 400/500 when a source image
-        // is smaller than the thumbnail asked for - also nothing to store.
+        // 404 is a missing file; MediaWiki answers 400 when a source image is
+        // smaller than the thumbnail asked for - also nothing to store.
         if matches!(status.as_u16(), 400 | 404 | 410) {
             return Ok(Fetched::Missing);
         }
@@ -386,10 +573,11 @@ impl Fetch for LiveFetch {
             .get(reqwest::header::LAST_MODIFIED)
             .and_then(|v| v.to_str().ok())
             .map(str::to_string);
-        let bytes = resp
-            .bytes()
-            .map_err(|e| format!("{url}: read: {e}"))?
-            .to_vec();
+        // An original can be any size; read no further than `run` would keep.
+        let mut bytes = Vec::new();
+        resp.take(MAX_LARGE_BYTES as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|e| format!("{url}: read: {e}"))?;
         Ok(Fetched::Image {
             bytes,
             last_modified,
@@ -441,10 +629,36 @@ pub struct Summary {
     pub missing: usize,
     pub stopped: Option<String>,
     pub published: usize,
+    pub published_large: usize,
+}
+
+/// Sends requests one at a time, pausing between them, until the budget is spent.
+struct Pacer<'a> {
+    fetch: &'a dyn Fetch,
+    sleep: &'a dyn Fn(Duration),
+    pace: Duration,
+    left: usize,
+    sent: usize,
+}
+
+impl Pacer<'_> {
+    /// `None` once the budget is spent.
+    fn ask(&mut self, ask: Ask, file: &str, ims: Option<&str>) -> Option<Result<Fetched, String>> {
+        self.left = self.left.checked_sub(1)?;
+        if self.sent > 0 {
+            (self.sleep)(self.pace);
+        }
+        self.sent += 1;
+        Some(self.fetch.get(ask, file, ims))
+    }
 }
 
 /// One pass: request what [`plan`] picks, store new pictures under
 /// `publish/item-art/`, update `state`, and write `publish/item-art.json`.
+///
+/// A large picture is the 512px thumbnail; when the wiki will not scale the
+/// upload that far, the original upload, which is then smaller. That second
+/// request is paced and budgeted like any other.
 pub fn run(
     wanted: &BTreeMap<String, String>,
     state: &mut State,
@@ -458,19 +672,40 @@ pub fn run(
     std::fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
     let stamp = crate::clock::iso_z(now);
     let mut summary = Summary::default();
-    for (i, file) in plan(wanted, state, now, opts).into_iter().enumerate() {
-        if i > 0 {
-            sleep(opts.pace);
-        }
-        let prior = state.files.get(&file).cloned().unwrap_or_default();
+    let mut pacer = Pacer {
+        fetch,
+        sleep,
+        pace: opts.pace,
+        left: opts.budget,
+        sent: 0,
+    };
+    for (size, file) in plan(wanted, state, now, opts) {
+        let prior = state.entries(size).get(&file).cloned().unwrap_or_default();
         let conditional = prior.stored.as_ref().and(prior.last_modified.as_deref());
-        summary.requested += 1;
-        let outcome = match fetch.thumb(&file, conditional) {
-            Ok(o) => o,
-            Err(e) => {
+        let first = match size {
+            Size::Thumb => Ask::Thumb(THUMB_PX),
+            Size::Large if prior.stored.is_some() && prior.original => Ask::Original,
+            Size::Large => Ask::Thumb(LARGE_PX),
+        };
+        let mut answer = pacer.ask(first, &file, conditional);
+        let mut original = first == Ask::Original;
+        if size == Size::Large && !original && matches!(answer, Some(Ok(Fetched::Missing))) {
+            answer = pacer.ask(Ask::Original, &file, None);
+            original = true;
+        }
+        let outcome = match answer {
+            None => break,
+            Some(Ok(o)) => o,
+            Some(Err(e)) => {
                 summary.stopped = Some(e);
                 break;
             }
+        };
+        let missing = Entry {
+            stored: None,
+            last_modified: None,
+            checked_at: stamp.clone(),
+            original: false,
         };
         let entry = match outcome {
             Fetched::NotModified => {
@@ -482,55 +717,61 @@ pub fn run(
             }
             Fetched::Missing => {
                 summary.missing += 1;
-                Entry {
-                    stored: None,
-                    last_modified: None,
-                    checked_at: stamp.clone(),
-                }
+                missing
             }
             Fetched::Image {
                 bytes,
                 last_modified,
             } => {
-                let Some(ext) = image_ext(&bytes).filter(|_| bytes.len() <= MAX_BYTES) else {
-                    eprintln!("  item-art: {file}: not a thumbnail-sized image; skipped");
-                    summary.missing += 1;
-                    state.files.insert(
-                        file,
-                        Entry {
-                            stored: None,
-                            last_modified: None,
-                            checked_at: stamp.clone(),
-                        },
-                    );
-                    continue;
+                let max = match size {
+                    Size::Thumb => MAX_BYTES,
+                    Size::Large => MAX_LARGE_BYTES,
                 };
-                let rel = format!("{DIR}/{}.{ext}", content_name(&bytes));
-                let path = publish.join(&rel);
-                if !path.exists() {
-                    write_atomic(&path, &bytes)?;
-                }
-                summary.stored += 1;
-                Entry {
-                    stored: Some(rel),
-                    last_modified,
-                    checked_at: stamp.clone(),
+                match image_ext(&bytes).filter(|_| bytes.len() <= max) {
+                    None => {
+                        eprintln!("  item-art: {file}: not an image of the expected size; skipped");
+                        summary.missing += 1;
+                        missing
+                    }
+                    Some(ext) => {
+                        let rel = format!("{DIR}/{}.{ext}", content_name(&bytes));
+                        let path = publish.join(&rel);
+                        if !path.exists() {
+                            write_atomic(&path, &bytes)?;
+                        }
+                        summary.stored += 1;
+                        Entry {
+                            stored: Some(rel),
+                            last_modified,
+                            checked_at: stamp.clone(),
+                            original,
+                        }
+                    }
                 }
             }
         };
-        state.files.insert(file, entry);
+        state.entries_mut(size).insert(file, entry);
     }
+    summary.requested = pacer.sent;
     state.last_run = Some(stamp.clone());
 
-    let items: BTreeMap<&String, &String> = wanted
-        .iter()
-        .filter_map(|(slug, file)| Some((slug, state.files.get(file)?.stored.as_ref()?)))
-        .collect();
+    let published = |size: Size| -> BTreeMap<&String, &String> {
+        wanted
+            .iter()
+            .filter_map(|(slug, file)| {
+                Some((slug, state.entries(size).get(file)?.stored.as_ref()?))
+            })
+            .collect()
+    };
+    let items = published(Size::Thumb);
+    let large = published(Size::Large);
     summary.published = items.len();
+    summary.published_large = large.len();
     let manifest = serde_json::json!({
         "updated_at": stamp,
         "credit": CREDIT,
         "items": items,
+        "large": large,
     });
     let body = serde_json::to_vec(&manifest).map_err(|e| e.to_string())?;
     write_atomic(&publish.join(MANIFEST_FILE), &body)?;
@@ -538,11 +779,13 @@ pub fn run(
     Ok(summary)
 }
 
-/// Delete pictures no file entry points at any more, once they are a week old.
+/// Delete pictures no file entry of either size points at any more, once they
+/// are a week old.
 fn remove_replaced(dir: &Path, state: &State) {
     let live: std::collections::HashSet<PathBuf> = state
         .files
         .values()
+        .chain(state.large.values())
         .filter_map(|e| e.stored.as_ref())
         .filter_map(|rel| Path::new(rel).file_name().map(|n| dir.join(n)))
         .collect();
@@ -615,9 +858,19 @@ mod tests {
         json!({
             "items": {
                 "abating_link": {}, "arcane_energize": {}, "ash_prime_set": {}, "ash_prime_chassis": {},
-                "soma_prime": {}, "axi_a1_relic": {}, "requiem_i_relic": {}, "unpictured": {}
+                "soma_prime": {}, "axi_a1_relic": {}, "requiem_i_relic": {}, "vanguard_v1_relic": {}, "unpictured": {},
+                "aeolak_set": {}, "aeolak_receiver_blueprint": {}, "furax_wraith_right_gauntlet": {},
+                "quickening": {}, "carving_mantis": {}, "mortus_lungfish": {}, "azurite": {},
+                "eidolon_lens_blueprint": {}, "kavasa_prime_kubrow_collar": {}, "arcane_velocity": {}
             },
-            "catalog": { "arcane energize": "arcane_energize", "soma prime": "soma_prime", "ash prime chassis": "ash_prime_chassis" },
+            "catalog": {
+                "arcane energize": "arcane_energize", "soma prime": "soma_prime", "ash prime chassis": "ash_prime_chassis",
+                "aeolak set": "aeolak_set", "aeolak receiver blueprint": "aeolak_receiver_blueprint",
+                "furax wraith right gauntlet": "furax_wraith_right_gauntlet", "quickening": "quickening",
+                "carving mantis": "carving_mantis", "mortus lungfish": "mortus_lungfish", "azurite": "azurite",
+                "eidolon lens blueprint": "eidolon_lens_blueprint",
+                "kavasa prime kubrow collar": "kavasa_prime_kubrow_collar", "arcane velocity": "arcane_velocity"
+            },
             "path_to_info": { "/Lotus/Mods/AbatingLink": { "slug": "abating_link" } },
             "set_to_parts": { "ash_prime_set": { "name": "Ash Prime", "parts": [{ "slug": "ash_prime_chassis" }] } }
         })
@@ -646,6 +899,31 @@ mod tests {
                 None,
             ),
             src("/Lotus/Untraded", "Not On Market", "Mods", Some("Nope.png")),
+            src(
+                "/Lotus/Weapons/Aeolak",
+                "Aeolak",
+                "Primary",
+                Some("Aeolak.png"),
+            ),
+            src("/Lotus/Weapons/FuraxWraith", "Furax Wraith", "Melee", None),
+            src("/Lotus/Mods/Quickening", "Quickening", "Mods", None),
+            src(
+                "/Lotus/Weapons/Carving",
+                "Carving",
+                "Primary",
+                Some("Carving.png"),
+            ),
+            src("/Lotus/Fish/Lungfish", "Mortus Lungfish", "Fish", None),
+            src("/Lotus/Gems/Azurite", "Azurite", "Resources", None),
+            src("/Lotus/Misc/EidolonLens", "Eidolon Lens", "Misc", None),
+            src(
+                "/Lotus/Skins/KavasaCollar",
+                "Kavasa Prime Kubrow Collar",
+                "Skins",
+                None,
+            ),
+            src("/Lotus/Arcane/Velocity", "Arcane Velocity", "Arcanes", None),
+            src("/Lotus/Pets/Adlet", "Adlet Core", "Pets", None),
         ]
     }
 
@@ -675,11 +953,71 @@ mod tests {
             ("soma_prime", "SomaPrime.png"),
             ("axi_a1_relic", "AxiRelicIntact.png"),
             ("requiem_i_relic", "RequiemRelicIntact.png"),
+            ("vanguard_v1_relic", "VanguardRelicIntact.png"),
+            ("aeolak_set", "Aeolak.png"),
+            ("aeolak_receiver_blueprint", "Aeolak.png"),
+            ("furax_wraith_right_gauntlet", "FuraxWraith.png"),
+            ("quickening", "QuickeningMod.png"),
+            ("mortus_lungfish", "MortusLungfish.png"),
+            ("azurite", "Azurite.png"),
+            ("eidolon_lens_blueprint", "EidolonLens.png"),
+            ("kavasa_prime_kubrow_collar", "KavasaPrimeKubrowCollar.png"),
+            ("arcane_velocity", "ArcaneVelocity.png"),
         ]
         .into_iter()
         .map(|(a, b)| (a.to_string(), b.to_string()))
         .collect();
         assert_eq!(got, want);
+    }
+
+    #[test]
+    fn only_part_words_are_dropped_from_a_name() {
+        let market = json!({
+            "items": { "carving_mantis": {}, "carving_blueprint": {} },
+            "catalog": { "carving mantis": "carving_mantis", "carving blueprint": "carving_blueprint" }
+        });
+        let sources = vec![src(
+            "/Lotus/Weapons/Carving",
+            "Carving",
+            "Primary",
+            Some("Carving.png"),
+        )];
+        let got = resolve(&market, &sources);
+        assert_eq!(got.get("carving_mantis"), None);
+        assert_eq!(
+            got.get("carving_blueprint").map(String::as_str),
+            Some("Carving.png")
+        );
+    }
+
+    #[test]
+    fn a_recorded_picture_beats_a_guessed_one() {
+        let market = json!({
+            "items": { "bonewidow_capsule": {}, "lex_chassis_blueprint": {} },
+            "catalog": {
+                "bonewidow capsule": "bonewidow_capsule",
+                "lex chassis blueprint": "lex_chassis_blueprint"
+            }
+        });
+        let sources = vec![
+            src(
+                "/Lotus/Mechs/Bonewidow",
+                "Bonewidow",
+                "Warframes",
+                Some("Bonewidow.png"),
+            ),
+            src(
+                "/Lotus/Mechs/BonewidowCapsule",
+                "Bonewidow Capsule",
+                "Resources",
+                None,
+            ),
+            src("/Lotus/Weapons/Lex", "Lex", "Secondary", Some("Lex.png")),
+            src("/Lotus/Misc/LexChassis", "Lex Chassis", "Misc", None),
+        ];
+        let got = resolve(&market, &sources);
+        assert_eq!(got["bonewidow_capsule"], "Bonewidow.png");
+        assert_eq!(got["lex_chassis_blueprint"], "Lex.png");
     }
 
     #[test]
@@ -705,6 +1043,7 @@ mod tests {
             stored: Some("item-art/x.png".into()),
             last_modified: None,
             checked_at: when.into(),
+            original: false,
         };
         let mut state = State::default();
         state
@@ -718,7 +1057,7 @@ mod tests {
             .insert("FiveWeeks.png".into(), stored("2026-10-06T00:00:00Z"));
         let w = wanted(&["TenDays.png", "ThreeWeeks.png", "FiveWeeks.png"]);
         assert_eq!(
-            plan(&w, &state, now, &Options::default()),
+            thumbs(&plan(&w, &state, now, &Options::default())),
             ["FiveWeeks.png"]
         );
     }
@@ -731,6 +1070,7 @@ mod tests {
             stored: stored.then(|| "item-art/x.png".to_string()),
             last_modified: None,
             checked_at: when.into(),
+            original: false,
         };
         state
             .files
@@ -760,14 +1100,65 @@ mod tests {
             ..Options::default()
         };
         assert_eq!(
-            plan(&w, &state, now, &opts),
+            thumbs(&plan(&w, &state, now, &opts)),
             ["New.png", "Older.png", "Old.png", "GoneLong.png"]
         );
         let opts = Options {
             budget: 2,
             ..Options::default()
         };
-        assert_eq!(plan(&w, &state, now, &opts), ["New.png", "Older.png"]);
+        assert_eq!(
+            thumbs(&plan(&w, &state, now, &opts)),
+            ["New.png", "Older.png"]
+        );
+    }
+
+    fn thumbs(planned: &[(Size, String)]) -> Vec<&str> {
+        planned
+            .iter()
+            .filter(|(size, _)| *size == Size::Thumb)
+            .map(|(_, f)| f.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn plan_does_thumbnails_before_large_pictures_within_one_budget() {
+        let now = at("2026-11-10T00:00:00Z");
+        let e = |when: &str| Entry {
+            stored: Some("item-art/x.png".into()),
+            last_modified: None,
+            checked_at: when.into(),
+            original: false,
+        };
+        let mut state = State::default();
+        state
+            .files
+            .insert("Due.png".into(), e("2026-09-01T00:00:00Z"));
+        state
+            .files
+            .insert("Done.png".into(), e("2026-11-01T00:00:00Z"));
+        state
+            .large
+            .insert("Due.png".into(), e("2026-09-01T00:00:00Z"));
+        state
+            .large
+            .insert("Done.png".into(), e("2026-11-01T00:00:00Z"));
+        let w = wanted(&["New.png", "Due.png", "Done.png"]);
+        let all = plan(&w, &state, now, &Options::default());
+        assert_eq!(
+            all,
+            [
+                (Size::Thumb, "New.png".to_string()),
+                (Size::Thumb, "Due.png".to_string()),
+                (Size::Large, "New.png".to_string()),
+                (Size::Large, "Due.png".to_string()),
+            ]
+        );
+        let opts = Options {
+            budget: 3,
+            ..Options::default()
+        };
+        assert_eq!(plan(&w, &state, now, &opts), all[..3]);
     }
 
     struct Fake {
@@ -775,12 +1166,39 @@ mod tests {
         asked: RefCell<Vec<(String, Option<String>)>>,
     }
 
+    /// `A.png` for the 64px thumbnail, `512/A.png` and `orig/A.png` for the
+    /// large thumbnail and the original.
+    fn key(ask: Ask, file: &str) -> String {
+        match ask {
+            Ask::Thumb(THUMB_PX) => file.to_string(),
+            Ask::Thumb(px) => format!("{px}/{file}"),
+            Ask::Original => format!("orig/{file}"),
+        }
+    }
+
+    impl Fake {
+        fn new(answers: Vec<(&str, Result<Fetched, String>)>) -> Self {
+            Fake {
+                answers: answers
+                    .into_iter()
+                    .map(|(k, v)| (k.to_string(), v))
+                    .collect(),
+                asked: RefCell::new(vec![]),
+            }
+        }
+
+        fn asked(&self) -> Vec<(String, Option<String>)> {
+            self.asked.borrow().clone()
+        }
+    }
+
     impl Fetch for Fake {
-        fn thumb(&self, file: &str, ims: Option<&str>) -> Result<Fetched, String> {
+        fn get(&self, ask: Ask, file: &str, ims: Option<&str>) -> Result<Fetched, String> {
+            let k = key(ask, file);
             self.asked
                 .borrow_mut()
-                .push((file.to_string(), ims.map(str::to_string)));
-            match self.answers.get(file) {
+                .push((k.clone(), ims.map(str::to_string)));
+            match self.answers.get(&k) {
                 Some(Ok(Fetched::Image {
                     bytes,
                     last_modified,
@@ -802,25 +1220,40 @@ mod tests {
         })
     }
 
+    fn manifest(dir: &Path) -> serde_json::Value {
+        serde_json::from_slice(&std::fs::read(dir.join(MANIFEST_FILE)).unwrap()).unwrap()
+    }
+
+    fn budget(n: usize) -> Options {
+        Options {
+            budget: n,
+            ..Options::default()
+        }
+    }
+
+    fn checked(when: &str) -> Entry {
+        Entry {
+            stored: Some("item-art/abc.png".into()),
+            last_modified: Some("LM".into()),
+            checked_at: when.into(),
+            original: false,
+        }
+    }
+
     #[test]
     fn run_stores_pictures_records_misses_and_publishes_the_index() {
         let dir = TempDir::new();
-        let fake = Fake {
-            answers: [
-                ("A.png".to_string(), image("Tue, 03 Nov 2026 16:00:00 GMT")),
-                ("B.png".to_string(), Ok(Fetched::Missing)),
-                (
-                    "C.png".to_string(),
-                    Ok(Fetched::Image {
-                        bytes: b"<html>".to_vec(),
-                        last_modified: None,
-                    }),
-                ),
-            ]
-            .into_iter()
-            .collect(),
-            asked: RefCell::new(vec![]),
-        };
+        let fake = Fake::new(vec![
+            ("A.png", image("Tue, 03 Nov 2026 16:00:00 GMT")),
+            ("B.png", Ok(Fetched::Missing)),
+            (
+                "C.png",
+                Ok(Fetched::Image {
+                    bytes: b"<html>".to_vec(),
+                    last_modified: None,
+                }),
+            ),
+        ]);
         let mut state = State::default();
         let pauses = RefCell::new(0);
         let w = wanted(&["A.png", "B.png", "C.png"]);
@@ -830,7 +1263,7 @@ mod tests {
             &fake,
             dir.path(),
             at("2026-11-03T17:00:00Z"),
-            &Options::default(),
+            &budget(3),
             &|_| *pauses.borrow_mut() += 1,
         )
         .unwrap();
@@ -843,9 +1276,7 @@ mod tests {
             2,
             "a pause between requests, none before the first"
         );
-        let manifest: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(dir.path().join(MANIFEST_FILE)).unwrap())
-                .unwrap();
+        let manifest = manifest(dir.path());
         let rel = manifest["items"]["a.png"].as_str().unwrap();
         assert_eq!(std::fs::read(dir.path().join(rel)).unwrap(), PNG);
         assert_eq!(manifest["credit"], CREDIT);
@@ -859,32 +1290,22 @@ mod tests {
     fn a_recheck_is_conditional_and_an_unchanged_file_keeps_its_picture() {
         let dir = TempDir::new();
         let mut state = State::default();
-        state.files.insert(
-            "A.png".into(),
-            Entry {
-                stored: Some("item-art/abc.png".into()),
-                last_modified: Some("LM".into()),
-                checked_at: "2026-10-01T00:00:00Z".into(),
-            },
-        );
-        let fake = Fake {
-            answers: [("A.png".to_string(), Ok(Fetched::NotModified))]
-                .into_iter()
-                .collect(),
-            asked: RefCell::new(vec![]),
-        };
+        state
+            .files
+            .insert("A.png".into(), checked("2026-10-01T00:00:00Z"));
+        let fake = Fake::new(vec![("A.png", Ok(Fetched::NotModified))]);
         let s = run(
             &wanted(&["A.png"]),
             &mut state,
             &fake,
             dir.path(),
             at("2026-11-03T00:00:00Z"),
-            &Options::default(),
+            &budget(1),
             &|_| {},
         )
         .unwrap();
         assert_eq!(
-            fake.asked.borrow().as_slice(),
+            fake.asked(),
             [("A.png".to_string(), Some("LM".to_string()))]
         );
         assert_eq!((s.unchanged, s.published), (1, 1));
@@ -898,15 +1319,10 @@ mod tests {
     #[test]
     fn a_rate_limit_ends_the_run_and_keeps_what_was_done() {
         let dir = TempDir::new();
-        let fake = Fake {
-            answers: [
-                ("A.png".to_string(), image("LM")),
-                ("B.png".to_string(), Err("HTTP 429".into())),
-            ]
-            .into_iter()
-            .collect(),
-            asked: RefCell::new(vec![]),
-        };
+        let fake = Fake::new(vec![
+            ("A.png", image("LM")),
+            ("B.png", Err("HTTP 429".into())),
+        ]);
         let mut state = State::default();
         let s = run(
             &wanted(&["A.png", "B.png", "C.png"]),
@@ -920,7 +1336,7 @@ mod tests {
         .unwrap();
         assert_eq!(s.stopped.as_deref(), Some("HTTP 429"));
         assert_eq!(
-            fake.asked.borrow().len(),
+            fake.asked().len(),
             2,
             "nothing is requested after the refusal"
         );
@@ -929,14 +1345,171 @@ mod tests {
     }
 
     #[test]
-    fn thumb_url_asks_for_the_small_thumbnail_and_encodes_the_name() {
+    fn a_large_picture_the_wiki_will_not_scale_comes_from_the_original() {
+        let dir = TempDir::new();
+        let mut state = State::default();
+        state
+            .files
+            .insert("A.png".into(), checked("2026-11-01T00:00:00Z"));
+        let fake = Fake::new(vec![
+            ("512/A.png", Ok(Fetched::Missing)),
+            ("orig/A.png", image("ORIG")),
+        ]);
+        let pauses = RefCell::new(0);
+        let s = run(
+            &wanted(&["A.png"]),
+            &mut state,
+            &fake,
+            dir.path(),
+            at("2026-11-03T00:00:00Z"),
+            &Options::default(),
+            &|_| *pauses.borrow_mut() += 1,
+        )
+        .unwrap();
         assert_eq!(
-            thumb_url("AxiRelicIntact.png").unwrap(),
+            fake.asked(),
+            [
+                ("512/A.png".to_string(), None),
+                ("orig/A.png".to_string(), None)
+            ]
+        );
+        assert_eq!(*pauses.borrow(), 1, "the fallback is paced too");
+        assert_eq!((s.requested, s.stored, s.published_large), (2, 1, 1));
+        assert!(state.large["A.png"].original);
+        let manifest = manifest(dir.path());
+        assert_eq!(manifest["items"]["a.png"], "item-art/abc.png");
+        let rel = manifest["large"]["a.png"].as_str().unwrap();
+        assert_eq!(std::fs::read(dir.path().join(rel)).unwrap(), PNG);
+
+        let fake = Fake::new(vec![("orig/A.png", Ok(Fetched::NotModified))]);
+        run(
+            &wanted(&["A.png"]),
+            &mut state,
+            &fake,
+            dir.path(),
+            at("2026-12-10T00:00:00Z"),
+            &Options::default(),
+            &|_| {},
+        )
+        .unwrap();
+        assert_eq!(
+            fake.asked(),
+            [
+                ("A.png".to_string(), Some("LM".to_string())),
+                ("orig/A.png".to_string(), Some("ORIG".to_string()))
+            ],
+            "the recheck asks for the original directly"
+        );
+        assert_eq!(state.large["A.png"].stored.as_deref(), Some(rel));
+    }
+
+    #[test]
+    fn the_original_fallback_counts_against_the_budget() {
+        let dir = TempDir::new();
+        let fake = Fake::new(vec![
+            ("A.png", image("LM")),
+            ("512/A.png", Ok(Fetched::Missing)),
+            ("orig/A.png", image("ORIG")),
+        ]);
+        let mut state = State::default();
+        let s = run(
+            &wanted(&["A.png"]),
+            &mut state,
+            &fake,
+            dir.path(),
+            at("2026-11-03T00:00:00Z"),
+            &budget(2),
+            &|_| {},
+        )
+        .unwrap();
+        assert_eq!(s.requested, 2);
+        assert_eq!(
+            fake.asked().last().map(|(k, _)| k.as_str()),
+            Some("512/A.png")
+        );
+        assert!(
+            !state.large.contains_key("A.png"),
+            "an unfinished large picture is tried again next run"
+        );
+    }
+
+    #[test]
+    fn a_server_error_on_a_large_picture_ends_the_run_without_the_fallback() {
+        let dir = TempDir::new();
+        let fake = Fake::new(vec![
+            ("A.png", image("LM")),
+            ("512/A.png", Err("HTTP 503".into())),
+        ]);
+        let mut state = State::default();
+        let s = run(
+            &wanted(&["A.png"]),
+            &mut state,
+            &fake,
+            dir.path(),
+            at("2026-11-03T00:00:00Z"),
+            &Options::default(),
+            &|_| {},
+        )
+        .unwrap();
+        assert_eq!(s.stopped.as_deref(), Some("HTTP 503"));
+        assert_eq!(fake.asked().len(), 2);
+        assert!(state.large.is_empty());
+    }
+
+    #[test]
+    fn a_state_file_from_before_large_pictures_loads() {
+        let body = r#"{"last_run":"2026-11-20T00:00:00Z","files":{"A.png":{"stored":"item-art/abc.png","last_modified":"LM","checked_at":"2026-11-20T00:00:00Z"}}}"#;
+        let state: State = serde_json::from_str(body).unwrap();
+        assert_eq!(state.files["A.png"], checked("2026-11-20T00:00:00Z"));
+        assert!(state.large.is_empty());
+        let again = serde_json::to_value(&state).unwrap();
+        assert_eq!(
+            again["files"]["A.png"],
+            json!({"stored":"item-art/abc.png","last_modified":"LM","checked_at":"2026-11-20T00:00:00Z"}),
+            "a thumbnail entry keeps its shape"
+        );
+    }
+
+    #[test]
+    fn an_old_picture_still_stored_as_a_large_one_is_kept() {
+        let dir = TempDir::new();
+        let art = dir.path().join(DIR);
+        std::fs::create_dir_all(&art).unwrap();
+        let month_ago = std::time::SystemTime::now() - Duration::from_secs(30 * 24 * 3600);
+        for name in ["large.png", "gone.png"] {
+            let f = std::fs::File::create(art.join(name)).unwrap();
+            f.set_modified(month_ago).unwrap();
+        }
+        let mut state = State::default();
+        state.large.insert(
+            "A.png".into(),
+            Entry {
+                stored: Some("item-art/large.png".into()),
+                ..checked("2026-11-20T00:00:00Z")
+            },
+        );
+        remove_replaced(&art, &state);
+        assert!(art.join("large.png").exists());
+        assert!(!art.join("gone.png").exists());
+    }
+
+    #[test]
+    fn image_urls_ask_for_a_thumbnail_or_the_original_and_encode_the_name() {
+        assert_eq!(
+            image_url(Ask::Thumb(THUMB_PX), "AxiRelicIntact.png").unwrap(),
             "https://wiki.warframe.com/images/thumb/AxiRelicIntact.png/64px-AxiRelicIntact.png"
         );
         assert_eq!(
-            thumb_url("Rhino's Roar.png").unwrap(),
+            image_url(Ask::Thumb(THUMB_PX), "Rhino's Roar.png").unwrap(),
             "https://wiki.warframe.com/images/thumb/Rhino's%20Roar.png/64px-Rhino's%20Roar.png"
+        );
+        assert_eq!(
+            image_url(Ask::Thumb(LARGE_PX), "Aeolak.png").unwrap(),
+            "https://wiki.warframe.com/images/thumb/Aeolak.png/512px-Aeolak.png"
+        );
+        assert_eq!(
+            image_url(Ask::Original, "Rhino's Roar.png").unwrap(),
+            "https://wiki.warframe.com/images/Rhino's%20Roar.png"
         );
     }
 }

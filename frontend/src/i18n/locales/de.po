@@ -5483,6 +5483,48 @@ msgctxt "ui.copied"
 msgid "Copied ✓"
 msgstr "Kopiert ✓"
 
+#. Screen reader name and tooltip of an item picture in a list. item is an item name.
+msgctxt "art.show"
+msgid "Show the picture of {item}"
+msgstr ""
+
+#. Title of the picture viewer dialog.
+msgctxt "art.title"
+msgid "Item picture"
+msgstr ""
+
+#. Button in the picture viewer.
+#. Max 10 characters.
+msgctxt "art.close"
+msgid "Close"
+msgstr ""
+
+#. Screen reader name of the selectable name in the picture viewer.
+msgctxt "art.nameLabel"
+msgid "Item name"
+msgstr ""
+
+#. Button in the picture viewer: copies the item name.
+#. Max 14 characters.
+msgctxt "art.copyName"
+msgid "Copy name"
+msgstr ""
+
+#. Status after copying the item name.
+msgctxt "art.copiedNote"
+msgid "Name copied. Paste it into trade chat."
+msgstr ""
+
+#. Status when copying failed.
+msgctxt "art.copyFailed"
+msgid "Could not copy. Select the name and press Ctrl+C."
+msgstr ""
+
+#. Link in the picture viewer.
+msgctxt "art.market"
+msgid "Open on warframe.market"
+msgstr ""
+
 #. Theme choice.
 #. Max 8 characters.
 #, fuzzy

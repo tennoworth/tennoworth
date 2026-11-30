@@ -526,8 +526,21 @@ default, puts a 28px item picture before the name and uses `--row-cf` rows on
 Sell. Compact hides pictures and keeps `--row` rows. The Sell count bar
 repeats the choice beside Columns. Pictures are an ink duotone (multiply on
 paper, screen on the dark bench) so they never read as colour beside the
-data; they are decorative, and a missing picture keeps its slot so names stay
-aligned. The hosted site has no setting and draws no pictures.
+data, and a missing picture keeps its slot so names stay aligned. The hosted
+site has no setting and draws no pictures.
+
+A list picture is a button (Show the picture of …) that opens the picture
+viewer; the name beside it stays the warframe.market link. The viewer is one
+modal `dialog.cryptobox` mounted by the desktop shell: an "Item picture"
+rail with Close, the large picture on a `--panel-2` stage, then the item name
+in the body face at `--text-section` in a selectable box with Copy name
+beside it, a polite status line that confirms the copy (or says to select the
+name and press Ctrl+C), and the warframe.market link. The name is never in the
+uppercase rail, since it can be long. In the viewer the picture is the
+subject, so it keeps its own colours rather than the duotone. Until the host
+has the large size, the 64px picture stands in at 8rem. Escape, Close or a
+click on the scrim dismisses it, and focus returns to the picture. Select Sell
+table in the living styleguide's Data state control to open it.
 
 ### Fitting tables
 

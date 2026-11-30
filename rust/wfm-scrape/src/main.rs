@@ -235,8 +235,13 @@ fn run_art_cmd(args: &[String], dirs: Option<&Dirs>) -> Result<(), String> {
     std::fs::write(&tmp, body).map_err(|e| format!("write {}: {e}", tmp.display()))?;
     std::fs::rename(&tmp, &state_path).map_err(|e| format!("rename: {e}"))?;
     eprintln!(
-        "art: {} requested · {} stored · {} unchanged · {} missing · {} published",
-        summary.requested, summary.stored, summary.unchanged, summary.missing, summary.published
+        "art: {} requested · {} stored · {} unchanged · {} missing · {} published ({} large)",
+        summary.requested,
+        summary.stored,
+        summary.unchanged,
+        summary.missing,
+        summary.published,
+        summary.published_large
     );
     if let Some(why) = summary.stopped {
         eprintln!("art: stopped early ({why}); the next run resumes");

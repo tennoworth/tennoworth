@@ -108,12 +108,23 @@ one cannot green them.
 `art` (`src/art.rs`) keeps the item pictures the site and the desktop show. It
 reads `market.json` and `item-art-sources.json` (which a live `build` saves
 beside the CSV from the warframestat list it already fetched), asks the
-Warframe wiki for 64px thumbnails, stores them content-named under
-`<publish>/item-art/`, and writes `<publish>/item-art.json` (slug → path, plus
-the credit line). The wiki is someone else's site, and the art Digital
-Extremes': keep the request pattern polite - `/images/thumb/` paths only, one
-request a second, a per-run budget, conditional rechecks after a month, misses
-retried after a month, and a 429 or server error ends the run. It runs from
+Warframe wiki for two sizes - 64px thumbnails for the lists and 512px ones for
+the picture viewer - stores them content-named under `<publish>/item-art/`, and
+writes `<publish>/item-art.json`: `items` (slug → 64px path, which shipped
+desktops read), `large` (slug → large path) and the credit line. When the wiki
+refuses the 512px thumbnail (400/404/410: MediaWiki will not scale a smaller
+upload up), the large picture is the original `/images/<file>`, and its
+recheck asks for the original directly. The state file keeps `files` (64px)
+in its shipped shape beside `large`. The wiki is someone else's site, and the
+art Digital Extremes': keep the request pattern polite - `/images/` paths only,
+one request a second including the original fallback, one per-run budget shared
+by both sizes (64px work first), conditional rechecks after a month, misses
+retried after a month, and a 429 or server error ends the run. The resolver
+guesses the wiki's file names where warframestat records none (`<Name>.png`,
+`<Name>Mod.png` for mods) and pictures a part or set by the item its name
+starts with, dropping only the words in `COMPONENT_WORDS`. A guess never beats
+a file reached through a recorded one, so the parts pass runs before the name
+guess and prefers a recorded base; a wrong guess is a remembered 404. It runs from
 its own daily `tennoworth-art.timer`, never the sweep. The timer fires within
 a random hour, so a run is skipped only when the last one was under 20 hours
 ago; and when a sweep holds the output directory, `art` waits up to 30 minutes
