@@ -605,6 +605,9 @@ test('a picture opens the viewer with its name ready to copy, and the name still
       large: Object.fromEntries(Object.keys(baseMarket.items).map(slug => [slug, 'item-art/large.png'])),
     },
   }));
+  await page.route('**/item-text.json', route => route.fulfill({
+    json: { items: Object.fromEntries(Object.keys(baseMarket.items).map(slug => [slug, { stats: ['+20% Critical Chance for every 20 Health drained.'], description: 'Drains health to sharpen the next magazine.' }])) },
+  }));
   if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/?preview-desktop&sample');
   await previewShell(page);
@@ -622,9 +625,18 @@ test('a picture opens the viewer with its name ready to copy, and the name still
   await expect(viewer.locator('.stage img')).toHaveAttribute('src', /item-art\/large\.png$/);
   await expect(viewer.getByRole('textbox', { name: 'Item name' })).toHaveText(name);
   await expect(viewer.getByRole('link', { name: 'Open on warframe.market' })).toHaveAttribute('href', /warframe\.market\/items\//);
+  const text = viewer.getByRole('textbox', { name: 'Item description' });
+  await expect(text).toHaveText(/\+20% Critical Chance for every 20 Health drained\.\s*Drains health to sharpen the next magazine\./);
+  await expect(viewer.getByText('At max rank')).toBeVisible();
   await viewer.getByRole('button', { name: 'Copy name' }).click();
   await expect(viewer.getByRole('status')).toHaveText('Name copied. Paste it into trade chat.');
   if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(name);
+  await viewer.getByRole('button', { name: 'Copy description' }).click();
+  await expect(viewer.getByRole('status')).toHaveText('Description copied.');
+  if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('+20% Critical Chance for every 20 Health drained. Drains health to sharpen the next magazine.');
+  await viewer.getByRole('button', { name: 'Copy both' }).click();
+  await expect(viewer.getByRole('status')).toHaveText('Name and description copied.');
+  if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${name}: +20% Critical Chance for every 20 Health drained. Drains health to sharpen the next magazine.`);
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 480 });
     const box = (await viewer.boundingBox())!;
@@ -633,6 +645,40 @@ test('a picture opens the viewer with its name ready to copy, and the name still
   await page.keyboard.press('Escape');
   await expect(viewer).toBeHidden();
   await expect(picture).toBeFocused();
+});
+
+test('a ranked mod shows every rank with its cost, like the wiki stats table', async ({ page }) => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+  await page.route('**/item-art/*', route => route.fulfill({ body: png, contentType: 'image/png' }));
+  await page.route('**/item-art.json', route => route.fulfill({
+    json: { items: Object.fromEntries(Object.keys(baseMarket.items).map(slug => [slug, 'item-art/small.png'])) },
+  }));
+  const ranks = [0, 1, 2].map(rank => [`+${10 + 2 * rank}% Critical Chance for every 20 Health drained.`, 'Capped at 360%.']);
+  await page.route('**/item-text.json', route => route.fulfill({
+    json: { items: Object.fromEntries(Object.keys(baseMarket.items).map(slug => [slug, { stats: ranks[2], ranks, drain: 2, description: 'Drains health to sharpen the next magazine.' }])) },
+  }));
+  await page.goto('/?preview-desktop&sample');
+  await previewShell(page);
+  await page.locator('.sidebar').getByRole('button', { name: /^Sell/ }).click();
+  await page.getByRole('button', { name: 'Visual', exact: true }).first().click();
+  await page.locator('.results').getByRole('button', { name: /^Show the picture of / }).first().click();
+  const viewer = page.getByRole('dialog');
+  const table = viewer.getByRole('table', { name: 'Stats by rank' });
+  await expect(table).toBeVisible();
+  await expect(table.getByRole('columnheader')).toHaveText(['Rank', 'Effect', 'Cost']);
+  const rows = table.locator('tbody tr');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toHaveText(/^0\s*\+10% Critical Chance for every 20 Health drained\.\s*Capped at 360%\.\s*2$/);
+  await expect(rows.nth(2)).toHaveText(/^2\s*\+14% Critical Chance.*\s*4$/);
+  await expect(viewer.getByRole('textbox', { name: 'Item description' })).toHaveText('Drains health to sharpen the next magazine.');
+  await expect(viewer.getByText('At max rank')).toHaveCount(0);
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 480 });
+    const box = (await viewer.boundingBox())!;
+    expect(box.x >= 0 && box.x + box.width <= width, `viewer inside a ${width}px window`).toBe(true);
+    const grid = (await table.boundingBox())!;
+    expect(grid.x >= box.x && grid.x + grid.width <= box.x + box.width, `rank table inside the viewer at ${width}px`).toBe(true);
+  }
 });
 
 test('item names wrap beside their pictures, never under them', async ({ page }) => {

@@ -44,13 +44,17 @@ pub enum Size {
     Large,
 }
 
+/// Where the host serves item pictures and text. Probes point this at a local
+/// mock, as TENNOWORTH_MARKET_URL does for the snapshot.
+pub(super) fn base() -> String {
+    std::env::var("TENNOWORTH_ART_BASE").unwrap_or_else(|_| BASE.to_string())
+}
+
 impl ArtStore {
     pub fn new(dir: PathBuf) -> Self {
-        // Probes point this at a local mock, as TENNOWORTH_MARKET_URL does for the snapshot.
-        let base = std::env::var("TENNOWORTH_ART_BASE").unwrap_or_else(|_| BASE.to_string());
         ArtStore {
             dir,
-            base,
+            base: base(),
             index: Mutex::new(None),
         }
     }
@@ -139,7 +143,7 @@ impl ArtStore {
     }
 }
 
-fn valid_slug(slug: &str) -> bool {
+pub(super) fn valid_slug(slug: &str) -> bool {
     !slug.is_empty()
         && slug.len() <= 160
         && slug

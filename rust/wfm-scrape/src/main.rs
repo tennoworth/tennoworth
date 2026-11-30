@@ -219,6 +219,10 @@ fn run_art_cmd(args: &[String], dirs: Option<&Dirs>) -> Result<(), String> {
             .map_err(|e| format!("{}: {e} - run `build` first", art::SOURCES_FILE))?;
     let wanted = art::resolve(&market, &sources);
     eprintln!("art: {} items have a wiki picture", wanted.len());
+    match art::write_text(&market, &sources, &dirs.publish, now) {
+        Ok(n) => eprintln!("art: {n} items have text"),
+        Err(e) => eprintln!("art: warning: {}: {e}", art::TEXT_FILE),
+    }
 
     let fetch = art::LiveFetch::new()?;
     let summary = art::run(

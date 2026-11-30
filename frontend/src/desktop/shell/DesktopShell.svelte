@@ -971,7 +971,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 />
 
 {#if askLanguage && gameLanguage !== undefined}<LanguagePicker {gameLanguage} save={saveLanguage} ondone={() => (askLanguage = false)} />{/if}
-<ItemArtViewer />
+<ItemArtViewer loadText={(slug) => transport.itemText(slug)} />
 <UpdateNotes bind:this={updateNotesRef} services={notesServices} ready={notesReady} blocked={outstanding > 0 || listing.resumePhase !== 'idle' || askLanguage} onautomatic={(state) => prompts.notes(state)} />
 
 {#snippet firstRunKeyboard()}<KeyboardNavigation desktop {store} />{/snippet}

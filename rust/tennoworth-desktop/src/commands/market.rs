@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::poison::guard;
 use wfm_trading::market::live_top::{fetch_live_tops, LiveTop, LiveTopQuery};
@@ -65,6 +65,23 @@ pub async fn refresh_market(
         rebuild_tray(&app);
     }
     Ok(result)
+}
+
+/// An item's description and max-rank effect for the picture viewer, or null
+/// when the host has none. May fetch `item-text.json`, so it runs off the
+/// webview's thread.
+#[tauri::command]
+pub async fn item_text(
+    app: AppHandle,
+    slug: String,
+) -> Option<crate::services::market::item_text::ItemText> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.try_state::<crate::services::market::item_text::TextStore>()?
+            .text(&slug)
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 #[tauri::command]

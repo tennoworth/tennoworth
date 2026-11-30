@@ -76,6 +76,27 @@ detail: string,
  */
 hint: string | null, };
 
+export type ItemText = {
+/**
+ * The in-game description, plain text; paragraphs are separated by a
+ * blank line.
+ */
+description: string | null,
+/**
+ * The effect lines at the highest rank (a mod's or arcane's maxed stats).
+ */
+stats: Array<string>,
+/**
+ * The effect lines at every rank, rank 0 first; empty unless the item has
+ * more than one rank. A rank may have no lines.
+ */
+ranks: Array<Array<string>>,
+/**
+ * Mod capacity at rank 0: the cost at rank `r` is `drain + r`. Negative
+ * for auras and stances, which add capacity instead, `|drain| + r` of it.
+ */
+drain: number | null, };
+
 export type ListingOutcomes = { enabled: boolean, window_days: number, session: OutcomeGroup, manual: OutcomeGroup, };
 
 export type NotificationContent = { "kind": "announcement" } & AnnouncementNotification | { "kind": "baro" } & BaroNotification | { "kind": "digest" } & DigestNotification;

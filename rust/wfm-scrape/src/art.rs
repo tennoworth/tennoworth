@@ -3,9 +3,9 @@
 //! The wiki (wiki.warframe.com, run by Weird Gloop) hosts the art; the art is
 //! Digital Extremes'. We fetch politely and re-serve rather than hotlink:
 //! - only `/images/` paths, which robots.txt allows (never `api.php` or
-//!   `Special:` pages): 64px thumbnails - twice the 28px the lists draw - and
-//!   512px ones for the picture viewer, or the original upload when it is
-//!   smaller than that and the wiki will not scale it up;
+//!   `Special:` pages): 64px thumbnails - twice the 28px the lists draw - and,
+//!   for the picture viewer, the original upload, which we scale to fit
+//!   1024px and re-encode as lossy WebP so the viewer downloads little;
 //! - one request at a time, a pause between them, and one per-run cap for
 //!   both sizes, so the first fill spreads over several days;
 //! - rechecks are conditional (`If-Modified-Since`; the wiki sends no ETag),
@@ -24,23 +24,29 @@ use std::time::Duration;
 
 pub const WIKI: &str = "https://wiki.warframe.com";
 pub const THUMB_PX: u32 = 64;
-/// The picture viewer's size.
-pub const LARGE_PX: u32 = 512;
+/// The picture viewer's pictures fit inside this square.
+pub const LARGE_MAX_PX: u32 = 1024;
+/// WebP quality for the picture viewer's pictures: well past visible loss at
+/// that size, a fraction of the original's bytes.
+const WEBP_QUALITY: f32 = 82.0;
 pub const SOURCES_FILE: &str = "item-art-sources.json";
 pub const STATE_FILE: &str = "item-art-state.json";
 pub const MANIFEST_FILE: &str = "item-art.json";
+pub const TEXT_FILE: &str = "item-text.json";
 pub const DIR: &str = "item-art";
 pub const CREDIT: &str =
     "Item images: Warframe Wiki (wiki.warframe.com) / © Digital Extremes. Not affiliated with Digital Extremes.";
 /// Largest body accepted as a 64px thumbnail; anything bigger is not one.
 const MAX_BYTES: usize = 256 * 1024;
-/// Largest body accepted as a large picture.
-const MAX_LARGE_BYTES: usize = 2 * 1024 * 1024;
+/// Largest original upload accepted.
+const MAX_ORIGINAL_BYTES: usize = 16 * 1024 * 1024;
+/// Largest original side decoded; past this a file is not an item picture.
+const MAX_DECODE_PX: u32 = 8192;
 /// How long a replaced picture stays on disk for clients holding the old index.
 const KEEP_REPLACED: Duration = Duration::from_secs(7 * 24 * 3600);
 
-/// One warframestat item, reduced to what picks its picture.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// One warframestat item, reduced to what picks its picture and its text.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Source {
     pub path: String,
     pub name: String,
@@ -50,6 +56,30 @@ pub struct Source {
     /// records one.
     #[serde(default)]
     pub wiki: Option<String>,
+    /// The in-game description, cleaned by [`clean_text`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// The effect lines at the highest rank (`levelStats`' last entry), cleaned.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stats: Vec<String>,
+    /// The effect lines at every rank, rank 0 first (`levelStats` in order),
+    /// cleaned; a rank whose lines all clean away stays, empty, so the index
+    /// is still the rank.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ranks: Vec<Vec<String>>,
+    /// Mod capacity at rank 0 (warframestat's `baseDrain`); negative for the
+    /// auras and stances that add capacity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drain: Option<i32>,
+}
+
+fn stat_lines(rank: &serde_json::Value) -> Vec<String> {
+    rank.get("stats")
+        .and_then(|s| s.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|s| s.as_str().and_then(clean_text))
+        .collect()
 }
 
 /// Reduce the warframestat bulk list to [`Source`] rows.
@@ -59,6 +89,7 @@ pub fn sources_from_wfstat(raw: &serde_json::Value) -> Vec<Source> {
             items
                 .iter()
                 .filter_map(|it| {
+                    let levels = it.get("levelStats").and_then(|l| l.as_array());
                     Some(Source {
                         path: it.get("uniqueName")?.as_str()?.to_string(),
                         name: it.get("name")?.as_str()?.to_string(),
@@ -70,11 +101,348 @@ pub fn sources_from_wfstat(raw: &serde_json::Value) -> Vec<Source> {
                             .get("wikiaThumbnail")
                             .and_then(|u| u.as_str())
                             .and_then(wiki_file),
+                        description: it
+                            .get("description")
+                            .and_then(|d| d.as_str())
+                            .and_then(clean_text),
+                        stats: levels
+                            .and_then(|l| l.last())
+                            .map(stat_lines)
+                            .unwrap_or_default(),
+                        ranks: levels.into_iter().flatten().map(stat_lines).collect(),
+                        drain: it
+                            .get("baseDrain")
+                            .and_then(|d| d.as_i64())
+                            .and_then(|d| i32::try_from(d).ok()),
                     })
                 })
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// Damage types by the token DE puts before (or, now and then, instead of)
+/// their name, with the words that may already follow it.
+const DAMAGE_TOKENS: &[(&str, &[&str])] = &[
+    ("FIRE", &["Heat"]),
+    ("FREEZE", &["Cold", "Freeze"]),
+    ("ELECTRICITY", &["Electricity"]),
+    ("POISON", &["Toxin"]),
+    ("EXPLOSION", &["Blast"]),
+    ("CORROSIVE", &["Corrosive"]),
+    ("GAS", &["Gas"]),
+    ("MAGNETIC", &["Magnetic"]),
+    ("RADIATION", &["Radiation"]),
+    ("VIRAL", &["Viral"]),
+    ("IMPACT", &["Impact"]),
+    ("PUNCTURE", &["Puncture"]),
+    ("SLASH", &["Slash"]),
+    ("RADIANT", &["Void"]),
+    ("SENTIENT", &["Tau"]),
+];
+/// Key-binding tokens, which stand for a word of their own.
+const KEY_TOKENS: &[(&str, &str)] = &[
+    ("SECONDARY_FIRE", "Alt Fire"),
+    ("ACTIVATE_ABILITY_1", "Ability 1"),
+    ("PRE_ATTACK", "Aim"),
+    ("USE", "Use"),
+];
+
+/// What a DE markup token reads as in plain text, given the text after it.
+fn token_text(token: &str, after: &str) -> &'static str {
+    if let Some((_, words)) = token
+        .strip_prefix("DT_")
+        .map(|t| t.strip_suffix("_COLOR").unwrap_or(t))
+        .and_then(|t| DAMAGE_TOKENS.iter().find(|(name, _)| *name == t))
+    {
+        let next = after.trim_start_matches([' ', '\t']);
+        return match words.first() {
+            Some(name) if !words.iter().any(|w| next.starts_with(w)) => name,
+            _ => "",
+        };
+    }
+    KEY_TOKENS
+        .iter()
+        .find(|(name, _)| *name == token)
+        .map_or("", |(_, text)| text)
+}
+
+/// Item text from warframestat as plain text: DE's `<TOKEN>` markup removed
+/// (a damage token whose name does not follow becomes that name, a key token
+/// its key), `\r\n` and the literal `\n` some stats carry turned into line
+/// breaks, spaces collapsed, at most one blank line in a row, trimmed. `None`
+/// when nothing is left.
+pub fn clean_text(raw: &str) -> Option<String> {
+    let raw = raw.replace("\r\n", "\n").replace("\\n", "\n");
+    let mut plain = String::with_capacity(raw.len());
+    let mut rest = raw.as_str();
+    while let Some(open) = rest.find('<') {
+        let (before, from) = rest.split_at(open);
+        plain.push_str(before);
+        let tag = from.get(1..).and_then(|t| {
+            t.find('>')
+                .map(|close| (t.get(..close), t.get(close + 1..)))
+        });
+        match tag {
+            Some((Some(token), Some(after)))
+                if !token.is_empty()
+                    && token
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b == b'_') =>
+            {
+                plain.push_str(token_text(token, after));
+                rest = after;
+            }
+            _ => {
+                plain.push('<');
+                rest = from.get(1..).unwrap_or_default();
+            }
+        }
+    }
+    plain.push_str(rest);
+    let mut out = String::with_capacity(plain.len());
+    let mut blank = false;
+    for line in plain.lines() {
+        let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
+        if line.is_empty() {
+            blank = !out.is_empty();
+            continue;
+        }
+        if !out.is_empty() {
+            out.push_str(if blank { "\n\n" } else { "\n" });
+        }
+        blank = false;
+        out.push_str(&line);
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// What the picture viewer shows under an item's picture.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct ItemText {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub stats: Vec<String>,
+    /// Every rank's effect lines, only when there is more than one rank: a
+    /// single rank is already `stats`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ranks: Vec<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drain: Option<i32>,
+}
+
+impl ItemText {
+    fn of(s: &Source) -> Self {
+        ItemText {
+            description: s.description.clone(),
+            stats: s.stats.clone(),
+            ranks: if s.ranks.len() > 1 {
+                s.ranks.clone()
+            } else {
+                Vec::new()
+            },
+            drain: s.drain,
+        }
+    }
+}
+
+/// Relic reward tiers in the order a relic lists them, most likely first.
+const RARITIES: &[&str] = &["common", "uncommon", "rare"];
+
+/// A relic's rewards as one line, common first, then uncommon, then rare:
+/// `Rewards: Ash Prime Chassis (rare), …`. `None` without a reward.
+fn relic_rewards_text(rewards: &serde_json::Value) -> Option<String> {
+    let mut named: Vec<(usize, String)> = rewards
+        .as_array()?
+        .iter()
+        .filter_map(|r| {
+            let name = r.get("reward_name")?.as_str()?.trim();
+            if name.is_empty() {
+                return None;
+            }
+            let rarity = r
+                .get("rarity")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_lowercase();
+            let count = r.get("item_count").and_then(|c| c.as_i64()).unwrap_or(1);
+            let name = if count > 1 {
+                format!("{count} × {name}")
+            } else {
+                name.to_string()
+            };
+            let order = RARITIES
+                .iter()
+                .position(|t| *t == rarity)
+                .unwrap_or(RARITIES.len());
+            Some(if rarity.is_empty() {
+                (order, name)
+            } else {
+                (order, format!("{name} ({rarity})"))
+            })
+        })
+        .collect();
+    if named.is_empty() {
+        return None;
+    }
+    named.sort_by_key(|(order, _)| *order);
+    let names: Vec<String> = named.into_iter().map(|(_, n)| n).collect();
+    Some(format!("Rewards: {}.", names.join(", ")))
+}
+
+/// Each market slug's text, from the source with text found by game path,
+/// else by name. Slugs without text are left out.
+pub fn item_text(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<String, ItemText> {
+    let Some(items) = market.get("items").and_then(|i| i.as_object()) else {
+        return BTreeMap::new();
+    };
+    let path_to_slug: HashMap<&str, &str> = market
+        .get("path_to_info")
+        .and_then(|p| p.as_object())
+        .map(|p| {
+            p.iter()
+                .filter_map(|(path, info)| Some((path.as_str(), info.get("slug")?.as_str()?)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let name_to_slug: HashMap<String, &str> = market
+        .get("catalog")
+        .and_then(|c| c.as_object())
+        .map(|c| {
+            c.iter()
+                .filter_map(|(n, s)| Some((n.to_lowercase(), s.as_str()?)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let with_text: Vec<&Source> = sources
+        .iter()
+        .filter(|s| s.description.is_some() || !s.stats.is_empty())
+        .collect();
+    let mut out = BTreeMap::new();
+    let by_path = with_text
+        .iter()
+        .filter_map(|s| Some((*path_to_slug.get(s.path.as_str())?, *s)));
+    let by_name = with_text
+        .iter()
+        .filter_map(|s| Some((*name_to_slug.get(&s.name.to_lowercase())?, *s)));
+    for (slug, s) in by_path.chain(by_name) {
+        if items.contains_key(slug) {
+            out.entry(slug.to_string())
+                .or_insert_with(|| ItemText::of(s));
+        }
+    }
+    // A set has no entry of its own in warframestat; it reads as the item it
+    // builds. Its parts do not: a chassis is not the frame, so a part only
+    // names what it builds and borrows that item's description, never its
+    // stats.
+    let base_text: HashMap<String, &Source> = with_text
+        .iter()
+        .rev()
+        .map(|s| (s.name.to_lowercase(), *s))
+        .collect();
+    if let Some(sets) = market.get("set_to_parts").and_then(|s| s.as_object()) {
+        for (set_slug, info) in sets {
+            let Some(name) = info.get("name").and_then(|n| n.as_str()) else {
+                continue;
+            };
+            let base = base_text.get(&name.to_lowercase());
+            if let (Some(s), true) = (base, items.contains_key(set_slug)) {
+                out.entry(set_slug.clone())
+                    .or_insert_with(|| ItemText::of(s));
+            }
+            let part_of = match base.and_then(|s| s.description.as_deref()) {
+                Some(d) => format!("Part of {name}.\n\n{d}"),
+                None => format!("Part of {name}."),
+            };
+            for part in info
+                .get("parts")
+                .and_then(|p| p.as_array())
+                .into_iter()
+                .flatten()
+                .filter_map(|p| p.get("slug").and_then(|s| s.as_str()))
+                .filter(|slug| items.contains_key(*slug))
+            {
+                out.entry(part.to_string()).or_insert_with(|| ItemText {
+                    description: Some(part_of.clone()),
+                    ..ItemText::default()
+                });
+            }
+        }
+    }
+    // The snapshot pairs only some sets with their parts (primes, mostly); the
+    // rest are read by name, dropping only `COMPONENT_WORDS` as the picture
+    // resolver does, so `Aeolak Barrel Blueprint` is part of `Aeolak`.
+    let mut by_base: HashMap<String, &Source> = HashMap::new();
+    for s in sources.iter().rev().chain(with_text.iter().rev().copied()) {
+        by_base.insert(s.name.to_lowercase(), s);
+    }
+    let mut names: Vec<(&String, &str)> = name_to_slug.iter().map(|(n, s)| (n, *s)).collect();
+    names.sort();
+    for (name, slug) in names {
+        if !items.contains_key(slug) || out.contains_key(slug) {
+            continue;
+        }
+        let mut words: Vec<&str> = name.split_whitespace().collect();
+        let mut dropped = Vec::new();
+        while let Some(word) = words.pop_if(|w| COMPONENT_WORDS.contains(w)) {
+            dropped.push(word);
+            let Some(base) = by_base.get(&words.join(" ")) else {
+                continue;
+            };
+            let text = if dropped == ["set"] {
+                ItemText::of(base)
+            } else {
+                ItemText {
+                    description: Some(match base.description.as_deref() {
+                        Some(d) => format!("Part of {}.\n\n{d}", base.name),
+                        None => format!("Part of {}.", base.name),
+                    }),
+                    ..ItemText::default()
+                }
+            };
+            if text != ItemText::default() {
+                out.insert(slug.to_string(), text);
+            }
+            break;
+        }
+    }
+    // A relic is known by what it drops; the rewards follow any text of its
+    // own as a paragraph.
+    if let Some(relics) = market.get("relic_rewards").and_then(|r| r.as_object()) {
+        for (slug, rewards) in relics {
+            let Some(line) = items
+                .contains_key(slug)
+                .then(|| relic_rewards_text(rewards))
+                .flatten()
+            else {
+                continue;
+            };
+            let text = out.entry(slug.clone()).or_default();
+            text.description = Some(match text.description.take() {
+                Some(own) => format!("{own}\n\n{line}"),
+                None => line,
+            });
+        }
+    }
+    out
+}
+
+/// Write `publish/item-text.json`; returns how many items have text.
+pub fn write_text(
+    market: &serde_json::Value,
+    sources: &[Source],
+    publish: &Path,
+    now: jiff::Timestamp,
+) -> Result<usize, String> {
+    let items = item_text(market, sources);
+    let body = serde_json::to_vec(&serde_json::json!({
+        "updated_at": crate::clock::iso_z(now),
+        "items": items,
+    }))
+    .map_err(|e| e.to_string())?;
+    write_atomic(&publish.join(TEXT_FILE), &body)?;
+    Ok(items.len())
 }
 
 /// The file name in a wiki image URL: `…/images/AbatingLinkMod.png?37034`,
@@ -374,10 +742,6 @@ pub struct Entry {
     pub last_modified: Option<String>,
     /// RFC 3339 time of the last request for this file.
     pub checked_at: String,
-    /// The stored large picture is the original upload, because the wiki would
-    /// not scale it up; its recheck asks for the original directly.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub original: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -387,7 +751,7 @@ pub struct State {
     /// The 64px thumbnails.
     #[serde(default)]
     pub files: BTreeMap<String, Entry>,
-    /// The large pictures.
+    /// The picture viewer's pictures, made from the original uploads.
     #[serde(default)]
     pub large: BTreeMap<String, Entry>,
 }
@@ -575,7 +939,7 @@ impl Fetch for LiveFetch {
             .map(str::to_string);
         // An original can be any size; read no further than `run` would keep.
         let mut bytes = Vec::new();
-        resp.take(MAX_LARGE_BYTES as u64 + 1)
+        resp.take(MAX_ORIGINAL_BYTES as u64 + 1)
             .read_to_end(&mut bytes)
             .map_err(|e| format!("{url}: read: {e}"))?;
         Ok(Fetched::Image {
@@ -621,6 +985,56 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     std::fs::rename(&tmp, path).map_err(|e| format!("rename {}: {e}", path.display()))
 }
 
+/// The picture viewer's picture from an original upload: scaled with Lanczos3
+/// to fit inside [`LARGE_MAX_PX`] square (never up), alpha kept, encoded as
+/// lossy WebP. `Err` says why the upload cannot be used.
+pub fn large_picture(original: &[u8]) -> Result<Vec<u8>, String> {
+    if original.len() > MAX_ORIGINAL_BYTES {
+        return Err("original over 16 MiB".into());
+    }
+    if image_ext(original).is_none() {
+        return Err("not an image".into());
+    }
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(original))
+        .with_guessed_format()
+        .map_err(|e| format!("read: {e}"))?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_DECODE_PX);
+    limits.max_image_height = Some(MAX_DECODE_PX);
+    reader.limits(limits);
+    let decoded = reader.decode().map_err(|e| format!("decode: {e}"))?;
+    let img = if decoded.width() > LARGE_MAX_PX || decoded.height() > LARGE_MAX_PX {
+        decoded.resize(
+            LARGE_MAX_PX,
+            LARGE_MAX_PX,
+            image::imageops::FilterType::Lanczos3,
+        )
+    } else {
+        decoded
+    };
+    let (width, height) = (img.width(), img.height());
+    if width == 0 || height == 0 {
+        return Err("empty image".into());
+    }
+    let mut config = webp::WebPConfig::new().map_err(|()| "webp config".to_string())?;
+    config.lossless = 0;
+    config.quality = WEBP_QUALITY;
+    config.alpha_compression = 1;
+    config.method = 6;
+    let encoded = if img.color().has_alpha() {
+        let rgba = img.to_rgba8();
+        webp::Encoder::from_rgba(&rgba, width, height)
+            .encode_advanced(&config)
+            .map(|m| m.to_vec())
+    } else {
+        let rgb = img.to_rgb8();
+        webp::Encoder::from_rgb(&rgb, width, height)
+            .encode_advanced(&config)
+            .map(|m| m.to_vec())
+    };
+    encoded.map_err(|e| format!("encode: {e:?}"))
+}
+
 #[derive(Debug, Default, PartialEq)]
 pub struct Summary {
     pub requested: usize,
@@ -656,9 +1070,7 @@ impl Pacer<'_> {
 /// One pass: request what [`plan`] picks, store new pictures under
 /// `publish/item-art/`, update `state`, and write `publish/item-art.json`.
 ///
-/// A large picture is the 512px thumbnail; when the wiki will not scale the
-/// upload that far, the original upload, which is then smaller. That second
-/// request is paced and budgeted like any other.
+/// A large picture is made from the original upload by [`large_picture`].
 pub fn run(
     wanted: &BTreeMap<String, String>,
     state: &mut State,
@@ -682,18 +1094,11 @@ pub fn run(
     for (size, file) in plan(wanted, state, now, opts) {
         let prior = state.entries(size).get(&file).cloned().unwrap_or_default();
         let conditional = prior.stored.as_ref().and(prior.last_modified.as_deref());
-        let first = match size {
+        let ask = match size {
             Size::Thumb => Ask::Thumb(THUMB_PX),
-            Size::Large if prior.stored.is_some() && prior.original => Ask::Original,
-            Size::Large => Ask::Thumb(LARGE_PX),
+            Size::Large => Ask::Original,
         };
-        let mut answer = pacer.ask(first, &file, conditional);
-        let mut original = first == Ask::Original;
-        if size == Size::Large && !original && matches!(answer, Some(Ok(Fetched::Missing))) {
-            answer = pacer.ask(Ask::Original, &file, None);
-            original = true;
-        }
-        let outcome = match answer {
+        let outcome = match pacer.ask(ask, &file, conditional) {
             None => break,
             Some(Ok(o)) => o,
             Some(Err(e)) => {
@@ -705,7 +1110,6 @@ pub fn run(
             stored: None,
             last_modified: None,
             checked_at: stamp.clone(),
-            original: false,
         };
         let entry = match outcome {
             Fetched::NotModified => {
@@ -723,17 +1127,20 @@ pub fn run(
                 bytes,
                 last_modified,
             } => {
-                let max = match size {
-                    Size::Thumb => MAX_BYTES,
-                    Size::Large => MAX_LARGE_BYTES,
+                let picture = match size {
+                    Size::Thumb => image_ext(&bytes)
+                        .filter(|_| bytes.len() <= MAX_BYTES)
+                        .map(|ext| (bytes, ext))
+                        .ok_or_else(|| "not a thumbnail-sized image".to_string()),
+                    Size::Large => large_picture(&bytes).map(|webp| (webp, "webp")),
                 };
-                match image_ext(&bytes).filter(|_| bytes.len() <= max) {
-                    None => {
-                        eprintln!("  item-art: {file}: not an image of the expected size; skipped");
+                match picture {
+                    Err(why) => {
+                        eprintln!("  item-art: {file}: {why}; skipped");
                         summary.missing += 1;
                         missing
                     }
-                    Some(ext) => {
+                    Ok((bytes, ext)) => {
                         let rel = format!("{DIR}/{}.{ext}", content_name(&bytes));
                         let path = publish.join(&rel);
                         if !path.exists() {
@@ -744,7 +1151,6 @@ pub fn run(
                             stored: Some(rel),
                             last_modified,
                             checked_at: stamp.clone(),
-                            original,
                         }
                     }
                 }
@@ -851,6 +1257,7 @@ mod tests {
             name: name.into(),
             category: Some(category.into()),
             wiki: wiki.map(Into::into),
+            ..Source::default()
         }
     }
 
@@ -1043,7 +1450,6 @@ mod tests {
             stored: Some("item-art/x.png".into()),
             last_modified: None,
             checked_at: when.into(),
-            original: false,
         };
         let mut state = State::default();
         state
@@ -1070,7 +1476,6 @@ mod tests {
             stored: stored.then(|| "item-art/x.png".to_string()),
             last_modified: None,
             checked_at: when.into(),
-            original: false,
         };
         state
             .files
@@ -1128,7 +1533,6 @@ mod tests {
             stored: Some("item-art/x.png".into()),
             last_modified: None,
             checked_at: when.into(),
-            original: false,
         };
         let mut state = State::default();
         state
@@ -1166,8 +1570,7 @@ mod tests {
         asked: RefCell<Vec<(String, Option<String>)>>,
     }
 
-    /// `A.png` for the 64px thumbnail, `512/A.png` and `orig/A.png` for the
-    /// large thumbnail and the original.
+    /// `A.png` for the 64px thumbnail, `orig/A.png` for the original.
     fn key(ask: Ask, file: &str) -> String {
         match ask {
             Ask::Thumb(THUMB_PX) => file.to_string(),
@@ -1236,7 +1639,6 @@ mod tests {
             stored: Some("item-art/abc.png".into()),
             last_modified: Some("LM".into()),
             checked_at: when.into(),
-            original: false,
         }
     }
 
@@ -1344,42 +1746,126 @@ mod tests {
         assert_eq!(s.published, 1);
     }
 
+    /// A real PNG: a colour gradient, its left quarter transparent when `alpha`.
+    fn png(width: u32, height: u32, alpha: bool) -> Vec<u8> {
+        let rgba = image::RgbaImage::from_fn(width, height, |x, y| {
+            let a = if alpha && x < width / 4 { 0 } else { 255 };
+            image::Rgba([(x % 256) as u8, (y % 256) as u8, ((x + y) % 256) as u8, a])
+        });
+        let img = if alpha {
+            image::DynamicImage::ImageRgba8(rgba)
+        } else {
+            image::DynamicImage::ImageRgb8(image::DynamicImage::ImageRgba8(rgba).to_rgb8())
+        };
+        let mut out = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    }
+
+    fn decode_webp(bytes: &[u8]) -> image::DynamicImage {
+        image::load_from_memory_with_format(bytes, image::ImageFormat::WebP).unwrap()
+    }
+
+    fn is_lossy_webp(bytes: &[u8]) -> bool {
+        let has = |chunk: &[u8]| bytes.windows(4).any(|w| w == chunk);
+        bytes.starts_with(b"RIFF")
+            && bytes.get(8..12) == Some(b"WEBP")
+            && has(b"VP8 ")
+            && !has(b"VP8L")
+    }
+
     #[test]
-    fn a_large_picture_the_wiki_will_not_scale_comes_from_the_original() {
+    fn a_large_original_is_scaled_to_fit_keeping_its_shape() {
+        let wide = decode_webp(&large_picture(&png(2048, 1024, false)).unwrap());
+        assert_eq!((wide.width(), wide.height()), (1024, 512));
+        let tall = decode_webp(&large_picture(&png(600, 3000, false)).unwrap());
+        assert_eq!(tall.height(), 1024);
+        assert!((204..=205).contains(&tall.width()), "{}", tall.width());
+    }
+
+    #[test]
+    fn a_small_original_is_never_scaled_up() {
+        let small = decode_webp(&large_picture(&png(300, 200, false)).unwrap());
+        assert_eq!((small.width(), small.height()), (300, 200));
+    }
+
+    #[test]
+    fn a_large_picture_is_lossy_webp_and_keeps_its_transparency() {
+        let webp = large_picture(&png(1600, 1200, true)).unwrap();
+        assert!(is_lossy_webp(&webp));
+        let img = decode_webp(&webp).to_rgba8();
+        assert_eq!((img.width(), img.height()), (1024, 768));
+        assert_eq!(
+            img.get_pixel(20, 400)[3],
+            0,
+            "the transparent part stays clear"
+        );
+        assert_eq!(img.get_pixel(900, 400)[3], 255);
+        assert!(is_lossy_webp(
+            &large_picture(&png(300, 200, false)).unwrap()
+        ));
+    }
+
+    #[test]
+    fn an_original_that_does_not_decode_is_refused() {
+        assert!(large_picture(PNG).is_err());
+        assert!(large_picture(b"<html>").is_err());
+        assert!(large_picture(&[]).is_err());
+    }
+
+    #[test]
+    fn the_large_picture_comes_from_the_original_and_is_rechecked_there() {
         let dir = TempDir::new();
         let mut state = State::default();
-        state
-            .files
-            .insert("A.png".into(), checked("2026-11-01T00:00:00Z"));
+        for f in ["A.png", "B.png"] {
+            state
+                .files
+                .insert(f.into(), checked("2026-11-01T00:00:00Z"));
+        }
+        let original = png(2000, 1000, true);
         let fake = Fake::new(vec![
-            ("512/A.png", Ok(Fetched::Missing)),
-            ("orig/A.png", image("ORIG")),
+            (
+                "orig/A.png",
+                Ok(Fetched::Image {
+                    bytes: original.clone(),
+                    last_modified: Some("ORIG".into()),
+                }),
+            ),
+            ("orig/B.png", image("ORIG")),
         ]);
-        let pauses = RefCell::new(0);
         let s = run(
-            &wanted(&["A.png"]),
+            &wanted(&["A.png", "B.png"]),
             &mut state,
             &fake,
             dir.path(),
             at("2026-11-03T00:00:00Z"),
             &Options::default(),
-            &|_| *pauses.borrow_mut() += 1,
+            &|_| {},
         )
         .unwrap();
         assert_eq!(
             fake.asked(),
             [
-                ("512/A.png".to_string(), None),
-                ("orig/A.png".to_string(), None)
+                ("orig/A.png".to_string(), None),
+                ("orig/B.png".to_string(), None)
             ]
         );
-        assert_eq!(*pauses.borrow(), 1, "the fallback is paced too");
-        assert_eq!((s.requested, s.stored, s.published_large), (2, 1, 1));
-        assert!(state.large["A.png"].original);
+        assert_eq!((s.stored, s.missing, s.published_large), (1, 1, 1));
+        assert_eq!(
+            state.large["B.png"].stored, None,
+            "an undecodable original is missing"
+        );
         let manifest = manifest(dir.path());
         assert_eq!(manifest["items"]["a.png"], "item-art/abc.png");
         let rel = manifest["large"]["a.png"].as_str().unwrap();
-        assert_eq!(std::fs::read(dir.path().join(rel)).unwrap(), PNG);
+        assert!(
+            rel.starts_with("item-art/") && rel.ends_with(".webp"),
+            "{rel}"
+        );
+        let stored = std::fs::read(dir.path().join(rel)).unwrap();
+        assert!(is_lossy_webp(&stored));
+        assert!(stored.len() < original.len());
+        assert!(manifest["large"].get("b.png").is_none());
 
         let fake = Fake::new(vec![("orig/A.png", Ok(Fetched::NotModified))]);
         run(
@@ -1397,52 +1883,21 @@ mod tests {
             [
                 ("A.png".to_string(), Some("LM".to_string())),
                 ("orig/A.png".to_string(), Some("ORIG".to_string()))
-            ],
-            "the recheck asks for the original directly"
+            ]
         );
         assert_eq!(state.large["A.png"].stored.as_deref(), Some(rel));
     }
 
     #[test]
-    fn the_original_fallback_counts_against_the_budget() {
+    fn a_server_error_on_an_original_ends_the_run() {
         let dir = TempDir::new();
         let fake = Fake::new(vec![
             ("A.png", image("LM")),
-            ("512/A.png", Ok(Fetched::Missing)),
-            ("orig/A.png", image("ORIG")),
+            ("orig/A.png", Err("HTTP 503".into())),
         ]);
         let mut state = State::default();
         let s = run(
-            &wanted(&["A.png"]),
-            &mut state,
-            &fake,
-            dir.path(),
-            at("2026-11-03T00:00:00Z"),
-            &budget(2),
-            &|_| {},
-        )
-        .unwrap();
-        assert_eq!(s.requested, 2);
-        assert_eq!(
-            fake.asked().last().map(|(k, _)| k.as_str()),
-            Some("512/A.png")
-        );
-        assert!(
-            !state.large.contains_key("A.png"),
-            "an unfinished large picture is tried again next run"
-        );
-    }
-
-    #[test]
-    fn a_server_error_on_a_large_picture_ends_the_run_without_the_fallback() {
-        let dir = TempDir::new();
-        let fake = Fake::new(vec![
-            ("A.png", image("LM")),
-            ("512/A.png", Err("HTTP 503".into())),
-        ]);
-        let mut state = State::default();
-        let s = run(
-            &wanted(&["A.png"]),
+            &wanted(&["A.png", "B.png"]),
             &mut state,
             &fake,
             dir.path(),
@@ -1452,8 +1907,409 @@ mod tests {
         )
         .unwrap();
         assert_eq!(s.stopped.as_deref(), Some("HTTP 503"));
-        assert_eq!(fake.asked().len(), 2);
+        assert_eq!(fake.asked().len(), 3);
         assert!(state.large.is_empty());
+    }
+
+    #[test]
+    fn clean_text_reads_de_markup_as_plain_text() {
+        for (raw, want) in [
+            ("+60% <DT_PUNCTURE_COLOR>Puncture", "+60% Puncture"),
+            (
+                "Enemies explode on death, dealing 450 <DT_CORROSIVE_COLOR>Corrosive Damage (+45% Enemy Max Health) in a 10m radius.",
+                "Enemies explode on death, dealing 450 Corrosive Damage (+45% Enemy Max Health) in a 10m radius.",
+            ),
+            (
+                "+5% chance to apply <DT_SLASH_COLOR> on Critical",
+                "+5% chance to apply Slash on Critical",
+            ),
+            (
+                "On Roll: <DT_FREEZE_COLOR> Freeze enemies in a 3m radius",
+                "On Roll: Freeze enemies in a 3m radius",
+            ),
+            ("+1% <DT_SENTIENT>Tau Resistance", "+1% Tau Resistance"),
+            (
+                "it consumes <LOWER_IS_BETTER>11 <ENERGY> Energy/s and",
+                "it consumes 11 Energy/s and",
+            ),
+            (
+                "Tap <ACTIVATE_ABILITY_1> again to detonate in-flight.",
+                "Tap Ability 1 again to detonate in-flight.",
+            ),
+            (
+                "Damage from Daggers reduces Armor by 1.\\n<LINE_SEPARATOR>\\nEnemies are revealed by Punch Through.",
+                "Damage from Daggers reduces Armor by 1.\n\nEnemies are revealed by Punch Through.",
+            ),
+            (
+                "Trade this Hex Treasure.\r\n\r\n\r\nLocation:  1999  (Höllvania) ",
+                "Trade this Hex Treasure.\n\nLocation: 1999 (Höllvania)",
+            ),
+            ("File-a-Style<RETRO_TM> Binders", "File-a-Style Binders"),
+            ("a < b and c > d", "a < b and c > d"),
+        ] {
+            assert_eq!(clean_text(raw).as_deref(), Some(want), "{raw}");
+        }
+        assert_eq!(clean_text("  <LINE_SEPARATOR> \r\n "), None);
+        assert_eq!(clean_text(""), None);
+    }
+
+    #[test]
+    fn sources_keep_the_description_and_the_top_rank_effect() {
+        let raw = json!([{
+            "uniqueName": "/Lotus/Upgrades/Mods/Rifle/Event/Nightwave/NightwaveHemaAugmentMod",
+            "name": "Necrophagic Vigor",
+            "category": "Mods",
+            "wikiaThumbnail": "https://wiki.warframe.com/images/NecrophagicVigorMod.png?7f4eb",
+            "description": "  A <DT_FIRE_COLOR>Heat mod. ",
+            "baseDrain": 4,
+            "levelStats": [
+                { "stats": ["+10% for every 20 Health drained."] },
+                { "stats": ["Reloading drains up to half your Health, +20% <DT_VIRAL_COLOR>Viral.", " ", "Capped at 360%."] }
+            ]
+        }, { "uniqueName": "/Lotus/Plain", "name": "Plain", "levelStats": [] }]);
+        let sources = sources_from_wfstat(&raw);
+        assert_eq!(sources[0].description.as_deref(), Some("A Heat mod."));
+        assert_eq!(
+            sources[0].stats,
+            [
+                "Reloading drains up to half your Health, +20% Viral.",
+                "Capped at 360%."
+            ]
+        );
+        assert_eq!(
+            sources[0].ranks,
+            [
+                vec!["+10% for every 20 Health drained.".to_string()],
+                vec![
+                    "Reloading drains up to half your Health, +20% Viral.".to_string(),
+                    "Capped at 360%.".to_string()
+                ]
+            ]
+        );
+        assert_eq!(sources[0].drain, Some(4));
+        assert_eq!(
+            (sources[1].description.clone(), sources[1].stats.len()),
+            (None, 0)
+        );
+        assert_eq!((sources[1].ranks.len(), sources[1].drain), (0, None));
+        assert_eq!(
+            serde_json::to_value(&sources[1]).unwrap(),
+            json!({"path": "/Lotus/Plain", "name": "Plain", "category": null, "wiki": null})
+        );
+    }
+
+    #[test]
+    fn a_sources_file_from_before_item_text_loads() {
+        let old = r#"[{"path":"/Lotus/Mods/AbatingLink","name":"Abating Link","category":"Mods","wiki":"AbatingLinkMod.png"}]"#;
+        let sources: Vec<Source> = serde_json::from_str(old).unwrap();
+        assert_eq!(sources[0].wiki.as_deref(), Some("AbatingLinkMod.png"));
+        assert_eq!(sources[0].description, None);
+        assert!(sources[0].stats.is_empty());
+        assert!(sources[0].ranks.is_empty());
+        assert_eq!(sources[0].drain, None);
+    }
+
+    #[test]
+    fn an_aura_keeps_its_negative_drain_and_a_blank_rank_keeps_its_place() {
+        let raw = json!([{
+            "uniqueName": "/Lotus/Upgrades/Mods/Aura/PlayerHealthAuraMod",
+            "name": "Physique",
+            "baseDrain": -2,
+            "levelStats": [{ "stats": ["<LOWER_IS_BETTER>"] }, { "stats": ["+5% Health"] }]
+        }]);
+        let s = &sources_from_wfstat(&raw)[0];
+        assert_eq!(s.drain, Some(-2));
+        assert_eq!(s.ranks, [vec![], vec!["+5% Health".to_string()]]);
+    }
+
+    #[test]
+    fn a_set_reads_as_its_base_item_and_a_part_names_it() {
+        let market = json!({
+            "items": { "soma_prime_set": {}, "soma_prime_barrel": {}, "ash_prime_set": {}, "lone_set": {} },
+            "catalog": { "ash prime set": "ash_prime_set" },
+            "set_to_parts": {
+                "soma_prime_set": { "name": "Soma Prime", "parts": [{ "slug": "soma_prime_barrel" }] },
+                "ash_prime_set": { "name": "Ash Prime", "parts": [] },
+                "lone_set": { "name": "Lone", "parts": [] },
+                "gone_set": { "name": "Soma Prime", "parts": [] }
+            }
+        });
+        let text = |path: &str, name: &str, description: &str| Source {
+            path: path.into(),
+            name: name.into(),
+            category: None,
+            wiki: None,
+            description: Some(description.into()),
+            ..Source::default()
+        };
+        let sources = vec![
+            text(
+                "/Lotus/Weapons/SomaPrime",
+                "Soma Prime",
+                "Known for whole squads.",
+            ),
+            text(
+                "/Lotus/Frames/AshPrime",
+                "Ash Prime",
+                "Distraction and subterfuge.",
+            ),
+            text(
+                "/Lotus/Sets/AshPrime",
+                "Ash Prime Set",
+                "The set's own text.",
+            ),
+        ];
+        let got = item_text(&market, &sources);
+        assert_eq!(
+            got.keys().collect::<Vec<_>>(),
+            ["ash_prime_set", "soma_prime_barrel", "soma_prime_set"]
+        );
+        assert_eq!(
+            got["soma_prime_set"].description.as_deref(),
+            Some("Known for whole squads.")
+        );
+        assert_eq!(
+            got["soma_prime_barrel"].description.as_deref(),
+            Some("Part of Soma Prime.\n\nKnown for whole squads.")
+        );
+        assert_eq!(
+            got["ash_prime_set"].description.as_deref(),
+            Some("The set's own text."),
+            "a set's own text wins"
+        );
+    }
+
+    #[test]
+    fn a_set_inherits_every_rank_and_the_drain_but_its_parts_do_not() {
+        let market = json!({
+            "items": { "primed_x": {}, "primed_x_set": {}, "primed_x_part": {},
+                       "lone_part": {}, "flat": {} },
+            "catalog": { "primed x": "primed_x", "flat": "flat" },
+            "set_to_parts": {
+                "primed_x_set": { "name": "Primed X", "parts": [{ "slug": "primed_x_part" }] },
+                "nameless_set": { "name": "Nameless", "parts": [{ "slug": "lone_part" }] }
+            }
+        });
+        let ranks = vec![vec!["+1".to_string()], vec!["+2".to_string()]];
+        let sources = vec![
+            Source {
+                path: "/Lotus/PrimedX".into(),
+                name: "Primed X".into(),
+                description: Some("Sharper.".into()),
+                stats: vec!["+2".into()],
+                ranks: ranks.clone(),
+                drain: Some(-4),
+                ..Source::default()
+            },
+            Source {
+                path: "/Lotus/Flat".into(),
+                name: "Flat".into(),
+                stats: vec!["+9".into()],
+                ranks: vec![vec!["+9".into()]],
+                drain: Some(6),
+                ..Source::default()
+            },
+        ];
+        let got = item_text(&market, &sources);
+        assert_eq!(got["primed_x"].ranks, ranks);
+        assert_eq!(got["primed_x"].drain, Some(-4));
+        assert_eq!(
+            got["primed_x_set"], got["primed_x"],
+            "a set reads as its base"
+        );
+        assert_eq!(
+            got["primed_x_part"],
+            ItemText {
+                description: Some("Part of Primed X.\n\nSharper.".into()),
+                ..ItemText::default()
+            },
+            "a part never takes the item's ranks or stats"
+        );
+        assert_eq!(
+            got["lone_part"].description.as_deref(),
+            Some("Part of Nameless."),
+            "a part of an item without text still names it"
+        );
+
+        let dir = TempDir::new();
+        write_text(&market, &sources, dir.path(), at("2026-11-30T00:00:00Z")).unwrap();
+        let written: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(dir.path().join(TEXT_FILE)).unwrap()).unwrap();
+        assert_eq!(
+            written["items"]["primed_x"],
+            json!({ "description": "Sharper.", "stats": ["+2"], "ranks": [["+1"], ["+2"]], "drain": -4 })
+        );
+        assert_eq!(
+            written["items"]["flat"],
+            json!({ "stats": ["+9"], "drain": 6 }),
+            "a single rank is only its stats"
+        );
+    }
+
+    #[test]
+    fn an_unpaired_part_or_set_is_read_by_its_name() {
+        let market = json!({
+            "items": { "aeolak_barrel_blueprint": {}, "aeolak_set": {}, "quiet_stock": {},
+                       "carving_mantis": {}, "mute_set": {} },
+            "catalog": { "aeolak barrel blueprint": "aeolak_barrel_blueprint",
+                         "aeolak set": "aeolak_set", "quiet stock": "quiet_stock",
+                         "carving mantis": "carving_mantis", "mute set": "mute_set" }
+        });
+        let sources = vec![
+            Source {
+                path: "/Lotus/Aeolak".into(),
+                name: "Aeolak".into(),
+                description: Some("A rifle.".into()),
+                stats: vec!["+1".into()],
+                ..Source::default()
+            },
+            Source {
+                path: "/Lotus/Quiet".into(),
+                name: "Quiet".into(),
+                ..Source::default()
+            },
+            Source {
+                path: "/Lotus/Carving".into(),
+                name: "Carving".into(),
+                description: Some("Not a mantis.".into()),
+                ..Source::default()
+            },
+            Source {
+                path: "/Lotus/Mute".into(),
+                name: "Mute".into(),
+                ..Source::default()
+            },
+        ];
+        let got = item_text(&market, &sources);
+        assert_eq!(
+            got.keys().collect::<Vec<_>>(),
+            ["aeolak_barrel_blueprint", "aeolak_set", "quiet_stock"],
+            "only component words are dropped, and a set of an item without text has none"
+        );
+        assert_eq!(
+            got["aeolak_barrel_blueprint"].description.as_deref(),
+            Some("Part of Aeolak.\n\nA rifle.")
+        );
+        assert!(got["aeolak_barrel_blueprint"].stats.is_empty());
+        assert_eq!(got["aeolak_set"].stats, ["+1"]);
+        assert_eq!(
+            got["quiet_stock"].description.as_deref(),
+            Some("Part of Quiet.")
+        );
+    }
+
+    #[test]
+    fn a_relic_lists_its_rewards_common_first() {
+        let market = json!({
+            "items": { "lith_a1_relic": {}, "neo_b2_relic": {}, "axi_c3_relic": {}, "untraded_relic": {} },
+            "catalog": { "neo b2 relic": "neo_b2_relic" },
+            "relic_rewards": {
+                "lith_a1_relic": [
+                    { "reward_name": "Ash Prime Chassis", "rarity": "Rare" },
+                    { "reward_name": "Soma Prime Barrel", "rarity": "Uncommon" },
+                    { "reward_name": "Forma Blueprint", "rarity": "Common", "item_count": 2 },
+                    { "reward_name": "Lex Prime Receiver", "rarity": "Common" }
+                ],
+                "neo_b2_relic": [{ "reward_name": "Nova Prime Systems", "rarity": "Rare" }],
+                "axi_c3_relic": [],
+                "gone_relic": [{ "reward_name": "Ghost", "rarity": "Rare" }]
+            }
+        });
+        let sources = vec![Source {
+            path: "/Lotus/NeoB2".into(),
+            name: "Neo B2 Relic".into(),
+            description: Some("A Void Relic.".into()),
+            ..Source::default()
+        }];
+        let got = item_text(&market, &sources);
+        assert_eq!(
+            got.keys().collect::<Vec<_>>(),
+            ["lith_a1_relic", "neo_b2_relic"]
+        );
+        assert_eq!(
+            got["lith_a1_relic"].description.as_deref(),
+            Some(
+                "Rewards: 2 × Forma Blueprint (common), Lex Prime Receiver (common), \
+                 Soma Prime Barrel (uncommon), Ash Prime Chassis (rare)."
+            )
+        );
+        assert_eq!(
+            got["neo_b2_relic"].description.as_deref(),
+            Some("A Void Relic.\n\nRewards: Nova Prime Systems (rare).")
+        );
+    }
+
+    #[test]
+    fn item_text_finds_each_slug_by_path_then_name() {
+        let market = json!({
+            "items": { "abating_link": {}, "ash_prime_set": {}, "soma_prime": {}, "quiet": {} },
+            "catalog": { "abating link": "abating_link", "ash prime set": "ash_prime_set",
+                         "soma prime": "soma_prime", "quiet": "quiet", "untraded": "gone" },
+            "path_to_info": { "/Lotus/Mods/AbatingLink": { "slug": "abating_link" } }
+        });
+        let text = |path: &str, name: &str, description: Option<&str>, stats: &[&str]| Source {
+            path: path.into(),
+            name: name.into(),
+            category: None,
+            wiki: None,
+            description: description.map(Into::into),
+            stats: stats.iter().map(|s| s.to_string()).collect(),
+            ..Source::default()
+        };
+        let sources = vec![
+            text(
+                "/Lotus/Other/AbatingLink",
+                "Abating Link",
+                Some("by name"),
+                &[],
+            ),
+            text(
+                "/Lotus/Mods/AbatingLink",
+                "Abating Link Mod",
+                None,
+                &["Max rank"],
+            ),
+            text("/Lotus/Sets/AshPrime", "Ash Prime Set", Some("A set."), &[]),
+            text("/Lotus/Weapons/SomaPrime", "Soma Prime", None, &[]),
+            text("/Lotus/Quiet", "Quiet", None, &[]),
+            text(
+                "/Lotus/Untraded",
+                "Untraded",
+                Some("Not on the market."),
+                &[],
+            ),
+        ];
+        let got = item_text(&market, &sources);
+        assert_eq!(
+            got.keys().collect::<Vec<_>>(),
+            ["abating_link", "ash_prime_set"]
+        );
+        assert_eq!(
+            got["abating_link"],
+            ItemText {
+                stats: vec!["Max rank".into()],
+                ..ItemText::default()
+            },
+            "the game path wins over the name"
+        );
+
+        let dir = TempDir::new();
+        assert_eq!(
+            write_text(&market, &sources, dir.path(), at("2026-11-30T00:00:00Z")).unwrap(),
+            2
+        );
+        let written: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(dir.path().join(TEXT_FILE)).unwrap()).unwrap();
+        assert_eq!(
+            written,
+            json!({
+                "updated_at": "2026-11-30T00:00:00Z",
+                "items": {
+                    "abating_link": { "stats": ["Max rank"] },
+                    "ash_prime_set": { "description": "A set." }
+                }
+            })
+        );
     }
 
     #[test]
@@ -1502,10 +2358,6 @@ mod tests {
         assert_eq!(
             image_url(Ask::Thumb(THUMB_PX), "Rhino's Roar.png").unwrap(),
             "https://wiki.warframe.com/images/thumb/Rhino's%20Roar.png/64px-Rhino's%20Roar.png"
-        );
-        assert_eq!(
-            image_url(Ask::Thumb(LARGE_PX), "Aeolak.png").unwrap(),
-            "https://wiki.warframe.com/images/thumb/Aeolak.png/512px-Aeolak.png"
         );
         assert_eq!(
             image_url(Ask::Original, "Rhino's Roar.png").unwrap(),

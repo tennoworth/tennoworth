@@ -534,8 +534,15 @@ viewer; the name beside it stays the warframe.market link. The viewer is one
 modal `dialog.cryptobox` mounted by the desktop shell: an "Item picture"
 rail with Close, the large picture on a `--panel-2` stage, then the item name
 in the body face at `--text-section` in a selectable box with Copy name
-beside it, a polite status line that confirms the copy (or says to select the
-name and press Ctrl+C), and the warframe.market link. The name is never in the
+beside it, the item's game text in a selectable box (a description, and for a
+mod or arcane with ranks a "Stats by rank" `table.tw` like the wiki's: Rank,
+Effect, and Cost, or Capacity for auras and stances, with the max rank bold;
+an item with one rank shows its effect "At max rank" instead), Copy description and
+Copy both (each copies one line, as trade chat takes one), a polite status
+line that confirms the copy (or says to select the text and press Ctrl+C), and
+the warframe.market link. From 52rem the picture and the text sit side by side,
+since a mod card is tall and its text short; below that they stack. An item
+without text says so rather than leaving a gap. The name is never in the
 uppercase rail, since it can be long. In the viewer the picture is the
 subject, so it keeps its own colours rather than the duotone. Until the host
 has the large size, the 64px picture stands in at 8rem. Escape, Close or a
