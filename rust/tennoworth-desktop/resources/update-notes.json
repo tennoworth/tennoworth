@@ -1,5 +1,5 @@
 {
-  "version": "0.10.109",
+  "version": "0.10.110",
   "coverage_since": "0.7.1",
   "releases": [
     {
@@ -2594,6 +2594,45 @@
           "kind": "fixed",
           "title": "Account controls no longer clipped",
           "body": "In a window about 900 pixels wide, with market data a few hours old, the title bar cut a sliver off the account corner. It now wraps onto a second line instead.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        }
+      ]
+    },
+    {
+      "version": "0.10.110",
+      "date": "2026-11-30",
+      "changes": [
+        {
+          "id": "item-picture-viewer",
+          "kind": "improved",
+          "title": "Open an item's picture large",
+          "body": "In the Visual display, click a picture in Sell, Set picks, Relics or My orders to see it full size with the item's name, description and, for mods and arcanes, its stats at every rank and their cost. Copy the name, the description or both as one line for trade chat. The name beside the picture still opens warframe.market.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "item-art-coverage",
+          "kind": "improved",
+          "title": "Pictures and text for nearly every item",
+          "body": "Sets, their parts, mods, fish, gems and Vanguard relics now find their pictures, and relics list their rewards, so almost every tradeable item has a picture and a description.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "set-sale-closes-set-listing",
+          "kind": "fixed",
+          "title": "Selling a set closes its listing",
+          "body": "The game trades a prime set as its parts. When the parts you sold make a complete set, your set listing is reduced or removed, the sale counts for it in listing outcomes, and the notification names the set.",
           "platforms": [
             "windows",
             "linux"
