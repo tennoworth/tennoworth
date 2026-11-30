@@ -96,8 +96,9 @@
 	# history.json (relics.run-derived, box-only state) is live data too.
 	# market-public.json is the slim copy the prerendered pages refresh from, and
 	# market-home.json the homepage's copy without desktop-only fields.
-	# item-art.json is the slug → picture index `tennoworth-pipeline art` writes.
-	@livedata path /market.json /market.json.minisig /market-public.json /market-home.json /wfstat-catalog.json /history.json /history.json.minisig /item-art.json
+	# item-art.json is the slug → picture index `tennoworth-pipeline art` writes,
+	# and item-text.json the item descriptions and stats it writes beside it.
+	@livedata path /market.json /market.json.minisig /market-public.json /market-home.json /wfstat-catalog.json /history.json /history.json.minisig /item-art.json /item-text.json
 	handle @livedata {
 		root * /srv/wfm/data/public
 		header Cache-Control "public, max-age=300, must-revalidate"

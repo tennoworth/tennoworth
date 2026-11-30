@@ -11,6 +11,7 @@
     "tennoworth.app/history.json*",
     "tennoworth.app/item-art/*",
     "tennoworth.app/item-art.json*",
+    "tennoworth.app/item-text.json*",
     "tennoworth.app/wfm-policy.json*",
     "tennoworth.app/announcements.json*",
     "tennoworth.app/api/*",
