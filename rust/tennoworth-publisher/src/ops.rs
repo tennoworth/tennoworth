@@ -275,7 +275,7 @@ impl Ops {
         if matches!(self.units, Units::Simulated) {
             return Health::Ok;
         }
-        let client = match reqwest::Client::builder()
+        let client = match crate::http_client_builder()
             .timeout(Duration::from_secs(3))
             .build()
         {

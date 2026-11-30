@@ -1437,7 +1437,7 @@ fn de_endpoints_are_still_alive() {
     use wfm_scrape::ingest::de;
     use wfm_scrape::ingest::{Http, LiveHttp};
 
-    let client = reqwest::blocking::Client::builder()
+    let client = wfm_client::blocking_client_builder()
         .user_agent(wfm_client::user_agent(
             "wfm-scrape",
             env!("CARGO_PKG_VERSION"),

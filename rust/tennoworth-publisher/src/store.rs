@@ -71,7 +71,8 @@ impl Store {
             options.mode(0o600);
         }
         let lock = options.open(path.with_extension("lock"))?;
-        fs2::FileExt::try_lock_exclusive(&lock)?;
+        // One process owns publication state and its atomic export at a time.
+        lock.try_lock()?;
         // Losing the publication database must not silently erase the live feed.
         if !path.exists() && export.exists() {
             anyhow::bail!("existing feed requires database restoration before startup");
@@ -240,7 +241,7 @@ impl Store {
 
     pub fn apply(&mut self, change: &Change, actor: &str, now: i64) -> Result<Snapshot, Error> {
         check_request_id(&change.request_id)?;
-        let digest = format!("{:x}", Sha256::digest(encode(change)?.as_bytes()));
+        let digest = request_digest(&encode(change)?);
         let tx = self.db.transaction()?;
         let old: Option<String> = tx
             .query_row(
@@ -401,7 +402,7 @@ impl Store {
         now: i64,
     ) -> Result<Snapshot, Error> {
         check_request_id(&change.request_id)?;
-        let digest = format!("{:x}", Sha256::digest(encode(change)?.as_bytes()));
+        let digest = request_digest(&encode(change)?);
         let tx = self.db.transaction()?;
         let old: Option<String> = tx
             .query_row(
@@ -734,6 +735,16 @@ fn snapshot_name(name: &str) -> bool {
         })
 }
 
+/// Lowercase hex SHA-256 of a request's canonical text, as stored in
+/// `requests.digest`. Spelled out because the digest type no longer formats
+/// as hex itself.
+fn request_digest(text: &str) -> String {
+    Sha256::digest(text.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
 pub fn recover_publication(path: &Path, export: &Path) -> anyhow::Result<()> {
     let mut options = fs::OpenOptions::new();
     options.write(true).create(true).truncate(false);
@@ -743,7 +754,7 @@ pub fn recover_publication(path: &Path, export: &Path) -> anyhow::Result<()> {
         options.mode(0o600);
     }
     let lock = options.open(path.with_extension("lock"))?;
-    fs2::FileExt::try_lock_exclusive(&lock)?;
+    lock.try_lock()?;
     let mut db = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     let disk = parse(&fs::read_to_string(export)?)
         .ok_or_else(|| anyhow::anyhow!("invalid public feed"))?;

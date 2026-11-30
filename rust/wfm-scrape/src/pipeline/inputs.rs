@@ -52,7 +52,7 @@ pub(super) fn prepare(
         let out = dirs.publish.join("market.json");
         let cat = dirs.publish.join("wfstat-catalog.json");
 
-        let client = reqwest::blocking::Client::builder()
+        let client = wfm_client::blocking_client_builder()
             .retry(reqwest::retry::never())
             .redirect(wfm_client::redirect_policy())
             .user_agent(wfm_client::user_agent(

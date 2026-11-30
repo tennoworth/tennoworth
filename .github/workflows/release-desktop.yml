@@ -51,7 +51,7 @@ env:
   # The one Tauri CLI that builds and signs this release. Its major.minor must
   # equal the tauri crate's in rust/Cargo.lock, which `release.ts check`
   # enforces in preflight and in audit's version-pins.
-  TAURI_CLI: '@tauri-apps/cli@2.11.5'
+  TAURI_CLI: '@tauri-apps/cli@2.12.6'
   TENNOWORTH_WFM_POLICY_PUBLIC_KEY: ${{ vars.TENNOWORTH_WFM_POLICY_PUBLIC_KEY }}
   # The box's live-data key. Builds carrying it accept market.json and
   # history.json only with the box's signature (services/market/cache.rs).

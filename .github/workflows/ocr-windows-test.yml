@@ -19,7 +19,7 @@ permissions:
 env:
   # Same pin as release-desktop.yml, so a test installer is built the way a
   # release is; `bun scripts/release.ts check` holds the two equal.
-  TAURI_CLI: '@tauri-apps/cli@2.11.5'
+  TAURI_CLI: '@tauri-apps/cli@2.12.6'
 
 jobs:
   build-and-probe:

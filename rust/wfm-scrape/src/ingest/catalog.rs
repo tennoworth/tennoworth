@@ -404,7 +404,7 @@ pub fn slim_wfstat_items(
 /// already runs close to its systemd timeout.
 pub fn fetch_wfstat_raw() -> Result<serde_json::Value, String> {
     let url = WFSTAT_ITEMS_URL;
-    let resp = reqwest::blocking::Client::builder()
+    let resp = wfm_client::blocking_client_builder()
         .user_agent(wfm_client::user_agent(
             "wfm-scrape",
             env!("CARGO_PKG_VERSION"),

@@ -19,7 +19,7 @@ on:
 env:
   # Same pin as release-desktop.yml's sign step; `bun scripts/release.ts
   # check` holds every TAURI_CLI equal and on the tauri crate's line.
-  TAURI_CLI: '@tauri-apps/cli@2.11.5'
+  TAURI_CLI: '@tauri-apps/cli@2.12.6'
   TENNOWORTH_WFM_POLICY_PUBLIC_KEY: ${{ vars.TENNOWORTH_WFM_POLICY_PUBLIC_KEY }}
   # The box's live-data key. Builds carrying it accept market.json and
   # history.json only with the box's signature (services/market/cache.rs).

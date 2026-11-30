@@ -442,7 +442,7 @@ fn run_history_cmd(args: &[String]) -> Result<(), String> {
         None => eprintln!("history: no prior - bootstrapping up to {bootstrap_days} days (one relics.run file per day, ~4 MB each)"),
     }
 
-    let client = reqwest::blocking::Client::builder()
+    let client = wfm_client::blocking_client_builder()
         .retry(reqwest::retry::never())
         .redirect(wfm_client::redirect_policy())
         .user_agent(wfm_client::user_agent(

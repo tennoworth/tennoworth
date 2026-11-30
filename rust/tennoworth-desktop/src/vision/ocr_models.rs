@@ -135,7 +135,7 @@ pub(crate) fn ensure_model(
 /// The live fetch: no redirects (the release host serves the file directly)
 /// and never more than the pinned size plus one byte.
 pub(crate) fn download(url: &str, expected_bytes: usize) -> Result<Vec<u8>, String> {
-    let client = reqwest::blocking::Client::builder()
+    let client = wfm_client::blocking_client_builder()
         .user_agent(wfm_trading::user_agent())
         .timeout(Duration::from_secs(120))
         .redirect(reqwest::redirect::Policy::none())

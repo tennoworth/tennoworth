@@ -356,7 +356,7 @@ async fn http_accepts_valid_reports_and_refuses_anything_extra() {
     let state = Collector::new(Store::new(Connection::open_in_memory().unwrap()).unwrap());
     state.tick().unwrap();
     let (url, task) = serve(state).await;
-    let client = reqwest::Client::new();
+    let client = crate::test_client();
     let today = crate::utc_date(Timestamp::now()).to_string();
     let post = |path: &str, body: Value| client.post(format!("{url}{path}")).json(&body).send();
 
@@ -412,7 +412,7 @@ async fn a_read_flood_does_not_block_submissions() {
     );
     state.tick().unwrap();
     let (url, task) = serve(state).await;
-    let client = reqwest::Client::new();
+    let client = crate::test_client();
     for _ in 0..3 {
         let _ = client
             .get(format!("{url}/api/reports/prices"))
@@ -446,7 +446,7 @@ async fn a_saturated_quota_does_not_take_health_down() {
     );
     state.tick().unwrap();
     let (url, task) = serve(state).await;
-    let client = reqwest::Client::new();
+    let client = crate::test_client();
     for _ in 0..3 {
         let _ = client
             .get(format!("{url}/api/reports/prices"))
@@ -811,7 +811,7 @@ async fn http_takes_riven_sales_and_votes_and_publishes_their_summaries() {
     let state = Collector::new(Store::new(Connection::open_in_memory().unwrap()).unwrap());
     state.tick().unwrap();
     let (url, task) = serve(state).await;
-    let client = reqwest::Client::new();
+    let client = crate::test_client();
     let today = crate::utc_date(Timestamp::now()).to_string();
     let post = |path: &str, body: Value| client.post(format!("{url}{path}")).json(&body).send();
 

@@ -329,7 +329,7 @@ pub(crate) fn artifact_client() -> Option<&'static reqwest::blocking::Client> {
         std::sync::OnceLock::new();
     CLIENT
         .get_or_init(|| {
-            reqwest::blocking::Client::builder()
+            wfm_client::blocking_client_builder()
                 .user_agent(wfm_trading::user_agent())
                 .timeout(TIMEOUT)
                 .redirect(reqwest::redirect::Policy::none())
