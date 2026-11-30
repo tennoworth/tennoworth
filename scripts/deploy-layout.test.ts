@@ -203,7 +203,7 @@ describe('live data roots', () => {
 
   test('pipeline output is served from the data directory, the tracked hotfix from the checkout', () => {
     // The desktop fetches each signed artifact's .minisig from beside it.
-    expect(caddy).toMatch(/@livedata path \/market\.json \/market\.json\.minisig \/market-public\.json \/market-home\.json \/wfstat-catalog\.json \/history\.json \/history\.json\.minisig \/item-art\.json\n/);
+    expect(caddy).toMatch(/@livedata path \/market\.json \/market\.json\.minisig \/market-public\.json \/market-home\.json \/wfstat-catalog\.json \/history\.json \/history\.json\.minisig \/item-art\.json \/item-text\.json\n/);
     expect(handle(caddy, '@livedata')).toContain('root * /srv/wfm/data/public');
     expect(handle(caddy, '/item-art/*')).toContain('root * /srv/wfm/data/public');
     expect(handle(caddy, '/item-art/*')).toContain('immutable');
