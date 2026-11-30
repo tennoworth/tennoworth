@@ -79,8 +79,9 @@ import type { PresenceController } from '../presence/presence.svelte';
       node.dataset.fit = '0';
       while (step < FIT_STEPS && node.getBoundingClientRect().height > line) node.dataset.fit = String(++step);
       // Enlarged text can leave even the last step too wide; wrapping then
-      // beats clipping status off the edge.
-      if (step === FIT_STEPS && node.scrollWidth > node.clientWidth + 1) node.dataset.fit = String(FIT_STEPS - 1);
+      // beats clipping status off the edge. No slack: scrollWidth rounds, so
+      // a one-pixel allowance let a 0.95px overflow clip the account cell.
+      if (step === FIT_STEPS && node.scrollWidth > node.clientWidth) node.dataset.fit = String(FIT_STEPS - 1);
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(fit); };
     const resize = new ResizeObserver(schedule);
