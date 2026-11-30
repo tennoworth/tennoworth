@@ -247,7 +247,9 @@ test('a newer snapshot refreshes the decision atomically while the built preview
   await expect(block).toContainText('65p');
   const built = builtBo();
   await expect(block).toContainText(`Updated since this page was built (${built.day})`);
-  if (built.answer.partsTotal !== 65) await expect(block).not.toContainText(priceText(built.answer.partsTotal));
+  // The refreshed block legitimately shows 70p and 65p; the built parts total is
+  // only proof of a stale render when the snapshot did not land on either.
+  if (![65, 70].includes(built.answer.partsTotal)) await expect(block).not.toContainText(priceText(built.answer.partsTotal));
   await expect(page.getByText('65 p', { exact: true }).first()).toBeVisible();
   await expect(block.locator('pre')).toContainText('65p');
   await expect(block.locator('pre')).toContainText('not evidence of sale speed');
