@@ -1394,7 +1394,7 @@ mod tests {
             )])),
             id_to_item: std::sync::Arc::new(BTreeMap::new()),
         };
-        let http = Client::builder()
+        let http = wfm_client::blocking_client_builder()
             .retry(reqwest::retry::never())
             .redirect(wfm_client::redirect_policy())
             .proxy(reqwest::Proxy::all("http://127.0.0.1:9").unwrap())
@@ -1890,7 +1890,7 @@ mod tests {
                 )])),
                 id_to_item: std::sync::Arc::new(BTreeMap::new()),
             };
-            let http = Client::builder()
+            let http = wfm_client::blocking_client_builder()
                 .proxy(reqwest::Proxy::all("http://127.0.0.1:9").unwrap())
                 .timeout(Duration::from_millis(100))
                 .build()
@@ -1987,7 +1987,7 @@ mod tests {
             )])),
             id_to_item: std::sync::Arc::new(BTreeMap::new()),
         };
-        let http = Client::builder()
+        let http = wfm_client::blocking_client_builder()
             .proxy(reqwest::Proxy::all("http://127.0.0.1:9").unwrap())
             .timeout(Duration::from_millis(100))
             .build()
@@ -2195,7 +2195,7 @@ mod tests {
             id_to_item: std::sync::Arc::new(BTreeMap::new()),
         };
         // Even a validation regression must never send a unit test to WFM.
-        let http = Client::builder()
+        let http = wfm_client::blocking_client_builder()
             .retry(reqwest::retry::never())
             .redirect(wfm_client::redirect_policy())
             .proxy(reqwest::Proxy::all("http://127.0.0.1:9").unwrap())
@@ -2471,7 +2471,7 @@ mod tests {
             )])),
             id_to_item: std::sync::Arc::new(BTreeMap::new()),
         };
-        let http = Client::builder()
+        let http = wfm_client::blocking_client_builder()
             .retry(reqwest::retry::never())
             .redirect(wfm_client::redirect_policy())
             .proxy(reqwest::Proxy::all("http://127.0.0.1:9").unwrap())
@@ -2514,7 +2514,7 @@ mod tests {
             )])),
             id_to_item: std::sync::Arc::new(BTreeMap::new()),
         };
-        let http = Client::builder()
+        let http = wfm_client::blocking_client_builder()
             .retry(reqwest::retry::never())
             .redirect(wfm_client::redirect_policy())
             .proxy(reqwest::Proxy::all("http://127.0.0.1:9").unwrap())

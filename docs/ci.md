@@ -10,14 +10,20 @@ repository rulesets are in [github-rulesets/](github-rulesets/).
 `.github/workflows/` holds the release and verification workflows:
 `pr-metadata` (on every pull request event that changes its metadata; see
 [CONTRIBUTING.md](../CONTRIBUTING.md#submit-a-pull-request)),
-`release-desktop` (manual dispatch bound to an approved commit; creates the
+`release-desktop` (manual dispatch bound to an approved commit; its two builds
+are the reusable `release-build`, which `release-dry-run` also runs, unsigned
+and unpublished, on pull requests from `release/` branches; creates the
 immutable `desktop-v*` tag during publication), `build-web`,
 `build-usage` and `build-reports` (thin callers of the shared
-`collector-build`), the manual `build-publisher`, `audit`, `ui-smoke`, the weekly
+`collector-build`), the manual `build-publisher`, `audit` (which also runs only `cargo-audit` and
+`bun-audit` on a daily schedule, so a new advisory shows on `develop` before it
+reaches a pull request), `ui-smoke`, the weekly
 `republish-rolling` (which re-dispatches `build-web`, `build-usage` and
 `build-reports`), the hourly `refresh-web` (which dispatches `build-web` on
 `main` when the box serves a newer market snapshot than the published pages
-were prerendered from), and the on-demand
+were prerendered from), the weekly `de-endpoints` (the live Digital Extremes
+export check, kept out of `audit` so an outage is visible without reddening
+the run that seeds the default-branch caches), and the on-demand
 `ocr-windows-test` and `publish-wfm-policy`. Shared composite actions live in
 `.github/actions/`: `setup-rust`, `setup-windows-ocr`, `stage-tessdata` and
 `publish-rolling-release`, which the workflows above call into. The host-only scrape pipeline has no workflow: it is
@@ -78,9 +84,14 @@ Do not run another build after cleanup.
 ## Desktop CI caches
 
 Windows release, smoke and OCR installer jobs use `setup-windows-ocr` with
-`x64-windows-static-md`. Its files cache includes the hosted vcpkg revision
-and runner image version; `vcpkg install` always validates/restores compatible
-packages. Model downloads retain their checksums in each workflow.
+`x64-windows-static-md`. Its files cache is keyed on the hosted vcpkg
+revision, the MSVC toolset and the Windows SDK, and falls back to an archive
+from the same revision and then any revision; `vcpkg install` validates every
+restored package's ABI hash and rebuilds what no longer matches, and the
+archive is pruned to the installed packages before it is saved. The action's
+`compatibility-key` output, which the Windows Rust groups below are keyed on,
+is the toolset, the SDK and a digest of the installed packages' ABI hashes,
+with no fallback. Model downloads retain their checksums in each workflow.
 
 Rust caches retain compiler, manifest, lockfile and environment hashing and
 exclude workspace crates. The pinned rust-cache action ignores `key` when
@@ -88,12 +99,14 @@ exclude workspace crates. The pinned rust-cache action ignores `key` when
 Windows release and smoke share a release-profile
 group keyed by the native compatibility identity. OCR installers have their
 own groups. Linux Ubuntu 24.04 release, smoke debug and OCR installer groups
-are separate, with runner image identity included. Tool-install, preflight
-and audit jobs keep their existing job-specific caches.
+are separate, with runner image identity included. Preflight and audit jobs
+keep their existing job-specific caches, except `cargo-audit` and
+`cargo-shear`, which install checksum-verified prebuilt binaries through a
+pinned `taiki-e/install-action` and keep no Rust cache.
 
 The default branch (`develop`) is the only scope a pull request can restore from
 beyond its own merge ref, so it must be seeded by a non-PR run. Two triggers do
-that: the weekly smoke/audit crons, and a `push` trigger on `develop` filtered to
+that: the daily smoke and weekly audit crons, and a `push` trigger on `develop` filtered to
 the files that rotate a cached key (Cargo manifests and lockfiles,
 `frontend/bun.lock`, and the setup actions themselves). The weekly cron alone
 proved insufficient - see "Cache scope fix" below. A cache a pull request writes
@@ -118,6 +131,35 @@ restore/save durations, vcpkg restored-package counts, build time and total
 job time. Check cache retention during ordinary CI activity as well as
 consecutive warm runs. A GitHub cache hit alone does not establish package
 reuse or current-source compilation.
+
+### Windows cache identity (November 29)
+
+The vcpkg archive and the Windows Rust groups were keyed on the runner image
+version, so every image roll rotated both, whatever had changed. Evidence from
+the `probe-smoke` logs on the two images either side of the last roll:
+
+| | 20261116.315.1 | 20261123.321.1 |
+|---|---|---|
+| MSVC toolset (vcpkg's "Compiler found") | 14.52.37025 | 14.52.37025 |
+| Windows SDK | unchanged (absent from the image release notes' diff) | |
+| Visual Studio | 18.12.12405.243 | 18.12.12412.261 |
+| Hosted vcpkg revision | 0df93a05 | 0bd8ac74 |
+| Package ABIs | | all 16 differ, `zlib` 1.4 included |
+
+The toolset and SDK did not move, but the vcpkg revision did, and with it
+every package ABI vcpkg computes, so no cache key could have avoided that
+rebuild. What made it expensive was the wait for a seed: all 19 pull-request
+runs from 2026-11-28 12:12 to 2026-11-29 01:09 rebuilt tesseract, 11-18
+minutes each, until a `develop` push at 01:45 saved the new archive; the next
+nine restored 19 packages in 2-6 s.
+
+So the keys now name what the packages are built from (revision, toolset,
+SDK), the restore falls back across revisions because vcpkg's ABI check
+decides what is reusable, the Rust groups follow the installed ABIs rather
+than the revision, and `ui-smoke`'s cron runs daily instead of weekly, which
+caps a cold window at about a day. The action prints all three inputs, so the
+next roll's log shows which one moved. Measure it there: the restored and
+matched keys, vcpkg's restored-package count and the step times.
 
 ### Audit cache experiment (September 9)
 
@@ -227,21 +269,28 @@ requests against 324), but most tests failed or timed out against it. Caching
 the admin gate's cold publisher build (43 s per run) was not added because the
 repository's Actions cache already held 9.86 of its 10 GB.
 
+### Browser suite split (November 29)
+
+The Playwright workers change kept one job, `frontend-check`, and by late
+November it was again the gate a pull request waited on once the Windows
+probe was warm: 927-1443 s, median 1385 s, over 12 successful pull-request
+runs, of which the responsive suite (448 tests, 224 per browser, 4 workers)
+took 651-1046 s, median 980 s. The sharding entry this replaces had rejected
+a matrix because audit was not the critical path; that premise no longer held.
+
+The job is now `frontend-unit` (install, Vitest, type-check, knip, the public
+page and dashboard gates, artifact boundaries) beside `responsive`, a matrix of
+one Playwright project per job (`chromium`, `webkit`) with 4 workers each.
+The same tests run, and both jobs report into `audit-gate`. Each extra job
+repeats about 1.5 minutes of setup and restores the 357 MB browser cache,
+which `frontend-unit` alone saves. Expected: about 7-10.5 minutes per
+`responsive` job and 6-8 for `frontend-unit`, so audit falls from a median of
+about 23 minutes to about 10 and warm `ui-smoke` decides the wait again.
+Compare medians over the next six pull-request runs; runner speed varies by
+about 1.45x between runs.
+
 ## Measured and rejected
 
-- Playwright sharding: splitting the responsive gate across a matrix would cut
-  it from about 2m58s to roughly 1m55s per shard, but it cannot shorten a pull
-  request. Both gates are required and run in parallel, so the wait is
-  `max(audit, ui-smoke)`, and the Windows probe dominates at a 31m31s cold
-  median against audit's 6m. Once the cache fix warms the probe, audit is
-  expected near 4m20s against roughly 9-12m for `ui-smoke`, so sharding would
-  buy nothing on the critical path while adding a matrix job, per-shard artifact
-  names and a `CONTRIBUTING.md` update. Revisit if `ui-smoke` falls below about
-  5 minutes, at which point audit becomes the gate that decides the wait.
-  By November 2026 the suite had grown until audit decided the wait without
-  that (see "Playwright workers" above). Sharding would shorten it further, but
-  each shard repeats about two minutes of setup, so it adds runner work; using
-  all four cores of one runner came first.
 - `arithmetic_side_effects`: roughly 31 distinct sites, dominated by index
   counters and deliberate date arithmetic; no useful finding.
 - `as_conversions`: roughly 15 sites, mostly date math and bounded conversions.

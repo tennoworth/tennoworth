@@ -25,7 +25,7 @@ impl PublicFeed {
         if parsed.scheme() != "https" {
             anyhow::bail!("the public feed URL must use HTTPS");
         }
-        let client = reqwest::Client::builder()
+        let client = crate::http_client_builder()
             .timeout(Duration::from_secs(8))
             .redirect(reqwest::redirect::Policy::none())
             .build()?;

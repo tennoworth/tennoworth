@@ -349,7 +349,7 @@ pub struct LiveFetch {
 
 impl LiveFetch {
     pub fn new() -> Result<Self, String> {
-        let client = reqwest::blocking::Client::builder()
+        let client = wfm_client::blocking_client_builder()
             .user_agent(wfm_client::user_agent(
                 "wfm-scrape",
                 env!("CARGO_PKG_VERSION"),

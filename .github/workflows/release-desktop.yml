@@ -36,17 +36,22 @@ name: release-desktop
 #
 #   preflight        validate the version against every pin, the tag, the
 #                    published history and Cargo.lock. Capture the main SHA.
-#   build-windows    ─┐ parallel; build and smoke the final packages
-#   build-linux      ─┘ every output uploaded as a workflow artifact
+#   build            release-build.yml: build-windows and build-linux in
+#                    parallel; build and smoke the final packages, every
+#                    output uploaded as a workflow artifact
 #   sign             sign both packages with the updater key; builds nothing
 #   publish          verify inventory + signatures, tag, draft, upload, flip
 #   desktop-latest   refresh the legacy rolling updater endpoint
 #
-# Linux ships as one self-updating AppImage. See build-linux's libwayland step
-# for why the bundle is repacked before publishing.
+# Linux ships as one self-updating AppImage. See release-build.yml's libwayland
+# step for why the bundle is repacked before publishing.
 # ---------------------------------------------------------------------------
 
 env:
+  # The one Tauri CLI that builds and signs this release. Its major.minor must
+  # equal the tauri crate's in rust/Cargo.lock, which `release.ts check`
+  # enforces in preflight and in audit's version-pins.
+  TAURI_CLI: '@tauri-apps/cli@2.12.6'
   TENNOWORTH_WFM_POLICY_PUBLIC_KEY: ${{ vars.TENNOWORTH_WFM_POLICY_PUBLIC_KEY }}
   # The box's live-data key. Builds carrying it accept market.json and
   # history.json only with the box's signature (services/market/cache.rs).
@@ -115,6 +120,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
 
       - uses: ./.github/actions/setup-rust
 
@@ -230,399 +237,56 @@ jobs:
         working-directory: rust
         run: cargo fetch --locked
 
-  # Windows. Publishes NOTHING - every output leaves as a workflow artifact.
-  build-windows:
+  # Windows and Linux, built in parallel by the shared release-build workflow,
+  # which release-dry-run also runs on release preparation pull requests. It
+  # publishes nothing: every output leaves as a workflow artifact. No secrets
+  # are passed, so the signing key stays in `sign` alone.
+  build:
     needs: preflight
-    runs-on: windows-latest
     permissions:
       contents: read
-    steps:
-      # Pinned to the SHA preflight captured, not to whatever main points at
-      # now: a push landing mid-release must not end up inside the build.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.preflight.outputs.sha }}
-
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-
-
-      - uses: ./.github/actions/setup-windows-ocr
-        id: windows-ocr
-
-      - uses: ./.github/actions/setup-rust
-        with:
-          shared-key: windows-desktop-release-${{ steps.windows-ocr.outputs.compatibility-key }}
-          targets: wasm32-unknown-unknown
-
-      - name: Stage pinned OCR model
-        uses: ./.github/actions/stage-tessdata
-
-      # tauri.conf.json's beforeBuildCommand runs `bun run build:desktop`, so
-      # the SPA's deps must exist before tauri-action invokes the build.
-      - name: Install frontend deps
-        working-directory: frontend
-        run: bun install --frozen-lockfile
-
-      # No tagName, no release inputs: the action builds and stops. Publishing
-      # is the `publish` job's single responsibility.
-      #
-      # projectPath is the dir holding tauri.conf.json - this repo has no
-      # `src-tauri` layout and no npm-side @tauri-apps/cli, so the action
-      # installs its own CLI rather than shelling out to `bun tauri`. Local
-      # builds still use `cargo tauri`; both drive the same tauri.conf.json.
-      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
-        id: tauri
-        env:
-          # The action reads this even on the build-only path. Under this job's
-          # `contents: read` it cannot create or modify a release, so it is
-          # scoped to what the action actually needs here.
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          projectPath: rust/tennoworth-desktop
-          # Built unsigned on purpose. The key used to live in this job's
-          # environment, so every setup, dependency-install and build step below
-          # could read it - and a build step compiles third-party code. The
-          # repacked/signed artifacts come from the `sign` job instead.
-          args: >-
-            --bundles nsis
-            --config '{"bundle":{"createUpdaterArtifacts":false}}'
-
-      - name: Stage Windows artifacts
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          # Collect from the bundle tree by RELATIVE path rather than from
-          # tauri-action's `artifactPaths` output. That output is in native
-          # Windows form (D:\a\...\TennoWorth.exe) and Git Bash could not stat
-          # it even after converting to forward slashes, so every file looked
-          # missing. A relative find from the workspace avoids the drive-letter
-          # translation question altogether.
-          find rust/target/release/bundle -type f -name '*.exe' \
-            -exec cp -v {} dist/ \;
-          if [ -z "$(ls -A dist 2>/dev/null)" ]; then
-            echo "::error title=Nothing built::No installers found under rust/target/release/bundle."
-            find rust/target/release/bundle -type f 2>/dev/null | head -20 || echo "(bundle dir absent)"
-            exit 1
-          fi
-
-          # No per-file .sha256 sidecars on Windows: SHA256SUMS on the release
-          # covers the installer, and `sha256sum --ignore-missing -c SHA256SUMS`
-          # is the single instruction SECURITY.md now gives. Two files saying
-          # the same hash was one file too many.
-          ls -la dist
-
-      # Exercise the installer users receive. The ordinary UI smoke runs the
-      # adjacent release binary, which cannot catch an incomplete NSIS payload,
-      # a wrong install path, or an installed app that fails to start.
-      #
-      # The install root and executable name below are the bundle contract,
-      # not an observed guess: bundle.installMode is unset, so the installer
-      # is currentUser and lands in %LOCALAPPDATA%\<productName>, and
-      # mainBinaryName is unset, so the payload keeps Cargo's binary name.
-      # Setting either key moves the files this step must find.
-      - name: Install and probe the final NSIS package
-        shell: pwsh
-        env:
-          TENNOWORTH_PROBE: '1'
-          TENNOWORTH_PROBE_OUT: '${{ runner.temp }}\package-probe-report.json'
-          TENNOWORTH_JWT_PATH: '${{ runner.temp }}\package-probe-jwt.enc'
-          TENNOWORTH_PENDING_PATH: '${{ runner.temp }}\package-probe-pending.json'
-          WEBVIEW2_USER_DATA_FOLDER: '${{ runner.temp }}\package-probe-webview2'
-        timeout-minutes: 5
-        run: |
-          $installer = Get-ChildItem .\dist\*_x64-setup.exe
-          if (@($installer).Count -ne 1) {
-            throw "Expected one NSIS installer, found $(@($installer).Count)."
-          }
-
-          # The NSIS setup is a GUI-subsystem executable. Called with `&` and
-          # without a pipeline, PowerShell neither waits for it nor sets
-          # $LASTEXITCODE, so the previous form threw "exit code " (empty) on
-          # every run. Start-Process -Wait is the form that waits and reports.
-          $install = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait -PassThru
-          if ($install.ExitCode -ne 0) {
-            throw "NSIS installation failed with exit code $($install.ExitCode)."
-          }
-
-          $installRoot = Join-Path $env:LOCALAPPDATA 'TennoWorth'
-          $failure = $null
-          try {
-            $app = Get-ChildItem $installRoot -Filter 'tennoworth-desktop.exe' -Recurse
-            if (@($app).Count -ne 1) {
-              throw "Expected one installed desktop executable, found $(@($app).Count)."
-            }
-            & $app.FullName 2>&1 |
-              Tee-Object -FilePath "${{ runner.temp }}\package-probe-stdout.log"
-            if ($LASTEXITCODE -ne 0) {
-              throw "Installed app exited with code $LASTEXITCODE."
-            }
-            bun scripts/check-probe-report.ts "$env:TENNOWORTH_PROBE_OUT"
-            if ($LASTEXITCODE -ne 0) {
-              throw "Installed app probe report failed with code $LASTEXITCODE."
-            }
-          } catch {
-            $failure = $_
-          } finally {
-            $uninstaller = Get-ChildItem $installRoot -Filter 'uninstall.exe' -Recurse -ErrorAction SilentlyContinue
-            if (@($uninstaller).Count -eq 1) {
-              $uninstall = Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -Wait -PassThru
-              if ($uninstall.ExitCode -ne 0 -and $null -eq $failure) {
-                $failure = "NSIS uninstall failed with exit code $($uninstall.ExitCode)."
-              }
-            } elseif ($null -eq $failure) {
-              $failure = "Installed package did not contain one uninstaller."
-            }
-          }
-          if ($null -ne $failure) { throw $failure }
-
-      - name: Upload Windows package-probe evidence
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: package-probe-evidence-windows
-          path: |
-            ${{ runner.temp }}/package-probe-report.json
-            ${{ runner.temp }}/package-probe-stdout.log
-          if-no-files-found: ignore
-          retention-days: 7
-
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: windows-bundles
-          path: dist/
-          if-no-files-found: error
-          retention-days: 7
-
-  # Linux. Publishes NOTHING - every output leaves as a workflow artifact.
-  #
-  # ubuntu-24.04 is load-bearing, not incidental: glibc is backward- but not
-  # forward-compatible, so the build host's glibc becomes the floor for every
-  # user. 24.04's 2.39 runs on every current stable distribution (Debian 13,
-  # Ubuntu 24.04, Fedora 43); 26.04's 2.43 would not start on any of those.
-  # It is not older either: 22.04 ships Tesseract 4.1.1, which cannot read a
-  # two-line reward title drawn over bright item art (#466).
-  build-linux:
-    needs: preflight
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.preflight.outputs.sha }}
-
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-
-      - name: Identify runner image
-        id: runner-image
-        shell: bash
-        run: echo "version=${ImageVersion:?Runner image version is required}" >> "$GITHUB_OUTPUT"
-      - uses: ./.github/actions/setup-rust
-        with:
-          shared-key: linux-ubuntu-24.04-release-${{ steps.runner-image.outputs.version }}
-          targets: wasm32-unknown-unknown
-
-      # Identical list to audit.yml's - without these the *-sys crates fail at
-      # pkg-config before anything builds.
-      - name: Install Tauri Linux deps
-        run: >
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends
-          libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev
-          librsvg2-dev libtesseract-dev libleptonica-dev libxcb1-dev
-          xvfb xauth dbus-x11
-
-      # bundleMediaFramework (tauri.conf.json) copies the build host's GStreamer
-      # plugins into the AppImage. Without autoaudiosink (plugins-good) WebKit
-      # aborts on warframe.market's sign-in page, whose bot check touches audio,
-      # and the bundled GStreamer finds no plugins on non-Debian hosts. The
-      # bundler's GStreamer step also needs patchelf, or tauri build fails.
-      - name: Install the GStreamer plugins the AppImage bundles
-        run: sudo apt-get install -y --no-install-recommends gstreamer1.0-plugins-base gstreamer1.0-plugins-good patchelf
-
-      - name: Stage OCR language model
-        uses: ./.github/actions/stage-tessdata
-
-      # Tauri's beforeBuildCommand produces dist-desktop once dependencies exist.
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: bun install --frozen-lockfile
-
-      # `tauri build` rather than `cargo build`: it produces the same binary at
-      # target/release/tennoworth-desktop (so the glibc check below is
-      # unchanged) AND emits the AppImage, which is the whole Linux release.
-      #
-      # The AppImage bundles its own WebKitGTK runtime, which is why it needs
-      # the libwayland surgery below.
-      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          projectPath: rust/tennoworth-desktop
-          # Unsigned here for the same reason as Windows: the key must not be
-          # readable by the steps that install dependencies and compile.
-          args: >-
-            --bundles appimage
-            --config '{"bundle":{"createUpdaterArtifacts":false}}'
-
-      # Fails the release rather than shipping a binary that won't start on a
-      # user's machine. 2.39 is what ubuntu-24.04 provides; anything higher
-      # means the toolchain pulled in a newer symbol and the portability
-      # guarantee above is silently gone.
-      - name: Verify glibc floor
-        run: |
-          set -euo pipefail
-          bin=rust/target/release/tennoworth-desktop
-          max=$(objdump -T "$bin" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
-          echo "highest glibc symbol required: $max"
-          # The app shows this floor to Linux players (Settings > Updates).
-          floor=$(jq -er .glibc tests/fixtures/linux-requirements.json)
-          if [ "$(printf '%s\n%s\n' "$max" "$floor" | sort -V | tail -1)" != "$floor" ]; then
-            echo "::error title=glibc floor too high::Binary needs glibc $max but the build host should cap it at $floor. It would fail to start on older distros."
-            exit 1
-          fi
-          ldd "$bin" | grep -E 'webkit2gtk|libgtk-3' || true
-
-      # THE LOAD-BEARING STEP IS THE libwayland STRIP. The first AppImage
-      # (2026-07) was withdrawn for "Could not create default EGL display:
-      # EGL_BAD_PARAMETER" on rolling Mesa. Root-caused 2026-08-20 by A/B on
-      # a Mesa 26.2 host: linuxdeploy bundles ubuntu-22.04's libwayland-
-      # client/cursor/egl/server, and host Mesa's Wayland-EGL platform
-      # rejects that 2022 client - remove the four libs and the identical
-      # bundle runs cleanly (WebKit itself was never the problem; a
-      # WEBKIT_DISABLE_DMABUF_RENDERER shim measurably did not help).
-      # libwayland has a stable ABI and every desktop Linux ships it, so
-      # using the host's is strictly more correct.
-      #
-      # Repacking changes the bytes, so any build-time signature is void. The
-      # repacked bytes are what the `sign` job signs, and what publish uploads -
-      # the .sig MUST cover the published bytes or self-update rejects every
-      # download.
-      #
-      # Create dist/ here rather than depending on an earlier staging step.
-      - name: Strip bundled libwayland and repack the AppImage
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          # Only the bundle directory itself: Tauri keeps its linuxdeploy
-          # AppImages in bundle/appimage/tools, and a recursive search can pick
-          # one of those instead of the app.
-          mapfile -t imgs < <(find rust/target/release/bundle/appimage -maxdepth 1 -type f -name '*.AppImage')
-          [ "${#imgs[@]}" -eq 1 ] || { echo "::error title=Expected one AppImage::found ${#imgs[@]}: ${imgs[*]}"; exit 1; }
-          img=${imgs[0]}
-          chmod +x "$img"
-          "$img" --appimage-extract >/dev/null
-          removed=0
-          for f in libwayland-client.so.0 libwayland-cursor.so.0 libwayland-egl.so.1 libwayland-server.so.0; do
-            [ -f "squashfs-root/usr/lib/$f" ] && { rm "squashfs-root/usr/lib/$f"; removed=$((removed+1)); }
-          done
-          echo "stripped $removed bundled libwayland libs"
-          # Publishing either way would ship the withdrawn EGL_BAD_PARAMETER
-          # bundle: nothing removed means the libs moved (a linuxdeploy change),
-          # and any copy left anywhere in the tree is still loaded first.
-          [ "$removed" -gt 0 ] || { echo "::error title=libwayland not stripped::no bundled libwayland in usr/lib - linuxdeploy behavior changed"; exit 1; }
-          left=$(find squashfs-root -name 'libwayland-*.so*' -print)
-          [ -z "$left" ] || { echo "::error title=libwayland still bundled::$left"; exit 1; }
-          # Reward titles over bright item art need Tesseract 5; a 4.x library
-          # here means the build moved back to a host that ships one.
-          compgen -G 'squashfs-root/usr/lib/libtesseract.so.5*' >/dev/null || { echo "::error title=Tesseract 5 not bundled::found: $(ls squashfs-root/usr/lib | grep -i tesseract || echo none)"; exit 1; }
-          # --appimage-extract creates every directory with mode 0700 (the type2
-          # runtime's mkdir_p) and appimagetool packs those modes. The user who
-          # mounts the image never notices, because FUSE ignores the bits for
-          # its mounter, but a root mount does not: firejail's --appimage, app
-          # centers that loop-mount, and root extraction all fail with
-          # "AppRun: Permission denied". Tauri's 0770 AppRun launcher is the
-          # same class and is fixed here too.
-          chmod -R a+rX squashfs-root
-          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
-          chmod +x appimagetool
-          APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 ./appimagetool -n squashfs-root dist/TennoWorth-x86_64.AppImage
-          cd dist
-          # The digest covers the repacked bytes. Signing does not change them -
-          # it adds a detached .sig beside the file - so this stays correct for
-          # the signed artifact the `sign` job produces.
-          sha256sum TennoWorth-x86_64.AppImage | tee TennoWorth-x86_64.AppImage.sha256
-
-      # Extraction cannot verify this: the type2 runtime recreates every
-      # directory with mode 0700, so an extracted tree reports the wrong modes
-      # no matter what the image holds. Read the squashfs that was packed.
-      - name: Verify the AppImage is usable when mounted by another user
-        run: |
-          set -euo pipefail
-          command -v unsquashfs >/dev/null || sudo apt-get install -y --no-install-recommends squashfs-tools
-          img=dist/TennoWorth-x86_64.AppImage
-          offset=$("$img" --appimage-offset)
-          bad=$(unsquashfs -o "$offset" -ll "$img" | awk '
-            $1 ~ /^[d-]/ {
-              other_r = substr($1, 8, 1) == "r"
-              other_x = substr($1, 10, 1) == "x"
-              if (!other_r ||
-                  (substr($1, 1, 1) == "d" && !other_x) ||
-                  (substr($1, 1, 1) == "-" && substr($1, 4, 1) == "x" && !other_x))
-                print $6
-            }')
-          if [ -n "$bad" ]; then
-            echo "::error title=AppImage unusable by other users::a root mount cannot run it (AppRun: Permission denied):"
-            printf '%s\n' "$bad" | sed 's/^/  /'
-            exit 1
-          fi
-          echo "Every directory and file is readable, and executable where needed, by other users."
-
-      # Run the repacked AppImage. This happens after the libwayland surgery
-      # because those bytes, not Tauri's first bundle, are
-      # what the publish job exposes to users.
-      - name: Probe the final AppImage
-        env:
-          TENNOWORTH_PROBE_EVIDENCE_DIR: '${{ runner.temp }}/package-probe-linux'
-        run: bash scripts/probe-smoke-linux.sh --artifact dist/TennoWorth-x86_64.AppImage
-
-      - name: Upload Linux package-probe evidence
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: package-probe-evidence-linux
-          path: ${{ runner.temp }}/package-probe-linux/
-          if-no-files-found: ignore
-          retention-days: 7
-
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: linux-bundles
-          path: dist/
-          if-no-files-found: error
-          retention-days: 7
+    uses: ./.github/workflows/release-build.yml
+    with:
+      sha: ${{ needs.preflight.outputs.sha }}
 
   # Only this job references the signing key. Signing needs the artifact bytes,
   # not the toolchain, so it happens in a job that builds nothing. Both the key
   # and its password are scoped to the single signing step rather than the job,
   # so even this job's own download and setup steps cannot read them.
   sign:
-    needs: [preflight, build-windows, build-linux]
+    needs: [preflight, build]
     runs-on: ubuntu-26.04
     permissions:
       contents: read
     environment: desktop-release
     steps:
       # Only the updater public key the release was built with, from the exact
-      # commit preflight captured - the signatures below are checked against it.
+      # commit preflight captured - the signatures below are checked against it -
+      # and the Bun pin.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.preflight.outputs.sha }}
-          sparse-checkout: rust/tennoworth-desktop/tauri.conf.json
+          # .bun-version too: setup-bun falls back to the newest Bun, silently,
+          # when the file it is pointed at is absent.
+          sparse-checkout: |
+            rust/tennoworth-desktop/tauri.conf.json
+            .bun-version
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-bundles
           path: bundles/windows
 
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: linux-bundles
           path: bundles/linux
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
 
       - name: Sign the updater payloads
         env:
@@ -634,10 +298,10 @@ jobs:
             echo "::error title=No updater signing key::TAURI_SIGNING_PRIVATE_KEY is not set. Generate the keypair offline (tauri signer generate) and add it as a secret. Publishing unsigned bundles would produce a latest.json no installed app can ever accept."
             exit 1
           fi
-          # Pinned deliberately. `bun x` with no version resolves whatever is
-          # latest at release time, which would let a registry change decide what
-          # signs our updates.
-          cli='@tauri-apps/cli@2.11.4'
+          # The workflow's TAURI_CLI, the CLI that built both packages. `bun x`
+          # with no version resolves whatever is latest at release time, which
+          # would let a registry change decide what signs our updates.
+          cli="$TAURI_CLI"
           exe=$(find bundles/windows -maxdepth 1 -name '*.exe' | head -1)
           app='bundles/linux/TennoWorth-x86_64.AppImage'
           [ -n "$exe" ] || { echo "::error title=Missing installer::no .exe under bundles/windows"; exit 1; }
@@ -671,7 +335,7 @@ jobs:
           cp bundles/linux/TennoWorth-x86_64.AppImage.sha256 signed/
           ls -la signed
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signed-bundles
           path: signed/
@@ -686,7 +350,7 @@ jobs:
   # builds: the signing key is consumed only by `sign`, which shares this
   # environment, so no build step can read it.
   publish:
-    needs: [preflight, build-windows, build-linux, sign]
+    needs: [preflight, build, sign]
     runs-on: ubuntu-26.04
     permissions:
       contents: write
@@ -702,7 +366,7 @@ jobs:
       # Exactly one artifact, by name. Downloading every artifact and merging
       # them let an unsigned copy of a filename land beside the signed one, and
       # it also dragged the package-probe evidence into the release assets.
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: signed-bundles
           path: dist
@@ -901,7 +565,7 @@ jobs:
           echo "::notice title=Released::$TAG is public."
 
       # Only the stable discovery endpoint receives the latest-version manifest.
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: updater-manifest
           path: manifest/latest.json
@@ -926,7 +590,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       VERSION: ${{ needs.preflight.outputs.version }}
     steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: updater-manifest
           path: dist

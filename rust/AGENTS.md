@@ -75,6 +75,20 @@ These bind every crate here, including callers:
   is authoritative, `rust/Cargo.lock` is derived, and both must equal the
   `desktop-v*` tag; commit the lock with the bump (`cargo fetch --locked`
   gates it in audit.yml and release-desktop.yml).
+- **One TLS provider, installed explicitly.** rustls is built with ring only
+  and reqwest with `rustls-no-provider`: tauri-plugin-updater already compiles
+  ring into the desktop app, a second provider leaves rustls unable to choose a
+  process default (tungstenite's TLS config then panics), and reqwest 0.13 has
+  no feature-based fallback - it panics building any client before a provider
+  is installed. Start clients from `wfm_client::blocking_client_builder()` /
+  `client_builder()`, or the crate's own installer where a crate stays off
+  wfm-client (game-acquisition, tennoworth-publisher, the collectors' tests),
+  and WebSockets from `wfm_trading::http::connect_websocket`. `clippy.toml`'s
+  `disallowed-methods` denies the raw constructors everywhere else, and
+  `wfm-trading/tests/websocket_tls.rs` fails if the socket loses its install
+  while two providers are compiled in. App HTTP trusts the OS certificate store
+  (rustls-platform-verifier); the WebSocket keeps tungstenite's bundled webpki
+  roots.
 - **Build on the oldest glibc you support.** CI builds on `ubuntu-24.04`
   (glibc 2.39) deliberately; a newer runner silently drops older distributions,
   and an older one ships Tesseract 4, which misreads reward titles over bright

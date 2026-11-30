@@ -10,18 +10,21 @@ anyhow = { workspace = true }
 regex = "1"
 regex-syntax = { workspace = true }
 reqwest = { workspace = true }
+rustls = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-sysinfo = { version = "0.39", default-features = false, features = ["system"] }
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # capget/capset and getauxval, to hold CAP_SYS_PTRACE effective only while the
 # scan opens the game's memory. Already in the lockfile through the desktop.
-libc = "0.2"
+libc = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.58", features = [
-    "Win32_System_Diagnostics_ToolHelp",
+# Raw bindings for the four calls the memory walk makes. Already in the tree
+# through tokio, mio and tauri, where the `windows` crate pulled a whole
+# windows-core stack of its own.
+windows-sys = { version = "0.61", features = [
     "Win32_System_Diagnostics_Debug",
     "Win32_System_Memory",
     "Win32_System_Threading",

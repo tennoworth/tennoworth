@@ -19,6 +19,18 @@ use public::PublicFeed;
 use std::sync::{Arc, Mutex};
 use store::{Error, Store};
 
+/// Starts this crate's HTTP clients with ring installed as rustls's provider:
+/// reqwest is built with `rustls-no-provider` and panics building a client
+/// without one.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the one sanctioned construction: the provider is installed first"
+)]
+pub(crate) fn http_client_builder() -> reqwest::ClientBuilder {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    reqwest::Client::builder()
+}
+
 #[derive(Clone)]
 pub struct App {
     pub store: Arc<Mutex<Store>>,

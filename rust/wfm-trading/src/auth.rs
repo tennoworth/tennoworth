@@ -39,8 +39,7 @@ pub const JWT_FORMAT: &str = "wfminv-jwt-v2";
 /// this device" put in the keyring. It decrypts with that key exactly as a
 /// current file does; the desktop rewrites it as [`JWT_FORMAT`] once opened.
 pub const JWT_FORMAT_V1: &str = "wfminv-jwt-v1";
-/// AES-GCM's nonce size. `Nonce::from_slice` panics on any other length, and
-/// release builds abort on panic, so a damaged file must be refused first.
+/// AES-GCM's nonce size; a stored IV of any other length is a damaged file.
 const JWT_IV_BYTES: usize = 12;
 
 /// The on-disk encrypted-JWT envelope. Field names + shape are a compat
@@ -86,9 +85,9 @@ pub fn new_jwt_key() -> Result<[u8; 32]> {
 
 pub fn encrypt_jwt(jwt: &str, key: &[u8; 32], platform: &str) -> Result<EncryptedJwt> {
     let iv: [u8; JWT_IV_BYTES] = random_bytes()?;
-    let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(key));
+    let cipher = Aes256Gcm::new(&Key::<Aes256Gcm>::from(*key));
     let ciphertext = cipher
-        .encrypt(Nonce::from_slice(&iv), jwt.as_bytes())
+        .encrypt(&Nonce::from(iv), jwt.as_bytes())
         .map_err(|e| anyhow!("AES-GCM encrypt failed: {e}"))?;
     Ok(EncryptedJwt {
         format: JWT_FORMAT.into(),
@@ -107,19 +106,19 @@ pub fn decrypt_jwt_with_key(blob: &EncryptedJwt, key_bytes: &[u8; 32]) -> Result
         bail!("Unknown JWT blob format: {}", blob.format);
     }
     let iv = B64.decode(&blob.cipher.iv).context("decoding IV")?;
-    if iv.len() != JWT_IV_BYTES {
-        bail!(
-            "The saved WFM sign-in file is damaged (IV length {}).",
-            iv.len()
-        );
-    }
     let ciphertext = B64
         .decode(&blob.ciphertext)
         .context("decoding ciphertext")?;
 
-    let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(key_bytes));
+    let nonce = Nonce::try_from(iv.as_slice()).map_err(|_| {
+        anyhow!(
+            "The saved WFM sign-in file is damaged (IV length {}).",
+            iv.len()
+        )
+    })?;
+    let cipher = Aes256Gcm::new(&Key::<Aes256Gcm>::from(*key_bytes));
     let plaintext = cipher
-        .decrypt(Nonce::from_slice(&iv), ciphertext.as_ref())
+        .decrypt(&nonce, ciphertext.as_ref())
         .map_err(|_| anyhow!("The saved key does not open this sign-in file."))?;
     String::from_utf8(plaintext).context("JWT plaintext was not valid UTF-8")
 }
@@ -187,6 +186,32 @@ mod tests {
     use super::*;
 
     const KEY: [u8; 32] = [7; 32];
+
+    /// A sign-in file written by aes-gcm 0.10 under [`KEY`]. Files already on
+    /// users' machines must keep opening across crate upgrades.
+    const STORED_ENVELOPE: &str = r#"{"format":"wfminv-jwt-v2","created":"2026-11-29T00:00:00Z","platform":"pc","cipher":{"name":"AES-GCM","iv":"CQkJCQkJCQkJCQkJ"},"ciphertext":"T+Dl8NuC7xHBG6dXh46NrL3XDZJAm4WloXbhPP2KzyIN6LGZu+HfjQ=="}"#;
+
+    #[test]
+    fn a_stored_sign_in_file_still_decrypts() {
+        let blob: EncryptedJwt = serde_json::from_str(STORED_ENVELOPE).unwrap();
+        assert_eq!(
+            decrypt_jwt_with_key(&blob, &KEY).unwrap(),
+            "header.payload.signature"
+        );
+    }
+
+    /// The account key the desktop stores beside scanned snapshots and trade
+    /// allowances; a different digest would orphan every stored row.
+    #[test]
+    fn the_local_fingerprint_is_stable() {
+        assert_eq!(
+            crate::identity::local_fingerprint(
+                "tennoworth-account-v1",
+                b"0123456789abcdef01234567"
+            ),
+            "7fdf13ff5bf9bce4699a979d1d80cd2bac0ab8ccc4a7c68ff38e8908c8cfbcb7"
+        );
+    }
 
     #[test]
     fn a_damaged_envelope_is_refused_instead_of_aborting() {

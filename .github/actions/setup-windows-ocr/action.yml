@@ -8,29 +8,55 @@ inputs:
 outputs:
   compatibility-key:
     description: Native toolchain identity for downstream Rust caches.
-    value: ${{ steps.native.outputs.key }}
+    value: ${{ steps.installed.outputs.key }}
 runs:
   using: composite
   steps:
-    - name: Identify hosted vcpkg installation
+    # Keyed on what the packages are built from - the hosted vcpkg revision,
+    # the MSVC toolset and the Windows SDK - rather than the runner image
+    # version, which also moves for every unrelated tool on the image. All
+    # three are printed so a cold run's log says which one moved.
+    - name: Identify hosted vcpkg installation and toolchain
       id: native
       shell: pwsh
       env:
         CACHE_NAMESPACE: ${{ inputs.cache-namespace }}
       run: |
         if (-not $env:VCPKG_INSTALLATION_ROOT) { throw 'GitHub runner vcpkg installation was not found' }
-        if (-not $env:ImageVersion) { throw 'GitHub runner image version was not found' }
         if ($env:CACHE_NAMESPACE -and $env:CACHE_NAMESPACE -notmatch '^[a-zA-Z0-9-]{1,64}$') { throw 'Cache namespace must contain 1-64 letters, digits or hyphens' }
         $commit = git -C $env:VCPKG_INSTALLATION_ROOT rev-parse HEAD
         if ($LASTEXITCODE -ne 0) { throw 'Could not identify the hosted vcpkg revision' }
+        # The default toolset of the newest Visual Studio with the x64 C++ tools,
+        # which is the cl.exe vcpkg reports as "Compiler found".
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+        $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (-not $vs) { throw 'No Visual Studio with the x64 C++ tools was found' }
+        $toolset = (Get-Content (Join-Path $vs 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt') -Raw).Trim()
+        if ($toolset -notmatch '^\d+\.\d+\.\d+$') { throw "Unexpected MSVC toolset version '$toolset'" }
+        # The newest Windows 10/11 SDK with its headers, which is the one the
+        # MSVC environment selects when no version is named.
+        $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Include'
+        $sdk = Get-ChildItem $kits -Directory |
+          Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' -and (Test-Path (Join-Path $_.FullName 'um\Windows.h')) } |
+          Sort-Object { [version]$_.Name } | Select-Object -Last 1 -ExpandProperty Name
+        if (-not $sdk) { throw "No Windows SDK headers were found under $kits" }
+        Write-Host "vcpkg $commit, MSVC toolset $toolset, Windows SDK $sdk, image $env:ImageVersion"
         "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV
         'VCPKG_DEFAULT_TRIPLET=x64-windows-static-md' >> $env:GITHUB_ENV
         "VCPKG_BINARY_SOURCES=clear;files,$env:GITHUB_WORKSPACE\vcpkg-binary-cache,readwrite" >> $env:GITHUB_ENV
-        $key = "vcpkg-$env:RUNNER_OS-x64-windows-static-md-$commit-$env:ImageVersion"
-        if ($env:CACHE_NAMESPACE) { $key = "$env:CACHE_NAMESPACE-$key" }
-        "key=$key" >> $env:GITHUB_OUTPUT
+        $base = "vcpkg-$env:RUNNER_OS-x64-windows-static-md-"
+        if ($env:CACHE_NAMESPACE) { $base = "$env:CACHE_NAMESPACE-$base" }
+        "key=$base$commit-msvc$toolset-sdk$sdk" >> $env:GITHUB_OUTPUT
+        "same-commit=$base$commit-" >> $env:GITHUB_OUTPUT
+        "any-commit=$base" >> $env:GITHUB_OUTPUT
+        "toolchain=msvc$toolset-sdk$sdk" >> $env:GITHUB_OUTPUT
 
-    # vcpkg ABI hashes validate each package even when GitHub restores the archive.
+    # vcpkg ABI hashes validate each package even when GitHub restores the
+    # archive, which is what makes the fallbacks safe: an older archive gives
+    # back only packages whose ABI (port, dependencies, compiler, triplet) still
+    # matches, and vcpkg rebuilds the rest. On the 20261123 image roll every ABI
+    # changed, so no key could have avoided that rebuild; on a roll that leaves
+    # them alone, a fallback restores all of them.
     # Restore-only on pull requests, for the scope reason setup-rust documents:
     # a merge-ref archive is unreadable by every other run. Measured 2026-09-13
     # on run 34603856882 - the key matched exactly, the restore still reported
@@ -42,6 +68,9 @@ runs:
       with:
         path: ${{ github.workspace }}\vcpkg-binary-cache
         key: ${{ steps.native.outputs.key }}
+        restore-keys: |
+          ${{ steps.native.outputs.same-commit }}
+          ${{ steps.native.outputs.any-commit }}
 
     - name: Install OCR build dependencies
       shell: pwsh
@@ -49,11 +78,49 @@ runs:
         & "$env:VCPKG_ROOT\vcpkg.exe" install tesseract:x64-windows-static-md
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+    # The Rust caches link these packages and run bindgen over their headers,
+    # so their key is the installed packages' ABI hashes plus the toolset and
+    # SDK whose headers bindgen also reads - exact, with no fallback. A vcpkg
+    # revision that leaves every ABI alone keeps the Rust caches warm.
+    #
+    # The same ABI list prunes the binary cache before it is saved: a fallback
+    # restore brings older packages along, and saving them again would grow the
+    # archive on every roll.
+    - name: Identify installed packages
+      id: installed
+      shell: pwsh
+      env:
+        CACHE_NAMESPACE: ${{ inputs.cache-namespace }}
+        TOOLCHAIN: ${{ steps.native.outputs.toolchain }}
+      run: |
+        $status = Join-Path $env:VCPKG_ROOT 'installed\vcpkg\status'
+        $abis = @()
+        foreach ($paragraph in ((Get-Content $status -Raw) -split '\r?\n\r?\n')) {
+          if ($paragraph -notmatch '(?m)^Status: install ok installed\s*$') { continue }
+          if ($paragraph -match '(?m)^Package: (\S+)\s*$') { $name = $Matches[1] } else { continue }
+          if ($paragraph -match '(?m)^Abi: ([0-9a-f]{64})\s*$') { $abis += "$name $($Matches[1])" }
+        }
+        if ($abis.Count -eq 0) { throw "No installed vcpkg package carries an ABI in $status" }
+        $abis = $abis | Sort-Object
+        $bytes = [Text.Encoding]::UTF8.GetBytes(($abis -join "`n"))
+        $digest = -join ([Security.Cryptography.SHA256]::Create().ComputeHash($bytes)[0..7] | ForEach-Object { $_.ToString('x2') })
+        Write-Host "$($abis.Count) installed packages, ABI digest $digest"
+        $key = "$env:TOOLCHAIN-vcpkg$digest"
+        if ($env:CACHE_NAMESPACE) { $key = "$env:CACHE_NAMESPACE-$key" }
+        "key=$key" >> $env:GITHUB_OUTPUT
+        $keep = @{}
+        foreach ($entry in $abis) { $keep[$entry.Split(' ')[1]] = $true }
+        $archive = Join-Path $env:GITHUB_WORKSPACE 'vcpkg-binary-cache'
+        $stale = @(Get-ChildItem $archive -Recurse -File -Filter '*.zip' -ErrorAction SilentlyContinue |
+          Where-Object { -not $keep.ContainsKey($_.BaseName) })
+        $stale | Remove-Item
+        Write-Host "pruned $($stale.Count) superseded package archive(s)"
+
     # After the install, so the archive contains the packages it just built.
-    # cache-hit is an exact-match flag and no restore-keys are passed, so a
-    # false value means the key is genuinely absent. continue-on-error keeps the
-    # combined action's old semantics: two non-PR runs can still race for the
-    # same key, and losing that race must never fail a release build.
+    # cache-hit is true only for an exact key match, so a fallback restore
+    # saves the exact key once. continue-on-error keeps the combined action's
+    # old semantics: two non-PR runs can still race for the same key, and
+    # losing that race must never fail a release build.
     - name: Save vcpkg binary packages
       if: github.event_name != 'pull_request' && steps.vcpkg-cache.outputs.cache-hit != 'true'
       continue-on-error: true
