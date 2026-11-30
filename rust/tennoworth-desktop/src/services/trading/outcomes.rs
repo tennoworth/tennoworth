@@ -7,12 +7,15 @@
 //! The ledger only knows trades the game logged while TennoWorth was running,
 //! and names relics without refinement, so a sale is matched to a listing by
 //! item alone (a mod's printed rank is read off its name, not matched) and the
-//! summary calls its counts observed. A listing
+//! summary calls its counts observed. A prime set sells as its parts in one
+//! trade window, so a sale holding every part of a set the user listed counts
+//! for that set listing, not for listings of the parts. A listing
 //! with no matching sale stays in the denominator: an unsold listing is the
 //! outcome this exists to show, not missing data.
 
 use std::collections::BTreeMap;
 
+use market_domain::ledger::{ItemDirection, LedgerLine};
 use serde::Serialize;
 use wfm_trading::orders::plan::{ItemResult, PlanItem};
 
@@ -161,6 +164,7 @@ pub fn summarize(
     enabled: bool,
     listings: &[ListedItem],
     sales: &[TradeRow],
+    sets: &[market_domain::ledger::LedgerSet],
     resolve: &dyn Fn(&str) -> Option<String>,
     now: i64,
 ) -> ListingOutcomes {
@@ -200,6 +204,7 @@ pub fn summarize(
             .map(Step::Sold),
     );
     steps.sort_by_key(Step::key);
+    let sets = super::trades::listed_sets(sets, |slug| by_slug.contains_key(slug));
 
     for step in steps {
         let sale = match step {
@@ -214,29 +219,40 @@ pub fn summarize(
             }
             Step::Sold(sale) => sale,
         };
-        let given: Vec<_> = sale
-            .items
-            .iter()
-            .filter(|item| item.direction == "given" && item.qty > 0)
-            .collect();
+        // A listed set's parts are one line, so a set sold alone has one
+        // unit price like any single-item sale.
+        let given: Vec<(String, Option<String>, i64)> =
+            super::trades::side_lines(&sale.items, &sets, ItemDirection::Given)
+                .into_iter()
+                .map(|line| match line {
+                    LedgerLine::Set {
+                        slug, name, qty, ..
+                    } => (name, Some(slug), qty as i64),
+                    LedgerLine::Item { name, qty, .. } => {
+                        let slug = resolve(super::trades::split_rank(&name).0);
+                        (name, slug, qty as i64)
+                    }
+                })
+                .filter(|(_, _, qty)| *qty > 0)
+                .collect();
         let one_kind = given.first().is_some_and(|first| {
             sale.items.iter().all(|item| item.direction == "given")
                 && given
                     .iter()
-                    .all(|item| item.name.trim().eq_ignore_ascii_case(first.name.trim()))
+                    .all(|item| item.0.trim().eq_ignore_ascii_case(first.0.trim()))
         });
-        let total: i64 = given.iter().map(|item| item.qty).sum();
+        let total: i64 = given.iter().map(|item| item.2).sum();
         let unit =
             (one_kind && total > 0 && sale.plat > 0).then(|| sale.plat as f64 / total as f64);
 
-        for item in given {
-            let Some(slug) = resolve(super::trades::split_rank(&item.name).0) else {
+        for (_, slug, qty) in given {
+            let Some(slug) = slug else {
                 continue;
             };
             let Some(candidates) = by_slug.get(slug.as_str()) else {
                 continue;
             };
-            let mut left = item.qty;
+            let mut left = qty;
             // Oldest order first; one not yet listed has nothing remaining.
             for &index in candidates {
                 if left == 0 {
@@ -337,6 +353,7 @@ fn median(sorted: &[f64]) -> Option<f64> {
 /// The summary for the Ledger, over the last [`WINDOW_DAYS`].
 pub fn read(
     db: &Db,
+    sets: &[market_domain::ledger::LedgerSet],
     resolve: &dyn Fn(&str) -> Option<String>,
     now: i64,
 ) -> rusqlite::Result<ListingOutcomes> {
@@ -346,7 +363,14 @@ pub fn read(
         Some(oldest) => db.sales_since(oldest.listed_at)?,
         None => Vec::new(),
     };
-    Ok(summarize(enabled(db), &listings, &sales, resolve, now))
+    Ok(summarize(
+        enabled(db),
+        &listings,
+        &sales,
+        sets,
+        resolve,
+        now,
+    ))
 }
 
 /// Turning the record off deletes it; turning it on starts empty.
@@ -422,7 +446,7 @@ mod tests {
                 "order-1",
             ),
         ];
-        let out = summarize(true, &listed, &[], &resolve, NOW).manual;
+        let out = summarize(true, &listed, &[], &[], &resolve, NOW).manual;
         assert_eq!((out.listings, out.quantity_listed), (1, 10));
     }
 
@@ -464,7 +488,7 @@ mod tests {
             ),
             sale(2, NOW - 7 * DAY, 175, &[("Ash Prime Systems", 7, "given")]),
         ];
-        let out = summarize(true, &listed, &sales, &resolve, NOW).manual;
+        let out = summarize(true, &listed, &sales, &[], &resolve, NOW).manual;
         assert_eq!(
             (out.listings, out.quantity_listed, out.quantity_sold),
             (1, 10, 10)
@@ -495,7 +519,7 @@ mod tests {
             ),
         ];
         let sales = [sale(1, NOW - DAY, 20, &[("Ash Prime Systems", 1, "given")])];
-        let out = summarize(true, &listed, &sales, &resolve, NOW);
+        let out = summarize(true, &listed, &sales, &[], &resolve, NOW);
         assert_eq!(out.session.listings, 0, "outside the window, not reported");
         assert_eq!((out.manual.listings, out.manual.quantity_sold), (1, 0));
         assert_eq!(out.manual.price_ratio, None);
@@ -528,7 +552,7 @@ mod tests {
         db.insert_trade(&trade, NOW - DAY, &position)
             .expect("trade");
         // plan_item lists two copies: the 40-day-old order takes both.
-        let out = read(&db, &resolve, NOW).expect("summary").manual;
+        let out = read(&db, &[], &resolve, NOW).expect("summary").manual;
         assert_eq!((out.listings, out.quantity_sold), (1, 0));
     }
 
@@ -556,10 +580,70 @@ mod tests {
     fn resolve(name: &str) -> Option<String> {
         match name.to_lowercase().as_str() {
             "ash prime systems" => Some("ash_prime_systems".into()),
-            "nova prime set" => Some("nova_prime_set".into()),
             "infernum" => Some("infernum".into()),
+            "nova prime blueprint" => Some("nova_prime_blueprint".into()),
             _ => None,
         }
+    }
+
+    fn nova_set() -> market_domain::ledger::LedgerSet {
+        market_domain::ledger::LedgerSet {
+            slug: "nova_prime_set".into(),
+            name: "Nova Prime Set".into(),
+            parts: ["Blueprint", "Chassis", "Neuroptics", "Systems"]
+                .iter()
+                .map(|part| market_domain::ledger::LedgerSetPart {
+                    names: vec![format!("nova prime {}", part.to_lowercase())],
+                    component: (*part).into(),
+                    quantity: 1.0,
+                })
+                .collect(),
+        }
+    }
+
+    fn nova_parts() -> Vec<(&'static str, i64, &'static str)> {
+        vec![
+            ("Nova Prime Blueprint", 1, "given"),
+            ("Nova Prime Chassis", 1, "given"),
+            ("Nova Prime Neuroptics", 1, "given"),
+            ("Nova Prime Systems", 1, "given"),
+        ]
+    }
+
+    #[test]
+    fn a_set_sold_as_its_parts_counts_for_the_set_listing() {
+        let listed = [listing(
+            0,
+            "nova_prime_set",
+            1,
+            60,
+            NOW - 2 * DAY,
+            ListingOrigin::Manual,
+        )];
+        let sales = [sale(1, NOW - DAY, 60, &nova_parts())];
+        let out = summarize(true, &listed, &sales, &[nova_set()], &resolve, NOW).manual;
+        assert_eq!((out.quantity_listed, out.quantity_sold), (1, 1));
+        assert_eq!(out.priced_quantity, 1);
+        assert_eq!(out.price_ratio, Some(1.0));
+        // Without the snapshot's sets the parts cannot be read as the set.
+        let out = summarize(true, &listed, &sales, &[], &resolve, NOW).manual;
+        assert_eq!(out.quantity_sold, 0);
+    }
+
+    #[test]
+    fn parts_sold_without_a_set_listing_count_for_their_own_listings() {
+        let listed = [listing(
+            0,
+            "nova_prime_blueprint",
+            1,
+            20,
+            NOW - 2 * DAY,
+            ListingOrigin::Manual,
+        )];
+        let sales = [sale(1, NOW - DAY, 60, &nova_parts())];
+        let out = summarize(true, &listed, &sales, &[nova_set()], &resolve, NOW).manual;
+        assert_eq!(out.quantity_sold, 1);
+        assert_eq!(out.price_ratio, None);
     }
 
     #[test]
@@ -578,7 +662,7 @@ mod tests {
             40,
             &[("Ash Prime Systems", 2, "given")],
         )];
-        let out = summarize(true, &listed, &sales, &resolve, NOW).manual;
+        let out = summarize(true, &listed, &sales, &[], &resolve, NOW).manual;
         assert_eq!(
             (out.listings, out.quantity_listed, out.quantity_sold),
             (1, 3, 2)
@@ -611,7 +695,7 @@ mod tests {
             15,
             &[("Infernum (RARE RANK 0)", 1, "given")],
         )];
-        let out = summarize(true, &listed, &sales, &resolve, NOW).manual;
+        let out = summarize(true, &listed, &sales, &[], &resolve, NOW).manual;
         assert_eq!((out.quantity_listed, out.quantity_sold), (3, 1));
     }
 
@@ -631,10 +715,10 @@ mod tests {
             60,
             &[
                 ("Ash Prime Systems", 1, "given"),
-                ("Nova Prime Set", 1, "given"),
+                ("Infernum (RARE RANK 0)", 1, "given"),
             ],
         )];
-        let out = summarize(true, &listed, &sales, &resolve, NOW).manual;
+        let out = summarize(true, &listed, &sales, &[], &resolve, NOW).manual;
         assert_eq!(out.quantity_sold, 1);
         assert_eq!(out.priced_quantity, 0);
         assert_eq!(out.price_ratio, None);
@@ -656,7 +740,7 @@ mod tests {
             20,
             &[("Ash Prime Systems", 1, "given")],
         )];
-        let out = summarize(true, &listed, &sales, &resolve, NOW).manual;
+        let out = summarize(true, &listed, &sales, &[], &resolve, NOW).manual;
         assert_eq!(out.quantity_sold, 0);
         assert_eq!(out.median_hours_to_first_sale, None);
     }
@@ -687,7 +771,7 @@ mod tests {
             60,
             &[("Ash Prime Systems", 3, "given")],
         )];
-        let out = summarize(true, &listed, &sales, &resolve, NOW);
+        let out = summarize(true, &listed, &sales, &[], &resolve, NOW);
         assert_eq!(out.session.quantity_sold, 1);
         assert_eq!(out.manual.quantity_sold, 1);
         assert_eq!(out.session.price_ratio, Some(1.0));
@@ -714,7 +798,7 @@ mod tests {
                 ListingOrigin::Manual,
             ),
         ];
-        let out = summarize(true, &listed, &[], &resolve, NOW).manual;
+        let out = summarize(true, &listed, &[], &[], &resolve, NOW).manual;
         assert_eq!(out.listings, 2);
         assert_eq!(out.quantity_sold, 0);
         assert_eq!(
@@ -750,7 +834,7 @@ mod tests {
             bought,
         ];
         assert_eq!(
-            summarize(true, &listed, &sales, &resolve, NOW)
+            summarize(true, &listed, &sales, &[], &resolve, NOW)
                 .manual
                 .quantity_sold,
             0
@@ -812,7 +896,7 @@ mod tests {
         assert!(db.listings_since(0).expect("read").is_empty());
         record(&db, "plan-2", &items, &results, NOW);
         assert!(db.listings_since(0).expect("read").is_empty());
-        assert!(!read(&db, &resolve, NOW).expect("summary").enabled);
+        assert!(!read(&db, &[], &resolve, NOW).expect("summary").enabled);
     }
 
     #[test]

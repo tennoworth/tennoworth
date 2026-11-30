@@ -103,6 +103,7 @@ pub fn listing_outcomes(
     );
     crate::services::trading::outcomes::read(
         &db,
+        &market.ledger_sets(),
         &|name| market.report_item(name).map(|(slug, _)| slug),
         crate::services::unix_now(),
     )

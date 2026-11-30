@@ -30,6 +30,36 @@ impl MarketData {
         })
     }
 
+    /// The sets a trade can be read as, the same way the Ledger reads them.
+    pub fn ledger_sets(&self) -> Vec<market_domain::ledger::LedgerSet> {
+        use market_domain::ledger::{LedgerSetsRequest, SetRecipe, SetRecipePart};
+        market_domain::ledger::ledger_sets(&LedgerSetsRequest {
+            catalog: self.catalog.clone(),
+            set_to_parts: self
+                .set_to_parts
+                .iter()
+                .map(|(slug, set)| {
+                    let parts = set
+                        .parts
+                        .iter()
+                        .map(|part| SetRecipePart {
+                            slug: part.slug.clone(),
+                            component_name: part.component_name.clone(),
+                            quantity: part.quantity.map(f64::from),
+                        })
+                        .collect();
+                    (
+                        slug.clone(),
+                        SetRecipe {
+                            name: set.name.clone(),
+                            parts,
+                        },
+                    )
+                })
+                .collect(),
+        })
+    }
+
     /// The slug a price report may name for a traded item, and whether the
     /// item has ranks or subtypes. None for names the catalog does not know,
     /// items without a market row, and rivens, whose price depends on stats
