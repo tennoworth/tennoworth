@@ -11,6 +11,11 @@
 //! 0)"), so those adjust the order of that rank; a ranked item logged without
 //! one, and every relic refinement or other variant, is never adjusted. An
 //! item is adjusted only when exactly one matching sell order exists.
+//!
+//! The game has no set item: a prime set leaves as its parts in one trade
+//! window. When those parts make a complete set and the user lists that set,
+//! the set listing is the one reduced, and the parts' own listings are left
+//! alone. Without a set listing the parts adjust their own listings as before.
 
 use crate::services::unix_now;
 use std::collections::BTreeMap;
@@ -20,6 +25,8 @@ use tauri::{AppHandle, Emitter, Manager};
 use wfm_trading::orders::listing::{
     delete_order, list_user_order_rows, update_order, Unlocked, UpdateRequest,
 };
+
+use market_domain::ledger::{trade_lines, ItemDirection, LedgerItem, LedgerLine, LedgerSet};
 
 use crate::game_events::{GameEvent, GameEvents};
 use crate::persistence::Db;
@@ -181,6 +188,75 @@ fn own_sell_orders_with_log(
         .collect()
 }
 
+/// One side of a trade with each complete set in `sets` read as one line.
+pub(crate) fn side_lines(
+    items: &[TradeItem],
+    sets: &[LedgerSet],
+    side: ItemDirection,
+) -> Vec<LedgerLine> {
+    let items: Vec<LedgerItem> = items
+        .iter()
+        .filter_map(|item| {
+            let direction = match item.direction.as_str() {
+                "given" => ItemDirection::Given,
+                "received" => ItemDirection::Received,
+                _ => return None,
+            };
+            Some(LedgerItem {
+                name: item.name.clone(),
+                qty: item.qty as f64,
+                direction,
+            })
+        })
+        .collect();
+    trade_lines(&items, sets)
+        .into_iter()
+        .filter(|line| match line {
+            LedgerLine::Item { direction, .. } | LedgerLine::Set { direction, .. } => {
+                *direction == side
+            }
+        })
+        .collect()
+}
+
+/// The sets the user has a sell listing for: only those are read as sets
+/// when a sale is matched to listings, so parts sold without a set listing
+/// still reduce their own.
+pub(crate) fn listed_sets(sets: &[LedgerSet], listed: impl Fn(&str) -> bool) -> Vec<LedgerSet> {
+    sets.iter()
+        .filter(|set| listed(&set.slug))
+        .cloned()
+        .collect()
+}
+
+/// A given line's display name, the order identity it matches (or why it
+/// cannot), and the copies given.
+type GivenLine = (String, Result<(String, Option<u64>), &'static str>, i64);
+
+/// What a sale gave, as order identities: a listed set by its slug, every
+/// other item as its name resolves. `Err` names why an item cannot be matched.
+fn given_identities(
+    trade: &TradeEvent,
+    names: &BTreeMap<String, String>,
+    orders: &[OwnSellOrder],
+    tiers: &BTreeMap<String, Tier>,
+    sets: &[LedgerSet],
+) -> Vec<GivenLine> {
+    let sets = listed_sets(sets, |slug| orders.iter().any(|o| o.slug == slug));
+    side_lines(&trade.items, &sets, ItemDirection::Given)
+        .into_iter()
+        .map(|line| match line {
+            LedgerLine::Set {
+                slug, name, qty, ..
+            } => (name, Ok((slug, None)), qty as i64),
+            LedgerLine::Item { name, qty, .. } => {
+                let identity = sold_identity(&name, names, tiers).map(|(s, r)| (s.clone(), r));
+                (name, identity, qty as i64)
+            }
+        })
+        .collect()
+}
+
 /// Decide the adjustments for a trade without touching the network: for each
 /// item we GAVE in a SALE, the matching own sell order's new quantity
 /// (0 = delete). Pure, tested.
@@ -189,25 +265,18 @@ pub fn plan_adjustments(
     names: &BTreeMap<String, String>,
     orders: &[OwnSellOrder],
     tiers: &BTreeMap<String, Tier>,
+    sets: &[LedgerSet],
 ) -> Vec<(OwnSellOrder, i64)> {
     if trade.kind != "sale" {
         return vec![];
     }
 
     let mut sold_by_identity = BTreeMap::<(String, Option<u64>), i64>::new();
-    for TradeItem {
-        name,
-        qty,
-        direction,
-    } in &trade.items
-    {
-        if direction != "given" {
-            continue;
-        }
-        let Ok((slug, rank)) = sold_identity(name, names, tiers) else {
+    for (_, identity, qty) in given_identities(trade, names, orders, tiers, sets) {
+        let Ok(identity) = identity else {
             continue;
         };
-        *sold_by_identity.entry((slug.clone(), rank)).or_default() += qty;
+        *sold_by_identity.entry(identity).or_default() += qty;
     }
 
     let mut unique_order = BTreeMap::<(&str, Option<u64>), Option<&OwnSellOrder>>::new();
@@ -235,18 +304,17 @@ fn adjustment_follow_up(
     names: &BTreeMap<String, String>,
     orders: &[OwnSellOrder],
     tiers: &BTreeMap<String, Tier>,
+    sets: &[LedgerSet],
 ) -> Vec<String> {
-    trade
-        .items
-        .iter()
-        .filter(|item| item.direction == "given")
-        .filter_map(|item| {
-            let reason = match sold_identity(&item.name, names, tiers) {
+    given_identities(trade, names, orders, tiers, sets)
+        .into_iter()
+        .filter_map(|(name, identity, _)| {
+            let reason = match identity {
                 Err(reason) => Some(reason),
                 Ok((slug, rank))
                     if orders
                         .iter()
-                        .filter(|o| &o.slug == slug && o.rank == rank)
+                        .filter(|o| o.slug == slug && o.rank == rank)
                         .count()
                         > 1 =>
                 {
@@ -254,7 +322,7 @@ fn adjustment_follow_up(
                 }
                 Ok(_) => None,
             }?;
-            Some(format!("{}: {reason}; review My Orders.", item.name))
+            Some(format!("{name}: {reason}; review My Orders."))
         })
         .collect()
 }
@@ -301,6 +369,10 @@ pub fn handle_trade(
 ) -> LedgerOutcome {
     let db = app.state::<Db>();
     let now = unix_now();
+    let sets = crate::services::market::sellables::MarketData::load(
+        &app.state::<crate::services::market::cache::MarketCache>(),
+    )
+    .ledger_sets();
     let id = match db.insert_trade(&trade, now, &position) {
         Ok(Some(id)) => id,
         Ok(None) => return LedgerOutcome::AlreadyKnown,
@@ -341,8 +413,9 @@ pub fn handle_trade(
                     let orders = own_sell_orders(&body, &unlocked);
                     let names = name_to_slug(&unlocked);
                     let tiers = tiered_slugs(&unlocked);
-                    follow_up.extend(adjustment_follow_up(&trade, &names, &orders, &tiers));
-                    for (order, new_qty) in plan_adjustments(&trade, &names, &orders, &tiers) {
+                    follow_up.extend(adjustment_follow_up(&trade, &names, &orders, &tiers, &sets));
+                    for (order, new_qty) in plan_adjustments(&trade, &names, &orders, &tiers, &sets)
+                    {
                         // A delete answers with plain Ok; an update carries a per-order
                         // status that has to be read before anything is claimed.
                         let outcome: Result<bool, anyhow::Error> = if new_qty == 0 {
@@ -368,14 +441,19 @@ pub fn handle_trade(
                                 ));
                             }
                             Ok(true) => {
-                                let name = trade
-                                    .items
-                                    .iter()
-                                    .find(|i| {
-                                        names.get(&split_rank(&i.name).0.to_lowercase())
-                                            == Some(&order.slug)
+                                let set = sets.iter().find(|set| set.slug == order.slug);
+                                let name = set
+                                    .map(|set| set.name.clone())
+                                    .or_else(|| {
+                                        trade
+                                            .items
+                                            .iter()
+                                            .find(|i| {
+                                                names.get(&split_rank(&i.name).0.to_lowercase())
+                                                    == Some(&order.slug)
+                                            })
+                                            .map(|i| i.name.clone())
                                     })
-                                    .map(|i| i.name.clone())
                                     .unwrap_or_else(|| order.slug.clone());
                                 adjusted.push((name, new_qty));
                             }
@@ -408,24 +486,7 @@ pub fn handle_trade(
         "purchase" => format!("Bought for {}p", trade.plat),
         _ => "Trade completed".to_string(),
     };
-    let what: Vec<String> = trade
-        .items
-        .iter()
-        .filter(|i| {
-            if trade.kind == "purchase" {
-                i.direction == "received"
-            } else {
-                i.direction == "given"
-            }
-        })
-        .map(|i| {
-            if i.qty > 1 {
-                format!("{} ×{}", i.name, i.qty)
-            } else {
-                i.name.clone()
-            }
-        })
-        .collect();
+    let what = trade_summary(&trade, &sets);
     let mut body = format!("{} - with {}", what.join(", "), trade.partner);
     if !adjusted.is_empty() {
         let n = adjusted.len();
@@ -462,6 +523,32 @@ pub fn handle_trade(
         },
     );
     LedgerOutcome::Recorded
+}
+
+/// What a notification says changed hands: the side the user parted with
+/// (received, for a purchase), named the way the Ledger reads it, so a
+/// complete set is the set rather than its parts.
+fn trade_summary(trade: &TradeEvent, sets: &[LedgerSet]) -> Vec<String> {
+    let side = if trade.kind == "purchase" {
+        ItemDirection::Received
+    } else {
+        ItemDirection::Given
+    };
+    side_lines(&trade.items, sets, side)
+        .into_iter()
+        .map(|line| {
+            let (name, qty) = match line {
+                LedgerLine::Item { name, qty, .. } | LedgerLine::Set { name, qty, .. } => {
+                    (name, qty)
+                }
+            };
+            if qty > 1.0 {
+                format!("{name} ×{qty}")
+            } else {
+                name
+            }
+        })
+        .collect()
 }
 
 /// Surface a trade the ledger could not store. Called once per blocked event,
@@ -624,6 +711,127 @@ mod tests {
     use crate::services::trading::order_mutations::OrderMutations;
     use std::sync::atomic::{AtomicU32, Ordering};
     use wfm_trading::market::catalog::WfmCatalogItem;
+
+    // Most cases here have no sets in play; the set cases call the module's
+    // functions directly.
+    fn plan_adjustments(
+        trade: &TradeEvent,
+        names: &BTreeMap<String, String>,
+        orders: &[OwnSellOrder],
+        tiers: &BTreeMap<String, Tier>,
+    ) -> Vec<(OwnSellOrder, i64)> {
+        super::plan_adjustments(trade, names, orders, tiers, &[])
+    }
+
+    fn adjustment_follow_up(
+        trade: &TradeEvent,
+        names: &BTreeMap<String, String>,
+        orders: &[OwnSellOrder],
+        tiers: &BTreeMap<String, Tier>,
+    ) -> Vec<String> {
+        super::adjustment_follow_up(trade, names, orders, tiers, &[])
+    }
+
+    fn nova_set() -> market_domain::ledger::LedgerSet {
+        market_domain::ledger::LedgerSet {
+            slug: "nova_prime_set".into(),
+            name: "Nova Prime Set".into(),
+            parts: ["Blueprint", "Chassis", "Neuroptics", "Systems"]
+                .iter()
+                .map(|part| market_domain::ledger::LedgerSetPart {
+                    names: vec![format!("nova prime {}", part.to_lowercase())],
+                    component: (*part).into(),
+                    quantity: 1.0,
+                })
+                .collect(),
+        }
+    }
+
+    fn nova_names() -> BTreeMap<String, String> {
+        let mut m = names();
+        for part in ["blueprint", "chassis", "neuroptics", "systems"] {
+            m.insert(format!("nova prime {part}"), format!("nova_prime_{part}"));
+        }
+        m
+    }
+
+    fn nova_sale() -> TradeEvent {
+        sale(vec![
+            ("Nova Prime Blueprint", 1, "given"),
+            ("Nova Prime Chassis", 1, "given"),
+            ("Nova Prime Neuroptics", 1, "given"),
+            ("Nova Prime Systems", 1, "given"),
+        ])
+    }
+
+    #[test]
+    fn a_set_sold_as_its_parts_reduces_the_set_listing_not_the_parts() {
+        let orders = vec![
+            order("o1", "nova_prime_set", 2),
+            order("o2", "nova_prime_blueprint", 1),
+        ];
+        let sets = [nova_set()];
+        let plan =
+            super::plan_adjustments(&nova_sale(), &nova_names(), &orders, &untiered(), &sets);
+        assert_eq!(plan, vec![(order("o1", "nova_prime_set", 2), 1)]);
+        assert!(super::adjustment_follow_up(
+            &nova_sale(),
+            &nova_names(),
+            &orders,
+            &untiered(),
+            &sets
+        )
+        .is_empty());
+    }
+
+    #[test]
+    fn parts_without_a_set_listing_reduce_their_own_listings() {
+        let orders = vec![order("o2", "nova_prime_blueprint", 1)];
+        let plan = super::plan_adjustments(
+            &nova_sale(),
+            &nova_names(),
+            &orders,
+            &untiered(),
+            &[nova_set()],
+        );
+        assert_eq!(plan, vec![(order("o2", "nova_prime_blueprint", 1), 0)]);
+    }
+
+    #[test]
+    fn an_incomplete_set_never_touches_the_set_listing() {
+        let orders = vec![
+            order("o1", "nova_prime_set", 1),
+            order("o2", "nova_prime_blueprint", 1),
+        ];
+        let three = sale(vec![
+            ("Nova Prime Blueprint", 1, "given"),
+            ("Nova Prime Chassis", 1, "given"),
+            ("Nova Prime Neuroptics", 1, "given"),
+        ]);
+        let plan =
+            super::plan_adjustments(&three, &nova_names(), &orders, &untiered(), &[nova_set()]);
+        assert_eq!(plan, vec![(order("o2", "nova_prime_blueprint", 1), 0)]);
+    }
+
+    #[test]
+    fn the_notification_names_a_complete_set_and_any_spare_part() {
+        let mut t = nova_sale();
+        t.items.push(TradeItem {
+            name: "Nova Prime Systems".into(),
+            qty: 1,
+            direction: "given".into(),
+        });
+        assert_eq!(
+            trade_summary(&t, &[nova_set()]),
+            vec![
+                "Nova Prime Set".to_string(),
+                "Nova Prime Systems".to_string()
+            ]
+        );
+        assert_eq!(trade_summary(&t, &[]).len(), 5);
+        t.kind = "purchase".into();
+        assert!(trade_summary(&t, &[nova_set()]).is_empty());
+    }
 
     fn names() -> BTreeMap<String, String> {
         let mut m = BTreeMap::new();
