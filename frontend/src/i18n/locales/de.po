@@ -5483,6 +5483,121 @@ msgctxt "ui.copied"
 msgid "Copied ✓"
 msgstr "Kopiert ✓"
 
+#. Screen reader name and tooltip of an item picture in a list. item is an item name.
+msgctxt "art.show"
+msgid "Show the picture of {item}"
+msgstr ""
+
+#. Title of the picture viewer dialog.
+msgctxt "art.title"
+msgid "Item picture"
+msgstr ""
+
+#. Button in the picture viewer.
+#. Max 10 characters.
+msgctxt "art.close"
+msgid "Close"
+msgstr ""
+
+#. Screen reader name of the selectable name in the picture viewer.
+msgctxt "art.nameLabel"
+msgid "Item name"
+msgstr ""
+
+#. Button in the picture viewer: copies the item name.
+#. Max 14 characters.
+msgctxt "art.copyName"
+msgid "Copy name"
+msgstr ""
+
+#. Status after copying the item name.
+msgctxt "art.copiedNote"
+msgid "Name copied. Paste it into trade chat."
+msgstr ""
+
+#. Screen reader name of the item text in the picture viewer.
+msgctxt "art.textLabel"
+msgid "Item description"
+msgstr ""
+
+#. Picture viewer, while the item text loads.
+msgctxt "art.textLoading"
+msgid "Loading the description…"
+msgstr ""
+
+#. Picture viewer, when the item has no text.
+msgctxt "art.noText"
+msgid "No description for this item."
+msgstr ""
+
+#. Label above a mod or arcane effect at its highest rank.
+#. Max 20 characters.
+msgctxt "art.maxRank"
+msgid "At max rank"
+msgstr ""
+
+#. Caption of the table listing a mod or arcane effect at every rank, like the wiki.
+#. Max 30 characters.
+msgctxt "art.byRank"
+msgid "Stats by rank"
+msgstr ""
+
+#. Column header: the mod or arcane rank, 0 to max.
+#. Max 10 characters.
+msgctxt "art.rank"
+msgid "Rank"
+msgstr ""
+
+#. Column header: what the mod or arcane does at that rank.
+#. Max 16 characters.
+msgctxt "art.effect"
+msgid "Effect"
+msgstr ""
+
+#. Column header: mod capacity cost (drain) at that rank.
+#. Max 10 characters.
+msgctxt "art.cost"
+msgid "Cost"
+msgstr ""
+
+#. Column header for auras and stances: capacity the mod adds at that rank.
+#. Max 12 characters.
+msgctxt "art.capacity"
+msgid "Capacity"
+msgstr ""
+
+#. Button in the picture viewer: copies the item text.
+#. Max 18 characters.
+msgctxt "art.copyText"
+msgid "Copy description"
+msgstr ""
+
+#. Button in the picture viewer: copies the name and the text.
+#. Max 14 characters.
+msgctxt "art.copyBoth"
+msgid "Copy both"
+msgstr ""
+
+#. Status after copying the item text.
+msgctxt "art.copiedText"
+msgid "Description copied."
+msgstr ""
+
+#. Status after copying both.
+msgctxt "art.copiedBoth"
+msgid "Name and description copied."
+msgstr ""
+
+#. Status when copying failed.
+msgctxt "art.copyFailed"
+msgid "Could not copy. Select the name and press Ctrl+C."
+msgstr ""
+
+#. Link in the picture viewer.
+msgctxt "art.market"
+msgid "Open on warframe.market"
+msgstr ""
+
 #. Theme choice.
 #. Max 8 characters.
 #, fuzzy

@@ -1,24 +1,13 @@
 <script lang="ts">
   import { t } from '../i18n/i18n.svelte';
+  import { copyText } from './clipboard';
   let { text, label, name }: { text: string; label?: string; name?: string } = $props();
 
   let copied = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   async function copy(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      // navigator.clipboard needs a secure context (https / loopback). On a
-      // plain-http LAN origin fall back to the legacy textarea trick.
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); } finally { ta.remove(); }
-    }
+    await copyText(text);
     copied = true;
     clearTimeout(timer);
     timer = setTimeout(() => (copied = false), 1400);

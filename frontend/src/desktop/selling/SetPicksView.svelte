@@ -63,7 +63,7 @@ import { formatLocale, t } from '../../i18n/i18n.svelte';
             <tr data-shell>
               <td data-shell class="l set-name">
                 <span data-shell class="rank">{i + 1}</span>
-                <ItemArt slug={r.set_slug} />
+                <ItemArt slug={r.set_slug} name={r.set_name} />
                 <a data-shell href={wfmItemUrl(r.set_slug)} target="_blank" rel="noopener noreferrer">{r.set_name}</a>
                 <span data-shell class="kind kind-{r.kind}">
                   {#if r.kind === 'near-complete'}

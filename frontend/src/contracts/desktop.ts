@@ -27,8 +27,9 @@ export interface MarketRefreshResult {
  */
 export type { AutoScanSettings, AutoScanStatus } from './generated/desktop';
 export type { ListingOutcomes, OutcomeGroup } from './generated/desktop';
+export type { ItemText } from './generated/desktop';
 export { AUTO_SCAN_CADENCE_CHOICES, APP_ICON_COLOURS, MAX_WATCHES } from './generated/desktop';
-import type { AutoScanSettings, AutoScanStatus, NotificationContent, AppIconOutcome } from './generated/desktop';
+import type { AutoScanSettings, AutoScanStatus, NotificationContent, AppIconOutcome, ItemText } from './generated/desktop';
 import type { APP_ICON_COLOURS } from './generated/desktop';
 export type { AppIconOutcome } from './generated/desktop';
 /**
@@ -96,6 +97,11 @@ export interface PresenceCapability {
   followGameNow(): Promise<void>;
 }
 
+export interface ItemTextCapability {
+  /** Null when the host lists no text for the item or cannot be reached. */
+  itemText(slug: string): Promise<ItemText | null>;
+}
+
 export interface AppIconCapability {
   /** Sets the window and tray icons now and on every later launch. */
   setAppIcon(colour: AppIconColour): Promise<AppIconOutcome>;
@@ -115,7 +121,7 @@ interface PriceReportCapability {
   includeRivenSales(): Promise<import('./price-reports').PriceReportPreferences>;
 }
 
-export interface DesktopCapabilities extends UsageCapability, PriceReportCapability, MarketCapability, InventoryCapability, OrderCapability, OverlayCapability, AutoScanCapability, PresenceCapability, AppIconCapability { }
+export interface DesktopCapabilities extends UsageCapability, PriceReportCapability, MarketCapability, InventoryCapability, OrderCapability, OverlayCapability, AutoScanCapability, PresenceCapability, AppIconCapability, ItemTextCapability { }
 
 // `withGlobalTauri: true` injects `window.__TAURI__` (the public API surface,
 // with `.core.invoke`); `__TAURI_INTERNALS__` is the lower-level object the

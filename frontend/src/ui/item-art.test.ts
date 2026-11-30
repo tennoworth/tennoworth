@@ -21,6 +21,25 @@ describe('itemArtUrl', () => {
     expect(fetch).toHaveBeenCalledWith('/item-art.json');
   });
 
+  it('serves the large picture from the index, and null where the host has none yet', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      items: { abating_link: 'item-art/small.png', soma_prime: 'item-art/soma.png' },
+      large: { abating_link: 'item-art/large.png', bad: 'https://example.com/x.png' },
+    }))));
+    const itemArtUrl = await load();
+    expect(await itemArtUrl('abating_link', 'large')).toBe('/item-art/large.png');
+    expect(await itemArtUrl('abating_link')).toBe('/item-art/small.png');
+    expect(await itemArtUrl('soma_prime', 'large')).toBeNull();
+    expect(await itemArtUrl('bad', 'large')).toBeNull();
+  });
+
+  it('reads an index from before the large size as small pictures only', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ items: { abating_link: 'item-art/small.png' } }))));
+    const itemArtUrl = await load();
+    expect(await itemArtUrl('abating_link')).toBe('/item-art/small.png');
+    expect(await itemArtUrl('abating_link', 'large')).toBeNull();
+  });
+
   it('refuses an index entry that is not a local picture path', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ items: { a: 'https://example.com/x.png', b: 'item-art/../x' } }))));
     const itemArtUrl = await load();
@@ -45,6 +64,7 @@ describe('itemArtUrl', () => {
     };
     const itemArtUrl = await load();
     expect(await itemArtUrl('abating_link')).toBe('art://localhost/abating_link');
+    expect(await itemArtUrl('abating_link', 'large')).toBe('art://localhost/large%2Fabating_link');
     expect(fetch).not.toHaveBeenCalled();
   });
 });

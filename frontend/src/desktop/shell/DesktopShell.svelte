@@ -64,6 +64,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   import RivensPanel from '../rivens/RivensPanel.svelte';
   import ThemeSwitcher from '../../ui/ThemeSwitcher.svelte';
   import UpdateNotes from '../updates/UpdateNotes.svelte';
+  import ItemArtViewer from '../../ui/ItemArtViewer.svelte';
   import LanguagePicker from './LanguagePicker.svelte';
   import { rewardLanguageFor } from './language-choice';
   import type { LanguageCode } from '../../i18n/languages';
@@ -970,6 +971,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 />
 
 {#if askLanguage && gameLanguage !== undefined}<LanguagePicker {gameLanguage} save={saveLanguage} ondone={() => (askLanguage = false)} />{/if}
+<ItemArtViewer loadText={(slug) => transport.itemText(slug)} />
 <UpdateNotes bind:this={updateNotesRef} services={notesServices} ready={notesReady} blocked={outstanding > 0 || listing.resumePhase !== 'idle' || askLanguage} onautomatic={(state) => prompts.notes(state)} />
 
 {#snippet firstRunKeyboard()}<KeyboardNavigation desktop {store} />{/snippet}

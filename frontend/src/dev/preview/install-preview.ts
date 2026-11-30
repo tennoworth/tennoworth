@@ -194,6 +194,15 @@ export async function installPreview() {
         ? Promise.resolve({ windowIcon: true })
         : Promise.reject({ code: 'invalid', message: `Unknown app icon colour: ${String(args?.colour)}` });
     }
+    if (cmd === 'item_text') {
+      return fetch('/item-text.json')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((body: { items?: Record<string, { description?: string; stats?: string[]; ranks?: string[][]; drain?: number }> } | null) => {
+          const entry = body?.items?.[String(args?.slug)];
+          return entry ? { description: entry.description ?? null, stats: entry.stats ?? [], ranks: entry.ranks ?? [], drain: entry.drain ?? null } : null;
+        })
+        .catch(() => null);
+    }
     if (cmd === 'test_notification') return Promise.resolve('Test sent (preview).');
     if (cmd === 'update_overlay_settings') return Promise.resolve(args?.settings ?? null);
     return Promise.resolve(cmd in empties ? empties[cmd] : null);

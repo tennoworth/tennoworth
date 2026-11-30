@@ -219,6 +219,10 @@ fn run_art_cmd(args: &[String], dirs: Option<&Dirs>) -> Result<(), String> {
             .map_err(|e| format!("{}: {e} - run `build` first", art::SOURCES_FILE))?;
     let wanted = art::resolve(&market, &sources);
     eprintln!("art: {} items have a wiki picture", wanted.len());
+    match art::write_text(&market, &sources, &dirs.publish, now) {
+        Ok(n) => eprintln!("art: {n} items have text"),
+        Err(e) => eprintln!("art: warning: {}: {e}", art::TEXT_FILE),
+    }
 
     let fetch = art::LiveFetch::new()?;
     let summary = art::run(
@@ -235,8 +239,13 @@ fn run_art_cmd(args: &[String], dirs: Option<&Dirs>) -> Result<(), String> {
     std::fs::write(&tmp, body).map_err(|e| format!("write {}: {e}", tmp.display()))?;
     std::fs::rename(&tmp, &state_path).map_err(|e| format!("rename: {e}"))?;
     eprintln!(
-        "art: {} requested · {} stored · {} unchanged · {} missing · {} published",
-        summary.requested, summary.stored, summary.unchanged, summary.missing, summary.published
+        "art: {} requested · {} stored · {} unchanged · {} missing · {} published ({} large)",
+        summary.requested,
+        summary.stored,
+        summary.unchanged,
+        summary.missing,
+        summary.published,
+        summary.published_large
     );
     if let Some(why) = summary.stopped {
         eprintln!("art: stopped early ({why}); the next run resumes");

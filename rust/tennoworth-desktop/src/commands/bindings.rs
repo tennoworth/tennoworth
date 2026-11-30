@@ -19,6 +19,7 @@ fn desktop_bindings_match_rust() {
     types.add::<crate::contracts::notification::NotificationContent>();
     types.add::<crate::services::announcements::AnnouncementFeed>();
     types.add::<crate::shell::app_icon::AppIconOutcome>();
+    types.add::<crate::services::market::item_text::ItemText>();
     let mut expected = types.finish().expect("unique wire types");
     expected.push_str(&format!(
         "\nexport const WATCH_FIRED_EVENT = {:?} as const;\n",

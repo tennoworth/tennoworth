@@ -530,7 +530,7 @@
     {@const badges = rowBadges(r)}
     {@const rowKey = r.key ?? r.slug}
     <span class="name-clip">
-      <ItemArt slug={r.slug} />
+      <ItemArt slug={r.slug} name={r.name || r.slug} />
       <span class="name-text">
         <a
           href={wfmItemUrl(r.slug)}

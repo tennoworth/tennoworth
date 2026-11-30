@@ -67,6 +67,7 @@ const COMMANDS: &[&str] = &[
     "set_listing_outcomes",
     "trade_session_state",
     "tray_state",
+    "item_text",
     "check_update",
     "update_status",
     "install_update",

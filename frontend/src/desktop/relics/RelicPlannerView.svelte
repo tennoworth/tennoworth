@@ -115,7 +115,7 @@ function rarityInitial(rarity: string): string {
               {@const max = ladderMax(p.decision)}
               {@const cracking = crackingAnyway(p)}
               <tr data-shell>
-                <td data-shell class="l relic-name"><span class="item-id"><ItemArt slug={p.relic_slug} /><a data-shell href={wfmItemUrl(p.relic_slug)} target="_blank" rel="noopener noreferrer">{p.relic_name}</a></span></td>
+                <td data-shell class="l relic-name"><span class="item-id"><ItemArt slug={p.relic_slug} name={p.relic_name} /><a data-shell href={wfmItemUrl(p.relic_slug)} target="_blank" rel="noopener noreferrer">{p.relic_name}</a></span></td>
                 <td data-shell>×{p.owned}</td>
                 <td data-shell class="l decision">
                   <span data-shell class="tag solid">{cracking ? t('relic.cracking') : verdictWord(p.decision)}</span>

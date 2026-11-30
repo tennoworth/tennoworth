@@ -330,9 +330,15 @@ root-owned and only fast-forwards. The tracked `frontend/public/market.json` is
 the bootstrap copy local runs and releases start from.
 Item pictures are fetched from the Warframe wiki by a separate daily step
 (`tennoworth-pipeline art`) into `/srv/wfm/data/public/item-art/` with an
-`item-art.json` index; the site loads them same-origin, and the desktop through
-its `art` protocol, which caches them from tennoworth.app. Neither client asks
-the wiki.
+`item-art.json` index (`items` for the list size, `large` for the picture
+viewer); the site loads them same-origin, and the desktop through its `art`
+protocol (`<slug>` or `large/<slug>`), which caches them from tennoworth.app.
+Neither client asks the wiki. The same step writes `item-text.json` (per
+slug: `description`, max-rank `stats`, every rank's lines as `ranks` when
+there are two or more, and the mod's rank-0 capacity `drain`, from
+warframestat; a part names the item it builds and a relic lists its rewards
+from `relic_rewards`); the desktop reads it through the `item_text` command,
+which caches it like the picture index.
 Freshness is attached to the evidence actually fetched. Unavailable, malformed,
 unchanged, and authoritative-empty inputs are distinct outcomes.
 
@@ -458,7 +464,7 @@ TENNOWORTH_UPDATE_BINDINGS=1 cargo test -p tennoworth-desktop desktop_bindings_m
 
 The desktop binding pilot covers command errors, WFM access status, watch
 notification payloads, watch offers and in-game notices, automatic-scan settings, trade presence settings and
-status, account orders, the app icon colours and outcome, and event names. Existing commands outside that pilot keep
+status, account orders, the app icon colours and outcome, item text, and event names. Existing commands outside that pilot keep
 their current adapters; all newly migrated calculations use the generated
 request/response registry. Generation preserves serialized optionality and field
 names; it does not replace input validation. IPC uses JSON numbers, so large

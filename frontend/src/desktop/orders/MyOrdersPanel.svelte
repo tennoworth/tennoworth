@@ -191,7 +191,7 @@
             {@const live = controller.liveTop.quotes.size > 0 ? controller.liveForOrder(o) : null}
             {@const issues = controller.queue.filter((q) => q.id === o.id)}
             <tr class:busy class:attn={issues.length > 0} class:confirming={controller.confirmId === o.id || (controller.healthConfirmId === o.id && issues.length > 0)}>
-              <td class="l"><span class="item-id">{#if o.slug}<ItemArt slug={o.slug} />{/if}<span>{controller.itemName(o)}</span></span></td>
+              <td class="l"><span class="item-id">{#if o.slug}<ItemArt slug={o.slug} name={controller.itemName(o)} />{/if}<span>{controller.itemName(o)}</span></span></td>
               <td class="l act fix">
                 {#each issues as q (q.key)}
                   {#if q.kind === 'health'}

@@ -64,6 +64,7 @@ permissions = [
   "allow-set-listing-outcomes",
   "allow-trade-session-state",
   "allow-tray-state",
+  "allow-item-text",
   "allow-check-update",
   "allow-update-status",
   "allow-install-update",

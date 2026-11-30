@@ -108,12 +108,35 @@ one cannot green them.
 `art` (`src/art.rs`) keeps the item pictures the site and the desktop show. It
 reads `market.json` and `item-art-sources.json` (which a live `build` saves
 beside the CSV from the warframestat list it already fetched), asks the
-Warframe wiki for 64px thumbnails, stores them content-named under
-`<publish>/item-art/`, and writes `<publish>/item-art.json` (slug → path, plus
-the credit line). The wiki is someone else's site, and the art Digital
-Extremes': keep the request pattern polite - `/images/thumb/` paths only, one
-request a second, a per-run budget, conditional rechecks after a month, misses
-retried after a month, and a 429 or server error ends the run. It runs from
+Warframe wiki for 64px thumbnails (the lists) and the original uploads (the
+picture viewer), stores them content-named under `<publish>/item-art/`, and
+writes `<publish>/item-art.json`: `items` (slug → 64px path, which shipped
+desktops read), `large` (slug → large path) and the credit line. An original
+(up to 16 MiB) is decoded, scaled with Lanczos3 to fit 1024px square (never
+up), and stored as lossy WebP (quality 82, alpha kept; the `webp` crate, whose
+libwebp is vendored C built through cc); one that does not decode counts as
+missing. The state file keeps `files` (64px) in its shipped shape beside
+`large`. The wiki is someone else's site, and the art Digital Extremes': keep
+the request pattern polite - `/images/` paths only, one request a second, one
+per-run budget shared by both sizes (64px work first), conditional rechecks
+after a month, misses retried after a month, and a 429 or server error ends
+the run. The same step writes `<publish>/item-text.json` (slug → cleaned
+`description`, max-rank `stats`, `ranks` - every `levelStats` entry's
+lines, rank 0 first, only when there are two or more - and `drain`,
+warframestat's `baseDrain`: the cost at rank r is drain + r, and a negative
+drain (auras, stances) adds |drain| + r capacity; matched by game path, then
+name) from the sources file. A set with none of its own reads as its base item,
+ranks and drain included. A part without text gets `Part of <Item>.` and the
+item's description, never its stats or ranks: a chassis is not the frame. A
+relic's description gains a `Rewards: …` paragraph from `market.json`'s
+`relic_rewards`, common first, then uncommon, then rare. Every key but
+`items` is optional, so an older sources file or text file still reads; `clean_text` turns DE's `<DT_…>` and other markup into
+plain text. It makes no request. The resolver
+guesses the wiki's file names where warframestat records none (`<Name>.png`,
+`<Name>Mod.png` for mods) and pictures a part or set by the item its name
+starts with, dropping only the words in `COMPONENT_WORDS`. A guess never beats
+a file reached through a recorded one, so the parts pass runs before the name
+guess and prefers a recorded base; a wrong guess is a remembered 404. It runs from
 its own daily `tennoworth-art.timer`, never the sweep. The timer fires within
 a random hour, so a run is skipped only when the last one was under 20 hours
 ago; and when a sweep holds the output directory, `art` waits up to 30 minutes

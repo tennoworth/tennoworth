@@ -143,7 +143,8 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             }
         })
         .manage(Arc::new(WfmSession::new()))
-        // Item pictures by slug (`art://localhost/<slug>`); the lookup may hit
+        // Item pictures by slug (`art://localhost/<slug>`, or `large/<slug>`
+        // for the picture viewer); the lookup may hit
         // the network, so it runs off the webview's thread.
         .register_asynchronous_uri_scheme_protocol("art", |ctx, request, responder| {
             let app = ctx.app_handle().clone();
@@ -214,6 +215,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             crate::commands::trades::set_listing_outcomes,
             crate::commands::trades::trade_session_state,
             crate::commands::market::tray_state,
+            crate::commands::market::item_text,
             crate::shell::update::check_update,
             crate::shell::update::update_status,
             crate::shell::update::install_update,
@@ -365,6 +367,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             }
 
             app.manage(crate::services::market::art::ArtStore::new(data_dir.join("item-art")));
+            app.manage(crate::services::market::item_text::TextStore::new(data_dir.join("item-art")));
             app.manage(MarketCache::new(data_dir));
 
             let (frame_width, frame_height) = window_size::frame();
