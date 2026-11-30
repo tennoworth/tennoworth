@@ -188,6 +188,32 @@ mod tests {
 
     const KEY: [u8; 32] = [7; 32];
 
+    /// A sign-in file written by aes-gcm 0.10 under [`KEY`]. Files already on
+    /// users' machines must keep opening across crate upgrades.
+    const STORED_ENVELOPE: &str = r#"{"format":"wfminv-jwt-v2","created":"2026-11-29T00:00:00Z","platform":"pc","cipher":{"name":"AES-GCM","iv":"CQkJCQkJCQkJCQkJ"},"ciphertext":"T+Dl8NuC7xHBG6dXh46NrL3XDZJAm4WloXbhPP2KzyIN6LGZu+HfjQ=="}"#;
+
+    #[test]
+    fn a_stored_sign_in_file_still_decrypts() {
+        let blob: EncryptedJwt = serde_json::from_str(STORED_ENVELOPE).unwrap();
+        assert_eq!(
+            decrypt_jwt_with_key(&blob, &KEY).unwrap(),
+            "header.payload.signature"
+        );
+    }
+
+    /// The account key the desktop stores beside scanned snapshots and trade
+    /// allowances; a different digest would orphan every stored row.
+    #[test]
+    fn the_local_fingerprint_is_stable() {
+        assert_eq!(
+            crate::identity::local_fingerprint(
+                "tennoworth-account-v1",
+                b"0123456789abcdef01234567"
+            ),
+            "7fdf13ff5bf9bce4699a979d1d80cd2bac0ab8ccc4a7c68ff38e8908c8cfbcb7"
+        );
+    }
+
     #[test]
     fn a_damaged_envelope_is_refused_instead_of_aborting() {
         for iv in ["", "AAAA", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"] {

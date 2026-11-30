@@ -588,3 +588,52 @@ fn official_events_are_validated_and_old_ones_drop_out() {
         .collect();
     assert_eq!(titles, ["Update 41"]);
 }
+
+/// Retries are matched against the request digest stored with each change.
+/// A digest that changed across an upgrade would turn every retry of a change
+/// made before it into a conflict.
+#[test]
+fn stored_request_digests_are_stable() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("state.sqlite");
+    let export = dir.path().join("public/announcements.json");
+    let mut store = Store::open(&db, export, SEED).unwrap();
+    let actor = "publisher@example.invalid";
+    store
+        .apply(
+            &change(0, Operation::Save, None, Some(content())),
+            actor,
+            NOW,
+        )
+        .unwrap();
+    store
+        .apply_event(
+            &event_change(1, EventOperation::Publish, None, Some(stream())),
+            actor,
+            NOW,
+        )
+        .unwrap();
+    drop(store);
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    let mut stmt = conn
+        .prepare("SELECT request_id, digest FROM requests ORDER BY request_id")
+        .unwrap();
+    let rows: Vec<(String, String)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (
+                "event-request-0000000000000001".to_string(),
+                "fd7bb26874dd8df9ea71908b33b2aaeb7757aaac6e99882d5c7b3468e6987ccf".to_string()
+            ),
+            (
+                "test-request-0000000000000000".to_string(),
+                "e998e6e3e9f357d0251bce486985aaf05625748bc6a987474e789a90327cc079".to_string()
+            ),
+        ]
+    );
+}
