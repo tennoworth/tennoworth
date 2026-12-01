@@ -206,7 +206,10 @@ export async function installPreview() {
     if (cmd === 'copy_text') {
       // Recorded so a browser check can tell the native route from the webview's own.
       (globalThis as Record<string, unknown>).__previewCopied = String(args?.text);
-      return (navigator.clipboard?.writeText(String(args?.text)) ?? Promise.resolve()).then(() => null, () => null);
+      // Also fill the browser clipboard for checks that read it back; WebKit may
+      // refuse or never settle a write no click started, so it is not awaited.
+      try { void navigator.clipboard?.writeText(String(args?.text)).catch(() => {}); } catch { /* best effort */ }
+      return Promise.resolve(null);
     }
     if (cmd === 'test_notification') return Promise.resolve('Test sent (preview).');
     if (cmd === 'update_overlay_settings') return Promise.resolve(args?.settings ?? null);
