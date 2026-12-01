@@ -160,6 +160,15 @@ The Steam Deck uses the same Linux AppImage and the same glibc floor.
 3. Return to Gaming Mode and start TennoWorth from your library, alongside
    Warframe.
 
+To give the shortcut its library artwork, save these images in Desktop Mode:
+the [grid capsule](https://tennoworth.app/steam/library-capsule-600x900.png),
+[background](https://tennoworth.app/steam/library-hero-3840x1240.png),
+[logo](https://tennoworth.app/steam/library-logo-1280x720.png) and
+[icon](https://tennoworth.app/steam/icon-256.png). In Steam, right-click
+TennoWorth and choose **Manage → Set custom artwork** for the capsule; on its
+library page, right-click the banner at the top to set the background and the
+logo. The icon is set in the shortcut's **Properties**.
+
 In Gaming Mode TennoWorth opens a controller layout sized for the Deck's
 screen: **Sell now**, **Rewards**, **Orders** and **Setup**, with LB and RB
 moving between them. Signing in to warframe.market uses Steam's on-screen
