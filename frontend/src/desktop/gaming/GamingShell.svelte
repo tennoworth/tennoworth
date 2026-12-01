@@ -6,6 +6,7 @@
   import GamingRewards from './GamingRewards.svelte';
   import GamingOrders from './GamingOrders.svelte';
   import GamingSetup from './GamingSetup.svelte';
+  import GamingOffer from './GamingOffer.svelte';
   import type { SellRow } from '../../contracts/selling';
   import type { OverlaySettings, OverlayStatus, TradeAllowance } from '../../contracts/data';
   import type { OrdersInput } from '../orders/controller.svelte';
@@ -109,6 +110,7 @@
     <kbd class="gm-key small">RB</kbd>
     <p class="gm-status" role="status">{scanning ? t('gaming.scanning') : scanText} · {wfmText}</p>
   </header>
+  <div class="gm-notices"><GamingOffer /></div>
   <main class="gm-body">
     <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {ready} {hasInventory} {canList} {blockReason} {actionLabel} {tradeAllowance} {onlist} {oncheck} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>
@@ -131,7 +133,8 @@
 <style>
   .gaming {
     display: grid;
-    grid-template-rows: auto 1fr auto;
+    /* The notices row is empty, and takes no height, until there is a hit. */
+    grid-template-rows: auto auto 1fr auto;
     height: 100vh;
     background: var(--bg);
     color: var(--fg);

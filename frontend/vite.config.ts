@@ -36,4 +36,8 @@ export default defineConfig({
   define: {
     __APP_COMMIT__: JSON.stringify(commit),
   },
+  // Bundled third-party code keeps its license notice (/*! or @license): Vite
+  // drops legal comments when it minifies, and MIT requires the notice to
+  // travel with the copies we ship.
+  build: { rolldownOptions: { output: { comments: { legal: true } } } },
 });

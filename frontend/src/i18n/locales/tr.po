@@ -15442,6 +15442,33 @@ msgctxt "gaming.desktopLayoutHelp"
 msgid "The full app, for a mouse and keyboard. Gaming Mode returns from Settings."
 msgstr ""
 
+#. Button on a price watch hit: shows a QR code for the item on warframe.market.
+#. Max 24 characters.
+msgctxt "gaming.offerPhone"
+msgid "Open on phone"
+msgstr ""
+
+#. Button on a price watch hit.
+#. Max 16 characters.
+msgctxt "gaming.offerDismiss"
+msgid "Dismiss"
+msgstr ""
+
+#. Dialog title.
+msgctxt "gaming.offerPhoneTitle"
+msgid "Open on your phone"
+msgstr ""
+
+#. Screen reader name of the QR code.
+msgctxt "gaming.offerPhoneCode"
+msgid "QR code for {item} on warframe.market"
+msgstr ""
+
+#. Dialog text beside the QR code.
+msgctxt "gaming.offerPhoneHelp"
+msgid "Scan this with your phone to open {item} on warframe.market, where you can message {player} if you cannot paste the whisper in game."
+msgstr ""
+
 #. Setup tip.
 msgctxt "gaming.pasteTip"
 msgid "To paste a copied whisper in Warframe, bind a back button to Ctrl+V in Steam Input."
