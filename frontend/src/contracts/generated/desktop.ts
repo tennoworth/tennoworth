@@ -58,6 +58,10 @@ export type BaroPick = { name: string, platPerDucat: number, };
 
 export type CmdError = { code: string, message: string, };
 
+export type ComponentState = { "state": "unknown" } | { "state": "working" } | { "state": "failing", area: ProblemArea, code: ProblemCode, http_status?: number | null, };
+
+export type ComponentStates = { scan: ComponentState, definitions: ComponentState, market: ComponentState, update: ComponentState, overlay: ComponentState, trades: ComponentState, sign_in: ComponentState, presence: ComponentState, watches: ComponentState, listings: ComponentState, storage: ComponentState, };
+
 export type DigestNotification = { opportunities: Array<DigestOpportunity>, inventory_at: string, price_at: string, };
 
 export type DigestOpportunity = { name: string, quantity: number, price: number, };

@@ -165,6 +165,60 @@ impl Problem {
     }
 }
 
+/// How one part of the app last did in this run. Not stored.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum ComponentState {
+    /// It has not run yet, or its state could not be read.
+    #[default]
+    Unknown,
+    Working,
+    Failing {
+        area: ProblemArea,
+        code: ProblemCode,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(type = "number | null", optional)]
+        http_status: Option<HttpStatus>,
+    },
+}
+
+impl ComponentState {
+    /// One state for two faults: a failure first, then whatever is known.
+    pub fn or_worse(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Failing { .. }, _) | (_, Self::Unknown) => self,
+            _ => other,
+        }
+    }
+}
+
+impl From<Problem> for ComponentState {
+    fn from(problem: Problem) -> Self {
+        let (area, code, http_status) = problem.parts();
+        Self::Failing {
+            area,
+            code,
+            http_status,
+        }
+    }
+}
+
+/// For a bug report. Works with the history off.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, ts_rs::TS)]
+pub struct ComponentStates {
+    pub scan: ComponentState,
+    pub definitions: ComponentState,
+    pub market: ComponentState,
+    pub update: ComponentState,
+    pub overlay: ComponentState,
+    pub trades: ComponentState,
+    pub sign_in: ComponentState,
+    pub presence: ComponentState,
+    pub watches: ComponentState,
+    pub listings: ComponentState,
+    pub storage: ComponentState,
+}
+
 /// A UTC hour, as whole hours since 1970. Nothing finer is ever kept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Hour(i64);

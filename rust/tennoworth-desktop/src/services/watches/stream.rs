@@ -23,7 +23,7 @@ use wfm_trading::market::catalog::{fetch_wfm_catalog, index_item_meta, ItemMeta,
 use wfm_trading::presence::ws::{order_matches_watch, run_new_orders_stream, NewOrder};
 
 use crate::persistence::{Db, Watch};
-use crate::services::diagnostics::{Fault, Problem, ProblemCode};
+use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 use crate::services::watches::poll::{
     describe, is_rearmed, price_for_watch, WatchOutcome, EVENT_WATCH_FIRED,
 };
@@ -130,6 +130,10 @@ pub fn start_stream(app: AppHandle) {
 }
 
 static STREAM: Fault = Fault::new();
+
+pub fn state() -> ComponentState {
+    STREAM.state()
+}
 
 fn run(app: AppHandle) {
     let mut backoff = BACKOFF_MIN;

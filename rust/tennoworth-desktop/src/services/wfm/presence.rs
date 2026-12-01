@@ -29,7 +29,7 @@ use wfm_trading::presence::{Presence, PresenceEvent, PresenceSocket, RichStatus,
 
 use crate::contracts::command_error::CmdError;
 use crate::persistence::Db;
-use crate::services::diagnostics::{Fault, Problem, ProblemCode};
+use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 use crate::services::wfm::session::WfmSession;
 
 /// Where the settings ride in the `setting` key/value table.
@@ -50,6 +50,10 @@ pub const RENEW_EVERY: Duration = Duration::from_secs(300);
 
 /// Socket read granularity: how quickly a command or a game change is acted on.
 static PRESENCE: Fault = Fault::new();
+
+pub fn state() -> ComponentState {
+    PRESENCE.state()
+}
 
 const TICK: Duration = Duration::from_millis(500);
 /// How often the process list is checked for a game that ended without saying so.

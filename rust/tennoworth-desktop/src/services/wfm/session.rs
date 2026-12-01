@@ -30,10 +30,14 @@ use wfm_trading::platform::{chown_to_real_user, restrict_dir_perms, write_restri
 use zeroize::Zeroize;
 
 use crate::contracts::command_error::CmdError;
-use crate::services::diagnostics::{Fault, Problem, ProblemCode};
+use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 
 static KEYRING: Fault = Fault::new();
 static SIGN_IN: Fault = Fault::new();
+
+pub fn sign_in_state() -> ComponentState {
+    SIGN_IN.state().or_worse(KEYRING.state())
+}
 
 /// The session slot: the unlocked credentials plus the generation of the slot
 /// they belong to. `generation` advances on every logout, so an installer that

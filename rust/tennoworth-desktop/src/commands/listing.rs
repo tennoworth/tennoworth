@@ -27,7 +27,7 @@ use wfm_trading::orders::plan::{
 
 use crate::contracts::command_error::CmdError;
 use crate::persistence::Db;
-use crate::services::diagnostics::{record, Problem, ProblemCode};
+use crate::services::diagnostics::{record, ComponentState, Problem, ProblemCode};
 use crate::services::wfm::session::WfmSession;
 
 const PLAN_BUSY_MSG: &str = "A listing plan is already running - wait for it to finish.";
@@ -278,19 +278,26 @@ fn finish_plan(path: &std::path::Path, response: &mut PlanResponse) {
     }
 }
 
+/// The last batch, and whether any of its sends ended unknown. Memory only.
+static LAST_PLAN: std::sync::Mutex<Option<(String, bool)>> = std::sync::Mutex::new(None);
+
+pub fn listing_state() -> ComponentState {
+    match *crate::poison::guard(&LAST_PLAN) {
+        None => ComponentState::Unknown,
+        Some((_, false)) => ComponentState::Working,
+        Some((_, true)) => Problem::new(ProblemCode::ListingUnknownOutcome).into(),
+    }
+}
+
 /// Once per batch: resuming one reports the same unknown send again.
 fn record_unknown_outcome(response: &PlanResponse) {
-    static LAST_PLAN: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
     let unknown = response
         .results
         .iter()
         .any(|result| result.status == STATUS_UNCERTAIN);
-    if unknown
-        && crate::poison::guard(&LAST_PLAN)
-            .replace(response.plan_id.clone())
-            .as_ref()
-            != Some(&response.plan_id)
-    {
+    let now = (response.plan_id.clone(), unknown);
+    let before = crate::poison::guard(&LAST_PLAN).replace(now.clone());
+    if unknown && before != Some(now) {
         record(Problem::new(ProblemCode::ListingUnknownOutcome));
     }
 }
@@ -612,10 +619,11 @@ mod tests {
         };
         record_unknown_outcome(&response("plan-a", "error"));
         assert_eq!(take_recorded(), []);
-        record_unknown_outcome(&response("plan-a", STATUS_UNCERTAIN));
-        record_unknown_outcome(&response("plan-a", STATUS_UNCERTAIN));
         let unknown = Problem::new(ProblemCode::ListingUnknownOutcome);
+        record_unknown_outcome(&response("plan-a", STATUS_UNCERTAIN));
         assert_eq!(take_recorded(), [unknown]);
+        record_unknown_outcome(&response("plan-a", STATUS_UNCERTAIN));
+        assert_eq!(take_recorded(), [], "resuming reports the same send");
         record_unknown_outcome(&response("plan-b", STATUS_UNCERTAIN));
         assert_eq!(take_recorded(), [unknown]);
     }

@@ -30,7 +30,7 @@ use market_domain::ledger::{trade_lines, ItemDirection, LedgerItem, LedgerLine, 
 
 use crate::game_events::{GameEvent, GameEvents};
 use crate::persistence::Db;
-use crate::services::diagnostics::{Fault, Problem, ProblemCode};
+use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 use crate::services::game_log::eelog::{TradeEvent, TradeItem};
 use crate::services::game_log::recording::{RecordingState, RecordingStop};
 use crate::services::wfm::session::WfmSession;
@@ -597,6 +597,12 @@ fn report_ledger_blocked(
     );
 }
 
+static RECORDING: Fault = Fault::new();
+
+pub fn recording_health() -> ComponentState {
+    RECORDING.state()
+}
+
 pub(crate) fn recording_problem(state: &RecordingState) -> Option<Problem> {
     match state {
         RecordingState::Off | RecordingState::Recording => None,
@@ -618,7 +624,6 @@ fn announce_recording(
     recorder: &crate::services::game_log::recording::Recorder,
 ) {
     if let Some(state) = crate::services::game_log::recording::observe(recorder, outcome) {
-        static RECORDING: Fault = Fault::new();
         match recording_problem(&state) {
             Some(problem) => RECORDING.failed(problem),
             None => RECORDING.worked(),

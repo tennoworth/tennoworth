@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::services::diagnostics::{Fault, Problem, ProblemCode};
+use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 use crate::services::market::sellables::MarketData;
 
 /// The one remote origin the desktop app talks to. Overridable via
@@ -377,8 +377,7 @@ fn keep_cache(dir: &Path, spec: &ArtifactSpec, etag: Option<String>) -> RefreshR
 pub fn refresh(dir: &Path) -> RefreshResult {
     static REFRESH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _lock = crate::poison::guard(&REFRESH_LOCK);
-    static HEALTH: Health = Health::new();
-    refresh_published(dir, &MARKET, &MARKET.url(), &HEALTH)
+    refresh_published(dir, &MARKET, &MARKET.url(), &MARKET_HEALTH)
 }
 
 /// Same routine for history.json (see [`HISTORY`]), under its own lock: two
@@ -387,8 +386,7 @@ pub fn refresh(dir: &Path) -> RefreshResult {
 pub fn refresh_history(dir: &Path) -> RefreshResult {
     static REFRESH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _lock = crate::poison::guard(&REFRESH_LOCK);
-    static HEALTH: Health = Health::new();
-    refresh_published(dir, &HISTORY, &HISTORY.url(), &HEALTH)
+    refresh_published(dir, &HISTORY, &HISTORY.url(), &HISTORY_HEALTH)
 }
 
 pub fn refresh_announcements(dir: &Path) -> RefreshResult {
@@ -429,6 +427,14 @@ impl Health {
                 .failed(Problem::new(ProblemCode::SignatureInvalid));
         }
     }
+}
+
+static MARKET_HEALTH: Health = Health::new();
+static HISTORY_HEALTH: Health = Health::new();
+
+pub fn state() -> ComponentState {
+    let history = HISTORY_HEALTH.fault.state();
+    MARKET_HEALTH.fault.state().or_worse(history)
 }
 
 /// True when `signature` is the box's signature of `body` under `name`.

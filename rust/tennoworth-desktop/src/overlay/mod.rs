@@ -37,7 +37,7 @@ use tauri_plugin_global_shortcut::GlobalShortcutExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::persistence::Db;
-use crate::services::diagnostics::{Fault, Problem, ProblemCode};
+use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 use crate::services::market::cache::MarketCache;
 use crate::services::market::sellables::MarketData;
 
@@ -1054,6 +1054,10 @@ fn watches_reward_close(source: &str) -> bool {
 }
 
 static SCAN: Fault = Fault::new();
+
+pub fn scan_state() -> ComponentState {
+    SCAN.state()
+}
 
 /// A player can press the shortcut with no rewards on screen, or with the game
 /// closed. Only a scan the game's log started shows that rewards were there to

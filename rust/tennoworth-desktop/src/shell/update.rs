@@ -14,7 +14,7 @@
 //! reaches the user as a plain error banner while the running app stays intact.
 
 use crate::poison::guard;
-use crate::services::diagnostics::{Fault, Problem, ProblemCode};
+use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -201,6 +201,13 @@ pub struct UpdateState {
     pending: Mutex<Option<Update>>,
     check_fault: Fault,
     install_fault: Fault,
+}
+
+impl UpdateState {
+    pub fn health(&self) -> ComponentState {
+        let check = self.check_fault.state();
+        self.install_fault.state().or_worse(check)
+    }
 }
 
 impl UpdateCheckOutcome {

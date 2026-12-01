@@ -10,7 +10,7 @@
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::persistence::Db;
-use crate::services::diagnostics::{Fault, Problem, ProblemCode};
+use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 use game_acquisition::error::ScanFailure;
 
 /// The scan's result on the wire: the raw inventory JSON plus the history row it
@@ -34,6 +34,10 @@ pub const EVENT_INVENTORY_SCANNED: &str = "inventory-scanned";
 static SCAN_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 static SCAN: Fault = Fault::new();
+
+pub fn scan_state() -> ComponentState {
+    SCAN.state()
+}
 
 fn scan_problem(failure: ScanFailure) -> Problem {
     match failure {

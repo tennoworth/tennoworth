@@ -11,7 +11,7 @@
 mod codes;
 mod store;
 
-pub use codes::{Problem, ProblemCode, ProblemHistory};
+pub use codes::{ComponentState, ComponentStates, Problem, ProblemCode, ProblemHistory};
 
 use codes::Hour;
 use std::path::{Path, PathBuf};
@@ -104,7 +104,7 @@ pub fn clear() -> Result<(), NotDone> {
 /// One thing that can be failing. It is recorded when it starts failing or
 /// fails in a new way, and not again until it has worked, so a count means
 /// occurrences rather than retries.
-pub struct Fault(Mutex<Option<Problem>>);
+pub struct Fault(Mutex<ComponentState>);
 
 impl Default for Fault {
     fn default() -> Self {
@@ -114,7 +114,11 @@ impl Default for Fault {
 
 impl Fault {
     pub const fn new() -> Self {
-        Self(Mutex::new(None))
+        Self(Mutex::new(ComponentState::Unknown))
+    }
+
+    pub fn state(&self) -> ComponentState {
+        *crate::poison::guard(&self.0)
     }
 
     pub fn failed(&self, problem: Problem) {
@@ -124,11 +128,12 @@ impl Fault {
     }
 
     pub fn worked(&self) {
-        *crate::poison::guard(&self.0) = None;
+        *crate::poison::guard(&self.0) = ComponentState::Working;
     }
 
     fn starts(&self, problem: Problem) -> bool {
-        crate::poison::guard(&self.0).replace(problem) != Some(problem)
+        let failing = ComponentState::from(problem);
+        std::mem::replace(&mut *crate::poison::guard(&self.0), failing) != failing
     }
 }
 
@@ -551,6 +556,39 @@ mod tests {
         assert!(fault.starts(other));
         fault.worked();
         assert!(fault.starts(other));
+    }
+
+    #[test]
+    fn a_fault_remembers_how_it_last_did() {
+        let fault = Fault::new();
+        assert_eq!(fault.state(), ComponentState::Unknown);
+        fault.failed(Problem::with_status(ProblemCode::HttpError, 503));
+        assert_eq!(
+            serde_json::to_value(fault.state()).unwrap(),
+            serde_json::json!({
+                "state": "failing", "area": "market", "code": "http_error", "http_status": 503
+            })
+        );
+        let failing = fault.state();
+        fault.worked();
+        assert_eq!(fault.state(), ComponentState::Working);
+        for (a, b, worst) in [
+            (failing, ComponentState::Working, failing),
+            (ComponentState::Working, failing, failing),
+            (ComponentState::Unknown, failing, failing),
+            (
+                ComponentState::Working,
+                ComponentState::Unknown,
+                ComponentState::Working,
+            ),
+            (
+                ComponentState::Unknown,
+                ComponentState::Working,
+                ComponentState::Working,
+            ),
+        ] {
+            assert_eq!(a.or_worse(b), worst);
+        }
     }
 
     #[test]

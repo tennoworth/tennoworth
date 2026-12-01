@@ -47,7 +47,7 @@ fn install_definitions(
     if let Err(reason) = overlay::install_reward_markers(&out.reward_log_markers) {
         eprintln!("tennoworth: definitions rejected reward_log_markers: {reason}");
         out.rejected.push(format!("reward_log_markers: {reason}"));
-        diagnostics::record(Problem::new(ProblemCode::RewardMarkerRejected));
+        crate::services::market::definitions::markers_rejected();
     }
     out
 }
@@ -170,6 +170,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             });
         })
         .invoke_handler(tauri::generate_handler![
+            crate::commands::diagnostics::component_states,
             crate::commands::diagnostics::get_diagnostics,
             crate::commands::diagnostics::set_diagnostics_enabled,
             crate::commands::diagnostics::clear_diagnostics,
