@@ -103,6 +103,24 @@ fn store_unavailable(app: &tauri::AppHandle, path: &std::path::Path, error: &Ope
     message
 }
 
+/// Checks crash records in a release build. Only a build compiled with
+/// `TENNOWORTH_CRASH_TEST_BUILD=1` can be made to crash, so no released one can.
+/// The message stands in for a secret: none of the app's files may hold it.
+#[expect(clippy::panic, reason = "crashing is what the test build is for")]
+fn crash_if_testing() {
+    const MESSAGE: &str = "eyJhbGciOi.fake.token";
+    if option_env!("TENNOWORTH_CRASH_TEST_BUILD") != Some("1") {
+        return;
+    }
+    match std::env::var("TENNOWORTH_CRASH_TEST").as_deref() {
+        Ok("main") => panic!("{MESSAGE}"),
+        Ok("worker") => {
+            let _ = std::thread::spawn(|| panic!("{MESSAGE}")).join();
+        }
+        _ => {}
+    }
+}
+
 pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
     diagnostics::install_panic_hook();
     // Before any network call: every WFM request identifies as this app +
@@ -289,6 +307,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
                 .map_err(|e| format!("creating app data dir {}: {e}", data_dir.display()))?;
             // Before anything that can fail, the database included.
             diagnostics::start(&data_dir);
+            crash_if_testing();
             if !probe && !ocr_boot_probe {
                 if let Err(error) = wfm_client::policy::start(&data_dir, wfm_client::policy::Component::Desktop) {
                     let restrictions = wfm_client::governor::Restrictions { pause_all: true, ..Default::default() };
