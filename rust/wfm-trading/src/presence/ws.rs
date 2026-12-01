@@ -213,6 +213,20 @@ pub fn run_new_orders_stream(
 
 pub(crate) type Socket = tungstenite::WebSocket<MaybeTlsStream<TcpStream>>;
 
+/// The market answered and refused the connection, or broke the protocol. Being
+/// offline, a dropped connection and a normal close are none of these.
+pub fn is_stream_fault(error: &anyhow::Error) -> bool {
+    matches!(
+        error.downcast_ref::<tungstenite::Error>(),
+        Some(
+            tungstenite::Error::Http(_)
+                | tungstenite::Error::Protocol(_)
+                | tungstenite::Error::Capacity(_)
+                | tungstenite::Error::Utf8(_)
+        )
+    )
+}
+
 /// Connect to the socket with the `wfm` subprotocol and the descriptive user
 /// agent, after the governor allows WebSocket access. Reads time out after
 /// `tick` so callers can check their own stop conditions on a quiet socket.
@@ -252,6 +266,21 @@ mod tests {
 
     // Captured live 2026-08-20 (ws-probe against the real socket).
     const LIVE_ORDER: &str = r#"{"route":"@wfm|event/subscriptions/newOrder","payload":{"id":"6a865c6690780835bc5875e2","type":"buy","platinum":4,"quantity":1,"perTrade":1,"rank":0,"visible":true,"createdAt":"2026-08-20T01:46:14Z","updatedAt":"2026-08-20T01:46:14Z","itemId":"64c2ab1c66456704fef15835","user":{"id":"5d682f31a7a621026e8bd272","ingameName":"TechnoRaptor","slug":"technoraptor","reputation":79,"platform":"pc","crossplay":true,"locale":"en","status":"offline","activity":null,"lastSeen":"2026-08-20T01:31:56Z"}}}"#;
+
+    #[test]
+    fn a_refused_stream_is_a_fault_but_a_lost_connection_is_not() {
+        use tungstenite::error::{Error, ProtocolError};
+        let fault = |error: Error| is_stream_fault(&anyhow::Error::from(error).context("ws read"));
+        assert!(fault(Error::Protocol(ProtocolError::HandshakeIncomplete)));
+        let refused = tungstenite::http::Response::builder()
+            .status(403)
+            .body(None)
+            .unwrap();
+        assert!(fault(Error::Http(refused.into())));
+        assert!(!fault(Error::Io(std::io::Error::other("offline"))));
+        assert!(!fault(Error::ConnectionClosed));
+        assert!(!is_stream_fault(&anyhow::anyhow!("stream silent for 90s")));
+    }
 
     #[test]
     fn parses_a_live_new_order_frame() {

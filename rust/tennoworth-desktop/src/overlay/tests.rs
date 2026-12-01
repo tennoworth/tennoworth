@@ -1220,7 +1220,7 @@ fn real_french_capture_reads_a_two_line_title_on_common_display_shapes() {
             ),
         ];
         for (path, read) in reads {
-            let read = read.unwrap_or_else(|error| panic!("{label} {path} path: {error}"));
+            let read = read.unwrap_or_else(|error| panic!("{label} {path} path: {error:?}"));
             let names: Vec<(usize, &str)> = read
                 .matches
                 .iter()
@@ -1276,7 +1276,7 @@ fn real_three_reward_capture_survives_common_display_shapes() {
         let expected = read_expected_layout(&ocr, &frame, &candidates, 3, None, &mut timings)
             .unwrap_or_else(|error| {
                 panic!(
-                    "{label} expected path after {:?}: {error}; timings={timings:?}",
+                    "{label} expected path after {:?}: {error:?}; timings={timings:?}",
                     started.elapsed()
                 )
             });
@@ -1286,7 +1286,7 @@ fn real_three_reward_capture_survives_common_display_shapes() {
         );
 
         let centered = read_centered_reward_layout(&ocr, &frame, &candidates, None, &mut timings)
-            .unwrap_or_else(|error| panic!("{label} centered path: {error}"));
+            .unwrap_or_else(|error| panic!("{label} centered path: {error:?}"));
         let mut consensus = RecognitionConsensus::default();
         consensus.observe(centered);
         assert!(
@@ -1346,4 +1346,15 @@ fn a_capture_waits_for_the_game_to_come_to_the_front() {
     let (focus, _) = focus_sequence(vec![GameFocus::Background]);
     let error = wait_for_game_in_front(focus, Duration::ZERO, quick).unwrap_err();
     assert!(error.contains("not brought to the front"), "{error}");
+}
+
+#[test]
+fn only_a_scan_the_log_started_blames_capture_or_missing_names() {
+    for problem in [ProblemCode::CaptureFailed, ProblemCode::LayoutNotFound] {
+        assert!(is_scan_problem("eelog", problem));
+        assert!(!is_scan_problem("shortcut", problem));
+    }
+    for problem in [ProblemCode::OcrFailed, ProblemCode::PresentationFailed] {
+        assert!(is_scan_problem("shortcut", problem));
+    }
 }

@@ -4,6 +4,7 @@ use super::{
     REWARD_CARD_WIDTH_PER_HEIGHT, REWARD_SLOT_SPACING_PER_HEIGHT, REWARD_TITLE_HEIGHT_PER_HEIGHT,
     REWARD_TITLE_TARGET_WIDTH, REWARD_TITLE_TOP_PER_HEIGHT, WARFRAME_DESIGN_ASPECT,
 };
+use crate::services::diagnostics::ProblemCode;
 use crate::services::market::sellables::{OverlayCatalogItem, OverlayMarketFacts};
 use crate::vision::capture::CapturedFrame;
 use crate::vision::frame::{encode_crop, encode_frame, NormalizedRect};
@@ -180,6 +181,30 @@ pub(super) fn centered_slot_centers(
         .collect()
 }
 
+/// Why a frame gave no layout. `message` is shown to the user and never
+/// recorded; `problem` is what the problem history may hold.
+#[derive(Debug)]
+pub(super) struct ReadError {
+    pub problem: ProblemCode,
+    pub message: String,
+}
+
+impl ReadError {
+    fn ocr(message: String) -> Self {
+        Self {
+            problem: ProblemCode::OcrFailed,
+            message,
+        }
+    }
+
+    fn layout(message: impl Into<String>) -> Self {
+        Self {
+            problem: ProblemCode::LayoutNotFound,
+            message: message.into(),
+        }
+    }
+}
+
 pub(super) fn read_dynamic_layout(
     ocr: &OcrWorker,
     frame: &CapturedFrame,
@@ -188,13 +213,13 @@ pub(super) fn read_dynamic_layout(
     run_dir: Option<&Path>,
     attempt: usize,
     timings: &mut OverlayStageTimings,
-) -> Result<LayoutRead, String> {
+) -> Result<LayoutRead, ReadError> {
     let debug_dir = diagnostics_attempt_dir(run_dir, attempt);
-    let frame_png = encode_frame(&frame.image)?;
+    let frame_png = encode_frame(&frame.image).map_err(ReadError::ocr)?;
     let started = Instant::now();
     let tsv = ocr
         .recognize(frame_png, OcrMode::SparseTsv)
-        .map_err(|e| format!("ocr_unavailable: {e}"))?;
+        .map_err(|e| ReadError::ocr(format!("ocr_unavailable: {e}")))?;
     timings.sparse_ocr_ms += elapsed_ms(started);
     if let Some(dir) = &debug_dir {
         let _ = std::fs::write(dir.join("sparse.tsv"), &tsv);
@@ -220,7 +245,9 @@ pub(super) fn read_dynamic_layout(
     );
     timings.matching_ms += elapsed_ms(matching_started)
         .saturating_sub(timings.slot_ocr_ms.saturating_sub(slot_before));
-    result.ok_or_else(|| "reward_row_not_detected: no relic reward title row was detected".into())
+    result.ok_or_else(|| {
+        ReadError::layout("reward_row_not_detected: no relic reward title row was detected")
+    })
 }
 
 pub(super) fn read_expected_layout(
@@ -230,20 +257,21 @@ pub(super) fn read_expected_layout(
     expected_slots: usize,
     debug_dir: Option<&Path>,
     timings: &mut OverlayStageTimings,
-) -> Result<LayoutRead, String> {
+) -> Result<LayoutRead, ReadError> {
     let layout = expected_reward_layout(frame, expected_slots);
     let slots = &layout.slots;
     let mut matches = Vec::new();
     let mut text_log = Vec::new();
     for slot in slots {
-        let crop = encode_crop(&frame.image, slot.title, REWARD_TITLE_TARGET_WIDTH)?;
+        let crop = encode_crop(&frame.image, slot.title, REWARD_TITLE_TARGET_WIDTH)
+            .map_err(ReadError::ocr)?;
         if let Some(dir) = debug_dir {
             let _ = std::fs::write(dir.join(format!("slot-{}.pgm", slot.index)), &crop);
         }
         let started = Instant::now();
         let text = ocr
             .recognize(crop, OcrMode::SingleLine)
-            .map_err(|e| format!("ocr_unavailable: {e}"))?;
+            .map_err(|e| ReadError::ocr(format!("ocr_unavailable: {e}")))?;
         timings.slot_ocr_ms += elapsed_ms(started);
         let started = Instant::now();
         let best = match_ocr_lines(&text, catalog)
@@ -264,9 +292,9 @@ pub(super) fn read_expected_layout(
     (!matches.is_empty())
         .then_some(LayoutRead { layout, matches })
         .ok_or_else(|| {
-            format!(
+            ReadError::layout(format!(
                 "catalog_match_incomplete: recognized 0 of {expected_slots} expected reward names"
-            )
+            ))
         })
 }
 
@@ -303,7 +331,7 @@ pub(super) fn read_centered_reward_layout(
     catalog: &[OverlayCatalogItem],
     debug_dir: Option<&Path>,
     timings: &mut OverlayStageTimings,
-) -> Result<LayoutRead, String> {
+) -> Result<LayoutRead, ReadError> {
     let mut diagnostic = Vec::new();
     let mut crop_number = 0usize;
     let matching_started = Instant::now();
@@ -329,7 +357,9 @@ pub(super) fn read_centered_reward_layout(
         let _ = std::fs::write(dir.join("centered-fast-path.txt"), diagnostic.join("\n"));
     }
     result.ok_or_else(|| {
-        "centered_reward_incomplete: fixed reward crops did not recognize any reward names".into()
+        ReadError::layout(
+            "centered_reward_incomplete: fixed reward crops did not recognize any reward names",
+        )
     })
 }
 

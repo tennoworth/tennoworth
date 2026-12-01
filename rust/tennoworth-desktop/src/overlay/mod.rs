@@ -22,7 +22,7 @@ use presentation::{
 };
 use recognition::{
     assemble_result, mark_bests, read_centered_reward_layout, read_dynamic_layout,
-    read_expected_layout, LayoutRead, RecognitionConsensus,
+    read_expected_layout, LayoutRead, ReadError, RecognitionConsensus,
 };
 
 use std::path::{Path, PathBuf};
@@ -37,6 +37,7 @@ use tauri_plugin_global_shortcut::GlobalShortcutExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::persistence::Db;
+use crate::services::diagnostics::{Fault, Problem, ProblemCode};
 use crate::services::market::cache::MarketCache;
 use crate::services::market::sellables::MarketData;
 
@@ -119,6 +120,9 @@ pub struct OverlayStageTimings {
 #[serde(rename_all = "camelCase")]
 pub struct OverlayLastRun {
     pub outcome: String,
+    /// What went wrong, when something did. `outcome` is text for the user.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<ProblemCode>,
     pub trigger_source: String,
     pub expected_slots: usize,
     pub recognized_slots: usize,
@@ -1049,6 +1053,24 @@ fn watches_reward_close(source: &str) -> bool {
     source.starts_with("eelog")
 }
 
+static SCAN: Fault = Fault::new();
+
+/// A player can press the shortcut with no rewards on screen, or with the game
+/// closed. Only a scan the game's log started shows that rewards were there to
+/// capture and read.
+fn is_scan_problem(source: &str, problem: ProblemCode) -> bool {
+    !matches!(
+        problem,
+        ProblemCode::CaptureFailed | ProblemCode::LayoutNotFound
+    ) || watches_reward_close(source)
+}
+
+fn record_scan_problem(source: &str, problem: ProblemCode) {
+    if is_scan_problem(source, problem) {
+        SCAN.failed(Problem::new(problem));
+    }
+}
+
 fn waits_for_reward_names(source: &str, any_name_read: bool, elapsed: Duration) -> bool {
     source.starts_with("eelog") && !any_name_read && elapsed < REWARD_DRAW_WAIT
 }
@@ -1182,8 +1204,8 @@ fn capture_and_recognize(
                         }
                         Err(error) => {
                             let preserve_catalog_error =
-                                last_error.as_deref().is_some_and(|previous| {
-                                    previous.starts_with("catalog_match_incomplete:")
+                                last_error.as_ref().is_some_and(|previous: &ReadError| {
+                                    previous.message.starts_with("catalog_match_incomplete:")
                                 });
                             if !preserve_catalog_error {
                                 last_error = Some(error);
@@ -1200,7 +1222,10 @@ fn capture_and_recognize(
             }
             Err(error) => {
                 timings.capture_ms += elapsed_ms(capture_started);
-                last_error = Some(error);
+                last_error = Some(ReadError {
+                    problem: ProblemCode::CaptureFailed,
+                    message: error,
+                });
             }
         }
         if attempt < 2 {
@@ -1218,6 +1243,7 @@ fn capture_and_recognize(
         state.set_status("watching", Some(outcome.clone()));
         state.finish_run(OverlayLastRun {
             outcome,
+            problem: None,
             trigger_source: source.into(),
             expected_slots,
             recognized_slots: 0,
@@ -1238,13 +1264,25 @@ fn capture_and_recognize(
         } else {
             partial.as_ref().map_or(0, |read| read.layout.count)
         };
-        let cause = if recognized_slots > 0 && expected_slots > recognized_slots {
-            format!(
-                "catalog_match_incomplete: recognized {recognized_slots} of {expected_slots} expected reward names"
+        let (problem, cause) = if recognized_slots > 0 && expected_slots > recognized_slots {
+            (
+                ProblemCode::LayoutNotFound,
+                format!(
+                    "catalog_match_incomplete: recognized {recognized_slots} of {expected_slots} expected reward names"
+                ),
             )
         } else {
-            last_error.unwrap_or_else(|| "reward recognition failed".into())
+            last_error.map_or_else(
+                || {
+                    (
+                        ProblemCode::LayoutNotFound,
+                        "reward recognition failed".to_string(),
+                    )
+                },
+                |error| (error.problem, error.message),
+            )
         };
+        record_scan_problem(source, problem);
         let mut error = format!("{cause}; retry while the reward names are visible");
         let partial_for_display = partial.filter(|read| {
             (1..=4).contains(&expected_slots)
@@ -1288,6 +1326,7 @@ fn capture_and_recognize(
                     state.set_status("showing", Some(error.clone()));
                     state.finish_run(OverlayLastRun {
                         outcome: error,
+                        problem: Some(problem),
                         trigger_source: source.into(),
                         expected_slots,
                         recognized_slots,
@@ -1301,6 +1340,7 @@ fn capture_and_recognize(
                     return Ok(());
                 }
                 Err(display_error) => {
+                    record_scan_problem(source, ProblemCode::PresentationFailed);
                     error = format!("{error}; displaying partial results failed: {display_error}");
                 }
             }
@@ -1309,6 +1349,7 @@ fn capture_and_recognize(
         write_run_diagnostics(run_dir.as_deref(), &timings, None);
         state.finish_run(OverlayLastRun {
             outcome: error.clone(),
+            problem: Some(problem),
             trigger_source: source.into(),
             expected_slots,
             recognized_slots,
@@ -1347,8 +1388,10 @@ fn capture_and_recognize(
     ) {
         timings.total_ms = elapsed_ms(run_started);
         write_run_diagnostics(run_dir.as_deref(), &timings, Some(&result));
+        record_scan_problem(source, ProblemCode::PresentationFailed);
         state.finish_run(OverlayLastRun {
             outcome: error.clone(),
+            problem: Some(ProblemCode::PresentationFailed),
             trigger_source: source.into(),
             expected_slots,
             recognized_slots: result.slots.len(),
@@ -1357,6 +1400,7 @@ fn capture_and_recognize(
         });
         return Err(error);
     }
+    SCAN.worked();
     timings.cached_display_ms = elapsed_ms(run_started);
     state.set_status("showing", None);
     eprintln!(
@@ -1413,6 +1457,7 @@ fn capture_and_recognize(
     write_run_diagnostics(run_dir.as_deref(), &timings, Some(&result));
     state.finish_run(OverlayLastRun {
         outcome: "success".into(),
+        problem: None,
         trigger_source: source.into(),
         expected_slots,
         recognized_slots: result.slots.len(),

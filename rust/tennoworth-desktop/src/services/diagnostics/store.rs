@@ -66,7 +66,7 @@ fn load(path: &Path) -> Loaded {
             continue;
         }
         match serde_json::from_value::<ProblemEntry>(value) {
-            Ok(entry) if Problem::is_known(entry.area, entry.code) => entries.push(entry),
+            Ok(entry) if entry.is_consistent() => entries.push(entry),
             _ => return Loaded::Corrupt,
         }
     }
@@ -124,10 +124,11 @@ impl Store {
     }
 
     pub(super) fn add(&mut self, problem: Problem, hour: Hour) {
-        let (area, code) = problem.parts();
+        let (area, code, http_status) = problem.parts();
         let version = AppVersion::current();
         let same = |entry: &&mut ProblemEntry| {
-            (entry.hour, entry.version, entry.area, entry.code) == (hour, version, area, code)
+            (entry.hour, entry.version) == (hour, version)
+                && (entry.code, entry.http_status) == (code, http_status)
         };
         match self.entries.iter_mut().find(same) {
             Some(entry) => entry.count = entry.count.saturating_add(1),
@@ -136,6 +137,7 @@ impl Store {
                 version,
                 area,
                 code,
+                http_status,
                 count: 1,
             }),
         }
@@ -237,11 +239,11 @@ mod tests {
     fn repeats_within_an_hour_merge_and_survive_a_restart() {
         let dir = tempfile::tempdir().unwrap();
         let mut first = store(&dir);
-        first.add(Problem::StorageOpenFailed, now());
-        first.add(Problem::StorageOpenFailed, now());
-        first.add(Problem::StorageBackupFailed, now());
+        first.add(Problem::new(ProblemCode::OpenFailed), now());
+        first.add(Problem::new(ProblemCode::OpenFailed), now());
+        first.add(Problem::new(ProblemCode::BackupFailed), now());
         first.save();
-        first.add(Problem::StorageOpenFailed, now().plus(1));
+        first.add(Problem::new(ProblemCode::OpenFailed), now().plus(1));
         // The second save replaces an existing file, which Windows must allow.
         first.save();
         assert!(first.can_save() && !first.unsaved);
@@ -266,7 +268,7 @@ mod tests {
             .replace("\"count\":2", &format!("\"count\":{}", u32::MAX))
             .replace("0.10.111", env!("CARGO_PKG_VERSION"));
         let (_dir, mut store) = with_file(&file(&max));
-        store.add(Problem::StorageOpenFailed, now());
+        store.add(Problem::new(ProblemCode::OpenFailed), now());
         assert_eq!(store.entries().len(), 1);
         assert_eq!(store.entries()[0].count, u32::MAX);
     }
@@ -278,7 +280,7 @@ mod tests {
         for hours in [-MAX_AGE_HOURS - 1, -MAX_AGE_HOURS, 0, 1, 2] {
             let hour = now().plus(hours);
             let mut other = Store::open(dir.path().join("unused.json"));
-            other.add(Problem::StorageOpenFailed, hour);
+            other.add(Problem::new(ProblemCode::OpenFailed), hour);
             store.entries.extend(other.entries);
         }
         store.prune(now());
@@ -314,6 +316,8 @@ mod tests {
             r#"{"schema":1,"entries":[],"note":"x"}"#,
             &file(&ENTRY.replace("12:00:00", "12:34:56")),
             &file(&ENTRY.replace("0.10.111", "/home/someone")),
+            &file(&ENTRY.replace("\"storage\"", "\"scan\"")),
+            &file(&ENTRY.replace("\"count\"", "\"http_status\":403,\"count\"")),
             &file(&ENTRY.replace("\"count\"", "\"message\":\"x\",\"count\"")),
             &oversized,
         ] {
@@ -339,7 +343,7 @@ mod tests {
         let newer = r#"{"schema":2,"shape":"different"}"#;
         let (dir, mut store) = with_file(newer);
         let path = dir.path().join("diagnostics.json");
-        store.add(Problem::StorageOpenFailed, now());
+        store.add(Problem::new(ProblemCode::OpenFailed), now());
         store.save();
         assert!(!store.can_save());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), newer);
@@ -363,7 +367,7 @@ mod tests {
         let (dir, mut store) = with_file(&file(ENTRY));
         // A directory in the way refuses both the write and the delete.
         std::fs::create_dir(partial(&store.path)).unwrap();
-        store.add(Problem::StorageBackupFailed, now());
+        store.add(Problem::new(ProblemCode::BackupFailed), now());
         store.save();
         assert!(!store.can_save() && store.unsaved);
         assert!(store.delete().is_err());
@@ -381,7 +385,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let mut store = store(&dir);
-        store.add(Problem::StorageOpenFailed, now());
+        store.add(Problem::new(ProblemCode::OpenFailed), now());
         store.save();
         let mode = std::fs::metadata(&store.path).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);

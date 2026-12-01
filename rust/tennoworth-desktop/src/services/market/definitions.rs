@@ -40,6 +40,7 @@ use std::path::{Path, PathBuf};
 
 use game_acquisition::scan::{install_patterns, patterns_from_definitions, ScanDefinitions};
 
+use crate::services::diagnostics::{record, Problem, ProblemCode};
 use crate::services::market::cache::{artifact_client, read_bounded, write_atomic};
 
 const PURPOSE: &str = "scan-definitions";
@@ -136,6 +137,7 @@ fn refresh_and_install_with(dir: &Path, url: &str, keys: &Keys) -> DefinitionsOu
         let defs = verified(&cached, keys, true);
         if defs.is_none() {
             eprintln!("tennoworth: cached definitions are not signed; dropping them");
+            record(Problem::new(ProblemCode::Unsigned));
             reset_cache(dir);
         }
         defs
@@ -152,6 +154,9 @@ fn refresh_and_install_with(dir: &Path, url: &str, keys: &Keys) -> DefinitionsOu
         // A rejection means WE pushed something wrong. Log it loudly enough to
         // find, since the user-visible symptom would otherwise be "scan broke".
         eprintln!("tennoworth: definitions rejected {line}");
+    }
+    if !rejections.is_empty() {
+        record(Problem::new(ProblemCode::PatternRejected));
     }
     // A cached copy that no longer compiles cleanly is not a known-good fallback
     // any more: drop it so the next start falls back to the built-in patterns
@@ -235,6 +240,7 @@ fn fetch(dir: &Path, url: &str, keys: &Keys) -> Option<DesktopDefinitions> {
             "tennoworth: definitions body is not a signed definitions file (len {}); keeping cache",
             body.len()
         );
+        record(Problem::new(ProblemCode::Unsigned));
         return None;
     };
     let (_, rejections) = patterns_from_definitions(&defs.scan);
@@ -401,6 +407,24 @@ mod tests {
         assert!(out.installed, "{out:?}");
         assert_eq!(out.rejected.len(), 1, "{out:?}");
         assert!(out.rejected[0].starts_with("cred_pattern:"), "{out:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn bad_definitions_are_recorded_but_being_offline_is_not() {
+        use crate::services::diagnostics::take_recorded;
+        let dir = temp_dir();
+        take_recorded();
+        run(&dir, "http://127.0.0.1:1/definitions.json");
+        run(&dir, &serve_once("not found", "404 Not Found", None));
+        assert_eq!(take_recorded(), []);
+        run(&dir, &serve_once("<html></html>", "200 OK", None));
+        assert_eq!(take_recorded(), [Problem::new(ProblemCode::Unsigned)]);
+        run(&dir, &serve_once(body("bad_pattern"), "200 OK", None));
+        assert_eq!(
+            take_recorded(),
+            [Problem::new(ProblemCode::PatternRejected)]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

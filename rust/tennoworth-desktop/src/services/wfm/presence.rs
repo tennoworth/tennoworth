@@ -29,6 +29,7 @@ use wfm_trading::presence::{Presence, PresenceEvent, PresenceSocket, RichStatus,
 
 use crate::contracts::command_error::CmdError;
 use crate::persistence::Db;
+use crate::services::diagnostics::{Fault, Problem, ProblemCode};
 use crate::services::wfm::session::WfmSession;
 
 /// Where the settings ride in the `setting` key/value table.
@@ -48,6 +49,8 @@ pub const MANAGED_DURATION_SECS: u32 = 600;
 pub const RENEW_EVERY: Duration = Duration::from_secs(300);
 
 /// Socket read granularity: how quickly a command or a game change is acted on.
+static PRESENCE: Fault = Fault::new();
+
 const TICK: Duration = Duration::from_millis(500);
 /// How often the process list is checked for a game that ended without saying so.
 const GAME_CHECK: Duration = Duration::from_secs(15);
@@ -669,6 +672,14 @@ fn detail_problem(reason: &str) -> PresenceProblem {
     }
 }
 
+/// An unverified account is something the user can fix on warframe.market, not
+/// a problem with the app.
+fn record_refusal(reason: &str, code: ProblemCode) {
+    if detail_problem(reason) != PresenceProblem::NotVerified {
+        PRESENCE.failed(Problem::new(code));
+    }
+}
+
 fn refusal(reason: &str) -> CmdError {
     match detail_problem(reason) {
         PresenceProblem::NotVerified => CmdError::of(
@@ -756,6 +767,7 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
         match PresenceSocket::connect(&unlocked.jwt, TICK) {
             Ok((socket, current)) => {
                 drop(unlocked);
+                PRESENCE.worked();
                 backoff = BACKOFF_MIN;
                 retry_at = None;
                 lp.publish(|s| {
@@ -789,6 +801,7 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
             Err(SignInError::Refused(reason)) => {
                 // The same credentials will be refused again; wait for a new session.
                 eprintln!("tennoworth: presence sign-in refused: {reason}");
+                record_refusal(&reason, ProblemCode::AuthRejected);
                 refused_generation = Some(generation);
                 lp.publish(|s| {
                     s.problem = Some(detail_problem(&reason));
@@ -975,6 +988,7 @@ fn refused(lp: &mut Loop, id: Option<String>, reason: String) {
         let _ = reply.send(Err(refusal(&reason)));
     }
     eprintln!("tennoworth: presence change refused: {reason}");
+    record_refusal(&reason, ProblemCode::PresenceFailed);
     lp.publish(|s| {
         s.problem = Some(detail_problem(&reason));
         s.detail = Some(reason);
@@ -1007,6 +1021,18 @@ fn expire_pending(lp: &mut Loop, now: Instant) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refusal_is_a_problem_unless_the_account_is_unverified() {
+        use crate::services::diagnostics::take_recorded;
+        take_recorded();
+        PRESENCE.worked();
+        record_refusal("app.user.NotVerified", ProblemCode::PresenceFailed);
+        assert_eq!(take_recorded(), []);
+        record_refusal("SomePlayer was refused", ProblemCode::PresenceFailed);
+        record_refusal("another reason", ProblemCode::PresenceFailed);
+        assert_eq!(take_recorded(), [Problem::new(ProblemCode::PresenceFailed)]);
+    }
 
     fn following() -> PresenceSettings {
         PresenceSettings {

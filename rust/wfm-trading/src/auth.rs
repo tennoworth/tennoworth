@@ -165,11 +165,27 @@ pub fn fetch_wfm_me(client: &Client, jwt: &str, platform: &str) -> Result<String
     username_from_me(status, &body)
 }
 
+/// warframe.market answered that the sign-in is not valid. Only a 401 says so:
+/// a 403 can come from Cloudflare.
+#[derive(Debug)]
+pub struct SignInRejected;
+
+impl std::fmt::Display for SignInRejected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "/v2/me returned {}", reqwest::StatusCode::UNAUTHORIZED)
+    }
+}
+
+impl std::error::Error for SignInRejected {}
+
 /// The username from a `/v2/me` answer. The status decides first: an error
 /// page (Cloudflare serves HTML) is a failed request, not a JSON parse
 /// failure. The body is never echoed into the error - on success it is the
 /// user's profile, and errors reach logs.
 fn username_from_me(status: reqwest::StatusCode, body: &str) -> Result<String> {
+    if status == reqwest::StatusCode::UNAUTHORIZED {
+        return Err(anyhow!(SignInRejected));
+    }
     if !status.is_success() {
         bail!("/v2/me returned {status}");
     }
@@ -184,6 +200,18 @@ fn username_from_me(status: reqwest::StatusCode, body: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_401_says_the_sign_in_is_rejected() {
+        let error = |code| {
+            let status = reqwest::StatusCode::from_u16(code).unwrap();
+            username_from_me(status, "").unwrap_err()
+        };
+        assert!(error(401).is::<SignInRejected>());
+        assert_eq!(error(401).to_string(), "/v2/me returned 401 Unauthorized");
+        assert!(!error(403).is::<SignInRejected>());
+        assert!(!error(500).is::<SignInRejected>());
+    }
 
     const KEY: [u8; 32] = [7; 32];
 

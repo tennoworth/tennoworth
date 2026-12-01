@@ -10,7 +10,43 @@ pub enum ScanError {
     Failed(anyhow::Error),
 }
 
+/// What went wrong, for callers that must not read the message. `None` from
+/// [`ScanError::failure`] means none of these.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScanFailure {
+    /// The game's memory held no usable session.
+    CredentialsNotFound,
+    /// The system refused access to the game's memory.
+    PermissionDenied,
+    /// The inventory endpoint answered with this HTTP status, but not with an
+    /// inventory.
+    EndpointRejected(u16),
+}
+
+/// A message with its [`ScanFailure`]. It displays only the message, so the
+/// text shown to the user is the same as without it.
+#[derive(Debug)]
+pub(crate) struct Classified {
+    pub failure: ScanFailure,
+    pub message: String,
+}
+
+impl std::fmt::Display for Classified {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for Classified {}
+
 impl ScanError {
+    pub fn failure(&self) -> Option<ScanFailure> {
+        match self {
+            ScanError::Busy => None,
+            ScanError::Failed(e) => e.downcast_ref::<Classified>().map(|c| c.failure),
+        }
+    }
+
     /// Render for the browser-facing `{"error": ...}` body.
     ///
     /// Everything that reaches the webview or the tray passes through here, so
@@ -118,6 +154,26 @@ mod tests {
     fn ordinary_text_is_left_alone() {
         let text = "Warframe doesn't appear to be running.\nStart the game, log past the title screen, then retry.";
         assert_eq!(redact_session_creds(text), text);
+    }
+
+    #[test]
+    fn a_failure_keeps_its_kind_under_context_and_changes_no_text() {
+        let classified = || Classified {
+            failure: ScanFailure::EndpointRejected(403),
+            message: "refused".into(),
+        };
+        let err = ScanError::Failed(anyhow!(classified()).context("memory scan failed"));
+        assert_eq!(err.failure(), Some(ScanFailure::EndpointRejected(403)));
+        assert_eq!(err.into_message(), "memory scan failed: refused");
+
+        // The Windows leg attaches it to a system error as context.
+        let io = anyhow::Error::from(std::io::Error::other("os error")).context(classified());
+        let err = ScanError::Failed(io.context("memory scan failed"));
+        assert_eq!(err.failure(), Some(ScanFailure::EndpointRejected(403)));
+        assert_eq!(err.into_message(), "memory scan failed: refused: os error");
+
+        assert_eq!(ScanError::Busy.failure(), None);
+        assert_eq!(ScanError::Failed(anyhow!("other")).failure(), None);
     }
 
     #[test]

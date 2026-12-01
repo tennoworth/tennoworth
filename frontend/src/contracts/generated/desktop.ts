@@ -180,9 +180,9 @@ followPaused: boolean, gameRunning: boolean, problem: PresenceProblem | null,
  */
 detail: string | null, settings: PresenceSettings, };
 
-export type ProblemArea = "storage";
+export type ProblemArea = "scan" | "definitions" | "market" | "update" | "overlay" | "trades" | "storage" | "wfm";
 
-export type ProblemCode = "newer_schema" | "backup_failed" | "open_failed" | "diagnostics_reset";
+export type ProblemCode = "credentials_not_found" | "permission_denied" | "endpoint_rejected" | "unsigned" | "pattern_rejected" | "reward_marker_rejected" | "http_error" | "signature_invalid" | "body_invalid" | "cache_write_failed" | "rejected" | "invalid_manifest" | "unavailable" | "install_failed" | "capture_failed" | "ocr_failed" | "layout_not_found" | "presentation_failed" | "ledger_blocked" | "log_unreadable" | "newer_schema" | "backup_failed" | "open_failed" | "diagnostics_reset" | "auth_rejected" | "keyring_unavailable" | "presence_failed" | "stream_failed" | "listing_unknown_outcome";
 
 export type ProblemEntry = {
 /**
@@ -193,6 +193,10 @@ hour: string,
  * The app version that recorded it.
  */
 version: string, area: ProblemArea, code: ProblemCode,
+/**
+ * Only for problems that come with an HTTP response.
+ */
+http_status?: number | null,
 /**
  * How often it happened in that hour.
  */

@@ -14,6 +14,7 @@
 //! reaches the user as a plain error banner while the running app stays intact.
 
 use crate::poison::guard;
+use crate::services::diagnostics::{Fault, Problem, ProblemCode};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -198,6 +199,20 @@ impl Default for UpdateStatus {
 pub struct UpdateState {
     last: Mutex<UpdateStatus>,
     pending: Mutex<Option<Update>>,
+    check_fault: Fault,
+    install_fault: Fault,
+}
+
+impl UpdateCheckOutcome {
+    /// Being offline is ordinary, so it is not a problem.
+    fn problem(self) -> Option<Problem> {
+        match self {
+            Self::NotChecked | Self::Ok | Self::Offline => None,
+            Self::Rejected => Some(Problem::new(ProblemCode::Rejected)),
+            Self::InvalidManifest => Some(Problem::new(ProblemCode::InvalidManifest)),
+            Self::Unavailable => Some(Problem::new(ProblemCode::Unavailable)),
+        }
+    }
 }
 
 impl UpdateState {
@@ -220,6 +235,7 @@ impl UpdateState {
     fn record(&self, result: Result<Option<Update>, UpdateCheckOutcome>) -> UpdateStatus {
         match result {
             Ok(update) => {
+                self.check_fault.worked();
                 let status = UpdateStatus {
                     checked: true,
                     outcome: UpdateCheckOutcome::Ok,
@@ -232,6 +248,9 @@ impl UpdateState {
                 status
             }
             Err(outcome) => {
+                if let Some(problem) = outcome.problem() {
+                    self.check_fault.failed(problem);
+                }
                 let mut last = guard(&self.last);
                 last.checked = true;
                 last.outcome = outcome;
@@ -388,7 +407,16 @@ pub async fn install_pending(app: &AppHandle) -> Result<(), String> {
             || report(guard(&pacer).finished(*guard(&total))),
         )
         .await
-        .map_err(|e| format!("Update could not be installed: {e}"))
+        .map_err(|e| {
+            if classify_check_error(&e) != UpdateCheckOutcome::Offline {
+                app.state::<UpdateState>()
+                    .install_fault
+                    .failed(Problem::new(ProblemCode::InstallFailed));
+            }
+            format!("Update could not be installed: {e}")
+        })?;
+    app.state::<UpdateState>().install_fault.worked();
+    Ok(())
 }
 
 // ---- Tauri commands -----------------------------------------------------
@@ -699,5 +727,21 @@ mod tests {
         })
         .collect::<Vec<_>>();
         assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn failed_checks_are_recorded_once_and_being_offline_never_is() {
+        use crate::services::diagnostics::take_recorded;
+        take_recorded();
+        let state = UpdateState::default();
+        state.record(Err(UpdateCheckOutcome::Offline));
+        assert_eq!(take_recorded(), []);
+        state.record(Err(UpdateCheckOutcome::Rejected));
+        state.record(Err(UpdateCheckOutcome::Offline));
+        state.record(Err(UpdateCheckOutcome::Rejected));
+        assert_eq!(take_recorded(), [Problem::new(ProblemCode::Rejected)]);
+        state.record(Ok(None));
+        state.record(Err(UpdateCheckOutcome::Rejected));
+        assert_eq!(take_recorded(), [Problem::new(ProblemCode::Rejected)]);
     }
 }

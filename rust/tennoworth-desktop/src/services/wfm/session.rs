@@ -30,6 +30,10 @@ use wfm_trading::platform::{chown_to_real_user, restrict_dir_perms, write_restri
 use zeroize::Zeroize;
 
 use crate::contracts::command_error::CmdError;
+use crate::services::diagnostics::{Fault, Problem, ProblemCode};
+
+static KEYRING: Fault = Fault::new();
+static SIGN_IN: Fault = Fault::new();
 
 /// The session slot: the unlocked credentials plus the generation of the slot
 /// they belong to. `generation` advances on every logout, so an installer that
@@ -529,11 +533,13 @@ impl WfmSession {
         let Some(jwt) = opened else {
             // A store that did not answer may hold the key that opens the file.
             if let Some(detail) = read.unavailable {
+                KEYRING.failed(Problem::new(ProblemCode::KeyringUnavailable));
                 return Err(CmdError::keyring_unavailable(&detail));
             }
             self.discard_unopenable_login(generation)?;
             return Err(CmdError::needs_login());
         };
+        KEYRING.worked();
         if blob.format == JWT_FORMAT_V1 {
             self.convert_passphrase_era_login(generation, &jwt, &blob.platform);
         }
@@ -710,7 +716,18 @@ impl Default for WfmSession {
 /// wfm-trading returns anyhow so it owes nothing to either shell, and the network
 /// failures a user sees here are WFM's.
 fn warm(jwt: String, platform: String) -> Result<Unlocked, CmdError> {
-    warm_unlocked(jwt, platform).map_err(CmdError::wfm)
+    match warm_unlocked(jwt, platform) {
+        Ok(unlocked) => {
+            SIGN_IN.worked();
+            Ok(unlocked)
+        }
+        Err(e) => {
+            if e.is::<wfm_trading::auth::SignInRejected>() {
+                SIGN_IN.failed(Problem::new(ProblemCode::AuthRejected));
+            }
+            Err(CmdError::wfm(e))
+        }
+    }
 }
 
 #[cfg(test)]
@@ -958,7 +975,13 @@ mod tests {
         let s = session_with(path.clone());
         fs::create_dir(&s.key_path).unwrap();
 
+        crate::services::diagnostics::take_recorded();
+        KEYRING.worked();
         assert_eq!(s.unlock().unwrap_err().code, "keyring_unavailable");
+        assert_eq!(
+            crate::services::diagnostics::take_recorded(),
+            [Problem::new(ProblemCode::KeyringUnavailable)]
+        );
         assert!(path.exists());
         fs::remove_dir(&s.key_path).unwrap();
         cleanup(&s);

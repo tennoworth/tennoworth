@@ -1,12 +1,12 @@
 //! DE inventory fetch: memory-scan the running game for the session creds, then
 //! call `inventory.php` with them.
 
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{anyhow, Context, Result};
 use reqwest::blocking::{Client, ClientBuilder};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use crate::error::ScanError;
+use crate::error::{Classified, ScanError, ScanFailure};
 use crate::scan::{find_wf_pid, scan_session, SessionInfo};
 
 const INVENTORY_URL: &str = "https://api.warframe.com/api/inventory.php";
@@ -81,7 +81,10 @@ fn get_inventory(url: &str, info: &SessionInfo, ct: &str) -> Result<Vec<u8>> {
         .map_err(without_url)
         .context("reading inventory response")?;
     if !status.is_success() || bytes.len() < 1024 {
-        bail!("{}", short_response_message(status, bytes.len()));
+        return Err(anyhow!(Classified {
+            failure: ScanFailure::EndpointRejected(status.as_u16()),
+            message: short_response_message(status, bytes.len()),
+        }));
     }
     Ok(bytes.to_vec())
 }

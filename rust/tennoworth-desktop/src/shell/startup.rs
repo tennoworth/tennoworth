@@ -8,7 +8,7 @@ use tauri_plugin_global_shortcut::ShortcutState;
 
 use crate::game_events::{GameEvent, GameEvents};
 use crate::persistence::{Db, OpenError};
-use crate::services::diagnostics::{self, Problem};
+use crate::services::diagnostics::{self, Problem, ProblemCode};
 use crate::services::market::cache::MarketCache;
 use crate::services::wfm::session::WfmSession;
 
@@ -47,6 +47,7 @@ fn install_definitions(
     if let Err(reason) = overlay::install_reward_markers(&out.reward_log_markers) {
         eprintln!("tennoworth: definitions rejected reward_log_markers: {reason}");
         out.rejected.push(format!("reward_log_markers: {reason}"));
+        diagnostics::record(Problem::new(ProblemCode::RewardMarkerRejected));
     }
     out
 }
@@ -56,9 +57,9 @@ const DIAGNOSTICS_FLUSH: std::time::Duration = std::time::Duration::from_millis(
 
 fn storage_problem(error: &OpenError) -> Problem {
     match error {
-        OpenError::NewerSchema { .. } => Problem::StorageNewerSchema,
-        OpenError::Backup { .. } => Problem::StorageBackupFailed,
-        OpenError::Sqlite(_) => Problem::StorageOpenFailed,
+        OpenError::NewerSchema { .. } => Problem::new(ProblemCode::NewerSchema),
+        OpenError::Backup { .. } => Problem::new(ProblemCode::BackupFailed),
+        OpenError::Sqlite(_) => Problem::new(ProblemCode::OpenFailed),
     }
 }
 
@@ -553,4 +554,29 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
                 std::process::exit(0);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_database_that_cannot_open_maps_to_a_code() {
+        let backup = OpenError::Backup {
+            path: "/home/someone".into(),
+            reason: "disk full".into(),
+        };
+        let newer = OpenError::NewerSchema {
+            found: 2,
+            supported: 1,
+        };
+        let sqlite = OpenError::Sqlite(rusqlite::Error::InvalidQuery);
+        for (error, code) in [
+            (&backup, ProblemCode::BackupFailed),
+            (&newer, ProblemCode::NewerSchema),
+            (&sqlite, ProblemCode::OpenFailed),
+        ] {
+            assert_eq!(storage_problem(error), Problem::new(code));
+        }
+    }
 }

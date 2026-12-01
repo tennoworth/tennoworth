@@ -11,13 +11,13 @@
 mod codes;
 mod store;
 
-pub use codes::{Problem, ProblemHistory};
+pub use codes::{Problem, ProblemCode, ProblemHistory};
 
 use codes::Hour;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender, TrySendError};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use store::Store;
 
@@ -58,9 +58,22 @@ fn storage_dir(data_dir: &Path) -> Option<PathBuf> {
 
 /// Note a problem. Never blocks and never fails: a full queue drops it.
 pub fn record(problem: Problem) {
+    #[cfg(test)]
+    RECORDED_HERE.with_borrow_mut(|seen| seen.push(problem));
     if let Some(recorder) = RECORDER.get() {
         recorder.record(problem);
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    static RECORDED_HERE: std::cell::RefCell<Vec<Problem>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// What this test's thread has recorded since it last asked.
+#[cfg(test)]
+pub fn take_recorded() -> Vec<Problem> {
+    RECORDED_HERE.take()
 }
 
 /// Write what is waiting, for at most `limit`. For when the process is ending.
@@ -86,6 +99,37 @@ pub fn set_enabled(enabled: bool) -> Result<(), NotDone> {
 /// Blocks on the file, so call it off the main thread.
 pub fn clear() -> Result<(), NotDone> {
     RECORDER.get().ok_or(NotDone)?.clear()
+}
+
+/// One thing that can be failing. It is recorded when it starts failing or
+/// fails in a new way, and not again until it has worked, so a count means
+/// occurrences rather than retries.
+pub struct Fault(Mutex<Option<Problem>>);
+
+impl Default for Fault {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Fault {
+    pub const fn new() -> Self {
+        Self(Mutex::new(None))
+    }
+
+    pub fn failed(&self, problem: Problem) {
+        if self.starts(problem) {
+            record(problem);
+        }
+    }
+
+    pub fn worked(&self) {
+        *crate::poison::guard(&self.0) = None;
+    }
+
+    fn starts(&self, problem: Problem) -> bool {
+        crate::poison::guard(&self.0).replace(problem) != Some(problem)
+    }
 }
 
 type Done = Result<(), NotDone>;
@@ -229,7 +273,7 @@ impl Writer {
         };
         match choice {
             Choice::On if writer.store.needs_reset() => {
-                writer.add(Problem::StorageDiagnosticsReset);
+                writer.add(Problem::new(ProblemCode::DiagnosticsReset));
             }
             Choice::On => writer.prune(),
             // Finishes a deletion that failed when it was turned off.
@@ -340,7 +384,7 @@ impl Writer {
 mod tests {
     use super::*;
 
-    const PROBLEM: Problem = Problem::StorageOpenFailed;
+    const PROBLEM: Problem = Problem::new(ProblemCode::OpenFailed);
 
     fn start(dir: &tempfile::TempDir) -> Recorder {
         Recorder::start(dir.path(), Hour::now).unwrap()
@@ -499,6 +543,50 @@ mod tests {
     }
 
     #[test]
+    fn a_fault_counts_once_until_it_has_worked_or_changes() {
+        let fault = Fault::new();
+        let other = Problem::new(ProblemCode::BackupFailed);
+        assert!(fault.starts(PROBLEM));
+        assert!(!fault.starts(PROBLEM));
+        assert!(fault.starts(other));
+        fault.worked();
+        assert!(fault.starts(other));
+    }
+
+    #[test]
+    fn seeded_error_text_never_reaches_the_file() {
+        use crate::services::game_log::recording::{RecordingState, RecordingStop};
+        const SEEDS: [&str; 5] = [
+            "eyJhbGciOi.fake.token",
+            "SomePlayer",
+            "ash_prime_set",
+            "/home/someone/.config/wfminv",
+            "https://example.test/?accountId=0123456789abcdef01234567&nonce=918273645",
+        ];
+        let seeded = SEEDS.join(" ");
+        let pause = |stop| {
+            crate::services::trading::trades::recording_problem(&RecordingState::Paused(stop))
+                .unwrap()
+        };
+        let problems = [
+            pause(RecordingStop::Ledger {
+                error: seeded.clone(),
+            }),
+            pause(RecordingStop::Log { error: seeded }),
+        ];
+
+        let dir = tempfile::tempdir().unwrap();
+        let recorder = start(&dir);
+        problems.into_iter().for_each(|p| recorder.record(p));
+        flush(&recorder);
+        assert_eq!(count(&recorder), 2);
+        let text = std::fs::read_to_string(dir.path().join("diagnostics.json")).unwrap();
+        for seed in SEEDS {
+            assert!(!text.contains(seed), "{seed} in {text}");
+        }
+    }
+
+    #[test]
     fn writes_are_spaced_out() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("diagnostics.json");
@@ -506,7 +594,7 @@ mod tests {
         recorder.record(PROBLEM);
         flush(&recorder);
         let first = std::fs::read(&file).unwrap();
-        recorder.record(Problem::StorageBackupFailed);
+        recorder.record(Problem::new(ProblemCode::BackupFailed));
         assert_eq!(count(&recorder), 2);
         assert_eq!(std::fs::read(&file).unwrap(), first);
         flush(&recorder);

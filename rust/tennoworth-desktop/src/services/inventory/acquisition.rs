@@ -10,6 +10,8 @@
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::persistence::Db;
+use crate::services::diagnostics::{Fault, Problem, ProblemCode};
+use game_acquisition::error::ScanFailure;
 
 /// The scan's result on the wire: the raw inventory JSON plus the history row it
 /// was recorded as.
@@ -30,6 +32,18 @@ pub const EVENT_INVENTORY_SCANNED: &str = "inventory-scanned";
 /// address space twice, and must not record a snapshot ahead of the first one's
 /// accounting.
 static SCAN_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+static SCAN: Fault = Fault::new();
+
+fn scan_problem(failure: ScanFailure) -> Problem {
+    match failure {
+        ScanFailure::CredentialsNotFound => Problem::new(ProblemCode::CredentialsNotFound),
+        ScanFailure::PermissionDenied => Problem::new(ProblemCode::PermissionDenied),
+        ScanFailure::EndpointRejected(status) => {
+            Problem::with_status(ProblemCode::EndpointRejected, status)
+        }
+    }
+}
 
 /// Whether a scan already owns the scanner. The automatic scanner asks before it
 /// spends an attempt, so a collision with a user-clicked scan is a silent skip
@@ -150,7 +164,13 @@ pub(crate) fn scan_and_record_unless(
     let before = scan_boundary(app);
     let (bytes, info) = crate::services::inventory::scanner::scanner()
         .scan(None, None)
-        .map_err(|e| e.into_message())?;
+        .map_err(|e| {
+            if let Some(failure) = e.failure() {
+                SCAN.failed(scan_problem(failure));
+            }
+            e.into_message()
+        })?;
+    SCAN.worked();
     if discard() {
         return Ok(None);
     }
@@ -165,6 +185,23 @@ pub(crate) fn scan_and_record_unless(
 #[cfg(test)]
 mod tests {
     use super::{scan_in_progress, ScannedInventory, SCAN_ACTIVE};
+
+    #[test]
+    fn scan_failures_map_to_codes_without_their_text() {
+        use super::{scan_problem, Problem, ProblemCode, ScanFailure};
+        assert_eq!(
+            scan_problem(ScanFailure::EndpointRejected(403)),
+            Problem::with_status(ProblemCode::EndpointRejected, 403)
+        );
+        assert_eq!(
+            scan_problem(ScanFailure::PermissionDenied),
+            Problem::new(ProblemCode::PermissionDenied)
+        );
+        assert_eq!(
+            scan_problem(ScanFailure::CredentialsNotFound),
+            Problem::new(ProblemCode::CredentialsNotFound)
+        );
+    }
 
     #[test]
     fn scan_response_matches_the_frontend_transport_fixture() {
