@@ -243,7 +243,7 @@ describe('SettingsPanel', () => {
     const { theme } = fakeTheme();
     const invoke = vi.fn(async (command: string) => {
       if (command === 'check_update') {
-        return { checked: true, available: false, support: 'supported', current_version: '0.6.1', version: null, notes: null };
+        return { checked: true, outcome: 'ok', available: false, support: 'supported', current_version: '0.6.1', version: null, notes: null };
       }
       throw new Error(`unexpected command: ${command}`);
     });
@@ -253,6 +253,24 @@ describe('SettingsPanel', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
     expect(invoke).toHaveBeenCalledWith('check_update');
     expect(await screen.findByText('You’re up to date · v0.6.1')).toBeTruthy();
+  });
+
+  it.each([
+    ['offline', /Check your connection/],
+    ['rejected', /Try again later/],
+    ['invalid_manifest', /Try again later/],
+    ['unavailable', /Try again later/],
+  ])('does not call an install up to date after a check that ended %s', async (outcome, advice) => {
+    const { theme } = fakeTheme();
+    installTauri(vi.fn().mockResolvedValue({
+      checked: true, outcome, available: false, support: 'supported', current_version: '0.6.1', version: null, notes: null,
+    }), undefined);
+    render(SettingsPanel, { props: { theme, updates: new UpdateController(createDesktopServices()) } });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+    expect((await screen.findByText(/Couldn’t check for updates/)).textContent).toMatch(advice);
+    expect(screen.queryByText(/You’re up to date/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Check for updates' })).toBeTruthy();
   });
 
   it('offers automatic updates off by default and saves the choice', async () => {
@@ -274,6 +292,7 @@ describe('SettingsPanel', () => {
     const { theme } = fakeTheme();
     installTauri(vi.fn().mockResolvedValue({
       checked: true,
+      outcome: 'not_checked',
       available: false,
       support: 'appimage_required',
       current_version: '0.6.1',
@@ -292,7 +311,7 @@ describe('SettingsPanel', () => {
     installTauri(vi.fn(async (command: string) => {
       if (command === 'update_status') {
         return {
-          checked: false, available: false, support: 'supported', current_version: '0.9.103', version: null, notes: null,
+          checked: false, outcome: 'not_checked', available: false, support: 'supported', current_version: '0.9.103', version: null, notes: null,
           linux_requirement: { glibc_required: '2.39', glibc_found: '2.41' },
         };
       }
@@ -312,7 +331,7 @@ describe('SettingsPanel', () => {
     const { theme } = fakeTheme();
     installTauri(vi.fn(async (command: string) => {
       if (command === 'update_status') {
-        return { checked: false, available: false, support: 'supported', current_version: '0.9.103', version: null, notes: null, linux_requirement: null };
+        return { checked: false, outcome: 'not_checked', available: false, support: 'supported', current_version: '0.9.103', version: null, notes: null, linux_requirement: null };
       }
       throw new Error(`unexpected command: ${command}`);
     }), undefined);
@@ -330,6 +349,7 @@ describe('SettingsPanel', () => {
     const { theme } = fakeTheme();
     installTauri(vi.fn().mockResolvedValue({
       checked: true,
+      outcome: 'not_checked',
       available: false,
       support: 'disabled_test_build',
       current_version: '0.6.1',
@@ -347,7 +367,7 @@ describe('SettingsPanel', () => {
     const { theme } = fakeTheme();
     const invoke = vi.fn(async (command: string) => {
       if (command === 'check_update') {
-        return { checked: true, available: true, support: 'supported', current_version: '0.8.99', version: '0.8.100', notes: null };
+        return { checked: true, outcome: 'ok', available: true, support: 'supported', current_version: '0.8.99', version: '0.8.100', notes: null };
       }
       if (command === 'install_update') return null;
       throw new Error(`unexpected command: ${command}`);
@@ -368,7 +388,7 @@ describe('SettingsPanel', () => {
     const { theme } = fakeTheme();
     installTauri(vi.fn(async (command: string) => {
       if (command === 'check_update') {
-        return { checked: true, available: true, support: 'supported', current_version: '0.8.99', version: '0.8.100', notes: null };
+        return { checked: true, outcome: 'ok', available: true, support: 'supported', current_version: '0.8.99', version: '0.8.100', notes: null };
       }
       throw new Error('download failed: connection reset');
     }), undefined);

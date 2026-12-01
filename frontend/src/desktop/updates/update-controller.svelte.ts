@@ -6,8 +6,8 @@
  * let Settings find an update that only the banner, at the top of the page,
  * could install.
  *
- * Contract with the Rust side is in adapters/desktop-update.ts: a check never
- * rejects for "no update", and only `install()` downloads anything. It runs on
+ * Contract with the Rust side is in adapters/desktop-update.ts: a check reports
+ * how it ended in `outcome` rather than rejecting, and only `install()` downloads anything. It runs on
  * a click, or by itself only when the user turned automatic updates on.
  */
 import type { DesktopServices } from '../../contracts/services';
@@ -177,7 +177,8 @@ export class UpdateController {
   }
 
   private offer(s: UpdateStatus): void {
-    if (!s.available || this.installing || this.installed) return;
+    // A failed background check stays quiet: an update it kept was already offered.
+    if (!s.available || s.outcome !== 'ok' || this.installing || this.installed) return;
     this.info = s;
     this.dismissed = false;
     this.#installAutomatically();

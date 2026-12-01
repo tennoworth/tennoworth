@@ -27,10 +27,12 @@
           {t('settings.update.appimage')}
         {:else if updates.info?.support === 'disabled_test_build'}
           {t('settings.update.disabled')}
-        {:else if updates.info?.checked}
-          {t('update.none', { current: updates.info.current_version })}
-        {:else}
+        {:else if updates.info?.outcome === 'ok'}
+          {t('settings.update.current', { current: updates.info.current_version })}
+        {:else if !updates.info || updates.info.outcome === 'offline'}
           {t('update.failed')}
+        {:else}
+          {t('update.failedLater')}
         {/if}
       {/if}
       {#if updates.needsManualInstall}

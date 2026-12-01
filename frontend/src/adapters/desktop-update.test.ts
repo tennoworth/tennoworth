@@ -1,9 +1,10 @@
 // @ts-nocheck - vitest fixtures; the module's TS contract is exercised by tsc.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { installTauri, removeTauri } from '../dev/testing/test-utils.js';
+import updateCheckOutcomesFixture from '../../../tests/fixtures/update-check-outcomes.json';
 import updateSupportFixture from '../../../tests/fixtures/update-support.json';
 import { updateStatus, checkUpdate, installUpdate, restartApp, onUpdateAvailable } from './desktop-update';
-import { UPDATE_CHECK_INTERVAL_MS, UPDATE_SUPPORT } from '../contracts/update';
+import { UPDATE_CHECK_INTERVAL_MS, UPDATE_CHECK_OUTCOMES, UPDATE_SUPPORT } from '../contracts/update';
 
 
 afterEach(() => {
@@ -13,6 +14,7 @@ afterEach(() => {
 
 const NO_UPDATE = {
   checked: true,
+  outcome: 'ok',
   available: false,
   support: 'supported',
   current_version: '0.1.0',
@@ -23,6 +25,10 @@ const NO_UPDATE = {
 describe('command mapping', () => {
   it('keeps updater support states aligned with Rust', () => {
     expect([...UPDATE_SUPPORT]).toEqual(updateSupportFixture);
+  });
+
+  it('keeps check outcomes aligned with Rust', () => {
+    expect([...UPDATE_CHECK_OUTCOMES]).toEqual(updateCheckOutcomesFixture);
   });
 
   it('checks for updates every half hour', () => {
@@ -102,6 +108,30 @@ it('keeps a safe install failure available after reading update status', async (
   invoke.mockResolvedValueOnce(NO_UPDATE);
   await updateStatus();
   expect(updateDiagnostics()).toEqual({ operation: 'install', status: 'failed', error: 'not_found' });
+});
+
+it.each(['offline', 'rejected', 'invalid_manifest', 'unavailable'])('records a check that ended %s as failed, never completed', async (outcome) => {
+  const { updateDiagnostics } = await import('./desktop-update');
+  installTauri(vi.fn().mockResolvedValue({ ...NO_UPDATE, outcome }));
+  await checkUpdate();
+  expect(updateDiagnostics()).toEqual({ operation: 'check', status: 'failed', error: outcome });
+});
+
+it('records a failed check as failed even when an earlier update is still offered', async () => {
+  const { updateDiagnostics } = await import('./desktop-update');
+  installTauri(vi.fn().mockResolvedValue({ ...NO_UPDATE, available: true, version: '0.2.0', outcome: 'offline' }));
+  await checkUpdate();
+  expect(updateDiagnostics()).toEqual({ operation: 'check', status: 'failed', error: 'offline' });
+});
+
+it('records a successful check as completed and an unsupported install as skipped', async () => {
+  const { updateDiagnostics } = await import('./desktop-update');
+  installTauri(vi.fn().mockResolvedValue(NO_UPDATE));
+  await checkUpdate();
+  expect(updateDiagnostics()).toEqual({ operation: 'check', status: 'completed', error: null });
+  installTauri(vi.fn().mockResolvedValue({ ...NO_UPDATE, support: 'appimage_required', outcome: 'not_checked' }));
+  await checkUpdate();
+  expect(updateDiagnostics()).toEqual({ operation: 'check', status: 'skipped', error: null });
 });
 
 it('loads installed notes locally and acknowledges the exact displayed version', async () => {

@@ -12,9 +12,25 @@ export const UPDATE_SUPPORT = [
 export type UpdateSupport = (typeof UPDATE_SUPPORT)[number];
 
 
+/** How the last check ended (`UpdateCheckOutcome` in update.rs). */
+export const UPDATE_CHECK_OUTCOMES = [
+  'not_checked',
+  'ok',
+  'offline',
+  'rejected',
+  'invalid_manifest',
+  'unavailable',
+] as const;
+
+export type UpdateCheckOutcome = (typeof UPDATE_CHECK_OUTCOMES)[number];
+
+
 export interface UpdateStatus {
-  /** False until the launch check (or a manual check) has completed. */
+  /** False until the launch check (or a manual check) has completed, whether or not it worked. */
   checked: boolean;
+  /** Only `ok` means this version is current. */
+  outcome: UpdateCheckOutcome;
+  /** True beside a failed outcome when an earlier check found the update. */
   available: boolean;
   support: UpdateSupport;
   current_version: string;

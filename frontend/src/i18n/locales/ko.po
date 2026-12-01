@@ -12732,17 +12732,17 @@ msgctxt "update.progress.done"
 msgid "{total} downloaded"
 msgstr ""
 
-#. Banner.
-#, fuzzy
-msgctxt "update.none"
-msgid "No update was offered · v{current}. If you’re offline, reconnect and check again."
-msgstr "제공된 업데이트 없음 · v{current}. 오프라인이라면 다시 연결한 뒤 확인하세요."
-
-#. Banner.
+#. Banner and Settings status.
 #, fuzzy
 msgctxt "update.failed"
 msgid "Couldn’t check for updates. Check your connection and try again."
 msgstr "업데이트를 확인하지 못했습니다. 연결을 확인하고 다시 시도하세요."
+
+#. Banner and Settings status, when the connection works but the check does not.
+#, fuzzy
+msgctxt "update.failedLater"
+msgid "Couldn’t check for updates. Try again later."
+msgstr "업데이트를 확인하지 못했습니다. 나중에 다시 시도하세요."
 
 #. Button.
 #, fuzzy

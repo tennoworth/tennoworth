@@ -143,6 +143,8 @@ wayland-protocols = { version = "0.32", features = ["client", "staging", "unstab
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 
 [dev-dependencies]
+# The mock runtime, so update-check tests run the real updater plugin.
+tauri = { version = "2", features = ["test"] }
 # Parse native dependency paths without treating comments or fixtures as code.
 syn = { version = "2", features = ["full", "visit"] }
 # Isolated on-disk state for consent failure and restart regressions.
