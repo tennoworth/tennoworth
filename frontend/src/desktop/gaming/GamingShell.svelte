@@ -7,21 +7,27 @@
   import GamingOrders from './GamingOrders.svelte';
   import GamingSetup from './GamingSetup.svelte';
   import GamingOffer from './GamingOffer.svelte';
+  import GamingWatches from './GamingWatches.svelte';
+  import GamingLedger from './GamingLedger.svelte';
+  import { showItemArt } from '../../ui/item-art-viewer.svelte';
   import type { SellRow } from '../../contracts/selling';
-  import type { OverlaySettings, OverlayStatus, TradeAllowance } from '../../contracts/data';
+  import type { Market, OverlaySettings, OverlayStatus, TradeAllowance } from '../../contracts/data';
   import type { OrdersInput } from '../orders/controller.svelte';
   import type { AutoScanController } from '../inventory/auto-scan.svelte';
 
-  type Section = 'sell' | 'rewards' | 'orders' | 'setup';
-  const SECTIONS: Section[] = ['sell', 'rewards', 'orders', 'setup'];
+  type Section = 'sell' | 'rewards' | 'orders' | 'watches' | 'ledger' | 'setup';
+  const SECTIONS: Section[] = ['sell', 'rewards', 'orders', 'watches', 'ledger', 'setup'];
+  /** Sections whose rows name an item, so View opens its details. */
+  const WITH_DETAILS: Section[] = ['sell', 'watches', 'ledger'];
 
-  let { ordersIssues, results, ready, hasInventory, canList, blockReason, actionLabel, oncheck, tradeAllowance, scanning, scanText, wfmStatus, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
+  let { ordersIssues, market, results, ready, hasInventory, canList, blockReason, actionLabel, oncheck, tradeAllowance, scanning, scanText, wfmStatus, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
     results: SellRow[];
     ready: boolean;
     hasInventory: boolean;
     canList: boolean;
     /** Listings that need a fix; X offers "Fix all prices" only when some do. */
     ordersIssues: number;
+    market: Pick<Market, 'catalog' | 'set_to_parts'> | null;
     blockReason: string | null;
     actionLabel: string | null;
     oncheck: () => void;
@@ -48,6 +54,8 @@
   let sell = $state<{ secondary(): void }>();
   let rewards = $state<{ secondary(): void }>();
   let orders = $state<{ secondary(): void }>();
+  let watches = $state<{ secondary(): void }>();
+  let watchCount = $state(0);
 
   let overlay = $state<OverlaySettings | null>(null);
   let overlayStatus = $state<OverlayStatus | null>(null);
@@ -75,6 +83,15 @@
       first?.focus({ preventScroll: true });
     });
   }
+  /** The focused row's item in the shared picture viewer, with its copy buttons. */
+  function details() {
+    const row = document.activeElement instanceof HTMLElement ? document.activeElement.closest<HTMLElement>('[data-item-slug]') : null;
+    if (!row || !root?.contains(row) || !row.dataset.itemSlug) return;
+    showItemArt({ slug: row.dataset.itemSlug, name: row.dataset.itemName ?? row.dataset.itemSlug, opener: row });
+    // The viewer opens on its next render. Copy name takes the focus there
+    // instead of Close, so A copies rather than shutting what was just opened.
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('dialog.item-art-viewer[open] [data-pad-default]')?.focus({ preventScroll: true }));
+  }
   const step = (by: number) => show(SECTIONS[(SECTIONS.indexOf(section) + by + SECTIONS.length) % SECTIONS.length]);
 
   onMount(() => {
@@ -87,13 +104,14 @@
       next: () => step(1),
       menu: () => show('setup'),
       scan: () => { if (!scanning) onscan(); },
-      secondary: () => ({ sell, rewards, orders, setup: undefined })[section]?.secondary(),
+      secondary: () => ({ sell, rewards, orders, watches, ledger: undefined, setup: undefined })[section]?.secondary(),
+      details: () => { if (WITH_DETAILS.includes(section)) details(); },
     });
     show('sell');
     return () => { stop(); window.removeEventListener('focus', refresh); };
   });
 
-  let secondaryLabel = $derived(({ sell: !hasInventory ? '' : canList ? t('gaming.listAll') : (actionLabel ?? t('sell.checkListings')), rewards: t('gaming.refresh'), orders: ordersIssues ? t('gaming.fixAll') : '', setup: '' })[section]);
+  let secondaryLabel = $derived(({ sell: !hasInventory ? '' : canList ? t('gaming.listAll') : (actionLabel ?? t('sell.checkListings')), rewards: t('gaming.refresh'), orders: ordersIssues ? t('gaming.fixAll') : '', watches: watchCount ? t('watches.checkNow') : '', ledger: '', setup: '' })[section]);
   let wfmText = $derived(!wfmStatus?.logged_in ? t('gaming.wfmSignedOut') : wfmStatus.unlocked ? t('gaming.wfmSignedIn') : t('gaming.wfmLocked'));
   const label = (s: Section) => t(`gaming.${s}` as 'gaming.sell');
 </script>
@@ -115,6 +133,8 @@
     <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {ready} {hasInventory} {canList} {blockReason} {actionLabel} {tradeAllowance} {onlist} {oncheck} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>
     <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} input={ordersInput} active={section === 'orders'} {wfmStatus} onconnect={connect} /></div>
+    <div class="gm-pane" hidden={section !== 'watches'}><GamingWatches bind:this={watches} active={section === 'watches'} oncount={(count) => (watchCount = count)} /></div>
+    <div class="gm-pane" hidden={section !== 'ledger'}><GamingLedger {market} active={section === 'ledger'} /></div>
     <div class="gm-pane" hidden={section !== 'setup'}>
       <GamingSetup {scanning} {scanText} autoScanOn={autoScan.settings?.enabled ?? null} {overlay} {wfmStatus}
         {onscan} onautoscan={(on) => { if (autoScan.settings) void autoScan.save({ ...autoScan.settings, enabled: on }); }}
@@ -125,6 +145,7 @@
     <span><kbd class="gm-key">A</kbd>{t('gaming.legendSelect')}</span>
     <span><kbd class="gm-key">B</kbd>{t('gaming.legendBack')}</span>
     {#if secondaryLabel}<span><kbd class="gm-key">X</kbd>{secondaryLabel}</span>{/if}
+    {#if WITH_DETAILS.includes(section)}<span><kbd class="gm-key" aria-label={t('gaming.viewButton')}><svg class="gm-view" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" /><rect x="5.5" y="5.5" width="9" height="9" /></svg></kbd>{t('gaming.legendDetails')}</span>{/if}
     <span><kbd class="gm-key">Y</kbd>{t('gaming.legendScan')}</span>
     <span><kbd class="gm-key">LB</kbd><kbd class="gm-key">RB</kbd>{t('gaming.legendSection')}</span>
   </footer>
@@ -192,6 +213,8 @@
     font-weight: 600;
   }
   .gaming :global(.gm-key.small) { min-width: 1.5rem; height: 1.5rem; }
+  /* View's two squares, as the button is printed on a Steam Deck. */
+  .gm-view { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; }
   .gaming :global(.gm-section) { display: flex; flex-direction: column; gap: var(--s3); height: 100%; min-height: 0; }
   .gaming :global(.gm-section > .gm-list) { flex: 1; min-height: 0; }
   .gaming :global(.gm-notice) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--border); box-shadow: inset 3px 0 0 var(--warn); background: var(--panel); }
@@ -216,6 +239,7 @@
     cursor: pointer;
   }
   .gaming :global(.gm-row:disabled) { cursor: default; border-style: dotted; }
+  .gaming :global(.gm-row.static) { cursor: default; }
   .gaming :global(.gm-row.issue) { box-shadow: inset 3px 0 0 var(--warn); }
   .gaming :global(.gm-main) { display: grid; gap: 0.125rem; flex: 1; min-width: 0; }
   .gaming :global(.gm-name) { font-weight: 600; overflow-wrap: anywhere; }

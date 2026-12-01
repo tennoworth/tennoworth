@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apply, recoverFocus, type NavigatorHandlers } from './navigator';
 
 function handlers(): NavigatorHandlers {
-  return { back: vi.fn(), prev: vi.fn(), next: vi.fn(), menu: vi.fn(), scan: vi.fn(), secondary: vi.fn() };
+  return { back: vi.fn(), prev: vi.fn(), next: vi.fn(), menu: vi.fn(), scan: vi.fn(), secondary: vi.fn(), details: vi.fn() };
 }
 
 // jsdom lays nothing out; give every element a box so it counts as shown.
@@ -28,7 +28,7 @@ describe('pad actions', () => {
     document.body.innerHTML = '<main><button>A</button></main>';
     const h = handlers();
     const root = document.querySelector('main')!;
-    for (const action of ['back', 'prev', 'next', 'menu', 'scan', 'secondary'] as const) apply(root, action, h);
+    for (const action of ['back', 'prev', 'next', 'menu', 'scan', 'secondary', 'details'] as const) apply(root, action, h);
     for (const fn of Object.values(h)) expect(fn).toHaveBeenCalledOnce();
   });
 
@@ -40,7 +40,7 @@ describe('pad actions', () => {
     const escape = vi.fn();
     dialog.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Escape') escape(); });
     document.getElementById('ok')!.focus();
-    for (const action of ['back', 'prev', 'next', 'secondary'] as const) apply(root, action, h);
+    for (const action of ['back', 'prev', 'next', 'secondary', 'details'] as const) apply(root, action, h);
     expect(escape).toHaveBeenCalledOnce();
     for (const fn of Object.values(h)) expect(fn).not.toHaveBeenCalled();
   });

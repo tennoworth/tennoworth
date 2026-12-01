@@ -175,7 +175,7 @@
             {/if}
           </section>
           <div class="actions">
-            <button type="button" class="btn primary" onclick={() => copy('name')}>{copied === 'name' ? t('ui.copied') : t('art.copyName')}</button>
+            <button type="button" class="btn primary" data-pad-default onclick={() => copy('name')}>{copied === 'name' ? t('ui.copied') : t('art.copyName')}</button>
             <button type="button" class="btn" disabled={!lines.length} onclick={() => copy('text')}>{copied === 'text' ? t('ui.copied') : t('art.copyText')}</button>
             <button type="button" class="btn" disabled={!lines.length} onclick={() => copy('both')}>{copied === 'both' ? t('ui.copied') : t('art.copyBoth')}</button>
           </div>

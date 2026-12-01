@@ -14,6 +14,8 @@ export interface NavigatorHandlers {
   scan(): void;
   /** X: the view's own second action, when it has one. */
   secondary(): void;
+  /** View: the focused row's item in the picture viewer. */
+  details(): void;
 }
 
 // tabindex="-1" opts a control out of pad focus (the section tabs: LB and RB
@@ -127,6 +129,7 @@ export function apply(root: HTMLElement, action: PadAction, handlers: NavigatorH
     case 'menu': if (!inDialog) handlers.menu(); return;
     case 'scan': if (!inDialog) handlers.scan(); return;
     case 'secondary': if (!inDialog) handlers.secondary(); return;
+    case 'details': if (!inDialog) handlers.details(); return;
   }
 }
 

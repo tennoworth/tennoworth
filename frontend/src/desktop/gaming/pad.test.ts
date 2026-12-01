@@ -10,6 +10,7 @@ describe('heldActions', () => {
   it('reads the standard layout', () => {
     expect([...heldActions(pad([0, 4, 12]))].sort()).toEqual(['accept', 'prev', 'up']);
     expect([...heldActions(pad([1, 3, 5, 9]))].sort()).toEqual(['back', 'menu', 'next', 'scan']);
+    expect([...heldActions(pad([8]))]).toEqual(['details']);
   });
   it('takes the stick as a direction once it leans far enough, along its stronger axis', () => {
     expect([...heldActions(pad([], [0.3, 0]))]).toEqual([]);

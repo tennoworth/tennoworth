@@ -4,13 +4,14 @@
 
 export type PadAction =
   | 'up' | 'down' | 'left' | 'right'
-  | 'accept' | 'back' | 'secondary' | 'scan' | 'prev' | 'next' | 'menu';
+  | 'accept' | 'back' | 'secondary' | 'scan' | 'prev' | 'next' | 'menu' | 'details';
 
 export const DIRECTIONS: readonly PadAction[] = ['up', 'down', 'left', 'right'];
 
 const BUTTONS: ReadonlyArray<readonly [number, PadAction]> = [
   [0, 'accept'], [1, 'back'], [2, 'secondary'], [3, 'scan'],
-  [4, 'prev'], [5, 'next'], [9, 'menu'],
+  // 8 is View: the two-squares button on a Steam Deck.
+  [4, 'prev'], [5, 'next'], [8, 'details'], [9, 'menu'],
   [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right'],
 ];
 
