@@ -19,8 +19,11 @@
     await tick();
     dialog?.showModal();
   }
+  // The close event can arrive after the next press has already moved on, so
+  // focus returns to the button only when it fell to the page.
   function phoneClosed() {
-    if (phoneButton?.isConnected) phoneButton.focus({ preventScroll: true });
+    const active = document.activeElement;
+    if ((!active || active === document.body || dialog?.contains(active)) && phoneButton?.isConnected) phoneButton.focus({ preventScroll: true });
   }
   function dismiss() {
     if (dialog?.open) dialog.close();
