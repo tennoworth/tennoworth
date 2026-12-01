@@ -1,13 +1,22 @@
 <script lang="ts">
 import { untrack } from 'svelte';
-import { feedbackSnapshot, feedbackLink, feedbackProblems, improvementUrl } from './feedback';
+import { feedbackSnapshot, feedbackLink, feedbackProblems, improvementUrl, reportText, type ReportedHistory } from './feedback';
+import type { DiagnosticsCapability } from '../../contracts/diagnostics';
+import type { ClipboardCapability } from '../../contracts/desktop';
+import { busy } from '../../ui/keyboard-actions';
 import type { DesktopServices } from '../../contracts/services';
 import { t } from '../../i18n/i18n.svelte';
-let { captureState, services, onclosed }: { captureState: () => Parameters<typeof feedbackSnapshot>[0]; services: Pick<DesktopServices, 'updateDiagnostics' | 'updateStatus' | 'desktopOpenExternalUrl'>; onclosed: () => void } = $props();
+let { captureState, transport, services, onclosed }: { captureState: () => Parameters<typeof feedbackSnapshot>[0]; transport: Pick<DiagnosticsCapability, 'getDiagnostics' | 'componentStates'> & ClipboardCapability; services: Pick<DesktopServices, 'updateDiagnostics' | 'updateStatus' | 'desktopOpenExternalUrl'>; onclosed: () => void } = $props();
 const { updateDiagnostics, updateStatus, desktopOpenExternalUrl } = untrack(() => services);
   let feedbackDialog: HTMLDialogElement;
-  let feedbackState = $state<ReturnType<typeof feedbackSnapshot> | null>(null);
+  type Captured = { state: Parameters<typeof feedbackSnapshot>[0]; operation: Parameters<typeof feedbackSnapshot>[2]; update: Parameters<typeof feedbackSnapshot>[1]; components: Parameters<typeof feedbackSnapshot>[3]; history: ReportedHistory };
+  let captured = $state.raw<Captured | null>(null);
   let includeFeedbackState = $state(true);
+  let includeHistory = $state(true);
+  let hasHistory = $derived(Array.isArray(captured?.history) && captured.history.length > 0);
+  let feedbackState = $derived(captured ? feedbackSnapshot(captured.state, captured.update, captured.operation, captured.components, hasHistory && !includeHistory ? 'left_out' : captured.history) : null);
+  let copied = $state<'done' | 'failed' | null>(null);
+  let copying = $state(false);
   let feedbackLoading = $state(false);
   let feedbackDownloadError = $state(false);
   let feedbackGeneration = 0;
@@ -21,21 +30,41 @@ const { updateDiagnostics, updateStatus, desktopOpenExternalUrl } = untrack(() =
     const generation = ++feedbackGeneration;
     feedbackLoading = true;
     feedbackDownloadError = false;
-    const state = captureState();
-    const operation = updateDiagnostics();
-    feedbackState = feedbackSnapshot(state, null, operation);
+    copied = null;
+    captured = { state: captureState(), operation: updateDiagnostics(), update: null, components: null, history: 'unknown' };
+    // Feedback still works when a read fails or never answers. Each is read on
+    // its own, so one that hangs does not cost the others.
+    const [update, components, history] = await Promise.all([
+      answer(updateStatus), answer(() => transport.componentStates()), answer(() => transport.getDiagnostics()),
+    ]);
+    if (generation !== feedbackGeneration) return;
+    const reported: ReportedHistory = !history?.available ? 'unknown' : history.enabled ? [...history.entries].reverse() : 'off';
+    captured = { ...captured, update, components, history: reported };
+    feedbackLoading = false;
+  }
+
+  async function answer<T>(read: () => Promise<T>): Promise<T | null> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const status = await Promise.race([
-        updateStatus(),
-        new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 1500); }),
-      ]);
-      if (generation === feedbackGeneration) feedbackState = feedbackSnapshot(state, status, operation);
+      return await Promise.race([read(), new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 1500); })]);
     } catch {
-      // Feedback still works if the IPC bridge is unavailable.
+      return null;
     } finally {
       clearTimeout(timer);
-      if (generation === feedbackGeneration) feedbackLoading = false;
+    }
+  }
+
+  async function copyReport() {
+    if (!feedbackState) return;
+    copied = null;
+    copying = true;
+    try {
+      await transport.copyText(reportText(feedbackState));
+      copied = 'done';
+    } catch {
+      copied = 'failed';
+    } finally {
+      copying = false;
     }
   }
 
@@ -94,14 +123,19 @@ const { updateDiagnostics, updateStatus, desktopOpenExternalUrl } = untrack(() =
       </a>
     </div>
     <label data-shell class="feedback-check"><input type="checkbox" bind:checked={includeFeedbackState} /> {t('feedback.include')}</label>
-    <p data-shell class="feedback-note">{t('feedback.contents')}</p>
-    {#if reportedProblems.length}
+    <p data-shell class="feedback-note">{t('feedback.snapshotContents')}</p>
+    {#if includeFeedbackState && hasHistory}
+      <label data-shell class="feedback-check"><input type="checkbox" bind:checked={includeHistory} onchange={() => { copied = null; }} /> {t('feedback.includeHistory')}</label>
+      <p data-shell class="feedback-note">{t('feedback.historyContents')}</p>
+    {/if}
+    {#if reportedProblems.length || (includeFeedbackState && feedbackState?.signatures.length)}
       <div data-shell class="ui-notice feedback-problems" data-tone="warn" data-testid="feedback-problems">
         <strong data-shell>{t('feedback.included')}</strong>
         <ul data-shell>
           {#each reportedProblems as problem (problem.area)}<li data-shell>{problem.area}: {problem.summary}.</li>{/each}
+          {#each feedbackState?.signatures ?? [] as signature (signature)}<li data-shell><code data-shell>{signature}</code></li>{/each}
         </ul>
-        <span data-shell>{t('feedback.categoriesOnly')}</span>
+        <span data-shell>{t('feedback.codesOnly')}</span>
       </div>
     {/if}
     {#if includeFeedbackState && feedbackState}
@@ -112,7 +146,9 @@ const { updateDiagnostics, updateStatus, desktopOpenExternalUrl } = untrack(() =
       <div data-shell class="ui-toolbar">
         <button data-shell type="button" class="btn" onclick={() => captureFeedback()} disabled={feedbackLoading}>{t('feedback.refresh')}</button>
         <button data-shell type="button" class="btn" onclick={downloadFeedback} disabled={feedbackLoading}>{t('feedback.download')}</button>
+        <button data-shell type="button" class="btn" onclick={copyReport} use:busy={copying} disabled={feedbackLoading}>{t('feedback.copy')}</button>
       </div>
+      <p data-shell class="feedback-note" aria-live="polite" data-testid="feedback-copied">{copied ? t(copied === 'done' ? 'feedback.copied' : 'feedback.copyFailed') : ''}</p>
     {/if}
     {#if feedbackLoading}<p data-shell class="feedback-note" role="status">{t('feedback.reading')}</p>{/if}
     {#if bugReport?.needsAttachment}<p data-shell class="feedback-note" role="status">{t('feedback.tooLarge')}</p>{/if}

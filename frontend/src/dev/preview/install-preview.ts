@@ -5,7 +5,7 @@ import defaults from '../../../../tests/fixtures/pacing.json';
 import { loadDomainEvaluator } from './domain-wasm';
 import type { DomainRequest } from '../../contracts/generated/domain';
 import type { UpdateStatus } from '../../contracts/update';
-import type { ProblemEntry, ProblemHistory } from '../../contracts/diagnostics';
+import type { ComponentStates, ProblemEntry, ProblemHistory } from '../../contracts/diagnostics';
 import { sampleAllocation, sampleGuidance } from './protection-preview';
 import type { ProtectionInventory, ProtectionPlan } from '../../contracts/protection';
 import type { OwnedRecord } from '../../contracts/data';
@@ -84,8 +84,14 @@ export async function installPreview() {
   // `problem-history` has entries; `problem-history-error` also refuses to delete them.
   const problemSamples: ProblemEntry[] = [
     { hour: new Date(Math.floor(Date.now() / 3_600_000 - 26) * 3_600_000).toISOString(), version: '0.10.110', area: 'storage', code: 'diagnostics_reset', count: 1 },
-    { hour: new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString(), version: '0.10.111', area: 'storage', code: 'open_failed', count: 3 },
+    { hour: new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString(), version: '0.10.111', area: 'scan', code: 'endpoint_rejected', http_status: 403, count: 3 },
   ];
+  const componentStates: ComponentStates = {
+    scan: scenario?.startsWith('problem-history') ? { state: 'failing', area: 'scan', code: 'endpoint_rejected', http_status: 403 } : { state: 'unknown' },
+    definitions: { state: 'working' }, market: { state: 'working' }, update: { state: 'unknown' }, overlay: { state: 'unknown' },
+    trades: { state: 'working' }, sign_in: { state: 'unknown' }, presence: { state: 'unknown' }, watches: { state: 'unknown' },
+    listings: { state: 'unknown' }, storage: { state: 'working' },
+  };
   let problems: ProblemHistory = { available: true, enabled: true, saved: true, entries: scenario?.startsWith('problem-history') ? problemSamples : [] };
   let rollVotes: RollVote[] = [];
   // Trade presence. `&presence=website|closed|unverified|unreachable` opens the
@@ -175,6 +181,7 @@ export async function installPreview() {
       return Promise.resolve([...rollVotes]);
     }
     if (cmd === 'community_riven_prices') return Promise.resolve(SAMPLE_COMMUNITY_RIVEN_PRICES);
+    if (cmd === 'component_states') return Promise.resolve(structuredClone(componentStates));
     if (cmd === 'get_diagnostics') return Promise.resolve(structuredClone(problems));
     if (cmd === 'set_diagnostics_enabled' || cmd === 'clear_diagnostics') {
       const enabled = cmd === 'clear_diagnostics' ? problems.enabled : Boolean(args?.enabled);

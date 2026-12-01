@@ -165,6 +165,53 @@ test('a sign-in failure offers a bug report that carries its code, not its text'
   await expect(login).toBeVisible();
 });
 
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} recent problems are previewed, can be left out, and the report can be copied`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto('/?preview-desktop&sample=problem-history');
+    await expect(page.locator('.shell')).toBeVisible();
+    await page.evaluate(() => {
+      const w = window as any;
+      const original = w.__TAURI__.core.invoke;
+      w.__TAURI__.core.invoke = (command: string, args: any) => {
+        if (command !== 'copy_text') return original(command, args);
+        w.copiedReport = args.text;
+        return w.copyFails ? Promise.reject('no clipboard') : Promise.resolve(null);
+      };
+    });
+    await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Send feedback' });
+    const bug = dialog.getByRole('link', { name: /Report a bug/ });
+    await expect(bug).toHaveAttribute('aria-disabled', 'false');
+    const attachments = async () => new URL((await bug.getAttribute('href'))!).searchParams.get('attachments')!;
+    const listed = dialog.getByTestId('feedback-problems').locator('code');
+    await expect(listed).toHaveText(['storage.diagnostics_reset', 'scan.endpoint_rejected.403']);
+    expect(await attachments()).toContain('storage.diagnostics_reset');
+
+    for (const [width, height] of [[1440, 900], [1440, 480], [320, 480]]) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      await page.screenshot({ path: info.outputPath(`${theme}-recent-${width}-${height}.png`) });
+    }
+
+    await dialog.getByRole('checkbox', { name: 'Include recent problems' }).uncheck();
+    await expect(listed).toHaveText(['scan.endpoint_rejected.403']);
+    const report = await attachments();
+    expect(report).not.toContain('diagnostics_reset');
+    expect(JSON.parse((await dialog.locator('pre').textContent())!).history).toBe('left_out');
+
+    const copy = dialog.getByRole('button', { name: 'Copy report' });
+    await copy.click();
+    await expect(dialog.getByTestId('feedback-copied')).toHaveText('Report copied.');
+    expect(await page.evaluate(() => (window as any).copiedReport)).toBe(report);
+    await expect(copy).toBeFocused();
+    await page.evaluate(() => { (window as any).copyFails = true; });
+    await copy.click();
+    await expect(dialog.getByTestId('feedback-copied')).toContainText('Could not copy the report');
+  });
+}
+
 test('the hosted site links to a bug report for the website', async ({ page }) => {
   await page.goto('/');
   const footer = page.locator('footer.sitefoot');

@@ -61,7 +61,7 @@ export const PRIVACY = {
   'usage.terms3': m(' for retention details.', 'Terms, after the link. Keep the leading space.'),
   'problems.title': m('Problem history', 'Group heading.'),
   'problems.keep': m('Keep a problem history', 'Setting.'),
-  'problems.keepHelp': m('On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. TennoWorth never sends this history. Turning it off deletes it.', 'Setting help.'),
+  'problems.keepHelp': m('On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. TennoWorth never sends this history on its own; a bug report includes it only if you choose to. Turning it off deletes it.', 'Setting help.'),
   'problems.recorded': m('Recorded problems', 'Setting.'),
   'problems.count': m('{count, plural, =0 {None in the last 7 days.} one {# in the last 7 days.} other {# in the last 7 days.}}', 'Status: how many problems were recorded.'),
   'problems.clear': m('Clear history', 'Button.'),
@@ -80,7 +80,7 @@ export const PRIVACY = {
   'problems.entry': m('{when} · version {version} · {count, plural, one {once} other {# times}}', 'One history entry, after its technical code: the hour it happened, the app version and how often.'),
   'problems.empty': m('Nothing has been recorded.', 'In place of the list.'),
   'problems.what': m('What is recorded and what is not', 'Disclosure.'),
-  'problems.terms1': m('Each entry holds the part of the app that failed, a fixed code for what failed, the hour, the app version and how many times it happened. Entries are removed after 7 days while the history is on, or when TennoWorth next starts, and at most 200 are kept.', 'Terms.'),
+  'problems.terms1': m('Each entry holds the part of the app that failed, a fixed code for what failed, any HTTP status, the hour, the app version and how many times it happened. Entries are removed after 7 days while the history is on, or when TennoWorth next starts, and at most 200 are kept.', 'Terms.'),
   'problems.terms2': m('Never recorded: error messages, item or player names, accounts, sign-in data, inventory, trades, file locations or web addresses.', 'Terms.'),
   'problems.unavailable': m('The problem history is not available in this launch.', 'Note.'),
 } satisfies Record<string, Source>;

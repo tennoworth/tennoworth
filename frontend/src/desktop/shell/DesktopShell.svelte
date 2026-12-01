@@ -33,7 +33,7 @@ import type { PlanResponse, TradeAllowance } from '../../contracts/data';
   const { desktopAccessStatus, desktopWfmStatus, desktopWfmLogout, listenForTauriEvent, desktopProtectionState, desktopSaveProtectionPlan, normalizeInventoryNative } = useDesktopServices();
   import { ProtectionController } from '../selling/protection.svelte';
   import ProtectedPlan from '../selling/ProtectedPlan.svelte';
-  import { type WfmSession } from '../../features/feedback/feedback';
+  import { webviewMajor, type WfmSession } from '../../features/feedback/feedback';
   import { humanError, DesktopCmdError } from '../../contracts/errors';
   import { humanWindow } from '../../ui/format';
   import { decodeChange } from '../../ui/decode';
@@ -466,6 +466,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
       autoScan: autoScan.status, wfmSession, wfmError: wfmAuthFailure,
       marketLoaded: !!inventory.market, marketError: inventory.marketLoadError,
       theme: document.documentElement.dataset.mode ?? 'unknown', width: window.innerWidth, height: window.innerHeight,
+      gamingMode: session.gamingMode, webview: webviewMajor(navigator.userAgent),
     };
     return state;
   }
@@ -522,7 +523,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
 {#if !gamingLayout}<a class="skip-navigation" href="#workspace" onclick={(event) => { event.preventDefault(); workspaceElement?.focus(); }}>{t('shell.skip')}</a>{/if}
 
-<FeedbackDialog bind:this={feedbackRef} captureState={captureFeedbackState} services={notesServices} onclosed={() => { if (feedbackFromMore) statusStripRef?.focusMore(); feedbackFromMore = false; }} />
+<FeedbackDialog bind:this={feedbackRef} captureState={captureFeedbackState} {transport} services={notesServices} onclosed={() => { if (feedbackFromMore) statusStripRef?.focusMore(); feedbackFromMore = false; }} />
 
 {#if gamingLayout}
 <GamingShell

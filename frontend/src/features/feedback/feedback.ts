@@ -1,6 +1,7 @@
 import { diagnosticCode, diagnosticError, diagnosticHttpStatus } from '../../contracts/errors';
 import type { AutoScanStatus } from '../../contracts/desktop';
 import type { UpdateStatus } from '../../contracts/update';
+import { problemSignatures, type ComponentStates, type ProblemEntry } from '../../contracts/diagnostics';
 
 const issueUrl = 'https://github.com/tennoworth/tennoworth/issues/new';
 export const improvementUrl = `${issueUrl}?template=improvement.yml`;
@@ -27,13 +28,29 @@ export interface FeedbackState {
   theme: string;
   width: number;
   height: number;
+  gamingMode: boolean;
+  /** WebView2's major version. WebKitGTK's user agent does not carry its own. */
+  webview: number | null;
+}
+
+/** Newest first, or why there are none. */
+export type ReportedHistory = ProblemEntry[] | 'off' | 'left_out' | 'unknown';
+
+export function webviewMajor(userAgent: string): number | null {
+  const major = /\bEdg\/(\d{1,4})\./.exec(userAgent)?.[1];
+  return major ? Number(major) : null;
 }
 
 type Operation = { operation: string; status: string; error: string | null };
 
-export function feedbackSnapshot(state: FeedbackState, update: UpdateStatus | null, operation: Operation | null) {
+export function feedbackSnapshot(
+  state: FeedbackState, update: UpdateStatus | null, operation: Operation | null,
+  components: ComponentStates | null = null, history: ReportedHistory = 'unknown',
+) {
+  const failing = Object.values(components ?? {}).flatMap((part) => part.state === 'failing' ? [part] : []);
   return {
-    schema: 2,
+    schema: 3,
+    signatures: problemSignatures([...failing, ...(Array.isArray(history) ? history : [])]),
     capturedAt: state.capturedAt,
     app: { version: update?.current_version ?? state.appVersion, build: state.build, platform: state.platform },
     surface: 'desktop',
@@ -60,7 +77,10 @@ export function feedbackSnapshot(state: FeedbackState, update: UpdateStatus | nu
     },
     market: { loaded: state.marketLoaded, error: diagnosticError(state.marketError) },
     update: update ? { checked: update.checked, outcome: update.outcome, available: update.available, support: update.support, version: update.version, lastOperation: operation } : { status: 'unavailable', lastOperation: operation },
+    environment: { gamingMode: state.gamingMode, webview: state.webview },
     appearance: { theme: state.theme, width: state.width, height: state.height },
+    components: components ?? 'unknown' as const,
+    history,
   };
 }
 
@@ -118,12 +138,23 @@ export function bugReportUrl(fields: { surface: string; version: string; os?: st
   return `${issueUrl}?${params}`;
 }
 
+const signatureText = (signatures: string[]) => signatures.length ? `Problem signatures:\n${signatures.map((signature) => `- ${signature}`).join('\n')}\n\n` : '';
+
+/** What the Diagnostics field is filled with, and what Copy report copies. */
+export function reportText(snapshot: FeedbackSnapshot): string {
+  return `${signatureText(snapshot.signatures)}App-state snapshot (no error text):\n\n\`\`\`json\n${JSON.stringify(snapshot, null, 2)}\n\`\`\``;
+}
+
 export function feedbackLink(snapshot: FeedbackSnapshot, includeState: boolean) {
   const os = snapshot.app.platform === 'windows' ? 'Windows' : snapshot.app.platform === 'linux' ? 'Linux' : null;
   const fields = { surface: 'Desktop app', version: `${snapshot.app.version ?? 'Unknown version'} (build ${snapshot.app.build})`, os };
-  if (includeState) {
-    const url = bugReportUrl({ ...fields, attachments: `App-state snapshot (error categories only):\n\n\`\`\`json\n${JSON.stringify(snapshot, null, 2)}\n\`\`\`` });
-    if (url.length <= maxIssueUrlLength) return { url, needsAttachment: false };
+  if (!includeState) return { url: bugReportUrl(fields), needsAttachment: false };
+  const full = bugReportUrl({ ...fields, attachments: reportText(snapshot) });
+  if (full.length <= maxIssueUrlLength) return { url: full, needsAttachment: false };
+  // The file carries the rest. The least serious signatures are dropped first.
+  for (let keep = snapshot.signatures.length; keep > 0; keep -= 1) {
+    const url = bugReportUrl({ ...fields, attachments: signatureText(snapshot.signatures.slice(0, keep)) });
+    if (url.length <= maxIssueUrlLength) return { url, needsAttachment: true };
   }
-  return { url: bugReportUrl(fields), needsAttachment: includeState };
+  return { url: bugReportUrl(fields), needsAttachment: true };
 }

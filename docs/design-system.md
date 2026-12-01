@@ -466,7 +466,11 @@ enabled. Privacy & sharing ends with the problem history
 (`DiagnosticsSettings.svelte`), which stays on the computer: its count, a
 disclosure listing the entries, and an inline confirmation before anything is
 deleted. Turning it off asks too when there are entries to lose, and the box
-changes only once the app has answered. The inbox's settings link opens the page at Notifications. Category
+changes only once the app has answered. Send feedback previews everything a
+report will carry. Recent problems have their own checkbox, shown only when
+there are some, and problem signatures (`area.code`, plus any HTTP status) are
+listed as code above the preview. Copy report says in a polite live region
+whether it worked. The inbox's settings link opens the page at Notifications. Category
 preferences are a table with Inbox, Popup and In game columns, and each
 category's timing sits under its name. In game is offered only where it is
 worth interrupting play (price watches); other rows leave the cell empty.
