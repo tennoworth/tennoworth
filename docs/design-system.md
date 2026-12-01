@@ -834,8 +834,19 @@ persists (`layout`).
 - One fixed 1280 by 800 screen, read from arm's length: the root is 18px
   (`html[data-layout="gaming"]`) and every control is at least 48px tall.
   Text roles and tokens are the shared ones; only the root grows.
-- Four sections in a title rail, in a fixed order: Sell now, Rewards, Orders,
-  Setup. LB and RB step through them; Menu opens Setup.
+- Six sections in a title rail, in a fixed order: Sell now, Rewards, Orders,
+  Watches, Ledger, Setup. LB and RB step through them; Menu opens Setup.
+- Watches lists each price watch as a row: its rule, today's price and when it
+  last hit. A arms Remove and a second A removes; leaving the row disarms it,
+  as Orders arms a fix. X checks every watch now. Adding a watch needs the item
+  search, so it stays in the desktop layout and a tip says so.
+- Ledger shows this week's totals and the newest trades, sets read as sets.
+  Its rows have no action but still take focus, so the cursor shows where the
+  player is; corrections stay in the desktop layout.
+- View (the two-squares button) opens the focused row's item in the shared
+  picture viewer, in Sell now, Watches and Ledger, with its copy buttons; Copy
+  name takes the focus so A copies at once. The legend shows the button only
+  in those sections; a Ledger trade of several items opens none.
 - Exactly one focused control, drawn as the ink inversion with the row cursor's
   square, whether focus came from the pad, a key or the pointer. Focus moves by
   direction to the nearest control (`spatial.ts`), and within an open dialog

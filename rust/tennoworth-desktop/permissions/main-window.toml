@@ -53,6 +53,7 @@ permissions = [
   "allow-latest-watch-offer",
   "allow-dismiss-watch-offer",
   "allow-copy-watch-whisper",
+  "allow-copy-text",
   "allow-recheck-watch-offer",
   "allow-add-watch",
   "allow-delete-watch",

@@ -1,0 +1,109 @@
+// Watches and Ledger in the controller layout, and the View button opening an
+// item's details with the same copy actions as the desktop layout. The pad is
+// a stand-in Gamepad, since X and View have no keyboard equivalent.
+import { expect, test, type Page } from '@playwright/test';
+
+const A = 0;
+const X = 2;
+const VIEW = 8;
+
+async function withPad(page: Page) {
+  await page.addInitScript(() => {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
+    (window as unknown as { __pad: typeof buttons }).__pad = buttons;
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true,
+      value: () => [{ connected: true, buttons, axes: [0, 0, 0, 0], mapping: 'standard', id: 'test pad', index: 0 }],
+    });
+  });
+  return async (button: number) => {
+    // Held across a few frames, as a thumb would, then let go.
+    await page.evaluate((b) => { (window as unknown as { __pad: { pressed: boolean }[] }).__pad[b]!.pressed = true; }, button);
+    await page.waitForTimeout(100);
+    await page.evaluate((b) => { (window as unknown as { __pad: { pressed: boolean }[] }).__pad[b]!.pressed = false; }, button);
+    await page.waitForTimeout(100);
+  };
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} gaming layout: Watches, Ledger and item details on the pad`, async ({ page }, testInfo) => {
+    const press = await withPad(page);
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/?preview-desktop&gaming&sample=session');
+    await expect(page.getByRole('tab')).toHaveText(['Sell now', 'Rewards', 'Orders', 'Watches', 'Ledger', 'Setup']);
+    const fits = async () => {
+      const legend = (await page.locator('.gm-legend').boundingBox())!;
+      expect(legend.y + legend.height).toBeLessThanOrEqual(800);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    };
+
+    // Watches: one row per watch, its rule and today's price, X checks them all.
+    for (let i = 0; i < 3; i++) await page.keyboard.press('PageDown');
+    await expect(page.getByRole('tab', { name: 'Watches' })).toHaveAttribute('aria-selected', 'true');
+    const watch = page.getByRole('button', { name: 'Remove Pyrana Prime Set' });
+    await expect(watch).toBeFocused();
+    await expect(watch).toContainText('Lowest ask ≤ 70p');
+    await expect(watch).toContainText('76');
+    await expect(page.locator('.gm-legend')).toContainText('Check now');
+    await expect(page.locator('.gm-legend')).toContainText('Details');
+    await fits();
+    await page.screenshot({ path: testInfo.outputPath(`gaming-watches-${theme}.png`) });
+    await press(X);
+    await expect(page.getByText('No watch is satisfied right now.')).toBeVisible();
+
+    // View opens the item's details with Copy name ready under A.
+    await press(VIEW);
+    const viewer = page.locator('dialog.item-art-viewer');
+    await expect(viewer).toBeVisible();
+    await expect(viewer).toHaveAttribute('aria-label', 'Pyrana Prime Set');
+    const copyName = viewer.getByRole('button', { name: 'Copy name' });
+    await expect(copyName).toBeFocused();
+    // A pad press is not a user gesture to WebKit, so the copy must take the native route.
+    await press(A);
+    await expect(viewer.getByText('Name copied. Paste it into trade chat.')).toBeVisible();
+    expect(await page.evaluate(() => (globalThis as { __previewCopied?: string }).__previewCopied)).toBe('Pyrana Prime Set');
+    const frame = (await viewer.boundingBox())!;
+    expect(frame.y + frame.height).toBeLessThanOrEqual(800);
+    await page.screenshot({ path: testInfo.outputPath(`gaming-details-${theme}.png`) });
+    await page.keyboard.press('Escape');
+    await expect(viewer).toBeHidden();
+    await expect(watch).toBeFocused();
+
+    // A arms Remove and leaving the row disarms it; A twice removes.
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Confirm removing Pyrana Prime Set' })).toContainText('Confirm');
+    await page.keyboard.press('PageDown');
+    await page.keyboard.press('PageUp');
+    await expect(watch).toBeFocused();
+    await expect(watch).toContainText('Remove');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('No price watches yet.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Stopped watching Pyrana Prime Set.')).toBeVisible();
+
+    // Ledger: the week's totals, the trade's parts read as the set, and the row
+    // takes the cursor so View can open its item.
+    await page.keyboard.press('PageDown');
+    await expect(page.getByRole('tab', { name: 'Ledger' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('This week · sold 90p · bought 0p · net +90p')).toBeVisible();
+    const trade = page.locator('.gm-pane:not([hidden]) .gm-row').first();
+    await expect(trade).toBeFocused();
+    await expect(trade).toContainText('Pyrana Prime Set');
+    await expect(trade).toContainText('Barrel, Blueprint, Receiver');
+    await expect(trade).toContainText('to Sample trading partner with a long name');
+    await expect(trade).toContainText('+90');
+    await fits();
+    await page.screenshot({ path: testInfo.outputPath(`gaming-ledger-${theme}.png`) });
+    await press(VIEW);
+    await expect(viewer).toHaveAttribute('aria-label', 'Pyrana Prime Set');
+    await page.keyboard.press('Escape');
+    await expect(trade).toBeFocused();
+
+    // Setup has no items, so View does nothing there and the legend says so.
+    await page.keyboard.press('PageDown');
+    await expect(page.locator('.gm-legend')).not.toContainText('Details');
+    await press(VIEW);
+    await expect(viewer).toBeHidden();
+  });
+}

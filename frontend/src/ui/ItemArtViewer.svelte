@@ -9,7 +9,9 @@
   import { itemArtUrl } from './item-art';
   import { artViewer, type ViewedItem } from './item-art-viewer.svelte';
 
-  let { loadText }: { loadText?: (slug: string) => Promise<ItemText | null> } = $props();
+  // The desktop passes a native copy: WebKit refuses its own clipboard API when a
+  // controller press, not a click, started the copy.
+  let { loadText, copy: copyNative }: { loadText?: (slug: string) => Promise<ItemText | null>; copy?: (text: string) => Promise<void> } = $props();
 
   type Copied = 'idle' | 'name' | 'text' | 'both' | 'failed';
 
@@ -89,7 +91,8 @@
   async function copy(kind: Exclude<Copied, 'idle' | 'failed'>): Promise<void> {
     if (!shown) return;
     const value = kind === 'name' ? shown.name : kind === 'text' ? oneLine(lines) : oneLine([`${shown.name}:`, ...lines]);
-    copied = (await copyText(value)) ? kind : 'failed';
+    const ok = copyNative ? await copyNative(value).then(() => true, () => false) : await copyText(value);
+    copied = ok ? kind : 'failed';
     clearTimeout(timer);
     if (copied !== 'failed') timer = setTimeout(() => (copied = 'idle'), 2500);
   }
@@ -175,7 +178,7 @@
             {/if}
           </section>
           <div class="actions">
-            <button type="button" class="btn primary" onclick={() => copy('name')}>{copied === 'name' ? t('ui.copied') : t('art.copyName')}</button>
+            <button type="button" class="btn primary" data-pad-default onclick={() => copy('name')}>{copied === 'name' ? t('ui.copied') : t('art.copyName')}</button>
             <button type="button" class="btn" disabled={!lines.length} onclick={() => copy('text')}>{copied === 'text' ? t('ui.copied') : t('art.copyText')}</button>
             <button type="button" class="btn" disabled={!lines.length} onclick={() => copy('both')}>{copied === 'both' ? t('ui.copied') : t('art.copyBoth')}</button>
           </div>

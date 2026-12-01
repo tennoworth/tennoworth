@@ -54,7 +54,7 @@
     <ul class="gm-list" data-pad-scroll>
       {#each picks as p, index (p.key ?? p.slug)}
         <li>
-          <button type="button" class="gm-row" data-pad-default={index === 0 && canList ? '' : undefined} disabled={!canList} onclick={() => onlist(p)} aria-label={t('sell.listItem', { item: p.name })}>
+          <button type="button" class="gm-row" data-pad-default={index === 0 && canList ? '' : undefined} disabled={!canList} data-item-slug={p.slug} data-item-name={p.name} onclick={() => onlist(p)} aria-label={t('sell.listItem', { item: p.name })}>
             <span class="gm-main">
               <span class="gm-name">{p.name}</span>
               <span class="gm-sub">{pickReason(p)}</span>

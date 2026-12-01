@@ -15108,6 +15108,18 @@ msgctxt "gaming.orders"
 msgid "Orders"
 msgstr ""
 
+#. Section tab: price watches.
+#. Max 16 characters.
+msgctxt "gaming.watches"
+msgid "Watches"
+msgstr ""
+
+#. Section tab: completed trades.
+#. Max 16 characters.
+msgctxt "gaming.ledger"
+msgid "Ledger"
+msgstr ""
+
 #. Section tab.
 #. Max 16 characters.
 msgctxt "gaming.setup"
@@ -15136,6 +15148,17 @@ msgstr ""
 #. Max 12 characters.
 msgctxt "gaming.legendSection"
 msgid "Section"
+msgstr ""
+
+#. Controller legend beside the View button: the focused item's picture and text.
+#. Max 12 characters.
+msgctxt "gaming.legendDetails"
+msgid "Details"
+msgstr ""
+
+#. Accessible name of the View button glyph in the legend.
+msgctxt "gaming.viewButton"
+msgid "View button"
 msgstr ""
 
 #. Status: when the inventory was last read. {age} is like "5 min ago".
@@ -15361,6 +15384,83 @@ msgctxt "gaming.suggest"
 msgid "{issue}: {from}p → {to}p"
 msgstr ""
 
+#. Watches heading line.
+msgctxt "gaming.watchesCount"
+msgid "{count} of {max} watches"
+msgstr ""
+
+#. Watches heading line; age is like "5 min ago".
+msgctxt "gaming.watchesChecked"
+msgid "checked {age}"
+msgstr ""
+
+#. Loading state.
+msgctxt "gaming.loadingWatches"
+msgid "Loading your watches…"
+msgstr ""
+
+#. Watches empty state.
+msgctxt "gaming.noWatches"
+msgid "No price watches yet. Add one in the desktop layout; a hit then shows here and over the game."
+msgstr ""
+
+#. Watch row: fires when someone sells at or under the price.
+msgctxt "gaming.watchAsk"
+msgid "Lowest ask ≤ {price}p"
+msgstr ""
+
+#. Watch row: fires when someone buys at or over the price.
+msgctxt "gaming.watchBid"
+msgid "Highest bid ≥ {price}p"
+msgstr ""
+
+#. Watch row: when it last fired; age is like "2 h ago".
+#. Max 16 characters.
+msgctxt "gaming.watchHit"
+msgid "hit {age}"
+msgstr ""
+
+#. Watch row.
+#. Max 16 characters.
+msgctxt "gaming.watchNoHit"
+msgid "no hit yet"
+msgstr ""
+
+#. Watches tip.
+msgctxt "gaming.watchesTip"
+msgid "Adding a watch needs the item search, so it stays in the desktop layout."
+msgstr ""
+
+#. Ledger heading line. Values are platinum; net carries its sign.
+msgctxt "gaming.ledgerWeek"
+msgid "This week · sold {sold}p · bought {bought}p · net {net}p"
+msgstr ""
+
+#. Loading state.
+msgctxt "gaming.loadingLedger"
+msgid "Loading your trades…"
+msgstr ""
+
+#. Ledger row: who bought.
+msgctxt "gaming.tradeTo"
+msgid "to {player}"
+msgstr ""
+
+#. Ledger row: who sold.
+msgctxt "gaming.tradeFrom"
+msgid "from {player}"
+msgstr ""
+
+#. Ledger row: a trade without platinum.
+msgctxt "gaming.tradeWith"
+msgid "with {player}"
+msgstr ""
+
+#. Ledger tip.
+msgctxt "gaming.ledgerTip"
+msgid "Corrections, like plat per item or leaving a trade out, are in the desktop layout."
+msgstr ""
+
 #. Setup button.
 #. Max 28 characters.
 msgctxt "gaming.scanNow"
@@ -15422,7 +15522,7 @@ msgstr ""
 
 #. Settings row help.
 msgctxt "gaming.gamingLayoutHelp"
-msgid "The Gaming Mode screen: what to sell, rewards, orders, all on the controller."
+msgid "The Gaming Mode screen: what to sell, rewards, orders, watches and trades, all on the controller."
 msgstr ""
 
 #. Button.

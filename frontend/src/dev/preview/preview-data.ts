@@ -259,6 +259,16 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       if (watchOffer && watchOffer.rechecked_at == null) watchOffer = { ...watchOffer, rechecked_at: Math.floor(Date.now() / 1000), still_listed: scenario !== 'watch-offer-gone' };
       return structuredClone(watchOffer);
     }
+    if (command === 'delete_watch') {
+      responses.list_watches = (responses.list_watches as Array<{ id: number }>).filter(watch => watch.id !== args?.id);
+      return structuredClone(responses.list_watches);
+    }
+    if (command === 'check_watches_now') {
+      return (responses.list_watches as Array<{ id: number; slug: string; name: string; side: string; threshold: number; last_price: number | null }>).map(watch => ({
+        id: watch.id, slug: watch.slug, name: watch.name, side: watch.side, threshold: watch.threshold, price: watch.last_price,
+        satisfied: watch.last_price != null && (watch.side === 'sell' ? watch.last_price <= watch.threshold : watch.last_price >= watch.threshold), fire: false,
+      }));
+    }
     if (command === 'set_trade_reading') {
       responses.list_trades = (responses.list_trades as Array<{ id: number }>).map(row => row.id === args?.id ? { ...row, reading: args?.reading ?? null } : row);
       return null;

@@ -145,7 +145,7 @@ export async function installPreview() {
       if (cmd === 'fetch_orders') return Promise.reject({ code: 'needs_unlock', message: 'Opening your saved warframe.market sign-in.' });
       if (cmd === 'unlock_jwt') return Promise.reject({ code: 'keyring_unavailable', message: 'Your system keyring didn’t answer (org.freedesktop.secrets was not provided by any .service files).' });
     }
-    if (preview && ['protection_state', 'save_protection_plan', 'get_setting', 'set_setting', 'fetch_orders', 'list_watches', 'list_trades', 'set_trade_reading', 'listing_outcomes', 'set_listing_outcomes', 'get_pending_plan', 'eelog_status', 'riven_comps', 'wfm_auth_status', 'wfm_logout', 'live_top_prices', 'trade_session_state', 'submit_plan', 'bulk_visibility', 'list_notifications', 'mark_notifications_read', 'clear_notifications', 'get_notification_preferences', 'set_notification_preferences', 'test_notification', 'latest_watch_offer', 'dismiss_watch_offer', 'copy_watch_whisper', 'recheck_watch_offer'].includes(cmd)) return preview(cmd, args);
+    if (preview && ['protection_state', 'save_protection_plan', 'get_setting', 'set_setting', 'fetch_orders', 'list_watches', 'list_trades', 'set_trade_reading', 'listing_outcomes', 'set_listing_outcomes', 'get_pending_plan', 'eelog_status', 'riven_comps', 'wfm_auth_status', 'wfm_logout', 'live_top_prices', 'trade_session_state', 'submit_plan', 'bulk_visibility', 'list_notifications', 'mark_notifications_read', 'clear_notifications', 'get_notification_preferences', 'set_notification_preferences', 'test_notification', 'latest_watch_offer', 'dismiss_watch_offer', 'copy_watch_whisper', 'recheck_watch_offer', 'delete_watch', 'check_watches_now'].includes(cmd)) return preview(cmd, args);
     if (cmd === 'save_protection_plan') { protectionPlan = JSON.parse(JSON.stringify(args?.plan)) as ProtectionPlan; return Promise.resolve(null); }
     if (cmd === 'protection_state') {
       const snapshot = JSON.parse(localStorage.getItem('last-owned-v2') ?? '{"owned":[]}') as { owned: Array<[string, OwnedRecord]> };
@@ -202,6 +202,14 @@ export async function installPreview() {
           return entry ? { description: entry.description ?? null, stats: entry.stats ?? [], ranks: entry.ranks ?? [], drain: entry.drain ?? null } : null;
         })
         .catch(() => null);
+    }
+    if (cmd === 'copy_text') {
+      // Recorded so a browser check can tell the native route from the webview's own.
+      (globalThis as Record<string, unknown>).__previewCopied = String(args?.text);
+      // Also fill the browser clipboard for checks that read it back; WebKit may
+      // refuse or never settle a write no click started, so it is not awaited.
+      try { void navigator.clipboard?.writeText(String(args?.text)).catch(() => {}); } catch { /* best effort */ }
+      return Promise.resolve(null);
     }
     if (cmd === 'test_notification') return Promise.resolve('Test sent (preview).');
     if (cmd === 'update_overlay_settings') return Promise.resolve(args?.settings ?? null);

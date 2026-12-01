@@ -56,6 +56,7 @@ const COMMANDS: &[&str] = &[
     "latest_watch_offer",
     "dismiss_watch_offer",
     "copy_watch_whisper",
+    "copy_text",
     "recheck_watch_offer",
     "add_watch",
     "delete_watch",

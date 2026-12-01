@@ -171,8 +171,9 @@ library page, right-click the banner at the top to set the background and the
 logo. The icon is set in the shortcut's **Properties**.
 
 In Gaming Mode TennoWorth opens a controller layout sized for the Deck's
-screen: **Sell now**, **Rewards**, **Orders** and **Setup**, with LB and RB
-moving between them. Signing in to warframe.market uses Steam's on-screen
+screen: **Sell now**, **Rewards**, **Orders**, **Watches**, **Ledger** and
+**Setup**, with LB and RB moving between them. The View button opens the
+selected item's picture and text, with buttons to copy its name. Signing in to warframe.market uses Steam's on-screen
 keyboard, and the sign-in window fills the screen. Gaming Mode has no system
 keyring, so the saved sign-in is encrypted with a key kept in a file only your
 user can read. Gaming Mode shows one app at a time: switch between Warframe and
