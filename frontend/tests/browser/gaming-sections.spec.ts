@@ -3,6 +3,7 @@
 // a stand-in Gamepad, since X and View have no keyboard equivalent.
 import { expect, test, type Page } from '@playwright/test';
 
+const A = 0;
 const X = 2;
 const VIEW = 8;
 
@@ -25,8 +26,7 @@ async function withPad(page: Page) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`${theme} gaming layout: Watches, Ledger and item details on the pad`, async ({ page, context, browserName }, testInfo) => {
-    if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  test(`${theme} gaming layout: Watches, Ledger and item details on the pad`, async ({ page }, testInfo) => {
     const press = await withPad(page);
     await page.emulateMedia({ colorScheme: theme });
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -59,9 +59,10 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(viewer).toHaveAttribute('aria-label', 'Pyrana Prime Set');
     const copyName = viewer.getByRole('button', { name: 'Copy name' });
     await expect(copyName).toBeFocused();
-    await page.keyboard.press('Enter');
+    // A pad press is not a user gesture to WebKit, so the copy must take the native route.
+    await press(A);
     await expect(viewer.getByText('Name copied. Paste it into trade chat.')).toBeVisible();
-    if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Pyrana Prime Set');
+    expect(await page.evaluate(() => (globalThis as { __previewCopied?: string }).__previewCopied)).toBe('Pyrana Prime Set');
     const frame = (await viewer.boundingBox())!;
     expect(frame.y + frame.height).toBeLessThanOrEqual(800);
     await page.screenshot({ path: testInfo.outputPath(`gaming-details-${theme}.png`) });

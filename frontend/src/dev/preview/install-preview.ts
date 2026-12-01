@@ -203,6 +203,11 @@ export async function installPreview() {
         })
         .catch(() => null);
     }
+    if (cmd === 'copy_text') {
+      // Recorded so a browser check can tell the native route from the webview's own.
+      (globalThis as Record<string, unknown>).__previewCopied = String(args?.text);
+      return Promise.resolve(null);
+    }
     if (cmd === 'test_notification') return Promise.resolve('Test sent (preview).');
     if (cmd === 'update_overlay_settings') return Promise.resolve(args?.settings ?? null);
     return Promise.resolve(cmd in empties ? empties[cmd] : null);

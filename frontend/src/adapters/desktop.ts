@@ -93,6 +93,10 @@ export class TauriTransport implements DesktopCapabilities {
     return await resolveInvoke()<ItemText | null>('item_text', { slug });
   }
 
+  async copyText(text: string): Promise<void> {
+    await resolveInvoke()<void>('copy_text', { text });
+  }
+
   async setAppIcon(colour: AppIconColour): Promise<AppIconOutcome> {
     return await resolveInvoke()<AppIconOutcome>('set_app_icon', { colour });
   }

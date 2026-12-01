@@ -207,6 +207,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             crate::services::watches::offer::latest_watch_offer,
             crate::services::watches::offer::dismiss_watch_offer,
             crate::services::watches::offer::copy_watch_whisper,
+            crate::services::clipboard::copy_text,
             crate::services::watches::offer::recheck_watch_offer,
             crate::commands::trades::list_trades,
             crate::commands::trades::eelog_status,

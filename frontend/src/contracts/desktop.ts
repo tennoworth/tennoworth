@@ -102,6 +102,11 @@ export interface ItemTextCapability {
   itemText(slug: string): Promise<ItemText | null>;
 }
 
+export interface ClipboardCapability {
+  /** Copies from the native side: the webview refuses a copy that a controller press started. */
+  copyText(text: string): Promise<void>;
+}
+
 export interface AppIconCapability {
   /** Sets the window and tray icons now and on every later launch. */
   setAppIcon(colour: AppIconColour): Promise<AppIconOutcome>;
@@ -121,7 +126,7 @@ interface PriceReportCapability {
   includeRivenSales(): Promise<import('./price-reports').PriceReportPreferences>;
 }
 
-export interface DesktopCapabilities extends UsageCapability, PriceReportCapability, MarketCapability, InventoryCapability, OrderCapability, OverlayCapability, AutoScanCapability, PresenceCapability, AppIconCapability, ItemTextCapability { }
+export interface DesktopCapabilities extends UsageCapability, PriceReportCapability, MarketCapability, InventoryCapability, OrderCapability, OverlayCapability, AutoScanCapability, PresenceCapability, AppIconCapability, ItemTextCapability, ClipboardCapability { }
 
 // `withGlobalTauri: true` injects `window.__TAURI__` (the public API surface,
 // with `.core.invoke`); `__TAURI_INTERNALS__` is the lower-level object the

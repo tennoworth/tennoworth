@@ -6,6 +6,10 @@
 
 use std::sync::Mutex;
 
+/// Trade chat takes far less; the cap only keeps the page from filling the
+/// clipboard through IPC.
+const MAX_COPY_BYTES: usize = 4096;
+
 static CLIPBOARD: Mutex<Option<arboard::Clipboard>> = Mutex::new(None);
 
 pub(crate) fn copy(text: &str) -> Result<(), String> {
@@ -31,4 +35,35 @@ pub(crate) fn copy(text: &str) -> Result<(), String> {
         }
     }
     Err("writing the clipboard failed".into())
+}
+
+/// Copy text the page chose. WebKit's own clipboard API needs a real click or
+/// key press, and a controller's A reaches the page as neither.
+#[tauri::command]
+pub fn copy_text(text: String) -> Result<(), String> {
+    copyable(&text)?;
+    copy(&text).map_err(|_| "Could not copy.".to_string())
+}
+
+fn copyable(text: &str) -> Result<(), String> {
+    if text.trim().is_empty() {
+        return Err("Nothing to copy.".into());
+    }
+    if text.len() > MAX_COPY_BYTES {
+        return Err("That text is too long to copy.".into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copies_only_non_empty_text_within_the_cap() {
+        assert!(copyable("Pyrana Prime Set").is_ok());
+        assert!(copyable(&"a".repeat(MAX_COPY_BYTES)).is_ok());
+        assert!(copyable(" ").is_err());
+        assert!(copyable(&"a".repeat(MAX_COPY_BYTES + 1)).is_err());
+    }
 }
