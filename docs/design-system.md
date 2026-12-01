@@ -862,7 +862,10 @@ palette (`html.game-notice-surface` shares the token block) and its 3px
 `--reward-value` edge marks that it suggests an action. Three lines, each one
 line and ellipsized because the surface is sized before its text is known: the
 category in caption capitals, the evidence, and the next step ("Whisper copied
-· press Ctrl+V in chat", or "Switch to TennoWorth to copy the whisper"). It has
+· press Ctrl+V in chat", or "Switch to TennoWorth to copy the whisper"). Under
+gamescope there is no keyboard, so the copied hint reads "Whisper copied ·
+paste it in chat with your Ctrl+V button", the binding Gaming Mode's Setup tip
+explains. It has
 no buttons, never takes focus or clicks, and leaves after 10 seconds or when a
 newer notice replaces it; there is no queue, so nothing is shown late. A reward
 screen outranks it. The native Wayland renderer draws the same layout in

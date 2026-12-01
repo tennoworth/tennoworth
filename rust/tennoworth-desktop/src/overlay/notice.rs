@@ -107,7 +107,10 @@ pub(crate) fn deliver(app: &AppHandle, request: &InGameRequest<'_>) -> bool {
         title: request.title.into(),
         detail: request.detail.into(),
         hint: request.whisper.map(|whisper| {
-            whisper_hint(request.copy_whisper && crate::services::clipboard::copy(whisper).is_ok())
+            whisper_hint(
+                request.copy_whisper && crate::services::clipboard::copy(whisper).is_ok(),
+                crate::gamescope::active(),
+            )
         }),
     });
     match shown {
@@ -119,12 +122,14 @@ pub(crate) fn deliver(app: &AppHandle, request: &InGameRequest<'_>) -> bool {
     }
 }
 
-/// What the card tells the player to do with the whisper.
-fn whisper_hint(copied: bool) -> String {
-    if copied {
-        "Whisper copied · press Ctrl+V in chat".into()
-    } else {
-        "Switch to TennoWorth to copy the whisper".into()
+/// What the card tells the player to do with the whisper. In Steam Gaming Mode
+/// there is no keyboard: pasting needs a controller button bound to Ctrl+V in
+/// Steam Input, which the Setup section explains.
+fn whisper_hint(copied: bool, gaming_mode: bool) -> String {
+    match (copied, gaming_mode) {
+        (true, false) => "Whisper copied · press Ctrl+V in chat".into(),
+        (true, true) => "Whisper copied · paste it in chat with your Ctrl+V button".into(),
+        (false, _) => "Switch to TennoWorth to copy the whisper".into(),
     }
 }
 
@@ -316,6 +321,24 @@ fn show_window_on_main_thread(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gaming_mode_names_a_paste_button_because_there_is_no_keyboard() {
+        assert_eq!(
+            whisper_hint(true, false),
+            "Whisper copied · press Ctrl+V in chat"
+        );
+        assert_eq!(
+            whisper_hint(true, true),
+            "Whisper copied · paste it in chat with your Ctrl+V button"
+        );
+        for gaming_mode in [false, true] {
+            assert_eq!(
+                whisper_hint(false, gaming_mode),
+                "Switch to TennoWorth to copy the whisper"
+            );
+        }
+    }
 
     #[test]
     fn the_hourly_cap_refuses_the_next_notice_and_frees_up_after_an_hour() {
