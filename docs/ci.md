@@ -23,7 +23,10 @@ reaches a pull request), `ui-smoke`, the weekly
 `main` when the box serves a newer market snapshot than the published pages
 were prerendered from), the weekly `de-endpoints` (the live Digital Extremes
 export check, kept out of `audit` so an outage is visible without reddening
-the run that seeds the default-branch caches), and the on-demand
+the run that seeds the default-branch caches), `public-endpoints` (every half
+hour, a read-only check from outside of the update manifest, its downloads and
+the signed data; GitHub can delay or stop scheduled runs, so it is not a
+guaranteed uptime monitor), and the on-demand
 `ocr-windows-test` and `publish-wfm-policy`. Shared composite actions live in
 `.github/actions/`: `setup-rust`, `setup-windows-ocr`, `stage-tessdata` and
 `publish-rolling-release`, which the workflows above call into. The host-only scrape pipeline has no workflow: it is
