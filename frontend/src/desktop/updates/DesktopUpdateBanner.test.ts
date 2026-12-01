@@ -2,11 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import DesktopUpdateBanner from './DesktopUpdateBanner.svelte';
 import { UpdateController } from './update-controller.svelte';
-import type { UpdateProgress, UpdateStatus } from '../../contracts/update';
+import { UPDATE_CHECK_INTERVAL_MS, type UpdateProgress, type UpdateStatus } from '../../contracts/update';
 import type { SettingKey, SettingsStore } from '../../contracts/state-store';
 
 const available: UpdateStatus = {
   checked: true,
+  outcome: 'ok',
   available: true,
   support: 'supported',
   version: '0.8.0',
@@ -62,6 +63,54 @@ describe('desktop update banner install failures', () => {
     await fireEvent.click(await screen.findByRole('button', { name: 'Install update' }));
     expect(await screen.findByText('download failed: connection reset')).toBeTruthy();
     expect(screen.queryByTestId('update-manual-install')).toBeNull();
+  });
+});
+
+describe('update check results', () => {
+  const none: UpdateStatus = { ...available, available: false, version: null };
+
+  async function announce(result: UpdateStatus) {
+    const { services, updates } = mount(async () => {});
+    updates.info = null;
+    services.checkUpdate.mockResolvedValue(result);
+    await updates.check({ announce: true });
+    return (await screen.findByTestId('update-banner')).textContent;
+  }
+
+  it('says up to date only when the check worked', async () => {
+    expect(await announce(none)).toContain('You’re up to date · v0.7.107');
+    cleanup();
+    for (const outcome of ['offline', 'rejected', 'invalid_manifest', 'unavailable'] as const) {
+      const text = await announce({ ...none, outcome });
+      expect(text).toContain('Couldn’t check for updates');
+      expect(text).not.toContain('up to date');
+      expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it('keeps an update found earlier installable after a failed check', async () => {
+    const { services, updates } = mount(async () => {});
+    await screen.findByRole('button', { name: 'Install update' });
+    services.checkUpdate.mockResolvedValue({ ...available, outcome: 'offline' });
+    await updates.check();
+    await fireEvent.click(screen.getByRole('button', { name: 'Install update' }));
+    expect(services.installUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reopen a dismissed banner when a periodic check fails', async () => {
+    vi.useFakeTimers();
+    try {
+      const { services, updates } = mount(async () => {});
+      await vi.advanceTimersByTimeAsync(0);
+      updates.dismissed = true;
+      services.checkUpdate.mockResolvedValue({ ...available, outcome: 'offline' });
+      await vi.advanceTimersByTimeAsync(UPDATE_CHECK_INTERVAL_MS);
+      expect(services.checkUpdate).toHaveBeenCalledTimes(1);
+      expect(updates.dismissed).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

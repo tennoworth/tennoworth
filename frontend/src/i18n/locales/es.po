@@ -12852,17 +12852,17 @@ msgctxt "update.progress.done"
 msgid "{total} downloaded"
 msgstr ""
 
-#. Banner.
-#, fuzzy
-msgctxt "update.none"
-msgid "No update was offered · v{current}. If you’re offline, reconnect and check again."
-msgstr "No se ofreció ninguna actualización · v{current}. Si no tienes conexión, vuelve a conectarte y comprueba de nuevo."
-
-#. Banner.
+#. Banner and Settings status.
 #, fuzzy
 msgctxt "update.failed"
 msgid "Couldn’t check for updates. Check your connection and try again."
 msgstr "No se pudieron buscar actualizaciones. Comprueba tu conexión e inténtalo de nuevo."
+
+#. Banner and Settings status, when the connection works but the check does not.
+#, fuzzy
+msgctxt "update.failedLater"
+msgid "Couldn’t check for updates. Try again later."
+msgstr "No se pudieron buscar actualizaciones. Inténtalo de nuevo más tarde."
 
 #. Button.
 #, fuzzy

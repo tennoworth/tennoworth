@@ -59,7 +59,7 @@ export function feedbackSnapshot(state: FeedbackState, update: UpdateStatus | nu
       httpStatus: diagnosticHttpStatus(state.wfmError),
     },
     market: { loaded: state.marketLoaded, error: diagnosticError(state.marketError) },
-    update: update ? { checked: update.checked, available: update.available, support: update.support, version: update.version, lastOperation: operation } : { status: 'unavailable', lastOperation: operation },
+    update: update ? { checked: update.checked, outcome: update.outcome, available: update.available, support: update.support, version: update.version, lastOperation: operation } : { status: 'unavailable', lastOperation: operation },
     appearance: { theme: state.theme, width: state.width, height: state.height },
   };
 }
@@ -83,6 +83,10 @@ const categoryText: Record<string, string> = {
   signin_window_failed: 'the sign-in window failed',
   wfm: 'warframe.market returned an error',
   internal: 'an internal error',
+  offline: 'the server could not be reached',
+  rejected: 'the server returned an error',
+  invalid_manifest: 'the update information could not be read',
+  unavailable: 'the check could not run',
 };
 
 export interface FeedbackProblem {

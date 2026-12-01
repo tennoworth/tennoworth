@@ -49,11 +49,10 @@ The product crosses the following trust boundaries:
    requests the same account inventory from Digital Extremes that the manual
    scan does.
 
-3. **Opt-in collectors** (`rust/tennoworth-usage` and
-   `rust/tennoworth-reports`). Separate loopback services receive daily usage
-   tokens and anonymous trade-price reports, riven sales by weapon and verdict,
-   and roll guide ratings through the public proxy. They
-   receive no inventory or account credentials. Their unauthenticated inputs
+3. **Opt-in collectors** (`rust/tennoworth-collectors`). Separate loopback
+   services receive daily usage tokens and anonymous trade-price reports, riven
+   sales by weapon and verdict, and roll guide ratings through the public
+   proxy. They receive no inventory or account credentials. Their unauthenticated inputs
    are untrusted: random contributor ids do not establish independent people.
    Reported prices remain separate from sell-priority scoring. Retention and
    infrastructure visibility are described below.
@@ -184,9 +183,10 @@ The product crosses the following trust boundaries:
   fails, Settings says so and the app tries again at its next start while the
   saved choice is off.
 - **Desktop usage sharing is opt-in and off by default.** Only after an explicit
-  choice in Settings does Rust attempt at most one daily check-in, sending a random token to our first-party
-  collector. It counts installations running that UTC day (including in the
-  tray), not people. No account details, inventory, screenshots, hardware IDs,
+  choice in Settings does Rust send a random token to our first-party
+  collector. It records at most one accepted check-in a day; a check-in that
+  fails is retried with the same token, up to ten attempts that day. It counts
+  installations running that UTC day (including in the tray), not people. No account details, inventory, screenshots, hardware IDs,
   app version, or activity events are included. There are no TennoWorth accounts
   or website visitor analytics. Reading the chart never increments the count.
 - **Usage retention is limited.** Tokens contain a date and 256 random bits,
@@ -203,6 +203,14 @@ The product crosses the following trust boundaries:
   under its own policies. This is not a promise of network-level anonymity or
   zero provider retention. Deployment must review the actual Cloudflare and
   tunnel logging settings before enabling collection.
+
+- **Data downloads carry the app version.** Whether or not any sharing is on,
+  the desktop app downloads market data, history, announcements, definitions,
+  item pictures and item text from tennoworth.app. Those requests name
+  TennoWorth and the installed app version in `User-Agent`, with no token or
+  installation identifier, and the delivery infrastructure sees that version
+  beside the IP address. The opt-in check-ins and price reports send no app
+  version.
 
 - **Desktop price sharing is opt-in and off by default.** Once enabled, Rust
   sends the item, quantity, price, side and UTC day of trades for platinum
