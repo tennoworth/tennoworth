@@ -126,7 +126,7 @@ const { updateDiagnostics, updateStatus, desktopOpenExternalUrl } = untrack(() =
     <p data-shell class="feedback-note">{t('feedback.snapshotContents')}</p>
     {#if includeFeedbackState && hasHistory}
       <label data-shell class="feedback-check"><input type="checkbox" bind:checked={includeHistory} onchange={() => { copied = null; }} /> {t('feedback.includeHistory')}</label>
-      <p data-shell class="feedback-note">{t('feedback.historyContents')}</p>
+      <p data-shell class="feedback-note">{t('feedback.historyHolds')}</p>
     {/if}
     {#if reportedProblems.length || (includeFeedbackState && feedbackState?.signatures.length)}
       <div data-shell class="ui-notice feedback-problems" data-tone="warn" data-testid="feedback-problems">

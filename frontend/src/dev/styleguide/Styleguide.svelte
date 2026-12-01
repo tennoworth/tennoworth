@@ -23,6 +23,7 @@
   import ItemArtViewer from '../../ui/ItemArtViewer.svelte';
   import type { SellRow } from '../../contracts/selling';
   import PromptBanner from '../../desktop/prompts/PromptBanner.svelte';
+  import CrashNotice from '../../desktop/shell/CrashNotice.svelte';
   import type { SettingsStore } from '../../contracts/state-store';
   import { PromptSession } from '../../desktop/prompts/prompt-session.svelte';
   import AppIconSetting from '../../desktop/settings/AppIconSetting.svelte';
@@ -118,7 +119,7 @@
   let notificationRead = $state(false);
   let exampleEnabled = $state(true);
   let exampleShortcut = $state('Ctrl+Shift+O');
-  const DATA_STATES = [{ value: 'populated', label: 'Populated' }, { value: 'empty', label: 'Empty' }, { value: 'loading', label: 'Loading' }, { value: 'error', label: 'Error' }, { value: 'notifications', label: 'Alerts' }, { value: 'estimates', label: 'Estimates' }, { value: 'usage', label: 'Community usage' }, { value: 'meters', label: 'Meters' }, { value: 'updates', label: 'Update notes' }, { value: 'token', label: 'WFM token sign-in' }, { value: 'frame', label: 'View header' }, { value: 'sell', label: 'Sell table' }, { value: 'prompt', label: 'Prompt banner' }, { value: 'announcements', label: 'Market announcements' }, { value: 'app-icon', label: 'App icon' }, { value: 'shimmer', label: 'Field shimmer' }, { value: 'presence', label: 'Trade presence' }, { value: 'calendar', label: 'Calendar' }, { value: 'keyboard', label: 'Keyboard navigation' }];
+  const DATA_STATES = [{ value: 'populated', label: 'Populated' }, { value: 'empty', label: 'Empty' }, { value: 'loading', label: 'Loading' }, { value: 'error', label: 'Error' }, { value: 'notifications', label: 'Alerts' }, { value: 'estimates', label: 'Estimates' }, { value: 'usage', label: 'Community usage' }, { value: 'meters', label: 'Meters' }, { value: 'updates', label: 'Update notes' }, { value: 'token', label: 'WFM token sign-in' }, { value: 'frame', label: 'View header' }, { value: 'sell', label: 'Sell table' }, { value: 'prompt', label: 'Prompt banner' }, { value: 'crash', label: 'Crash notice' }, { value: 'announcements', label: 'Market announcements' }, { value: 'app-icon', label: 'App icon' }, { value: 'shimmer', label: 'Field shimmer' }, { value: 'presence', label: 'Trade presence' }, { value: 'calendar', label: 'Calendar' }, { value: 'keyboard', label: 'Keyboard navigation' }];
   let dataState = $state('populated');
   let shimmerPulse = $state(0);
   let selected = $state('Fast Cash');
@@ -258,6 +259,7 @@
     <NotificationRow entry={{ id: 2, category: 'baro', title: "Baro Ki'Teer is here", body: baroNotice.expected_body, target: 'baro', created_at: Date.parse(baroNotice.now) / 1000, read: true, delivery: 'inbox_only', content: baroNotice.expected_content } as NotificationEntry} now={Date.now()} onread={() => {}} onopen={() => {}} />
   </section>
   {/if}
+  {#if dataState === 'crash'}<CrashNotice active take={async () => true} onreview={() => (message = 'Sample report opened.')} />{/if}
   {#if dataState === 'prompt'}<PromptBanner id="styleguide-prompt" session={samplePromptSession()} title="Help show what items really sell for"><p>Optional invitations use the neutral panel, never a toned edge, and say that ignoring them changes nothing. A long explanation wraps beside the actions and stacks above them in narrow windows.</p>{#snippet actions()}<button type="button" class="btn primary" onclick={() => (message = 'Sample prompt accepted.')}>Share sale prices</button><button type="button" class="btn">What is sent</button>{/snippet}</PromptBanner>{/if}
   {#if dataState === 'keyboard'}<section class="ui-panel ui-stack" aria-label="Keyboard navigation reference"><h2>Keyboard navigation</h2><p>Open the production help dialog, record a character, resize, and dismiss it. Choices in this reference do not persist.</p><KeyboardNavigation compact /></section>{/if}
   {#if dataState === 'usage'}<UsageChart sample={usageSample} />{/if}

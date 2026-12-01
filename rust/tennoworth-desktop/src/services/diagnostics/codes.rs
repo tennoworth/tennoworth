@@ -162,7 +162,6 @@ impl FrontendFailure {
     }
 }
 
-const MAX_PATH: usize = 96;
 /// The workspace crates that are part of this app.
 const OUR_CRATES: [&str; 7] = [
     "tennoworth-desktop",
@@ -179,7 +178,7 @@ const OUR_CRATES: [&str; 7] = [
 /// never be a path on the user's computer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CrashLocation {
-    path: [u8; MAX_PATH],
+    path: [u8; 96],
     /// 0 for a dependency.
     length: u8,
     line: u32,
@@ -188,7 +187,7 @@ pub struct CrashLocation {
 impl Default for CrashLocation {
     fn default() -> Self {
         Self {
-            path: [0; MAX_PATH],
+            path: [0; 96],
             length: 0,
             line: 0,
         }

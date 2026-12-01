@@ -28,6 +28,8 @@ import type { PlanResponse, TradeAllowance } from '../../contracts/data';
   // no transparent window to draw the Linux frame's shadow into.
   const previewWindow = new URLSearchParams(location.search).has('preview-desktop');
   import { isDesktopRuntime } from '../../adapters/runtime';
+  import { reportPageFailure } from '../../adapters/page-failures';
+  import CrashNotice from './CrashNotice.svelte';
   import { TauriTransport, parseScanPayload } from '../../adapters/desktop';
   import { useDesktopServices } from './desktop-context';
   const { desktopAccessStatus, desktopWfmStatus, desktopWfmLogout, listenForTauriEvent, desktopProtectionState, desktopSaveProtectionPlan, normalizeInventoryNative } = useDesktopServices();
@@ -323,8 +325,21 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let visited = $state(new Set<View>());
   $effect(() => {
     const view = effectiveView;
-    untrack(() => { if (!visited.has(view)) visited = new Set([...visited, view]); });
+    untrack(() => {
+      if (resetWorkspace) recoverWorkspace();
+      else if (!visited.has(view)) visited = new Set([...visited, view]);
+    });
   });
+  // Set while a view that could not be drawn has taken down the workspace.
+  let resetWorkspace: (() => void) | null = null;
+  // Only the view on screen comes back: a broken one hidden behind it would
+  // take the workspace down again.
+  function recoverWorkspace() {
+    const reset = resetWorkspace;
+    resetWorkspace = null;
+    visited = new Set([effectiveView]);
+    reset?.();
+  }
 
   const session = createDesktopSession({ inventory, listing, transport, store: untrack(() => store), services: notesServices });
 
@@ -474,7 +489,14 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let hasInventory = $derived(inventory.resolved.owned.size > 0);
   // Prompts measure use from the first launch with an inventory, and stay out
   // of trading, where they would compete with the task.
-  let promptsActive = $derived(hasInventory && !listing.listingOpen && effectiveView !== 'session');
+  let crashOutcome = $state<'waiting' | 'none' | 'offered'>('waiting');
+  let crashActive = $derived(inventory.restored && !listing.listingOpen && effectiveView !== 'session');
+  let promptsActive = $derived(hasInventory && crashOutcome === 'none' && !listing.listingOpen && effectiveView !== 'session');
+  // The failed view is gone, and so is whatever had focus in it.
+  function retryWorkspace() {
+    recoverWorkspace();
+    void tick().then(() => workspaceElement?.focus());
+  }
   $effect(() => { if (hasInventory) untrack(() => prompts.launch()); });
   // Until startup has looked for a saved scan, "no inventory" is unknown, not
   // empty: show the workspace with placeholders, never the first-run page.
@@ -649,6 +671,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   {/if}
   <main id="workspace" tabindex="-1" aria-label={t('shell.currentView')} bind:this={workspaceElement} data-shell class={showWorkspace ? 'workspace' : 'landing'} class:reading-view={['install', 'settings'].includes(effectiveView)} data-testid={!showWorkspace ? 'desktop-first-run' : undefined}>
     {@render generalBanners()}
+    <svelte:boundary onerror={(_error, reset) => { resetWorkspace = reset; reportPageFailure('render_failed'); }}>
     {#if !showWorkspace}
   {#if !inventory.error && !inventory.pullError}
     <!-- Scanning is the first thing to do here, so it leads; settings, updates
@@ -819,6 +842,17 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
 
     {/if}
+    {#snippet failed()}
+      <section data-shell class="ui-notice ui-stack" data-tone="bad" role="alert" data-testid="workspace-failed">
+        <strong data-shell>{t('crash.viewTitle')}</strong>
+        <p data-shell>{t('crash.viewBody')}</p>
+        <div data-shell class="ui-toolbar">
+          <button data-shell type="button" class="btn primary" onclick={retryWorkspace}>{t('problems.retry')}</button>
+          <button data-shell type="button" class="btn" onclick={openFeedback}>{t('shell.reportBug')}</button>
+        </div>
+      </section>
+    {/snippet}
+    </svelte:boundary>
     {#if showWorkspace}<KeyLegend search={['sell', 'meta', 'orders', 'watches'].includes(effectiveView)} />{/if}
   </main>
   {#if showWorkspace}
@@ -930,6 +964,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   {/if}
   <WatchOfferBanner onwatches={() => filters.setView('watches')} />
   <!-- Kept out of first run and of trading, where it would compete with the task. -->
+  <CrashNotice bind:outcome={crashOutcome} active={crashActive} take={() => transport.takeCrashNotice()} onreview={openFeedback} />
   <PriceSharingPrompt {transport} session={prompts} active={promptsActive && effectiveView !== 'settings'} onsettings={() => { settingsSection = 'price-sharing'; filters.setView('settings'); }} />
   <SupportPrompt session={prompts} active={promptsActive} />
     <DesktopUpdateBanner {updates} />

@@ -4,7 +4,7 @@
   import { problemSignature, type DiagnosticsCapability, type ProblemHistory } from '../../contracts/diagnostics';
   import { busy as pending, focusLater } from '../../ui/keyboard-actions';
 
-  let { transport }: { transport: Omit<DiagnosticsCapability, 'componentStates'> } = $props();
+  let { transport }: { transport: Omit<DiagnosticsCapability, 'componentStates' | 'takeCrashNotice'> } = $props();
   type Action = 'on' | 'off' | 'clear';
   let history = $state<ProblemHistory | null>(null);
   let working = $state(false);
@@ -117,8 +117,8 @@
       <summary>{t('problems.view')}</summary>
       {#if entries.length}
         <ol class="entries">
-          {#each entries as entry (`${entry.hour} ${entry.version} ${problemSignature(entry)}`)}
-            <li><code>{problemSignature(entry)}</code><span>{t('problems.entry', { when: when(entry.hour), version: entry.version, count: entry.count })}</span></li>
+          {#each entries as entry (`${entry.hour} ${entry.version} ${problemSignature(entry)} ${entry.location}`)}
+            <li><code>{problemSignature(entry)}</code>{#if entry.code === 'abnormal_exit'}<span>{t('problems.abnormalExit')}</span>{/if}{#if entry.location}<code>{entry.location}</code>{/if}<span>{t('problems.entry', { when: when(entry.hour), version: entry.version, count: entry.count })}</span></li>
           {/each}
         </ol>
       {:else}<p>{t('problems.empty')}</p>{/if}
@@ -126,7 +126,7 @@
   {/if}
   <details class="more">
     <summary>{t('problems.what')}</summary>
-    <p>{t('problems.terms1')}</p>
+    <p>{t('problems.whatIsKept')}</p>
     <p>{t('problems.terms2')}</p>
   </details>
   {#if !history && !failed}<p class="note" role="status">{t('privacy.loading')}</p>{/if}

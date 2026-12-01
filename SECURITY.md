@@ -174,7 +174,14 @@ The product crosses the following trust boundaries:
 - **The desktop problem history stays on your machine.** It is on by default.
   When part of the app fails, the app adds an entry to `diagnostics.json` in
   its data directory: the part of the app, a fixed code, the HTTP status if there was
-  one, the UTC hour, the app version and a count. Entries cannot hold free text, so no error message,
+  one, the UTC hour, the app version and a count. If the app crashes, `crash.json` holds
+  its schema, the app version, the UTC hour and the source file and line in our own code (or
+  `dependency`), never the crash message. The next start moves it into the history. While
+  the history is on, `session.marker` holds its schema and the app version until the app closes
+  normally. Turning the history off deletes both files; clearing it deletes `crash.json`.
+  The operating system can keep crash dumps of its own, and the crash message still goes
+  to the app's error output. The app's page reports only which kind of failure
+  it had. Entries cannot hold free text, so no error message,
   path, URL, item, player, account or sign-in data is written. The code that
   keeps it has no network access, and the app never sends the file. Send feedback shows
   recent entries with a checkbox; they leave the app only in a report that you

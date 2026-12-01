@@ -470,7 +470,30 @@ changes only once the app has answered. Send feedback previews everything a
 report will carry. Recent problems have their own checkbox, shown only when
 there are some, and problem signatures (`area.code`, plus any HTTP status) are
 listed as code above the preview. Copy report says in a polite live region
-whether it worked. The inbox's settings link opens the page at Notifications. Category
+whether it worked. An entry for a run that left no sign of closing says
+TennoWorth didn’t close normally, never that it crashed, because a forced quit
+looks the same.
+
+After a panic, `CrashNotice.svelte` offers Review report once. It uses the
+`general-banner` pattern without a toned edge, says nothing has been sent, and
+opens the normal Send feedback preview. It waits until startup has looked for
+the saved scan and stays out of trading and listing review. It may appear on
+first run, unlike other prompts, because the first scan can be what crashed, and
+it doesn't count against their limits; no other prompt appears in that launch.
+Either button moves focus to the view. Select Crash notice in the living
+styleguide's Data state control.
+
+When a view cannot be drawn, a bad-toned notice takes the place of the
+workspace's content, with Try again and Report a bug, and the sidebar and status
+strip keep working. Try again, or opening another view, mounts only the view on
+screen, so a broken hidden view cannot fail it again. Try again moves focus to
+the workspace. If the app cannot
+start at all, a plain English page says what to do and gives the report
+address as selectable text. It uses the theme's tokens when the stylesheet has
+loaded, and system colours otherwise. The desktop preview takes
+`&sample=crash` for the notice; `failure-recovery.spec.ts` covers all three.
+
+The inbox's settings link opens the page at Notifications. Category
 preferences are a table with Inbox, Popup and In game columns, and each
 category's timing sits under its name. In game is offered only where it is
 worth interrupting play (price watches); other rows leave the cell empty.

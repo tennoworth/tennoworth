@@ -43,8 +43,23 @@ fn sources() -> Vec<(String, String)> {
     files
 }
 
+/// The source without its test module, which does not ship. Only one that ends
+/// the file is left out, so code after it is still read.
+fn shipped(source: &str) -> &str {
+    let Some((code, tests)) = source.split_once("\n#[cfg(test)]\nmod tests {\n") else {
+        return source;
+    };
+    let ends_the_file =
+        tests.lines().filter(|line| *line == "}").count() == 1 && tests.trim_end().ends_with("\n}");
+    if ends_the_file {
+        code
+    } else {
+        source
+    }
+}
+
 fn network_uses(source: &str) -> Vec<&'static str> {
-    let code: String = source
+    let code: String = shipped(source)
         .lines()
         .filter(|line| !line.trim_start().starts_with("//"))
         .map(|line| format!("{line}\n"))
@@ -173,6 +188,15 @@ fn the_gate_sees_what_it_forbids() {
     assert_eq!(network_uses("use reqwest::Client;"), ["reqwest"]);
     assert_eq!(network_uses("wfm_trading::http::get()"), ["wfm_trading"]);
     assert!(network_uses(&format!("{FILE_HELPER}(path, bytes)")).is_empty());
+    let tests = "\n#[cfg(test)]\nmod tests {\n    use reqwest::Client;\n}\n";
+    assert!(network_uses(tests).is_empty());
+    assert_eq!(network_uses(&format!("use reqwest;{tests}")), ["reqwest"]);
+    for after in [
+        "fn f() { reqwest::get() }",
+        "mod x {\n    use reqwest;\n}\n",
+    ] {
+        assert_eq!(network_uses(&format!("{tests}{after}")), ["reqwest"]);
+    }
     for (source, found) in [
         ("#[derive(Serialize)] struct A { b: String }", "A: String"),
         (
