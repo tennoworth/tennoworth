@@ -156,7 +156,8 @@ The Steam Deck uses the same Linux AppImage and the same glibc floor.
 1. In Desktop Mode, download `TennoWorth-x86_64.AppImage` as shown above and
    make it executable.
 2. In Steam, choose **Games → Add a Non-Steam Game to My Library** and pick the
-   AppImage.
+   AppImage. Steam names the shortcut after the file, so rename it to TennoWorth
+   in the shortcut's **Properties**.
 3. Return to Gaming Mode and start TennoWorth from your library, alongside
    Warframe.
 
