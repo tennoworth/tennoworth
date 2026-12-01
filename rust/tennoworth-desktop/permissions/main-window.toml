@@ -5,6 +5,8 @@ identifier = "main-window"
 description = "Every app command, for the main window."
 permissions = [
   "allow-component-states",
+  "allow-report-frontend-failure",
+  "allow-take-crash-notice",
   "allow-get-diagnostics",
   "allow-set-diagnostics-enabled",
   "allow-clear-diagnostics",

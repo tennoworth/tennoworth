@@ -71,6 +71,7 @@ fn store_unavailable(app: &tauri::AppHandle, path: &std::path::Path, error: &Ope
     use tauri_plugin_notification::NotificationExt;
     diagnostics::record(storage_problem(error));
     diagnostics::flush(DIAGNOSTICS_FLUSH);
+    diagnostics::expect_startup_failure();
     let (title, body) = match error {
         OpenError::NewerSchema { .. } => (
             "Update TennoWorth to open your data",
@@ -103,6 +104,7 @@ fn store_unavailable(app: &tauri::AppHandle, path: &std::path::Path, error: &Ope
 }
 
 pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
+    diagnostics::install_panic_hook();
     // Before any network call: every WFM request identifies as this app +
     // version (WFM's rules require a descriptive User-Agent).
     wfm_trading::set_app_identity("tennoworth-desktop", env!("CARGO_PKG_VERSION"));
@@ -171,6 +173,8 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
         })
         .invoke_handler(tauri::generate_handler![
             crate::commands::diagnostics::component_states,
+            crate::commands::diagnostics::report_frontend_failure,
+            crate::commands::diagnostics::take_crash_notice,
             crate::commands::diagnostics::get_diagnostics,
             crate::commands::diagnostics::set_diagnostics_enabled,
             crate::commands::diagnostics::clear_diagnostics,
@@ -544,6 +548,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
         .run(move |app, event| {
             // What TennoWorth kept up must not outlive it: say Invisible first.
             if matches!(event, tauri::RunEvent::Exit) {
+                diagnostics::end_session();
                 if let Some(presence) = app.try_state::<crate::services::wfm::presence::PresenceState>() {
                     presence.shutdown();
                 }

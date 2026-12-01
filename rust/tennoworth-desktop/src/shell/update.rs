@@ -14,7 +14,7 @@
 //! reaches the user as a plain error banner while the running app stays intact.
 
 use crate::poison::guard;
-use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
+use crate::services::diagnostics::{self, ComponentState, Fault, Problem, ProblemCode};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -314,7 +314,16 @@ fn update_support() -> UpdateSupport {
 }
 
 fn build_updater(app: &AppHandle) -> Option<tauri_plugin_updater::Updater> {
-    let mut builder = app.updater_builder().timeout(CHECK_TIMEOUT);
+    let exiting = app.clone();
+    let mut builder = app
+        .updater_builder()
+        .timeout(CHECK_TIMEOUT)
+        // Windows only: the updater then exits without `RunEvent::Exit`. This
+        // replaces the plugin's own hook, so it does that hook's cleanup too.
+        .on_before_exit(move || {
+            diagnostics::end_session();
+            exiting.cleanup_before_exit();
+        });
     if let Ok(raw) = std::env::var("TENNOWORTH_UPDATE_URL") {
         let url = match raw.parse() {
             Ok(u) => u,
@@ -415,6 +424,8 @@ pub async fn install_pending(app: &AppHandle) -> Result<(), String> {
         )
         .await
         .map_err(|e| {
+            // The installer can fail to launch after `on_before_exit` ran.
+            diagnostics::resume_session();
             if classify_check_error(&e) != UpdateCheckOutcome::Offline {
                 app.state::<UpdateState>()
                     .install_fault
@@ -458,7 +469,8 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
 /// "Restart now" button after a successful install).
 #[tauri::command]
 pub fn restart_app(app: AppHandle) {
-    app.restart()
+    // `restart` skips the exit events when called on the main thread.
+    app.request_restart();
 }
 
 #[cfg(test)]

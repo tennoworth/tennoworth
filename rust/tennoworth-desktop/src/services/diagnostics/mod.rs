@@ -9,11 +9,15 @@
 //! flag, so a record that arrives late cannot bring deleted entries back.
 
 mod codes;
+mod crash;
 mod store;
 
-pub use codes::{ComponentState, ComponentStates, Problem, ProblemCode, ProblemHistory};
+pub use codes::{
+    ComponentState, ComponentStates, FrontendFailure, Problem, ProblemCode, ProblemHistory,
+};
 
 use codes::Hour;
+use crash::{Ending, Session};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender, TrySendError};
@@ -74,6 +78,56 @@ thread_local! {
 #[cfg(test)]
 pub fn take_recorded() -> Vec<Problem> {
     RECORDED_HERE.take()
+}
+
+/// Keep the default hook's output and add a record with no text in it. Until
+/// `start` has a place to write, or with the history off, it adds nothing.
+pub fn install_panic_hook() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |panic| {
+        if let Some(recorder) = RECORDER.get() {
+            recorder.note_panic(panic.location().map(|at| (at.file(), at.line())));
+        }
+        default(panic);
+    }));
+}
+
+/// The app is closing on purpose.
+pub fn end_session() {
+    if let Some(recorder) = RECORDER.get() {
+        recorder.session.end();
+    }
+}
+
+/// An exit that `end_session` announced did not happen.
+pub fn resume_session() {
+    if let Some(recorder) = RECORDER.get() {
+        recorder.session.resume(&recorder.recording);
+    }
+}
+
+/// Startup stops after this, for a reason already recorded. Tauri turns that
+/// into a panic, which is not a second problem.
+pub fn expect_startup_failure() {
+    if let Some(recorder) = RECORDER.get() {
+        recorder.session.expect_failure();
+    }
+}
+
+/// Whether the last run ended in a panic. True once, so it is offered once.
+pub fn take_crash_notice() -> bool {
+    RECORDER
+        .get()
+        .is_some_and(|recorder| recorder.crash_notice.swap(false, Ordering::AcqRel))
+}
+
+/// The page can fail in a loop, so each kind is recorded once per run.
+pub fn record_frontend(failure: FrontendFailure) {
+    static SEEN: [AtomicBool; 4] = [const { AtomicBool::new(false) }; 4];
+    let seen = SEEN.get(failure as usize);
+    if seen.is_some_and(|seen| !seen.swap(true, Ordering::AcqRel)) {
+        record(failure.problem());
+    }
 }
 
 /// Write what is waiting, for at most `limit`. For when the process is ending.
@@ -150,27 +204,65 @@ enum Message {
 struct Recorder {
     queue: SyncSender<Message>,
     recording: Arc<AtomicBool>,
+    session: Arc<Session>,
+    crash_notice: Arc<AtomicBool>,
 }
 
 impl Recorder {
     fn start(dir: &Path, now: fn() -> Hour) -> std::io::Result<Self> {
         let preference = Preference(dir.join("diagnostics-enabled"));
         let choice = preference.read();
-        let (recorder, messages) = Self::queue(QUEUE, choice == Choice::On);
+        let (recorder, messages) = Self::queue(dir, QUEUE, choice == Choice::On);
         let recording = recorder.recording.clone();
+        let session = recorder.session.clone();
+        let crash_notice = recorder.crash_notice.clone();
+        // Before anything else can panic, so a new record is not taken for an
+        // old one, and the marker is this run's.
+        let ending = session.last_ending().filter(|_| choice == Choice::On);
+        match choice {
+            Choice::On => {
+                let _ = session.forget_panic();
+                session.arm();
+            }
+            Choice::Off => {
+                let _ = session.forget_panic();
+                let _ = session.disarm();
+            }
+            Choice::Unreadable => {}
+        }
+        crash_notice.store(matches!(ending, Some(Ending::Panic(_))), Ordering::Release);
         let path = dir.join("diagnostics.json");
         std::thread::Builder::new()
             .name("diagnostics".into())
             .spawn(move || {
-                Writer::open(path, preference, choice, recording, now).run(&messages);
+                let links = Links {
+                    recording,
+                    session,
+                    crash_notice,
+                };
+                let mut writer = Writer::open(path, preference, choice, links, now);
+                writer.add_ending(ending);
+                writer.run(&messages);
             })?;
         Ok(recorder)
     }
 
-    fn queue(size: usize, enabled: bool) -> (Self, Receiver<Message>) {
+    fn queue(dir: &Path, size: usize, enabled: bool) -> (Self, Receiver<Message>) {
         let (queue, messages) = sync_channel(size);
-        let recording = Arc::new(AtomicBool::new(enabled));
-        (Self { queue, recording }, messages)
+        let recorder = Self {
+            queue,
+            recording: Arc::new(AtomicBool::new(enabled)),
+            session: Arc::new(Session::new(dir)),
+            crash_notice: Arc::default(),
+        };
+        (recorder, messages)
+    }
+
+    /// Called from the panic hook: no queue and no locks.
+    fn note_panic(&self, location: Option<(&str, u32)>) {
+        if self.recording.load(Ordering::Acquire) {
+            self.session.note_panic(location);
+        }
     }
 
     fn record(&self, problem: Problem) {
@@ -247,12 +339,19 @@ impl Preference {
     }
 }
 
+/// What the writer shares with the rest of the app.
+struct Links {
+    /// Read by `record` so it can skip the queue; `Writer::enabled` is what counts.
+    recording: Arc<AtomicBool>,
+    session: Arc<Session>,
+    crash_notice: Arc<AtomicBool>,
+}
+
 struct Writer {
     store: Store,
     preference: Preference,
     enabled: bool,
-    /// Read by `record` so it can skip the queue; `enabled` is what counts.
-    recording: Arc<AtomicBool>,
+    links: Links,
     now: fn() -> Hour,
     last_write: Option<Instant>,
     /// When the next write is due, if one is.
@@ -264,14 +363,14 @@ impl Writer {
         path: PathBuf,
         preference: Preference,
         choice: Choice,
-        recording: Arc<AtomicBool>,
+        links: Links,
         now: fn() -> Hour,
     ) -> Self {
         let mut writer = Self {
             store: Store::open(path),
             preference,
             enabled: choice == Choice::On,
-            recording,
+            links,
             now,
             last_write: None,
             due: None,
@@ -288,6 +387,25 @@ impl Writer {
             Choice::Unreadable => {}
         }
         writer
+    }
+
+    fn add_ending(&mut self, ending: Option<Ending>) {
+        let now = (self.now)();
+        match ending {
+            Some(Ending::Panic(panic)) => self.store.add_from(
+                Problem::new(ProblemCode::Panic),
+                panic.hour,
+                panic.version,
+                Some(panic.location),
+            ),
+            Some(Ending::Abnormal(version)) => {
+                let problem = Problem::new(ProblemCode::AbnormalExit);
+                self.store.add_from(problem, now, version, None);
+            }
+            None => return,
+        }
+        self.store.prune(now);
+        self.write();
     }
 
     fn run(mut self, messages: &Receiver<Message>) {
@@ -340,14 +458,16 @@ impl Writer {
         if enabled {
             self.preference.save(true)?;
             self.enabled = true;
-            self.recording.store(true, Ordering::Release);
+            self.links.recording.store(true, Ordering::Release);
+            self.links.session.arm();
             return Ok(());
         }
         self.enabled = false;
-        self.recording.store(false, Ordering::Release);
+        self.links.recording.store(false, Ordering::Release);
         // Delete even if the choice could not be saved.
         let saved = self.preference.save(false);
-        self.delete().and(saved)
+        let disarmed = self.links.session.disarm().map_err(|_| NotDone);
+        self.delete().and(disarmed).and(saved)
     }
 
     fn add(&mut self, problem: Problem) {
@@ -366,7 +486,9 @@ impl Writer {
 
     fn delete(&mut self) -> Done {
         self.due = None;
-        self.store.delete().map_err(|_| NotDone)
+        self.links.crash_notice.store(false, Ordering::Release);
+        let forgotten = self.links.session.forget_panic();
+        self.store.delete().and(forgotten).map_err(|_| NotDone)
     }
 
     fn schedule(&mut self) {
@@ -412,6 +534,7 @@ mod tests {
         first.record(PROBLEM);
         flush(&first);
         assert!(first.history().unwrap().enabled && file.exists());
+        first.session.end();
         drop(first);
 
         let second = start(&dir);
@@ -420,6 +543,7 @@ mod tests {
         second.record(PROBLEM);
         flush(&second);
         assert!(!file.exists());
+        second.session.end();
         drop(second);
 
         let third = start(&dir);
@@ -464,7 +588,7 @@ mod tests {
 
     #[test]
     fn a_full_queue_drops_records_without_waiting() {
-        let (recorder, messages) = Recorder::queue(4, true);
+        let (recorder, messages) = Recorder::queue(Path::new(""), 4, true);
         for _ in 0..100 {
             recorder.record(PROBLEM);
         }
@@ -556,6 +680,164 @@ mod tests {
         assert!(fault.starts(other));
         fault.worked();
         assert!(fault.starts(other));
+    }
+
+    fn codes(recorder: &Recorder) -> Vec<String> {
+        let history = serde_json::to_value(recorder.history().unwrap()).unwrap();
+        let entries = history["entries"].as_array().unwrap();
+        let code = |entry: &serde_json::Value| entry["code"].as_str().unwrap().to_string();
+        entries.iter().map(code).collect()
+    }
+
+    const SECRET: &str = "eyJhbGciOi.fake.token /home/someone";
+
+    /// The process that panics for the test below. Alone, it does nothing.
+    #[test]
+    fn panicking_child() {
+        let Some(dir) = std::env::var_os("TENNOWORTH_TEST_PANIC_DIR") else {
+            return;
+        };
+        let recorder = Recorder::start(Path::new(&dir), Hour::now).unwrap();
+        assert!(RECORDER.set(recorder).is_ok());
+        install_panic_hook();
+        let crash = || {
+            let _held = RECORDER.get().unwrap().session.hold();
+            panic!("{SECRET}");
+        };
+        if std::env::var_os("TENNOWORTH_TEST_PANIC_WORKER").is_some() {
+            let _ = std::thread::spawn(crash).join();
+        } else {
+            crash();
+        }
+    }
+
+    #[test]
+    fn a_panic_is_recorded_whatever_is_locked_and_without_its_message() {
+        for worker in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+            child
+                .args(["--exact", "services::diagnostics::tests::panicking_child"])
+                .arg("--nocapture")
+                .env("TENNOWORTH_TEST_PANIC_DIR", dir.path());
+            if worker {
+                child.env("TENNOWORTH_TEST_PANIC_WORKER", "1");
+            }
+            let output = child.output().unwrap();
+            let shown = String::from_utf8_lossy(&output.stderr).into_owned();
+            assert!(
+                shown.contains(SECRET),
+                "the default hook still runs: {shown}"
+            );
+            assert!(dir.path().join("crash.json").exists(), "worker={worker}");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let file = std::fs::metadata(dir.path().join("crash.json")).unwrap();
+                assert_eq!(file.permissions().mode() & 0o777, 0o600);
+            }
+            for file in std::fs::read_dir(dir.path()).unwrap() {
+                let text = std::fs::read_to_string(file.unwrap().path()).unwrap();
+                assert!(
+                    !text.contains("fake") && !text.contains("someone"),
+                    "{text}"
+                );
+            }
+
+            let recorder = start(&dir);
+            assert_eq!(codes(&recorder), ["panic"], "not an abnormal exit too");
+            let history = serde_json::to_string(&recorder.history().unwrap()).unwrap();
+            let here = "rust/tennoworth-desktop/src/services/diagnostics/mod.rs:";
+            assert!(history.contains(here), "{history}");
+            assert!(recorder.crash_notice.load(Ordering::Acquire));
+            assert!(!dir.path().join("crash.json").exists());
+            recorder.session.end();
+            let next = start(&dir);
+            assert_eq!(codes(&next), ["panic"], "imported once");
+            assert!(!next.crash_notice.load(Ordering::Acquire));
+        }
+    }
+
+    #[test]
+    fn only_a_run_that_did_not_end_is_abnormal() {
+        let dir = tempfile::tempdir().unwrap();
+        let marker = dir.path().join("session.marker");
+        let first = start(&dir);
+        assert!(marker.exists());
+        first.session.end();
+        assert!(!marker.exists());
+        let second = start(&dir);
+        assert!(codes(&second).is_empty());
+        // An exit that then fails, such as an installer that does not launch.
+        second.session.end();
+        second.session.resume(&second.recording);
+        assert!(marker.exists());
+        drop(second);
+        let third = start(&dir);
+        assert_eq!(codes(&third), ["abnormal_exit"]);
+        assert!(!third.crash_notice.load(Ordering::Acquire), "no prompt");
+        third.session.end();
+        third.set_enabled(true).unwrap();
+        assert!(!marker.exists(), "an ending run is not marked again");
+    }
+
+    #[test]
+    fn off_and_clear_also_delete_crash_records() {
+        let dir = tempfile::tempdir().unwrap();
+        let (record, marker) = (
+            dir.path().join("crash.json"),
+            dir.path().join("session.marker"),
+        );
+        let recorder = start(&dir);
+        recorder.note_panic(None);
+        assert!(record.exists());
+        recorder.clear().unwrap();
+        assert!(!record.exists() && marker.exists());
+        recorder.set_enabled(false).unwrap();
+        assert!(!marker.exists());
+        recorder.session.end();
+        recorder.session.resume(&recorder.recording);
+        assert!(!marker.exists(), "nothing to mark while off");
+        drop(recorder);
+
+        let off = start(&dir);
+        off.note_panic(None);
+        assert!(!record.exists() && !marker.exists());
+        off.set_enabled(true).unwrap();
+        assert!(marker.exists());
+        off.session.expect_failure();
+        off.note_panic(None);
+        assert!(!record.exists() && !marker.exists(), "already recorded");
+    }
+
+    #[test]
+    fn a_damaged_crash_record_is_not_believed() {
+        let long = format!("{{\"schema\":1{}}}", " ".repeat(600));
+        let newer = r#"{"schema":2,"version":"1.2.3","hour":"2026-12-01T12:00:00Z","location":"dependency"}"#;
+        let path = r#"{"schema":1,"version":"1.2.3","hour":"2026-12-01T12:00:00Z","location":"/home/someone/a.rs:1"}"#;
+        for bad in ["", "{", "{\"schema\":1}", newer, path, long.as_str()] {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("crash.json"), bad).unwrap();
+            let recorder = start(&dir);
+            assert!(codes(&recorder).is_empty(), "{bad}");
+            assert!(!dir.path().join("crash.json").exists(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn each_page_failure_is_recorded_once() {
+        take_recorded();
+        for _ in 0..3 {
+            record_frontend(FrontendFailure::RenderFailed);
+            record_frontend(FrontendFailure::UnhandledError);
+        }
+        assert_eq!(
+            take_recorded(),
+            [
+                Problem::new(ProblemCode::RenderFailed),
+                Problem::new(ProblemCode::UnhandledError)
+            ]
+        );
     }
 
     #[test]

@@ -1,6 +1,8 @@
 //! The history file. Only the writer thread in `mod.rs` touches it.
 
-use super::codes::{AppVersion, Hour, Problem, ProblemArea, ProblemCode, ProblemEntry};
+use super::codes::{
+    AppVersion, CrashLocation, Hour, Problem, ProblemArea, ProblemCode, ProblemEntry,
+};
 use serde::{Deserialize, Serialize};
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
@@ -124,11 +126,23 @@ impl Store {
     }
 
     pub(super) fn add(&mut self, problem: Problem, hour: Hour) {
+        self.add_from(problem, hour, AppVersion::current(), None);
+        self.prune(hour);
+    }
+
+    /// Add what another run left. Its hour is not now, so the caller prunes.
+    pub(super) fn add_from(
+        &mut self,
+        problem: Problem,
+        hour: Hour,
+        version: AppVersion,
+        location: Option<CrashLocation>,
+    ) {
         let (area, code, http_status) = problem.parts();
-        let version = AppVersion::current();
         let same = |entry: &&mut ProblemEntry| {
             (entry.hour, entry.version) == (hour, version)
                 && (entry.code, entry.http_status) == (code, http_status)
+                && entry.location == location
         };
         match self.entries.iter_mut().find(same) {
             Some(entry) => entry.count = entry.count.saturating_add(1),
@@ -138,11 +152,11 @@ impl Store {
                 area,
                 code,
                 http_status,
+                location,
                 count: 1,
             }),
         }
         self.unsaved = true;
-        self.prune(hour);
     }
 
     pub(super) fn prune(&mut self, now: Hour) {
@@ -191,7 +205,7 @@ fn partial(path: &Path) -> PathBuf {
     path.with_extension("tmp")
 }
 
-fn remove(path: &Path) -> std::io::Result<()> {
+pub(super) fn remove(path: &Path) -> std::io::Result<()> {
     match std::fs::remove_file(path) {
         Err(e) if e.kind() != ErrorKind::NotFound => Err(e),
         _ => Ok(()),

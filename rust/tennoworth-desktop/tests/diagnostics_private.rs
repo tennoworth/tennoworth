@@ -24,6 +24,8 @@ const NETWORK: &[&str] = &[
 ];
 /// The only use of a crate that can reach the network: its file helper.
 const FILE_HELPER: &str = "wfm_trading::platform::write_restricted";
+/// Holds bytes, but only `rust/<our crate>/src/....rs` gets in: see its tests.
+const LOCATION: (&str, &str) = ("CrashLocation", "u8");
 const PLAIN: &[&str] = &["bool", "u16", "u32", "i64", "Vec", "Option"];
 
 fn sources() -> Vec<(String, String)> {
@@ -137,6 +139,7 @@ fn text_fields(sources: &[&str]) -> Vec<String> {
         .flat_map(|(name, used)| {
             used.iter()
                 .filter(|used| !PLAIN.contains(&used.as_str()) && !types.contains(*used))
+                .filter(|used| (name.as_str(), used.as_str()) != LOCATION)
                 .map(move |used| format!("{name}: {used}"))
         })
         .collect()
@@ -178,6 +181,7 @@ fn the_gate_sees_what_it_forbids() {
         ),
         ("struct A(Box<str>); impl Serialize for A {}", "A: Box"),
         ("enum Problem { A { why: String } }", "Problem: String"),
+        ("#[derive(Serialize)] struct A { b: [u8; 96] }", "A: u8"),
     ] {
         assert!(
             text_fields(&[source]).contains(&found.to_string()),
