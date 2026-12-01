@@ -35,3 +35,6 @@ its new source.
   any of them.
 - The IBM Plex fonts are © IBM Corp. under the SIL Open Font License 1.1; see
   [`frontend/public/fonts/LICENSES.md`](frontend/public/fonts/LICENSES.md).
+- QR codes are encoded with [uqr](https://github.com/unjs/uqr), © Project
+  Nayuki and Anthony Fu under the MIT License; the notice travels in the built
+  code from [`qr.ts`](frontend/src/ui/qr.ts).

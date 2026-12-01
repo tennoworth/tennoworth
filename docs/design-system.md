@@ -852,6 +852,18 @@ persists (`layout`).
   shared dialog opens and Steam's on-screen keyboard does the typing.
 - The relic overlay is zero-touch here: no placement settings, and nothing in
   this layout has to be pressed during a reward screen.
+- A price-watch hit shows as a strip between the title rail and the section
+  (`GamingOffer.svelte`), in place of the desktop banner: who and what, the
+  whisper in mono, and three actions the pad reaches by moving up - Copy
+  whisper, Open on phone and Dismiss. It shares the banner's offer state
+  (`watches/offer.svelte.ts`), so the recheck and Copy behave the same.
+- Open on phone opens a dialog with a QR code for the item's warframe.market
+  page (`ui/QrCode.svelte`), for a player who has no paste button bound or
+  whose clipboard does not reach the game. The code is drawn locally as SVG,
+  dark modules on `--qr-light` in both themes because scanners read that way
+  round, with a four-module quiet zone and at least 4 pixels a module on the
+  1280 by 800 screen. The living styleguide does not carry Gaming Mode
+  patterns; `gaming-offer.spec.ts` covers both themes at that size.
 
 ### In-game notice
 

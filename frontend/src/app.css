@@ -95,6 +95,10 @@
   --grid: transparent;
   /* Modal backdrop. */
   --scrim: rgba(0, 0, 0, 0.55);
+  /* QR codes stay dark on light in every theme: phone scanners read that
+     way round, and many cannot read an inverted code. */
+  --qr-dark: #000;
+  --qr-light: #fff;
 
   /* Spacing ladder (Flow v2 / rhythm-v2). Every padding and gap in the shell
      chrome sits on S = 4 8 12 16 24 32; rem-based so the root font-size steps

@@ -72,5 +72,10 @@ export const GAMING = {
   'gaming.useGamingLayout': m('Use controller layout', 'Button.', 24),
   'gaming.desktopLayout': m('Use desktop layout', 'Setup button.', 28),
   'gaming.desktopLayoutHelp': m('The full app, for a mouse and keyboard. Gaming Mode returns from Settings.', 'Setup help.'),
+  'gaming.offerPhone': m('Open on phone', 'Button on a price watch hit: shows a QR code for the item on warframe.market.', 24),
+  'gaming.offerDismiss': m('Dismiss', 'Button on a price watch hit.', 16),
+  'gaming.offerPhoneTitle': m('Open on your phone', 'Dialog title.'),
+  'gaming.offerPhoneCode': m('QR code for {item} on warframe.market', 'Screen reader name of the QR code.'),
+  'gaming.offerPhoneHelp': m('Scan this with your phone to open {item} on warframe.market, where you can message {player} if you cannot paste the whisper in game.', 'Dialog text beside the QR code.'),
   'gaming.pasteTip': m('To paste a copied whisper in Warframe, bind a back button to Ctrl+V in Steam Input.', 'Setup tip.'),
 } satisfies Record<string, Source>;
