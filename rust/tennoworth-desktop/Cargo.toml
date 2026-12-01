@@ -123,6 +123,9 @@ xcap = "0.9"
 # tauri's own dependency, so this adds no crate; it must move with tauri,
 # because window.hwnd() hands over tauri's HWND type.
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+# Hears when a WebView2 process fails, which Tauri only reports on Apple
+# systems. It must move with tauri, because with_webview() hands over its types.
+webview2-com = "0.39"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # gnu_get_libc_version, to show the glibc this system has beside the minimum
@@ -130,6 +133,9 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsA
 libc = { workspace = true }
 # Keep the passive overlay from accepting focus when GTK maps it.
 gtk = "0.18"
+# Hears when a WebKitGTK web process ends, for the same reason as webview2-com.
+# It must move with tauri too. v2_40 is the feature tauri already turns on.
+webkit2gtk = { version = "2", features = ["v2_40"] }
 # Enumerate and capture the Warframe X11/XWayland window without pulling in a
 # native Wayland portal/recorder stack that the overlay does not use.
 xcb = { version = "1.7", features = ["randr"] }

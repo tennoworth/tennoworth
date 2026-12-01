@@ -19,6 +19,7 @@ pub enum ProblemArea {
     Wfm,
     Crash,
     Frontend,
+    Webview,
 }
 
 /// A shipped format: add codes, never rename or reuse one. Each code belongs to
@@ -97,6 +98,19 @@ pub enum ProblemCode {
     UnhandledError,
     /// A failed task in the page was not handled.
     UnhandledRejection,
+    /// A page's process crashed (WebKitGTK).
+    PageCrashed,
+    /// A page's process used too much memory (WebKitGTK).
+    PageMemoryLimit,
+    /// A page's process ended for a reason this version does not know (WebKitGTK).
+    PageFailed,
+    /// A page's process ended (WebView2).
+    RendererExited,
+    /// The browser process behind every page ended (WebView2).
+    BrowserExited,
+    /// The graphics process ended. WebView2 starts another, so the page may
+    /// be unaffected.
+    GpuExited,
 }
 
 impl ProblemCode {
@@ -133,6 +147,12 @@ impl ProblemCode {
             | Self::RenderFailed
             | Self::UnhandledError
             | Self::UnhandledRejection => ProblemArea::Frontend,
+            Self::PageCrashed
+            | Self::PageMemoryLimit
+            | Self::PageFailed
+            | Self::RendererExited
+            | Self::BrowserExited
+            | Self::GpuExited => ProblemArea::Webview,
         }
     }
 

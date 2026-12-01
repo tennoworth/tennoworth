@@ -155,6 +155,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             crate::shell::tray::show_main_window(app);
         }))
+        .plugin(crate::shell::webview_failures::plugin())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())

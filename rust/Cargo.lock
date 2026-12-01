@@ -5949,6 +5949,8 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-wlr",
+ "webkit2gtk",
+ "webview2-com",
  "wfm-client",
  "wfm-trading",
  "windows",
