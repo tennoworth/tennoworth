@@ -464,6 +464,14 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     }
     return rows;
   });
+  // Listings of one item differ only by these, so rows and control names both
+  // carry them.
+  function itemTier(o: OwnOrder): string {
+    return [o.rank == null ? '' : t('riven.modRank', { rank: o.rank }), o.subtype ?? ''].filter(Boolean).join(' · ');
+  }
+  function itemLabel(o: OwnOrder): string {
+    return [itemName(o), itemTier(o)].filter(Boolean).join(' · ');
+  }
   function orderById(id: string): OwnOrder | undefined {
     return orders.find((o) => o.id === id);
   }
@@ -533,6 +541,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     applyFix,
     fixAllPrices,
     itemName,
+    itemTier,
+    itemLabel,
     orderById,
     healthAction,
     armOrFix,
