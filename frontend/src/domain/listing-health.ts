@@ -51,9 +51,13 @@ function keepPresentStats(o: HealthInput): HealthInput {
   return o.stats && 'low5Avg' in o.stats ? { ...o, stats: { ...o.stats, low5Avg: o.stats.low5Avg ?? null } } : o;
 }
 
+/** The only variants the owned counts tell apart. Fish sizes, veiled rivens and
+ *  the other warframe.market subtypes are not kept apart in them. */
+const SCANNED_SUBTYPES: ReadonlySet<string> = new Set(['intact', 'exceptional', 'flawless', 'radiant']);
+
 /** Key for the owned-quantity map: slug plus relic refinement, matching the
  *  Sell view's `OwnedRecord` keying. Rank isn't part of it - the scan counts
- *  a mod's copies, not per-rank. */
+ *  only unranked mods and arcanes. */
 export function ownedKey(slug: string, subtype: string | null | undefined): string {
   return `${slug}|${subtype ?? ''}`;
 }
@@ -68,18 +72,23 @@ export function ownedKey(slug: string, subtype: string | null | undefined): stri
  *  produced a false "you don't own this" and offered a one-click delete of a
  *  live listing the user could in fact build.
  *
- *  Evidence that IS present is always used, so a set the scan really carries a
- *  count for is still assessed. A count of `0` is evidence, not absence.
+ *  The same goes for a ranked mod or arcane, and for a variant the scan does
+ *  not tell apart: its counts say nothing about those copies.
+ *
+ *  Other evidence that IS present is always used, so a set the scan really
+ *  carries a count for is still assessed. A count of `0` is evidence, not absence.
  *
  *  `composed` comes from the market snapshot. Until it is known, no absent item
  *  can be told apart from a set, so every absence is unassessable. */
 export function ownedEvidence(
   slug: string,
   subtype: string | null | undefined,
+  rank: number | null | undefined,
   ownedQty: ReadonlyMap<string, number> | null | undefined,
   composed: ReadonlySet<string> | null,
 ): number | null {
   if (!ownedQty) return null;
+  if ((rank ?? 0) > 0 || (subtype && !SCANNED_SUBTYPES.has(subtype))) return null;
   const known = ownedQty.get(ownedKey(slug, subtype));
   if (known != null) return known;
   return !composed || composed.has(slug) ? null : 0;

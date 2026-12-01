@@ -349,7 +349,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
             platinum: orderUnitPrice(o.platinum, o.per_trade) ?? NaN, quantity: o.quantity, type: 'sell' as const,
             perTrade: o.per_trade, vol: entry ? marketAtRank(entry, o.rank)?.vol : null,
             live: slug ? liveForOrder(o) : null,
-            owned: slug ? ownedEvidence(slug, o.subtype ?? null, input.ownedQty, composedSlugs) : null,
+            owned: slug ? ownedEvidence(slug, o.subtype ?? null, o.rank, input.ownedQty, composedSlugs) : null,
             stats: entry && rankEvidence(entry, o.rank, (o.per_trade ?? 1) > 1),
           };
         })
