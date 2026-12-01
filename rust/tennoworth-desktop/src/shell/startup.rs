@@ -8,6 +8,7 @@ use tauri_plugin_global_shortcut::ShortcutState;
 
 use crate::game_events::{GameEvent, GameEvents};
 use crate::persistence::{Db, OpenError};
+use crate::services::diagnostics::{self, Problem};
 use crate::services::market::cache::MarketCache;
 use crate::services::wfm::session::WfmSession;
 
@@ -50,12 +51,25 @@ fn install_definitions(
     out
 }
 
+/// How long a closing app may wait for the problem history to be written.
+const DIAGNOSTICS_FLUSH: std::time::Duration = std::time::Duration::from_millis(500);
+
+fn storage_problem(error: &OpenError) -> Problem {
+    match error {
+        OpenError::NewerSchema { .. } => Problem::StorageNewerSchema,
+        OpenError::Backup { .. } => Problem::StorageBackupFailed,
+        OpenError::Sqlite(_) => Problem::StorageOpenFailed,
+    }
+}
+
 /// Startup aborts when the store cannot open, and a release build on Windows
 /// has no console, so the reason also goes out as a desktop notification: it
 /// is the one surface that exists before any window does and outlives the
 /// process. Returns the setup error.
 fn store_unavailable(app: &tauri::AppHandle, path: &std::path::Path, error: &OpenError) -> String {
     use tauri_plugin_notification::NotificationExt;
+    diagnostics::record(storage_problem(error));
+    diagnostics::flush(DIAGNOSTICS_FLUSH);
     let (title, body) = match error {
         OpenError::NewerSchema { .. } => (
             "Update TennoWorth to open your data",
@@ -155,6 +169,9 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             });
         })
         .invoke_handler(tauri::generate_handler![
+            crate::commands::diagnostics::get_diagnostics,
+            crate::commands::diagnostics::set_diagnostics_enabled,
+            crate::commands::diagnostics::clear_diagnostics,
             crate::shell::app_icon::set_app_icon,
             crate::shell::update_notes::update_notes,
             crate::shell::update_notes::acknowledge_update_notes,
@@ -264,6 +281,8 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
                 .map_err(|e| format!("resolving app data dir: {e}"))?;
             std::fs::create_dir_all(&data_dir)
                 .map_err(|e| format!("creating app data dir {}: {e}", data_dir.display()))?;
+            // Before anything that can fail, the database included.
+            diagnostics::start(&data_dir);
             if !probe && !ocr_boot_probe {
                 if let Err(error) = wfm_client::policy::start(&data_dir, wfm_client::policy::Component::Desktop) {
                     let restrictions = wfm_client::governor::Restrictions { pause_all: true, ..Default::default() };
@@ -526,6 +545,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
                 if let Some(presence) = app.try_state::<crate::services::wfm::presence::PresenceState>() {
                     presence.shutdown();
                 }
+                diagnostics::flush(DIAGNOSTICS_FLUSH);
             }
             if ocr_boot_probe && matches!(event, tauri::RunEvent::Ready) {
                 app.cleanup_before_exit();

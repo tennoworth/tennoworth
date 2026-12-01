@@ -47,10 +47,7 @@ const RETRY_INTERVAL_SECS: u64 = 60;
 
 pub(crate) fn allowed() -> bool {
     !cfg!(any(debug_assertions, test))
-        && option_env!("TENNOWORTH_OCR_TEST_BUILD") != Some("1")
-        && std::env::var_os("TENNOWORTH_PROBE").is_none()
-        && std::env::var_os("TENNOWORTH_PROBE_BOOT").is_none()
-        && std::env::var_os("TENNOWORTH_OCR_BOOT_PROBE").is_none()
+        && crate::services::is_user_session()
         && std::env::var("TENNOWORTH_DISABLE_USAGE").ok().as_deref() != Some("1")
 }
 fn opted_in(db: &Db) -> bool {

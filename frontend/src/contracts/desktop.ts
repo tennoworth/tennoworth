@@ -31,6 +31,7 @@ export type { ItemText } from './generated/desktop';
 export { AUTO_SCAN_CADENCE_CHOICES, APP_ICON_COLOURS, MAX_WATCHES } from './generated/desktop';
 import type { AutoScanSettings, AutoScanStatus, NotificationContent, AppIconOutcome, ItemText } from './generated/desktop';
 import type { APP_ICON_COLOURS } from './generated/desktop';
+import type { DiagnosticsCapability } from './diagnostics';
 export type { AppIconOutcome } from './generated/desktop';
 /**
  * Trade presence: the user's warframe.market status. Generated from the Rust
@@ -126,7 +127,7 @@ interface PriceReportCapability {
   includeRivenSales(): Promise<import('./price-reports').PriceReportPreferences>;
 }
 
-export interface DesktopCapabilities extends UsageCapability, PriceReportCapability, MarketCapability, InventoryCapability, OrderCapability, OverlayCapability, AutoScanCapability, PresenceCapability, AppIconCapability, ItemTextCapability, ClipboardCapability { }
+export interface DesktopCapabilities extends DiagnosticsCapability, UsageCapability, PriceReportCapability, MarketCapability, InventoryCapability, OrderCapability, OverlayCapability, AutoScanCapability, PresenceCapability, AppIconCapability, ItemTextCapability, ClipboardCapability { }
 
 // `withGlobalTauri: true` injects `window.__TAURI__` (the public API surface,
 // with `.core.invoke`); `__TAURI_INTERNALS__` is the lower-level object the

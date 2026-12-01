@@ -7,6 +7,9 @@ use std::path::Path;
 /// cannot place orders or read the sign-in state. `tests/command_acl.rs` keeps
 /// this list, the handler and the capabilities in step.
 const COMMANDS: &[&str] = &[
+    "get_diagnostics",
+    "set_diagnostics_enabled",
+    "clear_diagnostics",
     "set_app_icon",
     "update_notes",
     "acknowledge_update_notes",

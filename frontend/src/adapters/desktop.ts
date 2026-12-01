@@ -38,6 +38,9 @@ export async function desktopSaveProtectionPlan(plan: import('../contracts/prote
 
 /** Native operations preserve command error codes for authentication routing. */
 export class TauriTransport implements DesktopCapabilities {
+  async getDiagnostics(): Promise<import('../contracts/diagnostics').ProblemHistory> { return resolveInvoke()('get_diagnostics'); }
+  async setDiagnosticsEnabled(enabled: boolean): Promise<import('../contracts/diagnostics').ProblemHistory> { return resolveInvoke()('set_diagnostics_enabled', { enabled }); }
+  async clearDiagnostics(): Promise<import('../contracts/diagnostics').ProblemHistory> { return resolveInvoke()('clear_diagnostics'); }
   async getUsagePreferences(): Promise<import('../contracts/usage').UsagePreferences> { return resolveInvoke()('get_usage_preferences'); }
   async setUsagePreferences(enabled: boolean): Promise<import('../contracts/usage').UsagePreferences> { return resolveInvoke()('set_usage_preferences', { enabled }); }
   async getPriceReportPreferences(): Promise<import('../contracts/price-reports').PriceReportPreferences> { return resolveInvoke()('get_price_report_preferences'); }

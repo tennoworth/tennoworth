@@ -1,5 +1,6 @@
 <script lang="ts">
   import { busy as pending, roving } from '../../ui/keyboard-actions';
+  import DiagnosticsSettings from './DiagnosticsSettings.svelte';
   import UsageSettings from './UsageSettings.svelte';
   import PriceReportSettings from './PriceReportSettings.svelte';
   import NotificationSettings from '../notifications/NotificationSettings.svelte';
@@ -490,7 +491,7 @@
   </SettingsSection>
   {#if transport}
     <SettingsSection id="privacy" title={t('settings.privacy')} {sections}>
-      <UsageSettings {transport} /><PriceReportSettings {transport} />
+      <UsageSettings {transport} /><PriceReportSettings {transport} /><DiagnosticsSettings {transport} />
     </SettingsSection>
   {/if}
 </div>

@@ -180,6 +180,38 @@ followPaused: boolean, gameRunning: boolean, problem: PresenceProblem | null,
  */
 detail: string | null, settings: PresenceSettings, };
 
+export type ProblemArea = "storage";
+
+export type ProblemCode = "newer_schema" | "backup_failed" | "open_failed" | "diagnostics_reset";
+
+export type ProblemEntry = {
+/**
+ * The UTC hour it happened in, e.g. `2026-12-01T12:00:00Z`.
+ */
+hour: string,
+/**
+ * The app version that recorded it.
+ */
+version: string, area: ProblemArea, code: ProblemCode,
+/**
+ * How often it happened in that hour.
+ */
+count: number, };
+
+export type ProblemHistory = {
+/**
+ * False in probes and test builds, which record nothing.
+ */
+available: boolean, enabled: boolean,
+/**
+ * False when the history cannot be saved and lasts only until the app closes.
+ */
+saved: boolean,
+/**
+ * Oldest first.
+ */
+entries: Array<ProblemEntry>, };
+
 export type Restrictions = { spacing_ms: number, concurrency: number, contract_spacing_ms: number, watch_interval_ms: number, pause_all: boolean, pause_background: boolean, pause_contracts: boolean, pause_mutations: boolean, pause_websockets: boolean, };
 
 export type WatchOffer = { watch_id: number, slug: string, name: string,

@@ -462,7 +462,11 @@ book "within reason": an ask under a third of the median is skipped for the
 next one, the shown ask carries a `*`, and its tooltip names the skipped ask. Status comes
 before the controls that change it. Troubleshooting detail and full privacy
 terms sit in disclosures, and diagnostics open with their warning in view when
-enabled. The inbox's settings link opens the page at Notifications. Category
+enabled. Privacy & sharing ends with the problem history
+(`DiagnosticsSettings.svelte`), which stays on the computer: its count, a
+disclosure listing the entries, and an inline confirmation before anything is
+deleted. Turning it off asks too when there are entries to lose, and the box
+changes only once the app has answered. The inbox's settings link opens the page at Notifications. Category
 preferences are a table with Inbox, Popup and In game columns, and each
 category's timing sits under its name. In game is offered only where it is
 worth interrupting play (price watches); other rows leave the cell empty.
