@@ -40,7 +40,7 @@ const API_ROOT: &str = "https://api.warframe.market";
 
 /// The CSV column order - the keys of `analyze_item`'s dict, in insertion
 /// order, which is also what `csv_input::CsvRow` reads back.
-const HEADER: [&str; 33] = [
+const HEADER: [&str; 34] = [
     "url_name",
     "name",
     "tags",
@@ -74,7 +74,11 @@ const HEADER: [&str; 33] = [
     "ranked_avg_price_48h",
     "ranked_median_now",
     "ranked_median_90d",
+    "subtype_tiers",
 ];
+
+/// The cells the max-rank tier takes, left blank for an unranked item.
+const RANKED_CELLS: usize = 11;
 
 /// A master-catalog item - the fields `analyze_item` reads off the raw
 /// `/v2/items` entry (slug, display name, tags, ducats).
@@ -86,6 +90,21 @@ pub struct CatalogItem {
     pub ducats: Option<i64>,
     /// WFM's `maxRank`, kept only when the item has ranks to sell.
     pub max_rank: Option<i64>,
+    /// The variants priced apart; see [`priced_subtypes`].
+    pub subtypes: Vec<String>,
+}
+
+/// The variants of an item that are priced one by one: fish sizes, and the
+/// other subtypes of an unranked item that is not a relic. A small and a
+/// large fish are different products, but the item's own figures describe
+/// only one of them. Relic refinements stay out (the relic planners weigh
+/// them, and four tiers on every relic would swell the snapshot), and so do
+/// ranked mods' variants, which an inventory scan cannot tell apart.
+pub fn priced_subtypes(tags: &[String], max_rank: Option<i64>, subtypes: &[String]) -> Vec<String> {
+    if subtypes.len() < 2 || max_rank.is_some_and(|r| r > 0) || tags.iter().any(|t| t == "relic") {
+        return Vec::new();
+    }
+    subtypes.to_vec()
 }
 
 /// One analyzed row, in the exact shape `analyze_item` returns.
@@ -114,6 +133,27 @@ pub struct AnalyzedRow {
     /// Mean daily volume over the 28 days before the last two, `0` when unknown.
     pub vol_28d: f64,
     pub ranked: Option<RankedRow>,
+    /// One tier for each of [`CatalogItem::subtypes`] that traded in the
+    /// last 90 days.
+    pub subtypes: Vec<SubtypeRow>,
+}
+
+/// One variant's figures, analyzed at rank 0 from that variant's orders and
+/// statistics only.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct SubtypeRow {
+    pub subtype: String,
+    pub live_buys: i64,
+    pub live_sells: i64,
+    pub buy_sell_ratio: f64,
+    pub top_buy_price: f64,
+    pub low_sell_price: f64,
+    pub low5_avg: f64,
+    pub low20_avg: f64,
+    pub volume_48h: f64,
+    pub avg_price_48h: f64,
+    pub median_now: f64,
+    pub median_90d: f64,
 }
 
 /// The max-rank tier of a ranked item, analyzed apart from rank 0: a maxed
@@ -164,7 +204,21 @@ pub fn parse_items(items: &Value) -> Vec<CatalogItem> {
                 .get("maxRank")
                 .and_then(|r| r.as_i64())
                 .filter(|r| *r > 0),
+            subtypes: Vec::new(),
         });
+        let Some(item) = out.last_mut() else {
+            continue;
+        };
+        let subtypes: Vec<String> = it
+            .get("subtypes")
+            .and_then(|s| s.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        item.subtypes = priced_subtypes(&item.tags, item.max_rank, &subtypes);
     }
     out
 }
@@ -223,6 +277,76 @@ pub struct StatsStage {
     /// their next scheduled refresh.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ranked: Option<RankedStats>,
+    /// Absent on entries cached before variants were priced apart; they gain
+    /// it at their next scheduled refresh.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subtypes: Vec<SubtypeStats>,
+}
+
+/// The statistics half of [`SubtypeRow`].
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct SubtypeStats {
+    pub subtype: String,
+    pub volume_48h: f64,
+    pub median_now: f64,
+    pub median_90d: f64,
+    pub avg_price_48h: f64,
+}
+
+/// Each priced variant's rank-0 statistics, skipping one that never traded
+/// in the window.
+fn subtype_stats(
+    item: &CatalogItem,
+    recent_all: &[StatsDay],
+    nineties_all: &[StatsDay],
+) -> Vec<SubtypeStats> {
+    item.subtypes
+        .iter()
+        .filter_map(|subtype| {
+            let nineties = drop_poisoned_rows(&subtype_rows(
+                &rank0_rows(nineties_all),
+                Some(subtype.as_str()),
+            ));
+            if nineties.is_empty() {
+                return None;
+            }
+            let recent = drop_poisoned_rows(&subtype_rows(
+                &rank0_rows(recent_all),
+                Some(subtype.as_str()),
+            ));
+            let (median_now, median_90d, _, _, _) = series_stats(&nineties);
+            Some(SubtypeStats {
+                subtype: subtype.clone(),
+                volume_48h: recent.iter().map(|d| d.volume).sum(),
+                median_now,
+                median_90d,
+                avg_price_48h: weighted_avg_48h(&recent, median_90d),
+            })
+        })
+        .collect()
+}
+
+/// Join one variant's rank-0 live book onto its statistics. `buys` and
+/// `sells` are the whole book, every variant and rank.
+fn subtype_row(stats: &SubtypeStats, buys: &[LiveOrder], sells: &[LiveOrder]) -> SubtypeRow {
+    let buys = rank0_orders(&subtype_rows(buys, Some(stats.subtype.as_str())));
+    let sells = rank0_orders(&subtype_rows(sells, Some(stats.subtype.as_str())));
+    let low = low_sell(&sells);
+    let low5 = clamp_low5(avg_lowest_asks(&sells, 5), stats.median_90d, low);
+    SubtypeRow {
+        subtype: stats.subtype.clone(),
+        live_buys: buys.len() as i64,
+        live_sells: sells.len() as i64,
+        buy_sell_ratio: round_dp(demand_ratio(buys.len(), sells.len()), 2),
+        top_buy_price: top_buy(&buys),
+        low_sell_price: low,
+        low5_avg: low5,
+        low20_avg: clamp_low20(avg_lowest_asks(&sells, 20), low5, stats.median_90d, low),
+        volume_48h: stats.volume_48h,
+        avg_price_48h: round_dp(stats.avg_price_48h, 1),
+        median_now: round_dp(stats.median_now, 1),
+        median_90d: round_dp(stats.median_90d, 1),
+    }
 }
 
 /// The statistics half of [`RankedRow`].
@@ -306,6 +430,7 @@ pub fn analyze_stats(
     let avg_price_48h = weighted_avg_48h(&recent, median_90d);
     let vol_28d = round_dp(baseline_daily_volume(&nineties, today), 1);
     let ranked = ranked_stats(item, &recent_all, &nineties_all, pick.as_deref());
+    let subtypes = subtype_stats(item, &recent_all, &nineties_all);
 
     Ok(Some(StatsStage {
         pick,
@@ -318,6 +443,7 @@ pub fn analyze_stats(
         avg_price_48h,
         vol_28d,
         ranked,
+        subtypes,
     }))
 }
 
@@ -336,8 +462,15 @@ pub fn analyze_orders(
     let pick = stage.pick.as_deref();
 
     let parsed = parse_orders(&orders, &item.slug, co)?;
-    let tier_buys = subtype_rows(&live_orders(&parsed, "buy"), pick);
-    let tier_sells = subtype_rows(&live_orders(&parsed, "sell"), pick);
+    let all_buys = live_orders(&parsed, "buy");
+    let all_sells = live_orders(&parsed, "sell");
+    let subtypes = stage
+        .subtypes
+        .iter()
+        .map(|stats| subtype_row(stats, &all_buys, &all_sells))
+        .collect();
+    let tier_buys = subtype_rows(&all_buys, pick);
+    let tier_sells = subtype_rows(&all_sells, pick);
     let ranked = stage
         .ranked
         .as_ref()
@@ -380,6 +513,7 @@ pub fn analyze_orders(
             low20_avg: low20,
             vol_28d: stage.vol_28d,
             ranked,
+            subtypes,
         },
     }))
 }
@@ -470,7 +604,12 @@ impl AnalyzedRow {
                 fmt_num(r.median_now),
                 fmt_num(r.median_90d),
             ],
-            None => vec![String::new(); HEADER.len() - fields.len()],
+            None => vec![String::new(); RANKED_CELLS],
+        });
+        fields.push(if self.subtypes.is_empty() {
+            String::new()
+        } else {
+            serde_json::to_string(&self.subtypes).unwrap_or_default()
         });
         fields
     }
@@ -1369,6 +1508,7 @@ mod tests {
             tags: vec![],
             ducats: None,
             max_rank: None,
+            subtypes: vec![],
         };
         let stats = json!({"statistics_closed": {"48hours": [], "90days": rows}});
         let stage = analyze_stats(&item, Some(stats), FIXTURE_TODAY, &mut Coercions::new())
@@ -1396,6 +1536,7 @@ mod tests {
             tags: vec![],
             ducats: None,
             max_rank: None,
+            subtypes: vec![],
         };
         // analyze_item receives the already-unwrapped payload (fetch_json strips
         // the `payload` envelope before handing it over).
@@ -1413,6 +1554,7 @@ mod tests {
             tags: vec![],
             ducats: None,
             max_rank: None,
+            subtypes: vec![],
         };
         let mut co = Coercions::new();
         // orders None
@@ -1437,6 +1579,7 @@ mod tests {
             tags: vec!["arcane_enhancement".into()],
             ducats: None,
             max_rank: Some(5),
+            subtypes: vec![],
         };
         let stats = json!({"statistics_closed": {
             "48hours": [
@@ -1499,6 +1642,107 @@ mod tests {
     }
 
     #[test]
+    fn each_fish_size_is_priced_from_its_own_orders_and_statistics() {
+        let sizes: Vec<String> = ["small", "medium", "large"].map(String::from).to_vec();
+        let item = CatalogItem {
+            slug: "mawfish".into(),
+            name: "Mawfish".into(),
+            tags: vec!["fish".into()],
+            ducats: None,
+            max_rank: None,
+            subtypes: sizes.clone(),
+        };
+        let day = |median: i64, volume: i64, subtype: &str| json!({"median": median, "volume": volume, "avg_price": median as f64, "subtype": subtype});
+        let stats = json!({"statistics_closed": {
+            "48hours": [day(2, 9, "small"), day(12, 2, "large")],
+            "90days": [day(2, 60, "small"), day(5, 4, "medium"), day(12, 10, "large")]
+        }});
+        let ask = |plat: i64, subtype: &str| json!({"type": "sell", "platinum": plat, "subtype": subtype, "visible": true, "user": {"status": "ingame"}});
+        let orders = json!([
+            ask(2, "small"), ask(3, "small"), ask(6, "medium"), ask(11, "large"), ask(14, "large"),
+            {"type": "buy", "platinum": 9, "subtype": "large", "visible": true, "user": {"status": "ingame"}}
+        ]);
+        let row = analyze_item(
+            &item,
+            Some(orders.clone()),
+            Some(stats.clone()),
+            &mut Coercions::new(),
+        )
+        .unwrap()
+        .unwrap();
+        // The item's own figures still describe the busiest size alone.
+        assert_eq!((row.low_sell_price, row.median_90d), (2.0, 2.0));
+        let tier = |s: &str| {
+            row.subtypes
+                .iter()
+                .find(|t| t.subtype == s)
+                .cloned()
+                .unwrap()
+        };
+        assert_eq!(row.subtypes.len(), 3);
+        let large = tier("large");
+        assert_eq!((large.low_sell_price, large.top_buy_price), (11.0, 9.0));
+        assert_eq!((large.live_sells, large.live_buys), (2, 1));
+        assert_eq!(large.buy_sell_ratio, round_dp(demand_ratio(1, 2), 2));
+        assert_eq!((large.median_90d, large.volume_48h), (12.0, 2.0));
+        assert_eq!(
+            (tier("medium").low_sell_price, tier("medium").volume_48h),
+            (6.0, 0.0)
+        );
+        assert_eq!(tier("small").live_sells, 2);
+
+        // Through the CSV and back.
+        let csv = rows_to_csv(std::slice::from_ref(&row)).unwrap();
+        let parsed =
+            crate::pipeline::csv_input::read_csv(std::str::from_utf8(&csv).unwrap()).unwrap();
+        let meta = crate::pipeline::render::CatalogItemMeta {
+            tags: vec!["fish".into()],
+            subtypes: sizes,
+            ..Default::default()
+        };
+        let entry = crate::pipeline::render::render_item(&parsed[0], &meta);
+        assert_eq!(entry.subtypes, ["small", "medium", "large"]);
+        let large = &entry.by_subtype["large"];
+        assert_eq!((large.low_sell, large.top_buy, large.sells), (11.0, 9.0, 2));
+        assert_eq!((large.median_90d, large.vol), (12.0, 2));
+        assert_eq!(entry.by_subtype["small"].low_sell, 2.0);
+        // Until a size has figures of its own, the sizes stay one item.
+        let mut untiered = parsed[0].clone();
+        untiered.subtype_tiers = String::new();
+        let entry = crate::pipeline::render::render_item(&untiered, &meta);
+        assert!(entry.subtypes.is_empty() && entry.by_subtype.is_empty());
+
+        // A size that never traded in the window gets no tier.
+        let quiet = json!({"statistics_closed": {"48hours": [], "90days": [day(2, 60, "small")]}});
+        let row = analyze_item(&item, Some(orders), Some(quiet), &mut Coercions::new())
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            row.subtypes
+                .iter()
+                .map(|t| t.subtype.as_str())
+                .collect::<Vec<_>>(),
+            ["small"]
+        );
+    }
+
+    #[test]
+    fn only_unranked_non_relic_variants_are_priced_apart() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let sizes = s(&["basic", "adorned", "magnificent"]);
+        assert_eq!(priced_subtypes(&s(&["fish"]), None, &sizes), sizes);
+        let refinements = s(&["intact", "exceptional", "flawless", "radiant"]);
+        assert!(priced_subtypes(&s(&["relic"]), None, &refinements).is_empty());
+        assert!(priced_subtypes(&s(&["mod"]), Some(5), &s(&["regular", "atragraph"])).is_empty());
+        assert!(priced_subtypes(&s(&["fish"]), None, &s(&["small"])).is_empty());
+        let items = json!([{"slug": "mawfish", "tags": ["fish"], "subtypes": ["small", "medium", "large"]}]);
+        assert_eq!(
+            parse_items(&items)[0].subtypes,
+            ["small", "medium", "large"]
+        );
+    }
+
+    #[test]
     fn csv_cells_format_lists_and_none_ducats() {
         let row = AnalyzedRow {
             url_name: "x".into(),
@@ -1523,6 +1767,7 @@ mod tests {
             low20_avg: 44.1,
             vol_28d: 3.5,
             ranked: None,
+            subtypes: vec![],
         };
         let f = row.to_fields();
         assert_eq!(f.len(), HEADER.len());

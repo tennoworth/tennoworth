@@ -290,21 +290,26 @@ fn scrape_keeps_expected_fixture_rows() {
     );
 
     // New columns are appended so readers that index the older columns by
-    // position keep working; quoted list fields hold commas, so read from the end.
-    let mut lines = csv.lines();
+    // position keep working. Quoted cells hold commas, so read the rows as CSV.
     assert!(
-        lines.next().unwrap().ends_with(&format!(
-            ",price_basis,low20_avg,vol_28d,{}",
+        csv.lines().next().unwrap().ends_with(&format!(
+            ",price_basis,low20_avg,vol_28d,{},subtype_tiers",
             RANKED_COLUMNS.join(",")
         )),
-        "low20_avg and vol_28d must come before the ranked tier, which is last"
+        "low20_avg and vol_28d come before the ranked tier, and the variant tiers are last"
     );
-    let tails: Vec<(f64, f64)> = lines
-        .filter(|l| !l.trim().is_empty())
-        .map(|l| {
-            let mut cells = l.rsplit(',').skip(RANKED_COLUMNS.len());
-            let vol_28d = cells.next().unwrap().parse().unwrap();
-            (cells.next().unwrap().parse().unwrap(), vol_28d)
+    let mut reader = csv::Reader::from_reader(csv.as_bytes());
+    let headers = reader.headers().unwrap().clone();
+    let column = |name: &str| headers.iter().position(|h| h == name).unwrap();
+    let (low20_at, vol_at) = (column("low20_avg"), column("vol_28d"));
+    let tails: Vec<(f64, f64)> = reader
+        .records()
+        .map(|record| {
+            let record = record.unwrap();
+            (
+                record[low20_at].parse().unwrap(),
+                record[vol_at].parse().unwrap(),
+            )
         })
         .collect();
     assert!(

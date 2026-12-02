@@ -5,7 +5,7 @@
 //! `set_to_parts`, etc.) are passed in by the caller so unit tests can
 //! feed frozen inputs.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use jiff::Timestamp;
 use serde::Serialize;
@@ -61,6 +61,68 @@ pub struct ItemEntry {
     /// 90 days. The fields above describe rank 0 only.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ranked: Option<RankedEntry>,
+    /// WFM's top rank, for an item listed by rank.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_rank: Option<i64>,
+    /// The variants priced apart (`scrape::priced_subtypes`), in WFM's order:
+    /// a fish's sizes, smallest first. An inventory scan reads a fish's size
+    /// against this list. Left empty until a variant has figures of its own
+    /// (statistics cached before the tiers fill in at their next refresh),
+    /// so a scan keeps counting the sizes as one item until it can price
+    /// them apart.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subtypes: Vec<String>,
+    /// Each of `subtypes` that traded in the last 90 days, at rank 0. The
+    /// fields above describe the item's busiest variant alone.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub by_subtype: BTreeMap<String, SubtypeEntry>,
+}
+
+/// One variant's figures, clamped like the fields of [`ItemEntry`].
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct SubtypeEntry {
+    pub avg: f64,
+    pub low_sell: f64,
+    pub low5_avg: f64,
+    pub low20_avg: f64,
+    pub top_buy: f64,
+    pub vol: i64,
+    pub ratio: f64,
+    pub buys: i64,
+    pub sells: i64,
+    pub median_now: f64,
+    pub median_90d: f64,
+}
+
+/// The variant tiers of a row. A blank or unreadable cell reads as none: a
+/// missing tier leaves the item's own price, which is what every snapshot
+/// before them carried.
+fn render_subtypes(row: &csv_input::CsvRow) -> BTreeMap<String, SubtypeEntry> {
+    let tiers: Vec<crate::scrape::SubtypeRow> = if row.subtype_tiers.is_empty() {
+        Vec::new()
+    } else {
+        serde_json::from_str(&row.subtype_tiers).unwrap_or_default()
+    };
+    tiers
+        .into_iter()
+        .map(|t| {
+            let low5 = clamp_low5(t.low5_avg, t.median_90d, t.low_sell_price);
+            let entry = SubtypeEntry {
+                avg: clamp_avg(t.avg_price_48h, t.median_90d),
+                low_sell: t.low_sell_price,
+                low5_avg: low5,
+                low20_avg: clamp_low20(t.low20_avg, low5, t.median_90d, t.low_sell_price),
+                top_buy: t.top_buy_price,
+                vol: t.volume_48h as i64,
+                ratio: t.buy_sell_ratio,
+                buys: t.live_buys,
+                sells: t.live_sells,
+                median_now: t.median_now,
+                median_90d: t.median_90d,
+            };
+            (t.subtype, entry)
+        })
+        .collect()
 }
 
 /// One rank tier's figures, clamped like the rank-0 fields of [`ItemEntry`].
@@ -110,6 +172,7 @@ pub fn render_item(row: &csv_input::CsvRow, meta: &CatalogItemMeta) -> ItemEntry
     let med90 = parse_f64_or(&row.median_90d, 0.0);
     let ls = parse_f64_or(&row.low_sell_price, 0.0);
     let low5 = clamp_low5(parse_f64_or(&row.low5_avg, 0.0), med90, ls);
+    let by_subtype = render_subtypes(row);
 
     ItemEntry {
         avg: clamp_avg(avg_raw, med90),
@@ -140,6 +203,13 @@ pub fn render_item(row: &csv_input::CsvRow, meta: &CatalogItemMeta) -> ItemEntry
         donch_bot_90d: parse_i64_or(&row.donch_bot_90d, 0),
         vol_28d: parse_f64_or(&row.vol_28d, 0.0).max(0.0),
         ranked: render_ranked(row),
+        max_rank: meta.max_rank.filter(|r| *r > 0),
+        subtypes: if by_subtype.is_empty() {
+            Vec::new()
+        } else {
+            crate::scrape::priced_subtypes(&meta.tags, meta.max_rank, &meta.subtypes)
+        },
+        by_subtype,
     }
 }
 
