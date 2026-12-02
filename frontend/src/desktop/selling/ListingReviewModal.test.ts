@@ -38,6 +38,22 @@ function openModal(overrides: Record<string, unknown> = {}) {
 }
 
 describe('ListingReviewModal', () => {
+  it('names each fish size on its row and its controls, and lists that size', async () => {
+    const fish = (subtype: string, clearing: number) => ({ key: `yogwun|${subtype}`, slug: 'yogwun', subtype, variant: subtype, name: 'Yogwun', owned: 2, sellable: 2, low_sell: clearing, avg_price: clearing, clearing_price: clearing });
+    const transport = makeTransport();
+    openModal({ rows: [fish('small', 6), fish('large', 30)], transport });
+    expect(screen.getByLabelText('Price for Yogwun · small, platinum')).toBeTruthy();
+    expect((screen.getByLabelText('Price for Yogwun · large, platinum') as HTMLInputElement).value).toBe('30');
+    expect(screen.getByLabelText('Include Yogwun · large')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: /Send 2 listings/ }));
+    await waitFor(() => expect(transport.submitPlan).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ slug: 'yogwun', subtype: 'small', platinum: 6 }),
+        expect.objectContaining({ slug: 'yogwun', subtype: 'large', platinum: 30 }),
+      ]),
+    ));
+  });
+
   it('prefills rows on open with the clearing-price clamp and an enabled Send', () => {
     openModal();
     expect(screen.getByText('Accelerated Blast')).toBeTruthy();

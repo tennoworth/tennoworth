@@ -7,6 +7,10 @@ export interface SellRow {
   in_sets?: number;
   slug: string;
   subtype: string | null;
+  /** Rank 0 for an item listed by rank, else null. */
+  rank?: number | null;
+  /** The subtype when it is a variant priced apart (a fish's size). */
+  variant?: string | null;
   name: string;
   owned: number;
   sellable: number;

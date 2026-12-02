@@ -18,11 +18,11 @@ import { computeResults as computeFilteredResults, computeAvailableTags, compute
 import { PRESETS, presetStillMatches } from '../../domain/presets';
 import { baroPhase } from '../../domain/baro-board';
 import { baroLocation } from '../../ui/format';
-import { lookup } from '../../domain/market';
+import { lookup, pricedVariant, shareBySlug } from '../../domain/market';
 
 export function createSellWorkspace({ inventory, filters, protection, listing, transport, services, getView, getNow }: { inventory: InventoryController; filters: FilterController; protection: ProtectionController; listing: ListingController; transport: DesktopCapabilities; services: Pick<DesktopServices, 'scoreInventoryNative' | 'evaluateAdvisor' | 'setRecos' | 'completeSets' | 'relicPlan' | 'baroValue'>; getView: () => View; getNow: () => number }) {
   const { scoreInventoryNative, evaluateAdvisor, setRecos: loadSetRecos, completeSets: loadCompleteSets, relicPlan: loadRelicPlan } = services;
-  let supportedOwned = $derived(new Map([...inventory.resolved.owned].filter(([, row]) => !row.subtype && !row.slug.endsWith('_set') && !row.slug.endsWith('_relic') && inventory.market?.items[row.slug])));
+  let supportedOwned = $derived(new Map([...inventory.resolved.owned].filter(([, row]) => (!row.subtype || pricedVariant(inventory.market?.items[row.slug], row.subtype)) && !row.slug.endsWith('_set') && !row.slug.endsWith('_relic') && inventory.market?.items[row.slug])));
   let allocationMatches = $derived(protection.matchesInventory(inventory.resolved.owned, inventory.nativeSnapshotId));
   let unknownSlugs = $derived(new Set([...supportedOwned.values()].filter(row => !allocationMatches || protection.state?.items[row.slug]?.estimated == null).map(row => row.slug)));
   let guidanceUnavailable = $derived(supportedOwned.size > 0 && unknownSlugs.size === supportedOwned.size);
@@ -48,13 +48,14 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let estimatedGuidance = $derived(!listingQuantitiesKnown);
   let listingActionLabel = $derived(listingEligibilityActionLabel(eligibilityInputs));
   let listingAction = $derived(listingEligibilityAction(eligibilityInputs));
-  let availability = $derived(new Map([...inventory.resolved.owned].map(([key, row]) => [key,
-    listingQuantitiesKnown && supportedOwned.has(key) ? Math.min(sellableQty(row.count, filters.reserveCopies, row.leveled ?? 0), protection.state?.items[row.slug]?.available ?? 0) : 0,
-  ])));
-  let guidanceAvailability = $derived(new Map([...inventory.resolved.owned].map(([key, row]) => [key,
-    supportedOwned.has(key) && !unknownSlugs.has(row.slug) ? Math.min(sellableQty(row.count, filters.reserveCopies, row.leveled ?? 0),
-      (estimatedGuidance ? protection.state?.items[row.slug]?.estimated : protection.state?.items[row.slug]?.available) ?? 0) : 0,
-  ])));
+  // The allocation counts copies per item, and a fish's sizes are rows of
+  // their own, so the sizes share their item's copies.
+  let availability = $derived(shareBySlug(inventory.resolved.owned,
+    (row, key) => listingQuantitiesKnown && supportedOwned.has(key) ? sellableQty(row.count, filters.reserveCopies, row.leveled ?? 0) : 0,
+    (slug) => protection.state?.items[slug]?.available ?? 0));
+  let guidanceAvailability = $derived(shareBySlug(inventory.resolved.owned,
+    (row, key) => supportedOwned.has(key) && !unknownSlugs.has(row.slug) ? sellableQty(row.count, filters.reserveCopies, row.leveled ?? 0) : 0,
+    (slug) => (estimatedGuidance ? protection.state?.items[slug]?.estimated : protection.state?.items[slug]?.available) ?? 0));
   let guidanceOwned = $derived(new Map([...inventory.resolved.owned].filter(([, row]) => !unknownSlugs.has(row.slug))));
   let availableOwned = $derived(new Map([...guidanceOwned].map(([key, row]) => [key, { ...row, count: guidanceAvailability.get(key) ?? 0, leveled: 0 }])));
   // Complete sets are judged on the copies that may be sold. A set that sells
@@ -216,9 +217,10 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     ((!protection.state && protection.loading) || currentFacts.phase === 'idle' || currentFacts.phase === 'loading' || (filterState.adviceOnly && advisorResult.phase === 'loading')));
   let calculationsReady = $derived(!calculationPending && !calculationError && currentFacts.phase === 'done');
   // Rows eligible for the bulk "List on WFM" action: the table-filtered set when
-  // a table filter is active, else all results - minus relics (subtyped rows),
-  // since selling an intact relic at a few plat usually loses to cracking it
-  // (the Relic planner ranks those), so they shouldn't be staged by default.
+  // a table filter is active, else all results - minus relics (subtyped rows
+  // other than a fish's sizes), since selling an intact relic at a few plat
+  // usually loses to cracking it (the Relic planner ranks those), so they
+  // shouldn't be staged by default.
   let listableRows = $derived.by(() => {
     if (!calculationsReady || estimatedGuidance) return [];
     const current = new Map(results.map(row => [row.key ?? row.slug, row]));
@@ -226,7 +228,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
       const match = current.get(row.key ?? row.slug);
       return match ? [match] : [];
     }) : results;
-    return visible.filter(row => !row.subtype && row.sellable > 0);
+    return visible.filter(row => (!row.subtype || row.variant) && row.sellable > 0);
   });
   $effect(() => {
     const facts = guidedSets.sets.size ? new Map([...currentFacts.value, ...setFacts.value]) : currentFacts.value;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { baroValue, buildPlan, callDomain, ducatPlan, evaluateAdvisor, evaluateTradeSession, relicPlan, setRecos, completeSets } from './domain';
+import { baroValue, buildPlan, callDomain, ducatPlan, evaluateAdvisor, evaluateTradeSession, normalizeInventoryNative, relicPlan, scoreInventoryNative, setRecos, completeSets } from './domain';
 import { DesktopCmdError } from '../contracts/errors';
 import marketKeys from '../../../tests/fixtures/planners/market-keys.json';
 import type { Market } from '../contracts/data';
@@ -48,6 +48,33 @@ describe('native domain transport', () => {
     expect(JSON.stringify(input).length).toBeLessThan(2_000);
   });
 
+});
+
+describe('fish sizes', () => {
+  const tier = { avg: 12, low_sell: 11, low5_avg: 12, low20_avg: 13, top_buy: 9, vol: 4, ratio: 0.5, buys: 1, sells: 2, median_now: 12, median_90d: 12 };
+  const market = { updated_at: 'now', items: {
+    yogwun: { avg: 2, low_sell: 2, top_buy: 1, vol: 60, ratio: 1, buys: 3, sells: 9, subtypes: ['small', 'large'], by_subtype: { small: { ...tier, low_sell: 2 }, large: tier } },
+    vitality: { avg: 3, low_sell: 3, top_buy: 1, vol: 90, ratio: 1, buys: 3, sells: 9 },
+  } } as unknown as Market;
+
+  it('scans read sizes against the snapshot\'s priced subtypes', async () => {
+    const invoke = invokeMock();
+    invoke.mockResolvedValue({ operation: 'normalize_inventory', result: { owned: [], unresolved: {}, flat_count: 0 } });
+    await normalizeInventoryNative({}, { uniqueToInfo: new Map() }, market);
+    expect(invoke.mock.calls[0][1].request.input.market.subtypes).toEqual({ yogwun: ['small', 'large'] });
+  });
+
+  it('scoring prices each size by its own tier, under its owned key', async () => {
+    const invoke = invokeMock();
+    invoke.mockResolvedValue({ operation: 'score_inventory', result: [] });
+    const rec = (slug: string, subtype: string | null) => ({ slug, name: slug, type: 'Fish', count: 1, subtype, kept_lvl: null, leveled: 0 });
+    await scoreInventoryNative(new Map([
+      ['yogwun|small', rec('yogwun', 'small')], ['yogwun|large', rec('yogwun', 'large')], ['vitality|', rec('vitality', null)],
+    ]), market, 0, false);
+    const items = invoke.mock.calls[0][1].request.input.market.items;
+    expect(Object.keys(items).sort()).toEqual(['vitality', 'yogwun|large', 'yogwun|small']);
+    expect([items['yogwun|large'].low_sell, items['yogwun|small'].low_sell, items.vitality.low_sell]).toEqual([11, 2, 3]);
+  });
 });
 
 describe('planner requests', () => {

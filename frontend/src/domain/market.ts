@@ -16,6 +16,42 @@ export function lookup(market: Market | null | undefined, slug: string): MarketI
   return market?.items?.[slug] ?? null;
 }
 
+/** Whether `subtype` is one of the variants the snapshot prices apart for
+ *  this item (a fish's size), rather than a relic refinement. */
+export function pricedVariant(m: MarketItemEntry | null | undefined, subtype: string | null | undefined): subtype is string {
+  return !!subtype && !!m?.subtypes?.includes(subtype);
+}
+
+/** The entry an owned variant is priced by. A fish's size reads its own tier,
+ *  without the item's trend and channel, which describe another size; a size
+ *  without a tier has no price rather than another size's. Anything else
+ *  reads the item's own entry. */
+export function variantEntry(m: MarketItemEntry | null | undefined, subtype: string | null | undefined): MarketItemEntry | null {
+  if (!m || !pricedVariant(m, subtype)) return m ?? null;
+  const tier = m.by_subtype?.[subtype];
+  if (!tier) return null;
+  return { ...m, ...tier, medians_7d: [], donch_top_90d: 0, donch_bot_90d: 0, vol_28d: 0, ranked: undefined };
+}
+
+/** Each row's copies once an item's allowance is shared among its rows: a
+ *  fish's sizes are rows of their own, but what may be sold is counted per
+ *  item. Rows take theirs in order. */
+export function shareBySlug<T extends { slug: string }>(
+  rows: Iterable<readonly [string, T]>,
+  wanted: (row: T, key: string) => number,
+  allowance: (slug: string) => number,
+): Map<string, number> {
+  const left = new Map<string, number>();
+  const shared = new Map<string, number>();
+  for (const [key, row] of rows) {
+    const remaining = left.get(row.slug) ?? allowance(row.slug);
+    const take = Math.max(0, Math.min(wanted(row, key), remaining));
+    left.set(row.slug, remaining - take);
+    shared.set(key, take);
+  }
+  return shared;
+}
+
 
 export function staleSurfaceTimestamp(
   market: Market | null | undefined,

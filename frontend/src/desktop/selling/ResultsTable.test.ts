@@ -234,3 +234,35 @@ describe('set rows', () => {
     expect(tag.getAttribute('title')).toBe('Its parts ask 12p more than the set: sell the parts.');
   });
 });
+
+describe('rank and size', () => {
+  it('follow the name: rank 0 for a ranked item, and a fish size', () => {
+    const { container } = render(ResultsTable, {
+      results: [
+        { ...ROW, key: 'arcane_energize|', slug: 'arcane_energize', name: 'Arcane Energize', advice: null, rank: 0 },
+        { ...ROW, key: 'yogwun|large', slug: 'yogwun', subtype: 'large', name: 'Yogwun', advice: null, variant: 'large' },
+        { ...ROW, key: 'axi_k2_relic|radiant', slug: 'axi_k2_relic', subtype: 'radiant', name: 'Axi K2 Relic (Radiant)', advice: null },
+      ],
+      deltas: new Map(),
+    });
+    const names = [...container.querySelectorAll('.name-text')].map((cell) => cell.textContent?.replace(/\s+/g, ' ').trim());
+    expect(names).toContain('Arcane Energize · rank 0');
+    expect(names).toContain('Yogwun · large');
+    // A relic already names its refinement.
+    expect(names.find((name) => name?.startsWith('Axi K2 Relic (Radiant)'))).not.toContain('·');
+  });
+
+  it('a size counts its own share of the fish\'s allocation', () => {
+    const { container } = render(ResultsTable, {
+      results: [
+        { ...ROW, key: 'yogwun|small', slug: 'yogwun', subtype: 'small', name: 'Yogwun', advice: null, variant: 'small', owned: 6, sellable: 6 },
+        { ...ROW, key: 'yogwun|large', slug: 'yogwun', subtype: 'large', name: 'Yogwun', advice: null, variant: 'large', owned: 2, sellable: 2 },
+      ],
+      allocation: { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [],
+        items: { yogwun: { owned: 8, protected: 0, estimated: 8, listed: 0, available: 8 } } },
+      quantityStatus: true,
+      deltas: new Map(),
+    });
+    expect([...container.querySelectorAll('.quantity-note')].map((note) => note.textContent?.trim())).toEqual(['/ sell 6', '/ sell 2']);
+  });
+});

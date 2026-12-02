@@ -14,6 +14,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import type { OwnOrder } from '../../contracts/generated/desktop';
 
 import { untrack } from 'svelte';
+import { tierText } from '../../ui/format';
 import { t } from '../../i18n/i18n.svelte';
 import { isDefaultRule } from '../settings/pricing.svelte';
 import { ruleText } from '../settings/price-rule-text';
@@ -467,7 +468,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   // Listings of one item differ only by these, so rows and control names both
   // carry them.
   function itemTier(o: OwnOrder): string {
-    return [o.rank == null ? '' : t('riven.modRank', { rank: o.rank }), o.subtype ?? ''].filter(Boolean).join(' · ');
+    return tierText(o.rank, o.subtype);
   }
   function itemLabel(o: OwnOrder): string {
     return [itemName(o), itemTier(o)].filter(Boolean).join(' · ');

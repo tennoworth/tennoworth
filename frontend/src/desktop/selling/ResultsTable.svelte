@@ -7,7 +7,7 @@
   import { untrack, type Snippet } from 'svelte';
   import Sparkline from '../../ui/Sparkline.svelte';
   import { hasSparkline } from '../../ui/sparkline';
-  import { plat, wfmItemUrl, ownedBreakdown, leveledNoteTitle, keptNoteTitle } from '../../ui/format';
+  import { plat, wfmItemUrl, ownedBreakdown, leveledNoteTitle, keptNoteTitle, tierText } from '../../ui/format';
   import { shimmer } from '../../ui/shimmer';
 
   import type { ProtectionState } from '../../contracts/protection';
@@ -537,7 +537,7 @@
           target="_blank"
           rel="noopener noreferrer"
           >{r.name || r.slug}</a
-        >
+        >{#if tierText(r.rank, r.variant)}<span class="muted">{' · '}{tierText(r.rank, r.variant)}</span>{/if}
         {#each badges.slice(0, BADGE_CAP) as b}
           <span class="tag {b.cls}" title={b.title}>{b.label}</span>
         {/each}
@@ -563,9 +563,10 @@
   {:else if col.key === 'owned'}
     {fmt(r.owned, col.key)}
     {#if quantityStatus}
-      <!-- A set has no allocation of its own, and a part a set row sells has
-           fewer copies left than its allocation says: both read the row. -->
-      {@const quantity = r.set ? { estimated: r.sellable, available: r.sellable, protected: 0 } : r.in_sets && allocation?.items[r.slug] ? { ...allocation.items[r.slug], estimated: r.sellable, available: r.sellable } : allocation?.items[r.slug]}
+      <!-- A set has no allocation of its own, a part a set row sells has fewer
+           copies left than its allocation says, and a fish size shares its
+           fish's allocation with the other sizes: all three read the row. -->
+      {@const quantity = r.set ? { estimated: r.sellable, available: r.sellable, protected: 0 } : (r.in_sets || r.variant) && allocation?.items[r.slug] ? { ...allocation.items[r.slug], estimated: r.sellable, available: r.sellable } : allocation?.items[r.slug]}
       {@const sellText = quantity?.estimated == null ? null : estimatedGuidance ? t('table.sellEstimated', { count: quantity.estimated }) : quantity.available ?? null}
       {@const keepText = quantity?.protected == null ? t('table.keepUnknown') : t('table.keep', { count: quantity.protected })}
       <!-- Only the sell count on the row: with the keep count too it wrapped
