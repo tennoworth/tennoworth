@@ -58,7 +58,13 @@ export type HistoryRequest = { series: HistorySeries, min_days: number | null, b
 
 export type HistorySeries = { median: Array<number | null>, volume: Array<number>, subtype: string | null, };
 
-export type InventoryMarket = { catalog: { [key in string]: string }, path_to_info: { [key in string]: InventoryPathInfo }, };
+export type InventoryMarket = { catalog: { [key in string]: string }, path_to_info: { [key in string]: InventoryPathInfo },
+/**
+ * Slug → the variants the snapshot prices apart (`subtypes` of its
+ * item entry). A fish's size is read against these; without them a
+ * scan counts every size as one item.
+ */
+subtypes: { [key in string]: Array<string> }, };
 
 export type InventoryPathInfo = { name: string, slug: string, category: string | null, };
 

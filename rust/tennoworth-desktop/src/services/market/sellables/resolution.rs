@@ -41,7 +41,7 @@ impl MarketData {
     /// its refinement would merge four different items.
     pub(super) fn resolve(&self, path: &str) -> Option<(String, String)> {
         resolve_path(path, self)
-            .filter(|resolved| resolved.refinement.is_none())
+            .filter(|resolved| resolved.subtype.is_none())
             .map(|resolved| (resolved.name, resolved.slug))
     }
 }

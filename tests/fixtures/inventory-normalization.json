@@ -898,6 +898,192 @@
         },
         "flat_count": 1
       }
+    },
+    {
+      "name": "fish sizes read against the snapshot's subtypes",
+      "request": {
+        "inventory": {
+          "MiscItems": [
+            {
+              "ItemType": "/Lotus/Types/Items/Fish/Eidolon/DayCommonFishCItem",
+              "ItemCount": 3
+            },
+            {
+              "ItemType": "/Lotus/Types/Items/Fish/Eidolon/DayCommonFishCItemLarge",
+              "ItemCount": 2
+            },
+            {
+              "ItemType": "/Lotus/Types/Items/Fish/Eidolon/DayCommonFishCItemMedium",
+              "ItemCount": 1
+            },
+            {
+              "ItemType": "/Lotus/Types/Items/Fish/Solaris/CorpusWarmCommonFishBLargeItem",
+              "ItemCount": 4
+            },
+            {
+              "ItemType": "/Lotus/Types/Items/Fish/Solaris/CorpusWarmCommonFishBItem",
+              "ItemCount": 1
+            },
+            {
+              "ItemType": "/Lotus/Types/Items/Fish/Deimos/InfestedCommonAFishItem",
+              "ItemCount": 2
+            },
+            {
+              "ItemType": "/Lotus/Types/Items/Fish/Deimos/InfestedCommonAFishItemLarge",
+              "ItemCount": 1
+            }
+          ]
+        },
+        "catalog": [
+          [
+            "/Lotus/Types/Items/Fish/Eidolon/DayCommonFishCItem",
+            {
+              "name": "Yogwun",
+              "category": "Fish"
+            }
+          ],
+          [
+            "/Lotus/Types/Items/Fish/Eidolon/DayCommonFishCItemLarge",
+            {
+              "name": "Yogwun",
+              "category": "Fish"
+            }
+          ],
+          [
+            "/Lotus/Types/Items/Fish/Eidolon/DayCommonFishCItemMedium",
+            {
+              "name": "Yogwun",
+              "category": "Fish"
+            }
+          ],
+          [
+            "/Lotus/Types/Items/Fish/Solaris/CorpusWarmCommonFishBItem",
+            {
+              "name": "Tink",
+              "category": "Fish"
+            }
+          ],
+          [
+            "/Lotus/Types/Items/Fish/Solaris/CorpusWarmCommonFishBLargeItem",
+            {
+              "name": "Tink",
+              "category": "Fish"
+            }
+          ],
+          [
+            "/Lotus/Types/Items/Fish/Deimos/InfestedCommonAFishItem",
+            {
+              "name": "Glappid",
+              "category": "Fish"
+            }
+          ],
+          [
+            "/Lotus/Types/Items/Fish/Deimos/InfestedCommonAFishItemLarge",
+            {
+              "name": "Glappid",
+              "category": "Fish"
+            }
+          ]
+        ],
+        "market": {
+          "catalog": {
+            "yogwun": "yogwun",
+            "tink": "tink",
+            "glappid": "glappid"
+          },
+          "path_to_info": {},
+          "subtypes": {
+            "yogwun": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "tink": [
+              "basic",
+              "adorned",
+              "magnificent"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "owned": [
+          [
+            "yogwun|small",
+            {
+              "count": 3,
+              "name": "Yogwun",
+              "type": "Fish",
+              "slug": "yogwun",
+              "subtype": "small",
+              "kept_lvl": null,
+              "leveled": 0
+            }
+          ],
+          [
+            "yogwun|large",
+            {
+              "count": 2,
+              "name": "Yogwun",
+              "type": "Fish",
+              "slug": "yogwun",
+              "subtype": "large",
+              "kept_lvl": null,
+              "leveled": 0
+            }
+          ],
+          [
+            "yogwun|medium",
+            {
+              "count": 1,
+              "name": "Yogwun",
+              "type": "Fish",
+              "slug": "yogwun",
+              "subtype": "medium",
+              "kept_lvl": null,
+              "leveled": 0
+            }
+          ],
+          [
+            "tink|magnificent",
+            {
+              "count": 4,
+              "name": "Tink",
+              "type": "Fish",
+              "slug": "tink",
+              "subtype": "magnificent",
+              "kept_lvl": null,
+              "leveled": 0
+            }
+          ],
+          [
+            "tink|basic",
+            {
+              "count": 1,
+              "name": "Tink",
+              "type": "Fish",
+              "slug": "tink",
+              "subtype": "basic",
+              "kept_lvl": null,
+              "leveled": 0
+            }
+          ],
+          [
+            "glappid|",
+            {
+              "count": 3,
+              "name": "Glappid",
+              "type": "Fish",
+              "slug": "glappid",
+              "subtype": null,
+              "kept_lvl": null,
+              "leveled": 0
+            }
+          ]
+        ],
+        "unresolved": {},
+        "flat_count": 7
+      }
     }
   ]
 }
