@@ -9,8 +9,11 @@
 //! in a trade where we received plat, and never touches price or visibility.
 //! EE.log names a ranked mod or arcane with its rank ("Infernum (RARE RANK
 //! 0)"), so those adjust the order of that rank; a ranked item logged without
-//! one, and every relic refinement or other variant, is never adjusted. An
-//! item is adjusted only when exactly one matching sell order exists.
+//! one, and every relic refinement or other variant, is never adjusted. A
+//! ranked mod that also comes in variants (`regular`/`atragraph`) is matched
+//! by its rank alone, since the log names no variant. An item is adjusted only
+//! when exactly one matching sell order exists, so listing both variants of
+//! one rank leaves both alone.
 //!
 //! The game has no set item: a prime set leaves as its parts in one trade
 //! window. When those parts make a complete set and the user lists that set,
@@ -61,7 +64,8 @@ pub fn name_to_slug(unlocked: &Unlocked) -> BTreeMap<String, String> {
 /// What a WFM order identity carries beyond the slug.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tier {
-    /// A rank, which EE.log prints for mods and arcanes.
+    /// A rank, which EE.log prints for mods and arcanes. A ranked mod with
+    /// variants is one too: the rank is what the log can name.
     Ranked,
     /// A refinement or other variant, which EE.log never prints.
     Subtyped,
@@ -70,16 +74,19 @@ pub enum Tier {
 /// Slugs whose WFM order identity includes a rank or variant. Guessing one
 /// can decrement a different mod rank or relic refinement than the one the
 /// player actually traded, so a sale adjusts these only when the log names it.
+/// A rank outweighs variants: the log prints it, and the one-matching-order
+/// rule keeps two variants listed at that rank apart.
 fn tiered_slugs(unlocked: &Unlocked) -> BTreeMap<String, Tier> {
     unlocked
         .catalog
         .iter()
         .filter_map(|(slug, item)| {
-            let tier = if !item.subtypes.is_empty() {
+            let tier = if item.max_rank.is_some() {
+                Tier::Ranked
+            } else if !item.subtypes.is_empty() {
                 Tier::Subtyped
             } else {
-                item.max_rank?;
-                Tier::Ranked
+                return None;
             };
             Some((slug.clone(), tier))
         })
@@ -1107,6 +1114,17 @@ mod tests {
             },
         );
         catalog.insert(
+            "streamline".into(),
+            WfmCatalogItem {
+                item_id: "variant-mod".into(),
+                bulk_tradable: false,
+                session_supported: true,
+                display_name: "Streamline".into(),
+                max_rank: Some(5),
+                subtypes: vec!["regular".into(), "atragraph".into()],
+            },
+        );
+        catalog.insert(
             "loki_prime_set".into(),
             WfmCatalogItem {
                 item_id: "set".into(),
@@ -1128,7 +1146,8 @@ mod tests {
             tiered_slugs(&unlocked),
             tiers(&[
                 ("lith_c5_relic", Tier::Subtyped),
-                ("primed_flow", Tier::Ranked)
+                ("primed_flow", Tier::Ranked),
+                ("streamline", Tier::Ranked)
             ]),
         );
     }
@@ -1195,6 +1214,32 @@ mod tests {
             &tiers(&[("lith_c5_relic", Tier::Subtyped)])
         )
         .is_empty());
+    }
+
+    #[test]
+    fn a_ranked_mod_with_variants_adjusts_its_only_listing_at_that_rank() {
+        let tiered = tiers(&[("streamline", Tier::Ranked)]);
+        let streamline = BTreeMap::from([("streamline".to_string(), "streamline".to_string())]);
+        let sold = sale(vec![("Streamline (COMMON RANK 0)", 1, "given")]);
+        // One listing at rank 0, whichever variant it is, is the one reduced.
+        let one = vec![
+            ranked_order("atragraph-0", "streamline", 0, 2),
+            ranked_order("regular-5", "streamline", 5, 1),
+        ];
+        assert_eq!(
+            plan_adjustments(&sold, &streamline, &one, &tiered),
+            vec![(ranked_order("atragraph-0", "streamline", 0, 2), 1)]
+        );
+        // Both variants listed at rank 0: the log cannot say which one left.
+        let both = vec![
+            ranked_order("regular-0", "streamline", 0, 2),
+            ranked_order("atragraph-0", "streamline", 0, 2),
+        ];
+        assert!(plan_adjustments(&sold, &streamline, &both, &tiered).is_empty());
+        assert_eq!(
+            adjustment_follow_up(&sold, &streamline, &both, &tiered),
+            vec!["Streamline (COMMON RANK 0): multiple matching sell orders; review My Orders."]
+        );
     }
 
     #[test]
