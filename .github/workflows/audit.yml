@@ -152,6 +152,15 @@ jobs:
               - 'scripts/*.sh'
               - 'scripts/deploy-layout.test.ts'
               - 'scripts/cloudflare-web.test.ts'
+              - 'scripts/check-public-endpoints.ts'
+              - 'scripts/check-public-endpoints.test.ts'
+              - '.github/workflows/public-endpoints.yml'
+              # check-public-endpoints.test.ts compares its limits with these,
+              # and reads the signature fixture.
+              - 'rust/tennoworth-desktop/src/services/market/cache.rs'
+              - 'rust/tennoworth-desktop/src/services/market/definitions.rs'
+              - 'rust/wfm-client/src/policy.rs'
+              - 'tests/fixtures/artifact-signature/**'
               - 'scripts/sync-csp.ts'
               # Cloudflare's copy of the site headers and upload exclusions,
               # compared with deploy/caddy/Caddyfile by cloudflare-web.test.ts.
@@ -650,6 +659,8 @@ jobs:
         run: bun test scripts/deploy-layout.test.ts
       - name: Cloudflare site matches the box
         run: bun test scripts/cloudflare-web.test.ts
+      - name: Public endpoint check
+        run: bun test scripts/check-public-endpoints.test.ts
       - name: Shell syntax
         # Parse each script with the shell its shebang names: bash -n accepts
         # bashisms that the box's /bin/sh (dash) rejects at run time.

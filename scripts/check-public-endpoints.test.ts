@@ -1,0 +1,191 @@
+import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { CHECKS, MANIFEST_URL, MAX_BYTES, PLATFORMS, checkManifest, get, hostLimit, minisign, run, type Context } from './check-public-endpoints';
+
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const updaterKey: string = JSON.parse(read('rust/tennoworth-desktop/tauri.conf.json')).plugins.updater.pubkey;
+const NOW = Date.parse('2026-12-01T12:00:00Z');
+const base = 'https://github.com/tennoworth/tennoworth/releases/download/desktop-v1.2.3';
+
+function signature(name: string, key = updaterKey) {
+  const id = Buffer.from(Buffer.from(key, 'base64').toString().split('\n')[1], 'base64').subarray(2, 10);
+  const line = Buffer.concat([Buffer.from('ED'), id, Buffer.alloc(64)]).toString('base64');
+  return Buffer.from(`untrusted comment: x\n${line}\ntrusted comment: timestamp:1\tfile:${name}\nAAAA\n`).toString('base64');
+}
+function manifest(change: (m: any) => void = () => {}) {
+  const entry = (name: string) => ({ url: `${base}/${name}`, signature: signature(name) });
+  const m = { version: '1.2.3', platforms: { 'windows-x86_64': entry('a.exe'), 'windows-x86_64-nsis': entry('a.exe'), 'linux-x86_64': entry('b.AppImage') } };
+  change(m);
+  return JSON.stringify(m);
+}
+
+const envelope = (payload: object) => JSON.stringify({ payload: Buffer.from(JSON.stringify(payload)).toString('base64'), signature: 'policy' });
+const good: Record<string, string> = {
+  [MANIFEST_URL]: manifest(),
+  'https://tennoworth.app/market.json': '{"updated_at":"2026-12-01T10:00:00Z"}',
+  'https://tennoworth.app/market.json.minisig': 'market.json',
+  'https://tennoworth.app/history.json': '{"generated_at":"2025-01-01T00:00:00Z"}',
+  'https://tennoworth.app/history.json.minisig': 'history.json',
+  'https://tennoworth.app/wfm-policy.json': envelope({ schema: 1, revision: 2 }),
+};
+/** A healthy service, with some answers replaced. The fake signature is the
+ *  name of the file it signs. */
+function service(changes: Record<string, string | (() => Response)> = {}) {
+  const requests: { url: string; init?: RequestInit }[] = [];
+  const context: Context = {
+    fetch: async (url, init) => {
+      requests.push({ url, init });
+      const answer = changes[url] ?? good[url];
+      if (typeof answer === 'function') return answer();
+      if (answer !== undefined) return new Response(answer);
+      if (url.startsWith(base)) return new Response('x', { status: 206, headers: { 'content-range': 'bytes 0-0/90000000' } });
+      return new Response('missing', { status: 404 });
+    },
+    verify: (_body, name, key) => {
+      if (name === 'policy' ? key !== 'policy-key' : key !== 'artifact-key') throw new Error('the signature does not match');
+      return `tennoworth-artifact ${name}`;
+    },
+    now: () => NOW, updaterKey, artifactKey: 'artifact-key', policyKey: 'policy-key',
+  };
+  return { context, requests };
+}
+async function failures(changes: Parameters<typeof service>[0]) {
+  const lines: string[] = [];
+  return { failed: await run(service(changes).context, async () => {}, (line) => lines.push(line)), lines };
+}
+
+test('a healthy service passes with GET requests only', async () => {
+  const { context, requests } = service();
+  expect(await run(context, async () => {}, () => {})).toEqual([]);
+  for (const { url, init } of requests) {
+    expect(init?.method ?? 'GET').toBe('GET');
+    expect(init?.body).toBeUndefined();
+    expect(url).not.toContain('/api/');
+  }
+  // Each bundle once, one byte of it.
+  const bundles = requests.filter(({ url }) => url.startsWith(base));
+  expect(bundles.map(({ url }) => url)).toEqual([`${base}/a.exe`, `${base}/b.AppImage`]);
+  expect(bundles.every(({ init }) => (init?.headers as any).range === 'bytes=0-0')).toBe(true);
+});
+
+test('each kind of bad answer fails its own check', async () => {
+  const site = 'https://tennoworth.app';
+  const cases: [string, string, string | (() => Response)][] = [
+    ['market', `${site}/market.json`, '{"updated_at":"2026-12-01T03:59:00Z"}'],
+    ['market', `${site}/market.json`, '{"updated_at":"2026-12-01T13:01:00Z"}'],
+    ['market', `${site}/market.json`, '{"updated_at":"soon"}'],
+    ['market', `${site}/market.json`, () => new Response('', { status: 503 })],
+    ['market', `${site}/market.json`, () => { throw new Error('offline'); }],
+    ['market', `${site}/market.json.minisig`, 'history.json'],
+    ['market', `${site}/market.json.minisig`, 'x'.repeat(MAX_BYTES.signature + 1)],
+    ['history', `${site}/history.json`, '<!doctype html>'],
+    ['policy', `${site}/wfm-policy.json`, () => new Response('', { status: 404 })],
+    ['policy', `${site}/wfm-policy.json`, envelope({ schema: 2, revision: 2 })],
+    ['policy', `${site}/wfm-policy.json`, '{"payload":""}'],
+    ['definitions', `${site}/definitions.json`, () => new Response('', { status: 500 })],
+    ['definitions', `${site}/definitions.json`, '<!doctype html>'],
+    ['definitions', `${site}/definitions.json`, envelope({ schema: 1, revision: 2 })],
+    ['update', MANIFEST_URL, () => new Response('', { status: 404 })],
+    ['update', `${base}/b.AppImage`, () => new Response('', { status: 404 })],
+    ['update', `${base}/b.AppImage`, () => new Response('x', { status: 206, headers: { 'content-range': 'bytes 0-0/12' } })],
+  ];
+  for (const [name, url, answer] of cases) {
+    expect({ url, failed: (await failures({ [url]: answer })).failed }).toEqual({ url, failed: [name] });
+  }
+  expect((await failures({ [`${site}/definitions.json`]: envelope({ purpose: 'scan-definitions' }) })).failed).toEqual([]);
+});
+
+test('the manifest must offer this version on every platform, signed by our key for that file', () => {
+  expect(checkManifest(manifest(), updaterKey)).toHaveLength(2);
+  const otherKey = Buffer.from(`x\n${Buffer.alloc(42, 7).toString('base64')}\n`).toString('base64');
+  const bad: ((m: any) => void)[] = [
+    (m) => { m.version = 'latest'; },
+    (m) => { m.version = '1.2.4'; },
+    (m) => { m.platforms['linux-x86_64'].url = 'https://example.com/b.AppImage'; },
+    (m) => { m.platforms['linux-x86_64'].url = `${base}/../b.AppImage`; },
+    (m) => { m.platforms['linux-x86_64'].signature = signature('a.exe'); },
+    (m) => { m.platforms['linux-x86_64'].signature = signature('b.AppImage', otherKey); },
+    (m) => { m.platforms['linux-x86_64'].signature = ''; },
+    ...PLATFORMS.map((platform) => (m: any) => { delete m.platforms[platform]; }),
+  ];
+  for (const change of bad) expect(() => checkManifest(manifest(change), updaterKey)).toThrow();
+});
+
+test('a check fails only after three attempts, and a passing one is not repeated', async () => {
+  const calls = { flaky: 0, down: 0, fine: 0 };
+  const waits: number[] = [];
+  const failed = await run(service().context, async (ms) => waits.push(ms), () => {}, {
+    flaky: async () => { if (++calls.flaky < 3) throw new Error('not yet'); return ''; },
+    down: async () => { calls.down++; throw new Error('down'); },
+    fine: async () => { calls.fine++; return ''; },
+  });
+  expect(failed).toEqual(['down']);
+  expect(calls).toEqual({ flaky: 3, down: 3, fine: 1 });
+  expect(waits).toEqual([300_000, 300_000]);
+});
+
+test('a retry fetches a file and its signature together', async () => {
+  let served = 0;
+  const { context, requests } = service({
+    'https://tennoworth.app/market.json.minisig': () => new Response(++served === 1 ? 'history.json' : 'market.json'),
+  });
+  expect(await run(context, async () => {}, () => {}, { market: CHECKS.market })).toEqual([]);
+  expect(requests.map(({ url }) => url.split('/').pop())).toEqual(['market.json', 'market.json.minisig', 'market.json', 'market.json.minisig']);
+});
+
+test('a body over the limit is refused', async () => {
+  const answer = async () => new Response('12345');
+  expect((await get(answer, 'x', 5)).body).toHaveLength(5);
+  await expect(get(answer, 'x', 4)).rejects.toThrow('more than 4 bytes');
+});
+
+test('the limits are the ones the host check and the desktop use', () => {
+  expect(hostLimit('MAX_SNAPSHOT_AGE_HOURS')).toBe(8);
+  expect(hostLimit('FUTURE_SKEW_SECONDS')).toBe(3600);
+  expect(() => hostLimit('FUTURE_SKEW_SECONDS', '')).toThrow();
+  const limit = (path: string, pattern: RegExp) => {
+    const value = read(path).match(pattern)?.[1];
+    if (!value) throw new Error(`${path} no longer matches ${pattern}`);
+    return value.replaceAll('_', '').split('*').reduce((total, part) => total * Number(part), 1);
+  };
+  const market = 'rust/tennoworth-desktop/src/services/market';
+  const artifact = (name: string) => limit(`${market}/cache.rs`, new RegExp(`const ${name}: ArtifactSpec = [^;]*?max_bytes: ([\\d_* ]+),`));
+  expect({
+    'market.json': artifact('MARKET'),
+    'history.json': artifact('HISTORY'),
+    signature: limit(`${market}/cache.rs`, /MAX_SIGNATURE_BYTES: usize = ([\d_* ]+);/),
+    'definitions.json': limit(`${market}/definitions.rs`, /MAX_DEFINITION_BYTES: usize = ([\d_* ]+);/),
+    'wfm-policy.json': limit('rust/wfm-client/src/policy.rs', /MAX_POLICY_BYTES: u64 = ([\d_* ]+);/),
+  }).toEqual(MAX_BYTES);
+});
+
+// CI's deploy job has no minisign. public-endpoints.yml installs it and runs
+// this before it checks anything.
+test.skipIf(!Bun.which('minisign'))('minisign accepts the shared fixture and refuses changes to it', () => {
+  const fixture = JSON.parse(read('tests/fixtures/artifact-signature/cases.json'));
+  const body = Buffer.from(fixture.body);
+  const signed: string = fixture.signatures.market_json;
+  expect(minisign(body, signed, fixture.public_key)).toBe('tennoworth-artifact market.json');
+  expect(minisign(body, fixture.signatures.labelled_history_json, fixture.public_key)).toBe('tennoworth-artifact history.json');
+  expect(() => minisign(Buffer.from('changed'), signed, fixture.public_key)).toThrow();
+  expect(() => minisign(body, signed.replace('market.json', 'other.json'), fixture.public_key)).toThrow();
+  expect(() => minisign(body, signed.replace('\nRUT', '\nRWT'), fixture.public_key)).toThrow('prehashed');
+  expect(() => minisign(body, '', fixture.public_key)).toThrow();
+});
+
+test('the workflow only reads, on its own schedule, outside the audit gate', () => {
+  const source = read('.github/workflows/public-endpoints.yml');
+  const workflow = Bun.YAML.parse(source) as any;
+  expect(Object.keys(workflow.on).sort()).toEqual(['schedule', 'workflow_dispatch']);
+  expect(workflow.on.schedule).toEqual([{ cron: '13,43 * * * *' }]);
+  expect(workflow.permissions).toEqual({ contents: 'read' });
+  expect(workflow.concurrency.group).toBe('public-endpoints');
+  expect(source).not.toContain('secrets.');
+  const job = workflow.jobs['public-endpoints'];
+  expect(job.permissions).toBeUndefined();
+  expect(job['continue-on-error']).toBeUndefined();
+  // Three attempts of nine requests, each up to a minute, and two waits.
+  expect(job['timeout-minutes']).toBeGreaterThanOrEqual(3 * 9 + 10);
+  expect(job.steps.map((step: any) => step.run)).toContain('bun scripts/check-public-endpoints.ts');
+  expect(read('.github/workflows/audit.yml')).not.toContain('run: bun scripts/check-public-endpoints.ts');
+});

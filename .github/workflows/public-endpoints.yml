@@ -1,0 +1,58 @@
+name: public-endpoints
+
+# Checks from outside what installed apps fetch: the update manifest, its
+# downloads and the signed data. The box checks its own files, so it cannot
+# notice that users cannot reach them.
+#
+# Three attempts, five minutes apart, so a short outage does not fail the run.
+# GitHub can delay scheduled runs, and stops them after long inactivity in a
+# public repository, so this is not a guaranteed uptime monitor. A GitHub
+# outage can hide both the update downloads and this check.
+#
+# A failed run notifies through GitHub alone. A scheduled run notifies whoever
+# last changed the schedule; a manual run notifies whoever started it.
+on:
+  schedule:
+    - cron: '13,43 * * * *'  # off the hour, when scheduled runs are delayed most
+  workflow_dispatch:
+    inputs:
+      fail_on_purpose:
+        description: Fail without checking anything, to test the notification
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-endpoints
+  cancel-in-progress: false
+
+jobs:
+  public-endpoints:
+    # A fork's schedule would add requests and has no keys.
+    if: github.repository == 'tennoworth/tennoworth'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    env:
+      # Public keys, the same variables release builds compile in.
+      TENNOWORTH_ARTIFACT_PUBLIC_KEY: ${{ vars.TENNOWORTH_ARTIFACT_PUBLIC_KEY }}
+      TENNOWORTH_WFM_POLICY_PUBLIC_KEY: ${{ vars.TENNOWORTH_WFM_POLICY_PUBLIC_KEY }}
+    steps:
+      - name: Fail on purpose
+        if: inputs.fail_on_purpose
+        run: |
+          echo "::error title=Notification test::This run was asked to fail. Nothing was checked."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - name: Install minisign
+        run: |
+          sudo apt-get -o Acquire::Retries=5 update -qq
+          sudo apt-get -o Acquire::Retries=5 install -y -qq minisign
+      - name: Check the checker
+        run: bun test scripts/check-public-endpoints.test.ts
+      - name: Check the public endpoints
+        run: bun scripts/check-public-endpoints.ts
