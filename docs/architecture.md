@@ -47,6 +47,7 @@ rust/
       watches/               order-book poll, live order stream, ready whisper offer
       market/                snapshot cache, scan definitions, sellable ranking
       telemetry/             opt-in check-in, price reports and riven ratings
+      diagnostics/           local problem history: fixed codes only, never sent
       notifications/         notification delivery and clock-driven reminders
       clipboard.rs           the process-lifetime clipboard owner
     persistence/             schema, record types, table operations, key storage
@@ -166,6 +167,7 @@ its own migration for data already on users' machines or the host.
 |---|---|
 | `wfminv` | `~/.config/wfminv/` (JWT envelope `wfm-jwt.enc` with its formats `wfminv-jwt-v1`/`-v2`, the key file `wfm-jwt.key` used where no keyring answers, pending-plan journal) on both platforms; the browser storage namespace `wfminv:<key>-vN` and IndexedDB `wfminv`; the encrypted export format `wfminv-encrypted-v1`. New keys use the same namespace. |
 | `app.tennoworth.desktop` | Tauri identifier, which names the app data directory holding the SQLite database |
+| `diagnostics.json`, `diagnostics-enabled` | the problem history (schema 1, with its area and code names) and its on/off choice, in the app data directory; a missing choice means on, so renaming that file would turn the history back on for people who turned it off |
 | IPC command and event names | `tauri::generate_handler!` registrations and the generated event constants |
 | `desktop-v*`, `*-latest` | release tags and rolling artifacts the updater and host pullers fetch |
 | `/srv/wfm`, user `wfm` | host layout and service account; live data under `/srv/wfm/data/{scrape,public}` |

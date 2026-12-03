@@ -171,6 +171,17 @@ The product crosses the following trust boundaries:
   say "reproducibly built", which was a stronger promise than the
   pipeline keeps. In-app updater artifacts are signed, and the desktop app
   verifies them against its compiled-in public key.
+- **The desktop problem history stays on your machine.** It is on by default.
+  When part of the app fails, the app adds an entry to `diagnostics.json` in
+  its data directory: the part of the app, a fixed code, the UTC hour, the app
+  version and a count. Entries cannot hold free text, so no error message,
+  path, URL, item, player, account or sign-in data is written. The code that
+  keeps it has no network access, and the app never sends the file. It keeps at
+  most 200 entries. Entries older than 7 days are removed while the history is
+  on, or when the app next starts. Settings → Privacy & sharing shows
+  the history, clears it, or turns it off, which also deletes it; if deleting
+  fails, Settings says so and the app tries again at its next start while the
+  saved choice is off.
 - **Desktop usage sharing is opt-in and off by default.** Only after an explicit
   choice in Settings does Rust send a random token to our first-party
   collector. It records at most one accepted check-in a day; a check-in that

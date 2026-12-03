@@ -5,6 +5,7 @@
 
 pub mod auth;
 pub mod auto_scan;
+pub mod diagnostics;
 pub mod inventory;
 pub mod listing;
 pub mod market;

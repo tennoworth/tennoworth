@@ -4,6 +4,9 @@
 identifier = "main-window"
 description = "Every app command, for the main window."
 permissions = [
+  "allow-get-diagnostics",
+  "allow-set-diagnostics-enabled",
+  "allow-clear-diagnostics",
   "allow-set-app-icon",
   "allow-update-notes",
   "allow-acknowledge-update-notes",

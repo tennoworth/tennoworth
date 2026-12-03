@@ -5,6 +5,7 @@ import defaults from '../../../../tests/fixtures/pacing.json';
 import { loadDomainEvaluator } from './domain-wasm';
 import type { DomainRequest } from '../../contracts/generated/domain';
 import type { UpdateStatus } from '../../contracts/update';
+import type { ProblemEntry, ProblemHistory } from '../../contracts/diagnostics';
 import { sampleAllocation, sampleGuidance } from './protection-preview';
 import type { ProtectionInventory, ProtectionPlan } from '../../contracts/protection';
 import type { OwnedRecord } from '../../contracts/data';
@@ -80,6 +81,12 @@ export async function installPreview() {
   let protectionPlan: ProtectionPlan = { reserves: {}, goal: null };
   // `price-sharing` offers the opt-in prompt; `price-sharing-error` refuses the save.
   let priceReports = { enabled: false, available: scenario?.startsWith('price-sharing') ?? false, sent_this_week: 0, rivens: false };
+  // `problem-history` has entries; `problem-history-error` also refuses to delete them.
+  const problemSamples: ProblemEntry[] = [
+    { hour: new Date(Math.floor(Date.now() / 3_600_000 - 26) * 3_600_000).toISOString(), version: '0.10.110', area: 'storage', code: 'diagnostics_reset', count: 1 },
+    { hour: new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString(), version: '0.10.111', area: 'storage', code: 'open_failed', count: 3 },
+  ];
+  let problems: ProblemHistory = { available: true, enabled: true, saved: true, entries: scenario?.startsWith('problem-history') ? problemSamples : [] };
   let rollVotes: RollVote[] = [];
   // Trade presence. `&presence=website|closed|unverified|unreachable` opens the
   // other states the status strip and Settings show; the default follows a
@@ -170,6 +177,15 @@ export async function installPreview() {
       return Promise.resolve([...rollVotes]);
     }
     if (cmd === 'community_riven_prices') return Promise.resolve(SAMPLE_COMMUNITY_RIVEN_PRICES);
+    if (cmd === 'get_diagnostics') return Promise.resolve(structuredClone(problems));
+    if (cmd === 'set_diagnostics_enabled' || cmd === 'clear_diagnostics') {
+      const enabled = cmd === 'clear_diagnostics' ? problems.enabled : Boolean(args?.enabled);
+      const deletes = cmd === 'clear_diagnostics' || !enabled;
+      problems = { ...problems, enabled };
+      if (deletes && scenario === 'problem-history-error') return Promise.reject({ code: 'internal', message: 'Sample delete failed.' });
+      if (deletes) problems = { ...problems, entries: [] };
+      return Promise.resolve(structuredClone(problems));
+    }
     if (cmd === 'set_price_report_preferences') {
       if (scenario === 'price-sharing-error') return Promise.reject(new Error('Sample price sharing save failed.'));
       priceReports = { ...priceReports, enabled: Boolean(args?.enabled), rivens: Boolean(args?.enabled) };

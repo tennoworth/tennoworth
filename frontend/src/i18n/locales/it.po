@@ -9251,6 +9251,126 @@ msgctxt "usage.terms3"
 msgid " for retention details."
 msgstr " per i dettagli sulla conservazione."
 
+#. Group heading.
+msgctxt "problems.title"
+msgid "Problem history"
+msgstr ""
+
+#. Setting.
+msgctxt "problems.keep"
+msgid "Keep a problem history"
+msgstr ""
+
+#. Setting help.
+msgctxt "problems.keepHelp"
+msgid "On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. TennoWorth never sends this history. Turning it off deletes it."
+msgstr ""
+
+#. Setting.
+msgctxt "problems.recorded"
+msgid "Recorded problems"
+msgstr ""
+
+#. Status: how many problems were recorded.
+msgctxt "problems.count"
+msgid "{count, plural, =0 {None in the last 7 days.} one {# in the last 7 days.} other {# in the last 7 days.}}"
+msgstr ""
+
+#. Button.
+msgctxt "problems.clear"
+msgid "Clear history"
+msgstr ""
+
+#. Question before clearing.
+msgctxt "problems.askClear"
+msgid "Delete the problem history from this computer?"
+msgstr ""
+
+#. Question before turning it off.
+msgctxt "problems.askOff"
+msgid "Turn this off and delete the problem history?"
+msgstr ""
+
+#. Button that confirms.
+msgctxt "problems.confirmClear"
+msgid "Delete history"
+msgstr ""
+
+#. Button that confirms.
+msgctxt "problems.confirmOff"
+msgid "Turn off and delete"
+msgstr ""
+
+#. Button.
+msgctxt "problems.cancel"
+msgid "Cancel"
+msgstr ""
+
+#. Button.
+msgctxt "problems.retry"
+msgid "Try again"
+msgstr ""
+
+#. Error, before a Try again button.
+msgctxt "problems.failed.load"
+msgid "Could not read the problem history."
+msgstr ""
+
+#. Error, before a Try again button.
+msgctxt "problems.failed.on"
+msgid "Could not turn the problem history on."
+msgstr ""
+
+#. Error, before a Try again button.
+msgctxt "problems.failed.off"
+msgid "Recording has stopped for now, but the choice could not be saved or the history could not be deleted. Try again before closing TennoWorth."
+msgstr ""
+
+#. Error, before a Try again button.
+msgctxt "problems.failed.clear"
+msgid "Could not delete the problem history."
+msgstr ""
+
+#. Warning.
+msgctxt "problems.notSaved"
+msgid "The history file can’t be read or saved right now. New entries last only until TennoWorth closes."
+msgstr ""
+
+#. Disclosure.
+msgctxt "problems.view"
+msgid "View the history"
+msgstr ""
+
+#. One history entry, after its technical code: the hour it happened, the app version and how often.
+msgctxt "problems.entry"
+msgid "{when} · version {version} · {count, plural, one {once} other {# times}}"
+msgstr ""
+
+#. In place of the list.
+msgctxt "problems.empty"
+msgid "Nothing has been recorded."
+msgstr ""
+
+#. Disclosure.
+msgctxt "problems.what"
+msgid "What is recorded and what is not"
+msgstr ""
+
+#. Terms.
+msgctxt "problems.terms1"
+msgid "Each entry holds the part of the app that failed, a fixed code for what failed, the hour, the app version and how many times it happened. Entries are removed after 7 days while the history is on, or when TennoWorth next starts, and at most 200 are kept."
+msgstr ""
+
+#. Terms.
+msgctxt "problems.terms2"
+msgid "Never recorded: error messages, item or player names, accounts, sign-in data, inventory, trades, file locations or web addresses."
+msgstr ""
+
+#. Note.
+msgctxt "problems.unavailable"
+msgid "The problem history is not available in this launch."
+msgstr ""
+
 #. View heading and settings section.
 #, fuzzy
 msgctxt "inbox.title"

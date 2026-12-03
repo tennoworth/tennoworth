@@ -62,6 +62,7 @@ describe('SettingsPanel', () => {
     const transport = { getOverlaySettings: async () => settings, overlayStatus,
       updateOverlaySettings: async (next: OverlaySettings) => next,
       setupOverlayCapture: async () => ({ ...status, state: 'watching' }),
+      getDiagnostics: async () => ({ available: false, enabled: false, saved: false, entries: [] }),
       getUsagePreferences: async () => ({ enabled: false, available: false }),
       getPriceReportPreferences: async () => ({ enabled: false, available: false, sent_this_week: 0 }),
     } as unknown as DesktopCapabilities;
@@ -186,6 +187,7 @@ describe('SettingsPanel', () => {
     };
     const updateOverlaySettings = vi.fn(async (next: OverlaySettings) => next);
     const transport = {
+      getDiagnostics: async () => ({ available: false, enabled: false, saved: false, entries: [] }),
       getUsagePreferences: vi.fn(async () => ({ enabled: false, available: true })),
       getPriceReportPreferences: vi.fn(async () => ({ enabled: false, available: true, sent_this_week: 0 })),
       setUsagePreferences: vi.fn(async (enabled: boolean) => ({ enabled, available: true })),
@@ -223,6 +225,7 @@ describe('SettingsPanel', () => {
     const note = 'Preparing the fr reward-name model; until then names are read in English.';
     const updateOverlaySettings = vi.fn(async (next: OverlaySettings) => next);
     const transport = {
+      getDiagnostics: async () => ({ available: false, enabled: false, saved: false, entries: [] }),
       getUsagePreferences: vi.fn(async () => ({ enabled: false, available: true })),
       getPriceReportPreferences: vi.fn(async () => ({ enabled: false, available: true, sent_this_week: 0 })),
       getOverlaySettings: vi.fn(async () => settings),
@@ -743,6 +746,7 @@ function pollingTransportForSections() {
   return {
     getOverlaySettings: async () => settings,
     overlayStatus: async () => ({ state: 'disabled', backend: 'x11-window', presentationBackend: 'tauri-window', placement: 'anchored', ocrReady: true, ocrLanguage: 'en' }),
+    getDiagnostics: async () => ({ available: false, enabled: false, saved: false, entries: [] }),
     getUsagePreferences: async () => ({ enabled: false, available: false }),
     getPriceReportPreferences: async () => ({ enabled: false, available: false, sent_this_week: 0 }),
   } as unknown as DesktopCapabilities;
