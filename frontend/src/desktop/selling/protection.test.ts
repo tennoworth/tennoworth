@@ -33,7 +33,7 @@ it('a replacement inventory cannot reuse an outstanding allocation response', as
   expect(c.state?.items.part.estimated).toBe(1);
   expect(c.matchesInventory(newer, null)).toBe(true);
   expect(c.matchesInventory(old, 1)).toBe(false);
-  expect(port.desktopProtectionState).toHaveBeenLastCalledWith({ snapshot_id: null, items: { part: { count: 1, leveled: 0 } } });
+  expect(port.desktopProtectionState).toHaveBeenLastCalledWith({ snapshot_id: null, items: { part: { count: 1, leveled: 0 } }, ranked: {} });
 });
 
 it('malformed quantities invalidate a previous valid allocation and retry restores it', async () => {
@@ -236,5 +236,15 @@ it('counts a fish\'s sizes as the one item the native allocation counts', async 
     ['glappid|small', row('glappid', 'small', 6)], ['glappid|large', row('glappid', 'large', 2, 1)],
     ['part|', row('part', null, 3)], ['axi_k2_relic|radiant', row('axi_k2_relic', 'radiant', 4)], ['loki_prime_set|', row('loki_prime_set', null, 1)],
   ]), 1);
-  expect(port.desktopProtectionState).toHaveBeenLastCalledWith({ snapshot_id: 1, items: { glappid: { count: 8, leveled: 1 }, part: { count: 3, leveled: 0 } } });
+  expect(port.desktopProtectionState).toHaveBeenLastCalledWith({ snapshot_id: 1, items: { glappid: { count: 8, leveled: 1 }, part: { count: 3, leveled: 0 } }, ranked: {} });
+});
+
+it('sends ranked copies per rank, apart from the unranked count', async () => {
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopSaveProtectionPlan: vi.fn() };
+  const c = new ProtectionController(port);
+  const row = (count: number, rank?: number, in_use?: number): OwnedRecord => ({ slug: 'arcane', name: 'Arcane', count, leveled: 0, subtype: null, kept_lvl: null, type: 'Arcanes', rank, in_use });
+  await c.setInventory(new Map([['arcane|', row(4)], ['arcane||5', row(3, 5, 1)], ['arcane||2', row(1, 2)]]), 1);
+  // A rank row without an in-use count is all in use: the scan could not say.
+  expect(port.desktopProtectionState).toHaveBeenLastCalledWith({ snapshot_id: 1, items: { arcane: { count: 4, leveled: 0 } },
+    ranked: { arcane: { 5: { count: 3, in_use: 1 }, 2: { count: 1, in_use: 1 } } } });
 });

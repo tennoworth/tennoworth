@@ -500,6 +500,11 @@ msgctxt "format.leveledNote"
 msgid "Leveled gear can't be traded in-game - only unranked copies can be sold."
 msgstr "อุปกรณ์ที่อัปเลเวลแล้วแลกเปลี่ยนในเกมไม่ได้ ขายได้เฉพาะชิ้นที่ยังไม่อัปแรงก์"
 
+#. Tooltip on ranked mod or arcane copies held back because they are in use.
+msgctxt "format.inUseNote"
+msgid "{count, plural, one {# copy is equipped in a loadout, or the scan could not tell, so it is not offered for sale.} other {# copies are equipped in a loadout, or the scan could not tell, so they are not offered for sale.}}"
+msgstr ""
+
 #. "Keep copies" is a setting: how many copies of each item the player keeps instead of selling.
 #, fuzzy
 msgctxt "format.keptNote"
@@ -2331,6 +2336,12 @@ msgctxt "table.kept"
 msgid "{count} kept"
 msgstr "กันไว้ {count}"
 
+#. Own column: ranked mod or arcane copies a loadout equips, which are never offered for sale.
+#. Max 12 characters.
+msgctxt "table.inUse"
+msgid "{count} in use"
+msgstr ""
+
 #. Own column: copies listed this session. Keep the leading " · ".
 #, fuzzy
 msgctxt "table.listedCount"
@@ -2646,8 +2657,9 @@ msgstr "รายการขายใหม่จะเริ่มแบบ<b>
 
 #. Dialog introduction. A troll listing is an absurdly low price meant to mislead.
 #, fuzzy
+#| msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; set a rank only if you're listing a leveled copy. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
 msgctxt "review.lead"
-msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; set a rank only if you're listing a leveled copy. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
+msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; a row of ranked copies comes with its rank. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
 msgstr "ตรวจทุกแถว ราคาเริ่มต้นคือราคาที่คาดว่าจะขายออก คือราคาขายต่ำสุดที่ออนไลน์ ปรับให้สมเหตุสมผลเทียบกับมัธยฐานล่าสุด เพื่อไม่ให้รายการป่วนเพียงรายการเดียวกำหนดราคาได้ (ขั้นต่ำ 5p) แรงก์ 0 = ยังไม่อัป ตั้งแรงก์เฉพาะเมื่อคุณลงขายชิ้นที่อัปเลเวลแล้ว รายการขายใหม่จะลงแบบ<b>ซ่อน</b> การอัปเดตจะแทนที่จำนวนเดิมและคงการแสดงผลไว้"
 
 #. Trade session budget line.

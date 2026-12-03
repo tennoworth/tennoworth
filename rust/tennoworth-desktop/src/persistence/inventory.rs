@@ -185,7 +185,10 @@ fn insert_snapshot_rows(
     Ok(snapshot_id)
 }
 
-fn snapshot_ranks(conn: &rusqlite::Connection, snapshot_id: i64) -> rusqlite::Result<Vec<SnapshotRank>> {
+fn snapshot_ranks(
+    conn: &rusqlite::Connection,
+    snapshot_id: i64,
+) -> rusqlite::Result<Vec<SnapshotRank>> {
     let mut stmt = conn.prepare(
         "SELECT slug, rank, count, in_use FROM snapshot_item_rank
          WHERE snapshot_id = ?1 ORDER BY slug, rank",

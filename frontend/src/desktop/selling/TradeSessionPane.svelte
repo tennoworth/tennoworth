@@ -9,6 +9,7 @@
   const liveTop = new LiveTopController({ desktopLiveTopPrices, listenForTauriEvent });
   onDestroy(() => liveTop.dispose());
   import { computeResults } from '../../domain/filter-engine';
+  import { unrankedOwned } from '../../domain/market';
   import { SESSION_MODES, type SessionPlan, type SessionMode, type SessionRow, type SessionCandidate } from '../../domain/trade-session';
   
 import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
@@ -77,7 +78,8 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   const filters = { minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity,
     activeTags: new Set<string>(), vaultOnly: false, ducatsOnly: false, minVol: 0,
     minMedian: 0, typesAny: [], sparesOnly: false, adviceOnly: false };
-  let parts = $derived(computeResults(owned, market, filters, nativeFacts, advice, availability).filter(r => !r.slug.endsWith('_set')).map(r => ({
+  // Trade Session sells unranked copies; ranked ones are listed from Sell.
+  let parts = $derived(computeResults(unrankedOwned(owned), market, filters, nativeFacts, advice, availability).filter(r => !r.slug.endsWith('_set')).map(r => ({
     key: r.key, slug: r.slug, name: r.name, owned: r.owned, leveled: r.leveled,
     sellable: Math.min(r.sellable, sessionData?.quantities[r.slug] ?? 0), subtype: r.subtype,
     type: r.type, hold: r.timing === 'hold' || r.advice === 'hold',

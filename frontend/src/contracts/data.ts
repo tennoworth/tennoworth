@@ -480,7 +480,8 @@ export interface SlimItemInfo {
 // -------- App-internal --------
 
 /** A resolved owned record. Keyed by composite `${slug}|${subtype ?? ''}`
- *  in the owned Map so each relic refinement is its own row. */
+ *  in the owned Map so each relic refinement is its own row, and ranked
+ *  copies by `${slug}||${rank}` (see `ownedKey`). */
 export interface OwnedRecord {
   count: number;
   name: string;
@@ -494,6 +495,13 @@ export interface OwnedRecord {
    *  untradeable because they've been leveled. 0 for stack categories
    *  (MiscItems, Recipes, RawUpgrades), which have no per-instance XP. */
   leveled: number;
+  /** Set on a row of ranked copies of a mod or arcane: their rank. The
+   *  unranked row has none. Only Sell and its listing checks read these
+   *  rows; everything else counts unranked copies (see `unrankedOwned`). */
+  rank?: number;
+  /** Of a ranked row's copies, those a loadout equips or whose use the scan
+   *  could not rule out. Never offered for sale. */
+  in_use?: number;
 }
 
 // -------- Desktop transport (Tauri IPC) --------

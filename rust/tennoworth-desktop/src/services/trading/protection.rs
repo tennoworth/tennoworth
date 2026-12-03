@@ -278,7 +278,9 @@ pub fn state(
             unavailable,
             global,
             required_count,
-            listed.as_ref().map(|l| l.items.get(&slug).copied().unwrap_or(0)),
+            listed
+                .as_ref()
+                .map(|l| l.items.get(&slug).copied().unwrap_or(0)),
         );
         if required.is_none() || snapshot_id.is_none() {
             row.available = None;
@@ -301,7 +303,9 @@ pub fn state(
                         owned: 0,
                         protected: count,
                         estimated: snapshot_id.map(|_| 0),
-                        listed: listed.as_ref().map(|l| l.items.get(&slug).copied().unwrap_or(0)),
+                        listed: listed
+                            .as_ref()
+                            .map(|l| l.items.get(&slug).copied().unwrap_or(0)),
                         available: snapshot_id.and(listed.as_ref().map(|_| 0)),
                     },
                 );
@@ -460,11 +464,19 @@ fn ranked_counts_match(
     let shown: BTreeMap<(&str, u32), u32> = shown
         .iter()
         .filter(|(slug, _)| market.has_item(slug))
-        .flat_map(|(slug, ranks)| ranks.iter().map(move |(rank, row)| ((slug.as_str(), *rank), row.count)))
+        .flat_map(|(slug, ranks)| {
+            ranks
+                .iter()
+                .map(move |(rank, row)| ((slug.as_str(), *rank), row.count))
+        })
         .collect();
     let native: BTreeMap<(&str, u32), u32> = native
         .iter()
-        .flat_map(|(slug, ranks)| ranks.iter().map(move |(rank, row)| ((slug.as_str(), *rank), row.owned)))
+        .flat_map(|(slug, ranks)| {
+            ranks
+                .iter()
+                .map(move |(rank, row)| ((slug.as_str(), *rank), row.owned))
+        })
         .collect();
     shown == native
 }
@@ -495,7 +507,9 @@ mod tests {
             serde_json::from_value(serde_json::json!({"items":{"part":{}}})).unwrap();
         let row = serde_json::json!({"id":"a","itemId":"item","type":"sell","platinum":10,"quantity":2,"item":{"slug":"part"}});
         assert_eq!(
-            listed_components(&serde_json::json!({"data":[row.clone()]}), &market).unwrap().items["part"],
+            listed_components(&serde_json::json!({"data":[row.clone()]}), &market)
+                .unwrap()
+                .items["part"],
             2
         );
         for odd in [

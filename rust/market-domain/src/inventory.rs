@@ -224,7 +224,11 @@ pub fn ranked_copies(root: &Value) -> Result<Vec<RankedCopies>, String> {
         else {
             continue;
         };
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a whole number from 1 to MAX_RANK")]
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a whole number from 1 to MAX_RANK"
+        )]
         let rank = rank as u32;
         let count = match entry.get("ItemCount").filter(|v| !v.is_null()) {
             None => 1,

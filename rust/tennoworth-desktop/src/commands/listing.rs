@@ -181,7 +181,12 @@ fn validate_protected_contents(
                 .ranked
                 .get(&item.slug)
                 .and_then(|ranks| ranks.get(&rank))
-                .ok_or_else(|| format!("{} rank {rank}: no confirmed ranked copies for this listing. Scan again.", item.slug))?;
+                .ok_or_else(|| {
+                    format!(
+                        "{} rank {rank}: no confirmed ranked copies for this listing. Scan again.",
+                        item.slug
+                    )
+                })?;
             if row.available.is_none()
                 || row.protected.saturating_add(row.listed.unwrap_or(u32::MAX)) > row.owned
             {
@@ -794,7 +799,10 @@ mod tests {
         let both = serde_json::json!({"data":{"sell":[{"id":"r5","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":1,"rank":5}],"buy":[]}});
         let state = crate::services::trading::protection::state(&db, &market, Ok(both)).unwrap();
         let row = &state.ranked["arcane_energize"][&5];
-        assert_eq!((row.owned, row.protected, row.listed, row.available), (3, 1, Some(1), Some(1)));
+        assert_eq!(
+            (row.owned, row.protected, row.listed, row.available),
+            (3, 1, Some(1), Some(1))
+        );
         assert_eq!(state.items["arcane_energize"].listed, Some(0));
     }
 

@@ -5,7 +5,7 @@ export const REVIEW = {
   'review.title': m('List on warframe.market', 'Dialog title.'),
   'review.closeReview': m('Close review', 'Button.'),
   'review.leadSession': m('New listings start <b>hidden</b>. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier.', 'Dialog introduction during a trade session.'),
-  'review.lead': m("Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; set a rank only if you're listing a leveled copy. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility.", 'Dialog introduction. A troll listing is an absurdly low price meant to mislead.'),
+  'review.lead': m("Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; a row of ranked copies comes with its rank. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility.", 'Dialog introduction. A troll listing is an absurdly low price meant to mislead.'),
   'review.tradeBudget': m('{trades} estimated trades / {budget} budget · {remaining} remaining. Quantities must divide evenly by units per trade. Posting does not spend the game allowance.', 'Trade session budget line.'),
   'review.invalidLot': m('Invalid quantity / lot', 'In place of the estimated trades when a quantity does not fit.'),
   'review.unknown': m('unknown', 'In place of a remaining count.'),

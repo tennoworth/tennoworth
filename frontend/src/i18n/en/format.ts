@@ -17,5 +17,6 @@ export const FORMAT = {
   'format.unknownDate': m('Unknown date', 'Heading over notifications whose date could not be read.'),
   'format.unknownTime': m('Unknown time', 'Shown in place of a time that could not be read.'),
   'format.leveledNote': m("Leveled gear can't be traded in-game - only unranked copies can be sold.", 'Tooltip on copies held back because they are leveled (ranked up).'),
+  'format.inUseNote': m('{count, plural, one {# copy is equipped in a loadout, or the scan could not tell, so it is not offered for sale.} other {# copies are equipped in a loadout, or the scan could not tell, so they are not offered for sale.}}', 'Tooltip on ranked mod or arcane copies held back because they are in use.'),
   'format.keptNote': m('{count, plural, one {# copy held back by the Keep copies reserve - not counted as sellable.} other {# copies held back by the Keep copies reserve - not counted as sellable.}}', '"Keep copies" is a setting: how many copies of each item the player keeps instead of selling.'),
 } satisfies Record<string, Source>;

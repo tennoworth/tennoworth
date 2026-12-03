@@ -4,7 +4,8 @@
 import { resolveInvoke, rethrowInvoke } from './runtime';
 import type { BaroStock, Inventory, Market, OwnedRecord } from '../contracts/data';
 import type { Catalogs } from '../contracts/catalogs';
-import { variantEntry } from '../domain/market';
+import { unrankedOwned, variantEntry } from '../domain/market';
+import { marketAtRank } from '../domain/order-prices';
 import type {
   AdvisorRequest, BuildPath, BuildPlan, DomainRequest, DomainResponse, DucatPlan, OwnedItem, RecipeEntry,
   RelicPlanEntry, ScoringMarketEntry, ScrapCandidate, SessionRequest, SetPart, SetReco, CompleteSet,
@@ -78,10 +79,10 @@ export async function scoreInventoryNative(owned: Map<string, OwnedRecord>, mark
   const items: Record<string, ScoringMarketEntry> = {};
   for (const [key, rec] of owned) {
     const base = market.items[rec.slug];
-    const m = variantEntry(base, rec.subtype);
+    const m = rec.rank != null ? base && marketAtRank(base, rec.rank) : variantEntry(base, rec.subtype);
     if (!m) continue;
-    // A variant priced apart goes under its owned key, which the scorer
-    // reads before the slug.
+    // A variant or a rank priced apart goes under its owned key, which the
+    // scorer reads before the slug (and for a rank, instead of it).
     items[m === base ? rec.slug : key] = {
       vol: m.vol ?? null, low_sell: m.low_sell ?? null, avg: m.avg ?? null,
       median_now: m.median_now ?? null, median_90d: m.median_90d ?? null,
@@ -120,7 +121,7 @@ function plannerMarket(operation: keyof typeof marketKeys, market: Market | null
 }
 
 function records(owned: Map<string, OwnedRecord> | null | undefined) {
-  return Array.from(owned?.values() ?? [], ({ slug, name, count, subtype }) => ({ slug, name, count, subtype: subtype ?? null }));
+  return Array.from(owned ? unrankedOwned(owned).values() : [], ({ slug, name, count, subtype }) => ({ slug, name, count, subtype: subtype ?? null }));
 }
 export function relicPlan(owned: Map<string, OwnedRecord> | null, market: Market | null, limit = 3): Promise<RelicPlanEntry[]> {
   if (market && owned && ![...owned.values()].some(row => row.subtype === 'intact')

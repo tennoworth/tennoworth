@@ -10,6 +10,7 @@ import type { FilterController, View } from './filters.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { DesktopServices } from '../../contracts/services';
 import type { SellRow } from '../../contracts/selling';
+import type { OwnedRecord } from '../../contracts/data';
 import type { CompleteSet, RelicPlanEntry, SetReco, Verdict, ScoredInventoryFact } from '../../contracts/generated/domain';
 import { withSets } from './set-rows';
 import type { History } from '../../domain/history';
@@ -18,13 +19,21 @@ import { computeResults as computeFilteredResults, computeAvailableTags, compute
 import { PRESETS, presetStillMatches } from '../../domain/presets';
 import { baroPhase } from '../../domain/baro-board';
 import { baroLocation } from '../../ui/format';
-import { lookup, pricedVariant, shareBySlug } from '../../domain/market';
+import { allocationId, lookup, pricedVariant, shareBySlug } from '../../domain/market';
 
 export function createSellWorkspace({ inventory, filters, protection, listing, transport, services, getView, getNow }: { inventory: InventoryController; filters: FilterController; protection: ProtectionController; listing: ListingController; transport: DesktopCapabilities; services: Pick<DesktopServices, 'scoreInventoryNative' | 'evaluateAdvisor' | 'setRecos' | 'completeSets' | 'relicPlan' | 'baroValue'>; getView: () => View; getNow: () => number }) {
   const { scoreInventoryNative, evaluateAdvisor, setRecos: loadSetRecos, completeSets: loadCompleteSets, relicPlan: loadRelicPlan } = services;
-  let supportedOwned = $derived(new Map([...inventory.resolved.owned].filter(([, row]) => (!row.subtype || pricedVariant(inventory.market?.items[row.slug], row.subtype)) && !row.slug.endsWith('_set') && !row.slug.endsWith('_relic') && inventory.market?.items[row.slug])));
+  // A ranked row is supported only at the rank the snapshot prices; the ranks
+  // in between have no market figures of their own.
+  let supportedOwned = $derived(new Map([...inventory.resolved.owned].filter(([, row]) => (!row.subtype || pricedVariant(inventory.market?.items[row.slug], row.subtype)) && !row.slug.endsWith('_set') && !row.slug.endsWith('_relic') && inventory.market?.items[row.slug]
+    && (row.rank == null || inventory.market.items[row.slug]?.ranked?.rank === row.rank))));
   let allocationMatches = $derived(protection.matchesInventory(inventory.resolved.owned, inventory.nativeSnapshotId));
-  let unknownSlugs = $derived(new Set([...supportedOwned.values()].filter(row => !allocationMatches || protection.state?.items[row.slug]?.estimated == null).map(row => row.slug)));
+  const allocation = (id: string) => {
+    const [slug, , rank] = id.split('|');
+    return rank === undefined ? protection.state?.items[id] : protection.state?.ranked?.[slug!]?.[rank];
+  };
+  // Allocation ids (see allocationId) whose quantity could not be placed.
+  let unknownSlugs = $derived(new Set([...supportedOwned.values()].map(allocationId).filter(id => !allocationMatches || allocation(id)?.estimated == null)));
   let guidanceUnavailable = $derived(supportedOwned.size > 0 && unknownSlugs.size === supportedOwned.size);
   // The gate's rules live in features/selling/eligibility so they can be tested
   // without mounting this component; the shell only supplies their inputs.
@@ -37,11 +46,11 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     nativeSnapshotId: inventory.nativeSnapshotId,
     protectionError: protection.error,
     wfmUnlocked: listing.wfmStatus?.unlocked ?? false,
-    availableQuantities: Object.fromEntries(Object.entries(protection.state?.items ?? {}).map(([slug, item]) => [slug, item.available])),
-    supportedSlugs: [...supportedOwned.values()].map(row => row.slug),
+    availableQuantities: Object.fromEntries([...supportedOwned.values()].map(allocationId).map(id => [id, allocation(id)?.available])),
+    supportedSlugs: [...supportedOwned.values()].map(allocationId),
     // An allocation computed against a different inventory places nothing, so
     // every item reads as unknown.
-    known: allocationMatches ? [...protection.state?.items ? Object.keys(protection.state.items).filter(slug => protection.state?.items[slug]?.estimated != null) : []] : [],
+    known: allocationMatches ? [...supportedOwned.values()].map(allocationId).filter(id => allocation(id)?.estimated != null) : [],
   });
   let listingBlockReason = $derived(listingEligibilityBlockReason(eligibilityInputs));
   let listingQuantitiesKnown = $derived(!listingBlockReason);
@@ -50,13 +59,15 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let listingAction = $derived(listingEligibilityAction(eligibilityInputs));
   // The allocation counts copies per item, and a fish's sizes are rows of
   // their own, so the sizes share their item's copies.
+  // Ranked copies keep none back but the ones in use.
+  const wanted = (row: OwnedRecord) => row.rank != null ? sellableQty(row.count, 0, row.in_use ?? row.count) : sellableQty(row.count, filters.reserveCopies, row.leveled ?? 0);
   let availability = $derived(shareBySlug(inventory.resolved.owned,
-    (row, key) => listingQuantitiesKnown && supportedOwned.has(key) ? sellableQty(row.count, filters.reserveCopies, row.leveled ?? 0) : 0,
-    (slug) => protection.state?.items[slug]?.available ?? 0));
+    (row, key) => listingQuantitiesKnown && supportedOwned.has(key) ? wanted(row) : 0,
+    (id) => allocation(id)?.available ?? 0));
   let guidanceAvailability = $derived(shareBySlug(inventory.resolved.owned,
-    (row, key) => supportedOwned.has(key) && !unknownSlugs.has(row.slug) ? sellableQty(row.count, filters.reserveCopies, row.leveled ?? 0) : 0,
-    (slug) => (estimatedGuidance ? protection.state?.items[slug]?.estimated : protection.state?.items[slug]?.available) ?? 0));
-  let guidanceOwned = $derived(new Map([...inventory.resolved.owned].filter(([, row]) => !unknownSlugs.has(row.slug))));
+    (row, key) => supportedOwned.has(key) && !unknownSlugs.has(allocationId(row)) ? wanted(row) : 0,
+    (id) => (estimatedGuidance ? allocation(id)?.estimated : allocation(id)?.available) ?? 0));
+  let guidanceOwned = $derived(new Map([...inventory.resolved.owned].filter(([, row]) => !unknownSlugs.has(allocationId(row)))));
   let availableOwned = $derived(new Map([...guidanceOwned].map(([key, row]) => [key, { ...row, count: guidanceAvailability.get(key) ?? 0, leveled: 0 }])));
   // Complete sets are judged on the copies that may be sold. A set that sells
   // better than its parts becomes a row of its own and takes its copies from
@@ -97,6 +108,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     if (!inventory.resolved.owned.size) return null;
     const m = new Map<string, number>();
     for (const rec of inventory.resolved.owned.values()) {
+      if (rec.rank != null) continue;
       m.set(`${rec.slug}|${rec.subtype ?? ''}`, Math.max(0, rec.count - (rec.leveled ?? 0)));
     }
     return m;

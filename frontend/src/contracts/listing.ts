@@ -13,6 +13,10 @@ export interface ListingCandidate {
   owned: number;
   sellable?: number;
   leveled?: number;
+  /** The rank of a ranked row's copies; 0 or absent for unranked ones. */
+  rank?: number | null;
+  /** Of a ranked row's copies, those in use, which it never offers. */
+  in_use?: number | null;
   low_sell: number;
   avg_price: number;
   clearing_price?: number;

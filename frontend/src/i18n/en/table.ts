@@ -108,6 +108,7 @@ export const TABLE = {
   'table.sellNote': m('/ sell {sell}', 'Own column, after the owned count: "/ sell 3". Keep it short.', 10),
   'table.leveled': m('{count} leveled', 'Own column: copies that are ranked up and cannot be traded.', 12),
   'table.kept': m('{count} kept', 'Own column: copies held back by the Keep copies setting.', 10),
+  'table.inUse': m('{count} in use', 'Own column: ranked mod or arcane copies a loadout equips, which are never offered for sale.', 12),
   'table.listedCount': m(' · listed {count}', 'Own column: copies listed this session. Keep the leading " · ".'),
   'table.advice.sell_now': m('sell now', 'Advice chip.', 10),
   'table.advice.hold': m('hold', 'Advice chip.', 10),

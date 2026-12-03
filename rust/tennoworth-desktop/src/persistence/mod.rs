@@ -771,7 +771,12 @@ mod tests {
         };
         let db = Db::open_in_memory().unwrap();
         let first = db
-            .record_snapshot("memory", None, &[item("/Lotus/A", 2), item("/Lotus/B", 1)], &[])
+            .record_snapshot(
+                "memory",
+                None,
+                &[item("/Lotus/A", 2), item("/Lotus/B", 1)],
+                &[],
+            )
             .unwrap();
         db.conn
             .lock()
@@ -798,12 +803,22 @@ mod tests {
 
         // One count differs: a new snapshot, which becomes the latest.
         let changed = db
-            .record_snapshot("memory", None, &[item("/Lotus/A", 1), item("/Lotus/B", 1)], &[])
+            .record_snapshot(
+                "memory",
+                None,
+                &[item("/Lotus/A", 1), item("/Lotus/B", 1)],
+                &[],
+            )
             .unwrap();
         assert!(changed > first);
         // The same items from another source are not a repeat of it.
         let imported = db
-            .record_snapshot("import", None, &[item("/Lotus/A", 1), item("/Lotus/B", 1)], &[])
+            .record_snapshot(
+                "import",
+                None,
+                &[item("/Lotus/A", 1), item("/Lotus/B", 1)],
+                &[],
+            )
             .unwrap();
         assert!(imported > changed);
         assert_eq!(db.list_snapshots(10).unwrap().len(), 3);
@@ -825,12 +840,25 @@ mod tests {
         let db = Db::open_in_memory().unwrap();
         assert_eq!(db.latest_snapshot_ranks().unwrap(), None);
         let first = db
-            .record_snapshot("memory", None, std::slice::from_ref(&item), &[rank(5, 3, 1)])
+            .record_snapshot(
+                "memory",
+                None,
+                std::slice::from_ref(&item),
+                &[rank(5, 3, 1)],
+            )
             .unwrap();
-        assert_eq!(db.latest_snapshot_ranks().unwrap(), Some(vec![rank(5, 3, 1)]));
+        assert_eq!(
+            db.latest_snapshot_ranks().unwrap(),
+            Some(vec![rank(5, 3, 1)])
+        );
         // The unranked counts are unchanged, but a copy was equipped: a new snapshot.
         let equipped = db
-            .record_snapshot("memory", None, std::slice::from_ref(&item), &[rank(5, 3, 2)])
+            .record_snapshot(
+                "memory",
+                None,
+                std::slice::from_ref(&item),
+                &[rank(5, 3, 2)],
+            )
             .unwrap();
         assert!(equipped > first);
         assert_eq!(db.latest_snapshot_items().unwrap()[0].count, 2);
@@ -843,10 +871,18 @@ mod tests {
             .unwrap();
         assert_eq!(db.latest_snapshot_ranks().unwrap(), None);
         let rescanned = db
-            .record_snapshot("memory", None, std::slice::from_ref(&item), &[rank(5, 3, 2)])
+            .record_snapshot(
+                "memory",
+                None,
+                std::slice::from_ref(&item),
+                &[rank(5, 3, 2)],
+            )
             .unwrap();
         assert!(rescanned > equipped);
-        assert_eq!(db.latest_snapshot_ranks().unwrap(), Some(vec![rank(5, 3, 2)]));
+        assert_eq!(
+            db.latest_snapshot_ranks().unwrap(),
+            Some(vec![rank(5, 3, 2)])
+        );
     }
 
     #[test]

@@ -303,20 +303,19 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
             Some(_) => (owned.count - owned.in_use.unwrap_or(owned.count)).max(0.0),
             None => sell_priority::sellable(owned.count, request.reserve_copies, owned.leveled),
         };
-        let available = own
-            .min(
-                request
-                    .availability
-                    .as_ref()
-                    .map(|values| {
-                        values
-                            .get(&key)
-                            .copied()
-                            .filter(|n| n.is_finite() && *n >= 0.0)
-                            .unwrap_or(0.0)
-                    })
-                    .unwrap_or(f64::INFINITY),
-            );
+        let available = own.min(
+            request
+                .availability
+                .as_ref()
+                .map(|values| {
+                    values
+                        .get(&key)
+                        .copied()
+                        .filter(|n| n.is_finite() && *n >= 0.0)
+                        .unwrap_or(0.0)
+                })
+                .unwrap_or(f64::INFINITY),
+        );
         let sellable = if request.spares_only && owned.rank.is_none() {
             sell_priority::spare_qty(owned.count, owned.kept_lvl, owned.leveled).min(available)
         } else {
@@ -548,10 +547,16 @@ mod tests {
         let facts = score_inventory(request).unwrap();
         let fact = |key: &str| facts.iter().find(|f| f.key == key);
         let top = fact("item||5").expect("the priced rank is scored");
-        assert!(top.clearing_price > fact("item|").unwrap().clearing_price * 10.0, "{facts:?}");
+        assert!(
+            top.clearing_price > fact("item|").unwrap().clearing_price * 10.0,
+            "{facts:?}"
+        );
         // Four copies, one in use; the keep-copy reserve is for unranked copies.
         assert_eq!(top.sellable, 3.0);
-        assert!(fact("item||3").is_none(), "an unpriced rank must not borrow rank 0's price");
+        assert!(
+            fact("item||3").is_none(),
+            "an unpriced rank must not borrow rank 0's price"
+        );
     }
 
     /// A usage curve peaking at `peak`, with a little mass either side.

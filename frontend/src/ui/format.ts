@@ -115,6 +115,10 @@ export function keptNoteTitle(keptPart: number): string {
   return t('format.keptNote', { count: keptPart });
 }
 
+export function inUseNoteTitle(inUse: number): string {
+  return t('format.inUseNote', { count: inUse });
+}
+
 
 /** "3d 12h" - foundry time in the units the game shows. */
 export function humanBuildTime(seconds: number): string {

@@ -33,23 +33,44 @@ export function variantEntry(m: MarketItemEntry | null | undefined, subtype: str
   return { ...m, ...tier, medians_7d: [], donch_top_90d: 0, donch_bot_90d: 0, vol_28d: 0, ranked: undefined };
 }
 
-/** Each row's copies once an item's allowance is shared among its rows: a
- *  fish's sizes are rows of their own, but what may be sold is counted per
- *  item. Rows take theirs in order. */
-export function shareBySlug<T extends { slug: string }>(
+/** The allocation a row draws its copies from: its item's, or for ranked
+ *  copies, that rank's, which the listing checks count apart. */
+export function allocationId(row: { slug: string; rank?: number | null }): string {
+  return row.rank != null ? `${row.slug}||${row.rank}` : row.slug;
+}
+
+/** Each row's copies once an allocation is shared among its rows: a fish's
+ *  sizes are rows of their own, but what may be sold is counted per item.
+ *  Rows take theirs in order. */
+export function shareBySlug<T extends { slug: string; rank?: number | null }>(
   rows: Iterable<readonly [string, T]>,
   wanted: (row: T, key: string) => number,
-  allowance: (slug: string) => number,
+  allowance: (id: string) => number,
 ): Map<string, number> {
   const left = new Map<string, number>();
   const shared = new Map<string, number>();
   for (const [key, row] of rows) {
-    const remaining = left.get(row.slug) ?? allowance(row.slug);
+    const id = allocationId(row);
+    const remaining = left.get(id) ?? allowance(id);
     const take = Math.max(0, Math.min(wanted(row, key), remaining));
-    left.set(row.slug, remaining - take);
+    left.set(id, remaining - take);
     shared.set(key, take);
   }
   return shared;
+}
+
+const unranked = new WeakMap<ReadonlyMap<string, unknown>, Map<string, unknown>>();
+/** The owned rows without the ranked ones. Only Sell and its listing checks
+ *  price ranked copies; planners, the calendar and Trade Session count the
+ *  unranked copies a scan always reported. Cached so a derived input keeps
+ *  its identity. */
+export function unrankedOwned<T extends { rank?: number | null }>(owned: Map<string, T>): Map<string, T> {
+  let rows = unranked.get(owned) as Map<string, T> | undefined;
+  if (!rows) {
+    rows = [...owned.values()].some(row => row.rank != null) ? new Map([...owned].filter(([, row]) => row.rank == null)) : owned;
+    unranked.set(owned, rows);
+  }
+  return rows;
 }
 
 

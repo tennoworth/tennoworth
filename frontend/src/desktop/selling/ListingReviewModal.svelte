@@ -3,7 +3,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { useDesktopServices } from '../shell/desktop-context';
   import { createListingReview, type ListingReviewInput } from './listing-review.svelte';
-  import { plat, ownedBreakdown, leveledNoteTitle, keptNoteTitle, tierText } from '../../ui/format';
+  import { plat, ownedBreakdown, leveledNoteTitle, keptNoteTitle, inUseNoteTitle, tierText } from '../../ui/format';
   import { orderUnitPrice } from '../../domain/order-prices';
   import { MAX_PLATINUM } from '../../domain/limits';
   import DialogHeader from '../../ui/DialogHeader.svelte';
@@ -187,7 +187,7 @@
                   <td class="muted">
                     {#if row.sellable < row.owned}
                       {@const bd = ownedBreakdown(row.owned, row.sellable, row.leveled)}
-                      {t('review.owned', { count: row.owned })}{#if bd.leveledPart > 0}{' · '}<span class="leveled-note" title={leveledNoteTitle()}>{t('table.leveled', { count: bd.leveledPart })}</span>{/if}{#if bd.keptPart > 0}{' · '}<span class="kept-note" title={keptNoteTitle(bd.keptPart)}>{t('table.kept', { count: bd.keptPart })}</span>{/if}
+                      {t('review.owned', { count: row.owned })}{#if row.in_use}{' · '}<span class="kept-note" title={inUseNoteTitle(row.in_use)}>{t('table.inUse', { count: row.in_use })}</span>{:else}{#if bd.leveledPart > 0}{' · '}<span class="leveled-note" title={leveledNoteTitle()}>{t('table.leveled', { count: bd.leveledPart })}</span>{/if}{#if bd.keptPart > 0}{' · '}<span class="kept-note" title={keptNoteTitle(bd.keptPart)}>{t('table.kept', { count: bd.keptPart })}</span>{/if}{/if}
                     {:else}
                       {t('review.owned', { count: row.owned })}
                     {/if}

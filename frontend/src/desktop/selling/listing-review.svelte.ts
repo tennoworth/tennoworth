@@ -37,6 +37,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     sellable: number;
     leveled: number;
     rank: number;
+    in_use: number | null;
     reference_low_sell: number;
     avg: number;
     per_trade: number;
@@ -98,10 +99,10 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
 
   // Trade Session rows are priced by the session's own plan, whose totals
   // assume those prices, so the rule leaves them alone.
-  function evidenceFor(r: { slug: string; subtype?: string | null; bulk?: boolean; market?: MarketItemEntry; rank?: number }) {
+  function evidenceFor(r: { slug: string; subtype?: string | null; bulk?: boolean; market?: MarketItemEntry; rank?: number | null }) {
     return rankEvidence(r.market ?? variantEntry(input.market?.items?.[r.slug], r.subtype), r.rank, r.bulk ?? false);
   }
-  function byRule(lowestAsk: number, r: { slug: string; subtype?: string | null; bulk?: boolean; market?: MarketItemEntry; rank?: number; session?: SessionConstraint }): number {
+  function byRule(lowestAsk: number, r: { slug: string; subtype?: string | null; bulk?: boolean; market?: MarketItemEntry; rank?: number | null; session?: SessionConstraint }): number {
     if (!input.priceRule || r.session) return lowestAsk;
     return priceFromRule(input.priceRule, { ...evidenceFor(r), lowestAsk }) ?? lowestAsk;
   }
@@ -140,11 +141,12 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         owned: r.owned,
         sellable,
         leveled: r.leveled ?? 0,
-        // Rank 0 = unranked, the tier dupe stacks actually are. Editable so
-        // a leveled copy can be listed at its real rank; the app only
-        // sends rank for items WFM ranks (mods/arcanes), so a non-zero rank
-        // on a rankless item is ignored server-side, not an error.
-        rank: 0,
+        // The row's own rank: 0 for unranked copies, or the rank of a ranked
+        // row's copies. Editable so a leveled copy can be listed at its real
+        // rank; the app only sends rank for items WFM ranks (mods/arcanes),
+        // so a non-zero rank on a rankless item is ignored server-side.
+        rank: r.rank ?? 0,
+        in_use: r.in_use ?? null,
         reference_low_sell: r.low_sell || 0,
         avg: r.avg_price,
       };
