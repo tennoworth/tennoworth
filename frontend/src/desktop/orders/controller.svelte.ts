@@ -14,6 +14,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import type { OwnOrder } from '../../contracts/generated/desktop';
 
 import { untrack } from 'svelte';
+import { tierText } from '../../ui/format';
 import { t } from '../../i18n/i18n.svelte';
 import { isDefaultRule } from '../settings/pricing.svelte';
 import { ruleText } from '../settings/price-rule-text';
@@ -349,7 +350,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
             platinum: orderUnitPrice(o.platinum, o.per_trade) ?? NaN, quantity: o.quantity, type: 'sell' as const,
             perTrade: o.per_trade, vol: entry ? marketAtRank(entry, o.rank)?.vol : null,
             live: slug ? liveForOrder(o) : null,
-            owned: slug ? ownedEvidence(slug, o.subtype ?? null, input.ownedQty, composedSlugs) : null,
+            owned: slug ? ownedEvidence(slug, o.subtype ?? null, o.rank, input.ownedQty, composedSlugs) : null,
             stats: entry && rankEvidence(entry, o.rank, (o.per_trade ?? 1) > 1),
           };
         })
@@ -464,6 +465,14 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     }
     return rows;
   });
+  // Listings of one item differ only by these, so rows and control names both
+  // carry them.
+  function itemTier(o: OwnOrder): string {
+    return tierText(o.rank, o.subtype);
+  }
+  function itemLabel(o: OwnOrder): string {
+    return [itemName(o), itemTier(o)].filter(Boolean).join(' · ');
+  }
   function orderById(id: string): OwnOrder | undefined {
     return orders.find((o) => o.id === id);
   }
@@ -533,6 +542,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     applyFix,
     fixAllPrices,
     itemName,
+    itemTier,
+    itemLabel,
     orderById,
     healthAction,
     armOrFix,

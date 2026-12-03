@@ -99,6 +99,11 @@ The snapshot also carries `handoff_sample`, the homepage's three hand-off
 rows with sample owned counts, picked and scored with `market-domain`'s sell
 score (`pipeline/handoff.rs`) so the site has no copy of the formula; the
 strip falls back to its static sample when the field is absent.
+An item's figures describe its busiest variant. An unranked item, other than
+a relic, with two or more variants (fish sizes) also carries `by_subtype`:
+each variant's figures from the orders and statistics already fetched, so
+the sweep makes no extra requests. Sell prices each owned size from it, and
+a size with no figures of its own has no price rather than another size's.
 The fixture regression gates in `tests/` (`build_gate`, `scrape_gate`,
 `surfaces_gate`) shell the freshly built binary
 (`env!("CARGO_BIN_EXE_tennoworth-pipeline")`) against the frozen fixtures in

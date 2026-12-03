@@ -74,43 +74,62 @@ describe('ownedEvidence', () => {
   const composed = new Set(['ash_prime_set']);
 
   it('reports nothing assessable without a scan', () => {
-    expect(ownedEvidence('primed_flow', null, null, composed)).toBeNull();
-    expect(ownedEvidence('primed_flow', null, undefined, composed)).toBeNull();
+    expect(ownedEvidence('primed_flow', null, null, null, composed)).toBeNull();
+    expect(ownedEvidence('primed_flow', null, null, undefined, composed)).toBeNull();
   });
 
   it('uses a count the scan actually carries, including zero', () => {
-    expect(ownedEvidence('primed_flow', null, owned, composed)).toBe(3);
+    expect(ownedEvidence('primed_flow', null, null, owned, composed)).toBe(3);
     // Zero is evidence: the scan looked at this slug and found none.
-    expect(ownedEvidence('ash_prime_set', null, owned, composed)).toBe(0);
+    expect(ownedEvidence('ash_prime_set', null, null, owned, composed)).toBe(0);
   });
 
   it('honours relic refinement when keying', () => {
-    expect(ownedEvidence('lith_c5_relic', 'intact', owned, composed)).toBe(2);
-    expect(ownedEvidence('lith_c5_relic', 'radiant', owned, composed)).toBe(0);
+    expect(ownedEvidence('lith_c5_relic', 'intact', null, owned, composed)).toBe(2);
+    expect(ownedEvidence('lith_c5_relic', 'radiant', null, owned, composed)).toBe(0);
+  });
+
+  it('does not judge a ranked listing by the unranked copies a scan counts', () => {
+    const unranked = new Map([['arcane_energize|', 2]]);
+    expect(ownedEvidence('arcane_energize', null, 5, unranked, composed)).toBeNull();
+    // With no unranked copy the listing is unknown too, not "not owned".
+    expect(ownedEvidence('arcane_energize', null, 5, new Map(), composed)).toBeNull();
+    expect(ownedEvidence('arcane_energize', null, 0, unranked, composed)).toBe(2);
+    expect(ownedEvidence('arcane_energize', null, 0, new Map(), composed)).toBe(0);
+  });
+
+  it('does not judge a variant the scan cannot tell apart', () => {
+    const fish = new Map([['mawfish|', 4]]);
+    for (const size of ['small', 'medium', 'large', 'basic', 'adorned', 'magnificent']) {
+      expect(ownedEvidence('mawfish', size, null, fish, composed)).toBeNull();
+    }
+    for (const variant of ['revealed', 'unrevealed', 'regular', 'atragraph', 'blueprint', 'crafted']) {
+      expect(ownedEvidence('x', variant, null, new Map(), composed)).toBeNull();
+    }
   });
 
   it('treats an absent composed item as unassessable, not as zero owned', () => {
     // A set is assembled from parts, so a scan of items never reports it:
     // absent from the map is no evidence either way.
     const withoutSet = new Map([['ash_prime_blueprint|', 1]]);
-    expect(ownedEvidence('ash_prime_set', null, withoutSet, composed)).toBeNull();
+    expect(ownedEvidence('ash_prime_set', null, null, withoutSet, composed)).toBeNull();
     // When the map does carry the set, that evidence is used as it stands.
-    expect(ownedEvidence('ash_prime_set', null, owned, composed)).toBe(0);
+    expect(ownedEvidence('ash_prime_set', null, null, owned, composed)).toBe(0);
   });
 
   it('still reports an ordinary item as unowned when the scan does not list it', () => {
     // Only composed items get the benefit of the doubt; absent really does mean
     // absent for everything a scan can see.
-    expect(ownedEvidence('primed_flow', null, new Map(), composed)).toBe(0);
-    expect(ownedEvidence('lith_c5_relic', 'radiant', new Map(), composed)).toBe(0);
+    expect(ownedEvidence('primed_flow', null, null, new Map(), composed)).toBe(0);
+    expect(ownedEvidence('lith_c5_relic', 'radiant', null, new Map(), composed)).toBe(0);
   });
 
   it('assesses no absence until the market says which items are composed', () => {
     // Before the snapshot loads, a listed set looks like any other absent item.
-    expect(ownedEvidence('ash_prime_set', null, new Map(), null)).toBeNull();
-    expect(ownedEvidence('primed_flow', null, new Map(), null)).toBeNull();
+    expect(ownedEvidence('ash_prime_set', null, null, new Map(), null)).toBeNull();
+    expect(ownedEvidence('primed_flow', null, null, new Map(), null)).toBeNull();
     // A count the scan carries does not depend on the market.
-    expect(ownedEvidence('primed_flow', null, owned, null)).toBe(3);
+    expect(ownedEvidence('primed_flow', null, null, owned, null)).toBe(3);
   });
 });
 

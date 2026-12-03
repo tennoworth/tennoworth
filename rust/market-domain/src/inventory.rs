@@ -37,6 +37,11 @@ pub struct InventoryMarket {
     pub catalog: BTreeMap<String, String>,
     #[serde(default)]
     pub path_to_info: BTreeMap<String, InventoryPathInfo>,
+    /// Slug → the variants the snapshot prices apart (`subtypes` of its
+    /// item entry). A fish's size is read against these; without them a
+    /// scan counts every size as one item.
+    #[serde(default)]
+    pub subtypes: BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -155,6 +160,10 @@ pub trait PathTables {
     fn catalog_entry(&self, path: &str) -> Option<(&str, Option<&str>)>;
     /// Market slug for a lowercased display name.
     fn slug_for(&self, lower_name: &str) -> Option<&str>;
+    /// The variants the snapshot prices apart for a slug, if it names any.
+    fn subtypes(&self, _slug: &str) -> Option<&[String]> {
+        None
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -162,8 +171,39 @@ pub struct ResolvedPath {
     pub name: String,
     pub slug: String,
     pub category: Option<String>,
-    /// Relic refinement (`intact`, …) when the path is a refined relic.
-    pub refinement: Option<String>,
+    /// The warframe.market subtype the path is: a refined relic's refinement
+    /// (`intact`, …) or a fish's size (`small`, `adorned`, …).
+    pub subtype: Option<String>,
+}
+
+const FISH_ROOT: &str = "/Lotus/Types/Items/Fish/";
+
+/// A fish's sizes, smallest first, under each name warframe.market gives
+/// them: one fish is `small`/`medium`/`large`, another
+/// `basic`/`adorned`/`magnificent`.
+const FISH_SIZES: [[&str; 2]; 3] = [
+    ["small", "basic"],
+    ["medium", "adorned"],
+    ["large", "magnificent"],
+];
+
+/// The small size's path and the size index of a fish path. The game keeps
+/// a path per size: the small fish's own, and that path with `Medium` or
+/// `Large` before or after its closing `Item` (`…FishAItemLarge`,
+/// `…FishALargeItem`).
+fn fish_size(path: &str) -> Option<(String, usize)> {
+    if !path.starts_with(FISH_ROOT) {
+        return None;
+    }
+    for (size, word) in [(1, "Medium"), (2, "Large")] {
+        let base = path
+            .strip_suffix(&format!("Item{word}"))
+            .or_else(|| path.strip_suffix(&format!("{word}Item")));
+        if let Some(base) = base {
+            return Some((format!("{base}Item"), size));
+        }
+    }
+    Some((path.to_owned(), 0))
 }
 
 /// Resolve a DE item path to its market identity, or `None` when nothing
@@ -173,6 +213,25 @@ pub struct ResolvedPath {
 /// can never invent an item. A catalog name without a market entry falls back
 /// to [`slug_guess`]; callers that need a live market row check it themselves.
 pub fn resolve_path(path: &str, tables: &impl PathTables) -> Option<ResolvedPath> {
+    let Some((small, size)) = fish_size(path) else {
+        return resolve_unsized(path, tables);
+    };
+    let mut resolved = resolve_unsized(&small, tables).or_else(|| resolve_unsized(path, tables))?;
+    if let Some(subtypes) = tables.subtypes(&resolved.slug) {
+        resolved.subtype = FISH_SIZES
+            .get(size)
+            .and_then(|names| {
+                names
+                    .iter()
+                    .find(|name| subtypes.iter().any(|s| s == *name))
+            })
+            .map(|name| (*name).to_owned());
+    }
+    Some(resolved)
+}
+
+/// [`resolve_path`] without a fish's size.
+fn resolve_unsized(path: &str, tables: &impl PathTables) -> Option<ResolvedPath> {
     if let Some((name, slug, category)) = tables
         .path_info(path)
         .filter(|(_, slug, _)| !slug.is_empty())
@@ -181,7 +240,7 @@ pub fn resolve_path(path: &str, tables: &impl PathTables) -> Option<ResolvedPath
             name: name.into(),
             slug: slug.into(),
             category: category.map(Into::into),
-            refinement: None,
+            subtype: None,
         });
     }
     let info = tables.catalog_entry(path).or_else(|| {
@@ -202,7 +261,7 @@ pub fn resolve_path(path: &str, tables: &impl PathTables) -> Option<ResolvedPath
                     name: candidate,
                     slug,
                     category: None,
-                    refinement: None,
+                    subtype: None,
                 })
             });
     };
@@ -216,7 +275,7 @@ pub fn resolve_path(path: &str, tables: &impl PathTables) -> Option<ResolvedPath
                     name: format!("{base} Relic ({refinement})"),
                     slug: slug.into(),
                     category: Some("Relics".into()),
-                    refinement: Some(refinement.to_lowercase()),
+                    subtype: Some(refinement.to_lowercase()),
                 });
             }
         }
@@ -228,7 +287,7 @@ pub fn resolve_path(path: &str, tables: &impl PathTables) -> Option<ResolvedPath
         name: name.into(),
         slug,
         category: category.map(Into::into),
-        refinement: None,
+        subtype: None,
     })
 }
 
@@ -255,6 +314,9 @@ impl PathTables for RequestTables<'_> {
     fn slug_for(&self, lower_name: &str) -> Option<&str> {
         self.market.catalog.get(lower_name).map(String::as_str)
     }
+    fn subtypes(&self, slug: &str) -> Option<&[String]> {
+        self.market.subtypes.get(slug).map(Vec::as_slice)
+    }
 }
 
 pub fn normalize_inventory(request: InventoryRequest) -> Result<NormalizedInventory, String> {
@@ -280,7 +342,7 @@ pub fn normalize_inventory(request: InventoryRequest) -> Result<NormalizedInvent
             name,
             slug,
             category,
-            refinement: subtype,
+            subtype,
         }) = resolved
         else {
             *output.unresolved.entry(item.category).or_default() += 1;

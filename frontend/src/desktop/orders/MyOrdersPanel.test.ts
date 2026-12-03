@@ -66,6 +66,38 @@ describe('MyOrdersPanel listing health', () => {
     await waitFor(() => expect(transport.deleteOrder).toHaveBeenCalledWith('o2'));
   });
 
+  it('tells listings of one item apart by rank and variant, in text and in control names', async () => {
+    const arcane = { ...ORDERS[0], name: 'Arcane Energize', slug: 'arcane_energize' };
+    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue([
+      { ...arcane, id: 'a0', rank: 0 },
+      { ...arcane, id: 'a5', rank: 5 },
+      { ...ORDERS[0], id: 'fish', name: 'Mawfish', slug: 'mawfish', rank: null, subtype: 'large' },
+      { ...ORDERS[1], rank: null },
+    ]) });
+    render(MyOrdersPanel, { props: { transport } });
+    await screen.findByText('Mawfish');
+    expect([...document.querySelectorAll('.orders-table .item-id')].map((el) => el.textContent?.trim())).toEqual([
+      'Arcane Energize · rank 0', 'Arcane Energize · rank 5', 'Mawfish · large', 'Ash Prime Blueprint',
+    ]);
+    const names = [...document.querySelectorAll('.orders-table .delete[data-order]')].map((el) => el.getAttribute('aria-label') ?? '');
+    expect(new Set(names).size).toBe(4);
+    expect(names[1]).toContain('Arcane Energize · rank 5');
+  });
+
+  it('never offers to delete a ranked arcane or a sized fish the scan cannot count', async () => {
+    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue([
+      ORDERS[1],
+      { ...ORDERS[0], id: 'arcane', name: 'Arcane Energize', slug: 'arcane_energize', rank: 5 },
+      { ...ORDERS[0], id: 'fish', name: 'Mawfish', slug: 'mawfish', rank: null, subtype: 'large' },
+    ]) });
+    const ownedQty = new Map([['arcane_energize|', 0], ['mawfish|', 4], ['ash_prime_blueprint|', 0]]);
+    render(MyOrdersPanel, { props: { transport, ownedQty, market: SET_MARKET as unknown as Market } });
+    await screen.findByText('Mawfish');
+    // The ordinary listing is still flagged, so the check did run.
+    await screen.findByText('1 not owned');
+    expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(1);
+  });
+
   it('shows no confirmation until the destructive fix is armed, and cancel restores it', async () => {
     const transport = makeTransport();
     const ownedQty = new Map([['primed_flow|', 1], ['ash_prime_blueprint|', 0]]);
@@ -263,7 +295,7 @@ describe('MyOrdersPanel after a failed refresh', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain("Couldn't refresh orders"));
     expect(screen.getByText('Primed Flow')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Delete Primed Flow' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Delete Primed Flow · rank 0' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

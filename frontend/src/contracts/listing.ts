@@ -6,6 +6,9 @@ export interface ListingCandidate {
   key?: string;
   slug: string;
   subtype?: string | null;
+  /** The subtype when it is a variant priced apart (a fish's size), shown
+   *  after the name. */
+  variant?: string | null;
   name: string;
   owned: number;
   sellable?: number;

@@ -28,7 +28,19 @@ export interface MarketItemEntry {
    *  product. Every field above describes rank 0. Absent on unranked items, on
    *  a top rank that has not traded in 90 days, and on older snapshots. */
   ranked?: RankedMarketEntry;
+  /** warframe.market's top rank, for an item listed by rank. Absent on
+   *  unranked items and older snapshots. */
+  max_rank?: number;
+  /** The variants priced apart, in warframe.market's order: a fish's sizes,
+   *  smallest first. An inventory scan reads a fish's size against these.
+   *  Absent until a variant has figures of its own. */
+  subtypes?: string[];
+  /** Each of `subtypes` that traded in the last 90 days, at rank 0. When
+   *  present, the fields above describe the busiest variant alone. */
+  by_subtype?: Record<string, SubtypeMarketEntry>;
 }
+
+export type SubtypeMarketEntry = Omit<RankedMarketEntry, 'rank'> & { ratio: number };
 
 export interface RankedMarketEntry {
   rank: number;

@@ -8,7 +8,7 @@
 
 import type { ScoredInventoryFact, Verdict } from '../contracts/generated/domain';
 import type { SellFilterRow, EmptyReason as NativeEmptyReason } from '../contracts/generated/web';
-import { lookup } from './market';
+import { lookup, pricedVariant, variantEntry } from './market';
 import { crowdedBook } from './book-depth';
 import { call, jsNumber, native } from './native';
 import { rememberTagGroups } from './tag-groups';
@@ -58,7 +58,7 @@ function join(owned: Map<string, OwnedRecord>, market: Market | null | undefined
     return id;
   };
   for (const [key, rec] of owned) {
-    const m = lookup(market, rec.slug);
+    const m = variantEntry(lookup(market, rec.slug), rec.subtype);
     if (!m) continue;
     joined.push({ key, rec, m });
     rows.push({
@@ -126,6 +126,11 @@ function buildRow({ key, rec, m }: Joined, market: Market | null | undefined, fa
     key,
     slug: rec.slug,
     subtype: rec.subtype ?? null,
+    // What sets this row apart from other listings of the item, shown after
+    // its name: rank 0 for a mod or arcane (a scan counts unranked copies
+    // only), and a fish's size.
+    rank: (m.max_rank ?? m.ranked?.rank ?? 0) > 0 ? 0 : null,
+    variant: pricedVariant(m, rec.subtype) ? rec.subtype : null,
     name: rec.name,
     owned: rec.count,
     sellable: native.sellable,

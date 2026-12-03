@@ -189,6 +189,7 @@ mod tests {
             avg_price_48h: 26.0,
             vol_28d: 4.0,
             ranked: None,
+            subtypes: vec![],
         }
     }
     fn at(hour: i64) -> Timestamp {
