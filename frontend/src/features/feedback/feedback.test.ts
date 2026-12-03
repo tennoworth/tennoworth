@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { describe, expect, it } from 'vitest';
-import { bugReportUrl, feedbackLink, feedbackProblems, feedbackSnapshot, type FeedbackState } from './feedback';
+import { bugReportUrl, feedbackLink, feedbackProblems, feedbackSnapshot, reportText, webviewMajor, type FeedbackState } from './feedback';
+import { problemSignatures, type ComponentStates, type ProblemEntry } from '../../contracts/diagnostics';
 import { DesktopCmdError } from '../../contracts/errors';
 import type { UpdateStatus } from '../../contracts/update';
 import { readFileSync } from 'node:fs';
@@ -14,7 +15,17 @@ const state: FeedbackState = {
   phase: 'error', scanning: false, scanError: 'The calculation contains an out-of-range number.',
   autoScan: null, wfmSession: 'logged_out', wfmError: null,
   marketLoaded: true, marketError: null, theme: 'dark', width: 1280, height: 720,
+  gamingMode: false, webview: null,
 };
+
+const unknown = { state: 'unknown' } as const;
+const components: ComponentStates = {
+  scan: unknown, definitions: unknown, update: unknown, overlay: unknown, trades: unknown, sign_in: unknown,
+  presence: unknown, watches: unknown, listings: unknown, storage: { state: 'working' },
+  market: { state: 'failing', area: 'market', code: 'http_error', http_status: 503 },
+};
+const entry = (area: ProblemEntry['area'], code: ProblemEntry['code'], more: Partial<ProblemEntry> = {}): ProblemEntry =>
+  ({ hour: '2026-12-01T12:00:00Z', version: '0.10.111', area, code, count: 1, ...more });
 
 describe('feedback diagnostics', () => {
   it('prefills the existing GitHub form with a reviewable snapshot', () => {
@@ -72,6 +83,54 @@ describe('feedback diagnostics', () => {
     expect(link.url.length).toBeLessThan(6000);
     expect(new URL(link.url).searchParams.has('attachments')).toBe(false);
   });
+});
+
+describe('problem signatures', () => {
+  it('lists each once, worst first, whatever the counts', () => {
+    expect(problemSignatures([
+      entry('overlay', 'ocr_failed', { count: 900 }),
+      entry('scan', 'endpoint_rejected', { http_status: 403 }),
+      entry('scan', 'endpoint_rejected', { http_status: 403, version: '0.10.110' }),
+      entry('wfm', 'auth_rejected'),
+      entry('update', 'install_failed'),
+      entry('wfm', 'listing_unknown_outcome'),
+    ])).toEqual([
+      'wfm.listing_unknown_outcome', 'update.install_failed', 'scan.endpoint_rejected.403',
+      'wfm.auth_rejected', 'overlay.ocr_failed',
+    ]);
+  });
+
+  it('come first in the report, and leaving the history out removes the ones only it had', () => {
+    const history = [entry('storage', 'open_failed'), entry('market', 'http_error', { http_status: 503 })];
+    const full = feedbackSnapshot(state, null, null, components, history);
+    expect(full).toMatchObject({ schema: 3, signatures: ['storage.open_failed', 'market.http_error.503'], components, history });
+    expect(reportText(full).startsWith('Problem signatures:\n- storage.open_failed\n- market.http_error.503\n')).toBe(true);
+    expect(new URL(feedbackLink(full, true).url).searchParams.get('attachments')).toBe(reportText(full));
+    expect(feedbackLink(full, false).url).not.toContain('open_failed');
+
+    const without = feedbackSnapshot(state, null, null, components, 'left_out');
+    expect(without.signatures).toEqual(['market.http_error.503']);
+    expect(reportText(without)).not.toContain('open_failed');
+  });
+
+  it('says unknown when neither can be read', () => {
+    expect(feedbackSnapshot(state, null, null)).toMatchObject({ signatures: [], components: 'unknown', history: 'unknown' });
+  });
+
+  it('stay in the link when the rest needs a file', () => {
+    const history = Array.from({ length: 200 }, () => entry('storage', 'open_failed'));
+    const link = feedbackLink(feedbackSnapshot(state, null, null, components, history), true);
+    expect(link.needsAttachment).toBe(true);
+    expect(link.url.length).toBeLessThanOrEqual(6000);
+    const text = new URL(link.url).searchParams.get('attachments')!;
+    expect(text).toContain('- storage.open_failed\n- market.http_error.503');
+    expect(text).not.toContain('"schema"');
+  });
+});
+
+it('reads only the major version of WebView2', () => {
+  expect(webviewMajor('Mozilla/5.0 (Windows NT 10.0) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.2903.70')).toBe(131);
+  expect(webviewMajor('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15')).toBeNull();
 });
 
 describe('feedback problems', () => {

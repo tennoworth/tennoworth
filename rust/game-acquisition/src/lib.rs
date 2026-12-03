@@ -56,6 +56,21 @@ mod message_fixture_tests {
         })
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn only_a_refused_open_is_a_permission_failure() {
+        use super::error::ScanFailure;
+        let failure = |kind| {
+            let error = scan::ptrace_open_error("/proc/1/mem", 1, std::io::Error::from(kind));
+            ScanError::Failed(error.context("memory scan failed")).failure()
+        };
+        assert_eq!(
+            failure(std::io::ErrorKind::PermissionDenied),
+            Some(ScanFailure::PermissionDenied)
+        );
+        assert_eq!(failure(std::io::ErrorKind::NotFound), None);
+    }
+
     #[test]
     fn scan_failures_still_produce_the_text_the_spa_classifies() {
         let fixture: Fixture = serde_json::from_str(include_str!(

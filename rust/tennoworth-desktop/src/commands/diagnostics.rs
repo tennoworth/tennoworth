@@ -2,7 +2,13 @@
 //! file work blocks, so each command leaves the main thread.
 
 use crate::contracts::command_error::CmdError;
-use crate::services::diagnostics::{self, NotDone, ProblemHistory};
+use crate::persistence::Db;
+use crate::services::diagnostics::{
+    self, ComponentState, ComponentStates, NotDone, ProblemHistory,
+};
+use crate::services::{inventory, market, trading, watches, wfm};
+use crate::shell::update::UpdateState;
+use tauri::State;
 
 async fn off_thread<T: Send + 'static>(
     work: fn() -> Result<T, NotDone>,
@@ -37,4 +43,26 @@ pub async fn set_diagnostics_enabled(enabled: bool) -> Result<ProblemHistory, Cm
 pub async fn clear_diagnostics() -> Result<ProblemHistory, CmdError> {
     off_thread(diagnostics::clear, "The problem history was not deleted.").await?;
     get_diagnostics().await
+}
+
+/// How each part of the app last did, for a bug report. Off the main thread
+/// because it reads the database.
+#[tauri::command(async)]
+pub fn component_states(db: State<'_, Db>, update: State<'_, UpdateState>) -> ComponentStates {
+    ComponentStates {
+        scan: inventory::acquisition::scan_state(),
+        definitions: market::definitions::state(),
+        market: market::cache::state(),
+        update: update.health(),
+        overlay: crate::overlay::scan_state(),
+        trades: trading::trades::recording_health(),
+        sign_in: wfm::session::sign_in_state(),
+        presence: wfm::presence::state(),
+        watches: watches::stream::state(),
+        listings: super::listing::listing_state(),
+        storage: match db.get_setting("theme") {
+            Ok(_) => ComponentState::Working,
+            Err(_) => ComponentState::Unknown,
+        },
+    }
 }

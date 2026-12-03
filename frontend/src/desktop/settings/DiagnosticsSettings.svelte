@@ -4,7 +4,7 @@
   import { problemSignature, type DiagnosticsCapability, type ProblemHistory } from '../../contracts/diagnostics';
   import { busy as pending, focusLater } from '../../ui/keyboard-actions';
 
-  let { transport }: { transport: DiagnosticsCapability } = $props();
+  let { transport }: { transport: Omit<DiagnosticsCapability, 'componentStates'> } = $props();
   type Action = 'on' | 'off' | 'clear';
   let history = $state<ProblemHistory | null>(null);
   let working = $state(false);

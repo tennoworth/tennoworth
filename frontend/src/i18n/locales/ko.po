@@ -9263,7 +9263,7 @@ msgstr ""
 
 #. Setting help.
 msgctxt "problems.keepHelp"
-msgid "On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. TennoWorth never sends this history. Turning it off deletes it."
+msgid "On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. TennoWorth never sends this history on its own; a bug report includes it only if you choose to. Turning it off deletes it."
 msgstr ""
 
 #. Setting.
@@ -9358,7 +9358,7 @@ msgstr ""
 
 #. Terms.
 msgctxt "problems.terms1"
-msgid "Each entry holds the part of the app that failed, a fixed code for what failed, the hour, the app version and how many times it happened. Entries are removed after 7 days while the history is on, or when TennoWorth next starts, and at most 200 are kept."
+msgid "Each entry holds the part of the app that failed, a fixed code for what failed, any HTTP status, the hour, the app version and how many times it happened. Entries are removed after 7 days while the history is on, or when TennoWorth next starts, and at most 200 are kept."
 msgstr ""
 
 #. Terms.
@@ -13889,10 +13889,19 @@ msgid "Include app-state snapshot with bug report"
 msgstr "버그 신고에 앱 상태 정보 포함"
 
 #. What the snapshot holds.
-#, fuzzy
-msgctxt "feedback.contents"
-msgid "Version, operating system, current screen, scan, sign-in and update status, error categories, theme, and window size. No account identifiers, credentials, inventory contents, file paths, or game memory."
-msgstr "버전, 운영체제, 현재 화면, 스캔·로그인·업데이트 상태, 오류 분류, 테마, 창 크기. 계정 식별자, 자격 증명, 소지품 내용, 파일 경로, 게임 메모리는 포함하지 않습니다."
+msgctxt "feedback.snapshotContents"
+msgid "Version, operating system, browser engine version, Gaming Mode, current screen, scan, sign-in and update status, whether each part of the app last worked, error categories, theme, and window size. No account identifiers, credentials, inventory contents, file paths, or game memory."
+msgstr ""
+
+#. Checkbox.
+msgctxt "feedback.includeHistory"
+msgid "Include recent problems"
+msgstr ""
+
+#. What recent problems hold.
+msgctxt "feedback.historyContents"
+msgid "From the problem history on this computer: the part of the app, a fixed code, any HTTP status, the hour, the app version and how many times each problem happened."
+msgstr ""
 
 #. Heading.
 #, fuzzy
@@ -13901,10 +13910,9 @@ msgid "Included in this report"
 msgstr "이 신고에 포함되는 내용"
 
 #. Note.
-#, fuzzy
-msgctxt "feedback.categoriesOnly"
-msgid "Only these categories are sent, not the error text."
-msgstr "오류 문구가 아니라 이 분류만 보냅니다."
+msgctxt "feedback.codesOnly"
+msgid "Errors are included as these categories and codes, never as their text."
+msgstr ""
 
 #. Disclosure.
 #, fuzzy
@@ -13924,16 +13932,33 @@ msgctxt "feedback.download"
 msgid "Download diagnostics"
 msgstr "진단 정보 내려받기"
 
+#. Button.
+msgctxt "feedback.copy"
+msgid "Copy report"
+msgstr ""
+
+#. Status.
+msgctxt "feedback.copied"
+msgid "Report copied."
+msgstr ""
+
+#. Status.
+msgctxt "feedback.copyFailed"
+msgid "Could not copy the report. Open the review and copy the text from there."
+msgstr ""
+
 #. Status.
 #, fuzzy
+#| msgid "Reading app version…"
 msgctxt "feedback.reading"
-msgid "Reading app version…"
+msgid "Reading app status…"
 msgstr "앱 버전 읽는 중…"
 
 #. Note.
 #, fuzzy
+#| msgid "This snapshot is too large to prefill. Download diagnostics, then attach the file to your GitHub report."
 msgctxt "feedback.tooLarge"
-msgid "This snapshot is too large to prefill. Download diagnostics, then attach the file to your GitHub report."
+msgid "This report is too large to fill in for you. Download diagnostics, then attach the file to your GitHub report, or copy the report and paste it there."
 msgstr "정보가 너무 커서 미리 채울 수 없습니다. 진단 정보를 내려받아 GitHub 신고에 첨부하세요."
 
 #. Error.

@@ -40,9 +40,21 @@ use std::path::{Path, PathBuf};
 
 use game_acquisition::scan::{install_patterns, patterns_from_definitions, ScanDefinitions};
 
+use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 use crate::services::market::cache::{artifact_client, read_bounded, write_atomic};
 
 const PURPOSE: &str = "scan-definitions";
+
+static FAULT: Fault = Fault::new();
+
+pub fn state() -> ComponentState {
+    FAULT.state()
+}
+
+/// The overlay refused the reward-screen markers it was handed.
+pub fn markers_rejected() {
+    FAULT.failed(Problem::new(ProblemCode::RewardMarkerRejected));
+}
 
 #[derive(serde::Deserialize)]
 struct DesktopDefinitions {
@@ -101,7 +113,7 @@ pub fn refresh_and_install(dir: &Path) -> DefinitionsOutcome {
         current: key,
         previous: wfm_client::policy::PREVIOUS_PUBLIC_KEYS,
     };
-    refresh_and_install_with(dir, &definitions_url(), &keys)
+    refresh_and_install_with(dir, &definitions_url(), &keys, &FAULT)
 }
 
 /// The key a fetched file must verify with, and the retired keys a cached one
@@ -125,8 +137,13 @@ fn verified(raw: &str, keys: &Keys, cached: bool) -> Option<DesktopDefinitions> 
     (defs.purpose == PURPOSE).then_some(defs)
 }
 
-fn refresh_and_install_with(dir: &Path, url: &str, keys: &Keys) -> DefinitionsOutcome {
-    let fresh = fetch(dir, url, keys);
+fn refresh_and_install_with(
+    dir: &Path,
+    url: &str,
+    keys: &Keys,
+    fault: &Fault,
+) -> DefinitionsOutcome {
+    let fresh = fetch(dir, url, keys, fault);
     let fetched = fresh.is_some();
     // 304/offline/error: the cache is the last known-good file and is
     // already validated-on-write, so re-installing it keeps a previously
@@ -136,6 +153,7 @@ fn refresh_and_install_with(dir: &Path, url: &str, keys: &Keys) -> DefinitionsOu
         let defs = verified(&cached, keys, true);
         if defs.is_none() {
             eprintln!("tennoworth: cached definitions are not signed; dropping them");
+            fault.failed(Problem::new(ProblemCode::Unsigned));
             reset_cache(dir);
         }
         defs
@@ -152,6 +170,12 @@ fn refresh_and_install_with(dir: &Path, url: &str, keys: &Keys) -> DefinitionsOu
         // A rejection means WE pushed something wrong. Log it loudly enough to
         // find, since the user-visible symptom would otherwise be "scan broke".
         eprintln!("tennoworth: definitions rejected {line}");
+    }
+    if !rejections.is_empty() {
+        fault.failed(Problem::new(ProblemCode::PatternRejected));
+    } else if fault.state() == ComponentState::Unknown {
+        // A good cached copy does not make up for a bad fetch in the same run.
+        fault.worked();
     }
     // A cached copy that no longer compiles cleanly is not a known-good fallback
     // any more: drop it so the next start falls back to the built-in patterns
@@ -185,7 +209,7 @@ const MAX_DEFINITION_BYTES: usize = 64 * 1024;
 
 /// Conditional GET. Returns a body only on a validated 200; every other
 /// outcome is None and leaves the cache untouched.
-fn fetch(dir: &Path, url: &str, keys: &Keys) -> Option<DesktopDefinitions> {
+fn fetch(dir: &Path, url: &str, keys: &Keys, fault: &Fault) -> Option<DesktopDefinitions> {
     let prior_etag = std::fs::read_to_string(etag_path(dir))
         .ok()
         .map(|s| s.trim().to_string())
@@ -235,6 +259,7 @@ fn fetch(dir: &Path, url: &str, keys: &Keys) -> Option<DesktopDefinitions> {
             "tennoworth: definitions body is not a signed definitions file (len {}); keeping cache",
             body.len()
         );
+        fault.failed(Problem::new(ProblemCode::Unsigned));
         return None;
     };
     let (_, rejections) = patterns_from_definitions(&defs.scan);
@@ -337,7 +362,25 @@ mod tests {
     }
 
     fn run(dir: &Path, url: &str) -> DefinitionsOutcome {
-        refresh_and_install_with(dir, url, &keys())
+        refresh_and_install_with(dir, url, &keys(), &Fault::new())
+    }
+
+    #[test]
+    fn a_bad_fetch_is_recorded_once_and_a_good_cache_does_not_hide_it() {
+        use crate::services::diagnostics::take_recorded;
+        let dir = temp_dir();
+        let fault = Fault::new();
+        let run = |url: &str| refresh_and_install_with(&dir, url, &keys(), &fault);
+        let unsigned = Problem::new(ProblemCode::Unsigned);
+        take_recorded();
+        std::fs::write(cache_path(&dir), body("good")).unwrap();
+        let out = run(&serve_once("<html></html>", "200 OK", None));
+        assert!(out.installed && !out.fetched, "{out:?}");
+        assert_eq!(fault.state(), unsigned.into());
+        std::fs::write(cache_path(&dir), "not signed either").unwrap();
+        run(&serve_once("<html></html>", "200 OK", None));
+        assert_eq!(take_recorded(), [unsigned]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -401,6 +444,24 @@ mod tests {
         assert!(out.installed, "{out:?}");
         assert_eq!(out.rejected.len(), 1, "{out:?}");
         assert!(out.rejected[0].starts_with("cred_pattern:"), "{out:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn bad_definitions_are_recorded_but_being_offline_is_not() {
+        use crate::services::diagnostics::take_recorded;
+        let dir = temp_dir();
+        take_recorded();
+        run(&dir, "http://127.0.0.1:1/definitions.json");
+        run(&dir, &serve_once("not found", "404 Not Found", None));
+        assert_eq!(take_recorded(), []);
+        run(&dir, &serve_once("<html></html>", "200 OK", None));
+        assert_eq!(take_recorded(), [Problem::new(ProblemCode::Unsigned)]);
+        run(&dir, &serve_once(body("bad_pattern"), "200 OK", None));
+        assert_eq!(
+            take_recorded(),
+            [Problem::new(ProblemCode::PatternRejected)]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -9,7 +9,7 @@ const recorded: ProblemHistory = {
   available: true, enabled: true, saved: true,
   entries: [
     { hour: '2026-12-01T10:00:00Z', version: '0.10.111', area: 'storage', code: 'backup_failed', count: 1 },
-    { hour: '2026-12-01T12:00:00Z', version: '0.10.111', area: 'storage', code: 'open_failed', count: 2 },
+    { hour: '2026-12-01T12:00:00Z', version: '0.10.111', area: 'scan', code: 'endpoint_rejected', http_status: 403, count: 2 },
   ],
 };
 
@@ -33,9 +33,9 @@ describe('problem history settings', () => {
     mount(recorded);
     await ready();
     expect(box().checked).toBe(true);
-    expect(screen.getByText(/TennoWorth never sends this history/)).toBeTruthy();
+    expect(screen.getByText(/TennoWorth never sends this history on its own/)).toBeTruthy();
     expect(screen.getByText('3 in the last 7 days.')).toBeTruthy();
-    expect([...document.querySelectorAll('.entries code')].map((code) => code.textContent)).toEqual(['storage.open_failed', 'storage.backup_failed']);
+    expect([...document.querySelectorAll('.entries code')].map((code) => code.textContent)).toEqual(['scan.endpoint_rejected.403', 'storage.backup_failed']);
     expect(screen.getByText(/version 0\.10\.111 · 2 times$/)).toBeTruthy();
     expect(problemSignature(recorded.entries[0]!)).toBe('storage.backup_failed');
   });

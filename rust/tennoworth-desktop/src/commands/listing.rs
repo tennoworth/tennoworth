@@ -18,6 +18,7 @@ use wfm_trading::orders::listing::{
 };
 use wfm_trading::orders::pending::{
     clear_finished_pending, clear_pending, journal_state, load_pending, JournalState, PendingPlan,
+    STATUS_UNCERTAIN,
 };
 use wfm_trading::orders::plan::{
     execute_plan as core_execute_plan, run_pending, ItemResult, PlanItem, PlanRequest,
@@ -26,6 +27,7 @@ use wfm_trading::orders::plan::{
 
 use crate::contracts::command_error::CmdError;
 use crate::persistence::Db;
+use crate::services::diagnostics::{record, ComponentState, Problem, ProblemCode};
 use crate::services::wfm::session::WfmSession;
 
 const PLAN_BUSY_MSG: &str = "A listing plan is already running - wait for it to finish.";
@@ -276,9 +278,34 @@ fn finish_plan(path: &std::path::Path, response: &mut PlanResponse) {
     }
 }
 
+/// The last batch, and whether any of its sends ended unknown. Memory only.
+static LAST_PLAN: std::sync::Mutex<Option<(String, bool)>> = std::sync::Mutex::new(None);
+
+pub fn listing_state() -> ComponentState {
+    match *crate::poison::guard(&LAST_PLAN) {
+        None => ComponentState::Unknown,
+        Some((_, false)) => ComponentState::Working,
+        Some((_, true)) => Problem::new(ProblemCode::ListingUnknownOutcome).into(),
+    }
+}
+
+/// Once per batch: resuming one reports the same unknown send again.
+fn record_unknown_outcome(response: &PlanResponse) {
+    let unknown = response
+        .results
+        .iter()
+        .any(|result| result.status == STATUS_UNCERTAIN);
+    let now = (response.plan_id.clone(), unknown);
+    let before = crate::poison::guard(&LAST_PLAN).replace(now.clone());
+    if unknown && before != Some(now) {
+        record(Problem::new(ProblemCode::ListingUnknownOutcome));
+    }
+}
+
 /// After the journal is settled, never before: this record must not be able to
 /// hold a finished batch's journal open, which is what retired listing_log.
 fn record_outcomes(app: &AppHandle, items: &[PlanItem], response: &PlanResponse) {
+    record_unknown_outcome(response);
     let db = app.state::<Db>();
     crate::services::trading::outcomes::record(
         &db,
@@ -574,6 +601,32 @@ mod tests {
     use wfm_trading::market::catalog::WfmCatalogItem;
     use wfm_trading::orders::pending::write_pending_atomic;
     use wfm_trading::orders::plan::SessionConstraint;
+
+    #[test]
+    fn an_unknown_send_is_recorded_once_per_batch() {
+        use crate::services::diagnostics::take_recorded;
+        take_recorded();
+        let response = |plan: &str, status: &str| PlanResponse {
+            plan_id: plan.into(),
+            results: vec![ItemResult {
+                slug: "ash_prime_set".into(),
+                status: status.into(),
+                message: Some("SomePlayer".into()),
+                order_id: None,
+                action: None,
+            }],
+            durability_error: None,
+        };
+        record_unknown_outcome(&response("plan-a", "error"));
+        assert_eq!(take_recorded(), []);
+        let unknown = Problem::new(ProblemCode::ListingUnknownOutcome);
+        record_unknown_outcome(&response("plan-a", STATUS_UNCERTAIN));
+        assert_eq!(take_recorded(), [unknown]);
+        record_unknown_outcome(&response("plan-a", STATUS_UNCERTAIN));
+        assert_eq!(take_recorded(), [], "resuming reports the same send");
+        record_unknown_outcome(&response("plan-b", STATUS_UNCERTAIN));
+        assert_eq!(take_recorded(), [unknown]);
+    }
 
     #[test]
     fn finished_plan_clears_its_journal() {

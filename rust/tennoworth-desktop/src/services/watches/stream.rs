@@ -23,6 +23,7 @@ use wfm_trading::market::catalog::{fetch_wfm_catalog, index_item_meta, ItemMeta,
 use wfm_trading::presence::ws::{order_matches_watch, run_new_orders_stream, NewOrder};
 
 use crate::persistence::{Db, Watch};
+use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 use crate::services::watches::poll::{
     describe, is_rearmed, price_for_watch, WatchOutcome, EVENT_WATCH_FIRED,
 };
@@ -126,6 +127,12 @@ pub fn start_stream(app: AppHandle) {
         })
         .map(|_| ())
         .unwrap_or_else(|e| eprintln!("tennoworth: watch stream thread failed to start: {e}"));
+}
+
+static STREAM: Fault = Fault::new();
+
+pub fn state() -> ComponentState {
+    STREAM.state()
 }
 
 fn run(app: AppHandle) {
@@ -242,6 +249,10 @@ fn run(app: AppHandle) {
                 // consecutive fast failures escalate.
                 if connected_at.elapsed() > Duration::from_secs(300) {
                     backoff = BACKOFF_MIN;
+                    STREAM.worked();
+                }
+                if wfm_trading::presence::ws::is_stream_fault(&e) {
+                    STREAM.failed(Problem::new(ProblemCode::StreamFailed));
                 }
                 eprintln!("tennoworth: watch stream dropped: {e}; reconnecting in {backoff:?}");
                 std::thread::sleep(backoff + wfm_client::governor::jitter(5000));

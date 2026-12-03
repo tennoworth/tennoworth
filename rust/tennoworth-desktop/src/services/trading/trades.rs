@@ -33,7 +33,9 @@ use market_domain::ledger::{trade_lines, ItemDirection, LedgerItem, LedgerLine, 
 
 use crate::game_events::{GameEvent, GameEvents};
 use crate::persistence::Db;
+use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 use crate::services::game_log::eelog::{TradeEvent, TradeItem};
+use crate::services::game_log::recording::{RecordingState, RecordingStop};
 use crate::services::wfm::session::WfmSession;
 
 pub const EVENT_TRADE_DETECTED: &str = "trade-detected";
@@ -602,6 +604,24 @@ fn report_ledger_blocked(
     );
 }
 
+static RECORDING: Fault = Fault::new();
+
+pub fn recording_health() -> ComponentState {
+    RECORDING.state()
+}
+
+pub(crate) fn recording_problem(state: &RecordingState) -> Option<Problem> {
+    match state {
+        RecordingState::Off | RecordingState::Recording => None,
+        RecordingState::Paused(RecordingStop::Ledger { .. }) => {
+            Some(Problem::new(ProblemCode::LedgerBlocked))
+        }
+        RecordingState::Paused(RecordingStop::Log { .. }) => {
+            Some(Problem::new(ProblemCode::LogUnreadable))
+        }
+    }
+}
+
 /// Publish this poll's recording health, emitting only on a transition - the
 /// tailer polls four times a second and every listener would otherwise wake to
 /// news that nothing changed.
@@ -610,7 +630,11 @@ fn announce_recording(
     outcome: &crate::services::game_log::recording::PollOutcome,
     recorder: &crate::services::game_log::recording::Recorder,
 ) {
-    if crate::services::game_log::recording::observe(recorder, outcome).is_some() {
+    if let Some(state) = crate::services::game_log::recording::observe(recorder, outcome) {
+        match recording_problem(&state) {
+            Some(problem) => RECORDING.failed(problem),
+            None => RECORDING.worked(),
+        }
         let _ = app.emit(EVENT_RECORDING_CHANGED, ());
     }
 }

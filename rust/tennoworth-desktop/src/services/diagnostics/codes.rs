@@ -9,13 +9,61 @@ use serde::{de::Error as _, Deserialize, Deserializer, Serialize, Serializer};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ProblemArea {
+    Scan,
+    Definitions,
+    Market,
+    Update,
+    Overlay,
+    Trades,
     Storage,
+    Wfm,
 }
 
-/// A shipped format: add codes, never rename or reuse one.
+/// A shipped format: add codes, never rename or reuse one. Each code belongs to
+/// one area (see `area`), so a new one needs a name no other area uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ProblemCode {
+    /// The game's memory held no usable session.
+    CredentialsNotFound,
+    /// The system refused access to the game's memory.
+    PermissionDenied,
+    /// The inventory endpoint refused, or answered with too little to be one.
+    EndpointRejected,
+    /// Scan definitions, fetched or cached, were not signed by our key.
+    Unsigned,
+    /// Signed scan definitions held a pattern that could not be used.
+    PatternRejected,
+    /// Signed scan definitions held reward-screen markers that were refused.
+    RewardMarkerRejected,
+    /// Market data was answered with an HTTP error.
+    HttpError,
+    /// Market data had no valid signature in two refreshes in a row.
+    SignatureInvalid,
+    /// Market data did not match its contract.
+    BodyInvalid,
+    /// Market data was fetched but could not be saved.
+    CacheWriteFailed,
+    /// The update server refused the check.
+    Rejected,
+    /// The update manifest could not be used.
+    InvalidManifest,
+    /// The updater could not run a check.
+    Unavailable,
+    /// An update could not be downloaded, verified or installed.
+    InstallFailed,
+    /// The game window could not be captured for a scan the game's log started.
+    CaptureFailed,
+    /// The text reader failed on a captured frame.
+    OcrFailed,
+    /// A scan the game's log started did not find all the reward names.
+    LayoutNotFound,
+    /// Results were ready but could not be shown over the game.
+    PresentationFailed,
+    /// The ledger refused a completed trade.
+    LedgerBlocked,
+    /// The game log could not be read.
+    LogUnreadable,
     /// The database was written by a newer version, so it was not opened.
     NewerSchema,
     /// The database could not be copied before an upgrade, so it was not opened.
@@ -24,43 +72,151 @@ pub enum ProblemCode {
     OpenFailed,
     /// The problem history itself could not be read and was started again.
     DiagnosticsReset,
+    /// warframe.market refused the sign-in.
+    AuthRejected,
+    /// The system key store did not answer.
+    KeyringUnavailable,
+    /// warframe.market refused a presence change.
+    PresenceFailed,
+    /// warframe.market refused the live order stream, or broke its protocol.
+    StreamFailed,
+    /// A listing was sent, but whether it was applied is unknown.
+    ListingUnknownOutcome,
 }
 
-/// The only thing `record` accepts. Each variant fixes its area and code, so an
-/// invalid pair cannot be written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[expect(
-    clippy::enum_variant_names,
-    reason = "variants start with their area, and storage is the only one so far"
-)]
-pub enum Problem {
-    StorageNewerSchema,
-    StorageBackupFailed,
-    StorageOpenFailed,
-    StorageDiagnosticsReset,
-}
-
-impl Problem {
-    const ALL: [Problem; 4] = [
-        Problem::StorageNewerSchema,
-        Problem::StorageBackupFailed,
-        Problem::StorageOpenFailed,
-        Problem::StorageDiagnosticsReset,
-    ];
-
-    pub fn parts(self) -> (ProblemArea, ProblemCode) {
-        use ProblemArea::Storage;
+impl ProblemCode {
+    pub fn area(self) -> ProblemArea {
         match self {
-            Problem::StorageNewerSchema => (Storage, ProblemCode::NewerSchema),
-            Problem::StorageBackupFailed => (Storage, ProblemCode::BackupFailed),
-            Problem::StorageOpenFailed => (Storage, ProblemCode::OpenFailed),
-            Problem::StorageDiagnosticsReset => (Storage, ProblemCode::DiagnosticsReset),
+            Self::CredentialsNotFound | Self::PermissionDenied | Self::EndpointRejected => {
+                ProblemArea::Scan
+            }
+            Self::Unsigned | Self::PatternRejected | Self::RewardMarkerRejected => {
+                ProblemArea::Definitions
+            }
+            Self::HttpError
+            | Self::SignatureInvalid
+            | Self::BodyInvalid
+            | Self::CacheWriteFailed => ProblemArea::Market,
+            Self::Rejected | Self::InvalidManifest | Self::Unavailable | Self::InstallFailed => {
+                ProblemArea::Update
+            }
+            Self::CaptureFailed
+            | Self::OcrFailed
+            | Self::LayoutNotFound
+            | Self::PresentationFailed => ProblemArea::Overlay,
+            Self::LedgerBlocked | Self::LogUnreadable => ProblemArea::Trades,
+            Self::NewerSchema | Self::BackupFailed | Self::OpenFailed | Self::DiagnosticsReset => {
+                ProblemArea::Storage
+            }
+            Self::AuthRejected
+            | Self::KeyringUnavailable
+            | Self::PresenceFailed
+            | Self::StreamFailed
+            | Self::ListingUnknownOutcome => ProblemArea::Wfm,
         }
     }
 
-    pub fn is_known(area: ProblemArea, code: ProblemCode) -> bool {
-        Self::ALL.iter().any(|known| known.parts() == (area, code))
+    fn may_have_status(self) -> bool {
+        matches!(self, Self::EndpointRejected | Self::HttpError)
     }
+}
+
+/// An HTTP status from 100 to 599, and nothing else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "u16")]
+pub struct HttpStatus(u16);
+
+impl TryFrom<u16> for HttpStatus {
+    type Error = &'static str;
+
+    fn try_from(status: u16) -> Result<Self, Self::Error> {
+        if (100..=599).contains(&status) {
+            Ok(Self(status))
+        } else {
+            Err("not an HTTP status")
+        }
+    }
+}
+
+/// The only thing `record` accepts. Only a problem built here can be written,
+/// so an invalid combination cannot be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Problem {
+    code: ProblemCode,
+    status: Option<HttpStatus>,
+}
+
+impl Problem {
+    pub const fn new(code: ProblemCode) -> Self {
+        Self { code, status: None }
+    }
+
+    /// The status is dropped when it is out of range or the code takes none.
+    pub fn with_status(code: ProblemCode, status: u16) -> Self {
+        let status = HttpStatus::try_from(status).ok();
+        Self {
+            code,
+            status: status.filter(|_| code.may_have_status()),
+        }
+    }
+
+    pub(super) fn parts(self) -> (ProblemArea, ProblemCode, Option<HttpStatus>) {
+        (self.code.area(), self.code, self.status)
+    }
+}
+
+/// How one part of the app last did in this run. Not stored.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum ComponentState {
+    /// It has not run yet, or its state could not be read.
+    #[default]
+    Unknown,
+    Working,
+    Failing {
+        area: ProblemArea,
+        code: ProblemCode,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(type = "number | null", optional)]
+        http_status: Option<HttpStatus>,
+    },
+}
+
+impl ComponentState {
+    /// One state for two faults: a failure first, then whatever is known.
+    pub fn or_worse(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Failing { .. }, _) | (_, Self::Unknown) => self,
+            _ => other,
+        }
+    }
+}
+
+impl From<Problem> for ComponentState {
+    fn from(problem: Problem) -> Self {
+        let (area, code, http_status) = problem.parts();
+        Self::Failing {
+            area,
+            code,
+            http_status,
+        }
+    }
+}
+
+/// For a bug report. Works with the history off.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, ts_rs::TS)]
+pub struct ComponentStates {
+    pub scan: ComponentState,
+    pub definitions: ComponentState,
+    pub market: ComponentState,
+    pub update: ComponentState,
+    pub overlay: ComponentState,
+    pub trades: ComponentState,
+    pub sign_in: ComponentState,
+    pub presence: ComponentState,
+    pub watches: ComponentState,
+    pub listings: ComponentState,
+    pub storage: ComponentState,
 }
 
 /// A UTC hour, as whole hours since 1970. Nothing finer is ever kept.
@@ -149,8 +305,18 @@ pub struct ProblemEntry {
     pub version: AppVersion,
     pub area: ProblemArea,
     pub code: ProblemCode,
+    /// Only for problems that come with an HTTP response.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "number | null", optional)]
+    pub http_status: Option<HttpStatus>,
     /// How often it happened in that hour.
     pub count: u32,
+}
+
+impl ProblemEntry {
+    pub(super) fn is_consistent(&self) -> bool {
+        self.code.area() == self.area && (self.http_status.is_none() || self.code.may_have_status())
+    }
 }
 
 /// What Settings shows.
@@ -170,14 +336,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_problem_has_its_own_area_and_code() {
-        for (index, problem) in Problem::ALL.iter().enumerate() {
-            let (area, code) = problem.parts();
-            assert!(Problem::is_known(area, code));
-            assert!(Problem::ALL[index + 1..]
-                .iter()
-                .all(|other| other.parts() != (area, code)));
+    fn only_a_real_status_on_a_code_that_takes_one_is_kept() {
+        let status = |code, status| Problem::with_status(code, status).parts().2.map(|s| s.0);
+        assert_eq!(status(ProblemCode::EndpointRejected, 403), Some(403));
+        assert_eq!(status(ProblemCode::HttpError, 599), Some(599));
+        for out_of_range in [0, 99, 600, u16::MAX] {
+            assert_eq!(status(ProblemCode::HttpError, out_of_range), None);
         }
+        assert_eq!(status(ProblemCode::OpenFailed, 403), None);
+        assert!(serde_json::from_str::<HttpStatus>("600").is_err());
     }
 
     #[test]

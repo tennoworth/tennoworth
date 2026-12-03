@@ -5,11 +5,8 @@
 //! walks regions with `VirtualQueryEx` and reads them with `ReadProcessMemory`.
 //! Both feed the same regex aggregation and dominant-pair pick.
 
-// `anyhow!` is only used by the Linux-gated `ptrace_open_error`; a bare
-// import would be an unused_imports warning on the Windows leg.
-#[cfg(target_os = "linux")]
-use anyhow::anyhow;
-use anyhow::{bail, Result};
+use crate::error::{Classified, ScanFailure};
+use anyhow::{anyhow, bail, Result};
 use regex::bytes::Regex;
 
 use std::collections::{HashMap, HashSet};
@@ -633,7 +630,12 @@ fn pick_dominant(counts: PatternCounts) -> Result<SessionInfo> {
     let unusable = counts.cred_matches_without_groups;
     let ((aid, nonce), hits) = match counts.creds.into_iter().max_by_key(|(_, v)| *v) {
         Some(pair) => pair,
-        None => bail!("{}", no_creds_message(unusable)),
+        None => {
+            return Err(anyhow!(Classified {
+                failure: ScanFailure::CredentialsNotFound,
+                message: no_creds_message(unusable),
+            }))
+        }
     };
     // A captured value is remote input: a definitions file can loosen a pattern
     // until it captures anything at all. None of these values stays local. The
@@ -891,7 +893,10 @@ pub(super) fn ptrace_open_error(mem_path: &str, pid: u32, e: std::io::Error) -> 
         )),
         None => {}
     }
-    anyhow!(msg)
+    anyhow!(Classified {
+        failure: ScanFailure::PermissionDenied,
+        message: msg,
+    })
 }
 
 // ---- Windows -------------------------------------------------------------
@@ -925,7 +930,15 @@ pub fn scan_session(pid: u32) -> Result<SessionInfo> {
     unsafe {
         let opened = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, 0, pid);
         if opened.is_null() {
-            return Err(std::io::Error::last_os_error()).context(OPEN_PROCESS_FAILED);
+            let error = std::io::Error::last_os_error();
+            // Any other error here usually means the game has just closed.
+            if error.kind() == std::io::ErrorKind::PermissionDenied {
+                return Err(error).context(Classified {
+                    failure: ScanFailure::PermissionDenied,
+                    message: OPEN_PROCESS_FAILED.to_string(),
+                });
+            }
+            return Err(error).context(OPEN_PROCESS_FAILED);
         }
         let process = ProcessHandle(opened);
         let handle: HANDLE = process.0;

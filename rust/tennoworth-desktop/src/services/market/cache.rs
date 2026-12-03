@@ -16,9 +16,11 @@
 //! never block app start, so callers run it in the background and swallow errors.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 use crate::services::market::sellables::MarketData;
 
 /// The one remote origin the desktop app talks to. Overridable via
@@ -375,7 +377,7 @@ fn keep_cache(dir: &Path, spec: &ArtifactSpec, etag: Option<String>) -> RefreshR
 pub fn refresh(dir: &Path) -> RefreshResult {
     static REFRESH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _lock = crate::poison::guard(&REFRESH_LOCK);
-    refresh_artifact(dir, &MARKET, &MARKET.url())
+    refresh_published(dir, &MARKET, &MARKET.url(), &MARKET_HEALTH)
 }
 
 /// Same routine for history.json (see [`HISTORY`]), under its own lock: two
@@ -384,13 +386,55 @@ pub fn refresh(dir: &Path) -> RefreshResult {
 pub fn refresh_history(dir: &Path) -> RefreshResult {
     static REFRESH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _lock = crate::poison::guard(&REFRESH_LOCK);
-    refresh_artifact(dir, &HISTORY, &HISTORY.url())
+    refresh_published(dir, &HISTORY, &HISTORY.url(), &HISTORY_HEALTH)
 }
 
 pub fn refresh_announcements(dir: &Path) -> RefreshResult {
     static REFRESH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _lock = crate::poison::guard(&REFRESH_LOCK);
-    refresh_artifact(dir, &ANNOUNCEMENTS, &ANNOUNCEMENTS.url())
+    // Not market data, so its failures are not recorded as market problems.
+    refresh_artifact_with(dir, &ANNOUNCEMENTS, &ANNOUNCEMENTS.url(), None, None)
+}
+
+/// Whether one published file has been refreshing, for the problem history.
+struct Health {
+    fault: Fault,
+    unsigned_in_a_row: AtomicU32,
+}
+
+impl Health {
+    const fn new() -> Self {
+        Self {
+            fault: Fault::new(),
+            unsigned_in_a_row: AtomicU32::new(0),
+        }
+    }
+
+    fn worked(&self) {
+        self.unsigned_in_a_row.store(0, Ordering::Relaxed);
+        self.fault.worked();
+    }
+
+    fn failed(&self, problem: Problem) {
+        self.unsigned_in_a_row.store(0, Ordering::Relaxed);
+        self.fault.failed(problem);
+    }
+
+    /// One mismatch is normal while the box replaces a file and its signature.
+    fn unsigned(&self) {
+        if self.unsigned_in_a_row.fetch_add(1, Ordering::Relaxed) >= 1 {
+            self.fault
+                .failed(Problem::new(ProblemCode::SignatureInvalid));
+        }
+    }
+}
+
+static MARKET_HEALTH: Health = Health::new();
+static HISTORY_HEALTH: Health = Health::new();
+
+pub fn state() -> ComponentState {
+    let history = HISTORY_HEALTH.fault.state();
+    MARKET_HEALTH.fault.state().or_worse(history)
 }
 
 /// True when `signature` is the box's signature of `body` under `name`.
@@ -431,9 +475,14 @@ fn fetch_and_verify(
 /// The production key applies to the production URL only. The URL override is
 /// how the release probe points the app at a local mock, and setting it already
 /// requires control of the user's environment.
-fn refresh_artifact(dir: &Path, spec: &ArtifactSpec, url: &str) -> RefreshResult {
+fn refresh_published(dir: &Path, spec: &ArtifactSpec, url: &str, health: &Health) -> RefreshResult {
     let key = ARTIFACT_PUBLIC_KEY.filter(|_| url == spec.default_url);
-    refresh_artifact_with(dir, spec, url, key)
+    refresh_artifact_with(dir, spec, url, key, Some(health))
+}
+
+#[cfg(test)]
+fn refresh_artifact(dir: &Path, spec: &ArtifactSpec, url: &str) -> RefreshResult {
+    refresh_artifact_with(dir, spec, url, None, None)
 }
 
 fn refresh_artifact_with(
@@ -441,7 +490,10 @@ fn refresh_artifact_with(
     spec: &ArtifactSpec,
     url: &str,
     key: Option<&str>,
+    health: Option<&Health>,
 ) -> RefreshResult {
+    let worked = || health.into_iter().for_each(Health::worked);
+    let failed = |problem| health.into_iter().for_each(|h| h.failed(problem));
     let prior_etag = std::fs::read_to_string(etag_path(dir, spec))
         .ok()
         .map(|s| s.trim().to_string())
@@ -475,6 +527,7 @@ fn refresh_artifact_with(
     if status == reqwest::StatusCode::NOT_MODIFIED {
         // Cheap path: the server confirms our cache is current. Keep the prior
         // ETag (a 304 need not echo it) and change nothing on disk.
+        worked();
         let etag = resp
             .headers()
             .get(reqwest::header::ETAG)
@@ -485,6 +538,10 @@ fn refresh_artifact_with(
     }
     if !status.is_success() {
         eprintln!("tennoworth: {} refresh got HTTP {status}", spec.cache_file);
+        failed(Problem::with_status(
+            ProblemCode::HttpError,
+            status.as_u16(),
+        ));
         return keep_cache(dir, spec, prior_etag);
     }
 
@@ -512,6 +569,7 @@ fn refresh_artifact_with(
                 "tennoworth: {} refresh has no valid signature; keeping cache",
                 spec.cache_file
             );
+            health.into_iter().for_each(Health::unsigned);
             return keep_cache(dir, spec, prior_etag);
         }
     }
@@ -526,6 +584,7 @@ fn refresh_artifact_with(
                 spec.cache_file,
                 body.len()
             );
+            failed(Problem::new(ProblemCode::BodyInvalid));
             return keep_cache(dir, spec, prior_etag);
         }
     };
@@ -540,6 +599,7 @@ fn refresh_artifact_with(
             "tennoworth: {} refresh is older than the cache ({}); keeping cache",
             spec.cache_file, updated_at
         );
+        worked();
         return keep_cache(dir, spec, prior_etag);
     }
 
@@ -547,6 +607,7 @@ fn refresh_artifact_with(
         // Couldn't persist, but the fetch succeeded - hand the SPA the fresh body
         // for THIS session anyway (next launch just re-fetches without the ETag).
         eprintln!("tennoworth: {} cache write failed: {e}", spec.cache_file);
+        failed(Problem::new(ProblemCode::CacheWriteFailed));
         return RefreshResult {
             updated: true,
             updated_at: Some(updated_at),
@@ -554,6 +615,7 @@ fn refresh_artifact_with(
             body: Some(body),
         };
     }
+    worked();
     // Persist the ETag for next launch's conditional request. Best-effort; a
     // missing/removed ETag file just means a full (non-conditional) GET later.
     match &new_etag {
@@ -800,6 +862,62 @@ mod tests {
             vec![false, true],
             "req1 unconditional, req2 If-None-Match"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_a_second_unsigned_refresh_in_a_row_is_recorded() {
+        use crate::services::diagnostics::take_recorded;
+        take_recorded();
+        let unsigned = [Problem::new(ProblemCode::SignatureInvalid)];
+        let health = Health::new();
+        health.unsigned();
+        health.worked();
+        health.unsigned();
+        assert_eq!(take_recorded(), []);
+        health.unsigned();
+        assert_eq!(take_recorded(), unsigned);
+        health.unsigned();
+        assert_eq!(take_recorded(), [], "still failing is not news");
+        health.worked();
+        health.unsigned();
+        health.unsigned();
+        assert_eq!(take_recorded(), unsigned);
+    }
+
+    #[test]
+    fn a_refresh_records_bad_answers_but_not_being_offline() {
+        use crate::services::diagnostics::take_recorded;
+        take_recorded();
+        let dir = temp_dir();
+        let health = Health::new();
+        let refresh = |url: &str| refresh_artifact_with(&dir, &MARKET, url, None, Some(&health));
+        refresh("http://127.0.0.1:1/market.json");
+        assert_eq!(take_recorded(), []);
+
+        let serve = |answer: &'static str| {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}/market.json", listener.local_addr().unwrap());
+            let server = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                let _ = stream.read(&mut [0u8; 4096]);
+                let _ = stream.write_all(answer.as_bytes());
+            });
+            refresh(&url);
+            server.join().unwrap();
+            take_recorded()
+        };
+        let refused = "HTTP/1.1 503 x\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
+        assert_eq!(
+            serve(refused),
+            [Problem::with_status(ProblemCode::HttpError, 503)]
+        );
+        assert_eq!(serve(refused), []);
+        assert_eq!(
+            serve("HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}"),
+            [Problem::new(ProblemCode::BodyInvalid)]
+        );
+        assert_eq!(serve("HTTP/1.1 304 x\r\nconnection: close\r\n\r\n"), []);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1169,7 +1287,7 @@ mod tests {
         ] {
             let dir = temp_dir();
             let (url, handle) = spawn_signed_mock(2, body.clone(), signature);
-            let r = refresh_artifact_with(&dir, &MARKET, &url, Some(key));
+            let r = refresh_artifact_with(&dir, &MARKET, &url, Some(key), None);
             handle.join().unwrap();
             assert!(!r.updated, "{why} must not replace the cache");
             assert_eq!(read_cache(&dir, &MARKET), None);
@@ -1178,7 +1296,7 @@ mod tests {
 
         let dir = temp_dir();
         let (url, handle) = spawn_signed_mock(2, body.clone(), sig("market_json"));
-        let r = refresh_artifact_with(&dir, &MARKET, &url, Some(key));
+        let r = refresh_artifact_with(&dir, &MARKET, &url, Some(key), None);
         handle.join().unwrap();
         assert!(r.updated, "a correctly signed snapshot is adopted");
         assert_eq!(read_cache(&dir, &MARKET).as_deref(), Some(body.as_str()));

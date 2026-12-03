@@ -9263,7 +9263,7 @@ msgstr ""
 
 #. Setting help.
 msgctxt "problems.keepHelp"
-msgid "On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. TennoWorth never sends this history. Turning it off deletes it."
+msgid "On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. TennoWorth never sends this history on its own; a bug report includes it only if you choose to. Turning it off deletes it."
 msgstr ""
 
 #. Setting.
@@ -9358,7 +9358,7 @@ msgstr ""
 
 #. Terms.
 msgctxt "problems.terms1"
-msgid "Each entry holds the part of the app that failed, a fixed code for what failed, the hour, the app version and how many times it happened. Entries are removed after 7 days while the history is on, or when TennoWorth next starts, and at most 200 are kept."
+msgid "Each entry holds the part of the app that failed, a fixed code for what failed, any HTTP status, the hour, the app version and how many times it happened. Entries are removed after 7 days while the history is on, or when TennoWorth next starts, and at most 200 are kept."
 msgstr ""
 
 #. Terms.
@@ -13889,10 +13889,19 @@ msgid "Include app-state snapshot with bug report"
 msgstr "Includi un’istantanea dello stato dell’app nella segnalazione"
 
 #. What the snapshot holds.
-#, fuzzy
-msgctxt "feedback.contents"
-msgid "Version, operating system, current screen, scan, sign-in and update status, error categories, theme, and window size. No account identifiers, credentials, inventory contents, file paths, or game memory."
-msgstr "Versione, sistema operativo, schermata attuale, stato di scansione, accesso e aggiornamenti, categorie di errore, tema e dimensione della finestra. Nessun identificativo dell’account, credenziale, contenuto dell’Inventario, percorso di file o memoria del gioco."
+msgctxt "feedback.snapshotContents"
+msgid "Version, operating system, browser engine version, Gaming Mode, current screen, scan, sign-in and update status, whether each part of the app last worked, error categories, theme, and window size. No account identifiers, credentials, inventory contents, file paths, or game memory."
+msgstr ""
+
+#. Checkbox.
+msgctxt "feedback.includeHistory"
+msgid "Include recent problems"
+msgstr ""
+
+#. What recent problems hold.
+msgctxt "feedback.historyContents"
+msgid "From the problem history on this computer: the part of the app, a fixed code, any HTTP status, the hour, the app version and how many times each problem happened."
+msgstr ""
 
 #. Heading.
 #, fuzzy
@@ -13901,10 +13910,9 @@ msgid "Included in this report"
 msgstr "Incluso in questa segnalazione"
 
 #. Note.
-#, fuzzy
-msgctxt "feedback.categoriesOnly"
-msgid "Only these categories are sent, not the error text."
-msgstr "Vengono inviate solo queste categorie, non il testo degli errori."
+msgctxt "feedback.codesOnly"
+msgid "Errors are included as these categories and codes, never as their text."
+msgstr ""
 
 #. Disclosure.
 #, fuzzy
@@ -13924,16 +13932,33 @@ msgctxt "feedback.download"
 msgid "Download diagnostics"
 msgstr "Scarica diagnostica"
 
+#. Button.
+msgctxt "feedback.copy"
+msgid "Copy report"
+msgstr ""
+
+#. Status.
+msgctxt "feedback.copied"
+msgid "Report copied."
+msgstr ""
+
+#. Status.
+msgctxt "feedback.copyFailed"
+msgid "Could not copy the report. Open the review and copy the text from there."
+msgstr ""
+
 #. Status.
 #, fuzzy
+#| msgid "Reading app version…"
 msgctxt "feedback.reading"
-msgid "Reading app version…"
+msgid "Reading app status…"
 msgstr "Lettura della versione dell’app…"
 
 #. Note.
 #, fuzzy
+#| msgid "This snapshot is too large to prefill. Download diagnostics, then attach the file to your GitHub report."
 msgctxt "feedback.tooLarge"
-msgid "This snapshot is too large to prefill. Download diagnostics, then attach the file to your GitHub report."
+msgid "This report is too large to fill in for you. Download diagnostics, then attach the file to your GitHub report, or copy the report and paste it there."
 msgstr "Questa istantanea è troppo grande per essere precompilata. Scarica la diagnostica, poi allega il file alla segnalazione su GitHub."
 
 #. Error.
