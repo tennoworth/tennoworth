@@ -42,6 +42,7 @@ export async function installPreview() {
   }
   const noUpdate: UpdateStatus = {
     checked: true,
+    outcome: 'not_checked',
     available: false,
     support: 'disabled_test_build',
     current_version: 'preview',
@@ -57,8 +58,8 @@ export async function installPreview() {
     // `&gaming` previews the layout Steam Gaming Mode opens.
     health: { ok: true, platform: 'linux', app_version: '0.0.0-preview', gaming_mode: new URLSearchParams(location.search).has('gaming') },
     wfm_auth_status: { logged_in: false, unlocked: false },
-    update_status: updateOffered ? { ...noUpdate, available: true, support: 'supported', version: 'next-preview' } : noUpdate,
-    check_update: updateOffered ? { ...noUpdate, available: true, support: 'supported', version: 'next-preview' } : noUpdate,
+    update_status: updateOffered ? { ...noUpdate, outcome: 'ok', available: true, support: 'supported', version: 'next-preview' } : noUpdate,
+    check_update: updateOffered ? { ...noUpdate, outcome: 'ok', available: true, support: 'supported', version: 'next-preview' } : noUpdate,
     refresh_history: { updated: false, body: null },
     refresh_market: { updated: false, status: 'offline' },
     fetch_orders: [], list_watches: [], list_trades: [], list_notifications: [],

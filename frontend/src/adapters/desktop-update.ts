@@ -7,20 +7,25 @@ import { UPDATE_AVAILABLE_EVENT, UPDATE_PROGRESS_EVENT, type UpdateProgress, typ
 // desktop-shell concern with no hosted analogue, like the tray.
 //
 // Contract with the Rust side (tennoworth-desktop/src/update.rs): the check
-// never rejects - offline / malformed manifest / bad endpoint all read as
-// `available: false`. Only `installUpdate` can reject (download failure, bad
+// never rejects - `outcome` says whether it worked, and a failed one keeps an
+// update found earlier. Only `installUpdate` can reject (download failure, bad
 // signature), and only after the user clicked or turned automatic updates on; the caller shows
 // the message and the running app is untouched.
 
 import { resolveInvoke } from './runtime';
 
-let lastOperation: { operation: string; status: string; error: string | null } | null = null;
+type Settled = { status: string; error: string | null };
+let lastOperation: ({ operation: string } & Settled) | null = null;
 export function updateDiagnostics() { return lastOperation ? { ...lastOperation } : null; }
-async function trackedUpdate<T>(operation: string, command: string): Promise<T> {
+async function trackedUpdate<T>(
+  operation: string,
+  command: string,
+  settle: (result: T) => Settled = () => ({ status: 'completed', error: null }),
+): Promise<T> {
   lastOperation = { operation, status: 'running', error: null };
   try {
     const result = await resolveInvoke()<T>(command);
-    lastOperation = { operation, status: 'completed', error: null };
+    lastOperation = { operation, ...settle(result) };
     return result;
   } catch (error) {
     lastOperation = { operation, status: 'failed', error: diagnosticError(error) };
@@ -35,7 +40,11 @@ export function updateStatus(): Promise<UpdateStatus> {
 
 /** Fetch the signed updater manifest now. Nothing is downloaded or installed. */
 export function checkUpdate(): Promise<UpdateStatus> {
-  return trackedUpdate<UpdateStatus>('check', 'check_update');
+  return trackedUpdate<UpdateStatus>('check', 'check_update', ({ support, outcome }) => {
+    if (support !== 'supported') return { status: 'skipped', error: null };
+    if (outcome !== 'ok') return { status: 'failed', error: outcome };
+    return { status: 'completed', error: null };
+  });
 }
 
 /** Download + install the pending update: on the user's click, or under their automatic-updates choice. */

@@ -5,11 +5,10 @@
 //! turned on automatic updates (the `auto-update` setting, off by default).
 //!
 //! Failure posture mirrors market.rs: `check` never panics and never returns
-//! Err. Offline, DNS failure, HTTP error, a malformed/truncated manifest, an
-//! a bad endpoint override all degrade to "no update available" (logged to
-//! stderr) - an update check must never crash the app or block launch. An
-//! install that cannot self-update is reported explicitly instead of being
-//! presented as current. A bad *bundle signature* surfaces later, in `install_pending`:
+//! Err, because an update check must never crash the app or block launch. A
+//! failed check says why in `UpdateStatus::outcome` and keeps any update found
+//! earlier; only `UpdateCheckOutcome::Ok` means this version is current. An
+//! install that cannot self-update is reported by `support` instead. A bad *bundle signature* surfaces later, in `install_pending`:
 //! the plugin verifies the minisign signature against the pubkey in
 //! tauri.conf.json after download and refuses to install on mismatch, which
 //! reaches the user as a plain error banner while the running app stays intact.
@@ -82,11 +81,13 @@ impl ProgressPacer {
 /// invoke (or the launch task) open indefinitely.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// What the SPA sees. `checked` distinguishes "no update" from "no check has
-/// completed yet" (the launch task may still be in flight when the SPA boots).
+/// What the SPA sees. `checked` means an attempt finished (the launch task may
+/// still be in flight when the SPA boots); `outcome` says how. `available` can
+/// be true beside a failed outcome: that update was found by an earlier check.
 #[derive(serde::Serialize, Clone, Debug)]
 pub struct UpdateStatus {
     pub checked: bool,
+    pub outcome: UpdateCheckOutcome,
     pub available: bool,
     pub support: UpdateSupport,
     pub current_version: String,
@@ -137,10 +138,48 @@ pub enum UpdateSupport {
     DisabledTestBuild,
 }
 
+/// How the last check ended. Mirrored by `UPDATE_CHECK_OUTCOMES` in the
+/// frontend; `tests/fixtures/update-check-outcomes.json` keeps them equal.
+#[derive(serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateCheckOutcome {
+    /// No check ran, including when this install cannot update itself.
+    #[default]
+    NotChecked,
+    Ok,
+    /// The request did not complete: no connection, a timeout, a cut-off body.
+    Offline,
+    /// A non-2xx response. The updater plugin discards the status code.
+    Rejected,
+    InvalidManifest,
+    Unavailable,
+}
+
+fn classify_check_error(error: &tauri_plugin_updater::Error) -> UpdateCheckOutcome {
+    use std::error::Error as _;
+    use tauri_plugin_updater::Error;
+    match error {
+        // reqwest reports a body cut off in transit as a decode error too; only
+        // a JSON error underneath means the manifest itself was bad.
+        Error::Reqwest(e) if e.source().is_some_and(|s| s.is::<serde_json::Error>()) => {
+            UpdateCheckOutcome::InvalidManifest
+        }
+        Error::Reqwest(e) if e.is_builder() => UpdateCheckOutcome::Unavailable,
+        Error::Reqwest(_) => UpdateCheckOutcome::Offline,
+        Error::ReleaseNotFound => UpdateCheckOutcome::Rejected,
+        Error::Serialization(_)
+        | Error::Semver(_)
+        | Error::TargetNotFound(_)
+        | Error::TargetsNotFound(_) => UpdateCheckOutcome::InvalidManifest,
+        _ => UpdateCheckOutcome::Unavailable,
+    }
+}
+
 impl Default for UpdateStatus {
     fn default() -> Self {
         Self {
             checked: false,
+            outcome: UpdateCheckOutcome::NotChecked,
             available: false,
             support: update_support(),
             current_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -174,6 +213,31 @@ impl UpdateState {
     fn store(&self, status: UpdateStatus, update: Option<Update>) {
         *guard(&self.last) = status;
         *guard(&self.pending) = update;
+    }
+
+    /// A finished check replaces what is stored. A failed one only changes the
+    /// outcome, so an update found earlier stays offered and installable.
+    fn record(&self, result: Result<Option<Update>, UpdateCheckOutcome>) -> UpdateStatus {
+        match result {
+            Ok(update) => {
+                let status = UpdateStatus {
+                    checked: true,
+                    outcome: UpdateCheckOutcome::Ok,
+                    available: update.is_some(),
+                    version: update.as_ref().map(|u| u.version.clone()),
+                    notes: update.as_ref().and_then(|u| u.body.clone()),
+                    ..Default::default()
+                };
+                self.store(status.clone(), update);
+                status
+            }
+            Err(outcome) => {
+                let mut last = guard(&self.last);
+                last.checked = true;
+                last.outcome = outcome;
+                last.clone()
+            }
+        }
     }
 }
 
@@ -252,9 +316,9 @@ fn build_updater(app: &AppHandle) -> Option<tauri_plugin_updater::Updater> {
 
 /// One update check. Always completes with a status (stored for `update_status`
 /// and returned); `available: true` also parks the `Update` handle for
-/// `install_pending`. Every failure is logged and reported as no-update.
+/// `install_pending`. Every failure is logged and reported in `outcome`.
 pub async fn check(app: &AppHandle) -> UpdateStatus {
-    let mut status = UpdateStatus {
+    let status = UpdateStatus {
         checked: true,
         ..Default::default()
     };
@@ -273,28 +337,18 @@ pub async fn check(app: &AppHandle) -> UpdateStatus {
         return status;
     }
     let Some(updater) = build_updater(app) else {
-        state.store(status.clone(), None);
-        return status;
+        return state.record(Err(UpdateCheckOutcome::Unavailable));
     };
-    let update = match updater.check().await {
-        Ok(found) => found,
-        Err(e) => {
-            eprintln!("tennoworth: update check failed (treating as no update): {e}");
-            None
-        }
-    };
-    if let Some(u) = &update {
-        status.available = true;
-        status.version = Some(u.version.clone());
-        status.notes = u.body.clone();
-    }
-    state.store(status.clone(), update);
-    status
+    state.record(updater.check().await.map_err(|e| {
+        eprintln!("tennoworth: update check failed: {e}");
+        classify_check_error(&e)
+    }))
 }
 
 pub async fn check_and_emit(app: &AppHandle) -> UpdateStatus {
     let status = check(app).await;
-    if status.available {
+    // An update kept through a failed check was already announced.
+    if status.available && status.outcome == UpdateCheckOutcome::Ok {
         if let Err(e) = app.emit(EVENT_UPDATE_AVAILABLE, &status) {
             eprintln!("tennoworth: update-available emit failed: {e}");
         }
@@ -340,9 +394,8 @@ pub async fn install_pending(app: &AppHandle) -> Result<(), String> {
 // ---- Tauri commands -----------------------------------------------------
 
 /// Run an update check now and notify the SPA when one is available. Never
-/// rejects - offline / malformed manifest / any updater failure reads as "no
-/// update available" (see `check` above). Launch, manual, and periodic checks
-/// share this routine.
+/// rejects: a failure is in the returned `outcome` (see `check` above). Launch,
+/// manual, and periodic checks share this routine.
 #[tauri::command]
 pub async fn check_update(app: AppHandle) -> UpdateStatus {
     check_and_emit(&app).await
@@ -418,6 +471,170 @@ mod tests {
         let mut pacer = ProgressPacer::default();
         assert_eq!(pacer.chunk(5, None, Instant::now()).unwrap().total, None);
         assert_eq!(pacer.finished(None).total, Some(5));
+    }
+
+    /// A one-shot HTTP server for the real updater plugin to check against.
+    fn serve(response: String) -> String {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/latest.json", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            while reader.read_line(&mut line).unwrap() > 2 {
+                line.clear();
+            }
+            stream.write_all(response.as_bytes()).unwrap();
+        });
+        url
+    }
+
+    fn respond(status: &str, body: &str) -> String {
+        serve(format!(
+            "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        ))
+    }
+
+    fn manifest(version: &str, target: &str) -> String {
+        serde_json::json!({
+            "version": version,
+            "notes": "Release notes",
+            "platforms": { target: { "url": "https://example.invalid/app", "signature": "unused" } },
+        })
+        .to_string()
+    }
+
+    fn check_against(url: &str) -> Result<Option<Update>, UpdateCheckOutcome> {
+        let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+        context
+            .config_mut()
+            .plugins
+            .0
+            .insert("updater".into(), serde_json::json!({ "pubkey": "" }));
+        let app = tauri::test::mock_builder()
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .build(context)
+            .unwrap();
+        let updater = app
+            .updater_builder()
+            .target("test-target")
+            .no_proxy()
+            .timeout(Duration::from_secs(5))
+            .endpoints(vec![url.parse().unwrap()])
+            .unwrap()
+            .build()
+            .unwrap();
+        tauri::async_runtime::block_on(updater.check()).map_err(|e| classify_check_error(&e))
+    }
+
+    #[test]
+    fn each_kind_of_failed_check_has_its_own_outcome() {
+        let refused = {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            format!("http://{}/latest.json", listener.local_addr().unwrap())
+        };
+        let cut_off = serve(
+            "HTTP/1.1 200 OK\r\nContent-Length: 500\r\nConnection: close\r\n\r\n{\"version\":"
+                .into(),
+        );
+        for (name, url, expected) in [
+            ("refused", refused, UpdateCheckOutcome::Offline),
+            ("cut off", cut_off, UpdateCheckOutcome::Offline),
+            (
+                "404",
+                respond("404 Not Found", ""),
+                UpdateCheckOutcome::Rejected,
+            ),
+            (
+                "500",
+                respond("500 Internal Server Error", ""),
+                UpdateCheckOutcome::Rejected,
+            ),
+            (
+                "not JSON",
+                respond("200 OK", "<html>"),
+                UpdateCheckOutcome::InvalidManifest,
+            ),
+            (
+                "wrong shape",
+                respond("200 OK", "{}"),
+                UpdateCheckOutcome::InvalidManifest,
+            ),
+            (
+                "missing target",
+                respond("200 OK", &manifest("99.0.0", "another-target")),
+                UpdateCheckOutcome::InvalidManifest,
+            ),
+        ] {
+            assert_eq!(check_against(&url).err(), Some(expected), "{name}");
+        }
+        assert_eq!(
+            classify_check_error(&tauri_plugin_updater::Error::EmptyEndpoints),
+            UpdateCheckOutcome::Unavailable
+        );
+    }
+
+    #[test]
+    fn a_failed_check_keeps_an_update_found_earlier() {
+        let state = UpdateState::default();
+        let none = check_against(&respond("200 OK", &manifest("0.0.0", "test-target")));
+        let current = state.record(none);
+        assert_eq!(
+            (current.checked, current.outcome, current.available),
+            (true, UpdateCheckOutcome::Ok, false)
+        );
+
+        let found = check_against(&respond("200 OK", &manifest("99.0.0", "test-target")));
+        assert!(state.record(found).available);
+
+        let failed = state.record(Err(UpdateCheckOutcome::Offline));
+        assert_eq!(failed.outcome, UpdateCheckOutcome::Offline);
+        assert!(failed.available);
+        assert_eq!(failed.version.as_deref(), Some("99.0.0"));
+        assert_eq!(failed.notes.as_deref(), Some("Release notes"));
+        assert_eq!(state.last().outcome, UpdateCheckOutcome::Offline);
+        assert_eq!(
+            state.pending().map(|update| update.version).as_deref(),
+            Some("99.0.0")
+        );
+
+        // Only a check that worked may withdraw the offer.
+        assert!(!state.record(Ok(None)).available);
+        assert!(state.pending().is_none());
+    }
+
+    #[test]
+    fn check_outcomes_match_the_frontend() {
+        let expected: Vec<String> = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/update-check-outcomes.json"
+        ))
+        .unwrap();
+        let actual = [
+            UpdateCheckOutcome::NotChecked,
+            UpdateCheckOutcome::Ok,
+            UpdateCheckOutcome::Offline,
+            UpdateCheckOutcome::Rejected,
+            UpdateCheckOutcome::InvalidManifest,
+            UpdateCheckOutcome::Unavailable,
+        ]
+        .into_iter()
+        .map(|outcome| {
+            // Serialization alone cannot detect a variant omitted from this list.
+            let expected = match outcome {
+                UpdateCheckOutcome::NotChecked => "not_checked",
+                UpdateCheckOutcome::Ok => "ok",
+                UpdateCheckOutcome::Offline => "offline",
+                UpdateCheckOutcome::Rejected => "rejected",
+                UpdateCheckOutcome::InvalidManifest => "invalid_manifest",
+                UpdateCheckOutcome::Unavailable => "unavailable",
+            };
+            assert_eq!(serde_json::to_value(outcome).unwrap(), expected);
+            expected.to_string()
+        })
+        .collect::<Vec<_>>();
+        assert_eq!(actual, expected);
     }
 
     #[cfg(target_os = "linux")]

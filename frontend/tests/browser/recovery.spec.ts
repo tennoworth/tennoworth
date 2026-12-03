@@ -17,7 +17,7 @@ async function recoveryCommands(page: Page) {
       }
       if (command === 'check_update') {
         if (state.update === 'error') return Promise.reject('Could not reach the update service');
-        return Promise.resolve({ checked: true, available: state.update === 'available', support: state.update === 'unsupported' ? 'appimage_required' : 'supported', current_version: 'preview', version: 'next-preview', notes: null });
+        return Promise.resolve({ checked: true, outcome: state.update === 'unsupported' ? 'not_checked' : state.update === 'offline' ? 'offline' : 'ok', available: state.update === 'available', support: state.update === 'unsupported' ? 'appimage_required' : 'supported', current_version: 'preview', version: 'next-preview', notes: null });
       }
       if (command === 'install_update') {
         state.installs++;
@@ -140,6 +140,10 @@ test('manual checks expose failed and unsupported outcomes; Notifications never 
   await page.getByRole('button', { name: 'Check for updates', exact: true }).click();
   const update = page.getByTestId('update-banner');
   await expect(update).toContainText('Could not reach the update service');
+  await page.evaluate(() => { (window as any).recovery.update = 'offline'; });
+  await update.getByRole('button', { name: 'Check again' }).click();
+  await expect(update).toContainText('Couldn’t check for updates. Check your connection');
+  await expect(update).not.toContainText('up to date');
   await page.evaluate(() => { (window as any).recovery.update = 'unsupported'; });
   await update.getByRole('button', { name: 'Check again' }).click();
   await expect(update).toContainText('Download and run the TennoWorth AppImage');

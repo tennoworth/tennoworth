@@ -37,8 +37,9 @@ describe('feedback diagnostics', () => {
     expect(new URL(feedbackLink(snapshot, false).url).searchParams.get('version')).toBe('0.8.0 (build abc1234)');
     const unknown = feedbackSnapshot({ ...state, appVersion: null }, null, null);
     expect(new URL(feedbackLink(unknown, false).url).searchParams.get('version')).toBe('Unknown version (build abc1234)');
-    const update = { current_version: '0.8.1', checked: true, available: false, support: 'supported', version: null, notes: null } as UpdateStatus;
+    const update = { current_version: '0.8.1', checked: true, outcome: 'offline', available: false, support: 'supported', version: null, notes: null } as UpdateStatus;
     expect(feedbackSnapshot(state, update, null).app.version).toBe('0.8.1');
+    expect(feedbackSnapshot(state, update, null).update).toMatchObject({ checked: true, outcome: 'offline', available: false });
   });
 
   it('excludes diagnostics when unchecked', () => {
@@ -86,6 +87,16 @@ describe('feedback problems', () => {
       { area: 'warframe.market sign-in', summary: 'the sign-in window failed' },
       { area: 'Update', summary: 'a signature check failed' },
     ]);
+  });
+
+  it.each([
+    ['offline', 'the server could not be reached'],
+    ['rejected', 'the server returned an error'],
+    ['invalid_manifest', 'the update information could not be read'],
+    ['unavailable', 'the check could not run'],
+  ])('names an update check that ended %s', (error, summary) => {
+    const snapshot = feedbackSnapshot({ ...state, scanError: null }, null, { operation: 'check', status: 'failed', error });
+    expect(feedbackProblems(snapshot)).toEqual([{ area: 'Update', summary }]);
   });
 
   it('adds the HTTP status and is empty when nothing failed', () => {

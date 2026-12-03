@@ -465,7 +465,9 @@
             {#if updates.installed}{t('settings.update.installed', { version: info?.version ?? '' })}
             {:else if updates.installing}{t('settings.update.installing', { version: info?.version ?? '' })}
             {:else if info?.available}{t(updates.automatic ? 'settings.update.availableAuto' : 'settings.update.available', { version: info.version ?? '', current: info.current_version })}
-            {:else if info?.checked && info.support === 'supported'}{t('settings.update.current', { current: info.current_version })}
+            {:else if info?.checked && info.support === 'supported'}
+              {#if info.outcome === 'ok'}{t('settings.update.current', { current: info.current_version })}
+              {:else}{t(info.outcome === 'offline' ? 'update.failed' : 'update.failedLater')}{/if}
             {:else if info?.checked && info.support === 'appimage_required'}{t('settings.update.appimage')}
             {:else if info?.checked && info.support === 'disabled_test_build'}{t('settings.update.disabled')}{/if}
           </span>
