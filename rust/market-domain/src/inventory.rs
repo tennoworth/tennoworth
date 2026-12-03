@@ -62,6 +62,26 @@ pub struct OwnedItem {
     pub subtype: Option<String>,
     pub kept_lvl: Option<f64>,
     pub leveled: f64,
+    /// The rank of a row of ranked copies (a mod or arcane above rank 0).
+    /// Absent on the unranked row, which counts the copies the game stacks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub rank: Option<u32>,
+    /// Of a ranked row's copies, those equipped in a loadout, or whose use
+    /// the scan could not rule out. They are never offered for sale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub in_use: Option<f64>,
+}
+
+/// The owned-row key: `slug|subtype`, and `slug|subtype|rank` for ranked
+/// copies, so no ranked row can share a key with the unranked one.
+pub fn owned_key(slug: &str, subtype: Option<&str>, rank: Option<u32>) -> String {
+    let base = format!("{slug}|{}", subtype.unwrap_or(""));
+    match rank {
+        Some(rank) => format!("{base}|{rank}"),
+        None => base,
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -148,6 +168,125 @@ fn kept_levels(root: &Value) -> BTreeMap<String, f64> {
         }
     }
     out
+}
+
+/// Ranked copies of one DE path at one rank, as the scan found them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RankedCopies {
+    pub path: String,
+    pub rank: u32,
+    pub count: u32,
+    /// Copies equipped in a loadout, or whose use cannot be ruled out.
+    pub in_use: u32,
+}
+
+/// The highest rank any tradeable mod or arcane reaches. A fingerprint above
+/// it is not a rank this reads.
+const MAX_RANK: f64 = 30.0;
+
+/// Ranked mods and arcanes. The game keeps each ranked copy in `Upgrades`
+/// with its rank in the fingerprint, apart from the unranked stacks in
+/// `RawUpgrades`. A copy is in use when a loadout lists its `ItemId`: the
+/// configs of every frame, weapon, companion and operator name their equipped
+/// upgrades in arrays called `Upgrades`. A copy without an id, or an
+/// inventory in which no loadout names anything, counts as in use, so an
+/// unexpected shape withholds copies instead of offering an equipped one.
+/// Rivens are left out: they are priced and sold by their rolls.
+pub fn ranked_copies(root: &Value) -> Result<Vec<RankedCopies>, String> {
+    let mut equipped = std::collections::HashSet::<&str>::new();
+    if let Some(object) = root.as_object() {
+        for (key, value) in object {
+            if key != "Upgrades" && key != "RawUpgrades" {
+                loadout_references(value, &mut equipped);
+            }
+        }
+    }
+    let mut out = BTreeMap::<(String, u32), (u32, u32)>::new();
+    for entry in root
+        .get("Upgrades")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let Some(path) = entry
+            .get("ItemType")
+            .and_then(Value::as_str)
+            .filter(|p| !p.is_empty() && !p.contains("/Randomized/"))
+        else {
+            continue;
+        };
+        let Some(rank) = entry
+            .get("UpgradeFingerprint")
+            .and_then(Value::as_str)
+            .and_then(|raw| serde_json::from_str::<Value>(raw).ok())
+            .and_then(|v| v.get("lvl").and_then(Value::as_f64))
+            .filter(|lvl| lvl.fract() == 0.0 && (1.0..=MAX_RANK).contains(lvl))
+        else {
+            continue;
+        };
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a whole number from 1 to MAX_RANK")]
+        let rank = rank as u32;
+        let count = match entry.get("ItemCount").filter(|v| !v.is_null()) {
+            None => 1,
+            Some(v) => v
+                .as_u64()
+                .and_then(|n| u32::try_from(n).ok())
+                .ok_or_else(|| "Inventory count must be a nonnegative safe integer".to_string())?,
+        };
+        let id = entry.get("ItemId").and_then(object_id);
+        let in_use = if equipped.is_empty() || id.is_none_or(|id| equipped.contains(id)) {
+            count
+        } else {
+            0
+        };
+        let slot = out.entry((path.to_owned(), rank)).or_default();
+        slot.0 = slot
+            .0
+            .checked_add(count)
+            .ok_or("Inventory quantity exceeds supported limits")?;
+        slot.1 = slot.1.saturating_add(in_use);
+    }
+    Ok(out
+        .into_iter()
+        .filter(|(_, (count, _))| *count > 0)
+        .map(|((path, rank), (count, in_use))| RankedCopies {
+            path,
+            rank,
+            count,
+            in_use,
+        })
+        .collect())
+}
+
+/// An id as the inventory writes it: `{"$oid": "…"}` or a bare string.
+fn object_id(value: &Value) -> Option<&str> {
+    value
+        .as_str()
+        .or_else(|| value.get("$oid").and_then(Value::as_str))
+        .filter(|id| !id.is_empty())
+}
+
+/// Every id a loadout lists under a key named `Upgrades`, anywhere below
+/// `value`.
+fn loadout_references<'a>(value: &'a Value, out: &mut std::collections::HashSet<&'a str>) {
+    match value {
+        Value::Object(object) => {
+            for (key, child) in object {
+                if key == "Upgrades" {
+                    if let Some(slots) = child.as_array() {
+                        out.extend(slots.iter().filter_map(object_id));
+                    }
+                }
+                loadout_references(child, out);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                loadout_references(item, out);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// The lookups a DE inventory path is resolved against. The webview's
@@ -348,7 +487,7 @@ pub fn normalize_inventory(request: InventoryRequest) -> Result<NormalizedInvent
             *output.unresolved.entry(item.category).or_default() += 1;
             continue;
         };
-        let key = format!("{}|{}", slug, subtype.as_deref().unwrap_or(""));
+        let key = owned_key(&slug, subtype.as_deref(), None);
         let index = *positions.entry(key.clone()).or_insert_with(|| {
             let index = output.owned.len();
             output.owned.push((
@@ -361,6 +500,8 @@ pub fn normalize_inventory(request: InventoryRequest) -> Result<NormalizedInvent
                     subtype,
                     kept_lvl: None,
                     leveled: 0.0,
+                    rank: None,
+                    in_use: None,
                 },
             ));
             index
@@ -380,6 +521,50 @@ pub fn normalize_inventory(request: InventoryRequest) -> Result<NormalizedInvent
                 row.kept_lvl = Some(*level);
             }
         }
+    }
+    for copies in ranked_copies(&request.inventory)? {
+        let Some(ResolvedPath {
+            name,
+            slug,
+            category,
+            ..
+        }) = resolve_path(&copies.path, &tables).filter(|r| !r.slug.is_empty())
+        else {
+            continue;
+        };
+        let key = owned_key(&slug, None, Some(copies.rank));
+        let item_type = category
+            .filter(|c| !c.is_empty())
+            .or_else(|| {
+                positions
+                    .get(&owned_key(&slug, None, None))
+                    .and_then(|i| output.owned.get(*i))
+                    .map(|(_, row)| row.item_type.clone())
+            })
+            .unwrap_or_else(|| "RawUpgrades".into());
+        let index = *positions.entry(key.clone()).or_insert_with(|| {
+            let index = output.owned.len();
+            output.owned.push((
+                key,
+                OwnedItem {
+                    count: 0.0,
+                    name,
+                    slug,
+                    item_type,
+                    subtype: None,
+                    kept_lvl: None,
+                    leveled: 0.0,
+                    rank: Some(copies.rank),
+                    in_use: Some(0.0),
+                },
+            ));
+            index
+        });
+        let Some((_, row)) = output.owned.get_mut(index) else {
+            return Err("Inventory aggregation failed".into());
+        };
+        row.count += f64::from(copies.count);
+        row.in_use = Some(row.in_use.unwrap_or(0.0) + f64::from(copies.in_use));
     }
     Ok(output)
 }

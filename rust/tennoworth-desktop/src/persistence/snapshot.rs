@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use crate::persistence::SnapshotItem;
+use crate::persistence::{SnapshotItem, SnapshotRank};
 
 /// Aggregate the validated inventory facts by DE path for deterministic history.
 pub fn extract_items(inventory_json: &[u8]) -> serde_json::Result<Vec<SnapshotItem>> {
@@ -34,6 +34,22 @@ pub fn extract_items(inventory_json: &[u8]) -> serde_json::Result<Vec<SnapshotIt
             slug,
             count,
             leveled,
+        })
+        .collect())
+}
+
+/// The ranked mods and arcanes of the same payload, by DE path and rank.
+pub fn extract_ranks(inventory_json: &[u8]) -> serde_json::Result<Vec<SnapshotRank>> {
+    let root: Value = serde_json::from_slice(inventory_json)?;
+    let copies = market_domain::inventory::ranked_copies(&root)
+        .map_err(<serde_json::Error as serde::de::Error>::custom)?;
+    Ok(copies
+        .into_iter()
+        .map(|c| SnapshotRank {
+            slug: c.path,
+            rank: i64::from(c.rank),
+            count: i64::from(c.count),
+            in_use: i64::from(c.in_use),
         })
         .collect())
 }

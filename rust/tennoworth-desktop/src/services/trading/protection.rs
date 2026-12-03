@@ -28,6 +28,16 @@ pub struct Allocation {
 pub struct GuidanceInventory {
     pub snapshot_id: Option<i64>,
     pub items: BTreeMap<String, GuidanceOwned>,
+    /// Ranked copies by slug and rank. Kept apart from `items`, which count
+    /// unranked copies only.
+    #[serde(default)]
+    pub ranked: BTreeMap<String, BTreeMap<u32, GuidanceRanked>>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct GuidanceRanked {
+    pub count: u32,
+    pub in_use: u32,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -41,7 +51,29 @@ pub struct ProtectionState {
     pub plan: ProtectionPlan,
     pub snapshot_id: Option<i64>,
     pub items: BTreeMap<String, Allocation>,
+    /// Ranked copies by slug and rank. Their protected copies are the ones in
+    /// use: the keep-copy setting and reserves protect unranked copies.
+    /// Empty when the latest scan predates ranked rows.
+    pub ranked: BTreeMap<String, BTreeMap<u32, Allocation>>,
     pub issues: Vec<String>,
+}
+
+/// Copies already listed: unranked by slug, with set listings expanded into
+/// their parts, and ranked by slug and rank.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Listed {
+    pub items: BTreeMap<String, u32>,
+    pub ranked: BTreeMap<String, BTreeMap<u32, u32>>,
+}
+
+impl Listed {
+    fn ranked(&self, slug: &str, rank: u32) -> u32 {
+        self.ranked
+            .get(slug)
+            .and_then(|ranks| ranks.get(&rank))
+            .copied()
+            .unwrap_or(0)
+    }
 }
 
 impl ProtectionPlan {
@@ -127,10 +159,7 @@ pub fn allocate(
 }
 
 /// Expand existing set listings into the same component pool as part listings.
-pub fn listed_components(
-    body: &serde_json::Value,
-    market: &MarketData,
-) -> Result<BTreeMap<String, u32>, String> {
+pub fn listed_components(body: &serde_json::Value, market: &MarketData) -> Result<Listed, String> {
     struct Unconstrained;
     impl market_domain::orders::ItemConstraints for Unconstrained {
         fn accepts(&self, _: &str, _: Option<u64>, _: Option<&str>) -> bool {
@@ -155,7 +184,7 @@ pub fn listed_components(
             (!slug.is_empty()).then_some((id, slug))
         })
         .collect();
-    let mut listed = BTreeMap::<String, u32>::new();
+    let mut listed = Listed::default();
     for row in decoded.orders {
         let market_domain::orders::OrderRow::Supported(order) = row else {
             return Err("An existing order could not be decoded.".into());
@@ -168,6 +197,19 @@ pub fn listed_components(
             .ok_or("An existing order has no resolved item identity.")?;
         let quantity = u32::try_from(order.quantity)
             .map_err(|_| "An existing order has an invalid quantity.")?;
+        if let Some(rank) = order.rank.filter(|rank| *rank > 0) {
+            let rank = u32::try_from(rank).map_err(|_| "An existing order has an invalid rank.")?;
+            let value = listed
+                .ranked
+                .entry(slug.to_owned())
+                .or_default()
+                .entry(rank)
+                .or_default();
+            *value = value
+                .checked_add(quantity)
+                .ok_or("Listed quantity exceeds supported limits.")?;
+            continue;
+        }
         let parts = if slug.ends_with("_set") {
             market.set_recipe(slug)?
         } else {
@@ -177,7 +219,7 @@ pub fn listed_components(
             let quantity = quantity
                 .checked_mul(count)
                 .ok_or("Listed quantity exceeds supported limits.")?;
-            let value = listed.entry(part).or_default();
+            let value = listed.items.entry(part).or_default();
             *value = value
                 .checked_add(quantity)
                 .ok_or("Listed quantity exceeds supported limits.")?;
@@ -236,7 +278,7 @@ pub fn state(
             unavailable,
             global,
             required_count,
-            listed.as_ref().map(|l| l.get(&slug).copied().unwrap_or(0)),
+            listed.as_ref().map(|l| l.items.get(&slug).copied().unwrap_or(0)),
         );
         if required.is_none() || snapshot_id.is_none() {
             row.available = None;
@@ -247,8 +289,8 @@ pub fn state(
         }
         items.insert(slug, row);
     }
-    if let Some(required) = required {
-        for (slug, count) in required {
+    if let Some(required) = &required {
+        for (slug, count) in required.clone() {
             if count > 0 && !items.contains_key(&slug) {
                 issues.push(format!(
                     "{slug}: {count} protected copies are not present in the confirmed inventory."
@@ -259,17 +301,38 @@ pub fn state(
                         owned: 0,
                         protected: count,
                         estimated: snapshot_id.map(|_| 0),
-                        listed: listed.as_ref().map(|l| l.get(&slug).copied().unwrap_or(0)),
+                        listed: listed.as_ref().map(|l| l.items.get(&slug).copied().unwrap_or(0)),
                         available: snapshot_id.and(listed.as_ref().map(|_| 0)),
                     },
                 );
             }
         }
     }
+    let mut ranked = BTreeMap::<String, BTreeMap<u32, Allocation>>::new();
+    for (slug, ranks) in market.owned_ranked_quantities(db)?.unwrap_or_default() {
+        for (rank, (owned, in_use)) in ranks {
+            let mut row = allocate(
+                owned,
+                in_use,
+                0,
+                0,
+                listed.as_ref().map(|l| l.ranked(&slug, rank)),
+            );
+            if required.is_none() || snapshot_id.is_none() {
+                row.available = None;
+                row.estimated = None;
+            }
+            if row.protected.saturating_add(row.listed.unwrap_or(0)) > owned {
+                issues.push(format!("{slug} rank {rank}: copies in use and listed exceed the current inventory; review existing orders."));
+            }
+            ranked.entry(slug.clone()).or_default().insert(rank, row);
+        }
+    }
     Ok(ProtectionState {
         plan,
         snapshot_id,
         items,
+        ranked,
         issues,
     })
 }
@@ -286,6 +349,12 @@ pub fn guidance_state(
             .items
             .iter()
             .any(|(slug, row)| !valid_slug(slug) || row.leveled > row.count)
+        || inventory.ranked.iter().any(|(slug, ranks)| {
+            !valid_slug(slug)
+                || ranks
+                    .iter()
+                    .any(|(rank, row)| *rank == 0 || row.in_use > row.count)
+        })
     {
         return Err(
             "Inventory quantities are invalid. Scan again or restore a valid backup.".into(),
@@ -311,7 +380,8 @@ pub fn guidance_state(
                     native_owned
                         .get(slug)
                         .is_some_and(|(count, _)| *count == row.count)
-                });
+                })
+            && ranked_counts_match(&inventory.ranked, &native.ranked, market);
         if verified {
             return Ok(native);
         }
@@ -333,6 +403,24 @@ pub fn guidance_state(
         })
         .transpose()?
         .unwrap_or(0);
+    let ranked = inventory
+        .ranked
+        .into_iter()
+        .map(|(slug, ranks)| {
+            let known = market.has_item(&slug);
+            let ranks = ranks
+                .into_iter()
+                .map(|(rank, owned)| {
+                    let mut row = allocate(owned.count, owned.in_use, 0, 0, None);
+                    if requirements.is_none() || !known {
+                        row.estimated = None;
+                    }
+                    (rank, row)
+                })
+                .collect();
+            (slug, ranks)
+        })
+        .collect();
     let items = inventory
         .items
         .into_iter()
@@ -358,8 +446,27 @@ pub fn guidance_state(
         plan,
         snapshot_id: None,
         items,
+        ranked,
         issues,
     })
+}
+
+/// Whether the displayed ranked copies are the latest scan's, for market items.
+fn ranked_counts_match(
+    shown: &BTreeMap<String, BTreeMap<u32, GuidanceRanked>>,
+    native: &BTreeMap<String, BTreeMap<u32, Allocation>>,
+    market: &MarketData,
+) -> bool {
+    let shown: BTreeMap<(&str, u32), u32> = shown
+        .iter()
+        .filter(|(slug, _)| market.has_item(slug))
+        .flat_map(|(slug, ranks)| ranks.iter().map(move |(rank, row)| ((slug.as_str(), *rank), row.count)))
+        .collect();
+    let native: BTreeMap<(&str, u32), u32> = native
+        .iter()
+        .flat_map(|(slug, ranks)| ranks.iter().map(move |(rank, row)| ((slug.as_str(), *rank), row.owned)))
+        .collect();
+    shown == native
 }
 
 pub fn validate_snapshot(db: &Db, snapshot_id: Option<i64>) -> Result<(), String> {
@@ -388,7 +495,7 @@ mod tests {
             serde_json::from_value(serde_json::json!({"items":{"part":{}}})).unwrap();
         let row = serde_json::json!({"id":"a","itemId":"item","type":"sell","platinum":10,"quantity":2,"item":{"slug":"part"}});
         assert_eq!(
-            listed_components(&serde_json::json!({"data":[row.clone()]}), &market).unwrap()["part"],
+            listed_components(&serde_json::json!({"data":[row.clone()]}), &market).unwrap().items["part"],
             2
         );
         for odd in [
@@ -419,7 +526,7 @@ mod tests {
         let left: BTreeMap<String, u32> = owned
             .into_iter()
             .map(|(slug, count)| {
-                let remain = count - listed[&slug];
+                let remain = count - listed.items[&slug];
                 (slug, remain)
             })
             .collect();
@@ -485,6 +592,7 @@ mod tests {
             .unwrap();
             let input = GuidanceInventory {
                 snapshot_id: case.request_id,
+                ranked: BTreeMap::new(),
                 items: BTreeMap::from([(
                     "part".into(),
                     GuidanceOwned {
@@ -529,6 +637,7 @@ mod tests {
         .unwrap();
         let input = GuidanceInventory {
             snapshot_id: None,
+            ranked: BTreeMap::new(),
             items: slugs
                 .iter()
                 .chain(["unknown/codex_item"].iter())
@@ -576,6 +685,7 @@ mod tests {
         assert!(changed.save(&db, &market).is_err());
         let invalid = GuidanceInventory {
             snapshot_id: None,
+            ranked: BTreeMap::new(),
             items: BTreeMap::from([(
                 "part".into(),
                 GuidanceOwned {
@@ -607,6 +717,7 @@ mod tests {
             .unwrap();
         let mut input = GuidanceInventory {
             snapshot_id: Some(id),
+            ranked: BTreeMap::new(),
             items: BTreeMap::from([
                 (
                     "part".into(),

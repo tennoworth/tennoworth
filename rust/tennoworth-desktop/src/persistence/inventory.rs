@@ -1,4 +1,4 @@
-use super::{guard, Db, SnapshotItem, SnapshotSummary};
+use super::{guard, Db, SnapshotItem, SnapshotRank, SnapshotSummary};
 
 impl Db {
     /// Insert a whole snapshot (header + all item rows) in ONE transaction:
@@ -18,7 +18,7 @@ impl Db {
     ) -> rusqlite::Result<i64> {
         let mut conn = guard(&self.conn);
         let tx = conn.transaction()?;
-        let snapshot_id = insert_snapshot_rows(&tx, source, taken_at, game_version, items)?;
+        let snapshot_id = insert_snapshot_rows(&tx, source, taken_at, game_version, items, &[])?;
         tx.commit()?;
         Ok(snapshot_id)
     }
@@ -39,11 +39,13 @@ impl Db {
         source: &str,
         game_version: Option<&str>,
         items: &[SnapshotItem],
+        ranks: &[SnapshotRank],
     ) -> rusqlite::Result<i64> {
         let mut conn = guard(&self.conn);
         let tx = conn.transaction()?;
         let latest: Option<i64> = tx.query_row(
-            "SELECT MAX(id) FROM snapshot WHERE id = (SELECT MAX(id) FROM snapshot) AND source = ?1",
+            "SELECT MAX(id) FROM snapshot WHERE id = (SELECT MAX(id) FROM snapshot) AND source = ?1
+             AND ranks_recorded = 1",
             [source],
             |r| r.get(0),
         )?;
@@ -66,7 +68,9 @@ impl Db {
                 .map(|it| (it.slug.clone(), it.count, it.leveled))
                 .collect();
             scanned.sort();
-            if stored == scanned {
+            let mut ranked = ranks.to_vec();
+            ranked.sort();
+            if stored == scanned && snapshot_ranks(&tx, id)? == ranked {
                 tx.execute(
                     "UPDATE snapshot SET taken_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'),
                      game_version = COALESCE(?2, game_version) WHERE id = ?1",
@@ -76,7 +80,7 @@ impl Db {
                 return Ok(id);
             }
         }
-        let snapshot_id = insert_snapshot_rows(&tx, source, None, game_version, items)?;
+        let snapshot_id = insert_snapshot_rows(&tx, source, None, game_version, items, ranks)?;
         tx.commit()?;
         Ok(snapshot_id)
     }
@@ -99,6 +103,31 @@ impl Db {
             })
         })?;
         rows.collect()
+    }
+
+    /// The ranked rows of the most recent snapshot, or `None` when there is no
+    /// snapshot or it predates ranked rows: its ranked copies are unknown,
+    /// which is not the same as owning none.
+    pub fn latest_snapshot_ranks(&self) -> rusqlite::Result<Option<Vec<SnapshotRank>>> {
+        let conn = guard(&self.conn);
+        let Some((id, recorded)): Option<(i64, bool)> = conn
+            .query_row(
+                "SELECT id, ranks_recorded FROM snapshot ORDER BY id DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map(Some)
+            .or_else(|e| match e {
+                rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                e => Err(e),
+            })?
+        else {
+            return Ok(None);
+        };
+        if !recorded {
+            return Ok(None);
+        }
+        snapshot_ranks(&conn, id).map(Some)
     }
 
     pub fn list_snapshots(&self, limit: i64) -> rusqlite::Result<Vec<SnapshotSummary>> {
@@ -131,10 +160,11 @@ fn insert_snapshot_rows(
     taken_at: Option<&str>,
     game_version: Option<&str>,
     items: &[SnapshotItem],
+    ranks: &[SnapshotRank],
 ) -> rusqlite::Result<i64> {
     tx.execute(
-        "INSERT INTO snapshot (taken_at, source, game_version)
-         VALUES (COALESCE(?1, strftime('%Y-%m-%dT%H:%M:%SZ','now')), ?2, ?3)",
+        "INSERT INTO snapshot (taken_at, source, game_version, ranks_recorded)
+         VALUES (COALESCE(?1, strftime('%Y-%m-%dT%H:%M:%SZ','now')), ?2, ?3, 1)",
         (taken_at, source, game_version),
     )?;
     let snapshot_id = tx.last_insert_rowid();
@@ -145,5 +175,28 @@ fn insert_snapshot_rows(
     for it in items {
         stmt.execute((snapshot_id, &it.slug, it.count, it.leveled))?;
     }
+    let mut stmt = tx.prepare(
+        "INSERT INTO snapshot_item_rank (snapshot_id, slug, rank, count, in_use)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+    )?;
+    for it in ranks {
+        stmt.execute((snapshot_id, &it.slug, it.rank, it.count, it.in_use))?;
+    }
     Ok(snapshot_id)
+}
+
+fn snapshot_ranks(conn: &rusqlite::Connection, snapshot_id: i64) -> rusqlite::Result<Vec<SnapshotRank>> {
+    let mut stmt = conn.prepare(
+        "SELECT slug, rank, count, in_use FROM snapshot_item_rank
+         WHERE snapshot_id = ?1 ORDER BY slug, rank",
+    )?;
+    let rows = stmt.query_map([snapshot_id], |r| {
+        Ok(SnapshotRank {
+            slug: r.get(0)?,
+            rank: r.get(1)?,
+            count: r.get(2)?,
+            in_use: r.get(3)?,
+        })
+    })?;
+    rows.collect()
 }

@@ -63,6 +63,48 @@ impl MarketData {
         Ok(parts)
     }
 
+    /// Ranked copies in the latest snapshot: slug → rank → (owned, unavailable).
+    /// Unavailable are the copies in use, or every copy of an item traded
+    /// since the scan, as for unranked copies. `None` when the snapshot
+    /// predates ranked rows, so its ranked copies are unknown.
+    #[allow(clippy::type_complexity, reason = "slug → rank → (owned, unavailable)")]
+    pub fn owned_ranked_quantities(
+        &self,
+        db: &Db,
+    ) -> Result<Option<BTreeMap<String, BTreeMap<u32, (u32, u32)>>>, String> {
+        let Some(ranks) = db.latest_snapshot_ranks().map_err(|e| e.to_string())? else {
+            return Ok(None);
+        };
+        let traded = db.traded_names_since_scan().map_err(|e| e.to_string())?;
+        let mut owned = BTreeMap::<String, BTreeMap<u32, (u32, u32)>>::new();
+        for row in ranks {
+            let Some((name, slug)) = self.resolve(&row.slug) else {
+                continue;
+            };
+            if !self.has_item(&slug) {
+                continue;
+            }
+            let rank = u32::try_from(row.rank).map_err(|_| "Inventory rank is invalid.")?;
+            let count = u32::try_from(row.count).map_err(|_| "Inventory quantity is invalid.")?;
+            let in_use = u32::try_from(row.in_use).map_err(|_| "Inventory quantity is invalid.")?;
+            let unavailable = if traded.contains(&name.to_lowercase()) {
+                count
+            } else {
+                in_use.min(count)
+            };
+            let slot = owned.entry(slug).or_default().entry(rank).or_default();
+            slot.0 = slot
+                .0
+                .checked_add(count)
+                .ok_or("Inventory quantity exceeds supported limits.")?;
+            slot.1 = slot
+                .1
+                .checked_add(unavailable)
+                .ok_or("Inventory quantity exceeds supported limits.")?;
+        }
+        Ok(Some(owned))
+    }
+
     pub fn owned_quantities(&self, db: &Db) -> Result<BTreeMap<String, (u32, u32)>, String> {
         let traded = db.traded_names_since_scan().map_err(|e| e.to_string())?;
         let traded_parts = self.traded_set_parts(&traded)?;

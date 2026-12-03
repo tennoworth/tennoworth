@@ -278,14 +278,16 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
         {
             return Err("Owned quantities must be nonnegative numbers".into());
         }
-        // A variant priced apart (a fish's size) arrives under its owned key,
-        // `slug|subtype`, which no slug can be; every other item by its slug.
-        let Some(m) = request
-            .market
-            .items
-            .get(&key)
-            .or_else(|| request.market.items.get(&owned.slug))
-        else {
+        // A variant priced apart (a fish's size) and a ranked row arrive under
+        // their owned key, which no slug can be; every other item by its slug.
+        // A ranked row never falls back to the slug: that prices rank 0.
+        let Some(m) = request.market.items.get(&key).or_else(|| {
+            owned
+                .rank
+                .is_none()
+                .then(|| request.market.items.get(&owned.slug))
+                .flatten()
+        }) else {
             continue;
         };
         let priced = PricedEntry {
@@ -295,7 +297,13 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
             median_now: m.median_now.unwrap_or(0.0),
             median_90d: m.median_90d.unwrap_or(0.0),
         };
-        let available = sell_priority::sellable(owned.count, request.reserve_copies, owned.leveled)
+        // Ranked copies keep the ones in use instead of the keep-copy reserve,
+        // which protects unranked copies.
+        let own = match owned.rank {
+            Some(_) => (owned.count - owned.in_use.unwrap_or(owned.count)).max(0.0),
+            None => sell_priority::sellable(owned.count, request.reserve_copies, owned.leveled),
+        };
+        let available = own
             .min(
                 request
                     .availability
@@ -309,7 +317,7 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
                     })
                     .unwrap_or(f64::INFINITY),
             );
-        let sellable = if request.spares_only {
+        let sellable = if request.spares_only && owned.rank.is_none() {
             sell_priority::spare_qty(owned.count, owned.kept_lvl, owned.leveled).min(available)
         } else {
             available
@@ -504,6 +512,48 @@ mod tests {
         assert!(price("item|large") > price("item|small") * 5.0, "{facts:?}");
     }
 
+    #[test]
+    fn a_ranked_row_is_priced_by_its_own_entry_and_keeps_its_copies_in_use() {
+        let fixture: Fixture = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/inventory-scoring.json"
+        ))
+        .unwrap();
+        let mut request = fixture.cases.into_iter().next().unwrap().request;
+        let (_, item) = request.owned.first().unwrap().clone();
+        let entry = request.market.items["item"].clone();
+        let ranked = |rank: u32| OwnedItem {
+            count: 4.0,
+            leveled: 0.0,
+            kept_lvl: None,
+            rank: Some(rank),
+            in_use: Some(1.0),
+            ..item.clone()
+        };
+        request.owned = vec![
+            ("item|".into(), item.clone()),
+            ("item||5".into(), ranked(5)),
+            ("item||3".into(), ranked(3)),
+        ];
+        request.reserve_copies = 2.0;
+        request.market.items.insert(
+            "item||5".into(),
+            ScoringMarketEntry {
+                low_sell: entry.low_sell.map(|v| v * 20.0),
+                avg: entry.avg.map(|v| v * 20.0),
+                median_now: entry.median_now.map(|v| v * 20.0),
+                median_90d: entry.median_90d.map(|v| v * 20.0),
+                ..entry
+            },
+        );
+        let facts = score_inventory(request).unwrap();
+        let fact = |key: &str| facts.iter().find(|f| f.key == key);
+        let top = fact("item||5").expect("the priced rank is scored");
+        assert!(top.clearing_price > fact("item|").unwrap().clearing_price * 10.0, "{facts:?}");
+        // Four copies, one in use; the keep-copy reserve is for unranked copies.
+        assert_eq!(top.sellable, 3.0);
+        assert!(fact("item||3").is_none(), "an unpriced rank must not borrow rank 0's price");
+    }
+
     /// A usage curve peaking at `peak`, with a little mass either side.
     fn curve(peak: f64) -> Vec<f64> {
         (0..34)
@@ -548,6 +598,8 @@ mod tests {
                     subtype: None,
                     kept_lvl: None,
                     leveled: 0.0,
+                    rank: None,
+                    in_use: None,
                 });
             rec.count += count;
             if row["xp"].as_f64().unwrap() > 0.0 {

@@ -80,7 +80,17 @@ export type MissingSetPart = { slug: string, name: string, quantity: number, low
 
 export type NormalizedInventory = { owned: Array<[string, OwnedItem]>, unresolved: Record<string, number>, flat_count: number, };
 
-export type OwnedItem = { count: number, name: string, type: string, slug: string, subtype: string | null, kept_lvl: number | null, leveled: number, };
+export type OwnedItem = { count: number, name: string, type: string, slug: string, subtype: string | null, kept_lvl: number | null, leveled: number,
+/**
+ * The rank of a row of ranked copies (a mod or arcane above rank 0).
+ * Absent on the unranked row, which counts the copies the game stacks.
+ */
+rank?: number,
+/**
+ * Of a ranked row's copies, those equipped in a loadout, or whose use
+ * the scan could not rule out. They are never offered for sale.
+ */
+in_use?: number, };
 
 export type PlannerOwned = { slug: string, name: string, count: number, subtype: string | null, };
 
