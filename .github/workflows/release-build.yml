@@ -154,6 +154,14 @@ jobs:
             if (@($app).Count -ne 1) {
               throw "Expected one installed desktop executable, found $(@($app).Count)."
             }
+            # The probe never reads the screen, so it passes without the OCR
+            # model. The app looks for it beside the executable. A missing file
+            # stops the step here too: GitHub runs pwsh with errors as stops.
+            $model = Get-FileHash (Join-Path $app.DirectoryName 'tessdata\eng.traineddata')
+            $staged = Get-FileHash 'rust\tennoworth-desktop\resources\tessdata\eng.traineddata'
+            if ($model.Hash -ne $staged.Hash) {
+              throw 'The installed OCR model is not the pinned one.'
+            }
             & $app.FullName 2>&1 |
               Tee-Object -FilePath "${{ runner.temp }}\package-probe-stdout.log"
             if ($LASTEXITCODE -ne 0) {
@@ -371,6 +379,19 @@ jobs:
             exit 1
           fi
           echo "Every directory and file is readable, and executable where needed, by other users."
+
+      # The probe below never reads the screen, so it passes without the OCR
+      # model. stage-tessdata has already checked the staged copy's hash.
+      - name: Verify the AppImage carries the pinned OCR model
+        run: |
+          set -euo pipefail
+          img=dist/TennoWorth-x86_64.AppImage
+          offset=$("$img" --appimage-offset)
+          if ! unsquashfs -o "$offset" -cat "$img" usr/lib/TennoWorth/tessdata/eng.traineddata \
+            | cmp - rust/tennoworth-desktop/resources/tessdata/eng.traineddata; then
+            echo "::error title=OCR model missing or wrong::The AppImage does not carry the pinned eng.traineddata, so reading rewards would not work."
+            exit 1
+          fi
 
       # Run the repacked AppImage. This happens after the libwayland surgery
       # because those bytes, not Tauri's first bundle, are

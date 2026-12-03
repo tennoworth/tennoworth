@@ -55,9 +55,16 @@ export class ProtectionController {
 
   async setInventory(owned: Map<string, OwnedRecord>, snapshotId: number | null) {
     this.request++;
-    this.input = { owned, snapshotId, request: { snapshot_id: snapshotId, items: Object.fromEntries([...owned.values()]
-      .filter(row => !row.subtype && !row.slug.endsWith('_set') && !row.slug.endsWith('_relic'))
-      .map(row => [row.slug, { count: row.count, leveled: row.leveled ?? 0 }])) } };
+    // Counted per item, as the native allocation counts its own scan: a fish's
+    // sizes add up to the one count the native side keeps for the fish.
+    const items: ProtectionInventory['items'] = {};
+    for (const row of owned.values()) {
+      if (row.slug.endsWith('_set') || row.slug.endsWith('_relic')) continue;
+      const item = items[row.slug] ??= { count: 0, leveled: 0 };
+      item.count += row.count;
+      item.leveled += row.leveled ?? 0;
+    }
+    this.input = { owned, snapshotId, request: { snapshot_id: snapshotId, items } };
     this.state = null;
     await this.refresh();
   }

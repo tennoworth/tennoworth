@@ -4,6 +4,7 @@
 import { resolveInvoke, rethrowInvoke } from './runtime';
 import type { BaroStock, Inventory, Market, OwnedRecord } from '../contracts/data';
 import type { Catalogs } from '../contracts/catalogs';
+import { variantEntry } from '../domain/market';
 import type {
   AdvisorRequest, BuildPath, BuildPlan, DomainRequest, DomainResponse, DucatPlan, OwnedItem, RecipeEntry,
   RelicPlanEntry, ScoringMarketEntry, ScrapCandidate, SessionRequest, SetPart, SetReco, CompleteSet,
@@ -67,6 +68,7 @@ export async function normalizeInventoryNative(data: Inventory, catalogs: Catalo
     market: {
       catalog: market.catalog ?? {},
       path_to_info: Object.fromEntries(Object.entries(market.path_to_info ?? {}).map(([path, info]) => [path, { ...info, category: info.category ?? null }])),
+      subtypes: Object.fromEntries(Object.entries(market.items ?? {}).flatMap(([slug, entry]) => entry.subtypes?.length ? [[slug, entry.subtypes]] : [])),
     },
   });
   return { owned: new Map(result.owned), unresolved: result.unresolved, flatCount: result.flat_count };
@@ -74,10 +76,13 @@ export async function normalizeInventoryNative(data: Inventory, catalogs: Catalo
 
 export async function scoreInventoryNative(owned: Map<string, OwnedRecord>, market: Market, reserveCopies: number, sparesOnly: boolean, availability?: ReadonlyMap<string, number>) {
   const items: Record<string, ScoringMarketEntry> = {};
-  for (const rec of owned.values()) {
-    const m = market.items[rec.slug];
+  for (const [key, rec] of owned) {
+    const base = market.items[rec.slug];
+    const m = variantEntry(base, rec.subtype);
     if (!m) continue;
-    items[rec.slug] = {
+    // A variant priced apart goes under its owned key, which the scorer
+    // reads before the slug.
+    items[m === base ? rec.slug : key] = {
       vol: m.vol ?? null, low_sell: m.low_sell ?? null, avg: m.avg ?? null,
       median_now: m.median_now ?? null, median_90d: m.median_90d ?? null,
       low5_avg: m.low5_avg ?? null, ducats: m.ducats ?? null,

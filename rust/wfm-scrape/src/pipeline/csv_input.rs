@@ -43,6 +43,9 @@ pub struct CsvRow {
     pub ranked_avg_price_48h: String,
     pub ranked_median_now: String,
     pub ranked_median_90d: String,
+    /// The per-variant tiers as a JSON list of the scrape's `SubtypeRow`s,
+    /// blank when the item has none.
+    pub subtype_tiers: String,
 }
 
 impl CsvRow {
@@ -87,6 +90,7 @@ impl CsvRow {
             ranked_avg_price_48h: g("ranked_avg_price_48h"),
             ranked_median_now: g("ranked_median_now"),
             ranked_median_90d: g("ranked_median_90d"),
+            subtype_tiers: g("subtype_tiers"),
         }
     }
 }

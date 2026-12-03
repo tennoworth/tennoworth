@@ -16,6 +16,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import { clearingPrice } from '../../domain/sell-priority';
   import { MAX_PLATINUM, MIN_PLATINUM, MAX_PLAN_ITEMS, MAX_PER_TRADE } from '../../domain/limits';
   import { humanError } from '../../contracts/errors';
+  import { variantEntry } from '../../domain/market';
 
   /** Row shape passed in from ResultsTable / App.svelte. */
   import type { ListingCandidate as InputRow } from '../../contracts/listing';
@@ -27,6 +28,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     key: string;
     slug: string;
     subtype: string | null;
+    variant: string | null;
     name: string;
     include: boolean;
     platinum: number;
@@ -96,10 +98,10 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
 
   // Trade Session rows are priced by the session's own plan, whose totals
   // assume those prices, so the rule leaves them alone.
-  function evidenceFor(r: { slug: string; bulk?: boolean; market?: MarketItemEntry; rank?: number }) {
-    return rankEvidence(r.market ?? input.market?.items?.[r.slug], r.rank, r.bulk ?? false);
+  function evidenceFor(r: { slug: string; subtype?: string | null; bulk?: boolean; market?: MarketItemEntry; rank?: number }) {
+    return rankEvidence(r.market ?? variantEntry(input.market?.items?.[r.slug], r.subtype), r.rank, r.bulk ?? false);
   }
-  function byRule(lowestAsk: number, r: { slug: string; bulk?: boolean; market?: MarketItemEntry; rank?: number; session?: SessionConstraint }): number {
+  function byRule(lowestAsk: number, r: { slug: string; subtype?: string | null; bulk?: boolean; market?: MarketItemEntry; rank?: number; session?: SessionConstraint }): number {
     if (!input.priceRule || r.session) return lowestAsk;
     return priceFromRule(input.priceRule, { ...evidenceFor(r), lowestAsk }) ?? lowestAsk;
   }
@@ -126,6 +128,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         component_limits: r.component_limits ? { ...r.component_limits } : undefined,
         slug: r.slug,
         subtype: r.subtype ?? null,
+        variant: r.variant ?? null,
         name: r.name,
         include: true,
         platinum: Math.max(5, Math.ceil(byRule(target, r))),

@@ -278,7 +278,14 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
         {
             return Err("Owned quantities must be nonnegative numbers".into());
         }
-        let Some(m) = request.market.items.get(&owned.slug) else {
+        // A variant priced apart (a fish's size) arrives under its owned key,
+        // `slug|subtype`, which no slug can be; every other item by its slug.
+        let Some(m) = request
+            .market
+            .items
+            .get(&key)
+            .or_else(|| request.market.items.get(&owned.slug))
+        else {
             continue;
         };
         let priced = PricedEntry {
@@ -457,6 +464,44 @@ mod tests {
         request.owned.first_mut().unwrap().1.count = f64::MAX;
         request.market.items.get_mut("item").unwrap().avg = Some(f64::MAX);
         assert!(score_inventory(request).is_err());
+    }
+
+    #[test]
+    fn a_variant_priced_apart_is_scored_on_its_own_entry() {
+        let fixture: Fixture = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/inventory-scoring.json"
+        ))
+        .unwrap();
+        let mut request = fixture.cases.into_iter().next().unwrap().request;
+        let (_, item) = request.owned.first().unwrap().clone();
+        let entry = request.market.items["item"].clone();
+        request.owned = vec![
+            (
+                "item|small".into(),
+                OwnedItem {
+                    subtype: Some("small".into()),
+                    ..item.clone()
+                },
+            ),
+            (
+                "item|large".into(),
+                OwnedItem {
+                    subtype: Some("large".into()),
+                    ..item
+                },
+            ),
+        ];
+        let large = ScoringMarketEntry {
+            avg: entry.avg.map(|v| v * 10.0),
+            low_sell: entry.low_sell.map(|v| v * 10.0),
+            median_now: entry.median_now.map(|v| v * 10.0),
+            median_90d: entry.median_90d.map(|v| v * 10.0),
+            ..entry
+        };
+        request.market.items.insert("item|large".into(), large);
+        let facts = score_inventory(request).unwrap();
+        let price = |key: &str| facts.iter().find(|f| f.key == key).unwrap().clearing_price;
+        assert!(price("item|large") > price("item|small") * 5.0, "{facts:?}");
     }
 
     /// A usage curve peaking at `peak`, with a little mass either side.

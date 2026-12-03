@@ -60,10 +60,12 @@
   {:else}
     <ul class="gm-list" data-pad-scroll>
       {#each controller.health as issue, index (issue.id)}
+        {@const listed = controller.orderById(issue.id)}
+        {@const tier = listed ? controller.itemTier(listed) : ''}
         <li>
           <button type="button" class="gm-row issue" data-pad-default={index === 0 ? '' : undefined} disabled={controller.busyIds.has(issue.id)} onclick={() => { if (controller.healthConfirmId === issue.id) { controller.healthConfirmId = null; void controller.applyFix(issue); } else controller.armOrFix(issue); }}>
             <span class="gm-main">
-              <span class="gm-name">{issue.name}</span>
+              <span class="gm-name">{issue.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
               <span class="gm-sub">{controller.healthWhy(issue)}</span>
             </span>
             <span class="gm-verb">{controller.healthConfirmId === issue.id ? t('orders.confirm') : controller.healthAction(issue)}</span>
@@ -74,7 +76,7 @@
         <li>
           <button type="button" class="gm-row" disabled={controller.busyIds.has(order.id)} onclick={() => void controller.toggleVisible(order)}>
             <span class="gm-main">
-              <span class="gm-name">{controller.itemName(order)}</span>
+              <span class="gm-name">{controller.itemName(order)}{#if controller.itemTier(order)}<span class="gm-sub">{' · '}{controller.itemTier(order)}</span>{/if}</span>
               <span class="gm-sub mono">{t('gaming.priceQty', { price: order.platinum, quantity: order.quantity })}{#if order.visible === false}{' · '}{t('gaming.hidden')}{/if}</span>
             </span>
             <span class="gm-verb">{order.visible === false ? t('gaming.show') : t('gaming.hide')}</span>

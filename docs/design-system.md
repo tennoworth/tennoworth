@@ -436,6 +436,14 @@ count the crack, Why keeps the original advice, and the same button turns into "
 device. My orders is one listings table: listing health is a
 column and a row state with each fix beside the item, and Live ask and bid are
 always reserved so a live check fills cells rather than moving controls.
+A listing's rank and variant follow its name in muted text ("· rank 5",
+"· large"), there and in Gaming Mode's Orders, and the names of the desktop
+row's delete, visibility and price controls carry them, because two listings
+of one item can differ by nothing else. Sell and its listing review follow
+the same rule: a ranked item reads "· rank 0", since unranked copies are what
+it sells, and a fish size priced apart is a row of its own ("· large"), with
+the sell count it shares with the fish's other sizes. Check it in
+`?preview-desktop&sample=sell-sizes`.
 Analytical tables fit their pane (Fitting tables). Long histories (Ledger trades,
 Rivens, Notifications) show 100 entries a page through the shared
 `Pager.svelte`: the range shown, Prev and Next, and the page count, under the

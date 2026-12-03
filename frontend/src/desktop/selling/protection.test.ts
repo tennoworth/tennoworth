@@ -227,3 +227,14 @@ it('coalesces synchronous refresh events and bounds an in-flight burst to one fo
   expect(port.desktopProtectionState).toHaveBeenCalledTimes(2);
   expect(c.loading).toBe(false);
 });
+
+it('counts a fish\'s sizes as the one item the native allocation counts', async () => {
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopSaveProtectionPlan: vi.fn() };
+  const c = new ProtectionController(port);
+  const row = (slug: string, subtype: string | null, count: number, leveled = 0): OwnedRecord => ({ slug, name: slug, count, leveled, subtype, kept_lvl: null, type: 'Fish' });
+  await c.setInventory(new Map([
+    ['glappid|small', row('glappid', 'small', 6)], ['glappid|large', row('glappid', 'large', 2, 1)],
+    ['part|', row('part', null, 3)], ['axi_k2_relic|radiant', row('axi_k2_relic', 'radiant', 4)], ['loki_prime_set|', row('loki_prime_set', null, 1)],
+  ]), 1);
+  expect(port.desktopProtectionState).toHaveBeenLastCalledWith({ snapshot_id: 1, items: { glappid: { count: 8, leveled: 1 }, part: { count: 3, leveled: 0 } } });
+});

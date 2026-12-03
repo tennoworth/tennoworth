@@ -191,7 +191,7 @@
             {@const live = controller.liveTop.quotes.size > 0 ? controller.liveForOrder(o) : null}
             {@const issues = controller.queue.filter((q) => q.id === o.id)}
             <tr class:busy class:attn={issues.length > 0} class:confirming={controller.confirmId === o.id || (controller.healthConfirmId === o.id && issues.length > 0)}>
-              <td class="l"><span class="item-id">{#if o.slug}<ItemArt slug={o.slug} name={controller.itemName(o)} />{/if}<span>{controller.itemName(o)}</span></span></td>
+              <td class="l"><span class="item-id">{#if o.slug}<ItemArt slug={o.slug} name={controller.itemName(o)} />{/if}<span>{controller.itemName(o)}{#if controller.itemTier(o)}<span class="muted">{' · '}{controller.itemTier(o)}</span>{/if}</span></span></td>
               <td class="l act fix">
                 {#each issues as q (q.key)}
                   {#if q.kind === 'health'}
@@ -210,19 +210,19 @@
               <td>{o.quantity ?? '?'}</td>
               <td class="price">
                 {#if controller.editingId === o.id}
-                  <input type="number" class="price-input" data-order={o.id} bind:value={controller.editValue} min="1" max={MAX_PLATINUM} aria-label={t('orders.newPrice', { item: controller.itemName(o) })}
+                  <input type="number" class="price-input" data-order={o.id} bind:value={controller.editValue} min="1" max={MAX_PLATINUM} aria-label={t('orders.newPrice', { item: controller.itemLabel(o) })}
                     use:waiting={busy}
                     onkeydown={(event) => {
                       if (event.isComposing) return;
                       if (event.key === 'Enter') { event.preventDefault(); if (!busy && !unconfirmed) void saveEdit(o); }
                       else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelEdit(o.id); }
                     }} />
-                  <button class="btn xs" onclick={() => saveEdit(o)} disabled={unconfirmed} use:waiting={busy} aria-label={t('orders.savePrice', { item: controller.itemName(o) })}>{t('orders.save')}</button>
+                  <button class="btn xs" onclick={() => saveEdit(o)} disabled={unconfirmed} use:waiting={busy} aria-label={t('orders.savePrice', { item: controller.itemLabel(o) })}>{t('orders.save')}</button>
                   <button class="btn xs x" onclick={() => cancelEdit(o.id)} title={t('orders.cancel')} aria-label={t('orders.cancelEdit')}>×</button>
                 {:else}
                   <span class="fg">{o.platinum}<span class="unit">p</span></span>
                   {#if (o.per_trade ?? 1) > 1}<span class="unit">{t('orders.units', { count: o.per_trade ?? 1 })}</span>{/if}
-                  <button class="btn xs ghost edit" data-order={o.id} onclick={() => editPrice(o)} disabled={unconfirmed} use:waiting={busy} title={t('orders.editPrice')} aria-label={t('orders.editPriceFor', { item: controller.itemName(o) })}>✎</button>
+                  <button class="btn xs ghost edit" data-order={o.id} onclick={() => editPrice(o)} disabled={unconfirmed} use:waiting={busy} title={t('orders.editPrice')} aria-label={t('orders.editPriceFor', { item: controller.itemLabel(o) })}>✎</button>
                 {/if}
               </td>
               <td>{#if live && !live.error && live.low_sell != null}{Number(live.low_sell.toFixed(2))}<span class="unit">p</span>{:else}<span class="muted">-</span>{/if}</td>
@@ -259,18 +259,18 @@
                   disabled={unconfirmed || o.visible == null}
                   use:waiting={busy}
                   title={t(o.visible == null ? 'orders.visUnknownTitle' : o.visible ? 'orders.makeHiddenTitle' : 'orders.makeVisibleTitle')}
-                  aria-label={t(o.visible == null ? 'orders.visUnknown' : o.visible ? 'orders.visOn' : 'orders.visOff', { item: controller.itemName(o) })}
+                  aria-label={t(o.visible == null ? 'orders.visUnknown' : o.visible ? 'orders.visOn' : 'orders.visOff', { item: controller.itemLabel(o) })}
                 ><span class="vis" class:off={!o.visible}>{o.visible == null ? '?' : t(o.visible ? 'orders.on' : 'orders.off')}</span></button>
               </td>
               <td class="act">
                 {#if controller.confirmId === o.id}
                   <!-- svelte-ignore a11y_no_static_element_interactions (Escape backs out of the confirmation.) -->
                   <span class="confirm-pair" onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelRemove(o.id); } }}>
-                    <button class="btn xs bad" use:focusIf={true} onclick={() => confirmRemove(o, index)} disabled={unconfirmed} use:waiting={busy} title={t('orders.confirmDelete')} aria-label={t('orders.confirmDeleteItem', { item: controller.itemName(o) })}>{t('orders.confirm')}</button>
+                    <button class="btn xs bad" use:focusIf={true} onclick={() => confirmRemove(o, index)} disabled={unconfirmed} use:waiting={busy} title={t('orders.confirmDelete')} aria-label={t('orders.confirmDeleteItem', { item: controller.itemLabel(o) })}>{t('orders.confirm')}</button>
                     <button class="btn xs x" onclick={() => cancelRemove(o.id)} title={t('orders.cancel')} aria-label={t('orders.cancelDelete')}>×</button>
                   </span>
                 {:else}
-                  <button class="btn xs x delete" data-order={o.id} onclick={() => controller.removeOne(o)} disabled={unconfirmed} use:waiting={busy} title={t('orders.delete')} aria-label={t('orders.deleteItem', { item: controller.itemName(o) })}>✕</button>
+                  <button class="btn xs x delete" data-order={o.id} onclick={() => controller.removeOne(o)} disabled={unconfirmed} use:waiting={busy} title={t('orders.delete')} aria-label={t('orders.deleteItem', { item: controller.itemLabel(o) })}>✕</button>
                 {/if}
               </td>
             </tr>

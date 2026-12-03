@@ -3,7 +3,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { useDesktopServices } from '../shell/desktop-context';
   import { createListingReview, type ListingReviewInput } from './listing-review.svelte';
-  import { plat, ownedBreakdown, leveledNoteTitle, keptNoteTitle } from '../../ui/format';
+  import { plat, ownedBreakdown, leveledNoteTitle, keptNoteTitle, tierText } from '../../ui/format';
   import { orderUnitPrice } from '../../domain/order-prices';
   import { MAX_PLATINUM } from '../../domain/limits';
   import DialogHeader from '../../ui/DialogHeader.svelte';
@@ -155,13 +155,14 @@
               {#each controller.plan as row, i (row.key)}
                 {@const live = controller.liveFor(row)}
                 {@const v = controller.liveVerdict(row)}
+                {@const label = [row.name, tierText(null, row.variant)].filter(Boolean).join(' · ')}
                 <tr class:dim={!row.include}>
-                  <td><input type="checkbox" aria-label={t('review.includeItem', { item: row.name })} bind:checked={controller.plan[i].include} /></td>
-                  <td>{row.name}</td>
+                  <td><input type="checkbox" aria-label={t('review.includeItem', { item: label })} bind:checked={controller.plan[i].include} /></td>
+                  <td>{row.name}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}</td>
                   <td>
                     <input
                       type="number"
-                      aria-label={t('review.quantityFor', { item: row.name })}
+                      aria-label={t('review.quantityFor', { item: label })}
                       min="1"
                       max={row.sellable}
                       bind:value={controller.plan[i].quantity}
@@ -169,7 +170,7 @@
                     />
                   </td>
                   {#if controller.hasSession}
-                    <td><input type="number" aria-label={t('review.unitsFor', { item: row.name })} min="1" max={row.bulk ? 6 : 1}
+                    <td><input type="number" aria-label={t('review.unitsFor', { item: label })} min="1" max={row.bulk ? 6 : 1}
                       step="1" bind:value={controller.plan[i].per_trade} disabled={!row.include} /></td>
                     <td>
                       {#if row.reviewed_order?.state === 'existing'}
@@ -195,7 +196,7 @@
                     <input
                       type="number"
                       class="price"
-                      aria-label={t('review.priceFor', { item: row.name })}
+                      aria-label={t('review.priceFor', { item: label })}
                       min="5"
                       max={MAX_PLATINUM}
                       bind:value={controller.plan[i].platinum}
@@ -228,7 +229,7 @@
                   <td>
                     <input
                       type="number"
-                      aria-label={t('review.rankFor', { item: row.name })}
+                      aria-label={t('review.rankFor', { item: label })}
                       min="0"
                       max="10"
                       class="rank"

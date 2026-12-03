@@ -16,12 +16,14 @@ async function withPad(page: Page) {
       value: () => [{ connected: true, buttons, axes: [0, 0, 0, 0], mapping: 'standard', id: 'test pad', index: 0 }],
     });
   });
+  // The app reads the pad once per frame, and a slow software-rendered frame
+  // can outlast a fixed hold; two frames guarantee one read in each state.
+  const frames = () => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   return async (button: number) => {
-    // Held across a few frames, as a thumb would, then let go.
     await page.evaluate((b) => { (window as unknown as { __pad: { pressed: boolean }[] }).__pad[b]!.pressed = true; }, button);
-    await page.waitForTimeout(100);
+    await frames();
     await page.evaluate((b) => { (window as unknown as { __pad: { pressed: boolean }[] }).__pad[b]!.pressed = false; }, button);
-    await page.waitForTimeout(100);
+    await frames();
   };
 }
 

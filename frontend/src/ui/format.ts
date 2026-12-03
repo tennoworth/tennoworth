@@ -3,6 +3,12 @@
 // one-line wrappers around a builtin.
 import { formatLocale, t } from '../i18n/i18n.svelte';
 
+/** What tells two listings of one item apart, as it follows the item's name:
+ *  "rank 5 · large". Empty when neither is known. */
+export function tierText(rank: number | null | undefined, subtype: string | null | undefined): string {
+  return [rank == null ? '' : t('riven.modRank', { rank }), subtype ?? ''].filter(Boolean).join(' · ');
+}
+
 /** Canonical warframe.market item page. Built by hand at four call sites,
  *  which is three chances to typo a URL nothing type-checks. */
 export function wfmItemUrl(slug: string): string {

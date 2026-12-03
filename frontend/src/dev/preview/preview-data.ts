@@ -21,6 +21,12 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     owned.set('arcane_energize', { count: sessionSample ? 24 : 12, name: 'Arcane Energize', type: 'Arcanes', slug: 'arcane_energize', subtype: null, kept_lvl: null, leveled: 0 });
     owned.set('primed_flow', { count: 6, name: 'Primed Flow', type: 'Mods', slug: 'primed_flow', subtype: null, kept_lvl: null, leveled: 0 });
   }
+  // `sell-sizes`: one fish in two sizes, each priced by its own tier.
+  const sizesSample = scenario === 'sell-sizes';
+  if (sizesSample) {
+    owned.set('glappid|small', { count: 6, name: 'Glappid', type: 'Fish', slug: 'glappid', subtype: 'small', kept_lvl: null, leveled: 0 });
+    owned.set('glappid|large', { count: 2, name: 'Glappid', type: 'Fish', slug: 'glappid', subtype: 'large', kept_lvl: null, leveled: 0 });
+  }
   if (scenario === 'orders-pricing') {
     owned.set('arcane_momentum', { count: 2, name: 'Arcane Momentum', type: 'Arcanes', slug: 'arcane_momentum', subtype: null, kept_lvl: null, leveled: 0 });
   }
@@ -235,7 +241,9 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       const unknown = scenario === 'protection-error' || !(responses.wfm_auth_status as { unlocked: boolean }).unlocked;
       const listed = new Map((responses.fetch_orders as Array<{quantity:number,slug:string}>).map(row => [row.slug, row.quantity]));
       return sampleGuidance({ plan: structuredClone(protectionPlan), snapshot_id: empty ? null : 1,
-        items: Object.fromEntries([...owned.values()].filter(row => !row.subtype && !row.slug.endsWith('_set')).map(row => [row.slug,
+        // Counted per item, as the app's allocation is: a fish's sizes add up.
+        items: Object.fromEntries([...[...owned.values()].reduce((items, row) => items.set(row.slug, { ...row, count: (items.get(row.slug)?.count ?? 0) + row.count }), new Map<string, typeof owned extends Map<string, infer R> ? R : never>()).values()]
+          .filter(row => (!row.subtype || row.type === 'Fish') && !row.slug.endsWith('_set')).map(row => [row.slug,
           sampleAllocation(row.count, row.leveled, Number(settings.get('reserve-copies') ?? 0),
             (protectionPlan.reserves[row.slug] ?? 0) + (protectionPlan.goal === 'akbolto_prime_set' ? sampleRecipe[row.slug as keyof typeof sampleRecipe] ?? 0 : 0),
             unknown ? null : listed.get(row.slug) ?? 0)])),
@@ -283,6 +291,12 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
         throw { code: 'internal', message: 'Sample connection failure. Retry when the service is available.' };
       }
       return structuredClone(responses[command]);
+    }
+    if (command === 'cached_market' && sizesSample) {
+      const market = await (await fetch('/market.json')).json();
+      const tier = (low: number) => ({ avg: low, low_sell: low, low5_avg: low, low20_avg: low, top_buy: low - 1, vol: 12, ratio: 1, buys: 2, sells: 6, median_now: low, median_90d: low });
+      market.items.glappid = { ...market.items.glappid, subtypes: ['small', 'medium', 'large'], by_subtype: { small: tier(2), large: tier(14) } };
+      return JSON.stringify(market);
     }
     if (command === 'live_top_prices') {
       if (pricingSample) {
