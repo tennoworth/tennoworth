@@ -92,7 +92,13 @@ export async function installPreview() {
     trades: { state: 'working' }, sign_in: { state: 'unknown' }, presence: { state: 'unknown' }, watches: { state: 'unknown' },
     listings: { state: 'unknown' }, storage: { state: 'working' },
   };
-  let problems: ProblemHistory = { available: true, enabled: true, saved: true, entries: scenario?.startsWith('problem-history') ? problemSamples : [] };
+  // `crash` starts as if the last run had crashed.
+  let crashNotice = scenario === 'crash';
+  const crashSamples: ProblemEntry[] = [
+    { ...problemSamples[0]!, area: 'crash', code: 'abnormal_exit' },
+    { ...problemSamples[0]!, hour: problemSamples[1]!.hour, area: 'crash', code: 'panic', location: 'rust/tennoworth-desktop/src/services/market/sellables/resolution.rs:128' },
+  ];
+  let problems: ProblemHistory = { available: true, enabled: true, saved: true, entries: scenario?.startsWith('problem-history') ? problemSamples : scenario === 'crash' ? crashSamples : [] };
   let rollVotes: RollVote[] = [];
   // Trade presence. `&presence=website|closed|unverified|unreachable` opens the
   // other states the status strip and Settings show; the default follows a
@@ -183,6 +189,8 @@ export async function installPreview() {
       return Promise.resolve([...rollVotes]);
     }
     if (cmd === 'community_riven_prices') return Promise.resolve(SAMPLE_COMMUNITY_RIVEN_PRICES);
+    if (cmd === 'report_frontend_failure') return Promise.resolve(null);
+    if (cmd === 'take_crash_notice') { const crashed = crashNotice; crashNotice = false; return Promise.resolve(crashed); }
     if (cmd === 'component_states') return Promise.resolve(structuredClone(componentStates));
     if (cmd === 'get_diagnostics') return Promise.resolve(structuredClone(problems));
     if (cmd === 'set_diagnostics_enabled' || cmd === 'clear_diagnostics') {

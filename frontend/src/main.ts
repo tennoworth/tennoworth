@@ -6,10 +6,16 @@ import './shell.css';
 import './app.css';
 import { createStateStore } from './adapters/state-store';
 import { initTheme } from './ui/theme';
-import { installDesktopExternalLinkHandler } from './adapters/runtime';
+import { installDesktopExternalLinkHandler, isDesktopRuntime } from './adapters/runtime';
+import { reportPageFailure, showStartupFailure, watchPageFailures } from './adapters/page-failures';
 import { MISSING_NATIVE, startNative } from './domain/native';
 import desktopRulesUrl from './generated/market-domain-web.wasm?url';
 import siteRulesUrl from './generated/market-domain-site.wasm?url';
+
+const surface = new URLSearchParams(location.search).get('surface');
+// Before anything that can fail. The hosted site and the overlay and notice
+// windows report nothing.
+if (isDesktopRuntime() && surface === null) watchPageFailures(window);
 
 // Dev-only design-review seam: `?preview-desktop` on a `vite dev` origin
 // installs a stub Tauri runtime BEFORE anything sniffs for it, so the
@@ -32,7 +38,6 @@ installDesktopExternalLinkHandler();
 // component init with no default-value flash - in the browser and the desktop
 // build alike. hydrate() never rejects; if it somehow did we still mount rather
 // than leave a blank window.
-const surface = new URLSearchParams(location.search).get('surface');
 const overlaySurface = surface === 'relic-overlay';
 const noticeSurface = surface === 'game-notice';
 document.documentElement.classList.toggle('relic-overlay-surface', overlaySurface);
@@ -86,4 +91,12 @@ const app = styleguideSurface && !overlaySurface && !noticeSurface
           return mount(HostedShell, { target, props: { theme, store } });
         });
   });
+// The hosted site keeps its prerendered page instead.
+if (store.mode === 'tauri' && surface === null) {
+  app.catch((error: unknown) => {
+    console.error(error);
+    showStartupFailure(target);
+    reportPageFailure('startup_failed');
+  });
+}
 export default app;

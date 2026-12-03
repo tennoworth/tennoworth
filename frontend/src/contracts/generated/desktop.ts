@@ -66,6 +66,8 @@ export type DigestNotification = { opportunities: Array<DigestOpportunity>, inve
 
 export type DigestOpportunity = { name: string, quantity: number, price: number, };
 
+export type FrontendFailure = "startup_failed" | "render_failed" | "unhandled_error" | "unhandled_rejection";
+
 export type GameNotice = { id: string,
 /**
  * The kind of notice, e.g. "Price watch".
@@ -184,9 +186,9 @@ followPaused: boolean, gameRunning: boolean, problem: PresenceProblem | null,
  */
 detail: string | null, settings: PresenceSettings, };
 
-export type ProblemArea = "scan" | "definitions" | "market" | "update" | "overlay" | "trades" | "storage" | "wfm";
+export type ProblemArea = "scan" | "definitions" | "market" | "update" | "overlay" | "trades" | "storage" | "wfm" | "crash" | "frontend";
 
-export type ProblemCode = "credentials_not_found" | "permission_denied" | "endpoint_rejected" | "unsigned" | "pattern_rejected" | "reward_marker_rejected" | "http_error" | "signature_invalid" | "body_invalid" | "cache_write_failed" | "rejected" | "invalid_manifest" | "unavailable" | "install_failed" | "capture_failed" | "ocr_failed" | "layout_not_found" | "presentation_failed" | "ledger_blocked" | "log_unreadable" | "newer_schema" | "backup_failed" | "open_failed" | "diagnostics_reset" | "auth_rejected" | "keyring_unavailable" | "presence_failed" | "stream_failed" | "listing_unknown_outcome";
+export type ProblemCode = "credentials_not_found" | "permission_denied" | "endpoint_rejected" | "unsigned" | "pattern_rejected" | "reward_marker_rejected" | "http_error" | "signature_invalid" | "body_invalid" | "cache_write_failed" | "rejected" | "invalid_manifest" | "unavailable" | "install_failed" | "capture_failed" | "ocr_failed" | "layout_not_found" | "presentation_failed" | "ledger_blocked" | "log_unreadable" | "newer_schema" | "backup_failed" | "open_failed" | "diagnostics_reset" | "auth_rejected" | "keyring_unavailable" | "presence_failed" | "stream_failed" | "listing_unknown_outcome" | "panic" | "abnormal_exit" | "startup_failed" | "render_failed" | "unhandled_error" | "unhandled_rejection";
 
 export type ProblemEntry = {
 /**
@@ -201,6 +203,10 @@ version: string, area: ProblemArea, code: ProblemCode,
  * Only for problems that come with an HTTP response.
  */
 http_status?: number | null,
+/**
+ * Only for a panic: a line in the app's own source, or `dependency`.
+ */
+location?: string | null,
 /**
  * How often it happened in that hour.
  */

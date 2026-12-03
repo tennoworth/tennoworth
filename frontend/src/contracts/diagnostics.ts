@@ -10,6 +10,8 @@ export interface DiagnosticsCapability {
   clearDiagnostics(): Promise<ProblemHistory>;
   /** How each part of the app last did in this run, whether or not the history is on. */
   componentStates(): Promise<ComponentStates>;
+  /** True once after a run that ended in a crash. */
+  takeCrashNotice(): Promise<boolean>;
 }
 
 type ProblemKind = Pick<ProblemEntry, 'area' | 'code' | 'http_status'>;
@@ -21,10 +23,13 @@ export function problemSignature({ area, code, http_status }: ProblemKind): stri
 
 // What to look at first. Never the count: one broken install can retry all day.
 const AREA_RANK: Record<ProblemEntry['area'], number> = {
-  storage: 0, update: 1, scan: 2, definitions: 2, market: 3, overlay: 3, trades: 3, wfm: 3,
+  crash: 0, storage: 0, update: 1, scan: 2, definitions: 2, frontend: 3, market: 3, overlay: 3, trades: 3, wfm: 3,
 };
 const CODE_RANK: Partial<Record<ProblemEntry['code'], number>> = {
-  listing_unknown_outcome: 0, auth_rejected: 2, keyring_unavailable: 2,
+  listing_unknown_outcome: 0, startup_failed: 0,
+  // A forced quit or a power cut looks the same.
+  abnormal_exit: 3,
+  auth_rejected: 2, keyring_unavailable: 2,
 };
 
 /** Each signature once, worst first, then in the order given. */

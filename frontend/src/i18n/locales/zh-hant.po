@@ -9346,6 +9346,36 @@ msgctxt "problems.entry"
 msgid "{when} · version {version} · {count, plural, one {once} other {# times}}"
 msgstr ""
 
+#. Explains one history entry. A forced quit or a power cut looks the same.
+msgctxt "problems.abnormalExit"
+msgid "TennoWorth didn’t close normally."
+msgstr ""
+
+#. Notice heading, shown once.
+msgctxt "crash.title"
+msgid "TennoWorth crashed last time"
+msgstr ""
+
+#. Notice text.
+msgctxt "crash.body"
+msgid "A short code for the crash was kept on this computer. You can review a report before deciding whether to send it. Nothing has been sent."
+msgstr ""
+
+#. Button. Opens Send feedback.
+msgctxt "crash.review"
+msgid "Review report"
+msgstr ""
+
+#. Heading when part of the app failed to draw.
+msgctxt "crash.viewTitle"
+msgid "This page could not be shown"
+msgstr ""
+
+#. Text under that heading.
+msgctxt "crash.viewBody"
+msgid "Try again, or restart TennoWorth. Unsaved changes may be lost."
+msgstr ""
+
 #. In place of the list.
 msgctxt "problems.empty"
 msgid "Nothing has been recorded."
@@ -9357,8 +9387,8 @@ msgid "What is recorded and what is not"
 msgstr ""
 
 #. Terms.
-msgctxt "problems.terms1"
-msgid "Each entry holds the part of the app that failed, a fixed code for what failed, any HTTP status, the hour, the app version and how many times it happened. Entries are removed after 7 days while the history is on, or when TennoWorth next starts, and at most 200 are kept."
+msgctxt "problems.whatIsKept"
+msgid "Each entry holds the part of the app that failed, a fixed code for what failed, any HTTP status, the hour, the app version and how many times it happened. A crash also holds the place in TennoWorth’s own code where it stopped. A marker file shows whether TennoWorth closed normally. Entries are removed after 7 days while the history is on, or when TennoWorth next starts, and at most 200 are kept."
 msgstr ""
 
 #. Terms.
@@ -13899,8 +13929,8 @@ msgid "Include recent problems"
 msgstr ""
 
 #. What recent problems hold.
-msgctxt "feedback.historyContents"
-msgid "From the problem history on this computer: the part of the app, a fixed code, any HTTP status, the hour, the app version and how many times each problem happened."
+msgctxt "feedback.historyHolds"
+msgid "From the problem history on this computer: the part of the app, a fixed code, any HTTP status, the hour, the app version, how many times each problem happened and, for a crash, the place in TennoWorth’s own code."
 msgstr ""
 
 #. Heading.

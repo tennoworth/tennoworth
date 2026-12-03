@@ -52,6 +52,79 @@ fn install_definitions(
     out
 }
 
+/// Longer than the exit work, whose longest wait is the goodbye to
+/// warframe.market.
+#[cfg(target_os = "linux")]
+const SIGNAL_EXIT_LIMIT: std::time::Duration = std::time::Duration::from_secs(8);
+
+/// Logging out or shutting down can end the app with a signal. By default that
+/// skips `RunEvent::Exit`, so it would look like a crash and leave the user's
+/// warframe.market status up.
+#[cfg(target_os = "linux")]
+fn exit_on_signals(app: &tauri::AppHandle) {
+    use tokio::signal::unix::{signal, SignalKind};
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let (Ok(mut terminate), Ok(mut hangup)) = (
+            signal(SignalKind::terminate()),
+            signal(SignalKind::hangup()),
+        ) else {
+            eprintln!("tennoworth: could not listen for termination signals");
+            return;
+        };
+        tokio::select! {
+            _ = terminate.recv() => {}
+            _ = hangup.recv() => {}
+        }
+        // First, in case the event loop is stuck and never reaches `Exit`.
+        diagnostics::end_session();
+        app.exit(0);
+        tokio::time::sleep(SIGNAL_EXIT_LIMIT).await;
+        #[expect(
+            clippy::exit,
+            reason = "a stuck event loop must not make the app ignore the signal"
+        )]
+        std::process::exit(0);
+    });
+}
+
+/// GTK's messages for a closed Wayland connection. Not its protocol errors:
+/// those can be this app's fault, so they still count as an abnormal exit.
+#[cfg(target_os = "linux")]
+fn is_display_gone(message: &str) -> bool {
+    let closed = [libc::EPIPE, libc::ECONNRESET].map(|code| {
+        let text = std::io::Error::from_raw_os_error(code).to_string();
+        text.split(" (os error")
+            .next()
+            .unwrap_or_default()
+            .to_owned()
+    });
+    message == "Lost connection to Wayland compositor."
+        || [
+            "Error reading events from display: ",
+            "Error flushing display: ",
+        ]
+        .iter()
+        .filter_map(|prefix| message.strip_prefix(prefix))
+        .any(|reason| closed.iter().any(|text| text == reason))
+}
+
+/// The compositor can go before the app is told to stop, as when logging out.
+/// GTK then logs a message and calls `_exit`, so this is the only chance to
+/// say that it was not a crash. On X11 it exits without a message.
+#[cfg(target_os = "linux")]
+fn end_session_with_display() {
+    // GTK uses structured logging, which skips handlers set for a domain. A
+    // writer can be set only once per process.
+    gtk::glib::log_set_writer_func(|level, fields| {
+        let field = |key| fields.iter().find(|field| field.key() == key)?.value_str();
+        if field("GLIB_DOMAIN") == Some("Gdk") && field("MESSAGE").is_some_and(is_display_gone) {
+            diagnostics::end_session();
+        }
+        gtk::glib::log_writer_default(level, fields)
+    });
+}
+
 /// How long a closing app may wait for the problem history to be written.
 const DIAGNOSTICS_FLUSH: std::time::Duration = std::time::Duration::from_millis(500);
 
@@ -71,6 +144,7 @@ fn store_unavailable(app: &tauri::AppHandle, path: &std::path::Path, error: &Ope
     use tauri_plugin_notification::NotificationExt;
     diagnostics::record(storage_problem(error));
     diagnostics::flush(DIAGNOSTICS_FLUSH);
+    diagnostics::expect_startup_failure();
     let (title, body) = match error {
         OpenError::NewerSchema { .. } => (
             "Update TennoWorth to open your data",
@@ -102,7 +176,26 @@ fn store_unavailable(app: &tauri::AppHandle, path: &std::path::Path, error: &Ope
     message
 }
 
+/// Checks crash records in a release build. Only a build compiled with
+/// `TENNOWORTH_CRASH_TEST_BUILD=1` can be made to crash, so no released one can.
+/// The message stands in for a secret: none of the app's files may hold it.
+#[expect(clippy::panic, reason = "crashing is what the test build is for")]
+fn crash_if_testing() {
+    const MESSAGE: &str = "eyJhbGciOi.fake.token";
+    if option_env!("TENNOWORTH_CRASH_TEST_BUILD") != Some("1") {
+        return;
+    }
+    match std::env::var("TENNOWORTH_CRASH_TEST").as_deref() {
+        Ok("main") => panic!("{MESSAGE}"),
+        Ok("worker") => {
+            let _ = std::thread::spawn(|| panic!("{MESSAGE}")).join();
+        }
+        _ => {}
+    }
+}
+
 pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
+    diagnostics::install_panic_hook();
     // Before any network call: every WFM request identifies as this app +
     // version (WFM's rules require a descriptive User-Agent).
     wfm_trading::set_app_identity("tennoworth-desktop", env!("CARGO_PKG_VERSION"));
@@ -171,6 +264,8 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
         })
         .invoke_handler(tauri::generate_handler![
             crate::commands::diagnostics::component_states,
+            crate::commands::diagnostics::report_frontend_failure,
+            crate::commands::diagnostics::take_crash_notice,
             crate::commands::diagnostics::get_diagnostics,
             crate::commands::diagnostics::set_diagnostics_enabled,
             crate::commands::diagnostics::clear_diagnostics,
@@ -285,6 +380,12 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
                 .map_err(|e| format!("creating app data dir {}: {e}", data_dir.display()))?;
             // Before anything that can fail, the database included.
             diagnostics::start(&data_dir);
+            #[cfg(target_os = "linux")]
+            {
+                exit_on_signals(app.handle());
+                end_session_with_display();
+            }
+            crash_if_testing();
             if !probe && !ocr_boot_probe {
                 if let Err(error) = wfm_client::policy::start(&data_dir, wfm_client::policy::Component::Desktop) {
                     let restrictions = wfm_client::governor::Restrictions { pause_all: true, ..Default::default() };
@@ -544,6 +645,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
         .run(move |app, event| {
             // What TennoWorth kept up must not outlive it: say Invisible first.
             if matches!(event, tauri::RunEvent::Exit) {
+                diagnostics::end_session();
                 if let Some(presence) = app.try_state::<crate::services::wfm::presence::PresenceState>() {
                     presence.shutdown();
                 }
@@ -560,6 +662,28 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn only_a_closed_display_connection_is_an_intended_exit() {
+        let reason = |code| {
+            let text = std::io::Error::from_raw_os_error(code).to_string();
+            text.split(" (os error").next().unwrap().to_owned()
+        };
+        let reading = |code| format!("Error reading events from display: {}", reason(code));
+        assert!(is_display_gone(&reading(libc::ECONNRESET)));
+        assert!(is_display_gone(&reading(libc::EPIPE)));
+        assert!(is_display_gone(&format!(
+            "Error flushing display: {}",
+            reason(libc::EPIPE)
+        )));
+        assert!(is_display_gone("Lost connection to Wayland compositor."));
+        assert!(!is_display_gone(&reading(libc::EPROTO)));
+        assert!(!is_display_gone(
+            "Error 71 (Protocol error) dispatching to Wayland display."
+        ));
+        assert!(!is_display_gone(&reason(libc::EPIPE)));
+    }
 
     #[test]
     fn a_database_that_cannot_open_maps_to_a_code() {

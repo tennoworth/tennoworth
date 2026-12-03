@@ -12,7 +12,7 @@ export const FEEDBACK = {
   'feedback.include': m('Include app-state snapshot with bug report', 'Checkbox.'),
   'feedback.snapshotContents': m('Version, operating system, browser engine version, Gaming Mode, current screen, scan, sign-in and update status, whether each part of the app last worked, error categories, theme, and window size. No account identifiers, credentials, inventory contents, file paths, or game memory.', 'What the snapshot holds.'),
   'feedback.includeHistory': m('Include recent problems', 'Checkbox.'),
-  'feedback.historyContents': m('From the problem history on this computer: the part of the app, a fixed code, any HTTP status, the hour, the app version and how many times each problem happened.', 'What recent problems hold.'),
+  'feedback.historyHolds': m('From the problem history on this computer: the part of the app, a fixed code, any HTTP status, the hour, the app version, how many times each problem happened and, for a crash, the place in TennoWorth’s own code.', 'What recent problems hold.'),
   'feedback.included': m('Included in this report', 'Heading.'),
   'feedback.codesOnly': m('Errors are included as these categories and codes, never as their text.', 'Note.'),
   'feedback.review': m('Review app-state snapshot', 'Disclosure.'),

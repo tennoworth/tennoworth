@@ -17,6 +17,8 @@ pub enum ProblemArea {
     Trades,
     Storage,
     Wfm,
+    Crash,
+    Frontend,
 }
 
 /// A shipped format: add codes, never rename or reuse one. Each code belongs to
@@ -82,6 +84,19 @@ pub enum ProblemCode {
     StreamFailed,
     /// A listing was sent, but whether it was applied is unknown.
     ListingUnknownOutcome,
+    /// The app stopped because of a bug in its native code.
+    Panic,
+    /// The last run left no sign of an intended exit or a panic. A forced quit
+    /// or a power cut looks the same.
+    AbnormalExit,
+    /// The app's page could not start.
+    StartupFailed,
+    /// Part of the page could not be drawn.
+    RenderFailed,
+    /// An error in the page was not handled.
+    UnhandledError,
+    /// A failed task in the page was not handled.
+    UnhandledRejection,
 }
 
 impl ProblemCode {
@@ -113,11 +128,141 @@ impl ProblemCode {
             | Self::PresenceFailed
             | Self::StreamFailed
             | Self::ListingUnknownOutcome => ProblemArea::Wfm,
+            Self::Panic | Self::AbnormalExit => ProblemArea::Crash,
+            Self::StartupFailed
+            | Self::RenderFailed
+            | Self::UnhandledError
+            | Self::UnhandledRejection => ProblemArea::Frontend,
         }
     }
 
     fn may_have_status(self) -> bool {
         matches!(self, Self::EndpointRejected | Self::HttpError)
+    }
+}
+
+/// All the page can say about its own failures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ts_rs::TS)]
+#[serde(rename_all = "snake_case")]
+pub enum FrontendFailure {
+    StartupFailed,
+    RenderFailed,
+    UnhandledError,
+    UnhandledRejection,
+}
+
+impl FrontendFailure {
+    pub fn problem(self) -> Problem {
+        Problem::new(match self {
+            Self::StartupFailed => ProblemCode::StartupFailed,
+            Self::RenderFailed => ProblemCode::RenderFailed,
+            Self::UnhandledError => ProblemCode::UnhandledError,
+            Self::UnhandledRejection => ProblemCode::UnhandledRejection,
+        })
+    }
+}
+
+/// The workspace crates that are part of this app.
+const OUR_CRATES: [&str; 7] = [
+    "tennoworth-desktop",
+    "tennoworth-collectors",
+    "announcement-feed",
+    "game-acquisition",
+    "market-domain",
+    "wfm-client",
+    "wfm-trading",
+];
+
+/// A line in one of this app's own source files, or `dependency`. The one text
+/// in the history: only `rust/<our crate>/src/....rs` can be held, so it can
+/// never be a path on the user's computer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CrashLocation {
+    path: [u8; 96],
+    /// 0 for a dependency.
+    length: u8,
+    line: u32,
+}
+
+impl Default for CrashLocation {
+    fn default() -> Self {
+        Self {
+            path: [0; 96],
+            length: 0,
+            line: 0,
+        }
+    }
+}
+
+impl CrashLocation {
+    /// From the compiler's path, which is relative to `rust/` for our crates,
+    /// with the separators of the system that built it. Allocates nothing.
+    pub fn of(file: &str, line: u32) -> Self {
+        let mut location = Self {
+            line,
+            ..Self::default()
+        };
+        let from_rust = file.strip_prefix("rust/").unwrap_or(file);
+        let bytes = b"rust/".iter().chain(from_rust.as_bytes());
+        let mut length = 0;
+        for byte in bytes {
+            let Some(slot) = location.path.get_mut(length) else {
+                return Self::default();
+            };
+            *slot = if *byte == b'\\' { b'/' } else { *byte };
+            length += 1;
+        }
+        location.length = u8::try_from(length).unwrap_or(0);
+        if location.path().is_some_and(is_our_source) {
+            location
+        } else {
+            Self::default()
+        }
+    }
+
+    fn path(&self) -> Option<&str> {
+        let bytes = self.path.get(..usize::from(self.length))?;
+        std::str::from_utf8(bytes).ok().filter(|p| !p.is_empty())
+    }
+
+    fn parse(text: &str) -> Option<Self> {
+        if text == "dependency" {
+            return Some(Self::default());
+        }
+        let (path, line) = text.rsplit_once(':')?;
+        let location = Self::of(path.strip_prefix("rust/")?, line.parse().ok()?);
+        (location.length > 0).then_some(location)
+    }
+}
+
+fn is_our_source(path: &str) -> bool {
+    let mut parts = path.split('/');
+    parts.next() == Some("rust")
+        && parts.next().is_some_and(|name| OUR_CRATES.contains(&name))
+        && parts.next() == Some("src")
+        && path.ends_with(".rs")
+        && parts.all(|part| {
+            let name = part.strip_suffix(".rs").unwrap_or(part);
+            !name.is_empty()
+                && name
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        })
+}
+
+impl Serialize for CrashLocation {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self.path() {
+            Some(path) => serializer.collect_str(&format_args!("{path}:{}", self.line)),
+            None => serializer.serialize_str("dependency"),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for CrashLocation {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = std::borrow::Cow::<str>::deserialize(deserializer)?;
+        Self::parse(&text).ok_or_else(|| D::Error::custom("not one of our source files"))
     }
 }
 
@@ -309,13 +454,19 @@ pub struct ProblemEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(type = "number | null", optional)]
     pub http_status: Option<HttpStatus>,
+    /// Only for a panic: a line in the app's own source, or `dependency`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "string | null", optional)]
+    pub location: Option<CrashLocation>,
     /// How often it happened in that hour.
     pub count: u32,
 }
 
 impl ProblemEntry {
     pub(super) fn is_consistent(&self) -> bool {
-        self.code.area() == self.area && (self.http_status.is_none() || self.code.may_have_status())
+        self.code.area() == self.area
+            && (self.http_status.is_none() || self.code.may_have_status())
+            && (self.location.is_none() || self.code == ProblemCode::Panic)
     }
 }
 
@@ -345,6 +496,47 @@ mod tests {
         }
         assert_eq!(status(ProblemCode::OpenFailed, 403), None);
         assert!(serde_json::from_str::<HttpStatus>("600").is_err());
+    }
+
+    #[test]
+    fn a_location_is_one_of_our_source_files_or_a_dependency() {
+        let text = |file| serde_json::to_value(CrashLocation::of(file, 12)).unwrap();
+        for ours in [
+            "tennoworth-desktop/src/overlay/mod.rs",
+            "rust/tennoworth-desktop/src/overlay/mod.rs",
+            "tennoworth-desktop\\src\\overlay\\mod.rs",
+        ] {
+            assert_eq!(text(ours), "rust/tennoworth-desktop/src/overlay/mod.rs:12");
+        }
+        let long = format!("wfm-client/src/{}.rs", "a".repeat(90));
+        for other in [
+            "",
+            "/home/someone/.cargo/registry/src/x-1.0/src/lib.rs",
+            "C:\\Users\\someone\\wfm-client\\src\\lib.rs",
+            "/rustc/abc/library/core/src/option.rs",
+            "wfm-client/src/../../someone.rs",
+            "wfm-client/src/Some Player.rs",
+            "wfm-client/src/é.rs",
+            "wfm-client/src//lib.rs",
+            "wfm-client/tests/lib.rs",
+            "wfm-client/src/lib.txt",
+            "someone/src/lib.rs",
+            long.as_str(),
+        ] {
+            assert_eq!(text(other), "dependency", "{other}");
+        }
+        let read = |text: &str| serde_json::from_value::<CrashLocation>(text.into()).ok();
+        let ours = CrashLocation::of("wfm-client/src/lib.rs", 7);
+        assert_eq!(read("rust/wfm-client/src/lib.rs:7"), Some(ours));
+        assert_eq!(read("dependency"), Some(CrashLocation::default()));
+        for bad in [
+            "",
+            "/home/someone/lib.rs:1",
+            "rust/wfm-client/src/lib.rs",
+            "wfm-client/src/lib.rs:7",
+        ] {
+            assert_eq!(read(bad), None, "{bad}");
+        }
     }
 
     #[test]

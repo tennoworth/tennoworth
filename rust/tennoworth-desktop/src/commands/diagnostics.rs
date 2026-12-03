@@ -4,7 +4,7 @@
 use crate::contracts::command_error::CmdError;
 use crate::persistence::Db;
 use crate::services::diagnostics::{
-    self, ComponentState, ComponentStates, NotDone, ProblemHistory,
+    self, ComponentState, ComponentStates, FrontendFailure, NotDone, ProblemHistory,
 };
 use crate::services::{inventory, market, trading, watches, wfm};
 use crate::shell::update::UpdateState;
@@ -65,4 +65,16 @@ pub fn component_states(db: State<'_, Db>, update: State<'_, UpdateState>) -> Co
             Err(_) => ComponentState::Unknown,
         },
     }
+}
+
+/// The page names the kind of failure and nothing else.
+#[tauri::command]
+pub fn report_frontend_failure(failure: FrontendFailure) {
+    diagnostics::record_frontend(failure);
+}
+
+/// True once after a run that ended in a panic.
+#[tauri::command]
+pub fn take_crash_notice() -> bool {
+    diagnostics::take_crash_notice()
 }

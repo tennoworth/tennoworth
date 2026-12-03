@@ -24,6 +24,8 @@ const NETWORK: &[&str] = &[
 ];
 /// The only use of a crate that can reach the network: its file helper.
 const FILE_HELPER: &str = "wfm_trading::platform::write_restricted";
+/// Holds bytes, but only `rust/<our crate>/src/....rs` gets in: see its tests.
+const LOCATION: (&str, &str) = ("CrashLocation", "u8");
 const PLAIN: &[&str] = &["bool", "u16", "u32", "i64", "Vec", "Option"];
 
 fn sources() -> Vec<(String, String)> {
@@ -41,8 +43,23 @@ fn sources() -> Vec<(String, String)> {
     files
 }
 
+/// The source without its test module, which does not ship. Only one that ends
+/// the file is left out, so code after it is still read.
+fn shipped(source: &str) -> &str {
+    let Some((code, tests)) = source.split_once("\n#[cfg(test)]\nmod tests {\n") else {
+        return source;
+    };
+    let ends_the_file =
+        tests.lines().filter(|line| *line == "}").count() == 1 && tests.trim_end().ends_with("\n}");
+    if ends_the_file {
+        code
+    } else {
+        source
+    }
+}
+
 fn network_uses(source: &str) -> Vec<&'static str> {
-    let code: String = source
+    let code: String = shipped(source)
         .lines()
         .filter(|line| !line.trim_start().starts_with("//"))
         .map(|line| format!("{line}\n"))
@@ -137,6 +154,7 @@ fn text_fields(sources: &[&str]) -> Vec<String> {
         .flat_map(|(name, used)| {
             used.iter()
                 .filter(|used| !PLAIN.contains(&used.as_str()) && !types.contains(*used))
+                .filter(|used| (name.as_str(), used.as_str()) != LOCATION)
                 .map(move |used| format!("{name}: {used}"))
         })
         .collect()
@@ -170,6 +188,15 @@ fn the_gate_sees_what_it_forbids() {
     assert_eq!(network_uses("use reqwest::Client;"), ["reqwest"]);
     assert_eq!(network_uses("wfm_trading::http::get()"), ["wfm_trading"]);
     assert!(network_uses(&format!("{FILE_HELPER}(path, bytes)")).is_empty());
+    let tests = "\n#[cfg(test)]\nmod tests {\n    use reqwest::Client;\n}\n";
+    assert!(network_uses(tests).is_empty());
+    assert_eq!(network_uses(&format!("use reqwest;{tests}")), ["reqwest"]);
+    for after in [
+        "fn f() { reqwest::get() }",
+        "mod x {\n    use reqwest;\n}\n",
+    ] {
+        assert_eq!(network_uses(&format!("{tests}{after}")), ["reqwest"]);
+    }
     for (source, found) in [
         ("#[derive(Serialize)] struct A { b: String }", "A: String"),
         (
@@ -178,6 +205,7 @@ fn the_gate_sees_what_it_forbids() {
         ),
         ("struct A(Box<str>); impl Serialize for A {}", "A: Box"),
         ("enum Problem { A { why: String } }", "Problem: String"),
+        ("#[derive(Serialize)] struct A { b: [u8; 96] }", "A: u8"),
     ] {
         assert!(
             text_fields(&[source]).contains(&found.to_string()),

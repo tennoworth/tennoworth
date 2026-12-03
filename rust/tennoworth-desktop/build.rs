@@ -8,6 +8,8 @@ use std::path::Path;
 /// this list, the handler and the capabilities in step.
 const COMMANDS: &[&str] = &[
     "component_states",
+    "report_frontend_failure",
+    "take_crash_notice",
     "get_diagnostics",
     "set_diagnostics_enabled",
     "clear_diagnostics",
