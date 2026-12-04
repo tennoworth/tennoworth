@@ -12,7 +12,7 @@
 //! delivered the ordinary way instead, so nothing is shown late or stale.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -95,11 +95,61 @@ pub(crate) fn card_geometry(game: GameWindow) -> (i32, i32, u32, u32) {
     (x, y, width, height)
 }
 
+/// The game's own word on its focus, from its log's `WM_ACTIVATEAPP` lines:
+/// 0 unheard, 1 focused, 2 in the background.
+static LOG_FOCUS: AtomicU8 = AtomicU8::new(0);
+
+/// The game log reported the game window gaining or losing focus.
+pub(crate) fn note_log_focus(focused: bool) {
+    LOG_FOCUS.store(if focused { 1 } else { 2 }, Ordering::SeqCst);
+}
+
+fn log_focus() -> Option<bool> {
+    match LOG_FOCUS.load(Ordering::SeqCst) {
+        1 => Some(true),
+        2 => Some(false),
+        _ => None,
+    }
+}
+
+/// Where a card goes, or `None` when the game is not in front. The desktop's
+/// answer wins. Where it cannot tell - native Wayland, some compositors - the
+/// game's own log decides, as long as the game is still running, and the card
+/// is laid out over `area`: the monitor, or the game's own resolution under
+/// gamescope.
+fn focused_game(
+    desktop: GameFocus,
+    log: Option<bool>,
+    running: impl FnOnce() -> bool,
+    area: impl FnOnce() -> Option<GameWindow>,
+) -> Option<GameWindow> {
+    match desktop {
+        GameFocus::Focused(game) => Some(game),
+        GameFocus::Background => None,
+        GameFocus::Unknown => (log == Some(true) && running()).then(area).flatten(),
+    }
+}
+
 /// In-game delivery for a notification: shown only while the game is the
 /// focused window. False means "deliver it the ordinary way": the game is not
-/// focused, this desktop cannot tell, a reward card is up, or the card failed.
+/// focused, neither the desktop nor the game log can tell, a reward card is
+/// up, or the card failed.
 pub(crate) fn deliver(app: &AppHandle, request: &InGameRequest<'_>) -> bool {
-    let GameFocus::Focused(game) = crate::vision::focus::game_focus() else {
+    let Some(game) = focused_game(
+        crate::vision::focus::game_focus(),
+        log_focus(),
+        || game_acquisition::scan::find_wf_pid().is_some(),
+        || {
+            super::preview_area(app)
+                .ok()
+                .map(|(x, y, width, height)| GameWindow {
+                    x,
+                    y,
+                    width,
+                    height,
+                })
+        },
+    ) else {
         return false;
     };
     let shown = present(app, game, || GameNotice {
@@ -321,6 +371,40 @@ fn show_window_on_main_thread(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_game_log_decides_focus_only_when_the_desktop_cannot() {
+        let window = GameWindow {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+        };
+        let desktop = GameWindow { x: 5, ..window };
+        let area = || Some(window);
+        // The desktop's answer wins either way.
+        assert_eq!(
+            focused_game(GameFocus::Focused(desktop), Some(false), || true, area),
+            Some(desktop)
+        );
+        assert_eq!(
+            focused_game(GameFocus::Background, Some(true), || true, area),
+            None
+        );
+        // It cannot tell: the log says focused and the game is running.
+        assert_eq!(
+            focused_game(GameFocus::Unknown, Some(true), || true, area),
+            Some(window)
+        );
+        // A background game, no word from the log, or a log from a closed game.
+        for (log, running) in [(Some(false), true), (None, true), (Some(true), false)] {
+            assert_eq!(
+                focused_game(GameFocus::Unknown, log, || running, area),
+                None,
+                "{log:?} {running}"
+            );
+        }
+    }
 
     #[test]
     fn gaming_mode_names_a_paste_button_because_there_is_no_keyboard() {

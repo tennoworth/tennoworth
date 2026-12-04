@@ -50,10 +50,53 @@ pub const PROMPT_RETRY: Duration = Duration::from_secs(90);
 /// into an endless full address-space walk.
 pub const PROMPT_ATTEMPTS: u32 = 6;
 
-/// How long after a trade the inventory is scanned again. The game updates its
-/// inventory when a trade completes, so this mostly lets a run of trades with
-/// one buyer finish: each further trade pushes the scan back.
-pub const TRADE_SCAN_DELAY: Duration = Duration::from_secs(60);
+/// Something the game log reported that changes the inventory, so the next
+/// scan should come soon rather than a cadence later.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Nudge {
+    /// A trade completed. The delay lets a run of trades with one buyer
+    /// finish: each further trade pushes the scan back.
+    Trade,
+    /// A mod or arcane was ranked up; more fusions usually follow.
+    Fusion,
+    /// The game finished loading the inventory, at login or on arriving at a
+    /// hub, so a scan now reads it whole.
+    InventorySynced,
+}
+
+impl Nudge {
+    pub fn delay(self) -> Duration {
+        match self {
+            Nudge::Trade | Nudge::Fusion => Duration::from_secs(60),
+            Nudge::InventorySynced => Duration::from_secs(10),
+        }
+    }
+}
+
+/// The latest nudge: when it was noted and when its scan is due.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Nudged {
+    pub noted_at: Instant,
+    pub due: Instant,
+}
+
+impl Nudged {
+    pub fn new(nudge: Nudge, at: Instant) -> Self {
+        Self {
+            noted_at: at,
+            due: at + nudge.delay(),
+        }
+    }
+}
+
+/// The least time between a successful scan and one a nudge brings forward. A
+/// scan walks gigabytes of the game's memory, so a busy session of trades and
+/// fusions must not turn into one walk a minute.
+pub const NUDGE_SPACING: Duration = Duration::from_secs(5 * 60);
+
+/// How long an open trade window holds scanning when the log never says it
+/// closed.
+pub const TRADE_WINDOW_LIMIT: Duration = Duration::from_secs(10 * 60);
 
 /// The cadences the setting offers. A memory scan is a multi-gigabyte walk plus
 /// one DE request, so the choices stay coarse on purpose.
@@ -152,7 +195,8 @@ pub struct AutoScanState {
     settings: Mutex<AutoScanSettings>,
     status: Mutex<AutoScanStatus>,
     held: AtomicBool,
-    last_trade_at: Mutex<Option<Instant>>,
+    nudge: Mutex<Option<Nudged>>,
+    trade_window_since: Mutex<Option<Instant>>,
 }
 
 impl AutoScanState {
@@ -162,7 +206,8 @@ impl AutoScanState {
             status: Mutex::new(AutoScanStatus::from_settings(settings)),
             settings: Mutex::new(settings),
             held: AtomicBool::new(false),
-            last_trade_at: Mutex::new(None),
+            nudge: Mutex::new(None),
+            trade_window_since: Mutex::new(None),
         }
     }
 
@@ -195,13 +240,33 @@ impl AutoScanState {
         self.held.load(Ordering::SeqCst)
     }
 
-    /// A trade completed: the inventory the last scan read is out of date.
-    pub fn note_trade(&self) {
-        *crate::poison::guard(&self.last_trade_at) = Some(Instant::now());
+    /// The inventory the last scan read is out of date; the latest nudge
+    /// sets when the next scan is due.
+    pub fn note(&self, nudge: Nudge) {
+        *crate::poison::guard(&self.nudge) = Some(Nudged::new(nudge, Instant::now()));
     }
 
-    pub fn last_trade_at(&self) -> Option<Instant> {
-        *crate::poison::guard(&self.last_trade_at)
+    pub fn nudge(&self) -> Option<Nudged> {
+        *crate::poison::guard(&self.nudge)
+    }
+
+    /// The trade window opened or closed. While it is open no scan starts, so a
+    /// memory walk never runs while the player is mid-trade.
+    pub fn set_trade_window(&self, open: bool) {
+        *crate::poison::guard(&self.trade_window_since) = open.then(Instant::now);
+    }
+
+    /// Whether a trade window opened within [`TRADE_WINDOW_LIMIT`] of `now`
+    /// and has not closed.
+    pub fn trading(&self, now: Instant) -> bool {
+        crate::poison::guard(&self.trade_window_since)
+            .is_some_and(|since| now.saturating_duration_since(since) < TRADE_WINDOW_LIMIT)
+    }
+
+    /// The game closed: what its log said no longer applies.
+    pub fn forget_game(&self) {
+        *crate::poison::guard(&self.nudge) = None;
+        *crate::poison::guard(&self.trade_window_since) = None;
     }
 
     pub fn set_held(&self, held: bool) {
@@ -224,7 +289,7 @@ pub struct Run {
 pub struct Tick {
     /// The user's toggle.
     pub enabled: bool,
-    /// An interactive listing flow is open.
+    /// An interactive listing flow is open, or the player is trading.
     pub held: bool,
     /// Configured interval between attempts.
     pub cadence: Duration,
@@ -235,9 +300,9 @@ pub struct Tick {
     /// When the last attempt began. Shared across runs on purpose: a game that
     /// restarts immediately after a scan must not buy an instant second walk.
     pub last_attempt_at: Option<Instant>,
-    /// When the latest trade completed. One after the last attempt brings the
-    /// next scan forward to [`TRADE_SCAN_DELAY`] after it.
-    pub last_trade_at: Option<Instant>,
+    /// The latest nudge from the game log. One noted after the last attempt
+    /// brings the next scan forward.
+    pub nudge: Option<Nudged>,
     pub now: Instant,
 }
 
@@ -287,26 +352,36 @@ pub fn decide(tick: &Tick) -> Decision {
             Some(at) => settled.max(at + PROMPT_RETRY),
             None => settled,
         };
-        return wait_or_scan(after_trade(tick, run, due), tick.now);
+        return wait_or_scan(after_nudge(tick, run, due), tick.now);
     }
     match tick.last_attempt_at {
-        Some(at) => wait_or_scan(after_trade(tick, run, at + tick.cadence), tick.now),
+        Some(at) => wait_or_scan(after_nudge(tick, run, at + tick.cadence), tick.now),
         None => Decision::Scan,
     }
 }
 
-/// `due`, or earlier when a trade completed since the last attempt: the scan
-/// that follows a trade is what shows which copies left. It still waits out
-/// the run's settling delay, and a trade older than the last attempt changes
-/// nothing, so trading never buys more than one extra scan.
-fn after_trade(tick: &Tick, run: Run, due: Instant) -> Instant {
-    let Some(traded) = tick.last_trade_at else {
+/// `due`, or earlier when the log nudged since the last attempt: the scan after
+/// a trade shows which copies left, and the one after an inventory load reads
+/// it as soon as it is there. A nudge comes from a logged-in game, so it skips
+/// the settling delay a fresh launch otherwise waits out. After a successful
+/// scan it waits [`NUDGE_SPACING`], and a nudge older than the last attempt
+/// changes nothing, so one nudge never buys more than one extra scan.
+fn after_nudge(tick: &Tick, run: Run, due: Instant) -> Instant {
+    let Some(nudge) = tick.nudge else {
         return due;
     };
-    if tick.last_attempt_at.is_some_and(|at| at >= traded) {
+    let Some(last) = tick.last_attempt_at else {
+        return due.min(nudge.due);
+    };
+    if last >= nudge.noted_at {
         return due;
     }
-    due.min((traded + TRADE_SCAN_DELAY).max(run.detected_at + FIRST_SCAN_DELAY))
+    let earliest = if run.succeeded {
+        nudge.due.max(last + NUDGE_SPACING)
+    } else {
+        nudge.due
+    };
+    due.min(earliest)
 }
 
 fn wait_or_scan(due: Instant, now: Instant) -> Decision {
@@ -360,7 +435,7 @@ fn tick_at(
     pid: Option<u32>,
     run: Option<Run>,
     last_attempt_at: Option<Instant>,
-    last_trade_at: Option<Instant>,
+    nudge: Option<Nudged>,
     now: Instant,
 ) -> Tick {
     Tick {
@@ -370,7 +445,7 @@ fn tick_at(
         pid,
         run,
         last_attempt_at,
-        last_trade_at,
+        nudge,
         now,
     }
 }
@@ -391,6 +466,9 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
         let settings = state.settings();
         let pid = game_acquisition::scan::find_wf_pid();
         let now = Instant::now();
+        if pid.is_none() {
+            state.forget_game();
+        }
         if let Some(pid) = pid {
             if run.is_none_or(|tracked| tracked.pid != pid) {
                 run = Some(Run {
@@ -404,11 +482,11 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
 
         let decision = decide(&tick_at(
             settings,
-            state.held(),
+            state.held() || state.trading(now),
             pid,
             run,
             last_attempt_at,
-            state.last_trade_at(),
+            state.nudge(),
             now,
         ));
         let mut due = match decision {
@@ -467,11 +545,11 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
                 }
                 due = match decide(&tick_at(
                     settings,
-                    state.held(),
+                    state.held() || state.trading(Instant::now()),
                     pid,
                     run,
                     last_attempt_at,
-                    state.last_trade_at(),
+                    state.nudge(),
                     Instant::now(),
                 )) {
                     Decision::Wait(at) => Some(at),
@@ -524,7 +602,7 @@ mod tests {
             pid,
             run,
             last_attempt_at: last,
-            last_trade_at: None,
+            nudge: None,
             now,
         }
     }
@@ -536,13 +614,13 @@ mod tests {
         let running = run(7, ago(now, HOUR), 1, true);
         let mut t = tick(now, Some(7), Some(running), Some(last));
         // Traded just now: scan a minute from now, not an hour after the last.
-        t.last_trade_at = Some(now);
-        assert_eq!(decide(&t), Decision::Wait(now + TRADE_SCAN_DELAY));
+        t.nudge = Some(Nudged::new(Nudge::Trade, now));
+        assert_eq!(decide(&t), Decision::Wait(now + Nudge::Trade.delay()));
         // Another trade pushes it back; the delay passing makes it due.
         let later = now + Duration::from_secs(30);
-        t.last_trade_at = Some(later);
-        assert_eq!(decide(&t), Decision::Wait(later + TRADE_SCAN_DELAY));
-        t.now = later + TRADE_SCAN_DELAY;
+        t.nudge = Some(Nudged::new(Nudge::Trade, later));
+        assert_eq!(decide(&t), Decision::Wait(later + Nudge::Trade.delay()));
+        t.now = later + Nudge::Trade.delay();
         assert_eq!(decide(&t), Decision::Scan);
         // Once a scan has run since the trade, the cadence is back in charge.
         t.last_attempt_at = Some(t.now);
@@ -554,7 +632,7 @@ mod tests {
         let now = Instant::now();
         let running = run(7, ago(now, HOUR), 1, true);
         let mut t = tick(now, Some(7), Some(running), Some(ago(now, HOUR / 2)));
-        t.last_trade_at = Some(ago(now, HOUR / 4));
+        t.nudge = Some(Nudged::new(Nudge::Trade, ago(now, HOUR / 4)));
         t.enabled = false;
         assert_eq!(decide(&t), Decision::Off);
         t.enabled = true;
@@ -562,11 +640,65 @@ mod tests {
         assert_eq!(decide(&t), Decision::Held);
         t.held = false;
         assert_eq!(decide(&t), Decision::Scan);
-        // A game that just started still gets its settling delay.
-        let fresh = run(7, now, 0, false);
+    }
+
+    #[test]
+    fn a_loaded_inventory_is_scanned_before_the_settling_delay() {
+        // The game logged its inventory in 14 seconds; waiting out the minute
+        // a fresh launch gets would only delay the first useful scan.
+        let now = Instant::now();
+        let fresh = run(7, ago(now, Duration::from_secs(5)), 0, false);
         let mut t = tick(now, Some(7), Some(fresh), None);
-        t.last_trade_at = Some(ago(now, HOUR));
-        assert_eq!(decide(&t), Decision::Wait(now + FIRST_SCAN_DELAY));
+        assert_eq!(
+            decide(&t),
+            Decision::Wait(fresh.detected_at + FIRST_SCAN_DELAY)
+        );
+        t.nudge = Some(Nudged::new(Nudge::InventorySynced, now));
+        assert_eq!(
+            decide(&t),
+            Decision::Wait(now + Nudge::InventorySynced.delay())
+        );
+        // A failed attempt at the login screen does not delay it either.
+        let failed = run(7, ago(now, Duration::from_secs(200)), 1, false);
+        let mut t = tick(
+            now,
+            Some(7),
+            Some(failed),
+            Some(ago(now, Duration::from_secs(20))),
+        );
+        t.nudge = Some(Nudged::new(Nudge::InventorySynced, now));
+        assert_eq!(
+            decide(&t),
+            Decision::Wait(now + Nudge::InventorySynced.delay())
+        );
+    }
+
+    #[test]
+    fn nudged_scans_stay_spaced_after_a_successful_one() {
+        let now = Instant::now();
+        let last = ago(now, Duration::from_secs(60));
+        let running = run(7, ago(now, HOUR), 2, true);
+        let mut t = tick(now, Some(7), Some(running), Some(last));
+        t.nudge = Some(Nudged::new(Nudge::Fusion, now));
+        assert_eq!(decide(&t), Decision::Wait(last + NUDGE_SPACING));
+    }
+
+    #[test]
+    fn an_open_trade_window_holds_scanning_until_it_closes_or_expires() {
+        let state = AutoScanState::new(AutoScanSettings::default());
+        let now = Instant::now();
+        assert!(!state.trading(now));
+        state.set_trade_window(true);
+        assert!(state.trading(Instant::now()));
+        assert!(!state.trading(Instant::now() + TRADE_WINDOW_LIMIT));
+        state.set_trade_window(false);
+        assert!(!state.trading(Instant::now()));
+        // A closed game drops both the hold and any pending nudge.
+        state.set_trade_window(true);
+        state.note(Nudge::Trade);
+        state.forget_game();
+        assert!(!state.trading(Instant::now()));
+        assert_eq!(state.nudge(), None);
     }
 
     #[test]

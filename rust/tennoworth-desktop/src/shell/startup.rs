@@ -419,6 +419,13 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
                 GameEvent::LogLine(line) => overlay::handle_log_line(&overlay_app, line),
                 GameEvent::RecentLog(text) => overlay::handle_log_snapshot(&overlay_app, text),
             });
+            // Scans, holds and checks the log calls for the moment it reports them.
+            let reaction_app = app.handle().clone();
+            game_events.subscribe(move |event| {
+                if let GameEvent::LogLine(line) = event {
+                    crate::services::game_log::reactions::react(&reaction_app, line);
+                }
+            });
             // Trade presence follows the game from its login and shutdown lines.
             let presence_app = app.handle().clone();
             game_events.subscribe(move |event| {

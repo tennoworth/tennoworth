@@ -830,6 +830,11 @@ fn prepare_language(app: &AppHandle, target: language::OcrLanguage) {
 }
 
 pub fn handle_log_line(app: &AppHandle, line: &str) {
+    if let Some(crate::services::game_log::signals::GameSignal::GameFocus(focused)) =
+        crate::services::game_log::signals::classify(line)
+    {
+        notice::note_log_focus(focused);
+    }
     let Some(state) = app.try_state::<OverlayState>() else {
         return;
     };

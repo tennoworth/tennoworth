@@ -8376,7 +8376,7 @@ msgstr "Automatisch scannen, während Warframe läuft"
 #, fuzzy
 #| msgid "Off: TennoWorth scans only when you ask. On: it looks for the game and rescans on the chosen cadence. Each rescan reads the game's memory and requests your account inventory from Digital Extremes. Nothing is scanned while the game is closed or logged out, and a rescan never interrupts a listing review."
 msgctxt "settings.scanAutoHelp"
-msgid "Off: TennoWorth scans only when you ask. On: it looks for the game and rescans on the chosen cadence, and about a minute after each trade. Each rescan reads the game's memory and requests your account inventory from Digital Extremes. Nothing is scanned while the game is closed or logged out, and a rescan never interrupts a listing review."
+msgid "Off: TennoWorth scans only when you ask. On: it looks for the game and rescans on the chosen cadence, and soon after the game loads your inventory, after a trade and after ranking up a mod or arcane. Each rescan reads the game's memory and requests your account inventory from Digital Extremes. Nothing is scanned while the game is closed or logged out, and a rescan never interrupts a listing review or an open trade window."
 msgstr "Aus: TennoWorth scannt nur, wenn du es willst. An: Es sucht nach dem Spiel und scannt im gewählten Takt erneut. Jeder erneute Scan liest den Speicher des Spiels und fragt dein Kontoinventar bei Digital Extremes ab. Solange das Spiel geschlossen oder abgemeldet ist, wird nichts gescannt, und ein erneuter Scan unterbricht nie eine Angebotsprüfung."
 
 #. Checkbox.
@@ -8402,7 +8402,7 @@ msgstr "Die offene App automatisch aktualisieren"
 #, fuzzy
 #| msgid "When a scan finishes in the background - on the cadence, or Rescan from the tray - replace the inventory on screen. While a listing review or Trade Session is being prepared the scan waits for “Load new scan” instead."
 msgctxt "settings.adoptHelp"
-msgid "When a scan finishes in the background - on the cadence, after a trade, or Rescan from the tray - replace the inventory on screen. While a listing review or Trade Session is being prepared the scan waits for “Load new scan” instead."
+msgid "When a scan finishes in the background - on the cadence, after something changed in the game, or Rescan from the tray - replace the inventory on screen. While a listing review or Trade Session is being prepared the scan waits for “Load new scan” instead."
 msgstr "Wenn ein Scan im Hintergrund fertig wird - im Takt oder über Neu scannen im Infobereich -, das angezeigte Inventar ersetzen. Während eine Angebotsprüfung oder Handelssitzung vorbereitet wird, wartet der Scan stattdessen auf „Neuen Scan laden“."
 
 #. Checkbox.
