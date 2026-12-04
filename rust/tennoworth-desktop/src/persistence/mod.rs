@@ -825,6 +825,76 @@ mod tests {
     }
 
     #[test]
+    fn a_snapshots_copies_by_rank_and_the_trades_between_two_times() {
+        let db = Db::open_in_memory().unwrap();
+        assert_eq!(db.latest_snapshot_id().unwrap(), None);
+        let item = |count| SnapshotItem {
+            slug: "/Lotus/A".into(),
+            count,
+            leveled: 0,
+        };
+        let rank = |rank, count| SnapshotRank {
+            slug: "/Lotus/A".into(),
+            rank,
+            count,
+            in_use: 0,
+        };
+        let first = db
+            .record_snapshot("memory", None, &[item(3)], &[rank(5, 2)])
+            .unwrap();
+        let second = db
+            .record_snapshot("memory", None, &[item(3)], &[rank(5, 1)])
+            .unwrap();
+        assert_eq!(db.latest_snapshot_id().unwrap(), Some(second));
+        assert_eq!(db.previous_snapshot_id(second).unwrap(), Some(first));
+        assert_eq!(db.previous_snapshot_id(first).unwrap(), None);
+        // Unranked copies count at rank 0, beside the ranked ones.
+        let counts = db.snapshot_rank_counts(second).unwrap().unwrap();
+        assert_eq!(
+            counts.copies["/Lotus/A"],
+            std::collections::BTreeMap::from([(0, 3), (5, 1)])
+        );
+        assert!(counts.taken_at > 1_700_000_000);
+        assert_eq!(db.snapshot_rank_counts(second + 1).unwrap(), None);
+        // A snapshot from before ranks were stored has no known ranks.
+        db.conn
+            .lock()
+            .unwrap()
+            .execute(
+                "UPDATE snapshot SET ranks_recorded = 0 WHERE id = ?1",
+                [first],
+            )
+            .unwrap();
+        assert_eq!(db.snapshot_rank_counts(first).unwrap(), None);
+
+        let trade = |stamp: &str| crate::services::game_log::eelog::TradeEvent {
+            partner: "Buyer".into(),
+            kind: "sale".into(),
+            plat: 5,
+            items: vec![],
+            log_stamp: Some(stamp.into()),
+        };
+        let position = |end| crate::services::game_log::eelog::LogPosition {
+            session: "window".into(),
+            start: end - 1,
+            end,
+            observed_after: 0,
+        };
+        for (at, stamp) in [(100, "1"), (200, "2"), (300, "3")] {
+            db.insert_trade(&trade(stamp), at, &position(at as u64))
+                .unwrap();
+        }
+        let stamps = |rows: Vec<TradeRow>| {
+            rows.into_iter()
+                .map(|r| r.log_stamp.unwrap())
+                .collect::<Vec<_>>()
+        };
+        // After the first time, up to and including the second.
+        assert_eq!(stamps(db.trades_between(100, 300).unwrap()), ["2", "3"]);
+        assert!(db.trades_between(300, 400).unwrap().is_empty());
+    }
+
+    #[test]
     fn ranked_copies_are_stored_beside_the_unranked_counts() {
         let item = SnapshotItem {
             slug: "/Lotus/A".into(),

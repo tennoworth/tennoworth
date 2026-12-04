@@ -130,6 +130,62 @@ impl Db {
         snapshot_ranks(&conn, id).map(Some)
     }
 
+    /// The newest snapshot's id, `None` before the first scan.
+    pub fn latest_snapshot_id(&self) -> rusqlite::Result<Option<i64>> {
+        guard(&self.conn).query_row("SELECT MAX(id) FROM snapshot", [], |r| r.get(0))
+    }
+
+    /// The snapshot recorded before `id`, if any.
+    pub fn previous_snapshot_id(&self, id: i64) -> rusqlite::Result<Option<i64>> {
+        guard(&self.conn).query_row("SELECT MAX(id) FROM snapshot WHERE id < ?1", [id], |r| {
+            r.get(0)
+        })
+    }
+
+    /// Every item's copies by rank in snapshot `id`, by DE path: unranked
+    /// copies at rank 0, ranked ones at their rank. `None` when the snapshot is
+    /// missing or predates ranked rows, since its ranks are then unknown.
+    pub fn snapshot_rank_counts(&self, id: i64) -> rusqlite::Result<Option<RankCounts>> {
+        let conn = guard(&self.conn);
+        let Some((taken_at, recorded)): Option<(i64, bool)> = conn
+            .query_row(
+                "SELECT CAST(strftime('%s', taken_at) AS INTEGER), ranks_recorded
+                 FROM snapshot WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map(Some)
+            .or_else(|e| match e {
+                rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                e => Err(e),
+            })?
+        else {
+            return Ok(None);
+        };
+        if !recorded {
+            return Ok(None);
+        }
+        let mut counts = RankCounts {
+            taken_at,
+            copies: Default::default(),
+        };
+        let mut stmt =
+            conn.prepare("SELECT slug, count FROM snapshot_item WHERE snapshot_id = ?1")?;
+        for row in stmt.query_map([id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))? {
+            let (path, count) = row?;
+            counts.copies.entry(path).or_default().insert(0, count);
+        }
+        for row in snapshot_ranks(&conn, id)? {
+            *counts
+                .copies
+                .entry(row.slug)
+                .or_default()
+                .entry(row.rank)
+                .or_default() += row.count;
+        }
+        Ok(Some(counts))
+    }
+
     pub fn list_snapshots(&self, limit: i64) -> rusqlite::Result<Vec<SnapshotSummary>> {
         let conn = guard(&self.conn);
         let mut stmt = conn.prepare(
@@ -202,4 +258,12 @@ fn snapshot_ranks(
         })
     })?;
     rows.collect()
+}
+
+/// One snapshot's copies by rank: DE path → rank → copies, and the unix time
+/// the snapshot was last confirmed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RankCounts {
+    pub taken_at: i64,
+    pub copies: std::collections::BTreeMap<String, std::collections::BTreeMap<i64, i64>>,
 }

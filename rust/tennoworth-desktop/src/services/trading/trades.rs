@@ -10,8 +10,11 @@
 //! EE.log names a ranked mod with its rank ("Infernum (RARE RANK 0)"), so
 //! those adjust the order of that rank. It names an arcane by name alone; when
 //! the latest scan found that item at a single rank, the copy traded was at
-//! that rank. A ranked item at more than one rank, or one the scan never saw,
-//! and every relic refinement or other variant, is never adjusted. A
+//! that rank. One found at more than one rank waits for the scan after the
+//! sale, which a trade brings forward when automatic scanning is on: if
+//! exactly one rank lost exactly the copies given away, they sold at that rank
+//! ([`settle_after_scan`]). An item the scan never saw, and every relic
+//! refinement or other variant, is never adjusted. A
 //! ranked mod that also comes in variants (`regular`/`atragraph`) is matched
 //! by its rank alone, since the log names no variant. An item is adjusted only
 //! when exactly one matching sell order exists, so listing both variants of
@@ -122,6 +125,11 @@ pub fn split_rank(name: &str) -> (&str, Option<u64>) {
     }
 }
 
+/// Why a sale of an item owned at several ranks waits: the scan after it shows
+/// which rank the copy left ([`settled_by_scan`]).
+const SETTLED_BY_NEXT_SCAN: &str =
+    "owned at more than one rank, so the next scan will show which rank sold";
+
 /// The ranks the latest scan found each item at, 0 for unranked copies. Empty
 /// when that scan predates ranked copies, so nothing is inferred from it.
 pub type ScannedRanks = BTreeMap<String, BTreeSet<u64>>;
@@ -149,9 +157,7 @@ fn sold_identity<'a>(
                 .map(|ranks| ranks.iter().collect::<Vec<_>>())
             {
                 Some(ranks) if ranks.len() == 1 => Ok((slug, ranks.first().map(|r| **r))),
-                Some(ranks) if ranks.len() > 1 => {
-                    Err("rank is unknown, and your last scan found it at more than one rank")
-                }
+                Some(ranks) if ranks.len() > 1 => Err(SETTLED_BY_NEXT_SCAN),
                 _ => Err("rank is unknown"),
             },
         },
@@ -383,7 +389,11 @@ fn adjustment_follow_up(
                 }
                 Ok(_) => None,
             }?;
-            Some(format!("{name}: {reason}; review My Orders."))
+            Some(if reason == SETTLED_BY_NEXT_SCAN {
+                format!("{name}: {reason}.")
+            } else {
+                format!("{name}: {reason}; review My Orders.")
+            })
         })
         .collect()
 }
@@ -439,6 +449,9 @@ pub fn handle_trade(
         Ok(None) => return LedgerOutcome::AlreadyKnown,
         Err(e) => return LedgerOutcome::Failed(e.to_string()),
     };
+    if let Some(scanner) = app.try_state::<crate::services::inventory::auto_scan::AutoScanState>() {
+        scanner.note_trade();
+    }
     let _ = app.emit(
         crate::services::game_log::allowance::EVENT_ALLOWANCE_CHANGED,
         (),
@@ -446,12 +459,7 @@ pub fn handle_trade(
     let mut adjusted: Vec<(String, i64)> = Vec::new();
     let mut follow_up: Vec<String> = Vec::new();
 
-    let auto_close_on = db
-        .get_setting(SETTING_AUTO_CLOSE)
-        .ok()
-        .flatten()
-        .map(|v| v != "off")
-        .unwrap_or(true);
+    let auto_close_on = auto_close_on(&db);
     if trade.kind == "sale" && !auto_close_on {
         follow_up.push("Automatic listing adjustment is off. Review your sell orders.".into());
     }
@@ -478,59 +486,25 @@ pub fn handle_trade(
                     follow_up.extend(adjustment_follow_up(
                         &trade, &names, &orders, &tiers, &scanned, &sets,
                     ));
-                    for (order, new_qty) in
-                        plan_adjustments(&trade, &names, &orders, &tiers, &scanned, &sets)
-                    {
-                        // A delete answers with plain Ok; an update carries a per-order
-                        // status that has to be read before anything is claimed.
-                        let outcome: Result<bool, anyhow::Error> = if new_qty == 0 {
-                            delete_order(&unlocked, &order.id).map(|()| true)
-                        } else {
-                            update_order(
-                                &unlocked,
-                                &order.id,
-                                &UpdateRequest {
-                                    platinum: None,
-                                    quantity: Some(new_qty as u32),
-                                    visible: None,
-                                    rank: None,
-                                },
-                            )
-                            .map(|result| mutation_accepted(&result.status))
-                        };
-                        match outcome {
-                            Ok(false) => {
-                                follow_up.push(format!(
-                                    "{}: listing update was not confirmed; review My Orders.",
-                                    order.slug
-                                ));
-                            }
-                            Ok(true) => {
-                                let set = sets.iter().find(|set| set.slug == order.slug);
-                                let name = set
-                                    .map(|set| set.name.clone())
-                                    .or_else(|| {
-                                        trade
-                                            .items
-                                            .iter()
-                                            .find(|i| {
-                                                names.get(&split_rank(&i.name).0.to_lowercase())
-                                                    == Some(&order.slug)
-                                            })
-                                            .map(|i| i.name.clone())
+                    let plan = plan_adjustments(&trade, &names, &orders, &tiers, &scanned, &sets);
+                    let (done, review) = apply_adjustments(&unlocked, plan, |order| {
+                        sets.iter()
+                            .find(|set| set.slug == order.slug)
+                            .map(|set| set.name.clone())
+                            .or_else(|| {
+                                trade
+                                    .items
+                                    .iter()
+                                    .find(|i| {
+                                        names.get(&split_rank(&i.name).0.to_lowercase())
+                                            == Some(&order.slug)
                                     })
-                                    .unwrap_or_else(|| order.slug.clone());
-                                adjusted.push((name, new_qty));
-                            }
-                            Err(e) => {
-                                follow_up.push(format!(
-                                    "{}: listing update failed; review My Orders.",
-                                    order.slug
-                                ));
-                                eprintln!("tennoworth: auto-close of {} failed: {e}", order.slug)
-                            }
-                        }
-                    }
+                                    .map(|i| i.name.clone())
+                            })
+                            .unwrap_or_else(|| order.slug.clone())
+                    });
+                    adjusted.extend(done);
+                    follow_up.extend(review);
                     if !adjusted.is_empty() {
                         let _ = db.mark_trade_wfm_closed(id);
                     }
@@ -588,6 +562,259 @@ pub fn handle_trade(
         },
     );
     LedgerOutcome::Recorded
+}
+
+/// Whether a sale may adjust listings: on unless the user turned it off.
+fn auto_close_on(db: &Db) -> bool {
+    db.get_setting(SETTING_AUTO_CLOSE)
+        .ok()
+        .flatten()
+        .map(|v| v != "off")
+        .unwrap_or(true)
+}
+
+/// Carry out planned adjustments. Returns the listings changed, named by
+/// `name_of` with their new quantity, and what the user should review.
+fn apply_adjustments(
+    unlocked: &Unlocked,
+    plan: Vec<(OwnSellOrder, i64)>,
+    name_of: impl Fn(&OwnSellOrder) -> String,
+) -> (Vec<(String, i64)>, Vec<String>) {
+    let mut adjusted = Vec::new();
+    let mut follow_up = Vec::new();
+    for (order, new_qty) in plan {
+        // A delete answers with plain Ok; an update carries a per-order
+        // status that has to be read before anything is claimed.
+        let outcome: Result<bool, anyhow::Error> = if new_qty == 0 {
+            delete_order(unlocked, &order.id).map(|()| true)
+        } else {
+            update_order(
+                unlocked,
+                &order.id,
+                &UpdateRequest {
+                    platinum: None,
+                    quantity: Some(new_qty as u32),
+                    visible: None,
+                    rank: None,
+                },
+            )
+            .map(|result| mutation_accepted(&result.status))
+        };
+        match outcome {
+            Ok(false) => follow_up.push(format!(
+                "{}: listing update was not confirmed; review My Orders.",
+                order.slug
+            )),
+            Ok(true) => adjusted.push((name_of(&order), new_qty)),
+            Err(e) => {
+                follow_up.push(format!(
+                    "{}: listing update failed; review My Orders.",
+                    order.slug
+                ));
+                eprintln!("tennoworth: auto-close of {} failed: {e}", order.slug)
+            }
+        }
+    }
+    (adjusted, follow_up)
+}
+
+/// Copies by rank, keyed by market slug, as one scan saw them.
+pub type RankCopies = BTreeMap<String, BTreeMap<u64, i64>>;
+
+/// The sales a new scan settles. A sale logged without a rank, of an item the
+/// scan before it found at more than one rank, adjusted nothing
+/// ([`SETTLED_BY_NEXT_SCAN`]). Comparing that scan with the next one shows
+/// which rank the copies left: when exactly one rank changed, by exactly the
+/// copies given away between the two scans, they were sold at that rank.
+/// Anything else - a rank-up, copies received, a second rank changing, a copy
+/// given with its rank logged - leaves the listings alone.
+///
+/// Returns those sale lines as one sale, and the rank each item settled at,
+/// ready for [`plan_adjustments`].
+fn settled_by_scan(
+    trades: &[TradeEvent],
+    names: &BTreeMap<String, String>,
+    tiers: &BTreeMap<String, Tier>,
+    before: &RankCopies,
+    after: &RankCopies,
+) -> (TradeEvent, ScannedRanks) {
+    let none = BTreeMap::new();
+    let owned_ranks = |slug: &str| {
+        before
+            .get(slug)
+            .unwrap_or(&none)
+            .values()
+            .filter(|n| **n > 0)
+            .count()
+    };
+    let mut pending = BTreeMap::<String, (i64, Vec<TradeItem>)>::new();
+    let mut given = BTreeMap::<String, i64>::new();
+    for trade in trades {
+        for item in &trade.items {
+            if item.direction != "given" || item.qty <= 0 {
+                continue;
+            }
+            let (base, rank) = split_rank(&item.name);
+            let Some(slug) = names.get(&base.to_lowercase()) else {
+                continue;
+            };
+            *given.entry(slug.clone()).or_default() += item.qty;
+            if trade.kind == "sale"
+                && rank.is_none()
+                && tiers.get(slug) == Some(&Tier::Ranked)
+                && owned_ranks(slug) > 1
+            {
+                let slot = pending.entry(slug.clone()).or_default();
+                slot.0 += item.qty;
+                slot.1.push(item.clone());
+            }
+        }
+    }
+    let mut sold = TradeEvent {
+        partner: String::new(),
+        kind: "sale".into(),
+        plat: 0,
+        items: Vec::new(),
+        log_stamp: None,
+    };
+    let mut settled = ScannedRanks::new();
+    for (slug, (qty, items)) in pending {
+        if given.get(&slug) != Some(&qty) {
+            continue;
+        }
+        let was = before.get(&slug).unwrap_or(&none);
+        let now = after.get(&slug).unwrap_or(&none);
+        let changed: Vec<(u64, i64)> = was
+            .keys()
+            .chain(now.keys())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .map(|rank| {
+                let delta =
+                    now.get(rank).copied().unwrap_or(0) - was.get(rank).copied().unwrap_or(0);
+                (*rank, delta)
+            })
+            .filter(|(_, delta)| *delta != 0)
+            .collect();
+        if let [(rank, delta)] = changed[..] {
+            if delta == -qty {
+                settled.insert(slug, BTreeSet::from([rank]));
+                sold.items.extend(items);
+            }
+        }
+    }
+    (sold, settled)
+}
+
+/// After a scan records a new snapshot: adjust the listings of sales that
+/// waited for it ([`settled_by_scan`]), and say so. `started_at` is when the
+/// scan began, so a trade during its walk waits for the scan after. Blocking;
+/// every failure only skips the adjustment, which the sale's own notification
+/// already asked the user to watch for.
+pub fn settle_after_scan(app: &AppHandle, snapshot_id: i64, started_at: i64) {
+    let db = app.state::<Db>();
+    if !auto_close_on(&db) {
+        return;
+    }
+    let Ok(Some(previous)) = db.previous_snapshot_id(snapshot_id) else {
+        return;
+    };
+    let (Ok(Some(before)), Ok(Some(after))) = (
+        db.snapshot_rank_counts(previous),
+        db.snapshot_rank_counts(snapshot_id),
+    ) else {
+        return;
+    };
+    let Ok(rows) = db.trades_between(before.taken_at, started_at) else {
+        return;
+    };
+    if !rows.iter().any(|row| row.kind == "sale") {
+        return;
+    }
+    let market = crate::services::market::sellables::MarketData::load(
+        &app.state::<crate::services::market::cache::MarketCache>(),
+    );
+    let before = market.copies_by_slug(&before.copies);
+    let after = market.copies_by_slug(&after.copies);
+    let trades: Vec<TradeEvent> = rows
+        .iter()
+        .map(|row| TradeEvent {
+            partner: row.partner.clone(),
+            kind: row.kind.clone(),
+            plat: row.plat,
+            items: row.items.clone(),
+            log_stamp: row.log_stamp.clone(),
+        })
+        .collect();
+
+    let session = app.state::<Arc<WfmSession>>();
+    let mutations =
+        crate::services::trading::order_mutations::OrderMutations::new(Arc::clone(&session));
+    let claim = mutations.begin();
+    let Ok((_guard, unlocked)) = claim else {
+        eprintln!("tennoworth: a scan could not settle earlier sales: market login unavailable");
+        return;
+    };
+    let names = name_to_slug(&unlocked);
+    let tiers = tiered_slugs(&unlocked);
+    let (sold, settled) = settled_by_scan(&trades, &names, &tiers, &before, &after);
+    if sold.items.is_empty() {
+        return;
+    }
+    let orders = match list_user_order_rows(&unlocked) {
+        Ok(body) => own_sell_orders(&body, &unlocked),
+        Err(e) => {
+            eprintln!("tennoworth: a scan could not settle earlier sales: {e}");
+            return;
+        }
+    };
+    let plan = plan_adjustments(&sold, &names, &orders, &tiers, &settled, &[]);
+    if plan.is_empty() {
+        return;
+    }
+    let (adjusted, follow_up) = apply_adjustments(&unlocked, plan, |order| {
+        let name = sold
+            .items
+            .iter()
+            .find(|i| names.get(&i.name.to_lowercase()) == Some(&order.slug))
+            .map(|i| i.name.clone())
+            .unwrap_or_else(|| order.slug.clone());
+        match order.rank {
+            Some(rank) => format!("{name} · rank {rank}"),
+            None => name,
+        }
+    });
+    if !adjusted.is_empty() {
+        for row in &rows {
+            let settles =
+                row.kind == "sale" && row.items.iter().any(|item| sold.items.contains(item));
+            if settles {
+                let _ = db.mark_trade_wfm_closed(row.id);
+            }
+        }
+    }
+    let mut lines: Vec<String> = adjusted
+        .iter()
+        .map(|(name, left)| match left {
+            0 => format!("{name}: listing removed"),
+            n => format!("{name}: {n} left"),
+        })
+        .collect();
+    lines.extend(follow_up);
+    if lines.is_empty() {
+        return;
+    }
+    crate::services::notifications::send(
+        app,
+        crate::services::notifications::Candidate::once(
+            format!("trade-settled:{snapshot_id}"),
+            "trades",
+            "Listing updated after your scan".into(),
+            format!("Your scan showed which rank sold. {}", lines.join(" · ")),
+            "orders",
+            unix_now(),
+        ),
+    );
 }
 
 /// What a notification says changed hands: the side the user parted with
@@ -1311,6 +1538,91 @@ mod tests {
     }
 
     #[test]
+    fn the_scan_after_a_sale_settles_which_rank_sold() {
+        let tiered = tiers(&[("longbow_sharpshot", Tier::Ranked)]);
+        let names = BTreeMap::from([(
+            "longbow sharpshot".to_string(),
+            "longbow_sharpshot".to_string(),
+        )]);
+        let copies = |ranks: &[(u64, i64)]| {
+            RankCopies::from([(
+                "longbow_sharpshot".to_string(),
+                ranks.iter().copied().collect(),
+            )])
+        };
+        // Owned at rank 0 and rank 5, so the sale itself adjusted nothing.
+        let before = copies(&[(0, 5), (5, 2)]);
+        let sold = sale(vec![("Longbow Sharpshot", 1, "given")]);
+        let settle = |trades: &[TradeEvent], after: &RankCopies| {
+            settled_by_scan(trades, &names, &tiered, &before, after)
+        };
+
+        // One rank-5 copy left: the sale was at rank 5, and its listing drops.
+        let (lines, ranks) = settle(std::slice::from_ref(&sold), &copies(&[(0, 5), (5, 1)]));
+        assert_eq!(lines.items, sold.items);
+        assert_eq!(
+            ranks,
+            ScannedRanks::from([("longbow_sharpshot".into(), BTreeSet::from([5]))])
+        );
+        let orders = vec![
+            ranked_order("r0", "longbow_sharpshot", 0, 3),
+            ranked_order("r5", "longbow_sharpshot", 5, 2),
+        ];
+        assert_eq!(
+            super::plan_adjustments(&lines, &names, &orders, &tiered, &ranks, &[]),
+            vec![(ranked_order("r5", "longbow_sharpshot", 5, 2), 1)]
+        );
+        // Two sales between the scans, both from rank 0.
+        let (lines, ranks) = settle(&[sold.clone(), sold.clone()], &copies(&[(0, 3), (5, 2)]));
+        assert_eq!(lines.items.len(), 2);
+        assert_eq!(ranks["longbow_sharpshot"], BTreeSet::from([0]));
+
+        // Anything the change does not explain leaves the listings alone.
+        for (trades, after) in [
+            // Nothing changed: the scan missed the trade.
+            (vec![sold.clone()], copies(&[(0, 5), (5, 2)])),
+            // Two ranks changed: a rank-up, or copies received.
+            (vec![sold.clone()], copies(&[(0, 2), (5, 3)])),
+            // One rank changed, by more than was sold.
+            (vec![sold.clone()], copies(&[(0, 3), (5, 2)])),
+            // The copies given include one traded away for no plat.
+            (
+                vec![
+                    sold.clone(),
+                    TradeEvent {
+                        kind: "trade".into(),
+                        ..sold.clone()
+                    },
+                ],
+                copies(&[(0, 3), (5, 2)]),
+            ),
+        ] {
+            let (lines, ranks) = settle(&trades, &after);
+            assert!(lines.items.is_empty(), "{after:?}");
+            assert!(ranks.is_empty(), "{after:?}");
+        }
+        // Owned at one rank before: the sale already used it, so the scan has
+        // nothing left to settle.
+        let (lines, _) = settled_by_scan(
+            std::slice::from_ref(&sold),
+            &names,
+            &tiered,
+            &copies(&[(0, 5)]),
+            &copies(&[(0, 4)]),
+        );
+        assert!(lines.items.is_empty());
+        // A mod whose rank the log printed was never waiting.
+        let (lines, _) = settled_by_scan(
+            &[sale(vec![("Longbow Sharpshot (RARE RANK 5)", 1, "given")])],
+            &names,
+            &tiered,
+            &before,
+            &copies(&[(0, 5), (5, 1)]),
+        );
+        assert!(lines.items.is_empty());
+    }
+
+    #[test]
     fn an_arcane_logged_without_a_rank_takes_the_only_rank_the_scan_found() {
         // EE.log names an arcane by name alone: "Longbow Sharpshot", with no
         // rarity or rank, unlike a mod.
@@ -1355,7 +1667,7 @@ mod tests {
         assert!(plan(&orders, &scan(&[0, 5])).is_empty());
         assert_eq!(
             follow_up(&orders, &scan(&[0, 5])),
-            vec!["Longbow Sharpshot: rank is unknown, and your last scan found it at more than one rank; review My Orders."]
+            vec!["Longbow Sharpshot: owned at more than one rank, so the next scan will show which rank sold."]
         );
         // No scan with ranks, or a scan that never saw it: nothing is inferred.
         for scanned in [ScannedRanks::new(), scan(&[])] {

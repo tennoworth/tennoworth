@@ -186,6 +186,15 @@ impl Db {
         )
     }
 
+    /// Trades recorded after unix time `after`, up to and including `until`,
+    /// oldest first.
+    pub fn trades_between(&self, after: i64, until: i64) -> rusqlite::Result<Vec<TradeRow>> {
+        self.query_trades(
+            "SELECT id, at, partner, kind, plat, items, log_stamp, wfm_closed, r.as_parts, r.shares, r.hidden FROM trade LEFT JOIN trade_reading r ON r.trade_id = trade.id WHERE at > ?1 AND at <= ?2 ORDER BY id",
+            [after, until],
+        )
+    }
+
     /// Store the user's correction of how trade `id` is read; `None`, or a
     /// reading that changes nothing, goes back to the trade as logged.
     /// `Ok(false)` when there is no such trade.

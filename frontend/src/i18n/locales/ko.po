@@ -8374,8 +8374,9 @@ msgstr "Warframe 실행 중 자동으로 스캔"
 
 #. Setting help.
 #, fuzzy
+#| msgid "Off: TennoWorth scans only when you ask. On: it looks for the game and rescans on the chosen cadence. Each rescan reads the game's memory and requests your account inventory from Digital Extremes. Nothing is scanned while the game is closed or logged out, and a rescan never interrupts a listing review."
 msgctxt "settings.scanAutoHelp"
-msgid "Off: TennoWorth scans only when you ask. On: it looks for the game and rescans on the chosen cadence. Each rescan reads the game's memory and requests your account inventory from Digital Extremes. Nothing is scanned while the game is closed or logged out, and a rescan never interrupts a listing review."
+msgid "Off: TennoWorth scans only when you ask. On: it looks for the game and rescans on the chosen cadence, and about a minute after each trade. Each rescan reads the game's memory and requests your account inventory from Digital Extremes. Nothing is scanned while the game is closed or logged out, and a rescan never interrupts a listing review."
 msgstr "끔: 요청할 때만 스캔합니다. 켬: 게임을 찾아 정한 주기로 다시 스캔합니다. 다시 스캔할 때마다 게임 메모리를 읽고 Digital Extremes에 계정 소지품을 요청합니다. 게임이 꺼져 있거나 로그아웃된 동안에는 스캔하지 않으며, 등록 확인 중에는 절대 방해하지 않습니다."
 
 #. Checkbox.
@@ -8399,8 +8400,9 @@ msgstr "열린 앱을 자동으로 갱신"
 
 #. Setting help.
 #, fuzzy
+#| msgid "When a scan finishes in the background - on the cadence, or Rescan from the tray - replace the inventory on screen. While a listing review or Trade Session is being prepared the scan waits for “Load new scan” instead."
 msgctxt "settings.adoptHelp"
-msgid "When a scan finishes in the background - on the cadence, or Rescan from the tray - replace the inventory on screen. While a listing review or Trade Session is being prepared the scan waits for “Load new scan” instead."
+msgid "When a scan finishes in the background - on the cadence, after a trade, or Rescan from the tray - replace the inventory on screen. While a listing review or Trade Session is being prepared the scan waits for “Load new scan” instead."
 msgstr "백그라운드에서 스캔이 끝나면(주기에 따라 또는 트레이의 다시 스캔) 화면의 소지품을 대체합니다. 등록 확인이나 거래 세션을 준비하는 동안에는 “새 스캔 불러오기”를 누를 때까지 기다립니다."
 
 #. Checkbox.
