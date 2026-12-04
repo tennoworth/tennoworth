@@ -51,6 +51,14 @@ pub const DIALOG_START: &str = "Are you sure you want to accept this trade?";
 pub const TRADE_SUCCESS: &str = "The trade was successful!";
 /// A dialog that never resolves within this is discarded (declined trade).
 pub const DIALOG_TIMEOUT: Duration = Duration::from_secs(120);
+/// The trade window closing. A debug line, so the timeout above still applies
+/// when an update drops it.
+pub const TRADE_WINDOW_CLOSED: &str = "Trade.lua: DBG: HudVis 0";
+/// How long a dialog outlives the trade window closing. In a sampled trade
+/// the success line came before the close, but a pending dialog is only
+/// dropped once no success line followed the close either, so the two lines
+/// arriving in either order still record the trade.
+pub const CLOSE_GRACE: Duration = Duration::from_secs(10);
 
 /// Platform glyphs the game appends to names (PC/PSN/XBOX/NSW/iOS markers
 /// live in the Private Use Area) - stripped so partner/item names compare.
@@ -223,6 +231,8 @@ pub struct TradeMachine {
     buffer: Option<Vec<String>>,
     sealed: bool,
     started_ms: u64,
+    /// When the trade window closed with a dialog still pending.
+    closed_ms: Option<u64>,
 }
 
 impl TradeMachine {
@@ -232,9 +242,22 @@ impl TradeMachine {
 
     /// Feed one line; returns a confirmed trade when the success line lands.
     pub fn feed(&mut self, line: &str, now_ms: u64) -> Option<TradeEvent> {
+        if let Some(closed) = self.closed_ms {
+            if now_ms.saturating_sub(closed) > CLOSE_GRACE.as_millis() as u64 {
+                // The window closed and no success followed: a declined or
+                // cancelled trade.
+                self.buffer = None;
+                self.sealed = false;
+                self.closed_ms = None;
+            }
+        }
+        if line.contains(TRADE_WINDOW_CLOSED) && self.buffer.is_some() && self.closed_ms.is_none() {
+            self.closed_ms = Some(now_ms);
+        }
         if line.contains(DIALOG_START) {
             self.buffer = Some(vec![line.to_string()]);
             self.started_ms = now_ms;
+            self.closed_ms = None;
             // A single-line dump already carries the whole dialog; the next
             // framework line seals a multi-line one.
             self.sealed = line.contains("leftItem=") || line.contains("rightItem=");
@@ -255,6 +278,7 @@ impl TradeMachine {
         if line.contains(TRADE_SUCCESS) {
             if let Some(buf) = self.buffer.take() {
                 self.sealed = false;
+                self.closed_ms = None;
                 return parse_trade_dialog(&buf);
             }
         }
@@ -855,6 +879,33 @@ mod tests {
             without_private_chat(text),
             "1.0 Sys [Info]: before\n4.0 Sys [Info]: after"
         );
+    }
+
+    #[test]
+    fn a_closed_trade_window_drops_the_dialog_only_without_a_success() {
+        let success = "12.0 Sys [Info]: The trade was successful!";
+        let close = "11.0 Script [Info]: Trade.lua: DBG: HudVis 0";
+        let grace = CLOSE_GRACE.as_millis() as u64;
+        // The window closes before the success line arrives: still a trade.
+        let mut m = TradeMachine::new();
+        m.feed(&dialog_single_line(), 0);
+        m.feed(close, 1_000);
+        assert!(m.feed(success, 1_000 + grace).is_some());
+        // Closed with no success within the grace: a cancelled trade, and a
+        // later success line cannot pair with it.
+        let mut m = TradeMachine::new();
+        m.feed(&dialog_single_line(), 0);
+        m.feed(close, 1_000);
+        assert!(m
+            .feed("13.0 Sys [Info]: later", 1_000 + grace + 1)
+            .is_none());
+        assert!(m.feed(success, 1_000 + grace + 2).is_none());
+        // A new dialog after the close starts fresh.
+        let mut m = TradeMachine::new();
+        m.feed(&dialog_single_line(), 0);
+        m.feed(close, 1_000);
+        m.feed(&dialog_single_line(), 2_000);
+        assert!(m.feed(success, 2_000 + grace + 5).is_some());
     }
 
     #[test]
