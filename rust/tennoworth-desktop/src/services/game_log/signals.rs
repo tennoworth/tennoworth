@@ -16,8 +16,14 @@ pub enum GameSignal<'a> {
     /// The game's interface language, as the log names it (`_en`, `_de`, …).
     Language(&'a str),
     /// The game finished loading the account inventory from the server: at
-    /// login, and again on arriving at a hub. A scan now reads it whole.
+    /// login, and again on returning to the ship. A scan now reads it whole.
     InventorySynced,
+    /// The player is returning to the ship, from a mission or a hub. The
+    /// inventory load usually follows; this stands in when it does not.
+    ReturningToShip,
+    /// The mod station closed: ranks may have changed through a fusion the
+    /// log did not name, and equipping changes which copies are free to sell.
+    ModStationClosed,
     /// The game asked to confirm a fusion: a mod or arcane is being ranked up,
     /// which changes which ranks are owned. The dialog names no item.
     FusionConfirmed,
@@ -42,6 +48,12 @@ pub fn classify(line: &str) -> Option<GameSignal<'_>> {
     if line.contains("Sys [Info]: OnInventoryResults completed in") {
         return Some(GameSignal::InventorySynced);
     }
+    if line.contains("Background.lua: return to ship") {
+        return Some(GameSignal::ReturningToShip);
+    }
+    if line.contains("DiegeticArtifactCards.lua: DBG: HudVis 0") {
+        return Some(GameSignal::ModStationClosed);
+    }
     if line.contains("Dialog::CreateOkCancel(description=Applying this fusion will cost") {
         return Some(GameSignal::FusionConfirmed);
     }
@@ -61,6 +73,25 @@ pub fn classify(line: &str) -> Option<GameSignal<'_>> {
         return flag(active).map(GameSignal::GameFocus);
     }
     None
+}
+
+impl GameSignal<'_> {
+    /// The signal's kind, without the names some carry.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            GameSignal::LoggedIn(_) => "logged in",
+            GameSignal::Language(_) => "language",
+            GameSignal::InventorySynced => "inventory loaded",
+            GameSignal::ReturningToShip => "returning to ship",
+            GameSignal::ModStationClosed => "mod station closed",
+            GameSignal::FusionConfirmed => "fusion confirmed",
+            GameSignal::TradeWindow(true) => "trade window opened",
+            GameSignal::TradeWindow(false) => "trade window closed",
+            GameSignal::WhisperTab(_) => "whisper tab",
+            GameSignal::SquadJoined(_) => "squad joined",
+            GameSignal::GameFocus(_) => "game focus",
+        }
+    }
 }
 
 /// Whether trades can be read from a game in this language. The trade reader
@@ -150,6 +181,14 @@ mod tests {
             (
                 "8561.371 Script [Info]: DiegeticArtifactCards.lua: DBG: HudVis 1",
                 None,
+            ),
+            (
+                "8628.035 Script [Info]: DiegeticArtifactCards.lua: DBG: HudVis 0",
+                Some(GameSignal::ModStationClosed),
+            ),
+            (
+                "9741.539 Script [Info]: Background.lua: return to ship: initial sync",
+                Some(GameSignal::ReturningToShip),
             ),
             ("Sys [Info]: Logged in ", None),
             ("Trade.lua: DBG: HudVis 2", None),

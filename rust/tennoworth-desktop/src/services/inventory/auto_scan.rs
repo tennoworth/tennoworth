@@ -57,8 +57,12 @@ pub enum Nudge {
     /// A trade completed. The delay lets a run of trades with one buyer
     /// finish: each further trade pushes the scan back.
     Trade,
-    /// A mod or arcane was ranked up; more fusions usually follow.
+    /// A mod or arcane was ranked up, or the mod station closed; more
+    /// fusions usually follow.
     Fusion,
+    /// The player is on the way back to the ship; the game loads for a while
+    /// first.
+    ReturningToShip,
     /// The game finished loading the inventory, at login or on arriving at a
     /// hub, so a scan now reads it whole.
     InventorySynced,
@@ -68,6 +72,7 @@ impl Nudge {
     pub fn delay(self) -> Duration {
         match self {
             Nudge::Trade | Nudge::Fusion => Duration::from_secs(60),
+            Nudge::ReturningToShip => Duration::from_secs(30),
             Nudge::InventorySynced => Duration::from_secs(10),
         }
     }

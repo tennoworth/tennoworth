@@ -2,6 +2,9 @@
 //! ([`super::signals`]). Each reaction only reads the game and the app's own
 //! state; nothing here sends input to the game.
 
+use std::collections::BTreeSet;
+use std::sync::Mutex;
+
 use tauri::{AppHandle, Manager};
 
 use super::signals::{classify, GameSignal};
@@ -12,12 +15,28 @@ use crate::services::inventory::auto_scan::{AutoScanState, Nudge};
 /// Never the name itself.
 const LAST_LOGIN: &str = "game-login-v1";
 
+/// Signal kinds already reported this run.
+static SEEN: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+
+/// Say once per run, on stderr, that a kind of signal was seen, without the
+/// names some carry. Several patterns come from one sampled session, so this
+/// is how ordinary play confirms they still match.
+fn report_first(kind: &'static str) {
+    if crate::poison::guard(&SEEN).insert(kind) {
+        eprintln!(
+            "tennoworth: game log signal first seen: {kind} (at {})",
+            crate::services::unix_now()
+        );
+    }
+}
+
 /// React to one log line. Runs on the tailer's thread, so anything slow goes
 /// to a thread of its own.
 pub fn react(app: &AppHandle, line: &str) {
     let Some(signal) = classify(line) else {
         return;
     };
+    report_first(signal.kind());
     let scanner = app.try_state::<AutoScanState>();
     match signal {
         GameSignal::InventorySynced => {
@@ -25,7 +44,12 @@ pub fn react(app: &AppHandle, line: &str) {
                 scanner.note(Nudge::InventorySynced);
             }
         }
-        GameSignal::FusionConfirmed => {
+        GameSignal::ReturningToShip => {
+            if let Some(scanner) = scanner {
+                scanner.note(Nudge::ReturningToShip);
+            }
+        }
+        GameSignal::FusionConfirmed | GameSignal::ModStationClosed => {
             if let Some(scanner) = scanner {
                 scanner.note(Nudge::Fusion);
             }
