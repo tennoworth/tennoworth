@@ -7,9 +7,11 @@
 //! listing's quantity by the number sold (deleting it when that reaches
 //! zero), only on `sell` orders whose item name matches an item we gave away
 //! in a trade where we received plat, and never touches price or visibility.
-//! EE.log names a ranked mod or arcane with its rank ("Infernum (RARE RANK
-//! 0)"), so those adjust the order of that rank; a ranked item logged without
-//! one, and every relic refinement or other variant, is never adjusted. A
+//! EE.log names a ranked mod with its rank ("Infernum (RARE RANK 0)"), so
+//! those adjust the order of that rank. It names an arcane by name alone; when
+//! the latest scan found that item at a single rank, the copy traded was at
+//! that rank. A ranked item at more than one rank, or one the scan never saw,
+//! and every relic refinement or other variant, is never adjusted. A
 //! ranked mod that also comes in variants (`regular`/`atragraph`) is matched
 //! by its rank alone, since the log names no variant. An item is adjusted only
 //! when exactly one matching sell order exists, so listing both variants of
@@ -21,7 +23,7 @@
 //! alone. Without a set listing the parts adjust their own listings as before.
 
 use crate::services::unix_now;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Manager};
@@ -120,12 +122,19 @@ pub fn split_rank(name: &str) -> (&str, Option<u64>) {
     }
 }
 
+/// The ranks the latest scan found each item at, 0 for unranked copies. Empty
+/// when that scan predates ranked copies, so nothing is inferred from it.
+pub type ScannedRanks = BTreeMap<String, BTreeSet<u64>>;
+
 /// The order a given trade line can adjust: its slug and, for a ranked item,
-/// the rank the log printed. `Err` names why the line cannot be matched.
+/// the rank the log printed. EE.log names an arcane without its rank, so when
+/// the latest scan found the item at one rank only, the copy traded was at
+/// that rank. `Err` names why the line cannot be matched.
 fn sold_identity<'a>(
     name: &str,
     names: &'a BTreeMap<String, String>,
     tiers: &BTreeMap<String, Tier>,
+    scanned: &ScannedRanks,
 ) -> Result<(&'a String, Option<u64>), &'static str> {
     let (base, rank) = split_rank(name);
     let slug = names
@@ -133,9 +142,48 @@ fn sold_identity<'a>(
         .ok_or("item could not be resolved")?;
     match tiers.get(slug) {
         None => Ok((slug, None)),
-        Some(Tier::Ranked) => rank.map(|r| (slug, Some(r))).ok_or("rank is unknown"),
+        Some(Tier::Ranked) => match rank {
+            Some(rank) => Ok((slug, Some(rank))),
+            None => match scanned
+                .get(slug)
+                .map(|ranks| ranks.iter().collect::<Vec<_>>())
+            {
+                Some(ranks) if ranks.len() == 1 => Ok((slug, ranks.first().map(|r| **r))),
+                Some(ranks) if ranks.len() > 1 => {
+                    Err("rank is unknown, and your last scan found it at more than one rank")
+                }
+                _ => Err("rank is unknown"),
+            },
+        },
         Some(Tier::Subtyped) => Err("refinement or variant is unknown"),
     }
+}
+
+/// The ranks of each item in the latest scan, for [`sold_identity`]. Every
+/// copy counts, in use or not: a wider set of ranks can only stop an
+/// inference, never make a wrong one. A scan without ranked copies yields
+/// nothing.
+fn scanned_ranks(market: &crate::services::market::sellables::MarketData, db: &Db) -> ScannedRanks {
+    let (Ok(Some(ranked)), Ok(unranked)) = (
+        market.owned_ranked_quantities(db),
+        market.owned_quantities(db),
+    ) else {
+        return ScannedRanks::new();
+    };
+    let mut out = ScannedRanks::new();
+    for (slug, (owned, _)) in unranked {
+        if owned > 0 {
+            out.entry(slug).or_default().insert(0);
+        }
+    }
+    for (slug, ranks) in ranked {
+        for (rank, (owned, _)) in ranks {
+            if owned > 0 {
+                out.entry(slug.clone()).or_default().insert(u64::from(rank));
+            }
+        }
+    }
+    out
 }
 
 /// One of the user's sell orders, as much of it as the adjustment needs.
@@ -249,6 +297,7 @@ fn given_identities(
     names: &BTreeMap<String, String>,
     orders: &[OwnSellOrder],
     tiers: &BTreeMap<String, Tier>,
+    scanned: &ScannedRanks,
     sets: &[LedgerSet],
 ) -> Vec<GivenLine> {
     let sets = listed_sets(sets, |slug| orders.iter().any(|o| o.slug == slug));
@@ -259,7 +308,8 @@ fn given_identities(
                 slug, name, qty, ..
             } => (name, Ok((slug, None)), qty as i64),
             LedgerLine::Item { name, qty, .. } => {
-                let identity = sold_identity(&name, names, tiers).map(|(s, r)| (s.clone(), r));
+                let identity =
+                    sold_identity(&name, names, tiers, scanned).map(|(s, r)| (s.clone(), r));
                 (name, identity, qty as i64)
             }
         })
@@ -274,6 +324,7 @@ pub fn plan_adjustments(
     names: &BTreeMap<String, String>,
     orders: &[OwnSellOrder],
     tiers: &BTreeMap<String, Tier>,
+    scanned: &ScannedRanks,
     sets: &[LedgerSet],
 ) -> Vec<(OwnSellOrder, i64)> {
     if trade.kind != "sale" {
@@ -281,7 +332,7 @@ pub fn plan_adjustments(
     }
 
     let mut sold_by_identity = BTreeMap::<(String, Option<u64>), i64>::new();
-    for (_, identity, qty) in given_identities(trade, names, orders, tiers, sets) {
+    for (_, identity, qty) in given_identities(trade, names, orders, tiers, scanned, sets) {
         let Ok(identity) = identity else {
             continue;
         };
@@ -313,9 +364,10 @@ fn adjustment_follow_up(
     names: &BTreeMap<String, String>,
     orders: &[OwnSellOrder],
     tiers: &BTreeMap<String, Tier>,
+    scanned: &ScannedRanks,
     sets: &[LedgerSet],
 ) -> Vec<String> {
-    given_identities(trade, names, orders, tiers, sets)
+    given_identities(trade, names, orders, tiers, scanned, sets)
         .into_iter()
         .filter_map(|(name, identity, _)| {
             let reason = match identity {
@@ -378,10 +430,10 @@ pub fn handle_trade(
 ) -> LedgerOutcome {
     let db = app.state::<Db>();
     let now = unix_now();
-    let sets = crate::services::market::sellables::MarketData::load(
+    let market = crate::services::market::sellables::MarketData::load(
         &app.state::<crate::services::market::cache::MarketCache>(),
-    )
-    .ledger_sets();
+    );
+    let sets = market.ledger_sets();
     let id = match db.insert_trade(&trade, now, &position) {
         Ok(Some(id)) => id,
         Ok(None) => return LedgerOutcome::AlreadyKnown,
@@ -422,8 +474,12 @@ pub fn handle_trade(
                     let orders = own_sell_orders(&body, &unlocked);
                     let names = name_to_slug(&unlocked);
                     let tiers = tiered_slugs(&unlocked);
-                    follow_up.extend(adjustment_follow_up(&trade, &names, &orders, &tiers, &sets));
-                    for (order, new_qty) in plan_adjustments(&trade, &names, &orders, &tiers, &sets)
+                    let scanned = scanned_ranks(&market, &db);
+                    follow_up.extend(adjustment_follow_up(
+                        &trade, &names, &orders, &tiers, &scanned, &sets,
+                    ));
+                    for (order, new_qty) in
+                        plan_adjustments(&trade, &names, &orders, &tiers, &scanned, &sets)
                     {
                         // A delete answers with plain Ok; an update carries a per-order
                         // status that has to be read before anything is claimed.
@@ -751,7 +807,7 @@ mod tests {
         orders: &[OwnSellOrder],
         tiers: &BTreeMap<String, Tier>,
     ) -> Vec<(OwnSellOrder, i64)> {
-        super::plan_adjustments(trade, names, orders, tiers, &[])
+        super::plan_adjustments(trade, names, orders, tiers, &ScannedRanks::new(), &[])
     }
 
     fn adjustment_follow_up(
@@ -760,7 +816,7 @@ mod tests {
         orders: &[OwnSellOrder],
         tiers: &BTreeMap<String, Tier>,
     ) -> Vec<String> {
-        super::adjustment_follow_up(trade, names, orders, tiers, &[])
+        super::adjustment_follow_up(trade, names, orders, tiers, &ScannedRanks::new(), &[])
     }
 
     fn nova_set() -> market_domain::ledger::LedgerSet {
@@ -802,14 +858,21 @@ mod tests {
             order("o2", "nova_prime_blueprint", 1),
         ];
         let sets = [nova_set()];
-        let plan =
-            super::plan_adjustments(&nova_sale(), &nova_names(), &orders, &untiered(), &sets);
+        let plan = super::plan_adjustments(
+            &nova_sale(),
+            &nova_names(),
+            &orders,
+            &untiered(),
+            &ScannedRanks::new(),
+            &sets,
+        );
         assert_eq!(plan, vec![(order("o1", "nova_prime_set", 2), 1)]);
         assert!(super::adjustment_follow_up(
             &nova_sale(),
             &nova_names(),
             &orders,
             &untiered(),
+            &ScannedRanks::new(),
             &sets
         )
         .is_empty());
@@ -823,6 +886,7 @@ mod tests {
             &nova_names(),
             &orders,
             &untiered(),
+            &ScannedRanks::new(),
             &[nova_set()],
         );
         assert_eq!(plan, vec![(order("o2", "nova_prime_blueprint", 1), 0)]);
@@ -839,8 +903,14 @@ mod tests {
             ("Nova Prime Chassis", 1, "given"),
             ("Nova Prime Neuroptics", 1, "given"),
         ]);
-        let plan =
-            super::plan_adjustments(&three, &nova_names(), &orders, &untiered(), &[nova_set()]);
+        let plan = super::plan_adjustments(
+            &three,
+            &nova_names(),
+            &orders,
+            &untiered(),
+            &ScannedRanks::new(),
+            &[nova_set()],
+        );
         assert_eq!(plan, vec![(order("o2", "nova_prime_blueprint", 1), 0)]);
     }
 
@@ -1236,6 +1306,69 @@ mod tests {
             &names(),
             &relic_orders,
             &tiers(&[("lith_c5_relic", Tier::Subtyped)])
+        )
+        .is_empty());
+    }
+
+    #[test]
+    fn an_arcane_logged_without_a_rank_takes_the_only_rank_the_scan_found() {
+        // EE.log names an arcane by name alone: "Longbow Sharpshot", with no
+        // rarity or rank, unlike a mod.
+        let tiered = tiers(&[("longbow_sharpshot", Tier::Ranked)]);
+        let names = BTreeMap::from([(
+            "longbow sharpshot".to_string(),
+            "longbow_sharpshot".to_string(),
+        )]);
+        let sold = sale(vec![("Longbow Sharpshot", 1, "given")]);
+        let scan = |ranks: &[u64]| {
+            ScannedRanks::from([(
+                "longbow_sharpshot".to_string(),
+                ranks.iter().copied().collect(),
+            )])
+        };
+        let plan = |orders: &[OwnSellOrder], scanned: &ScannedRanks| {
+            super::plan_adjustments(&sold, &names, orders, &tiered, scanned, &[])
+        };
+        let follow_up = |orders: &[OwnSellOrder], scanned: &ScannedRanks| {
+            super::adjustment_follow_up(&sold, &names, orders, &tiered, scanned, &[])
+        };
+
+        // Only unranked copies owned: the sold copy was rank 0, so the rank-0
+        // listing of one goes, and a rank-5 listing is left alone.
+        let orders = vec![
+            ranked_order("r0", "longbow_sharpshot", 0, 1),
+            ranked_order("r5", "longbow_sharpshot", 5, 2),
+        ];
+        assert_eq!(
+            plan(&orders, &scan(&[0])),
+            vec![(ranked_order("r0", "longbow_sharpshot", 0, 1), 0)]
+        );
+        assert!(follow_up(&orders, &scan(&[0])).is_empty());
+        // Only rank-5 copies owned: the rank-5 listing drops by one.
+        assert_eq!(
+            plan(&orders, &scan(&[5])),
+            vec![(ranked_order("r5", "longbow_sharpshot", 5, 2), 1)]
+        );
+
+        // Owned at two ranks: the copy could be either, so nothing changes and
+        // the user is told why.
+        assert!(plan(&orders, &scan(&[0, 5])).is_empty());
+        assert_eq!(
+            follow_up(&orders, &scan(&[0, 5])),
+            vec!["Longbow Sharpshot: rank is unknown, and your last scan found it at more than one rank; review My Orders."]
+        );
+        // No scan with ranks, or a scan that never saw it: nothing is inferred.
+        for scanned in [ScannedRanks::new(), scan(&[])] {
+            assert!(plan(&orders, &scanned).is_empty());
+            assert_eq!(
+                follow_up(&orders, &scanned),
+                vec!["Longbow Sharpshot: rank is unknown; review My Orders."]
+            );
+        }
+        // The inferred rank has no listing: nothing to adjust.
+        assert!(plan(
+            &[ranked_order("r5", "longbow_sharpshot", 5, 2)],
+            &scan(&[0])
         )
         .is_empty());
     }
