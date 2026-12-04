@@ -17,6 +17,8 @@ export interface ListingCandidate {
   rank?: number | null;
   /** Of a ranked row's copies, those in use, which it never offers. */
   in_use?: number | null;
+  /** Where those copies are equipped. */
+  used_by?: import('./generated/domain').UsedBy | null;
   low_sell: number;
   avg_price: number;
   clearing_price?: number;

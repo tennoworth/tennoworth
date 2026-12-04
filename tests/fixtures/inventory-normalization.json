@@ -124,7 +124,11 @@
               "kept_lvl": null,
               "leveled": 0,
               "rank": 7,
-              "in_use": 1
+              "in_use": 1,
+              "used_by": {
+                "loadouts": [],
+                "unplaced": 1
+              }
             }
           ],
           [
@@ -138,7 +142,11 @@
               "kept_lvl": null,
               "leveled": 0,
               "rank": 5,
-              "in_use": 1
+              "in_use": 1,
+              "used_by": {
+                "loadouts": [],
+                "unplaced": 1
+              }
             }
           ]
         ],
@@ -1114,7 +1122,7 @@
       }
     },
     {
-      "name": "ranked copies: an equipped copy is in use, spares are not, rivens are left out",
+      "name": "ranked copies: an equipped copy is in use and names its loadouts, spares are not, rivens are left out",
       "request": {
         "inventory": {
           "RawUpgrades": [
@@ -1143,6 +1151,13 @@
               "UpgradeFingerprint": "{\"lvl\":5}",
               "ItemId": {
                 "$oid": "a3"
+              }
+            },
+            {
+              "ItemType": "/Lotus/Arcane",
+              "UpgradeFingerprint": "{\"lvl\":5}",
+              "ItemId": {
+                "$oid": "a6"
               }
             },
             {
@@ -1192,6 +1207,25 @@
                 }
               ]
             }
+          ],
+          "OperatorAmps": [
+            {
+              "ItemType": "/Lotus/Amp",
+              "Configs": [
+                {
+                  "Upgrades": [
+                    "a1"
+                  ]
+                }
+              ]
+            }
+          ],
+          "OperatorLoadOuts": [
+            {
+              "Upgrades": [
+                "a6"
+              ]
+            }
           ]
         },
         "catalog": [
@@ -1200,6 +1234,13 @@
             {
               "name": "Arcane Energize",
               "category": "Arcanes"
+            }
+          ],
+          [
+            "/Lotus/Amp",
+            {
+              "name": "Sirocco",
+              "category": "Amps"
             }
           ]
         ],
@@ -1235,13 +1276,17 @@
               "kept_lvl": null,
               "leveled": 0,
               "rank": 2,
-              "in_use": 1
+              "in_use": 1,
+              "used_by": {
+                "loadouts": [],
+                "unplaced": 1
+              }
             }
           ],
           [
             "arcane_energize||5",
             {
-              "count": 3,
+              "count": 4,
               "name": "Arcane Energize",
               "type": "Arcanes",
               "slug": "arcane_energize",
@@ -1249,13 +1294,30 @@
               "kept_lvl": null,
               "leveled": 0,
               "rank": 5,
-              "in_use": 2
+              "in_use": 3,
+              "used_by": {
+                "loadouts": [
+                  {
+                    "list": "Suits",
+                    "name": "Frame"
+                  },
+                  {
+                    "list": "OperatorAmps",
+                    "name": "Sirocco"
+                  },
+                  {
+                    "list": "OperatorLoadOuts",
+                    "name": null
+                  }
+                ],
+                "unplaced": 0
+              }
             }
           ]
         ],
         "unresolved": {
-        "Suits": 1
-      },
+          "Suits": 1
+        },
         "flat_count": 2
       }
     }

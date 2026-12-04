@@ -127,7 +127,8 @@
             "kept_lvl": null,
             "leveled": 0,
             "rank": 7,
-            "in_use": 1
+            "in_use": 1,
+            "used_by": {"loadouts": [], "unplaced": 1}
           }
         ],
         [
@@ -141,7 +142,8 @@
             "kept_lvl": null,
             "leveled": 0,
             "rank": 5,
-            "in_use": 1
+            "in_use": 1,
+            "used_by": {"loadouts": [], "unplaced": 1}
           }
         ]
       ],

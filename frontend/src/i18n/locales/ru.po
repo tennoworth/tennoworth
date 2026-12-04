@@ -505,6 +505,34 @@ msgctxt "format.inUseNote"
 msgid "{count, plural, one {# copy is equipped in a loadout, or the scan could not tell, so it is not offered for sale.} other {# copies are equipped in a loadout, or the scan could not tell, so they are not offered for sale.}}"
 msgstr ""
 
+#. Tooltip on ranked mod or arcane copies in use. {names} lists the frames, weapons and other loadouts equipping them, e.g. "Saryn Prime and Kuva Nukor".
+msgctxt "format.inUseOn"
+msgid "{count, plural, one {# copy is equipped on {names}, so it is not offered for sale.} other {# copies are equipped on {names}, so they are not offered for sale.}}"
+msgstr ""
+
+#. Tooltip on ranked copies held back without a known loadout.
+msgctxt "format.unplacedNote"
+msgid "{count, plural, one {# copy is held back because the scan couldn't tell whether it is equipped.} other {# copies are held back because the scan couldn't tell whether they are equipped.}}"
+msgstr ""
+
+#. A loadout of the player's operator, in a list of frames and weapons that equip a mod or arcane.
+#. Max 16 characters.
+msgctxt "format.loadout.operator"
+msgid "Operator"
+msgstr ""
+
+#. A loadout of the player's drifter, in a list of frames and weapons that equip a mod or arcane.
+#. Max 16 characters.
+msgctxt "format.loadout.drifter"
+msgid "Drifter"
+msgstr ""
+
+#. A loadout the app cannot name, in a list of frames and weapons that equip a mod or arcane: "Saryn Prime and another loadout".
+#. Max 20 characters.
+msgctxt "format.loadout.other"
+msgid "another loadout"
+msgstr ""
+
 #. "Keep copies" is a setting: how many copies of each item the player keeps instead of selling.
 #, fuzzy
 msgctxt "format.keptNote"
@@ -2340,6 +2368,39 @@ msgstr "остав. {count}"
 #. Max 12 characters.
 msgctxt "table.inUse"
 msgid "{count} in use"
+msgstr ""
+
+#. Line under a ranked mod or arcane: the frames and weapons equipping its copies, e.g. "In use on Saryn Prime, Wisp and 4 more".
+msgctxt "table.usedBy"
+msgid "In use on {names}"
+msgstr ""
+
+#. Last entry of a shortened list of loadouts: "Saryn Prime, Wisp and 4 more".
+#. Max 10 characters.
+msgctxt "table.usedByMore"
+msgid "{count} more"
+msgstr ""
+
+#. Button after a shortened list of loadouts; shows every one.
+#. Max 10 characters.
+msgctxt "table.usedByAll"
+msgid "Show all"
+msgstr ""
+
+#. Button after the full list of loadouts; shortens it again.
+#. Max 12 characters.
+msgctxt "table.usedByFewer"
+msgid "Show fewer"
+msgstr ""
+
+#. Screen reader name of the Show all button.
+msgctxt "table.usedByAllLabel"
+msgid "Show every loadout using {item}"
+msgstr ""
+
+#. Line under a ranked mod or arcane: copies held back because the scan could not tell whether they are equipped.
+msgctxt "table.unplaced"
+msgid "{count, plural, one {# copy the scan couldn't place} other {# copies the scan couldn't place}}"
 msgstr ""
 
 #. Own column: copies listed this session. Keep the leading " · ".

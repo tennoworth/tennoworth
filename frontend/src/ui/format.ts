@@ -2,6 +2,8 @@
 // out two or more times before it moved; this file is not a home for
 // one-line wrappers around a builtin.
 import { formatLocale, t } from '../i18n/i18n.svelte';
+import { joinNames } from '../domain/calendar-events';
+import type { UsedBy } from '../contracts/generated/domain';
 
 /** What tells two listings of one item apart, as it follows the item's name:
  *  "rank 5 · large". Empty when neither is known. */
@@ -115,8 +117,31 @@ export function keptNoteTitle(keptPart: number): string {
   return t('format.keptNote', { count: keptPart });
 }
 
-export function inUseNoteTitle(inUse: number): string {
-  return t('format.inUseNote', { count: inUse });
+/** Every loadout that equips a ranked row's copies, as the player knows it:
+ *  the frame or weapon's name, or the operator, drifter or another loadout
+ *  for one no item carries. */
+export function loadoutNames(usedBy: UsedBy | null | undefined): string[] {
+  const label = (list: string) =>
+    list === 'OperatorLoadOuts' ? t('format.loadout.operator')
+      : list === 'AdultOperatorLoadOuts' ? t('format.loadout.drifter')
+        : t('format.loadout.other');
+  return [...new Set((usedBy?.loadouts ?? []).map(l => l.name ?? label(l.list)))];
+}
+
+export function inUseNoteTitle(inUse: number, usedBy?: UsedBy | null): string {
+  const names = loadoutNames(usedBy);
+  const unplaced = usedBy?.unplaced ?? 0;
+  if (!usedBy || (!names.length && !unplaced)) return t('format.inUseNote', { count: inUse });
+  return [
+    names.length ? t('format.inUseOn', { count: inUse - unplaced, names: listNames(names) }) : '',
+    unplaced ? t('format.unplacedNote', { count: unplaced }) : '',
+  ].filter(Boolean).join(' ');
+}
+
+/** "A, B and C" in English as the calendar always wrote it; the language's own list elsewhere. */
+export function listNames(names: string[]): string {
+  const locale = formatLocale();
+  return locale ? new Intl.ListFormat(locale, { type: 'conjunction' }).format(names) : joinNames(names);
 }
 
 

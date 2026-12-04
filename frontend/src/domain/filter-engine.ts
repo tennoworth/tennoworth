@@ -132,6 +132,7 @@ function buildRow({ key, rec, m }: Joined, market: Market | null | undefined, fa
     // its name: a mod or arcane's rank, and a fish's size.
     rank: rec.rank ?? ((m.max_rank ?? m.ranked?.rank ?? 0) > 0 ? 0 : null),
     in_use: rec.in_use ?? null,
+    used_by: rec.used_by ?? null,
     variant: pricedVariant(m, rec.subtype) ? rec.subtype : null,
     name: rec.name,
     owned: rec.count,

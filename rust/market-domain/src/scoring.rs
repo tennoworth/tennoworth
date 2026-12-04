@@ -605,6 +605,7 @@ mod tests {
                     leveled: 0.0,
                     rank: None,
                     in_use: None,
+                    used_by: None,
                 });
             rec.count += count;
             if row["xp"].as_f64().unwrap() > 0.0 {

@@ -1,5 +1,6 @@
 import { NOTIFICATION_CATEGORIES } from '../../contracts/desktop';
 import type { AnnouncementFeed } from '../../contracts/generated/desktop';
+import type { UsedBy } from '../../contracts/generated/domain';
 import baroNotice from '../../../../tests/fixtures/notifications/baro.json';
 import digestNotice from '../../../../tests/fixtures/notifications/digest.json';
 import type { NotificationEntry } from '../../contracts/desktop';
@@ -11,7 +12,7 @@ import type { ProtectionInventory, ProtectionPlan } from '../../contracts/protec
 // This module is dynamically imported only by the development preview.
 export function createPreview(scenario: string, announcementFeed: AnnouncementFeed | null = null, largeSlugs: string[] = []) {
   const now = Math.floor(Date.now() / 1000);
-  const owned = new Map<string, { count: number; name: string; type: string; slug: string; subtype: string | null; kept_lvl: number | null; leveled: number; rank?: number; in_use?: number }>([
+  const owned = new Map<string, { count: number; name: string; type: string; slug: string; subtype: string | null; kept_lvl: number | null; leveled: number; rank?: number; in_use?: number; used_by?: UsedBy }>([
     ['pyrana_prime_set', { count: 30, name: 'Pyrana Prime Set', type: 'Weapon', slug: 'pyrana_prime_set', subtype: null, kept_lvl: null, leveled: 0 }],
     ['ivara_prime_neuroptics_blueprint', { count: 4, name: 'Ivara Prime Neuroptics Blueprint', type: 'Warframe', slug: 'ivara_prime_neuroptics_blueprint', subtype: null, kept_lvl: null, leveled: 0 }],
     ['neo_n8_relic', { count: 7, name: 'Neo N8 Relic', type: 'Relic', slug: 'neo_n8_relic', subtype: 'intact', kept_lvl: null, leveled: 0 }],
@@ -22,9 +23,14 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     owned.set('primed_flow', { count: 6, name: 'Primed Flow', type: 'Mods', slug: 'primed_flow', subtype: null, kept_lvl: null, leveled: 0 });
   }
   // `sell-ranked`: three max-rank copies of an arcane beside its unranked
-  // ones, one of them equipped.
+  // ones, one equipped across many loadouts and one the scan could not
+  // place, and a max-rank mod on two loadouts.
   if (scenario === 'sell-ranked') {
-    owned.set('arcane_energize||5', { count: 3, name: 'Arcane Energize', type: 'Arcanes', slug: 'arcane_energize', subtype: null, kept_lvl: null, leveled: 0, rank: 5, in_use: 1 });
+    const loadouts = (...names: Array<string | null>) => names.map(name => ({ list: name ? 'Suits' : 'OperatorLoadOuts', name }));
+    owned.set('arcane_energize||5', { count: 3, name: 'Arcane Energize', type: 'Arcanes', slug: 'arcane_energize', subtype: null, kept_lvl: null, leveled: 0, rank: 5, in_use: 2,
+      used_by: { loadouts: loadouts('Mesa Prime', 'Saryn Prime', 'Wisp Prime', 'Wukong Prime', null), unplaced: 1 } });
+    owned.set('primed_flow||10', { count: 2, name: 'Primed Flow', type: 'Mods', slug: 'primed_flow', subtype: null, kept_lvl: null, leveled: 0, rank: 10, in_use: 1,
+      used_by: { loadouts: loadouts('Kuva Nukor', 'Saryn Prime'), unplaced: 0 } });
   }
   // `sell-sizes`: one fish in two sizes, each priced by its own tier.
   const sizesSample = scenario === 'sell-sizes';

@@ -502,6 +502,9 @@ export interface OwnedRecord {
   /** Of a ranked row's copies, those a loadout equips or whose use the scan
    *  could not rule out. Never offered for sale. */
   in_use?: number;
+  /** Where the copies in use are equipped. Absent when none are, and on a
+   *  scan saved before loadouts were recorded. */
+  used_by?: import('./generated/domain').UsedBy;
 }
 
 // -------- Desktop transport (Tauri IPC) --------

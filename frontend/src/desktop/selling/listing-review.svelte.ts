@@ -38,6 +38,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     leveled: number;
     rank: number;
     in_use: number | null;
+    used_by: UsedBy | null;
     reference_low_sell: number;
     avg: number;
     per_trade: number;
@@ -50,6 +51,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import type { OwnOrder } from '../../contracts/generated/desktop';
 
 import type { DesktopServices } from '../../contracts/services';
+import type { UsedBy } from '../../contracts/generated/domain';
 import { t } from '../../i18n/i18n.svelte';
   export interface ListingReviewInput {
     open: boolean;
@@ -147,6 +149,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // so a non-zero rank on a rankless item is ignored server-side.
         rank: r.rank ?? 0,
         in_use: r.in_use ?? null,
+        used_by: r.used_by ?? null,
         reference_low_sell: r.low_sell || 0,
         avg: r.avg_price,
       };
