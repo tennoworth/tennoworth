@@ -1,0 +1,168 @@
+//! What EE.log says about the game beyond trades, as signals the app can act
+//! on the moment they happen instead of on its next scheduled scan.
+//!
+//! Every pattern below was read from a real log. Several are the game's debug
+//! output (`DBG: HudVis`), which an update can drop or reword, so a consumer
+//! treats a missing signal as "nothing happened" and never depends on one for
+//! correctness: the scheduled scan and the user's own actions still cover it.
+//! Matching is by substring, because the game sometimes glues several
+//! timestamps to the front of one line.
+
+/// One thing the game reported.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GameSignal<'a> {
+    /// The player's account logged in, under this name.
+    LoggedIn(&'a str),
+    /// The game's interface language, as the log names it (`_en`, `_de`, …).
+    Language(&'a str),
+    /// The game finished loading the account inventory from the server: at
+    /// login, and again on arriving at a hub. A scan now reads it whole.
+    InventorySynced,
+    /// The game asked to confirm a fusion: a mod or arcane is being ranked up,
+    /// which changes which ranks are owned. The dialog names no item.
+    FusionConfirmed,
+    /// The trade window opened (`true`) or closed.
+    TradeWindow(bool),
+    /// A whisper tab opened with this player: usually a buyer writing first.
+    WhisperTab(&'a str),
+    /// This player joined the squad, as a buyer does to trade.
+    SquadJoined(&'a str),
+    /// The game window gained (`true`) or lost focus.
+    GameFocus(bool),
+}
+
+/// The signal a line carries, if any.
+pub fn classify(line: &str) -> Option<GameSignal<'_>> {
+    if let Some(name) = after(line, "Sys [Info]: Logged in ") {
+        return non_empty(name.trim()).map(GameSignal::LoggedIn);
+    }
+    if let Some(language) = after(line, "Sys [Info]: Using language: ") {
+        return non_empty(language.trim()).map(GameSignal::Language);
+    }
+    if line.contains("Sys [Info]: OnInventoryResults completed in") {
+        return Some(GameSignal::InventorySynced);
+    }
+    if line.contains("Dialog::CreateOkCancel(description=Applying this fusion will cost") {
+        return Some(GameSignal::FusionConfirmed);
+    }
+    if let Some(shown) = after(line, "Trade.lua: DBG: HudVis ") {
+        return flag(shown).map(GameSignal::TradeWindow);
+    }
+    if let Some(name) = after(line, "ChatRedux.lua: Chat: Filters for F") {
+        return non_empty(name.trim_end().trim_end_matches(':')).map(GameSignal::WhisperTab);
+    }
+    if let Some(rest) = after(line, "Net [Info]: AddSquadMember: ") {
+        return rest
+            .split_once(" mm=")
+            .and_then(|(name, _)| non_empty(name.trim()))
+            .map(GameSignal::SquadJoined);
+    }
+    if let Some(active) = after(line, "WM_ACTIVATEAPP ") {
+        return flag(active).map(GameSignal::GameFocus);
+    }
+    None
+}
+
+/// Whether trades can be read from a game in this language. The trade reader
+/// matches the game's English dialog text, and no other language has been
+/// sampled.
+pub fn trades_readable_in(language: &str) -> bool {
+    language == "_en"
+}
+
+#[allow(
+    clippy::string_slice,
+    reason = "the index comes from find on the same string and the marker is ASCII"
+)]
+fn after<'a>(line: &'a str, marker: &str) -> Option<&'a str> {
+    line.find(marker).map(|i| &line[i + marker.len()..])
+}
+
+fn non_empty(s: &str) -> Option<&str> {
+    (!s.is_empty()).then_some(s)
+}
+
+fn flag(s: &str) -> Option<bool> {
+    match s.trim() {
+        "1" => Some(true),
+        "0" => Some(false),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Line shapes from a real session, with player names replaced.
+    #[test]
+    fn real_lines_classify() {
+        let cases = [
+            (
+                "13.580 Sys [Info]: Logged in Tenno123",
+                Some(GameSignal::LoggedIn("Tenno123")),
+            ),
+            (
+                "2.195 Sys [Info]: Using language: _en",
+                Some(GameSignal::Language("_en")),
+            ),
+            (
+                "14.505 Sys [Info]: OnInventoryResults completed in 324ms",
+                Some(GameSignal::InventorySynced),
+            ),
+            (
+                "14.181 Sys [Info]: OnInventoryResults, body size=1445912",
+                None,
+            ),
+            (
+                "8609.308 Script [Info]: Dialog.lua: Dialog::CreateOkCancel(description=Applying this fusion will cost:",
+                Some(GameSignal::FusionConfirmed),
+            ),
+            (
+                "9778.970 Script [Info]: Trade.lua: DBG: HudVis 1",
+                Some(GameSignal::TradeWindow(true)),
+            ),
+            (
+                "9800.640 Script [Info]: Trade.lua: DBG: HudVis 0",
+                Some(GameSignal::TradeWindow(false)),
+            ),
+            (
+                "9648.481 Script [Info]: ChatRedux.lua: Chat: Filters for FBuyer_1:",
+                Some(GameSignal::WhisperTab("Buyer_1")),
+            ),
+            // A chat channel's tab, not a whisper.
+            (
+                "17.814 Script [Info]: ChatRedux.lua: Chat: Filters for Trade:",
+                None,
+            ),
+            (
+                "9755.653 Net [Info]: AddSquadMember: Buyer_1 mm=97CF994AB4B63C37FBFE154F, squadCount=2",
+                Some(GameSignal::SquadJoined("Buyer_1")),
+            ),
+            (
+                "445.102 Sys [Info]: WM_ACTIVATEAPP 0",
+                Some(GameSignal::GameFocus(false)),
+            ),
+            (
+                "9650.742 Net [Info]: 9660.456 Net [Info]: WM_ACTIVATEAPP 1",
+                Some(GameSignal::GameFocus(true)),
+            ),
+            (
+                "8561.371 Script [Info]: DiegeticArtifactCards.lua: DBG: HudVis 1",
+                None,
+            ),
+            ("Sys [Info]: Logged in ", None),
+            ("Trade.lua: DBG: HudVis 2", None),
+        ];
+        for (line, expected) in cases {
+            assert_eq!(classify(line), expected, "{line}");
+        }
+    }
+
+    #[test]
+    fn only_an_english_game_has_readable_trades() {
+        assert!(trades_readable_in("_en"));
+        assert!(!trades_readable_in("_de"));
+        assert!(!trades_readable_in(""));
+    }
+}

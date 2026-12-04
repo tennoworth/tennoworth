@@ -956,7 +956,16 @@ pub fn start_tailer(
                 // let the retry hotkey beat the automatic trigger and start a
                 // scan before the four slot markers had arrived.
                 std::time::Duration::from_millis(250),
-                move |line| line_events.publish(GameEvent::LogLine(line)),
+                |line| {
+                    if let Some(crate::services::game_log::signals::GameSignal::Language(
+                        language,
+                    )) = crate::services::game_log::signals::classify(line)
+                    {
+                        outcome.borrow_mut().language(language);
+                        announce_recording(&app, &outcome.borrow(), &recorder);
+                    }
+                    line_events.publish(GameEvent::LogLine(line));
+                },
                 |trade, position| match handle_trade(&app, trade, position.clone()) {
                     LedgerOutcome::Failed(error) => {
                         let id = (position.session.clone(), position.end);

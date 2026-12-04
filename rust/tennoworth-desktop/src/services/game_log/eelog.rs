@@ -75,6 +75,23 @@ fn is_framework_line(line: &str) -> bool {
         && (rest.contains("[Info]") || rest.contains("[Error]") || rest.contains("[Warning]"))
 }
 
+/// A chat line: what the player typed to someone, or received. The log
+/// carries whispers as `IRC out: PRIVMSG <name> :<text>`, sometimes on a bare
+/// line with no timestamp. Nothing here needs chat text, and no listener may
+/// see it, so these lines are dropped before the trade reader and before any
+/// subscriber.
+pub fn is_private_chat(line: &str) -> bool {
+    line.contains("IRC out:") || line.contains("IRC in:") || line.contains("PRIVMSG")
+}
+
+/// `text` without its chat lines ([`is_private_chat`]).
+fn without_private_chat(text: &str) -> String {
+    text.lines()
+        .filter(|line| !is_private_chat(line))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// Cut a `, leftItem=/Menu/…` or `title=` argument tail glued to the last
 /// item line of a single-line dialog dump.
 #[allow(
@@ -229,6 +246,10 @@ impl TradeMachine {
                 self.sealed = true;
             } else if !self.sealed {
                 buf.push(line.to_string());
+                // The dialog's arguments close it. A stray line the game
+                // writes before its next timestamped one must not be read as
+                // an item.
+                self.sealed = line.contains("leftItem=") || line.contains("rightItem=");
             }
         }
         if line.contains(TRADE_SUCCESS) {
@@ -514,6 +535,9 @@ fn tail_with_ticks(
                 continue;
             };
             let line = line.trim_end_matches(['\r', '\n']);
+            if is_private_chat(line) {
+                continue;
+            }
             if line.contains(DIALOG_START) {
                 dialog_start = beginning;
                 dialog_observed_after = observed_after;
@@ -579,7 +603,7 @@ pub fn watch_recent_text(path: &Path, poll: Duration, mut on_text: impl FnMut(&s
         } else {
             &text
         };
-        on_text(text);
+        on_text(&without_private_chat(text));
     }
 }
 
@@ -791,6 +815,49 @@ mod tests {
     }
 
     #[test]
+    fn a_stray_line_after_the_dialog_closes_is_not_an_item() {
+        // The game sometimes leaves a bare, untimestamped line between the
+        // dialog's last line and its next timestamped one.
+        let mut m = TradeMachine::new();
+        m.feed(
+            "10.0 Script [Info]: Dialog.lua: Dialog::CreateOkCancel(description=Are you sure you want to accept this trade? You are offering:",
+            0,
+        );
+        m.feed("Longbow Sharpshot ", 0);
+        m.feed("", 0);
+        m.feed("and will receive from Buyer the following:", 0);
+        m.feed(
+            "Platinum x 6, title= leftItem=/Menu/Confirm_Item_Ok, rightItem=/Menu/Confirm_Item_Cancel)",
+            0,
+        );
+        m.feed("Sharpshot Arcane Booster", 0);
+        let t = m
+            .feed(
+                "12.0 Script [Info]: Dialog.lua: Dialog::CreateOk(description=The trade was successful!, title= leftItem=/Menu/Confirm_Item_Ok)",
+                0,
+            )
+            .unwrap();
+        assert_eq!(t.plat, 6);
+        assert_eq!(
+            t.items,
+            vec![TradeItem {
+                name: "Longbow Sharpshot".into(),
+                qty: 1,
+                direction: "given".into()
+            }]
+        );
+    }
+
+    #[test]
+    fn chat_lines_are_dropped_from_the_recent_text() {
+        let text = "1.0 Sys [Info]: before\n2.0 Net [Info]: 3.0 Net [Info]: IRC out: PRIVMSG Buyer :hello there\nIRC out: PRIVMSG Buyer :bare\n4.0 Sys [Info]: after";
+        assert_eq!(
+            without_private_chat(text),
+            "1.0 Sys [Info]: before\n4.0 Sys [Info]: after"
+        );
+    }
+
+    #[test]
     fn a_declined_dialog_times_out() {
         let mut m = TradeMachine::new();
         m.feed(&dialog_single_line(), 0);
@@ -984,7 +1051,10 @@ mod tests {
                 }
                 let appended = match next {
                     1 => Some(stuck.clone()),
-                    2 => Some("30.0 Sys [Info]: after the refused trade\n".to_string()),
+                    2 => Some(
+                        "30.0 Sys [Info]: after the refused trade\n31.0 Net [Info]: IRC out: PRIVMSG Buyer :hi\n"
+                            .to_string(),
+                    ),
                     3 => Some(later.clone()),
                     _ => None,
                 };
@@ -1011,6 +1081,10 @@ mod tests {
         assert!(
             lines.iter().any(|l| l.contains("after the refused trade")),
             "lines written after a refused trade still reach the consumer"
+        );
+        assert!(
+            !lines.iter().any(|l| l.contains("PRIVMSG")),
+            "chat never reaches the consumer: {lines:?}"
         );
         assert_eq!(
             lines.iter().filter(|l| l.contains(TRADE_SUCCESS)).count(),
