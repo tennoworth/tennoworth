@@ -51,6 +51,14 @@ pub const DIALOG_START: &str = "Are you sure you want to accept this trade?";
 pub const TRADE_SUCCESS: &str = "The trade was successful!";
 /// A dialog that never resolves within this is discarded (declined trade).
 pub const DIALOG_TIMEOUT: Duration = Duration::from_secs(120);
+/// The trade window closing. A debug line, so the timeout above still applies
+/// when an update drops it.
+pub const TRADE_WINDOW_CLOSED: &str = "Trade.lua: DBG: HudVis 0";
+/// How long a dialog outlives the trade window closing. In a sampled trade
+/// the success line came before the close, but a pending dialog is only
+/// dropped once no success line followed the close either, so the two lines
+/// arriving in either order still record the trade.
+pub const CLOSE_GRACE: Duration = Duration::from_secs(10);
 
 /// Platform glyphs the game appends to names (PC/PSN/XBOX/NSW/iOS markers
 /// live in the Private Use Area) - stripped so partner/item names compare.
@@ -73,6 +81,23 @@ fn is_framework_line(line: &str) -> bool {
     let rest = it.next().unwrap_or("");
     stamp.parse::<f64>().is_ok()
         && (rest.contains("[Info]") || rest.contains("[Error]") || rest.contains("[Warning]"))
+}
+
+/// A chat line: what the player typed to someone, or received. The log
+/// carries whispers as `IRC out: PRIVMSG <name> :<text>`, sometimes on a bare
+/// line with no timestamp. Nothing here needs chat text, and no listener may
+/// see it, so these lines are dropped before the trade reader and before any
+/// subscriber.
+pub fn is_private_chat(line: &str) -> bool {
+    line.contains("IRC out:") || line.contains("IRC in:") || line.contains("PRIVMSG")
+}
+
+/// `text` without its chat lines ([`is_private_chat`]).
+fn without_private_chat(text: &str) -> String {
+    text.lines()
+        .filter(|line| !is_private_chat(line))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Cut a `, leftItem=/Menu/…` or `title=` argument tail glued to the last
@@ -206,6 +231,8 @@ pub struct TradeMachine {
     buffer: Option<Vec<String>>,
     sealed: bool,
     started_ms: u64,
+    /// When the trade window closed with a dialog still pending.
+    closed_ms: Option<u64>,
 }
 
 impl TradeMachine {
@@ -215,9 +242,22 @@ impl TradeMachine {
 
     /// Feed one line; returns a confirmed trade when the success line lands.
     pub fn feed(&mut self, line: &str, now_ms: u64) -> Option<TradeEvent> {
+        if let Some(closed) = self.closed_ms {
+            if now_ms.saturating_sub(closed) > CLOSE_GRACE.as_millis() as u64 {
+                // The window closed and no success followed: a declined or
+                // cancelled trade.
+                self.buffer = None;
+                self.sealed = false;
+                self.closed_ms = None;
+            }
+        }
+        if line.contains(TRADE_WINDOW_CLOSED) && self.buffer.is_some() && self.closed_ms.is_none() {
+            self.closed_ms = Some(now_ms);
+        }
         if line.contains(DIALOG_START) {
             self.buffer = Some(vec![line.to_string()]);
             self.started_ms = now_ms;
+            self.closed_ms = None;
             // A single-line dump already carries the whole dialog; the next
             // framework line seals a multi-line one.
             self.sealed = line.contains("leftItem=") || line.contains("rightItem=");
@@ -229,11 +269,16 @@ impl TradeMachine {
                 self.sealed = true;
             } else if !self.sealed {
                 buf.push(line.to_string());
+                // The dialog's arguments close it. A stray line the game
+                // writes before its next timestamped one must not be read as
+                // an item.
+                self.sealed = line.contains("leftItem=") || line.contains("rightItem=");
             }
         }
         if line.contains(TRADE_SUCCESS) {
             if let Some(buf) = self.buffer.take() {
                 self.sealed = false;
+                self.closed_ms = None;
                 return parse_trade_dialog(&buf);
             }
         }
@@ -514,6 +559,9 @@ fn tail_with_ticks(
                 continue;
             };
             let line = line.trim_end_matches(['\r', '\n']);
+            if is_private_chat(line) {
+                continue;
+            }
             if line.contains(DIALOG_START) {
                 dialog_start = beginning;
                 dialog_observed_after = observed_after;
@@ -579,7 +627,7 @@ pub fn watch_recent_text(path: &Path, poll: Duration, mut on_text: impl FnMut(&s
         } else {
             &text
         };
-        on_text(text);
+        on_text(&without_private_chat(text));
     }
 }
 
@@ -791,6 +839,76 @@ mod tests {
     }
 
     #[test]
+    fn a_stray_line_after_the_dialog_closes_is_not_an_item() {
+        // The game sometimes leaves a bare, untimestamped line between the
+        // dialog's last line and its next timestamped one.
+        let mut m = TradeMachine::new();
+        m.feed(
+            "10.0 Script [Info]: Dialog.lua: Dialog::CreateOkCancel(description=Are you sure you want to accept this trade? You are offering:",
+            0,
+        );
+        m.feed("Longbow Sharpshot ", 0);
+        m.feed("", 0);
+        m.feed("and will receive from Buyer the following:", 0);
+        m.feed(
+            "Platinum x 6, title= leftItem=/Menu/Confirm_Item_Ok, rightItem=/Menu/Confirm_Item_Cancel)",
+            0,
+        );
+        m.feed("Sharpshot Arcane Booster", 0);
+        let t = m
+            .feed(
+                "12.0 Script [Info]: Dialog.lua: Dialog::CreateOk(description=The trade was successful!, title= leftItem=/Menu/Confirm_Item_Ok)",
+                0,
+            )
+            .unwrap();
+        assert_eq!(t.plat, 6);
+        assert_eq!(
+            t.items,
+            vec![TradeItem {
+                name: "Longbow Sharpshot".into(),
+                qty: 1,
+                direction: "given".into()
+            }]
+        );
+    }
+
+    #[test]
+    fn chat_lines_are_dropped_from_the_recent_text() {
+        let text = "1.0 Sys [Info]: before\n2.0 Net [Info]: 3.0 Net [Info]: IRC out: PRIVMSG Buyer :hello there\nIRC out: PRIVMSG Buyer :bare\n4.0 Sys [Info]: after";
+        assert_eq!(
+            without_private_chat(text),
+            "1.0 Sys [Info]: before\n4.0 Sys [Info]: after"
+        );
+    }
+
+    #[test]
+    fn a_closed_trade_window_drops_the_dialog_only_without_a_success() {
+        let success = "12.0 Sys [Info]: The trade was successful!";
+        let close = "11.0 Script [Info]: Trade.lua: DBG: HudVis 0";
+        let grace = CLOSE_GRACE.as_millis() as u64;
+        // The window closes before the success line arrives: still a trade.
+        let mut m = TradeMachine::new();
+        m.feed(&dialog_single_line(), 0);
+        m.feed(close, 1_000);
+        assert!(m.feed(success, 1_000 + grace).is_some());
+        // Closed with no success within the grace: a cancelled trade, and a
+        // later success line cannot pair with it.
+        let mut m = TradeMachine::new();
+        m.feed(&dialog_single_line(), 0);
+        m.feed(close, 1_000);
+        assert!(m
+            .feed("13.0 Sys [Info]: later", 1_000 + grace + 1)
+            .is_none());
+        assert!(m.feed(success, 1_000 + grace + 2).is_none());
+        // A new dialog after the close starts fresh.
+        let mut m = TradeMachine::new();
+        m.feed(&dialog_single_line(), 0);
+        m.feed(close, 1_000);
+        m.feed(&dialog_single_line(), 2_000);
+        assert!(m.feed(success, 2_000 + grace + 5).is_some());
+    }
+
+    #[test]
     fn a_declined_dialog_times_out() {
         let mut m = TradeMachine::new();
         m.feed(&dialog_single_line(), 0);
@@ -984,7 +1102,10 @@ mod tests {
                 }
                 let appended = match next {
                     1 => Some(stuck.clone()),
-                    2 => Some("30.0 Sys [Info]: after the refused trade\n".to_string()),
+                    2 => Some(
+                        "30.0 Sys [Info]: after the refused trade\n31.0 Net [Info]: IRC out: PRIVMSG Buyer :hi\n"
+                            .to_string(),
+                    ),
                     3 => Some(later.clone()),
                     _ => None,
                 };
@@ -1011,6 +1132,10 @@ mod tests {
         assert!(
             lines.iter().any(|l| l.contains("after the refused trade")),
             "lines written after a refused trade still reach the consumer"
+        );
+        assert!(
+            !lines.iter().any(|l| l.contains("PRIVMSG")),
+            "chat never reaches the consumer: {lines:?}"
         );
         assert_eq!(
             lines.iter().filter(|l| l.contains(TRADE_SUCCESS)).count(),

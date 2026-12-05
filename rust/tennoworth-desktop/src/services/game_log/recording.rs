@@ -100,6 +100,10 @@ pub struct PollOutcome {
     pub log_error: Option<String>,
     /// The ledger refused the trade at the cursor, with its reason.
     pub ledger_error: Option<String>,
+    /// The game runs in a language the trade reader cannot read. Set and
+    /// cleared by the log's language line, not by each poll, so the warning
+    /// holds steady for the whole session.
+    pub language_error: Option<String>,
 }
 
 impl PollOutcome {
@@ -110,9 +114,21 @@ impl PollOutcome {
                 error: error.clone(),
             });
         }
-        self.log_error.as_ref().map(|error| RecordingStop::Log {
-            error: error.clone(),
-        })
+        self.log_error
+            .as_ref()
+            .or(self.language_error.as_ref())
+            .map(|error| RecordingStop::Log {
+                error: error.clone(),
+            })
+    }
+
+    /// Note the game's language from its log line.
+    pub fn language(&mut self, language: &str) {
+        self.language_error = (!crate::services::game_log::signals::trades_readable_in(language))
+            .then(|| {
+                "the game is not set to English, and trades are read only from an English game"
+                    .to_string()
+            });
     }
 
     /// Record that the ledger accepted a trade. That clears a held trade, and
@@ -123,6 +139,8 @@ impl PollOutcome {
     pub fn accepted(&mut self) {
         self.ledger_error = None;
         self.log_error = None;
+        // A recorded trade is proof the reader can read this game.
+        self.language_error = None;
     }
 }
 
@@ -161,6 +179,29 @@ mod tests {
         let recorder = Recorder::new();
         assert!(observe(&recorder, &PollOutcome::default()).is_some());
         assert_eq!(observe(&recorder, &PollOutcome::default()), None);
+    }
+
+    #[test]
+    fn a_game_in_another_language_pauses_until_it_is_english_again() {
+        let recorder = Recorder::new();
+        let mut outcome = PollOutcome::default();
+        outcome.language("_de");
+        assert!(matches!(
+            observe(&recorder, &outcome),
+            Some(RecordingState::Paused(RecordingStop::Log { error })) if error.contains("English")
+        ));
+        // A clean poll does not clear it: the language has not changed.
+        outcome.log_error = None;
+        assert_eq!(observe(&recorder, &outcome), None);
+        outcome.language("_en");
+        assert_eq!(
+            observe(&recorder, &outcome),
+            Some(RecordingState::Recording)
+        );
+        // A recorded trade also proves the reader works.
+        outcome.language("_fr");
+        outcome.accepted();
+        assert_eq!(outcome.stop(), None);
     }
 
     #[test]
@@ -212,6 +253,7 @@ mod tests {
         let outcome = PollOutcome {
             log_error: Some("io error".into()),
             ledger_error: Some("disk full".into()),
+            ..PollOutcome::default()
         };
 
         assert_eq!(

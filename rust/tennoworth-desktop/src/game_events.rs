@@ -4,6 +4,11 @@
 //! ledger's alone: the reward overlay reacts to them too, and later in-game
 //! features will. The tailer publishes here and startup decides who listens, so
 //! the service that reads the log never has to know which features exist.
+//!
+//! Chat never travels here. The log records what the player whispers, and the
+//! tailer drops those lines before publishing (`eelog::is_private_chat`), so a
+//! subscriber may keep or report the lines it hears without leaking a
+//! conversation. A new source of log text must apply the same filter.
 
 use std::sync::RwLock;
 

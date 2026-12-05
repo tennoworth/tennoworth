@@ -83,7 +83,7 @@ pub enum Tier {
 /// player actually traded, so a sale adjusts these only when the log names it.
 /// A rank outweighs variants: the log prints it, and the one-matching-order
 /// rule keeps two variants listed at that rank apart.
-fn tiered_slugs(unlocked: &Unlocked) -> BTreeMap<String, Tier> {
+pub(crate) fn tiered_slugs(unlocked: &Unlocked) -> BTreeMap<String, Tier> {
     unlocked
         .catalog
         .iter()
@@ -450,7 +450,7 @@ pub fn handle_trade(
         Err(e) => return LedgerOutcome::Failed(e.to_string()),
     };
     if let Some(scanner) = app.try_state::<crate::services::inventory::auto_scan::AutoScanState>() {
-        scanner.note_trade();
+        scanner.note(crate::services::inventory::auto_scan::Nudge::Trade);
     }
     let _ = app.emit(
         crate::services::game_log::allowance::EVENT_ALLOWANCE_CHANGED,
@@ -956,7 +956,16 @@ pub fn start_tailer(
                 // let the retry hotkey beat the automatic trigger and start a
                 // scan before the four slot markers had arrived.
                 std::time::Duration::from_millis(250),
-                move |line| line_events.publish(GameEvent::LogLine(line)),
+                |line| {
+                    if let Some(crate::services::game_log::signals::GameSignal::Language(
+                        language,
+                    )) = crate::services::game_log::signals::classify(line)
+                    {
+                        outcome.borrow_mut().language(language);
+                        announce_recording(&app, &outcome.borrow(), &recorder);
+                    }
+                    line_events.publish(GameEvent::LogLine(line));
+                },
                 |trade, position| match handle_trade(&app, trade, position.clone()) {
                     LedgerOutcome::Failed(error) => {
                         let id = (position.session.clone(), position.end);

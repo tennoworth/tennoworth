@@ -41,7 +41,7 @@ rust/
     contracts/               command errors, notification and trading view shapes
     services/                capability owners, one folder per capability:
       inventory/             scan, shared scanner, automatic scan
-      game_log/              EE.log tailer, trade recording, trade allowance
+      game_log/              EE.log tailer, trade recording, trade allowance, log signals and the reactions to them
       trading/               trade ledger, listing outcomes, order edits, protection
       wfm/                   signed-in session, sign-in window, presence
       watches/               order-book poll, live order stream, ready whisper offer
@@ -51,7 +51,7 @@ rust/
       notifications/         notification delivery and clock-driven reminders
       clipboard.rs           the process-lifetime clipboard owner
     persistence/             schema, record types, table operations, key storage
-    game_events.rs           EE.log lines published to whoever subscribes
+    game_events.rs           EE.log lines published to whoever subscribes, chat lines removed
     vision/
       capture/               platform frame acquisition
       focus/                 is the game the focused window (Windows, X11)

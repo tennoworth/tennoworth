@@ -307,7 +307,7 @@ export const RELIC_RECOMMENDATION_CONFIDENCE = 0.9 as const;
 
 export const WATCH_OFFER_FRESH_SECS = 900 as const;
 
-export const IN_GAME_CATEGORIES = ["watches"] as const;
+export const IN_GAME_CATEGORIES = ["watches", "trades"] as const;
 
 export const AUTO_SCAN_CADENCE_CHOICES = [15, 30, 60] as const;
 
