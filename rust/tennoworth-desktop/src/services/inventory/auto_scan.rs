@@ -66,6 +66,9 @@ pub enum Nudge {
     /// The game finished loading the inventory, at login or on arriving at a
     /// hub, so a scan now reads it whole.
     InventorySynced,
+    /// A trading session with a trade in it ended: the buyer left, or the
+    /// trading went quiet. The trades are done, so the scan need not wait.
+    TradesDone,
 }
 
 impl Nudge {
@@ -74,6 +77,7 @@ impl Nudge {
             Nudge::Trade | Nudge::Fusion => Duration::from_secs(60),
             Nudge::ReturningToShip => Duration::from_secs(30),
             Nudge::InventorySynced => Duration::from_secs(10),
+            Nudge::TradesDone => Duration::from_secs(5),
         }
     }
 }
@@ -102,6 +106,82 @@ pub const NUDGE_SPACING: Duration = Duration::from_secs(5 * 60);
 /// How long an open trade window holds scanning when the log never says it
 /// closed.
 pub const TRADE_WINDOW_LIMIT: Duration = Duration::from_secs(10 * 60);
+
+/// How long a trading session outlives the trade window or trading post
+/// closing when no one leaves the squad. A buyer trading again reopens the
+/// window well within it; a clanmate in the dojo never joins a squad.
+pub const SESSION_QUIET: Duration = Duration::from_secs(2 * 60);
+
+/// What the game log says about trading.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TradeActivity {
+    /// The trading post or the trade window opened.
+    Opened,
+    /// The trading post or the trade window closed.
+    Closed,
+    /// A trade completed.
+    Traded,
+    /// Someone left the squad: in a trading session, the buyer.
+    PartnerLeft,
+}
+
+/// One visit's trading, from the trading post or trade window opening until
+/// the buyer leaves or trading goes quiet. No scan starts during it, so a
+/// memory walk never runs mid-trade or between two trades with one buyer.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TradeSession {
+    /// When the latest activity was, while a session is on.
+    last: Option<Instant>,
+    /// A window or the post is open.
+    open: bool,
+    /// A trade completed in this session.
+    traded: bool,
+}
+
+impl TradeSession {
+    /// Take in `activity` at `now`. Returns whether a trade happened when it
+    /// ends the session, `None` otherwise.
+    pub fn record(&mut self, activity: TradeActivity, now: Instant) -> Option<bool> {
+        let ended = self.expire(now);
+        match activity {
+            TradeActivity::Opened => {
+                self.last = Some(now);
+                self.open = true;
+            }
+            TradeActivity::Closed | TradeActivity::Traded if self.last.is_some() => {
+                self.last = Some(now);
+                self.open &= activity == TradeActivity::Traded;
+                self.traded |= activity == TradeActivity::Traded;
+            }
+            TradeActivity::PartnerLeft if self.last.is_some() && !self.open => {
+                return Some(self.end());
+            }
+            _ => {}
+        }
+        ended
+    }
+
+    /// Whether a session is on at `now`, ending it when it has gone quiet;
+    /// the second value is [`Self::record`]'s.
+    pub fn active(&mut self, now: Instant) -> (bool, Option<bool>) {
+        let ended = self.expire(now);
+        (self.last.is_some(), ended)
+    }
+
+    fn expire(&mut self, now: Instant) -> Option<bool> {
+        let last = self.last?;
+        let limit = if self.open {
+            TRADE_WINDOW_LIMIT
+        } else {
+            SESSION_QUIET
+        };
+        (now.saturating_duration_since(last) >= limit).then(|| self.end())
+    }
+
+    fn end(&mut self) -> bool {
+        std::mem::take(self).traded
+    }
+}
 
 /// The cadences the setting offers. A memory scan is a multi-gigabyte walk plus
 /// one DE request, so the choices stay coarse on purpose.
@@ -201,7 +281,7 @@ pub struct AutoScanState {
     status: Mutex<AutoScanStatus>,
     held: AtomicBool,
     nudge: Mutex<Option<Nudged>>,
-    trade_window_since: Mutex<Option<Instant>>,
+    trade_session: Mutex<TradeSession>,
 }
 
 impl AutoScanState {
@@ -212,7 +292,7 @@ impl AutoScanState {
             settings: Mutex::new(settings),
             held: AtomicBool::new(false),
             nudge: Mutex::new(None),
-            trade_window_since: Mutex::new(None),
+            trade_session: Mutex::new(TradeSession::default()),
         }
     }
 
@@ -248,30 +328,46 @@ impl AutoScanState {
     /// The inventory the last scan read is out of date; the latest nudge
     /// sets when the next scan is due.
     pub fn note(&self, nudge: Nudge) {
-        *crate::poison::guard(&self.nudge) = Some(Nudged::new(nudge, Instant::now()));
+        let now = Instant::now();
+        *crate::poison::guard(&self.nudge) = Some(Nudged::new(nudge, now));
+        if nudge == Nudge::Trade {
+            self.trade_activity_at(TradeActivity::Traded, now);
+        }
     }
 
     pub fn nudge(&self) -> Option<Nudged> {
         *crate::poison::guard(&self.nudge)
     }
 
-    /// The trade window opened or closed. While it is open no scan starts, so a
-    /// memory walk never runs while the player is mid-trade.
-    pub fn set_trade_window(&self, open: bool) {
-        *crate::poison::guard(&self.trade_window_since) = open.then(Instant::now);
+    /// The log reported trading ([`TradeSession`]).
+    pub fn trade_activity(&self, activity: TradeActivity) {
+        self.trade_activity_at(activity, Instant::now());
     }
 
-    /// Whether a trade window opened within [`TRADE_WINDOW_LIMIT`] of `now`
-    /// and has not closed.
+    fn trade_activity_at(&self, activity: TradeActivity, now: Instant) {
+        let ended = crate::poison::guard(&self.trade_session).record(activity, now);
+        self.session_ended(ended, now);
+    }
+
+    /// Whether a trading session is on at `now`.
     pub fn trading(&self, now: Instant) -> bool {
-        crate::poison::guard(&self.trade_window_since)
-            .is_some_and(|since| now.saturating_duration_since(since) < TRADE_WINDOW_LIMIT)
+        let (on, ended) = crate::poison::guard(&self.trade_session).active(now);
+        self.session_ended(ended, now);
+        on
+    }
+
+    /// A session with a trade in it ended: scan once, now, rather than when
+    /// its first trade's nudge was due.
+    fn session_ended(&self, ended: Option<bool>, now: Instant) {
+        if ended == Some(true) {
+            *crate::poison::guard(&self.nudge) = Some(Nudged::new(Nudge::TradesDone, now));
+        }
     }
 
     /// The game closed: what its log said no longer applies.
     pub fn forget_game(&self) {
         *crate::poison::guard(&self.nudge) = None;
-        *crate::poison::guard(&self.trade_window_since) = None;
+        *crate::poison::guard(&self.trade_session) = TradeSession::default();
     }
 
     pub fn set_held(&self, held: bool) {
@@ -689,17 +785,73 @@ mod tests {
     }
 
     #[test]
-    fn an_open_trade_window_holds_scanning_until_it_closes_or_expires() {
+    fn a_trading_session_lasts_until_the_buyer_leaves_or_it_goes_quiet() {
+        use TradeActivity::*;
+        let t0 = Instant::now();
+        let at = |secs| t0 + Duration::from_secs(secs);
+        let on = |s: &mut TradeSession, secs| s.active(at(secs)).0;
+
+        // The sampled visit: post opens, window replaces it, one trade, the
+        // window closes, and the buyer leaves 27 s later.
+        let mut s = TradeSession::default();
+        assert!(!on(&mut s, 0));
+        assert_eq!(s.record(Opened, at(0)), None);
+        s.record(Closed, at(3));
+        s.record(Opened, at(3));
+        s.record(Traded, at(24));
+        s.record(Closed, at(25));
+        assert!(on(&mut s, 50), "between trades the session holds");
+        assert_eq!(s.record(PartnerLeft, at(52)), Some(true));
+        assert!(!on(&mut s, 53));
+
+        // Someone leaving while the window is open is not the end.
+        let mut s = TradeSession::default();
+        s.record(Opened, at(0));
+        assert_eq!(s.record(PartnerLeft, at(5)), None);
+        assert!(on(&mut s, 6));
+        // No one leaves: quiet after the close ends it, with no trade.
+        s.record(Closed, at(10));
+        assert!(on(&mut s, 10 + SESSION_QUIET.as_secs() - 1));
+        assert_eq!(
+            s.active(at(10 + SESSION_QUIET.as_secs())),
+            (false, Some(false))
+        );
+        // A window whose close line never came ends at the limit.
+        let mut s = TradeSession::default();
+        s.record(Opened, at(0));
+        assert!(on(&mut s, TRADE_WINDOW_LIMIT.as_secs() - 1));
+        assert!(!on(&mut s, TRADE_WINDOW_LIMIT.as_secs()));
+
+        // Outside a session, nothing but an opening starts one.
+        let mut s = TradeSession::default();
+        for activity in [Closed, Traded, PartnerLeft] {
+            assert_eq!(s.record(activity, at(0)), None);
+            assert!(!on(&mut s, 1));
+        }
+    }
+
+    #[test]
+    fn a_session_with_a_trade_scans_once_when_it_ends() {
         let state = AutoScanState::new(AutoScanSettings::default());
-        let now = Instant::now();
-        assert!(!state.trading(now));
-        state.set_trade_window(true);
-        assert!(state.trading(Instant::now()));
-        assert!(!state.trading(Instant::now() + TRADE_WINDOW_LIMIT));
-        state.set_trade_window(false);
         assert!(!state.trading(Instant::now()));
+        state.trade_activity(TradeActivity::Opened);
+        assert!(state.trading(Instant::now()));
+        state.note(Nudge::Trade);
+        state.trade_activity(TradeActivity::Closed);
+        let ending = Instant::now();
+        state.trade_activity(TradeActivity::PartnerLeft);
+        assert!(!state.trading(Instant::now()));
+        let due = state.nudge().expect("the scan is due").due;
+        assert!(due >= ending + Nudge::TradesDone.delay());
+        assert!(due <= Instant::now() + Nudge::TradesDone.delay());
+        // A session without a trade leaves the nudge alone.
+        let state = AutoScanState::new(AutoScanSettings::default());
+        state.trade_activity(TradeActivity::Opened);
+        state.trade_activity(TradeActivity::Closed);
+        state.trade_activity(TradeActivity::PartnerLeft);
+        assert_eq!(state.nudge(), None);
         // A closed game drops both the hold and any pending nudge.
-        state.set_trade_window(true);
+        state.trade_activity(TradeActivity::Opened);
         state.note(Nudge::Trade);
         state.forget_game();
         assert!(!state.trading(Instant::now()));
