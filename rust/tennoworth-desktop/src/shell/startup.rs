@@ -206,6 +206,9 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
     // here first and measurably did NOT help (same abort with it set), so it
     // does not ship.
     let probe = crate::shell::probe::enabled();
+    if probe {
+        crate::services::trading::trades::shorten_claim_wait();
+    }
     let ocr_boot_probe = std::env::var_os("TENNOWORTH_OCR_BOOT_PROBE").is_some();
     let runtag = std::env::var("TENNOWORTH_RUNTAG").unwrap_or_else(|_| "na".into());
 
