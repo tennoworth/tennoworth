@@ -7,6 +7,6 @@
     "check": "wrangler deploy --dry-run"
   },
   "devDependencies": {
-    "wrangler": "4.169.1"
+    "wrangler": "4.171.0"
   }
 }
