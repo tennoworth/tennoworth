@@ -5907,7 +5907,7 @@ dependencies = [
 
 [[package]]
 name = "tennoworth-desktop"
-version = "0.10.110"
+version = "0.10.111"
 dependencies = [
  "announcement-feed",
  "anyhow",
