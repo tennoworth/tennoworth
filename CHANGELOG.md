@@ -54,6 +54,40 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
+## 0.10.111 - 2026-12-05
+
+# 🏷️ TennoWorth Desktop 0.10.111
+
+TennoWorth Desktop 0.10.111 is ready.
+
+This release is for everyone who sells ranked mods and arcanes. Max-rank copies now get their own Sell rows at their own price, a sale updates the right listing, and the app follows the game as you play: it rescans soon after a trade or a fusion, and checks your listings when a buyer whispers you. When something goes wrong, the app now keeps a private record of it on your computer, so a bug report can say what failed.
+
+## Changelog (11)
+
+### Selling
+
+- **Sell max-rank mods and arcanes** A rank 5 Arcane Energize or a rank 10 Primed Flow now gets its own Sell row, priced from that rank's market and listed at it. Copies equipped on any loadout are never offered, and Sell says where they are in use. <!-- app-note {"id":"ranked-copies-in-sell","kind":"improved"} -->
+- **Fish sizes priced apart** Each fish size is priced from its own market and listed as its own listing, instead of borrowing the busiest size's price. <!-- app-note {"id":"fish-sizes-priced-apart","kind":"improved"} -->
+- **My orders no longer flags ranked listings** A listing for a ranked mod or arcane, a fish size or a veiled riven was wrongly called "not in your inventory". Listings now show their rank or size next to the name. <!-- app-note {"id":"ranked-listings-not-flagged","kind":"fixed"} -->
+
+### Trading
+
+- **Selling a ranked item updates its listing** After you sell an arcane or a ranked mod, its listing is reduced or removed at the right rank. When you own it at several ranks, the next scan shows which rank sold and the listing is updated then. <!-- app-note {"id":"ranked-sale-adjusts-listing","kind":"fixed"} -->
+- **The app follows the game as you play** With automatic scanning on, the app rescans soon after the game loads your inventory, after a trade and after ranking up a mod or arcane, and never while a trade window is open. Your chat is never read. <!-- app-note {"id":"game-log-reactions","kind":"improved"} -->
+- **A check before you trade** When someone whispers you or joins your squad, the app checks your sell listings against your last scan and your trades left today, and tells you if something needs attention. Trade notifications can also show over the game: turn it on in notification settings. <!-- app-note {"id":"before-you-trade-check","kind":"improved"} -->
+- **Games in other languages** Trades are read from English game text. With the game set to another language, the app now says it cannot record trades, instead of staying silent. <!-- app-note {"id":"trade-recording-language","kind":"fixed"} -->
+- **Switching accounts** Logging in to another Warframe account now drops the previous account's trades left at once, and asks for a scan when automatic scanning is off. <!-- app-note {"id":"account-switch-allowance","kind":"fixed"} -->
+
+### Reliability
+
+- **A failed update check says so** Offline or with a blocked connection, Settings said "You're up to date". It now says the check failed and lets you retry, and an update found earlier is kept. <!-- app-note {"id":"update-check-failure-shown","kind":"fixed"} -->
+- **A private history of problems** The app keeps a short record of what failed, including crashes and runs that did not close normally, on your computer only. Nothing is sent. You can include it in a bug report, or clear it or turn it off in Settings → Privacy & sharing. <!-- app-note {"id":"local-problem-history","kind":"improved"} -->
+- **Closing cleanly on Linux** Logging out or stopping the app from a terminal now closes it the normal way, instead of cutting it off mid-task. <!-- app-note {"id":"linux-clean-exit","kind":"improved","platforms":["linux"]} -->
+
+## Updating
+
+TennoWorth checks for updates automatically at launch and every 30 minutes while it is open. Downloads for Windows and Linux, including Steam Deck, are available in the assets below.
+
 ## 0.10.110 - 2026-11-30
 
 # 🖼️ TennoWorth Desktop 0.10.110

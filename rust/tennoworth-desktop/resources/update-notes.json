@@ -1,5 +1,5 @@
 {
-  "version": "0.10.110",
+  "version": "0.10.111",
   "coverage_since": "0.7.1",
   "releases": [
     {
@@ -2635,6 +2635,132 @@
           "body": "The game trades a prime set as its parts. When the parts you sold make a complete set, your set listing is reduced or removed, the sale counts for it in listing outcomes, and the notification names the set.",
           "platforms": [
             "windows",
+            "linux"
+          ],
+          "supersedes": []
+        }
+      ]
+    },
+    {
+      "version": "0.10.111",
+      "date": "2026-12-05",
+      "changes": [
+        {
+          "id": "ranked-copies-in-sell",
+          "kind": "improved",
+          "title": "Sell max-rank mods and arcanes",
+          "body": "A rank 5 Arcane Energize or a rank 10 Primed Flow now gets its own Sell row, priced from that rank's market and listed at it. Copies equipped on any loadout are never offered, and Sell says where they are in use.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "fish-sizes-priced-apart",
+          "kind": "improved",
+          "title": "Fish sizes priced apart",
+          "body": "Each fish size is priced from its own market and listed as its own listing, instead of borrowing the busiest size's price.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "ranked-listings-not-flagged",
+          "kind": "fixed",
+          "title": "My orders no longer flags ranked listings",
+          "body": "A listing for a ranked mod or arcane, a fish size or a veiled riven was wrongly called \"not in your inventory\". Listings now show their rank or size next to the name.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "ranked-sale-adjusts-listing",
+          "kind": "fixed",
+          "title": "Selling a ranked item updates its listing",
+          "body": "After you sell an arcane or a ranked mod, its listing is reduced or removed at the right rank. When you own it at several ranks, the next scan shows which rank sold and the listing is updated then.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "game-log-reactions",
+          "kind": "improved",
+          "title": "The app follows the game as you play",
+          "body": "With automatic scanning on, the app rescans soon after the game loads your inventory, after a trade and after ranking up a mod or arcane, and never while a trade window is open. Your chat is never read.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "before-you-trade-check",
+          "kind": "improved",
+          "title": "A check before you trade",
+          "body": "When someone whispers you or joins your squad, the app checks your sell listings against your last scan and your trades left today, and tells you if something needs attention. Trade notifications can also show over the game: turn it on in notification settings.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "trade-recording-language",
+          "kind": "fixed",
+          "title": "Games in other languages",
+          "body": "Trades are read from English game text. With the game set to another language, the app now says it cannot record trades, instead of staying silent.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "account-switch-allowance",
+          "kind": "fixed",
+          "title": "Switching accounts",
+          "body": "Logging in to another Warframe account now drops the previous account's trades left at once, and asks for a scan when automatic scanning is off.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "update-check-failure-shown",
+          "kind": "fixed",
+          "title": "A failed update check says so",
+          "body": "Offline or with a blocked connection, Settings said \"You're up to date\". It now says the check failed and lets you retry, and an update found earlier is kept.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "local-problem-history",
+          "kind": "improved",
+          "title": "A private history of problems",
+          "body": "The app keeps a short record of what failed, including crashes and runs that did not close normally, on your computer only. Nothing is sent. You can include it in a bug report, or clear it or turn it off in Settings → Privacy & sharing.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "linux-clean-exit",
+          "kind": "improved",
+          "title": "Closing cleanly on Linux",
+          "body": "Logging out or stopping the app from a terminal now closes it the normal way, instead of cutting it off mid-task.",
+          "platforms": [
             "linux"
           ],
           "supersedes": []
