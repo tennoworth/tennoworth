@@ -50,6 +50,11 @@ pub const PROMPT_RETRY: Duration = Duration::from_secs(90);
 /// into an endless full address-space walk.
 pub const PROMPT_ATTEMPTS: u32 = 6;
 
+/// How long after a trade the inventory is scanned again. The game updates its
+/// inventory when a trade completes, so this mostly lets a run of trades with
+/// one buyer finish: each further trade pushes the scan back.
+pub const TRADE_SCAN_DELAY: Duration = Duration::from_secs(60);
+
 /// The cadences the setting offers. A memory scan is a multi-gigabyte walk plus
 /// one DE request, so the choices stay coarse on purpose.
 pub const CADENCE_CHOICES: [u32; 3] = [15, 30, 60];
@@ -147,6 +152,7 @@ pub struct AutoScanState {
     settings: Mutex<AutoScanSettings>,
     status: Mutex<AutoScanStatus>,
     held: AtomicBool,
+    last_trade_at: Mutex<Option<Instant>>,
 }
 
 impl AutoScanState {
@@ -156,6 +162,7 @@ impl AutoScanState {
             status: Mutex::new(AutoScanStatus::from_settings(settings)),
             settings: Mutex::new(settings),
             held: AtomicBool::new(false),
+            last_trade_at: Mutex::new(None),
         }
     }
 
@@ -186,6 +193,15 @@ impl AutoScanState {
 
     pub fn held(&self) -> bool {
         self.held.load(Ordering::SeqCst)
+    }
+
+    /// A trade completed: the inventory the last scan read is out of date.
+    pub fn note_trade(&self) {
+        *crate::poison::guard(&self.last_trade_at) = Some(Instant::now());
+    }
+
+    pub fn last_trade_at(&self) -> Option<Instant> {
+        *crate::poison::guard(&self.last_trade_at)
     }
 
     pub fn set_held(&self, held: bool) {
@@ -219,6 +235,9 @@ pub struct Tick {
     /// When the last attempt began. Shared across runs on purpose: a game that
     /// restarts immediately after a scan must not buy an instant second walk.
     pub last_attempt_at: Option<Instant>,
+    /// When the latest trade completed. One after the last attempt brings the
+    /// next scan forward to [`TRADE_SCAN_DELAY`] after it.
+    pub last_trade_at: Option<Instant>,
     pub now: Instant,
 }
 
@@ -268,12 +287,26 @@ pub fn decide(tick: &Tick) -> Decision {
             Some(at) => settled.max(at + PROMPT_RETRY),
             None => settled,
         };
-        return wait_or_scan(due, tick.now);
+        return wait_or_scan(after_trade(tick, run, due), tick.now);
     }
     match tick.last_attempt_at {
-        Some(at) => wait_or_scan(at + tick.cadence, tick.now),
+        Some(at) => wait_or_scan(after_trade(tick, run, at + tick.cadence), tick.now),
         None => Decision::Scan,
     }
+}
+
+/// `due`, or earlier when a trade completed since the last attempt: the scan
+/// that follows a trade is what shows which copies left. It still waits out
+/// the run's settling delay, and a trade older than the last attempt changes
+/// nothing, so trading never buys more than one extra scan.
+fn after_trade(tick: &Tick, run: Run, due: Instant) -> Instant {
+    let Some(traded) = tick.last_trade_at else {
+        return due;
+    };
+    if tick.last_attempt_at.is_some_and(|at| at >= traded) {
+        return due;
+    }
+    due.min((traded + TRADE_SCAN_DELAY).max(run.detected_at + FIRST_SCAN_DELAY))
 }
 
 fn wait_or_scan(due: Instant, now: Instant) -> Decision {
@@ -327,6 +360,7 @@ fn tick_at(
     pid: Option<u32>,
     run: Option<Run>,
     last_attempt_at: Option<Instant>,
+    last_trade_at: Option<Instant>,
     now: Instant,
 ) -> Tick {
     Tick {
@@ -336,6 +370,7 @@ fn tick_at(
         pid,
         run,
         last_attempt_at,
+        last_trade_at,
         now,
     }
 }
@@ -373,6 +408,7 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
             pid,
             run,
             last_attempt_at,
+            state.last_trade_at(),
             now,
         ));
         let mut due = match decision {
@@ -435,6 +471,7 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
                     pid,
                     run,
                     last_attempt_at,
+                    state.last_trade_at(),
                     Instant::now(),
                 )) {
                     Decision::Wait(at) => Some(at),
@@ -487,8 +524,49 @@ mod tests {
             pid,
             run,
             last_attempt_at: last,
+            last_trade_at: None,
             now,
         }
+    }
+
+    #[test]
+    fn a_trade_brings_the_next_scan_forward() {
+        let now = Instant::now();
+        let last = ago(now, Duration::from_secs(600));
+        let running = run(7, ago(now, HOUR), 1, true);
+        let mut t = tick(now, Some(7), Some(running), Some(last));
+        // Traded just now: scan a minute from now, not an hour after the last.
+        t.last_trade_at = Some(now);
+        assert_eq!(decide(&t), Decision::Wait(now + TRADE_SCAN_DELAY));
+        // Another trade pushes it back; the delay passing makes it due.
+        let later = now + Duration::from_secs(30);
+        t.last_trade_at = Some(later);
+        assert_eq!(decide(&t), Decision::Wait(later + TRADE_SCAN_DELAY));
+        t.now = later + TRADE_SCAN_DELAY;
+        assert_eq!(decide(&t), Decision::Scan);
+        // Once a scan has run since the trade, the cadence is back in charge.
+        t.last_attempt_at = Some(t.now);
+        assert_eq!(decide(&t), Decision::Wait(t.now + HOUR));
+    }
+
+    #[test]
+    fn a_trade_never_overrides_the_switch_a_hold_or_a_settling_game() {
+        let now = Instant::now();
+        let running = run(7, ago(now, HOUR), 1, true);
+        let mut t = tick(now, Some(7), Some(running), Some(ago(now, HOUR / 2)));
+        t.last_trade_at = Some(ago(now, HOUR / 4));
+        t.enabled = false;
+        assert_eq!(decide(&t), Decision::Off);
+        t.enabled = true;
+        t.held = true;
+        assert_eq!(decide(&t), Decision::Held);
+        t.held = false;
+        assert_eq!(decide(&t), Decision::Scan);
+        // A game that just started still gets its settling delay.
+        let fresh = run(7, now, 0, false);
+        let mut t = tick(now, Some(7), Some(fresh), None);
+        t.last_trade_at = Some(ago(now, HOUR));
+        assert_eq!(decide(&t), Decision::Wait(now + FIRST_SCAN_DELAY));
     }
 
     #[test]

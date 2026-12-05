@@ -101,6 +101,7 @@ fn record_game_scan(
     let after = scan_boundary(app);
     let observed_at = crate::services::unix_now();
     let db = app.state::<Db>();
+    let latest_before = db.latest_snapshot_id().ok().flatten();
     let recorded = (|| -> Result<i64, String> {
         let id = record_snapshot(&db, "memory", info.build.as_deref(), bytes)?;
         let raw = serde_json::from_slice(bytes).map_err(|e| format!("read scan metadata: {e}"))?;
@@ -122,6 +123,19 @@ fn record_game_scan(
         Ok(id)
     })();
     let snapshot_id = recorded.as_ref().ok().copied();
+    // Only a new snapshot can settle a sale: a repeat of the last inventory
+    // keeps its id, and its window was settled when it was first recorded.
+    if let Some(id) = snapshot_id.filter(|id| Some(*id) > latest_before) {
+        let app = app.clone();
+        let spawned = std::thread::Builder::new()
+            .name("settle-sales".into())
+            .spawn(move || {
+                crate::services::trading::trades::settle_after_scan(&app, id, started_at)
+            });
+        if let Err(e) = spawned {
+            eprintln!("tennoworth: could not settle sales after the scan: {e}");
+        }
+    }
     if snapshot_id.is_some() {
         if let Some(cache) = app.try_state::<crate::services::market::cache::MarketCache>() {
             let market = crate::services::market::sellables::MarketData::load(&cache);

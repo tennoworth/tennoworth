@@ -105,6 +105,32 @@ impl MarketData {
         Ok(Some(owned))
     }
 
+    /// A snapshot's copies by rank, keyed by market slug instead of DE path.
+    /// Paths the market does not list are left out; paths that share a slug
+    /// are added together.
+    pub fn copies_by_slug(
+        &self,
+        by_path: &BTreeMap<String, BTreeMap<i64, i64>>,
+    ) -> BTreeMap<String, BTreeMap<u64, i64>> {
+        let mut out = BTreeMap::<String, BTreeMap<u64, i64>>::new();
+        for (path, ranks) in by_path {
+            let Some((_, slug)) = self.resolve(path) else {
+                continue;
+            };
+            if !self.has_item(&slug) {
+                continue;
+            }
+            let slot = out.entry(slug).or_default();
+            for (rank, count) in ranks {
+                let Ok(rank) = u64::try_from(*rank) else {
+                    continue;
+                };
+                *slot.entry(rank).or_default() += count;
+            }
+        }
+        out
+    }
+
     pub fn owned_quantities(&self, db: &Db) -> Result<BTreeMap<String, (u32, u32)>, String> {
         let traded = db.traded_names_since_scan().map_err(|e| e.to_string())?;
         let traded_parts = self.traded_set_parts(&traded)?;
