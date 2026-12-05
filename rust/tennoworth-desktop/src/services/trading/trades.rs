@@ -242,8 +242,19 @@ fn received_since(
         .collect()
 }
 
-/// How long a sale's adjustment waits for another order change to finish.
-const CLAIM_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+/// How long, in seconds, a sale's adjustment waits for another order change
+/// to finish.
+static CLAIM_WAIT_SECS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(60);
+
+/// For the desktop probe, which holds the account to check what a sale says
+/// when the wait runs out, and should not take a minute doing it.
+pub fn shorten_claim_wait() {
+    CLAIM_WAIT_SECS.store(2, std::sync::atomic::Ordering::SeqCst);
+}
+
+fn claim_wait() -> std::time::Duration {
+    std::time::Duration::from_secs(CLAIM_WAIT_SECS.load(std::sync::atomic::Ordering::SeqCst))
+}
 
 /// Why a sale or a scan changes no listing: the game is on another account.
 const OTHER_ACCOUNT: &str = "This trade was on a different game account than your warframe.market login, so no listing was changed.";
@@ -468,7 +479,6 @@ fn mutation_accepted(status: &str) -> bool {
     status == "ok"
 }
 
-/// Record + notify + adjust. Blocking; called from the tailer thread.
 /// What the ledger did with one confirmed trade. The tailer retries anything that
 /// is not acknowledged, so "already known" counts as success: re-offering a trade
 /// must not become a second adjustment or a duplicate row.
@@ -485,13 +495,14 @@ fn unavailable_adjustment_follow_up(
     error: &crate::contracts::command_error::CmdError,
 ) -> &'static str {
     match error.code {
-        "busy" => "Another order change blocked the automatic adjustment for this sale. Review My Orders after it finishes; the sold listing was not adjusted.",
+        "busy" => "Another order change was still running, so the sold listing was not adjusted. Review My Orders after it finishes.",
         "needs_login" | "needs_unlock" => "Sign in or unlock your market login to review sell orders.",
         _ => "Could not adjust the sold listing automatically. Review My Orders.",
     }
 }
 
-/// Record + notify + adjust. Blocking; called from the tailer thread.
+/// Record the trade, then adjust and notify on a thread of its own. Called
+/// from the tailer thread.
 pub fn handle_trade(
     app: &AppHandle,
     trade: TradeEvent,
@@ -557,7 +568,7 @@ fn follow_up_trade(
         // Bound before the branch: an `if let` scrutinee's temporary outlives
         // the binding, so the guard would be dropped after the coordinator it
         // borrows from.
-        let claim = mutations.begin_waiting(CLAIM_WAIT);
+        let claim = mutations.begin_waiting(claim_wait());
         if let Ok((_guard, unlocked)) = claim {
             let elsewhere =
                 crate::services::game_log::reactions::playing_as(&unlocked.username) == Some(false);
@@ -891,7 +902,7 @@ pub fn settle_after_scan(app: &AppHandle, snapshot_id: i64, started_at: i64) {
     let session = app.state::<Arc<WfmSession>>();
     let mutations =
         crate::services::trading::order_mutations::OrderMutations::new(Arc::clone(&session));
-    let claim = mutations.begin_waiting(CLAIM_WAIT);
+    let claim = mutations.begin_waiting(claim_wait());
     let Ok((_guard, unlocked)) = claim else {
         eprintln!(
             "tennoworth: a scan could not settle earlier sales: market login unavailable or busy"
