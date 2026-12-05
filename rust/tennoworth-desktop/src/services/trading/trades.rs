@@ -1110,21 +1110,84 @@ fn announce_recording(
 /// an event alone cannot answer "what is true now".
 pub const EVENT_RECORDING_CHANGED: &str = "recording-changed";
 
-/// Start tailing EE.log if it can be found, publishing recording health to
-/// `recorder` and every line to `game_events`. Silent no-op otherwise (the SPA
-/// shows the "not found" state via `eelog_status`).
+/// How often to look for EE.log again while it cannot be found: the game may
+/// not have run yet on this machine, or a Steam library may still be mounting.
+const LOOK_AGAIN: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// EE.log, once it can be found. Blocking.
+fn wait_for_log() -> std::path::PathBuf {
+    let mut said = false;
+    loop {
+        if let Some(path) = crate::services::game_log::eelog::locate_log() {
+            return path;
+        }
+        if !std::mem::replace(&mut said, true) {
+            eprintln!("tennoworth: EE.log not found yet - looking again every {} s (set TENNOWORTH_EELOG to override)", LOOK_AGAIN.as_secs());
+        }
+        std::thread::sleep(LOOK_AGAIN);
+    }
+}
+
+/// A trade from before the app started, read from the log: into the ledger
+/// only. Nobody is told, no listing changes and no scan is nudged; it was
+/// already over when the app started.
+fn record_replayed(
+    app: &AppHandle,
+    trade: &TradeEvent,
+    position: &crate::services::game_log::eelog::LogPosition,
+) -> bool {
+    match app
+        .state::<Db>()
+        .insert_trade(trade, position.observed_after, position)
+    {
+        Ok(Some(_)) => {
+            let _ = app.emit(
+                crate::services::game_log::allowance::EVENT_ALLOWANCE_CHANGED,
+                (),
+            );
+            true
+        }
+        Ok(None) => true,
+        Err(e) => {
+            eprintln!("tennoworth: an earlier trade could not be recorded: {e}");
+            false
+        }
+    }
+}
+
+/// Tail EE.log on a thread of its own, once it can be found, publishing its
+/// path to [`EeLogState`](crate::services::game_log::state::EeLogState),
+/// recording health to `recorder` and every line to `game_events`. Until it is
+/// found the SPA shows the "not found" state via `eelog_status`.
 pub fn start_tailer(
     app: AppHandle,
     recorder: Arc<crate::services::game_log::recording::Recorder>,
     game_events: Arc<GameEvents>,
-) -> Option<std::path::PathBuf> {
-    let path = crate::services::game_log::eelog::locate_log()?;
-    let p = path.clone();
-    let reward_path = path.clone();
-    let line_events = game_events.clone();
+) {
     let spawned = std::thread::Builder::new()
         .name("eelog-tailer".into())
         .spawn(move || {
+            let path = wait_for_log();
+            eprintln!("tennoworth: tailing EE.log at {}", path.display());
+            if let Some(state) = app.try_state::<crate::services::game_log::state::EeLogState>() {
+                state.set_path(path.clone());
+            }
+            let reward_path = path.clone();
+            let reward_events = game_events.clone();
+            if let Err(error) = std::thread::Builder::new()
+                .name("reward-log-watcher".into())
+                .spawn(move || {
+                    crate::services::game_log::eelog::watch_recent_text(
+                        &reward_path,
+                        std::time::Duration::from_millis(250),
+                        move |text| reward_events.publish(GameEvent::RecentLog(text)),
+                    );
+                })
+            {
+                eprintln!("tennoworth: reward log watcher failed to start: {error}");
+            }
+            let p = path;
+            let line_events = game_events;
             let mut blocked: Option<(String, u64)> = None;
             // Both callbacks describe the same poll, so the outcome is shared
             // rather than owned by either closure.
@@ -1149,23 +1212,26 @@ pub fn start_tailer(
                     line_events.publish(GameEvent::LogLine(line));
                 },
                 |offer| crate::services::trading::trade_check::trade_offered(&app, offer),
-                |trade, position| match handle_trade(&app, trade, position.clone()) {
-                    LedgerOutcome::Failed(error) => {
-                        let id = (position.session.clone(), position.end);
-                        if blocked.as_ref() != Some(&id) {
-                            blocked = Some(id);
-                            report_ledger_blocked(&app, &error, &position);
+                |trade, position, replayed| match replayed {
+                    true => record_replayed(&app, &trade, &position),
+                    false => match handle_trade(&app, trade, position.clone()) {
+                        LedgerOutcome::Failed(error) => {
+                            let id = (position.session.clone(), position.end);
+                            if blocked.as_ref() != Some(&id) {
+                                blocked = Some(id);
+                                report_ledger_blocked(&app, &error, &position);
+                            }
+                            outcome.borrow_mut().ledger_error = Some(error);
+                            announce_recording(&app, &outcome.borrow(), &recorder);
+                            false
                         }
-                        outcome.borrow_mut().ledger_error = Some(error);
-                        announce_recording(&app, &outcome.borrow(), &recorder);
-                        false
-                    }
-                    _ => {
-                        blocked = None;
-                        outcome.borrow_mut().accepted();
-                        announce_recording(&app, &outcome.borrow(), &recorder);
-                        true
-                    }
+                        _ => {
+                            blocked = None;
+                            outcome.borrow_mut().accepted();
+                            announce_recording(&app, &outcome.borrow(), &recorder);
+                            true
+                        }
+                    },
                 },
                 |kind| {
                     let reason = if kind == GapKind::Unconfirmed {
@@ -1197,26 +1263,8 @@ pub fn start_tailer(
                 },
             );
         });
-    match spawned {
-        Ok(_) => {
-            if let Err(error) = std::thread::Builder::new()
-                .name("reward-log-watcher".into())
-                .spawn(move || {
-                    crate::services::game_log::eelog::watch_recent_text(
-                        &reward_path,
-                        std::time::Duration::from_millis(250),
-                        move |text| game_events.publish(GameEvent::RecentLog(text)),
-                    );
-                })
-            {
-                eprintln!("tennoworth: reward log watcher failed to start: {error}");
-            }
-            Some(path)
-        }
-        Err(e) => {
-            eprintln!("tennoworth: eelog tailer thread failed to start: {e}");
-            None
-        }
+    if let Err(e) = spawned {
+        eprintln!("tennoworth: eelog tailer thread failed to start: {e}");
     }
 }
 

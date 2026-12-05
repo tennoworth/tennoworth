@@ -67,7 +67,7 @@ pub(crate) fn publish_scan(app: &AppHandle, payload: &ScannedInventory) {
 /// snapshot it is compared against actually covers.
 fn scan_boundary(app: &AppHandle) -> Option<crate::services::game_log::eelog::LogPosition> {
     let state = app.try_state::<crate::services::game_log::state::EeLogState>()?;
-    crate::services::game_log::eelog::log_position(state.path.as_deref()?)
+    crate::services::game_log::eelog::log_position(&state.path()?)
 }
 
 /// Extract snapshot rows from raw inventory bytes and append them to history as

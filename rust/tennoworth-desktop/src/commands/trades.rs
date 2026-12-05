@@ -144,12 +144,11 @@ pub fn eelog_status(db: State<'_, Db>, ee: State<'_, EeLogState>) -> EeLogStatus
         .map(|v| v != "off")
         .unwrap_or(true);
     EeLogStatus {
-        path: ee.path.as_ref().map(|p| p.display().to_string()),
+        path: ee.path().map(|p| p.display().to_string()),
         auto_close,
         recording: ee.recording.state(),
         game_language: ee
-            .path
-            .clone()
+            .path()
             .or_else(crate::services::game_log::eelog::locate_log)
             .and_then(|log| crate::overlay::language::game_language(&log)),
     }
