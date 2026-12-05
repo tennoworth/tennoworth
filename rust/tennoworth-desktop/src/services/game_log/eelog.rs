@@ -49,8 +49,15 @@ pub fn log_position(path: &Path) -> Option<LogPosition> {
 
 pub const DIALOG_START: &str = "Are you sure you want to accept this trade?";
 pub const TRADE_SUCCESS: &str = "The trade was successful!";
-/// A dialog that never resolves within this is discarded (declined trade).
-pub const DIALOG_TIMEOUT: Duration = Duration::from_secs(120);
+/// A dialog that neither succeeds nor sees its window close within this is
+/// discarded. A dialog ends on the window closing or the next dialog; this is
+/// only the fallback for when an update drops the close line, long enough
+/// that a player who looks away before confirming still has the trade
+/// recorded.
+pub const DIALOG_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+/// The player pressed OK on the open dialog. Also written for the OK on the
+/// success message, by which time no dialog is pending.
+pub const DIALOG_CONFIRMED: &str = "Dialog::SendResult(4)";
 /// The trade window closing. A debug line, so the timeout above still applies
 /// when an update drops it.
 pub const TRADE_WINDOW_CLOSED: &str = "Trade.lua: DBG: HudVis 0";
@@ -233,11 +240,47 @@ pub struct TradeMachine {
     started_ms: u64,
     /// When the trade window closed with a dialog still pending.
     closed_ms: Option<u64>,
+    /// The player pressed OK on the pending dialog.
+    confirmed: bool,
+    /// The pending dialog was already handed out by [`Self::take_offer`].
+    offered: bool,
+    /// A confirmed dialog ended without the success line.
+    lost: bool,
 }
 
 impl TradeMachine {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The pending dialog ended without a success line. Pressing OK and seeing
+    /// no success is either the other player cancelling or a success line the
+    /// log mangled, and only the second loses a trade, so it is only noted.
+    fn drop_dialog(&mut self) {
+        if self.buffer.take().is_some() && self.confirmed {
+            self.lost = true;
+        }
+        self.sealed = false;
+        self.closed_ms = None;
+        self.confirmed = false;
+        self.offered = false;
+    }
+
+    /// The trade on offer, once, as soon as its dialog is complete: what the
+    /// player is about to accept, before they press OK.
+    pub fn take_offer(&mut self) -> Option<TradeEvent> {
+        if !self.sealed || self.offered {
+            return None;
+        }
+        let offer = parse_trade_dialog(self.buffer.as_ref()?)?;
+        self.offered = true;
+        Some(offer)
+    }
+
+    /// Whether a dialog the player confirmed ended without success since the
+    /// last call.
+    pub fn take_lost(&mut self) -> bool {
+        std::mem::take(&mut self.lost)
     }
 
     /// Feed one line; returns a confirmed trade when the success line lands.
@@ -246,15 +289,17 @@ impl TradeMachine {
             if now_ms.saturating_sub(closed) > CLOSE_GRACE.as_millis() as u64 {
                 // The window closed and no success followed: a declined or
                 // cancelled trade.
-                self.buffer = None;
-                self.sealed = false;
-                self.closed_ms = None;
+                self.drop_dialog();
             }
         }
         if line.contains(TRADE_WINDOW_CLOSED) && self.buffer.is_some() && self.closed_ms.is_none() {
             self.closed_ms = Some(now_ms);
         }
+        if line.contains(DIALOG_CONFIRMED) && self.buffer.is_some() {
+            self.confirmed = true;
+        }
         if line.contains(DIALOG_START) {
+            self.drop_dialog();
             self.buffer = Some(vec![line.to_string()]);
             self.started_ms = now_ms;
             self.closed_ms = None;
@@ -263,8 +308,7 @@ impl TradeMachine {
             self.sealed = line.contains("leftItem=") || line.contains("rightItem=");
         } else if let Some(buf) = self.buffer.as_mut() {
             if now_ms.saturating_sub(self.started_ms) > DIALOG_TIMEOUT.as_millis() as u64 {
-                self.buffer = None;
-                self.sealed = false;
+                self.drop_dialog();
             } else if is_framework_line(line) {
                 self.sealed = true;
             } else if !self.sealed {
@@ -388,12 +432,16 @@ pub enum GapKind {
     Unrecognized,
     /// The log was replaced or truncated and re-read from the start. Ordinary.
     Rotated,
+    /// The player confirmed a trade and the log never said it succeeded: the
+    /// other player cancelled, or the success line was mangled. The log
+    /// itself reads fine.
+    Unconfirmed,
 }
 
 impl GapKind {
     /// Whether this gap means trades may be going unread.
     pub fn is_unread(self) -> bool {
-        !matches!(self, Self::Rotated)
+        !matches!(self, Self::Rotated | Self::Unconfirmed)
     }
 
     /// What to tell the user, or `None` for a gap they need not know about.
@@ -401,7 +449,7 @@ impl GapKind {
         match self {
             Self::Io => Some("the game log could not be read"),
             Self::Unrecognized => Some("a completed trade in the game log could not be read"),
-            Self::Rotated => None,
+            Self::Rotated | Self::Unconfirmed => None,
         }
     }
 }
@@ -418,6 +466,7 @@ pub fn tail_forever_with_lines(
     path: &Path,
     poll: Duration,
     on_line: impl FnMut(&str),
+    on_offer: impl FnMut(TradeEvent),
     on_trade: impl FnMut(TradeEvent, LogPosition) -> bool,
     on_gap: impl FnMut(GapKind),
     on_readable: impl FnMut(),
@@ -433,6 +482,7 @@ pub fn tail_forever_with_lines(
             ))
         },
         on_line,
+        on_offer,
         on_trade,
         on_gap,
         on_readable,
@@ -448,6 +498,7 @@ fn tail_with_ticks(
     path: &Path,
     mut next_tick: impl FnMut() -> Option<(u64, i64)>,
     mut on_line: impl FnMut(&str),
+    mut on_offer: impl FnMut(TradeEvent),
     mut on_trade: impl FnMut(TradeEvent, LogPosition) -> bool,
     mut on_gap: impl FnMut(GapKind),
     mut on_readable: impl FnMut(),
@@ -580,6 +631,12 @@ fn tail_with_ticks(
             } else if line.contains(TRADE_SUCCESS) {
                 on_gap(GapKind::Unrecognized);
             }
+            if let Some(offer) = machine.take_offer() {
+                on_offer(offer);
+            }
+            if machine.take_lost() {
+                on_gap(GapKind::Unconfirmed);
+            }
         }
         if remainder.len() > 256 * 1024 {
             on_gap(GapKind::Io);
@@ -641,6 +698,9 @@ mod tests {
     fn only_the_gaps_that_lose_trades_count_as_unread() {
         assert!(!GapKind::Rotated.is_unread());
         assert_eq!(GapKind::Rotated.explanation(), None);
+        // A confirmed trade that never completed is noted, but the log reads
+        // fine: it must not leave a recording warning on screen.
+        assert!(!GapKind::Unconfirmed.is_unread());
 
         for kind in [GapKind::Io, GapKind::Unrecognized] {
             assert!(kind.is_unread());
@@ -909,18 +969,80 @@ mod tests {
     }
 
     #[test]
-    fn a_declined_dialog_times_out() {
+    fn a_dialog_with_no_close_line_times_out_only_after_ten_minutes() {
+        let success = "9.0 Sys [Info]: The trade was successful!";
+        // Confirmed three minutes after it opened, by a player who looked
+        // away: still recorded.
         let mut m = TradeMachine::new();
         m.feed(&dialog_single_line(), 0);
-        // 3 minutes later the success line arrives for some OTHER trade whose
-        // dialog we never saw - must not pair with the stale buffer.
-        assert!(m.feed("x", 3 * 60 * 1000).is_none());
-        assert!(m
-            .feed(
-                "9.0 Sys [Info]: The trade was successful!",
-                3 * 60 * 1000 + 1
-            )
-            .is_none());
+        assert!(m.feed(success, 3 * 60 * 1000).is_some());
+        // Past the fallback, a success line belongs to some other trade whose
+        // dialog was never seen, and must not pair with the stale one.
+        let mut m = TradeMachine::new();
+        m.feed(&dialog_single_line(), 0);
+        let late = DIALOG_TIMEOUT.as_millis() as u64 + 1;
+        assert!(m.feed("x", late).is_none());
+        assert!(m.feed(success, late + 1).is_none());
+    }
+
+    #[test]
+    fn a_dialog_is_offered_once_as_soon_as_it_is_complete() {
+        let mut m = TradeMachine::new();
+        assert!(m.take_offer().is_none());
+        m.feed(&dialog_single_line(), 0);
+        let offer = m.take_offer().expect("a single-line dialog is complete");
+        assert_eq!((offer.kind.as_str(), offer.plat), ("sale", 45));
+        assert!(m.take_offer().is_none(), "offered once");
+        m.feed("2.0 Sys [Info]: something else", 10);
+        assert!(m.take_offer().is_none());
+        // A multi-line dialog is offered once its arguments close it.
+        let mut m = TradeMachine::new();
+        m.feed("1.0 Sys [Info]: Dialog.lua: Dialog::CreateOkCancel(description=Are you sure you want to accept this trade?", 0);
+        assert!(m.take_offer().is_none());
+        m.feed("You are offering:", 1);
+        m.feed("Primed Flow", 2);
+        m.feed("and will receive from SomeTenno the following:", 3);
+        // Already parseable, but without the platinum still to come.
+        assert!(m.take_offer().is_none());
+        m.feed("Platinum x 45, leftItem=/Menu/Confirm_Item_Ok)", 4);
+        assert_eq!(m.take_offer().map(|o| o.plat), Some(45));
+    }
+
+    #[test]
+    fn a_confirmed_dialog_that_never_succeeds_is_noted() {
+        let confirm = "3.0 Script [Info]: Dialog.lua: Dialog::SendResult(4)";
+        let close = "4.0 Script [Info]: Trade.lua: DBG: HudVis 0";
+        let success = "5.0 Script [Info]: Dialog.lua: Dialog::CreateOk(description=The trade was successful!, title= leftItem=/Menu/Confirm_Item_Ok)";
+        let after_grace = CLOSE_GRACE.as_millis() as u64 + 2_000;
+        let run = |lines: &[(&str, u64)]| {
+            let mut m = TradeMachine::new();
+            m.feed(&dialog_single_line(), 0);
+            let mut lost = false;
+            for (line, at) in lines {
+                m.feed(line, *at);
+                lost |= m.take_lost();
+            }
+            lost
+        };
+        // Confirmed, then the window closed with no success.
+        assert!(run(&[
+            (confirm, 500),
+            (close, 1_000),
+            ("6.0 x", after_grace)
+        ]));
+        // Confirmed, then another dialog replaced it.
+        assert!(run(&[(confirm, 500), (&dialog_single_line(), 1_000)]));
+        // Confirmed and succeeded; the OK on the success message is not a
+        // confirm of anything pending.
+        assert!(!run(&[
+            (confirm, 500),
+            (success, 600),
+            (confirm, 700),
+            (close, 800),
+            ("6.0 x", after_grace)
+        ]));
+        // Never confirmed: a declined trade is nothing to note.
+        assert!(!run(&[(close, 1_000), ("6.0 x", after_grace)]));
     }
 
     #[test]
@@ -1011,6 +1133,7 @@ mod tests {
                 Some((next as u64 * 250, now))
             },
             |line| lines.push(line.to_string()),
+            |_| {},
             |trade, position| {
                 let refuse = trade.partner == "First" && refusals < 2;
                 if refuse {
@@ -1119,6 +1242,7 @@ mod tests {
                 Some((next as u64 * 250, now))
             },
             |line| lines.push(line.to_string()),
+            |_| {},
             |trade, _| {
                 offered.push(trade.partner.clone());
                 false
@@ -1180,6 +1304,7 @@ mod tests {
                 Some((next as u64 * 250, now))
             },
             |_| {},
+            |_| {},
             |_, _| true,
             |kind| gaps.push(kind),
             || readable.set(readable.get() + 1),
@@ -1214,6 +1339,7 @@ mod tests {
                 tick.set(next);
                 (next <= 3).then_some((next as u64 * 250, now))
             },
+            |_| {},
             |_| {},
             |_, _| true,
             |_| gaps += 1,

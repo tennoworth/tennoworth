@@ -10,7 +10,7 @@ use tauri::{AppHandle, Manager};
 
 use super::signals::{classify, GameSignal};
 use crate::persistence::Db;
-use crate::services::inventory::auto_scan::{AutoScanState, Nudge};
+use crate::services::inventory::auto_scan::{AutoScanState, Nudge, TradeActivity};
 
 /// Setting key: a fingerprint of the account the game last logged in to.
 /// Never the name itself.
@@ -91,16 +91,22 @@ pub fn react(app: &AppHandle, line: &str) {
                 scanner.note(Nudge::Fusion);
             }
         }
-        GameSignal::TradeWindow(open) => {
+        GameSignal::TradeWindow(open) | GameSignal::TradingPost(open) => {
             if let Some(scanner) = scanner {
-                scanner.set_trade_window(open);
+                scanner.trade_activity(match open {
+                    true => TradeActivity::Opened,
+                    false => TradeActivity::Closed,
+                });
             }
             if open {
                 crate::services::trading::trade_check::trade_starting(app);
             }
         }
-        GameSignal::TradingPost(true) => crate::services::trading::trade_check::trade_starting(app),
-        GameSignal::TradingPost(false) => {}
+        GameSignal::SquadMemberLeft => {
+            if let Some(scanner) = scanner {
+                scanner.trade_activity(TradeActivity::PartnerLeft);
+            }
+        }
         GameSignal::LoggedIn(name) => logged_in(app, name),
         // The tailer reads the language for trade recording, and the overlay
         // reads focus for its cards.
