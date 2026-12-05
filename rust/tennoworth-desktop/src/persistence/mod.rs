@@ -8,6 +8,7 @@ mod settings;
 pub(crate) mod snapshot;
 mod trades;
 mod watches;
+pub(crate) use inventory::RankCounts;
 pub(crate) use outcomes::RETENTION_SECS as LISTING_RETENTION_SECS;
 pub(crate) use records::{
     ListedItem, ListingOrigin, NewWatch, SnapshotItem, SnapshotRank, SnapshotSummary, TradeRow,

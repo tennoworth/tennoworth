@@ -3,6 +3,7 @@
 //! state; nothing here sends input to the game.
 
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager};
@@ -14,6 +15,41 @@ use crate::services::inventory::auto_scan::{AutoScanState, Nudge};
 /// Setting key: a fingerprint of the account the game last logged in to.
 /// Never the name itself.
 const LAST_LOGIN: &str = "game-login-v1";
+
+/// The account the game is logged in to this run, as [`account_key`] of its
+/// name; `None` until the log names one.
+static PLAYING_AS: Mutex<Option<String>> = Mutex::new(None);
+
+/// When the log last showed ranks changing (a fusion, or the mod station
+/// closing), in unix seconds; 0 when it has not this run.
+static RANKS_CHANGED_AT: AtomicI64 = AtomicI64::new(0);
+
+/// A fingerprint that a game name and the market login it belongs to share:
+/// warframe.market derives its slug from the in-game name, so only letters and
+/// digits, lowercased, are compared. The platform glyph the game appends to a
+/// name drops out the same way.
+fn account_key(name: &str) -> String {
+    let core: String = name
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    wfm_trading::identity::local_fingerprint("tennoworth-game-account-v1", core.as_bytes())
+}
+
+/// Whether the game is logged in to the account the market login `username`
+/// belongs to: `None` when the log has not named one this run.
+pub fn playing_as(username: &str) -> Option<bool> {
+    crate::poison::guard(&PLAYING_AS)
+        .as_deref()
+        .map(|playing| playing == account_key(username))
+}
+
+/// When the log last showed ranks changing, in unix seconds; 0 when it has not
+/// this run.
+pub fn ranks_changed_at() -> i64 {
+    RANKS_CHANGED_AT.load(Ordering::SeqCst)
+}
 
 /// Signal kinds already reported this run.
 static SEEN: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
@@ -50,6 +86,7 @@ pub fn react(app: &AppHandle, line: &str) {
             }
         }
         GameSignal::FusionConfirmed | GameSignal::ModStationClosed => {
+            RANKS_CHANGED_AT.store(crate::services::unix_now(), Ordering::SeqCst);
             if let Some(scanner) = scanner {
                 scanner.note(Nudge::Fusion);
             }
@@ -82,6 +119,7 @@ fn switched(previous: Option<&str>, current: &str) -> bool {
 /// dropped at once, and the inventory scan that follows the login replaces
 /// its inventory. Without automatic scanning the player is asked to scan.
 fn logged_in(app: &AppHandle, name: &str) {
+    *crate::poison::guard(&PLAYING_AS) = Some(account_key(name));
     let Some(db) = app.try_state::<Db>() else {
         return;
     };
@@ -129,5 +167,12 @@ mod tests {
         assert!(!switched(None, "a"));
         assert!(!switched(Some("a"), "a"));
         assert!(switched(Some("a"), "b"));
+    }
+
+    #[test]
+    fn a_game_name_matches_the_market_slug_made_from_it() {
+        assert_eq!(account_key("Tenno-One_2"), account_key("tenno_one_2"));
+        assert_eq!(account_key("TennoOne\u{e000}"), account_key("tennoone"));
+        assert_ne!(account_key("TennoOne"), account_key("TennoTwo"));
     }
 }

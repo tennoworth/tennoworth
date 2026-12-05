@@ -252,6 +252,10 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Vec<String> {
     let Ok(unlocked) = session.require_unlocked() else {
         return Vec::new();
     };
+    // The game's inventory says nothing about another account's listings.
+    if crate::services::game_log::reactions::playing_as(&unlocked.username) == Some(false) {
+        return Vec::new();
+    }
     let market = crate::services::market::sellables::MarketData::load(
         &app.state::<crate::services::market::cache::MarketCache>(),
     );
