@@ -47,6 +47,118 @@ pub fn log_position(path: &Path) -> Option<LogPosition> {
     file_position(&mut std::fs::File::open(path).ok()?)
 }
 
+/// When the game that writes `path` started, in unix seconds, from the UTC
+/// time in its startup header. Log timestamps count seconds from about then.
+fn started_utc(path: &Path) -> Option<i64> {
+    let mut prefix = Vec::with_capacity(4096);
+    std::fs::File::open(path)
+        .ok()?
+        .take(4096)
+        .read_to_end(&mut prefix)
+        .ok()?;
+    String::from_utf8_lossy(&prefix)
+        .lines()
+        .filter(|line| line.contains("Sys [Diag]: Current time:"))
+        .find_map(parse_utc_header)
+}
+
+/// The unix time in a header line's `[UTC: Fri Dec  4 15:48:12 2026]`.
+fn parse_utc_header(line: &str) -> Option<i64> {
+    let (_, utc) = line.split_once("[UTC: ")?;
+    let (utc, _) = utc.split_once(']')?;
+    let mut parts = utc.split_whitespace().skip(1);
+    let month_name = parts.next()?;
+    let month = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ]
+    .iter()
+    .position(|m| *m == month_name)? as i64
+        + 1;
+    let day: i64 = parts.next()?.parse().ok()?;
+    let mut clock = parts.next()?.split(':').map(|n| n.parse::<i64>().ok());
+    let (h, m, sec) = (clock.next()??, clock.next()??, clock.next()??);
+    let year: i64 = parts.next()?.parse().ok()?;
+    if !(1..=31).contains(&day) || h > 23 || m > 59 || sec > 60 {
+        return None;
+    }
+    // Days from 1970-01-01 to the date, by the proleptic Gregorian calendar.
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (month + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(days * 86_400 + h * 3600 + m * 60 + sec)
+}
+
+/// A line's timestamp, in ms since the game started.
+fn line_stamp_ms(line: &str) -> Option<u64> {
+    let stamp: f64 = line.split_whitespace().next()?.parse().ok()?;
+    (stamp.is_finite() && stamp >= 0.0).then_some((stamp * 1000.0) as u64)
+}
+
+/// Reading the part of the log written before the app started. Trades in it go
+/// to the ledger only, timed by the log; of the lines that describe the game,
+/// only the latest of each kind reaches `on_line`, once, when it is over.
+struct Replay {
+    /// Where the log ended when the app started; 0 once the replay is over.
+    until: u64,
+    /// When the game started, in unix seconds.
+    started: i64,
+    /// The latest timestamp read, in ms since the game started.
+    log_ms: u64,
+    /// The latest line of each kind that describes the game, in first-seen
+    /// order: the language trade recording depends on, and the account.
+    state: Vec<(&'static str, String)>,
+}
+
+impl Replay {
+    fn none() -> Self {
+        Self {
+            until: 0,
+            started: 0,
+            log_ms: 0,
+            state: Vec::new(),
+        }
+    }
+
+    fn covers(&self, beginning: u64) -> bool {
+        beginning < self.until
+    }
+
+    fn read(&mut self, line: &str) {
+        if let Some(ms) = line_stamp_ms(line) {
+            self.log_ms = ms;
+        }
+        let kind = match super::signals::classify(line) {
+            Some(super::signals::GameSignal::Language(_)) => "language",
+            Some(super::signals::GameSignal::LoggedIn(_)) => "login",
+            _ => return,
+        };
+        match self.state.iter_mut().find(|(k, _)| *k == kind) {
+            Some(entry) => entry.1 = line.to_string(),
+            None => self.state.push((kind, line.to_string())),
+        }
+    }
+
+    /// When the line just read was written, in unix seconds.
+    fn written_at(&self) -> i64 {
+        self.started + (self.log_ms / 1000) as i64
+    }
+
+    /// End the replay at app clock `now_ms`, handing its game lines to
+    /// `on_line`. Returns what to add to the app clock to keep the dialog
+    /// machine in the log's time.
+    fn finish(&mut self, now_ms: u64, on_line: &mut impl FnMut(&str)) -> u64 {
+        self.until = 0;
+        for (_, line) in self.state.drain(..) {
+            on_line(&line);
+        }
+        self.log_ms.saturating_sub(now_ms)
+    }
+}
+
 pub const DIALOG_START: &str = "Are you sure you want to accept this trade?";
 pub const TRADE_SUCCESS: &str = "The trade was successful!";
 /// A dialog that neither succeeds nor sees its window close within this is
@@ -343,13 +455,8 @@ pub fn locate_log() -> Option<PathBuf> {
     }
     #[cfg(target_os = "windows")]
     {
-        if let Ok(local) = std::env::var("LOCALAPPDATA") {
-            let p = Path::new(&local).join("Warframe").join("EE.log");
-            if p.is_file() {
-                return Some(p);
-            }
-        }
-        None
+        let local = std::env::var("LOCALAPPDATA").ok()?;
+        newest([Path::new(&local).join("Warframe").join("EE.log")])
     }
     #[cfg(not(target_os = "windows"))]
     {
@@ -373,14 +480,22 @@ pub fn locate_log() -> Option<PathBuf> {
                 }
             }
         }
-        for lib in libraries {
-            let p = proton_log_path(&lib);
-            if p.is_file() {
-                return Some(p);
-            }
-        }
-        None
+        // A machine with an old Steam library or a second Proton prefix has
+        // more than one log; the game writes the one changed last.
+        newest(libraries.iter().map(|lib| proton_log_path(lib)))
     }
+}
+
+/// The most recently written of `paths` that exist.
+fn newest(paths: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
+    paths
+        .into_iter()
+        .filter_map(|path| {
+            let meta = std::fs::metadata(&path).ok().filter(|m| m.is_file())?;
+            Some((meta.modified().unwrap_or(std::time::UNIX_EPOCH), path))
+        })
+        .max_by_key(|(modified, _)| *modified)
+        .map(|(_, path)| path)
 }
 
 /// Steam/Proton library layout, used by the non-Windows EE.log discovery.
@@ -454,10 +569,12 @@ impl GapKind {
     }
 }
 
-/// Tail `path` forever: start at the current end (past trades are not
-/// re-announced), poll every `poll`, handle truncation (game restart writes a
-/// fresh file) by re-seeking to 0. Each confirmed trade goes to `on_trade`,
-/// which reports whether the ledger accepted it, and each stretch the tailer
+/// Tail `path` forever, polling every `poll`, and handle truncation (game
+/// restart writes a fresh file) by re-seeking to 0. A log the game was already
+/// writing when this started is first read from its beginning: its trades go
+/// to `on_trade` marked as replayed, never to be announced, and of its lines
+/// only the latest language and login reach `on_line`. `on_trade` reports
+/// whether the ledger accepted a trade. Each stretch the tailer
 /// could not account for goes to `on_gap` with the reason. After a gap that
 /// left the log unreadable, the first poll that reads it again calls
 /// `on_readable`.
@@ -467,7 +584,7 @@ pub fn tail_forever_with_lines(
     poll: Duration,
     on_line: impl FnMut(&str),
     on_offer: impl FnMut(TradeEvent),
-    on_trade: impl FnMut(TradeEvent, LogPosition) -> bool,
+    on_trade: impl FnMut(TradeEvent, LogPosition, bool) -> bool,
     on_gap: impl FnMut(GapKind),
     on_readable: impl FnMut(),
 ) {
@@ -499,7 +616,7 @@ fn tail_with_ticks(
     mut next_tick: impl FnMut() -> Option<(u64, i64)>,
     mut on_line: impl FnMut(&str),
     mut on_offer: impl FnMut(TradeEvent),
-    mut on_trade: impl FnMut(TradeEvent, LogPosition) -> bool,
+    mut on_trade: impl FnMut(TradeEvent, LogPosition, bool) -> bool,
     mut on_gap: impl FnMut(GapKind),
     mut on_readable: impl FnMut(),
 ) {
@@ -507,6 +624,19 @@ fn tail_with_ticks(
     let initial = log_position(path);
     let mut fallback_session = wfm_trading::identity::random_token(16);
     let mut offset = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    // A game already running when the app started: read what its log holds
+    // first. Only an identified log is replayed, since the ledger tells a
+    // replayed trade from a recorded one by the log's identity.
+    let mut replay = Replay::none();
+    if let Some(started) = initial.as_ref().and_then(|_| started_utc(path)) {
+        replay = Replay {
+            until: offset,
+            started,
+            ..Replay::none()
+        };
+        offset = 0;
+    }
+    let mut clock_base = 0u64;
     let mut session = initial
         .map(|p| p.session)
         .unwrap_or_else(|| fallback_session.clone());
@@ -521,15 +651,15 @@ fn tail_with_ticks(
     // instead of rewinding the read keeps `on_line` live: the overlay behind it
     // must keep seeing the log while the ledger is down, and its consumer counts
     // slot markers, so no line may reach it twice.
-    let mut held: std::collections::VecDeque<(TradeEvent, LogPosition)> =
+    let mut held: std::collections::VecDeque<(TradeEvent, LogPosition, bool)> =
         std::collections::VecDeque::new();
     // Set by a gap that left the log unreadable, so the next clean read can
     // withdraw the warning it raised.
     let mut unreadable = false;
     while let Some((now_ms, now)) = next_tick() {
-        while let Some((trade, position)) = held.pop_front() {
-            if !on_trade(trade.clone(), position.clone()) {
-                held.push_front((trade, position));
+        while let Some((trade, position, replayed)) = held.pop_front() {
+            if !on_trade(trade.clone(), position.clone(), replayed) {
+                held.push_front((trade, position, replayed));
                 break;
             }
         }
@@ -568,6 +698,8 @@ fn tail_with_ticks(
             line_offset = 0;
             remainder.clear();
             machine = TradeMachine::new();
+            // A new game writes its own language and login as it starts.
+            replay = Replay::none();
         }
         session = position.session.clone();
         if position.end == offset {
@@ -604,8 +736,14 @@ fn tail_with_ticks(
         for raw in complete.split_inclusive(|b| *b == b'\n') {
             let beginning = line_offset;
             line_offset += raw.len() as u64;
+            if replay.until > 0 && !replay.covers(beginning) {
+                clock_base = replay.finish(now_ms, &mut on_line);
+            }
+            let replaying = replay.covers(beginning);
             let Ok(line) = std::str::from_utf8(raw) else {
-                on_gap(GapKind::Io);
+                if !replaying {
+                    on_gap(GapKind::Io);
+                }
                 machine = TradeMachine::new();
                 continue;
             };
@@ -613,30 +751,46 @@ fn tail_with_ticks(
             if is_private_chat(line) {
                 continue;
             }
+            // Earlier lines are read in the log's own time; live ones in the
+            // app's, carried on from where the log left off.
+            let machine_now = if replaying {
+                replay.read(line);
+                replay.log_ms
+            } else {
+                on_line(line);
+                now_ms + clock_base
+            };
             if line.contains(DIALOG_START) {
                 dialog_start = beginning;
-                dialog_observed_after = observed_after;
+                dialog_observed_after = match replaying {
+                    true => replay.written_at(),
+                    false => observed_after,
+                };
             }
-            on_line(line);
-            if let Some(t) = machine.feed(line, now_ms) {
+            if let Some(t) = machine.feed(line, machine_now) {
                 let trade_position = LogPosition {
                     session: position.session.clone(),
                     start: dialog_start,
                     end: line_offset,
                     observed_after: dialog_observed_after,
                 };
-                if !held.is_empty() || !on_trade(t.clone(), trade_position.clone()) {
-                    held.push_back((t, trade_position));
+                if !held.is_empty() || !on_trade(t.clone(), trade_position.clone(), replaying) {
+                    held.push_back((t, trade_position, replaying));
                 }
-            } else if line.contains(TRADE_SUCCESS) {
+            } else if line.contains(TRADE_SUCCESS) && !replaying {
                 on_gap(GapKind::Unrecognized);
             }
-            if let Some(offer) = machine.take_offer() {
+            // What was on offer, or confirmed and lost, before the app started
+            // is past acting on.
+            if let Some(offer) = machine.take_offer().filter(|_| !replaying) {
                 on_offer(offer);
             }
-            if machine.take_lost() {
+            if machine.take_lost() && !replaying {
                 on_gap(GapKind::Unconfirmed);
             }
+        }
+        if replay.until > 0 && !replay.covers(line_offset) {
+            clock_base = replay.finish(now_ms, &mut on_line);
         }
         if remainder.len() > 256 * 1024 {
             on_gap(GapKind::Io);
@@ -1078,6 +1232,162 @@ mod tests {
         )
     }
 
+    #[test]
+    fn the_header_gives_when_the_game_started() {
+        let line = |utc: &str| format!("0.060 Sys [Diag]: Current time: x [UTC: {utc}]");
+        // The real header pads a one-digit day with a second space.
+        assert_eq!(
+            parse_utc_header(&line("Fri Dec  4 15:48:12 2026")),
+            Some(1_796_399_292)
+        );
+        assert_eq!(
+            parse_utc_header(&line("Mon Sep 7 09:00:00 2026")),
+            Some(1_788_771_600)
+        );
+        assert_eq!(
+            parse_utc_header(&line("Thu Feb 29 23:59:59 2024")),
+            Some(1_709_251_199)
+        );
+        assert_eq!(
+            parse_utc_header(&line("Sat Jan 1 00:00:00 2000")),
+            Some(946_684_800)
+        );
+        for broken in [
+            "Fri Dez 4 15:48:12 2026",
+            "Fri Dec 4 25:48:12 2026",
+            "Fri Dec 4 2026",
+            "",
+        ] {
+            assert_eq!(parse_utc_header(&line(broken)), None, "{broken}");
+        }
+        assert_eq!(parse_utc_header("0.060 Sys [Diag]: Current time: x"), None);
+        assert_eq!(line_stamp_ms("9797.175 Script [Info]: x"), Some(9_797_175));
+        assert_eq!(line_stamp_ms("You are offering:"), None);
+    }
+
+    #[test]
+    fn of_several_logs_the_one_written_last_is_read() {
+        let dir = std::env::temp_dir().join(format!(
+            "eelog-newest-{}",
+            wfm_trading::identity::random_token(12)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let old = dir.join("old.log");
+        let new = dir.join("new.log");
+        for (path, age) in [(&old, 3600), (&new, 60)] {
+            let file = std::fs::File::create(path).unwrap();
+            file.set_modified(std::time::SystemTime::now() - Duration::from_secs(age))
+                .unwrap();
+        }
+        let missing = dir.join("missing.log");
+        assert_eq!(
+            newest([old.clone(), missing.clone(), new.clone()]),
+            Some(new.clone())
+        );
+        assert_eq!(newest([new.clone(), old.clone()]), Some(new));
+        assert_eq!(newest([missing]), None);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// The app started while the game was already running: what the log holds
+    /// is read from its start, but only into the ledger.
+    #[test]
+    fn a_log_already_being_written_is_read_into_the_ledger_only() {
+        use std::cell::Cell;
+        use std::io::Write;
+
+        let header = "0.060 Sys [Diag]: Current time: Fri Dec  4 15:48:12 2026 [UTC: Fri Dec  4 15:48:12 2026]\n";
+        let started = 1_796_399_292;
+        let earlier = format!(
+            "{header}1.0 Sys [Info]: {}\n\
+             2.195 Sys [Info]: Using language: _en\n\
+             13.580 Sys [Info]: Logged in First_Login\n\
+             14.0 Sys [Info]: Logged in Second_Login\n\
+             {}",
+            "a".repeat(4096),
+            trade_text(2, "Before"),
+        );
+        // A dialog open when the app starts, completed after.
+        let open = "30.0 Sys [Info]: Dialog.lua: Dialog::CreateOkCancel(description=Are you sure you want to accept this trade?\nYou are offering:\nPrimed Flow\nand will receive from Spanning the following:\nPlatinum x 45, leftItem=/Menu/Confirm_Item_Ok)\n";
+        let completed = format!(
+            "31.0 Sys [Info]: The trade was successful!\n{}",
+            trade_text(4, "After")
+        );
+
+        // `late_ms`: how long after the app started the dialog completes.
+        let run = |late_ms: u64| {
+            let path = std::env::temp_dir().join(format!(
+                "eelog-replay-{}",
+                wfm_trading::identity::random_token(12)
+            ));
+            std::fs::write(&path, format!("{earlier}{open}")).unwrap();
+            let tick = Cell::new(0u64);
+            let mut lines: Vec<String> = Vec::new();
+            let mut live: Vec<String> = Vec::new();
+            let mut replayed: Vec<(String, LogPosition)> = Vec::new();
+            let mut gaps: Vec<GapKind> = Vec::new();
+            tail_with_ticks(
+                &path,
+                || {
+                    let next = tick.get() + 1;
+                    tick.set(next);
+                    match next {
+                        1 => Some((250, 0)),
+                        2 => {
+                            let mut f = std::fs::OpenOptions::new()
+                                .append(true)
+                                .open(&path)
+                                .unwrap();
+                            f.write_all(completed.as_bytes()).unwrap();
+                            Some((250 + late_ms, 0))
+                        }
+                        _ => None,
+                    }
+                },
+                |line| lines.push(line.to_string()),
+                |_| {},
+                |trade, position, earlier| {
+                    match earlier {
+                        true => replayed.push((trade.partner, position)),
+                        false => live.push(trade.partner),
+                    }
+                    true
+                },
+                |kind| gaps.push(kind),
+                || {},
+            );
+            std::fs::remove_file(&path).unwrap();
+            (lines, live, replayed, gaps)
+        };
+
+        let (lines, live, replayed, gaps) = run(500);
+        // The earlier trade, timed and placed as a live read would have.
+        assert_eq!(replayed.len(), 1);
+        let (partner, position) = &replayed[0];
+        assert_eq!(partner, "Before");
+        assert_eq!(position.observed_after, started + 20);
+        assert_eq!(position.end, earlier.len() as u64);
+        assert_eq!(
+            position.start,
+            (earlier.len() - trade_text(2, "Before").len()) as u64
+        );
+        // The dialog open at the start completes live, then later trades.
+        assert_eq!(live, ["Spanning", "After"]);
+        // Of the earlier lines, only the latest language and login.
+        assert_eq!(lines[0], "2.195 Sys [Info]: Using language: _en");
+        assert_eq!(lines[1], "14.0 Sys [Info]: Logged in Second_Login");
+        assert!(!lines
+            .iter()
+            .any(|l| l.contains("First_Login") || l.contains("Before")));
+        assert!(lines.iter().any(|l| l.contains("After")));
+        assert!(gaps.is_empty(), "{gaps:?}");
+
+        // Log time carries on into the app's: a dialog opened before the app
+        // started times out by the clock it was opened on.
+        let (_, live, _, _) = run(DIALOG_TIMEOUT.as_millis() as u64 + 1_000);
+        assert_eq!(live, ["After"]);
+    }
+
     /// A trade the ledger refuses must be offered again before anything later in
     /// the batch, and the retry must not replay its lines to the line consumer:
     /// the overlay behind `on_line` counts slot markers and triggers captures, so
@@ -1134,7 +1444,7 @@ mod tests {
             },
             |line| lines.push(line.to_string()),
             |_| {},
-            |trade, position| {
+            |trade, position, _| {
                 let refuse = trade.partner == "First" && refusals < 2;
                 if refuse {
                     refusals += 1;
@@ -1243,7 +1553,7 @@ mod tests {
             },
             |line| lines.push(line.to_string()),
             |_| {},
-            |trade, _| {
+            |trade, _, _| {
                 offered.push(trade.partner.clone());
                 false
             },
@@ -1305,7 +1615,7 @@ mod tests {
             },
             |_| {},
             |_| {},
-            |_, _| true,
+            |_, _, _| true,
             |kind| gaps.push(kind),
             || readable.set(readable.get() + 1),
         );
@@ -1341,7 +1651,7 @@ mod tests {
             },
             |_| {},
             |_| {},
-            |_, _| true,
+            |_, _, _| true,
             |_| gaps += 1,
             || readable.set(readable.get() + 1),
         );
