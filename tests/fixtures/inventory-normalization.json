@@ -112,6 +112,42 @@
               "kept_lvl": null,
               "leveled": 1
             }
+          ],
+          [
+            "hammer_shot||7",
+            {
+              "count": 1,
+              "name": "Hammer Shot",
+              "type": "Mods",
+              "slug": "hammer_shot",
+              "subtype": null,
+              "kept_lvl": null,
+              "leveled": 0,
+              "rank": 7,
+              "in_use": 1,
+              "used_by": {
+                "loadouts": [],
+                "unplaced": 1
+              }
+            }
+          ],
+          [
+            "hammer_shot||5",
+            {
+              "count": 1,
+              "name": "Hammer Shot",
+              "type": "Mods",
+              "slug": "hammer_shot",
+              "subtype": null,
+              "kept_lvl": null,
+              "leveled": 0,
+              "rank": 5,
+              "in_use": 1,
+              "used_by": {
+                "loadouts": [],
+                "unplaced": 1
+              }
+            }
           ]
         ],
         "unresolved": {},
@@ -1083,6 +1119,206 @@
         ],
         "unresolved": {},
         "flat_count": 7
+      }
+    },
+    {
+      "name": "ranked copies: an equipped copy is in use and names its loadouts, spares are not, rivens are left out",
+      "request": {
+        "inventory": {
+          "RawUpgrades": [
+            {
+              "ItemType": "/Lotus/Arcane",
+              "ItemCount": 3
+            }
+          ],
+          "Upgrades": [
+            {
+              "ItemType": "/Lotus/Arcane",
+              "UpgradeFingerprint": "{\"lvl\":5}",
+              "ItemId": {
+                "$oid": "a1"
+              }
+            },
+            {
+              "ItemType": "/Lotus/Arcane",
+              "UpgradeFingerprint": "{\"lvl\":5}",
+              "ItemId": {
+                "$oid": "a2"
+              }
+            },
+            {
+              "ItemType": "/Lotus/Arcane",
+              "UpgradeFingerprint": "{\"lvl\":5}",
+              "ItemId": {
+                "$oid": "a3"
+              }
+            },
+            {
+              "ItemType": "/Lotus/Arcane",
+              "UpgradeFingerprint": "{\"lvl\":5}",
+              "ItemId": {
+                "$oid": "a6"
+              }
+            },
+            {
+              "ItemType": "/Lotus/Arcane",
+              "UpgradeFingerprint": "{\"lvl\":2}",
+              "ItemId": {
+                "$oid": "a4"
+              }
+            },
+            {
+              "ItemType": "/Lotus/Arcane",
+              "UpgradeFingerprint": "{\"lvl\":2}"
+            },
+            {
+              "ItemType": "/Lotus/Arcane",
+              "UpgradeFingerprint": "{}",
+              "ItemId": {
+                "$oid": "a5"
+              }
+            },
+            {
+              "ItemType": "/Lotus/Upgrades/Mods/Randomized/LotusRifleRandomModRare",
+              "UpgradeFingerprint": "{\"lvl\":8}",
+              "ItemId": {
+                "$oid": "r1"
+              }
+            }
+          ],
+          "Suits": [
+            {
+              "ItemType": "/Lotus/Frame",
+              "ItemId": {
+                "$oid": "f1"
+              },
+              "Configs": [
+                {
+                  "Upgrades": [
+                    "",
+                    "a1",
+                    "x9"
+                  ]
+                },
+                {
+                  "Upgrades": [
+                    "a2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "OperatorAmps": [
+            {
+              "ItemType": "/Lotus/Amp",
+              "Configs": [
+                {
+                  "Upgrades": [
+                    "a1"
+                  ]
+                }
+              ]
+            }
+          ],
+          "OperatorLoadOuts": [
+            {
+              "Upgrades": [
+                "a6"
+              ]
+            }
+          ]
+        },
+        "catalog": [
+          [
+            "/Lotus/Arcane",
+            {
+              "name": "Arcane Energize",
+              "category": "Arcanes"
+            }
+          ],
+          [
+            "/Lotus/Amp",
+            {
+              "name": "Sirocco",
+              "category": "Amps"
+            }
+          ]
+        ],
+        "market": {
+          "catalog": {
+            "arcane energize": "arcane_energize"
+          },
+          "path_to_info": {}
+        }
+      },
+      "expected": {
+        "owned": [
+          [
+            "arcane_energize|",
+            {
+              "count": 3,
+              "name": "Arcane Energize",
+              "type": "Arcanes",
+              "slug": "arcane_energize",
+              "subtype": null,
+              "kept_lvl": 5,
+              "leveled": 0
+            }
+          ],
+          [
+            "arcane_energize||2",
+            {
+              "count": 2,
+              "name": "Arcane Energize",
+              "type": "Arcanes",
+              "slug": "arcane_energize",
+              "subtype": null,
+              "kept_lvl": null,
+              "leveled": 0,
+              "rank": 2,
+              "in_use": 1,
+              "used_by": {
+                "loadouts": [],
+                "unplaced": 1
+              }
+            }
+          ],
+          [
+            "arcane_energize||5",
+            {
+              "count": 4,
+              "name": "Arcane Energize",
+              "type": "Arcanes",
+              "slug": "arcane_energize",
+              "subtype": null,
+              "kept_lvl": null,
+              "leveled": 0,
+              "rank": 5,
+              "in_use": 3,
+              "used_by": {
+                "loadouts": [
+                  {
+                    "list": "Suits",
+                    "name": "Frame"
+                  },
+                  {
+                    "list": "OperatorAmps",
+                    "name": "Sirocco"
+                  },
+                  {
+                    "list": "OperatorLoadOuts",
+                    "name": null
+                  }
+                ],
+                "unplaced": 0
+              }
+            }
+          ]
+        ],
+        "unresolved": {
+          "Suits": 1
+        },
+        "flat_count": 2
       }
     }
   ]

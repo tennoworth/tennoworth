@@ -72,6 +72,18 @@ export type InventoryRequest = { inventory: unknown, catalog: Array<[string, Cat
 
 export type Liquidity = "sells-today" | "underpriced" | "slow" | "thin" | "unknown";
 
+export type LoadoutName = {
+/**
+ * The inventory list the loadout belongs to (`Suits`, `LongGuns`,
+ * `OperatorLoadOuts`, …), for a view to word a loadout with no item.
+ */
+list: string,
+/**
+ * The game's name for the frame, weapon or companion that carries the
+ * loadout. Absent for a loadout no item carries, such as the operator's.
+ */
+name: string | null, };
+
 export type MasteryBand = { from: number, to: number, };
 
 export type MissingPart = { slug: string, name: string, price: number | null, };
@@ -80,7 +92,22 @@ export type MissingSetPart = { slug: string, name: string, quantity: number, low
 
 export type NormalizedInventory = { owned: Array<[string, OwnedItem]>, unresolved: Record<string, number>, flat_count: number, };
 
-export type OwnedItem = { count: number, name: string, type: string, slug: string, subtype: string | null, kept_lvl: number | null, leveled: number, };
+export type OwnedItem = { count: number, name: string, type: string, slug: string, subtype: string | null, kept_lvl: number | null, leveled: number,
+/**
+ * The rank of a row of ranked copies (a mod or arcane above rank 0).
+ * Absent on the unranked row, which counts the copies the game stacks.
+ */
+rank?: number,
+/**
+ * Of a ranked row's copies, those equipped in a loadout, or whose use
+ * the scan could not rule out. They are never offered for sale.
+ */
+in_use?: number,
+/**
+ * Where a ranked row's copies in use are equipped, so a player can see
+ * why a copy is held back without searching the arsenal.
+ */
+used_by?: UsedBy, };
 
 export type PlannerOwned = { slug: string, name: string, count: number, subtype: string | null, };
 
@@ -143,6 +170,17 @@ export type UsageEntry = { name: string, category: string, year: number, share: 
 export type UsageSet = { parts: Array<UsageSetPart>, };
 
 export type UsageSetPart = { slug: string, };
+
+export type UsedBy = {
+/**
+ * Every loadout that equips one of the row's copies, by name.
+ */
+loadouts: Array<LoadoutName>,
+/**
+ * Copies held back because the scan could not tell where, or whether,
+ * they are equipped.
+ */
+unplaced: number, };
 
 export type Verdict = { advice: Advice, reasons: Array<string>, };
 

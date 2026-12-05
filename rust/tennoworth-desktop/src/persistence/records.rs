@@ -88,6 +88,17 @@ pub struct SnapshotItem {
     pub leveled: i64,
 }
 
+/// Ranked copies of one DE path at one rank in a snapshot. `in_use` are the
+/// copies a loadout equips, or whose use the scan could not rule out. See
+/// `snapshot::extract_ranks`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SnapshotRank {
+    pub slug: String,
+    pub rank: i64,
+    pub count: i64,
+    pub in_use: i64,
+}
+
 /// A row for the snapshot-history list. `item_count` is the number of
 /// `snapshot_item` rows joined to this snapshot.
 #[derive(serde::Serialize)]

@@ -9,6 +9,7 @@
 import type { CalendarHolding, FeedItem } from '../contracts/generated/web';
 import type { Market, OwnedRecord } from '../contracts/data';
 import { call } from './native';
+import { unrankedOwned } from './market';
 
 export type { FeedText } from '../contracts/generated/web';
 export type CalendarItem = FeedItem;
@@ -22,7 +23,7 @@ export function calendarMarket(market: Market | null | undefined): Pick<Market, 
 
 /** Absent until an inventory loads, which is not the same as an empty one. */
 export function holdings(owned: Map<string, OwnedRecord> | null | undefined): CalendarHolding[] | null {
-  return owned ? [...owned.values()].map(({ slug, count }) => ({ slug, count })) : null;
+  return owned ? [...unrankedOwned(owned).values()].map(({ slug, count }) => ({ slug, count })) : null;
 }
 
 /** Everything dated that has not finished, soonest first. */

@@ -1,16 +1,10 @@
 // An event's title, short label and description, in the reader's language.
 import type { CalendarEvent, CalendarText } from '../../domain/calendar-events';
 import type { FeedText } from '../../domain/calendar-feed';
-import { joinNames } from '../../domain/calendar-events';
-import { formatLocale, t } from '../../i18n/i18n.svelte';
+import { t } from '../../i18n/i18n.svelte';
+import { listNames } from '../../ui/format';
 
 const OFFICIAL = ['update', 'devstream', 'prime-access', 'drops', 'nightwave', 'ducats', 'event', 'other'] as const;
-
-/** "A, B and C" in English as the calendar always wrote it; the language's own list elsewhere. */
-export function listNames(names: string[]): string {
-  const locale = formatLocale();
-  return locale ? new Intl.ListFormat(locale, { type: 'conjunction' }).format(names) : joinNames(names);
-}
 
 export interface EventWords { title: string; short: string; detail: string }
 

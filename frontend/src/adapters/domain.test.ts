@@ -75,6 +75,26 @@ describe('fish sizes', () => {
     expect(Object.keys(items).sort()).toEqual(['vitality', 'yogwun|large', 'yogwun|small']);
     expect([items['yogwun|large'].low_sell, items['yogwun|small'].low_sell, items.vitality.low_sell]).toEqual([11, 2, 3]);
   });
+
+  it('scoring prices a ranked row by its rank\'s tier, and skips a rank the snapshot does not price', async () => {
+    const invoke = invokeMock();
+    invoke.mockResolvedValue({ operation: 'score_inventory', result: [] });
+    const ranked = { ...market, items: { ...market.items, vitality: { ...market.items.vitality, ranked: { ...tier, rank: 10, low_sell: 40 } } } } as Market;
+    const rec = (rank?: number) => ({ slug: 'vitality', name: 'Vitality', type: 'Mods', count: 2, subtype: null, kept_lvl: null, leveled: 0, rank, in_use: rank ? 1 : undefined });
+    await scoreInventoryNative(new Map([['vitality|', rec()], ['vitality||10', rec(10)], ['vitality||3', rec(3)]]), ranked, 0, false);
+    const input = invoke.mock.calls[0][1].request.input;
+    expect(Object.keys(input.market.items).sort()).toEqual(['vitality', 'vitality||10']);
+    expect([input.market.items.vitality.low_sell, input.market.items['vitality||10'].low_sell]).toEqual([3, 40]);
+    expect(input.owned[1][1]).toMatchObject({ rank: 10, in_use: 1 });
+  });
+
+  it('planners count unranked copies only', async () => {
+    const invoke = invokeMock();
+    invoke.mockResolvedValue({ operation: 'set_recos', result: [] });
+    const rec = (rank?: number) => ({ slug: 'vitality', name: 'Vitality', type: 'Mods', count: 2, subtype: null, kept_lvl: null, leveled: 0, rank });
+    await setRecos(new Map([['vitality|', rec()], ['vitality||10', rec(10)]]), market);
+    expect(invoke.mock.calls[0][1].request.input.owned).toEqual([{ slug: 'vitality', name: 'Vitality', count: 2, subtype: null }]);
+  });
 });
 
 describe('planner requests', () => {

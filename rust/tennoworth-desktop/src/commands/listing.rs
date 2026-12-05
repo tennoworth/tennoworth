@@ -141,11 +141,10 @@ fn validate_protected_contents(
         .iter()
         .filter(|item| item.order_type == "sell")
         .collect();
-    if sells
-        .iter()
-        .any(|item| item.rank.unwrap_or(0) != 0 || item.subtype.is_some())
-    {
-        return Err("This protected plan supports confirmed unranked, unsubtyped items only. Review the item identity before listing.".into());
+    if sells.iter().any(|item| {
+        item.subtype.is_some() || (item.rank.unwrap_or(0) != 0 && item.slug.ends_with("_set"))
+    }) {
+        return Err("This protected plan supports confirmed unsubtyped items only. Review the item identity before listing.".into());
     }
     let mut projected: Vec<_> = rows
         .iter()
@@ -158,15 +157,17 @@ fn validate_protected_contents(
                     .and_then(|i| i.get("slug"))
                     .and_then(|v| v.as_str())
                     == Some(item.slug.as_str())
-                    && row.get("rank").and_then(|v| v.as_u64()).unwrap_or(0) == 0
+                    && row.get("rank").and_then(|v| v.as_u64()).unwrap_or(0)
+                        == u64::from(item.rank.unwrap_or(0))
                     && row.get("subtype").is_none_or(|v| v.is_null())
             })
         })
         .cloned()
         .collect();
     for item in &sells {
+        let rank = item.rank.filter(|rank| *rank > 0);
         projected.push(
-            serde_json::json!({"id":format!("projected-{}", item.slug), "itemId":item.slug, "platinum":item.platinum, "type":"sell", "item":{"slug":item.slug}, "quantity":item.quantity}),
+            serde_json::json!({"id":format!("projected-{}-{}", item.slug, rank.unwrap_or(0)), "itemId":item.slug, "platinum":item.platinum, "type":"sell", "item":{"slug":item.slug}, "quantity":item.quantity, "rank":rank}),
         );
     }
     let projected_body = serde_json::json!({"data":{"sell":projected,"buy":[]}});
@@ -175,6 +176,24 @@ fn validate_protected_contents(
         return Err("Scan inventory before listing from a protected plan.".into());
     }
     for item in sells {
+        if let Some(rank) = item.rank.filter(|rank| *rank > 0) {
+            let row = state
+                .ranked
+                .get(&item.slug)
+                .and_then(|ranks| ranks.get(&rank))
+                .ok_or_else(|| {
+                    format!(
+                        "{} rank {rank}: no confirmed ranked copies for this listing. Scan again.",
+                        item.slug
+                    )
+                })?;
+            if row.available.is_none()
+                || row.protected.saturating_add(row.listed.unwrap_or(u32::MAX)) > row.owned
+            {
+                return Err(format!("{} rank {rank}: the batch would list copies in use or already listed. Scan and review again.", item.slug));
+            }
+            continue;
+        }
         let parts = if item.slug.ends_with("_set") {
             market.set_recipe(&item.slug)?
         } else {
@@ -737,6 +756,54 @@ mod tests {
             validate_protected_contents(&db, &market, &same_order, &[item]).is_err(),
             "a later scan cannot leak protected copies"
         );
+    }
+
+    #[test]
+    fn protection_counts_ranked_copies_apart_and_keeps_the_ones_in_use() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let market = serde_json::from_value(serde_json::json!({
+            "items":{"arcane_energize":{"vol":10,"low_sell":10}},
+            "path_to_info":{"/Lotus/Arcane":{"name":"Arcane Energize","slug":"arcane_energize"}}
+        }))
+        .unwrap();
+        db.set_setting("reserve-copies", "2").unwrap();
+        db.record_snapshot(
+            "memory",
+            None,
+            &[crate::persistence::SnapshotItem {
+                slug: "/Lotus/Arcane".into(),
+                count: 3,
+                leveled: 0,
+            }],
+            &[crate::persistence::SnapshotRank {
+                slug: "/Lotus/Arcane".into(),
+                rank: 5,
+                count: 3,
+                in_use: 1,
+            }],
+        )
+        .unwrap();
+        let sell = |rank: u32, quantity: u32| -> PlanItem {
+            serde_json::from_value(serde_json::json!({"slug":"arcane_energize","quantity":quantity,"platinum":120,"order_type":"sell","visible":false,"rank":rank})).unwrap()
+        };
+        let listed = serde_json::json!({"data":{"sell":[{"id":"r5","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":5,"rank":5}],"buy":[]}});
+        // A rank 5 listing does not use up the one unranked copy left after the keep of 2.
+        assert!(validate_protected_contents(&db, &market, &listed, &[sell(0, 1)]).is_ok());
+        assert!(validate_protected_contents(&db, &market, &listed, &[sell(0, 2)]).is_err());
+        // Three rank 5 copies, one in use: two can be listed, replacing the old listing.
+        assert!(validate_protected_contents(&db, &market, &listed, &[sell(5, 2)]).is_ok());
+        assert!(validate_protected_contents(&db, &market, &listed, &[sell(5, 3)]).is_err());
+        // A rank the scan found no copies of.
+        assert!(validate_protected_contents(&db, &market, &listed, &[sell(3, 1)]).is_err());
+        // Another listing of rank 5 already holds one of the two.
+        let both = serde_json::json!({"data":{"sell":[{"id":"r5","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":1,"rank":5}],"buy":[]}});
+        let state = crate::services::trading::protection::state(&db, &market, Ok(both)).unwrap();
+        let row = &state.ranked["arcane_energize"][&5];
+        assert_eq!(
+            (row.owned, row.protected, row.listed, row.available),
+            (3, 1, Some(1), Some(1))
+        );
+        assert_eq!(state.items["arcane_energize"].listed, Some(0));
     }
 
     #[test]

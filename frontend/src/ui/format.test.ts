@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import {
   wfmItemUrl, baroLocation, humanWindow, humanBuildTime, plat,
   ownedBreakdown, keptNoteTitle, marketFreshness, notificationDate, ago, shortStamp,
+  loadoutNames, inUseNoteTitle,
 } from './format.js';
 
 describe('wfmItemUrl', () => {
@@ -105,6 +106,35 @@ describe('keptNoteTitle', () => {
   it('pluralises copy/copies', () => {
     expect(keptNoteTitle(1)).toContain('1 copy ');
     expect(keptNoteTitle(2)).toContain('2 copies ');
+  });
+});
+
+describe('loadoutNames / inUseNoteTitle', () => {
+  const usedBy = {
+    loadouts: [
+      { list: 'Suits', name: 'Saryn Prime' },
+      { list: 'OperatorLoadOuts', name: null },
+      { list: 'AdultOperatorLoadOuts', name: null },
+      { list: 'Hoverboards', name: null },
+      { list: 'MechSuits', name: null },
+    ],
+    unplaced: 1,
+  };
+
+  it('names a loadout no item carries, and words one it cannot name once', () => {
+    expect(loadoutNames(usedBy)).toEqual(['Saryn Prime', 'Operator', 'Drifter', 'another loadout']);
+    expect(loadoutNames(null)).toEqual([]);
+  });
+
+  it('says where the copies are and how many the scan could not place', () => {
+    const title = inUseNoteTitle(3, usedBy);
+    expect(title).toContain('2 copies are equipped on Saryn Prime, Operator, Drifter and another loadout');
+    expect(title).toContain("1 copy is held back because the scan couldn't tell");
+  });
+
+  it('keeps the general note for a scan saved before loadouts were recorded', () => {
+    expect(inUseNoteTitle(1)).toBe(inUseNoteTitle(1, null));
+    expect(inUseNoteTitle(1)).toContain('or the scan could not tell');
   });
 });
 

@@ -7,7 +7,8 @@
   import { untrack, type Snippet } from 'svelte';
   import Sparkline from '../../ui/Sparkline.svelte';
   import { hasSparkline } from '../../ui/sparkline';
-  import { plat, wfmItemUrl, ownedBreakdown, leveledNoteTitle, keptNoteTitle, tierText } from '../../ui/format';
+  import { plat, wfmItemUrl, ownedBreakdown, leveledNoteTitle, keptNoteTitle, inUseNoteTitle, tierText, loadoutNames, listNames } from '../../ui/format';
+  import type { UsedBy } from '../../contracts/generated/domain';
   import { shimmer } from '../../ui/shimmer';
 
   import type { ProtectionState } from '../../contracts/protection';
@@ -225,6 +226,9 @@
     document.addEventListener('keydown', key);
     return () => { document.removeEventListener('click', click, true); document.removeEventListener('keydown', key); };
   });
+
+  const USED_BY_CAP = 3;
+  let openUsedBy = $state<Record<string, boolean>>({});
 
   let openBadgeOverflow = $state<string | null>(null);
   function toggleBadgeOverflow(key: string, e: MouseEvent): void {
@@ -519,6 +523,27 @@
   </colgroup>
 {/snippet}
 
+<!-- Where a ranked row's held-back copies are equipped, so nobody has to search
+     the arsenal to trust "in use". A long list shows its first names and a
+     count; Show all opens it in place. -->
+{#snippet usedByLine(r: Row, usedBy: UsedBy, rowKey: string)}
+  {@const names = loadoutNames(usedBy)}
+  {@const open = !!openUsedBy[rowKey]}
+  {@const shortened = names.length > USED_BY_CAP && !open}
+  <span class="set-parts used-by">
+    {#if names.length}{t('table.usedBy', { names: listNames(shortened ? [...names.slice(0, USED_BY_CAP - 1), t('table.usedByMore', { count: names.length - USED_BY_CAP + 1 })] : names) })}{/if}{#if names.length && usedBy.unplaced}{' · '}{/if}{#if usedBy.unplaced}{t('table.unplaced', { count: usedBy.unplaced })}{/if}
+    {#if names.length > USED_BY_CAP}
+      <button
+        type="button"
+        class="used-by-toggle"
+        aria-expanded={open}
+        aria-label={open ? undefined : t('table.usedByAllLabel', { item: r.name || r.slug })}
+        onclick={() => (openUsedBy[rowKey] = !open)}
+      >{open ? t('table.usedByFewer') : t('table.usedByAll')}</button>
+    {/if}
+  </span>
+{/snippet}
+
 <!-- One cell renderer for data rows AND pick rows, so the two tables can never
      disagree about what a column shows. -->
 {#snippet cell(r: Row, col: ColumnDef, d: number)}
@@ -551,6 +576,7 @@
           >+{hiddenCount}</button>
         {/if}
         {#if r.set}<span class="set-parts">{r.set.parts}</span>{/if}
+        {#if r.in_use && r.used_by}{@render usedByLine(r, r.used_by, rowKey)}{/if}
       </span>
     </span>
     {#if badges.length > BADGE_CAP && openBadgeOverflow === rowKey}
@@ -566,12 +592,15 @@
       <!-- A set has no allocation of its own, a part a set row sells has fewer
            copies left than its allocation says, and a fish size shares its
            fish's allocation with the other sizes: all three read the row. -->
-      {@const quantity = r.set ? { estimated: r.sellable, available: r.sellable, protected: 0 } : (r.in_sets || r.variant) && allocation?.items[r.slug] ? { ...allocation.items[r.slug], estimated: r.sellable, available: r.sellable } : allocation?.items[r.slug]}
+      {@const ranked = r.in_use != null && r.rank ? allocation?.ranked?.[r.slug]?.[r.rank] : undefined}
+      {@const quantity = r.set ? { estimated: r.sellable, available: r.sellable, protected: 0 } : r.in_use != null ? ranked : (r.in_sets || r.variant) && allocation?.items[r.slug] ? { ...allocation.items[r.slug], estimated: r.sellable, available: r.sellable } : allocation?.items[r.slug]}
       {@const sellText = quantity?.estimated == null ? null : estimatedGuidance ? t('table.sellEstimated', { count: quantity.estimated }) : quantity.available ?? null}
-      {@const keepText = quantity?.protected == null ? t('table.keepUnknown') : t('table.keep', { count: quantity.protected })}
+      {@const keepText = quantity?.protected == null ? t('table.keepUnknown') : r.in_use != null ? t('table.inUse', { count: quantity.protected }) : t('table.keep', { count: quantity.protected })}
       <!-- Only the sell count on the row: with the keep count too it wrapped
            the row or was cut off. The full wording is the label. -->
       <span class="quantity-note" aria-label={t('table.sellLabel', { sell: sellText ?? t('table.sellUnavailable'), keep: keepText })} title={t('table.sellTitle', { sell: sellText ?? t('table.sellUnavailable'), keep: keepText })}>{t('table.sellNote', { sell: sellText == null ? '-' : estimatedGuidance ? `~${quantity?.estimated}` : sellText })}</span>
+    {:else if r.in_use}
+      <span class="kept-note">(<span title={inUseNoteTitle(r.in_use, r.used_by)}>{t('table.inUse', { count: r.in_use })}</span>)</span>
     {:else if r.sellable < r.owned}
       {@const bd = ownedBreakdown(r.owned, r.sellable, r.leveled)}
       <span class="kept-note">({#if bd.leveledPart > 0}<span class="leveled-note" title={leveledNoteTitle()}>{t('table.leveled', { count: bd.leveledPart })}</span>{/if}{#if bd.leveledPart > 0 && bd.keptPart > 0}{' · '}{/if}{#if bd.keptPart > 0}<span title={keptNoteTitle(bd.keptPart)}>{t('table.kept', { count: bd.keptPart })}</span>{/if})</span>
@@ -1272,6 +1301,11 @@
   /* A set row names the parts it is made of under its name, and prices them
      under the set's ask, both quiet: the set's own numbers lead. */
   .set-parts, .set-sub { display: block; color: var(--muted); font-size: var(--text-caption); font-weight: 400; }
+  .used-by-toggle {
+    min-block-size: var(--ctl-xs); padding: 0 0 0 var(--s1); border: 0; background: none;
+    font: inherit; color: var(--muted); text-decoration: underline; cursor: pointer;
+  }
+  .used-by-toggle:hover { color: var(--fg); }
   .tag.set-verdict { margin-inline-start: 0; cursor: help; }
   .scope-row, .narrow-row, .result-actions { padding-block: var(--s2); gap: var(--s3); }
   .col-chooser { position: relative; }

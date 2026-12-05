@@ -439,10 +439,21 @@ always reserved so a live check fills cells rather than moving controls.
 A listing's rank and variant follow its name in muted text ("· rank 5",
 "· large"), there and in Gaming Mode's Orders, and the names of the desktop
 row's delete, visibility and price controls carry them, because two listings
-of one item can differ by nothing else. Sell and its listing review follow
-the same rule: a ranked item reads "· rank 0", since unranked copies are what
-it sells, and a fish size priced apart is a row of its own ("· large"), with
-the sell count it shares with the fish's other sizes. Check it in
+of one item can differ by nothing else. Sell and its listing review follow the same rule: unranked copies of a
+ranked item read "· rank 0", and copies the scan found at the top rank the
+snapshot prices are a row of their own ("· rank 5"), priced by that rank and
+listed at it. Their Own cell says how many are in use ("1 in use": equipped
+in a loadout, or the scan could not tell), and those are never offered; the
+Keep copies setting applies to unranked copies only. A muted line under the
+name says where they are, so nobody searches the arsenal to trust it: "In use
+on Saryn Prime, Wisp and 4 more", the operator's and drifter's loadouts by
+those words, and "1 copy the scan couldn't place" for the rest. Past three
+names the last becomes a count, and a quiet underlined Show all opens the
+whole list in place (Show fewer closes it); the in-use tooltip, there and in
+the listing review, names every loadout. Ranks in between have no
+market figures, so they get no row. A fish size priced apart is a row of its
+own ("· large"), with the sell count it shares with the fish's other sizes.
+Check them in `?preview-desktop&sample=sell-ranked` and
 `?preview-desktop&sample=sell-sizes`.
 Analytical tables fit their pane (Fitting tables). Long histories (Ledger trades,
 Rivens, Notifications) show 100 entries a page through the shared

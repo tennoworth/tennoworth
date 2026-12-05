@@ -73,6 +73,7 @@ export function buildSnapshotPayload(
         subtype: rec.subtype ?? null,
         kept_lvl: rec.kept_lvl ?? null,
         leveled: rec.leveled ?? 0,
+        ...(rec.rank != null ? { rank: rec.rank, in_use: rec.in_use ?? rec.count, ...(rec.used_by ? { used_by: rec.used_by } : {}) } : {}),
       },
     ]),
     rivens: rivens ?? [],

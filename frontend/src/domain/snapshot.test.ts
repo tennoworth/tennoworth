@@ -127,6 +127,11 @@ describe('buildSnapshotPayload', () => {
       count: 51, name: 'Vitality', type: 'Mods', slug: 'vitality',
       subtype: null, kept_lvl: 10, leveled: 3,
     }],
+    ['arcane_energize||5', {
+      count: 3, name: 'Arcane Energize', type: 'Arcanes', slug: 'arcane_energize',
+      subtype: null, kept_lvl: null, leveled: 0, rank: 5, in_use: 2,
+      used_by: { loadouts: [{ list: 'Suits', name: 'Saryn Prime' }, { list: 'OperatorLoadOuts', name: null }], unplaced: 1 },
+    }],
   ]);
 
   it('round-trips every persisted field through deserializeSnapshot', () => {

@@ -81,7 +81,9 @@ pub(crate) fn record_snapshot(
 ) -> Result<i64, String> {
     let items = crate::persistence::snapshot::extract_items(bytes)
         .map_err(|e| format!("parse inventory for snapshot: {e}"))?;
-    db.record_snapshot(source, game_version, &items)
+    let ranks = crate::persistence::snapshot::extract_ranks(bytes)
+        .map_err(|e| format!("parse inventory for snapshot: {e}"))?;
+    db.record_snapshot(source, game_version, &items, &ranks)
         .map_err(|e| format!("insert snapshot: {e}"))
 }
 

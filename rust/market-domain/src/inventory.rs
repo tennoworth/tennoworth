@@ -1,7 +1,7 @@
 use crate::js::JsNumber;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use ts_rs::TS;
 
 pub const TRADEABLE_CATEGORIES: &[&str] = &[
@@ -62,6 +62,50 @@ pub struct OwnedItem {
     pub subtype: Option<String>,
     pub kept_lvl: Option<f64>,
     pub leveled: f64,
+    /// The rank of a row of ranked copies (a mod or arcane above rank 0).
+    /// Absent on the unranked row, which counts the copies the game stacks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub rank: Option<u32>,
+    /// Of a ranked row's copies, those equipped in a loadout, or whose use
+    /// the scan could not rule out. They are never offered for sale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub in_use: Option<f64>,
+    /// Where a ranked row's copies in use are equipped, so a player can see
+    /// why a copy is held back without searching the arsenal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub used_by: Option<UsedBy>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, TS)]
+pub struct UsedBy {
+    /// Every loadout that equips one of the row's copies, by name.
+    pub loadouts: Vec<LoadoutName>,
+    /// Copies held back because the scan could not tell where, or whether,
+    /// they are equipped.
+    pub unplaced: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
+pub struct LoadoutName {
+    /// The inventory list the loadout belongs to (`Suits`, `LongGuns`,
+    /// `OperatorLoadOuts`, …), for a view to word a loadout with no item.
+    pub list: String,
+    /// The game's name for the frame, weapon or companion that carries the
+    /// loadout. Absent for a loadout no item carries, such as the operator's.
+    pub name: Option<String>,
+}
+
+/// The owned-row key: `slug|subtype`, and `slug|subtype|rank` for ranked
+/// copies, so no ranked row can share a key with the unranked one.
+pub fn owned_key(slug: &str, subtype: Option<&str>, rank: Option<u32>) -> String {
+    let base = format!("{slug}|{}", subtype.unwrap_or(""));
+    match rank {
+        Some(rank) => format!("{base}|{rank}"),
+        None => base,
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -148,6 +192,166 @@ fn kept_levels(root: &Value) -> BTreeMap<String, f64> {
         }
     }
     out
+}
+
+/// Ranked copies of one DE path at one rank, as the scan found them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RankedCopies {
+    pub path: String,
+    pub rank: u32,
+    pub count: u32,
+    /// Copies equipped in a loadout, or whose use cannot be ruled out.
+    pub in_use: u32,
+    /// The loadouts that equip any of these copies.
+    pub loadouts: BTreeSet<Loadout>,
+    /// Of `in_use`, the copies no loadout names: without an id, or in an
+    /// inventory where no loadout names anything.
+    pub unplaced: u32,
+}
+
+/// A loadout that equips a ranked copy: the inventory list it sits in, and
+/// the DE path of the item carrying it, absent for one no item carries (the
+/// operator's).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Loadout {
+    pub list: String,
+    pub path: Option<String>,
+}
+
+/// The highest rank any tradeable mod or arcane reaches. A fingerprint above
+/// it is not a rank this reads.
+const MAX_RANK: f64 = 30.0;
+
+/// Ranked mods and arcanes. The game keeps each ranked copy in `Upgrades`
+/// with its rank in the fingerprint, apart from the unranked stacks in
+/// `RawUpgrades`. A copy is in use when a loadout lists its `ItemId`: the
+/// configs of every frame, weapon, companion and operator name their equipped
+/// upgrades in arrays called `Upgrades`. A copy without an id, or an
+/// inventory in which no loadout names anything, counts as in use, so an
+/// unexpected shape withholds copies instead of offering an equipped one.
+/// Rivens are left out: they are priced and sold by their rolls.
+pub fn ranked_copies(root: &Value) -> Result<Vec<RankedCopies>, String> {
+    let mut equipped = HashMap::<&str, BTreeSet<(&str, Option<&str>)>>::new();
+    if let Some(object) = root.as_object() {
+        for (key, value) in object {
+            if key != "Upgrades" && key != "RawUpgrades" {
+                loadout_references(value, key, None, &mut equipped);
+            }
+        }
+    }
+    let mut out = BTreeMap::<(String, u32), RankedCopies>::new();
+    for entry in root
+        .get("Upgrades")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let Some(path) = entry
+            .get("ItemType")
+            .and_then(Value::as_str)
+            .filter(|p| !p.is_empty() && !p.contains("/Randomized/"))
+        else {
+            continue;
+        };
+        let Some(rank) = entry
+            .get("UpgradeFingerprint")
+            .and_then(Value::as_str)
+            .and_then(|raw| serde_json::from_str::<Value>(raw).ok())
+            .and_then(|v| v.get("lvl").and_then(Value::as_f64))
+            .filter(|lvl| lvl.fract() == 0.0 && (1.0..=MAX_RANK).contains(lvl))
+        else {
+            continue;
+        };
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a whole number from 1 to MAX_RANK"
+        )]
+        let rank = rank as u32;
+        let count = match entry.get("ItemCount").filter(|v| !v.is_null()) {
+            None => 1,
+            Some(v) => v
+                .as_u64()
+                .and_then(|n| u32::try_from(n).ok())
+                .ok_or_else(|| "Inventory count must be a nonnegative safe integer".to_string())?,
+        };
+        let id = entry.get("ItemId").and_then(object_id);
+        let slot = out
+            .entry((path.to_owned(), rank))
+            .or_insert_with(|| RankedCopies {
+                path: path.to_owned(),
+                rank,
+                count: 0,
+                in_use: 0,
+                loadouts: BTreeSet::new(),
+                unplaced: 0,
+            });
+        slot.count = slot
+            .count
+            .checked_add(count)
+            .ok_or("Inventory quantity exceeds supported limits")?;
+        match id.filter(|_| !equipped.is_empty()) {
+            None => {
+                slot.in_use = slot.in_use.saturating_add(count);
+                slot.unplaced = slot.unplaced.saturating_add(count);
+            }
+            Some(id) => {
+                if let Some(loadouts) = equipped.get(id) {
+                    slot.in_use = slot.in_use.saturating_add(count);
+                    slot.loadouts
+                        .extend(loadouts.iter().map(|(list, path)| Loadout {
+                            list: (*list).to_owned(),
+                            path: path.map(str::to_owned),
+                        }));
+                }
+            }
+        }
+    }
+    Ok(out.into_values().filter(|c| c.count > 0).collect())
+}
+
+/// An id as the inventory writes it: `{"$oid": "…"}` or a bare string.
+fn object_id(value: &Value) -> Option<&str> {
+    value
+        .as_str()
+        .or_else(|| value.get("$oid").and_then(Value::as_str))
+        .filter(|id| !id.is_empty())
+}
+
+/// Every id a loadout lists under a key named `Upgrades`, anywhere below
+/// `value`, with the inventory list it is in and the nearest item above it
+/// (the frame or weapon whose configs hold the loadout).
+fn loadout_references<'a>(
+    value: &'a Value,
+    list: &'a str,
+    owner: Option<&'a str>,
+    out: &mut HashMap<&'a str, BTreeSet<(&'a str, Option<&'a str>)>>,
+) {
+    match value {
+        Value::Object(object) => {
+            let owner = object
+                .get("ItemType")
+                .and_then(Value::as_str)
+                .filter(|p| !p.is_empty())
+                .or(owner);
+            for (key, child) in object {
+                if key == "Upgrades" {
+                    if let Some(slots) = child.as_array() {
+                        for id in slots.iter().filter_map(object_id) {
+                            out.entry(id).or_default().insert((list, owner));
+                        }
+                    }
+                }
+                loadout_references(child, list, owner, out);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                loadout_references(item, list, owner, out);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// The lookups a DE inventory path is resolved against. The webview's
@@ -348,7 +552,7 @@ pub fn normalize_inventory(request: InventoryRequest) -> Result<NormalizedInvent
             *output.unresolved.entry(item.category).or_default() += 1;
             continue;
         };
-        let key = format!("{}|{}", slug, subtype.as_deref().unwrap_or(""));
+        let key = owned_key(&slug, subtype.as_deref(), None);
         let index = *positions.entry(key.clone()).or_insert_with(|| {
             let index = output.owned.len();
             output.owned.push((
@@ -361,6 +565,9 @@ pub fn normalize_inventory(request: InventoryRequest) -> Result<NormalizedInvent
                     subtype,
                     kept_lvl: None,
                     leveled: 0.0,
+                    rank: None,
+                    in_use: None,
+                    used_by: None,
                 },
             ));
             index
@@ -381,7 +588,84 @@ pub fn normalize_inventory(request: InventoryRequest) -> Result<NormalizedInvent
             }
         }
     }
+    for copies in ranked_copies(&request.inventory)? {
+        let Some(ResolvedPath {
+            name,
+            slug,
+            category,
+            ..
+        }) = resolve_path(&copies.path, &tables).filter(|r| !r.slug.is_empty())
+        else {
+            continue;
+        };
+        let key = owned_key(&slug, None, Some(copies.rank));
+        let item_type = category
+            .filter(|c| !c.is_empty())
+            .or_else(|| {
+                positions
+                    .get(&owned_key(&slug, None, None))
+                    .and_then(|i| output.owned.get(*i))
+                    .map(|(_, row)| row.item_type.clone())
+            })
+            .unwrap_or_else(|| "RawUpgrades".into());
+        let index = *positions.entry(key.clone()).or_insert_with(|| {
+            let index = output.owned.len();
+            output.owned.push((
+                key,
+                OwnedItem {
+                    count: 0.0,
+                    name,
+                    slug,
+                    item_type,
+                    subtype: None,
+                    kept_lvl: None,
+                    leveled: 0.0,
+                    rank: Some(copies.rank),
+                    in_use: Some(0.0),
+                    used_by: None,
+                },
+            ));
+            index
+        });
+        let Some((_, row)) = output.owned.get_mut(index) else {
+            return Err("Inventory aggregation failed".into());
+        };
+        row.count += f64::from(copies.count);
+        row.in_use = Some(row.in_use.unwrap_or(0.0) + f64::from(copies.in_use));
+        if copies.in_use > 0 {
+            let used_by = row.used_by.get_or_insert_with(UsedBy::default);
+            used_by.unplaced += f64::from(copies.unplaced);
+            used_by
+                .loadouts
+                .extend(copies.loadouts.iter().map(|loadout| {
+                    LoadoutName {
+                        list: loadout.list.clone(),
+                        name: loadout
+                            .path
+                            .as_deref()
+                            .and_then(|path| loadout_item_name(path, &tables)),
+                    }
+                }));
+            // A name first, so the list reads alphabetically, and the
+            // operator's loadouts after the named ones.
+            used_by.loadouts.sort_by(|a, b| {
+                (a.name.is_none(), &a.name, &a.list).cmp(&(b.name.is_none(), &b.name, &b.list))
+            });
+            used_by.loadouts.dedup();
+        }
+    }
     Ok(output)
+}
+
+/// The game's name for the item carrying a loadout. Frames and weapons are
+/// not market items, so the catalog answers first; a path it does not know
+/// still reads better as its own words than as nothing.
+fn loadout_item_name(path: &str, tables: &impl PathTables) -> Option<String> {
+    tables
+        .catalog_entry(path)
+        .map(|(name, _)| name.to_owned())
+        .or_else(|| tables.path_info(path).map(|(name, _, _)| name.to_owned()))
+        .or_else(|| path_name_guess(path))
 }
 
 pub fn path_name_guess(path: &str) -> Option<String> {

@@ -7,8 +7,13 @@ export interface SellRow {
   in_sets?: number;
   slug: string;
   subtype: string | null;
-  /** Rank 0 for an item listed by rank, else null. */
+  /** The rank of the copies the row counts, for an item listed by rank (0
+   *  for unranked copies), else null. */
   rank?: number | null;
+  /** Of a ranked row's copies, those in use, which it never offers. */
+  in_use?: number | null;
+  /** Where those copies are equipped. */
+  used_by?: import('./generated/domain').UsedBy | null;
   /** The subtype when it is a variant priced apart (a fish's size). */
   variant?: string | null;
   name: string;

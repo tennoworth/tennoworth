@@ -186,4 +186,18 @@ CREATE TABLE trade_reading (
   updated_at INTEGER NOT NULL
 );
 "#,
+    // Ranked mods and arcanes, beside the unranked counts in snapshot_item so
+    // those keep their meaning for every reader. A snapshot from before this
+    // has no rows here: its ranked copies are unknown, not absent.
+    r#"
+ALTER TABLE snapshot ADD COLUMN ranks_recorded INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE snapshot_item_rank (
+  snapshot_id INTEGER NOT NULL REFERENCES snapshot(id),
+  slug TEXT NOT NULL,                -- DE item path, as in snapshot_item
+  rank INTEGER NOT NULL CHECK(rank > 0),
+  count INTEGER NOT NULL CHECK(count > 0),
+  in_use INTEGER NOT NULL CHECK(in_use BETWEEN 0 AND count),
+  PRIMARY KEY (snapshot_id, slug, rank)
+);
+"#,
 ];

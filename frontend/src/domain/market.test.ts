@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMarket, pricedVariant, replacesMarket, shareBySlug, variantEntry } from './market';
+import { allocationId, isMarket, pricedVariant, replacesMarket, shareBySlug, unrankedOwned, variantEntry } from './market';
 import type { MarketItemEntry } from '../contracts/data';
 import cases from '../../../tests/fixtures/market-contract/cases.json';
 import ordering from '../../../tests/fixtures/market-contract/ordering.json';
@@ -51,4 +51,22 @@ describe('variants priced apart', () => {
     const shared = shareBySlug(rows, (row) => row.n, (slug) => (slug === 'fish' ? 5 : 9));
     expect([...shared]).toEqual([['fish|small', 4], ['fish|large', 1], ['mod|', 2]]);
   });
+
+  it('gives each rank of an item its own allocation', () => {
+    const rows = new Map<string, { slug: string; rank?: number; n: number }>([
+      ['mod|', { slug: 'mod', n: 3 }],
+      ['mod||10', { slug: 'mod', rank: 10, n: 2 }],
+    ]);
+    const shared = shareBySlug(rows, (row) => row.n, (id) => ({ mod: 1, 'mod||10': 2 })[id] ?? 0);
+    expect([...shared]).toEqual([['mod|', 1], ['mod||10', 2]]);
+    expect(allocationId({ slug: 'mod', rank: 10 })).toBe('mod||10');
+  });
+});
+
+it('leaves ranked rows out of the unranked view, keeping identity when there are none', () => {
+  const plain = new Map([['mod|', { rank: undefined as number | undefined }]]);
+  expect(unrankedOwned(plain)).toBe(plain);
+  const mixed = new Map([['mod|', { rank: undefined as number | undefined }], ['mod||10', { rank: 10 }]]);
+  expect([...unrankedOwned(mixed).keys()]).toEqual(['mod|']);
+  expect(unrankedOwned(mixed)).toBe(unrankedOwned(mixed));
 });

@@ -10,7 +10,8 @@ mod trades;
 mod watches;
 pub(crate) use outcomes::RETENTION_SECS as LISTING_RETENTION_SECS;
 pub(crate) use records::{
-    ListedItem, ListingOrigin, NewWatch, SnapshotItem, SnapshotSummary, TradeRow, Watch,
+    ListedItem, ListingOrigin, NewWatch, SnapshotItem, SnapshotRank, SnapshotSummary, TradeRow,
+    Watch,
 };
 use schema::MIGRATIONS;
 
@@ -328,6 +329,7 @@ mod tests {
                 "setting".to_string(),
                 "snapshot".to_string(),
                 "snapshot_item".to_string(),
+                "snapshot_item_rank".to_string(),
                 "trade".to_string(),
                 "trade_allowance".to_string(),
                 "trade_log_event".to_string(),
@@ -769,7 +771,12 @@ mod tests {
         };
         let db = Db::open_in_memory().unwrap();
         let first = db
-            .record_snapshot("memory", None, &[item("/Lotus/A", 2), item("/Lotus/B", 1)])
+            .record_snapshot(
+                "memory",
+                None,
+                &[item("/Lotus/A", 2), item("/Lotus/B", 1)],
+                &[],
+            )
             .unwrap();
         db.conn
             .lock()
@@ -783,6 +790,7 @@ mod tests {
                 "memory",
                 Some("41.0"),
                 &[item("/Lotus/B", 1), item("/Lotus/A", 2)],
+                &[],
             )
             .unwrap();
         assert_eq!(repeat, first);
@@ -795,15 +803,86 @@ mod tests {
 
         // One count differs: a new snapshot, which becomes the latest.
         let changed = db
-            .record_snapshot("memory", None, &[item("/Lotus/A", 1), item("/Lotus/B", 1)])
+            .record_snapshot(
+                "memory",
+                None,
+                &[item("/Lotus/A", 1), item("/Lotus/B", 1)],
+                &[],
+            )
             .unwrap();
         assert!(changed > first);
         // The same items from another source are not a repeat of it.
         let imported = db
-            .record_snapshot("import", None, &[item("/Lotus/A", 1), item("/Lotus/B", 1)])
+            .record_snapshot(
+                "import",
+                None,
+                &[item("/Lotus/A", 1), item("/Lotus/B", 1)],
+                &[],
+            )
             .unwrap();
         assert!(imported > changed);
         assert_eq!(db.list_snapshots(10).unwrap().len(), 3);
+    }
+
+    #[test]
+    fn ranked_copies_are_stored_beside_the_unranked_counts() {
+        let item = SnapshotItem {
+            slug: "/Lotus/A".into(),
+            count: 2,
+            leveled: 0,
+        };
+        let rank = |rank, count, in_use| SnapshotRank {
+            slug: "/Lotus/A".into(),
+            rank,
+            count,
+            in_use,
+        };
+        let db = Db::open_in_memory().unwrap();
+        assert_eq!(db.latest_snapshot_ranks().unwrap(), None);
+        let first = db
+            .record_snapshot(
+                "memory",
+                None,
+                std::slice::from_ref(&item),
+                &[rank(5, 3, 1)],
+            )
+            .unwrap();
+        assert_eq!(
+            db.latest_snapshot_ranks().unwrap(),
+            Some(vec![rank(5, 3, 1)])
+        );
+        // The unranked counts are unchanged, but a copy was equipped: a new snapshot.
+        let equipped = db
+            .record_snapshot(
+                "memory",
+                None,
+                std::slice::from_ref(&item),
+                &[rank(5, 3, 2)],
+            )
+            .unwrap();
+        assert!(equipped > first);
+        assert_eq!(db.latest_snapshot_items().unwrap()[0].count, 2);
+        // A snapshot from before ranks were stored is unknown, not empty, and a
+        // scan of the same items records a new one rather than reusing it.
+        db.conn
+            .lock()
+            .unwrap()
+            .execute("UPDATE snapshot SET ranks_recorded = 0", [])
+            .unwrap();
+        assert_eq!(db.latest_snapshot_ranks().unwrap(), None);
+        let rescanned = db
+            .record_snapshot(
+                "memory",
+                None,
+                std::slice::from_ref(&item),
+                &[rank(5, 3, 2)],
+            )
+            .unwrap();
+        assert!(rescanned > equipped);
+        assert_eq!(
+            db.latest_snapshot_ranks().unwrap(),
+            Some(vec![rank(5, 3, 2)])
+        );
     }
 
     #[test]

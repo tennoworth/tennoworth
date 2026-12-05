@@ -115,6 +115,36 @@
             "kept_lvl": null,
             "leveled": 1
           }
+        ],
+        [
+          "hammer_shot||7",
+          {
+            "count": 1,
+            "name": "Hammer Shot",
+            "type": "Mods",
+            "slug": "hammer_shot",
+            "subtype": null,
+            "kept_lvl": null,
+            "leveled": 0,
+            "rank": 7,
+            "in_use": 1,
+            "used_by": {"loadouts": [], "unplaced": 1}
+          }
+        ],
+        [
+          "hammer_shot||5",
+          {
+            "count": 1,
+            "name": "Hammer Shot",
+            "type": "Mods",
+            "slug": "hammer_shot",
+            "subtype": null,
+            "kept_lvl": null,
+            "leveled": 0,
+            "rank": 5,
+            "in_use": 1,
+            "used_by": {"loadouts": [], "unplaced": 1}
+          }
         ]
       ],
       "unresolved": {},
