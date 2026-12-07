@@ -1388,6 +1388,66 @@ mod tests {
         assert_eq!(live, ["After"]);
     }
 
+    /// An earlier trade the ledger refuses holds the live trades behind it, as
+    /// a refused live trade does, and each keeps whether it was replayed.
+    #[test]
+    fn a_refused_earlier_trade_holds_the_live_ones_behind_it() {
+        use std::cell::Cell;
+        use std::io::Write;
+
+        let header = "0.060 Sys [Diag]: Current time: x [UTC: Fri Dec  4 15:48:12 2026]\n";
+        let path = std::env::temp_dir().join(format!(
+            "eelog-replay-held-{}",
+            wfm_trading::identity::random_token(12)
+        ));
+        let filler = format!("1.0 Sys [Info]: {}\n", "a".repeat(4096));
+        std::fs::write(
+            &path,
+            format!("{header}{filler}{}", trade_text(2, "Before")),
+        )
+        .unwrap();
+        let later = trade_text(4, "After");
+        let tick = Cell::new(0u64);
+        let mut offered: Vec<(String, bool)> = Vec::new();
+        let mut refusals = 0;
+        tail_with_ticks(
+            &path,
+            || {
+                let next = tick.get() + 1;
+                tick.set(next);
+                if next == 2 {
+                    let mut f = std::fs::OpenOptions::new()
+                        .append(true)
+                        .open(&path)
+                        .unwrap();
+                    f.write_all(later.as_bytes()).unwrap();
+                }
+                (next <= 3).then_some((next * 250, 0))
+            },
+            |_| {},
+            |_| {},
+            |trade, _, replayed| {
+                offered.push((trade.partner.clone(), replayed));
+                let refuse = trade.partner == "Before" && refusals < 2;
+                refusals += usize::from(refuse);
+                !refuse
+            },
+            |_| {},
+            || {},
+        );
+        std::fs::remove_file(&path).unwrap();
+        let before = ("Before".to_string(), true);
+        assert_eq!(
+            offered,
+            [
+                before.clone(),
+                before.clone(),
+                before,
+                ("After".into(), false)
+            ]
+        );
+    }
+
     /// A trade the ledger refuses must be offered again before anything later in
     /// the batch, and the retry must not replay its lines to the line consumer:
     /// the overlay behind `on_line` counts slot markers and triggers captures, so

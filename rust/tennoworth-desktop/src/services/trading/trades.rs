@@ -1128,29 +1128,60 @@ fn wait_for_log() -> std::path::PathBuf {
     }
 }
 
-/// A trade from before the app started, read from the log: into the ledger
-/// only. Nobody is told, no listing changes and no scan is nudged; it was
-/// already over when the app started.
-fn record_replayed(
-    app: &AppHandle,
-    trade: &TradeEvent,
+/// What became of one trade the tailer offered to the ledger.
+#[derive(Debug, PartialEq)]
+struct Offered {
+    /// The ledger has it; the tailer may move on.
+    accepted: bool,
+    /// A trade from before the app started was stored, so the trades left
+    /// changed.
+    earlier_recorded: bool,
+    /// The ledger refused a trade it had not refused before: say so once.
+    newly_blocked: Option<String>,
+}
+
+/// Offer one trade to the ledger. A trade from before the app started goes
+/// into the ledger only: nobody is told, no listing changes and no scan is
+/// nudged, since it was over when the app started. A live one goes through
+/// `live`. Either way a refusal holds every later trade behind it, so both
+/// pause recording in `outcome` and ask for the blocked notice.
+fn offer_trade(
+    db: &Db,
+    trade: TradeEvent,
     position: &crate::services::game_log::eelog::LogPosition,
-) -> bool {
-    match app
-        .state::<Db>()
-        .insert_trade(trade, position.observed_after, position)
-    {
-        Ok(Some(_)) => {
-            let _ = app.emit(
-                crate::services::game_log::allowance::EVENT_ALLOWANCE_CHANGED,
-                (),
-            );
-            true
+    replayed: bool,
+    live: impl FnOnce(TradeEvent) -> LedgerOutcome,
+    blocked: &mut Option<(String, u64)>,
+    outcome: &mut crate::services::game_log::recording::PollOutcome,
+) -> Offered {
+    let result = match replayed {
+        true => match db.insert_trade(&trade, position.observed_after, position) {
+            Ok(Some(_)) => LedgerOutcome::Recorded,
+            Ok(None) => LedgerOutcome::AlreadyKnown,
+            Err(e) => LedgerOutcome::Failed(e.to_string()),
+        },
+        false => live(trade),
+    };
+    match result {
+        LedgerOutcome::Failed(error) => {
+            let id = (position.session.clone(), position.end);
+            let newly_blocked = (blocked.as_ref() != Some(&id)).then(|| error.clone());
+            *blocked = Some(id);
+            outcome.ledger_error = Some(error);
+            Offered {
+                accepted: false,
+                earlier_recorded: false,
+                newly_blocked,
+            }
         }
-        Ok(None) => true,
-        Err(e) => {
-            eprintln!("tennoworth: an earlier trade could not be recorded: {e}");
-            false
+        recorded => {
+            *blocked = None;
+            outcome.accepted();
+            Offered {
+                accepted: true,
+                earlier_recorded: replayed && matches!(recorded, LedgerOutcome::Recorded),
+                newly_blocked: None,
+            }
         }
     }
 }
@@ -1212,26 +1243,27 @@ pub fn start_tailer(
                     line_events.publish(GameEvent::LogLine(line));
                 },
                 |offer| crate::services::trading::trade_check::trade_offered(&app, offer),
-                |trade, position, replayed| match replayed {
-                    true => record_replayed(&app, &trade, &position),
-                    false => match handle_trade(&app, trade, position.clone()) {
-                        LedgerOutcome::Failed(error) => {
-                            let id = (position.session.clone(), position.end);
-                            if blocked.as_ref() != Some(&id) {
-                                blocked = Some(id);
-                                report_ledger_blocked(&app, &error, &position);
-                            }
-                            outcome.borrow_mut().ledger_error = Some(error);
-                            announce_recording(&app, &outcome.borrow(), &recorder);
-                            false
-                        }
-                        _ => {
-                            blocked = None;
-                            outcome.borrow_mut().accepted();
-                            announce_recording(&app, &outcome.borrow(), &recorder);
-                            true
-                        }
-                    },
+                |trade, position, replayed| {
+                    let offered = offer_trade(
+                        &app.state::<Db>(),
+                        trade,
+                        &position,
+                        replayed,
+                        |trade| handle_trade(&app, trade, position.clone()),
+                        &mut blocked,
+                        &mut outcome.borrow_mut(),
+                    );
+                    if let Some(error) = &offered.newly_blocked {
+                        report_ledger_blocked(&app, error, &position);
+                    }
+                    if offered.earlier_recorded {
+                        let _ = app.emit(
+                            crate::services::game_log::allowance::EVENT_ALLOWANCE_CHANGED,
+                            (),
+                        );
+                    }
+                    announce_recording(&app, &outcome.borrow(), &recorder);
+                    offered.accepted
                 },
                 |kind| {
                     let reason = if kind == GapKind::Unconfirmed {
@@ -1457,6 +1489,87 @@ mod tests {
                 .collect(),
             log_stamp: None,
         }
+    }
+
+    /// A trade from before the app started that the ledger refuses holds every
+    /// live trade behind it, so it must pause recording and raise the notice
+    /// exactly as a refused live trade does.
+    #[test]
+    fn a_refused_earlier_trade_pauses_recording_like_a_live_one() {
+        use crate::services::game_log::eelog::LogPosition;
+        use crate::services::game_log::recording::PollOutcome;
+        let db = Db::open_in_memory().unwrap();
+        let at = |end| LogPosition {
+            session: "log".into(),
+            start: end - 1,
+            end,
+            observed_after: 1_000,
+        };
+        // The ledger refuses a kind it does not know.
+        let refused = TradeEvent {
+            kind: "unknown".into(),
+            ..sale(vec![("Primed Flow", 1, "given")])
+        };
+        let mut blocked = None;
+        let mut outcome = PollOutcome::default();
+        let no_live = |_: TradeEvent| -> LedgerOutcome { panic!("an earlier trade is never live") };
+
+        let first = offer_trade(
+            &db,
+            refused.clone(),
+            &at(10),
+            true,
+            no_live,
+            &mut blocked,
+            &mut outcome,
+        );
+        assert!(!first.accepted);
+        assert!(first.newly_blocked.is_some(), "the refusal is announced");
+        assert!(matches!(outcome.stop(), Some(RecordingStop::Ledger { .. })));
+        // Retried on the next poll: still paused, but announced only once.
+        let again = offer_trade(
+            &db,
+            refused,
+            &at(10),
+            true,
+            no_live,
+            &mut blocked,
+            &mut outcome,
+        );
+        assert_eq!(again.newly_blocked, None);
+        assert!(matches!(outcome.stop(), Some(RecordingStop::Ledger { .. })));
+
+        let stored = sale(vec![("Primed Flow", 1, "given")]);
+        let recorded = offer_trade(
+            &db,
+            stored.clone(),
+            &at(20),
+            true,
+            no_live,
+            &mut blocked,
+            &mut outcome,
+        );
+        assert_eq!(
+            recorded,
+            Offered {
+                accepted: true,
+                earlier_recorded: true,
+                newly_blocked: None
+            }
+        );
+        assert_eq!(outcome.stop(), None, "an accepted trade resumes recording");
+        let known = offer_trade(
+            &db,
+            stored,
+            &at(20),
+            true,
+            no_live,
+            &mut blocked,
+            &mut outcome,
+        );
+        assert!(known.accepted && !known.earlier_recorded);
+        assert_eq!(db.list_trades(10).unwrap().len(), 1);
+        assert_eq!(db.list_trades(10).unwrap()[0].at, 1_000, "timed by the log");
     }
 
     #[test]
