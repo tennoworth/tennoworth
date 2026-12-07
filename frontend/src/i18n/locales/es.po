@@ -7151,9 +7151,10 @@ msgstr "Actualizar"
 
 #. Warning. Keep the <code> parts exactly.
 #, fuzzy
+#| msgid "<b>Game log not found</b> - trade detection is off. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). Run Warframe once, then restart TennoWorth; for an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching."
 msgctxt "ledger.noLog"
-msgid "<b>Game log not found</b> - trade detection is off. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). Run Warframe once, then restart TennoWorth; for an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching."
-msgstr "<b>No se encontró el registro del juego</b>: la detección de intercambios está desactivada. TennoWorth busca en <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) y en la carpeta <code>compatdata/230410/…/Warframe/EE.log</code> de cada biblioteca de Steam (Linux). Ejecuta Warframe una vez y reinicia TennoWorth; para una instalación poco habitual, define <code>TENNOWORTH_EELOG=/path/to/EE.log</code> antes de iniciarlo."
+msgid "<b>Game log not found yet</b> - trade detection is off until it appears. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). It looks again every 30 seconds, so starting Warframe is enough. For an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching TennoWorth."
+msgstr "<b>Aún no se encontró el registro del juego</b>: la detección de intercambios está desactivada hasta que aparezca. TennoWorth busca en <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) y en la carpeta <code>compatdata/230410/…/Warframe/EE.log</code> de cada biblioteca de Steam (Linux). Vuelve a buscar cada 30 segundos, así que basta con iniciar Warframe. Para una instalación poco habitual, define <code>TENNOWORTH_EELOG=/path/to/EE.log</code> antes de iniciar TennoWorth."
 
 #. Warning.
 #, fuzzy
@@ -7299,9 +7300,10 @@ msgstr "Resultados de las publicaciones"
 
 #. Note.
 #, fuzzy
+#| msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the game logged while TennoWorth was running. Sales are matched by item name, so a rank or refinement is not told apart."
 msgctxt "ledger.outcomesNote"
-msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the game logged while TennoWorth was running. Sales are matched by item name, so a rank or refinement is not told apart."
-msgstr "Según las publicaciones que TennoWorth envió desde este dispositivo en los últimos {days} días y las ventas que el juego registró mientras TennoWorth estaba en ejecución. Las ventas se asocian por nombre de objeto, así que no se distingue el rango ni el refinamiento."
+msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the Ledger recorded from the game’s log. Sales are matched by item name, so a rank or refinement is not told apart."
+msgstr "Según las publicaciones que TennoWorth envió desde este dispositivo en los últimos {days} días y las ventas que el Registro anotó a partir del registro del juego. Las ventas se asocian por nombre de objeto, así que no se distingue el rango ni el refinamiento."
 
 #. Group count.
 #, fuzzy
@@ -14158,9 +14160,10 @@ msgstr "Mientras Warframe está en ejecución, la aplicación de escritorio busc
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
+#| msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only tailing of a plain file, the same thing WFInfo and AlecaFrame have done for years. It starts at the end of the file, so nothing from before the app launched is ever read, and if the log isn’t there, trade detection is simply off."
 msgctxt "faq.reads.a2"
-msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only tailing of a plain file, the same thing WFInfo and AlecaFrame have done for years. It starts at the end of the file, so nothing from before the app launched is ever read, and if the log isn’t there, trade detection is simply off."
-msgstr "Para detectar intercambios (el Registro), la aplicación también <b>lee el propio registro de texto del juego</b> (<code>EE.log</code>, el archivo que escribe el propio Warframe): lectura del final de un archivo de texto, lo mismo que llevan años haciendo WFInfo y AlecaFrame. Empieza por el final del archivo, así que nunca se lee nada anterior al inicio de la aplicación, y si el registro no está, la detección de intercambios simplemente queda desactivada."
+msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only access to a plain file on your computer, the same thing WFInfo and AlecaFrame have done for years. The same log tells it which account is logged in and when to check a trade or scan again. When the app starts, it reads the latest game session’s log from its beginning, so trades you made before opening it still reach the Ledger. Chat lines are skipped, and the log itself never leaves your machine. If the log isn’t there yet, the app keeps looking for it, and trade detection is off until it appears."
+msgstr "Para detectar intercambios (el Registro), la aplicación también <b>lee el propio registro de texto del juego</b> (<code>EE.log</code>, el archivo que escribe el propio Warframe): solo lectura de un archivo de texto en tu equipo, lo mismo que llevan años haciendo WFInfo y AlecaFrame. Ese mismo registro le indica qué cuenta tiene la sesión iniciada y cuándo revisar un intercambio o volver a escanear. Al iniciarse, la aplicación lee desde el principio el registro de la última sesión de juego, así que los intercambios que hiciste antes de abrirla también llegan al Registro. Las líneas de chat se omiten y el registro nunca sale de tu equipo. Si el registro aún no existe, la aplicación lo sigue buscando y la detección de intercambios queda desactivada hasta que aparezca."
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy

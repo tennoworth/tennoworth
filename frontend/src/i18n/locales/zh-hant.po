@@ -7151,9 +7151,10 @@ msgstr "重新整理"
 
 #. Warning. Keep the <code> parts exactly.
 #, fuzzy
+#| msgid "<b>Game log not found</b> - trade detection is off. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). Run Warframe once, then restart TennoWorth; for an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching."
 msgctxt "ledger.noLog"
-msgid "<b>Game log not found</b> - trade detection is off. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). Run Warframe once, then restart TennoWorth; for an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching."
-msgstr "<b>找不到遊戲紀錄檔</b>——交易偵測已關閉。TennoWorth 會在 <code>%LOCALAPPDATA%\\Warframe\\EE.log</code>（Windows）以及每個 Steam 收藏庫的 <code>compatdata/230410/…/Warframe/EE.log</code>（Linux）中尋找。請先執行一次 Warframe，再重新啟動 TennoWorth；若安裝位置特殊，請在啟動前設定 <code>TENNOWORTH_EELOG=/path/to/EE.log</code>。"
+msgid "<b>Game log not found yet</b> - trade detection is off until it appears. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). It looks again every 30 seconds, so starting Warframe is enough. For an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching TennoWorth."
+msgstr "<b>尚未找到遊戲紀錄檔</b>——在找到之前交易偵測保持關閉。TennoWorth 會在 <code>%LOCALAPPDATA%\\Warframe\\EE.log</code>（Windows）以及每個 Steam 收藏庫的 <code>compatdata/230410/…/Warframe/EE.log</code>（Linux）中尋找，並每 30 秒重新尋找一次，所以只要啟動 Warframe 即可。若安裝位置特殊，請在啟動 TennoWorth 前設定 <code>TENNOWORTH_EELOG=/path/to/EE.log</code>。"
 
 #. Warning.
 #, fuzzy
@@ -7299,9 +7300,10 @@ msgstr "上架成效"
 
 #. Note.
 #, fuzzy
+#| msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the game logged while TennoWorth was running. Sales are matched by item name, so a rank or refinement is not told apart."
 msgctxt "ledger.outcomesNote"
-msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the game logged while TennoWorth was running. Sales are matched by item name, so a rank or refinement is not told apart."
-msgstr "根據過去 {days} 天內 TennoWorth 在此裝置上送出的上架單，以及 TennoWorth 執行期間遊戲記錄的出售。出售以物品名稱比對，因此無法區分等級或精煉度。"
+msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the Ledger recorded from the game’s log. Sales are matched by item name, so a rank or refinement is not told apart."
+msgstr "根據過去 {days} 天內 TennoWorth 在此裝置上送出的上架單，以及交易紀錄從遊戲紀錄檔記錄的出售。出售以物品名稱比對，因此無法區分等級或精煉度。"
 
 #. Group count.
 #, fuzzy
@@ -14158,9 +14160,10 @@ msgstr "Warframe 執行時，桌面版應用程式會在遊戲記憶體中尋找
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
+#| msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only tailing of a plain file, the same thing WFInfo and AlecaFrame have done for years. It starts at the end of the file, so nothing from before the app launched is ever read, and if the log isn’t there, trade detection is simply off."
 msgctxt "faq.reads.a2"
-msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only tailing of a plain file, the same thing WFInfo and AlecaFrame have done for years. It starts at the end of the file, so nothing from before the app launched is ever read, and if the log isn’t there, trade detection is simply off."
-msgstr "為了偵測交易（交易紀錄），應用程式也會<b>讀取遊戲自己的文字紀錄檔</b>（<code>EE.log</code>，即 Warframe 自己寫入的檔案）——以唯讀方式追蹤一個純文字檔，與 WFInfo 和 AlecaFrame 多年來的做法相同。它從檔案結尾開始讀取，因此應用程式啟動前的內容絕不會被讀取；若紀錄檔不存在，交易偵測就只是關閉而已。"
+msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only access to a plain file on your computer, the same thing WFInfo and AlecaFrame have done for years. The same log tells it which account is logged in and when to check a trade or scan again. When the app starts, it reads the latest game session’s log from its beginning, so trades you made before opening it still reach the Ledger. Chat lines are skipped, and the log itself never leaves your machine. If the log isn’t there yet, the app keeps looking for it, and trade detection is off until it appears."
+msgstr "為了偵測交易（交易紀錄），應用程式也會<b>讀取遊戲自己的文字紀錄檔</b>（<code>EE.log</code>，即 Warframe 自己寫入的檔案）——以唯讀方式讀取你電腦上的一個純文字檔，與 WFInfo 和 AlecaFrame 多年來的做法相同。應用程式也透過同一份紀錄檔得知登入的是哪個帳號，以及何時檢查交易或重新掃描。應用程式啟動時會從頭讀取最近一次遊戲工作階段的紀錄檔，因此你在開啟應用程式之前完成的交易也會進入交易紀錄。聊天內容會被略過，紀錄檔本身也絕不會離開你的電腦。若紀錄檔尚不存在，應用程式會持續尋找，在找到之前交易偵測保持關閉。"
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
