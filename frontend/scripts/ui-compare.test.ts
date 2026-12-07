@@ -42,3 +42,12 @@ test('shows only changed views and lists the rest', () => {
   expect(text).not.toContain('home--narrow-light.png');
   expect(summary([results[1]!], 'a', 'b')).toContain('No captured view changed.');
 });
+
+test('reports a view that renders differently on two loads as unstable, not as a change', () => {
+  const text = summary([
+    { route: '/', size: 'narrow', theme: 'dark', name: 'home--narrow-dark', changed: 17000, total: 375 * 812, unstable: true },
+  ], 'a', 'b');
+  expect(text).toContain('Unstable, so not compared: `/` narrow dark.');
+  expect(text).toContain('No captured view changed.');
+  expect(text).not.toContain('![');
+});

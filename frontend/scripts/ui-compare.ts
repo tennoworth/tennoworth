@@ -30,7 +30,7 @@ export const THEMES = ['light', 'dark'] as const;
 export const DEFAULT_ROUTES = ['/', '/?preview-desktop&sample'];
 
 export interface Shot { route: string; size: keyof typeof SIZES; theme: (typeof THEMES)[number] }
-export interface Result extends Shot { name: string; changed: number; total: number; image?: string }
+export interface Result extends Shot { name: string; changed: number; total: number; image?: string; unstable?: boolean }
 
 export interface Options { base?: string; routes: string[]; out?: string; pr?: number }
 
@@ -62,7 +62,7 @@ export function shotName({ route, size, theme }: Shot): string {
 }
 
 export function summary(results: Result[], base: string, head: string): string {
-  const changed = results.filter(r => r.changed > 0);
+  const changed = results.filter(r => r.changed > 0 && !r.unstable);
   const lines = [
     `### UI before / after`,
     '',
@@ -75,7 +75,11 @@ export function summary(results: Result[], base: string, head: string): string {
     lines.push(`**\`${r.route}\`, ${r.size} ${SIZES[r.size].width}×${SIZES[r.size].height}, ${r.theme}**: ${share}% of pixels changed`, '');
     lines.push(`![${r.route} ${r.size} ${r.theme}](./${r.image})`, '');
   }
-  const same = results.filter(r => r.changed === 0);
+  const unstable = results.filter(r => r.unstable);
+  if (unstable.length) {
+    lines.push(`Unstable, so not compared: ${unstable.map(r => `\`${r.route}\` ${r.size} ${r.theme}`).join(', ')}. Two loads of the same tree rendered differently; that is a bug in the page, not in this change.`, '');
+  }
+  const same = results.filter(r => r.changed === 0 && !r.unstable);
   if (same.length) lines.push(`Unchanged: ${same.map(r => `\`${r.route}\` ${r.size} ${r.theme}`).join(', ')}.`);
   return `${lines.join('\n').trimEnd()}\n`;
 }
@@ -106,7 +110,9 @@ async function serve(frontend: string): Promise<{ url: string; stop(): void }> {
   const port = await freePort();
   const child: ChildProcess = spawn(join(frontend, 'node_modules', '.bin', 'vite'),
     ['--host', '127.0.0.1', '--port', String(port), '--strictPort'],
-    { cwd: frontend, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
+    // Without Git the footer's build stamp reads "dev" on both sides instead of
+    // two different commits.
+    { cwd: frontend, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', env: { ...process.env, GIT_DIR: join(frontend, 'no-git') } });
   const stop = () => {
     if (child.exitCode !== null) return;
     try {
@@ -126,8 +132,16 @@ async function serve(frontend: string): Promise<{ url: string; stop(): void }> {
   }
 }
 
-async function capture(browser: Browser, url: string, list: Shot[], dir: string, at: number, label: string): Promise<void> {
-  for (const shot of list) {
+async function capture(browser: Browser, url: string, list: Shot[], dir: string, at: number, label: string): Promise<{ unsettled: string[]; unstable: string[] }> {
+  const unsettled: string[] = [];
+  // A fresh dev server's first page load optimizes dependencies and delivers the
+  // fonts late, and the table fit it renders differs from every later load.
+  // Throw that load away.
+  const warm = await browser.newPage();
+  for (const route of new Set(list.map(shot => shot.route))) await warm.goto(url + route, { waitUntil: 'networkidle' });
+  await warm.close();
+  const unstable: string[] = [];
+  const loadOnce = async (shot: Shot): Promise<Buffer> => {
     const context = await browser.newContext({ viewport: SIZES[shot.size], colorScheme: shot.theme, reducedMotion: 'reduce' });
     const page = await context.newPage();
     // Date only: timers still run, so delayed sample responses still arrive.
@@ -137,10 +151,30 @@ async function capture(browser: Browser, url: string, list: Shot[], dir: string,
       await document.fonts.ready;
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     });
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: join(dir, shotName(shot), `${label}.png`), animations: 'disabled', caret: 'hide' });
+    // Tables refit and shimmers fade over several frames after load; capture
+    // once two screenshots in a row agree.
+    const take = () => page.screenshot({ animations: 'disabled', caret: 'hide' });
+    let last = await take();
+    let settled = false;
+    for (let i = 0; i < 16 && !settled; i++) {
+      await page.waitForTimeout(500);
+      const next = await take();
+      settled = next.equals(last);
+      last = next;
+    }
+    if (!settled) unsettled.push(`${label} ${shotName(shot)}`);
     await context.close();
+    return last;
+  };
+  for (const shot of list) {
+    // Load twice: a view that renders differently from the same code would
+    // otherwise be reported as a change.
+    const first = await loadOnce(shot);
+    const second = await loadOnce(shot);
+    if (!first.equals(second)) unstable.push(shotName(shot));
+    writeFileSync(join(dir, shotName(shot), `${label}.png`), first);
   }
+  return { unsettled, unstable };
 }
 
 // Diff and composite in the browser: no image library needed.
@@ -245,12 +279,15 @@ async function main(): Promise<number> {
     servers.push(after, before);
     const at = Date.now();
     browser = await chromium.launch();
-    await capture(browser, before.url, list, out, at, 'before');
-    await capture(browser, after.url, list, out, at, 'after');
+    const runs = [await capture(browser, before.url, list, out, at, 'before'), await capture(browser, after.url, list, out, at, 'after')];
+    const unsettled = runs.flatMap(r => r.unsettled);
+    const unstable = new Set(runs.flatMap(r => r.unstable));
+    if (unsettled.length) console.error(`ui-compare: still changing after 8 s, so these may differ by motion alone: ${unsettled.join(', ')}`);
     const results: Result[] = [];
     for (const shot of list) {
       const counts = await compare(browser, out, shot);
-      results.push({ ...shot, ...counts, name: shotName(shot), image: counts.changed > 0 ? `${shotName(shot)}.png` : undefined });
+      const flaky = unstable.has(shotName(shot));
+      results.push({ ...shot, ...counts, name: shotName(shot), unstable: flaky, image: counts.changed > 0 && !flaky ? `${shotName(shot)}.png` : undefined });
     }
     writeFileSync(join(out, 'summary.md'), summary(results, base, head));
     const changed = results.filter(r => r.image);
