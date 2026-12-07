@@ -654,7 +654,7 @@ fn check_trade_contention(app: &AppHandle, session: &Arc<WfmSession>) -> Result<
         .list_trades(100)
         .map_err(|e| CmdError::internal(e.to_string()))?;
     let sales: Vec<_> = rows.iter().filter(|r| r.partner == trade.partner).collect();
-    if sales.len() != 1 || sales.iter().any(|r| r.wfm_closed) {
+    if sales.len() != 1 || sales.iter().any(|r| r.listing_updated()) {
         return Err(CmdError::internal(
             "Contended sale was duplicated or marked adjusted",
         ));

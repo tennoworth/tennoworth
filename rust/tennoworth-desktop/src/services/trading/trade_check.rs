@@ -9,8 +9,9 @@
 //! a listing edited on the website never passes through the app.
 //!
 //! What the player owns is the last scan, less the copies given in trades the
-//! ledger recorded since. A sale whose rank the next scan settles is left out
-//! while automatic scanning is on: that scan adjusts the listing itself.
+//! ledger recorded since, each at the rank recorded with the trade. A sale
+//! line waiting for the next scan to show its rank is left out while
+//! automatic scanning is on: that scan adjusts the listing itself.
 //! Nothing is changed; the player is told only when something needs attention.
 //!
 //! When the trade dialog shows a sale, its price is held against what the
@@ -24,8 +25,8 @@ use market_domain::listing::{assess_listings, HealthInput, HealthKind, HealthPre
 use market_domain::orders::OrderSide;
 use tauri::{AppHandle, Manager};
 
-use super::trades::{OwnSellOrder, ScannedRanks, SoldCopy, Tier};
-use crate::persistence::Db;
+use super::trades::{OwnSellOrder, Tier};
+use crate::persistence::{Db, LineOutcome};
 use crate::services::game_log::eelog::TradeEvent;
 
 /// Remaining trades at or below this are worth a word before trading.
@@ -40,8 +41,8 @@ const ONE_VISIT: Duration = Duration::from_secs(2 * 60);
 const SETTING_LISTING_HEALTH: &str = "listing-health";
 
 /// Copies given since the last scan: slug → rank → copies. `None` is a copy
-/// of an item without ranks, or of a ranked item sold at a rank neither the
-/// log nor the last scan tells.
+/// of an item without ranks, or of a ranked item that left at a rank nothing
+/// recorded.
 pub(crate) type SoldSince = BTreeMap<String, BTreeMap<Option<u64>, u32>>;
 
 /// A sale paying under this share, in percent, of what the player's own
@@ -283,36 +284,41 @@ fn problem_line(
     format!("{name} is listed{listed}, but trades since your last scan leave {left}")
 }
 
-/// What `trades` (kind, item, the ranks its trade was read against) gave
-/// away, by slug and rank. `copy` says what a trade line sold
-/// ([`super::trades::sold_copy`]). When `scan_settles`, the
-/// next scan is coming and will adjust the listing of a sale that waits for
-/// it, so that sale is left out: the sale notice already said the app will fix
-/// the listing, and the trade check must not tell the player to.
+/// What the trade `lines` (item, what became of its listing) gave away, by
+/// slug and rank: the rank recorded with the line, else the one the log
+/// printed. When `scan_settles`, the next scan is coming and will adjust the
+/// listing of a line waiting for it, so that line is left out: the sale
+/// notice already said the app will fix the listing, and the trade check must
+/// not tell the player to.
 pub(crate) fn given_away<'a>(
-    trades: impl IntoIterator<
+    lines: impl IntoIterator<
         Item = (
-            &'a str,
             &'a crate::contracts::trading::TradeItem,
-            &'a ScannedRanks,
+            Option<LineOutcome>,
         ),
     >,
-    copy: impl Fn(&str, &ScannedRanks) -> Option<SoldCopy>,
+    names: &BTreeMap<String, String>,
     scan_settles: bool,
 ) -> SoldSince {
     let mut sold = SoldSince::new();
-    for (kind, item, scanned) in trades {
+    for (item, outcome) in lines {
         if item.direction != "given" || item.qty <= 0 {
             continue;
         }
-        let (slug, rank) = match copy(&item.name, scanned) {
-            None => continue,
-            Some(SoldCopy::At(slug, rank)) => (slug, rank),
-            Some(SoldCopy::WaitsForScan(_)) if scan_settles && kind == "sale" => continue,
-            Some(SoldCopy::Unnamed(slug) | SoldCopy::WaitsForScan(slug)) => (slug, None),
+        let (base, logged) = super::trades::split_rank(&item.name);
+        let Some(slug) = names.get(&base.to_lowercase()) else {
+            continue;
         };
+        if scan_settles && outcome == Some(LineOutcome::AwaitsScan) {
+            continue;
+        }
+        let rank = outcome.and_then(LineOutcome::rank).or(logged);
         let copies = u32::try_from(item.qty).unwrap_or(u32::MAX);
-        let slot = sold.entry(slug).or_default().entry(rank).or_default();
+        let slot = sold
+            .entry(slug.clone())
+            .or_default()
+            .entry(rank)
+            .or_default();
         *slot = slot.saturating_add(copies);
     }
     sold
@@ -400,16 +406,6 @@ pub fn trade_offered(app: &AppHandle, offer: TradeEvent) {
             );
         }
     });
-}
-
-/// The kind of `row` as [`given_away`] reads it: a sale read from the log
-/// after the fact is never settled by a scan, so its copies count as any
-/// trade's do.
-fn settled_as(row: &crate::persistence::TradeRow) -> &str {
-    match row.replayed {
-        true => "trade",
-        false => &row.kind,
-    }
 }
 
 /// The trade window or the trading post opened: check on a thread of its own,
@@ -519,29 +515,12 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Option<Vec<String>> {
         && app
             .try_state::<crate::services::inventory::auto_scan::AutoScanState>()
             .is_some_and(|scanner| scanner.settings().enabled);
-    let fused_at = crate::services::game_log::reactions::fused_at();
-    // Each trade is read against the scans its own adjustment used, so the
-    // check never contradicts what the sale notice said about its listing.
-    let trades: Vec<_> = db
-        .trades_between(since, now)
-        .ok()?
-        .into_iter()
-        .map(|row| {
-            let ranks =
-                super::trades::recorded_ranks(db, &row, &names, &tiers, fused_at, |counts| {
-                    market.copies_by_slug(&counts.copies)
-                });
-            (row, ranks)
-        })
-        .collect();
+    // Each line counts at the rank recorded with its trade, so the check
+    // never contradicts what the sale notice said about its listing.
+    let trades = db.trades_between(since, now).ok()?;
     let sold = given_away(
-        trades.iter().flat_map(|(trade, ranks)| {
-            trade
-                .items
-                .iter()
-                .map(move |item| (settled_as(trade), item, ranks))
-        }),
-        |name, scanned| super::trades::sold_copy(name, &names, &tiers, scanned),
+        trades.iter().flat_map(crate::persistence::TradeRow::lines),
+        &names,
         scan_settles,
     );
     let body = match wfm_trading::orders::listing::list_user_order_rows(&unlocked) {
@@ -579,7 +558,6 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Option<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::BTreeSet;
 
     fn order(slug: &str, rank: Option<u64>, quantity: i64) -> OwnSellOrder {
         OwnSellOrder {
@@ -763,129 +741,88 @@ mod tests {
     }
 
     #[test]
-    fn copies_given_away_count_at_the_rank_the_sale_was_matched_to() {
+    fn copies_given_away_count_at_the_rank_recorded_with_them() {
         let names = BTreeMap::from([
             ("primed flow".to_string(), "primed_flow".to_string()),
             ("arcane energize".to_string(), "arcane_energize".to_string()),
             ("arcane grace".to_string(), "arcane_grace".to_string()),
+            ("serration".to_string(), "serration".to_string()),
             (
                 "burston prime blueprint".to_string(),
                 "burston_prime_blueprint".to_string(),
             ),
         ]);
-        let mut tiers = tiers();
-        tiers.insert("primed_flow".into(), Tier::Ranked);
-        tiers.insert("arcane_grace".into(), Tier::Ranked);
-        // Energize was scanned at two ranks, Grace at one.
-        let scanned = ScannedRanks::from([
-            ("arcane_energize".to_string(), BTreeSet::from([0, 5])),
-            ("arcane_grace".to_string(), BTreeSet::from([0])),
-        ]);
-        // A later Grace sale was read after copies arrived, which leaves its
-        // rank unknown however the scan reads now.
-        let changed = ScannedRanks::from([("arcane_grace".to_string(), BTreeSet::new())]);
         let trades = [
             (
-                "sale",
                 item("Primed Flow (LEGENDARY RANK 10)", 1, "given"),
-                &scanned,
+                Some(LineOutcome::NeedsReview { rank: Some(10) }),
             ),
-            ("sale", item("Arcane Grace", 1, "given"), &scanned),
-            ("sale", item("Arcane Energize", 2, "given"), &scanned),
-            ("sale", item("Platinum", 30, "received"), &scanned),
+            // The scans before the sale found Grace at rank 0 only.
             (
-                "sale",
-                item("Burston Prime Blueprint", 1, "given"),
-                &scanned,
+                item("Arcane Grace", 1, "given"),
+                Some(LineOutcome::Adjusted { rank: Some(0) }),
             ),
-            ("sale", item("Unknown Thing", 1, "given"), &scanned),
-            ("trade", item("Arcane Energize", 1, "given"), &scanned),
-            ("purchase", item("Arcane Energize", 4, "received"), &scanned),
-            ("sale", item("Arcane Grace", 1, "given"), &changed),
+            (
+                item("Arcane Energize", 2, "given"),
+                Some(LineOutcome::AwaitsScan),
+            ),
+            (item("Platinum", 30, "received"), None),
+            (
+                item("Burston Prime Blueprint", 1, "given"),
+                Some(LineOutcome::NotAdjusted { rank: None }),
+            ),
+            (
+                item("Unknown Thing", 1, "given"),
+                Some(LineOutcome::NeedsReview { rank: None }),
+            ),
+            // Given away for no plat: no scan settles it.
+            (
+                item("Arcane Energize", 1, "given"),
+                Some(LineOutcome::NotAdjusted { rank: None }),
+            ),
+            (item("Arcane Energize", 4, "received"), None),
+            // A later Grace sale, read after copies arrived: rank unknown.
+            (
+                item("Arcane Grace", 1, "given"),
+                Some(LineOutcome::NeedsReview { rank: None }),
+            ),
+            // Stored before ranks were recorded: the log's rank stands.
+            (
+                item("Serration (RARE RANK 3)", 1, "given"),
+                Some(LineOutcome::Adjusted { rank: None }),
+            ),
         ];
-        let copy = |name: &str, scanned: &ScannedRanks| {
-            crate::services::trading::trades::sold_copy(name, &names, &tiers, scanned)
-        };
         let given = |scan_settles| {
             given_away(
-                trades
-                    .iter()
-                    .map(|(kind, item, ranks)| (*kind, item, *ranks)),
-                copy,
+                trades.iter().map(|(item, outcome)| (item, *outcome)),
+                &names,
                 scan_settles,
             )
         };
-        // Without a scan coming, the Energize sale counts at an unknown rank.
-        assert_eq!(
-            given(false),
+        let counted = |energize| {
             SoldSince::from([
                 ("primed_flow".to_string(), BTreeMap::from([(Some(10), 1)])),
                 (
                     "arcane_grace".to_string(),
-                    BTreeMap::from([(Some(0), 1), (None, 1)])
+                    BTreeMap::from([(Some(0), 1), (None, 1)]),
                 ),
-                ("arcane_energize".to_string(), BTreeMap::from([(None, 3)])),
+                (
+                    "arcane_energize".to_string(),
+                    BTreeMap::from([(None, energize)]),
+                ),
                 (
                     "burston_prime_blueprint".to_string(),
-                    BTreeMap::from([(None, 1)])
+                    BTreeMap::from([(None, 1)]),
                 ),
+                ("serration".to_string(), BTreeMap::from([(Some(3), 1)])),
             ])
-        );
-        // With one coming, that sale's listing is the scan's to settle; the
+        };
+        // Without a scan coming, the waiting Energize line counts at an
+        // unknown rank.
+        assert_eq!(given(false), counted(3));
+        // With one coming, that line's listing is the scan's to settle; the
         // copy given outside a sale is not, so it still counts.
-        assert_eq!(
-            given(true),
-            SoldSince::from([
-                ("primed_flow".to_string(), BTreeMap::from([(Some(10), 1)])),
-                (
-                    "arcane_grace".to_string(),
-                    BTreeMap::from([(Some(0), 1), (None, 1)])
-                ),
-                ("arcane_energize".to_string(), BTreeMap::from([(None, 1)])),
-                (
-                    "burston_prime_blueprint".to_string(),
-                    BTreeMap::from([(None, 1)])
-                ),
-            ])
-        );
-    }
-
-    #[test]
-    fn a_sale_read_from_the_log_after_the_fact_is_not_left_to_a_scan() {
-        let names =
-            BTreeMap::from([("arcane energize".to_string(), "arcane_energize".to_string())]);
-        let tiers = tiers();
-        let scanned = ScannedRanks::from([("arcane_energize".to_string(), BTreeSet::from([0, 5]))]);
-        let row = |replayed| crate::persistence::TradeRow {
-            id: 1,
-            at: 0,
-            partner: "Buyer".into(),
-            kind: "sale".into(),
-            plat: 20,
-            items: vec![item("Arcane Energize", 1, "given")],
-            log_stamp: None,
-            wfm_closed: false,
-            replayed,
-            reading: None,
-        };
-        let given = |row: &crate::persistence::TradeRow| {
-            given_away(
-                row.items
-                    .iter()
-                    .map(|item| (settled_as(row), item, &scanned)),
-                |name, scanned| {
-                    crate::services::trading::trades::sold_copy(name, &names, &tiers, scanned)
-                },
-                true,
-            )
-        };
-        // The scan coming settles a live sale's rank-less copy...
-        assert_eq!(given(&row(false)), SoldSince::new());
-        // ...but never one read from the log, so it still counts.
-        assert_eq!(
-            given(&row(true)),
-            SoldSince::from([("arcane_energize".to_string(), BTreeMap::from([(None, 1)]))])
-        );
+        assert_eq!(given(true), counted(1));
     }
 
     fn told() -> Told {

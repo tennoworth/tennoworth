@@ -37,13 +37,19 @@ use wfm_trading::orders::listing::{
 use market_domain::ledger::{trade_lines, ItemDirection, LedgerItem, LedgerLine, LedgerSet};
 
 use crate::game_events::{GameEvent, GameEvents};
-use crate::persistence::Db;
+use crate::persistence::{Db, LineOutcome};
 use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 use crate::services::game_log::eelog::{GapKind, TradeEvent, TradeItem};
 use crate::services::game_log::recording::{RecordingState, RecordingStop};
 use crate::services::wfm::session::WfmSession;
 
+/// A recorded trade was followed up: its listings adjusted as far as they
+/// could be, and the player told.
 pub const EVENT_TRADE_DETECTED: &str = "trade-detected";
+/// The ledger changed: a trade was stored, or a scan settled what became of
+/// a trade's listing. Only a reload is due. Sent as soon as a trade is
+/// stored, since its follow-up may wait a minute for the account.
+pub const EVENT_LEDGER_CHANGED: &str = "ledger-changed";
 /// Setting key; "off" disables the WFM adjustment. Anything else (incl.
 /// unset) = on - the feature is the point of watching the log.
 pub const SETTING_AUTO_CLOSE: &str = "auto-close-sold";
@@ -191,23 +197,18 @@ fn ranks_of(copies: &RankCopies) -> ScannedRanks {
         .collect()
 }
 
-/// The ranks trade `id`'s rank-less lines are read against: those of the
-/// newest scan last confirmed before the trade began (`observed_after`), and
-/// of every scan since. A later scan may or may not include the trade, and a
-/// scan repeated after it keeps an inventory first seen earlier, so no one of
-/// them alone says which copy was sold; together they can only widen the
-/// ranks, which stops an inference rather than making a wrong one. Items whose
-/// rank the scans cannot tell ([`uncertain_ranks`]) map to an empty set. Empty
-/// when no scan is old enough or one has no ranks; `by_slug` keys a scan's
-/// copies by slug.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "each input is one fact the inference rests on"
-)]
+/// The ranks a trade's rank-less lines are read against as it is recorded:
+/// those of the newest scan last confirmed before the trade began
+/// (`observed_after`), and of every scan since. A later scan may or may not
+/// include the trade, and a scan repeated after it keeps an inventory first
+/// seen earlier, so no one of them alone says which copy was sold; together
+/// they can only widen the ranks, which stops an inference rather than making
+/// a wrong one. Items whose rank the scans cannot tell ([`uncertain_ranks`])
+/// map to an empty set. Empty when no scan is old enough or one has no ranks;
+/// `by_slug` keys a scan's copies by slug.
 fn reference_ranks(
     db: &Db,
     items: &[TradeItem],
-    id: i64,
     observed_after: i64,
     names: &BTreeMap<String, String>,
     tiers: &BTreeMap<String, Tier>,
@@ -228,7 +229,7 @@ fn reference_ranks(
         }
         scan = db.previous_snapshot_id(id).ok().flatten();
     }
-    let received = received_since(db, taken_at, id, names);
+    let received = received_since(db, taken_at, names);
     for slug in uncertain_ranks(items, names, tiers, fused_at > taken_at, &received) {
         scanned.insert(slug, BTreeSet::new());
     }
@@ -259,18 +260,13 @@ fn uncertain_ranks(
         .collect()
 }
 
-/// Slugs received in trades recorded after `since` and before trade `id`: a
-/// copy received after the trade cannot have been the one it gave.
-fn received_since(
-    db: &Db,
-    since: i64,
-    id: i64,
-    names: &BTreeMap<String, String>,
-) -> BTreeSet<String> {
+/// Slugs received in the trades recorded after `since`, read before the
+/// trade being recorded is stored: a copy received after it cannot have been
+/// the one it gave.
+fn received_since(db: &Db, since: i64, names: &BTreeMap<String, String>) -> BTreeSet<String> {
     db.trades_between(since, i64::MAX)
         .unwrap_or_default()
         .iter()
-        .filter(|row| row.id < id)
         .flat_map(|row| &row.items)
         .filter(|item| item.direction == "received")
         .filter_map(|item| names.get(&split_rank(&item.name).0.to_lowercase()).cloned())
@@ -293,71 +289,6 @@ fn claim_wait() -> std::time::Duration {
 
 /// Why a sale or a scan changes no listing: the game is on another account.
 const OTHER_ACCOUNT: &str = "This trade was on a different game account than your warframe.market login, so no listing was changed.";
-
-/// The ranks trade `row`'s rank-less lines were read against when it was
-/// recorded ([`reference_ranks`]), so a later reading of the trade agrees with
-/// its own adjustment. `fused_at` is the last fusion the log showed; one after
-/// the trade can only leave its rank unknown.
-pub(crate) fn recorded_ranks(
-    db: &Db,
-    row: &crate::persistence::TradeRow,
-    names: &BTreeMap<String, String>,
-    tiers: &BTreeMap<String, Tier>,
-    fused_at: i64,
-    by_slug: impl Fn(&crate::persistence::RankCounts) -> RankCopies,
-) -> ScannedRanks {
-    let observed_after = db
-        .trade_observed_after(row.id)
-        .ok()
-        .flatten()
-        .unwrap_or(row.at);
-    reference_ranks(
-        db,
-        &row.items,
-        row.id,
-        observed_after,
-        names,
-        tiers,
-        fused_at,
-        by_slug,
-    )
-}
-
-/// How one copy given in a trade counts against the sell listings, for the
-/// trade check.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum SoldCopy {
-    /// Sold at this rank, as the log printed it or the scans before it imply;
-    /// `None` for an item without ranks.
-    At(String, Option<u64>),
-    /// A ranked item sold at a rank neither the log nor the scans tell.
-    Unnamed(String),
-    /// A ranked item whose sale waits for the next scan to show the rank
-    /// ([`SETTLED_BY_NEXT_SCAN`]); the sale notice already said so.
-    WaitsForScan(String),
-}
-
-/// What the trade line `name` sold, judged the way the sale's own adjustment
-/// judged it ([`sold_identity`]), against the ranks that trade was read
-/// against ([`recorded_ranks`]). `None` for an item the catalog cannot name.
-pub(crate) fn sold_copy(
-    name: &str,
-    names: &BTreeMap<String, String>,
-    tiers: &BTreeMap<String, Tier>,
-    scanned: &ScannedRanks,
-) -> Option<SoldCopy> {
-    match sold_identity(name, names, tiers, scanned) {
-        Ok((slug, rank)) => Some(SoldCopy::At(slug.clone(), rank)),
-        Err(reason) => {
-            let slug = names.get(&split_rank(name).0.to_lowercase())?.clone();
-            Some(if reason == SETTLED_BY_NEXT_SCAN {
-                SoldCopy::WaitsForScan(slug)
-            } else {
-                SoldCopy::Unnamed(slug)
-            })
-        }
-    }
-}
 
 /// From when the trades since the latest scan count, in unix seconds; `None`
 /// before the first scan or when it cannot be read. A sale while that scan
@@ -583,6 +514,134 @@ fn adjustment_follow_up(
         .collect()
 }
 
+/// The order identity a given line matches, or why it cannot be matched
+/// ([`sold_identity`]).
+type Identity = Result<(String, Option<u64>), &'static str>;
+
+fn identity_of(
+    name: &str,
+    names: &BTreeMap<String, String>,
+    tiers: &BTreeMap<String, Tier>,
+    scanned: &ScannedRanks,
+) -> Identity {
+    sold_identity(name, names, tiers, scanned).map(|(slug, rank)| (slug.clone(), rank))
+}
+
+/// What became of each line of `items` as the trade is recorded, before any
+/// listing is read; `None` for a line received. `adjusting` when it is a sale
+/// whose listings the app adjusts: a line waiting for the scan is decided
+/// here, and every other line needs review until its adjustment says
+/// otherwise ([`adjusted_lines`]). Otherwise no line is adjusted, and each
+/// keeps the rank it is known to have left at.
+pub(crate) fn recorded_lines(
+    items: &[TradeItem],
+    names: &BTreeMap<String, String>,
+    tiers: &BTreeMap<String, Tier>,
+    scanned: &ScannedRanks,
+    adjusting: bool,
+) -> Vec<Option<LineOutcome>> {
+    items
+        .iter()
+        .map(|item| {
+            (item.direction == "given").then(|| {
+                match (identity_of(&item.name, names, tiers, scanned), adjusting) {
+                    (Err(SETTLED_BY_NEXT_SCAN), true) => LineOutcome::AwaitsScan,
+                    (Err(_), true) => LineOutcome::NeedsReview { rank: None },
+                    (Err(_), false) => LineOutcome::NotAdjusted { rank: None },
+                    (Ok((_, rank)), true) => LineOutcome::NeedsReview { rank },
+                    (Ok((_, rank)), false) => LineOutcome::NotAdjusted { rank },
+                }
+            })
+        })
+        .collect()
+}
+
+/// The order identities `plan` tries to adjust.
+fn planned(plan: &[(OwnSellOrder, i64)]) -> BTreeSet<(String, Option<u64>)> {
+    plan.iter()
+        .map(|(order, _)| (order.slug.clone(), order.rank))
+        .collect()
+}
+
+/// What became of the listing for a line matching `identity`, once the
+/// adjustments for `tried` were made and those for `done` confirmed.
+fn listing_outcome(
+    identity: &Identity,
+    orders: &[OwnSellOrder],
+    tried: &BTreeSet<(String, Option<u64>)>,
+    done: &BTreeSet<(String, Option<u64>)>,
+) -> LineOutcome {
+    let Ok(identity) = identity else {
+        return LineOutcome::NeedsReview { rank: None };
+    };
+    let rank = identity.1;
+    let matching = orders
+        .iter()
+        .filter(|o| o.slug == identity.0 && o.rank == rank)
+        .count();
+    if done.contains(identity) {
+        LineOutcome::Adjusted { rank }
+    } else if tried.contains(identity) || matching > 1 {
+        LineOutcome::NeedsReview { rank }
+    } else {
+        LineOutcome::NotAdjusted { rank }
+    }
+}
+
+/// What a sale's adjustment made of each line it decides, as (place in the
+/// items, outcome): every line given except one waiting for the scan. A part
+/// of a listed set the sale completed takes the set listing's outcome when
+/// that says more than its own.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the adjustment's inputs and what it did"
+)]
+fn adjusted_lines(
+    trade: &TradeEvent,
+    names: &BTreeMap<String, String>,
+    orders: &[OwnSellOrder],
+    tiers: &BTreeMap<String, Tier>,
+    scanned: &ScannedRanks,
+    sets: &[LedgerSet],
+    tried: &BTreeSet<(String, Option<u64>)>,
+    done: &BTreeSet<(String, Option<u64>)>,
+) -> Vec<(usize, LineOutcome)> {
+    let listed = listed_sets(sets, |slug| orders.iter().any(|o| o.slug == slug));
+    let sold_sets: Vec<&LedgerSet> = side_lines(&trade.items, &listed, ItemDirection::Given)
+        .into_iter()
+        .filter_map(|line| match line {
+            LedgerLine::Set { slug, .. } => listed.iter().find(|set| set.slug == slug),
+            LedgerLine::Item { .. } => None,
+        })
+        .collect();
+    let weight = |outcome: &LineOutcome| match outcome {
+        LineOutcome::Adjusted { .. } => 2,
+        LineOutcome::NeedsReview { .. } => 1,
+        _ => 0,
+    };
+    trade
+        .items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| item.direction == "given")
+        .filter_map(|(index, item)| {
+            let identity = identity_of(&item.name, names, tiers, scanned);
+            if identity == Err(SETTLED_BY_NEXT_SCAN) {
+                return None;
+            }
+            let key = item.name.trim().to_lowercase();
+            let as_set = sold_sets
+                .iter()
+                .filter(|set| set.parts.iter().any(|part| part.names.contains(&key)))
+                .map(|set| listing_outcome(&Ok((set.slug.clone(), None)), orders, tried, done));
+            let outcome = std::iter::once(listing_outcome(&identity, orders, tried, done))
+                .chain(as_set)
+                .max_by_key(weight)?;
+            Some((index, outcome))
+        })
+        .collect()
+}
+
 /// Whether a per-order WFM status may be reported to the user as an adjustment
 /// that happened. The transport's `Ok` only says the request was sent; a status of
 /// `pending` or `uncertain_mutation` means the outcome is unknown, and claiming it
@@ -616,8 +675,8 @@ fn unavailable_adjustment_follow_up(
     }
 }
 
-/// Record the trade, then adjust and notify on a thread of its own. Called
-/// from the tailer thread.
+/// Record the trade and tell the Ledger, then adjust and notify on a thread
+/// of its own. Called from the tailer thread.
 pub fn handle_trade(
     app: &AppHandle,
     trade: TradeEvent,
@@ -625,7 +684,8 @@ pub fn handle_trade(
 ) -> LedgerOutcome {
     let db = app.state::<Db>();
     let now = unix_now();
-    let id = match db.insert_trade(&trade, now, &position) {
+    let reading = read_as_recorded(app, &db, &trade, &position);
+    let id = match db.insert_trade(&trade, now, &position, &reading.lines) {
         Ok(Some(id)) => id,
         Ok(None) => return LedgerOutcome::AlreadyKnown,
         Err(e) => return LedgerOutcome::Failed(e.to_string()),
@@ -637,30 +697,83 @@ pub fn handle_trade(
         crate::services::game_log::allowance::EVENT_ALLOWANCE_CHANGED,
         (),
     );
+    // The Ledger shows the trade now; its adjustment may wait a minute for
+    // another order change.
+    let _ = app.emit(EVENT_LEDGER_CHANGED, ());
     // The adjustment talks to warframe.market and may wait for another order
     // change, so it runs off the tailer: every other reader of the log would
     // wait behind it. Without a thread it runs here, late rather than never.
     let spawned = {
-        let (app, trade, position) = (app.clone(), trade.clone(), position.clone());
+        let (app, trade) = (app.clone(), trade.clone());
+        let scanned = reading.scanned.clone();
         std::thread::Builder::new()
             .name("sale-follow-up".into())
-            .spawn(move || follow_up_trade(&app, id, trade, &position, now))
+            .spawn(move || follow_up_trade(&app, id, trade, &scanned, now))
     };
     if let Err(e) = spawned {
         eprintln!("tennoworth: following up the recorded trade on the log reader: {e}");
-        follow_up_trade(app, id, trade, &position, now);
+        follow_up_trade(app, id, trade, &reading.scanned, now);
     }
     LedgerOutcome::Recorded
 }
 
-/// Adjust the listings a recorded trade sold from, and tell the user.
-fn follow_up_trade(
+/// How a trade is read as it is recorded.
+struct Reading {
+    /// The ranks its rank-less lines were read against ([`reference_ranks`]),
+    /// kept for its adjustment so the two never read it differently.
+    scanned: ScannedRanks,
+    /// What became of each line so far ([`recorded_lines`]).
+    lines: Vec<Option<LineOutcome>>,
+}
+
+/// Read `trade` before it is stored, without the network: whether its
+/// listings are to be adjusted, and the rank each line left at when the log
+/// or the scans before it tell. Without the market login no line can be
+/// matched; on another game account the scans say nothing about it.
+fn read_as_recorded(
     app: &AppHandle,
-    id: i64,
-    trade: TradeEvent,
+    db: &Db,
+    trade: &TradeEvent,
     position: &crate::services::game_log::eelog::LogPosition,
-    now: i64,
-) {
+) -> Reading {
+    let adjusting = trade.kind == "sale" && auto_close_on(db);
+    let unread = |outcome| Reading {
+        scanned: ScannedRanks::new(),
+        lines: crate::persistence::given_lines(&trade.items, outcome),
+    };
+    let session = app.state::<Arc<WfmSession>>();
+    let Ok(unlocked) = session.require_unlocked() else {
+        return unread(if adjusting {
+            LineOutcome::NeedsReview { rank: None }
+        } else {
+            LineOutcome::NotAdjusted { rank: None }
+        });
+    };
+    if crate::services::game_log::reactions::playing_as(&unlocked) == Some(false) {
+        return unread(LineOutcome::NotAdjusted { rank: None });
+    }
+    let market = crate::services::market::sellables::MarketData::load(
+        &app.state::<crate::services::market::cache::MarketCache>(),
+    );
+    let names = name_to_slug(&unlocked);
+    let tiers = tiered_slugs(&unlocked);
+    let scanned = reference_ranks(
+        db,
+        &trade.items,
+        position.observed_after,
+        &names,
+        &tiers,
+        crate::services::game_log::reactions::fused_at(),
+        |counts| market.copies_by_slug(&counts.copies),
+    );
+    let lines = recorded_lines(&trade.items, &names, &tiers, &scanned, adjusting);
+    Reading { scanned, lines }
+}
+
+/// Adjust the listings a recorded trade sold from, record what became of
+/// each line, and tell the user. `scanned` is what the trade was read against
+/// when it was recorded.
+fn follow_up_trade(app: &AppHandle, id: i64, trade: TradeEvent, scanned: &ScannedRanks, now: i64) {
     let db = app.state::<Db>();
     let market = crate::services::market::sellables::MarketData::load(
         &app.state::<crate::services::market::cache::MarketCache>(),
@@ -668,6 +781,7 @@ fn follow_up_trade(
     let sets = market.ledger_sets();
     let mut adjusted: Vec<(String, i64)> = Vec::new();
     let mut follow_up: Vec<String> = Vec::new();
+    let mut decided: Vec<(usize, LineOutcome)> = Vec::new();
 
     let auto_close_on = auto_close_on(&db);
     if trade.kind == "sale" && !auto_close_on {
@@ -696,21 +810,12 @@ fn follow_up_trade(
                     let orders = own_sell_orders(&body, &unlocked);
                     let names = name_to_slug(&unlocked);
                     let tiers = tiered_slugs(&unlocked);
-                    let scanned = reference_ranks(
-                        &db,
-                        &trade.items,
-                        id,
-                        position.observed_after,
-                        &names,
-                        &tiers,
-                        crate::services::game_log::reactions::fused_at(),
-                        |counts| market.copies_by_slug(&counts.copies),
-                    );
                     follow_up.extend(adjustment_follow_up(
-                        &trade, &names, &orders, &tiers, &scanned, &sets,
+                        &trade, &names, &orders, &tiers, scanned, &sets,
                     ));
-                    let plan = plan_adjustments(&trade, &names, &orders, &tiers, &scanned, &sets);
-                    let (done, review) = apply_adjustments(&unlocked, plan, |order| {
+                    let plan = plan_adjustments(&trade, &names, &orders, &tiers, scanned, &sets);
+                    let tried = planned(&plan);
+                    let applied = apply_adjustments(&unlocked, plan, |order| {
                         sets.iter()
                             .find(|set| set.slug == order.slug)
                             .map(|set| set.name.clone())
@@ -726,11 +831,18 @@ fn follow_up_trade(
                             })
                             .unwrap_or_else(|| order.slug.clone())
                     });
-                    adjusted.extend(done);
-                    follow_up.extend(review);
-                    if !adjusted.is_empty() {
-                        let _ = db.mark_trade_wfm_closed(id);
-                    }
+                    decided = adjusted_lines(
+                        &trade,
+                        &names,
+                        &orders,
+                        &tiers,
+                        scanned,
+                        &sets,
+                        &tried,
+                        &applied.done,
+                    );
+                    adjusted.extend(applied.adjusted);
+                    follow_up.extend(applied.follow_up);
                 }
                 Some(Err(e)) => {
                     follow_up.push("Could not check sell orders. Review My Orders.".into());
@@ -740,6 +852,9 @@ fn follow_up_trade(
         } else if let Err(error) = claim {
             follow_up.push(unavailable_adjustment_follow_up(&error).into());
         }
+    }
+    if let Err(e) = db.set_line_outcomes(id, &decided) {
+        eprintln!("tennoworth: could not record what a sale adjusted: {e}");
     }
 
     // Tell the user.
@@ -795,15 +910,27 @@ pub(crate) fn auto_close_on(db: &Db) -> bool {
         .unwrap_or(true)
 }
 
-/// Carry out planned adjustments. Returns the listings changed, named by
-/// `name_of` with their new quantity, and what the user should review.
+/// What [`apply_adjustments`] did.
+struct Applied {
+    /// The listings changed, named, with their new quantity.
+    adjusted: Vec<(String, i64)>,
+    /// What the user should review.
+    follow_up: Vec<String>,
+    /// The order identities whose listing changed.
+    done: BTreeSet<(String, Option<u64>)>,
+}
+
+/// Carry out planned adjustments, naming each listing changed by `name_of`.
 fn apply_adjustments(
     unlocked: &Unlocked,
     plan: Vec<(OwnSellOrder, i64)>,
     name_of: impl Fn(&OwnSellOrder) -> String,
-) -> (Vec<(String, i64)>, Vec<String>) {
-    let mut adjusted = Vec::new();
-    let mut follow_up = Vec::new();
+) -> Applied {
+    let mut applied = Applied {
+        adjusted: Vec::new(),
+        follow_up: Vec::new(),
+        done: BTreeSet::new(),
+    };
     for (order, new_qty) in plan {
         // A delete answers with plain Ok; an update carries a per-order
         // status that has to be read before anything is claimed.
@@ -823,13 +950,16 @@ fn apply_adjustments(
             .map(|result| mutation_accepted(&result.status))
         };
         match outcome {
-            Ok(false) => follow_up.push(format!(
+            Ok(false) => applied.follow_up.push(format!(
                 "{}: listing update was not confirmed; review My Orders.",
                 order.slug
             )),
-            Ok(true) => adjusted.push((name_of(&order), new_qty)),
+            Ok(true) => {
+                applied.adjusted.push((name_of(&order), new_qty));
+                applied.done.insert((order.slug.clone(), order.rank));
+            }
             Err(e) => {
-                follow_up.push(format!(
+                applied.follow_up.push(format!(
                     "{}: listing update failed; review My Orders.",
                     order.slug
                 ));
@@ -837,7 +967,7 @@ fn apply_adjustments(
             }
         }
     }
-    (adjusted, follow_up)
+    applied
 }
 
 /// When each scan this run began walking memory, by snapshot id. A snapshot
@@ -870,10 +1000,32 @@ struct Baseline {
 struct SettleWindow {
     /// The scan before the new one.
     previous: Baseline,
-    /// The sales still open from while that scan walked memory, and the scan
-    /// before it. Such a sale may or may not show in the previous scan, so the
-    /// items it gave without a rank are compared across it instead.
-    across: Option<(Vec<crate::persistence::TradeRow>, Baseline)>,
+    /// The trades with a line waiting for a scan that were recorded while
+    /// the previous scan walked memory. Such a trade may or may not show in
+    /// that scan, so the items it gave without a rank are compared across it
+    /// instead, with `earlier`.
+    walked: Vec<crate::persistence::TradeRow>,
+    /// The scan before the previous one, when `walked` has trades.
+    earlier: Option<Baseline>,
+}
+
+impl SettleWindow {
+    /// The lines this scan settles, as (trade, place in its items): every
+    /// line still waiting for a scan from before this scan began, back to the
+    /// previous scan, or its walk when trades during it wait. A later scan
+    /// compares against this one, so whatever this one leaves stays unsettled.
+    fn waiting(&self) -> BTreeSet<(i64, usize)> {
+        self.previous
+            .rows
+            .iter()
+            .chain(&self.walked)
+            .flat_map(|row| {
+                (0..row.items.len())
+                    .filter(|index| row.outcome(*index) == Some(LineOutcome::AwaitsScan))
+                    .map(|index| (row.id, index))
+            })
+            .collect()
+    }
 }
 
 /// Snapshot `id` as a [`Baseline`] for a scan that began at `started_at`.
@@ -907,27 +1059,28 @@ fn settle_window(
         .and_then(|start| db.trades_between(start, previous.counts.taken_at).ok())
         .unwrap_or_default()
         .into_iter()
-        .filter(open_sale)
+        .filter(waits_for_scan)
         .collect();
-    let across = if walked.is_empty() {
+    let earlier = if walked.is_empty() {
         None
     } else {
         db.previous_snapshot_id(previous_id)
             .ok()
             .flatten()
             .and_then(|earlier| baseline(db, earlier, started_at, &scan_start))
-            .map(|earlier| (walked, earlier))
     };
-    Some(SettleWindow { previous, across })
+    Some(SettleWindow {
+        previous,
+        walked,
+        earlier,
+    })
 }
 
-/// Whether `row` is a sale whose listing a scan may still adjust: not
-/// adjusted yet, and recorded as it happened. A sale read from the log after
-/// the fact still took its copies away, and they count against a scan's
-/// change, but it is never settled: the player may have changed its listing
-/// by hand before the app started.
-fn open_sale(row: &crate::persistence::TradeRow) -> bool {
-    row.kind == "sale" && !row.wfm_closed && !row.replayed
+/// Whether one of `row`'s lines waits for a scan to show its rank. A trade
+/// read from the log after the fact never does: the player may have changed
+/// its listing by hand before the app started.
+fn waits_for_scan(row: &crate::persistence::TradeRow) -> bool {
+    row.line_outcomes.contains(&Some(LineOutcome::AwaitsScan))
 }
 
 /// The ranked items `row` gave without a logged rank.
@@ -947,21 +1100,22 @@ fn rankless_given<'a>(
 /// Copies by rank, keyed by market slug, as one scan saw them.
 pub type RankCopies = BTreeMap<String, BTreeMap<u64, i64>>;
 
-/// What a scan settled: the sale lines as one sale, the rank each item settled
-/// at, ready for [`plan_adjustments`], and the trades those lines came from.
+/// What a scan settled: the waiting lines as one sale, the rank each item
+/// settled at, ready for [`plan_adjustments`], and where those lines are, as
+/// (trade, place in its items).
 #[derive(Debug, Default)]
 struct Settled {
     sold: Vec<TradeItem>,
     ranks: ScannedRanks,
-    trades: BTreeSet<i64>,
+    lines: BTreeSet<(i64, usize)>,
 }
 
-/// The sales scan `after` settles from `window`, each item against one
-/// earlier scan ([`settled_by_scan`]). An item given without a rank in a sale
-/// still open from the previous scan's walk is compared with the scan before
-/// that one; every other item with the previous scan, so a sale of one item
-/// during the walk never holds back another. `fused_at` is the last fusion the
-/// log showed; `by_slug` keys a scan's copies by slug.
+/// The lines scan `after` settles from `window`, each item against one
+/// earlier scan ([`settled_by_scan`]). An item given without a rank in a
+/// trade waiting from the previous scan's walk is compared with the scan
+/// before that one; every other item with the previous scan, so a sale of one
+/// item during the walk never holds back another. `fused_at` is the last
+/// fusion the log showed; `by_slug` keys a scan's copies by slug.
 fn settle(
     window: &SettleWindow,
     after: &RankCopies,
@@ -970,27 +1124,27 @@ fn settle(
     fused_at: i64,
     by_slug: impl Fn(&crate::persistence::RankCounts) -> RankCopies,
 ) -> Settled {
-    let walked: BTreeSet<String> = window
-        .across
-        .iter()
-        .flat_map(|(rows, _)| rows)
-        .flat_map(|row| rankless_given(row, names, tiers))
-        .cloned()
-        .collect();
+    let walked: BTreeSet<String> = match window.earlier {
+        Some(_) => window
+            .walked
+            .iter()
+            .flat_map(|row| rankless_given(row, names, tiers))
+            .cloned()
+            .collect(),
+        None => BTreeSet::new(),
+    };
     let mut out = settled_by_scan(
         &window.previous.rows,
         names,
-        tiers,
         &by_slug(&window.previous.counts),
         after,
         fused_at >= window.previous.since,
         |slug| !walked.contains(slug),
     );
-    if let Some((_, earlier)) = &window.across {
+    if let Some(earlier) = &window.earlier {
         let across = settled_by_scan(
             &earlier.rows,
             names,
-            tiers,
             &by_slug(&earlier.counts),
             after,
             fused_at >= earlier.since,
@@ -998,28 +1152,25 @@ fn settle(
         );
         out.sold.extend(across.sold);
         out.ranks.extend(across.ranks);
-        out.trades.extend(across.trades);
+        out.lines.extend(across.lines);
     }
     out
 }
 
-/// The sales a new scan settles. A sale logged without a rank, of an item the
-/// scan before it found at more than one rank, adjusted nothing
-/// ([`SETTLED_BY_NEXT_SCAN`]). Comparing that scan with the next one shows
-/// which rank the copies left: when exactly one rank changed, by exactly the
-/// copies given away between the two scans, they were sold at that rank.
-/// Anything else - a rank-up, copies received, a second rank changing, a copy
-/// given with its rank logged - leaves the listings alone. So does a fusion
-/// the log showed since the earlier scan began (`fused`): it can move a copy
-/// to a rank neither scan saw it at, and the one rank that changed is then not
-/// the rank sold. Only the items `include` accepts are considered.
-///
-/// Every copy given between the scans counts against the change, but only a
-/// sale whose listing was not adjusted yet, here or when it happened, settles.
+/// The waiting lines a new scan settles. A sale logged without a rank, of an
+/// item the scans before it found at more than one rank, waited for the scan
+/// after it ([`LineOutcome::AwaitsScan`]). Comparing the scan before it with
+/// the next one shows which rank the copies left: when exactly one rank
+/// changed, by exactly the copies given away between the two scans, they
+/// were sold at that rank. Anything else - a rank-up, copies received, a
+/// second rank changing, a copy given in a line that was not waiting - leaves
+/// the lines unsettled. So does a fusion the log showed since the earlier scan
+/// began (`fused`): it can move a copy to a rank neither scan saw it at, and
+/// the one rank that changed is then not the rank sold. Only the items
+/// `include` accepts are considered.
 fn settled_by_scan(
     rows: &[crate::persistence::TradeRow],
     names: &BTreeMap<String, String>,
-    tiers: &BTreeMap<String, Tier>,
     before: &RankCopies,
     after: &RankCopies,
     fused: bool,
@@ -1030,39 +1181,27 @@ fn settled_by_scan(
         return out;
     }
     let none = BTreeMap::new();
-    let owned_ranks = |slug: &str| {
-        before
-            .get(slug)
-            .unwrap_or(&none)
-            .values()
-            .filter(|n| **n > 0)
-            .count()
-    };
-    let mut pending = BTreeMap::<String, (i64, Vec<TradeItem>, BTreeSet<i64>)>::new();
+    let mut pending = BTreeMap::<String, (i64, Vec<TradeItem>, BTreeSet<(i64, usize)>)>::new();
     let mut given = BTreeMap::<String, i64>::new();
     for row in rows {
-        for item in &row.items {
+        for (index, item) in row.items.iter().enumerate() {
             if item.direction != "given" || item.qty <= 0 {
                 continue;
             }
-            let (base, rank) = split_rank(&item.name);
+            let base = split_rank(&item.name).0;
             let Some(slug) = names.get(&base.to_lowercase()).filter(|s| include(s)) else {
                 continue;
             };
             *given.entry(slug.clone()).or_default() += item.qty;
-            if open_sale(row)
-                && rank.is_none()
-                && tiers.get(slug) == Some(&Tier::Ranked)
-                && owned_ranks(slug) > 1
-            {
+            if row.outcome(index) == Some(LineOutcome::AwaitsScan) {
                 let slot = pending.entry(slug.clone()).or_default();
                 slot.0 += item.qty;
                 slot.1.push(item.clone());
-                slot.2.insert(row.id);
+                slot.2.insert((row.id, index));
             }
         }
     }
-    for (slug, (qty, items, trades)) in pending {
+    for (slug, (qty, items, lines)) in pending {
         if given.get(&slug) != Some(&qty) {
             continue;
         }
@@ -1084,33 +1223,62 @@ fn settled_by_scan(
             if delta == -qty {
                 out.ranks.insert(slug, BTreeSet::from([rank]));
                 out.sold.extend(items);
-                out.trades.extend(trades);
+                out.lines.extend(lines);
             }
         }
     }
     out
 }
 
-/// After a scan records a new snapshot: adjust the listings of sales that
-/// waited for it ([`settled_by_scan`]), and say so. `started_at` is when the
-/// scan began, so a trade during its walk waits for the scan after. Blocking;
-/// every failure only skips the adjustment, which the sale's own notification
-/// already asked the user to watch for.
+/// After a scan records a new snapshot: settle the lines that waited for it
+/// ([`settled_by_scan`]), adjust their listings, and say so. Every waiting
+/// line this scan answers for gets its outcome: the rank it settled at, or
+/// needs review when the scan could not tell or the listing could not be
+/// adjusted. `started_at` is when the scan began, so a trade during its walk
+/// waits for the scan after. Blocking.
 pub fn settle_after_scan(app: &AppHandle, snapshot_id: i64, started_at: i64) {
     let db = app.state::<Db>();
-    if !auto_close_on(&db) {
-        return;
-    }
     let Some(window) = settle_window(&db, snapshot_id, started_at, scan_started) else {
         return;
     };
-    let Ok(Some(after)) = db.snapshot_rank_counts(snapshot_id) else {
-        return;
-    };
-    let open = |rows: &[crate::persistence::TradeRow]| rows.iter().any(open_sale);
-    if !open(&window.previous.rows) && !window.across.as_ref().is_some_and(|(_, e)| open(&e.rows)) {
+    let waiting = window.waiting();
+    if waiting.is_empty() {
         return;
     }
+    let decided = settle_waiting(app, &db, &window, snapshot_id);
+    let mut by_trade = BTreeMap::<i64, Vec<(usize, LineOutcome)>>::new();
+    for line in waiting {
+        let outcome = decided
+            .get(&line)
+            .copied()
+            .unwrap_or(LineOutcome::NeedsReview { rank: None });
+        by_trade.entry(line.0).or_default().push((line.1, outcome));
+    }
+    for (id, lines) in by_trade {
+        if let Err(e) = db.set_line_outcomes(id, &lines) {
+            eprintln!("tennoworth: could not record what a scan settled: {e}");
+        }
+    }
+    let _ = app.emit(EVENT_LEDGER_CHANGED, ());
+}
+
+/// The outcome of each waiting line in `window` that snapshot `snapshot_id`
+/// settled, after adjusting their listings. Empty when nothing could be
+/// settled; the sale's own notification already asked the player to watch for
+/// the scan.
+fn settle_waiting(
+    app: &AppHandle,
+    db: &Db,
+    window: &SettleWindow,
+    snapshot_id: i64,
+) -> BTreeMap<(i64, usize), LineOutcome> {
+    let mut decided = BTreeMap::new();
+    if !auto_close_on(db) {
+        return decided;
+    }
+    let Ok(Some(after)) = db.snapshot_rank_counts(snapshot_id) else {
+        return decided;
+    };
     let market = crate::services::market::sellables::MarketData::load(
         &app.state::<crate::services::market::cache::MarketCache>(),
     );
@@ -1124,15 +1292,15 @@ pub fn settle_after_scan(app: &AppHandle, snapshot_id: i64, started_at: i64) {
         eprintln!(
             "tennoworth: a scan could not settle earlier sales: market login unavailable or busy"
         );
-        return;
+        return decided;
     };
     if crate::services::game_log::reactions::playing_as(&unlocked) == Some(false) {
-        return;
+        return decided;
     }
     let names = name_to_slug(&unlocked);
     let tiers = tiered_slugs(&unlocked);
     let settled = settle(
-        &window,
+        window,
         &after,
         &names,
         &tiers,
@@ -1140,7 +1308,7 @@ pub fn settle_after_scan(app: &AppHandle, snapshot_id: i64, started_at: i64) {
         |counts| market.copies_by_slug(&counts.copies),
     );
     if settled.sold.is_empty() {
-        return;
+        return decided;
     }
     let sold = TradeEvent {
         partner: String::new(),
@@ -1153,14 +1321,12 @@ pub fn settle_after_scan(app: &AppHandle, snapshot_id: i64, started_at: i64) {
         Ok(body) => own_sell_orders(&body, &unlocked),
         Err(e) => {
             eprintln!("tennoworth: a scan could not settle earlier sales: {e}");
-            return;
+            return decided;
         }
     };
     let plan = plan_adjustments(&sold, &names, &orders, &tiers, &settled.ranks, &[]);
-    if plan.is_empty() {
-        return;
-    }
-    let (adjusted, follow_up) = apply_adjustments(&unlocked, plan, |order| {
+    let tried = planned(&plan);
+    let applied = apply_adjustments(&unlocked, plan, |order| {
         let name = sold
             .items
             .iter()
@@ -1172,33 +1338,47 @@ pub fn settle_after_scan(app: &AppHandle, snapshot_id: i64, started_at: i64) {
             None => name,
         }
     });
-    if !adjusted.is_empty() {
-        for id in &settled.trades {
-            let _ = db.mark_trade_wfm_closed(*id);
-        }
+    let rows: BTreeMap<i64, &crate::persistence::TradeRow> = window
+        .previous
+        .rows
+        .iter()
+        .chain(&window.walked)
+        .chain(window.earlier.iter().flat_map(|earlier| &earlier.rows))
+        .map(|row| (row.id, row))
+        .collect();
+    for (id, index) in settled.lines {
+        let Some(item) = rows.get(&id).and_then(|row| row.items.get(index)) else {
+            continue;
+        };
+        let identity = identity_of(&item.name, &names, &tiers, &settled.ranks);
+        decided.insert(
+            (id, index),
+            listing_outcome(&identity, &orders, &tried, &applied.done),
+        );
     }
-    let mut lines: Vec<String> = adjusted
+    let mut lines: Vec<String> = applied
+        .adjusted
         .iter()
         .map(|(name, left)| match left {
             0 => format!("{name}: listing removed"),
             n => format!("{name}: {n} left"),
         })
         .collect();
-    lines.extend(follow_up);
-    if lines.is_empty() {
-        return;
+    lines.extend(applied.follow_up);
+    if !lines.is_empty() {
+        crate::services::notifications::send(
+            app,
+            crate::services::notifications::Candidate::once(
+                format!("trade-settled:{snapshot_id}"),
+                "trades",
+                "Listing updated after your scan".into(),
+                format!("Your scan showed which rank sold. {}", lines.join(" · ")),
+                "orders",
+                unix_now(),
+            ),
+        );
     }
-    crate::services::notifications::send(
-        app,
-        crate::services::notifications::Candidate::once(
-            format!("trade-settled:{snapshot_id}"),
-            "trades",
-            "Listing updated after your scan".into(),
-            format!("Your scan showed which rank sold. {}", lines.join(" · ")),
-            "orders",
-            unix_now(),
-        ),
-    );
+    decided
 }
 
 /// Why the trades left are uncertain after the log could not be followed.
@@ -1370,8 +1550,9 @@ struct Offered {
 
 /// Offer one trade to the ledger. A trade from before the app started goes
 /// into the ledger only: nobody is told, no listing changes and no scan is
-/// nudged, since it was over when the app started. A live one goes through
-/// `live`. Either way a refusal holds every later trade behind it, so both
+/// nudged, since it was over when the app started. No line of it waits for a
+/// scan either: the player may have changed its listings by hand before the
+/// app started. A live one goes through `live`. Either way a refusal holds every later trade behind it, so both
 /// pause recording in `outcome` and ask for the blocked notice.
 fn offer_trade(
     db: &Db,
@@ -1383,11 +1564,17 @@ fn offer_trade(
     outcome: &mut crate::services::game_log::recording::PollOutcome,
 ) -> Offered {
     let result = match replayed {
-        true => match db.insert_replayed_trade(&trade, position.observed_after, position) {
-            Ok(Some(_)) => LedgerOutcome::Recorded,
-            Ok(None) => LedgerOutcome::AlreadyKnown,
-            Err(e) => LedgerOutcome::Failed(e.to_string()),
-        },
+        true => {
+            let lines = crate::persistence::given_lines(
+                &trade.items,
+                LineOutcome::NotAdjusted { rank: None },
+            );
+            match db.insert_trade(&trade, position.observed_after, position, &lines) {
+                Ok(Some(_)) => LedgerOutcome::Recorded,
+                Ok(None) => LedgerOutcome::AlreadyKnown,
+                Err(e) => LedgerOutcome::Failed(e.to_string()),
+            }
+        }
         false => live(trade),
     };
     match result {
@@ -1489,6 +1676,7 @@ pub fn start_tailer(
                             crate::services::game_log::allowance::EVENT_ALLOWANCE_CHANGED,
                             (),
                         );
+                        let _ = app.emit(EVENT_LEDGER_CHANGED, ());
                     }
                     announce_recording(&app, &outcome.borrow(), &recorder);
                     offered.accepted
@@ -2146,7 +2334,8 @@ mod tests {
         .is_empty());
     }
 
-    /// `trades` as recorded rows, none adjusted yet.
+    /// `trades` as recorded rows: every line a sale gave waits for the scan,
+    /// and no other line does.
     fn rows_of(trades: &[TradeEvent]) -> Vec<crate::persistence::TradeRow> {
         trades
             .iter()
@@ -2159,9 +2348,14 @@ mod tests {
                 plat: trade.plat,
                 items: trade.items.clone(),
                 log_stamp: trade.log_stamp.clone(),
-                wfm_closed: false,
+                line_outcomes: crate::persistence::given_lines(
+                    &trade.items,
+                    match trade.kind.as_str() {
+                        "sale" => LineOutcome::AwaitsScan,
+                        _ => LineOutcome::NotAdjusted { rank: None },
+                    },
+                ),
                 reading: None,
-                replayed: false,
             })
             .collect()
     }
@@ -2200,15 +2394,7 @@ mod tests {
         let sold = sale(vec![("Longbow Sharpshot", 1, "given")]);
         let settle_from =
             |before: &RankCopies, trades: &[TradeEvent], after: &RankCopies, fused| {
-                settled_by_scan(
-                    &rows_of(trades),
-                    &names,
-                    &tiered,
-                    before,
-                    after,
-                    fused,
-                    |_| true,
-                )
+                settled_by_scan(&rows_of(trades), &names, before, after, fused, |_| true)
             };
         let settle =
             |trades: &[TradeEvent], after: &RankCopies| settle_from(&before, trades, after, false);
@@ -2216,7 +2402,7 @@ mod tests {
         // One rank-5 copy left: the sale was at rank 5, and its listing drops.
         let settled = settle(std::slice::from_ref(&sold), &copies(&[(0, 5), (5, 1)]));
         assert_eq!(settled.sold, sold.items);
-        assert_eq!(settled.trades, BTreeSet::from([1]));
+        assert_eq!(settled.lines, BTreeSet::from([(1, 0)]));
         assert_eq!(
             settled.ranks,
             ScannedRanks::from([("longbow_sharpshot".into(), BTreeSet::from([5]))])
@@ -2239,7 +2425,7 @@ mod tests {
         // Two sales between the scans, both from rank 0.
         let settled = settle(&[sold.clone(), sold.clone()], &copies(&[(0, 3), (5, 2)]));
         assert_eq!(settled.sold.len(), 2);
-        assert_eq!(settled.trades, BTreeSet::from([1, 2]));
+        assert_eq!(settled.lines, BTreeSet::from([(1, 0), (2, 0)]));
         assert_eq!(settled.ranks["longbow_sharpshot"], BTreeSet::from([0]));
 
         // Anything the change does not explain leaves the listings alone.
@@ -2266,18 +2452,18 @@ mod tests {
             assert!(settled.sold.is_empty(), "{after:?}");
             assert!(settled.ranks.is_empty(), "{after:?}");
         }
-        // A sale already adjusted is not adjusted again, but its copies still
+        // A line already adjusted is not adjusted again, but its copies still
         // count against the change: two copies left, and one rank-0 copy
         // explains only one of them.
         let mut rows = rows_of(&[sold.clone(), sold.clone()]);
-        rows[0].wfm_closed = true;
+        rows[0].line_outcomes = vec![Some(LineOutcome::Adjusted { rank: Some(0) })];
         let after = copies(&[(0, 4), (5, 2)]);
-        let settled = settled_by_scan(&rows, &names, &tiered, &before, &after, false, |_| true);
+        let settled = settled_by_scan(&rows, &names, &before, &after, false, |_| true);
         assert!(settled.sold.is_empty());
-        rows[0].wfm_closed = false;
+        rows[0].line_outcomes = vec![Some(LineOutcome::AwaitsScan)];
         let after = copies(&[(0, 3), (5, 2)]);
-        let settled = settled_by_scan(&rows, &names, &tiered, &before, &after, false, |_| true);
-        assert_eq!(settled.trades, BTreeSet::from([1, 2]));
+        let settled = settled_by_scan(&rows, &names, &before, &after, false, |_| true);
+        assert_eq!(settled.lines, BTreeSet::from([(1, 0), (2, 0)]));
         // A fusion since the earlier scan can have moved a copy between
         // ranks, so the one rank that changed need not be the rank sold.
         let settled = settle_from(
@@ -2288,20 +2474,11 @@ mod tests {
         );
         assert!(settled.sold.is_empty());
         assert!(settled.ranks.is_empty());
-        // Owned at one rank before: the sale already used it, so the scan has
-        // nothing left to settle.
-        let settled = settle_from(
-            &copies(&[(0, 5)]),
-            std::slice::from_ref(&sold),
-            &copies(&[(0, 4)]),
-            false,
-        );
-        assert!(settled.sold.is_empty());
-        // A mod whose rank the log printed was never waiting.
-        let settled = settle(
-            &[sale(vec![("Longbow Sharpshot (RARE RANK 5)", 1, "given")])],
-            &copies(&[(0, 5), (5, 1)]),
-        );
+        // A line its sale did not leave waiting is never settled.
+        let mut rows = rows_of(std::slice::from_ref(&sold));
+        rows[0].line_outcomes = vec![Some(LineOutcome::NeedsReview { rank: None })];
+        let after = copies(&[(0, 5), (5, 1)]);
+        let settled = settled_by_scan(&rows, &names, &before, &after, false, |_| true);
         assert!(settled.sold.is_empty());
     }
 
@@ -2344,8 +2521,9 @@ mod tests {
             (Self { db, third: ids[2] }, walk)
         }
 
-        /// A trade recorded `minutes` past ten.
-        fn trade(&self, minutes: f64, items: Vec<(&str, i64, &str)>) -> i64 {
+        /// A sale recorded `minutes` past ten, each line it gave recorded
+        /// as `outcome`.
+        fn trade(&self, minutes: f64, items: Vec<(&str, i64, &str)>, outcome: LineOutcome) -> i64 {
             let end = self.db.list_trades(100).unwrap().len() as u64 + 1;
             let position = crate::services::game_log::eelog::LogPosition {
                 session: "s".into(),
@@ -2353,8 +2531,10 @@ mod tests {
                 end,
                 observed_after: 0,
             };
+            let sold = sale(items);
+            let lines = crate::persistence::given_lines(&sold.items, outcome);
             self.db
-                .insert_trade(&sale(items), TEN + (minutes * 60.0) as i64, &position)
+                .insert_trade(&sold, TEN + (minutes * 60.0) as i64, &position, &lines)
                 .unwrap()
                 .unwrap()
         }
@@ -2380,15 +2560,22 @@ mod tests {
             &[("arcane_energize", 2), ("arcane_energize@3", 1)],
             &[("arcane_energize", 2)],
         ]);
-        let during = scans.trade(30.5, vec![("Arcane Energize", 1, "given")]);
+        let during = scans.trade(
+            30.5,
+            vec![("Arcane Energize", 1, "given")],
+            LineOutcome::AwaitsScan,
+        );
         let settled = scans.settle(&walk);
-        assert_eq!(settled.trades, BTreeSet::from([during]));
+        assert_eq!(settled.lines, BTreeSet::from([(during, 0)]));
         assert_eq!(settled.ranks["arcane_energize"], BTreeSet::from([3]));
         // Without the walk's start, it is compared with the second scan only,
         // which the sale may predate: nothing settles.
         assert!(scans.settle(|_| None).sold.is_empty());
         // Once adjusted, it is not compared again.
-        scans.db.mark_trade_wfm_closed(during).unwrap();
+        scans
+            .db
+            .set_line_outcomes(during, &[(0, LineOutcome::Adjusted { rank: Some(3) })])
+            .unwrap();
         assert!(scans.settle(&walk).sold.is_empty());
     }
 
@@ -2403,20 +2590,32 @@ mod tests {
             &[("arcane_energize", 1), ("arcane_energize@3", 1)],
             &[("arcane_energize", 1)],
         ]);
-        let a = scans.trade(10.0, vec![("Arcane Energize", 1, "given")]);
-        scans.db.mark_trade_wfm_closed(a).unwrap();
-        scans.trade(30.5, vec![("Forma", 1, "given")]);
-        let b = scans.trade(45.0, vec![("Arcane Energize", 1, "given")]);
+        scans.trade(
+            10.0,
+            vec![("Arcane Energize", 1, "given")],
+            LineOutcome::Adjusted { rank: Some(0) },
+        );
+        scans.trade(
+            30.5,
+            vec![("Forma", 1, "given")],
+            LineOutcome::NotAdjusted { rank: None },
+        );
+        let b = scans.trade(
+            45.0,
+            vec![("Arcane Energize", 1, "given")],
+            LineOutcome::AwaitsScan,
+        );
         let settled = scans.settle(&walk);
-        assert_eq!(settled.trades, BTreeSet::from([b]));
+        assert_eq!(settled.lines, BTreeSet::from([(b, 0)]));
         assert_eq!(settled.ranks["arcane_energize"], BTreeSet::from([3]));
     }
 
-    /// A sale read from the log after the fact is in the ledger, but a scan
-    /// never adjusts a listing for it: the player may already have.
+    /// A sale read from the log after the fact is in the ledger, and its
+    /// copies count as given, but no line of it waits for a scan: the player
+    /// may already have changed its listing.
     #[test]
-    fn a_scan_never_settles_a_sale_read_from_the_log_after_the_fact() {
-        let db = Db::open_in_memory().unwrap();
+    fn a_sale_read_from_the_log_after_the_fact_never_waits_for_a_scan() {
+        use crate::persistence::TradeRow;
         let tiered = tiers(&[("primed_flow", Tier::Ranked)]);
         let names = BTreeMap::from([("primed flow".to_string(), "primed_flow".to_string())]);
         let copies = |ranks: &[(u64, i64)]| {
@@ -2424,31 +2623,60 @@ mod tests {
         };
         // R0 and R10 owned, and one R10 gone by the next scan.
         let (before, after) = (copies(&[(0, 1), (10, 2)]), copies(&[(0, 1), (10, 1)]));
-        let position = |end| crate::services::game_log::eelog::LogPosition {
+        let position = crate::services::game_log::eelog::LogPosition {
             session: "s".into(),
-            start: end - 1,
-            end,
-            observed_after: 0,
+            start: 0,
+            end: 1,
+            observed_after: 100,
         };
         let sold = sale(vec![("Primed Flow", 1, "given")]);
-        let settles = |rows: &[crate::persistence::TradeRow]| {
-            !settled_by_scan(rows, &names, &tiered, &before, &after, false, |_| true)
+        let settles = |rows: &[TradeRow]| {
+            !settled_by_scan(rows, &names, &before, &after, false, |_| true)
                 .sold
                 .is_empty()
         };
+        let given = |rows: &[TradeRow]| {
+            crate::services::trading::trade_check::given_away(
+                rows.iter().flat_map(TradeRow::lines),
+                &names,
+                true,
+            )
+        };
 
-        db.insert_replayed_trade(&sold, 100, &position(1)).unwrap();
+        let db = Db::open_in_memory().unwrap();
+        let offered = offer_trade(
+            &db,
+            sold.clone(),
+            &position,
+            true,
+            |_| panic!("an earlier trade is never live"),
+            &mut None,
+            &mut crate::services::game_log::recording::PollOutcome::default(),
+        );
+        assert!(offered.accepted && offered.earlier_recorded);
         let replayed = db.trades_between(0, 200).unwrap();
-        assert!(replayed[0].replayed);
-        assert!(!replayed.iter().any(open_sale));
+        assert!(!replayed.iter().any(waits_for_scan));
         assert!(!settles(&replayed));
+        assert!(!replayed[0].listing_updated());
+        // The trade check counts its copy, whether or not a scan is coming.
+        assert_eq!(
+            given(&replayed),
+            BTreeMap::from([("primed_flow".to_string(), BTreeMap::from([(None, 1)]))])
+        );
 
-        // The same sale recorded as it happened is settled at R10.
+        // The same sale recorded as it happened waits for the scan, which
+        // settles it at R10, and the check leaves it to that scan.
         let live = Db::open_in_memory().unwrap();
-        live.insert_trade(&sold, 100, &position(1)).unwrap();
+        let scanned = ScannedRanks::from([("primed_flow".to_string(), BTreeSet::from([0, 10]))]);
+        let lines = recorded_lines(&sold.items, &names, &tiered, &scanned, true);
+        live.insert_trade(&sold, 100, &position, &lines).unwrap();
         let recorded = live.trades_between(0, 200).unwrap();
-        assert!(recorded.iter().any(open_sale));
+        assert!(recorded.iter().any(waits_for_scan));
         assert!(settles(&recorded));
+        assert!(given(&recorded).is_empty());
+        // Beside it, the replayed copy still counts against the scan's
+        // change: two copies given, one rank down by one, nothing settles.
+        assert!(!settles(&[replayed, recorded].concat()));
     }
 
     #[test]
@@ -2535,7 +2763,6 @@ mod tests {
             reference_ranks(
                 &db,
                 &sold.items,
-                i64::MAX,
                 observed_after,
                 &names,
                 &tiered,
@@ -2582,21 +2809,219 @@ mod tests {
             &sale(vec![("Longbow Sharpshot", 1, "received")]),
             ten + 60,
             &position,
+            &[],
         )
         .unwrap();
         assert_eq!(ranks(ten + 30 * 60, 0), Some(BTreeSet::new()));
     }
 
     #[test]
-    fn a_recorded_sale_is_read_later_as_its_adjustment_read_it() {
+    fn a_trade_is_recorded_with_what_each_line_is_known_to_be() {
+        let tiered = tiers(&[
+            ("longbow_sharpshot", Tier::Ranked),
+            ("serration", Tier::Ranked),
+        ]);
+        let names = BTreeMap::from([
+            (
+                "longbow sharpshot".to_string(),
+                "longbow_sharpshot".to_string(),
+            ),
+            ("serration".to_string(), "serration".to_string()),
+            ("forma".to_string(), "forma".to_string()),
+        ]);
+        let items = sale(vec![
+            ("Longbow Sharpshot", 1, "given"),
+            ("Serration (RARE RANK 3)", 1, "given"),
+            ("Forma", 1, "given"),
+            ("Platinum", 20, "received"),
+            ("Unknown Thing", 1, "given"),
+        ])
+        .items;
+        let scanned = |ranks: &[u64]| {
+            ScannedRanks::from([(
+                "longbow_sharpshot".to_string(),
+                ranks.iter().copied().collect(),
+            )])
+        };
+        let record = |ranks: &[u64], adjusting| {
+            recorded_lines(&items, &names, &tiered, &scanned(ranks), adjusting)
+        };
+        // A sale whose listings are adjusted: the arcane owned at two ranks
+        // waits for the scan, the rest need review until adjusted.
+        assert_eq!(
+            record(&[0, 5], true),
+            vec![
+                Some(LineOutcome::AwaitsScan),
+                Some(LineOutcome::NeedsReview { rank: Some(3) }),
+                Some(LineOutcome::NeedsReview { rank: None }),
+                None,
+                Some(LineOutcome::NeedsReview { rank: None }),
+            ]
+        );
+        // Owned at one rank, the arcane left at it.
+        assert_eq!(
+            record(&[5], true)[0],
+            Some(LineOutcome::NeedsReview { rank: Some(5) })
+        );
+        // Adjustment off, or not a sale: nothing waits, and each line keeps
+        // the rank it is known to have left at.
+        assert_eq!(
+            record(&[5], false),
+            vec![
+                Some(LineOutcome::NotAdjusted { rank: Some(5) }),
+                Some(LineOutcome::NotAdjusted { rank: Some(3) }),
+                Some(LineOutcome::NotAdjusted { rank: None }),
+                None,
+                Some(LineOutcome::NotAdjusted { rank: None }),
+            ]
+        );
+        assert_eq!(
+            record(&[0, 5], false)[0],
+            Some(LineOutcome::NotAdjusted { rank: None })
+        );
+    }
+
+    /// One buyer takes Primed Flow R10 and an Arcane Energize, owned at R0 x3
+    /// and R5 x1, in one trade. The Primed Flow listing is adjusted at once;
+    /// the Energize line waits, and the next scan settles it at R5.
+    #[test]
+    fn a_bundled_sale_leaves_its_waiting_line_to_the_next_scan() {
+        let (scans, walk) = ThreeScans::new([
+            &[
+                ("arcane_energize", 3),
+                ("arcane_energize@5", 1),
+                ("primed_flow@10", 1),
+            ],
+            &[
+                ("arcane_energize", 3),
+                ("arcane_energize@5", 1),
+                ("primed_flow@10", 1),
+            ],
+            &[("arcane_energize", 3)],
+        ]);
+        let names = BTreeMap::from([
+            ("arcane energize".to_string(), "arcane_energize".to_string()),
+            ("primed flow".to_string(), "primed_flow".to_string()),
+        ]);
+        let tiered = tiers(&[
+            ("arcane_energize", Tier::Ranked),
+            ("primed_flow", Tier::Ranked),
+        ]);
+        let sold = sale(vec![
+            ("Primed Flow (LEGENDARY RANK 10)", 1, "given"),
+            ("Arcane Energize", 1, "given"),
+            ("Platinum", 40, "received"),
+        ]);
+        let at = TEN + 45 * 60;
+        // Recorded, as `handle_trade` reads it before storing it.
+        let scanned = reference_ranks(&scans.db, &sold.items, at, &names, &tiered, 0, by_slug_at);
+        let lines = recorded_lines(&sold.items, &names, &tiered, &scanned, true);
+        let position = crate::services::game_log::eelog::LogPosition {
+            session: "s".into(),
+            start: 0,
+            end: 1,
+            observed_after: at,
+        };
+        let id = scans
+            .db
+            .insert_trade(&sold, at, &position, &lines)
+            .unwrap()
+            .unwrap();
+        let row = |db: &Db| db.list_trades(1).unwrap().remove(0);
+        assert!(!row(&scans.db).listing_updated());
+
+        // Its follow-up: every listing at one rank, and the Primed Flow
+        // adjustment confirmed.
+        let orders = vec![
+            ranked_order("flow", "primed_flow", 10, 1),
+            ranked_order("e0", "arcane_energize", 0, 3),
+            ranked_order("e5", "arcane_energize", 5, 1),
+        ];
+        let plan = super::plan_adjustments(&sold, &names, &orders, &tiered, &scanned, &[]);
+        assert_eq!(plan, vec![(ranked_order("flow", "primed_flow", 10, 1), 0)]);
+        let tried = planned(&plan);
+        let decided = adjusted_lines(
+            &sold,
+            &names,
+            &orders,
+            &tiered,
+            &scanned,
+            &[],
+            &tried,
+            &tried,
+        );
+        scans.db.set_line_outcomes(id, &decided).unwrap();
+        let recorded = row(&scans.db);
+        assert_eq!(
+            recorded.outcome(0),
+            Some(LineOutcome::Adjusted { rank: Some(10) })
+        );
+        assert_eq!(recorded.outcome(1), Some(LineOutcome::AwaitsScan));
+        assert!(recorded.listing_updated());
+
+        // The next scan settles the Energize line, and only it, at R5.
+        let window = settle_window(&scans.db, scans.third, TEN + 60 * 60, &walk).unwrap();
+        assert_eq!(window.waiting(), BTreeSet::from([(id, 1)]));
+        let after = by_slug_at(&scans.db.snapshot_rank_counts(scans.third).unwrap().unwrap());
+        let settled = settle(&window, &after, &names, &tiered, 0, by_slug_at);
+        assert_eq!(settled.lines, BTreeSet::from([(id, 1)]));
+        assert_eq!(settled.ranks["arcane_energize"], BTreeSet::from([5]));
+    }
+
+    /// The Ledger's "listing updated" belongs to a trade with any line whose
+    /// listing changed, when the sale happened or when a scan settled it.
+    #[test]
+    fn the_ledger_says_listing_updated_when_any_line_was_adjusted() {
         let db = Db::open_in_memory().unwrap();
-        let ten = 1796464800; // 2026-12-05T10:00:00Z
+        let sold = sale(vec![
+            ("Forma", 1, "given"),
+            ("Arcane Energize", 1, "given"),
+            ("Platinum", 40, "received"),
+        ]);
+        let position = crate::services::game_log::eelog::LogPosition {
+            session: "s".into(),
+            start: 0,
+            end: 1,
+            observed_after: 0,
+        };
+        let lines = vec![
+            Some(LineOutcome::NotAdjusted { rank: None }),
+            Some(LineOutcome::AwaitsScan),
+            None,
+        ];
+        let id = db
+            .insert_trade(&sold, 100, &position, &lines)
+            .unwrap()
+            .unwrap();
+        let label = |db: &Db| {
+            serde_json::to_value(db.list_trades(1).unwrap().remove(0)).unwrap()["wfm_closed"]
+                .clone()
+        };
+        assert_eq!(label(&db), serde_json::json!(false));
+        db.set_line_outcomes(id, &[(1, LineOutcome::NeedsReview { rank: None })])
+            .unwrap();
+        assert_eq!(label(&db), serde_json::json!(false));
+        db.set_line_outcomes(id, &[(1, LineOutcome::Adjusted { rank: Some(5) })])
+            .unwrap();
+        assert_eq!(label(&db), serde_json::json!(true));
+        assert_eq!(
+            db.list_trades(1).unwrap()[0].outcome(0),
+            Some(LineOutcome::NotAdjusted { rank: None }),
+            "the other lines stay as they were"
+        );
+    }
+
+    /// The trade check reads a sale at the rank it was recorded with. A scan
+    /// recorded later, copies received since or a fusion can change what the
+    /// scans say now, but not which copy that sale gave.
+    #[test]
+    fn a_recorded_sale_is_read_later_at_the_rank_it_was_recorded_with() {
+        let db = Db::open_in_memory().unwrap();
         let item = |slug: &str, count| crate::persistence::SnapshotItem {
             slug: slug.into(),
             count,
             leveled: 0,
         };
-        // The arcane at rank 0 only; the scan at 10:31 caught the sale.
         db.insert_snapshot(
             "memory",
             Some("2026-12-05T10:00:00Z"),
@@ -2604,74 +3029,58 @@ mod tests {
             &[item("longbow_sharpshot", 1)],
         )
         .unwrap();
-        db.insert_snapshot(
-            "memory",
-            Some("2026-12-05T10:31:00Z"),
-            None,
-            &[item("forma", 1)],
-        )
-        .unwrap();
         let tiered = tiers(&[("longbow_sharpshot", Tier::Ranked)]);
         let names = BTreeMap::from([(
             "longbow sharpshot".to_string(),
             "longbow_sharpshot".to_string(),
         )]);
-        let by_slug = |counts: &crate::persistence::RankCounts| -> RankCopies {
-            counts
-                .copies
-                .iter()
-                .map(|(path, ranks)| (path.clone(), BTreeMap::from([(0, ranks.values().sum())])))
-                .collect()
-        };
-        let mut end = 0;
-        let mut record = |items: Vec<(&str, i64, &str)>, observed_after: i64, at: i64| {
-            end += 1;
-            let position = crate::services::game_log::eelog::LogPosition {
-                session: "s".into(),
-                start: end - 1,
-                end,
-                observed_after,
-            };
-            db.insert_trade(&sale(items), at, &position)
-                .unwrap()
-                .unwrap()
-        };
-        // The trade began before the second scan finished and was recorded
-        // after it: its adjustment read the first scan, not the second.
-        let sold = record(
-            vec![("Longbow Sharpshot", 1, "given")],
-            ten + 30 * 60,
-            ten + 32 * 60,
-        );
-        // A copy received after the sale cannot have been the one it gave.
-        record(
-            vec![("Longbow Sharpshot", 1, "received")],
-            ten + 33 * 60,
-            ten + 33 * 60,
-        );
-        let later = record(
-            vec![("Longbow Sharpshot", 1, "given")],
-            ten + 34 * 60,
-            ten + 34 * 60,
-        );
-        let copy = |id: i64| {
-            let row = db
-                .trades_between(0, i64::MAX)
-                .unwrap()
-                .into_iter()
-                .find(|row| row.id == id)
-                .unwrap();
-            let ranks = recorded_ranks(&db, &row, &names, &tiered, 0, by_slug);
-            sold_copy(&row.items[0].name, &names, &tiered, &ranks)
-        };
+        let sold = sale(vec![("Longbow Sharpshot", 1, "given")]);
+        let at = TEN + 30 * 60;
+        let scanned = reference_ranks(&db, &sold.items, at, &names, &tiered, 0, by_slug_at);
+        let lines = recorded_lines(&sold.items, &names, &tiered, &scanned, true);
         assert_eq!(
-            copy(sold),
-            Some(SoldCopy::At("longbow_sharpshot".into(), Some(0)))
+            lines,
+            vec![Some(LineOutcome::NeedsReview { rank: Some(0) })]
         );
-        // The sale after that copy arrived could not tell its rank.
+        let position = |end| crate::services::game_log::eelog::LogPosition {
+            session: "s".into(),
+            start: end - 1,
+            end,
+            observed_after: at,
+        };
+        let id = db
+            .insert_trade(&sold, at, &position(1), &lines)
+            .unwrap()
+            .unwrap();
+        db.set_line_outcomes(id, &[(0, LineOutcome::Adjusted { rank: Some(0) })])
+            .unwrap();
+        // Later: a scan finds a rank-3 copy, and another copy arrives.
+        db.insert_snapshot(
+            "memory",
+            Some("2026-12-05T10:40:00Z"),
+            None,
+            &[item("longbow_sharpshot@3", 1)],
+        )
+        .unwrap();
+        db.insert_trade(
+            &sale(vec![("Longbow Sharpshot", 1, "received")]),
+            at + 600,
+            &position(2),
+            &[None],
+        )
+        .unwrap();
+        let rows = db.trades_between(0, i64::MAX).unwrap();
+        let given = crate::services::trading::trade_check::given_away(
+            rows.iter().flat_map(crate::persistence::TradeRow::lines),
+            &names,
+            false,
+        );
         assert_eq!(
-            copy(later),
-            Some(SoldCopy::Unnamed("longbow_sharpshot".into()))
+            given,
+            BTreeMap::from([(
+                "longbow_sharpshot".to_string(),
+                BTreeMap::from([(Some(0), 1)])
+            )])
         );
     }
 

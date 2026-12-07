@@ -8,12 +8,104 @@ pub struct TradeRow {
     pub plat: i64,
     pub items: Vec<crate::contracts::trading::TradeItem>,
     pub log_stamp: Option<String>,
-    pub wfm_closed: bool,
-    /// Read from the log after the fact; no listing is ever adjusted for it.
-    #[serde(skip)]
-    pub replayed: bool,
+    /// What became of the listing for each line, by its place in `items`;
+    /// `None` for a line received. The SPA reads only whether one was
+    /// adjusted, under the name the flag had when it was stored per trade.
+    #[serde(rename = "wfm_closed", serialize_with = "serialize_listing_updated")]
+    pub line_outcomes: Vec<Option<LineOutcome>>,
     /// The user's correction of how the trade is read, if any.
     pub reading: Option<market_domain::ledger::TradeReading>,
+}
+
+impl TradeRow {
+    /// What became of the listing for the line at `index`; `None` for a line
+    /// received, or one with nothing recorded.
+    pub fn outcome(&self, index: usize) -> Option<LineOutcome> {
+        self.line_outcomes.get(index).copied().flatten()
+    }
+
+    /// Each line with what became of its listing.
+    pub fn lines(
+        &self,
+    ) -> impl Iterator<Item = (&crate::contracts::trading::TradeItem, Option<LineOutcome>)> {
+        self.items
+            .iter()
+            .enumerate()
+            .map(|(index, item)| (item, self.outcome(index)))
+    }
+
+    /// Whether a listing was reduced or removed for one of its lines.
+    pub fn listing_updated(&self) -> bool {
+        listing_updated(&self.line_outcomes)
+    }
+}
+
+fn listing_updated(outcomes: &[Option<LineOutcome>]) -> bool {
+    outcomes
+        .iter()
+        .any(|outcome| matches!(outcome, Some(LineOutcome::Adjusted { .. })))
+}
+
+fn serialize_listing_updated<S: serde::Serializer>(
+    outcomes: &[Option<LineOutcome>],
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.serialize_bool(listing_updated(outcomes))
+}
+
+/// What became of the sell listing for one line a trade gave. Decided when
+/// the trade is recorded and its listings adjusted; a line that waits for the
+/// scan is decided by that scan. `rank` is the rank the copy left at when it
+/// is known, from the log or the scans before the trade; `None` for an item
+/// without ranks, or when nothing says which rank left (and for a trade
+/// recorded before outcomes were kept per line, which kept no rank).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "outcome", rename_all = "snake_case")]
+pub enum LineOutcome {
+    /// Its listing was reduced or removed.
+    Adjusted {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rank: Option<u64>,
+    },
+    /// A ranked item logged without its rank and owned at more than one: the
+    /// scan after the sale shows which rank left, and adjusts the listing.
+    AwaitsScan,
+    /// Its listing may be wrong and the player was asked to review it: the
+    /// rank is unknown, or the adjustment could not be made.
+    NeedsReview {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rank: Option<u64>,
+    },
+    /// No listing was changed for it, and none was due from the app: nothing
+    /// matched, automatic adjustment was off, it was not sold, or the trade
+    /// was read from the log after the fact.
+    NotAdjusted {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rank: Option<u64>,
+    },
+}
+
+impl LineOutcome {
+    /// The rank the copy left at, when known.
+    pub fn rank(self) -> Option<u64> {
+        match self {
+            Self::Adjusted { rank } | Self::NeedsReview { rank } | Self::NotAdjusted { rank } => {
+                rank
+            }
+            Self::AwaitsScan => None,
+        }
+    }
+}
+
+/// `outcome` for every line `items` gave, `None` for each received.
+pub fn given_lines(
+    items: &[crate::contracts::trading::TradeItem],
+    outcome: LineOutcome,
+) -> Vec<Option<LineOutcome>> {
+    items
+        .iter()
+        .map(|item| (item.direction == "given").then_some(outcome))
+        .collect()
 }
 
 /// Whether a listing came out of a Trade Session batch, so the two flows can be
