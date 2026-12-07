@@ -423,7 +423,11 @@ Edit CSP directives in `scripts/sync-csp.ts`, then run `bun run csp` from
 
 Open the PR against `develop`. Describe the user-visible problem, resulting
 behavior, checks run, and any verification still pending. For visual changes,
-include both themes and relevant sizes. For risky boundaries, explain recovery
+include both themes and relevant sizes: from `frontend/`,
+`bun scripts/ui-compare.ts --route '<changed URL>' --pr <n>` captures the
+merge base and your working tree in both themes at narrow, short and wide
+sizes, and comments the views that changed, as before / after / changed-pixel
+images (`--route` repeats; without `--pr`, read `test-results/ui-compare/`). For risky boundaries, explain recovery
 and failure behavior. Keep unrelated edits and generated data out of the diff.
 
 Maintainers give every pull request, release and promotion ones included, an
