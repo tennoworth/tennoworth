@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { DEFAULT_ROUTES, parseArgs, shotName, shots, summary, type Result } from './ui-compare';
+import { classify, DEFAULT_ROUTES, parseArgs, shotName, shots, summary, type Result } from './ui-compare';
 
 test('defaults to the site and the sample desktop, and reads repeated routes', () => {
   expect(parseArgs([])).toEqual({ routes: DEFAULT_ROUTES });
@@ -43,11 +43,27 @@ test('shows only changed views and lists the rest', () => {
   expect(summary([results[1]!], 'a', 'b')).toContain('No captured view changed.');
 });
 
-test('reports a view that renders differently on two loads as unstable, not as a change', () => {
-  const text = summary([
-    { route: '/', size: 'narrow', theme: 'dark', name: 'home--narrow-dark', changed: 17000, total: 375 * 812, unstable: true },
-  ], 'a', 'b');
-  expect(text).toContain('Unstable, so not compared: `/` narrow dark.');
-  expect(text).toContain('No captured view changed.');
-  expect(text).not.toContain('![');
+test('a view changed only when no before rendering matches any after rendering', () => {
+  expect(classify(['x', 'x'], ['x', 'x'])).toEqual({ changed: false, unstable: undefined });
+  expect(classify(['x', 'x', 'x', 'x'], ['y', 'y', 'y', 'y'])).toEqual({ changed: true, unstable: undefined });
+  // The 375px home table: two layouts on both sides, in any order.
+  expect(classify(['x', 'x', 'y', 'x'], ['y', 'y', 'x', 'y'])).toEqual({ changed: false, unstable: 'both' });
+  expect(classify(['x', 'y', 'x', 'y'], ['x', 'x', 'x', 'x'])).toEqual({ changed: false, unstable: 'before' });
+  expect(classify(['x', 'x', 'x', 'x'], ['x', 'y', 'x', 'y'])).toEqual({ changed: false, unstable: 'after' });
+  expect(classify(['x', 'y', 'x', 'y'], ['z', 'w', 'z', 'z'])).toEqual({ changed: true, unstable: 'both' });
+});
+
+test('lists views unstable before the change, and shows ones the change made unstable', () => {
+  const view = { route: '/', size: 'narrow', theme: 'dark', name: 'home--narrow-dark', changed: 17000, total: 375 * 812 } as const;
+  const before = summary([{ ...view, unstable: 'both' }], 'a', 'b');
+  expect(before).toContain('Unstable before this change, so not compared: `/` narrow dark.');
+  expect(before).toContain('No captured view changed.');
+  expect(before).not.toContain('![');
+  const after = summary([{ ...view, unstable: 'after', image: 'home--narrow-dark.png' }], 'a', 'b');
+  expect(after).toContain('it was stable before and now renders differently from load to load');
+  expect(after).toContain('![/ narrow dark](./home--narrow-dark.png)');
+  expect(after).not.toContain('Unstable before');
+  const both = summary([{ ...view, unstable: 'both', image: 'home--narrow-dark.png' }], 'a', 'b');
+  expect(both).toContain('some red may be that rather than this change');
+  expect(both).not.toContain('Unstable before');
 });

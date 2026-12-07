@@ -301,9 +301,10 @@ are in the root instruction file. These are frontend-specific:
 - **Show the change before and after.** `scripts/ui-compare.ts` (usage in
   ../CONTRIBUTING.md, "Submit a pull request") serves the merge base and the
   working tree side by side and captures the same views with the clock held,
-  so its changed-pixel panel shows only the change; a view that renders
-  differently on two loads of the same tree is listed as unstable instead,
-  and that is a page bug worth its own fix. Run it on the URLs a UI
+  so its changed-pixel panel shows only the change. It loads each view more
+  than once per side: a view counts as changed only when no base rendering
+  matches a changed one, and a view whose base already varies between loads is
+  listed as unstable - a page bug worth its own fix. Run it on the URLs a UI
   change touches, including the sample state that reaches the change, and
   attach it with `--pr`. It is review evidence, not a gate: the responsive
   suite still proves the behavior.

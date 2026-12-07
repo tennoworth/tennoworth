@@ -14,6 +14,7 @@
 // tree, so this needs the frontend toolchain (Rust + wasm32), and the builds run
 // under ../../scripts/gate-lock.ts.
 import { chromium, type Browser } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -30,7 +31,19 @@ export const THEMES = ['light', 'dark'] as const;
 export const DEFAULT_ROUTES = ['/', '/?preview-desktop&sample'];
 
 export interface Shot { route: string; size: keyof typeof SIZES; theme: (typeof THEMES)[number] }
-export interface Result extends Shot { name: string; changed: number; total: number; image?: string; unstable?: boolean }
+export type Side = 'before' | 'after' | 'both';
+export interface Result extends Shot { name: string; changed: number; total: number; image?: string; unstable?: Side }
+
+// Each side's renderings, as hashes, from separate loads. A view changed only if
+// no "before" rendering matches any "after" one; when they overlap but a side
+// varies, the view is unstable, and which side varies says whether this change
+// made it so.
+export function classify(before: string[], after: string[]): { changed: boolean; unstable?: Side } {
+  const b = new Set(before), a = new Set(after);
+  const unstable: Side | undefined = b.size > 1 && a.size > 1 ? 'both' : b.size > 1 ? 'before' : a.size > 1 ? 'after' : undefined;
+  const overlap = [...a].some(x => b.has(x));
+  return { changed: !overlap, unstable };
+}
 
 export interface Options { base?: string; routes: string[]; out?: string; pr?: number }
 
@@ -62,7 +75,7 @@ export function shotName({ route, size, theme }: Shot): string {
 }
 
 export function summary(results: Result[], base: string, head: string): string {
-  const changed = results.filter(r => r.changed > 0 && !r.unstable);
+  const changed = results.filter(r => r.image);
   const lines = [
     `### UI before / after`,
     '',
@@ -72,14 +85,17 @@ export function summary(results: Result[], base: string, head: string): string {
   if (changed.length === 0) lines.push('No captured view changed.', '');
   for (const r of changed) {
     const share = (100 * r.changed / r.total).toFixed(r.changed / r.total < 0.001 ? 3 : 1);
-    lines.push(`**\`${r.route}\`, ${r.size} ${SIZES[r.size].width}×${SIZES[r.size].height}, ${r.theme}**: ${share}% of pixels changed`, '');
+    const note = r.unstable === 'after'
+      ? '; it was stable before and now renders differently from load to load'
+      : r.unstable ? '; it also varies from load to load, so some red may be that rather than this change' : '';
+    lines.push(`**\`${r.route}\`, ${r.size} ${SIZES[r.size].width}×${SIZES[r.size].height}, ${r.theme}**: ${share}% of pixels changed${note}`, '');
     lines.push(`![${r.route} ${r.size} ${r.theme}](./${r.image})`, '');
   }
-  const unstable = results.filter(r => r.unstable);
+  const unstable = results.filter(r => !r.image && (r.unstable === 'before' || r.unstable === 'both'));
   if (unstable.length) {
-    lines.push(`Unstable, so not compared: ${unstable.map(r => `\`${r.route}\` ${r.size} ${r.theme}`).join(', ')}. Two loads of the same tree rendered differently; that is a bug in the page, not in this change.`, '');
+    lines.push(`Unstable before this change, so not compared: ${unstable.map(r => `\`${r.route}\` ${r.size} ${r.theme}`).join(', ')}. Loads of the base tree rendered differently; that page bug predates this change.`, '');
   }
-  const same = results.filter(r => r.changed === 0 && !r.unstable);
+  const same = results.filter(r => !r.image && !unstable.includes(r));
   if (same.length) lines.push(`Unchanged: ${same.map(r => `\`${r.route}\` ${r.size} ${r.theme}`).join(', ')}.`);
   return `${lines.join('\n').trimEnd()}\n`;
 }
@@ -132,49 +148,37 @@ async function serve(frontend: string): Promise<{ url: string; stop(): void }> {
   }
 }
 
-async function capture(browser: Browser, url: string, list: Shot[], dir: string, at: number, label: string): Promise<{ unsettled: string[]; unstable: string[] }> {
-  const unsettled: string[] = [];
-  // A fresh dev server's first page load optimizes dependencies and delivers the
-  // fonts late, and the table fit it renders differs from every later load.
-  // Throw that load away.
-  const warm = await browser.newPage();
-  for (const route of new Set(list.map(shot => shot.route))) await warm.goto(url + route, { waitUntil: 'networkidle' });
-  await warm.close();
-  const unstable: string[] = [];
-  const loadOnce = async (shot: Shot): Promise<Buffer> => {
-    const context = await browser.newContext({ viewport: SIZES[shot.size], colorScheme: shot.theme, reducedMotion: 'reduce' });
-    const page = await context.newPage();
-    // Date only: timers still run, so delayed sample responses still arrive.
-    await page.clock.setFixedTime(at);
-    await page.goto(url + shot.route, { waitUntil: 'networkidle' });
-    await page.evaluate(async () => {
-      await document.fonts.ready;
-      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-    });
-    // Tables refit and shimmers fade over several frames after load; capture
-    // once two screenshots in a row agree.
-    const take = () => page.screenshot({ animations: 'disabled', caret: 'hide' });
-    let last = await take();
-    let settled = false;
-    for (let i = 0; i < 16 && !settled; i++) {
-      await page.waitForTimeout(500);
-      const next = await take();
-      settled = next.equals(last);
-      last = next;
-    }
-    if (!settled) unsettled.push(`${label} ${shotName(shot)}`);
-    await context.close();
-    return last;
-  };
-  for (const shot of list) {
-    // Load twice: a view that renders differently from the same code would
-    // otherwise be reported as a change.
-    const first = await loadOnce(shot);
-    const second = await loadOnce(shot);
-    if (!first.equals(second)) unstable.push(shotName(shot));
-    writeFileSync(join(dir, shotName(shot), `${label}.png`), first);
+// A fresh dev server's first page load optimizes dependencies and delivers the
+// fonts late, and the table fit it renders differs from every later load.
+async function warmUp(browser: Browser, url: string, routes: string[]): Promise<void> {
+  const page = await browser.newPage();
+  for (const route of new Set(routes)) await page.goto(url + route, { waitUntil: 'networkidle' });
+  await page.close();
+}
+
+async function load(browser: Browser, url: string, shot: Shot, at: number): Promise<{ png: Buffer; settled: boolean }> {
+  const context = await browser.newContext({ viewport: SIZES[shot.size], colorScheme: shot.theme, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  // Date only: timers still run, so delayed sample responses still arrive.
+  await page.clock.setFixedTime(at);
+  await page.goto(url + shot.route, { waitUntil: 'networkidle' });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
+  // Tables refit and shimmers fade over several frames after load; capture
+  // once two screenshots in a row agree.
+  const take = () => page.screenshot({ animations: 'disabled', caret: 'hide' });
+  let png = await take();
+  let settled = false;
+  for (let i = 0; i < 16 && !settled; i++) {
+    await page.waitForTimeout(500);
+    const next = await take();
+    settled = next.equals(png);
+    png = next;
   }
-  return { unsettled, unstable };
+  await context.close();
+  return { png, settled };
 }
 
 // Diff and composite in the browser: no image library needed.
@@ -242,6 +246,10 @@ async function main(): Promise<number> {
   const ref = options.base ?? (spawnSync('git', ['rev-parse', '-q', '--verify', 'github/develop^{commit}'], { cwd: root }).status === 0 ? 'github/develop' : 'develop');
   const base = git(['merge-base', ref, 'HEAD'], root);
   const head = git(['rev-parse', 'HEAD'], root);
+  if (spawnSync('cargo', ['--version']).status !== 0) throw new Error('ui-compare: needs cargo with the wasm32-unknown-unknown target (see CONTRIBUTING.md)');
+  if (options.pr !== undefined && !spawnSync('gh', ['pr', 'comment', '--help'], { encoding: 'utf8' }).stdout?.includes('--attach')) {
+    throw new Error('ui-compare: --pr needs gh 2.99 or later (gh pr comment --attach)');
+  }
   const out = resolve(options.out ?? join(frontend, 'test-results', 'ui-compare'));
   rmSync(out, { recursive: true, force: true });
   const list = shots(options.routes);
@@ -279,16 +287,33 @@ async function main(): Promise<number> {
     servers.push(after, before);
     const at = Date.now();
     browser = await chromium.launch();
-    const runs = [await capture(browser, before.url, list, out, at, 'before'), await capture(browser, after.url, list, out, at, 'after')];
-    const unsettled = runs.flatMap(r => r.unsettled);
-    const unstable = new Set(runs.flatMap(r => r.unstable));
-    if (unsettled.length) console.error(`ui-compare: still changing after 8 s, so these may differ by motion alone: ${unsettled.join(', ')}`);
+    await warmUp(browser, before.url, options.routes);
+    await warmUp(browser, after.url, options.routes);
+    const unsettled: string[] = [];
     const results: Result[] = [];
     for (const shot of list) {
+      const loads: Record<'before' | 'after', Buffer[]> = { before: [], after: [] };
+      const more = async (n: number) => {
+        for (let i = 0; i < n; i++) {
+          for (const [label, server] of [['before', before], ['after', after]] as const) {
+            const { png, settled } = await load(browser!, server.url, shot, at);
+            if (!settled) unsettled.push(`${label} ${shotName(shot)}`);
+            loads[label].push(png);
+          }
+        }
+      };
+      const hashes = (side: Buffer[]) => side.map(png => createHash('sha256').update(png).digest('hex'));
+      await more(2);
+      // Anything but four identical loads: two more per side before judging.
+      if (new Set([...hashes(loads.before), ...hashes(loads.after)]).size > 1) await more(2);
+      const verdict = classify(hashes(loads.before), hashes(loads.after));
+      writeFileSync(join(out, shotName(shot), 'before.png'), loads.before[0]!);
+      writeFileSync(join(out, shotName(shot), 'after.png'), loads.after.find(png => !loads.before.some(b => b.equals(png))) ?? loads.after[0]!);
       const counts = await compare(browser, out, shot);
-      const flaky = unstable.has(shotName(shot));
-      results.push({ ...shot, ...counts, name: shotName(shot), unstable: flaky, image: counts.changed > 0 && !flaky ? `${shotName(shot)}.png` : undefined });
+      const show = verdict.changed || verdict.unstable === 'after';
+      results.push({ ...shot, ...counts, name: shotName(shot), unstable: verdict.unstable, image: show && counts.changed > 0 ? `${shotName(shot)}.png` : undefined });
     }
+    if (unsettled.length) console.error(`ui-compare: still changing after 8 s, so these may differ by motion alone: ${[...new Set(unsettled)].join(', ')}`);
     writeFileSync(join(out, 'summary.md'), summary(results, base, head));
     const changed = results.filter(r => r.image);
     console.log(`ui-compare: ${changed.length} of ${results.length} views changed; ${relative(process.cwd(), join(out, 'summary.md'))}`);

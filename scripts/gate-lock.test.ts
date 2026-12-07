@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { acquire, status } from "./gate-lock";
+import { acquire, lockRoot, status } from "./gate-lock";
 
 const script = join(import.meta.dir, "gate-lock.ts");
 let root: string;
@@ -87,11 +87,11 @@ test("leaves a live owner's slot alone, and another host's", async () => {
     pid: 999_999_999, host: `${hostname()}-elsewhere`, token: "remote", command: "cargo build", cwd: "/", since: "",
   }));
   const waits: number[] = [];
-  const lock = await Promise.race([
-    acquire("next", { root, slots: 2, pollMs: 20, onWait: holders => waits.push(holders.length) }),
-    Bun.sleep(500).then(() => null),
-  ]);
-  expect(lock).toBeNull();
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), 500);
+  const outcome = await acquire("next", { root, slots: 2, pollMs: 20, signal: stop.signal, onWait: holders => waits.push(holders.length) })
+    .then(() => "acquired", () => "still waiting");
+  expect(outcome).toBe("still waiting");
   expect(waits[0]).toBe(2);
   expect(status(root, 2)).toEqual([
     expect.stringContaining("cargo test"),
@@ -105,4 +105,18 @@ test("a command already under the lock runs nested gated steps without waiting",
   const code = await Promise.race([nested.exited, Bun.sleep(5000).then(() => "timeout")]);
   outer.release();
   expect(code).toBe(0);
+});
+
+test("every clone on the machine shares one lock in the user's cache", () => {
+  expect(lockRoot({ HOME: "/home/a" }, "linux")).toMatch(/[/\\]\.cache[/\\]tennoworth-gate$/);
+  expect(lockRoot({ XDG_CACHE_HOME: "/var/cache/a" }, "linux")).toBe(join("/var/cache/a", "tennoworth-gate"));
+  expect(lockRoot({ LOCALAPPDATA: "C:\\Users\\a\\AppData\\Local" }, "win32")).toBe(join("C:\\Users\\a\\AppData\\Local", "tennoworth-gate"));
+  expect(lockRoot({ TENNOWORTH_GATE_DIR: root }, "linux")).toBe(root);
+});
+
+test("passes arguments with shell metacharacters through unchanged", async () => {
+  const out = join(scratch, "args");
+  const run = gated(["bun", "-e", `require("node:fs").writeFileSync(${JSON.stringify(out)}, JSON.stringify(process.argv.slice(1)))`, "/?preview-desktop&sample", "a b|c"]);
+  expect(await run.exited).toBe(0);
+  expect(JSON.parse(readFileSync(out, "utf8"))).toEqual(["/?preview-desktop&sample", "a b|c"]);
 });

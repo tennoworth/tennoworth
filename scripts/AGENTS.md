@@ -37,11 +37,12 @@ for release preparation.
   (`attribution-check` in audit.yml). Locally:
   `bun scripts/check-attribution.ts github/develop..HEAD`.
 - `gate-lock.ts` - runs a command once it holds a slot of the machine-wide
-  lock in the Git common directory (rule in ../AGENTS.md). A slot is an atomic
-  directory with an owner file; a waiter takes over one whose owner on this
-  host has died, and never one held from another host. Commands it runs
-  inherit `TENNOWORTH_GATE_HELD`, so nested gated steps do not deadlock.
-  `TENNOWORTH_GATE_SLOTS` raises the limit on a large machine.
+  lock in the user's cache directory (rule in ../AGENTS.md); the frontend's
+  Playwright scripts call it themselves. A slot is an atomic directory with an
+  owner file; a waiter takes over one whose owner on this host has died, never
+  one held from another host, and `--clear <n>` frees one by hand. Commands
+  run without a shell and inherit `TENNOWORTH_GATE_HELD`, so nested gated steps
+  do not deadlock. `TENNOWORTH_GATE_SLOTS` raises the limit on a large machine.
 - `check-pr-metadata.ts` - refuses a maintainer pull request without an
   assignee, exactly one type label, an area label (documentation may have
   none) and a `Desktop X.Y.Z` milestone (`pr-metadata.yml`). Pull requests

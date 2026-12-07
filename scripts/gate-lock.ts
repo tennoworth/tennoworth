@@ -3,19 +3,22 @@
 //
 //   bun scripts/gate-lock.ts [--] <command> [args...]
 //   bun scripts/gate-lock.ts --status
+//   bun scripts/gate-lock.ts --clear <n>   free slot n by hand
 //
-// Every worktree of a clone shares one Git common directory, so the lock lives
-// there and all of them queue on it. A slot is a directory, because mkdir is
+// The lock lives in the user's cache directory, so every clone and worktree on
+// the machine queues on it: a clone with a separate Git directory included.
+// The command runs without a shell, so its arguments arrive unchanged on every
+// platform; a Windows .cmd wrapper needs `cmd /c` in front. A slot is a directory, because mkdir is
 // atomic on every platform; its owner file names the process holding it, and a
 // waiter takes over a slot whose owner on this host has died. A command run
 // under the lock inherits TENNOWORTH_GATE_HELD, so a gated tool that gates its
 // own steps does not wait on itself.
 //
 //   TENNOWORTH_GATE_SLOTS  how many gated commands may run at once (default 1)
-//   TENNOWORTH_GATE_DIR    lock directory (default <git common dir>/tennoworth-gate)
-import { spawn, spawnSync } from "node:child_process";
+//   TENNOWORTH_GATE_DIR    lock directory (default <user cache>/tennoworth-gate)
+import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { hostname, tmpdir } from "node:os";
+import { homedir, hostname } from "node:os";
 import { join, resolve } from "node:path";
 
 export interface Owner {
@@ -32,10 +35,12 @@ const HELD_ENV = "TENNOWORTH_GATE_HELD";
 // between mkdir and the write.
 const OWNERLESS_GRACE_MS = 10_000;
 
-export function lockRoot(env = process.env, cwd = process.cwd()): string {
+export function lockRoot(env = process.env, platform = process.platform): string {
   if (env.TENNOWORTH_GATE_DIR) return resolve(env.TENNOWORTH_GATE_DIR);
-  const git = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd, encoding: "utf8" });
-  return git.status === 0 ? join(git.stdout.trim(), "tennoworth-gate") : join(tmpdir(), "tennoworth-gate");
+  const cache = platform === "win32"
+    ? env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local")
+    : env.XDG_CACHE_HOME || join(homedir(), platform === "darwin" ? "Library/Caches" : ".cache");
+  return join(cache, "tennoworth-gate");
 }
 
 export function slotCount(env = process.env): number {
@@ -124,6 +129,7 @@ export async function acquire(command: string, options: {
   slots?: number;
   pollMs?: number;
   onWait?: (holders: Owner[]) => void;
+  signal?: AbortSignal;
 } = {}): Promise<Held> {
   const root = options.root ?? lockRoot();
   const slots = options.slots ?? slotCount();
@@ -139,6 +145,7 @@ export async function acquire(command: string, options: {
   };
   let reported = 0;
   for (;;) {
+    options.signal?.throwIfAborted();
     const holders: Owner[] = [];
     for (let i = 0; i < slots; i++) {
       const dir = join(root, `slot-${i}`);
@@ -169,7 +176,7 @@ export function status(root = lockRoot(), slots = slotCount()): string[] {
   for (let i = 0; i < slots; i++) {
     const owner = readOwner(join(root, `slot-${i}`));
     lines.push(owner
-      ? `slot-${i}: pid ${owner.pid} on ${owner.host} since ${owner.since}: ${owner.command} (in ${owner.cwd})`
+      ? `slot-${i}: pid ${owner.pid} on ${owner.host} since ${owner.since}: ${owner.command} (in ${owner.cwd}); if that pid is no longer this command, run --clear ${i}`
       : `slot-${i}: free`);
   }
   return lines;
@@ -182,6 +189,15 @@ async function main(argv: string[]): Promise<number> {
     console.log(status().join("\n"));
     return 0;
   }
+  if (argv[0] === "--clear") {
+    const n = Number(argv[1]);
+    if (!Number.isInteger(n) || n < 0) {
+      console.error("usage: bun scripts/gate-lock.ts --clear <slot number>");
+      return 2;
+    }
+    rmSync(join(lockRoot(), `slot-${n}`), { recursive: true, force: true });
+    return 0;
+  }
   const args = argv[0] === "--" ? argv.slice(1) : argv;
   if (args.length === 0) {
     console.error("usage: bun scripts/gate-lock.ts [--] <command> [args...] | --status");
@@ -192,7 +208,6 @@ async function main(argv: string[]): Promise<number> {
     const child = spawn(args[0]!, args.slice(1), {
       stdio: "inherit",
       env: { ...process.env, [HELD_ENV]: "1" },
-      shell: process.platform === "win32",
     });
     for (const signal of Object.keys(SIGNALS) as (keyof typeof SIGNALS)[]) {
       process.on(signal, () => child.kill(signal));
