@@ -41,9 +41,10 @@ export interface SaveSnapshotInput {
   nativeSnapshotId?: number | null;
   invName: string;
   owned: Map<string, OwnedRecord>;
-  /** Parsed rivens from the scanned inventory; absent on older callers
-   *  (and older snapshots) means no rivens saved yet. */
-  rivens?: OwnedRiven[];
+  /** Parsed rivens from the scanned inventory. Required so a caller cannot
+   *  drop them by omission: the encrypted export once saved every backup
+   *  without them. */
+  rivens: OwnedRiven[];
 }
 
 // The single source of truth for the on-the-wire snapshot shape: the
@@ -76,7 +77,7 @@ export function buildSnapshotPayload(
         ...(rec.rank != null ? { rank: rec.rank, in_use: rec.in_use ?? rec.count, ...(rec.used_by ? { used_by: rec.used_by } : {}) } : {}),
       },
     ]),
-    rivens: rivens ?? [],
+    rivens,
   };
 }
 

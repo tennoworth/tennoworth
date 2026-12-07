@@ -4,6 +4,7 @@ import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import passphraseCases from '../../../../tests/fixtures/passphrase-floor.json';
 import ExportImportDialogs from './ExportImportDialogs.svelte';
 import { encryptPayload, decryptPayload } from '../../adapters/encrypted-snapshot';
+import type { OwnedRiven } from '../../domain/rivens';
 
 vi.mock('../../adapters/encrypted-snapshot', () => ({
   encryptPayload: vi.fn(),
@@ -33,10 +34,10 @@ function inventory(count = 2) {
   );
 }
 
-function mount(owned = inventory()) {
+function mount(owned = inventory(), rivens: OwnedRiven[] = []) {
   const onimport = vi.fn().mockResolvedValue(undefined);
   const view = render(ExportImportDialogs, {
-    props: { owned, inventoryName: 'current', lastUpdated: 123, onimport },
+    props: { owned, rivens, inventoryName: 'current', lastUpdated: 123, onimport },
   });
   return { ...view, onimport };
 }
@@ -161,4 +162,32 @@ it.each(passphraseCases.filter(test => !test.accepted))('blocks export before en
   await fireEvent.submit(container.querySelector('form')!);
   expect(screen.getByRole('alert').textContent).toContain('at least 12 characters');
   expect(encryptPayload).not.toHaveBeenCalled();
+});
+
+// Rivens come only from a scan of the raw inventory, which the backup does not
+// keep, so a backup without them cannot restore them at all.
+const riven = { weapon: 'Backed Up Weapon', compat: '/Lotus/Weapons/Example', buffs: [] } as unknown as OwnedRiven;
+
+it('an export carries the rivens with the inventory', async () => {
+  vi.mocked(encryptPayload).mockReset().mockResolvedValue({} as never);
+  Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:backup'), revokeObjectURL: vi.fn() });
+  const { component, container } = mount(inventory(1), [riven]);
+  component.openExport();
+  for (const input of container.querySelectorAll('input[autocomplete="new-password"]')) await fireEvent.input(input, { target: { value: 'correct horse battery staple' } });
+  await fireEvent.submit(container.querySelector('form')!);
+  await waitFor(() => expect(encryptPayload).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(encryptPayload).mock.calls[0][0]).toMatchObject({ rivens: [riven] });
+});
+
+it.each([
+  ['restores the rivens a backup carries', { ...restoredPayload, rivens: [riven] }, [riven]],
+  ['restores a backup made before rivens with none', restoredPayload, []],
+])('%s', async (_name, payload, expected) => {
+  vi.mocked(decryptPayload).mockResolvedValue(payload);
+  const { container, onimport } = mount(new Map());
+  await chooseBackup(container);
+  await enterPassphrase();
+  await fireEvent.click(screen.getByRole('button', { name: 'Decrypt' }));
+  await waitFor(() => expect(onimport).toHaveBeenCalledTimes(1));
+  expect(onimport.mock.calls[0][0].rivens).toEqual(expected);
 });

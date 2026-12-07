@@ -5,16 +5,18 @@
   const { encryptPayload, decryptPayload } = useDesktopServices();
   import { humanError } from '../../contracts/errors';
   import type { OwnedRecord } from '../../contracts/data';
+  import type { OwnedRiven } from '../../domain/rivens';
   import { hasMinimumPassphraseLength, type EncryptedBlob } from '../../contracts/encrypted-snapshot';
   import { tick } from 'svelte';
   
   import { buildSnapshotPayload } from '../../domain/snapshot';
 
-  let { owned, inventoryName, lastUpdated, onimport }: {
+  let { owned, rivens, inventoryName, lastUpdated, onimport }: {
     owned: Map<string, OwnedRecord>;
+    rivens: OwnedRiven[];
     inventoryName: string | null;
     lastUpdated: number | null;
-    onimport: (result: { invName: string; ts: number; ownedMap: Map<string, OwnedRecord> }) => Promise<void> | void;
+    onimport: (result: { invName: string; ts: number; ownedMap: Map<string, OwnedRecord>; rivens: OwnedRiven[] }) => Promise<void> | void;
   } = $props();
 
   let exportDialog = $state<HTMLDialogElement>();
@@ -97,7 +99,7 @@
     try {
       // Same builder the stores use, so an export can never drift from what
       // gets persisted. Timestamp is the snapshot's own, not now().
-      const payload = buildSnapshotPayload({ invName: inventoryName ?? 'inventory', owned }, lastUpdated ?? Date.now());
+      const payload = buildSnapshotPayload({ invName: inventoryName ?? 'inventory', owned, rivens }, lastUpdated ?? Date.now());
       const blob = await encryptPayload(payload, exportPass);
       const text = JSON.stringify(blob);
       const file = new Blob([text], { type: 'application/json' });
@@ -155,7 +157,7 @@
     importBusy = true;
     try {
       if (!importBlob) throw new Error(t('backup.chooseFirst'));
-      const payload = await decryptPayload(importBlob, importPass) as { owned?: Array<[string, OwnedRecord]>; invName?: string; ts?: number } | null;
+      const payload = await decryptPayload(importBlob, importPass) as { owned?: Array<[string, OwnedRecord]>; rivens?: unknown; invName?: string; ts?: number } | null;
       if (!Array.isArray(payload?.owned)) {
         throw new Error(t('backup.missingItems'));
       }
@@ -175,7 +177,10 @@
           },
         ])
       );
-      await onimport({ invName: payload.invName || 'imported.json', ts: payload.ts || Date.now(), ownedMap });
+      // Backups made before rivens were exported have none; they restore as an
+      // empty list, the same as a saved snapshot from before rivens.
+      const restoredRivens = Array.isArray(payload.rivens) ? payload.rivens as OwnedRiven[] : [];
+      await onimport({ invName: payload.invName || 'imported.json', ts: payload.ts || Date.now(), ownedMap, rivens: restoredRivens });
       closeImport();
     } catch (err) {
       cryptoError = humanError(err);
