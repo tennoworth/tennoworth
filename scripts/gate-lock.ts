@@ -110,6 +110,11 @@ function reclaim(dir: string, judged: Owner | null): void {
   rmSync(aside, { recursive: true, force: true });
 }
 
+export function unwritable(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  return code === "EACCES" || code === "EPERM" || code === "EROFS";
+}
+
 export interface Held {
   slot: string;
   release(): void;
@@ -222,22 +227,21 @@ async function main(argv: string[]): Promise<number> {
   });
   if (process.env[HELD_ENV]) return run();
   const root = lockRoot();
+  let lock: Held;
   try {
-    mkdirSync(root, { recursive: true });
+    lock = await acquire(command, {
+      root,
+      onWait: holders => console.error(holders.length
+        ? `gate-lock: waiting for ${holders.map(h => `pid ${h.pid} (${h.command})`).join(", ")}`
+        : "gate-lock: waiting for a slot"),
+    });
   } catch (error) {
     // A sandbox that may write only inside its checkout: run unlocked rather
     // than fail the command (set TENNOWORTH_GATE_DIR to a writable path there).
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code !== "EACCES" && code !== "EPERM" && code !== "EROFS") throw error;
-    console.error(`gate-lock: cannot create ${root} (${code}); running unlocked`);
+    if (!unwritable(error)) throw error;
+    console.error(`gate-lock: cannot write ${root} (${(error as NodeJS.ErrnoException).code}); running unlocked`);
     return run();
   }
-  const lock = await acquire(command, {
-    root,
-    onWait: holders => console.error(holders.length
-      ? `gate-lock: waiting for ${holders.map(h => `pid ${h.pid} (${h.command})`).join(", ")}`
-      : "gate-lock: waiting for a slot"),
-  });
   process.on("exit", () => lock.release());
   try {
     return await run();

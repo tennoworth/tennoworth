@@ -121,15 +121,24 @@ test("passes arguments with shell metacharacters through unchanged", async () =>
   expect(JSON.parse(readFileSync(out, "utf8"))).toEqual(["/?preview-desktop&sample", "a b|c"]);
 });
 
-test("runs the command unlocked when the lock directory cannot be created", async () => {
+// Windows ignores the read-only mode on directories.
+test.skipIf(process.platform === "win32")("runs the command unlocked where the lock cannot be written", async () => {
   const blocked = join(scratch, "read-only");
-  mkdirSync(blocked);
+  mkdirSync(join(blocked, "existing"), { recursive: true });
+  chmodSync(join(blocked, "existing"), 0o500);
   chmodSync(blocked, 0o500);
-  const run = Bun.spawn(["bun", script, "--", "bun", "-e", "0"], {
-    env: { ...process.env, TENNOWORTH_GATE_DIR: join(blocked, "lock"), TENNOWORTH_GATE_HELD: "" },
-    stderr: "pipe",
-  });
-  expect(await run.exited).toBe(0);
-  expect(await new Response(run.stderr).text()).toContain("running unlocked");
-  chmodSync(blocked, 0o700);
+  try {
+    // A lock directory that cannot be created, and one that exists but cannot take a slot.
+    for (const dir of [join(blocked, "lock"), join(blocked, "existing")]) {
+      const run = Bun.spawn(["bun", script, "--", "bun", "-e", "0"], {
+        env: { ...process.env, TENNOWORTH_GATE_DIR: dir, TENNOWORTH_GATE_HELD: "" },
+        stderr: "pipe",
+      });
+      expect(await run.exited).toBe(0);
+      expect(await new Response(run.stderr).text()).toContain("running unlocked");
+    }
+  } finally {
+    chmodSync(blocked, 0o700);
+    chmodSync(join(blocked, "existing"), 0o700);
+  }
 });

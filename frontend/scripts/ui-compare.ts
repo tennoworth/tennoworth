@@ -15,7 +15,7 @@
 // under ../../scripts/gate-lock.ts.
 import { chromium, type Browser } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { acquire } from '../../scripts/gate-lock';
+import { acquire, unwritable } from '../../scripts/gate-lock';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -33,23 +33,23 @@ export const DEFAULT_ROUTES = ['/', '/?preview-desktop&sample'];
 
 export interface Shot { route: string; size: keyof typeof SIZES; theme: (typeof THEMES)[number] }
 export type Side = 'before' | 'after' | 'both';
-export interface Result extends Shot { name: string; changed: number; total: number; image?: string; unstable?: Side }
+export interface Result extends Shot { name: string; changed: number; total: number; image?: string; unstable?: Side; matchesBase?: boolean }
 
 // Each side's renderings, as hashes, from separate loads. A view changed when
 // "after" produced a rendering "before" never did; which side varies between
 // loads says whether a flicker predates the change. A rendering the base made
 // and the change no longer makes is not reported: it reads as a fixed flicker.
-export function classify(before: string[], after: string[]): { changed: boolean; unstable?: Side } {
+export function classify(before: string[], after: string[]): { changed: boolean; unstable?: Side; matchesBase: boolean } {
   const b = new Set(before), a = new Set(after);
   const unstable: Side | undefined = b.size > 1 && a.size > 1 ? 'both' : b.size > 1 ? 'before' : a.size > 1 ? 'after' : undefined;
-  return { changed: [...a].some(x => !b.has(x)), unstable };
+  return { changed: [...a].some(x => !b.has(x)), unstable, matchesBase: [...a].some(x => b.has(x)) };
 }
 
 // Loads per side before judging, and how far "before" is pushed to find an
 // "after" rendering among its own before blaming the change. A flicker need not
 // be even, and a rare base layout can stay hidden however far this goes, which
 // is why an after-only flicker is reported as uncertain rather than as caused.
-export const LOADS = { first: 2, differing: 4, before: 12 } as const;
+export const LOADS = { first: 2, differing: 4, clean: 6, before: 12 } as const;
 
 export interface Options { base?: string; routes: string[]; out?: string; pr?: number }
 
@@ -91,7 +91,9 @@ export function summary(results: Result[], base: string, head: string): string {
   if (changed.length === 0) lines.push('No captured view changed.', '');
   for (const r of changed) {
     const share = (100 * r.changed / r.total).toFixed(r.changed / r.total < 0.001 ? 3 : 1);
-    const note = r.unstable === 'after'
+    const note = r.unstable === 'after' && !r.matchesBase
+      ? '; it also renders differently from load to load since this change'
+      : r.unstable === 'after'
       ? `; uncertain: some loads still match the base and others do not, so either this change made the view flicker or the base flickers rarely (${LOADS.before} base loads never showed it)`
       : r.unstable ? '; it also varies from load to load, so some red may be that rather than this change' : '';
     lines.push(`**\`${r.route}\`, ${r.size} ${SIZES[r.size].width}×${SIZES[r.size].height}, ${r.theme}**: ${share}% of pixels changed${note}`, '');
@@ -294,7 +296,11 @@ async function main(): Promise<number> {
     // The captures load every view many times over; queue them like a build.
     const lock = process.env.TENNOWORTH_GATE_HELD ? undefined : await acquire('ui-compare captures', {
       onWait: () => console.error('ui-compare: waiting for the machine-wide lock (bun ../scripts/gate-lock.ts --status)'),
-    }).catch(() => undefined);
+    }).catch(error => {
+      if (!unwritable(error)) throw error;
+      console.error('ui-compare: cannot write the machine-wide lock; capturing unlocked');
+      return undefined;
+    });
     if (lock) process.on('exit', () => lock.release());
     const at = Date.now();
     browser = await chromium.launch();
@@ -315,13 +321,19 @@ async function main(): Promise<number> {
       if (new Set([...hashes(loads.before), ...hashes(loads.after)]).size > 1) {
         while (loads.before.length < LOADS.differing) { await one('before'); await one('after'); }
       }
-      while (judge().changed && loads.before.length < LOADS.before) await one('before');
+      // A clean difference (one rendering a side) needs fewer base loads to rule
+      // out a rare base layout than a flicker does.
+      const enough = () => {
+        const v = judge();
+        return !v.unstable ? LOADS.clean : LOADS.before;
+      };
+      while (judge().changed && loads.before.length < enough()) await one('before');
       const verdict = judge();
       writeFileSync(join(out, shotName(shot), 'before.png'), loads.before[0]!);
       writeFileSync(join(out, shotName(shot), 'after.png'), loads.after.find(png => !loads.before.some(b => b.equals(png))) ?? loads.after[0]!);
       const counts = await compare(browser, out, shot);
       const show = verdict.changed || verdict.unstable === 'after';
-      results.push({ ...shot, ...counts, name: shotName(shot), unstable: verdict.unstable, image: show && counts.changed > 0 ? `${shotName(shot)}.png` : undefined });
+      results.push({ ...shot, ...counts, name: shotName(shot), unstable: verdict.unstable, matchesBase: verdict.matchesBase, image: show && counts.changed > 0 ? `${shotName(shot)}.png` : undefined });
     }
     if (unsettled.length) console.error(`ui-compare: still changing after 8 s, so these may differ by motion alone: ${[...new Set(unsettled)].join(', ')}`);
     writeFileSync(join(out, 'summary.md'), summary(results, base, head));

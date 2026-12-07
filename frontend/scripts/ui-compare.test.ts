@@ -44,17 +44,20 @@ test('shows only changed views and lists the rest', () => {
 });
 
 test('a view changed when after produced a rendering before never did', () => {
-  expect(classify(['x', 'x'], ['x', 'x'])).toEqual({ changed: false, unstable: undefined });
-  expect(classify(['x', 'x', 'x', 'x'], ['y', 'y', 'y', 'y'])).toEqual({ changed: true, unstable: undefined });
+  expect(classify(['x', 'x'], ['x', 'x'])).toEqual({ changed: false, unstable: undefined, matchesBase: true });
+  expect(classify(['x', 'x', 'x', 'x'], ['y', 'y', 'y', 'y'])).toEqual({ changed: true, unstable: undefined, matchesBase: false });
   // The 375px home table: two layouts on both sides, in any order.
-  expect(classify(['x', 'x', 'y', 'x'], ['y', 'y', 'x', 'y'])).toEqual({ changed: false, unstable: 'both' });
+  expect(classify(['x', 'x', 'y', 'x'], ['y', 'y', 'x', 'y'])).toEqual({ changed: false, unstable: 'both', matchesBase: true });
   // A flicker the change removed is not reported as a change.
-  expect(classify(['x', 'y', 'x', 'y'], ['x', 'x', 'x', 'x'])).toEqual({ changed: false, unstable: 'before' });
+  expect(classify(['x', 'y', 'x', 'y'], ['x', 'x', 'x', 'x'])).toEqual({ changed: false, unstable: 'before', matchesBase: true });
   // A flicker the change introduced is.
-  expect(classify(['x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'], ['x', 'y', 'x', 'y'])).toEqual({ changed: true, unstable: 'after' });
+  expect(classify(['x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'], ['x', 'y', 'x', 'y'])).toEqual({ changed: true, unstable: 'after', matchesBase: true });
+  // A new component that sometimes paints before its data: no load matches the base.
+  expect(classify(['x', 'x', 'x', 'x', 'x', 'x'], ['y', 'z', 'y', 'z'])).toEqual({ changed: true, unstable: 'after', matchesBase: false });
   // A change to one of two flickering layouts is still a change.
-  expect(classify(['x', 'y', 'x', 'y'], ['x', 'z', 'z', 'x'])).toEqual({ changed: true, unstable: 'both' });
-  expect(LOADS.before).toBeGreaterThan(LOADS.differing);
+  expect(classify(['x', 'y', 'x', 'y'], ['x', 'z', 'z', 'x'])).toEqual({ changed: true, unstable: 'both', matchesBase: true });
+  expect(LOADS.before).toBeGreaterThan(LOADS.clean);
+  expect(LOADS.clean).toBeGreaterThan(LOADS.differing);
 });
 
 test('lists views unstable before the change, and shows ones the change made unstable', () => {
@@ -63,10 +66,13 @@ test('lists views unstable before the change, and shows ones the change made uns
   expect(before).toContain('Unstable before this change, so not compared: `/` narrow dark.');
   expect(before).toContain('No captured view changed.');
   expect(before).not.toContain('![');
-  const after = summary([{ ...view, unstable: 'after', image: 'home--narrow-dark.png' }], 'a', 'b');
+  const after = summary([{ ...view, unstable: 'after', matchesBase: true, image: 'home--narrow-dark.png' }], 'a', 'b');
   expect(after).toContain('uncertain: some loads still match the base and others do not');
   expect(after).toContain('![/ narrow dark](./home--narrow-dark.png)');
   expect(after).not.toContain('Unstable before');
+  const certain = summary([{ ...view, unstable: 'after', matchesBase: false, image: 'home--narrow-dark.png' }], 'a', 'b');
+  expect(certain).toContain('it also renders differently from load to load since this change');
+  expect(certain).not.toContain('uncertain');
   const both = summary([{ ...view, unstable: 'both', image: 'home--narrow-dark.png' }], 'a', 'b');
   expect(both).toContain('some red may be that rather than this change');
   expect(both).not.toContain('Unstable before');
