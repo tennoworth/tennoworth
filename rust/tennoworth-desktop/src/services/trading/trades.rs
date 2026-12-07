@@ -169,7 +169,10 @@ fn sold_identity<'a>(
 /// copy counts, in use or not: a wider set of ranks can only stop an
 /// inference, never make a wrong one. A scan without ranked copies yields
 /// nothing.
-fn scanned_ranks(market: &crate::services::market::sellables::MarketData, db: &Db) -> ScannedRanks {
+pub(crate) fn scanned_ranks(
+    market: &crate::services::market::sellables::MarketData,
+    db: &Db,
+) -> ScannedRanks {
     let (Ok(Some(ranked)), Ok(unranked)) = (
         market.owned_ranked_quantities(db),
         market.owned_quantities(db),
@@ -190,6 +193,41 @@ fn scanned_ranks(market: &crate::services::market::sellables::MarketData, db: &D
         }
     }
     out
+}
+
+/// How one copy given in a trade counts against the sell listings, for the
+/// trade check.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum SoldCopy {
+    /// Sold at this rank, as the log printed it or the last scan implies;
+    /// `None` for an item without ranks.
+    At(String, Option<u64>),
+    /// A ranked item sold at a rank neither the log nor the last scan tells.
+    Unnamed(String),
+    /// A ranked item whose sale waits for the next scan to show the rank
+    /// ([`SETTLED_BY_NEXT_SCAN`]); the sale notice already said so.
+    WaitsForScan(String),
+}
+
+/// What the trade line `name` sold, judged the way the sale's own adjustment
+/// judged it ([`sold_identity`]). `None` for an item the catalog cannot name.
+pub(crate) fn sold_copy(
+    name: &str,
+    names: &BTreeMap<String, String>,
+    tiers: &BTreeMap<String, Tier>,
+    scanned: &ScannedRanks,
+) -> Option<SoldCopy> {
+    match sold_identity(name, names, tiers, scanned) {
+        Ok((slug, rank)) => Some(SoldCopy::At(slug.clone(), rank)),
+        Err(reason) => {
+            let slug = names.get(&split_rank(name).0.to_lowercase())?.clone();
+            Some(if reason == SETTLED_BY_NEXT_SCAN {
+                SoldCopy::WaitsForScan(slug)
+            } else {
+                SoldCopy::Unnamed(slug)
+            })
+        }
+    }
 }
 
 /// One of the user's sell orders, as much of it as the adjustment needs.
@@ -565,7 +603,7 @@ pub fn handle_trade(
 }
 
 /// Whether a sale may adjust listings: on unless the user turned it off.
-fn auto_close_on(db: &Db) -> bool {
+pub(crate) fn auto_close_on(db: &Db) -> bool {
     db.get_setting(SETTING_AUTO_CLOSE)
         .ok()
         .flatten()
