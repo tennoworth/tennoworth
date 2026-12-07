@@ -62,25 +62,31 @@ for (const mode of ['light', 'dark'] as const) for (const size of [{ width:320, 
   });
 }
 
-// The global reduced-motion rule once gave every property a 0.01ms transition,
-// so a fit measured each step with the previous step's layout and never settled.
-test('fitted tables settle under reduced motion', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.setViewportSize({ width: 375, height: 812 });
+// A fit measures straight after setting each step, so anything that delays
+// layout (the reduced-motion rule once gave every property a 0.01ms
+// transition) makes it measure the previous step and never settle.
+for (const reducedMotion of ['reduce', 'no-preference'] as const) test(`fitted tables settle, reduced motion ${reducedMotion}`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion }); await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
   await expect(page.locator('.scroll[data-fit]').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  const settled = await page.evaluate(() => new Promise<{ writes: number; overflowing: number; tables: number }>(done => {
+  // Sampled once a frame: a fit writes every step it tries, so only a step
+  // that differs between frames shows the table has not settled.
+  const settled = await page.evaluate(() => new Promise<{ changes: number; overflowing: number; tables: number }>(done => {
     const boxes = [...document.querySelectorAll<HTMLElement>('.scroll[data-fit]')];
-    let writes = 0;
-    const watch = new MutationObserver(records => { writes += records.length; });
-    for (const box of boxes) watch.observe(box, { attributes: true, attributeFilter: ['data-fit'] });
-    setTimeout(() => {
-      watch.disconnect();
-      done({ writes, overflowing: boxes.filter(box => box.scrollWidth > box.clientWidth + 1).length, tables: boxes.length });
-    }, 1000);
+    const steps = () => boxes.map(box => box.dataset.fit).join();
+    let last = steps(), changes = 0;
+    const until = performance.now() + 1000;
+    const sample = () => {
+      const now = steps();
+      if (now !== last) { changes++; last = now; }
+      if (performance.now() < until) requestAnimationFrame(sample);
+      else done({ changes, overflowing: boxes.filter(box => box.scrollWidth > box.clientWidth + 1).length, tables: boxes.length });
+    };
+    requestAnimationFrame(sample);
   }));
   expect(settled.tables).toBeGreaterThan(0);
-  expect(settled).toMatchObject({ writes: 0, overflowing: 0 });
+  expect(settled).toMatchObject({ changes: 0, overflowing: 0 });
 });
 
 test('dated answers survive without JavaScript', async ({ browser }) => {
