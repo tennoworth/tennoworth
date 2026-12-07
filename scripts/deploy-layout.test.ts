@@ -1667,18 +1667,28 @@ describe.skipIf(process.platform === 'win32')('player-count logger', () => {
 describe('release write tokens', () => {
   // A job that compiles runs every locked dependency's build code. Such a job
   // must not hold a token that can rewrite releases, so builds hand an artifact
-  // to a publish job that compiles nothing.
+  // to a publish job that compiles nothing. Runner images ship compilers, so a
+  // job can build without any setup step; what it cannot do without is the
+  // sources, so a job that can write checks out only `.github/actions`.
   const builds = (step: { uses?: string; run?: string }) =>
     /\/(setup-rust|setup-node|setup-bun)\b|^oven-sh\/setup-bun@|^actions\/setup-node@/.test(step.uses ?? '')
     || /\b(cargo|bunx|npm|npx|pnpm|yarn)\b|\bbun (install|run|x)\b/.test(step.run ?? '');
+  const fullCheckout = (step: { uses?: string; with?: Record<string, unknown> }) =>
+    /^actions\/checkout@/.test(step.uses ?? '')
+    && String(step.with?.['sparse-checkout'] ?? '').trim() !== '.github/actions';
   const workflows = readdirSync(fileURLToPath(new URL('../.github/workflows/', import.meta.url))).filter(file => /\.ya?ml$/.test(file));
   for (const file of workflows) test(file, () => {
     const workflow = Bun.YAML.parse(readFileSync(fileURLToPath(new URL(`../.github/workflows/${file}`, import.meta.url)), 'utf8')) as any;
+    // A called workflow's job without its own permissions runs with whatever
+    // its caller grants, which can be write.
+    const called = workflow.on?.workflow_call !== undefined;
     for (const [name, job] of Object.entries<any>(workflow.jobs ?? {})) {
       const permissions = job.permissions ?? workflow.permissions;
-      const writes = permissions === 'write-all' || permissions?.contents === 'write';
+      const writes = permissions === 'write-all' || permissions?.contents === 'write' || (called && permissions === undefined);
       if (!writes || !job.steps) continue;
-      expect(job.steps.filter(builds).map((step: any) => step.name ?? step.uses ?? step.run), `${name} can write contents`).toEqual([]);
+      const label = (step: any) => step.name ?? step.uses ?? step.run;
+      expect(job.steps.filter(builds).map(label), `${name} can write contents and builds`).toEqual([]);
+      expect(job.steps.filter(fullCheckout).map(label), `${name} can write contents and checks out the sources`).toEqual([]);
     }
   });
 });

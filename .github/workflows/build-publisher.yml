@@ -6,6 +6,12 @@ on:
 permissions:
   contents: read
 
+# Whole-workflow, not just publish: two dispatches must also publish in the
+# order they were started, or the older one could move publisher-latest back.
+concurrency:
+  group: build-publisher
+  cancel-in-progress: false
+
 # The build runs every locked dependency's build code, so it holds a read-only
 # token; only the publish job, which compiles nothing, can write the release.
 jobs:
@@ -59,9 +65,6 @@ jobs:
     runs-on: ubuntu-26.04
     permissions:
       contents: write
-    concurrency:
-      group: build-publisher
-      cancel-in-progress: false
     steps:
       # The rolling-release action lives in this repository.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
