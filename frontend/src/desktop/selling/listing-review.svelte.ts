@@ -9,7 +9,8 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
 import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop';
   
   import type { ItemResult, SessionConstraint, ReviewedOrder, MarketItemEntry, Market } from '../../contracts/data';
-  import { priceFromRule, rankEvidence, reasonableLowestAsk, type LiveAskRead, type PriceRule } from '../../domain/price-rule';
+  import { rankEvidence, reasonableLowestAsk, type LiveAskRead, type PriceRule } from '../../domain/price-rule';
+  import { listingPrice, ruledPrice } from './listing-price';
   import { isDefaultRule } from '../settings/pricing.svelte';
   import { ruleText } from '../settings/price-rule-text';
   import { validSessionLot } from '../../domain/trade-session';
@@ -99,26 +100,16 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let networkError = $state<string | null>(null);
   let durabilityError = $state<string | null>(null);
 
-  // Trade Session rows are priced by the session's own plan, whose totals
-  // assume those prices, so the rule leaves them alone.
   function evidenceFor(r: { slug: string; subtype?: string | null; bulk?: boolean; market?: MarketItemEntry; rank?: number | null }) {
     return rankEvidence(r.market ?? variantEntry(input.market?.items?.[r.slug], r.subtype), r.rank, r.bulk ?? false);
   }
-  function byRule(lowestAsk: number, r: { slug: string; subtype?: string | null; bulk?: boolean; market?: MarketItemEntry; rank?: number | null; session?: SessionConstraint }): number {
-    if (!input.priceRule || r.session) return lowestAsk;
-    return priceFromRule(input.priceRule, { ...evidenceFor(r), lowestAsk }) ?? lowestAsk;
+  function byRule(lowestAsk: number, r: PlanRow): number {
+    return ruledPrice(lowestAsk, r, input.priceRule, input.market);
   }
   let ownRule = $derived(input.priceRule && !isDefaultRule(input.priceRule) ? ruleText(input.priceRule) : null);
 
   function initialPlanFor(rows: InputRow[]): PlanRow[] {
     return rows.map((r) => {
-      // Prefill from the clamped clearing price, not raw low_sell - the raw
-      // ask inherits every troll listing (a lone 100p ask on a 10p item, or
-      // a 1p undercut on an undercut day). Falls back for older callers.
-      const target =
-        (r.clearing_price ?? 0) > 0 ? Math.ceil(r.clearing_price as number)
-        : r.low_sell > 0 ? r.low_sell
-        : Math.round(r.avg_price);
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Falls back to owned for callers that
@@ -134,7 +125,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         variant: r.variant ?? null,
         name: r.name,
         include: true,
-        platinum: Math.max(5, Math.ceil(byRule(target, r))),
+        platinum: listingPrice(r, input.priceRule, input.market),
         quantity: r.proposed_quantity ?? 1,
         per_trade: r.per_trade ?? 1,
         bulk: r.bulk ?? false,

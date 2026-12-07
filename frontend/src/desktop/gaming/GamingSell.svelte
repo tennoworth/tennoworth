@@ -3,10 +3,14 @@
   import { selectPicks } from '../../domain/sell-priority';
   import { pickReason } from '../selling/pick-reason';
   import type { SellRow } from '../../contracts/selling';
-  import type { TradeAllowance } from '../../contracts/data';
+  import type { Market, TradeAllowance } from '../../contracts/data';
+  import type { PriceRule } from '../../domain/price-rule';
+  import { listingPrice } from '../selling/listing-price';
 
-  let { results, ready, hasInventory, canList, blockReason, actionLabel, tradeAllowance, onlist, oncheck }: {
+  let { results, market, priceRule, ready, hasInventory, canList, blockReason, actionLabel, tradeAllowance, onlist, oncheck }: {
     results: SellRow[];
+    market: Market | null;
+    priceRule: PriceRule;
     ready: boolean;
     hasInventory: boolean;
     canList: boolean;
@@ -20,7 +24,8 @@
   } = $props();
 
   let picks = $derived(selectPicks(results));
-  const price = (p: SellRow) => Math.round(p.clearing_price ?? p.low_sell);
+  // What the listing review will prefill, so the total is what gets listed.
+  const price = (p: SellRow) => listingPrice(p, priceRule, market);
   let value = $derived(picks.reduce((sum, p) => sum + price(p) * p.sellable, 0));
   let tradesLeft = $derived(tradeAllowance?.remaining ?? null);
 

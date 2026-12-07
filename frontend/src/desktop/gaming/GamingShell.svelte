@@ -12,6 +12,7 @@
   import { showItemArt } from '../../ui/item-art-viewer.svelte';
   import type { SellRow } from '../../contracts/selling';
   import type { Market, OverlaySettings, OverlayStatus, TradeAllowance } from '../../contracts/data';
+  import type { PriceRule } from '../../domain/price-rule';
   import type { OrdersInput } from '../orders/controller.svelte';
   import type { AutoScanController } from '../inventory/auto-scan.svelte';
 
@@ -20,14 +21,15 @@
   /** Sections whose rows name an item, so View opens its details. */
   const WITH_DETAILS: Section[] = ['sell', 'watches', 'ledger'];
 
-  let { ordersIssues, market, results, ready, hasInventory, canList, blockReason, actionLabel, oncheck, tradeAllowance, scanning, scanText, wfmStatus, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
+  let { ordersIssues, market, priceRule, results, ready, hasInventory, canList, blockReason, actionLabel, oncheck, tradeAllowance, scanning, scanText, wfmStatus, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
     results: SellRow[];
     ready: boolean;
     hasInventory: boolean;
     canList: boolean;
     /** Listings that need a fix; X offers "Fix all prices" only when some do. */
     ordersIssues: number;
-    market: Pick<Market, 'catalog' | 'set_to_parts'> | null;
+    market: Market | null;
+    priceRule: PriceRule;
     blockReason: string | null;
     actionLabel: string | null;
     oncheck: () => void;
@@ -130,7 +132,7 @@
   </header>
   <div class="gm-notices"><GamingOffer /></div>
   <main class="gm-body">
-    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {ready} {hasInventory} {canList} {blockReason} {actionLabel} {tradeAllowance} {onlist} {oncheck} /></div>
+    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {ready} {hasInventory} {canList} {blockReason} {actionLabel} {tradeAllowance} {onlist} {oncheck} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>
     <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} input={ordersInput} active={section === 'orders'} {wfmStatus} onconnect={connect} /></div>
     <div class="gm-pane" hidden={section !== 'watches'}><GamingWatches bind:this={watches} active={section === 'watches'} oncount={(count) => (watchCount = count)} /></div>
