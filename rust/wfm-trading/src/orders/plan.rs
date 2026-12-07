@@ -1299,6 +1299,7 @@ mod tests {
         let unlocked = Unlocked {
             jwt: "fixture".into(),
             username: "fixture".into(),
+            ingame_name: None,
             platform: "pc".into(),
             catalog: std::sync::Arc::new(BTreeMap::new()),
             id_to_item: std::sync::Arc::new(BTreeMap::new()),
@@ -1387,6 +1388,7 @@ mod tests {
         let session = Unlocked {
             jwt: "fixture".into(),
             username: "fixture".into(),
+            ingame_name: None,
             platform: "pc".into(),
             catalog: std::sync::Arc::new(BTreeMap::from([(
                 "waiting".into(),
@@ -1544,6 +1546,7 @@ mod tests {
         let unlocked = Unlocked {
             jwt: "fixture".into(),
             username: "fixture".into(),
+            ingame_name: None,
             platform: "pc".into(),
             catalog: std::sync::Arc::new(BTreeMap::new()),
             id_to_item: std::sync::Arc::new(BTreeMap::new()),
@@ -1683,6 +1686,7 @@ mod tests {
         let unlocked = Unlocked {
             jwt: "fixture".into(),
             username: "fixture".into(),
+            ingame_name: None,
             platform: "pc".into(),
             catalog: std::sync::Arc::new(BTreeMap::new()),
             id_to_item: std::sync::Arc::new(BTreeMap::new()),
@@ -1883,6 +1887,7 @@ mod tests {
             let session = Unlocked {
                 jwt: "fixture".into(),
                 username: "fixture".into(),
+                ingame_name: None,
                 platform: "pc".into(),
                 catalog: std::sync::Arc::new(BTreeMap::from([(
                     "waiting".into(),
@@ -1980,6 +1985,7 @@ mod tests {
         let session = Unlocked {
             jwt: "fixture".into(),
             username: "fixture".into(),
+            ingame_name: None,
             platform: "pc".into(),
             catalog: std::sync::Arc::new(BTreeMap::from([(
                 "waiting".into(),
@@ -2081,6 +2087,7 @@ mod tests {
         let unlocked = Unlocked {
             jwt: "test".into(),
             username: "test".into(),
+            ingame_name: None,
             platform: "pc".into(),
             catalog: std::sync::Arc::new(BTreeMap::new()),
             id_to_item: std::sync::Arc::new(BTreeMap::new()),
@@ -2190,6 +2197,7 @@ mod tests {
         let unlocked = Unlocked {
             jwt: "test".into(),
             username: "test".into(),
+            ingame_name: None,
             platform: "pc".into(),
             catalog: std::sync::Arc::new(BTreeMap::from([("example".into(), catalog)])),
             id_to_item: std::sync::Arc::new(BTreeMap::new()),
@@ -2464,6 +2472,7 @@ mod tests {
         let session = Unlocked {
             jwt: "fixture".into(),
             username: "fixture".into(),
+            ingame_name: None,
             platform: "pc".into(),
             catalog: std::sync::Arc::new(BTreeMap::from([(
                 "accelerated_blast".into(),
@@ -2507,6 +2516,7 @@ mod tests {
         let session = Unlocked {
             jwt: "fixture".into(),
             username: "fixture".into(),
+            ingame_name: None,
             platform: "pc".into(),
             catalog: std::sync::Arc::new(BTreeMap::from([(
                 "guarded".into(),
