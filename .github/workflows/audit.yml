@@ -191,6 +191,8 @@ jobs:
               - 'AGENTS.local.md.example'
               - 'scripts/check-agent-instructions.ts'
               - 'scripts/check-public-surface.ts'
+              - 'scripts/gate-lock.ts'
+              - 'scripts/gate-lock.test.ts'
               - 'CONTRIBUTING.md'
               - '.github/pull_request_template.md'
               - 'docs/**'
@@ -717,6 +719,8 @@ jobs:
       # No install step: the checks read the git index and the filesystem only.
       - name: Documentation path filter regression
         run: bun test scripts/ci-filters.test.ts
+      - name: Heavy-command lock
+        run: bun test scripts/gate-lock.test.ts
       - name: instruction files
         run: bun scripts/check-agent-instructions.ts
       - name: public surface

@@ -389,6 +389,8 @@ On either platform, use the relevant native workflow/runbook for capture changes
 
 For large local builds, put `CARGO_TARGET_DIR` and `TMPDIR` on a disk with
 sufficient space; a small memory-backed `/tmp` can fill during linking.
+When several checkouts of one clone build at once, prefix the heavy commands
+with `bun scripts/gate-lock.ts --` so they run one at a time.
 
 ## Domain and pipeline work without the desktop toolchain
 

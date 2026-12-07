@@ -114,6 +114,12 @@ These exist because each has already gone wrong once:
   `TMPDIR` to task-specific directories on a large disk, reuse them within the
   task only, and remove them afterwards (check with `du` and `df` - a later
   Cargo command once recreated a "cleaned" target).
+- **Heavy commands queue on one machine-wide lock.** Run Cargo
+  test/clippy/build, the Playwright suites, `build:desktop` and the probe
+  through `bun scripts/gate-lock.ts -- <command>`, from any worktree: they share
+  the lock in the Git common directory, so parallel agents wait instead of
+  starving each other's builds into timeouts that look like product failures.
+  `--status` names who holds it. Quick unit tests and type checks run unlocked.
 - **Classify sandbox failures before changing code.** Mock HTTP servers need
   localhost binds, which a sandbox rejects with `PermissionDenied`. Rerun with
   loopback permission; do not weaken tests or treat EPERM/ENOSPC as product
