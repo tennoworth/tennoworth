@@ -17,6 +17,8 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use market_domain::listing::{assess_listings, HealthInput, HealthKind, HealthPrefs, PriceRule};
+use market_domain::orders::OrderSide;
 use tauri::{AppHandle, Manager};
 
 use super::trades::{OwnSellOrder, SoldCopy, Tier};
@@ -28,6 +30,10 @@ const FEW_TRADES_LEFT: u32 = 2;
 /// How long one trading visit lasts: the trading post and the trade window
 /// seconds apart, or a run of trades with one buyer, say the same thing once.
 const ONE_VISIT: Duration = Duration::from_secs(2 * 60);
+
+/// The webview's Listing health preferences; the verdicts muted there are
+/// muted here too.
+const SETTING_LISTING_HEALTH: &str = "listing-health";
 
 /// Copies given since the last scan: slug → rank as logged → copies. `None`
 /// is a copy the log named without a rank.
@@ -67,86 +73,143 @@ fn newly_found(last: &mut Vec<String>, lines: Vec<String>) -> bool {
     news
 }
 
+/// What one listing can be measured against: the copies the last scan found
+/// at its rank, and those given since.
+struct Holding {
+    scanned: u32,
+    sold: u32,
+}
+
+impl Holding {
+    /// The listing of `order`, or `None` when the scan does not count it the
+    /// way the listing names it: sets, relics and items with variants, and a
+    /// ranked listing when the scan predates ranked copies. A ranked item
+    /// logged without its rank counts against every rank, so the check may
+    /// warn but never hides a problem.
+    fn of(
+        order: &OwnSellOrder,
+        unranked: &BTreeMap<String, u32>,
+        ranked: Option<&BTreeMap<String, BTreeMap<u32, u32>>>,
+        sold: &SoldSince,
+        tiers: &BTreeMap<String, Tier>,
+    ) -> Option<Self> {
+        if order.slug.ends_with("_set")
+            || order.slug.ends_with("_relic")
+            || tiers.get(&order.slug) == Some(&Tier::Subtyped)
+        {
+            return None;
+        }
+        let none = BTreeMap::new();
+        let gone = sold.get(&order.slug).unwrap_or(&none);
+        let count = |rank: Option<u64>| gone.get(&rank).copied().unwrap_or(0);
+        Some(match order.rank {
+            None | Some(0) => Self {
+                scanned: unranked.get(&order.slug).copied().unwrap_or(0),
+                sold: count(None) + count(Some(0)),
+            },
+            Some(rank) => {
+                let at = u32::try_from(rank).ok()?;
+                let unnamed = if tiers.get(&order.slug) == Some(&Tier::Ranked) {
+                    count(None)
+                } else {
+                    0
+                };
+                Self {
+                    scanned: ranked?
+                        .get(&order.slug)
+                        .and_then(|ranks| ranks.get(&at))
+                        .copied()
+                        .unwrap_or(0),
+                    sold: count(Some(rank)) + unnamed,
+                }
+            }
+        })
+    }
+
+    fn owned(&self) -> u32 {
+        self.scanned.saturating_sub(self.sold)
+    }
+}
+
 /// Sell listings that ask for more copies than the player has, as lines for
 /// the player. `unranked` is slug → copies the last scan found; `ranked` is
 /// slug → rank → copies, `None` when the scan predates ranked copies. `sold`
-/// is what left in trades since; a ranked item logged without its rank counts
-/// against every rank, so the check may warn but never hides a problem. Sets,
-/// relics and items with variants are skipped: the scan does not count them
-/// the way a listing names them.
+/// is what left in trades since. The verdict is Listing health's own
+/// ([`assess_listings`]), so the kinds the player muted there (`muted`) stay
+/// quiet here too.
 pub(crate) fn listing_problems(
     orders: &[OwnSellOrder],
     unranked: &BTreeMap<String, u32>,
     ranked: Option<&BTreeMap<String, BTreeMap<u32, u32>>>,
     sold: &SoldSince,
     tiers: &BTreeMap<String, Tier>,
+    muted: &[HealthKind],
     display: impl Fn(&str) -> String,
 ) -> Vec<String> {
-    let none = BTreeMap::new();
-    let mut problems = Vec::new();
-    for order in orders {
-        if order.slug.ends_with("_set")
-            || order.slug.ends_with("_relic")
-            || tiers.get(&order.slug) == Some(&Tier::Subtyped)
-        {
-            continue;
+    let measured: Vec<(&OwnSellOrder, Holding)> = orders
+        .iter()
+        .filter_map(|order| Some((order, Holding::of(order, unranked, ranked, sold, tiers)?)))
+        .collect();
+    let inputs: Vec<HealthInput> = measured
+        .iter()
+        .enumerate()
+        .map(|(at, (order, holding))| HealthInput {
+            id: at.to_string(),
+            slug: order.slug.clone(),
+            name: display(&order.slug),
+            platinum: None,
+            quantity: Some(order.quantity as f64),
+            side: Some(OrderSide::Sell),
+            per_trade: None,
+            vol: None,
+            live: None,
+            owned: Some(f64::from(holding.owned())),
+            stats: None,
+        })
+        .collect();
+    let prefs = HealthPrefs {
+        rule: PriceRule {
+            basis: None,
+            offset: 0.0,
+        },
+        tolerance: 0.0,
+        muted: muted.to_vec(),
+    };
+    assess_listings(&inputs, &prefs)
+        .issues
+        .iter()
+        .filter(|issue| matches!(issue.kind, HealthKind::ExcessQty | HealthKind::NotOwned))
+        .filter_map(|issue| {
+            let (order, holding) = measured.get(issue.id.parse::<usize>().ok()?)?;
+            Some(problem_line(order, holding, tiers, &issue.name))
+        })
+        .collect()
+}
+
+/// How a listing short of copies is put to the player.
+fn problem_line(
+    order: &OwnSellOrder,
+    holding: &Holding,
+    tiers: &BTreeMap<String, Tier>,
+    display: &str,
+) -> String {
+    let name = match order.rank {
+        Some(rank) if tiers.get(&order.slug) == Some(&Tier::Ranked) => {
+            format!("{display} · rank {rank}")
         }
-        let gone = sold.get(&order.slug).unwrap_or(&none);
-        let count = |rank: Option<u64>| gone.get(&rank).copied().unwrap_or(0);
-        let (scanned, sold_here) = match order.rank {
-            None | Some(0) => (
-                unranked.get(&order.slug).copied().unwrap_or(0),
-                count(None) + count(Some(0)),
-            ),
-            Some(rank) => {
-                let Some(ranked) = ranked else {
-                    continue;
-                };
-                let Ok(at) = u32::try_from(rank) else {
-                    continue;
-                };
-                let unnamed = if tiers.get(&order.slug) == Some(&Tier::Ranked) {
-                    count(None)
-                } else {
-                    0
-                };
-                (
-                    ranked
-                        .get(&order.slug)
-                        .and_then(|ranks| ranks.get(&at))
-                        .copied()
-                        .unwrap_or(0),
-                    count(Some(rank)) + unnamed,
-                )
-            }
-        };
-        let owned = scanned.saturating_sub(sold_here);
-        if i64::from(owned) >= order.quantity {
-            continue;
-        }
-        let name = match order.rank {
-            Some(rank) if tiers.get(&order.slug) == Some(&Tier::Ranked) => {
-                format!("{} · rank {rank}", display(&order.slug))
-            }
-            _ => display(&order.slug),
-        };
-        let listed = if order.quantity == 1 {
-            String::new()
-        } else {
-            format!(" ×{}", order.quantity)
-        };
-        problems.push(match (sold_here, owned) {
-            (0, 0) => format!("{name} is listed, but your last scan found none"),
-            (0, n) => format!("{name} is listed{listed}, but your last scan found {n}"),
-            (_, 0) => {
-                format!("{name} is listed{listed}, but trades since your last scan leave none")
-            }
-            (_, n) => {
-                format!("{name} is listed{listed}, but trades since your last scan leave {n}")
-            }
-        });
+        _ => display.to_string(),
+    };
+    let listed = if order.quantity == 1 {
+        String::new()
+    } else {
+        format!(" ×{}", order.quantity)
+    };
+    match (holding.sold, holding.owned()) {
+        (0, 0) => format!("{name} is listed, but your last scan found none"),
+        (0, n) => format!("{name} is listed{listed}, but your last scan found {n}"),
+        (_, 0) => format!("{name} is listed{listed}, but trades since your last scan leave none"),
+        (_, n) => format!("{name} is listed{listed}, but trades since your last scan leave {n}"),
     }
-    problems
 }
 
 /// What `trades` (kind, item) gave away, by slug and rank. `copy` says what a
@@ -310,13 +373,27 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Vec<String> {
         }
     };
     let orders = super::trades::own_sell_orders(&body, &unlocked);
-    listing_problems(&orders, &unranked, ranked.as_ref(), &sold, &tiers, |slug| {
-        unlocked
-            .catalog
-            .get(slug)
-            .map(|item| item.display_name.clone())
-            .unwrap_or_else(|| slug.to_string())
-    })
+    let muted = market_domain::listing::muted_in_setting(
+        db.get_setting(SETTING_LISTING_HEALTH)
+            .ok()
+            .flatten()
+            .as_deref(),
+    );
+    listing_problems(
+        &orders,
+        &unranked,
+        ranked.as_ref(),
+        &sold,
+        &tiers,
+        &muted,
+        |slug| {
+            unlocked
+                .catalog
+                .get(slug)
+                .map(|item| item.display_name.clone())
+                .unwrap_or_else(|| slug.to_string())
+        },
+    )
 }
 
 #[cfg(test)]
@@ -362,7 +439,15 @@ mod tests {
         ];
         let none = SoldSince::new();
         assert_eq!(
-            listing_problems(&orders, &unranked, Some(&ranked), &none, &tiers(), display),
+            listing_problems(
+                &orders,
+                &unranked,
+                Some(&ranked),
+                &none,
+                &tiers(),
+                &[],
+                display
+            ),
             vec![
                 "arcane energize · rank 5 is listed ×2, but your last scan found 1",
                 "primed chamber · rank 3 is listed, but your last scan found none",
@@ -370,7 +455,32 @@ mod tests {
         );
         // Without ranked copies in the scan, ranked listings are not judged.
         assert_eq!(
-            listing_problems(&orders, &unranked, None, &none, &tiers(), display),
+            listing_problems(&orders, &unranked, None, &none, &tiers(), &[], display),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn what_the_player_muted_in_listing_health_stays_quiet() {
+        let unranked = BTreeMap::from([("burston_prime_blueprint".to_string(), 1)]);
+        let orders = [
+            order("burston_prime_blueprint", None, 3),
+            order("primed_chamber", Some(0), 1),
+        ];
+        let none = SoldSince::new();
+        let problems = |muted: &[HealthKind]| {
+            listing_problems(&orders, &unranked, None, &none, &tiers(), muted, display)
+        };
+        assert_eq!(
+            problems(&[HealthKind::ExcessQty]),
+            vec!["primed chamber · rank 0 is listed, but your last scan found none"]
+        );
+        assert_eq!(
+            problems(&[HealthKind::NotOwned, HealthKind::Overpriced]),
+            vec!["burston prime blueprint is listed ×3, but your last scan found 1"]
+        );
+        assert_eq!(
+            problems(&[HealthKind::ExcessQty, HealthKind::NotOwned]),
             Vec::<String>::new()
         );
     }
@@ -396,7 +506,15 @@ mod tests {
             ("arcane_energize".to_string(), BTreeMap::from([(None, 1)])),
         ]);
         assert_eq!(
-            listing_problems(&orders, &unranked, Some(&ranked), &sold, &tiers(), display),
+            listing_problems(
+                &orders,
+                &unranked,
+                Some(&ranked),
+                &sold,
+                &tiers(),
+                &[],
+                display
+            ),
             vec![
                 "burston prime blueprint is listed ×2, but trades since your last scan leave 1",
                 "arcane energize · rank 5 is listed, but trades since your last scan leave none",
@@ -414,6 +532,7 @@ mod tests {
                 Some(&ranked),
                 &elsewhere,
                 &tiers(),
+                &[],
                 display
             ),
             Vec::<String>::new()
