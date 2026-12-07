@@ -74,10 +74,13 @@ fn newly_found(last: &mut Vec<String>, lines: Vec<String>) -> bool {
 }
 
 /// What one listing can be measured against: the copies the last scan found
-/// at its rank, and those given since.
+/// at its rank, and those given since. `unsure` of the copies given are of a
+/// ranked item the log named without its rank: they may or may not have been
+/// at this rank.
 struct Holding {
     scanned: u32,
     sold: u32,
+    unsure: u32,
 }
 
 impl Holding {
@@ -85,7 +88,7 @@ impl Holding {
     /// way the listing names it: sets, relics and items with variants, and a
     /// ranked listing when the scan predates ranked copies. A ranked item
     /// logged without its rank counts against every rank, so the check may
-    /// warn but never hides a problem.
+    /// warn but never hides a problem; the warning says it may.
     fn of(
         order: &OwnSellOrder,
         unranked: &BTreeMap<String, u32>,
@@ -102,25 +105,28 @@ impl Holding {
         let none = BTreeMap::new();
         let gone = sold.get(&order.slug).unwrap_or(&none);
         let count = |rank: Option<u64>| gone.get(&rank).copied().unwrap_or(0);
+        // For an item without ranks the log's name is the whole answer.
+        let unsure = if tiers.get(&order.slug) == Some(&Tier::Ranked) {
+            count(None)
+        } else {
+            0
+        };
         Some(match order.rank {
             None | Some(0) => Self {
                 scanned: unranked.get(&order.slug).copied().unwrap_or(0),
                 sold: count(None) + count(Some(0)),
+                unsure,
             },
             Some(rank) => {
                 let at = u32::try_from(rank).ok()?;
-                let unnamed = if tiers.get(&order.slug) == Some(&Tier::Ranked) {
-                    count(None)
-                } else {
-                    0
-                };
                 Self {
                     scanned: ranked?
                         .get(&order.slug)
                         .and_then(|ranks| ranks.get(&at))
                         .copied()
                         .unwrap_or(0),
-                    sold: count(Some(rank)) + unnamed,
+                    sold: count(Some(rank)) + unsure,
+                    unsure,
                 }
             }
         })
@@ -204,12 +210,28 @@ fn problem_line(
     } else {
         format!(" ×{}", order.quantity)
     };
-    match (holding.sold, holding.owned()) {
-        (0, 0) => format!("{name} is listed, but your last scan found none"),
-        (0, n) => format!("{name} is listed{listed}, but your last scan found {n}"),
-        (_, 0) => format!("{name} is listed{listed}, but trades since your last scan leave none"),
-        (_, n) => format!("{name} is listed{listed}, but trades since your last scan leave {n}"),
+    // Short on the scan alone, before any copy of unknown rank: a fact, so
+    // the scan is what the line names.
+    let scan_short = i64::from(holding.scanned) < order.quantity;
+    if holding.sold == 0 || (holding.sold == holding.unsure && scan_short) {
+        return match holding.scanned {
+            0 => format!("{name} is listed, but your last scan found none"),
+            n => format!("{name} is listed{listed}, but your last scan found {n}"),
+        };
     }
+    let left = match holding.owned() {
+        0 => "none".to_string(),
+        n => n.to_string(),
+    };
+    if holding.unsure > 0 {
+        // A guess must read as one: the copy may have left from another rank,
+        // and the listing may be fine.
+        return format!(
+            "{name} is listed{listed}, but trades since your last scan may leave {left}: \
+             the game log does not say which rank sold"
+        );
+    }
+    format!("{name} is listed{listed}, but trades since your last scan leave {left}")
 }
 
 /// What `trades` (kind, item) gave away, by slug and rank. `copy` says what a
@@ -461,6 +483,39 @@ mod tests {
     }
 
     #[test]
+    fn a_sale_of_unknown_rank_is_worded_as_a_guess() {
+        // Energize at rank 0 ×3 and rank 5 ×1, both listed; one copy sold
+        // and the log did not say which rank.
+        let unranked = BTreeMap::from([("arcane_energize".to_string(), 3)]);
+        let ranked = BTreeMap::from([("arcane_energize".to_string(), BTreeMap::from([(5, 1)]))]);
+        let sold = SoldSince::from([("arcane_energize".to_string(), BTreeMap::from([(None, 1)]))]);
+        let orders = [
+            order("arcane_energize", Some(0), 3),
+            order("arcane_energize", Some(5), 1),
+            order("arcane_energize", Some(3), 1),
+        ];
+        assert_eq!(
+            listing_problems(
+                &orders,
+                &unranked,
+                Some(&ranked),
+                &sold,
+                &tiers(),
+                &[],
+                display
+            ),
+            vec![
+                "arcane energize · rank 0 is listed ×3, but trades since your last scan may \
+                 leave 2: the game log does not say which rank sold",
+                "arcane energize · rank 5 is listed, but trades since your last scan may leave \
+                 none: the game log does not say which rank sold",
+                // The scan found none at rank 3 whichever rank sold: a fact.
+                "arcane energize · rank 3 is listed, but your last scan found none",
+            ]
+        );
+    }
+
+    #[test]
     fn what_the_player_muted_in_listing_health_stays_quiet() {
         let unranked = BTreeMap::from([("burston_prime_blueprint".to_string(), 1)]);
         let orders = [
@@ -517,7 +572,8 @@ mod tests {
             ),
             vec![
                 "burston prime blueprint is listed ×2, but trades since your last scan leave 1",
-                "arcane energize · rank 5 is listed, but trades since your last scan leave none",
+                "arcane energize · rank 5 is listed, but trades since your last scan may leave \
+                 none: the game log does not say which rank sold",
             ]
         );
         // A sale logged at another rank leaves the rank 5 listing alone.
