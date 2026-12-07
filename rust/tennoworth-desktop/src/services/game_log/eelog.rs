@@ -299,6 +299,13 @@ impl TradeMachine {
             self.confirmed = true;
         }
         if line.contains(DIALOG_START) {
+            // A completed trade closes the window, and the next one has to
+            // reopen it from the trading post, far slower than the grace. So
+            // a dialog replaced with no close in between did not go through:
+            // the other player cancelled and the two are redoing the trade.
+            if self.closed_ms.is_none() {
+                self.confirmed = false;
+            }
             self.drop_dialog();
             self.buffer = Some(vec![line.to_string()]);
             self.started_ms = now_ms;
@@ -1030,8 +1037,13 @@ mod tests {
             (close, 1_000),
             ("6.0 x", after_grace)
         ]));
-        // Confirmed, then another dialog replaced it.
-        assert!(run(&[(confirm, 500), (&dialog_single_line(), 1_000)]));
+        // Confirmed, the window closed, and another dialog opened before the
+        // grace ran out: the first still never succeeded.
+        assert!(run(&[
+            (confirm, 500),
+            (close, 1_000),
+            (&dialog_single_line(), 2_000)
+        ]));
         // Confirmed and succeeded; the OK on the success message is not a
         // confirm of anything pending.
         assert!(!run(&[
@@ -1043,6 +1055,33 @@ mod tests {
         ]));
         // Never confirmed: a declined trade is nothing to note.
         assert!(!run(&[(close, 1_000), ("6.0 x", after_grace)]));
+    }
+
+    #[test]
+    fn a_trade_cancelled_and_redone_in_one_window_is_not_lost() {
+        // The player presses OK, the other player cancels to swap in the
+        // right item, and both accept the new dialog: the window never closed,
+        // so the first dialog was not a lost trade, and the redone one is the
+        // trade recorded.
+        let confirm = "3.0 Script [Info]: Dialog.lua: Dialog::SendResult(4)";
+        let success = "5.0 Script [Info]: Dialog.lua: Dialog::CreateOk(description=The trade was successful!, title= leftItem=/Menu/Confirm_Item_Ok)";
+        let redone = dialog_single_line().replace("Platinum x 45", "Platinum x 50");
+        let mut m = TradeMachine::new();
+        let mut lost = false;
+        let mut traded = Vec::new();
+        for (line, at) in [
+            (dialog_single_line().as_str(), 0),
+            (confirm, 500),
+            (redone.as_str(), 20_000),
+            (confirm, 21_000),
+            (success, 21_500),
+            (confirm, 22_000),
+        ] {
+            traded.extend(m.feed(line, at));
+            lost |= m.take_lost();
+        }
+        assert!(!lost);
+        assert_eq!(traded.iter().map(|t| t.plat).collect::<Vec<_>>(), [50]);
     }
 
     #[test]
