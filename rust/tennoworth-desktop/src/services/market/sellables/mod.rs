@@ -364,6 +364,7 @@ mod tests {
                 observed_after: 110,
                 ..boundary
             },
+            &[],
         )
         .unwrap();
 
