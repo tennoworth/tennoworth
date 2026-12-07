@@ -146,7 +146,7 @@ function normalizationController(normalizeInventory: typeof sources.normalizeInv
 
 it('an import replaces the previous scan rivens instead of keeping them beside it', async () => {
   const c = normalizationController(vi.fn());
-  c.ownedRivens = [{ weapon: 'Previous Scan Weapon' } as unknown as (typeof c.ownedRivens)[number]];
+  c.ownedRivens = [{ weaponName: 'Previous Scan Weapon' } as unknown as (typeof c.ownedRivens)[number]];
   await c.handleImported({ invName: 'import', ts: 123, ownedMap: normalized('import').owned, rivens: [] });
   expect(c.ownedRivens).toEqual([]);
 });
@@ -155,7 +155,7 @@ it('an import shows and saves the rivens the backup carries', async () => {
   const storage = store();
   const c = new InventoryController(storage, { fetchInventory: vi.fn(), loadCachedMarket: vi.fn(), refreshMarket: vi.fn() }, sources);
   c.market = { items: {} } as import('../../contracts/data').Market;
-  const rivens = [{ weapon: 'Backed Up Weapon' } as unknown as (typeof c.ownedRivens)[number]];
+  const rivens = [{ weaponName: 'Backed Up Weapon' } as unknown as (typeof c.ownedRivens)[number]];
   await c.handleImported({ invName: 'import', ts: 123, ownedMap: normalized('import').owned, rivens });
   expect(c.ownedRivens).toEqual(rivens);
   expect(storage.saveSnapshot).toHaveBeenCalledWith(expect.objectContaining({ rivens }), 123);

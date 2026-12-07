@@ -38,7 +38,7 @@ pub const MAX_FILTER_POSITIVE: usize = 3;
 
 /// One stat line of a riven fingerprint. `value` is a Q30 roll fraction used as
 /// one input to DE's final stat formula; it is not the displayed stat.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct RivenFingerprintStat {
     pub tag: String,
     pub value: f64,
@@ -46,7 +46,11 @@ pub struct RivenFingerprintStat {
 
 /// A riven parsed from the inventory's `Upgrades[]`. `slug`/`weaponName` are
 /// filled once the market's rivens surface is available.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+///
+/// Its JSON is stored: in the saved snapshot and in encrypted backups, which
+/// are kept indefinitely and restored by later versions. Change it only in
+/// ways `read_rivens` still accepts from older files.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct OwnedRiven {
     /// The full /Lotus/Upgrades/Mods/Randomized/... path.
@@ -110,6 +114,21 @@ fn stats_of(v: Option<&Value>) -> Vec<RivenFingerprintStat> {
 /// Randomized path count; everything else (railjack avionics, regular mods)
 /// is not a riven. A malformed fingerprint reads as an empty riven (veiled,
 /// unlisted) - better than failing the whole inventory view over one bad mod.
+/// Rivens read back from stored JSON (a saved snapshot or a restored backup).
+/// An entry that is not a whole riven is dropped rather than passed on, where
+/// it would break every view that reads the list until the next scan.
+pub fn read_rivens(stored: &Value) -> Vec<OwnedRiven> {
+    stored
+        .as_array()
+        .map(|entries| {
+            entries
+                .iter()
+                .filter_map(|entry| OwnedRiven::deserialize(entry).ok())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub fn extract_rivens(upgrades: &Value) -> Vec<OwnedRiven> {
     let Some(entries) = upgrades.as_array() else {
         return Vec::new();
@@ -715,6 +734,14 @@ pub fn riven_similarities(request: &RivenSimilarityRequest) -> Vec<Option<f64>> 
 }
 
 #[derive(Debug, Clone, Deserialize, TS)]
+pub struct ReadRivensRequest {
+    /// The stored list, unchecked.
+    #[serde(default)]
+    #[ts(type = "unknown")]
+    pub rivens: Value,
+}
+
+#[derive(Debug, Clone, Deserialize, TS)]
 pub struct ExtractRivensRequest {
     /// The inventory's `Upgrades`, as DE wrote it.
     #[serde(default)]
@@ -787,6 +814,50 @@ pub(crate) mod tests {
             let got = serde_json::to_value(extract_rivens(&upgrades)).unwrap();
             same(&got, &c["expected"], c["name"].as_str().unwrap());
         }
+    }
+
+    #[test]
+    fn stored_rivens_read_back_as_they_were_written() {
+        for c in fixture()["extract"].as_array().unwrap() {
+            let upgrades = c
+                .get("inventory")
+                .and_then(|i| i.get("Upgrades"))
+                .cloned()
+                .unwrap_or(Value::Null);
+            let stored = serde_json::to_value(extract_rivens(&upgrades)).unwrap();
+            let read = serde_json::to_value(read_rivens(&stored)).unwrap();
+            same(&read, &stored, c["name"].as_str().unwrap());
+        }
+    }
+
+    #[test]
+    fn stored_entries_that_are_not_whole_rivens_are_dropped() {
+        let good = json!({
+            "path": "/Lotus/Upgrades/Mods/Randomized/LotusRifleRandomModRare",
+            "compat": "/Lotus/Weapons/Example", "slug": null, "weaponName": null,
+            "rerolls": 2, "lvl": 8, "pol": null,
+            "buffs": [{ "tag": "WeaponDamageAmountMod", "value": 0.5 }], "curses": [], "veiled": false,
+        });
+        let mut no_buffs = good.clone();
+        no_buffs.as_object_mut().unwrap().remove("buffs");
+        let mut bad_compat = good.clone();
+        bad_compat["compat"] = json!(5);
+        let read = read_rivens(&json!([
+            null,
+            good.clone(),
+            bad_compat,
+            no_buffs,
+            "riven",
+            7
+        ]));
+        assert_eq!(read.len(), 1);
+        assert_eq!(read[0].compat.as_deref(), Some("/Lotus/Weapons/Example"));
+        assert!(
+            read[0].raw.is_none(),
+            "files from before raw was kept still read"
+        );
+        assert!(read_rivens(&json!({ "rivens": [good] })).is_empty());
+        assert!(read_rivens(&Value::Null).is_empty());
     }
 
     #[test]

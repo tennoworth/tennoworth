@@ -229,7 +229,7 @@ export class InventoryController {
         this.lastUpdated = snap.ts;
         this.nativeSnapshotId = snap.nativeSnapshotId;
         this.resolved = { owned: snap.owned, unresolved: {} };
-        this.ownedRivens = snap.rivens ?? [];
+        this.ownedRivens = snap.rivens;
         if (!this.market) {
           try {
             const market = await this.loadBestMarket();

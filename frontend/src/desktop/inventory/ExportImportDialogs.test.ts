@@ -166,7 +166,10 @@ it.each(passphraseCases.filter(test => !test.accepted))('blocks export before en
 
 // Rivens come only from a scan of the raw inventory, which the backup does not
 // keep, so a backup without them cannot restore them at all.
-const riven = { weapon: 'Backed Up Weapon', compat: '/Lotus/Weapons/Example', buffs: [] } as unknown as OwnedRiven;
+const riven: OwnedRiven = {
+  path: '/Lotus/Upgrades/Mods/Randomized/LotusRifleRandomModRare', compat: '/Lotus/Weapons/Example', slug: null, weaponName: null,
+  rerolls: 2, lvl: 8, pol: null, buffs: [{ tag: 'WeaponDamageAmountMod', value: 0.5 }], curses: [], veiled: false,
+};
 
 it('an export carries the rivens with the inventory', async () => {
   vi.mocked(encryptPayload).mockReset().mockResolvedValue({} as never);
@@ -182,6 +185,8 @@ it('an export carries the rivens with the inventory', async () => {
 it.each([
   ['restores the rivens a backup carries', { ...restoredPayload, rivens: [riven] }, [riven]],
   ['restores a backup made before rivens with none', restoredPayload, []],
+  // A bad entry saved here would break every view that reads rivens until the next scan.
+  ['drops entries that are not whole rivens', { ...restoredPayload, rivens: [null, { ...riven, compat: 5 }, riven] }, [riven]],
 ])('%s', async (_name, payload, expected) => {
   vi.mocked(decryptPayload).mockResolvedValue(payload);
   const { container, onimport } = mount(new Map());

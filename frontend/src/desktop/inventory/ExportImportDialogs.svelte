@@ -10,6 +10,7 @@
   import { tick } from 'svelte';
   
   import { buildSnapshotPayload } from '../../domain/snapshot';
+  import { readRivens } from '../../domain/rivens';
 
   let { owned, rivens, inventoryName, lastUpdated, onimport }: {
     owned: Map<string, OwnedRecord>;
@@ -177,9 +178,9 @@
           },
         ])
       );
-      // Backups made before rivens were exported have none; they restore as an
-      // empty list, the same as a saved snapshot from before rivens.
-      const restoredRivens = Array.isArray(payload.rivens) ? payload.rivens as OwnedRiven[] : [];
+      // Backups made before rivens were exported have none, and an entry that
+      // is not a whole riven is dropped rather than saved.
+      const restoredRivens = readRivens(payload.rivens);
       await onimport({ invName: payload.invName || 'imported.json', ts: payload.ts || Date.now(), ownedMap, rivens: restoredRivens });
       closeImport();
     } catch (err) {

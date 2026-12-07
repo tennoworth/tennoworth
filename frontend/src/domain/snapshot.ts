@@ -24,7 +24,7 @@
 // keep. Persisted unresolved (compat path, no slug) and resolved against the
 // current market at render. Old v5 snapshots are silently invalidated;
 // reloading the inventory recomputes `rivens` fresh.
-import type { OwnedRiven } from './rivens';
+import { readRivens, type OwnedRiven } from './rivens';
 import type { OwnedRecord } from '../contracts/data';
 import type { JsNumber } from '../contracts/generated/web';
 import { call, jsNumber } from './native';
@@ -93,7 +93,7 @@ export function deserializeSnapshot(raw: string | null): Snapshot | null {
     ts: p.ts,
     invName: p.invName,
     owned: new Map<string, OwnedRecord>(p.owned),
-    rivens: Array.isArray(p.rivens) ? (p.rivens as OwnedRiven[]) : [],
+    rivens: readRivens(p.rivens),
   };
 }
 
