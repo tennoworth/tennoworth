@@ -616,7 +616,7 @@ fn follow_up_trade(
                         position.observed_after,
                         &names,
                         &tiers,
-                        crate::services::game_log::reactions::ranks_changed_at(),
+                        crate::services::game_log::reactions::fused_at(),
                         |counts| market.copies_by_slug(&counts.copies),
                     );
                     follow_up.extend(adjustment_follow_up(
@@ -967,7 +967,7 @@ pub fn settle_after_scan(app: &AppHandle, snapshot_id: i64, started_at: i64) {
     }
     let names = name_to_slug(&unlocked);
     let tiers = tiered_slugs(&unlocked);
-    let fused = crate::services::game_log::reactions::ranks_changed_at() >= since;
+    let fused = crate::services::game_log::reactions::fused_at() >= since;
     let (sold, settled) = settled_by_scan(&trades, &names, &tiers, &before, &after, fused);
     if sold.items.is_empty() {
         return;

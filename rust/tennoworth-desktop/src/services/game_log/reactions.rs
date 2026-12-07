@@ -20,9 +20,9 @@ const LAST_LOGIN: &str = "game-login-v1";
 /// name; `None` until the log names one.
 static PLAYING_AS: Mutex<Option<String>> = Mutex::new(None);
 
-/// When the log last showed ranks changing (a fusion, or the mod station
-/// closing), in unix seconds; 0 when it has not this run.
-static RANKS_CHANGED_AT: AtomicI64 = AtomicI64::new(0);
+/// When the log last showed a fusion confirmed, in unix seconds; 0 when it has
+/// not this run.
+static FUSED_AT: AtomicI64 = AtomicI64::new(0);
 
 /// A fingerprint that a game name and the market login it belongs to share:
 /// warframe.market derives its slug from the in-game name, so only letters and
@@ -45,10 +45,19 @@ pub fn playing_as(username: &str) -> Option<bool> {
         .map(|playing| playing == account_key(username))
 }
 
-/// When the log last showed ranks changing, in unix seconds; 0 when it has not
-/// this run.
-pub fn ranks_changed_at() -> i64 {
-    RANKS_CHANGED_AT.load(Ordering::SeqCst)
+/// When the log last showed a fusion confirmed, in unix seconds; 0 when it has
+/// not this run. Only a fusion moves a copy between ranks: closing the mod
+/// station, the commonest visit, often fuses nothing, and treating it as a
+/// rank change would hold back every rank-less sale until the next scan.
+pub fn fused_at() -> i64 {
+    FUSED_AT.load(Ordering::SeqCst)
+}
+
+/// Note when `signal` shows a fusion.
+fn note_fusion(signal: &GameSignal<'_>, now: i64) {
+    if matches!(signal, GameSignal::FusionConfirmed) {
+        FUSED_AT.store(now, Ordering::SeqCst);
+    }
 }
 
 /// Signal kinds already reported this run.
@@ -86,7 +95,7 @@ pub fn react(app: &AppHandle, line: &str) {
             }
         }
         GameSignal::FusionConfirmed | GameSignal::ModStationClosed => {
-            RANKS_CHANGED_AT.store(crate::services::unix_now(), Ordering::SeqCst);
+            note_fusion(&signal, crate::services::unix_now());
             if let Some(scanner) = scanner {
                 scanner.note(Nudge::Fusion);
             }
@@ -167,6 +176,14 @@ mod tests {
         assert!(!switched(None, "a"));
         assert!(!switched(Some("a"), "a"));
         assert!(switched(Some("a"), "b"));
+    }
+
+    #[test]
+    fn only_a_confirmed_fusion_counts_as_ranks_changing() {
+        note_fusion(&GameSignal::ModStationClosed, 1_000);
+        assert_ne!(fused_at(), 1_000);
+        note_fusion(&GameSignal::FusionConfirmed, 2_000);
+        assert_eq!(fused_at(), 2_000);
     }
 
     #[test]
