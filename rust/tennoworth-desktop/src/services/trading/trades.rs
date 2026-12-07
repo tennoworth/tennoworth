@@ -135,15 +135,16 @@ const SETTLED_BY_NEXT_SCAN: &str =
 const CHANGED_SINCE_SCAN: &str =
     "the inventory changed since the last scan, so its rank is unknown";
 
-/// The ranks the latest scan found each item at, 0 for unranked copies. Empty
-/// when that scan predates ranked copies, so nothing is inferred from it. An
-/// item with an empty set is one the scan is known to be out of date for.
+/// The ranks a scan before the trade found each item at, 0 for unranked copies
+/// ([`reference_ranks`]). Empty when that scan predates ranked copies, so
+/// nothing is inferred from it. An item with an empty set is one the scan is
+/// known to be out of date for.
 pub type ScannedRanks = BTreeMap<String, BTreeSet<u64>>;
 
 /// The order a given trade line can adjust: its slug and, for a ranked item,
 /// the rank the log printed. EE.log names an arcane without its rank, so when
-/// the latest scan found the item at one rank only, the copy traded was at
-/// that rank. `Err` names why the line cannot be matched.
+/// the scan before the trade found the item at one rank only, the copy traded
+/// was at that rank. `Err` names why the line cannot be matched.
 fn sold_identity<'a>(
     name: &str,
     names: &'a BTreeMap<String, String>,
@@ -172,43 +173,76 @@ fn sold_identity<'a>(
     }
 }
 
-/// The ranks of each item in the latest scan, for [`sold_identity`]. Every
-/// copy counts, in use or not: a wider set of ranks can only stop an
-/// inference, never make a wrong one. A scan without ranked copies yields
-/// nothing.
-fn scanned_ranks(market: &crate::services::market::sellables::MarketData, db: &Db) -> ScannedRanks {
-    let (Ok(Some(ranked)), Ok(unranked)) = (
-        market.owned_ranked_quantities(db),
-        market.owned_quantities(db),
-    ) else {
-        return ScannedRanks::new();
-    };
-    let mut out = ScannedRanks::new();
-    for (slug, (owned, _)) in unranked {
-        if owned > 0 {
-            out.entry(slug).or_default().insert(0);
-        }
-    }
-    for (slug, ranks) in ranked {
-        for (rank, (owned, _)) in ranks {
-            if owned > 0 {
-                out.entry(slug.clone()).or_default().insert(u64::from(rank));
-            }
-        }
-    }
-    out
+/// The ranks each item was owned at, 0 for unranked copies, for
+/// [`sold_identity`]. Every copy counts, in use or not: a wider set of ranks
+/// can only stop an inference, never make a wrong one.
+fn ranks_of(copies: &RankCopies) -> ScannedRanks {
+    copies
+        .iter()
+        .map(|(slug, ranks)| {
+            let owned: BTreeSet<u64> = ranks
+                .iter()
+                .filter(|(_, n)| **n > 0)
+                .map(|(rank, _)| *rank)
+                .collect();
+            (slug.clone(), owned)
+        })
+        .filter(|(_, owned)| !owned.is_empty())
+        .collect()
 }
 
-/// The items `trade` gave without a logged rank whose rank the last scan can no
-/// longer tell: the log showed ranks changing after it (`ranks_changed`), the
-/// trade may have happened before the scan finished (`may_predate`), or copies
+/// The ranks trade `id`'s rank-less lines are read against: those of the
+/// newest scan last confirmed before the trade began (`observed_after`), and
+/// of every scan since. A later scan may or may not include the trade, and a
+/// scan repeated after it keeps an inventory first seen earlier, so no one of
+/// them alone says which copy was sold; together they can only widen the
+/// ranks, which stops an inference rather than making a wrong one. Items whose
+/// rank the scans cannot tell ([`uncertain_ranks`]) map to an empty set. Empty
+/// when no scan is old enough or one has no ranks; `by_slug` keys a scan's
+/// copies by slug.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each input is one fact the inference rests on"
+)]
+fn reference_ranks(
+    db: &Db,
+    trade: &TradeEvent,
+    id: i64,
+    observed_after: i64,
+    names: &BTreeMap<String, String>,
+    tiers: &BTreeMap<String, Tier>,
+    fused_at: i64,
+    by_slug: impl Fn(&crate::persistence::RankCounts) -> RankCopies,
+) -> ScannedRanks {
+    let Ok(Some((reference, taken_at))) = db.snapshot_taken_by(observed_after) else {
+        return ScannedRanks::new();
+    };
+    let mut scanned = ScannedRanks::new();
+    let mut scan = db.latest_snapshot_id().ok().flatten();
+    while let Some(id) = scan.filter(|id| *id >= reference) {
+        let Ok(Some(counts)) = db.snapshot_rank_counts(id) else {
+            return ScannedRanks::new();
+        };
+        for (slug, ranks) in ranks_of(&by_slug(&counts)) {
+            scanned.entry(slug).or_default().extend(ranks);
+        }
+        scan = db.previous_snapshot_id(id).ok().flatten();
+    }
+    let received = received_since(db, taken_at, id, names);
+    for slug in uncertain_ranks(trade, names, tiers, fused_at > taken_at, &received) {
+        scanned.insert(slug, BTreeSet::new());
+    }
+    scanned
+}
+
+/// The items `trade` gave without a logged rank whose rank the reference scan
+/// can no longer tell: the log showed a fusion after it (`fused`), or copies
 /// of the item were received since (`received`), which can add a rank.
 fn uncertain_ranks(
     trade: &TradeEvent,
     names: &BTreeMap<String, String>,
     tiers: &BTreeMap<String, Tier>,
-    ranks_changed: bool,
-    may_predate: bool,
+    fused: bool,
     received: &BTreeSet<String>,
 ) -> BTreeSet<String> {
     trade
@@ -220,7 +254,7 @@ fn uncertain_ranks(
             let slug = names.get(&base.to_lowercase())?;
             (rank.is_none() && tiers.get(slug) == Some(&Tier::Ranked)).then_some(slug)
         })
-        .filter(|slug| ranks_changed || may_predate || received.contains(*slug))
+        .filter(|slug| fused || received.contains(*slug))
         .cloned()
         .collect()
 }
@@ -575,20 +609,16 @@ fn follow_up_trade(
                     let orders = own_sell_orders(&body, &unlocked);
                     let names = name_to_slug(&unlocked);
                     let tiers = tiered_slugs(&unlocked);
-                    let mut scanned = scanned_ranks(&market, &db);
-                    if let Ok(Some(taken_at)) = db.latest_snapshot_taken_at() {
-                        let uncertain = uncertain_ranks(
-                            &trade,
-                            &names,
-                            &tiers,
-                            crate::services::game_log::reactions::ranks_changed_at() > taken_at,
-                            position.observed_after < taken_at,
-                            &received_since(&db, taken_at, id, &names),
-                        );
-                        for slug in uncertain {
-                            scanned.insert(slug, BTreeSet::new());
-                        }
-                    }
+                    let scanned = reference_ranks(
+                        &db,
+                        &trade,
+                        id,
+                        position.observed_after,
+                        &names,
+                        &tiers,
+                        crate::services::game_log::reactions::ranks_changed_at(),
+                        |counts| market.copies_by_slug(&counts.copies),
+                    );
                     follow_up.extend(adjustment_follow_up(
                         &trade, &names, &orders, &tiers, &scanned, &sets,
                     ));
@@ -739,6 +769,16 @@ fn scan_started(id: i64) -> Option<i64> {
     crate::poison::guard(&SCAN_STARTS).get(&id).copied()
 }
 
+/// An earlier scan a new one is compared with.
+struct Baseline {
+    counts: crate::persistence::RankCounts,
+    /// When that scan began walking memory, or when it was recorded if that is
+    /// unknown: the log's changes from then on may be missing from it.
+    since: i64,
+    /// The trades recorded after it, up to the new scan's start.
+    rows: Vec<crate::persistence::TradeRow>,
+}
+
 /// The scan to compare snapshot `id` against and the trades since it, for a
 /// scan that began at `started_at`; `scan_start` gives when an earlier scan
 /// began walking, when known. A sale while the previous scan walked memory
@@ -749,22 +789,26 @@ fn settle_window(
     id: i64,
     started_at: i64,
     scan_start: impl Fn(i64) -> Option<i64>,
-) -> Option<(
-    crate::persistence::RankCounts,
-    Vec<crate::persistence::TradeRow>,
-)> {
-    let previous = db.previous_snapshot_id(id).ok()??;
-    let mut before = db.snapshot_rank_counts(previous).ok()??;
+) -> Option<Baseline> {
+    let mut baseline = db.previous_snapshot_id(id).ok()??;
+    let mut before = db.snapshot_rank_counts(baseline).ok()??;
     let walked =
-        scan_start(previous).and_then(|start| db.trades_between(start, before.taken_at).ok());
+        scan_start(baseline).and_then(|start| db.trades_between(start, before.taken_at).ok());
     if walked.is_some_and(|rows| open_sales(&rows)) {
-        let earlier = db.previous_snapshot_id(previous).ok().flatten();
-        if let Some(counts) = earlier.and_then(|e| db.snapshot_rank_counts(e).ok().flatten()) {
+        let earlier = db.previous_snapshot_id(baseline).ok().flatten();
+        if let Some((e, counts)) =
+            earlier.and_then(|e| Some((e, db.snapshot_rank_counts(e).ok().flatten()?)))
+        {
+            baseline = e;
             before = counts;
         }
     }
     let rows = db.trades_between(before.taken_at, started_at).ok()?;
-    Some((before, rows))
+    Some(Baseline {
+        since: scan_start(baseline).unwrap_or(before.taken_at),
+        counts: before,
+        rows,
+    })
 }
 
 /// Whether `rows` hold a sale whose listing has not been adjusted.
@@ -781,7 +825,10 @@ pub type RankCopies = BTreeMap<String, BTreeMap<u64, i64>>;
 /// which rank the copies left: when exactly one rank changed, by exactly the
 /// copies given away between the two scans, they were sold at that rank.
 /// Anything else - a rank-up, copies received, a second rank changing, a copy
-/// given with its rank logged - leaves the listings alone.
+/// given with its rank logged - leaves the listings alone. So does a fusion
+/// the log showed since the earlier scan began (`fused`): it can move a copy
+/// to a rank neither scan saw it at, and the one rank that changed is then not
+/// the rank sold.
 ///
 /// Returns those sale lines as one sale, and the rank each item settled at,
 /// ready for [`plan_adjustments`].
@@ -791,7 +838,19 @@ fn settled_by_scan(
     tiers: &BTreeMap<String, Tier>,
     before: &RankCopies,
     after: &RankCopies,
+    fused: bool,
 ) -> (TradeEvent, ScannedRanks) {
+    let mut sold = TradeEvent {
+        partner: String::new(),
+        kind: "sale".into(),
+        plat: 0,
+        items: Vec::new(),
+        log_stamp: None,
+    };
+    let mut settled = ScannedRanks::new();
+    if fused {
+        return (sold, settled);
+    }
     let none = BTreeMap::new();
     let owned_ranks = |slug: &str| {
         before
@@ -824,14 +883,6 @@ fn settled_by_scan(
             }
         }
     }
-    let mut sold = TradeEvent {
-        partner: String::new(),
-        kind: "sale".into(),
-        plat: 0,
-        items: Vec::new(),
-        log_stamp: None,
-    };
-    let mut settled = ScannedRanks::new();
     for (slug, (qty, items)) in pending {
         if given.get(&slug) != Some(&qty) {
             continue;
@@ -870,7 +921,12 @@ pub fn settle_after_scan(app: &AppHandle, snapshot_id: i64, started_at: i64) {
     if !auto_close_on(&db) {
         return;
     }
-    let Some((before, rows)) = settle_window(&db, snapshot_id, started_at, scan_started) else {
+    let Some(Baseline {
+        counts: before,
+        since,
+        rows,
+    }) = settle_window(&db, snapshot_id, started_at, scan_started)
+    else {
         return;
     };
     let Ok(Some(after)) = db.snapshot_rank_counts(snapshot_id) else {
@@ -911,7 +967,8 @@ pub fn settle_after_scan(app: &AppHandle, snapshot_id: i64, started_at: i64) {
     }
     let names = name_to_slug(&unlocked);
     let tiers = tiered_slugs(&unlocked);
-    let (sold, settled) = settled_by_scan(&trades, &names, &tiers, &before, &after);
+    let fused = crate::services::game_log::reactions::ranks_changed_at() >= since;
+    let (sold, settled) = settled_by_scan(&trades, &names, &tiers, &before, &after, fused);
     if sold.items.is_empty() {
         return;
     }
@@ -1717,7 +1774,7 @@ mod tests {
         let before = copies(&[(0, 5), (5, 2)]);
         let sold = sale(vec![("Longbow Sharpshot", 1, "given")]);
         let settle = |trades: &[TradeEvent], after: &RankCopies| {
-            settled_by_scan(trades, &names, &tiered, &before, after)
+            settled_by_scan(trades, &names, &tiered, &before, after, false)
         };
 
         // One rank-5 copy left: the sale was at rank 5, and its listing drops.
@@ -1764,6 +1821,18 @@ mod tests {
             assert!(lines.items.is_empty(), "{after:?}");
             assert!(ranks.is_empty(), "{after:?}");
         }
+        // A fusion since the earlier scan can have moved a copy between
+        // ranks, so the one rank that changed need not be the rank sold.
+        let (lines, ranks) = settled_by_scan(
+            std::slice::from_ref(&sold),
+            &names,
+            &tiered,
+            &before,
+            &copies(&[(0, 5), (5, 1)]),
+            true,
+        );
+        assert!(lines.items.is_empty());
+        assert!(ranks.is_empty());
         // Owned at one rank before: the sale already used it, so the scan has
         // nothing left to settle.
         let (lines, _) = settled_by_scan(
@@ -1772,6 +1841,7 @@ mod tests {
             &tiered,
             &copies(&[(0, 5)]),
             &copies(&[(0, 4)]),
+            false,
         );
         assert!(lines.items.is_empty());
         // A mod whose rank the log printed was never waiting.
@@ -1781,6 +1851,7 @@ mod tests {
             &tiered,
             &before,
             &copies(&[(0, 5), (5, 1)]),
+            false,
         );
         assert!(lines.items.is_empty());
     }
@@ -1822,11 +1893,10 @@ mod tests {
                 .unwrap()
         };
         let window = |walk: &dyn Fn(i64) -> Option<i64>| {
-            let (before, rows) =
-                settle_window(&db, third, at("2026-12-05T11:00:00Z"), walk).unwrap();
+            let baseline = settle_window(&db, third, at("2026-12-05T11:00:00Z"), walk).unwrap();
             (
-                before.taken_at,
-                rows.iter().map(|r| r.id).collect::<Vec<_>>(),
+                baseline.counts.taken_at,
+                baseline.rows.iter().map(|r| r.id).collect::<Vec<_>>(),
             )
         };
 
@@ -1866,20 +1936,120 @@ mod tests {
             ("Forma", 1, "given"),
             ("Serration", 1, "received"),
         ]);
-        let uncertain = |changed, predates, received: &[&str]| {
+        let uncertain = |fused, received: &[&str]| {
             let received = received.iter().map(|s| s.to_string()).collect();
-            uncertain_ranks(&sold, &names, &tiered, changed, predates, &received)
+            uncertain_ranks(&sold, &names, &tiered, fused, &received)
         };
         let arcane = BTreeSet::from(["longbow_sharpshot".to_string()]);
         // Nothing since the scan: its ranks still hold.
-        assert!(uncertain(false, false, &[]).is_empty());
+        assert!(uncertain(false, &[]).is_empty());
         // Only the item given without its rank is affected; a printed rank
         // and an unranked item need no scan.
-        assert_eq!(uncertain(true, false, &[]), arcane);
-        assert_eq!(uncertain(false, true, &[]), arcane);
-        assert_eq!(uncertain(false, false, &["longbow_sharpshot"]), arcane);
+        assert_eq!(uncertain(true, &[]), arcane);
+        assert_eq!(uncertain(false, &["longbow_sharpshot"]), arcane);
         // Copies of another item received change nothing for this one.
-        assert!(uncertain(false, false, &["serration"]).is_empty());
+        assert!(uncertain(false, &["serration"]).is_empty());
+    }
+
+    #[test]
+    fn a_sale_reads_its_rank_from_the_scan_that_finished_before_it() {
+        let db = Db::open_in_memory().unwrap();
+        let ten = 1796464800; // 2026-12-05T10:00:00Z
+        let item = |slug: &str, count| crate::persistence::SnapshotItem {
+            slug: slug.into(),
+            count,
+            leveled: 0,
+        };
+        // The first scan found the arcane at rank 0 only. The second, recorded
+        // at 10:31, no longer has it: its walk caught the sale.
+        db.insert_snapshot(
+            "memory",
+            Some("2026-12-05T10:00:00Z"),
+            None,
+            &[item("longbow_sharpshot", 1)],
+        )
+        .unwrap();
+        db.insert_snapshot(
+            "memory",
+            Some("2026-12-05T10:31:00Z"),
+            None,
+            &[item("forma", 1)],
+        )
+        .unwrap();
+        let tiered = tiers(&[("longbow_sharpshot", Tier::Ranked)]);
+        let names = BTreeMap::from([(
+            "longbow sharpshot".to_string(),
+            "longbow_sharpshot".to_string(),
+        )]);
+        let sold = sale(vec![("Longbow Sharpshot", 1, "given")]);
+        // A path "slug@rank" stands for copies at that rank.
+        let by_slug = |counts: &crate::persistence::RankCounts| -> RankCopies {
+            let mut out = RankCopies::new();
+            for (path, ranks) in &counts.copies {
+                let (slug, at) = path.split_once('@').unwrap_or((path, "0"));
+                for n in ranks.values() {
+                    *out.entry(slug.into())
+                        .or_default()
+                        .entry(at.parse().unwrap())
+                        .or_default() += n;
+                }
+            }
+            out
+        };
+        let ranks = |observed_after: i64, fused_at: i64| -> Option<BTreeSet<u64>> {
+            reference_ranks(
+                &db,
+                &sold,
+                0,
+                observed_after,
+                &names,
+                &tiered,
+                fused_at,
+                by_slug,
+            )
+            .get("longbow_sharpshot")
+            .cloned()
+        };
+        let rank_zero = Some(BTreeSet::from([0]));
+
+        // The trade began at 10:30, before the second scan finished: the first
+        // scan says which copy left, though the second has none.
+        assert_eq!(ranks(ten + 30 * 60, 0), rank_zero);
+        // After the second scan, it is the one that counts.
+        assert_eq!(ranks(ten + 32 * 60, 0), None);
+        // A third scan, recorded later, finds a rank-3 copy: from the first
+        // scan alone the trade still looks like rank 0, but the copy may have
+        // been ranked before the trade, so the rank waits for a scan.
+        db.insert_snapshot(
+            "memory",
+            Some("2026-12-05T10:40:00Z"),
+            None,
+            &[item("longbow_sharpshot@3", 1)],
+        )
+        .unwrap();
+        assert_eq!(ranks(ten + 30 * 60, 0), Some(BTreeSet::from([0, 3])));
+        assert_eq!(ranks(ten + 35 * 60, 0), Some(BTreeSet::from([3])));
+        // No scan finished before the trade: nothing is inferred.
+        assert_eq!(ranks(ten - 1, 0), None);
+        // A fusion after the scan leaves the rank unknown; one before it does
+        // not.
+        let wider = Some(BTreeSet::from([0, 3]));
+        assert_eq!(ranks(ten + 30 * 60, ten + 5), Some(BTreeSet::new()));
+        assert_eq!(ranks(ten + 30 * 60, ten - 5), wider);
+        // So do copies received since the scan.
+        let position = crate::services::game_log::eelog::LogPosition {
+            session: "s".into(),
+            start: 0,
+            end: 1,
+            observed_after: ten,
+        };
+        db.insert_trade(
+            &sale(vec![("Longbow Sharpshot", 1, "received")]),
+            ten + 60,
+            &position,
+        )
+        .unwrap();
+        assert_eq!(ranks(ten + 30 * 60, 0), Some(BTreeSet::new()));
     }
 
     #[test]
