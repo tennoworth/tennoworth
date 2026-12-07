@@ -1170,7 +1170,13 @@ pub fn start_tailer(
                 |kind| {
                     let reason = if kind == GapKind::Unconfirmed {
                         // The log reads fine, so the recording warning, if
-                        // any, stays as it was.
+                        // any, stays as it was. The trading session counts
+                        // it as a trade, so its scan settles the trades left.
+                        if let Some(scanner) =
+                            app.try_state::<crate::services::inventory::auto_scan::AutoScanState>()
+                        {
+                            scanner.trade_lost();
+                        }
                         unconfirmed_trade(&app);
                         UNCONFIRMED_TRADE
                     } else {

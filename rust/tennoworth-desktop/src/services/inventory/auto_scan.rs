@@ -123,6 +123,10 @@ pub enum TradeActivity {
     Traded,
     /// Someone left the squad: in a trading session, the buyer.
     PartnerLeft,
+    /// A trade the player confirmed was not seen completing. Usually the
+    /// other player cancelled, but a mangled success line looks the same, so
+    /// it counts as a trade: the scan after the session tells which.
+    Lost,
 }
 
 /// One visit's trading, from the trading post or trade window opening until
@@ -156,6 +160,13 @@ impl TradeSession {
             TradeActivity::PartnerLeft if self.last.is_some() && !self.open => {
                 return Some(self.end());
             }
+            // It does not extend the session: it is reported once the close
+            // grace has passed, which says nothing about the buyer still
+            // being there.
+            TradeActivity::Lost if self.last.is_some() => self.traded = true,
+            // The session already ended, often on the buyer leaving before the
+            // grace ran out: it is a session with a trade that just ended.
+            TradeActivity::Lost => return Some(true),
             _ => {}
         }
         ended
@@ -347,6 +358,15 @@ impl AutoScanState {
     fn trade_activity_at(&self, activity: TradeActivity, now: Instant) {
         let ended = crate::poison::guard(&self.trade_session).record(activity, now);
         self.session_ended(ended, now);
+    }
+
+    /// A trade the player confirmed was not seen completing
+    /// ([`TradeActivity::Lost`]). Returns whether automatic scanning is on,
+    /// so the scan that ends the session settles it without asking the
+    /// player.
+    pub fn trade_lost(&self) -> bool {
+        self.trade_activity(TradeActivity::Lost);
+        self.settings().enabled
     }
 
     /// Whether a trading session is on at `now`.
@@ -822,6 +842,23 @@ mod tests {
         assert!(on(&mut s, TRADE_WINDOW_LIMIT.as_secs() - 1));
         assert!(!on(&mut s, TRADE_WINDOW_LIMIT.as_secs()));
 
+        // A confirmed trade that never completed counts as a trade, without
+        // holding the session open any longer.
+        let mut s = TradeSession::default();
+        s.record(Opened, at(0));
+        s.record(Closed, at(10));
+        s.record(Lost, at(21));
+        assert!(!on(&mut s, 10 + SESSION_QUIET.as_secs()));
+        let mut s = TradeSession::default();
+        s.record(Opened, at(0));
+        s.record(Closed, at(10));
+        assert_eq!(s.record(Lost, at(21)), None);
+        assert_eq!(s.record(PartnerLeft, at(30)), Some(true));
+        // Reported after the buyer already left, it ends a traded session of
+        // its own.
+        assert_eq!(s.record(Lost, at(31)), Some(true));
+        assert!(!on(&mut s, 32));
+
         // Outside a session, nothing but an opening starts one.
         let mut s = TradeSession::default();
         for activity in [Closed, Traded, PartnerLeft] {
@@ -856,6 +893,37 @@ mod tests {
         state.forget_game();
         assert!(!state.trading(Instant::now()));
         assert_eq!(state.nudge(), None);
+    }
+
+    #[test]
+    fn a_confirmed_trade_that_never_completed_is_settled_by_the_session_scan() {
+        let on = AutoScanSettings {
+            enabled: true,
+            ..AutoScanSettings::default()
+        };
+        // In a session: the session ends as one with a trade, and scans.
+        let state = AutoScanState::new(on);
+        state.trade_activity(TradeActivity::Opened);
+        state.trade_activity(TradeActivity::Closed);
+        assert!(state.trade_lost(), "the scan settles it");
+        assert_eq!(state.nudge(), None, "not while the buyer is still there");
+        let ending = Instant::now();
+        state.trade_activity(TradeActivity::PartnerLeft);
+        let due = state.nudge().expect("the session scan is due").due;
+        assert!(due >= ending + Nudge::TradesDone.delay());
+        // After the buyer left: it scans just the same.
+        let state = AutoScanState::new(on);
+        state.trade_activity(TradeActivity::Opened);
+        state.trade_activity(TradeActivity::Closed);
+        state.trade_activity(TradeActivity::PartnerLeft);
+        assert_eq!(state.nudge(), None);
+        let ending = Instant::now();
+        assert!(state.trade_lost());
+        assert!(state.nudge().expect("the scan is due").due >= ending + Nudge::TradesDone.delay());
+        // With automatic scanning off, nothing will settle it: the player is
+        // the one to be told.
+        let state = AutoScanState::new(AutoScanSettings::default());
+        assert!(!state.trade_lost());
     }
 
     #[test]
