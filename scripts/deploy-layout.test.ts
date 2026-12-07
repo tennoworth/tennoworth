@@ -1676,9 +1676,14 @@ describe('release write tokens', () => {
   const fullCheckout = (step: { uses?: string; with?: Record<string, unknown> }) =>
     /^actions\/checkout@/.test(step.uses ?? '')
     && String(step.with?.['sparse-checkout'] ?? '').trim() !== '.github/actions';
+  // A local composite action's steps run inside the job that uses it, and so
+  // do those of any local action it uses in turn.
+  const isLocal = (step: any) => /^\.\/\.github\/actions\//.test(step.uses ?? '');
+  const expand = (steps: any[]): any[] => steps.flatMap(step => isLocal(step) ? [step, ...expand(localActionSteps(step.uses))] : [step]);
   const localActionSteps = (uses: string): any[] => {
     const dir = fileURLToPath(new URL(`../${uses.slice(2)}/`, import.meta.url));
-    const file = ['action.yml', 'action.yaml'].map(name => join(dir, name)).find(existsSync)!;
+    const file = ['action.yml', 'action.yaml'].map(name => join(dir, name)).find(existsSync);
+    if (!file) throw new Error(`${uses}: no action.yml or action.yaml there`);
     return (Bun.YAML.parse(readFileSync(file, 'utf8')) as any).runs?.steps ?? [];
   };
   const workflows = readdirSync(fileURLToPath(new URL('../.github/workflows/', import.meta.url))).filter(file => /\.ya?ml$/.test(file));
@@ -1693,9 +1698,7 @@ describe('release write tokens', () => {
       const permissions = job.permissions ?? workflow.permissions;
       const writes = permissions === 'write-all' || permissions?.contents === 'write' || (called && permissions === undefined);
       if (!writes || !job.steps) continue;
-      // A local composite action's steps run inside the job that uses it.
-      const steps = job.steps.flatMap((step: any) => /^\.\/\.github\/actions\//.test(step.uses ?? '')
-        ? [step, ...localActionSteps(step.uses)] : [step]);
+      const steps = expand(job.steps);
       const label = (step: any) => step.name ?? step.uses ?? step.run;
       expect(steps.filter(builds).map(label), `${name} can write contents and builds`).toEqual([]);
       expect(steps.filter(fullCheckout).map(label), `${name} can write contents and checks out the sources`).toEqual([]);
