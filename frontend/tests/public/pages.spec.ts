@@ -62,6 +62,27 @@ for (const mode of ['light', 'dark'] as const) for (const size of [{ width:320, 
   });
 }
 
+// The global reduced-motion rule once gave every property a 0.01ms transition,
+// so a fit measured each step with the previous step's layout and never settled.
+test('fitted tables settle under reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+  await expect(page.locator('.scroll[data-fit]').first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const settled = await page.evaluate(() => new Promise<{ writes: number; overflowing: number; tables: number }>(done => {
+    const boxes = [...document.querySelectorAll<HTMLElement>('.scroll[data-fit]')];
+    let writes = 0;
+    const watch = new MutationObserver(records => { writes += records.length; });
+    for (const box of boxes) watch.observe(box, { attributes: true, attributeFilter: ['data-fit'] });
+    setTimeout(() => {
+      watch.disconnect();
+      done({ writes, overflowing: boxes.filter(box => box.scrollWidth > box.clientWidth + 1).length, tables: boxes.length });
+    }, 1000);
+  }));
+  expect(settled.tables).toBeGreaterThan(0);
+  expect(settled).toMatchObject({ writes: 0, overflowing: 0 });
+});
+
 test('dated answers survive without JavaScript', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
