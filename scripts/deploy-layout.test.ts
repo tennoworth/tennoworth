@@ -80,9 +80,9 @@ describe.skipIf(process.platform === 'win32')('checkout puller', () => {
 
 describe.skipIf(process.platform === 'win32')('signed policy bootstrap', () => {
   const workflow = Bun.YAML.parse(readFileSync(fileURLToPath(new URL('../.github/workflows/publish-wfm-policy.yml', import.meta.url)), 'utf8')) as {
-    jobs: { publish: { steps: Array<{ name?: string; run?: string }> } };
+    jobs: { verify: { steps: Array<{ name?: string; run?: string }> } };
   };
-  const verify = workflow.jobs.publish.steps.find(step => step.name === 'Verify signed revision')!.run!;
+  const verify = workflow.jobs.verify.steps.find(step => step.name === 'Verify signed revision')!.run!;
   function run(ref: string, first: boolean, status: number) {
     const root = mkdtempSync(join(tmpdir(), 'policy-bootstrap-')); directories.push(root);
     const bin = join(root, 'bin'); mkdirSync(bin);
@@ -1661,5 +1661,24 @@ describe.skipIf(process.platform === 'win32')('player-count logger', () => {
     const unit = readFileSync(fileURLToPath(new URL('../deploy/systemd/tennoworth-players.service', import.meta.url)), 'utf8');
     expect(unit).toContain('ExecStart=/srv/wfm/log-players.sh');
     expect(unit).toContain('ReadWritePaths=/srv/wfm/players');
+  });
+});
+
+describe('release write tokens', () => {
+  // A job that compiles runs every locked dependency's build code. Such a job
+  // must not hold a token that can rewrite releases, so builds hand an artifact
+  // to a publish job that compiles nothing.
+  const builds = (step: { uses?: string; run?: string }) =>
+    /\/(setup-rust|setup-node|setup-bun)\b|^oven-sh\/setup-bun@|^actions\/setup-node@/.test(step.uses ?? '')
+    || /\b(cargo|bunx|npm|npx|pnpm|yarn)\b|\bbun (install|run|x)\b/.test(step.run ?? '');
+  const workflows = readdirSync(fileURLToPath(new URL('../.github/workflows/', import.meta.url))).filter(file => /\.ya?ml$/.test(file));
+  for (const file of workflows) test(file, () => {
+    const workflow = Bun.YAML.parse(readFileSync(fileURLToPath(new URL(`../.github/workflows/${file}`, import.meta.url)), 'utf8')) as any;
+    for (const [name, job] of Object.entries<any>(workflow.jobs ?? {})) {
+      const permissions = job.permissions ?? workflow.permissions;
+      const writes = permissions === 'write-all' || permissions?.contents === 'write';
+      if (!writes || !job.steps) continue;
+      expect(job.steps.filter(builds).map((step: any) => step.name ?? step.uses ?? step.run), `${name} can write contents`).toEqual([]);
+    }
   });
 });
