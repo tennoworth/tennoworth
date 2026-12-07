@@ -555,13 +555,16 @@ pub fn handle_trade(
     );
     // The adjustment talks to warframe.market and may wait for another order
     // change, so it runs off the tailer: every other reader of the log would
-    // wait behind it.
-    let app = app.clone();
-    let spawned = std::thread::Builder::new()
-        .name("sale-follow-up".into())
-        .spawn(move || follow_up_trade(&app, id, trade, &position, now));
+    // wait behind it. Without a thread it runs here, late rather than never.
+    let spawned = {
+        let (app, trade, position) = (app.clone(), trade.clone(), position.clone());
+        std::thread::Builder::new()
+            .name("sale-follow-up".into())
+            .spawn(move || follow_up_trade(&app, id, trade, &position, now))
+    };
     if let Err(e) = spawned {
-        eprintln!("tennoworth: could not follow up the recorded trade: {e}");
+        eprintln!("tennoworth: following up the recorded trade on the log reader: {e}");
+        follow_up_trade(app, id, trade, &position, now);
     }
     LedgerOutcome::Recorded
 }
