@@ -1242,22 +1242,22 @@ pub fn start_tailer(
                 crate::services::game_log::recording::PollOutcome::default(),
             );
             let recorder = recorder.clone();
+            let on_line = |line: &str| {
+                if let Some(crate::services::game_log::signals::GameSignal::Language(language)) =
+                    crate::services::game_log::signals::classify(line)
+                {
+                    outcome.borrow_mut().language(language);
+                    announce_recording(&app, &outcome.borrow(), &recorder);
+                }
+                line_events.publish(GameEvent::LogLine(line));
+            };
             crate::services::game_log::eelog::tail_forever_with_lines(
                 &p,
                 // Reward choices live for only 15 seconds. A two-second poll
                 // let the retry hotkey beat the automatic trigger and start a
                 // scan before the four slot markers had arrived.
                 std::time::Duration::from_millis(250),
-                |line| {
-                    if let Some(crate::services::game_log::signals::GameSignal::Language(
-                        language,
-                    )) = crate::services::game_log::signals::classify(line)
-                    {
-                        outcome.borrow_mut().language(language);
-                        announce_recording(&app, &outcome.borrow(), &recorder);
-                    }
-                    line_events.publish(GameEvent::LogLine(line));
-                },
+                on_line,
                 |offer| crate::services::trading::trade_check::trade_offered(&app, offer),
                 |trade, position, replayed| {
                     let offered = offer_trade(
@@ -1308,6 +1308,14 @@ pub fn start_tailer(
                 || {
                     outcome.borrow_mut().log_error = None;
                     announce_recording(&app, &outcome.borrow(), &recorder);
+                },
+                |earlier| {
+                    crate::services::game_log::reactions::earlier(
+                        earlier,
+                        game_acquisition::scan::find_wf_pid().is_some(),
+                        on_line,
+                        |offer| crate::services::trading::trade_check::trade_offered(&app, offer),
+                    )
                 },
             );
         });

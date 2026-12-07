@@ -8,6 +8,7 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager};
 
+use super::eelog::Earlier;
 use super::signals::{classify, GameSignal};
 use crate::persistence::Db;
 use crate::services::inventory::auto_scan::{AutoScanState, Nudge, TradeActivity};
@@ -114,6 +115,36 @@ pub fn react(app: &AppHandle, line: &str) {
     }
 }
 
+/// Hand on what the log said before the app started ([`Earlier`]). Ranks that
+/// changed then still make an older scan's ranks doubtful. The login and the
+/// trade dialog still open are news only while the game runs: a log from a
+/// session that already ended names the account it was, which must not read
+/// as a switch away from the one the player went back to, nor check a trade
+/// nobody is making. `live_line` takes a line as if it had just been read, and
+/// `offer` the trade on offer.
+pub fn earlier(
+    earlier: Earlier,
+    game_running: bool,
+    mut live_line: impl FnMut(&str),
+    offer: impl FnOnce(crate::contracts::trading::TradeEvent),
+) {
+    if let Some(at) = earlier.ranks_changed_at {
+        RANKS_CHANGED_AT.fetch_max(at, Ordering::SeqCst);
+    }
+    if game_running {
+        if let Some(line) = &earlier.login {
+            live_line(line);
+        }
+        if let Some(trade) = earlier.offer {
+            offer(trade);
+        }
+        return;
+    }
+    if let Some(GameSignal::LoggedIn(name)) = earlier.login.as_deref().and_then(classify) {
+        *crate::poison::guard(&PLAYING_AS) = Some(account_key(name));
+    }
+}
+
 /// Whether a login is a different account from the one before it. The first
 /// login this app ever sees is not a switch.
 fn switched(previous: Option<&str>, current: &str) -> bool {
@@ -173,6 +204,59 @@ mod tests {
         assert!(!switched(None, "a"));
         assert!(!switched(Some("a"), "a"));
         assert!(switched(Some("a"), "b"));
+    }
+
+    /// A log from a game session that already ended names the account it was
+    /// played on, and nothing more: no switch, and no trade check.
+    #[test]
+    fn an_earlier_login_is_news_only_while_the_game_runs() {
+        let logged_in = "13.580 Sys [Info]: Logged in Earlier_Alt";
+        let earlier = || Earlier {
+            login: Some(logged_in.into()),
+            ranks_changed_at: None,
+            offer: Some(crate::contracts::trading::TradeEvent {
+                partner: "Buyer".into(),
+                kind: "sale".into(),
+                plat: 45,
+                items: Vec::new(),
+                log_stamp: None,
+            }),
+        };
+        super::earlier(
+            earlier(),
+            false,
+            |line| panic!("{line} handled as live"),
+            |_| panic!("a closed game's dialog offered"),
+        );
+        assert_eq!(playing_as("earlier_alt"), Some(true));
+
+        let mut lines = Vec::new();
+        let mut offered = Vec::new();
+        super::earlier(
+            earlier(),
+            true,
+            |line| lines.push(line.to_string()),
+            |trade| offered.push(trade.partner),
+        );
+        assert_eq!(lines, [logged_in]);
+        assert_eq!(offered, ["Buyer"]);
+    }
+
+    /// Ranks changed before the app started still make an older scan's ranks
+    /// doubtful, whether or not the game still runs.
+    #[test]
+    fn earlier_rank_changes_count() {
+        let at = 4_000_000_000;
+        super::earlier(
+            Earlier {
+                ranks_changed_at: Some(at),
+                ..Earlier::default()
+            },
+            false,
+            |_| {},
+            |_| {},
+        );
+        assert_eq!(ranks_changed_at(), at);
     }
 
     #[test]
