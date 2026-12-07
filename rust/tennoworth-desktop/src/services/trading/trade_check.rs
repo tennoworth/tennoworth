@@ -35,8 +35,9 @@ const ONE_VISIT: Duration = Duration::from_secs(2 * 60);
 /// muted here too.
 const SETTING_LISTING_HEALTH: &str = "listing-health";
 
-/// Copies given since the last scan: slug → rank as logged → copies. `None`
-/// is a copy the log named without a rank.
+/// Copies given since the last scan: slug → rank → copies. `None` is a copy
+/// of an item without ranks, or of a ranked item sold at a rank neither the
+/// log nor the last scan tells.
 pub(crate) type SoldSince = BTreeMap<String, BTreeMap<Option<u64>, u32>>;
 
 /// What the checks last told the player. One record for both, so the notice
@@ -72,16 +73,19 @@ impl Told {
 
     /// The card before a trade: the trades left (`left`) and the listing
     /// `problems`, unless there is nothing to say or this visit already said
-    /// all of it.
+    /// all of it. `problems` is `None` when the listings could not be judged, which
+    /// forgets nothing heard before.
     fn before_trade(
         &mut self,
         left: Vec<String>,
-        problems: Vec<String>,
+        problems: Option<Vec<String>>,
         now: Instant,
     ) -> Option<Vec<String>> {
         let mut lines = left;
-        lines.extend(problems.iter().cloned());
-        self.problems = problems;
+        if let Some(problems) = problems {
+            lines.extend(problems.iter().cloned());
+            self.problems = problems;
+        }
         if lines.is_empty() || self.said_lately(&lines, now) {
             return None;
         }
@@ -91,8 +95,10 @@ impl Told {
     /// The notice after a scan: the listing `problems`, when they are news.
     /// They are news when there are some, they are not the ones last heard
     /// about, and this visit has not just said them. A problem fixed and then
-    /// back is news again.
-    fn after_scan(&mut self, problems: Vec<String>, now: Instant) -> Option<Vec<String>> {
+    /// back is news again; `None`, listings that could not be judged, is
+    /// neither.
+    fn after_scan(&mut self, problems: Option<Vec<String>>, now: Instant) -> Option<Vec<String>> {
+        let problems = problems?;
         let news =
             !problems.is_empty() && problems != self.problems && !self.said_lately(&problems, now);
         self.problems = problems.clone();
@@ -358,19 +364,17 @@ fn notify(app: &AppHandle, key: &str, title: &str, lines: &[String], now: i64) {
     );
 }
 
-/// The listing problems, or none when the market login is locked or the
-/// listings cannot be read: this check never asks for anything.
-fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Vec<String> {
+/// The listing problems, or `None` when they cannot be judged: before the
+/// first scan, while the market login is locked, or when the listings cannot
+/// be read. This check never asks for anything.
+fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Option<Vec<String>> {
     let session = app.state::<Arc<crate::services::wfm::session::WfmSession>>();
-    let Ok(unlocked) = session.require_unlocked() else {
-        return Vec::new();
-    };
+    let unlocked = session.require_unlocked().ok()?;
+    let since = super::trades::since_latest_scan(db)?;
     let market = crate::services::market::sellables::MarketData::load(
         &app.state::<crate::services::market::cache::MarketCache>(),
     );
-    let Ok(unranked) = market.owned_quantities(db) else {
-        return Vec::new();
-    };
+    let unranked = market.owned_quantities(db).ok()?;
     let unranked: BTreeMap<String, u32> = unranked
         .into_iter()
         .map(|(slug, (owned, _))| (slug, owned))
@@ -398,26 +402,19 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Vec<String> {
         && app
             .try_state::<crate::services::inventory::auto_scan::AutoScanState>()
             .is_some_and(|scanner| scanner.settings().enabled);
-    let sold = match db.latest_snapshot_taken_at() {
-        Ok(Some(taken_at)) => db
-            .trades_between(taken_at, now)
-            .map(|trades| {
-                given_away(
-                    trades.iter().flat_map(|trade| {
-                        trade.items.iter().map(|item| (trade.kind.as_str(), item))
-                    }),
-                    |name| super::trades::sold_copy(name, &names, &tiers, &scanned),
-                    scan_settles,
-                )
-            })
-            .unwrap_or_default(),
-        _ => SoldSince::new(),
-    };
+    let trades = db.trades_between(since, now).ok()?;
+    let sold = given_away(
+        trades
+            .iter()
+            .flat_map(|trade| trade.items.iter().map(|item| (trade.kind.as_str(), item))),
+        |name| super::trades::sold_copy(name, &names, &tiers, &scanned),
+        scan_settles,
+    );
     let body = match wfm_trading::orders::listing::list_user_order_rows(&unlocked) {
         Ok(body) => body,
         Err(e) => {
             eprintln!("tennoworth: the listing check could not read listings: {e}");
-            return Vec::new();
+            return None;
         }
     };
     let orders = super::trades::own_sell_orders(&body, &unlocked);
@@ -427,7 +424,7 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Vec<String> {
             .flatten()
             .as_deref(),
     );
-    listing_problems(
+    Some(listing_problems(
         &orders,
         &unranked,
         ranked.as_ref(),
@@ -441,7 +438,7 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Vec<String> {
                 .map(|item| item.display_name.clone())
                 .unwrap_or_else(|| slug.to_string())
         },
-    )
+    ))
 }
 
 #[cfg(test)]
@@ -710,24 +707,24 @@ mod tests {
         let now = Instant::now();
         let problem = || vec!["x is listed, but your last scan found none".to_string()];
         let left = || vec!["You have 1 trade left today".to_string()];
-        assert_eq!(told.before_trade(Vec::new(), Vec::new(), now), None);
+        assert_eq!(told.before_trade(Vec::new(), Some(Vec::new()), now), None);
         assert_eq!(
-            told.before_trade(Vec::new(), problem(), now),
+            told.before_trade(Vec::new(), Some(problem()), now),
             Some(problem())
         );
         // The trade window seconds after the trading post.
         let later = now + Duration::from_secs(4);
-        assert_eq!(told.before_trade(Vec::new(), problem(), later), None);
+        assert_eq!(told.before_trade(Vec::new(), Some(problem()), later), None);
         // Something changed mid-visit, such as a sale.
         let later = now + Duration::from_secs(30);
         let both = [left(), problem()].concat();
         assert_eq!(
-            told.before_trade(left(), problem(), later),
+            told.before_trade(left(), Some(problem()), later),
             Some(both.clone())
         );
         // The next visit.
         assert_eq!(
-            told.before_trade(left(), problem(), later + ONE_VISIT),
+            told.before_trade(left(), Some(problem()), later + ONE_VISIT),
             Some(both)
         );
     }
@@ -738,12 +735,26 @@ mod tests {
         let now = Instant::now();
         let next_visit = |visits: u32| now + ONE_VISIT * visits;
         let one = || vec!["x is listed, but your last scan found none".to_string()];
-        assert_eq!(told.after_scan(Vec::new(), next_visit(0)), None);
-        assert_eq!(told.after_scan(one(), next_visit(1)), Some(one()));
-        assert_eq!(told.after_scan(one(), next_visit(2)), None);
+        assert_eq!(told.after_scan(Some(Vec::new()), next_visit(0)), None);
+        assert_eq!(told.after_scan(Some(one()), next_visit(1)), Some(one()));
+        assert_eq!(told.after_scan(Some(one()), next_visit(2)), None);
         // Fixed, then broken again.
-        assert_eq!(told.after_scan(Vec::new(), next_visit(3)), None);
-        assert_eq!(told.after_scan(one(), next_visit(4)), Some(one()));
+        assert_eq!(told.after_scan(Some(Vec::new()), next_visit(3)), None);
+        assert_eq!(told.after_scan(Some(one()), next_visit(4)), Some(one()));
+    }
+
+    #[test]
+    fn listings_that_could_not_be_judged_forget_nothing() {
+        let now = Instant::now();
+        let next_visit = |visits: u32| now + ONE_VISIT * visits;
+        let one = || vec!["x is listed, but your last scan found none".to_string()];
+        let mut told = told();
+        assert_eq!(told.after_scan(Some(one()), next_visit(0)), Some(one()));
+        // The market login locked, or the listings unreadable.
+        assert_eq!(told.after_scan(None, next_visit(1)), None);
+        assert_eq!(told.before_trade(Vec::new(), None, next_visit(2)), None);
+        // Still the problem already heard about.
+        assert_eq!(told.after_scan(Some(one()), next_visit(3)), None);
     }
 
     #[test]
@@ -752,20 +763,23 @@ mod tests {
         let one = || vec!["x is listed, but your last scan found none".to_string()];
         // Arriving at a hub: a scan, then the trading post half a minute on.
         let mut told = told();
-        assert_eq!(told.after_scan(one(), now), Some(one()));
+        assert_eq!(told.after_scan(Some(one()), now), Some(one()));
         let post = now + Duration::from_secs(25);
-        assert_eq!(told.before_trade(Vec::new(), one(), post), None);
+        assert_eq!(told.before_trade(Vec::new(), Some(one()), post), None);
         // Trades left is news the scan did not carry.
         let left = vec!["You have no trades left today".to_string()];
-        assert!(told.before_trade(left, one(), post).is_some());
+        assert!(told.before_trade(left, Some(one()), post).is_some());
 
         // The other way round: a card, then a scan finding the same.
         let mut told = self::told();
-        assert_eq!(told.before_trade(Vec::new(), one(), now), Some(one()));
-        assert_eq!(told.after_scan(one(), now + Duration::from_secs(30)), None);
+        assert_eq!(told.before_trade(Vec::new(), Some(one()), now), Some(one()));
+        assert_eq!(
+            told.after_scan(Some(one()), now + Duration::from_secs(30)),
+            None
+        );
         // Already heard about, so a later scan stays quiet as well.
         let mut told = self::told();
-        assert_eq!(told.before_trade(Vec::new(), one(), now), Some(one()));
-        assert_eq!(told.after_scan(one(), now + ONE_VISIT * 3), None);
+        assert_eq!(told.before_trade(Vec::new(), Some(one()), now), Some(one()));
+        assert_eq!(told.after_scan(Some(one()), now + ONE_VISIT * 3), None);
     }
 }
