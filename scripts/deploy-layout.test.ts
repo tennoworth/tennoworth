@@ -1676,19 +1676,29 @@ describe('release write tokens', () => {
   const fullCheckout = (step: { uses?: string; with?: Record<string, unknown> }) =>
     /^actions\/checkout@/.test(step.uses ?? '')
     && String(step.with?.['sparse-checkout'] ?? '').trim() !== '.github/actions';
+  const localActionSteps = (uses: string): any[] => {
+    const dir = fileURLToPath(new URL(`../${uses.slice(2)}/`, import.meta.url));
+    const file = ['action.yml', 'action.yaml'].map(name => join(dir, name)).find(existsSync)!;
+    return (Bun.YAML.parse(readFileSync(file, 'utf8')) as any).runs?.steps ?? [];
+  };
   const workflows = readdirSync(fileURLToPath(new URL('../.github/workflows/', import.meta.url))).filter(file => /\.ya?ml$/.test(file));
   for (const file of workflows) test(file, () => {
     const workflow = Bun.YAML.parse(readFileSync(fileURLToPath(new URL(`../.github/workflows/${file}`, import.meta.url)), 'utf8')) as any;
     // A called workflow's job without its own permissions runs with whatever
     // its caller grants, which can be write.
-    const called = workflow.on?.workflow_call !== undefined;
+    // `on` may be a single event, a list or a mapping.
+    const events = typeof workflow.on === 'string' ? [workflow.on] : Array.isArray(workflow.on) ? workflow.on : Object.keys(workflow.on ?? {});
+    const called = events.includes('workflow_call');
     for (const [name, job] of Object.entries<any>(workflow.jobs ?? {})) {
       const permissions = job.permissions ?? workflow.permissions;
       const writes = permissions === 'write-all' || permissions?.contents === 'write' || (called && permissions === undefined);
       if (!writes || !job.steps) continue;
+      // A local composite action's steps run inside the job that uses it.
+      const steps = job.steps.flatMap((step: any) => /^\.\/\.github\/actions\//.test(step.uses ?? '')
+        ? [step, ...localActionSteps(step.uses)] : [step]);
       const label = (step: any) => step.name ?? step.uses ?? step.run;
-      expect(job.steps.filter(builds).map(label), `${name} can write contents and builds`).toEqual([]);
-      expect(job.steps.filter(fullCheckout).map(label), `${name} can write contents and checks out the sources`).toEqual([]);
+      expect(steps.filter(builds).map(label), `${name} can write contents and builds`).toEqual([]);
+      expect(steps.filter(fullCheckout).map(label), `${name} can write contents and checks out the sources`).toEqual([]);
     }
   });
 });
