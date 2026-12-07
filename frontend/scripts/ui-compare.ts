@@ -15,6 +15,7 @@
 // under ../../scripts/gate-lock.ts.
 import { chromium, type Browser } from '@playwright/test';
 import { createHash } from 'node:crypto';
+import { acquire } from '../../scripts/gate-lock';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -34,16 +35,21 @@ export interface Shot { route: string; size: keyof typeof SIZES; theme: (typeof 
 export type Side = 'before' | 'after' | 'both';
 export interface Result extends Shot { name: string; changed: number; total: number; image?: string; unstable?: Side }
 
-// Each side's renderings, as hashes, from separate loads. A view changed only if
-// no "before" rendering matches any "after" one; when they overlap but a side
-// varies, the view is unstable, and which side varies says whether this change
-// made it so.
+// Each side's renderings, as hashes, from separate loads. A view changed when
+// "after" produced a rendering "before" never did; which side varies between
+// loads says whether a flicker predates the change. A rendering the base made
+// and the change no longer makes is not reported: it reads as a fixed flicker.
 export function classify(before: string[], after: string[]): { changed: boolean; unstable?: Side } {
   const b = new Set(before), a = new Set(after);
   const unstable: Side | undefined = b.size > 1 && a.size > 1 ? 'both' : b.size > 1 ? 'before' : a.size > 1 ? 'after' : undefined;
-  const overlap = [...a].some(x => b.has(x));
-  return { changed: !overlap, unstable };
+  return { changed: [...a].some(x => !b.has(x)), unstable };
 }
+
+// Loads per side before judging, and how far "before" is pushed to find an
+// "after" rendering among its own before blaming the change. A flicker need not
+// be even, and a rare base layout can stay hidden however far this goes, which
+// is why an after-only flicker is reported as uncertain rather than as caused.
+export const LOADS = { first: 2, differing: 4, before: 12 } as const;
 
 export interface Options { base?: string; routes: string[]; out?: string; pr?: number }
 
@@ -86,7 +92,7 @@ export function summary(results: Result[], base: string, head: string): string {
   for (const r of changed) {
     const share = (100 * r.changed / r.total).toFixed(r.changed / r.total < 0.001 ? 3 : 1);
     const note = r.unstable === 'after'
-      ? '; it was stable before and now renders differently from load to load'
+      ? `; uncertain: some loads still match the base and others do not, so either this change made the view flicker or the base flickers rarely (${LOADS.before} base loads never showed it)`
       : r.unstable ? '; it also varies from load to load, so some red may be that rather than this change' : '';
     lines.push(`**\`${r.route}\`, ${r.size} ${SIZES[r.size].width}×${SIZES[r.size].height}, ${r.theme}**: ${share}% of pixels changed${note}`, '');
     lines.push(`![${r.route} ${r.size} ${r.theme}](./${r.image})`, '');
@@ -285,6 +291,11 @@ async function main(): Promise<number> {
     }
     const [after, before] = [await serve(frontend), await serve(baseFrontend)];
     servers.push(after, before);
+    // The captures load every view many times over; queue them like a build.
+    const lock = process.env.TENNOWORTH_GATE_HELD ? undefined : await acquire('ui-compare captures', {
+      onWait: () => console.error('ui-compare: waiting for the machine-wide lock (bun ../scripts/gate-lock.ts --status)'),
+    }).catch(() => undefined);
+    if (lock) process.on('exit', () => lock.release());
     const at = Date.now();
     browser = await chromium.launch();
     await warmUp(browser, before.url, options.routes);
@@ -293,20 +304,19 @@ async function main(): Promise<number> {
     const results: Result[] = [];
     for (const shot of list) {
       const loads: Record<'before' | 'after', Buffer[]> = { before: [], after: [] };
-      const more = async (n: number) => {
-        for (let i = 0; i < n; i++) {
-          for (const [label, server] of [['before', before], ['after', after]] as const) {
-            const { png, settled } = await load(browser!, server.url, shot, at);
-            if (!settled) unsettled.push(`${label} ${shotName(shot)}`);
-            loads[label].push(png);
-          }
-        }
+      const one = async (label: 'before' | 'after') => {
+        const { png, settled } = await load(browser!, (label === 'before' ? before : after).url, shot, at);
+        if (!settled) unsettled.push(`${label} ${shotName(shot)}`);
+        loads[label].push(png);
       };
       const hashes = (side: Buffer[]) => side.map(png => createHash('sha256').update(png).digest('hex'));
-      await more(2);
-      // Anything but four identical loads: two more per side before judging.
-      if (new Set([...hashes(loads.before), ...hashes(loads.after)]).size > 1) await more(2);
-      const verdict = classify(hashes(loads.before), hashes(loads.after));
+      const judge = () => classify(hashes(loads.before), hashes(loads.after));
+      while (loads.before.length < LOADS.first) { await one('before'); await one('after'); }
+      if (new Set([...hashes(loads.before), ...hashes(loads.after)]).size > 1) {
+        while (loads.before.length < LOADS.differing) { await one('before'); await one('after'); }
+      }
+      while (judge().changed && loads.before.length < LOADS.before) await one('before');
+      const verdict = judge();
       writeFileSync(join(out, shotName(shot), 'before.png'), loads.before[0]!);
       writeFileSync(join(out, shotName(shot), 'after.png'), loads.after.find(png => !loads.before.some(b => b.equals(png))) ?? loads.after[0]!);
       const counts = await compare(browser, out, shot);

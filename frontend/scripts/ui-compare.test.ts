@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { classify, DEFAULT_ROUTES, parseArgs, shotName, shots, summary, type Result } from './ui-compare';
+import { classify, DEFAULT_ROUTES, LOADS, parseArgs, shotName, shots, summary, type Result } from './ui-compare';
 
 test('defaults to the site and the sample desktop, and reads repeated routes', () => {
   expect(parseArgs([])).toEqual({ routes: DEFAULT_ROUTES });
@@ -43,14 +43,18 @@ test('shows only changed views and lists the rest', () => {
   expect(summary([results[1]!], 'a', 'b')).toContain('No captured view changed.');
 });
 
-test('a view changed only when no before rendering matches any after rendering', () => {
+test('a view changed when after produced a rendering before never did', () => {
   expect(classify(['x', 'x'], ['x', 'x'])).toEqual({ changed: false, unstable: undefined });
   expect(classify(['x', 'x', 'x', 'x'], ['y', 'y', 'y', 'y'])).toEqual({ changed: true, unstable: undefined });
   // The 375px home table: two layouts on both sides, in any order.
   expect(classify(['x', 'x', 'y', 'x'], ['y', 'y', 'x', 'y'])).toEqual({ changed: false, unstable: 'both' });
+  // A flicker the change removed is not reported as a change.
   expect(classify(['x', 'y', 'x', 'y'], ['x', 'x', 'x', 'x'])).toEqual({ changed: false, unstable: 'before' });
-  expect(classify(['x', 'x', 'x', 'x'], ['x', 'y', 'x', 'y'])).toEqual({ changed: false, unstable: 'after' });
-  expect(classify(['x', 'y', 'x', 'y'], ['z', 'w', 'z', 'z'])).toEqual({ changed: true, unstable: 'both' });
+  // A flicker the change introduced is.
+  expect(classify(['x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'], ['x', 'y', 'x', 'y'])).toEqual({ changed: true, unstable: 'after' });
+  // A change to one of two flickering layouts is still a change.
+  expect(classify(['x', 'y', 'x', 'y'], ['x', 'z', 'z', 'x'])).toEqual({ changed: true, unstable: 'both' });
+  expect(LOADS.before).toBeGreaterThan(LOADS.differing);
 });
 
 test('lists views unstable before the change, and shows ones the change made unstable', () => {
@@ -60,7 +64,7 @@ test('lists views unstable before the change, and shows ones the change made uns
   expect(before).toContain('No captured view changed.');
   expect(before).not.toContain('![');
   const after = summary([{ ...view, unstable: 'after', image: 'home--narrow-dark.png' }], 'a', 'b');
-  expect(after).toContain('it was stable before and now renders differently from load to load');
+  expect(after).toContain('uncertain: some loads still match the base and others do not');
   expect(after).toContain('![/ narrow dark](./home--narrow-dark.png)');
   expect(after).not.toContain('Unstable before');
   const both = summary([{ ...view, unstable: 'both', image: 'home--narrow-dark.png' }], 'a', 'b');

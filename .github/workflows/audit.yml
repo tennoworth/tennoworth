@@ -89,6 +89,8 @@ jobs:
               - 'frontend/tests/browser/**'
               - 'frontend/scripts/ui-compare.ts'
               - 'frontend/scripts/ui-compare.test.ts'
+              # The browser suites' package scripts run under the lock.
+              - 'scripts/gate-lock.ts'
               - 'frontend/public/theme-boot.js'
               # The browser suite renders the committed snapshot (see
               # tests/browser/freshness.spec.ts), and build-web no longer reruns

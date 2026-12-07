@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -119,4 +119,17 @@ test("passes arguments with shell metacharacters through unchanged", async () =>
   const run = gated(["bun", "-e", `require("node:fs").writeFileSync(${JSON.stringify(out)}, JSON.stringify(process.argv.slice(1)))`, "/?preview-desktop&sample", "a b|c"]);
   expect(await run.exited).toBe(0);
   expect(JSON.parse(readFileSync(out, "utf8"))).toEqual(["/?preview-desktop&sample", "a b|c"]);
+});
+
+test("runs the command unlocked when the lock directory cannot be created", async () => {
+  const blocked = join(scratch, "read-only");
+  mkdirSync(blocked);
+  chmodSync(blocked, 0o500);
+  const run = Bun.spawn(["bun", script, "--", "bun", "-e", "0"], {
+    env: { ...process.env, TENNOWORTH_GATE_DIR: join(blocked, "lock"), TENNOWORTH_GATE_HELD: "" },
+    stderr: "pipe",
+  });
+  expect(await run.exited).toBe(0);
+  expect(await new Response(run.stderr).text()).toContain("running unlocked");
+  chmodSync(blocked, 0o700);
 });

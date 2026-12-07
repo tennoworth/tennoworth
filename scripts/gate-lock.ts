@@ -209,9 +209,11 @@ async function main(argv: string[]): Promise<number> {
       stdio: "inherit",
       env: { ...process.env, [HELD_ENV]: "1" },
     });
-    for (const signal of Object.keys(SIGNALS) as (keyof typeof SIGNALS)[]) {
-      process.on(signal, () => child.kill(signal));
-    }
+    // Ctrl-C reaches the child from the terminal already; forwarding it too
+    // would make Playwright treat it as a second, forced interrupt. Hold on
+    // to it so this process waits for the child and then frees the slot.
+    process.on("SIGINT", () => {});
+    for (const signal of ["SIGTERM", "SIGHUP"] as const) process.on(signal, () => child.kill(signal));
     child.on("error", error => {
       console.error(`gate-lock: ${error.message}`);
       done(127);
@@ -219,7 +221,19 @@ async function main(argv: string[]): Promise<number> {
     child.on("exit", (code, signal) => done(code ?? 128 + (SIGNALS[signal as keyof typeof SIGNALS] ?? 1)));
   });
   if (process.env[HELD_ENV]) return run();
+  const root = lockRoot();
+  try {
+    mkdirSync(root, { recursive: true });
+  } catch (error) {
+    // A sandbox that may write only inside its checkout: run unlocked rather
+    // than fail the command (set TENNOWORTH_GATE_DIR to a writable path there).
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "EACCES" && code !== "EPERM" && code !== "EROFS") throw error;
+    console.error(`gate-lock: cannot create ${root} (${code}); running unlocked`);
+    return run();
+  }
   const lock = await acquire(command, {
+    root,
     onWait: holders => console.error(holders.length
       ? `gate-lock: waiting for ${holders.map(h => `pid ${h.pid} (${h.command})`).join(", ")}`
       : "gate-lock: waiting for a slot"),
