@@ -253,7 +253,7 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Vec<String> {
         return Vec::new();
     };
     // The game's inventory says nothing about another account's listings.
-    if crate::services::game_log::reactions::playing_as(&unlocked.username) == Some(false) {
+    if crate::services::game_log::reactions::playing_as(&unlocked) == Some(false) {
         return Vec::new();
     }
     let market = crate::services::market::sellables::MarketData::load(

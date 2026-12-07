@@ -610,6 +610,7 @@ pub fn debug_seed_unlocked(
     session.debug_set_unlocked(Unlocked {
         jwt: "probe.jwt.value".into(),
         username: "probe".into(),
+        ingame_name: None,
         platform: "pc".into(),
         catalog: Arc::new(BTreeMap::new()),
         id_to_item: Arc::new(BTreeMap::new()),

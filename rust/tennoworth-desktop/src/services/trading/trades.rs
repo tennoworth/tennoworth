@@ -602,7 +602,7 @@ fn follow_up_trade(
         let claim = mutations.begin_waiting(claim_wait());
         if let Ok((_guard, unlocked)) = claim {
             let elsewhere =
-                crate::services::game_log::reactions::playing_as(&unlocked.username) == Some(false);
+                crate::services::game_log::reactions::playing_as(&unlocked) == Some(false);
             match (!elsewhere).then(|| list_user_order_rows(&unlocked)) {
                 None => follow_up.push(OTHER_ACCOUNT.into()),
                 Some(Ok(body)) => {
@@ -1035,7 +1035,7 @@ pub fn settle_after_scan(app: &AppHandle, snapshot_id: i64, started_at: i64) {
         );
         return;
     };
-    if crate::services::game_log::reactions::playing_as(&unlocked.username) == Some(false) {
+    if crate::services::game_log::reactions::playing_as(&unlocked) == Some(false) {
         return;
     }
     let names = name_to_slug(&unlocked);
@@ -1761,6 +1761,7 @@ mod tests {
         let unlocked = Unlocked {
             jwt: "test".into(),
             username: "test".into(),
+            ingame_name: None,
             platform: "pc".into(),
             catalog: Arc::new(catalog),
             id_to_item: Arc::new(BTreeMap::new()),
@@ -2376,6 +2377,7 @@ mod tests {
         let unlocked = Unlocked {
             jwt: String::new(),
             username: "fixture".into(),
+            ingame_name: None,
             platform: "pc".into(),
             catalog: Arc::new(BTreeMap::new()),
             id_to_item: Arc::new(BTreeMap::from([(

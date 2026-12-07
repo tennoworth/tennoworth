@@ -24,10 +24,8 @@ static PLAYING_AS: Mutex<Option<String>> = Mutex::new(None);
 /// not this run.
 static FUSED_AT: AtomicI64 = AtomicI64::new(0);
 
-/// A fingerprint that a game name and the market login it belongs to share:
-/// warframe.market derives its slug from the in-game name, so only letters and
-/// digits, lowercased, are compared. The platform glyph the game appends to a
-/// name drops out the same way.
+/// A fingerprint of an in-game name: only its letters and digits, lowercased,
+/// so the platform glyph the game appends to a name drops out.
 fn account_key(name: &str) -> String {
     let core: String = name
         .chars()
@@ -37,12 +35,15 @@ fn account_key(name: &str) -> String {
     wfm_trading::identity::local_fingerprint("tennoworth-game-account-v1", core.as_bytes())
 }
 
-/// Whether the game is logged in to the account the market login `username`
-/// belongs to: `None` when the log has not named one this run.
-pub fn playing_as(username: &str) -> Option<bool> {
+/// Whether the game is logged in to the account `market` signs in to, by the
+/// in-game name warframe.market has for it. Without one, the market's slug
+/// stands in, which only differs from the name in letter case and
+/// punctuation. `None` when the log has not named an account this run.
+pub fn playing_as(market: &wfm_trading::orders::listing::Unlocked) -> Option<bool> {
+    let name = market.ingame_name.as_deref().unwrap_or(&market.username);
     crate::poison::guard(&PLAYING_AS)
         .as_deref()
-        .map(|playing| playing == account_key(username))
+        .map(|playing| playing == account_key(name))
 }
 
 /// When the log last showed a fusion confirmed, in unix seconds; 0 when it has
@@ -187,9 +188,33 @@ mod tests {
     }
 
     #[test]
-    fn a_game_name_matches_the_market_slug_made_from_it() {
-        assert_eq!(account_key("Tenno-One_2"), account_key("tenno_one_2"));
-        assert_eq!(account_key("TennoOne\u{e000}"), account_key("tennoone"));
-        assert_ne!(account_key("TennoOne"), account_key("TennoTwo"));
+    fn the_game_account_is_matched_by_the_markets_in_game_name() {
+        let market =
+            |username: &str, ingame_name: Option<&str>| wfm_trading::orders::listing::Unlocked {
+                jwt: String::new(),
+                username: username.into(),
+                ingame_name: ingame_name.map(str::to_string),
+                platform: "pc".into(),
+                catalog: Default::default(),
+                id_to_item: Default::default(),
+            };
+        // The game appends a platform glyph to the name it logs.
+        *crate::poison::guard(&PLAYING_AS) = Some(account_key("Tenno-One\u{e000}"));
+        assert_eq!(
+            playing_as(&market("tenno_one", Some("Tenno-One"))),
+            Some(true)
+        );
+        // A slug kept from an earlier name does not hide the account.
+        assert_eq!(
+            playing_as(&market("old_name", Some("Tenno-One"))),
+            Some(true)
+        );
+        assert_eq!(
+            playing_as(&market("tenno_one", Some("TennoTwo"))),
+            Some(false)
+        );
+        // Without an in-game name, the slug stands in.
+        assert_eq!(playing_as(&market("tenno_one", None)), Some(true));
+        assert_eq!(playing_as(&market("tenno_two", None)), Some(false));
     }
 }
