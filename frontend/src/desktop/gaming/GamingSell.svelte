@@ -24,7 +24,8 @@
   } = $props();
 
   let picks = $derived(selectPicks(results));
-  // What the listing review will prefill, so the total is what gets listed.
+  // Each pick at the price its listing review starts from, not the market's
+  // rounded clearing price.
   const price = (p: SellRow) => listingPrice(p, priceRule, market);
   let value = $derived(picks.reduce((sum, p) => sum + price(p) * p.sellable, 0));
   let tradesLeft = $derived(tradeAllowance?.remaining ?? null);

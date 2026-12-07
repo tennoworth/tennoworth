@@ -7,7 +7,9 @@
 
   import type { Snippet } from 'svelte';
   import type { ProtectionState } from '../../contracts/protection';
-  import type { OwnedRecord, TradeAllowance } from '../../contracts/data';
+  import type { Market, OwnedRecord, TradeAllowance } from '../../contracts/data';
+  import type { PriceRule } from '../../domain/price-rule';
+  import { listingPrice } from './listing-price';
   import { splitByTrades, tradesToSell } from '../../domain/trade-session';
   import type { ListingCandidate } from '../../contracts/listing';
   import type { EmptyReason } from '../../domain/filter-engine';
@@ -67,6 +69,9 @@
     /** Items warframe.market trades in bulk (up to six per trade); null while
      *  unknown (warframe.market locked), so trade counts are ranges. */
     bulkSlugs?: ReadonlySet<string> | null;
+    /** For quoting a pick at the price its listing starts at. */
+    priceRule?: PriceRule | null;
+    market?: Market | null;
   }
 
   let {
@@ -89,7 +94,7 @@
     dismissSellOnboarding, dismissKeepCopiesNudge,
     openListingFlow, receipts, onmakevisible, onopenorders,
     pendingBanner, keep, estimatedGuidance = false, canList = true, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, calculationError = null, onretryCalculation, calculationErrorShown = false,
-  tradeAllowance = null, bulkSlugs = null,
+  tradeAllowance = null, bulkSlugs = null, priceRule = null, market = null,
   }: Props = $props();
 
   // Was inline in the template, so it re-filtered the whole results array on
@@ -446,7 +451,7 @@
     <span class="t">
       {pickReason(p)}
       {#if lo > 0 && lo === hi}
-        <span class="pick-trade-count" title={t(bulkSlugs?.has(p.slug) ? 'sell.bulkTrade' : 'sell.oneCopyPerTrade')}>{t('sell.tradeCount', { count: lo })}{#if lo > 1}{' · '}{t('sell.perTrade', { price: Math.round((p.clearing_price ?? p.low_sell) * p.sellable / lo) })}{/if}</span>
+        <span class="pick-trade-count" title={t(bulkSlugs?.has(p.slug) ? 'sell.bulkTrade' : 'sell.oneCopyPerTrade')}>{t('sell.tradeCount', { count: lo })}{#if lo > 1}{' · '}{t('sell.perTrade', { price: Math.round(listingPrice(p, priceRule, market) * p.sellable / lo) })}{/if}</span>
       {:else if lo > 0}
         <span class="pick-trade-count" title={t('sell.tradeRangeTitle')}>{t('sell.tradeRange', { lo, hi })}</span>
       {/if}

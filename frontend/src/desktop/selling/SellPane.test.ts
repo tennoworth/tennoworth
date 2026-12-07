@@ -97,6 +97,14 @@ describe('SellPane', () => {
     expect(onLine()).toEqual(['mod', 'melee', 'Jat Kittag']);
   });
 
+  // The figure used to be the rounded clearing price: 3p per trade for a pick
+  // whose listing starts at the 5p floor.
+  it('quotes the per-trade figure at the price the listing starts at', () => {
+    const cheap = row({ low_sell: 3, clearing_price: 3, avg_price: 3, low5_avg: 3, sellable: 2 });
+    renderPane({ results: [cheap], bulkSlugs: new Set() });
+    expect(screen.getByText('2 trades · 5p per trade')).toBeTruthy();
+  });
+
   it('splits the picks where today\'s trades run out, and not when the allowance is unknown', async () => {
     const allowance = { remaining: 3, mastery_rank: 12, observed_at: 1, utc_day: 1, snapshot_id: 1, confidence: 'scanned' as const, reason: null, monitoring: true };
     // Two non-bulk copies take 2 trades; nine bulk copies take 2 more, past the 3 left.
