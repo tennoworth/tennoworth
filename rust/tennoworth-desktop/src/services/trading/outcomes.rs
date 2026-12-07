@@ -573,6 +573,7 @@ mod tests {
                 .collect(),
             log_stamp: None,
             wfm_closed: false,
+            replayed: false,
             reading: None,
         }
     }

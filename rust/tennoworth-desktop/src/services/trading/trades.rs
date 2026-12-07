@@ -770,9 +770,33 @@ fn settle_window(
     Some((before, rows))
 }
 
-/// Whether `rows` hold a sale whose listing has not been adjusted.
+/// Whether `row` is a sale whose listing a scan may still adjust: not
+/// adjusted yet, and recorded as it happened rather than read from the log
+/// after the fact.
+fn open_sale(row: &crate::persistence::TradeRow) -> bool {
+    row.kind == "sale" && !row.wfm_closed && !row.replayed
+}
+
+/// A ledger row as a scan settling sales reads it. A sale read from the log
+/// after the fact still took its copies away, but is never settled: the player
+/// may have changed its listing by hand before the app started, so it counts
+/// as copies given away and nothing more.
+fn settle_event(row: &crate::persistence::TradeRow) -> TradeEvent {
+    TradeEvent {
+        partner: row.partner.clone(),
+        kind: match row.replayed {
+            true => "trade".into(),
+            false => row.kind.clone(),
+        },
+        plat: row.plat,
+        items: row.items.clone(),
+        log_stamp: row.log_stamp.clone(),
+    }
+}
+
+/// Whether `rows` hold a sale a scan may still adjust.
 fn open_sales(rows: &[crate::persistence::TradeRow]) -> bool {
-    rows.iter().any(|row| row.kind == "sale" && !row.wfm_closed)
+    rows.iter().any(open_sale)
 }
 
 /// Copies by rank, keyed by market slug, as one scan saw them.
@@ -887,17 +911,10 @@ pub fn settle_after_scan(app: &AppHandle, snapshot_id: i64, started_at: i64) {
     );
     let before = market.copies_by_slug(&before.copies);
     let after = market.copies_by_slug(&after.copies);
-    let event = |row: &&crate::persistence::TradeRow| TradeEvent {
-        partner: row.partner.clone(),
-        kind: row.kind.clone(),
-        plat: row.plat,
-        items: row.items.clone(),
-        log_stamp: row.log_stamp.clone(),
-    };
     // A sale whose listing was already adjusted, here or when it happened,
     // must not be adjusted again.
     let open: Vec<_> = rows.iter().filter(|row| !row.wfm_closed).collect();
-    let trades: Vec<TradeEvent> = open.iter().map(event).collect();
+    let trades: Vec<TradeEvent> = open.iter().map(|row| settle_event(row)).collect();
 
     let session = app.state::<Arc<WfmSession>>();
     let mutations =
@@ -943,8 +960,7 @@ pub fn settle_after_scan(app: &AppHandle, snapshot_id: i64, started_at: i64) {
     });
     if !adjusted.is_empty() {
         for row in &open {
-            let settles =
-                row.kind == "sale" && row.items.iter().any(|item| sold.items.contains(item));
+            let settles = open_sale(row) && row.items.iter().any(|item| sold.items.contains(item));
             if settles {
                 let _ = db.mark_trade_wfm_closed(row.id);
             }
@@ -1155,7 +1171,7 @@ fn offer_trade(
     outcome: &mut crate::services::game_log::recording::PollOutcome,
 ) -> Offered {
     let result = match replayed {
-        true => match db.insert_trade(&trade, position.observed_after, position) {
+        true => match db.insert_replayed_trade(&trade, position.observed_after, position) {
             Ok(Some(_)) => LedgerOutcome::Recorded,
             Ok(None) => LedgerOutcome::AlreadyKnown,
             Err(e) => LedgerOutcome::Failed(e.to_string()),
@@ -2046,6 +2062,47 @@ mod tests {
         db.mark_trade_wfm_closed(during).unwrap();
         assert_eq!(window(&walk), recorded_from);
         let _ = first;
+    }
+
+    /// A sale read from the log after the fact is in the ledger, but a scan
+    /// never adjusts a listing for it: the player may already have.
+    #[test]
+    fn a_scan_never_settles_a_sale_read_from_the_log_after_the_fact() {
+        let db = Db::open_in_memory().unwrap();
+        let tiered = tiers(&[("primed_flow", Tier::Ranked)]);
+        let names = BTreeMap::from([("primed flow".to_string(), "primed_flow".to_string())]);
+        let copies = |ranks: &[(u64, i64)]| {
+            RankCopies::from([("primed_flow".to_string(), ranks.iter().copied().collect())])
+        };
+        // R0 and R10 owned, and one R10 gone by the next scan.
+        let (before, after) = (copies(&[(0, 1), (10, 2)]), copies(&[(0, 1), (10, 1)]));
+        let position = |end| crate::services::game_log::eelog::LogPosition {
+            session: "s".into(),
+            start: end - 1,
+            end,
+            observed_after: 0,
+        };
+        let sold = sale(vec![("Primed Flow", 1, "given")]);
+        let settles = |rows: &[crate::persistence::TradeRow]| {
+            let trades: Vec<TradeEvent> = rows.iter().map(settle_event).collect();
+            !settled_by_scan(&trades, &names, &tiered, &before, &after)
+                .0
+                .items
+                .is_empty()
+        };
+
+        db.insert_replayed_trade(&sold, 100, &position(1)).unwrap();
+        let replayed = db.trades_between(0, 200).unwrap();
+        assert!(replayed[0].replayed);
+        assert!(!open_sales(&replayed));
+        assert!(!settles(&replayed));
+
+        // The same sale recorded as it happened is settled at R10.
+        let live = Db::open_in_memory().unwrap();
+        live.insert_trade(&sold, 100, &position(1)).unwrap();
+        let recorded = live.trades_between(0, 200).unwrap();
+        assert!(open_sales(&recorded));
+        assert!(settles(&recorded));
     }
 
     #[test]

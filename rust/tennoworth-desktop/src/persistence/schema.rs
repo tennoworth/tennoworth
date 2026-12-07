@@ -200,4 +200,10 @@ CREATE TABLE snapshot_item_rank (
   PRIMARY KEY (snapshot_id, slug, rank)
 );
 "#,
+    // A trade read from the log after the fact, when the app started during
+    // or after the game session that made it. Its listings are never adjusted
+    // for it: the player may already have changed them by hand.
+    r#"
+ALTER TABLE trade ADD COLUMN replayed INTEGER NOT NULL DEFAULT 0;
+"#,
 ];

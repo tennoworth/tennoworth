@@ -9,6 +9,9 @@ pub struct TradeRow {
     pub items: Vec<crate::contracts::trading::TradeItem>,
     pub log_stamp: Option<String>,
     pub wfm_closed: bool,
+    /// Read from the log after the fact; no listing is ever adjusted for it.
+    #[serde(skip)]
+    pub replayed: bool,
     /// The user's correction of how the trade is read, if any.
     pub reading: Option<market_domain::ledger::TradeReading>,
 }
