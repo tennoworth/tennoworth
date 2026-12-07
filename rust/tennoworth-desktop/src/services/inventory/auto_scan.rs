@@ -55,7 +55,9 @@ pub const PROMPT_ATTEMPTS: u32 = 6;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Nudge {
     /// A trade completed. The delay lets a run of trades with one buyer
-    /// finish: each further trade pushes the scan back.
+    /// finish; a further trade does not push the scan back (see
+    /// [`Nudged::after`]), but a trading session holds it until the session
+    /// ends.
     Trade,
     /// A mod or arcane was ranked up, or the mod station closed; more
     /// fusions usually follow.
