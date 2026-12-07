@@ -983,7 +983,8 @@ const UNCONFIRMED_TRADE: &str =
     "A trade you confirmed was not seen completing; scan again to confirm remaining trades.";
 
 /// A trade the player confirmed was never seen completing. Usually the other
-/// player cancelled; if it went through, the Ledger is missing it.
+/// player cancelled; if it went through, the Ledger is missing it. Only sent
+/// when no automatic scan will settle it.
 fn unconfirmed_trade(app: &AppHandle) {
     let now = unix_now();
     crate::services::notifications::send(
@@ -1170,14 +1171,15 @@ pub fn start_tailer(
                 |kind| {
                     let reason = if kind == GapKind::Unconfirmed {
                         // The log reads fine, so the recording warning, if
-                        // any, stays as it was. The trading session counts
-                        // it as a trade, so its scan settles the trades left.
-                        if let Some(scanner) =
-                            app.try_state::<crate::services::inventory::auto_scan::AutoScanState>()
-                        {
-                            scanner.trade_lost();
+                        // any, stays as it was. With automatic scanning on,
+                        // the scan that ends the trading session settles the
+                        // trades left, so there is nothing to ask the player.
+                        let settled = app
+                            .try_state::<crate::services::inventory::auto_scan::AutoScanState>()
+                            .is_some_and(|scanner| scanner.trade_lost());
+                        if !settled {
+                            unconfirmed_trade(&app);
                         }
-                        unconfirmed_trade(&app);
                         UNCONFIRMED_TRADE
                     } else {
                         outcome.borrow_mut().log_error = match kind.is_unread() {
