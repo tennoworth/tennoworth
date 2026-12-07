@@ -39,38 +39,68 @@ const SETTING_LISTING_HEALTH: &str = "listing-health";
 /// is a copy the log named without a rank.
 pub(crate) type SoldSince = BTreeMap<String, BTreeMap<Option<u64>, u32>>;
 
-/// What the last trade check said, and when.
-static LAST_TRADE: Mutex<Option<(Instant, Vec<String>)>> = Mutex::new(None);
-/// What the last early warning said; empty once the listings were fine again.
-static LAST_WARNED: Mutex<Vec<String>> = Mutex::new(Vec::new());
-
-/// Whether a trade check saying `lines` at `now` is worth showing: something
-/// needs attention, and it was not already said during this visit. Records it
-/// when it is.
-fn worth_telling(
-    last: &mut Option<(Instant, Vec<String>)>,
-    lines: &[String],
-    now: Instant,
-) -> bool {
-    if lines.is_empty() {
-        return false;
-    }
-    if let Some((at, said)) = last.as_ref() {
-        if now.saturating_duration_since(*at) < ONE_VISIT && said.as_slice() == lines {
-            return false;
-        }
-    }
-    *last = Some((now, lines.to_vec()));
-    true
+/// What the checks last told the player. One record for both, so the notice
+/// after a scan and the card before a trade never repeat each other within a
+/// visit: arriving at a hub brings a scan seconds before the trading post
+/// opens.
+struct Told {
+    /// The last notice's lines, and when it was sent.
+    last: Option<(Instant, Vec<String>)>,
+    /// The listing problems the player last heard about; empty once the
+    /// listings were fine again.
+    problems: Vec<String>,
 }
 
-/// Whether listing problems found after a scan are news: some, and not the
-/// ones last warned about. Records them either way, so a problem fixed and
-/// then back is news again.
-fn newly_found(last: &mut Vec<String>, lines: Vec<String>) -> bool {
-    let news = !lines.is_empty() && *last != lines;
-    *last = lines;
-    news
+static TOLD: Mutex<Told> = Mutex::new(Told {
+    last: None,
+    problems: Vec::new(),
+});
+
+impl Told {
+    /// Whether every one of `lines` was said within this visit.
+    fn said_lately(&self, lines: &[String], now: Instant) -> bool {
+        self.last.as_ref().is_some_and(|(at, said)| {
+            now.saturating_duration_since(*at) < ONE_VISIT
+                && lines.iter().all(|line| said.contains(line))
+        })
+    }
+
+    fn tell(&mut self, lines: Vec<String>, now: Instant) -> Option<Vec<String>> {
+        self.last = Some((now, lines.clone()));
+        Some(lines)
+    }
+
+    /// The card before a trade: the trades left (`left`) and the listing
+    /// `problems`, unless there is nothing to say or this visit already said
+    /// all of it.
+    fn before_trade(
+        &mut self,
+        left: Vec<String>,
+        problems: Vec<String>,
+        now: Instant,
+    ) -> Option<Vec<String>> {
+        let mut lines = left;
+        lines.extend(problems.iter().cloned());
+        self.problems = problems;
+        if lines.is_empty() || self.said_lately(&lines, now) {
+            return None;
+        }
+        self.tell(lines, now)
+    }
+
+    /// The notice after a scan: the listing `problems`, when they are news.
+    /// They are news when there are some, they are not the ones last heard
+    /// about, and this visit has not just said them. A problem fixed and then
+    /// back is news again.
+    fn after_scan(&mut self, problems: Vec<String>, now: Instant) -> Option<Vec<String>> {
+        let news =
+            !problems.is_empty() && problems != self.problems && !self.said_lately(&problems, now);
+        self.problems = problems.clone();
+        if !news {
+            return None;
+        }
+        self.tell(problems, now)
+    }
 }
 
 /// What one listing can be measured against: the copies the last scan found
@@ -268,25 +298,21 @@ pub fn trade_starting(app: &AppHandle) {
     spawn(app, "trade-check", |app| {
         let db = app.state::<Db>();
         let now = crate::services::unix_now();
-        let mut lines = Vec::new();
-        if let Some(left) = db.trade_allowance(now).ok().and_then(|view| view.remaining) {
-            if left <= FEW_TRADES_LEFT {
-                lines.push(match left {
+        let mut left = Vec::new();
+        if let Some(remaining) = db.trade_allowance(now).ok().and_then(|view| view.remaining) {
+            if remaining <= FEW_TRADES_LEFT {
+                left.push(match remaining {
                     0 => "You have no trades left today".to_string(),
                     1 => "You have 1 trade left today".to_string(),
                     n => format!("You have {n} trades left today"),
                 });
             }
         }
-        lines.extend(listing_lines(app, &db, now));
-        if !worth_telling(
-            &mut crate::poison::guard(&LAST_TRADE),
-            &lines,
-            Instant::now(),
-        ) {
-            return;
+        let problems = listing_lines(app, &db, now);
+        let told = crate::poison::guard(&TOLD).before_trade(left, problems, Instant::now());
+        if let Some(lines) = told {
+            notify(app, "trade-check", "Before you trade", &lines, now);
         }
-        notify(app, "trade-check", "Before you trade", &lines, now);
     });
 }
 
@@ -296,10 +322,10 @@ pub fn trade_starting(app: &AppHandle) {
 pub fn after_scan(app: &AppHandle) {
     let db = app.state::<Db>();
     let now = crate::services::unix_now();
-    let lines = listing_lines(app, &db, now);
-    if !newly_found(&mut crate::poison::guard(&LAST_WARNED), lines.clone()) {
+    let problems = listing_lines(app, &db, now);
+    let Some(lines) = crate::poison::guard(&TOLD).after_scan(problems, Instant::now()) else {
         return;
-    }
+    };
     let title = if lines.len() == 1 {
         "A listing needs attention"
     } else {
@@ -671,43 +697,75 @@ mod tests {
         );
     }
 
+    fn told() -> Told {
+        Told {
+            last: None,
+            problems: Vec::new(),
+        }
+    }
+
     #[test]
     fn one_visit_says_the_same_thing_once() {
-        let mut last = None;
+        let mut told = told();
         let now = Instant::now();
-        let lines = vec!["x is listed, but your last scan found none".to_string()];
-        assert!(!worth_telling(&mut last, &[], now));
-        assert!(worth_telling(&mut last, &lines, now));
+        let problem = || vec!["x is listed, but your last scan found none".to_string()];
+        let left = || vec!["You have 1 trade left today".to_string()];
+        assert_eq!(told.before_trade(Vec::new(), Vec::new(), now), None);
+        assert_eq!(
+            told.before_trade(Vec::new(), problem(), now),
+            Some(problem())
+        );
         // The trade window seconds after the trading post.
-        assert!(!worth_telling(
-            &mut last,
-            &lines,
-            now + Duration::from_secs(4)
-        ));
+        let later = now + Duration::from_secs(4);
+        assert_eq!(told.before_trade(Vec::new(), problem(), later), None);
         // Something changed mid-visit, such as a sale.
-        let more = vec![lines[0].clone(), "You have 1 trade left today".to_string()];
-        assert!(worth_telling(
-            &mut last,
-            &more,
-            now + Duration::from_secs(30)
-        ));
+        let later = now + Duration::from_secs(30);
+        let both = [left(), problem()].concat();
+        assert_eq!(
+            told.before_trade(left(), problem(), later),
+            Some(both.clone())
+        );
         // The next visit.
-        assert!(worth_telling(
-            &mut last,
-            &more,
-            now + Duration::from_secs(30) + ONE_VISIT
-        ));
+        assert_eq!(
+            told.before_trade(left(), problem(), later + ONE_VISIT),
+            Some(both)
+        );
     }
 
     #[test]
     fn a_scan_warns_only_about_new_problems() {
-        let mut last = Vec::new();
-        let one = vec!["x is listed, but your last scan found none".to_string()];
-        assert!(!newly_found(&mut last, Vec::new()));
-        assert!(newly_found(&mut last, one.clone()));
-        assert!(!newly_found(&mut last, one.clone()));
+        let mut told = told();
+        let now = Instant::now();
+        let next_visit = |visits: u32| now + ONE_VISIT * visits;
+        let one = || vec!["x is listed, but your last scan found none".to_string()];
+        assert_eq!(told.after_scan(Vec::new(), next_visit(0)), None);
+        assert_eq!(told.after_scan(one(), next_visit(1)), Some(one()));
+        assert_eq!(told.after_scan(one(), next_visit(2)), None);
         // Fixed, then broken again.
-        assert!(!newly_found(&mut last, Vec::new()));
-        assert!(newly_found(&mut last, one));
+        assert_eq!(told.after_scan(Vec::new(), next_visit(3)), None);
+        assert_eq!(told.after_scan(one(), next_visit(4)), Some(one()));
+    }
+
+    #[test]
+    fn the_scan_notice_and_the_trade_card_do_not_repeat_each_other() {
+        let now = Instant::now();
+        let one = || vec!["x is listed, but your last scan found none".to_string()];
+        // Arriving at a hub: a scan, then the trading post half a minute on.
+        let mut told = told();
+        assert_eq!(told.after_scan(one(), now), Some(one()));
+        let post = now + Duration::from_secs(25);
+        assert_eq!(told.before_trade(Vec::new(), one(), post), None);
+        // Trades left is news the scan did not carry.
+        let left = vec!["You have no trades left today".to_string()];
+        assert!(told.before_trade(left, one(), post).is_some());
+
+        // The other way round: a card, then a scan finding the same.
+        let mut told = self::told();
+        assert_eq!(told.before_trade(Vec::new(), one(), now), Some(one()));
+        assert_eq!(told.after_scan(one(), now + Duration::from_secs(30)), None);
+        // Already heard about, so a later scan stays quiet as well.
+        let mut told = self::told();
+        assert_eq!(told.before_trade(Vec::new(), one(), now), Some(one()));
+        assert_eq!(told.after_scan(one(), now + ONE_VISIT * 3), None);
     }
 }
