@@ -20,14 +20,12 @@ const LAST_LOGIN: &str = "game-login-v1";
 /// name; `None` until the log names one.
 static PLAYING_AS: Mutex<Option<String>> = Mutex::new(None);
 
-/// When the log last showed ranks changing (a fusion, or the mod station
-/// closing), in unix seconds; 0 when it has not this run.
-static RANKS_CHANGED_AT: AtomicI64 = AtomicI64::new(0);
+/// When the log last showed a fusion confirmed, in unix seconds; 0 when it has
+/// not this run.
+static FUSED_AT: AtomicI64 = AtomicI64::new(0);
 
-/// A fingerprint that a game name and the market login it belongs to share:
-/// warframe.market derives its slug from the in-game name, so only letters and
-/// digits, lowercased, are compared. The platform glyph the game appends to a
-/// name drops out the same way.
+/// A fingerprint of an in-game name: only its letters and digits, lowercased,
+/// so the platform glyph the game appends to a name drops out.
 fn account_key(name: &str) -> String {
     let core: String = name
         .chars()
@@ -37,18 +35,30 @@ fn account_key(name: &str) -> String {
     wfm_trading::identity::local_fingerprint("tennoworth-game-account-v1", core.as_bytes())
 }
 
-/// Whether the game is logged in to the account the market login `username`
-/// belongs to: `None` when the log has not named one this run.
-pub fn playing_as(username: &str) -> Option<bool> {
+/// Whether the game is logged in to the account `market` signs in to, by the
+/// in-game name warframe.market has for it. Without one, the market's slug
+/// stands in, which only differs from the name in letter case and
+/// punctuation. `None` when the log has not named an account this run.
+pub fn playing_as(market: &wfm_trading::orders::listing::Unlocked) -> Option<bool> {
+    let name = market.ingame_name.as_deref().unwrap_or(&market.username);
     crate::poison::guard(&PLAYING_AS)
         .as_deref()
-        .map(|playing| playing == account_key(username))
+        .map(|playing| playing == account_key(name))
 }
 
-/// When the log last showed ranks changing, in unix seconds; 0 when it has not
-/// this run.
-pub fn ranks_changed_at() -> i64 {
-    RANKS_CHANGED_AT.load(Ordering::SeqCst)
+/// When the log last showed a fusion confirmed, in unix seconds; 0 when it has
+/// not this run. Only a fusion moves a copy between ranks: closing the mod
+/// station, the commonest visit, often fuses nothing, and treating it as a
+/// rank change would hold back every rank-less sale until the next scan.
+pub fn fused_at() -> i64 {
+    FUSED_AT.load(Ordering::SeqCst)
+}
+
+/// Note when `signal` shows a fusion.
+fn note_fusion(signal: &GameSignal<'_>, now: i64) {
+    if matches!(signal, GameSignal::FusionConfirmed) {
+        FUSED_AT.store(now, Ordering::SeqCst);
+    }
 }
 
 /// Signal kinds already reported this run.
@@ -86,7 +96,7 @@ pub fn react(app: &AppHandle, line: &str) {
             }
         }
         GameSignal::FusionConfirmed | GameSignal::ModStationClosed => {
-            RANKS_CHANGED_AT.store(crate::services::unix_now(), Ordering::SeqCst);
+            note_fusion(&signal, crate::services::unix_now());
             if let Some(scanner) = scanner {
                 scanner.note(Nudge::Fusion);
             }
@@ -176,9 +186,41 @@ mod tests {
     }
 
     #[test]
-    fn a_game_name_matches_the_market_slug_made_from_it() {
-        assert_eq!(account_key("Tenno-One_2"), account_key("tenno_one_2"));
-        assert_eq!(account_key("TennoOne\u{e000}"), account_key("tennoone"));
-        assert_ne!(account_key("TennoOne"), account_key("TennoTwo"));
+    fn only_a_confirmed_fusion_counts_as_ranks_changing() {
+        note_fusion(&GameSignal::ModStationClosed, 1_000);
+        assert_ne!(fused_at(), 1_000);
+        note_fusion(&GameSignal::FusionConfirmed, 2_000);
+        assert_eq!(fused_at(), 2_000);
+    }
+
+    #[test]
+    fn the_game_account_is_matched_by_the_markets_in_game_name() {
+        let market =
+            |username: &str, ingame_name: Option<&str>| wfm_trading::orders::listing::Unlocked {
+                jwt: String::new(),
+                username: username.into(),
+                ingame_name: ingame_name.map(str::to_string),
+                platform: "pc".into(),
+                catalog: Default::default(),
+                id_to_item: Default::default(),
+            };
+        // The game appends a platform glyph to the name it logs.
+        *crate::poison::guard(&PLAYING_AS) = Some(account_key("Tenno-One\u{e000}"));
+        assert_eq!(
+            playing_as(&market("tenno_one", Some("Tenno-One"))),
+            Some(true)
+        );
+        // A slug kept from an earlier name does not hide the account.
+        assert_eq!(
+            playing_as(&market("old_name", Some("Tenno-One"))),
+            Some(true)
+        );
+        assert_eq!(
+            playing_as(&market("tenno_one", Some("TennoTwo"))),
+            Some(false)
+        );
+        // Without an in-game name, the slug stands in.
+        assert_eq!(playing_as(&market("tenno_one", None)), Some(true));
+        assert_eq!(playing_as(&market("tenno_two", None)), Some(false));
     }
 }

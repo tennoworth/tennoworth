@@ -152,6 +152,24 @@ impl Db {
             })
     }
 
+    /// The newest snapshot last confirmed at or before unix time `at`, as its
+    /// id and that time; `None` when every scan is later.
+    pub fn snapshot_taken_by(&self, at: i64) -> rusqlite::Result<Option<(i64, i64)>> {
+        guard(&self.conn)
+            .query_row(
+                "SELECT id, CAST(strftime('%s', taken_at) AS INTEGER) FROM snapshot
+             WHERE CAST(strftime('%s', taken_at) AS INTEGER) <= ?1
+             ORDER BY id DESC LIMIT 1",
+                [at],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map(Some)
+            .or_else(|e| match e {
+                rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                e => Err(e),
+            })
+    }
+
     /// The snapshot recorded before `id`, if any.
     pub fn previous_snapshot_id(&self, id: i64) -> rusqlite::Result<Option<i64>> {
         guard(&self.conn).query_row("SELECT MAX(id) FROM snapshot WHERE id < ?1", [id], |r| {

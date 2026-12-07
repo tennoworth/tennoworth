@@ -193,6 +193,27 @@ impl Db {
         )
     }
 
+    /// When the log was last read before trade `id` began, from the position
+    /// it was recorded at; `None` for a trade without one.
+    pub fn trade_observed_after(&self, id: i64) -> rusqlite::Result<Option<i64>> {
+        let raw: Option<String> = guard(&self.conn)
+            .query_row(
+                "SELECT position FROM trade_log_event WHERE trade_id = ?1",
+                [id],
+                |r| r.get(0),
+            )
+            .map(Some)
+            .or_else(|e| match e {
+                rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                e => Err(e),
+            })?;
+        Ok(raw
+            .and_then(|raw| {
+                serde_json::from_str::<crate::contracts::trading::LogPosition>(&raw).ok()
+            })
+            .map(|position| position.observed_after))
+    }
+
     /// Store the user's correction of how trade `id` is read; `None`, or a
     /// reading that changes nothing, goes back to the trade as logged.
     /// `Ok(false)` when there is no such trade.
