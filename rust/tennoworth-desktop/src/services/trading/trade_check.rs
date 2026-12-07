@@ -21,7 +21,7 @@ use market_domain::listing::{assess_listings, HealthInput, HealthKind, HealthPre
 use market_domain::orders::OrderSide;
 use tauri::{AppHandle, Manager};
 
-use super::trades::{OwnSellOrder, SoldCopy, Tier};
+use super::trades::{OwnSellOrder, ScannedRanks, SoldCopy, Tier};
 use crate::persistence::Db;
 
 /// Remaining trades at or below this are worth a word before trading.
@@ -270,22 +270,29 @@ fn problem_line(
     format!("{name} is listed{listed}, but trades since your last scan leave {left}")
 }
 
-/// What `trades` (kind, item) gave away, by slug and rank. `copy` says what a
-/// trade line sold ([`super::trades::sold_copy`]). When `scan_settles`, the
+/// What `trades` (kind, item, the ranks its trade was read against) gave
+/// away, by slug and rank. `copy` says what a trade line sold
+/// ([`super::trades::sold_copy`]). When `scan_settles`, the
 /// next scan is coming and will adjust the listing of a sale that waits for
 /// it, so that sale is left out: the sale notice already said the app will fix
 /// the listing, and the trade check must not tell the player to.
 pub(crate) fn given_away<'a>(
-    trades: impl IntoIterator<Item = (&'a str, &'a crate::contracts::trading::TradeItem)>,
-    copy: impl Fn(&str) -> Option<SoldCopy>,
+    trades: impl IntoIterator<
+        Item = (
+            &'a str,
+            &'a crate::contracts::trading::TradeItem,
+            &'a ScannedRanks,
+        ),
+    >,
+    copy: impl Fn(&str, &ScannedRanks) -> Option<SoldCopy>,
     scan_settles: bool,
 ) -> SoldSince {
     let mut sold = SoldSince::new();
-    for (kind, item) in trades {
+    for (kind, item, scanned) in trades {
         if item.direction != "given" || item.qty <= 0 {
             continue;
         }
-        let (slug, rank) = match copy(&item.name) {
+        let (slug, rank) = match copy(&item.name, scanned) {
             None => continue,
             Some(SoldCopy::At(slug, rank)) => (slug, rank),
             Some(SoldCopy::WaitsForScan(_)) if scan_settles && kind == "sale" => continue,
@@ -401,17 +408,33 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Option<Vec<String>> {
         });
     let names = super::trades::name_to_slug(&unlocked);
     let tiers = super::trades::tiered_slugs(&unlocked);
-    let scanned = super::trades::scanned_ranks(&market, db);
     let scan_settles = super::trades::auto_close_on(db)
         && app
             .try_state::<crate::services::inventory::auto_scan::AutoScanState>()
             .is_some_and(|scanner| scanner.settings().enabled);
-    let trades = db.trades_between(since, now).ok()?;
+    let fused_at = crate::services::game_log::reactions::fused_at();
+    // Each trade is read against the scans its own adjustment used, so the
+    // check never contradicts what the sale notice said about its listing.
+    let trades: Vec<_> = db
+        .trades_between(since, now)
+        .ok()?
+        .into_iter()
+        .map(|row| {
+            let ranks =
+                super::trades::recorded_ranks(db, &row, &names, &tiers, fused_at, |counts| {
+                    market.copies_by_slug(&counts.copies)
+                });
+            (row, ranks)
+        })
+        .collect();
     let sold = given_away(
-        trades
-            .iter()
-            .flat_map(|trade| trade.items.iter().map(|item| (trade.kind.as_str(), item))),
-        |name| super::trades::sold_copy(name, &names, &tiers, &scanned),
+        trades.iter().flat_map(|(trade, ranks)| {
+            trade
+                .items
+                .iter()
+                .map(move |item| (trade.kind.as_str(), item, ranks))
+        }),
+        |name, scanned| super::trades::sold_copy(name, &names, &tiers, scanned),
         scan_settles,
     );
     let body = match wfm_trading::orders::listing::list_user_order_rows(&unlocked) {
@@ -645,26 +668,40 @@ mod tests {
         tiers.insert("primed_flow".into(), Tier::Ranked);
         tiers.insert("arcane_grace".into(), Tier::Ranked);
         // Energize was scanned at two ranks, Grace at one.
-        let scanned = crate::services::trading::trades::ScannedRanks::from([
+        let scanned = ScannedRanks::from([
             ("arcane_energize".to_string(), BTreeSet::from([0, 5])),
             ("arcane_grace".to_string(), BTreeSet::from([0])),
         ]);
+        // A later Grace sale was read after copies arrived, which leaves its
+        // rank unknown however the scan reads now.
+        let changed = ScannedRanks::from([("arcane_grace".to_string(), BTreeSet::new())]);
         let trades = [
-            ("sale", item("Primed Flow (LEGENDARY RANK 10)", 1, "given")),
-            ("sale", item("Arcane Grace", 1, "given")),
-            ("sale", item("Arcane Energize", 2, "given")),
-            ("sale", item("Platinum", 30, "received")),
-            ("sale", item("Burston Prime Blueprint", 1, "given")),
-            ("sale", item("Unknown Thing", 1, "given")),
-            ("trade", item("Arcane Energize", 1, "given")),
-            ("purchase", item("Arcane Energize", 4, "received")),
+            (
+                "sale",
+                item("Primed Flow (LEGENDARY RANK 10)", 1, "given"),
+                &scanned,
+            ),
+            ("sale", item("Arcane Grace", 1, "given"), &scanned),
+            ("sale", item("Arcane Energize", 2, "given"), &scanned),
+            ("sale", item("Platinum", 30, "received"), &scanned),
+            (
+                "sale",
+                item("Burston Prime Blueprint", 1, "given"),
+                &scanned,
+            ),
+            ("sale", item("Unknown Thing", 1, "given"), &scanned),
+            ("trade", item("Arcane Energize", 1, "given"), &scanned),
+            ("purchase", item("Arcane Energize", 4, "received"), &scanned),
+            ("sale", item("Arcane Grace", 1, "given"), &changed),
         ];
-        let copy = |name: &str| {
-            crate::services::trading::trades::sold_copy(name, &names, &tiers, &scanned)
+        let copy = |name: &str, scanned: &ScannedRanks| {
+            crate::services::trading::trades::sold_copy(name, &names, &tiers, scanned)
         };
         let given = |scan_settles| {
             given_away(
-                trades.iter().map(|(kind, item)| (*kind, item)),
+                trades
+                    .iter()
+                    .map(|(kind, item, ranks)| (*kind, item, *ranks)),
                 copy,
                 scan_settles,
             )
@@ -674,7 +711,10 @@ mod tests {
             given(false),
             SoldSince::from([
                 ("primed_flow".to_string(), BTreeMap::from([(Some(10), 1)])),
-                ("arcane_grace".to_string(), BTreeMap::from([(Some(0), 1)])),
+                (
+                    "arcane_grace".to_string(),
+                    BTreeMap::from([(Some(0), 1), (None, 1)])
+                ),
                 ("arcane_energize".to_string(), BTreeMap::from([(None, 3)])),
                 (
                     "burston_prime_blueprint".to_string(),
@@ -688,7 +728,10 @@ mod tests {
             given(true),
             SoldSince::from([
                 ("primed_flow".to_string(), BTreeMap::from([(Some(10), 1)])),
-                ("arcane_grace".to_string(), BTreeMap::from([(Some(0), 1)])),
+                (
+                    "arcane_grace".to_string(),
+                    BTreeMap::from([(Some(0), 1), (None, 1)])
+                ),
                 ("arcane_energize".to_string(), BTreeMap::from([(None, 1)])),
                 (
                     "burston_prime_blueprint".to_string(),
