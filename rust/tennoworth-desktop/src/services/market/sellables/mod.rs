@@ -236,66 +236,165 @@ mod tests {
     use super::*;
     use market_domain::inventory::path_name_guess;
 
-    /// Every field here defaults, so a field the pipeline renames would read
-    /// as zero without an error. Hold the names against the snapshot the
-    /// pipeline last wrote.
+    /// Every field here defaults, so a name the reader misspells or stops
+    /// taking reads as zero without an error. The names are the ones
+    /// wfm-scrape's render tests hold the writer to; each one must land in a
+    /// field, and every field must come from one.
     #[test]
-    fn reads_the_fields_the_pipeline_writes_under_their_names() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../frontend/public/market.json");
-        let raw: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        let top = raw.as_object().unwrap();
-        for key in [
-            "updated_at",
-            "items",
-            "catalog",
-            "path_to_info",
-            "usage",
-            "set_to_parts",
-            "relic_rewards",
-            "reward_names",
-            "rivens",
-        ] {
-            assert!(top.contains_key(key), "market.json has no `{key}`");
-        }
-        let written: std::collections::HashSet<&str> = top["items"]
-            .as_object()
-            .unwrap()
-            .values()
-            .flat_map(|item| item.as_object().unwrap().keys().map(String::as_str))
-            .collect();
-        // Exhaustive, so a field added to MarketEntry must be named here too.
+    fn reads_exactly_the_names_the_pipeline_is_held_to() {
+        let contract: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../../../tests/fixtures/market-contract/reader-fields.json"
+        ))
+        .unwrap();
+        let names = |key: &str| -> Vec<String> {
+            contract[key]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_string())
+                .collect()
+        };
+        let object = |key: &str, sample: &dyn Fn(&str) -> serde_json::Value| {
+            serde_json::Value::Object(names(key).iter().map(|n| (n.clone(), sample(n))).collect())
+        };
+
+        let item = object("item", &|name| match name {
+            "tags" => serde_json::json!(["x"]),
+            _ => serde_json::json!(7),
+        });
         let MarketEntry {
-            vol: _,
-            low_sell: _,
-            avg: _,
-            median_now: _,
-            median_90d: _,
-            low5_avg: _,
-            top_buy: _,
-            donch_top_90d: _,
-            donch_bot_90d: _,
-            vol_28d: _,
-            ducats: _,
-            tags: _,
-        } = serde_json::from_str("{}").unwrap();
-        for field in [
-            "vol",
-            "low_sell",
-            "avg",
-            "median_now",
-            "median_90d",
-            "low5_avg",
-            "top_buy",
-            "donch_top_90d",
-            "donch_bot_90d",
-            "vol_28d",
-            "ducats",
-            "tags",
+            vol,
+            low_sell,
+            avg,
+            median_now,
+            median_90d,
+            low5_avg,
+            top_buy,
+            donch_top_90d,
+            donch_bot_90d,
+            vol_28d,
+            ducats,
+            tags,
+        } = serde_json::from_value(item).unwrap();
+        for (field, value) in [
+            ("vol", vol),
+            ("low_sell", low_sell),
+            ("avg", avg),
+            ("median_now", median_now),
+            ("median_90d", median_90d),
+            ("low5_avg", low5_avg),
+            ("top_buy", top_buy),
+            ("donch_top_90d", donch_top_90d),
+            ("donch_bot_90d", donch_bot_90d),
+            ("vol_28d", vol_28d),
         ] {
-            assert!(written.contains(field), "no market.json item has `{field}`");
+            assert_eq!(value, 7.0, "MarketEntry does not read `{field}`");
         }
+        assert_eq!(ducats, Some(7), "MarketEntry does not read `ducats`");
+        assert_eq!(tags, ["x"], "MarketEntry does not read `tags`");
+        assert_eq!(
+            names("item").len(),
+            12,
+            "the contract names an item field MarketEntry does not read"
+        );
+
+        let text = |_: &str| serde_json::json!("x");
+        let PathInfo { name, slug } =
+            serde_json::from_value(object("path_to_info", &text)).unwrap();
+        assert!(
+            !name.is_empty() && !slug.is_empty(),
+            "PathInfo misses a contract name"
+        );
+        assert_eq!(names("path_to_info").len(), 2);
+
+        let part = object("set_part", &|name| match name {
+            "quantity" => serde_json::json!(2),
+            _ => serde_json::json!("x"),
+        });
+        let SetPart {
+            slug,
+            component_name,
+            quantity,
+        } = serde_json::from_value(part.clone()).unwrap();
+        assert!(
+            !slug.is_empty() && !component_name.is_empty() && quantity == Some(2),
+            "SetPart misses a contract name"
+        );
+        assert_eq!(names("set_part").len(), 3);
+        let set = object("set", &|name| match name {
+            "parts" => serde_json::json!([part.clone()]),
+            _ => serde_json::json!("x"),
+        });
+        let SetEntry { name, parts } = serde_json::from_value(set).unwrap();
+        assert!(
+            !name.is_empty() && parts.len() == 1,
+            "SetEntry misses a contract name"
+        );
+        assert_eq!(names("set").len(), 2);
+
+        let RelicRewardEntry {
+            reward_name,
+            reward_slug,
+        } = serde_json::from_value(object("relic_reward", &text)).unwrap();
+        assert!(
+            !reward_name.is_empty() && !reward_slug.is_empty(),
+            "RelicRewardEntry misses a contract name"
+        );
+        assert_eq!(names("relic_reward").len(), 2);
+
+        let LocalizedRewardNames { names: localized } =
+            serde_json::from_value(object("reward_names", &|_| serde_json::json!({ "k": "v" })))
+                .unwrap();
+        assert!(
+            !localized.is_empty(),
+            "LocalizedRewardNames misses a contract name"
+        );
+        assert_eq!(names("reward_names").len(), 1);
+
+        let top = object("top", &|key| match key {
+            "updated_at" => serde_json::json!("x"),
+            "items" => serde_json::json!({ "k": {} }),
+            "catalog" => serde_json::json!({ "k": "k" }),
+            "relic_rewards" => serde_json::json!({ "k": [] }),
+            "rivens" => serde_json::json!({ "weapons": { "k": {} } }),
+            "path_to_info" | "usage" | "set_to_parts" | "reward_names" => {
+                serde_json::json!({ "k": {} })
+            }
+            other => panic!("no sample for top-level `{other}`; add one"),
+        });
+        let MarketData {
+            updated_at,
+            items,
+            catalog,
+            path_to_info,
+            usage,
+            set_to_parts,
+            relic_rewards,
+            reward_names,
+            rivens,
+            usage_parent_by_part: _,
+        } = serde_json::from_value(top).unwrap();
+        assert!(
+            updated_at.is_some(),
+            "MarketData does not read `updated_at`"
+        );
+        for (key, empty) in [
+            ("items", items.is_empty()),
+            ("catalog", catalog.is_empty()),
+            ("path_to_info", path_to_info.is_empty()),
+            ("usage", usage.is_empty()),
+            ("set_to_parts", set_to_parts.is_empty()),
+            ("relic_rewards", relic_rewards.is_empty()),
+            ("reward_names", reward_names.is_empty()),
+            ("rivens", rivens.is_none()),
+        ] {
+            assert!(!empty, "MarketData does not read `{key}`");
+        }
+        assert_eq!(
+            names("top").len(),
+            9,
+            "the contract names a top-level map MarketData does not read"
+        );
     }
 
     #[test]
