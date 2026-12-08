@@ -12,13 +12,13 @@ import { call, native } from './native';
 
 export type { OwnedRiven, RollCheck };
 
-/** Owned rivens from the raw DE inventory's `Upgrades[]`. */
 /** Rivens read back from a saved snapshot or a restored backup; entries that
  *  are not whole rivens are dropped (market_domain::rivens::read_rivens). */
 export function readRivens(stored: unknown): OwnedRiven[] {
   return call({ op: 'read_rivens', input: { rivens: stored ?? null } });
 }
 
+/** Owned rivens from the raw DE inventory's `Upgrades[]`. */
 export function extractRivens(inv: Inventory | null | undefined): OwnedRiven[] {
   return call({ op: 'extract_rivens', input: { upgrades: inv?.Upgrades ?? null } });
 }

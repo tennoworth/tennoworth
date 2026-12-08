@@ -110,10 +110,6 @@ fn stats_of(v: Option<&Value>) -> Vec<RivenFingerprintStat> {
         .unwrap_or_default()
 }
 
-/// Owned rivens from the raw inventory's `Upgrades`. Only entries under the
-/// Randomized path count; everything else (railjack avionics, regular mods)
-/// is not a riven. A malformed fingerprint reads as an empty riven (veiled,
-/// unlisted) - better than failing the whole inventory view over one bad mod.
 /// Rivens read back from stored JSON (a saved snapshot or a restored backup).
 /// An entry that is not a whole riven is dropped rather than passed on, where
 /// it would break every view that reads the list until the next scan.
@@ -129,6 +125,10 @@ pub fn read_rivens(stored: &Value) -> Vec<OwnedRiven> {
         .unwrap_or_default()
 }
 
+/// Owned rivens from the raw inventory's `Upgrades`. Only entries under the
+/// Randomized path count; everything else (railjack avionics, regular mods)
+/// is not a riven. A malformed fingerprint reads as an empty riven (veiled,
+/// unlisted) - better than failing the whole inventory view over one bad mod.
 pub fn extract_rivens(upgrades: &Value) -> Vec<OwnedRiven> {
     let Some(entries) = upgrades.as_array() else {
         return Vec::new();
