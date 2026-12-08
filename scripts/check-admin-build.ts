@@ -17,9 +17,19 @@ for (const output of ['dist', 'dist-desktop']) {
 // public/ files stay in dist and out of dist-desktop; a new public/ file has to
 // be placed on one side or the other before the desktop build passes.
 const { SITE_ONLY_PUBLIC } = await import('../frontend/vite.config.ts');
-const desktopPayload = new Set(['announcements.json', 'app-icon', 'assets', 'favicon.svg', 'fonts', 'index.html', 'market.json', 'theme-boot.js', 'wfstat-catalog.json']);
-for (const file of readdirSync(join(frontend, 'dist-desktop'))) {
-  if (!desktopPayload.has(file)) throw new Error(`Unexpected file in the desktop app: ${file}`);
+// Tracked public/ entries only: a local pipeline run leaves gitignored output
+// there (market-home.json, item-art/), which CI never has.
+const listed = Bun.spawnSync(['git', 'ls-files', '--', 'public'], { cwd: frontend });
+if (listed.exitCode !== 0) throw new Error('git ls-files failed for frontend/public');
+const tracked = new Set(listed.stdout.toString().split('\n').filter(Boolean).map(path => path.split('/')[1]));
+const desktopPayload = new Set([...tracked].filter(entry => !SITE_ONLY_PUBLIC.includes(entry)).concat('index.html', 'assets'));
+const desktopFiles = new Set(readdirSync(join(frontend, 'dist-desktop')));
+for (const file of desktopFiles) {
+  if (!desktopPayload.has(file) && tracked.has(file)) throw new Error(`Website-only file in the desktop app: ${file}`);
+  if (!desktopPayload.has(file) && !existsSync(join(frontend, 'public', file))) throw new Error(`Unexpected file in the desktop app: ${file}`);
+}
+for (const file of desktopPayload) {
+  if (!desktopFiles.has(file)) throw new Error(`The desktop app lost ${file}`);
 }
 for (const path of SITE_ONLY_PUBLIC) {
   if (!existsSync(join(frontend, 'public', path))) throw new Error(`SITE_ONLY_PUBLIC names ${path}, which public/ no longer carries`);
