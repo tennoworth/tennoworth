@@ -10,7 +10,7 @@ import { basename, join, resolve } from 'node:path';
 // desktop build (`--outDir dist-desktop`) leaves them out of the app.
 export const SITE_ONLY_PUBLIC = ['steam', 'og.png', 'robots.txt', '_headers', '.assetsignore', '.well-known'];
 
-export function desktopDropsSiteFiles(): Plugin {
+function desktopDropsSiteFiles(): Plugin {
   let outDir = '';
   return {
     name: 'desktop-drops-site-files',
