@@ -158,11 +158,13 @@ WebSockets reconnect after 15 seconds, doubling with each failed attempt or
 connection that ends within five minutes, plus up to 5 seconds of jitter; one
 that stayed up longer starts over at 15 seconds. The order stream waits at most
 15 minutes, since polling covers watches meanwhile. The status channel waits at
-most 4, less than a kept-up status outlives its last renewal (its duration
-minus the renewal period), so a single reconnect after a drop lands before the status lapses. The
-channel pings a socket that has been quiet for 20 seconds and treats one that
-stays silent 10 more as dropped, so a silently dead connection counts too. A
-new session, including a sign-in without a logout, starts over.
+most 3.5, so that noticing a drop plus a single reconnect lands before a
+kept-up status outlives its last renewal (its duration minus the renewal
+period) and lapses. The server sends an online count about every 30 seconds,
+so the channel treats 45 seconds without any frame as a drop, which catches a
+silently dead connection too; it sends a ping after 20 quiet seconds as a
+nudge but does not wait for an answer. A new session, including a sign-in with
+a different token and no logout, starts over and reconnects as that token.
 
 To restore access, publish another higher revision with restrictions removed, no
 more permissive than compiled defaults. Never roll the revision backwards. Listing

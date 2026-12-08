@@ -216,21 +216,35 @@ impl std::fmt::Display for SignInError {
     }
 }
 
-/// A signed-in socket. Blocking; the caller owns it on one thread.
-/// Quiet this long, the socket is asked for a sign of life.
-const KEEPALIVE_IDLE: Duration = Duration::from_secs(20);
-/// No frame this long after asking, the socket is treated as gone.
-const KEEPALIVE_WAIT: Duration = Duration::from_secs(10);
+/// Quiet this long, the socket is pinged as a nudge. Nothing shows WFM answers
+/// a client ping, so no reply is awaited; any frame that follows counts.
+const KEEPALIVE_NUDGE: Duration = Duration::from_secs(20);
+/// No frame of any kind this long, the socket is treated as gone. The server
+/// sends `reports/online` about every 30 s, so a live socket never gets here.
+const KEEPALIVE_SILENCE: Duration = Duration::from_secs(45);
 /// The longest a silently dead socket goes unnoticed: the server's own pings
 /// never fail, and a write into a dead connection is buffered, not refused.
-pub const SILENT_DROP_DETECTED: Duration =
-    Duration::from_secs(KEEPALIVE_IDLE.as_secs() + KEEPALIVE_WAIT.as_secs());
+pub const SILENT_DROP_DETECTED: Duration = KEEPALIVE_SILENCE;
 
+/// When a quiet socket is nudged, and when it is given up.
+#[derive(Debug, Clone, Copy)]
+struct Quiet {
+    nudge: Duration,
+    silence: Duration,
+}
+
+const QUIET: Quiet = Quiet {
+    nudge: KEEPALIVE_NUDGE,
+    silence: KEEPALIVE_SILENCE,
+};
+
+/// A signed-in socket. Blocking; the caller owns it on one thread.
 pub struct PresenceSocket {
     socket: Socket,
     next_id: u64,
+    quiet: Quiet,
     last_heard: std::time::Instant,
-    asked_at: Option<std::time::Instant>,
+    nudged: bool,
 }
 
 impl PresenceSocket {
@@ -238,12 +252,7 @@ impl PresenceSocket {
     /// server reported after sign-in (`None` if it sent none in time).
     pub fn connect(token: &str, tick: Duration) -> Result<(Self, Option<RichStatus>), SignInError> {
         let socket = open_socket(tick).map_err(SignInError::Unavailable)?;
-        let mut this = PresenceSocket {
-            socket,
-            next_id: 0,
-            last_heard: std::time::Instant::now(),
-            asked_at: None,
-        };
+        let mut this = PresenceSocket::over(socket, QUIET);
         let id = this.next_id();
         this.send_text(sign_in_message(&id, token))
             .map_err(SignInError::Unavailable)?;
@@ -271,6 +280,16 @@ impl PresenceSocket {
                 "no sign-in reply within {}s",
                 SIGN_IN_TIMEOUT.as_secs()
             )))
+        }
+    }
+
+    fn over(socket: Socket, quiet: Quiet) -> Self {
+        PresenceSocket {
+            socket,
+            next_id: 0,
+            quiet,
+            last_heard: std::time::Instant::now(),
+            nudged: false,
         }
     }
 
@@ -304,7 +323,7 @@ impl PresenceSocket {
         let now = std::time::Instant::now();
         if read.is_ok() {
             self.last_heard = now;
-            self.asked_at = None;
+            self.nudged = false;
         }
         match read {
             Ok(Message::Text(text)) => Ok(Some(parse_presence_event(&text))),
@@ -318,17 +337,17 @@ impl PresenceSocket {
                 if e.kind() == std::io::ErrorKind::WouldBlock
                     || e.kind() == std::io::ErrorKind::TimedOut =>
             {
-                match keepalive(self.last_heard, self.asked_at, now) {
+                match keepalive(self.quiet, self.last_heard, self.nudged, now) {
                     Keepalive::Wait => {}
-                    Keepalive::Ask => {
+                    Keepalive::Nudge => {
                         self.socket
                             .send(Message::Ping(Vec::new().into()))
                             .context("ws keepalive")?;
-                        self.asked_at = Some(now);
+                        self.nudged = true;
                     }
                     Keepalive::Gone => anyhow::bail!(
-                        "no answer to a keepalive within {}s",
-                        KEEPALIVE_WAIT.as_secs()
+                        "no frame from the server for {}s",
+                        self.quiet.silence.as_secs()
                     ),
                 }
                 Ok(None)
@@ -346,20 +365,23 @@ impl PresenceSocket {
 #[derive(Debug, PartialEq, Eq)]
 enum Keepalive {
     Wait,
-    Ask,
+    Nudge,
     Gone,
 }
 
 fn keepalive(
+    quiet: Quiet,
     last_heard: std::time::Instant,
-    asked_at: Option<std::time::Instant>,
+    nudged: bool,
     now: std::time::Instant,
 ) -> Keepalive {
-    match asked_at {
-        Some(at) if now.saturating_duration_since(at) >= KEEPALIVE_WAIT => Keepalive::Gone,
-        Some(_) => Keepalive::Wait,
-        None if now.saturating_duration_since(last_heard) >= KEEPALIVE_IDLE => Keepalive::Ask,
-        None => Keepalive::Wait,
+    let silent_for = now.saturating_duration_since(last_heard);
+    if silent_for >= quiet.silence {
+        Keepalive::Gone
+    } else if !nudged && silent_for >= quiet.nudge {
+        Keepalive::Nudge
+    } else {
+        Keepalive::Wait
     }
 }
 
@@ -368,14 +390,77 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_quiet_socket_is_asked_once_then_given_up() {
+    fn a_quiet_socket_is_nudged_once_then_given_up_on_silence() {
         let heard = std::time::Instant::now();
         let at = |secs| heard + Duration::from_secs(secs);
-        assert_eq!(keepalive(heard, None, at(19)), Keepalive::Wait);
-        assert_eq!(keepalive(heard, None, at(20)), Keepalive::Ask);
-        assert_eq!(keepalive(heard, Some(at(20)), at(29)), Keepalive::Wait);
-        assert_eq!(keepalive(heard, Some(at(20)), at(30)), Keepalive::Gone);
-        assert_eq!(SILENT_DROP_DETECTED, Duration::from_secs(30));
+        assert_eq!(keepalive(QUIET, heard, false, at(19)), Keepalive::Wait);
+        assert_eq!(keepalive(QUIET, heard, false, at(20)), Keepalive::Nudge);
+        assert_eq!(keepalive(QUIET, heard, true, at(44)), Keepalive::Wait);
+        assert_eq!(keepalive(QUIET, heard, true, at(45)), Keepalive::Gone);
+        assert_eq!(keepalive(QUIET, heard, false, at(45)), Keepalive::Gone);
+        assert_eq!(SILENT_DROP_DETECTED, Duration::from_secs(45));
+    }
+
+    const SHORT: Quiet = Quiet {
+        nudge: Duration::from_millis(100),
+        silence: Duration::from_millis(300),
+    };
+
+    /// A loopback server and a [`PresenceSocket`] connected to it with `quiet`
+    /// windows, reading in 20 ms ticks.
+    fn loopback(quiet: Quiet) -> (PresenceSocket, tungstenite::WebSocket<std::net::TcpStream>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            tungstenite::accept(stream).unwrap()
+        });
+        let stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_millis(20)))
+            .unwrap();
+        let (socket, _) = tungstenite::client(
+            format!("ws://127.0.0.1:{port}/socket"),
+            tungstenite::stream::MaybeTlsStream::Plain(stream),
+        )
+        .unwrap();
+        (PresenceSocket::over(socket, quiet), server.join().unwrap())
+    }
+
+    #[test]
+    fn a_silent_server_is_nudged_then_dropped() {
+        let (mut client, mut server) = loopback(SHORT);
+        let started = std::time::Instant::now();
+        let error = loop {
+            match client.poll() {
+                Ok(_) => assert!(started.elapsed() < Duration::from_secs(5)),
+                Err(error) => break error,
+            }
+        };
+        assert!(started.elapsed() >= SHORT.silence, "{error:#}");
+        assert!(format!("{error:#}").contains("no frame"), "{error:#}");
+        assert!(matches!(server.read().unwrap(), Message::Ping(_)));
+    }
+
+    #[test]
+    fn any_frame_keeps_the_socket_alive() {
+        let (mut client, mut server) = loopback(SHORT);
+        let talking = std::thread::spawn(move || {
+            for _ in 0..20 {
+                std::thread::sleep(Duration::from_millis(50));
+                let online = r#"{"route":"@wfm|event/reports/online","payload":1}"#;
+                server.send(Message::Text(online.into())).unwrap();
+            }
+            server
+        });
+        let until = std::time::Instant::now() + Duration::from_millis(900);
+        while std::time::Instant::now() < until {
+            client.poll().unwrap();
+        }
+        drop(talking.join().unwrap());
     }
 
     // Captured live 2026-10-09 (presence probe against the real socket; the

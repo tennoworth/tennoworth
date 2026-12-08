@@ -66,7 +66,7 @@ const QUIT_TIMEOUT: Duration = Duration::from_secs(3);
 /// by the duration minus the renewal period, so one reconnect after a drop,
 /// silent ones included once the keepalive notices them, lands before it
 /// lapses and shows the player offline.
-const RECONNECT_CEILING: Duration = Duration::from_secs(4 * 60);
+const RECONNECT_CEILING: Duration = Duration::from_secs(210);
 /// What a reconnect takes beyond its wait: the loop tick that notices it, the
 /// sign-in (up to 10 s), and resending the status.
 const RECONNECT_LANDS: Duration = Duration::from_secs(15);
@@ -792,6 +792,7 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
         let connected_at = Instant::now();
         match PresenceSocket::connect(&unlocked.jwt, TICK) {
             Ok((socket, current)) => {
+                let signed_in_as = session_key(generation, &unlocked.jwt);
                 drop(unlocked);
                 PRESENCE.worked();
                 retry_at = None;
@@ -806,7 +807,7 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
                 if let Some(rev) = current.as_ref().and_then(|c| c.revision) {
                     lp.own_revision = lp.own_revision.max(rev);
                 }
-                let outcome = connected(&mut lp, socket, &rx, generation);
+                let outcome = connected(&mut lp, socket, &rx, signed_in_as);
                 lp.publish(|s| s.connected = false);
                 match outcome {
                     Ended::Quit => return,
@@ -860,7 +861,7 @@ fn connected(
     lp: &mut Loop,
     mut socket: PresenceSocket,
     rx: &Receiver<Command>,
-    generation: u64,
+    signed_in_as: u64,
 ) -> Ended {
     let mut queued: Vec<(Change, Option<Reply>)> = Vec::new();
     let now = Instant::now();
@@ -882,10 +883,16 @@ fn connected(
             queued.push((send, None));
         }
 
-        // Signed out, or a different session: let go of what the app kept up
-        // while this socket is still signed in, then reconnect as the new one.
+        // Signed out, or a different session (a sign-in can replace the token
+        // without a logout): let go of what the app kept up while this socket
+        // is still signed in, then reconnect as the new one.
         let session = lp.app.state::<Arc<WfmSession>>();
-        let signed_out = !session.is_unlocked() || session.session_generation() != generation;
+        let generation = session.session_generation();
+        let current = session
+            .require_unlocked()
+            .ok()
+            .map(|u| session_key(generation, &u.jwt));
+        let signed_out = current != Some(signed_in_as);
         if signed_out {
             if let Some(send) = lp.brain.leaving() {
                 queued.push((send, None));
@@ -911,10 +918,12 @@ fn connected(
                         lost = Some(anyhow::anyhow!("presence send failed: {error:#}"));
                     }
                     if let Some(reply) = reply {
-                        let _ = reply.send(Err(CmdError::of(
-                            "presence_unavailable",
-                            "The status channel is not available right now.",
-                        )));
+                        let message = if ws_paused {
+                            "The status channel is not available right now."
+                        } else {
+                            CHANNEL_DROPPED
+                        };
+                        let _ = reply.send(Err(CmdError::of("presence_unavailable", message)));
                     }
                     if ws_paused {
                         lp.publish(|s| s.problem = Some(PresenceProblem::Paused));
@@ -1038,10 +1047,15 @@ fn refused(lp: &mut Loop, id: Option<String>, reason: String) {
     });
 }
 
+/// The channel went away with a change in flight: the server may have applied
+/// it, and the reconnect asserts whatever the app keeps up.
+const CHANNEL_DROPPED: &str =
+    "The status channel dropped before warframe.market answered. Your status may not have changed.";
+
 fn fail_pending(lp: &mut Loop) {
     for (_, _, reply) in lp.pending.drain(..) {
         if let Some(reply) = reply {
-            let _ = reply.send(Err(CmdError::of("presence_unavailable", "The status channel dropped before warframe.market answered. Your status may not have changed.")));
+            let _ = reply.send(Err(CmdError::of("presence_unavailable", CHANNEL_DROPPED)));
         }
     }
 }
