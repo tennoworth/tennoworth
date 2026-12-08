@@ -392,7 +392,7 @@
     padding: var(--s1) var(--s2); white-space: nowrap;
     font: 500 var(--text-caption)/1.3 var(--font-ui); letter-spacing: 0.04em;
     color: var(--on-ink); background: var(--ink-bar); border: 1px solid var(--ink-bar);
-    box-shadow: var(--shadow-offset);
+    box-shadow: var(--shadow-pop);
   }
 
   /* Rail: icons only. Labels stay in the accessibility tree; group labels
@@ -1053,9 +1053,6 @@
      with the rest of the row. */
   footer.sitefoot .foot-theme[data-shell] { margin-left: auto; align-self: center; }
 
-  /* .cryptobox dialog styling moved to WfmAuthDialogs.svelte and
-     ExportImportDialogs.svelte - no more dialog.cryptobox elements render
-     directly in this template. */
   main.reading-view[data-shell] > * { width: 100%; max-width: 64rem; }
   main.workspace[data-shell] { gap: var(--s4); padding: var(--s5); }
   .relic-rewards summary[data-shell] { min-height: var(--ctl); }
