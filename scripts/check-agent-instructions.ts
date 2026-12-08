@@ -20,7 +20,10 @@
 //     those as paths produces false failures. The files abbreviate paths
 //     from context (`ui/Rich.svelte` in the frontend file), so a path matches
 //     when a tracked path ends with it, or when Git ignores it (a generated or
-//     machine-local file); a bare name must be some tracked file's name.
+//     machine-local file). A bare name must be a tracked file's name, and one
+//     shared by several files needs a copy under the naming file's directory.
+//     The ignore escape reads .gitignore files and local excludes, so a
+//     machine-local exclude can pass a path here that CI fails.
 //     Served (`/x.json`) and home (`~/...`) paths are runtime locations, and
 //     RUNTIME_NAMES lists the data files named in prose that no checkout has.
 //   * Content is not checked for semantic preservation, correct scope, or
@@ -252,14 +255,20 @@ for (const [file, content] of contents) {
   for (const word of words) {
     const token = word.replace(/:\d+(-\d+)?$/, "").replace(/^\.\//, "");
     // A bare extension (`.timer`) names a kind of file, not a file.
-    if (!SOURCE_EXT.test(token) || /[*<>{}$|]/.test(token) || /^\.\w+$/.test(token)) continue;
+    // `%APPDATA%\...` and `$XDG_...` are runtime locations on each platform.
+    if (!SOURCE_EXT.test(token) || /[*<>{}$|%\\]/.test(token) || /^\.\w+$/.test(token)) continue;
     if (isExternal(token) || token.startsWith("~") || RUNTIME_NAMES.has(token)) continue;
     const fromFile = posix.normalize(posix.join(posix.dirname(file), token));
     const fromRoot = posix.normalize(token);
     const found = token.includes("/")
       ? tracked.has(fromFile) || endsATrackedPath(fromRoot) || isIgnored(fromFile) || isIgnored(fromRoot)
       : namesATrackedFile(file, token) || isIgnored(fromFile);
-    if (!found) problems.push(`${file} names \`${word}\` - no tracked or ignored file at that path`);
+    if (found) continue;
+    const shared = !token.includes("/") && (byName.get(token)?.length ?? 0) > 1;
+    const problem = shared
+      ? `${file} names \`${word}\` - several files have that name and none is under ${posix.dirname(file)}/; qualify it`
+      : `${file} names \`${word}\` - no tracked or ignored file at that path`;
+    if (!problems.includes(problem)) problems.push(problem);
   }
 }
 
