@@ -73,6 +73,41 @@ fn every_registered_command_is_declared_and_granted_to_the_main_window() {
         .any(|p| p == "main-window"));
 }
 
+fn sources(dir: &Path, out: &mut String) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        if path.is_dir() {
+            sources(&path, out);
+        } else if (name.ends_with(".ts") || name.ends_with(".svelte")) && !name.contains(".test.") {
+            out.push_str(&std::fs::read_to_string(&path).unwrap());
+        }
+    }
+}
+
+#[test]
+fn every_registered_command_has_a_caller() {
+    let mut callers = String::new();
+    sources(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../frontend/src"),
+        &mut callers,
+    );
+    callers.push_str(&read("src/shell/probe.rs"));
+    let uncalled: BTreeSet<String> = registered()
+        .into_iter()
+        .filter(|c| {
+            !['\'', '"', '`']
+                .iter()
+                .any(|q| callers.contains(&format!("{q}{c}{q}")))
+        })
+        .collect();
+    assert!(
+        uncalled.is_empty(),
+        "no webview code or probe calls {uncalled:?}: a registered command with no \
+         caller is dead IPC surface the webview can still reach, so remove it"
+    );
+}
+
 #[test]
 fn the_overlay_can_only_read_its_result() {
     let overlay: serde_json::Value =
