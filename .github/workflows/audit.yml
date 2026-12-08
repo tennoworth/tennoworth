@@ -122,6 +122,8 @@ jobs:
               - '!rust/Cargo.toml'
               - '!rust/**/Cargo.toml'
               - '!rust/.cargo/audit.toml'
+              - '!rust/about.toml'
+              - '!rust/about.hbs'
               # Instruction files under rust/ are documentation. Without this
               # they match rust/** and a prose edit would run the native and
               # desktop-probe jobs, which the root instruction file promises a
@@ -156,6 +158,8 @@ jobs:
               - 'scripts/cloudflare-web.test.ts'
               - 'scripts/check-public-endpoints.ts'
               - 'scripts/check-public-endpoints.test.ts'
+              - 'scripts/third-party-notices.ts'
+              - 'scripts/third-party-notices.test.ts'
               - '.github/workflows/public-endpoints.yml'
               # check-public-endpoints.test.ts compares its limits with these,
               # and reads the signature fixture.
@@ -668,6 +672,8 @@ jobs:
         run: bun test scripts/cloudflare-web.test.ts
       - name: Public endpoint check
         run: bun test scripts/check-public-endpoints.test.ts
+      - name: Third-party notices
+        run: bun test scripts/third-party-notices.test.ts
       - name: Shell syntax
         # Parse each script with the shell its shebang names: bash -n accepts
         # bashisms that the box's /bin/sh (dash) rejects at run time.

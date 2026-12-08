@@ -28,7 +28,7 @@ test('bundled libraries resolve to one notice per package, and orphans are named
   const docs = tree({
     'libtesseract5/copyright': 'T, see /usr/share/common-licenses/Apache-2.0.',
     'liblept5/copyright': 'L',
-    'gstreamer1.0-plugins-base/copyright': 'G: /usr/share/common-licenses/LGPL-2.1',
+    'gstreamer1.0-plugins-base/copyright': 'G: /usr/share/common-licenses/LGPL-2.1, /usr/share/common-licenses/GPL-2+ and /usr/share/common-licenses/.',
   });
   const common = tree({ 'LGPL-2.1': 'GNU LESSER', 'Apache-2.0': 'APACHE', 'GPL-3': 'unused' });
   const owners: Record<string, string> = {
@@ -40,7 +40,13 @@ test('bundled libraries resolve to one notice per package, and orphans are named
   // Each referenced licence once, and only those referenced.
   expect(licences).toEqual([{ name: 'Apache-2.0', text: 'APACHE' }, { name: 'LGPL-2.1', text: 'GNU LESSER' }]);
   // A package whose copyright file is missing is reported, not dropped.
-  expect(unowned).toEqual([expect.stringContaining('libgone1')]);
+  // A package whose copyright file is missing, and a licence text that is
+  // not a file, are reported, not dropped or read as a directory.
+  expect(unowned).toEqual([
+    expect.stringContaining('libgone1'),
+    expect.stringContaining('common-licenses/ '),
+    expect.stringContaining('common-licenses/GPL-2+'),
+  ]);
 });
 
 test('an empty native section adds nothing', () => {

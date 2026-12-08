@@ -11,7 +11,7 @@
 //
 // The release build runs it; cargo-about must be on PATH as `cargo about`.
 
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 
@@ -70,10 +70,20 @@ export function debianNotices(
     else unowned.push(`${pkg} (no ${copyright})`);
   }
   const named = new Set(notices.flatMap((n) => [...n.text.matchAll(/common-licenses\/([\w.+-]+)/g)].map((m) => m[1]!.replace(/[.,]$/, ''))));
-  const licences = [...named].sort().flatMap((name) => {
+  // GPL and LGPL are links to GPL-3 and LGPL-3: one text per file behind them.
+  const seen = new Set<string>();
+  const licences: NativeNotice[] = [];
+  for (const name of [...named].sort()) {
     const path = join(common, name);
-    return existsSync(path) ? [{ name, text: readFileSync(path, 'utf8') }] : [];
-  });
+    if (!existsSync(path) || !statSync(path).isFile()) {
+      unowned.push(`common-licenses/${name} (named by a copyright file, not found)`);
+      continue;
+    }
+    const real = realpathSync(path);
+    if (seen.has(real)) continue;
+    seen.add(real);
+    licences.push({ name, text: readFileSync(path, 'utf8') });
+  }
   return { notices, licences, unowned };
 }
 
