@@ -35,7 +35,7 @@ test('a README-only diff runs instruction and public-surface checks', () => {
   expect(filters.docs_only.some(pattern => new Bun.Glob(pattern).match('README.md'))).toBe(true);
   const job = workflow.jobs['instruction-check'];
   expect(job.steps.map((step: any) => step.run)).toContain('bun test scripts/ci-filters.test.ts');
-  expect(job.if).toContain("needs.changes.outputs.instructions == 'true'");
+  expect(job.if).toBeUndefined();
   expect(job.steps.map((step: any) => step.run)).toContain('bun scripts/check-agent-instructions.ts');
   expect(job.steps.map((step: any) => step.run)).toContain('bun scripts/check-public-surface.ts');
   expect(workflow.jobs['audit-gate'].needs).toContain('instruction-check');

@@ -47,7 +47,7 @@ const RUNTIME_NAMES = new Set([
   "market-public.json", // a published snapshot (gitignored under frontend/public)
   "knowledge/INDEX.md", // the maintainer home, outside this repository
 ]);
-const SOURCE_EXT = /\.(rs|ts|js|mjs|svelte|json|toml|ya?ml|sh|py|md|css|html|ps1|sql)$/;
+const SOURCE_EXT = /\.(rs|ts|js|mjs|svelte|json|toml|ya?ml|sh|py|md|css|html|ps1|sql|lock|service|timer|path)$/;
 
 if (process.argv.slice(2).includes("--local")) {
   checkLocal();
@@ -228,22 +228,38 @@ for (const [file, content] of contents) {
 
 // 2. Every backticked source path names a file a checkout has, so a moved or
 //    renamed module cannot leave its old path behind in the instructions.
-const trackedNames = new Set([...tracked].map((path) => posix.basename(path)));
+const byName = new Map<string, string[]>();
+for (const path of tracked) {
+  const name = posix.basename(path);
+  byName.set(name, [...(byName.get(name) ?? []), path]);
+}
+// A bare name shared by several files must have one beside or under the file
+// naming it; a unique name passes wherever it lives.
+const namesATrackedFile = (file: string, name: string) => {
+  const matches = byName.get(name) ?? [];
+  if (matches.length <= 1) return matches.length === 1;
+  const dir = posix.dirname(file);
+  return dir === "." || matches.some((path) => path.startsWith(`${dir}/`));
+};
 const endsATrackedPath = (token: string) =>
   [...tracked].some((path) => path === token || path.endsWith(`/${token}`));
 const isIgnored = (path: string) =>
   git(["check-ignore", "-q", "--no-index", "--", path]).exitCode === 0;
 for (const [file, content] of contents) {
-  for (const match of stripFences(content).matchAll(/`([^`\s]+)`/g)) {
-    const token = match[1].replace(/:\d+(-\d+)?$/, "").replace(/^\.\//, "");
-    if (!SOURCE_EXT.test(token) || /[*<>{}$|]/.test(token)) continue;
+  // A span holding a command is checked word by word, so a renamed script
+  // cannot leave a stale invocation behind.
+  const words = [...stripFences(content).matchAll(/`([^`\n]+)`/g)].flatMap((span) => span[1].split(/\s+/));
+  for (const word of words) {
+    const token = word.replace(/:\d+(-\d+)?$/, "").replace(/^\.\//, "");
+    // A bare extension (`.timer`) names a kind of file, not a file.
+    if (!SOURCE_EXT.test(token) || /[*<>{}$|]/.test(token) || /^\.\w+$/.test(token)) continue;
     if (isExternal(token) || token.startsWith("~") || RUNTIME_NAMES.has(token)) continue;
     const fromFile = posix.normalize(posix.join(posix.dirname(file), token));
     const fromRoot = posix.normalize(token);
     const found = token.includes("/")
       ? tracked.has(fromFile) || endsATrackedPath(fromRoot) || isIgnored(fromFile) || isIgnored(fromRoot)
-      : trackedNames.has(token) || isIgnored(fromFile);
-    if (!found) problems.push(`${file} names \`${match[1]}\` - no tracked or ignored file at that path`);
+      : namesATrackedFile(file, token) || isIgnored(fromFile);
+    if (!found) problems.push(`${file} names \`${word}\` - no tracked or ignored file at that path`);
   }
 }
 
