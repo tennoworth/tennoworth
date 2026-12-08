@@ -51,8 +51,9 @@ function debianOwner(file: string): string | null {
 
 /** The source package and exact version a binary package was built from. */
 function debianSource(pkg: string): string | null {
-  const found = Bun.spawnSync(['dpkg-query', '-W', '-f=${source:Package} ${source:Version}', pkg], { stderr: 'ignore' });
-  const source = found.exitCode === 0 ? found.stdout.toString().trim() : '';
+  // One record per installed architecture; they are the same source.
+  const found = Bun.spawnSync(['dpkg-query', '-W', '-f=${source:Package} ${source:Version}\n', pkg], { stderr: 'ignore' });
+  const source = found.exitCode === 0 ? found.stdout.toString().split('\n')[0]?.trim() : '';
   return source || null;
 }
 
@@ -63,7 +64,7 @@ function debianSource(pkg: string): string | null {
  *  such directory. `owner` and the directories are injectable for tests. */
 export function debianNotices(
   libs: string, owner = debianOwner, docs = '/usr/share/doc', common = '/usr/share/common-licenses', source = debianSource,
-): { notices: NativeNotice[]; licences: NativeNotice[]; sources: string[]; unowned: string[]; missingTexts: string[] } {
+): { notices: NativeNotice[]; licences: NativeNotice[]; sources: string[]; unowned: string[]; unsourced: string[]; missingTexts: string[] } {
   const packages = new Set<string>();
   const unowned: string[] = [];
   for (const path of sharedObjects(libs)) {
@@ -93,8 +94,14 @@ export function debianNotices(
     seen.add(real);
     licences.push({ name, text: readFileSync(path, 'utf8') });
   }
-  const sources = [...new Set(notices.flatMap((n) => source(n.name) ?? []))].sort();
-  return { notices, licences, sources, unowned, missingTexts };
+  const found = new Set<string>();
+  const unsourced: string[] = [];
+  for (const { name } of notices) {
+    const s = source(name);
+    if (s) found.add(s);
+    else unsourced.push(name);
+  }
+  return { notices, licences, sources: [...found].sort(), unowned, unsourced, missingTexts };
 }
 
 function crateNotices(): string {
@@ -137,7 +144,8 @@ export function sourceOffer(sources: string[]): string {
     return `  ${s}\n    https://launchpad.net/ubuntu/+source/${name}/${version}`;
   });
   return `\n${RULE}\nSource code for the native libraries\n${RULE}\n
-The native libraries above are unmodified Ubuntu packages. The complete
+The native libraries above are built from unmodified Ubuntu source packages;
+bundling only set their library search path (RUNPATH). The complete
 corresponding source of each, at the exact version bundled, is published by
 Ubuntu at the address beside it. For at least three years after this release
 the TennoWorth maintainers will also provide that source to anyone who asks
@@ -150,19 +158,37 @@ ${lines.join('\n')}
 
 /** The AppImage runtime states its own components (libfuse among them) in its
  *  binary; take that statement from the exact runtime file that ships. */
-export function runtimeNotice(runtime: Uint8Array): string | null {
+export function runtimeNotice(runtime: Uint8Array, lgplAbove: boolean): string | null {
   const text = new TextDecoder('latin1').decode(runtime);
   const found = /This executable contains code from[\s\S]*?how to obtain and build the source code/.exec(text);
   if (!found) return null;
+  // `continuous` moves; the binary names the revision it was built from.
+  const commit = /https:\/\/github\.com\/AppImage\/type2-runtime\/commit\/[0-9a-f]+/.exec(text)?.[0];
+  const lgpl = lgplAbove
+    ? 'whose full text is above'
+    : 'https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt';
   return `\n${RULE}\nAppImage runtime\n${RULE}\n
-The AppImage starts through AppImage's type2 runtime
-(https://github.com/AppImage/type2-runtime). Its own statement:
+The AppImage starts through AppImage's type2 runtime, built from
+${commit ?? 'https://github.com/AppImage/type2-runtime'}. Its own statement:
 
 ${found[0].split('\n').map((l) => l.trimEnd()).join('\n')}
 
-libfuse is licensed under the GNU Lesser General Public License 2.1, whose
-full text is above.
+libfuse is licensed under the GNU Lesser General Public License 2.1 (${lgpl}).
 `;
+}
+
+/** What --debian-libs adds to the notices, or why the release must stop: a
+ *  bundled library without its notice, or without a source to offer. */
+export function debianSection(result: ReturnType<typeof debianNotices>): { text: string; errors: string[]; warnings: string[] } {
+  const errors = [
+    ...result.unowned.map((path) => `${path}: no Debian copyright file found`),
+    ...result.unsourced.map((pkg) => `${pkg}: no source package found to offer`),
+  ];
+  const warnings = result.missingTexts.map((name) => `${name} is named by a bundled library's copyright file but is not on this system`);
+  const text = nativeSection('Native libraries (bundled shared objects, from their Debian packages)', result.notices)
+    + nativeSection('Licence texts the Debian copyright files refer to', result.licences)
+    + sourceOffer(result.sources);
+  return { text, errors, warnings };
 }
 
 const MODEL = `\n${RULE}\nOCR model\n${RULE}\n
@@ -182,6 +208,7 @@ function main(argv: string[]): number {
     return 2;
   }
   let native = '';
+  let lgplAbove = false;
   const share = arg('--vcpkg-share');
   if (share) {
     const notices = vcpkgNotices(share);
@@ -193,20 +220,19 @@ function main(argv: string[]): number {
   }
   const libs = arg('--debian-libs');
   if (libs) {
-    const { notices, licences, sources, unowned, missingTexts } = debianNotices(libs);
-    for (const name of missingTexts) console.log(`::warning title=Licence text not found::${name} is named by a bundled library's copyright file but is not on this system`);
-    if (unowned.length > 0) {
-      // A library that ships without its notice is not a release.
-      for (const path of unowned) console.log(`::error title=Bundled library without a notice::${path}: no Debian copyright file found`);
+    const result = debianNotices(libs);
+    const section = debianSection(result);
+    for (const warning of section.warnings) console.log(`::warning title=Licence text not found::${warning}`);
+    if (section.errors.length > 0) {
+      for (const error of section.errors) console.log(`::error title=Bundled library without a notice::${error}`);
       return 1;
     }
-    native += nativeSection('Native libraries (bundled shared objects, from their Debian packages)', notices);
-    native += nativeSection('Licence texts the Debian copyright files refer to', licences);
-    native += sourceOffer(sources);
+    native += section.text;
+    lgplAbove = result.licences.some((l) => /^LGPL-2(\.1)?$/.test(l.name) || /GNU LESSER GENERAL PUBLIC LICENSE\s+Version 2\.1/.test(l.text));
   }
   const runtime = arg('--appimage-runtime');
   if (runtime) {
-    const notice = runtimeNotice(readFileSync(runtime));
+    const notice = runtimeNotice(readFileSync(runtime), lgplAbove);
     if (!notice) {
       console.error(`third-party-notices: no licence statement found in ${runtime}`);
       return 1;

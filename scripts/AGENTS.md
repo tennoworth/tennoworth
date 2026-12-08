@@ -26,8 +26,9 @@ for release preparation.
 - `third-party-notices.ts` - writes the licence notices the desktop installers
   ship (crates through cargo-about and `../rust/about.toml`, the native
   libraries each platform bundles with a source offer for the Debian ones, and
-  the AppImage runtime). A bundled library without a notice fails the release. A new crate licence is accepted in
-  `about.toml` after reading it; `cargo-audit` in `audit.yml` fails until then.
+  the AppImage runtime). A bundled library without a notice or a source to
+  offer fails the release. A new crate licence is accepted in `about.toml`
+  after reading it; `cargo-audit` in `audit.yml` fails until then.
 - `check-probe-report.ts` - the gate for the TENNOWORTH_PROBE smoke run
   (ui-smoke.yml) in the real system webview; the assertions are the script.
 - `check-public-endpoints.ts` - checks the live update path and signed data
