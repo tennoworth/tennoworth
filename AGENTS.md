@@ -59,8 +59,9 @@ nothing else. Research, audits, plans, and maintainer or host operations
 runbooks live in the maintainer home, never in `docs/` or another tracked path.
 A procedure CONTRIBUTING tells a contributor to follow belongs here; a note only
 the maintainer needs does not. `bun scripts/check-public-surface.ts` is the
-gate: it fails when ignored internal material is tracked, and when a `docs/`
-document is linked from nowhere outside `docs/`. If maintainer material reaches
+gate: it fails when ignored internal material is tracked, when a `docs/`
+document is linked from nowhere outside `docs/`, and when an image under
+`docs/` is referenced by no tracked file. If maintainer material reaches
 a commit, remove the commits and rebuild the branch - a removal commit leaves
 the text in history.
 
