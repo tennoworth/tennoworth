@@ -1183,7 +1183,7 @@ describe.skipIf(process.platform === 'win32')('host service installer', () => {
     for (const unit of readdirSync(join(deployDir, 'systemd'))) expect(installed.has(unit), unit).toBe(true);
   });
 
-  test('it installs the units and scripts and enables what the box runs', () => {
+  function installServices(withPrograms: boolean) {
     const root = mkdtempSync(join(tmpdir(), 'install-services-')); directories.push(root);
     const bin = join(root, 'bin'); mkdirSync(bin);
     const log = join(root, 'calls');
@@ -1197,32 +1197,50 @@ describe.skipIf(process.platform === 'win32')('host service installer', () => {
     const repo = join(root, 'srv/wfm/app');
     mkdirSync(repo, { recursive: true });
     execFileSync('cp', ['-r', deployDir, join(repo, 'deploy')]);
-    for (const dir of ['etc/systemd/system', 'etc/tmpfiles.d']) mkdirSync(join(root, dir), { recursive: true });
+    for (const dir of ['etc/systemd/system', 'etc/tmpfiles.d', 'srv/wfm/bin']) mkdirSync(join(root, dir), { recursive: true });
+    if (withPrograms) {
+      for (const program of ['tennoworth-usage', 'tennoworth-reports', 'tennoworth-publisher']) {
+        writeFileSync(join(root, 'srv/wfm/bin', program), '#!/bin/sh\n'); chmodSync(join(root, 'srv/wfm/bin', program), 0o755);
+      }
+      writeFileSync(join(root, 'etc/tennoworth-publisher.env'), 'X=1\n');
+    }
     const script = readFileSync(join(deployDir, 'install-services.sh'), 'utf8')
       .replaceAll('/srv/wfm', join(root, 'srv/wfm')).replaceAll('/etc/', `${root}/etc/`);
     writeFileSync(join(root, 'install.sh'), script);
     const run = spawnSync('bash', [join(root, 'install.sh')], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
     expect(run.status, run.stderr).toBe(0);
+    return { root, run, calls: readFileSync(log, 'utf8') };
+  }
 
+  test('on a new box it installs everything and arms only what can run', () => {
+    const { root, run, calls } = installServices(false);
     for (const unit of ['tennoworth-collector@.service', 'tennoworth-publisher.service', 'tennoworth-backup.timer', 'tennoworth-players.timer', 'tennoworth-job@.path']) {
       expect(readFileSync(join(root, 'etc/systemd/system', unit), 'utf8')).toBe(readFileSync(join(deployDir, 'systemd', unit), 'utf8'));
     }
     for (const script of ['pull-collector.sh', 'monitor-collector.sh', 'log-players.sh']) {
       expect(existsSync(join(root, 'srv/wfm', script)), script).toBe(true);
     }
-    const calls = readFileSync(log, 'utf8');
     for (const account of ['tennoworth-usage', 'tennoworth-reports', 'tennoworth-publisher']) expect(calls).toContain(account);
     for (const c of ['usage', 'reports']) {
-      expect(calls).toContain(`enable --now tennoworth-collector-pull@${c}.timer tennoworth-collector-monitor@${c}.timer`);
-      // No collector binary yet: enabled, and started by its puller.
-      expect(calls).toContain(`enable tennoworth-collector@${c}.service`);
+      expect(calls).toContain(`enable --now tennoworth-collector-pull@${c}.timer`);
+      // No collector yet: it and its monitor wait, and the puller starts it.
+      expect(calls).toContain(`enable tennoworth-collector@${c}.service tennoworth-collector-monitor@${c}.timer`);
     }
     expect(calls).toContain('enable --now tennoworth-players.timer');
     expect(calls).toContain('enable --now tennoworth-job@web-pull.path tennoworth-job@policy-pull.path');
-    // No publisher binary and no secret in the fixture: the publisher and the
-    // backup that snapshots it wait for both rather than fail every night.
+    // No publisher binary and no secret: the publisher and the backup that
+    // snapshots it wait for both rather than fail every night.
     expect(calls).not.toMatch(/tennoworth-publisher\.service|tennoworth-backup\.timer|tennoworth-job@backup\.path/);
     expect(run.stdout).toContain('are not enabled yet');
+  });
+
+  test('on the running box it starts what is installed, as the box runs it', () => {
+    const { run, calls } = installServices(true);
+    for (const c of ['usage', 'reports']) {
+      expect(calls).toContain(`enable --now tennoworth-collector@${c}.service tennoworth-collector-monitor@${c}.timer`);
+    }
+    expect(calls).toContain('enable --now tennoworth-publisher.service tennoworth-backup.timer tennoworth-job@backup.path');
+    expect(run.stdout).not.toContain('are not enabled yet');
   });
 });
 

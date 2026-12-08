@@ -6,7 +6,9 @@
 # install-pipeline.sh: the pipeline deploy gives the host check's report to the
 # publisher's group and arms the scrape and host-check jobs only if they exist
 # when it runs (re-run it if this script came later). Safe to re-run: every
-# file is replaced from the checkout and every enable is idempotent.
+# file is replaced from the checkout and every enable is idempotent. A re-run
+# restarts nothing, so a running service whose unit file changed keeps its old
+# settings until `systemctl restart <unit>`.
 #
 # It installs no binary and no secret. The collector pullers fetch the signed
 # collector builds into /srv/wfm/bin and verify them against
@@ -58,12 +60,14 @@ systemctl daemon-reload
 # The pullers install each collector's first build and start it. A collector
 # whose binary is already there is started now: a puller that finds the same
 # build leaves the service as it is.
+# The monitor waits for the collector too: armed before the first build it
+# fires at once and alerts while the puller is still downloading.
 for c in "${COLLECTORS[@]}"; do
-  systemctl enable --now "tennoworth-collector-pull@$c.timer" "tennoworth-collector-monitor@$c.timer"
+  systemctl enable --now "tennoworth-collector-pull@$c.timer"
   if [[ -x "/srv/wfm/bin/tennoworth-$c" ]]; then
-    systemctl enable --now "tennoworth-collector@$c.service"
+    systemctl enable --now "tennoworth-collector@$c.service" "tennoworth-collector-monitor@$c.timer"
   else
-    systemctl enable "tennoworth-collector@$c.service"
+    systemctl enable "tennoworth-collector@$c.service" "tennoworth-collector-monitor@$c.timer"
   fi
 done
 systemctl enable --now tennoworth-players.timer

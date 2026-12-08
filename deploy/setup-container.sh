@@ -162,7 +162,7 @@ cat <<'NEXT'
 3. Install the services around the pipeline, BEFORE deploying it: the
    pipeline deploy gives the host check's report to the publisher's group and
    arms the dashboard's scrape and host-check jobs only if they exist then.
-     $REPO/deploy/install-services.sh
+     /srv/wfm/app/deploy/install-services.sh
    Place /etc/tennoworth/collector-signing.pub first (the collector pullers
    verify against it); the publisher binary and /etc/tennoworth-publisher.env
    can follow: re-run the script once they are there to start the publisher
