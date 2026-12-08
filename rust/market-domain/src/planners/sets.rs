@@ -65,12 +65,39 @@ const SET_EDGE_SHARE: f64 = 0.10;
 /// about, and the parts win whatever the price says.
 const SET_LIQUID_VOL: f64 = 5.0;
 
+/// The set rule's answer with the numbers behind it, so a page can say which
+/// condition decided it.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct SetVerdict {
+    pub wins: bool,
+    /// How far the set is ahead of its parts (negative when behind).
+    pub lead: f64,
+    /// The lead the rule asks for: the greater of a flat margin and a share
+    /// of the parts.
+    pub edge_needed: f64,
+    /// The set volume the rule asks for, in sales per 48h.
+    pub volume_needed: f64,
+    pub volume_ok: bool,
+}
+
 /// Whether a set is the better sale than its parts: ahead of their total by
 /// the margin above, and selling often enough. The desktop's set picks and
 /// the hosted site's set pages both answer with this.
+pub fn set_verdict(set_price: f64, parts_total: f64, set_volume: f64) -> SetVerdict {
+    let lead = set_price - parts_total;
+    let edge_needed = SET_EDGE_PLAT.max(SET_EDGE_SHARE * parts_total);
+    let volume_ok = set_volume >= SET_LIQUID_VOL;
+    SetVerdict {
+        wins: lead >= edge_needed && volume_ok,
+        lead,
+        edge_needed,
+        volume_needed: SET_LIQUID_VOL,
+        volume_ok,
+    }
+}
+
 pub fn set_beats_parts(set_price: f64, parts_total: f64, set_volume: f64) -> bool {
-    let edge = SET_EDGE_PLAT.max(SET_EDGE_SHARE * parts_total);
-    set_price - parts_total >= edge && set_volume >= SET_LIQUID_VOL
+    set_verdict(set_price, parts_total, set_volume).wins
 }
 
 /// One set's price against its parts' total, per set; volume is the set's

@@ -174,8 +174,8 @@ web_operations! {
     #[cfg(feature = "desktop-views")]
     FindBargains: BargainsRequest => Vec<BargainLead> = |input: BargainsRequest| Ok::<_, String>(browse::find_bargains(&input)),
     MetaDrift: MetaDriftRequest => Option<MetaDrift> = |input: MetaDriftRequest| meta_drift::meta_drift(&input),
-    SetBeatsParts: SetVsPartsRequest => bool = |input: SetVsPartsRequest| Ok::<_, String>(
-        planners::set_beats_parts(input.set_price, input.parts_total, input.set_volume)
+    SetVerdict: SetVsPartsRequest => planners::SetVerdict = |input: SetVsPartsRequest| Ok::<_, String>(
+        planners::set_verdict(input.set_price, input.parts_total, input.set_volume)
     ),
     YearViews: YearViewsRequest => Vec<YearView> = |input: YearViewsRequest| Ok::<_, String>(advisor::year_views(&input)),
     #[cfg(feature = "desktop-views")]
