@@ -38,3 +38,13 @@ its new source.
 - QR codes are encoded with [uqr](https://github.com/unjs/uqr), © Project
   Nayuki and Anthony Fu under the MIT License; the notice travels in the built
   code from [`qr.ts`](frontend/src/ui/qr.ts).
+
+## Desktop app components
+
+The desktop app is built from several hundred open-source Rust crates, and it
+reads rewards with [Tesseract](https://github.com/tesseract-ocr/tesseract)
+(Apache License 2.0) and [Leptonica](http://www.leptonica.org/) (the Leptonica
+licence, BSD-style), with the image libraries they use. Every installed copy
+carries their licence texts in `licenses/THIRD-PARTY-NOTICES.txt` beside the
+app; [`third-party-notices.ts`](scripts/third-party-notices.ts) writes it
+during the release build.

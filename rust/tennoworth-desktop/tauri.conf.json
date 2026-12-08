@@ -35,7 +35,8 @@
       }
     },
     "resources": {
-      "resources/tessdata/*": "tessdata/"
+      "resources/tessdata/*": "tessdata/",
+      "resources/licenses/*": "licenses/"
     },
     "icon": [
       "icons/128x128@2x.png",

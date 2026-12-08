@@ -57,6 +57,17 @@ jobs:
       - name: Stage pinned OCR model
         uses: ./.github/actions/stage-tessdata
 
+      # A prebuilt, checksum-verified cargo-about from the manifest at this
+      # pinned commit; fallback is off so a missing prebuilt fails here.
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-about
+          fallback: none
+      # Tesseract and Leptonica are linked statically, so their licences ship
+      # as text: vcpkg keeps each port's copyright file under share/.
+      - name: Write third-party notices
+        run: bun scripts/third-party-notices.ts --out rust/tennoworth-desktop/resources/licenses/THIRD-PARTY-NOTICES.txt --vcpkg-share "$env:VCPKG_ROOT\installed\x64-windows-static-md\share"
+
       # tauri.conf.json's beforeBuildCommand runs `bun run build:desktop`, so
       # the SPA's deps must exist before tauri-action invokes the build.
       - name: Install frontend deps
@@ -162,6 +173,10 @@ jobs:
             if ($model.Hash -ne $staged.Hash) {
               throw 'The installed OCR model is not the pinned one.'
             }
+            $notices = Join-Path $app.DirectoryName 'licenses\THIRD-PARTY-NOTICES.txt'
+            if (-not (Select-String -Path $notices -Pattern '^leptonica$' -Quiet)) {
+              throw 'The installed app does not carry the Leptonica notice.'
+            }
             & $app.FullName 2>&1 |
               Tee-Object -FilePath "${{ runner.temp }}\package-probe-stdout.log"
             if ($LASTEXITCODE -ne 0) {
@@ -254,6 +269,17 @@ jobs:
       - name: Stage OCR language model
         uses: ./.github/actions/stage-tessdata
 
+      # A prebuilt, checksum-verified cargo-about from the manifest at this
+      # pinned commit; fallback is off so a missing prebuilt fails here.
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-about
+          fallback: none
+      # The crate notices go in before bundling; the repack step below adds the
+      # libraries linuxdeploy bundled, which are only known after the build.
+      - name: Write third-party notices
+        run: bun scripts/third-party-notices.ts --out rust/tennoworth-desktop/resources/licenses/THIRD-PARTY-NOTICES.txt
+
       # Tauri's beforeBuildCommand produces dist-desktop once dependencies exist.
       - name: Install frontend dependencies
         working-directory: frontend
@@ -338,6 +364,12 @@ jobs:
           # Reward titles over bright item art need Tesseract 5; a 4.x library
           # here means the build moved back to a host that ships one.
           compgen -G 'squashfs-root/usr/lib/libtesseract.so.5*' >/dev/null || { echo "::error title=Tesseract 5 not bundled::found: $(ls squashfs-root/usr/lib | grep -i tesseract || echo none)"; exit 1; }
+          # Every shared object bundled above ships under its own licence; add
+          # each one's Debian copyright file to the notices inside the image.
+          notices=squashfs-root/usr/lib/TennoWorth/licenses/THIRD-PARTY-NOTICES.txt
+          [ -f "$notices" ] || { echo "::error title=Notices not bundled::$notices is missing"; exit 1; }
+          bun scripts/third-party-notices.ts --out "$notices" --debian-libs squashfs-root/usr/lib
+          grep -q 'tesseract' "$notices" && grep -q 'lept' "$notices" || { echo "::error title=OCR notices missing::Tesseract or Leptonica has no notice in the AppImage"; exit 1; }
           # --appimage-extract creates every directory with mode 0700 (the type2
           # runtime's mkdir_p) and appimagetool packs those modes. The user who
           # mounts the image never notices, because FUSE ignores the bits for
@@ -392,6 +424,10 @@ jobs:
             echo "::error title=OCR model missing or wrong::The AppImage does not carry the pinned eng.traineddata, so reading rewards would not work."
             exit 1
           fi
+          unsquashfs -o "$offset" -cat "$img" usr/lib/TennoWorth/licenses/THIRD-PARTY-NOTICES.txt | grep -q 'Native libraries' || {
+            echo "::error title=Third-party notices missing::The AppImage does not carry the native library notices."
+            exit 1
+          }
 
       # Run the repacked AppImage. This happens after the libwayland surgery
       # because those bytes, not Tauri's first bundle, are
