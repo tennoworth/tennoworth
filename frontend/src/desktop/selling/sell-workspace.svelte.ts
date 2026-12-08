@@ -5,6 +5,7 @@ import { t } from '../../i18n/i18n.svelte';
 import { advisorInput, relicInput, scoreInput, setInput, type CalcInputs } from './calc-inputs';
 import type { InventoryController } from '../inventory/controller.svelte';
 import type { ProtectionController } from './protection.svelte';
+import { ownListed } from './protection.svelte';
 import type { ListingController } from './controller.svelte';
 import type { FilterController, View } from './filters.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
@@ -390,7 +391,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get availableOwned() { return availableOwned; },
     /** Copies on this item's own open order, from the same orders read as its
      *  available count; 0 when the allocation is not the current inventory's. */
-    listedFor(row: { slug: string; rank?: number | null }) { return allocationMatches ? allocation(allocationId(row))?.own_listed ?? 0 : 0; },
+    listedFor(row: { slug: string; rank?: number | null }) { return allocationMatches ? ownListed(protection.state, row) : 0; },
     get results() { return results; },
     get tableView() { return tableView; },
     set tableView(value: typeof tableView) { tableView = value; },

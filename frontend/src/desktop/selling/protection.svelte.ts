@@ -39,6 +39,15 @@ export interface ProtectionSchedule {
   reviewing: () => boolean;
 }
 
+/** Copies on a row's own open sell order (Allocation.own_listed). Native
+ *  keeps orders above rank 0 by rank and every other order under the item,
+ *  while a Sell row of a rankable item carries rank 0, so rank 0 reads the
+ *  item. */
+export function ownListed(state: ProtectionState | null, row: { slug: string; rank?: number | null }): number {
+  const allocation = row.rank ? state?.ranked?.[row.slug]?.[row.rank] : state?.items[row.slug];
+  return allocation?.own_listed ?? 0;
+}
+
 export class ProtectionController {
   constructor(private port: Pick<DesktopServices, 'desktopProtectionState' | 'desktopSaveProtectionPlan'>) {}
   state = $state<ProtectionState | null>(null);

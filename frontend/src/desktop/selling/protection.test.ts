@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import defaults from '../../../../tests/fixtures/pacing.json';
 import { type AccessStatus, WFM_ACCESS_EVENT } from '../../contracts/generated/desktop';
 
-import { ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule } from './protection.svelte';
+import { ownListed, ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule } from './protection.svelte';
 import type { OwnedRecord } from '../../contracts/data';
 import type { ProtectionState } from '../../contracts/protection';
 
@@ -247,4 +247,17 @@ it('sends ranked copies per rank, apart from the unranked count', async () => {
   // A rank row without an in-use count is all in use: the scan could not say.
   expect(port.desktopProtectionState).toHaveBeenLastCalledWith({ snapshot_id: 1, items: { arcane: { count: 4, leveled: 0 } },
     ranked: { arcane: { 5: { count: 3, in_use: 1 }, 2: { count: 1, in_use: 1 } } } });
+});
+
+// The Sell view gives an unranked row of a rankable item rank 0
+// (filter-engine buildRow), while native keeps rank 0 orders under the item.
+it('reads a row\'s own listed copies where native keeps them', () => {
+  const copies = (own_listed: number) => ({ owned: 6, protected: 0, estimated: 6, listed: own_listed, available: 6 - own_listed, own_listed });
+  const state: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [],
+    items: { arcane_energize: copies(2), serration: copies(1) }, ranked: { arcane_energize: { 5: copies(3) } } };
+  expect(ownListed(state, { slug: 'arcane_energize', rank: 0 })).toBe(2);
+  expect(ownListed(state, { slug: 'arcane_energize', rank: 5 })).toBe(3);
+  expect(ownListed(state, { slug: 'serration', rank: null })).toBe(1);
+  expect(ownListed(state, { slug: 'arcane_energize', rank: 3 })).toBe(0);
+  expect(ownListed(null, { slug: 'serration' })).toBe(0);
 });

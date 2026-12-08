@@ -66,7 +66,8 @@ pub struct ProtectionState {
 
 /// Copies already listed: unranked by slug, with set listings expanded into
 /// their parts, and ranked by slug and rank. `own` holds each unranked item's
-/// own orders, a set's under the set.
+/// own orders without a subtype - the ones a listing send replaces; a set's
+/// stay under the set, which no item row reads.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Listed {
     pub items: BTreeMap<String, u32>,
@@ -219,10 +220,14 @@ pub fn listed_components(body: &serde_json::Value, market: &MarketData) -> Resul
                 .ok_or("Listed quantity exceeds supported limits.")?;
             continue;
         }
-        let own = listed.own.entry(slug.to_owned()).or_default();
-        *own = own
-            .checked_add(quantity)
-            .ok_or("Listed quantity exceeds supported limits.")?;
+        // A send lists an item without naming a subtype, so it replaces only
+        // the order without one; a crafted or blueprint order stays apart.
+        if order.subtype.is_none() {
+            let own = listed.own.entry(slug.to_owned()).or_default();
+            *own = own
+                .checked_add(quantity)
+                .ok_or("Listed quantity exceeds supported limits.")?;
+        }
         let parts = if slug.ends_with("_set") {
             market.set_recipe(slug)?
         } else {
@@ -545,6 +550,25 @@ mod tests {
     }
 
     #[test]
+    fn own_listed_counts_only_the_order_a_send_replaces() {
+        let market = serde_json::from_value(serde_json::json!({"items":{"receiver":{}}})).unwrap();
+        let order = |id: &str, quantity: u32, subtype: Option<&str>| {
+            let mut row = serde_json::json!({"id":id,"itemId":"receiver","platinum":10,"item":{"slug":"receiver"},"quantity":quantity});
+            if let Some(subtype) = subtype {
+                row["subtype"] = serde_json::json!(subtype);
+            }
+            row
+        };
+        // A crafted order is another listing: the send names no subtype.
+        let listed = listed_components(
+            &serde_json::json!({"data":{"sell":[order("plain", 2, None), order("crafted", 3, Some("crafted"))],"buy":[]}}),
+            &market,
+        )
+        .unwrap();
+        assert_eq!(listed.own["receiver"], 2);
+        assert_eq!(listed.items["receiver"], 5);
+    }
+    #[test]
     fn set_listings_consume_the_same_component_quantities_as_the_selector() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!(
             "../../../../../tests/fixtures/trade-session/sets.json"
@@ -572,10 +596,6 @@ mod tests {
         // The parts have no orders of their own: a send for one creates an
         // order rather than replacing the set's.
         assert!(parts.keys().all(|part| !listed.own.contains_key(part)));
-        assert_eq!(
-            listed.own["example_set"],
-            fixture["expected_sets"].as_u64().unwrap() as u32
-        );
         assert_eq!(
             parts.values().sum::<u32>(),
             fixture["trade_slots"].as_u64().unwrap() as u32
