@@ -808,13 +808,6 @@
   .src[data-shell] { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--text-control); }
   .src strong[data-shell] { font-weight: 600; }
 
-  .general-banner .gb-body.gb-pre[data-shell] {
-    white-space: pre-wrap;
-    font-family: var(--font-mono);
-    font-size: var(--text-caption);
-    line-height: 1.5;
-  }
-
   /* Action-verb prefix on rec cards. Casual users said the cards were
      too noun-heavy - leading with a verb gives them the instruction. */
 
@@ -871,7 +864,6 @@
   .reco-detail[data-shell] { font-size: var(--text-control); margin: 0; line-height: 1.5; }
   .reco-detail strong[data-shell] { color: var(--fg); font-weight: 600; }
   .reco-detail b { color: var(--fg); font-weight: 600; }
-  .good-text[data-shell] { color: var(--good); }
   .bad-text[data-shell] { color: var(--bad); }
 
   .tag.advice[data-shell] { cursor: help; }
@@ -924,7 +916,6 @@
   .build-vs-buy[data-shell] { margin-top: 8px; }
   .build-vs-buy > summary[data-shell] { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
   .build-vs-buy[open] > summary[data-shell] { margin-bottom: 8px; }
-  @media (max-width: 760px) { .relic-grid[data-shell] { grid-template-columns: 1fr; } }
   .relic-more[data-shell] { margin-top: 12px; text-align: center; }
   .small[data-shell] { font-size: var(--text-caption); }
   .relic-rewards[data-shell] { font-size: var(--text-caption); }
