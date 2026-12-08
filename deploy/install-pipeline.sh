@@ -139,15 +139,13 @@ restore_timer() {
   # Return non-zero when the restore does not take effect. In the EXIT trap the
   # status is discarded, but the success path calls this explicitly and a deploy
   # that leaves the box with no schedule must not report success.
-  # Until activation installs it, a box from before the unit rename has only
-  # the old wfm-scrape.timer, and that is the schedule the hold stopped.
-  $SSH "$HOST" "if [ -f /etc/systemd/system/tennoworth-scrape.timer ]; then systemctl start tennoworth-scrape.timer; else systemctl start wfm-scrape.timer; fi" && return 0
+  $SSH "$HOST" "systemctl start tennoworth-scrape.timer" && return 0
   say "WARNING: restore the timer by hand and confirm it: systemctl list-timers tennoworth-scrape.timer; systemctl start tennoworth-scrape.timer"
   return 1
 }
 trap restore_timer EXIT
 
-$SSH "$HOST" "systemctl stop tennoworth-scrape.timer wfm-scrape.timer >/dev/null 2>&1 || true; ! systemctl is-active --quiet tennoworth-scrape.timer && ! systemctl is-active --quiet wfm-scrape.timer" \
+$SSH "$HOST" "systemctl stop tennoworth-scrape.timer >/dev/null 2>&1 || true; ! systemctl is-active --quiet tennoworth-scrape.timer" \
   || die "could not stop tennoworth-scrape.timer; refusing to install under a live schedule"
 
 # Stopping the timer does not stop a sweep a previous elapse already started.
@@ -156,15 +154,12 @@ $SSH "$HOST" "systemctl stop tennoworth-scrape.timer wfm-scrape.timer >/dev/null
 # Read the state string and accept only what systemd can report for a oneshot: an
 # empty or unrecognised result is a dead connection or a missing systemctl, and
 # treating that as idle is how this check fails open.
-# The sweep is also asked about under its pre-rename name, wfm-scrape.service,
-# which a box not yet deployed past the rename still runs; systemd reports an
-# absent unit as inactive.
 sweep_state() {
   local states state running=""
-  if ! states="$($SSH "$HOST" "systemctl is-active tennoworth-scrape.service wfm-scrape.service" 2>/dev/null)"; then
-    : # inactive and failed exit non-zero; the state strings below decide
+  if ! states="$($SSH "$HOST" "systemctl is-active tennoworth-scrape.service" 2>/dev/null)"; then
+    : # inactive and failed exit non-zero; the state string below decides
   fi
-  [ "$(printf '%s\n' "$states" | grep -c .)" = 2 ] \
+  [ "$(printf '%s\n' "$states" | grep -c .)" = 1 ] \
     || die "could not read tennoworth-scrape.service state (got '${states:-nothing}'); refusing to install"
   while IFS= read -r state; do
     case "$state" in
@@ -279,26 +274,6 @@ REMOTE_ACTIVATE
 
 [ "$($SSH "$HOST" "sha256sum /srv/wfm/bin/tennoworth-pipeline | cut -d' ' -f1")" = "$CHECKSUM" ] \
   || die "the live binary is not the one that was built"
-
-# The on-box archive receipt path is retired. A box deployed before that still
-# has its pull units and the drop-in that was meant to detach the check from
-# them - which systemd ignored, because an empty Wants= in a drop-in does not
-# reset a dependency the base unit declares - so the pull kept running, failed
-# every hour and alerted each time. Removing the units is what ends that.
-$SSH "$HOST" "systemctl disable --now wfm-archive-receipt-pull.timer >/dev/null 2>&1 || true"
-$SSH "$HOST" "rm -f /etc/systemd/system/wfm-archive-receipt-pull.service /etc/systemd/system/wfm-archive-receipt-pull.timer /srv/wfm/pull-archive-receipt.sh"
-# The sweep's units, binary and job path units were named wfm-scrape and
-# tennoworth-job-<id>.path before the units took the project's name. The hold
-# stopped the old timer; left enabled it would schedule a second, binary-less
-# sweep beside this one after the next reboot.
-$SSH "$HOST" "systemctl disable wfm-scrape.timer tennoworth-job-scrape.path tennoworth-job-host-check.path >/dev/null 2>&1 || true"
-$SSH "$HOST" "rm -f /etc/systemd/system/wfm-scrape.service /etc/systemd/system/wfm-scrape.timer /srv/wfm/bin/wfm-scrape /etc/systemd/system/tennoworth-job-scrape.path /etc/systemd/system/tennoworth-job-host-check.path"
-# The observation corpus and its readiness check are retired. The corpus
-# directory is left in place: removing it waits for a final backup.
-$SSH "$HOST" "systemctl disable --now wfm-observations-check.timer tennoworth-job-readiness.path >/dev/null 2>&1 || true"
-$SSH "$HOST" "rm -rf /etc/systemd/system/wfm-observations-check.service /etc/systemd/system/wfm-observations-check.timer /etc/systemd/system/wfm-observations-check.service.d /etc/systemd/system/tennoworth-job-readiness.path /etc/wfm-observations-check.env /srv/wfm/observations-check.sh /srv/wfm/jobs/readiness"
-$SSH "$HOST" "systemctl daemon-reload"
-$SSH "$HOST" "systemctl reset-failed wfm-archive-receipt-pull.service wfm-observations-check.service >/dev/null 2>&1 || true"
 
 # ---- 8. record it ---------------------------------------------------------
 $SSH "$HOST" "cat > '$HOST_ROOT/deployed.json'" <<RECORD

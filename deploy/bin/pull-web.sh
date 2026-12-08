@@ -51,7 +51,9 @@ case "$comment" in
 esac
 
 mkdir "$TMP/dist"
-tar xzf "$TMP/dist.tgz" -C "$TMP/dist"
+# Root owns the served site, like the checkout around it: extracting as root
+# would otherwise keep the owner the bundle was packed with.
+tar --no-same-owner -xzf "$TMP/dist.tgz" -C "$TMP/dist"
 
 # A gutted tarball must not replace a working site.
 [ -f "$TMP/dist/index.html" ] && [ -d "$TMP/dist/assets" ] || {
@@ -59,7 +61,6 @@ tar xzf "$TMP/dist.tgz" -C "$TMP/dist"
   exit 1
 }
 
-chown -R wfm:wfm "$TMP/dist"
 rm -rf "$DIST.old"
 [ -d "$DIST" ] && mv "$DIST" "$DIST.old"
 mv "$TMP/dist" "$DIST"

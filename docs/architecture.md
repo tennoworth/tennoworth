@@ -82,7 +82,8 @@ rust/
 scripts/                     release, CSP, probe and deployment checks
 tests/fixtures/             shared parity and pipeline inputs/expectations
 deploy/                      the host: setup-container.sh provisions it, install-pipeline.sh
-                             deploys the pipeline to it
+                             deploys the pipeline to it, install-services.sh installs
+                             the collectors, publisher, backup and player-count units
   bin/                       scripts the box runs (installed to /srv/wfm)
   systemd/                   units, templates and tmpfiles rules
   caddy/                     the box's site and private dashboard config
@@ -177,7 +178,7 @@ its own migration for data already on users' machines or the host.
 Host units and binaries are not frozen: they are `tennoworth-<role>`, and a
 dashboard job `<id>` is the instance `tennoworth-job@<id>.path` starting
 `tennoworth-<id>.service`. Renaming one means its installer retires the old
-name in the same change, as `deploy/install-pipeline.sh` does for the sweep.
+name in the same change, and keeps doing so until every box has moved past it.
 
 ## Dependency direction
 

@@ -8,7 +8,7 @@
 # `cloudflared service install` step by hand.
 #
 # The pipeline itself is not installed here: deploy/install-pipeline.sh owns
-# the scrape binary, its driver script and the wfm-scrape units, and installs
+# the scrape binary, its driver script and the tennoworth-scrape units, and installs
 # them from a reviewed revision. This script provisions the box around it.
 set -euo pipefail
 
@@ -114,16 +114,6 @@ else
   systemctl enable --now caddy
   systemctl reload caddy
 fi
-
-# Units were named wfm-* before they took the project's name. Re-running this
-# on such a box retires the ones it installs, so the old timers cannot keep
-# firing beside the new ones.
-for old in wfm-policy-pull.timer wfm-app-pull.timer; do
-  systemctl disable --now "$old" >/dev/null 2>&1 || true
-done
-rm -f /etc/systemd/system/wfm-policy-pull.service /etc/systemd/system/wfm-policy-pull.timer \
-  /etc/systemd/system/wfm-app-pull.service /etc/systemd/system/wfm-app-pull.timer \
-  /etc/systemd/system/wfm-web-pull.service /etc/systemd/system/wfm-alert@.service
 
 install -m 0644 "$DEPLOY/systemd/tennoworth-policy-pull.service" /etc/systemd/system/tennoworth-policy-pull.service
 install -m 0644 "$DEPLOY/systemd/tennoworth-policy-pull.timer" /etc/systemd/system/tennoworth-policy-pull.timer
