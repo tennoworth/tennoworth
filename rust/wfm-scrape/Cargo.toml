@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 market-domain = { path = "../market-domain" }
+atomic-file = { path = "../atomic-file" }
 wfm-client = { path = "../wfm-client" }
 csv = "1"
 serde = { workspace = true }

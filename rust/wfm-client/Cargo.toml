@@ -6,6 +6,7 @@ description = "Shared WFM request budgets, signed policy verification and transp
 license = "MIT"
 
 [dependencies]
+atomic-file = { path = "../atomic-file" }
 reqwest = { workspace = true }
 rustls = { workspace = true }
 serde_json = { workspace = true }

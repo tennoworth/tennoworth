@@ -123,12 +123,8 @@ pub(crate) fn ensure_model(
         ));
     }
     std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
-    let tmp = dir.join(format!(".{}.traineddata.tmp", spec.code));
-    std::fs::write(&tmp, &body).map_err(|e| format!("saving the {} OCR model: {e}", spec.code))?;
-    std::fs::rename(&tmp, &path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        format!("saving the {} OCR model: {e}", spec.code)
-    })?;
+    atomic_file::write(&path, &body, atomic_file::Access::Default)
+        .map_err(|e| format!("saving the {} OCR model: {e}", spec.code))?;
     Ok(dir.to_path_buf())
 }
 

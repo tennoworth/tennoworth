@@ -1282,7 +1282,7 @@ describe('host check wiring', () => {
     // The check is installed by the pipeline deploy, so an undeployed change to
     // it is exactly the lag it exists to report.
     const check = readFileSync(checkScript, 'utf8');
-    for (const source of ['rust/wfm-scrape', 'rust/wfm-client', 'rust/market-domain', 'deploy/bin/host-check.sh', 'deploy/systemd/tennoworth-host-check.service']) {
+    for (const source of ['rust/wfm-scrape', 'rust/wfm-client', 'rust/market-domain', 'rust/atomic-file', 'deploy/bin/host-check.sh', 'deploy/systemd/tennoworth-host-check.service']) {
       expect(check).toContain(source);
     }
     expect(check, 'the retired crate must not be a lag source').not.toContain('market-math');

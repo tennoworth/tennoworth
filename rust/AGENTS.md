@@ -29,6 +29,8 @@ build and check commands are in ../CONTRIBUTING.md. Crate-specific rules:
   keep it a thin export layer over market-domain (the rules and their
   `WebRequest` contract live in market-domain), and keep it small - every
   surface downloads it before rendering.
+- `atomic-file` depends on `std` only, so the diagnostics privacy gate can
+  allow it where it forbids every crate that reaches the network.
 - `tennoworth-publisher` has no Tauri dependency and no player account
   operations; the collectors (`tennoworth-collectors`' two binaries) stay
   separate processes with their own databases.
@@ -121,7 +123,10 @@ These bind every crate here, including callers:
   features). Prefer rustls stacks so Windows stays OpenSSL-free, and record the
   why in the diff. Shared versions live once in `[workspace.dependencies]`;
   member crates use `{ workspace = true }`. `cargo shear` catches dead ones.
-- Atomic writes use `tmp` + `fs::rename`. Anything holding a secret or partial
-  pending-plan state uses `write_restricted()` (0600 from the first syscall).
+- A file replaced in place goes through `atomic_file::write` (fresh partial
+  sibling, flush, rename, flush the directory); a secret, the sign-in or
+  pending-plan state passes `Access::Private` (0600 from the first byte).
+  `write_restricted()` is left for a file another writer fills, such as the
+  backup's `VACUUM INTO` target.
 - Use focused crate tests while editing, then the applicable native checks.
   Live endpoint tests stay opt-in.

@@ -310,15 +310,9 @@ fn replaces_cache(dir: &Path, spec: &ArtifactSpec, fetched: &str) -> bool {
     stamp_replaces(held.as_deref(), fetched, jiff::Timestamp::now())
 }
 
-/// Atomic write (tmp + rename), matching the repo-wide atomic-write rule - a
-/// concurrent reader never sees a half-written cache file.
-///
-/// `pub(crate)` so the definitions cache reuses this one implementation rather
-/// than growing a second tmp+rename.
+/// Replace a cache file so a concurrent reader never sees a half-written one.
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, bytes)?;
-    std::fs::rename(&tmp, path)
+    atomic_file::write(path, bytes, atomic_file::Access::Default)
 }
 
 /// The one client for TennoWorth's own artifacts (market, history,
@@ -381,8 +375,8 @@ pub fn refresh(dir: &Path) -> RefreshResult {
 }
 
 /// Same routine for history.json (see [`HISTORY`]), under its own lock: two
-/// overlapping refreshes share `history.tmp`, and one renaming it while the
-/// other is still writing would cache a truncated file.
+/// overlapping refreshes share one partial file, and one renaming it while
+/// the other is still writing would cache a truncated file.
 pub fn refresh_history(dir: &Path) -> RefreshResult {
     static REFRESH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _lock = crate::poison::guard(&REFRESH_LOCK);
@@ -788,18 +782,6 @@ mod tests {
         assert_eq!(parse_stamp("not json at all", "updated_at"), None);
         assert_eq!(parse_stamp(r#"{"updated_at":"trunc"#, "updated_at"), None); // truncated
         assert_eq!(parse_stamp(r#"{"updated_at":123}"#, "updated_at"), None); // wrong type
-    }
-
-    #[test]
-    fn write_atomic_replaces_content_leaving_no_tmp() {
-        let dir = temp_dir();
-        let p = dir.join("x.json");
-        write_atomic(&p, b"first").unwrap();
-        assert_eq!(std::fs::read_to_string(&p).unwrap(), "first");
-        write_atomic(&p, b"second").unwrap();
-        assert_eq!(std::fs::read_to_string(&p).unwrap(), "second");
-        assert!(!p.with_extension("tmp").exists());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

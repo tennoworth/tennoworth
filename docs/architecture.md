@@ -77,6 +77,7 @@ rust/
   market-domain-web/         the view rules every surface loads before rendering (wasm32)
   wfm-client/                shared request policy and transport primitives
   announcement-feed/         pure curated announcement feed contract
+  atomic-file/               the one way a file is replaced in place
   tennoworth-publisher/      private publisher API, SQLite history and feed export
   tennoworth-collectors/     opt-in usage and price-report services, shared quota gate
 scripts/                     release, CSP, probe and deployment checks
@@ -198,13 +199,17 @@ flowchart TD
   Desktop --> Client[wfm-client]
   Desktop --> Market[market-domain]
   Desktop --> Feed[announcement-feed]
+  Desktop --> Atomic[atomic-file]
   Desktop -.->|tests only| Collectors[tennoworth-collectors]
   Core --> Client
   Core --> Market
+  Core --> Atomic
+  Client --> Atomic
   Wasm[market-domain-wasm] --> Market
   Web[market-domain-web] --> Market
   Scrape[wfm-scrape] --> Market
   Scrape --> Client
+  Scrape --> Atomic
   Publisher[tennoworth-publisher] --> Feed
   Publisher --> Market
 ```

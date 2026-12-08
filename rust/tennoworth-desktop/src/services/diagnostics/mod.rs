@@ -647,7 +647,7 @@ mod tests {
         let recorder = start(&dir);
         recorder.record(PROBLEM);
         flush(&recorder);
-        let blocked = dir.path().join("diagnostics.tmp");
+        let blocked = atomic_file::partial_path(&dir.path().join("diagnostics.json")).unwrap();
         std::fs::create_dir(&blocked).unwrap();
         assert_eq!(recorder.set_enabled(false), Err(NotDone));
         assert_eq!(count(&recorder), 1, "still listed while still on disk");

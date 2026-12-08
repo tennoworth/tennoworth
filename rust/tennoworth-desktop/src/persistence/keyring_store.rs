@@ -91,8 +91,12 @@ pub fn read_key_file(path: &Path) -> Result<Option<[u8; 32]>, String> {
 
 /// Write the key file, readable by the user only.
 pub fn write_key_file(path: &Path, key: &[u8; 32]) -> Result<(), String> {
-    wfm_trading::platform::write_restricted(path, B64.encode(key).as_bytes())
-        .map_err(|e| format!("writing {}: {e}", path.display()))?;
+    atomic_file::write(
+        path,
+        B64.encode(key).as_bytes(),
+        atomic_file::Access::Private,
+    )
+    .map_err(|e| format!("writing the key file: {e}"))?;
     wfm_trading::platform::chown_to_real_user(path);
     Ok(())
 }
