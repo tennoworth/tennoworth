@@ -11,8 +11,7 @@ import type {
   RelicPlanEntry, ScoringMarketEntry, ScrapCandidate, SessionRequest, SetPart, SetReco, CompleteSet,
 } from '../contracts/generated/domain';
 import type { SessionCandidate, SessionPlan } from '../domain/trade-session';
-import marketKeys from '../../../tests/fixtures/planners/market-keys.json';
-import itemFields from '../../../tests/fixtures/planners/item-fields.json';
+import { declaredMarket, type DeclaredOperation } from '../domain/declared-market';
 
 type Operation = DomainRequest['operation'];
 type Input<K extends Operation> = Extract<DomainRequest, { operation: K }>['input'];
@@ -107,17 +106,8 @@ export async function scoreInventoryNative(owned: Map<string, OwnedRecord>, mark
 // Each planner reads only these parts of the snapshot. Sending the whole
 // snapshot serialized ~3 MB on the UI thread per call; the native tests run
 // every planner on the bundled snapshot with and without the rest.
-const plannerItems = new WeakMap<Market, Record<string, unknown>>();
-function plannerMarket(operation: keyof typeof marketKeys, market: Market | null) {
-  if (!market) return market;
-  let items = plannerItems.get(market);
-  if (!items) {
-    items = Object.fromEntries(Object.entries(market.items).map(([slug, entry]) => [slug,
-      object(entry) ? Object.fromEntries(itemFields.filter(key => key in entry).map(key => [key, entry[key]])) : entry,
-    ]));
-    plannerItems.set(market, items);
-  }
-  return Object.fromEntries(marketKeys[operation].filter(key => key in market).map(key => [key, key === 'items' ? items : market[key as keyof Market]]));
+function plannerMarket(operation: DeclaredOperation, market: Market | null) {
+  return market && declaredMarket(operation, market);
 }
 
 function records(owned: Map<string, OwnedRecord> | null | undefined) {

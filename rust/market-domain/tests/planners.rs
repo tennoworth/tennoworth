@@ -171,14 +171,21 @@ fn planners_answer_the_same_from_their_declared_market_keys() {
         .collect();
     // Every other line comes slugless, named as the catalog names it, as the
     // warframestat fallback sends them: the board then needs `catalog`.
-    let names: std::collections::HashMap<&str, &str> = market["catalog"].as_object().unwrap().iter()
-        .filter_map(|(name, slug)| Some((slug.as_str()?, name.as_str()))).collect();
+    let names: std::collections::HashMap<&str, &str> = market["catalog"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .filter_map(|(name, slug)| Some((slug.as_str()?, name.as_str())))
+        .collect();
     let stock: Vec<Value> = items.iter().filter(|(_, item)| item.get("ducats").is_some()).take(40).enumerate()
         .map(|(i, (slug, item))| match names.get(slug.as_str()).filter(|_| i % 2 == 0) {
             Some(name) => json!({"item": name, "ducats": item["ducats"], "credits": 100_000}),
             None => json!({"item": slug, "slug": slug, "ducats": item["ducats"], "credits": 100_000}),
         }).collect();
-    assert!(stock.iter().any(|line| line.get("slug").is_none()), "some stock lines must be slugless");
+    assert!(
+        stock.iter().any(|line| line.get("slug").is_none()),
+        "some stock lines must be slugless"
+    );
     let sets = market["set_to_parts"].as_object().unwrap();
     let mut inputs: Vec<(&str, Value)> = vec![
         ("relic_plan", json!({"owned": owned, "limit": 400})),
@@ -188,7 +195,10 @@ fn planners_answer_the_same_from_their_declared_market_keys() {
             "ducat_plan",
             json!({"owned": owned, "target": 900, "keepAbove": 15}),
         ),
-        ("baro_value", json!({"stock": stock, "owned": owned})),
+        (
+            "baro_value",
+            json!({"stock": stock.clone(), "owned": owned}),
+        ),
     ];
     for (slug, set) in sets.iter().take(8) {
         inputs.push(("build_plan", json!({"setSlug": slug, "setName": set["name"], "parts": set["parts"], "owned": owned, "recipes": market["recipes"]})));
@@ -226,4 +236,36 @@ fn planners_answer_the_same_from_their_declared_market_keys() {
             operation,
         );
     }
+    // The market browser's Baro list sends the same projection to its view op.
+    let mut declared: serde_json::Map<String, Value> = keys["baro_stock_rank"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|key| {
+            (
+                key.as_str().unwrap().to_string(),
+                market[key.as_str().unwrap()].clone(),
+            )
+        })
+        .collect();
+    for item in declared["items"]
+        .as_object_mut()
+        .unwrap()
+        .values_mut()
+        .filter_map(Value::as_object_mut)
+    {
+        item.retain(|key, _| fields.contains(key));
+    }
+    let rank = |market: Value| {
+        market_domain::baro::stock_rank(&market_domain::baro::StockRankRequest {
+            stock: serde_json::from_value(Value::Array(stock.clone())).unwrap(),
+            market,
+        })
+    };
+    let full = rank(market.clone());
+    assert!(
+        full.iter().filter(|row| row.price.is_some()).count() > 10,
+        "too few priced stock lines to compare"
+    );
+    assert_eq!(rank(Value::Object(declared)), full, "baro_stock_rank");
 }

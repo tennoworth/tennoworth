@@ -12391,7 +12391,7 @@ msgstr "p/Dukat"
 
 #. Tooltip on the Now column header.
 msgctxt "baro.col.nowHint"
-msgid "The mean of the five cheapest asks, or the cheapest ask when fewer are listed."
+msgid "The average of up to five of the cheapest asks."
 msgstr ""
 
 #. Tooltip on the p/ducat column header.

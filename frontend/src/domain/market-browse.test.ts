@@ -10,6 +10,7 @@ import {
   baroStockList,
 } from './market-browse.js';
 import type { Market } from '../contracts/data';
+import { declaredMarket } from './declared-market';
 import collation from '../../../tests/fixtures/collation/ascii.json';
 
 // Minimal snapshot: catalog (name→slug), items (stats), vault_status.
@@ -279,6 +280,16 @@ describe('handoffSample', () => {
     expect(handoffSample(m, idx)).toEqual([]);
     expect(handoffSample({ ...m, handoff_sample: null }, idx)).toEqual([]);
     expect(handoffSample(null, buildBrowseIndex(null))).toEqual([]);
+  });
+});
+
+describe('declaredMarket', () => {
+  it('sends the stock list its declared keys, with only the item fields a planner reads', () => {
+    const market = {
+      catalog: { 'primed fury': 'fury' }, recipes: {},
+      items: { fury: { low5_avg: 142, medians_7d: [1, 2, 3], name: 'Primed Fury' } },
+    } as unknown as Market;
+    expect(declaredMarket('baro_stock_rank', market)).toEqual({ catalog: { 'primed fury': 'fury' }, items: { fury: { low5_avg: 142 } } });
   });
 });
 

@@ -4,5 +4,6 @@
   "complete_sets": ["items", "set_to_parts"],
   "ducat_plan": ["items"],
   "baro_value": ["items", "catalog"],
+  "baro_stock_rank": ["items", "catalog"],
   "build_plan": ["items"]
 }
