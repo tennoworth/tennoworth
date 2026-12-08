@@ -401,6 +401,28 @@ jobs:
           TENNOWORTH_PROBE_EVIDENCE_DIR: '${{ runner.temp }}/package-probe-linux'
         run: bash scripts/probe-smoke-linux.sh --artifact dist/TennoWorth-x86_64.AppImage
 
+      # The probe above never reads the screen. This starts Tesseract from the
+      # same AppImage's bundled libraries and model, which only the on-demand
+      # OCR test build used to check. It does not capture or recognise anything,
+      # and the runner's own Tesseract packages could stand in for a missing
+      # bundled dependency.
+      - name: Boot the final AppImage's OCR
+        run: |
+          set -euo pipefail
+          img=$(realpath dist/TennoWorth-x86_64.AppImage)
+          root="$RUNNER_TEMP/ocr-boot-probe"
+          mkdir -p "$root"
+          cd "$root"
+          "$img" --appimage-extract >/dev/null
+          test -n "$(find squashfs-root/usr/lib -maxdepth 1 \( -name 'libleptonica.so*' -o -name 'liblept.so*' \) -print -quit)" \
+            || { echo "::error title=Leptonica not bundled::the AppImage carries no libleptonica"; exit 1; }
+          out="$RUNNER_TEMP/ocr-boot-probe.txt"
+          xvfb-run -a env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 \
+            TENNOWORTH_OCR_BOOT_PROBE=1 TENNOWORTH_OCR_BOOT_PROBE_OUT="$out" \
+            timeout 120 squashfs-root/AppRun
+          cat "$out"
+          grep -Fx 'OCR_BOOT_PROBE_OK backend=x11-window' "$out"
+
       - name: Upload Linux package-probe evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

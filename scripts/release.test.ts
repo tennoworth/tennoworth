@@ -562,6 +562,24 @@ describe('release signing isolation', () => {
     expect(downloads, 'publish must download exactly one artifact').toHaveLength(1);
     expect(downloads[0].with?.name, 'publish must consume only the signed bundles').toBe('signed-bundles');
   });
+
+  test('every release AppImage boots its bundled OCR after the repack', () => {
+    // The only Linux check that OCR loads from the shipped bundle; it used to
+    // live in an on-demand workflow that almost never ran.
+    const steps = build.jobs['build-linux']?.steps ?? [];
+    const repack = steps.findIndex(step => step.name === 'Strip bundled libwayland and repack the AppImage');
+    const packageProbe = steps.findIndex(step => step.name === 'Probe the final AppImage');
+    const probe = steps.findIndex(step => step.run?.includes('TENNOWORTH_OCR_BOOT_PROBE=1'));
+    expect(repack).toBeGreaterThanOrEqual(0);
+    expect(packageProbe).toBeGreaterThan(repack);
+    expect(probe, 'the OCR boot probe must run on the probed, repacked AppImage').toBeGreaterThan(packageProbe);
+    const gate = steps[probe] as Record<string, unknown>;
+    expect(gate['continue-on-error'], 'a failed OCR boot must fail the build').toBeUndefined();
+    expect(gate.if, 'the OCR boot must run on every build').toBeUndefined();
+    expect(steps[probe]?.run).not.toContain('|| true');
+    expect(steps[probe]?.run).toContain('dist/TennoWorth-x86_64.AppImage');
+    expect(steps[probe]?.run).toContain("grep -Fx 'OCR_BOOT_PROBE_OK backend=x11-window'");
+  });
 });
 
 describe('Tauri CLI pin', () => {

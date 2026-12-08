@@ -1,4 +1,4 @@
-name: OCR test installers
+name: OCR test installer
 
 on:
   workflow_dispatch:
@@ -12,7 +12,9 @@ on:
 # relic-OCR installer branch while it was in flight; that branch has merged, so
 # the job-level `head_ref` guard below it could only ever report a skipped check
 # on every pull request - 52 of the last 55 runs did no work. Installer
-# validation and cache benchmarks still dispatch this workflow on demand.
+# validation and cache benchmarks still dispatch this workflow on demand. The
+# Linux OCR boot check runs against every release AppImage instead, in
+# release-build.yml.
 permissions:
   contents: read
 
@@ -90,78 +92,5 @@ jobs:
         with:
           name: tennoworth-ocr-test-windows
           path: rust/target/release/bundle/nsis/*-setup.exe
-          if-no-files-found: error
-          retention-days: 7
-
-  linux-bundle-probe:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      TENNOWORTH_OCR_TEST_BUILD: '1'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-      - name: Identify runner image
-        id: runner-image
-        shell: bash
-        run: echo "version=${ImageVersion:?Runner image version is required}" >> "$GITHUB_OUTPUT"
-      - uses: ./.github/actions/setup-rust
-        with:
-          shared-key: linux-ubuntu-24.04-ocr-test-release-${{ steps.runner-image.outputs.version }}
-          targets: wasm32-unknown-unknown
-
-      - name: Install Linux bundle and display dependencies
-        run: >
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends
-          libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev
-          librsvg2-dev libtesseract-dev libleptonica-dev libxcb1-dev
-          xvfb xauth
-
-      - name: Stage pinned English model
-        uses: ./.github/actions/stage-tessdata
-
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: bun install --frozen-lockfile
-
-      - name: Build unsigned isolated AppImage
-        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          projectPath: rust/tennoworth-desktop
-          tauriScript: bun x ${{ env.TAURI_CLI }}
-          args: --config tauri.ocr-test.conf.json --bundles appimage
-
-      - name: Inspect bundle and run installed-resource OCR probe
-        shell: bash
-        run: |
-          set -euxo pipefail
-          img=$(find rust/target/release/bundle/appimage -maxdepth 1 -type f -name '*.AppImage' -print -quit)
-          test -n "$img"
-          chmod +x "$img"
-          probe_root="$RUNNER_TEMP/tennoworth-ocr-appimage"
-          mkdir -p "$probe_root"
-          img=$(realpath "$img")
-          cd "$probe_root"
-          "$img" --appimage-extract >/dev/null
-          test "$(find squashfs-root/usr/lib -name eng.traineddata | wc -l)" -eq 1
-          compgen -G 'squashfs-root/usr/lib/libtesseract.so.5*' >/dev/null
-          test -n "$(find squashfs-root/usr/lib -maxdepth 1 \( -name 'libleptonica.so*' -o -name 'liblept.so*' \) -print -quit)"
-          probe_out="$RUNNER_TEMP/ocr-linux-boot-probe.txt"
-          xvfb-run -a env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 \
-            TENNOWORTH_OCR_BOOT_PROBE=1 TENNOWORTH_OCR_BOOT_PROBE_OUT="$probe_out" \
-            squashfs-root/AppRun
-          cat "$probe_out"
-          grep -Fx 'OCR_BOOT_PROBE_OK backend=x11-window' "$probe_out"
-
-      - name: Upload Linux test bundle
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: tennoworth-ocr-test-linux
-          path: rust/target/release/bundle/appimage/*.AppImage
           if-no-files-found: error
           retention-days: 7

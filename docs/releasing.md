@@ -106,8 +106,9 @@ used by `run-scrape.sh`) rather than unsetting the variable.
    release-preparation PR into `develop` from a `release/<version>` branch:
    `release-dry-run` then runs the release's own builds on it (the same
    `release-build` workflow, with no secrets and nothing signed or published),
-   so the repack, glibc floor, AppImage permission check, OCR model checks and
-   installed-package probes fail on the PR rather than on `main`.
+   so the repack, glibc floor, AppImage permission check, OCR model checks,
+   the Linux OCR boot and installed-package probes fail on the PR rather than
+   on `main`.
 4. Promote. Open a production PR from `develop` to `main` and satisfy its
    required checks and approval; promotion additionally requires explicit
    maintainer authorization naming the candidate commit. For a maintainer's
@@ -158,8 +159,9 @@ used by `run-scrape.sh`) rather than unsetting the variable.
    refuses an AppImage whose directories or files other users cannot read and
    execute, because a root mount - firejail's `--appimage`, an app center that
    loop-mounts - cannot run one. Both builds refuse a package whose OCR model
-   is not the pinned one, which the probe does not use. It then publishes the
-   immutable `desktop-vX.Y.Z` release and refreshes the `desktop-latest` updater
+   is not the pinned one, which the probe does not use, and the Linux build
+   starts Tesseract from the AppImage's bundled libraries and model. It then
+   publishes the immutable `desktop-vX.Y.Z` release and refreshes the `desktop-latest` updater
    feed. Do not replace these steps with a hand-created tag or GitHub Release.
 7. Verify the public release assets and updater manifest. For an urgent
    regression, ship a newer hotfix; never mutate a published versioned release.

@@ -46,7 +46,7 @@ received the events or which capture or OCR stage failed.
 
 ## Physical gameplay baseline
 
-1. Open the feature PR's successful **OCR Windows test installer** workflow,
+1. Open the feature PR's successful **OCR test installer** workflow,
    download `tennoworth-ocr-test-windows`, and unzip it.
 2. Run the unsigned NSIS installer. The SmartScreen warning is expected for
    this test-only identity. It installs as **TennoWorth OCR Test** and does not
