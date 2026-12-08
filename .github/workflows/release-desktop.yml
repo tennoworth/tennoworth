@@ -351,6 +351,7 @@ jobs:
           TAG: ${{ needs.preflight.outputs.tag }}
         run: |
           set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq minisign
           test -n "${CHECKSUMS_SIGNING_KEY:-}" || { echo "::error title=No checksum signing key::Configure CHECKSUMS_SIGNING_KEY in the desktop-release environment (SECURITY.md has its public key)."; exit 1; }
           # The redirect creates SHA256SUMS while find is still listing.
           find . -maxdepth 1 -type f ! -name '*.sha256' ! -name 'SHA256SUMS*' -printf '%f\n' \
@@ -443,8 +444,8 @@ jobs:
           ls -la
 
       # SHA256SUMS, signed by the sign job, is the ONLY checksum file for
-      # Windows; Linux keeps its AppImage sidecar because the README's
-      # unversioned latest/download command fetches it beside the AppImage.
+      # Windows; Linux keeps its AppImage sidecar, which SECURITY.md still
+      # documents for checking the AppImage on its own.
       # Check what users will check: the signature, for this tag, and that the
       # list names exactly the assets about to be uploaded.
       - name: Verify the signed SHA256SUMS
@@ -575,11 +576,11 @@ jobs:
           verify it against `TennoWorth-x86_64.AppImage.sha256`, `chmod +x`,
           run. It self-updates in place and resolves libwayland from the host.
 
-          `SHA256SUMS` lists every downloadable asset and is signed with the
-          release checksum key in `SECURITY.md`. Check the signature, then the
-          files:
-          `minisign -Vm SHA256SUMS -P RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5`
-          then `sha256sum --ignore-missing -c SHA256SUMS`. The AppImage additionally
+          `SHA256SUMS` lists the installer, the AppImage and their updater
+          signatures, and `SHA256SUMS.minisig` signs it. Check that signature
+          with the key printed in the repository's `SECURITY.md`, never with a
+          key copied from a release page (this one included), then
+          `sha256sum --ignore-missing -c SHA256SUMS`. The AppImage additionally
           carries its own `.sha256` sidecar. `.sig` files are minisign
           signatures for the in-app updater, not user-facing checksums - see
           `SECURITY.md`.

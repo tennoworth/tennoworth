@@ -108,11 +108,18 @@ has.
 
 ```bash
 curl -LO https://github.com/tennoworth/tennoworth/releases/latest/download/TennoWorth-x86_64.AppImage
-curl -LO https://github.com/tennoworth/tennoworth/releases/latest/download/TennoWorth-x86_64.AppImage.sha256
-sha256sum -c TennoWorth-x86_64.AppImage.sha256
+curl -LO https://github.com/tennoworth/tennoworth/releases/latest/download/SHA256SUMS
+curl -LO https://github.com/tennoworth/tennoworth/releases/latest/download/SHA256SUMS.minisig
+minisign -Vm SHA256SUMS -P RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5
+sha256sum --ignore-missing -c SHA256SUMS
 chmod +x TennoWorth-x86_64.AppImage
 ./TennoWorth-x86_64.AppImage
 ```
+
+The `minisign` line proves the checksum list came from our release workflow
+(see [SECURITY.md](SECURITY.md#checking-that-the-checksums-are-ours)); without
+minisign, `sha256sum --ignore-missing -c SHA256SUMS` alone still catches a
+corrupt download.
 
 Both builds update themselves. The app checks at launch and every 30 minutes
 while it is open, and **Settings → Check for updates** installs a new version

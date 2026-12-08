@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 
 import { Buffer } from "node:buffer";
 import { execFileSync } from "node:child_process";
@@ -575,9 +575,19 @@ describe('release signing isolation', () => {
     expect(raw.subarray(0, 2).toString(), 'Ed25519, which every minisign verifies').toBe('Ed');
     const security = readFileSync(new URL('../SECURITY.md', import.meta.url), 'utf8');
     expect(security).toContain(`minisign -Vm SHA256SUMS -P ${key}`);
+    const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+    expect(readme).toContain(`minisign -Vm SHA256SUMS -P ${key}`);
+    // The notes live on the release page, which is what the signature guards
+    // against: a key printed there could be replaced with the files.
     const notes = String((jobs.publish.steps ?? []).find(step => step.name?.startsWith('Create the draft release'))?.run);
-    expect(notes).toContain(`minisign -Vm SHA256SUMS -P ${key}`);
+    expect(notes).not.toContain(key);
+    expect(notes).toContain('SECURITY.md');
     expect(JSON.stringify(jobs.publish.steps), 'publish verifies the list it is handed, never makes its own').not.toContain('xargs sha256sum');
+  });
+
+  // audit's market-data job installs minisign, so CI never skips these.
+  test.if(!!process.env.CI && process.platform !== 'win32')('CI has minisign for the signing tests', () => {
+    expect(Bun.which('minisign')).not.toBeNull();
   });
 
   describe.skipIf(!Bun.which('minisign') || process.platform === 'win32')('SHA256SUMS signing, run with real minisign', () => {
@@ -590,6 +600,7 @@ describe('release signing isolation', () => {
     const verifyScript = stepRun('publish', 'Verify the signed SHA256SUMS');
 
     const root = mkdtempSync(join(tmpdir(), 'checksums-'));
+    afterAll(() => rmSync(root, { recursive: true, force: true }));
     const bin = join(root, 'bin');
     mkdirSync(bin);
     writeFileSync(join(bin, 'sudo'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
@@ -644,7 +655,9 @@ describe('release signing isolation', () => {
       const tampered = bundles();
       sign(tampered);
       writeFileSync(join(tampered, 'TennoWorth-x86_64.AppImage'), 'swapped\n');
-      expect(verify(tampered).exitCode).not.toBe(0);
+      const swapped = verify(tampered);
+      expect(swapped.exitCode).not.toBe(0);
+      expect(swapped.stdout.toString()).toContain('TennoWorth-x86_64.AppImage: FAILED');
 
       const extra = bundles();
       sign(extra);
