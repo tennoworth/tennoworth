@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { SECTIONS } from '../../desktop/gaming/sections';
+import { PRESENCE_CHOICES } from '../../desktop/presence/presence';
+import { APP_ICON_CHOICES } from '../../desktop/settings/app-icon.svelte';
 import { EN } from '../../i18n/en';
 
 // A message no code can ask for is dead weight in every catalog and every
@@ -9,14 +12,15 @@ import { EN } from '../../i18n/en';
 //
 // Each `prefix${x}suffix` template must be registered below. A template whose
 // prefix is a whole namespace (`gaming.${s}`) would otherwise vouch for every
-// key in it, so it lists the values its variable takes; a deeper prefix names
-// a family of its own and may cover the family.
+// key in it, so it lists the values its variable takes, imported from the
+// source so a dropped value drops its key too; a deeper prefix names a family
+// of its own and may cover the family.
 const FAMILY = 'family';
 const TEMPLATES: Record<string, typeof FAMILY | readonly string[]> = {
-  'gaming.${}': ['sell', 'rewards', 'orders', 'watches', 'ledger', 'setup'], // GamingShell Section
-  'presence.${}': ['online', 'ingame', 'invisible'], // PRESENCE_CHOICES
-  'icon.${}': ['blue', 'match', 'ink', 'rag'], // AppIconChoice
-  'icon.${}.hint': ['blue', 'match', 'ink', 'rag'],
+  'gaming.${}': SECTIONS,
+  'presence.${}': PRESENCE_CHOICES,
+  'icon.${}': APP_ICON_CHOICES,
+  'icon.${}.hint': APP_ICON_CHOICES,
   'auth.platform.${}': FAMILY,
   'baro.verdict.${}': FAMILY,
   'baro.hint.${}': FAMILY,
@@ -51,13 +55,14 @@ const TEMPLATES: Record<string, typeof FAMILY | readonly string[]> = {
   'settings.overlay.${}': FAMILY,
 };
 
-const SRC = resolve('src');
+const SRC = resolve(import.meta.dirname, '../..');
 
 function sources(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) {
-      if (path !== join(SRC, 'i18n', 'en') && path !== join(SRC, 'i18n', 'locales')) sources(path, out);
+      // Dev-only code (previews, test helpers) does not make a key reachable.
+      if (![join(SRC, 'i18n', 'en'), join(SRC, 'i18n', 'locales'), join(SRC, 'dev')].includes(path)) sources(path, out);
     } else if (/\.(ts|svelte)$/.test(name) && !/\.test\.ts$/.test(name)) {
       out.push(path);
     }
@@ -94,6 +99,11 @@ describe('English messages', () => {
 
   it('register only templates the source still has', () => {
     expect(Object.keys(TEMPLATES).filter((t) => !templates.has(t))).toEqual([]);
+  });
+
+  it('list the members of every namespace-wide template', () => {
+    const wide = Object.entries(TEMPLATES).filter(([t, rule]) => rule === FAMILY && !t.split('${}')[0]!.slice(0, -1).includes('.'));
+    expect(wide.map(([t]) => `${t} covers a whole namespace; list the values its variable takes`)).toEqual([]);
   });
 
   it('are all reachable from the source', () => {
