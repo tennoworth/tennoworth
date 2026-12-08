@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validSessionLot, tradesToSell, splitByTrades } from './trade-session';
-import { MAX_PER_TRADE } from './limits';
+import { validSessionLot, listingTrades, splitByTrades } from './trade-session';
 import { ALLOWANCE_CHANGED_EVENT } from '../contracts/events';
 import lots from '../../../tests/fixtures/trade-session/lots.json';
 import events from '../../../tests/fixtures/trade-session/events.json';
@@ -16,18 +15,15 @@ describe('Trade Session', () => {
     for (const lot of [0, -1, NaN, Infinity, 1.5, 7]) expect(validSessionLot(12, lot, true)).toBe(false);
   });
 
-  it('counts trades by the lot rule: bulk items six at a time, others one each', () => {
-    expect(tradesToSell(9, true)).toBe(2);
-    expect(tradesToSell(9, false)).toBe(9);
-    expect(tradesToSell(6, true)).toBe(1);
-    expect(tradesToSell(0, true)).toBe(0);
-    expect(tradesToSell(2.5, false)).toBe(0);
-    // The count implies a lot the planner accepts for every whole quantity.
-    for (const bulk of [true, false]) for (let q = 1; q <= 30; q++) {
-      const lot = bulk ? Math.min(MAX_PER_TRADE, q) : 1;
-      expect(tradesToSell(q, bulk)).toBeGreaterThanOrEqual(Math.ceil(q / lot));
-      expect(validSessionLot(lot, lot, bulk)).toBe(true);
-    }
+  it('counts a listing\'s trades in the lot it is sent in', () => {
+    expect(listingTrades(9, true)).toBe(3);
+    expect(listingTrades(12, true)).toBe(2);
+    expect(listingTrades(7, true)).toBe(7);
+    expect(listingTrades(9, false)).toBe(9);
+    expect(listingTrades(0, true)).toBe(0);
+    expect(listingTrades(2.5, false)).toBe(0);
+    // Every lot it implies is one the planner accepts.
+    for (let q = 1; q <= 30; q++) expect(validSessionLot(q, q / listingTrades(q, true), true)).toBe(true);
   });
 
   it('splits at the trades left without reordering, and not at all when the allowance is unknown', () => {

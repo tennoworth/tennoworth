@@ -52,10 +52,11 @@ export interface SessionPlan {
   shortfall: number | null;
 }
 
-/** The fewest in-game trades that sell `quantity` copies under the lot rule
- *  `validSessionLot` enforces. Not a whole number of copies → 0. */
-export function tradesToSell(quantity: number, bulk: boolean): number {
-  return native().web_trades_to_sell(quantity, bulk ? 1 : 0);
+/** The trades one listing of `quantity` copies takes, in the lot
+ *  warframe.market will be sent (trade_session::listing_lot). Not a whole
+ *  number of copies → 0. */
+export function listingTrades(quantity: number, bulk: boolean): number {
+  return native().web_listing_trades(quantity, bulk ? 1 : 0);
 }
 
 export interface TradeSplit<T> { today: T[]; later: T[]; used: number; laterTrades: number }

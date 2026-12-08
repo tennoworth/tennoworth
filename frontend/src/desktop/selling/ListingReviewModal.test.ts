@@ -54,6 +54,39 @@ describe('ListingReviewModal', () => {
     ));
   });
 
+  // A bulk listing goes out in the lot the Sell pane counted its trades with,
+  // not one the order planner picks unseen: 9 copies, 3 a trade.
+  it('shows and sends a bulk row in the lot its quantity divides into', async () => {
+    const arcane = { slug: 'arcane_energize', name: 'Arcane Energize', owned: 9, sellable: 9, bulk: true, low_sell: 20, avg_price: 20, clearing_price: 20 };
+    const transport = makeTransport();
+    openModal({ rows: [arcane], transport });
+    expect(screen.getByText('3 a trade · 60p a lot')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: /Send 1 listing/ }));
+    await waitFor(() => expect(transport.submitPlan).toHaveBeenCalledWith([
+      expect.objectContaining({ slug: 'arcane_energize', platinum: 20, quantity: 9, per_trade: 3 }),
+    ]));
+  });
+
+  it('blocks a bulk row whose lot would pass warframe.market\'s lot limit', () => {
+    const arcane = { slug: 'arcane_energize', name: 'Arcane Energize', owned: 6, sellable: 6, bulk: true, low_sell: 600, avg_price: 600, clearing_price: 600 };
+    openModal({ rows: [arcane] });
+    expect(screen.getByText(/^6 a trade · 3,?600p a lot$/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: /Send 1 listing/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  // A send replaces the open order's quantity, so starting at the sellable
+  // count alone would take the listed copies off the market.
+  it('keeps copies already listed in the quantity it sends', async () => {
+    const listed = { ...rows[0]!, owned: 5, sellable: 3, listed: 2 };
+    const transport = makeTransport();
+    openModal({ rows: [listed], transport });
+    expect(screen.getByText('2 already listed · the listing becomes 5')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: /Send 1 listing/ }));
+    await waitFor(() => expect(transport.submitPlan).toHaveBeenCalledWith([
+      expect.objectContaining({ slug: 'accelerated_blast', quantity: 5, per_trade: undefined }),
+    ]));
+  });
+
   it('prefills rows on open with the clearing-price clamp and an enabled Send', () => {
     openModal();
     expect(screen.getByText('Accelerated Blast')).toBeTruthy();

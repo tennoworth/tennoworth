@@ -107,12 +107,14 @@ describe('SellPane', () => {
 
   it('splits the picks where today\'s trades run out, and not when the allowance is unknown', async () => {
     const allowance = { remaining: 3, mastery_rank: 12, observed_at: 1, utc_day: 1, snapshot_id: 1, confidence: 'scanned' as const, reason: null, monitoring: true };
-    // Two non-bulk copies take 2 trades; nine bulk copies take 2 more, past the 3 left.
+    // Two non-bulk copies take 2 trades; nine bulk copies list 3 a trade, so 3
+    // more, past the 3 left (not 2: one listing can't mix lots of 6 and 3).
     const results = [row(), row({ key: 'k2', slug: 'arcane_energize', name: 'Arcane Energize', sellable: 9, sell_score: 40 })];
     renderPane({ results, tradeAllowance: allowance, bulkSlugs: new Set(['arcane_energize']) });
     expect(screen.getByText(/Uses 2 of 3 trades today · 1 after the reset/)).toBeTruthy();
     expect(screen.getByText(/After the reset/)).toBeTruthy();
-    expect(screen.getAllByText(/^2 trades · \d+p per trade$/)).toHaveLength(2);
+    expect(screen.getByText(/^2 trades · \d+p per trade$/)).toBeTruthy();
+    expect(screen.getByText(/^3 trades · \d+p per trade$/)).toBeTruthy();
     // Hiding the first pick frees its trades, so the second now fits today.
     await fireEvent.click(screen.getByRole('button', { name: 'Hide Accelerated Blast for this session' }));
     await waitFor(() => expect(screen.queryByText(/After the reset/)).toBeNull());
@@ -123,7 +125,7 @@ describe('SellPane', () => {
     cleanup();
     // Bulk status unknown (warframe.market locked): ranges, and no guessed divider.
     renderPane({ results, tradeAllowance: allowance, bulkSlugs: null });
-    expect(screen.getByText('2–9 trades')).toBeTruthy();
+    expect(screen.getByText('3–9 trades')).toBeTruthy();
     expect(screen.queryByText(/After the reset/)).toBeNull();
     expect(screen.getByText('3 trades left today').closest('[title]')?.getAttribute('title')).toMatch(/count each pick’s trades exactly/);
   });

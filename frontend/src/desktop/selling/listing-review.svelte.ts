@@ -13,7 +13,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import { listingPrice, ruledPrice } from './listing-price';
   import { isDefaultRule } from '../settings/pricing.svelte';
   import { ruleText } from '../settings/price-rule-text';
-  import { validSessionLot } from '../../domain/trade-session';
+  import { listingTrades, validSessionLot } from '../../domain/trade-session';
   import { clearingPrice } from '../../domain/sell-priority';
   import { MAX_PLATINUM, MIN_PLATINUM, MAX_PLAN_ITEMS, MAX_PER_TRADE } from '../../domain/limits';
   import { humanError } from '../../contracts/errors';
@@ -44,6 +44,8 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     avg: number;
     per_trade: number;
     bulk: boolean;
+    /** Copies already on the open order a send replaces. */
+    listed: number;
     session?: SessionConstraint;
     reviewed_order?: ReviewedOrder;
     market?: MarketItemEntry;
@@ -84,6 +86,20 @@ import { t } from '../../i18n/i18n.svelte';
     market?: Market | null;
   }
 
+/** A row on its way into the review, from any of the ways in. The snapshot
+ *  lets the review tell a stale inventory; bulk status lets it show and check
+ *  the lot; copies already listed are added back because a send replaces the
+ *  order's quantity. A variant or set row shares its item's listed count with
+ *  other rows, so it gets none. */
+export function reviewRow(row: InputRow, context: { snapshotId: number | null; bulkSlugs: ReadonlySet<string> | null; listedFor: (row: InputRow) => number }): InputRow {
+  return {
+    ...row,
+    inventory_snapshot_id: context.snapshotId ?? undefined,
+    bulk: row.bulk ?? context.bulkSlugs?.has(row.slug) ?? false,
+    listed: row.subtype || row.components ? 0 : context.listedFor(row),
+  };
+}
+
 export function createListingReview(input: ListingReviewInput, services: Pick<DesktopServices, 'desktopAccessStatus' | 'desktopLiveTopPrices' | 'desktopTradeSessionState' | 'listenForTauriEvent'>) {
   const { desktopTradeSessionState, listenForTauriEvent } = services;
   const liveTop = new LiveTopController(services);
@@ -113,8 +129,10 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Falls back to owned for callers that
-      // predate the reserve field.
-      const sellable = r.sellable ?? r.owned;
+      // predate the reserve field. Copies already listed count again: the
+      // send replaces that order's quantity rather than adding to it.
+      const listed = r.session ? 0 : r.listed ?? 0;
+      const sellable = (r.sellable ?? r.owned) + listed;
       return {
         inventory_snapshot_id: r.inventory_snapshot_id,
         key: r.key ?? r.slug,
@@ -127,8 +145,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         include: true,
         platinum: listingPrice(r, input.priceRule, input.market),
         // Every copy the player can sell, so the review totals what the pick
-        // quoted; a Trade Session row brings its own lot.
+        // quoted; a Trade Session row brings its own quantity and lot.
         quantity: r.proposed_quantity ?? Math.max(1, sellable),
+        listed,
         per_trade: r.per_trade ?? 1,
         bulk: r.bulk ?? false,
         session: r.session,
@@ -333,10 +352,18 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     return [...used].some(([slug, count]) => !Number.isSafeInteger(count) || count > (limits.get(slug) ?? 0))
       ? t('listing.componentsOver') : null;
   });
+  /** The copies one trade moves. Outside a Trade Session a bulk listing goes
+   *  out in the lot the Sell pane counted its trades with
+   *  (trade_session::listing_lot), which follows the quantity. */
+  function lotOf(r: Pick<PlanRow, 'session' | 'per_trade' | 'bulk' | 'quantity'>): number {
+    if (r.session) return r.per_trade;
+    const trades = r.bulk ? listingTrades(r.quantity, true) : 0;
+    return trades > 0 ? r.quantity / trades : 1;
+  }
   let canSubmit = $derived(!reviewBlockReason &&
     !allocationProblem && selectedCount > 0 && selectedCount <= MAX_PLAN_ITEMS && plan.every(
       (r) => !r.include || (Number.isSafeInteger(r.platinum) && r.platinum >= MIN_PLATINUM && r.platinum <= MAX_PLATINUM && Number.isSafeInteger(r.quantity) && r.quantity >= 1 && r.quantity <= r.sellable
-        && (!r.session || (validSessionLot(r.quantity, r.per_trade, r.bulk) && r.platinum * r.per_trade <= MAX_PLATINUM)))
+        && (!r.session || validSessionLot(r.quantity, r.per_trade, r.bulk)) && r.platinum * lotOf(r) <= MAX_PLATINUM)
     ) && (!hasSession || (ordersReady && !ordersBusy && !sessionProblem && estimatedTrades != null && estimatedTrades <= (sessionRemaining ?? 0) && estimatedTrades <= (plan[0]?.session?.budget ?? 0)))
   );
 
@@ -372,7 +399,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         slug: r.slug,
         platinum: r.platinum,
         quantity: r.quantity,
-        per_trade: r.session ? r.per_trade : undefined,
+        per_trade: r.session || r.bulk ? lotOf(r) : undefined,
         session: r.session,
         reviewed_order: r.session ? r.reviewed_order : undefined,
         order_type: 'sell' as const,
@@ -469,6 +496,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     get ownRule() { return ownRule; },
     useLiveAll,
     liveVerdict,
+    lotOf,
     close,
     send,
     stopSending,

@@ -3004,6 +3004,16 @@ msgctxt "review.owned"
 msgid "{count} owned"
 msgstr "拥有 {count}"
 
+#. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
+msgctxt "review.lotNote"
+msgid "{units} a trade · {lot}p a lot"
+msgstr ""
+
+#. Under an item name: copies already on the open order, and the quantity it is replaced with.
+msgctxt "review.listedNote"
+msgid "{listed} already listed · the listing becomes {quantity}"
+msgstr ""
+
 #. Tooltip on a price that looks wrong.
 #, fuzzy
 msgctxt "review.priceOff"

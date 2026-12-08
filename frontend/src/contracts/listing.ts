@@ -24,6 +24,10 @@ export interface ListingCandidate {
   clearing_price?: number;
   kept_lvl?: number | null;
   proposed_quantity?: number;
+  /** Copies already on an open warframe.market order with this row's
+   *  identity. `sellable` leaves them out, but a send replaces the order's
+   *  quantity, so the review starts at both together. */
+  listed?: number;
   per_trade?: number;
   bulk?: boolean;
   session?: SessionConstraint;

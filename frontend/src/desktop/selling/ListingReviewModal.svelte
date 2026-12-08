@@ -158,7 +158,13 @@
                 {@const label = [row.name, tierText(null, row.variant)].filter(Boolean).join(' · ')}
                 <tr class:dim={!row.include}>
                   <td><input type="checkbox" aria-label={t('review.includeItem', { item: label })} bind:checked={controller.plan[i].include} /></td>
-                  <td>{row.name}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}</td>
+                  <td>{row.name}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}
+                    {#if !controller.hasSession}
+                      {@const lot = controller.lotOf(row)}
+                      {#if lot > 1}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
+                      {#if row.listed > 0}<br /><span class="muted">{t('review.listedNote', { listed: row.listed, quantity: row.quantity })}</span>{/if}
+                    {/if}
+                  </td>
                   <td>
                     <input
                       type="number"

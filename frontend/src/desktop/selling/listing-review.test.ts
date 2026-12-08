@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { controllerTestRoot } from '../../dev/testing/controller-test-root.svelte';
-import { createListingReview } from './listing-review.svelte';
+import { createListingReview, reviewRow } from './listing-review.svelte';
 import { ListingController } from './controller.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { DesktopServices } from '../../contracts/services';
@@ -141,4 +141,16 @@ it('drops live prices when the WFM session changes during a review', async () =>
   flushSync();
   expect(c.liveFor(c.plan[0])).toBeUndefined();
   expect(c.plan[0].platinum).toBe(20);
+});
+
+it('prepares every row for the review with its snapshot, bulk status and listed copies', () => {
+  const context = { snapshotId: 7, bulkSlugs: new Set(['arcane_energize']), listedFor: (row: ListingCandidate) => row.slug === 'arcane_energize' ? 2 : 0 };
+  const base = { name: 'X', owned: 5, sellable: 3, low_sell: 10, avg_price: 10 };
+  expect(reviewRow({ ...base, slug: 'arcane_energize' }, context)).toMatchObject({ inventory_snapshot_id: 7, bulk: true, listed: 2 });
+  expect(reviewRow({ ...base, slug: 'serration' }, context)).toMatchObject({ bulk: false, listed: 0 });
+  // A size or a set shares its item's listed count with other rows.
+  expect(reviewRow({ ...base, slug: 'arcane_energize', subtype: 'small' }, context).listed).toBe(0);
+  expect(reviewRow({ ...base, slug: 'arcane_energize', components: { part: 1 } }, context).listed).toBe(0);
+  // Unknown bulk status and snapshot stay unknown rather than guessed.
+  expect(reviewRow({ ...base, slug: 'arcane_energize' }, { ...context, snapshotId: null, bulkSlugs: null })).toMatchObject({ inventory_snapshot_id: undefined, bulk: false });
 });

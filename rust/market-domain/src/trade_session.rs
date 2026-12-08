@@ -88,16 +88,27 @@ pub fn valid_session_lot(quantity: f64, lot: f64, bulk: bool) -> bool {
         && quantity % lot == 0.0
         && (bulk || lot == 1.0)
 }
-/// The fewest in-game trades that sell `quantity` copies under the lot rule
-/// [`valid_session_lot`] enforces: a bulk-tradable item moves up to
-/// `MAX_PER_TRADE` copies a trade, anything else one. Not a whole number of
-/// copies is 0.
-pub fn trades_to_sell(quantity: f64, bulk: bool) -> f64 {
-    if !safe(quantity) || quantity <= 0.0 {
+/// The copies a trade of a bulk-tradable listing outside a Trade Session
+/// moves: the largest divisor of `quantity` up to `MAX_PER_TRADE`, since
+/// warframe.market rejects a `perTrade` that does not divide the quantity
+/// (27 copies go 3 a trade, 10 go 5, 7 go 1). The order planner sends it when
+/// the review names no lot, and the Sell pane counts trades with it.
+pub fn listing_lot(quantity: u32) -> u32 {
+    (1..=quantity.clamp(1, MAX_PER_TRADE))
+        .rev()
+        .find(|lot| quantity.is_multiple_of(*lot))
+        .unwrap_or(1)
+}
+
+/// The trades one listing of `quantity` copies takes: `quantity` over its
+/// [`listing_lot`] when bulk-tradable, one a copy otherwise. Not a whole
+/// number of copies is 0.
+pub fn listing_trades(quantity: f64, bulk: bool) -> f64 {
+    if !safe(quantity) || quantity <= 0.0 || quantity > f64::from(u32::MAX) {
         return 0.0;
     }
     if bulk {
-        (quantity / f64::from(MAX_PER_TRADE)).ceil()
+        quantity / f64::from(listing_lot(quantity as u32))
     } else {
         quantity
     }
@@ -719,25 +730,40 @@ mod tests {
     }
 
     #[test]
-    fn trades_follow_the_lot_rule() {
-        assert_eq!(trades_to_sell(9.0, true), 2.0);
-        assert_eq!(trades_to_sell(9.0, false), 9.0);
-        assert_eq!(trades_to_sell(6.0, true), 1.0);
-        assert_eq!(trades_to_sell(0.0, true), 0.0);
-        assert_eq!(trades_to_sell(2.5, false), 0.0);
-        assert_eq!(trades_to_sell(f64::NAN, true), 0.0);
-        // The count implies a lot the planner accepts for every whole quantity.
-        for bulk in [true, false] {
-            for q in 1..=30 {
-                let q = f64::from(q);
-                let lot = if bulk {
-                    f64::from(MAX_PER_TRADE).min(q)
-                } else {
-                    1.0
-                };
-                assert!(trades_to_sell(q, bulk) >= (q / lot).ceil());
-                assert!(valid_session_lot(lot, lot, bulk));
-            }
+    fn a_listing_goes_out_in_the_largest_lot_that_divides_it() {
+        for (quantity, lot) in [
+            (27, 3),
+            (10, 5),
+            (12, 6),
+            (6, 6),
+            (7, 1),
+            (11, 1),
+            (1, 1),
+            (0, 1),
+        ] {
+            assert_eq!(listing_lot(quantity), lot, "{quantity}");
+        }
+        assert_eq!(listing_trades(9.0, true), 3.0);
+        assert_eq!(listing_trades(7.0, true), 7.0);
+        assert_eq!(listing_trades(12.0, true), 2.0);
+        assert_eq!(listing_trades(9.0, false), 9.0);
+        for bad in [0.0, -1.0, 2.5, f64::NAN] {
+            assert_eq!(listing_trades(bad, true), 0.0, "{bad}");
+        }
+    }
+
+    #[test]
+    fn every_listing_lot_is_one_the_planner_accepts() {
+        for quantity in 1..=60u32 {
+            let lot = listing_lot(quantity);
+            assert!(
+                valid_session_lot(f64::from(quantity), f64::from(lot), true),
+                "{quantity}"
+            );
+            assert_eq!(
+                listing_trades(f64::from(quantity), true) * f64::from(lot),
+                f64::from(quantity)
+            );
         }
     }
     #[test]

@@ -10,7 +10,7 @@
   import type { Market, OwnedRecord, TradeAllowance } from '../../contracts/data';
   import type { PriceRule } from '../../domain/price-rule';
   import { listingPrice } from './listing-price';
-  import { splitByTrades, tradesToSell } from '../../domain/trade-session';
+  import { listingTrades, splitByTrades } from '../../domain/trade-session';
   import type { ListingCandidate } from '../../contracts/listing';
   import type { EmptyReason } from '../../domain/filter-engine';
   import type { SellRow } from '../../contracts/selling';
@@ -244,8 +244,10 @@
   // out. Hidden picks spend nothing; the split keeps rank order.
   // Without the bulk list a count is a range (all bulk … none bulk), and a
   // range cannot place the divider, so there is none.
-  const pickTrades = (p: SellRow) => tradesToSell(p.sellable, bulkSlugs?.has(p.slug) ?? false);
-  const pickTradeRange = (p: SellRow): [number, number] => bulkSlugs ? [pickTrades(p), pickTrades(p)] : [tradesToSell(p.sellable, true), tradesToSell(p.sellable, false)];
+  // Counted in the lots the listing will actually go out in, not the fewest
+  // trades the copies could fit: 9 arcanes list 3 a trade, so 3 trades.
+  const pickTrades = (p: SellRow) => listingTrades(p.sellable, bulkSlugs?.has(p.slug) ?? false);
+  const pickTradeRange = (p: SellRow): [number, number] => bulkSlugs ? [pickTrades(p), pickTrades(p)] : [listingTrades(p.sellable, true), listingTrades(p.sellable, false)];
   let tradesLeft = $derived(tradeAllowance?.remaining ?? null);
   let tradeSplit = $derived(splitByTrades(picks.filter((p) => !isSnoozed(p)), pickTrades, bulkSlugs ? tradesLeft : null));
   let picksCut = $derived(tradeSplit.later.length ? picks.indexOf(tradeSplit.later[0]) : null);
