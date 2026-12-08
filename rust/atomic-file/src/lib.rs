@@ -24,7 +24,9 @@ pub enum Access {
 /// Replace `path` with `bytes`. The directory must already exist.
 ///
 /// Writers to one path must not overlap: they share the partial file, so the
-/// caller serializes them. Errors name the path the failing step touched.
+/// caller serializes them. Overlapping writers of identical bytes (a
+/// content-named cache entry) only risk a spurious error, never a torn file.
+/// Errors name the path the failing step touched.
 pub fn write(path: &Path, bytes: &[u8], access: Access) -> io::Result<()> {
     let partial = partial_path(path)?;
     remove(&partial)?;
