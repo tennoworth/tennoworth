@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SECTIONS } from '../../desktop/gaming/sections';
 import { PRESENCE_CHOICES } from '../../desktop/presence/presence';
+import { OPTIONAL_TASKS, ROUTINE_TASKS } from '../../desktop/routines/controller.svelte';
 import { APP_ICON_CHOICES } from '../../desktop/settings/app-icon.svelte';
 import { EN } from '../../i18n/en';
 
@@ -16,6 +17,7 @@ import { EN } from '../../i18n/en';
 // source so a dropped value drops its key too; a deeper prefix names a family
 // of its own and may cover the family.
 const FAMILY = 'family';
+const TASKS: readonly string[] = [ROUTINE_TASKS, OPTIONAL_TASKS].flatMap((lists) => Object.values(lists).flat());
 const TEMPLATES: Record<string, typeof FAMILY | readonly string[]> = {
   'gaming.${}': SECTIONS,
   'presence.${}': PRESENCE_CHOICES,
@@ -44,8 +46,8 @@ const TEMPLATES: Record<string, typeof FAMILY | readonly string[]> = {
   'relic.rarity.${}': FAMILY,
   'routine.about.${}': FAMILY,
   'routine.cadence.${}': FAMILY,
-  'routine.task.${}': FAMILY,
-  'routine.task.${}.detail': FAMILY,
+  'routine.task.${}': TASKS,
+  'routine.task.${}.detail': TASKS,
   'settings.basis.${}': FAMILY,
   'settings.health.${}': FAMILY,
   'settings.overlay.${}': FAMILY,
@@ -82,7 +84,9 @@ function scan() {
 function reachedBy(template: string, rule: typeof FAMILY | readonly string[], key: string): boolean {
   const [prefix = '', suffix = ''] = template.split('${}');
   if (!key.startsWith(prefix) || !key.endsWith(suffix) || key.length <= prefix.length + suffix.length) return false;
-  return rule === FAMILY || rule.includes(key.slice(prefix.length, key.length - suffix.length));
+  // A family's variable is one segment: `a.${}` does not vouch for `a.x.detail`.
+  const middle = key.slice(prefix.length, key.length - suffix.length);
+  return rule === FAMILY ? !middle.includes('.') : rule.includes(middle);
 }
 
 describe('English messages', () => {
