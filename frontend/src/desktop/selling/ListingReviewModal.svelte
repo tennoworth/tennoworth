@@ -161,7 +161,8 @@
                   <td>{row.name}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}
                     {#if !controller.hasSession}
                       {@const lot = controller.lotOf(row)}
-                      {#if lot > 1}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
+                      {#if lot > 1 || (row.bulk && row.listed > 0)}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
+                      {#if row.listed > 0}<br /><span class="muted">{t('review.listedNote', { listed: row.listed, quantity: row.quantity })}</span>{/if}
                     {/if}
                   </td>
                   <td>
@@ -239,7 +240,8 @@
                       max="10"
                       class="rank"
                       bind:value={controller.plan[i].rank}
-                      disabled={!row.include || !!row.session}
+                      title={row.listed > 0 ? t('review.rankOfOrder') : undefined}
+                      disabled={!row.include || !!row.session || row.listed > 0}
                     />
                   </td>
                   <td class="right">{plat(row.platinum * row.quantity)}</td>

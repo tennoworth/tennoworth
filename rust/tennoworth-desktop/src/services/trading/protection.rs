@@ -22,6 +22,12 @@ pub struct Allocation {
     pub estimated: Option<u32>,
     pub listed: Option<u32>,
     pub available: Option<u32>,
+    /// Copies on the item's own open sell orders, read with `listed` from the
+    /// same orders: set listings stay sets rather than counting toward their
+    /// parts. A listing send replaces that order's quantity, so the review
+    /// starts at these plus `available`.
+    #[serde(default)]
+    pub own_listed: Option<u32>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -59,10 +65,12 @@ pub struct ProtectionState {
 }
 
 /// Copies already listed: unranked by slug, with set listings expanded into
-/// their parts, and ranked by slug and rank.
+/// their parts, and ranked by slug and rank. `own` holds each unranked item's
+/// own orders, a set's under the set.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Listed {
     pub items: BTreeMap<String, u32>,
+    pub own: BTreeMap<String, u32>,
     pub ranked: BTreeMap<String, BTreeMap<u32, u32>>,
 }
 
@@ -155,6 +163,7 @@ pub fn allocate(
         estimated: Some(owned.saturating_sub(protected)),
         listed,
         available: listed.map(|listed| owned.saturating_sub(protected).saturating_sub(listed)),
+        own_listed: None,
     }
 }
 
@@ -210,6 +219,10 @@ pub fn listed_components(body: &serde_json::Value, market: &MarketData) -> Resul
                 .ok_or("Listed quantity exceeds supported limits.")?;
             continue;
         }
+        let own = listed.own.entry(slug.to_owned()).or_default();
+        *own = own
+            .checked_add(quantity)
+            .ok_or("Listed quantity exceeds supported limits.")?;
         let parts = if slug.ends_with("_set") {
             market.set_recipe(slug)?
         } else {
@@ -282,6 +295,9 @@ pub fn state(
                 .as_ref()
                 .map(|l| l.items.get(&slug).copied().unwrap_or(0)),
         );
+        row.own_listed = listed
+            .as_ref()
+            .map(|l| l.own.get(&slug).copied().unwrap_or(0));
         if required.is_none() || snapshot_id.is_none() {
             row.available = None;
             row.estimated = None;
@@ -307,6 +323,9 @@ pub fn state(
                             .as_ref()
                             .map(|l| l.items.get(&slug).copied().unwrap_or(0)),
                         available: snapshot_id.and(listed.as_ref().map(|_| 0)),
+                        own_listed: listed
+                            .as_ref()
+                            .map(|l| l.own.get(&slug).copied().unwrap_or(0)),
                     },
                 );
             }
@@ -322,6 +341,8 @@ pub fn state(
                 0,
                 listed.as_ref().map(|l| l.ranked(&slug, rank)),
             );
+            // A ranked order is never a set's, so every listed copy is its own.
+            row.own_listed = row.listed;
             if required.is_none() || snapshot_id.is_none() {
                 row.available = None;
                 row.estimated = None;
@@ -547,6 +568,13 @@ mod tests {
         assert_eq!(
             serde_json::to_value(left).unwrap(),
             fixture["expected_left"]
+        );
+        // The parts have no orders of their own: a send for one creates an
+        // order rather than replacing the set's.
+        assert!(parts.keys().all(|part| !listed.own.contains_key(part)));
+        assert_eq!(
+            listed.own["example_set"],
+            fixture["expected_sets"].as_u64().unwrap() as u32
         );
         assert_eq!(
             parts.values().sum::<u32>(),

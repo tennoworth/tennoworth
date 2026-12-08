@@ -804,6 +804,10 @@ mod tests {
             (3, 1, Some(1), Some(1))
         );
         assert_eq!(state.items["arcane_energize"].listed, Some(0));
+        assert_eq!(
+            (row.own_listed, state.items["arcane_energize"].own_listed),
+            (Some(1), Some(0))
+        );
     }
 
     #[test]

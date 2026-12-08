@@ -78,6 +78,20 @@ describe('ListingReviewModal', () => {
     ]));
   });
 
+  // A send replaces the open order's quantity, so starting at the sellable
+  // count alone would take the listed copies off the market. The order it
+  // replaces has a rank, so the rank stays.
+  it('keeps copies already on the row\'s own order, at that order\'s rank', async () => {
+    const transport = makeTransport();
+    openModal({ rows: [{ ...rows[0]!, owned: 5, sellable: 3, listed: 2 }], transport });
+    expect(screen.getByText('2 already listed · the listing becomes 5')).toBeTruthy();
+    expect((screen.getByLabelText('Rank for Accelerated Blast') as HTMLInputElement).disabled).toBe(true);
+    await fireEvent.click(screen.getByRole('button', { name: /Send 1 listing/ }));
+    await waitFor(() => expect(transport.submitPlan).toHaveBeenCalledWith([
+      expect.objectContaining({ slug: 'accelerated_blast', quantity: 5, per_trade: undefined }),
+    ]));
+  });
+
   it('prefills rows on open with the clearing-price clamp and an enabled Send', () => {
     openModal();
     expect(screen.getByText('Accelerated Blast')).toBeTruthy();

@@ -24,6 +24,9 @@ export interface ListingCandidate {
   clearing_price?: number;
   kept_lvl?: number | null;
   proposed_quantity?: number;
+  /** Copies on the open order a send for this row replaces. `sellable`
+   *  leaves them out, so the review starts at both together. */
+  listed?: number;
   per_trade?: number;
   bulk?: boolean;
   session?: SessionConstraint;

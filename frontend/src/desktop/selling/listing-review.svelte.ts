@@ -44,6 +44,8 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     avg: number;
     per_trade: number;
     bulk: boolean;
+    /** Copies on the open order a send replaces; its rank stays fixed. */
+    listed: number;
     session?: SessionConstraint;
     reviewed_order?: ReviewedOrder;
     market?: MarketItemEntry;
@@ -85,12 +87,16 @@ import { t } from '../../i18n/i18n.svelte';
   }
 
 /** A row on its way into the review, from any of the ways in. The snapshot
- *  lets the review tell a stale inventory; bulk status lets it show the lot. */
-export function reviewRow(row: InputRow, context: { snapshotId: number | null; bulkSlugs: ReadonlySet<string> | null }): InputRow {
+ *  lets the review tell a stale inventory; bulk status lets it show the lot;
+ *  copies on the item's own open order are added back, because a send
+ *  replaces that order's quantity. A fish size's order is its own subtype's,
+ *  which the per-item count cannot tell apart, so a size row gets none. */
+export function reviewRow(row: InputRow, context: { snapshotId: number | null; bulkSlugs: ReadonlySet<string> | null; listedFor: (row: InputRow) => number }): InputRow {
   return {
     ...row,
     inventory_snapshot_id: context.snapshotId ?? undefined,
     bulk: row.bulk ?? context.bulkSlugs?.has(row.slug) ?? false,
+    listed: row.subtype || row.components || row.session ? 0 : context.listedFor(row),
   };
 }
 
@@ -123,8 +129,10 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Falls back to owned for callers that
-      // predate the reserve field.
-      const sellable = r.sellable ?? r.owned;
+      // predate the reserve field. Copies on the row's own open order count
+      // again, read with sellable from one orders read (own_listed).
+      const listed = r.session ? 0 : r.listed ?? 0;
+      const sellable = (r.sellable ?? r.owned) + listed;
       return {
         inventory_snapshot_id: r.inventory_snapshot_id,
         key: r.key ?? r.slug,
@@ -139,6 +147,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // Every copy the player can sell, so the review totals what the pick
         // quoted; a Trade Session row brings its own quantity and lot.
         quantity: r.proposed_quantity ?? Math.max(1, sellable),
+        listed,
         per_trade: r.per_trade ?? 1,
         bulk: r.bulk ?? false,
         session: r.session,
