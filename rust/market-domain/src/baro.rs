@@ -81,7 +81,12 @@ fn positive(entry: &Value, field: &str) -> Option<f64> {
     number(entry, field).filter(|n| *n > 0.0)
 }
 fn current_price(entry: &Value) -> Option<f64> {
-    positive(entry, "low5_avg").or_else(|| positive(entry, "low_sell"))
+    price_of(number(entry, "low5_avg"), number(entry, "low_sell"))
+}
+/// The board's price: the five cheapest asks' mean, else the lowest ask.
+fn price_of(low5_avg: Option<f64>, low_sell: Option<f64>) -> Option<f64> {
+    let usable = |v: Option<f64>| v.filter(|n| n.is_finite() && *n > 0.0);
+    usable(low5_avg).or_else(|| usable(low_sell))
 }
 fn entry<'a>(market: &'a Value, slug: &str) -> &'a Value {
     market
@@ -114,27 +119,38 @@ pub struct StockRow {
     pub low_sell: Option<f64>,
 }
 
-/// Indexes of `rows` in the board's order.
-pub fn stock_order(rows: &[StockRow]) -> Vec<usize> {
-    let ratio = |row: &StockRow| {
-        let fields = serde_json::json!({ "low5_avg": row.low5_avg, "low_sell": row.low_sell });
-        plat_per_ducat(current_price(&fields), row.ducats)
-    };
-    let ratios: Vec<_> = rows.iter().map(ratio).collect();
-    let mut order: Vec<usize> = (0..rows.len()).collect();
-    order.sort_by(|&a, &b| {
+/// A stock row placed as the board places it, with the numbers that place it.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct RankedStock {
+    /// The row's position in the request.
+    pub index: usize,
+    pub price: Option<f64>,
+    pub plat_per_ducat: Option<f64>,
+}
+
+/// `rows` in the board's order, each with the price and ratio that order is
+/// built from, so the list can show what it ranks by.
+pub fn stock_rank(rows: &[StockRow]) -> Vec<RankedStock> {
+    let mut ranked: Vec<RankedStock> = rows
+        .iter()
+        .enumerate()
+        .map(|(index, row)| {
+            let price = price_of(row.low5_avg, row.low_sell);
+            RankedStock {
+                index,
+                price,
+                plat_per_ducat: plat_per_ducat(price, row.ducats),
+            }
+        })
+        .collect();
+    let name = |i: usize| rows.get(i).map_or("", |r| r.item.as_str());
+    ranked.sort_by(|a, b| {
         board_order(
-            (
-                ratios.get(a).copied().flatten(),
-                rows.get(a).map_or("", |r| r.item.as_str()),
-            ),
-            (
-                ratios.get(b).copied().flatten(),
-                rows.get(b).map_or("", |r| r.item.as_str()),
-            ),
+            (a.plat_per_ducat, name(a.index)),
+            (b.plat_per_ducat, name(b.index)),
         )
     });
-    order
+    ranked
 }
 
 pub fn baro_value(request: &BaroRequest) -> Result<BaroValue, String> {
@@ -475,11 +491,15 @@ mod tests {
                 }
             })
             .collect();
-        let listed: Vec<String> = stock_order(&rows)
-            .into_iter()
-            .map(|i| rows[i].item.clone())
-            .collect();
+        let ranked = stock_rank(&rows);
+        let listed: Vec<String> = ranked.iter().map(|r| rows[r.index].item.clone()).collect();
         assert_eq!(listed, board);
+        let fury = &ranked[0];
+        assert_eq!(fury.price, Some(142.0));
+        assert!((fury.plat_per_ducat.unwrap() - 142.0 / 350.0).abs() < 1e-12);
+        // Reload Speed has no low5_avg, so the lowest ask prices it.
+        assert_eq!(ranked[1].price, Some(96.0));
+        assert_eq!(ranked.last().map(|r| r.price), Some(None));
         // Ducats alone would have put the 400-ducat Prismas first.
         assert_eq!(listed[0], "Primed Fury");
     }

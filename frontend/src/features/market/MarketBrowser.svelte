@@ -449,18 +449,20 @@
         {#if baroStock.length}
           <div class="scroll" use:fitTable use:tableNavigation={t('market.baroTable')}>
           <table class="tw fixed baro-stock">
-            <colgroup><col /><col style="width:4rem" /><col style="width:4.5rem" /></colgroup>
+            <colgroup><col /><col style="width:4rem" /><col style="width:4.5rem" /><col style="width:4.5rem" /></colgroup>
             <thead><tr>
               <th class="l">{t(baroStockIsPast ? 'market.lastStock' : 'market.stock')}</th>
               <th title={t('market.ducatPrice')}>{t('market.col.ducats')}</th>
-              <th title={t('market.col.avgHelp')}>{t('market.avgNow')}</th>
+              <th>{t('baro.col.now')}</th>
+              <th>{t('baro.col.perDucat')}</th>
             </tr></thead>
             <tbody>
               {#each baroStockAll ? baroStock : baroStock.slice(0, BARO_PREVIEW) as s (s.name)}
                 <tr>
                   <td class="l">{#if s.slug}<a href={wfmItemUrl(s.slug)} target="_blank" rel="noopener noreferrer">{s.name}</a>{:else}{s.name}{/if}</td>
                   <td>{#if s.ducats != null}<span class="ducat">{s.ducats}</span>{:else}<span class="faint">-</span>{/if}</td>
-                  <td class="fg">{s.avg != null ? plat(s.avg) : '-'}</td>
+                  <td class="fg">{s.price != null ? plat(s.price) : '-'}</td>
+                  <td>{s.perDucat != null ? s.perDucat.toLocaleString(formatLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-'}</td>
                 </tr>
               {/each}
             </tbody>

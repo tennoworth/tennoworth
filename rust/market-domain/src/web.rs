@@ -272,8 +272,8 @@ web_operations! {
     BaroPhase: baro::PhaseRequest => baro::BaroPhase = |input: baro::PhaseRequest| Ok::<_, String>(
         baro::baro_phase(&input)
     ),
-    BaroStockOrder: Vec<baro::StockRow> => Vec<usize> = |input: Vec<baro::StockRow>| Ok::<_, String>(
-        baro::stock_order(&input)
+    BaroStockRank: Vec<baro::StockRow> => Vec<baro::RankedStock> = |input: Vec<baro::StockRow>| Ok::<_, String>(
+        baro::stock_rank(&input)
     ),
     #[cfg(feature = "desktop-views")]
     DiffOwned: inventory::DiffOwnedRequest => Vec<(String, f64)> = |input: inventory::DiffOwnedRequest| Ok::<_, String>(

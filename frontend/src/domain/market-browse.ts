@@ -145,28 +145,30 @@ export function vaultedTop(
   });
 }
 
-export interface BaroStockRow { name: string; ducats: number | null; avg: number | null; slug: string | null }
+export interface BaroStockRow { name: string; ducats: number | null; price: number | null; perDucat: number | null; slug: string | null }
 
-/** Baro's stock in the Baro board's order (market_domain::baro::stock_order:
- *  most platinum per ducat first), capped. */
-export function baroStockList(market: Market | null | undefined, limit = 8): BaroStockRow[] {
+/** All of Baro's stock in the Baro board's order (market_domain::baro::stock_rank:
+ *  most platinum per ducat first, unpriced last), with the price and ratio
+ *  that order is built from. */
+export function baroStockList(market: Market | null | undefined): BaroStockRow[] {
   const inv = market?.baro?.inventory;
   if (!Array.isArray(inv) || inv.length === 0) return [];
   const catalog = market?.catalog ?? {};
   const items = market?.items ?? {};
   const stock = inv.filter((s) => s && typeof s.item === 'string').map((s) => {
-    const slug = catalog[s.item.toLowerCase()] ?? null;
+    // The stock's own slug is authoritative; the name lookup covers rows without one.
+    const slug = (typeof s.slug === 'string' && s.slug) || catalog[s.item.toLowerCase()] || null;
     return { item: s.item, ducats: asNumber(s.ducats), slug, entry: slug ? items[slug] : undefined };
   });
-  const order = call({ op: 'baro_stock_order', input: stock.map((s) => ({
+  const ranked = call({ op: 'baro_stock_rank', input: stock.map((s) => ({
     item: s.item,
     ducats: s.ducats,
     low5_avg: s.entry ? asNumber(s.entry.low5_avg) : null,
     low_sell: s.entry ? asNumber(s.entry.low_sell) : null,
   })) });
-  return order.slice(0, limit).map((i) => {
-    const s = stock[i]!;
-    return { name: s.item, ducats: s.ducats, avg: s.entry ? asNumber(s.entry.avg) : null, slug: s.slug };
+  return ranked.map((r) => {
+    const s = stock[r.index]!;
+    return { name: s.item, ducats: s.ducats, price: r.price, perDucat: r.plat_per_ducat, slug: s.slug };
   });
 }
 
