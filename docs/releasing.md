@@ -161,8 +161,9 @@ used by `run-scrape.sh`) rather than unsetting the variable.
    loop-mounts - cannot run one. Both builds refuse a package whose OCR model
    is not the pinned one, which the probe does not use, and the Linux build
    starts Tesseract from the AppImage's bundled libraries and model. It then
-   publishes the immutable `desktop-vX.Y.Z` release and refreshes the `desktop-latest` updater
-   feed. Do not replace these steps with a hand-created tag or GitHub Release.
+   publishes the immutable `desktop-vX.Y.Z` release and refreshes the
+   `desktop-latest` updater feed. Do not replace these steps with a
+   hand-created tag or GitHub Release.
 7. Verify the public release assets and updater manifest. For an urgent
    regression, ship a newer hotfix; never mutate a published versioned release.
 
