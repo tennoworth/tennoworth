@@ -1,6 +1,27 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { execSync } from 'node:child_process';
+import { rm } from 'node:fs/promises';
+import { basename, join, resolve } from 'node:path';
+
+// public/ files only the website serves: Steam artwork and the social card
+// (linked by absolute tennoworth.app URLs), crawler files, and the Cloudflare
+// header and asset rules. The desktop webview never requests them, so the
+// desktop build (`--outDir dist-desktop`) leaves them out of the app.
+export const SITE_ONLY_PUBLIC = ['steam', 'og.png', 'robots.txt', '_headers', '.assetsignore', '.well-known'];
+
+export function desktopDropsSiteFiles(): Plugin {
+  let outDir = '';
+  return {
+    name: 'desktop-drops-site-files',
+    apply: 'build',
+    configResolved(config) { outDir = resolve(config.root, config.build.outDir); },
+    async closeBundle() {
+      if (basename(outDir) !== 'dist-desktop') return;
+      await Promise.all(SITE_ONLY_PUBLIC.map((path) => rm(join(outDir, path), { recursive: true, force: true })));
+    },
+  };
+}
 
 // Build commit, baked in and shown in the footer. The web app is continuously
 // deployed with no release tags, so the commit is the ONLY meaningful
@@ -31,7 +52,7 @@ try {
 // matched nothing on WFM). We never talk to warframe.market from the browser.
 // Don't reintroduce a runtime fetch to either.
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [svelte(), desktopDropsSiteFiles()],
   server: { port: 5173, host: '127.0.0.1' },
   define: {
     __APP_COMMIT__: JSON.stringify(commit),
