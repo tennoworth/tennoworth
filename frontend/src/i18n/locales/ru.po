@@ -13706,13 +13706,6 @@ msgctxt "market.ducatPrice"
 msgid "Ducat price at Baro"
 msgstr "Цена в дукатах у Баро"
 
-#. Column header.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "market.avgNow"
-msgid "Avg now"
-msgstr "Сейчас"
-
 #. Button.
 #, fuzzy
 msgctxt "market.showTop"

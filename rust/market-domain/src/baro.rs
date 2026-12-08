@@ -153,12 +153,30 @@ pub fn stock_rank(rows: &[StockRow]) -> Vec<RankedStock> {
     ranked
 }
 
+/// The market slug a stock line prices by: its own, else the catalog's for
+/// its name. Lines from the warframestat fallback carry no slug, and the
+/// market browser lists them by the same rule.
+fn stock_slug(market: &Value, stock: &BaroStock) -> String {
+    stock
+        .slug
+        .clone()
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            market
+                .get("catalog")
+                .and_then(|c| c.get(stock.item.to_lowercase()))
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })
+        .unwrap_or_default()
+}
+
 pub fn baro_value(request: &BaroRequest) -> Result<BaroValue, String> {
     let mut rows: Vec<_> = request
         .stock
         .iter()
         .map(|stock| {
-            let item = entry(&request.market, stock.slug.as_deref().unwrap_or(""));
+            let item = entry(&request.market, &stock_slug(&request.market, stock));
             let price = current_price(item);
             let baseline = positive(item, "median_90d");
             let vol = number(item, "vol");
@@ -461,15 +479,22 @@ mod tests {
             {"item":"Prisma Angstrum","slug":"angstrum","ducats":400},
             {"item":"Prisma Skana","slug":"skana","ducats":400},
             {"item":"Primed Reload Speed","slug":"reload","ducats":375},
-            {"item":"Primed Fury","slug":"fury","ducats":350}
+            {"item":"Primed Fury","slug":"fury","ducats":350},
+            {"item":"Primed Shred","ducats":350}
         ]);
         let items = json!({
+            "shred":{"low5_avg":70,"vol":20},
             "fury":{"low5_avg":142,"low_sell":5,"vol":41},
             "reload":{"low_sell":96,"vol":22},
             "skana":{"low5_avg":72,"vol":3},
             "angstrum":{"low5_avg":44,"vol":30}
         });
-        let board: Vec<String> = value(stock.clone(), items.clone(), Value::Null)
+        let request: BaroRequest = serde_json::from_value(json!({
+            "stock": stock, "market": {"items": items, "catalog": {"primed shred": "shred"}}, "owned": null
+        }))
+        .unwrap();
+        let board: Vec<String> = baro_value(&request)
+            .unwrap()
             .rows
             .into_iter()
             .map(|r| r.stock.item)
@@ -479,9 +504,12 @@ mod tests {
             .unwrap()
             .iter()
             .map(|s| {
-                let entry = s
+                // The browser resolves a missing slug by catalog name, as the board does.
+                let slug = s
                     .get("slug")
-                    .and_then(|slug| items.get(slug.as_str().unwrap()));
+                    .and_then(Value::as_str)
+                    .or((s["item"] == "Primed Shred").then_some("shred"));
+                let entry = slug.and_then(|slug| items.get(slug));
                 let field = |k: &str| entry.and_then(|e| e.get(k)).and_then(Value::as_f64);
                 StockRow {
                     item: s["item"].as_str().unwrap().into(),

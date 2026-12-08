@@ -452,7 +452,7 @@
             <colgroup><col /><col style="width:4rem" /><col style="width:4.5rem" /><col style="width:4.5rem" /></colgroup>
             <thead><tr>
               <th class="l">{t(baroStockIsPast ? 'market.lastStock' : 'market.stock')}</th>
-              <th title={t('market.ducatPrice')}>{t('market.col.ducats')}</th>
+              <th data-drop="1" title={t('market.ducatPrice')}>{t('market.col.ducats')}</th>
               <th>{t('baro.col.now')}</th>
               <th>{t('baro.col.perDucat')}</th>
             </tr></thead>
@@ -557,8 +557,9 @@
   .results { min-width: 59.25rem; }
   .mini-table { min-width: 27rem; }
   .mini-table.with-ducats { min-width: 31rem; }
-  /* Three columns with a wrapping name fit the Baro panel's third of a wide
-     page; at 27rem Avg now sat behind a sideways scroll at 1440px. */
+  /* Four columns with a wrapping name fit the Baro panel's third of a wide
+     page; narrower, Ducats drops first (Now / p/ducat gives it back), so the
+     price and the ratio the list is ranked by stay in view. */
   .baro-stock { min-width: 20rem; }
   .dispo-table { min-width: 34rem; }
   .dispo-table strong { font-weight: 600; }

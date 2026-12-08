@@ -3,6 +3,6 @@
   "set_recos": ["items", "set_to_parts"],
   "complete_sets": ["items", "set_to_parts"],
   "ducat_plan": ["items"],
-  "baro_value": ["items"],
+  "baro_value": ["items", "catalog"],
   "build_plan": ["items"]
 }
