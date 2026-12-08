@@ -134,7 +134,9 @@ export function decisionAnswer(data: PublicData, slug: string): DecisionAnswer |
   if (!validStamp) reason = 'invalid-snapshot';
   else if (!platformOk || duplicate || nonfinite) reason = 'incomparable-data';
   else if (setPrice == null || partsTotal == null) reason = 'missing-data';
-  const gap = setPrice == null || partsTotal == null ? null : setPrice - partsTotal;
+  // In hundredths, as the set rule compares: tenth-plat medians otherwise
+  // leave a float residue that reads "0p above" beside a rule that says level.
+  const gap = setPrice == null || partsTotal == null ? null : Math.round((setPrice - partsTotal) * 100) / 100;
   const outcome: DecisionOutcome = reason ? 'unavailable'
     : gap == null ? 'unavailable'
     : gap > 0 ? 'set-higher'
@@ -211,9 +213,11 @@ function ruleText(answer: DecisionAnswer): string {
   if (rule.lead_ok) return `${opening} sell the parts: the set leads by ${p(rule.lead)}, but ${thin}.`;
   // Inside the margin either way the two sales are close; say so rather than
   // present a plat or two as a clear call.
-  if (Math.abs(rule.lead) < rule.edge_needed) {
-    const gap = rule.lead > 0 ? `the set leads by only ${p(rule.lead)}` : rule.lead < 0 ? `the parts lead by only ${p(-rule.lead)}` : 'they are level';
-    return `${opening} sell the parts, but it is close: ${gap}, inside the ${margin} the rule asks of the set${rule.volume_ok ? '' : `, and ${thin}`}.`;
+  const alsoThin = rule.volume_ok ? '' : `, and ${thin}`;
+  if (rule.lead < 0 && -rule.lead < rule.edge_needed) return `${opening} sell the parts, but it is close: they lead the set by only ${p(-rule.lead)}${alsoThin}.`;
+  if (rule.lead >= 0) {
+    const gap = rule.lead > 0 ? `the set leads by only ${p(rule.lead)}` : 'they are level';
+    return `${opening} sell the parts, but it is close: ${gap}, inside the ${margin} the rule asks of the set${alsoThin}.`;
   }
   return `${opening} sell the parts: they lead the set by ${p(-rule.lead)}.`;
 }

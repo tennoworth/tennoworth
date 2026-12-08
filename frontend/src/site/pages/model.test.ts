@@ -145,6 +145,12 @@ describe('public set-versus-parts decision', () => {
     expect(tieAnswer.outcome).toBe('tie');
     expect(decisionText(tieAnswer).headline).toBe('The set and summed parts are equal at 14p.');
     expect(decisionText(tieAnswer).verdict).toBe("TennoWorth's set rule, applied to these medians, says sell the parts, but it is close: they are level, inside the 5p margin (the greater of 5p and 10% of the parts) the rule asks of the set, and its reported volume of 0/48h is under the 5/48h it asks for.");
+    const residue = structuredClone(market); residue.items.bo_prime_set.median_now = 30.3;
+    residue.items.bo_prime_ornament.median_now = 10.1; residue.set_to_parts!.bo_prime_set!.parts[0]!.quantity = 3;
+    const residueAnswer = decisionAnswer(publicData(residue), 'bo_prime_set')!;
+    expect(residueAnswer).toMatchObject({ outcome: 'tie', gap: 0, setRule: { lead: 0 } });
+    const close = structuredClone(market); close.items.bo_prime_set.median_now = 11; (close.items.bo_prime_set as unknown as { vol: number }).vol = 5;
+    expect(decisionText(decisionAnswer(publicData(close), 'bo_prime_set')!).verdict).toBe("TennoWorth's set rule, applied to these medians, says sell the parts, but it is close: they lead the set by only 3p.");
     const noVolume = structuredClone(market); delete (noVolume.items.bo_prime_set as unknown as { vol?: number }).vol;
     const noVolumeAnswer = decisionAnswer(publicData(noVolume), 'bo_prime_set')!;
     expect(noVolumeAnswer.setRule).toBeNull();
