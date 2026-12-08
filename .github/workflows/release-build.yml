@@ -369,7 +369,10 @@ jobs:
           notices=squashfs-root/usr/lib/TennoWorth/licenses/THIRD-PARTY-NOTICES.txt
           [ -f "$notices" ] || { echo "::error title=Notices not bundled::$notices is missing"; exit 1; }
           bun scripts/third-party-notices.ts --out "$notices" --debian-libs squashfs-root/usr/lib
-          grep -q 'tesseract' "$notices" && grep -q 'lept' "$notices" || { echo "::error title=OCR notices missing::Tesseract or Leptonica has no notice in the AppImage"; exit 1; }
+          # Package headings, not crate names: tesseract-sys and leptess appear
+          # in the crate section whether or not these resolved.
+          grep -qx 'libtesseract5' "$notices" && grep -qx 'liblept5' "$notices" || { echo "::error title=OCR notices missing::Tesseract or Leptonica has no package notice in the AppImage"; exit 1; }
+          grep -q 'GNU LESSER GENERAL PUBLIC LICENSE' "$notices" || { echo "::error title=LGPL text missing::The bundled LGPL libraries' licence text is not in the notices"; exit 1; }
           # --appimage-extract creates every directory with mode 0700 (the type2
           # runtime's mkdir_p) and appimagetool packs those modes. The user who
           # mounts the image never notices, because FUSE ignores the bits for
@@ -424,7 +427,10 @@ jobs:
             echo "::error title=OCR model missing or wrong::The AppImage does not carry the pinned eng.traineddata, so reading rewards would not work."
             exit 1
           fi
-          unsquashfs -o "$offset" -cat "$img" usr/lib/TennoWorth/licenses/THIRD-PARTY-NOTICES.txt | grep -q 'Native libraries' || {
+          # To a file first: grep -q stops reading early, and under pipefail the
+          # writer's SIGPIPE would fail a good image.
+          unsquashfs -o "$offset" -cat "$img" usr/lib/TennoWorth/licenses/THIRD-PARTY-NOTICES.txt > packed-notices.txt
+          grep -qx 'liblept5' packed-notices.txt || {
             echo "::error title=Third-party notices missing::The AppImage does not carry the native library notices."
             exit 1
           }

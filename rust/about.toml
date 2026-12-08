@@ -2,7 +2,8 @@
 # `bun scripts/third-party-notices.ts` runs it; see that script for the native
 # libraries it adds.
 targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
-# Build scripts and proc macros run at build time; nothing of them ships.
+# Build scripts run at build time and nothing of them ships. Proc macros are
+# listed anyway: cargo-about counts them as normal dependencies.
 ignore-build-dependencies = true
 ignore-dev-dependencies = true
 # A licence outside this list fails the build until someone reads it.

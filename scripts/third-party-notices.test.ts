@@ -25,13 +25,22 @@ test('vcpkg ports give their copyright, helper ports none', () => {
 
 test('bundled libraries resolve to one notice per package, and orphans are named', () => {
   const libs = tree({ 'libtesseract.so.5': '', 'libleptonica.so.6.0.0': '', 'gstreamer-1.0/libgstcoreelements.so': '', 'libmystery.so.1': '', 'README': '' });
-  const docs = tree({ 'libtesseract5/copyright': 'T', 'liblept5/copyright': 'L', 'gstreamer1.0-plugins-base/copyright': 'G' });
+  const docs = tree({
+    'libtesseract5/copyright': 'T, see /usr/share/common-licenses/Apache-2.0.',
+    'liblept5/copyright': 'L',
+    'gstreamer1.0-plugins-base/copyright': 'G: /usr/share/common-licenses/LGPL-2.1',
+  });
+  const common = tree({ 'LGPL-2.1': 'GNU LESSER', 'Apache-2.0': 'APACHE', 'GPL-3': 'unused' });
   const owners: Record<string, string> = {
     'libtesseract.so.5': 'libtesseract5', 'libleptonica.so.6.0.0': 'liblept5', 'libgstcoreelements.so': 'gstreamer1.0-plugins-base',
+    'libmystery.so.1': 'libgone1',
   };
-  const { notices, unowned } = debianNotices(libs, (file) => owners[file] ?? null, docs);
+  const { notices, licences, unowned } = debianNotices(libs, (file) => owners[file] ?? null, docs, common);
   expect(notices.map((n) => n.name)).toEqual(['gstreamer1.0-plugins-base', 'liblept5', 'libtesseract5']);
-  expect(unowned).toEqual(['libmystery.so.1']);
+  // Each referenced licence once, and only those referenced.
+  expect(licences).toEqual([{ name: 'Apache-2.0', text: 'APACHE' }, { name: 'LGPL-2.1', text: 'GNU LESSER' }]);
+  // A package whose copyright file is missing is reported, not dropped.
+  expect(unowned).toEqual([expect.stringContaining('libgone1')]);
 });
 
 test('an empty native section adds nothing', () => {

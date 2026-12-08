@@ -11,7 +11,8 @@
 //
 // The release build runs it; cargo-about must be on PATH as `cargo about`.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dir, '..');
@@ -42,13 +43,19 @@ function sharedObjects(dir: string, out: string[] = []): string[] {
 function debianOwner(file: string): string | null {
   const found = Bun.spawnSync(['dpkg', '-S', `*/${file}`], { stderr: 'ignore' });
   if (found.exitCode !== 0) return null;
-  const owner = found.stdout.toString().split('\n')[0]?.split(':')[0]?.trim();
+  // `pkg: path`, or `pkgA, pkgB: path` when several packages ship it.
+  const owner = found.stdout.toString().split('\n')[0]?.split(':')[0]?.split(',')[0]?.trim();
   return owner || null;
 }
 
 /** One notice per Debian package that supplied a bundled library, from the
- *  package's own copyright file. `owner` is injectable for tests. */
-export function debianNotices(libs: string, owner = debianOwner, docs = '/usr/share/doc'): { notices: NativeNotice[]; unowned: string[] } {
+ *  package's own copyright file, then once each the full licence texts those
+ *  files point at in common-licenses: Debian keeps the GPL and LGPL texts
+ *  there instead of in each copyright file, and other distributions have no
+ *  such directory. `owner` and the directories are injectable for tests. */
+export function debianNotices(
+  libs: string, owner = debianOwner, docs = '/usr/share/doc', common = '/usr/share/common-licenses',
+): { notices: NativeNotice[]; licences: NativeNotice[]; unowned: string[] } {
   const packages = new Set<string>();
   const unowned: string[] = [];
   for (const path of sharedObjects(libs)) {
@@ -56,23 +63,44 @@ export function debianNotices(libs: string, owner = debianOwner, docs = '/usr/sh
     if (pkg) packages.add(pkg);
     else unowned.push(path.slice(libs.length + 1));
   }
-  const notices = [...packages].sort().flatMap((pkg) => {
+  const notices: NativeNotice[] = [];
+  for (const pkg of [...packages].sort()) {
     const copyright = join(docs, pkg, 'copyright');
-    return existsSync(copyright) ? [{ name: pkg, text: readFileSync(copyright, 'utf8') }] : [];
+    if (existsSync(copyright)) notices.push({ name: pkg, text: readFileSync(copyright, 'utf8') });
+    else unowned.push(`${pkg} (no ${copyright})`);
+  }
+  const named = new Set(notices.flatMap((n) => [...n.text.matchAll(/common-licenses\/([\w.+-]+)/g)].map((m) => m[1]!.replace(/[.,]$/, ''))));
+  const licences = [...named].sort().flatMap((name) => {
+    const path = join(common, name);
+    return existsSync(path) ? [{ name, text: readFileSync(path, 'utf8') }] : [];
   });
-  return { notices, unowned };
+  return { notices, licences, unowned };
 }
 
 function crateNotices(): string {
-  const about = Bun.spawnSync(
-    ['cargo', 'about', 'generate', '--locked', '-m', 'tennoworth-desktop/Cargo.toml', '-c', 'about.toml', 'about.hbs'],
-    { cwd: join(ROOT, 'rust'), stderr: 'inherit' },
-  );
-  // Its own output above says why: a licence outside rust/about.toml, or a
-  // crate it could not fetch.
-  if (about.exitCode !== 0) throw new Error('cargo about generate failed');
-  return about.stdout.toString();
+  // To a file: under PowerShell cargo-about refuses a redirected stdout.
+  const dir = mkdtempSync(join(tmpdir(), 'notices-'));
+  const out = join(dir, 'crates.txt');
+  try {
+    const about = Bun.spawnSync(
+      ['cargo', 'about', 'generate', '--locked', '-m', 'tennoworth-desktop/Cargo.toml', '-c', 'about.toml', 'about.hbs', '-o', out],
+      { cwd: join(ROOT, 'rust'), stdout: 'inherit', stderr: 'inherit' },
+    );
+    // Its own output above says why: a licence outside rust/about.toml, or a
+    // crate it could not fetch.
+    if (about.exitCode !== 0) throw new Error('cargo about generate failed');
+    return readFileSync(out, 'utf8');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
+
+// The standard library is compiled into the binary but is no crate cargo
+// metadata lists.
+const STD = `\n${'-'.repeat(80)}\nThe Rust standard library (core, alloc, std)\n
+Licensed under the MIT License or the Apache License 2.0, at your option; both
+texts are above. Copyright the Rust Project Developers.
+`;
 
 export function nativeSection(title: string, notices: NativeNotice[]): string {
   if (notices.length === 0) return '';
@@ -108,12 +136,13 @@ function main(argv: string[]): number {
   }
   const libs = arg('--debian-libs');
   if (libs) {
-    const { notices, unowned } = debianNotices(libs);
-    for (const path of unowned) console.log(`::warning title=Bundled library without a package::${path} is in the AppImage but no Debian package owns it; its notice is missing`);
+    const { notices, licences, unowned } = debianNotices(libs);
+    for (const path of unowned) console.log(`::warning title=Bundled library without a notice::${path}: no Debian copyright file found, so its notice is missing`);
     native += nativeSection('Native libraries (bundled shared objects, from their Debian packages)', notices);
+    native += nativeSection('Licence texts the Debian copyright files refer to', licences);
   }
   mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, crateNotices().trimEnd() + '\n' + native + MODEL);
+  writeFileSync(out, crateNotices().trimEnd() + '\n' + STD + native + MODEL);
   console.log(`third-party-notices: wrote ${out}`);
   return 0;
 }
