@@ -803,14 +803,15 @@ export type SetRecipePart = { slug: string, component_name: string, quantity?: n
 
 export type SetVerdict = { wins: boolean,
 /**
- * How far the set is ahead of its parts (negative when behind).
+ * How far the set is ahead of its parts (negative when behind), to the
+ * hundredth of a plat.
  */
 lead: number,
 /**
- * The lead the rule asks for: the greater of a flat margin and a share
- * of the parts.
+ * The lead the rule asks for, to the hundredth: the greater of
+ * `edge_flat` and `edge_share` of the parts.
  */
-edge_needed: number,
+edge_needed: number, edge_flat: number, edge_share: number, lead_ok: boolean,
 /**
  * The set volume the rule asks for, in sales per 48h.
  */

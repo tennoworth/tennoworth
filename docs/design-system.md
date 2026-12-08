@@ -1275,9 +1275,10 @@ sell list and does not expose inventory, earnings or an intended sale.
 - Below the quantities, a separate paragraph (never the heading) states what
   TennoWorth's set rule says on these medians and names the condition that
   decided it: the lead against the margin the rule asks for, or the set's
-  reported volume against its floor. It is phrased as the rule applied to the
-  page's medians, not as what the desktop app would do, because the app applies
-  the rule to live asks. Without a reported set volume the paragraph is
+  reported volume against its floor. When the gap is inside the margin either
+  way, it says the two sales are close instead of presenting a plat or two as a
+  clear call. It is phrased as the rule applied to the page's medians, not as
+  what the desktop app would do, because the app applies the rule to live asks. Without a reported set volume the paragraph is
   omitted. The volume floor is a liquidity bar, not a sale-speed claim, and the
   copied decision includes the paragraph.
 

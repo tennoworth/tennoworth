@@ -70,11 +70,15 @@ const SET_LIQUID_VOL: f64 = 5.0;
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct SetVerdict {
     pub wins: bool,
-    /// How far the set is ahead of its parts (negative when behind).
+    /// How far the set is ahead of its parts (negative when behind), to the
+    /// hundredth of a plat.
     pub lead: f64,
-    /// The lead the rule asks for: the greater of a flat margin and a share
-    /// of the parts.
+    /// The lead the rule asks for, to the hundredth: the greater of
+    /// `edge_flat` and `edge_share` of the parts.
     pub edge_needed: f64,
+    pub edge_flat: f64,
+    pub edge_share: f64,
+    pub lead_ok: bool,
     /// The set volume the rule asks for, in sales per 48h.
     pub volume_needed: f64,
     pub volume_ok: bool,
@@ -83,14 +87,23 @@ pub struct SetVerdict {
 /// Whether a set is the better sale than its parts: ahead of their total by
 /// the margin above, and selling often enough. The desktop's set picks and
 /// the hosted site's set pages both answer with this.
+///
+/// The lead and the margin are compared in hundredths of a plat: prices come
+/// in tenths, and a lead of 16.4 - 11.4 is 4.999... in floating point, which
+/// would lose an exact tie at the margin.
 pub fn set_verdict(set_price: f64, parts_total: f64, set_volume: f64) -> SetVerdict {
-    let lead = set_price - parts_total;
-    let edge_needed = SET_EDGE_PLAT.max(SET_EDGE_SHARE * parts_total);
+    let cents = |v: f64| (v * 100.0).round() / 100.0;
+    let lead = cents(set_price - parts_total);
+    let edge_needed = cents(SET_EDGE_PLAT.max(SET_EDGE_SHARE * parts_total));
+    let lead_ok = lead >= edge_needed;
     let volume_ok = set_volume >= SET_LIQUID_VOL;
     SetVerdict {
-        wins: lead >= edge_needed && volume_ok,
+        wins: lead_ok && volume_ok,
         lead,
         edge_needed,
+        edge_flat: SET_EDGE_PLAT,
+        edge_share: SET_EDGE_SHARE,
+        lead_ok,
         volume_needed: SET_LIQUID_VOL,
         volume_ok,
     }
@@ -368,6 +381,9 @@ mod complete_set_tests {
     fn a_set_wins_only_by_the_margin_and_with_volume() {
         // Small parts: the 5p floor is the margin.
         assert!(set_beats_parts(25.0, 20.0, 5.0));
+        // Tenth-plat medians whose float difference falls just short.
+        assert!(set_beats_parts(16.4, 11.4, 5.0));
+        assert!(set_beats_parts(58.3, 53.0, 5.0));
         assert!(!set_beats_parts(24.9, 20.0, 5.0));
         // Large parts: 10% of them is the margin.
         assert!(set_beats_parts(110.0, 100.0, 5.0));

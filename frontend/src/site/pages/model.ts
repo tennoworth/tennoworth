@@ -202,15 +202,20 @@ function ruleText(answer: DecisionAnswer): string {
   const rule = answer.setRule;
   if (!rule) return '';
   const p = (n: number) => `${Number(n.toFixed(2))}p`;
-  const asked = `${p(rule.edge_needed)} (the greater of 5p and 10% of the parts)`;
-  const lead = `the set leads by ${p(rule.lead)}`;
+  const margin = `${p(rule.edge_needed)} margin (the greater of ${p(rule.edge_flat)} and ${Math.round(rule.edge_share * 100)}% of the parts)`;
   const volume = `${answer.setVolume48h}/48h`;
   const needed = `${rule.volume_needed}/48h`;
+  const thin = `its reported volume of ${volume} is under the ${needed} it asks for`;
   const opening = 'TennoWorth\'s set rule, applied to these medians, says';
-  if (rule.wins) return `${opening} sell the set: ${lead}, at least the ${asked} it asks for, and its reported volume of ${volume} reaches ${needed}.`;
-  if (rule.lead <= 0) return `${opening} sell the parts: the set does not lead them.`;
-  if (rule.lead < rule.edge_needed) return `${opening} sell the parts: ${lead}, under the ${asked} it asks for.`;
-  return `${opening} sell the parts: ${lead}, but its reported volume of ${volume} is under the ${needed} it asks for.`;
+  if (rule.wins) return `${opening} sell the set: it leads by ${p(rule.lead)}, at least the ${margin} the rule asks for, and its reported volume of ${volume} clears ${needed}.`;
+  if (rule.lead_ok) return `${opening} sell the parts: the set leads by ${p(rule.lead)}, but ${thin}.`;
+  // Inside the margin either way the two sales are close; say so rather than
+  // present a plat or two as a clear call.
+  if (Math.abs(rule.lead) < rule.edge_needed) {
+    const gap = rule.lead > 0 ? `the set leads by only ${p(rule.lead)}` : rule.lead < 0 ? `the parts lead by only ${p(-rule.lead)}` : 'they are level';
+    return `${opening} sell the parts, but it is close: ${gap}, inside the ${margin} the rule asks of the set${rule.volume_ok ? '' : `, and ${thin}`}.`;
+  }
+  return `${opening} sell the parts: they lead the set by ${p(-rule.lead)}.`;
 }
 
 export function ducatParts(data: PublicData): PublicItem[] {
