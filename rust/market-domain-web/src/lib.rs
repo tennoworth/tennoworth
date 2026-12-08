@@ -9,7 +9,7 @@
 use market_domain::calendar;
 use market_domain::listing;
 use market_domain::math::sell_priority;
-use market_domain::rivens::{self, appraise};
+use market_domain::rivens;
 use market_domain::trade_session;
 use market_domain::web::WebRequest;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -171,13 +171,6 @@ pub extern "C" fn web_riven_band(rerolls: f64, has_unrolled: u32, has_rolled: u3
     }
 }
 
-/// `appraise::rerolled_discount` of the two bands' medians (0 for a missing
-/// band); NaN when either has no price.
-#[no_mangle]
-pub extern "C" fn web_riven_rerolled_discount(unrolled_median: f64, rolled_median: f64) -> f64 {
-    appraise::rerolled_discount(unrolled_median, rolled_median).unwrap_or(f64::NAN)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,8 +228,6 @@ mod tests {
         assert_eq!(web_riven_band(3.0, 1, 0), 1);
         assert_eq!(web_riven_band(0.0, 0, 7), 2);
         assert_eq!(web_riven_band(0.0, 0, 0), 0);
-        assert!((web_riven_rerolled_discount(200.0, 176.0) - 0.12).abs() < 1e-12);
-        assert!(web_riven_rerolled_discount(200.0, 0.0).is_nan());
     }
 
     #[test]
