@@ -192,6 +192,9 @@ fn the_file_writer_depends_on_std_only() {
             "atomic-file grew a dependency table: {line}"
         );
     }
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../atomic-file/src/lib.rs");
+    let source = std::fs::read_to_string(source).unwrap();
+    assert_eq!(network_uses(&source), Vec::<&str>::new());
 }
 
 #[test]
