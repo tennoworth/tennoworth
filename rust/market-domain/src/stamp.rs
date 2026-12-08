@@ -152,19 +152,22 @@ pub fn surface_has_evidence(disposition: Option<&str>) -> bool {
     })
 }
 
-/// One vendor surface's stamps, as the snapshot carries them.
+/// One vendor surface's stamps exactly as the snapshot carries them. The
+/// values stay raw so a malformed snapshot is judged here, as the calendar
+/// judges it, instead of failing the request.
 #[derive(Debug, Clone, serde::Deserialize, ts_rs::TS)]
 pub struct SurfaceStampRequest {
-    /// The snapshot has a provenance record for this surface.
-    pub has_provenance: bool,
-    pub disposition: Option<String>,
-    /// The provenance record's download time.
-    pub data_fetched_at: Option<String>,
+    /// `surface_provenance[key]`, or null.
+    #[ts(type = "unknown")]
+    pub provenance: serde_json::Value,
     /// `surface_fetched_at[key]`, read when the provenance has no usable time.
-    pub surface_fetched_at: Option<String>,
+    #[ts(type = "unknown")]
+    pub surface_fetched_at: serde_json::Value,
     /// The surface's own key is in the snapshot.
     pub present: bool,
-    pub now_ms: f64,
+    /// None when the clock is unreadable; an unreadable clock cannot vouch
+    /// for a stamp, so a stamp is then shown as stale.
+    pub now_ms: Option<f64>,
 }
 
 /// What the shell should say about a vendor surface's age: nothing (None), an
@@ -176,32 +179,51 @@ pub enum SurfaceAge {
     Stale(String),
 }
 
+/// A value that is present in the JavaScript sense: not null, false, 0, NaN
+/// or the empty string.
+fn present(v: &serde_json::Value) -> bool {
+    use serde_json::Value;
+    match v {
+        Value::Null | Value::Bool(false) => false,
+        Value::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
+        Value::String(s) => !s.is_empty(),
+        _ => true,
+    }
+}
+
 /// The shell's staleness warning for one vendor surface; tests/fixtures/
-/// surface-freshness.json (`shell_warning`) holds the cases.
+/// surface-freshness.json (`shell_warning`) holds the cases. A stamp must be
+/// strict RFC 3339, as the pipeline writes it and the calendar reads it.
 pub fn surface_age(r: &SurfaceStampRequest) -> Option<SurfaceAge> {
-    let disposition = r.disposition.as_deref();
-    if disposition.is_some_and(|d| {
-        !d.is_empty()
-            && !surface_has_evidence(Some(d))
-            && d != "preserved_invalid"
-            && d != "preserved_unavailable"
-    }) {
-        return Some(SurfaceAge::Unknown);
+    let field = |k: &str| r.provenance.get(k).unwrap_or(&serde_json::Value::Null);
+    let disposition = field("disposition");
+    if present(disposition) {
+        let named = disposition.as_str();
+        // Anything that is not a known disposition, a non-string included,
+        // says nothing about the rows' age.
+        if !named.is_some_and(|d| {
+            surface_has_evidence(Some(d))
+                || d == "preserved_invalid"
+                || d == "preserved_unavailable"
+        }) {
+            return Some(SurfaceAge::Unknown);
+        }
+        // The old payload is byte-for-byte current when its upstream content
+        // hash was just revalidated; its download time remains audit metadata.
+        if named == Some("preserved_unchanged") {
+            return None;
+        }
     }
-    // The old payload is byte-for-byte current when its upstream content hash
-    // was just revalidated; its original download time remains audit metadata.
-    if disposition == Some("preserved_unchanged") {
-        return None;
+    let fetched = field("data_fetched_at");
+    let stamp = match fetched.as_str() {
+        Some("") => &serde_json::Value::Null,
+        Some(s) if parse_rfc3339(s).is_some() => fetched,
+        _ => &r.surface_fetched_at,
+    };
+    if !present(stamp) {
+        return (present(&r.provenance) || r.present).then_some(SurfaceAge::Unknown);
     }
-    let stamp = match r.data_fetched_at.as_deref() {
-        Some("") => None,
-        Some(s) if parse_rfc3339(s).is_some() => Some(s),
-        _ => r.surface_fetched_at.as_deref().filter(|s| !s.is_empty()),
-    };
-    let Some(stamp) = stamp else {
-        return (r.has_provenance || r.present).then_some(SurfaceAge::Unknown);
-    };
-    let Some(at) = parse_rfc3339(stamp) else {
+    let Some((stamp, at)) = stamp.as_str().and_then(|s| Some((s, parse_rfc3339(s)?))) else {
         return Some(SurfaceAge::Unknown);
     };
     #[allow(
@@ -209,12 +231,16 @@ pub fn surface_age(r: &SurfaceStampRequest) -> Option<SurfaceAge> {
         reason = "epoch ms fit an f64 exactly for any real date"
     )]
     let stamp_ms = at.as_millisecond() as f64;
-    (r.now_ms - stamp_ms >= SURFACE_STALE_MS).then(|| SurfaceAge::Stale(stamp.to_owned()))
+    let fresh = r
+        .now_ms
+        .is_some_and(|now| now - stamp_ms < SURFACE_STALE_MS);
+    (!fresh).then(|| SurfaceAge::Stale(stamp.to_owned()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::Value;
 
     fn secs(s: &str) -> Option<(i64, i32)> {
         parse_rfc3339(s).map(|t| (t.as_second(), t.subsec_nanosecond()))
@@ -309,16 +335,24 @@ mod tests {
             .unwrap()
             .as_millisecond() as f64;
         for case in fixture["cases"].as_array().unwrap() {
-            let disposition = case["disposition"].as_str().map(str::to_owned);
-            let fetched = case["data_fetched_at"].as_str().map(str::to_owned);
-            let legacy = disposition.is_none();
-            let request = SurfaceStampRequest {
-                has_provenance: !legacy,
-                disposition,
-                data_fetched_at: if legacy { None } else { fetched.clone() },
-                surface_fetched_at: if legacy { fetched } else { None },
-                present: legacy,
-                now_ms,
+            let legacy = case["disposition"].is_null();
+            let request = if legacy {
+                SurfaceStampRequest {
+                    provenance: Value::Null,
+                    surface_fetched_at: case["data_fetched_at"].clone(),
+                    present: true,
+                    now_ms: Some(now_ms),
+                }
+            } else {
+                SurfaceStampRequest {
+                    provenance: serde_json::json!({
+                        "disposition": case["disposition"],
+                        "data_fetched_at": case["data_fetched_at"],
+                    }),
+                    surface_fetched_at: Value::Null,
+                    present: false,
+                    now_ms: Some(now_ms),
+                }
             };
             let expected = match case["shell_warning"].as_str() {
                 None => None,
@@ -330,15 +364,64 @@ mod tests {
     }
 
     #[test]
+    fn a_malformed_snapshot_or_clock_is_judged_not_refused() {
+        let at = |provenance: Value, fallback: Value, now_ms: Option<f64>| {
+            surface_age(&SurfaceStampRequest {
+                provenance,
+                surface_fetched_at: fallback,
+                present: true,
+                now_ms,
+            })
+        };
+        let now = Some(10.0 * 24.0 * HOUR_MS);
+        let old = "1970-01-02T00:00:00Z";
+        // A disposition that is not a string is not evidence.
+        assert_eq!(
+            at(
+                serde_json::json!({"disposition": 5, "data_fetched_at": "1970-01-10T00:00:00Z"}),
+                Value::Null,
+                now
+            ),
+            Some(SurfaceAge::Unknown)
+        );
+        // A stamp that is not a string has no readable age.
+        assert_eq!(
+            at(Value::Null, serde_json::json!(12), now),
+            Some(SurfaceAge::Unknown)
+        );
+        // An unreadable clock cannot vouch for a stamp.
+        assert_eq!(
+            at(Value::Null, serde_json::json!(old), None),
+            Some(SurfaceAge::Stale(old.into()))
+        );
+        // Only strict RFC 3339 is a stamp: a bare date or a missing offset is
+        // not, and an unusable provenance time falls back to the surface's.
+        assert_eq!(
+            at(Value::Null, serde_json::json!("1970-01-02"), now),
+            Some(SurfaceAge::Unknown)
+        );
+        assert_eq!(
+            at(Value::Null, serde_json::json!("1970-01-02T00:00:00"), now),
+            Some(SurfaceAge::Unknown)
+        );
+        assert_eq!(
+            at(
+                serde_json::json!({"disposition": "merged_partial", "data_fetched_at": "1970-01-02"}),
+                serde_json::json!("1970-01-10T00:00:00Z"),
+                now
+            ),
+            None
+        );
+    }
+
+    #[test]
     fn a_surface_turns_stale_at_three_days() {
         let now_ms = 10.0 * 24.0 * HOUR_MS;
         let request = |stamp: &str| SurfaceStampRequest {
-            has_provenance: true,
-            disposition: Some("merged_partial".into()),
-            data_fetched_at: Some(stamp.into()),
-            surface_fetched_at: None,
+            provenance: serde_json::json!({"disposition": "merged_partial", "data_fetched_at": stamp}),
+            surface_fetched_at: Value::Null,
             present: true,
-            now_ms,
+            now_ms: Some(now_ms),
         };
         // Epoch day 10 is 1970-01-11; three days before is 1970-01-08.
         assert_eq!(surface_age(&request("1970-01-08T00:00:01Z")), None);

@@ -74,12 +74,10 @@ export function staleSurfaceTimestamp(
 ): string | null {
   const provenance = market?.surface_provenance?.[key];
   const age = call({ op: 'surface_age', input: {
-    has_provenance: provenance != null,
-    disposition: typeof provenance?.disposition === 'string' ? provenance.disposition : null,
-    data_fetched_at: typeof provenance?.data_fetched_at === 'string' ? provenance.data_fetched_at : null,
+    provenance: provenance ?? null,
     surface_fetched_at: market?.surface_fetched_at?.[key] ?? null,
     present: !!market && key in market,
-    now_ms: now,
+    now_ms: Number.isFinite(now) ? now : null,
   } });
   return age == null ? null : age.kind === 'unknown' ? 'unknown' : age.stamp;
 }

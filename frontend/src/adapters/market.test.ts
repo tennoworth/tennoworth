@@ -241,6 +241,16 @@ describe('staleSurfaceTimestamp', () => {
   });
 });
 
+describe('staleSurfaceTimestamp on a malformed snapshot', () => {
+  it('judges odd values instead of throwing', () => {
+    const NOW = Date.parse('2026-09-03T00:00:00Z');
+    const { staleSurfaceTimestamp } = surfaceRules;
+    expect(staleSurfaceTimestamp({ relic_rewards: {}, surface_fetched_at: { relic_rewards: 12 } }, 'relic_rewards', NOW)).toBe('unknown');
+    expect(staleSurfaceTimestamp({ surface_provenance: { relic_rewards: { disposition: 5, data_fetched_at: '2026-09-02T00:00:00Z' } } }, 'relic_rewards', NOW)).toBe('unknown');
+    expect(staleSurfaceTimestamp({ relic_rewards: {}, surface_fetched_at: { relic_rewards: '2026-09-02T00:00:00Z' } }, 'relic_rewards', Number.NaN)).toBe('2026-09-02T00:00:00Z');
+  });
+});
+
 describe('startMarketRefreshLoop', () => {
   beforeEach(() => {
     vi.useFakeTimers();

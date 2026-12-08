@@ -173,6 +173,7 @@ web_operations! {
     #[cfg(feature = "desktop-views")]
     FindBargains: BargainsRequest => Vec<BargainLead> = |input: BargainsRequest| Ok::<_, String>(browse::find_bargains(&input)),
     MetaDrift: MetaDriftRequest => Option<MetaDrift> = |input: MetaDriftRequest| meta_drift::meta_drift(&input),
+    #[cfg(feature = "desktop-views")]
     SurfaceAge: crate::stamp::SurfaceStampRequest => Option<crate::stamp::SurfaceAge> = |input: crate::stamp::SurfaceStampRequest| Ok::<_, String>(
         crate::stamp::surface_age(&input)
     ),

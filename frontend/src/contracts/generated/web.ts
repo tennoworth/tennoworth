@@ -835,21 +835,22 @@ export type SurfaceAge = { "kind": "unknown" } | { "kind": "stale", "stamp": str
 
 export type SurfaceStampRequest = {
 /**
- * The snapshot has a provenance record for this surface.
+ * `surface_provenance[key]`, or null.
  */
-has_provenance: boolean, disposition: string | null,
-/**
- * The provenance record's download time.
- */
-data_fetched_at: string | null,
+provenance: unknown,
 /**
  * `surface_fetched_at[key]`, read when the provenance has no usable time.
  */
-surface_fetched_at: string | null,
+surface_fetched_at: unknown,
 /**
  * The surface's own key is in the snapshot.
  */
-present: boolean, now_ms: number, };
+present: boolean,
+/**
+ * None when the clock is unreadable; an unreadable clock cannot vouch
+ * for a stamp, so a stamp is then shown as stale.
+ */
+now_ms: number | null, };
 
 export type TagGroup = "type" | "slot" | "rarity" | "era" | "companion" | "name";
 
