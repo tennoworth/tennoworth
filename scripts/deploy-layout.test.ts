@@ -1168,10 +1168,19 @@ describe.skipIf(process.platform === 'win32')('host service installer', () => {
   test('every tracked unit and tmpfiles rule has an installer', () => {
     // Eleven units once reached the box only by hand, so a rebuilt box would
     // have come up without the collectors, the publisher or the backups.
-    for (const unit of readdirSync(join(deployDir, 'systemd'))) {
-      expect(installers.some(text => text.includes(`/${unit}"`) || text.includes(` ${unit} `) || text.includes(` ${unit};`)
-        || text.includes(`${unit} \\`) || text.includes(`"$DEPLOY/systemd/${unit}"`)), unit).toBe(true);
+    // Only a copy counts: an install or scp line naming the file, or an
+    // installer's `for unit in` list. A unit named only in an enable call or a
+    // message is not installed by it.
+    const installed = new Set<string>();
+    for (const text of installers) {
+      for (const list of text.matchAll(/for unit in ([\s\S]*?); do/g)) {
+        for (const name of list[1].split(/[\s\\]+/)) if (name) installed.add(name);
+      }
+      for (const line of text.split('\n').filter(line => /^\s*(install |\$SCP )/.test(line))) {
+        for (const name of line.matchAll(/(?:systemd|\/etc\/systemd\/system|\/etc\/tmpfiles\.d)\/([\w@.-]+)/g)) installed.add(name[1]);
+      }
     }
+    for (const unit of readdirSync(join(deployDir, 'systemd'))) expect(installed.has(unit), unit).toBe(true);
   });
 
   test('it installs the units and scripts and enables what the box runs', () => {
@@ -1205,14 +1214,15 @@ describe.skipIf(process.platform === 'win32')('host service installer', () => {
     for (const account of ['tennoworth-usage', 'tennoworth-reports', 'tennoworth-publisher']) expect(calls).toContain(account);
     for (const c of ['usage', 'reports']) {
       expect(calls).toContain(`enable --now tennoworth-collector-pull@${c}.timer tennoworth-collector-monitor@${c}.timer`);
+      // No collector binary yet: enabled, and started by its puller.
       expect(calls).toContain(`enable tennoworth-collector@${c}.service`);
     }
-    expect(calls).toContain('enable --now tennoworth-players.timer tennoworth-backup.timer');
-    expect(calls).toContain('enable --now tennoworth-job@backup.path tennoworth-job@web-pull.path tennoworth-job@policy-pull.path');
-    // No binary and no secret in the fixture, so the publisher waits for both.
-    expect(calls).toContain('enable tennoworth-publisher.service');
-    expect(calls).not.toContain('enable --now tennoworth-publisher.service');
-    expect(run.stdout).toContain('enabled but not started');
+    expect(calls).toContain('enable --now tennoworth-players.timer');
+    expect(calls).toContain('enable --now tennoworth-job@web-pull.path tennoworth-job@policy-pull.path');
+    // No publisher binary and no secret in the fixture: the publisher and the
+    // backup that snapshots it wait for both rather than fail every night.
+    expect(calls).not.toMatch(/tennoworth-publisher\.service|tennoworth-backup\.timer|tennoworth-job@backup\.path/);
+    expect(run.stdout).toContain('are not enabled yet');
   });
 });
 

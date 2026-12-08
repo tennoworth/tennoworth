@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
 # Install the box's services around the pipeline: the opt-in collectors and
 # their pullers and monitors, the private dashboard's publisher, its job paths
-# and backup, and the player-count log. Run INSIDE the container as root, after
-# setup-container.sh, from the checkout at /srv/wfm/app. Safe to re-run: every
+# and backup, and the player-count log. Run INSIDE the container as root, from
+# the checkout at /srv/wfm/app, after setup-container.sh and BEFORE
+# install-pipeline.sh: the pipeline deploy gives the host check's report to the
+# publisher's group and arms the scrape and host-check jobs only if they exist
+# when it runs (re-run it if this script came later). Safe to re-run: every
 # file is replaced from the checkout and every enable is idempotent.
 #
 # It installs no binary and no secret. The collector pullers fetch the signed
-# collector builds into /srv/wfm/bin; the publisher binary and
-# /etc/tennoworth-publisher.env (root, 0600) are placed by hand, and the
-# publisher is not started until both exist.
+# collector builds into /srv/wfm/bin and verify them against
+# /etc/tennoworth/collector-signing.pub, which must be in place first. The
+# publisher binary and /etc/tennoworth-publisher.env (root, 0600) are placed by
+# hand; the publisher, its backup and its backup job wait until both exist.
+# pull-app.sh also keeps the three scripts below current between runs.
 set -euo pipefail
 
 REPO=/srv/wfm/app
@@ -50,21 +55,27 @@ for unit in tennoworth-collector@.service \
 done
 systemctl daemon-reload
 
-# The pullers install each collector's first build; the collector itself is
-# enabled now and starts once its binary is there.
+# The pullers install each collector's first build and start it. A collector
+# whose binary is already there is started now: a puller that finds the same
+# build leaves the service as it is.
 for c in "${COLLECTORS[@]}"; do
   systemctl enable --now "tennoworth-collector-pull@$c.timer" "tennoworth-collector-monitor@$c.timer"
-  systemctl enable "tennoworth-collector@$c.service"
+  if [[ -x "/srv/wfm/bin/tennoworth-$c" ]]; then
+    systemctl enable --now "tennoworth-collector@$c.service"
+  else
+    systemctl enable "tennoworth-collector@$c.service"
+  fi
 done
-systemctl enable --now tennoworth-players.timer tennoworth-backup.timer
+systemctl enable --now tennoworth-players.timer
 # install-pipeline.sh arms the scrape and host-check jobs with the units they start.
-systemctl enable --now tennoworth-job@backup.path tennoworth-job@web-pull.path tennoworth-job@policy-pull.path
+systemctl enable --now tennoworth-job@web-pull.path tennoworth-job@policy-pull.path
 
+# The backup is the publisher's own snapshot, so it waits for the publisher:
+# armed earlier it would fail and alert every night.
 if [[ -x /srv/wfm/bin/tennoworth-publisher && -f /etc/tennoworth-publisher.env ]]; then
-  systemctl enable --now tennoworth-publisher.service
+  systemctl enable --now tennoworth-publisher.service tennoworth-backup.timer tennoworth-job@backup.path
 else
-  systemctl enable tennoworth-publisher.service
-  echo "NOTE: tennoworth-publisher.service is enabled but not started: place"
-  echo "      /srv/wfm/bin/tennoworth-publisher and /etc/tennoworth-publisher.env"
-  echo "      (root, 0600), then: systemctl start tennoworth-publisher.service"
+  echo "NOTE: the publisher, its backup timer and backup job are not enabled yet:"
+  echo "      place /srv/wfm/bin/tennoworth-publisher and /etc/tennoworth-publisher.env"
+  echo "      (root, 0600), then re-run this script."
 fi
