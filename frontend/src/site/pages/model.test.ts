@@ -111,9 +111,11 @@ describe('public set-versus-parts decision', () => {
   it('uses a quantity-weighted sum and states one set versus copies and distinct items', () => {
     const answer = decisionAnswer(data(), 'bo_prime_set');
     expect(answer).not.toBeNull();
-    expect(answer).toMatchObject({ outcome: 'set-higher', setPrice: 30, partsTotal: 14, gap: 16, componentCopies: 2, distinctComponents: 1, setVolume48h: 0 });
+    // 16p ahead, but no reported volume: the desktop app's rule picks the parts.
+    expect(answer).toMatchObject({ outcome: 'set-higher', setWins: false, setPrice: 30, partsTotal: 14, gap: 16, componentCopies: 2, distinctComponents: 1, setVolume48h: 0 });
     const text = decisionText(answer!);
-    expect(text.headline).toBe('The set is 16p above the summed parts.');
+    expect(text.headline).toBe('The set is 16p above the summed parts. The TennoWorth desktop app would sell the parts: the set\'s lead is too small, or its reported volume too low, for the app to prefer it.');
+    expect(text.clipboard).not.toContain('desktop app');
     expect(text.quantities).toBe('One set versus 2 component copies across 1 distinct item.');
     expect(text.clipboard).toContain('set 30p vs 14p summed parts');
     expect(text.clipboard).toContain('https://tennoworth.app/items/bo_prime_set/');
@@ -122,13 +124,21 @@ describe('public set-versus-parts decision', () => {
     expect(priceText(30)).toBe('30p');
     expect(priceText(null)).toBe('Unavailable');
   });
+  it('says the set wins only when the desktop app would sell it', () => {
+    const liquid = structuredClone(market); (liquid.items.bo_prime_set as unknown as { vol: number }).vol = 5;
+    const answer = decisionAnswer(publicData(liquid), 'bo_prime_set')!;
+    expect(answer).toMatchObject({ outcome: 'set-higher', setWins: true });
+    expect(decisionText(answer).headline).toContain('would sell the set');
+    const unavailable = structuredClone(market); delete unavailable.items.bo_prime_ornament.median_now;
+    expect(decisionAnswer(publicData(unavailable), 'bo_prime_set')).toMatchObject({ outcome: 'unavailable', setWins: null });
+  });
   it('covers parts-higher, tie and missing/zero volume without claiming sale speed', () => {
     const higher = structuredClone(market); higher.items.bo_prime_set.median_now = 5;
     expect(decisionAnswer(publicData(higher), 'bo_prime_set')).toMatchObject({ outcome: 'parts-higher', gap: -9 });
     const tie = structuredClone(market); tie.items.bo_prime_set.median_now = 14;
     const tieAnswer = decisionAnswer(publicData(tie), 'bo_prime_set')!;
     expect(tieAnswer.outcome).toBe('tie');
-    expect(decisionText(tieAnswer).headline).toBe('The set and summed parts are equal at 14p.');
+    expect(decisionText(tieAnswer).headline).toBe('The set and summed parts are equal at 14p. The TennoWorth desktop app would sell the parts: the set\'s lead is too small, or its reported volume too low, for the app to prefer it.');
     const noVolume = structuredClone(market); delete (noVolume.items.bo_prime_set as unknown as { vol?: number }).vol;
     expect(decisionText(decisionAnswer(publicData(noVolume), 'bo_prime_set')!).evidence).toContain('Set reported volume: unavailable.');
     expect(decisionText(tieAnswer).evidence).toContain('Source: warframe.market');

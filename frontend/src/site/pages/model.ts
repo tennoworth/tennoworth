@@ -1,5 +1,6 @@
 import type { PublicMarket } from '../../contracts/data';
 import { buildBrowseIndex } from '../../domain/market-browse';
+import { call } from '../../domain/native';
 import { itemPath, pilotSets } from '../../features/market/pages';
 
 export interface PublicItem {
@@ -69,6 +70,9 @@ export interface DecisionAnswer {
   setVolume48h: number | null;
   gap: number | null;
   outcome: DecisionOutcome;
+  /** The desktop's set-or-parts call on the same numbers (market_domain
+   *  planners::set_beats_parts); null when there is no comparison. */
+  setWins: boolean | null;
   reason: DecisionReason;
   missing: string[];
   parts: DecisionPart[];
@@ -135,13 +139,15 @@ export function decisionAnswer(data: PublicData, slug: string): DecisionAnswer |
     : gap > 0 ? 'set-higher'
     : gap < 0 ? 'parts-higher'
     : 'tie';
+  const setWins = outcome === 'unavailable' || setPrice == null || partsTotal == null ? null
+    : call({ op: 'set_beats_parts', input: { set_price: setPrice, parts_total: partsTotal, set_volume: setItem?.volume ?? 0 } });
   return {
     slug, name, url: `https://tennoworth.app${itemPath(slug)}`,
     setOrdersUrl: `https://warframe.market/items/${slug}`,
     stamp: data.stamp, platform: data.platform.toUpperCase(),
     setPrice, partsTotal, componentCopies, distinctComponents: parts.length,
     setVolume48h: setItem?.volume ?? null,
-    gap, outcome, reason, missing, parts,
+    gap, outcome, setWins, reason, missing, parts,
   };
 }
 
@@ -163,6 +169,10 @@ export function decisionText(answer: DecisionAnswer): {
       : answer.outcome === 'parts-higher'
         ? `The summed parts are ${gapText}p above the set.`
         : `The set and summed parts are equal at ${priceText(answer.setPrice)}.`;
+  const verdict = answer.setWins == null ? ''
+    : answer.setWins
+      ? ' The TennoWorth desktop app would sell the set: its lead and its reported volume both clear the app\'s bar.'
+      : ' The TennoWorth desktop app would sell the parts: the set\'s lead is too small, or its reported volume too low, for the app to prefer it.';
   const copies = answer.componentCopies == null
     ? 'an unknown number of component copies'
     : `${answer.componentCopies} component ${answer.componentCopies === 1 ? 'copy' : 'copies'}`;
@@ -182,7 +192,7 @@ export function decisionText(answer: DecisionAnswer): {
   const ogDescription = answer.outcome === 'unavailable'
     ? `The set-versus-parts comparison is unavailable (${reason}). ${answer.platform} snapshot ${day}; estimates, not live offers.`
     : `${headline} ${quantities} Snapshot ${day} · ${answer.platform}. Latest daily medians; estimates, not live offers.`;
-  return { headline, quantities, evidence, clipboard, ogTitle, ogDescription };
+  return { headline: headline + verdict, quantities, evidence, clipboard, ogTitle, ogDescription };
 }
 
 export function ducatParts(data: PublicData): PublicItem[] {
