@@ -341,10 +341,9 @@ h1, h2, h3, h4, th, .nav-label, .clock-label,
 :is(:lang(ja), :lang(ko), :lang(zh), :lang(th)) { letter-spacing: normal !important; }
 :is(:lang(ja), :lang(ko), :lang(zh), :lang(th)) em { font-style: normal; font-weight: 600; }
 
-/* Encrypted-dialog chrome. Global, not per-component, because the same
- dialog.cryptobox shell renders from several components (the auth, export/import, column-guide,
- update-notes and gamepad offer dialogs), and Svelte scoping once forced
- each to carry its own copy. Those copies had already diverged: WfmAuthDialogs
+/* Encrypted-dialog chrome. Global, not per-component, because every
+ dialog.cryptobox shares this shell, and Svelte scoping once forced each
+ component to carry its own copy. Those copies had already diverged: WfmAuthDialogs
  styled email inputs and selects that ExportImportDialogs' copy didn't cover,
  so a future field added to the export dialog would have rendered unstyled.
  Selector list here is the union. Rules genuinely local to one dialog (the
