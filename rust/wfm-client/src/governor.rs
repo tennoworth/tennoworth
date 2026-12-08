@@ -33,12 +33,13 @@ pub fn jitter(max_ms: u64) -> Duration {
     Duration::from_millis(1 + seed.wrapping_mul(2862933555777941757) % max_ms.max(1))
 }
 
-/// Reconnect pacing for the app's WFM WebSockets: 15 seconds doubling to 15
-/// minutes, plus up to 5 seconds of jitter. Only consecutive short-lived
-/// connections escalate; one that stayed up a while starts over.
+/// Reconnect pacing for the app's WFM WebSockets: 15 seconds doubling to a
+/// ceiling, plus up to 5 seconds of jitter. Failed attempts and consecutive
+/// short-lived connections escalate; one that stayed up a while starts over.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Reconnect {
     next: Duration,
+    longest: Duration,
 }
 
 impl Reconnect {
@@ -48,14 +49,26 @@ impl Reconnect {
     pub const SETTLED: Duration = Duration::from_secs(5 * 60);
 
     pub const fn new() -> Self {
-        Self { next: Self::FIRST }
+        Self::with_ceiling(Self::LONGEST)
     }
 
-    /// Record that a connection ended after `lived`.
-    pub fn ended_after(&mut self, lived: Duration) {
-        if lived > Self::SETTLED {
+    /// For a socket whose outage costs more than its reconnects do: the
+    /// signed-in status lapses if it stays down past its renewal.
+    pub const fn with_ceiling(longest: Duration) -> Self {
+        Self {
+            next: Self::FIRST,
+            longest,
+        }
+    }
+
+    /// Record that a connection ended after `lived`; true when it had settled
+    /// and the backoff starts over.
+    pub fn ended_after(&mut self, lived: Duration) -> bool {
+        let settled = lived > Self::SETTLED;
+        if settled {
             self.next = Self::FIRST;
         }
+        settled
     }
 
     /// The wait before the next attempt, without jitter, for logs.
@@ -66,7 +79,7 @@ impl Reconnect {
     /// The wait before the next attempt; the one after it doubles.
     pub fn wait(&mut self) -> Duration {
         let wait = self.next;
-        self.next = (self.next * 2).min(Self::LONGEST);
+        self.next = (self.next * 2).min(self.longest);
         wait + jitter(5000)
     }
 }
@@ -626,29 +639,6 @@ pub fn process() -> &'static Arc<Governor> {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn reconnects_double_to_a_ceiling_and_only_a_settled_connection_starts_over() {
-        let mut backoff = super::Reconnect::new();
-        let waits: Vec<u64> = (0..9)
-            .map(|_| {
-                let pending = backoff.pending();
-                let wait = backoff.wait();
-                assert!(wait > pending && wait <= pending + std::time::Duration::from_secs(5));
-                pending.as_secs()
-            })
-            .collect();
-        assert_eq!(waits, [15, 30, 60, 120, 240, 480, 900, 900, 900]);
-        backoff.ended_after(std::time::Duration::from_secs(60));
-        assert_eq!(backoff.pending(), super::Reconnect::LONGEST);
-        backoff.ended_after(std::time::Duration::from_secs(301));
-        assert_eq!(backoff.pending(), super::Reconnect::FIRST);
-        let wait = backoff.wait();
-        assert!(
-            wait > super::Reconnect::FIRST
-                && wait <= super::Reconnect::FIRST + std::time::Duration::from_secs(5)
-        );
-    }
-
     use super::*;
     use std::sync::atomic::{AtomicU64, Ordering};
     struct TestClock(AtomicU64);
@@ -983,5 +973,32 @@ mod tests {
         .collect();
         actual.dedup();
         assert_eq!(serde_json::to_value(actual).unwrap(), fixture["codes"]);
+    }
+
+    #[test]
+    fn reconnects_double_to_a_ceiling_and_only_a_settled_connection_starts_over() {
+        fn waits(backoff: &mut Reconnect, n: usize) -> Vec<u64> {
+            (0..n)
+                .map(|_| {
+                    let pending = backoff.pending();
+                    let wait = backoff.wait();
+                    assert!(wait > pending && wait <= pending + Duration::from_secs(5));
+                    pending.as_secs()
+                })
+                .collect()
+        }
+        let mut backoff = Reconnect::new();
+        assert_eq!(
+            waits(&mut backoff, 9),
+            [15, 30, 60, 120, 240, 480, 900, 900, 900]
+        );
+        assert!(!backoff.ended_after(Duration::from_secs(60)));
+        assert!(!backoff.ended_after(Reconnect::SETTLED));
+        assert_eq!(backoff.pending(), Reconnect::LONGEST);
+        assert!(backoff.ended_after(Reconnect::SETTLED + Duration::from_secs(1)));
+        assert_eq!(backoff.pending(), Reconnect::FIRST);
+
+        let mut capped = Reconnect::with_ceiling(Duration::from_secs(240));
+        assert_eq!(waits(&mut capped, 6), [15, 30, 60, 120, 240, 240]);
     }
 }

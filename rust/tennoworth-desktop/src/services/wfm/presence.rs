@@ -62,6 +62,9 @@ const GAME_CHECK: Duration = Duration::from_secs(15);
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long leaving waits to say Invisible before the app exits anyway.
 const QUIT_TIMEOUT: Duration = Duration::from_secs(3);
+/// Longest wait between reconnects: under the five-minute renewal, so a drop
+/// can never outlast a status the app keeps up and show the player offline.
+const RECONNECT_CEILING: Duration = Duration::from_secs(4 * 60);
 
 /// EE.log lines that mark a game session. The process list catches a session
 /// that ends without the shutdown line, a crash for instance.
@@ -706,9 +709,10 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
         own_revision: 0,
         quitting: None,
     };
-    let mut backoff = wfm_client::governor::Reconnect::new();
+    let mut backoff = wfm_client::governor::Reconnect::with_ceiling(RECONNECT_CEILING);
     let mut retry_at: Option<Instant> = None;
     let mut refused_generation: Option<u64> = None;
+    let mut seen_generation: Option<u64> = None;
 
     loop {
         // Offline: keep following the game and answering commands, but there is
@@ -736,6 +740,11 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
 
         let session = lp.app.state::<Arc<WfmSession>>();
         let generation = session.session_generation();
+        // A new session owes nothing to the last one's failures.
+        if seen_generation.replace(generation) != Some(generation) {
+            backoff = wfm_client::governor::Reconnect::with_ceiling(RECONNECT_CEILING);
+            retry_at = None;
+        }
         let unlocked = session.require_unlocked().ok();
         let paused = wfm_client::governor::process()
             .check(

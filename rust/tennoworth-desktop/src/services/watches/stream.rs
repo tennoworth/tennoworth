@@ -242,10 +242,9 @@ fn run(app: AppHandle) {
         match ended {
             Ok(()) => continue,
             Err(e) => {
-                if connected_at.elapsed() > wfm_client::governor::Reconnect::SETTLED {
+                if backoff.ended_after(connected_at.elapsed()) {
                     STREAM.worked();
                 }
-                backoff.ended_after(connected_at.elapsed());
                 if wfm_trading::presence::ws::is_stream_fault(&e) {
                     STREAM.failed(Problem::new(ProblemCode::StreamFailed));
                 }
