@@ -46,9 +46,10 @@ for release preparation.
 The `AGENTS.md` files are tracked project policy with one owner per rule: a
 file links to the owner instead of restating it. `check-agent-instructions.ts`
 verifies their relative links resolve and that every tracked `*/AGENTS.md` is
-reachable from the root router; it reads the git index, so stage a new file
-before checking it, and it does not check backticked paths. CI runs it as
-`instruction-check`.
+reachable from the root router, and that a backticked source path (`<crate>/src/<file>.rs`)
+still names a tracked file - a shorthand suffix counts, and data files no
+checkout has are listed in its `RUNTIME_NAMES`. It reads the git index, so
+stage a new file before checking it. CI runs it as `instruction-check`.
 
 Machine-specific detail goes in the gitignored `AGENTS.local.md`, copied from
 ../AGENTS.local.md.example; each clone, including the Windows build host, keeps

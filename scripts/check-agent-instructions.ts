@@ -14,9 +14,15 @@
 //
 // WHAT IT DOES NOT CHECK
 //   * `#fragments` are not resolved against headings.
-//   * Backticked text is never treated as a path. These files name commands,
-//     globs, URLs, environment variables and placeholders in backticks, and
-//     reading those as paths produces false failures.
+//   * Backticked text is a path only when it ends in a source extension and
+//     has no glob, placeholder or scheme. These files name commands, globs,
+//     URLs, environment variables and placeholders in backticks, and reading
+//     those as paths produces false failures. The files abbreviate paths
+//     from context (`ui/Rich.svelte` in the frontend file), so a path matches
+//     when a tracked path ends with it, or when Git ignores it (a generated or
+//     machine-local file); a bare name must be some tracked file's name.
+//     Served (`/x.json`) and home (`~/...`) paths are runtime locations, and
+//     RUNTIME_NAMES lists the data files named in prose that no checkout has.
 //   * Content is not checked for semantic preservation, correct scope, or
 //     privacy.
 //
@@ -32,6 +38,16 @@ const ROOT = resolve(import.meta.dir, "..");
 // with headroom rather than on every run - an always-on warning gets ignored.
 const WARN_BYTES = 20_000;
 const ROOT_FILE = "AGENTS.md";
+
+// Files the instructions name that no checkout carries, each for a reason.
+const RUNTIME_NAMES = new Set([
+  "ExportWeapons_en.json", // a DE public export manifest
+  "item-art-sources.json", // written beside market.json by a live pipeline build
+  "market-home.json", // a published snapshot (gitignored under frontend/public)
+  "market-public.json", // a published snapshot (gitignored under frontend/public)
+  "knowledge/INDEX.md", // the maintainer home, outside this repository
+]);
+const SOURCE_EXT = /\.(rs|ts|js|mjs|svelte|json|toml|ya?ml|sh|py|md|css|html|ps1|sql)$/;
 
 if (process.argv.slice(2).includes("--local")) {
   checkLocal();
@@ -210,7 +226,28 @@ for (const [file, content] of contents) {
   }
 }
 
-// 2. Every instruction file is reachable from the root by following links, so a
+// 2. Every backticked source path names a file a checkout has, so a moved or
+//    renamed module cannot leave its old path behind in the instructions.
+const trackedNames = new Set([...tracked].map((path) => posix.basename(path)));
+const endsATrackedPath = (token: string) =>
+  [...tracked].some((path) => path === token || path.endsWith(`/${token}`));
+const isIgnored = (path: string) =>
+  git(["check-ignore", "-q", "--no-index", "--", path]).exitCode === 0;
+for (const [file, content] of contents) {
+  for (const match of stripFences(content).matchAll(/`([^`\s]+)`/g)) {
+    const token = match[1].replace(/:\d+(-\d+)?$/, "").replace(/^\.\//, "");
+    if (!SOURCE_EXT.test(token) || /[*<>{}$|]/.test(token)) continue;
+    if (isExternal(token) || token.startsWith("~") || RUNTIME_NAMES.has(token)) continue;
+    const fromFile = posix.normalize(posix.join(posix.dirname(file), token));
+    const fromRoot = posix.normalize(token);
+    const found = token.includes("/")
+      ? tracked.has(fromFile) || endsATrackedPath(fromRoot) || isIgnored(fromFile) || isIgnored(fromRoot)
+      : trackedNames.has(token) || isIgnored(fromFile);
+    if (!found) problems.push(`${file} names \`${match[1]}\` - no tracked or ignored file at that path`);
+  }
+}
+
+// 3. Every instruction file is reachable from the root by following links, so a
 //    file cannot be added without becoming discoverable from the router chain.
 const reachable = new Set<string>([ROOT_FILE]);
 const queue = [ROOT_FILE];
@@ -231,7 +268,7 @@ for (const file of instructionFiles) {
   }
 }
 
-// 3. Size is telemetry, not a gate: a hard limit rewards compressed prose and
+// 4. Size is telemetry, not a gate: a hard limit rewards compressed prose and
 //    arbitrary rewrapping, which is the opposite of the intent.
 const sizes: string[] = [];
 let total = 0;
