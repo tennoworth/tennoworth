@@ -45,6 +45,8 @@ tokio = { version = "1.53.3", features = ["rt-multi-thread", "macros", "time", "
 # chrono is unmaintained (RUSTSEC-2026-0543). Features are opt-in per crate:
 # market-domain compiles to wasm and reads no clock or zone database.
 jiff = { version = "1.0", default-features = false, features = ["std"] }
+# Item art: the box decodes several formats, the desktop only PNG.
+image = { version = "0.25", default-features = false }
 anyhow = "1"
 # Our code needs only std. hyper-util and tauri-plugin-updater still enable
 # the default simd-unsafe engine in the unified build.
