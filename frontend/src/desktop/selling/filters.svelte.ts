@@ -1,5 +1,6 @@
 import type { SettingsStore } from '../../contracts/state-store';
 import { presetFilterValues } from '../../domain/presets';
+import { keepCopies } from '../../domain/limits';
 const VALID_VIEWS: ReadonlySet<View> = new Set(['sell', 'session', 'sets', 'relics', 'rivens', 'baro', 'routines', 'calendar', 'meta', 'orders', 'watches', 'ledger', 'notifications', 'install', 'settings']);
 export type View = 'sell' | 'session' | 'sets' | 'relics' | 'rivens' | 'baro' | 'routines' | 'calendar' | 'meta' | 'orders' | 'watches' | 'ledger' | 'notifications' | 'install' | 'settings';
 /** A malformed or hand-edited value falls back to the presets' own columns. */
@@ -14,12 +15,13 @@ export function parseColumnChoice(raw: string | null): Record<string, string[]> 
     return {};
   }
 }
+/** Why a keep-copies change was not saved: out of range before the round trip,
+ *  or the native refusal (busy with a listing, a failed write). */
+export type KeepFailure = { kind: 'range' } | { kind: 'refused'; message: string };
 export class FilterController {
-  constructor(private store: SettingsStore) {
-    this.reserveCopies = (() => {
-      const n = parseInt(this.store.getSetting('reserve-copies') ?? '', 10);
-      return Number.isFinite(n) && n >= 0 ? n : 0;
-    })();
+  /** `reserveCopies` is the native count, read before mount. */
+  constructor(private store: SettingsStore, reserveCopies: number, private saveKeep: (count: number) => Promise<number>) {
+    this.reserveCopies = reserveCopies;
     this.filtersOpen = (() => this.store.getSetting('filters-open') === '1')();
     this.view = (() => {
       const saved = this.store.getSetting('view') as View | null;
@@ -54,11 +56,17 @@ export class FilterController {
     this.columnChoice = next;
     void this.store.setSetting('sell-columns', JSON.stringify(next));
   }
-  setReserveCopies(e: number | Event) {
-    const raw = typeof e === 'number' ? e : (e.currentTarget as HTMLInputElement).value;
-    const n = Math.max(0, parseInt(String(raw), 10) || 0);
-    this.reserveCopies = n;
-    void this.store.setSetting('reserve-copies', String(n));
+  /** The one writer of the keep-copies count (raw input text or a number). A
+   *  refused change leaves the stored and shown count alone. */
+  async setReserveCopies(raw: string | number): Promise<KeepFailure | null> {
+    const n = keepCopies(raw);
+    if (n === null) return { kind: 'range' };
+    try {
+      this.reserveCopies = await this.saveKeep(n);
+      return null;
+    } catch (error) {
+      return { kind: 'refused', message: error instanceof Error ? error.message : String(error) };
+    }
   }
   toggleFiltersOpen(e: Event): void {
     const isOpen = (e.currentTarget as HTMLDetailsElement).open;

@@ -102,15 +102,25 @@ describe('listing lifecycle', () => {
 });
 
 it('restores filter preferences and preserves reserves when changing presets', async () => {
-  const settings = { 'reserve-copies': '3', view: 'orders' };
-  const c = new FilterController(store(null, settings));
+  const save = vi.fn(async (count: number) => count);
+  const c = new FilterController(store(null, { view: 'orders' }), 3, save);
   expect(c.reserveCopies).toBe(3);
   expect(c.view).toBe('orders');
   c.applyPreset('default');
   expect(c.reserveCopies).toBe(3);
-  c.setReserveCopies(-1);
+  for (const raw of ['-1', '1000001', '2abc', '1.5', '']) expect(await c.setReserveCopies(raw), raw).toEqual({ kind: 'range' });
+  expect(save).not.toHaveBeenCalled();
+  expect(c.reserveCopies).toBe(3);
+  expect(await c.setReserveCopies('0')).toBeNull();
+  expect(save).toHaveBeenCalledWith(0);
   expect(c.reserveCopies).toBe(0);
-  expect(settings['reserve-copies']).toBe('0');
+});
+
+it('keeps the count and reports the native reason when a save is refused', async () => {
+  const save = vi.fn(async (): Promise<number> => { throw new Error('Wait for the current listing operation before changing protection.'); });
+  const c = new FilterController(store(), 2, save);
+  expect(await c.setReserveCopies(5)).toEqual({ kind: 'refused', message: 'Wait for the current listing operation before changing protection.' });
+  expect(c.reserveCopies).toBe(2);
 });
 
 it('preserves the saved inventory when native normalization fails', async () => {

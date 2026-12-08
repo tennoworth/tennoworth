@@ -134,8 +134,8 @@ impl Default for PresenceSettings {
 }
 
 impl PresenceSettings {
-    /// Snap onto the offered choices. Applied on read as well as on write: the
-    /// generic settings commands can reach the raw row.
+    /// Snap onto the offered choices. Applied on read as well as on write: older
+    /// builds let the generic settings commands write the raw row.
     pub fn sanitized(self) -> Self {
         let when_closed = match self.when_closed {
             PresenceChoice::Ingame => PresenceChoice::Invisible,

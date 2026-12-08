@@ -40,6 +40,8 @@ permissions = [
   "allow-set-setting",
   "allow-protection-state",
   "allow-save-protection-plan",
+  "allow-get-keep-copies",
+  "allow-set-keep-copies",
   "allow-list-snapshots",
   "allow-cached-market",
   "allow-get-announcements",

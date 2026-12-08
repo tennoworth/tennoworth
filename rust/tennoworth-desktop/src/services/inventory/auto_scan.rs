@@ -138,9 +138,9 @@ impl Default for AutoScanSettings {
 impl AutoScanSettings {
     /// Snap the cadence onto an offered choice.
     ///
-    /// Applied on read as well as on write: the raw settings table is reachable
-    /// through `set_setting`, so a value this module never validated can still
-    /// arrive from storage.
+    /// Applied on read as well as on write: a row an older build stored (when
+    /// the generic `set_setting` could still reach it) may hold a value this
+    /// module never validated.
     pub fn sanitized(self) -> Self {
         let cadence_minutes = CADENCE_CHOICES
             .iter()

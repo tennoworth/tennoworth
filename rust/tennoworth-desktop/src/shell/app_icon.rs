@@ -15,10 +15,9 @@ use tauri::{AppHandle, Manager};
 use crate::contracts::command_error::CmdError;
 use crate::persistence::Db;
 
-/// The applied colour's `setting` row. The generic `set_setting` command
-/// refuses this prefix, so only [`set_app_icon`] writes a validated value.
+/// The applied colour's `setting` row. It is off the generic commands'
+/// allowlist, so only [`set_app_icon`] writes a validated value.
 pub const SETTING_APPLIED: &str = "app-icon.applied";
-pub const RESERVED_PREFIX: &str = "app-icon.";
 
 /// The colours the native side can draw, in the order the setting offers them.
 pub const COLOURS: [&str; 3] = ["blue", "ink", "rag"];

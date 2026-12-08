@@ -22,6 +22,8 @@ export interface DesktopServices extends UpdateNotesServices {
   buildPlan(setSlug: string, setName: string, parts: SetPart[], market: Market | null, owned: Map<string, OwnedRecord> | null, recipes: Record<string, RecipeEntry> | null | undefined): Promise<{ plan: BuildPlan; cheapest: BuildPath | null }>;
   desktopProtectionState(inventory: import('./protection').ProtectionInventory): Promise<import('./protection').ProtectionState>;
   desktopSaveProtectionPlan(plan: import('./protection').ProtectionPlan): Promise<void>;
+  desktopKeepCopies(): Promise<number>;
+  desktopSetKeepCopies(count: number): Promise<number>;
   desktopOpenExternalUrl(url: string): Promise<boolean>;
   updateDiagnostics(): { operation: string; status: string; error: string | null } | null;
   updateStatus(): Promise<UpdateStatus>;

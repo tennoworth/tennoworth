@@ -43,6 +43,8 @@ const COMMANDS: &[&str] = &[
     "set_setting",
     "protection_state",
     "save_protection_plan",
+    "get_keep_copies",
+    "set_keep_copies",
     "list_snapshots",
     "cached_market",
     "get_announcements",

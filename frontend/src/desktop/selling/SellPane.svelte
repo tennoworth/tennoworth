@@ -2,6 +2,7 @@
   import ResultsTable from './ResultsTable.svelte';
   import Select from '../../ui/Select.svelte';
   import { PRESETS } from '../../domain/presets';
+  import { MAX_PROTECTED } from '../../domain/limits';
   import { selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
 
 
@@ -524,7 +525,7 @@
         </label>
         <label title={t('sell.keepCopiesTitle')}>
           {t('sell.keepCopies')}
-          <input type="number" data-testid="reserve-copies" value={reserveCopies} oninput={setReserveCopies} min="0" step="1" style="width:50px" />
+          <input type="number" data-testid="reserve-copies" value={reserveCopies} onchange={setReserveCopies} min="0" max={MAX_PROTECTED} step="1" style="width:50px" />
         </label>
         <span class="field">
           {t('sell.type')}

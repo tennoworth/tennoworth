@@ -31,6 +31,29 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+test('the keep-copies count saves through its native command and refuses an out-of-range one', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/?preview-desktop&sample=protection');
+  const summary = page.getByRole('region', { name: 'What I’m keeping', exact: true });
+  await expect(summary).toContainText('0 copies of each item');
+  await page.getByRole('button', { name: 'Change what I keep', exact: true }).click();
+  const keep = page.getByLabel('Copies of every item · applies immediately', { exact: true });
+  await keep.fill('2');
+  await keep.press('Tab');
+  await expect(summary).toContainText('2 copies of each item');
+  await keep.fill('1000001');
+  await keep.press('Tab');
+  await expect(keep).toHaveValue('2');
+  // The reason sits on the input that was typed in, and the next keystroke clears it.
+  await expect.poll(() => keep.evaluate((el: HTMLInputElement) => el.validationMessage)).toBe('Choose a whole quantity from 0 to 1000000.');
+  await keep.press('5');
+  expect(await keep.evaluate((el: HTMLInputElement) => el.validationMessage)).toBe('');
+  await expect(summary.getByRole('alert')).toHaveCount(0);
+  await expect(summary).toContainText('2 copies of each item');
+  expect(errors).toEqual([]);
+});
+
 test('a failed save retains the protection draft', async ({ page }) => {
   await page.goto('/?preview-desktop&sample=protection-save-error');
   await page.getByText('Quantity details', { exact: true }).click();

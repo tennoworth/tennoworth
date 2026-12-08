@@ -32,7 +32,7 @@ import type { PlanResponse, TradeAllowance } from '../../contracts/data';
   import CrashNotice from './CrashNotice.svelte';
   import { TauriTransport, parseScanPayload } from '../../adapters/desktop';
   import { useDesktopServices } from './desktop-context';
-  const { desktopAccessStatus, desktopWfmStatus, desktopWfmLogout, listenForTauriEvent, desktopProtectionState, desktopSaveProtectionPlan, normalizeInventoryNative } = useDesktopServices();
+  const { desktopAccessStatus, desktopWfmStatus, desktopWfmLogout, listenForTauriEvent, desktopProtectionState, desktopSaveProtectionPlan, desktopSetKeepCopies, normalizeInventoryNative } = useDesktopServices();
   import { ProtectionController } from '../selling/protection.svelte';
   import ProtectedPlan from '../selling/ProtectedPlan.svelte';
   import { webviewMajor, type WfmSession } from '../../features/feedback/feedback';
@@ -123,10 +123,10 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   // synchronously with no first-paint flash. Snapshot methods are async.
   // `theme` is the boot-time ThemeController (src/lib/theme.ts) that the mode
   // control in Settings → Appearance (and its footer twin) drives.
-  let { store, theme }: { store: StateStore; theme: ThemeController } = $props();
+  let { store, theme, keepCopies }: { store: StateStore; theme: ThemeController; keepCopies: number } = $props();
   const updates = untrack(() => new UpdateController(notesServices, store));
   onMount(() => updates.start());
-  const filters = untrack(() => new FilterController(store));
+  const filters = untrack(() => new FilterController(store, keepCopies, desktopSetKeepCopies));
   const prompts = untrack(() => new PromptSession(store, PROMPT_ORDER));
   const routines = untrack(() => new RoutineController(store));
   const sidebar = untrack(() => new SidebarLayout(store));
@@ -158,6 +158,25 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   const hideTip = () => { tip = null; };
   const inventory = untrack(() => new InventoryController(store, transport, { loadMarket, loadCatalogs, normalizeInventory: normalizeInventoryNative }));
   const protection = new ProtectionController({ desktopProtectionState, desktopSaveProtectionPlan });
+  // Both keep-copies inputs (Sell filters, keep panel) and the filter chip save
+  // here, so each rechecks the allocation and explains a refusal the same way:
+  // on the input that was typed in, cleared by the next keystroke, or in the
+  // keep panel for the chip, cleared by the next save.
+  let keepError = $state<string | null>(null);
+  async function changeKeep(source: number | HTMLInputElement): Promise<void> {
+    const failure = await filters.setReserveCopies(typeof source === 'number' ? source : source.value);
+    const reason = failure === null ? '' : failure.kind === 'range' ? t('keep.wholeQuantity') : failure.message || t('keep.saveFailed');
+    keepError = typeof source === 'number' && reason ? reason : null;
+    if (typeof source !== 'number') {
+      source.value = String(filters.reserveCopies);
+      source.setCustomValidity(reason);
+      if (reason) {
+        source.reportValidity();
+        source.addEventListener('input', () => source.setCustomValidity(''), { once: true });
+      }
+    }
+    if (failure === null) await protection.refresh();
+  }
   const listing = new ListingController({ getPendingPlan: () => transport.getPendingPlan(), resumePendingPlan: () => transport.resumePendingPlan(), discardPendingPlan: () => transport.discardPendingPlan(), status: desktopWfmStatus, logout: desktopWfmLogout }, (code, next) => wfmAuthDialogsRef?.open(code, next));
   const activity = new ActivityLog();
   const receipts = new ListingReceipts();
@@ -735,7 +754,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         columnsCustomized={filters.columnKey in filters.columnChoice} oncolumnschange={(columns) => filters.setColumns(columns)}
         activePreset={filters.activePreset} reserveCopies={filters.reserveCopies} filtersOpen={filters.filtersOpen}
         sellOnboardingDismissed={filters.sellOnboardingDismissed} keepCopiesNudgeDismissed={filters.keepCopiesNudgeDismissed}
-        applyPreset={(name) => filters.applyPreset(name)} setReserveCopies={(value) => filters.setReserveCopies(value)} toggleFiltersOpen={(event) => filters.toggleFiltersOpen(event)}
+        applyPreset={(name) => filters.applyPreset(name)} setReserveCopies={(value) => void changeKeep(typeof value === 'number' ? value : value.currentTarget as HTMLInputElement)} toggleFiltersOpen={(event) => filters.toggleFiltersOpen(event)}
         dismissSellOnboarding={() => filters.dismissSellOnboarding()} dismissKeepCopiesNudge={() => filters.dismissKeepCopiesNudge()}
         openListingFlow={(rows) => { if (calculationsReady && !estimatedGuidance) listing.openListingFlow((Array.isArray(rows) ? rows : rows ? [rows] : listableRows).map(row => ({ ...row, inventory_snapshot_id: inventory.nativeSnapshotId ?? undefined }))); }}
         {estimatedGuidance} oncheckListings={checkListingRequirements} canList={listingQuantitiesKnown} {listingActionLabel} unavailableCount={unknownSlugs.size}
@@ -882,7 +901,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
 {#snippet keepSection()}
   <ProtectedPlan controller={protection} owned={inventory.resolved.owned} market={inventory.market} onconnect={connectForListings}
-    reserveCopies={filters.reserveCopies} onsetKeep={async (value) => { await store.setSetting('reserve-copies', String(value)); filters.reserveCopies = value; }}
+    reserveCopies={filters.reserveCopies} {keepError} onsetKeep={changeKeep}
     unavailableCount={unknownSlugs.size} unavailable={guidanceUnavailable} scanning={inventory.pullingInventory} onscan={() => inventory.pullInventory()} />
   {#if estimatedGuidance && !guidanceUnavailable}
     <p class="ui-notice" role="status" aria-label={t('shell.estimated')}>{t('shell.estimatedNote')}</p>

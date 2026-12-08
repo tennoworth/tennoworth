@@ -180,8 +180,8 @@ const PROBE_JS: &str = r#"(function(){
       return 'IMPORTED:' + v;
     });
   }
-  // Drive the REAL reserve input if the sell view rendered (→ setReserveCopies →
-  // store.setSetting → set_setting); else fall back to the raw command so the
+  // Drive the REAL reserve input if the sell view rendered (→ changeKeep →
+  // set_keep_copies); else fall back to the raw command so the
   // scenario still records evidence. Reports which path was taken.
   function setReserve(){
     try {
@@ -190,10 +190,11 @@ const PROBE_JS: &str = r#"(function(){
         var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
         setter.call(el, '4');
         el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
         return delay(300).then(function(){ return 'UI'; });
       }
     } catch(e){ return Promise.resolve('UI_ERR:'+(e && e.message || e)); }
-    return invk('set_setting', { key: 'reserve-copies', value: '4' }).then(function(){ return 'INVOKE'; });
+    return invk('set_keep_copies', { count: 4 }).then(function(){ return 'INVOKE'; });
   }
   function run(){
     try {
@@ -211,7 +212,7 @@ const PROBE_JS: &str = r#"(function(){
       R.marketBrowserRendered = !!document.querySelector('.market-browser, [data-testid="market-browser"]');
     } catch(e){ R.envErr = String(e); }
     // Persistence marker chain (webview localStorage - separate from the SQLite
-    // store; the real cross-restart proof is reserveAtStart via get_setting).
+    // store; the real cross-restart proof is reserveAtStart via get_keep_copies).
     var marker = R.runtag + '@' + new Date().toISOString();
     try { R.priorMarker = localStorage.getItem('__tennoworth_probe_marker__'); } catch(e){ R.priorMarker = 'ERR:'+e; }
     try { localStorage.setItem('__tennoworth_probe_marker__', marker); R.wroteMarker = marker; } catch(e){ R.wroteMarker='ERR:'+e; }
@@ -290,9 +291,9 @@ const PROBE_JS: &str = r#"(function(){
     .then(function(){ return invk('cached_market').then(function(v){ R.cachedMarketBefore = (typeof v === 'string' && v.length > 0); R.cachedMarketBeforeLen = (typeof v === 'string') ? v.length : 0; }); })
     .then(function(){ return invk('refresh_market').then(function(v){ R.marketRefresh = (v && typeof v === 'object') ? { updated: v.updated, updated_at: v.updated_at, etag: v.etag, bodyLen: v.body ? v.body.length : 0 } : v; }); })
     .then(function(){ return invk('cached_market').then(function(v){ R.cachedMarketAfter = (typeof v === 'string' && v.length > 0); R.cachedMarketAfterLen = (typeof v === 'string') ? v.length : 0; }); })
-    // Cross-restart persistence: the value a PRIOR run wrote. null on run 1,
-    // '4' on run 2 → proves the SQLite setting survived the restart.
-    .then(function(){ return invk('get_setting', { key: 'reserve-copies' }).then(function(v){ R.reserveAtStart = v; }); })
+    // Cross-restart persistence: the value a PRIOR run wrote. 0 on run 1,
+    // 4 on run 2 → proves the SQLite setting survived the restart.
+    .then(function(){ return invk('get_keep_copies').then(function(v){ R.reserveAtStart = v; }); })
     .then(function(){ return invk('list_snapshots', { limit: 50 }).then(function(v){ R.snapshotsAtStart = v; }); })
     // (b) Scan with no game running: drive the REAL scan button. Graceful error
     // banner, and - critically - NO source='memory' snapshot row is added.
@@ -386,9 +387,9 @@ const PROBE_JS: &str = r#"(function(){
     })
     // C6 (tray model): the labels the rebuild actually pushed + stored payload.
     .then(function(){ return invk('tray_state').then(function(v){ R.trayState = v; }); })
-    // (a) Set reserve via the REAL input (now rendered) → set_setting.
+    // (a) Set reserve via the REAL input (now rendered) → set_keep_copies.
     .then(function(){ return setReserve().then(function(via){ R.reserveSetVia = via; }); })
-    .then(function(){ return invk('get_setting', { key: 'reserve-copies' }).then(function(v){ R.reserveAfterSet = v; }); })
+    .then(function(){ return invk('get_keep_copies').then(function(v){ R.reserveAfterSet = v; }); })
     // C7 WFM listing session: the full lock-state machine, hermetic (no WFM
     // network - TENNOWORTH_JWT_PATH/TENNOWORTH_PENDING_PATH point at scratch,
     // and every plan item fails validation before any HTTP).
