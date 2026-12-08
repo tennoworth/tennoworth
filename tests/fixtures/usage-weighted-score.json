@@ -1,5 +1,5 @@
 {
-  "_comment": "Cross-language weighted sell score. Base uses the unchanged sell-priority formula; usage_share strings NaN/Infinity are decoded as nonfinite by both consumers. Scores are unique except the deliberate equal-base flip pair.",
+  "_comment": "Weighted sell score, read by the desktop sellables test (the score is computed natively only). Base uses the unchanged sell-priority formula; usage_share strings NaN/Infinity are decoded as nonfinite. Scores are unique except the deliberate equal-base flip pair.",
   "cases": [
     {"id":"flip_base_leader", "count":1, "reserve":0, "leveled":0, "market":{"vol":10,"low_sell":100,"avg":100,"median_now":100,"median_90d":100}, "usage_share":0.10, "expected_base_score":100, "expected_weight":0.75, "expected_score":75},
     {"id":"flip_usage_winner", "count":1, "reserve":0, "leveled":0, "market":{"vol":10,"low_sell":100,"avg":100,"median_now":100,"median_90d":100}, "usage_share":1.20, "expected_base_score":100, "expected_weight":1.25, "expected_score":125},

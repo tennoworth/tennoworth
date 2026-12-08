@@ -496,7 +496,7 @@ mod tests {
     }
 
     #[test]
-    fn weighted_score_matches_ts_on_shared_fixture() {
+    fn weighted_score_matches_fixture() {
         let raw = include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../tests/fixtures/usage-weighted-score.json"

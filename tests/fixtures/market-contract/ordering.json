@@ -43,6 +43,20 @@
     "replaces": true
   },
   {
+    "name": "held stamp exactly an hour ahead still orders",
+    "now": "2026-10-13T12:00:00Z",
+    "current": "2026-10-13T13:00:00Z",
+    "next": "2026-10-13T11:00:00Z",
+    "replaces": false
+  },
+  {
+    "name": "held stamp a second past the hour cannot block",
+    "now": "2026-10-13T12:00:00Z",
+    "current": "2026-10-13T13:00:01Z",
+    "next": "2026-10-13T11:00:00Z",
+    "replaces": true
+  },
+  {
     "name": "held stamp more than an hour ahead cannot block",
     "now": "2026-10-13T12:00:00Z",
     "current": "2026-10-13T13:01:00Z",
