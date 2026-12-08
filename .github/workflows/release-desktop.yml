@@ -437,7 +437,7 @@ jobs:
           # The AppImage sidecar is what SECURITY.md tells Linux users to
           # trust. Verify it against the bytes about to be uploaded rather than
           # assuming the build wrote it correctly. Windows ships no sidecars -
-          # SHA256SUMS, assembled below, is the only checksum file there.
+          # SHA256SUMS, signed by the sign job, is the only checksum file there.
           for f in *.sha256; do
             sha256sum -c "$f"
           done

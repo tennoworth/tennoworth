@@ -319,8 +319,8 @@ It must print `Signature and comment signature verified` and a trusted
 comment naming the release you downloaded, for example
 `Trusted comment: tennoworth-checksums desktop-v0.10.112`. A different
 key, a different release, or any error means the list is not ours: don't
-use it. A release with no `SHA256SUMS.minisig` asset at all predates
-signing.
+use it. A release without `SHA256SUMS.minisig` cannot be checked this
+way; only its checksums are available.
 
 The key above is the release checksum key. It is separate from the
 updater key compiled into the app, and it is printed here, in the
