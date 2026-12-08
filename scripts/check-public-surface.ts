@@ -18,7 +18,8 @@
 //   * Whether a document reads as research. A note deliberately published as
 //     user documentation is user documentation; this checks where maintainer
 //     material lives, not its vocabulary. Do not add a filename denylist here.
-//   * Binary assets and data files under docs/ (screenshots, ruleset JSON).
+//   * Data files under docs/ (ruleset JSON). Images under docs/ are checked
+//     only for having a reference somewhere, by file name.
 //
 // When this fails, the fix is not to weaken it. A tracked document belongs to
 // the public surface: reference it from README, AGENTS.md, CONTRIBUTING.md or
@@ -73,6 +74,23 @@ for (const doc of documents) {
       `${doc} is tracked but nothing outside docs/ references it: publish it from ` +
         `README, AGENTS.md or CONTRIBUTING.md, or move it to .planning/`,
     );
+  }
+}
+
+// 3. Every image under docs/ is referenced by some tracked text file. A readme
+//    rewrite once left two screenshots that nothing showed for three months.
+const IMAGE = /\.(png|jpe?g|gif|svg|webp)$/i;
+const TEXT = /\.(md|ts|svelte|html|ya?ml|json|toml|rs)$/;
+const images = tracked.filter((path) => path.startsWith("docs/") && IMAGE.test(path));
+if (images.length > 0) {
+  const allText = tracked
+    .filter((path) => TEXT.test(path))
+    .map((path) => git(["show", `:${path}`]).stdout.toString())
+    .join("\n");
+  for (const image of images) {
+    if (!allText.includes(posix.basename(image))) {
+      problems.push(`${image} is tracked but no tracked file references it: link it or remove it`);
+    }
   }
 }
 
