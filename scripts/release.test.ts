@@ -580,6 +580,20 @@ describe('release signing isolation', () => {
     expect(steps[probe]?.run).toContain('dist/TennoWorth-x86_64.AppImage');
     expect(steps[probe]?.run).toContain("grep -Fx 'OCR_BOOT_PROBE_OK backend=x11-window'");
   });
+
+  test('every Windows release boots OCR from the installed package before uninstalling', () => {
+    const steps = build.jobs['build-windows']?.steps ?? [];
+    const install = steps.find(step => step.name === 'Install and probe the final NSIS package');
+    const run = install?.run ?? '';
+    expect(install, 'the installed-package step must exist').toBeDefined();
+    expect((install as Record<string, unknown>)['continue-on-error']).toBeUndefined();
+    expect((install as Record<string, unknown>).if).toBeUndefined();
+    const ocr = run.indexOf("$env:TENNOWORTH_OCR_BOOT_PROBE = '1'");
+    expect(ocr, 'the OCR boot must run the installed executable').toBeGreaterThan(run.indexOf('$app = Get-ChildItem $installRoot'));
+    expect(ocr, 'the OCR boot must run before the uninstall').toBeLessThan(run.indexOf('} finally {'));
+    expect(ocr, 'the app probe must stop first: probe mode would mask the OCR boot').toBeGreaterThan(run.indexOf('Remove-Item Env:TENNOWORTH_PROBE'));
+    expect(run).toContain("-notmatch '^OCR_BOOT_PROBE_OK backend=windows-window'");
+  });
 });
 
 describe('Tauri CLI pin', () => {

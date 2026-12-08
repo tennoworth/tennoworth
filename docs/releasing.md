@@ -107,8 +107,8 @@ used by `run-scrape.sh`) rather than unsetting the variable.
    `release-dry-run` then runs the release's own builds on it (the same
    `release-build` workflow, with no secrets and nothing signed or published),
    so the repack, glibc floor, AppImage permission check, OCR model checks,
-   the Linux OCR boot and installed-package probes fail on the PR rather than
-   on `main`.
+   the OCR boot on both platforms and the installed-package probes fail on
+   the PR rather than on `main`.
 4. Promote. Open a production PR from `develop` to `main` and satisfy its
    required checks and approval; promotion additionally requires explicit
    maintainer authorization naming the candidate commit. For a maintainer's

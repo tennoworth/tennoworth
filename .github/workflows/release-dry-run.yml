@@ -3,8 +3,9 @@ name: release-dry-run
 # Runs the release's own builds on a release preparation pull request, so
 # packaging breaks there rather than on main mid-release. 0.10.108 failed twice
 # in the AppImage repack after promotion and needed a hotfix; the repack, the
-# glibc floor, the AppImage permission check, the OCR model checks, the Linux
-# OCR boot and both installed-package probes run only inside these builds. It calls the same release-build workflow that
+# glibc floor, the AppImage permission check, the OCR model checks, the OCR
+# boot on both platforms and both installed-package probes run only inside
+# these builds. It calls the same release-build workflow that
 # release-desktop does, on the pull request's merge commit, and stops there:
 # no secrets are passed, nothing is signed, tagged or published.
 on:

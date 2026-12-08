@@ -13,8 +13,8 @@ on:
 # the job-level `head_ref` guard below it could only ever report a skipped check
 # on every pull request - 52 of the last 55 runs did no work. Installer
 # validation and cache benchmarks still dispatch this workflow on demand. The
-# Linux OCR boot check runs against every release AppImage instead, in
-# release-build.yml.
+# OCR boot check runs against every release AppImage and every installed
+# Windows release package instead, in release-build.yml.
 permissions:
   contents: read
 
