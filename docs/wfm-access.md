@@ -159,7 +159,7 @@ connection that ends within five minutes, plus up to 5 seconds of jitter; one
 that stayed up longer starts over at 15 seconds. The order stream waits at most
 15 minutes, since polling covers watches meanwhile. The status channel waits at
 most 4, less than a kept-up status outlives its last renewal (its duration
-minus the renewal period), so a single reconnect after a drop lands before the
+minus the renewal period), so a single reconnect after a detected drop lands before the
 status lapses; a new session starts over.
 
 To restore access, publish another higher revision with restrictions removed, no

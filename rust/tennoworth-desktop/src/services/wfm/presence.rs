@@ -63,11 +63,17 @@ const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long leaving waits to say Invisible before the app exits anyway.
 const QUIT_TIMEOUT: Duration = Duration::from_secs(3);
 /// Longest wait between reconnects. A kept-up status outlives its last renewal
-/// by the duration minus the renewal period, so one reconnect after a drop
-/// always lands before it lapses and shows the player offline.
+/// by the duration minus the renewal period, so one reconnect after a detected
+/// drop lands before it lapses and shows the player offline.
 const RECONNECT_CEILING: Duration = Duration::from_secs(4 * 60);
+/// What a reconnect takes beyond its wait: the loop tick that notices it, the
+/// sign-in (up to 10 s), and resending the status.
+const RECONNECT_LANDS: Duration = Duration::from_secs(15);
 const _: () = assert!(
-    RECONNECT_CEILING.as_secs() + wfm_client::governor::Reconnect::JITTER.as_secs()
+    RECONNECT_CEILING.as_secs()
+        + wfm_client::governor::Reconnect::JITTER.as_secs()
+        + RECONNECT_LANDS.as_secs()
+        + TICK.as_secs()
         < MANAGED_DURATION_SECS as u64 - RENEW_EVERY.as_secs()
 );
 
