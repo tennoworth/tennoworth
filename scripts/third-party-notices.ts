@@ -8,6 +8,7 @@
 //   bun scripts/third-party-notices.ts --out <file>
 //     [--vcpkg-share <installed/<triplet>/share>]   Windows: statically linked ports
 //     [--debian-libs <AppImage usr/lib>]            Linux: shared objects the AppImage bundles
+//     [--appimage-runtime <runtime file>]           Linux: the runtime the AppImage starts with
 //
 // The release build runs it; cargo-about must be on PATH as `cargo about`.
 
@@ -48,14 +49,21 @@ function debianOwner(file: string): string | null {
   return owner || null;
 }
 
+/** The source package and exact version a binary package was built from. */
+function debianSource(pkg: string): string | null {
+  const found = Bun.spawnSync(['dpkg-query', '-W', '-f=${source:Package} ${source:Version}', pkg], { stderr: 'ignore' });
+  const source = found.exitCode === 0 ? found.stdout.toString().trim() : '';
+  return source || null;
+}
+
 /** One notice per Debian package that supplied a bundled library, from the
  *  package's own copyright file, then once each the full licence texts those
  *  files point at in common-licenses: Debian keeps the GPL and LGPL texts
  *  there instead of in each copyright file, and other distributions have no
  *  such directory. `owner` and the directories are injectable for tests. */
 export function debianNotices(
-  libs: string, owner = debianOwner, docs = '/usr/share/doc', common = '/usr/share/common-licenses',
-): { notices: NativeNotice[]; licences: NativeNotice[]; unowned: string[] } {
+  libs: string, owner = debianOwner, docs = '/usr/share/doc', common = '/usr/share/common-licenses', source = debianSource,
+): { notices: NativeNotice[]; licences: NativeNotice[]; sources: string[]; unowned: string[]; missingTexts: string[] } {
   const packages = new Set<string>();
   const unowned: string[] = [];
   for (const path of sharedObjects(libs)) {
@@ -73,10 +81,11 @@ export function debianNotices(
   // GPL and LGPL are links to GPL-3 and LGPL-3: one text per file behind them.
   const seen = new Set<string>();
   const licences: NativeNotice[] = [];
+  const missingTexts: string[] = [];
   for (const name of [...named].sort()) {
     const path = join(common, name);
     if (!existsSync(path) || !statSync(path).isFile()) {
-      unowned.push(`common-licenses/${name} (named by a copyright file, not found)`);
+      missingTexts.push(`common-licenses/${name}`);
       continue;
     }
     const real = realpathSync(path);
@@ -84,7 +93,8 @@ export function debianNotices(
     seen.add(real);
     licences.push({ name, text: readFileSync(path, 'utf8') });
   }
-  return { notices, licences, unowned };
+  const sources = [...new Set(notices.flatMap((n) => source(n.name) ?? []))].sort();
+  return { notices, licences, sources, unowned, missingTexts };
 }
 
 function crateNotices(): string {
@@ -118,6 +128,43 @@ export function nativeSection(title: string, notices: NativeNotice[]): string {
   return `\n${RULE}\n${title}\n${RULE}\n${body}`;
 }
 
+/** The LGPL asks for the source of the libraries it covers, or a written
+ *  offer of it, to travel with them. These are unmodified Ubuntu packages. */
+export function sourceOffer(sources: string[]): string {
+  if (sources.length === 0) return '';
+  const lines = sources.map((s) => {
+    const [name, version] = s.split(' ');
+    return `  ${s}\n    https://launchpad.net/ubuntu/+source/${name}/${version}`;
+  });
+  return `\n${RULE}\nSource code for the native libraries\n${RULE}\n
+The native libraries above are unmodified Ubuntu packages. The complete
+corresponding source of each, at the exact version bundled, is published by
+Ubuntu at the address beside it. For at least three years after this release
+the TennoWorth maintainers will also provide that source to anyone who asks
+through https://github.com/tennoworth/tennoworth/issues, for no more than the
+cost of providing it.
+
+${lines.join('\n')}
+`;
+}
+
+/** The AppImage runtime states its own components (libfuse among them) in its
+ *  binary; take that statement from the exact runtime file that ships. */
+export function runtimeNotice(runtime: Uint8Array): string | null {
+  const text = new TextDecoder('latin1').decode(runtime);
+  const found = /This executable contains code from[\s\S]*?how to obtain and build the source code/.exec(text);
+  if (!found) return null;
+  return `\n${RULE}\nAppImage runtime\n${RULE}\n
+The AppImage starts through AppImage's type2 runtime
+(https://github.com/AppImage/type2-runtime). Its own statement:
+
+${found[0].split('\n').map((l) => l.trimEnd()).join('\n')}
+
+libfuse is licensed under the GNU Lesser General Public License 2.1, whose
+full text is above.
+`;
+}
+
 const MODEL = `\n${RULE}\nOCR model\n${RULE}\n
 eng.traineddata, from Tesseract's tessdata_fast 4.1.0 release
 (https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0), is used under the
@@ -131,7 +178,7 @@ function main(argv: string[]): number {
   };
   const out = arg('--out');
   if (!out) {
-    console.error('Usage: bun scripts/third-party-notices.ts --out <file> [--vcpkg-share <dir>] [--debian-libs <dir>]');
+    console.error('Usage: bun scripts/third-party-notices.ts --out <file> [--vcpkg-share <dir>] [--debian-libs <dir>] [--appimage-runtime <file>]');
     return 2;
   }
   let native = '';
@@ -146,10 +193,25 @@ function main(argv: string[]): number {
   }
   const libs = arg('--debian-libs');
   if (libs) {
-    const { notices, licences, unowned } = debianNotices(libs);
-    for (const path of unowned) console.log(`::warning title=Bundled library without a notice::${path}: no Debian copyright file found, so its notice is missing`);
+    const { notices, licences, sources, unowned, missingTexts } = debianNotices(libs);
+    for (const name of missingTexts) console.log(`::warning title=Licence text not found::${name} is named by a bundled library's copyright file but is not on this system`);
+    if (unowned.length > 0) {
+      // A library that ships without its notice is not a release.
+      for (const path of unowned) console.log(`::error title=Bundled library without a notice::${path}: no Debian copyright file found`);
+      return 1;
+    }
     native += nativeSection('Native libraries (bundled shared objects, from their Debian packages)', notices);
     native += nativeSection('Licence texts the Debian copyright files refer to', licences);
+    native += sourceOffer(sources);
+  }
+  const runtime = arg('--appimage-runtime');
+  if (runtime) {
+    const notice = runtimeNotice(readFileSync(runtime));
+    if (!notice) {
+      console.error(`third-party-notices: no licence statement found in ${runtime}`);
+      return 1;
+    }
+    native += notice;
   }
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, crateNotices().trimEnd() + '\n' + STD + native + MODEL);

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { debianNotices, nativeSection, vcpkgNotices } from './third-party-notices';
+import { debianNotices, nativeSection, runtimeNotice, sourceOffer, vcpkgNotices } from './third-party-notices';
 
 function tree(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'notices-'));
@@ -35,18 +35,28 @@ test('bundled libraries resolve to one notice per package, and orphans are named
     'libtesseract.so.5': 'libtesseract5', 'libleptonica.so.6.0.0': 'liblept5', 'libgstcoreelements.so': 'gstreamer1.0-plugins-base',
     'libmystery.so.1': 'libgone1',
   };
-  const { notices, licences, unowned } = debianNotices(libs, (file) => owners[file] ?? null, docs, common);
+  const sources: Record<string, string> = { libtesseract5: 'tesseract 5.3.4-1build5', liblept5: 'leptonlib 1.82.0-3build4' };
+  const { notices, licences, sources: offered, unowned, missingTexts } = debianNotices(
+    libs, (file) => owners[file] ?? null, docs, common, (pkg) => sources[pkg] ?? null,
+  );
   expect(notices.map((n) => n.name)).toEqual(['gstreamer1.0-plugins-base', 'liblept5', 'libtesseract5']);
   // Each referenced licence once, and only those referenced.
   expect(licences).toEqual([{ name: 'Apache-2.0', text: 'APACHE' }, { name: 'LGPL-2.1', text: 'GNU LESSER' }]);
   // A package whose copyright file is missing is reported, not dropped.
-  // A package whose copyright file is missing, and a licence text that is
-  // not a file, are reported, not dropped or read as a directory.
-  expect(unowned).toEqual([
-    expect.stringContaining('libgone1'),
-    expect.stringContaining('common-licenses/ '),
-    expect.stringContaining('common-licenses/GPL-2+'),
-  ]);
+  // A package whose copyright file is missing is reported, not dropped.
+  expect(unowned).toEqual([expect.stringContaining('libgone1')]);
+  // A licence text that is missing or not a file is reported, not read.
+  expect(missingTexts).toEqual(['common-licenses/', 'common-licenses/GPL-2+']);
+  expect(offered).toEqual(['leptonlib 1.82.0-3build4', 'tesseract 5.3.4-1build5']);
+  expect(sourceOffer(offered)).toContain('https://launchpad.net/ubuntu/+source/leptonlib/1.82.0-3build4');
+  expect(sourceOffer([])).toBe('');
+});
+
+test('takes the runtime statement from the runtime binary', () => {
+  const statement = 'This executable contains code from\n  * libfuse, licensed under the terms of\n    LGPL2\nfor information on how to obtain and build the source code';
+  const binary = new Uint8Array([0x7f, 0x45, 0x4c, 0x46, 0, 1, ...new TextEncoder().encode(statement), 0, 2]);
+  expect(runtimeNotice(binary)).toContain('* libfuse, licensed under the terms of');
+  expect(runtimeNotice(new Uint8Array([0x7f, 0x45, 0x4c, 0x46]))).toBeNull();
 });
 
 test('an empty native section adds nothing', () => {

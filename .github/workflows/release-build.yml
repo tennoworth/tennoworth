@@ -368,11 +368,15 @@ jobs:
           # each one's Debian copyright file to the notices inside the image.
           notices=squashfs-root/usr/lib/TennoWorth/licenses/THIRD-PARTY-NOTICES.txt
           [ -f "$notices" ] || { echo "::error title=Notices not bundled::$notices is missing"; exit 1; }
-          bun scripts/third-party-notices.ts --out "$notices" --debian-libs squashfs-root/usr/lib
+          # The runtime the image starts with is downloaded here, once, so the
+          # notices quote the same file appimagetool puts in front of it.
+          curl -fsSL -o appimage-runtime https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
+          bun scripts/third-party-notices.ts --out "$notices" --debian-libs squashfs-root/usr/lib --appimage-runtime appimage-runtime
           # Package headings, not crate names: tesseract-sys and leptess appear
           # in the crate section whether or not these resolved.
           grep -qx 'libtesseract5' "$notices" && grep -qx 'liblept5' "$notices" || { echo "::error title=OCR notices missing::Tesseract or Leptonica has no package notice in the AppImage"; exit 1; }
           grep -q 'GNU LESSER GENERAL PUBLIC LICENSE' "$notices" || { echo "::error title=LGPL text missing::The bundled LGPL libraries' licence text is not in the notices"; exit 1; }
+          grep -qx 'Source code for the native libraries' "$notices" && grep -q '\* libfuse, licensed' "$notices" || { echo "::error title=Source offer or runtime notice missing::The notices lack the native source offer or the AppImage runtime's statement"; exit 1; }
           # --appimage-extract creates every directory with mode 0700 (the type2
           # runtime's mkdir_p) and appimagetool packs those modes. The user who
           # mounts the image never notices, because FUSE ignores the bits for
@@ -383,7 +387,7 @@ jobs:
           chmod -R a+rX squashfs-root
           curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool
-          APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 ./appimagetool -n squashfs-root dist/TennoWorth-x86_64.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 ./appimagetool -n --runtime-file appimage-runtime squashfs-root dist/TennoWorth-x86_64.AppImage
           cd dist
           # The digest covers the repacked bytes. Signing does not change them -
           # it adds a detached .sig beside the file - so this stays correct for
