@@ -388,9 +388,6 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get guidanceAvailability() { return guidanceAvailability; },
     get guidanceOwned() { return guidanceOwned; },
     get availableOwned() { return availableOwned; },
-    /** Copies of this item already on an open order, when the allocation
-     *  belongs to the current inventory; 0 when unknown. */
-    listedFor(row: { slug: string; rank?: number | null }) { return allocationMatches ? allocation(allocationId(row))?.listed ?? 0 : 0; },
     get results() { return results; },
     get tableView() { return tableView; },
     set tableView(value: typeof tableView) { tableView = value; },

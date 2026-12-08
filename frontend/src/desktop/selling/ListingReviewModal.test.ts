@@ -26,6 +26,7 @@ const rows = [
 function makeTransport(overrides: Partial<DesktopCapabilities> = {}) {
   return {
     submitPlan: vi.fn().mockResolvedValue({ plan_id: 'p1', results: [] }),
+    fetchOrders: vi.fn().mockResolvedValue([]),
     bulkVisibility: vi.fn().mockResolvedValue({ results: [] }),
     ...overrides,
   } as unknown as DesktopCapabilities;
@@ -67,24 +68,44 @@ describe('ListingReviewModal', () => {
     ]));
   });
 
-  it('blocks a bulk row whose lot would pass warframe.market\'s lot limit', () => {
+  it('keeps a dear bulk row\'s lot within warframe.market\'s lot limit', async () => {
     const arcane = { slug: 'arcane_energize', name: 'Arcane Energize', owned: 6, sellable: 6, bulk: true, low_sell: 600, avg_price: 600, clearing_price: 600 };
-    openModal({ rows: [arcane] });
-    expect(screen.getByText(/^6 a trade · 3,?600p a lot$/)).toBeTruthy();
-    expect((screen.getByRole('button', { name: /Send 1 listing/ }) as HTMLButtonElement).disabled).toBe(true);
+    const transport = makeTransport();
+    openModal({ rows: [arcane], transport });
+    expect(screen.getByText(/^3 a trade · 1,?800p a lot$/)).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: /Send 1 listing/ }));
+    await waitFor(() => expect(transport.submitPlan).toHaveBeenCalledWith([
+      expect.objectContaining({ slug: 'arcane_energize', platinum: 600, quantity: 6, per_trade: 3 }),
+    ]));
   });
 
   // A send replaces the open order's quantity, so starting at the sellable
-  // count alone would take the listed copies off the market.
-  it('keeps copies already listed in the quantity it sends', async () => {
-    const listed = { ...rows[0]!, owned: 5, sellable: 3, listed: 2 };
-    const transport = makeTransport();
-    openModal({ rows: [listed], transport });
-    expect(screen.getByText('2 already listed · the listing becomes 5')).toBeTruthy();
-    await fireEvent.click(screen.getByRole('button', { name: /Send 1 listing/ }));
-    await waitFor(() => expect(transport.submitPlan).toHaveBeenCalledWith([
+  // count alone would take the listed copies off the market. The count comes
+  // from the order with the row's own identity: a set order split into its
+  // parts is not an order of the part.
+  it('keeps copies already on the row\'s own order in the quantity it sends', async () => {
+    const order = (slug: string, quantity: number) => ({ id: slug, slug, side: 'sell', platinum: 18, quantity, visible: true, rank: null, subtype: null });
+    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue([order('accelerated_blast', 2), order('ash_prime_set', 1)]) });
+    openModal({ rows: [{ ...rows[0]!, owned: 5, sellable: 3 }, rows[1]], transport });
+    expect(await screen.findByText('2 already listed · the listing becomes 5')).toBeTruthy();
+    expect(screen.queryAllByText(/already listed/)).toHaveLength(1);
+    await fireEvent.click(screen.getByRole('button', { name: /Send 2 listings/ }));
+    await waitFor(() => expect(transport.submitPlan).toHaveBeenCalledWith(expect.arrayContaining([
       expect.objectContaining({ slug: 'accelerated_blast', quantity: 5, per_trade: undefined }),
-    ]));
+      expect.objectContaining({ slug: 'ash_prime_blueprint', quantity: 1 }),
+    ])));
+  });
+
+  it('stops a send when an order appeared after the review opened', async () => {
+    const fetchOrders = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([{ id: 'o', slug: 'accelerated_blast', side: 'sell', platinum: 18, quantity: 2, visible: true, rank: null, subtype: null }]);
+    const transport = makeTransport({ fetchOrders });
+    openModal({ rows: [rows[0]], transport });
+    await waitFor(() => expect(fetchOrders).toHaveBeenCalledTimes(1));
+    await fireEvent.click(screen.getByRole('button', { name: /Send 1 listing/ }));
+    await waitFor(() => expect(fetchOrders).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(/Existing orders changed/)).toBeTruthy();
+    expect(transport.submitPlan).not.toHaveBeenCalled();
+    expect(screen.getByText('2 already listed · the listing becomes 4')).toBeTruthy();
   });
 
   it('prefills rows on open with the clearing-price clamp and an enabled Send', () => {

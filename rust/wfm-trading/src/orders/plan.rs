@@ -695,7 +695,10 @@ fn reconcile_item(
     // The lots mirror execute_one: a create sends the reviewed or inferred lot,
     // an update keeps the prior lot unless one was reviewed.
     let create_lot = if cat.bulk_tradable {
-        u64::from(item.per_trade.unwrap_or_else(|| listing_lot(item.quantity)))
+        u64::from(
+            item.per_trade
+                .unwrap_or_else(|| listing_lot(item.quantity, item.platinum)),
+        )
     } else {
         1
     };
@@ -906,7 +909,8 @@ pub fn build_order_body(item: &PlanItem, cat: &WfmCatalogItem) -> serde_json::Va
     body.insert("itemId".into(), serde_json::json!(cat.item_id));
     body.insert("type".into(), serde_json::json!(item.order_type));
     let lot = if cat.bulk_tradable {
-        item.per_trade.unwrap_or_else(|| listing_lot(item.quantity))
+        item.per_trade
+            .unwrap_or_else(|| listing_lot(item.quantity, item.platinum))
     } else {
         1
     };
@@ -919,7 +923,9 @@ pub fn build_order_body(item: &PlanItem, cat: &WfmCatalogItem) -> serde_json::Va
     if cat.bulk_tradable {
         body.insert(
             "perTrade".into(),
-            serde_json::json!(item.per_trade.unwrap_or_else(|| listing_lot(item.quantity))),
+            serde_json::json!(item
+                .per_trade
+                .unwrap_or_else(|| listing_lot(item.quantity, item.platinum))),
         );
     }
     if cat.max_rank.is_some() {
@@ -1083,7 +1089,8 @@ fn execute_one(
     }
 
     let lot = if cat.bulk_tradable {
-        item.per_trade.unwrap_or_else(|| listing_lot(item.quantity))
+        item.per_trade
+            .unwrap_or_else(|| listing_lot(item.quantity, item.platinum))
     } else {
         1
     };

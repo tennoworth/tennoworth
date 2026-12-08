@@ -285,7 +285,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   }
   onMount(() => listenForTauriEvent(ALLOWANCE_CHANGED_EVENT, () => void refreshAllowance()));
   // Every way into the listing review passes its rows through here.
-  const forReview = (row: ListingCandidate) => reviewRow(row, { snapshotId: inventory.nativeSnapshotId, bulkSlugs, listedFor: (r) => workspace.listedFor(r) });
+  const forReview = (row: ListingCandidate) => reviewRow(row, { snapshotId: inventory.nativeSnapshotId, bulkSlugs });
   $effect(() => {
     // A new scan carries a new remaining count; unlocking or locking
     // warframe.market makes bulk status known or unknown.

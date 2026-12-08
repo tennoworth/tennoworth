@@ -154,10 +154,11 @@ pub extern "C" fn web_valid_session_lot(quantity: f64, lot: f64, bulk: i32) -> i
     i32::from(trade_session::valid_session_lot(quantity, lot, bulk != 0))
 }
 
-/// The trades one listing of `quantity` copies takes; `bulk` is 1 or 0.
+/// The trades one listing of `quantity` copies at `unit_price` each takes;
+/// `bulk` is 1 or 0.
 #[no_mangle]
-pub extern "C" fn web_listing_trades(quantity: f64, bulk: i32) -> f64 {
-    trade_session::listing_trades(quantity, bulk != 0)
+pub extern "C" fn web_listing_trades(quantity: f64, bulk: i32, unit_price: f64) -> f64 {
+    trade_session::listing_trades(quantity, bulk != 0, unit_price)
 }
 /// The DE band a riven reads (`rivens::band_tier`): 0 none, 1 unrolled,
 /// 2 rolled. The flags are whether DE published each tier; integers rather
@@ -225,8 +226,9 @@ mod tests {
         );
         assert_eq!(web_valid_session_lot(12.0, 6.0, 1), 1);
         assert_eq!(web_valid_session_lot(12.0, 6.0, 0), 0);
-        assert_eq!(web_listing_trades(9.0, 1), 3.0);
-        assert_eq!(web_listing_trades(9.0, 0), 9.0);
+        assert_eq!(web_listing_trades(9.0, 1, 20.0), 3.0);
+        assert_eq!(web_listing_trades(6.0, 1, 600.0), 2.0);
+        assert_eq!(web_listing_trades(9.0, 0, 20.0), 9.0);
     }
 
     #[test]

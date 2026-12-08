@@ -246,8 +246,8 @@
   // range cannot place the divider, so there is none.
   // Counted in the lots the listing will actually go out in, not the fewest
   // trades the copies could fit: 9 arcanes list 3 a trade, so 3 trades.
-  const pickTrades = (p: SellRow) => listingTrades(p.sellable, bulkSlugs?.has(p.slug) ?? false);
-  const pickTradeRange = (p: SellRow): [number, number] => bulkSlugs ? [pickTrades(p), pickTrades(p)] : [listingTrades(p.sellable, true), listingTrades(p.sellable, false)];
+  const pickTrades = (p: SellRow) => listingTrades(p.sellable, bulkSlugs?.has(p.slug) ?? false, listingPrice(p, priceRule, market));
+  const pickTradeRange = (p: SellRow): [number, number] => bulkSlugs ? [pickTrades(p), pickTrades(p)] : [listingTrades(p.sellable, true, listingPrice(p, priceRule, market)), p.sellable];
   let tradesLeft = $derived(tradeAllowance?.remaining ?? null);
   let tradeSplit = $derived(splitByTrades(picks.filter((p) => !isSnoozed(p)), pickTrades, bulkSlugs ? tradesLeft : null));
   let picksCut = $derived(tradeSplit.later.length ? picks.indexOf(tradeSplit.later[0]) : null);

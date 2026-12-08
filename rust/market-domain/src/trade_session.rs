@@ -91,10 +91,19 @@ pub fn valid_session_lot(quantity: f64, lot: f64, bulk: bool) -> bool {
 /// The copies a trade of a bulk-tradable listing outside a Trade Session
 /// moves: the largest divisor of `quantity` up to `MAX_PER_TRADE`, since
 /// warframe.market rejects a `perTrade` that does not divide the quantity
-/// (27 copies go 3 a trade, 10 go 5, 7 go 1). The order planner sends it when
-/// the review names no lot, and the Sell pane counts trades with it.
-pub fn listing_lot(quantity: u32) -> u32 {
-    (1..=quantity.clamp(1, MAX_PER_TRADE))
+/// (27 copies go 3 a trade, 10 go 5, 7 go 1). A lot's price may not pass
+/// `MAX_PLATINUM` either, so a dear item goes in smaller lots instead of
+/// being refused after it is sent (6 at 600p go 3 a trade). The order planner
+/// sends it when the review names no lot, and the Sell pane counts trades
+/// with it.
+pub fn listing_lot(quantity: u32, unit_price: u32) -> u32 {
+    let cap = MAX_PER_TRADE.min(
+        MAX_PLATINUM
+            .checked_div(unit_price)
+            .unwrap_or(MAX_PER_TRADE)
+            .max(1),
+    );
+    (1..=quantity.clamp(1, cap))
         .rev()
         .find(|lot| quantity.is_multiple_of(*lot))
         .unwrap_or(1)
@@ -103,12 +112,17 @@ pub fn listing_lot(quantity: u32) -> u32 {
 /// The trades one listing of `quantity` copies takes: `quantity` over its
 /// [`listing_lot`] when bulk-tradable, one a copy otherwise. Not a whole
 /// number of copies is 0.
-pub fn listing_trades(quantity: f64, bulk: bool) -> f64 {
+pub fn listing_trades(quantity: f64, bulk: bool, unit_price: f64) -> f64 {
     if !safe(quantity) || quantity <= 0.0 || quantity > f64::from(u32::MAX) {
         return 0.0;
     }
     if bulk {
-        quantity / f64::from(listing_lot(quantity as u32))
+        let price = if safe(unit_price) && unit_price <= f64::from(u32::MAX) {
+            unit_price as u32
+        } else {
+            0
+        };
+        quantity / f64::from(listing_lot(quantity as u32, price))
     } else {
         quantity
     }
@@ -741,29 +755,38 @@ mod tests {
             (1, 1),
             (0, 1),
         ] {
-            assert_eq!(listing_lot(quantity), lot, "{quantity}");
+            assert_eq!(listing_lot(quantity, 20), lot, "{quantity}");
         }
-        assert_eq!(listing_trades(9.0, true), 3.0);
-        assert_eq!(listing_trades(7.0, true), 7.0);
-        assert_eq!(listing_trades(12.0, true), 2.0);
-        assert_eq!(listing_trades(9.0, false), 9.0);
+        // No lot passes the lot limit: 6 at 600p go 3 a trade, at 1500p 2.
+        assert_eq!(listing_lot(6, 600), 3);
+        assert_eq!(listing_lot(6, 1500), 2);
+        assert_eq!(listing_lot(6, 3000), 1);
+        assert_eq!(listing_lot(6, 0), 6);
+        assert_eq!(listing_trades(6.0, true, 600.0), 2.0);
+        assert_eq!(listing_trades(9.0, true, 20.0), 3.0);
+        assert_eq!(listing_trades(7.0, true, 20.0), 7.0);
+        assert_eq!(listing_trades(12.0, true, 20.0), 2.0);
+        assert_eq!(listing_trades(9.0, false, 20.0), 9.0);
         for bad in [0.0, -1.0, 2.5, f64::NAN] {
-            assert_eq!(listing_trades(bad, true), 0.0, "{bad}");
+            assert_eq!(listing_trades(bad, true, 20.0), 0.0, "{bad}");
         }
     }
 
     #[test]
     fn every_listing_lot_is_one_the_planner_accepts() {
         for quantity in 1..=60u32 {
-            let lot = listing_lot(quantity);
-            assert!(
-                valid_session_lot(f64::from(quantity), f64::from(lot), true),
-                "{quantity}"
-            );
-            assert_eq!(
-                listing_trades(f64::from(quantity), true) * f64::from(lot),
-                f64::from(quantity)
-            );
+            for price in [MIN_PLATINUM, 20, 499, 501, 1000, 2999, MAX_PLATINUM] {
+                let lot = listing_lot(quantity, price);
+                assert!(
+                    valid_session_lot(f64::from(quantity), f64::from(lot), true),
+                    "{quantity} at {price}"
+                );
+                assert!(lot * price <= MAX_PLATINUM, "{quantity} at {price}");
+                assert_eq!(
+                    listing_trades(f64::from(quantity), true, f64::from(price)) * f64::from(lot),
+                    f64::from(quantity)
+                );
+            }
         }
     }
     #[test]

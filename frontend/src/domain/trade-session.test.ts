@@ -16,14 +16,20 @@ describe('Trade Session', () => {
   });
 
   it('counts a listing\'s trades in the lot it is sent in', () => {
-    expect(listingTrades(9, true)).toBe(3);
-    expect(listingTrades(12, true)).toBe(2);
-    expect(listingTrades(7, true)).toBe(7);
-    expect(listingTrades(9, false)).toBe(9);
-    expect(listingTrades(0, true)).toBe(0);
-    expect(listingTrades(2.5, false)).toBe(0);
+    expect(listingTrades(9, true, 20)).toBe(3);
+    expect(listingTrades(12, true, 20)).toBe(2);
+    expect(listingTrades(7, true, 20)).toBe(7);
+    expect(listingTrades(9, false, 20)).toBe(9);
+    // No lot passes the 3000p lot limit: 6 at 600p go 3 a trade.
+    expect(listingTrades(6, true, 600)).toBe(2);
+    expect(listingTrades(0, true, 20)).toBe(0);
+    expect(listingTrades(2.5, false, 20)).toBe(0);
     // Every lot it implies is one the planner accepts.
-    for (let q = 1; q <= 30; q++) expect(validSessionLot(q, q / listingTrades(q, true), true)).toBe(true);
+    for (const price of [5, 600, 3000]) for (let q = 1; q <= 30; q++) {
+      const lot = q / listingTrades(q, true, price);
+      expect(validSessionLot(q, lot, true)).toBe(true);
+      expect(lot * price).toBeLessThanOrEqual(3000);
+    }
   });
 
   it('splits at the trades left without reordering, and not at all when the allowance is unknown', () => {

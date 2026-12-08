@@ -87,16 +87,12 @@ import { t } from '../../i18n/i18n.svelte';
   }
 
 /** A row on its way into the review, from any of the ways in. The snapshot
- *  lets the review tell a stale inventory; bulk status lets it show and check
- *  the lot; copies already listed are added back because a send replaces the
- *  order's quantity. A variant or set row shares its item's listed count with
- *  other rows, so it gets none. */
-export function reviewRow(row: InputRow, context: { snapshotId: number | null; bulkSlugs: ReadonlySet<string> | null; listedFor: (row: InputRow) => number }): InputRow {
+ *  lets the review tell a stale inventory; bulk status lets it show the lot. */
+export function reviewRow(row: InputRow, context: { snapshotId: number | null; bulkSlugs: ReadonlySet<string> | null }): InputRow {
   return {
     ...row,
     inventory_snapshot_id: context.snapshotId ?? undefined,
     bulk: row.bulk ?? context.bulkSlugs?.has(row.slug) ?? false,
-    listed: row.subtype || row.components ? 0 : context.listedFor(row),
   };
 }
 
@@ -129,10 +125,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Falls back to owned for callers that
-      // predate the reserve field. Copies already listed count again: the
-      // send replaces that order's quantity rather than adding to it.
-      const listed = r.session ? 0 : r.listed ?? 0;
-      const sellable = (r.sellable ?? r.owned) + listed;
+      // predate the reserve field. Copies already listed are added once the
+      // open orders are read (refreshListed).
+      const sellable = r.sellable ?? r.owned;
       return {
         inventory_snapshot_id: r.inventory_snapshot_id,
         key: r.key ?? r.slug,
@@ -147,7 +142,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // Every copy the player can sell, so the review totals what the pick
         // quoted; a Trade Session row brings its own quantity and lot.
         quantity: r.proposed_quantity ?? Math.max(1, sellable),
-        listed,
+        listed: 0,
         per_trade: r.per_trade ?? 1,
         bulk: r.bulk ?? false,
         session: r.session,
@@ -199,6 +194,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // (or a check still running for it) describe a moment that has passed.
         liveTop.reset();
         if (plan.some(r => r.session)) void refreshReviewOrders(false);
+        else void refreshListed(false);
       });
     }
   });
@@ -244,6 +240,43 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       await tick();
       return sessionProblem == null;
     } catch (e) { if (input.open && epoch === reviewEpoch) sessionProblem = humanError(e); return false; }
+  }
+
+  // A send replaces an open order's quantity rather than adding to it, so a
+  // row whose item is already listed starts at those copies plus the sellable
+  // ones. Read from the order with the row's exact identity - not the
+  // allocation's listed count, which also counts set orders split into their
+  // parts. Read on open so the review shows it, and again before sending.
+  async function refreshListed(confirm: boolean): Promise<boolean> {
+    if (hasSession || !plan.length) return true;
+    const epoch = reviewEpoch;
+    try {
+      const orders: OwnOrder[] = await input.transport.fetchOrders();
+      if (!input.open || epoch !== reviewEpoch) return false;
+      let changed = false;
+      for (const row of plan) {
+        const matches = orders.filter(o => o.side === 'sell' && o.slug === row.slug && (o.rank ?? 0) === row.rank && (o.subtype ?? null) === row.subtype);
+        if (matches.length > 1) throw new Error(`${row.name} has ambiguous existing orders. Resolve them in My orders first.`);
+        const listed = matches[0]?.quantity ?? 0;
+        if (!Number.isSafeInteger(listed) || listed < 0) throw new Error(t('listing.orderIncomplete', { item: row.name }));
+        if (listed === row.listed) continue;
+        changed = true;
+        const untouched = row.quantity === Math.max(1, row.sellable);
+        row.sellable += listed - row.listed;
+        row.listed = listed;
+        if (untouched) row.quantity = Math.max(1, row.sellable);
+      }
+      if (confirm && changed) {
+        networkError = t('listing.ordersChanged');
+        return false;
+      }
+      return true;
+    } catch (e) {
+      // On open this is a courtesy; before sending it is a gate.
+      if (!confirm || !input.open || epoch !== reviewEpoch) return false;
+      if (!handleAuthCode(e)) networkError = humanError(e);
+      return false;
+    }
   }
 
   async function refreshReviewOrders(confirm: boolean): Promise<boolean> {
@@ -355,9 +388,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   /** The copies one trade moves. Outside a Trade Session a bulk listing goes
    *  out in the lot the Sell pane counted its trades with
    *  (trade_session::listing_lot), which follows the quantity. */
-  function lotOf(r: Pick<PlanRow, 'session' | 'per_trade' | 'bulk' | 'quantity'>): number {
+  function lotOf(r: Pick<PlanRow, 'session' | 'per_trade' | 'bulk' | 'quantity' | 'platinum'>): number {
     if (r.session) return r.per_trade;
-    const trades = r.bulk ? listingTrades(r.quantity, true) : 0;
+    const trades = r.bulk ? listingTrades(r.quantity, true, r.platinum) : 0;
     return trades > 0 ? r.quantity / trades : 1;
   }
   let canSubmit = $derived(!reviewBlockReason &&
@@ -386,7 +419,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   async function send(): Promise<void> {
     if (phase === 'sending' || validatingSend || marketAccess.mutationsBlocked || reviewBlockReason) return;
     validatingSend = true;
-    try { if (hasSession && !await refreshReviewOrders(true)) return; } finally { validatingSend = false; }
+    try { if (hasSession ? !await refreshReviewOrders(true) : !await refreshListed(true)) return; } finally { validatingSend = false; }
     await tick();
     if (!canSubmit) { networkError = t('listing.reviewFirst'); return; }
     phase = 'sending';
