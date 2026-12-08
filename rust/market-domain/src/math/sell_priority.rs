@@ -76,19 +76,6 @@ pub fn liquidity_weight(usage_share: Option<f64>) -> f64 {
     }
 }
 
-pub fn usage_weight_tier(usage_share: Option<f64>) -> &'static str {
-    let Some(share) = usage_share.filter(|share| share.is_finite() && *share >= 0.0) else {
-        return "neutral";
-    };
-    if share < DEAD_SHARE {
-        "low"
-    } else if share >= POPULAR_SHARE {
-        "popular"
-    } else {
-        "typical"
-    }
-}
-
 /// The market fields the score reads - the Rust counterpart of TS's
 /// `Pick<MarketItemEntry, 'vol' | 'low_sell' | 'avg' | 'median_now' |
 /// 'median_90d'>`. A missing field in JS reads as `0`, so `Default` (all
