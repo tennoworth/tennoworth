@@ -30,7 +30,6 @@ const TEMPLATES: Record<string, typeof FAMILY | readonly string[]> = {
   'cal.boost.${}': FAMILY,
   'cal.kind.${}': FAMILY,
   'cal.official.${}': FAMILY,
-  'cal.routine.${}': FAMILY,
   'cal.source.${}': FAMILY,
   'cal.view.${}': FAMILY,
   'demand.phrase.${}': FAMILY,
@@ -38,14 +37,11 @@ const TEMPLATES: Record<string, typeof FAMILY | readonly string[]> = {
   'note.go.${}': FAMILY,
   'notify.label.${}': FAMILY,
   'notify.timing.${}': FAMILY,
-  'offer.caveat.${}': FAMILY,
   'offer.place.${}': FAMILY,
   'offer.verdict.${}': FAMILY,
-  'presence.hint.${}': FAMILY,
+  'presence.hint.${}': PRESENCE_CHOICES,
   'problems.failed.${}': FAMILY,
   'relic.rarity.${}': FAMILY,
-  'relic.rung.${}': FAMILY,
-  'relic.verdict.${}': FAMILY,
   'routine.about.${}': FAMILY,
   'routine.cadence.${}': FAMILY,
   'routine.task.${}': FAMILY,
@@ -99,6 +95,14 @@ describe('English messages', () => {
 
   it('register only templates the source still has', () => {
     expect(Object.keys(TEMPLATES).filter((t) => !templates.has(t))).toEqual([]);
+  });
+
+  it('leave a family to its template alone', () => {
+    // A key reached as a plain string is not the family's to vouch for: when
+    // that string goes, the family would keep the key alive.
+    const shared = Object.entries(TEMPLATES).filter(([, rule]) => rule === FAMILY)
+      .flatMap(([t]) => Object.keys(EN).filter((key) => literals.has(key) && reachedBy(t, FAMILY, key)).map((key) => `${key} (under ${t})`));
+    expect(shared.map((s) => `${s} is also a plain string; give the template a member list or move the key`)).toEqual([]);
   });
 
   it('list the members of every namespace-wide template', () => {
