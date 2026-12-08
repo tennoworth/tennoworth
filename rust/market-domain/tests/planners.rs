@@ -169,8 +169,16 @@ fn planners_answer_the_same_from_their_declared_market_keys() {
             json!({"slug": slug, "name": slug, "count": 1 + i % 5, "subtype": subtype})
         })
         .collect();
-    let stock: Vec<Value> = items.iter().filter(|(_, item)| item.get("ducats").is_some()).take(40)
-        .map(|(slug, item)| json!({"item": slug, "slug": slug, "ducats": item["ducats"], "credits": 100_000})).collect();
+    // Every other line comes slugless, named as the catalog names it, as the
+    // warframestat fallback sends them: the board then needs `catalog`.
+    let names: std::collections::HashMap<&str, &str> = market["catalog"].as_object().unwrap().iter()
+        .filter_map(|(name, slug)| Some((slug.as_str()?, name.as_str()))).collect();
+    let stock: Vec<Value> = items.iter().filter(|(_, item)| item.get("ducats").is_some()).take(40).enumerate()
+        .map(|(i, (slug, item))| match names.get(slug.as_str()).filter(|_| i % 2 == 0) {
+            Some(name) => json!({"item": name, "ducats": item["ducats"], "credits": 100_000}),
+            None => json!({"item": slug, "slug": slug, "ducats": item["ducats"], "credits": 100_000}),
+        }).collect();
+    assert!(stock.iter().any(|line| line.get("slug").is_none()), "some stock lines must be slugless");
     let sets = market["set_to_parts"].as_object().unwrap();
     let mut inputs: Vec<(&str, Value)> = vec![
         ("relic_plan", json!({"owned": owned, "limit": 400})),

@@ -112,11 +112,11 @@ fn plat_per_ducat(price: Option<f64>, ducats: Option<f64>) -> Option<f64> {
 /// One stock item as the market browser has it: the snapshot's price fields
 /// for its slug, if it resolved to one.
 #[derive(Debug, Clone, Deserialize, TS)]
-pub struct StockRow {
-    pub item: String,
-    pub ducats: Option<f64>,
-    pub low5_avg: Option<f64>,
-    pub low_sell: Option<f64>,
+pub struct StockRankRequest {
+    pub stock: Vec<BaroStock>,
+    /// The snapshot's `items` and `catalog`, as the board reads them.
+    #[ts(type = "unknown")]
+    pub market: Value,
 }
 
 /// A stock row placed as the board places it, with the numbers that place it.
@@ -124,22 +124,27 @@ pub struct StockRow {
 pub struct RankedStock {
     /// The row's position in the request.
     pub index: usize,
+    /// The market slug the row priced by, empty when it has none.
+    pub slug: String,
     pub price: Option<f64>,
     pub plat_per_ducat: Option<f64>,
 }
 
 /// `rows` in the board's order, each with the price and ratio that order is
 /// built from, so the list can show what it ranks by.
-pub fn stock_rank(rows: &[StockRow]) -> Vec<RankedStock> {
+pub fn stock_rank(request: &StockRankRequest) -> Vec<RankedStock> {
+    let rows = &request.stock;
     let mut ranked: Vec<RankedStock> = rows
         .iter()
         .enumerate()
-        .map(|(index, row)| {
-            let price = price_of(row.low5_avg, row.low_sell);
+        .map(|(index, stock)| {
+            let slug = stock_slug(&request.market, stock);
+            let price = current_price(entry(&request.market, &slug));
             RankedStock {
                 index,
+                plat_per_ducat: plat_per_ducat(price, stock.ducats),
+                slug,
                 price,
-                plat_per_ducat: plat_per_ducat(price, row.ducats),
             }
         })
         .collect();
@@ -154,8 +159,8 @@ pub fn stock_rank(rows: &[StockRow]) -> Vec<RankedStock> {
 }
 
 /// The market slug a stock line prices by: its own, else the catalog's for
-/// its name. Lines from the warframestat fallback carry no slug, and the
-/// market browser lists them by the same rule.
+/// its name. Lines from the warframestat fallback carry no slug; the board
+/// and the market browser's stock list both resolve through here.
 fn stock_slug(market: &Value, stock: &BaroStock) -> String {
     stock
         .slug
@@ -176,12 +181,13 @@ pub fn baro_value(request: &BaroRequest) -> Result<BaroValue, String> {
         .stock
         .iter()
         .map(|stock| {
-            let item = entry(&request.market, &stock_slug(&request.market, stock));
+            let slug = stock_slug(&request.market, stock);
+            let item = entry(&request.market, &slug);
             let price = current_price(item);
             let baseline = positive(item, "median_90d");
             let vol = number(item, "vol");
             let plat_per_ducat = plat_per_ducat(price, stock.ducats);
-            let verdict = if stock.slug.as_deref().is_none_or(str::is_empty) || price.is_none() {
+            let verdict = if slug.is_empty() || price.is_none() {
                 BaroVerdict::Unpriced
             } else if vol.is_some_and(|v| v < LIQUID_VOL) {
                 BaroVerdict::Thin
@@ -493,34 +499,30 @@ mod tests {
             "stock": stock, "market": {"items": items, "catalog": {"primed shred": "shred"}}, "owned": null
         }))
         .unwrap();
-        let board: Vec<String> = baro_value(&request)
-            .unwrap()
+        let value = baro_value(&request).unwrap();
+        let board: Vec<String> = value.rows.iter().map(|r| r.stock.item.clone()).collect();
+        // A line priced through the catalog is judged like any priced line.
+        let shred = value
             .rows
-            .into_iter()
-            .map(|r| r.stock.item)
-            .collect();
-        let rows: Vec<StockRow> = stock
-            .as_array()
-            .unwrap()
             .iter()
-            .map(|s| {
-                // The browser resolves a missing slug by catalog name, as the board does.
-                let slug = s
-                    .get("slug")
-                    .and_then(Value::as_str)
-                    .or((s["item"] == "Primed Shred").then_some("shred"));
-                let entry = slug.and_then(|slug| items.get(slug));
-                let field = |k: &str| entry.and_then(|e| e.get(k)).and_then(Value::as_f64);
-                StockRow {
-                    item: s["item"].as_str().unwrap().into(),
-                    ducats: s.get("ducats").and_then(Value::as_f64),
-                    low5_avg: field("low5_avg"),
-                    low_sell: field("low_sell"),
-                }
-            })
+            .find(|r| r.stock.item == "Primed Shred")
+            .unwrap();
+        assert_ne!(shred.verdict, BaroVerdict::Unpriced);
+        let ranked = stock_rank(&StockRankRequest {
+            stock: request.stock.clone(),
+            market: request.market.clone(),
+        });
+        let listed: Vec<String> = ranked
+            .iter()
+            .map(|r| request.stock[r.index].item.clone())
             .collect();
-        let ranked = stock_rank(&rows);
-        let listed: Vec<String> = ranked.iter().map(|r| rows[r.index].item.clone()).collect();
+        assert_eq!(
+            ranked
+                .iter()
+                .find(|r| request.stock[r.index].item == "Primed Shred")
+                .map(|r| r.slug.as_str()),
+            Some("shred")
+        );
         assert_eq!(listed, board);
         let fury = &ranked[0];
         assert_eq!(fury.price, Some(142.0));

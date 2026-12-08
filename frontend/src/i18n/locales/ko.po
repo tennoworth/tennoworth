@@ -12389,6 +12389,16 @@ msgctxt "baro.col.perDucat"
 msgid "p/ducat"
 msgstr "p/두캇"
 
+#. Tooltip on the Now column header.
+msgctxt "baro.col.nowHint"
+msgid "The mean of the five cheapest asks, or the cheapest ask when fewer are listed."
+msgstr ""
+
+#. Tooltip on the p/ducat column header.
+msgctxt "baro.col.perDucatHint"
+msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
+msgstr ""
+
 #. Column header.
 #. Max 12 characters.
 #, fuzzy

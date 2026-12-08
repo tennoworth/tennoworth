@@ -153,22 +153,18 @@ export interface BaroStockRow { name: string; ducats: number | null; price: numb
 export function baroStockList(market: Market | null | undefined): BaroStockRow[] {
   const inv = market?.baro?.inventory;
   if (!Array.isArray(inv) || inv.length === 0) return [];
-  const catalog = market?.catalog ?? {};
-  const items = market?.items ?? {};
-  const stock = inv.filter((s) => s && typeof s.item === 'string').map((s) => {
-    // The stock's own slug is authoritative; the name lookup covers rows without one.
-    const slug = (typeof s.slug === 'string' && s.slug) || catalog[s.item.toLowerCase()] || null;
-    return { item: s.item, ducats: asNumber(s.ducats), slug, entry: slug ? items[slug] : undefined };
-  });
-  const ranked = call({ op: 'baro_stock_rank', input: stock.map((s) => ({
+  const stock = inv.filter((s) => s && typeof s.item === 'string').map((s) => ({
     item: s.item,
-    ducats: s.ducats,
-    low5_avg: s.entry ? asNumber(s.entry.low5_avg) : null,
-    low_sell: s.entry ? asNumber(s.entry.low_sell) : null,
-  })) });
+    ducats: asNumber(s.ducats) ?? undefined,
+    slug: typeof s.slug === 'string' ? s.slug : undefined,
+  }));
+  // Slug resolution and pricing happen natively, by the board's own rule.
+  const ranked = call({ op: 'baro_stock_rank', input: {
+    stock, market: { items: market?.items ?? {}, catalog: market?.catalog ?? {} },
+  } });
   return ranked.map((r) => {
     const s = stock[r.index]!;
-    return { name: s.item, ducats: s.ducats, price: r.price, perDucat: r.plat_per_ducat, slug: s.slug };
+    return { name: s.item, ducats: s.ducats ?? null, price: r.price, perDucat: r.plat_per_ducat, slug: r.slug || null };
   });
 }
 

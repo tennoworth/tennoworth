@@ -453,8 +453,8 @@
             <thead><tr>
               <th class="l">{t(baroStockIsPast ? 'market.lastStock' : 'market.stock')}</th>
               <th data-drop="1" title={t('market.ducatPrice')}>{t('market.col.ducats')}</th>
-              <th>{t('baro.col.now')}</th>
-              <th>{t('baro.col.perDucat')}</th>
+              <th title={t('baro.col.nowHint')}>{t('baro.col.now')}</th>
+              <th title={t('baro.col.perDucatHint')}>{t('baro.col.perDucat')}</th>
             </tr></thead>
             <tbody>
               {#each baroStockAll ? baroStock : baroStock.slice(0, BARO_PREVIEW) as s (s.name)}
