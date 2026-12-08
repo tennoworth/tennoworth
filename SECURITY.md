@@ -303,6 +303,28 @@ Select-String -Path .\SHA256SUMS -Pattern 'x64-setup\.exe'
 tampered: delete it and re-download. Don't run a binary that fails this
 check.
 
+### Checking that the checksums are ours
+
+A checksum only proves the download matches the list next to it. To know
+the list itself came from our release workflow, check its signature,
+`SHA256SUMS.minisig`, with [minisign](https://jedisct1.github.io/minisign/)
+before the checksums. Download both files into the same directory:
+
+```bash
+minisign -Vm SHA256SUMS -P RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5
+```
+
+It must print `Signature and comment signature verified` and a trusted
+comment naming the release you downloaded, for example
+`Trusted comment: tennoworth-checksums desktop-v0.10.112`. A different
+key, a different release, or any error means the list is not ours: don't
+use it. Releases before 0.10.112 carry no signature.
+
+The key above is the release checksum key. It is separate from the
+updater key compiled into the app, and it is printed here, in the
+repository, so that changing it takes a reviewed commit. A new key will
+be announced in a release's notes and in this file's history.
+
 (The `.sig` files next to the installers are a different thing: minisign
 signatures used by the in-app updater, verified against the public key
 compiled into the app. They are not something you check by hand -

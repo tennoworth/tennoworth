@@ -56,6 +56,10 @@ env:
   # The box's live-data key. Builds carrying it accept market.json and
   # history.json only with the box's signature (services/market/cache.rs).
   TENNOWORTH_ARTIFACT_PUBLIC_KEY: ${{ vars.TENNOWORTH_ARTIFACT_PUBLIC_KEY }}
+  # The public half of CHECKSUMS_SIGNING_KEY, which signs SHA256SUMS.
+  # SECURITY.md prints it for users to verify against, and the sign job refuses
+  # a secret that does not match it. Change the three together.
+  CHECKSUMS_PUBLIC_KEY: RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5
 
 on:
   workflow_dispatch:
@@ -335,6 +339,32 @@ jobs:
           cp bundles/linux/TennoWorth-x86_64.AppImage.sha256 signed/
           ls -la signed
 
+      # One file listing every asset, signed so a user can tell it came from
+      # this workflow and not from whoever can edit the release page. It is
+      # assembled here, from the bytes just signed, so the signature covers
+      # exactly the list publish uploads. The trusted comment names the tag:
+      # a list signed for another release does not verify as this one's.
+      - name: Assemble and sign SHA256SUMS
+        working-directory: signed
+        env:
+          CHECKSUMS_SIGNING_KEY: ${{ secrets.CHECKSUMS_SIGNING_KEY }}
+          TAG: ${{ needs.preflight.outputs.tag }}
+        run: |
+          set -euo pipefail
+          test -n "${CHECKSUMS_SIGNING_KEY:-}" || { echo "::error title=No checksum signing key::Configure CHECKSUMS_SIGNING_KEY in the desktop-release environment (SECURITY.md has its public key)."; exit 1; }
+          # The redirect creates SHA256SUMS while find is still listing.
+          find . -maxdepth 1 -type f ! -name '*.sha256' ! -name 'SHA256SUMS*' -printf '%f\n' \
+            | sort | xargs sha256sum > SHA256SUMS
+          cat SHA256SUMS
+          key="$RUNNER_TEMP/checksums.key"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$CHECKSUMS_SIGNING_KEY" > "$key")
+          minisign -S -s "$key" -m SHA256SUMS -x SHA256SUMS.minisig \
+            -t "tennoworth-checksums $TAG" </dev/null
+          minisign -V -P "$CHECKSUMS_PUBLIC_KEY" -m SHA256SUMS -x SHA256SUMS.minisig \
+            | grep -qx "Trusted comment: tennoworth-checksums $TAG" \
+            || { echo "::error title=Checksum key mismatch::CHECKSUMS_SIGNING_KEY does not match CHECKSUMS_PUBLIC_KEY, the key SECURITY.md tells users to trust."; exit 1; }
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signed-bundles
@@ -386,7 +416,9 @@ jobs:
             "TennoWorth_${VERSION}_x64-setup.exe.sig" \
             TennoWorth-x86_64.AppImage \
             TennoWorth-x86_64.AppImage.sha256 \
-            TennoWorth-x86_64.AppImage.sig ; do
+            TennoWorth-x86_64.AppImage.sig \
+            SHA256SUMS \
+            SHA256SUMS.minisig ; do
             if [ ! -s "$f" ]; then
               echo "::error title=Missing artifact::$f is absent or empty. Refusing to publish a partial release."
               missing=1
@@ -410,18 +442,23 @@ jobs:
           done
           ls -la
 
-      # One file listing every asset. This is the ONLY checksum file for
-      # Windows now; Linux keeps its AppImage sidecar because the README's
-      # unversioned latest/download command fetches it beside the AppImage. `sha256sum -c`
-      # against this file needs --ignore-missing unless you downloaded every
-      # asset it names - SECURITY.md spells that out.
-      - name: Assemble SHA256SUMS
+      # SHA256SUMS, signed by the sign job, is the ONLY checksum file for
+      # Windows; Linux keeps its AppImage sidecar because the README's
+      # unversioned latest/download command fetches it beside the AppImage.
+      # Check what users will check: the signature, for this tag, and that the
+      # list names exactly the assets about to be uploaded.
+      - name: Verify the signed SHA256SUMS
         working-directory: dist
         run: |
           set -euo pipefail
-          find . -maxdepth 1 -type f ! -name '*.sha256' ! -name 'SHA256SUMS' -printf '%f\n' \
-            | sort | xargs sha256sum > SHA256SUMS
-          cat SHA256SUMS
+          sudo apt-get update -qq && sudo apt-get install -y -qq minisign
+          minisign -V -P "$CHECKSUMS_PUBLIC_KEY" -m SHA256SUMS -x SHA256SUMS.minisig \
+            | grep -qx "Trusted comment: tennoworth-checksums $TAG" \
+            || { echo "::error title=Bad checksum signature::SHA256SUMS is not signed for $TAG by CHECKSUMS_PUBLIC_KEY."; exit 1; }
+          sha256sum -c SHA256SUMS
+          listed=$(awk '{ sub(/^\*/, "", $2); print $2 }' SHA256SUMS | sort)
+          present=$(find . -maxdepth 1 -type f ! -name '*.sha256' ! -name 'SHA256SUMS' ! -name 'SHA256SUMS.minisig' -printf '%f\n' | sort)
+          [ "$listed" = "$present" ] || { echo "::error title=Unlisted asset::SHA256SUMS does not list exactly the assets being published."; diff <(echo "$listed") <(echo "$present") || true; exit 1; }
 
       # The manifest the in-app updater reads. Platform keys are exactly the
       # set the old tauri-action + patch-script pair produced:
@@ -538,8 +575,11 @@ jobs:
           verify it against `TennoWorth-x86_64.AppImage.sha256`, `chmod +x`,
           run. It self-updates in place and resolves libwayland from the host.
 
-          `SHA256SUMS` lists every downloadable asset - verify with
-          `sha256sum --ignore-missing -c SHA256SUMS`. The AppImage additionally
+          `SHA256SUMS` lists every downloadable asset and is signed with the
+          release checksum key in `SECURITY.md`. Check the signature, then the
+          files:
+          `minisign -Vm SHA256SUMS -P RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5`
+          then `sha256sum --ignore-missing -c SHA256SUMS`. The AppImage additionally
           carries its own `.sha256` sidecar. `.sig` files are minisign
           signatures for the in-app updater, not user-facing checksums - see
           `SECURITY.md`.
