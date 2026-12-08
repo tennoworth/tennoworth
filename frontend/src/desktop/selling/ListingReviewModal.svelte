@@ -161,8 +161,7 @@
                   <td>{row.name}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}
                     {#if !controller.hasSession}
                       {@const lot = controller.lotOf(row)}
-                      {#if lot > 1 || (row.bulk && row.listed > 0)}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
-                      {#if row.listed > 0}<br /><span class="muted">{t('review.listedNote', { listed: row.listed, quantity: row.quantity })}</span>{/if}
+                      {#if lot > 1}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
                     {/if}
                   </td>
                   <td>

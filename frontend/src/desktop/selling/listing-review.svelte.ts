@@ -44,8 +44,6 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     avg: number;
     per_trade: number;
     bulk: boolean;
-    /** Copies already on the open order a send replaces. */
-    listed: number;
     session?: SessionConstraint;
     reviewed_order?: ReviewedOrder;
     market?: MarketItemEntry;
@@ -125,8 +123,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Falls back to owned for callers that
-      // predate the reserve field. Copies already listed are added once the
-      // open orders are read (refreshListed).
+      // predate the reserve field.
       const sellable = r.sellable ?? r.owned;
       return {
         inventory_snapshot_id: r.inventory_snapshot_id,
@@ -142,7 +139,6 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // Every copy the player can sell, so the review totals what the pick
         // quoted; a Trade Session row brings its own quantity and lot.
         quantity: r.proposed_quantity ?? Math.max(1, sellable),
-        listed: 0,
         per_trade: r.per_trade ?? 1,
         bulk: r.bulk ?? false,
         session: r.session,
@@ -194,7 +190,6 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // (or a check still running for it) describe a moment that has passed.
         liveTop.reset();
         if (plan.some(r => r.session)) void refreshReviewOrders(false);
-        else void refreshListed(false);
       });
     }
   });
@@ -240,43 +235,6 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       await tick();
       return sessionProblem == null;
     } catch (e) { if (input.open && epoch === reviewEpoch) sessionProblem = humanError(e); return false; }
-  }
-
-  // A send replaces an open order's quantity rather than adding to it, so a
-  // row whose item is already listed starts at those copies plus the sellable
-  // ones. Read from the order with the row's exact identity - not the
-  // allocation's listed count, which also counts set orders split into their
-  // parts. Read on open so the review shows it, and again before sending.
-  async function refreshListed(confirm: boolean): Promise<boolean> {
-    if (hasSession || !plan.length) return true;
-    const epoch = reviewEpoch;
-    try {
-      const orders: OwnOrder[] = await input.transport.fetchOrders();
-      if (!input.open || epoch !== reviewEpoch) return false;
-      let changed = false;
-      for (const row of plan) {
-        const matches = orders.filter(o => o.side === 'sell' && o.slug === row.slug && (o.rank ?? 0) === row.rank && (o.subtype ?? null) === row.subtype);
-        if (matches.length > 1) throw new Error(`${row.name} has ambiguous existing orders. Resolve them in My orders first.`);
-        const listed = matches[0]?.quantity ?? 0;
-        if (!Number.isSafeInteger(listed) || listed < 0) throw new Error(t('listing.orderIncomplete', { item: row.name }));
-        if (listed === row.listed) continue;
-        changed = true;
-        const untouched = row.quantity === Math.max(1, row.sellable);
-        row.sellable += listed - row.listed;
-        row.listed = listed;
-        if (untouched) row.quantity = Math.max(1, row.sellable);
-      }
-      if (confirm && changed) {
-        networkError = t('listing.ordersChanged');
-        return false;
-      }
-      return true;
-    } catch (e) {
-      // On open this is a courtesy; before sending it is a gate.
-      if (!confirm || !input.open || epoch !== reviewEpoch) return false;
-      if (!handleAuthCode(e)) networkError = humanError(e);
-      return false;
-    }
   }
 
   async function refreshReviewOrders(confirm: boolean): Promise<boolean> {
@@ -419,7 +377,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   async function send(): Promise<void> {
     if (phase === 'sending' || validatingSend || marketAccess.mutationsBlocked || reviewBlockReason) return;
     validatingSend = true;
-    try { if (hasSession ? !await refreshReviewOrders(true) : !await refreshListed(true)) return; } finally { validatingSend = false; }
+    try { if (hasSession && !await refreshReviewOrders(true)) return; } finally { validatingSend = false; }
     await tick();
     if (!canSubmit) { networkError = t('listing.reviewFirst'); return; }
     phase = 'sending';

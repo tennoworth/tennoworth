@@ -3010,11 +3010,6 @@ msgctxt "review.lotNote"
 msgid "{units} a trade · {lot}p a lot"
 msgstr ""
 
-#. Under an item name: copies already on the open order, and the quantity it is replaced with.
-msgctxt "review.listedNote"
-msgid "{listed} already listed · the listing becomes {quantity}"
-msgstr ""
-
 #. Tooltip on a price that looks wrong.
 #, fuzzy
 msgctxt "review.priceOff"
