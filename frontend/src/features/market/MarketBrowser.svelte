@@ -15,6 +15,7 @@
     vaultedTop,
     dispositionChanges,
     handoffSample,
+    baroStockList,
     type BrowseRow,
     type HandoffRow,
   } from '../../domain/market-browse';
@@ -158,21 +159,7 @@
     if (!b) return null;
     return { ...b, location: baroLocation(b.location) };
   });
-  let baroStock = $derived.by(() => {
-    const inv = market?.baro?.inventory;
-    if (!Array.isArray(inv) || inv.length === 0) return [];
-    const catalog = market?.catalog ?? {};
-    const items = market?.items ?? {};
-    return inv
-      .filter((s) => s && typeof s.item === 'string')
-      .map((s) => {
-        const slug = catalog[s.item.toLowerCase()];
-        const e = slug ? items[slug] : undefined;
-        return { name: s.item, ducats: s.ducats ?? null, avg: e?.avg ?? null, slug: slug ?? null };
-      })
-      .sort((a, b) => (b.ducats ?? 0) - (a.ducats ?? 0))
-      .slice(0, 8);
-  });
+  let baroStock = $derived(baroStockList(market));
   let baroStockIsPast = $derived.by(() => {
     const b = market?.baro;
     return Boolean(b?.inventory_for && b.activation && b.inventory_for !== b.activation);

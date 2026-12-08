@@ -7,6 +7,7 @@ import {
   vaultedTop,
   dispositionChanges,
   handoffSample,
+  baroStockList,
 } from './market-browse.js';
 import type { Market } from '../contracts/data';
 import collation from '../../../tests/fixtures/collation/ascii.json';
@@ -278,5 +279,23 @@ describe('handoffSample', () => {
     expect(handoffSample(m, idx)).toEqual([]);
     expect(handoffSample({ ...m, handoff_sample: null }, idx)).toEqual([]);
     expect(handoffSample(null, buildBrowseIndex(null))).toEqual([]);
+  });
+});
+
+describe('baroStockList', () => {
+  it("lists Baro's stock in the board's order, not by ducats", () => {
+    const market = {
+      catalog: { 'primed fury': 'fury', 'prisma skana': 'skana' },
+      items: { fury: { low5_avg: 142, avg: 140 }, skana: { low5_avg: 72, avg: 70 } },
+      baro: { inventory: [
+        { item: 'Prisma Skana', ducats: 400 },
+        { item: 'Cosmetic', ducats: 500 },
+        { item: 'Primed Fury', ducats: 350 },
+      ] },
+    } as unknown as Market;
+    expect(baroStockList(market).map((s) => s.name)).toEqual(['Primed Fury', 'Prisma Skana', 'Cosmetic']);
+    expect(baroStockList(market)[0]).toEqual({ name: 'Primed Fury', ducats: 350, avg: 140, slug: 'fury' });
+    expect(baroStockList(market, 1)).toHaveLength(1);
+    expect(baroStockList(null)).toEqual([]);
   });
 });

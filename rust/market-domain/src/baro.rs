@@ -89,6 +89,54 @@ fn entry<'a>(market: &'a Value, slug: &str) -> &'a Value {
         .and_then(|items| items.get(slug))
         .unwrap_or(&Value::Null)
 }
+/// The board's order: most platinum per ducat first, unpriced last, then by
+/// name. The market browser's stock list shows Baro's stock in the same order.
+fn board_order(a: (Option<f64>, &str), b: (Option<f64>, &str)) -> std::cmp::Ordering {
+    b.0.unwrap_or(-1.0)
+        .total_cmp(&a.0.unwrap_or(-1.0))
+        .then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase()))
+}
+
+fn plat_per_ducat(price: Option<f64>, ducats: Option<f64>) -> Option<f64> {
+    price
+        .zip(ducats.filter(|d| d.is_finite() && *d > 0.0))
+        .map(|(p, d)| p / d)
+        .filter(|ratio| ratio.is_finite())
+}
+
+/// One stock item as the market browser has it: the snapshot's price fields
+/// for its slug, if it resolved to one.
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct StockRow {
+    pub item: String,
+    pub ducats: Option<f64>,
+    pub low5_avg: Option<f64>,
+    pub low_sell: Option<f64>,
+}
+
+/// Indexes of `rows` in the board's order.
+pub fn stock_order(rows: &[StockRow]) -> Vec<usize> {
+    let ratio = |row: &StockRow| {
+        let fields = serde_json::json!({ "low5_avg": row.low5_avg, "low_sell": row.low_sell });
+        plat_per_ducat(current_price(&fields), row.ducats)
+    };
+    let ratios: Vec<_> = rows.iter().map(ratio).collect();
+    let mut order: Vec<usize> = (0..rows.len()).collect();
+    order.sort_by(|&a, &b| {
+        board_order(
+            (
+                ratios.get(a).copied().flatten(),
+                rows.get(a).map_or("", |r| r.item.as_str()),
+            ),
+            (
+                ratios.get(b).copied().flatten(),
+                rows.get(b).map_or("", |r| r.item.as_str()),
+            ),
+        )
+    });
+    order
+}
+
 pub fn baro_value(request: &BaroRequest) -> Result<BaroValue, String> {
     let mut rows: Vec<_> = request
         .stock
@@ -98,10 +146,7 @@ pub fn baro_value(request: &BaroRequest) -> Result<BaroValue, String> {
             let price = current_price(item);
             let baseline = positive(item, "median_90d");
             let vol = number(item, "vol");
-            let plat_per_ducat = price
-                .zip(stock.ducats.filter(|d| d.is_finite() && *d > 0.0))
-                .map(|(p, d)| p / d)
-                .filter(|ratio| ratio.is_finite());
+            let plat_per_ducat = plat_per_ducat(price, stock.ducats);
             let verdict = if stock.slug.as_deref().is_none_or(str::is_empty) || price.is_none() {
                 BaroVerdict::Unpriced
             } else if vol.is_some_and(|v| v < LIQUID_VOL) {
@@ -127,15 +172,10 @@ pub fn baro_value(request: &BaroRequest) -> Result<BaroValue, String> {
         })
         .collect();
     rows.sort_by(|a, b| {
-        b.plat_per_ducat
-            .unwrap_or(-1.0)
-            .total_cmp(&a.plat_per_ducat.unwrap_or(-1.0))
-            .then_with(|| {
-                a.stock
-                    .item
-                    .to_lowercase()
-                    .cmp(&b.stock.item.to_lowercase())
-            })
+        board_order(
+            (a.plat_per_ducat, &a.stock.item),
+            (b.plat_per_ducat, &b.stock.item),
+        )
     });
     let best: Vec<_> = rows
         .iter()
@@ -397,6 +437,51 @@ mod tests {
         assert_eq!(result.best[1].name, "Primed Reload Speed");
         assert_eq!(result.more_tradeable, 2);
         assert_eq!(result.rows[4].price, None);
+    }
+    #[test]
+    fn the_browser_lists_stock_in_the_board_order() {
+        let stock = json!([
+            {"item":"Cosmetic","ducats":200},
+            {"item":"Prisma Angstrum","slug":"angstrum","ducats":400},
+            {"item":"Prisma Skana","slug":"skana","ducats":400},
+            {"item":"Primed Reload Speed","slug":"reload","ducats":375},
+            {"item":"Primed Fury","slug":"fury","ducats":350}
+        ]);
+        let items = json!({
+            "fury":{"low5_avg":142,"low_sell":5,"vol":41},
+            "reload":{"low_sell":96,"vol":22},
+            "skana":{"low5_avg":72,"vol":3},
+            "angstrum":{"low5_avg":44,"vol":30}
+        });
+        let board: Vec<String> = value(stock.clone(), items.clone(), Value::Null)
+            .rows
+            .into_iter()
+            .map(|r| r.stock.item)
+            .collect();
+        let rows: Vec<StockRow> = stock
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| {
+                let entry = s
+                    .get("slug")
+                    .and_then(|slug| items.get(slug.as_str().unwrap()));
+                let field = |k: &str| entry.and_then(|e| e.get(k)).and_then(Value::as_f64);
+                StockRow {
+                    item: s["item"].as_str().unwrap().into(),
+                    ducats: s.get("ducats").and_then(Value::as_f64),
+                    low5_avg: field("low5_avg"),
+                    low_sell: field("low_sell"),
+                }
+            })
+            .collect();
+        let listed: Vec<String> = stock_order(&rows)
+            .into_iter()
+            .map(|i| rows[i].item.clone())
+            .collect();
+        assert_eq!(listed, board);
+        // Ducats alone would have put the 400-ducat Prismas first.
+        assert_eq!(listed[0], "Primed Fury");
     }
     #[test]
     fn tied_picks_use_names_and_thin_or_poor_values_are_not_recommended() {
