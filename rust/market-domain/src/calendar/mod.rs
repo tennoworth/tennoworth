@@ -143,13 +143,7 @@ fn reward_rows(market: &Value) -> impl Iterator<Item = &Value> {
 fn has_evidence(disposition: Option<&Value>) -> bool {
     match disposition {
         None => true,
-        Some(Value::String(d)) => matches!(
-            d.as_str(),
-            "published_fresh"
-                | "merged_partial"
-                | "cleared_authoritative_empty"
-                | "preserved_unchanged"
-        ),
+        Some(Value::String(d)) => crate::stamp::surface_has_evidence(Some(d)),
         Some(_) => false,
     }
 }

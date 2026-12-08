@@ -74,6 +74,23 @@ pub extern "C" fn web_delta_pct(median_now: f64, median_90d: f64) -> f64 {
     browse::delta_pct(read(median_now), read(median_90d)).unwrap_or(f64::NAN)
 }
 
+/// `stamp::freshness` on the market (0) or inventory (1) clock, epoch ms:
+/// 0 fresh, 1 aging, 2 stale.
+#[no_mangle]
+pub extern "C" fn web_freshness(clock: u32, stamp_ms: f64, now_ms: f64) -> u32 {
+    use market_domain::stamp::{freshness, Clock, Freshness};
+    let clock = if clock == 1 {
+        Clock::Inventory
+    } else {
+        Clock::Market
+    };
+    match freshness(clock, stamp_ms, now_ms) {
+        Freshness::Fresh => 0,
+        Freshness::Aging => 1,
+        Freshness::Stale => 2,
+    }
+}
+
 /// Whether a bargain still holds on the live book; a `NaN` bid is no bid.
 #[no_mangle]
 pub extern "C" fn web_bargain_holds(flip: bool, seen_ask: f64, ask: f64, bid: f64) -> bool {
