@@ -217,9 +217,20 @@ impl std::fmt::Display for SignInError {
 }
 
 /// A signed-in socket. Blocking; the caller owns it on one thread.
+/// Quiet this long, the socket is asked for a sign of life.
+const KEEPALIVE_IDLE: Duration = Duration::from_secs(20);
+/// No frame this long after asking, the socket is treated as gone.
+const KEEPALIVE_WAIT: Duration = Duration::from_secs(10);
+/// The longest a silently dead socket goes unnoticed: the server's own pings
+/// never fail, and a write into a dead connection is buffered, not refused.
+pub const SILENT_DROP_DETECTED: Duration =
+    Duration::from_secs(KEEPALIVE_IDLE.as_secs() + KEEPALIVE_WAIT.as_secs());
+
 pub struct PresenceSocket {
     socket: Socket,
     next_id: u64,
+    last_heard: std::time::Instant,
+    asked_at: Option<std::time::Instant>,
 }
 
 impl PresenceSocket {
@@ -227,7 +238,12 @@ impl PresenceSocket {
     /// server reported after sign-in (`None` if it sent none in time).
     pub fn connect(token: &str, tick: Duration) -> Result<(Self, Option<RichStatus>), SignInError> {
         let socket = open_socket(tick).map_err(SignInError::Unavailable)?;
-        let mut this = PresenceSocket { socket, next_id: 0 };
+        let mut this = PresenceSocket {
+            socket,
+            next_id: 0,
+            last_heard: std::time::Instant::now(),
+            asked_at: None,
+        };
         let id = this.next_id();
         this.send_text(sign_in_message(&id, token))
             .map_err(SignInError::Unavailable)?;
@@ -284,7 +300,13 @@ impl PresenceSocket {
     /// One read. `Ok(None)` is a quiet tick or a control frame; `Err` means the
     /// socket is gone and the caller reconnects.
     pub fn poll(&mut self) -> Result<Option<PresenceEvent>> {
-        match self.socket.read() {
+        let read = self.socket.read();
+        let now = std::time::Instant::now();
+        if read.is_ok() {
+            self.last_heard = now;
+            self.asked_at = None;
+        }
+        match read {
             Ok(Message::Text(text)) => Ok(Some(parse_presence_event(&text))),
             Ok(Message::Ping(payload)) => {
                 let _ = self.socket.send(Message::Pong(payload));
@@ -296,6 +318,19 @@ impl PresenceSocket {
                 if e.kind() == std::io::ErrorKind::WouldBlock
                     || e.kind() == std::io::ErrorKind::TimedOut =>
             {
+                match keepalive(self.last_heard, self.asked_at, now) {
+                    Keepalive::Wait => {}
+                    Keepalive::Ask => {
+                        self.socket
+                            .send(Message::Ping(Vec::new().into()))
+                            .context("ws keepalive")?;
+                        self.asked_at = Some(now);
+                    }
+                    Keepalive::Gone => anyhow::bail!(
+                        "no answer to a keepalive within {}s",
+                        KEEPALIVE_WAIT.as_secs()
+                    ),
+                }
                 Ok(None)
             }
             Err(e) => Err(e).context("ws read"),
@@ -308,9 +343,40 @@ impl PresenceSocket {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum Keepalive {
+    Wait,
+    Ask,
+    Gone,
+}
+
+fn keepalive(
+    last_heard: std::time::Instant,
+    asked_at: Option<std::time::Instant>,
+    now: std::time::Instant,
+) -> Keepalive {
+    match asked_at {
+        Some(at) if now.saturating_duration_since(at) >= KEEPALIVE_WAIT => Keepalive::Gone,
+        Some(_) => Keepalive::Wait,
+        None if now.saturating_duration_since(last_heard) >= KEEPALIVE_IDLE => Keepalive::Ask,
+        None => Keepalive::Wait,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_quiet_socket_is_asked_once_then_given_up() {
+        let heard = std::time::Instant::now();
+        let at = |secs| heard + Duration::from_secs(secs);
+        assert_eq!(keepalive(heard, None, at(19)), Keepalive::Wait);
+        assert_eq!(keepalive(heard, None, at(20)), Keepalive::Ask);
+        assert_eq!(keepalive(heard, Some(at(20)), at(29)), Keepalive::Wait);
+        assert_eq!(keepalive(heard, Some(at(20)), at(30)), Keepalive::Gone);
+        assert_eq!(SILENT_DROP_DETECTED, Duration::from_secs(30));
+    }
 
     // Captured live 2026-10-09 (presence probe against the real socket; the
     // user id is replaced).

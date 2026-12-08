@@ -63,8 +63,9 @@ const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long leaving waits to say Invisible before the app exits anyway.
 const QUIT_TIMEOUT: Duration = Duration::from_secs(3);
 /// Longest wait between reconnects. A kept-up status outlives its last renewal
-/// by the duration minus the renewal period, so one reconnect after a detected
-/// drop lands before it lapses and shows the player offline.
+/// by the duration minus the renewal period, so one reconnect after a drop,
+/// silent ones included once the keepalive notices them, lands before it
+/// lapses and shows the player offline.
 const RECONNECT_CEILING: Duration = Duration::from_secs(4 * 60);
 /// What a reconnect takes beyond its wait: the loop tick that notices it, the
 /// sign-in (up to 10 s), and resending the status.
@@ -73,6 +74,7 @@ const _: () = assert!(
     RECONNECT_CEILING.as_secs()
         + wfm_client::governor::Reconnect::JITTER.as_secs()
         + RECONNECT_LANDS.as_secs()
+        + wfm_trading::presence::SILENT_DROP_DETECTED.as_secs()
         + TICK.as_secs()
         < MANAGED_DURATION_SECS as u64 - RENEW_EVERY.as_secs()
 );
@@ -722,8 +724,8 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
     };
     let mut backoff = wfm_client::governor::Reconnect::with_ceiling(RECONNECT_CEILING);
     let mut retry_at: Option<Instant> = None;
-    let mut refused_generation: Option<u64> = None;
-    let mut seen_generation: Option<u64> = None;
+    let mut refused_session: Option<u64> = None;
+    let mut seen_session: Option<u64> = None;
 
     loop {
         // Offline: keep following the game and answering commands, but there is
@@ -751,12 +753,15 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
 
         let session = lp.app.state::<Arc<WfmSession>>();
         let generation = session.session_generation();
-        // A new session owes nothing to the last one's failures.
-        if seen_generation.replace(generation) != Some(generation) {
+        let unlocked = session.require_unlocked().ok();
+        // A sign-in replaces the token without a logout, so the session is
+        // the pair. A new one owes nothing to the last one's failures.
+        let key = unlocked.as_ref().map(|u| session_key(generation, &u.jwt));
+        if key.is_some() && seen_session != key {
+            seen_session = key;
             backoff = wfm_client::governor::Reconnect::with_ceiling(RECONNECT_CEILING);
             retry_at = None;
         }
-        let unlocked = session.require_unlocked().ok();
         let paused = wfm_client::governor::process()
             .check(
                 wfm_client::governor::Kind::WebSocket,
@@ -778,7 +783,7 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
         });
         let Some(unlocked) = unlocked else { continue };
         if paused
-            || refused_generation == Some(generation)
+            || (key.is_some() && refused_session == key)
             || retry_at.is_some_and(|at| Instant::now() < at)
         {
             continue;
@@ -821,7 +826,7 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
                 // The same credentials will be refused again; wait for a new session.
                 eprintln!("tennoworth: presence sign-in refused: {reason}");
                 record_refusal(&reason, ProblemCode::AuthRejected);
-                refused_generation = Some(generation);
+                refused_session = key;
                 lp.publish(|s| {
                     s.problem = Some(detail_problem(&reason));
                     s.detail = Some(reason);
@@ -893,11 +898,18 @@ fn connected(
                 &wfm_client::governor::context(),
             )
             .is_err();
+        let mut lost = None;
         for (send, reply) in queued.drain(..) {
             match socket.set_status(send.status, send.duration) {
                 Ok(id) => lp.pending.push((id, now, reply)),
                 Err(error) => {
-                    lp.brain.refused();
+                    // A pause is a refusal; anything else is the connection,
+                    // and the reconnect asserts the kept-up status again.
+                    if ws_paused {
+                        lp.brain.refused();
+                    } else if lost.is_none() {
+                        lost = Some(anyhow::anyhow!("presence send failed: {error:#}"));
+                    }
                     if let Some(reply) = reply {
                         let _ = reply.send(Err(CmdError::of(
                             "presence_unavailable",
@@ -912,6 +924,10 @@ fn connected(
             }
         }
         lp.publish(|_| {});
+        if let Some(error) = lost.filter(|_| lp.quitting.is_none() && !signed_out) {
+            fail_pending(lp);
+            return Ended::Dropped(error);
+        }
 
         if let Some(done) = lp.quitting.take() {
             // Give the final send a moment to reach the server before closing.
@@ -956,6 +972,14 @@ fn connected(
         }
         expire_pending(lp, Instant::now());
     }
+}
+
+fn session_key(generation: u64, jwt: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    generation.hash(&mut hasher);
+    jwt.hash(&mut hasher);
+    hasher.finish()
 }
 
 fn take_pending(lp: &mut Loop, id: &str) -> Option<Option<Reply>> {
