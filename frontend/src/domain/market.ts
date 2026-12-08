@@ -72,10 +72,15 @@ export function staleSurfaceTimestamp(
   key: string,
   now: number,
 ): string | null {
-  const provenance = market?.surface_provenance?.[key];
+  const provenance: unknown = market?.surface_provenance?.[key];
+  // Only scalars cross: a nested value is just "present but not a stamp" to
+  // the rule, and a deep one would exceed the request's nesting limit.
+  const scalar = (v: unknown) => v !== null && typeof v === 'object' ? true : v ?? null;
+  const record = provenance !== null && typeof provenance === 'object'
+    ? provenance as { disposition?: unknown; data_fetched_at?: unknown } : null;
   const age = call({ op: 'surface_age', input: {
-    provenance: provenance ?? null,
-    surface_fetched_at: market?.surface_fetched_at?.[key] ?? null,
+    provenance: record ? { disposition: scalar(record.disposition), data_fetched_at: scalar(record.data_fetched_at) } : scalar(provenance),
+    surface_fetched_at: scalar(market?.surface_fetched_at?.[key]),
     present: !!market && key in market,
     now_ms: Number.isFinite(now) ? now : null,
   } });

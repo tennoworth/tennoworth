@@ -248,6 +248,10 @@ describe('staleSurfaceTimestamp on a malformed snapshot', () => {
     expect(staleSurfaceTimestamp({ relic_rewards: {}, surface_fetched_at: { relic_rewards: 12 } }, 'relic_rewards', NOW)).toBe('unknown');
     expect(staleSurfaceTimestamp({ surface_provenance: { relic_rewards: { disposition: 5, data_fetched_at: '2026-09-02T00:00:00Z' } } }, 'relic_rewards', NOW)).toBe('unknown');
     expect(staleSurfaceTimestamp({ relic_rewards: {}, surface_fetched_at: { relic_rewards: '2026-09-02T00:00:00Z' } }, 'relic_rewards', Number.NaN)).toBe('2026-09-02T00:00:00Z');
+    let deep: unknown = 'x';
+    for (let i = 0; i < 200; i++) deep = { deep };
+    expect(staleSurfaceTimestamp({ surface_provenance: { relic_rewards: { disposition: deep, data_fetched_at: deep } } }, 'relic_rewards', NOW)).toBe('unknown');
+    expect(staleSurfaceTimestamp({ relic_rewards: {}, surface_fetched_at: { relic_rewards: deep } }, 'relic_rewards', NOW)).toBe('unknown');
   });
 });
 
