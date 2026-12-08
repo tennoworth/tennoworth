@@ -124,6 +124,7 @@ describe('English messages', () => {
     expect(reachedBy('gaming.${}', TEMPLATES['gaming.${}']!, 'gaming.sell')).toBe(true);
     expect(reachedBy('gaming.${}', TEMPLATES['gaming.${}']!, 'gaming.suggest')).toBe(false);
     expect(reachedBy('cal.kind.${}', FAMILY, 'cal.kind.anything')).toBe(true);
+    expect(reachedBy('cal.kind.${}', FAMILY, 'cal.kind.anything.detail')).toBe(false);
     expect(reachedBy('icon.${}.hint', TEMPLATES['icon.${}.hint']!, 'icon.blue')).toBe(false);
   });
 });
