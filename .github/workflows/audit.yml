@@ -146,8 +146,9 @@ jobs:
               - 'scripts/release.ts'
               - 'scripts/release/**'
               - 'scripts/release.test.ts'
-              # release.test.ts checks the checksum key SECURITY.md prints.
+              # release.test.ts checks the checksum key SECURITY.md and README print.
               - 'SECURITY.md'
+              - 'README.md'
             deploy:
               - 'deploy/**'
               - 'frontend/index.html'
