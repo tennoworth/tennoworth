@@ -65,10 +65,12 @@ export function debianNotices(libs: string, owner = debianOwner, docs = '/usr/sh
 
 function crateNotices(): string {
   const about = Bun.spawnSync(
-    ['cargo', 'about', 'generate', '--offline', '-m', 'tennoworth-desktop/Cargo.toml', '-c', 'about.toml', 'about.hbs'],
+    ['cargo', 'about', 'generate', '--locked', '-m', 'tennoworth-desktop/Cargo.toml', '-c', 'about.toml', 'about.hbs'],
     { cwd: join(ROOT, 'rust'), stderr: 'inherit' },
   );
-  if (about.exitCode !== 0) throw new Error('cargo about generate failed; a licence outside rust/about.toml needs reading first');
+  // Its own output above says why: a licence outside rust/about.toml, or a
+  // crate it could not fetch.
+  if (about.exitCode !== 0) throw new Error('cargo about generate failed');
   return about.stdout.toString();
 }
 
