@@ -1,0 +1,111 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { EN } from '../../i18n/en';
+
+// A message no code can ask for is dead weight in every catalog and every
+// translation round. A key is reachable when its name appears as a string in
+// the source, or when a registered template call can produce it.
+//
+// Each `prefix${x}suffix` template must be registered below. A template whose
+// prefix is a whole namespace (`gaming.${s}`) would otherwise vouch for every
+// key in it, so it lists the values its variable takes; a deeper prefix names
+// a family of its own and may cover the family.
+const FAMILY = 'family';
+const TEMPLATES: Record<string, typeof FAMILY | readonly string[]> = {
+  'gaming.${}': ['sell', 'rewards', 'orders', 'watches', 'ledger', 'setup'], // GamingShell Section
+  'presence.${}': ['online', 'ingame', 'invisible'], // PRESENCE_CHOICES
+  'icon.${}': ['blue', 'match', 'ink', 'rag'], // AppIconChoice
+  'icon.${}.hint': ['blue', 'match', 'ink', 'rag'],
+  'auth.platform.${}': FAMILY,
+  'baro.verdict.${}': FAMILY,
+  'baro.hint.${}': FAMILY,
+  'build.end.${}': FAMILY,
+  'build.path.${}': FAMILY,
+  'buyers.error.${}': FAMILY,
+  'cal.boost.${}': FAMILY,
+  'cal.kind.${}': FAMILY,
+  'cal.official.${}': FAMILY,
+  'cal.routine.${}': FAMILY,
+  'cal.source.${}': FAMILY,
+  'cal.view.${}': FAMILY,
+  'demand.phrase.${}': FAMILY,
+  'note.cat.${}': FAMILY,
+  'note.go.${}': FAMILY,
+  'notify.label.${}': FAMILY,
+  'notify.timing.${}': FAMILY,
+  'offer.caveat.${}': FAMILY,
+  'offer.place.${}': FAMILY,
+  'offer.verdict.${}': FAMILY,
+  'presence.hint.${}': FAMILY,
+  'problems.failed.${}': FAMILY,
+  'relic.rarity.${}': FAMILY,
+  'relic.rung.${}': FAMILY,
+  'relic.verdict.${}': FAMILY,
+  'routine.about.${}': FAMILY,
+  'routine.cadence.${}': FAMILY,
+  'routine.task.${}': FAMILY,
+  'routine.task.${}.detail': FAMILY,
+  'settings.basis.${}': FAMILY,
+  'settings.health.${}': FAMILY,
+  'settings.overlay.${}': FAMILY,
+};
+
+const SRC = resolve('src');
+
+function sources(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) {
+      if (path !== join(SRC, 'i18n', 'en') && path !== join(SRC, 'i18n', 'locales')) sources(path, out);
+    } else if (/\.(ts|svelte)$/.test(name) && !/\.test\.ts$/.test(name)) {
+      out.push(path);
+    }
+  }
+  return out;
+}
+
+function scan() {
+  const literals = new Set<string>();
+  const templates = new Map<string, string>();
+  for (const file of sources(SRC)) {
+    const text = readFileSync(file, 'utf8');
+    for (const m of text.matchAll(/['"`]([a-zA-Z][\w-]*(?:\.[\w-]+)+)['"`]/g)) literals.add(m[1]!);
+    for (const m of text.matchAll(/`([a-zA-Z][\w.-]*\.)\$\{[^}`]*\}([\w.-]*)`/g)) {
+      templates.set(`${m[1]}\${}${m[2]}`, file.slice(SRC.length + 1));
+    }
+  }
+  return { literals, templates };
+}
+
+function reachedBy(template: string, rule: typeof FAMILY | readonly string[], key: string): boolean {
+  const [prefix = '', suffix = ''] = template.split('${}');
+  if (!key.startsWith(prefix) || !key.endsWith(suffix) || key.length <= prefix.length + suffix.length) return false;
+  return rule === FAMILY || rule.includes(key.slice(prefix.length, key.length - suffix.length));
+}
+
+describe('English messages', () => {
+  const { literals, templates } = scan();
+
+  it('register every template call that builds a message key', () => {
+    const unregistered = [...templates].filter(([t]) => !(t in TEMPLATES)).map(([t, file]) => `${t} in ${file}`);
+    expect(unregistered).toEqual([]);
+  });
+
+  it('register only templates the source still has', () => {
+    expect(Object.keys(TEMPLATES).filter((t) => !templates.has(t))).toEqual([]);
+  });
+
+  it('are all reachable from the source', () => {
+    const unreachable = Object.keys(EN).filter((key) => !literals.has(key)
+      && !Object.entries(TEMPLATES).some(([t, rule]) => reachedBy(t, rule, key)));
+    expect(unreachable).toEqual([]);
+  });
+
+  it('do not let a namespace-wide template vouch for its neighbours', () => {
+    expect(reachedBy('gaming.${}', TEMPLATES['gaming.${}']!, 'gaming.sell')).toBe(true);
+    expect(reachedBy('gaming.${}', TEMPLATES['gaming.${}']!, 'gaming.suggest')).toBe(false);
+    expect(reachedBy('cal.kind.${}', FAMILY, 'cal.kind.anything')).toBe(true);
+    expect(reachedBy('icon.${}.hint', TEMPLATES['icon.${}.hint']!, 'icon.blue')).toBe(false);
+  });
+});
