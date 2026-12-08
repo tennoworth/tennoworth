@@ -96,9 +96,10 @@ describe('ListingReviewModal', () => {
     openModal({ transport });
     await fireEvent.click(screen.getByRole('button', { name: /Send 2 listings/ }));
     await waitFor(() => expect(screen.getByText('2 created')).toBeTruthy());
+    // Every sellable copy (3 owned, 1 kept back), not one and not all owned.
     expect(transport.submitPlan).toHaveBeenCalledWith(
       expect.arrayContaining([
-        expect.objectContaining({ slug: 'accelerated_blast', platinum: 18, quantity: 1, order_type: 'sell', visible: false }),
+        expect.objectContaining({ slug: 'accelerated_blast', platinum: 18, quantity: 2, order_type: 'sell', visible: false }),
         expect.objectContaining({ slug: 'ash_prime_blueprint', platinum: 42 }),
       ]),
     );

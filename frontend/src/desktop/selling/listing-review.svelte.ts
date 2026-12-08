@@ -126,7 +126,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         name: r.name,
         include: true,
         platinum: listingPrice(r, input.priceRule, input.market),
-        quantity: r.proposed_quantity ?? 1,
+        // Every copy the player can sell, so the review totals what the pick
+        // quoted; a Trade Session row brings its own lot.
+        quantity: r.proposed_quantity ?? Math.max(1, sellable),
         per_trade: r.per_trade ?? 1,
         bulk: r.bulk ?? false,
         session: r.session,
