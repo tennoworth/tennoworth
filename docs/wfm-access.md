@@ -153,7 +153,10 @@ Clients fetch at startup and every 15 minutes plus up to one minute of jitter, w
 conditional requests, a five-second timeout and a 64 KiB response limit. Queued
 requests recheck restrictions before dispatch. Requests already transmitted finish.
 WFM WebSocket pauses close the existing stream and suppress reconnection. That
-includes the signed-in status channel described below.
+includes the signed-in status channel described below. Outside a pause, both
+WebSockets reconnect after 15 seconds, doubling to 15 minutes, plus up to 5
+seconds of jitter; only connections that keep failing within five minutes
+escalate, and one that stayed up longer starts over at 15 seconds.
 
 To restore access, publish another higher revision with restrictions removed, no
 more permissive than compiled defaults. Never roll the revision backwards. Listing

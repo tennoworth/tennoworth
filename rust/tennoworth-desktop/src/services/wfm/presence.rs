@@ -60,9 +60,6 @@ const TICK: Duration = Duration::from_millis(500);
 const GAME_CHECK: Duration = Duration::from_secs(15);
 /// How long a command waits for the server's answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
-/// Reconnect backoff bounds after a dropped or refused connection.
-const BACKOFF_MIN: Duration = Duration::from_secs(15);
-const BACKOFF_MAX: Duration = Duration::from_secs(15 * 60);
 /// How long leaving waits to say Invisible before the app exits anyway.
 const QUIT_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -709,7 +706,7 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
         own_revision: 0,
         quitting: None,
     };
-    let mut backoff = BACKOFF_MIN;
+    let mut backoff = wfm_client::governor::Reconnect::new();
     let mut retry_at: Option<Instant> = None;
     let mut refused_generation: Option<u64> = None;
 
@@ -772,7 +769,6 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
             Ok((socket, current)) => {
                 drop(unlocked);
                 PRESENCE.worked();
-                backoff = BACKOFF_MIN;
                 retry_at = None;
                 lp.publish(|s| {
                     s.connected = true;
@@ -791,14 +787,13 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
                     Ended::Quit => return,
                     Ended::SignedOut => {}
                     Ended::Dropped(error) => {
-                        if connected_at.elapsed() > Duration::from_secs(300) {
-                            backoff = BACKOFF_MIN;
-                        }
-                        eprintln!("tennoworth: presence channel dropped: {error}; reconnecting in {backoff:?}");
+                        backoff.ended_after(connected_at.elapsed());
+                        eprintln!(
+                            "tennoworth: presence channel dropped: {error}; reconnecting in {:?}",
+                            backoff.pending()
+                        );
                         lp.publish(|s| s.problem = Some(PresenceProblem::Unreachable));
-                        retry_at =
-                            Some(Instant::now() + backoff + wfm_client::governor::jitter(5000));
-                        backoff = (backoff * 2).min(BACKOFF_MAX);
+                        retry_at = Some(Instant::now() + backoff.wait());
                     }
                 }
             }
@@ -814,11 +809,11 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
             }
             Err(SignInError::Unavailable(error)) => {
                 eprintln!(
-                    "tennoworth: presence channel unavailable: {error:#}; retrying in {backoff:?}"
+                    "tennoworth: presence channel unavailable: {error:#}; retrying in {:?}",
+                    backoff.pending()
                 );
                 lp.publish(|s| s.problem = Some(PresenceProblem::Unreachable));
-                retry_at = Some(Instant::now() + backoff + wfm_client::governor::jitter(5000));
-                backoff = (backoff * 2).min(BACKOFF_MAX);
+                retry_at = Some(Instant::now() + backoff.wait());
             }
         }
     }

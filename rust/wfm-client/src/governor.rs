@@ -33,6 +33,50 @@ pub fn jitter(max_ms: u64) -> Duration {
     Duration::from_millis(1 + seed.wrapping_mul(2862933555777941757) % max_ms.max(1))
 }
 
+/// Reconnect pacing for the app's WFM WebSockets: 15 seconds doubling to 15
+/// minutes, plus up to 5 seconds of jitter. Only consecutive short-lived
+/// connections escalate; one that stayed up a while starts over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Reconnect {
+    next: Duration,
+}
+
+impl Reconnect {
+    pub const FIRST: Duration = Duration::from_secs(15);
+    pub const LONGEST: Duration = Duration::from_secs(15 * 60);
+    /// A connection up this long ended for some new reason, not the old one.
+    pub const SETTLED: Duration = Duration::from_secs(5 * 60);
+
+    pub const fn new() -> Self {
+        Self { next: Self::FIRST }
+    }
+
+    /// Record that a connection ended after `lived`.
+    pub fn ended_after(&mut self, lived: Duration) {
+        if lived > Self::SETTLED {
+            self.next = Self::FIRST;
+        }
+    }
+
+    /// The wait before the next attempt, without jitter, for logs.
+    pub fn pending(&self) -> Duration {
+        self.next
+    }
+
+    /// The wait before the next attempt; the one after it doubles.
+    pub fn wait(&mut self) -> Duration {
+        let wait = self.next;
+        self.next = (self.next * 2).min(Self::LONGEST);
+        wait + jitter(5000)
+    }
+}
+
+impl Default for Reconnect {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Read,
@@ -582,6 +626,29 @@ pub fn process() -> &'static Arc<Governor> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn reconnects_double_to_a_ceiling_and_only_a_settled_connection_starts_over() {
+        let mut backoff = super::Reconnect::new();
+        let waits: Vec<u64> = (0..9)
+            .map(|_| {
+                let pending = backoff.pending();
+                let wait = backoff.wait();
+                assert!(wait > pending && wait <= pending + std::time::Duration::from_secs(5));
+                pending.as_secs()
+            })
+            .collect();
+        assert_eq!(waits, [15, 30, 60, 120, 240, 480, 900, 900, 900]);
+        backoff.ended_after(std::time::Duration::from_secs(60));
+        assert_eq!(backoff.pending(), super::Reconnect::LONGEST);
+        backoff.ended_after(std::time::Duration::from_secs(301));
+        assert_eq!(backoff.pending(), super::Reconnect::FIRST);
+        let wait = backoff.wait();
+        assert!(
+            wait > super::Reconnect::FIRST
+                && wait <= super::Reconnect::FIRST + std::time::Duration::from_secs(5)
+        );
+    }
+
     use super::*;
     use std::sync::atomic::{AtomicU64, Ordering};
     struct TestClock(AtomicU64);
