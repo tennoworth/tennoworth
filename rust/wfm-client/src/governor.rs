@@ -36,7 +36,7 @@ pub fn jitter(max_ms: u64) -> Duration {
 /// Reconnect pacing for the app's WFM WebSockets: 15 seconds doubling to a
 /// ceiling, plus up to 5 seconds of jitter. Failed attempts and consecutive
 /// short-lived connections escalate; one that stayed up a while starts over.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reconnect {
     next: Duration,
     longest: Duration,
@@ -47,6 +47,8 @@ impl Reconnect {
     pub const LONGEST: Duration = Duration::from_secs(15 * 60);
     /// A connection up this long ended for some new reason, not the old one.
     pub const SETTLED: Duration = Duration::from_secs(5 * 60);
+    /// The most jitter added to a wait.
+    pub const JITTER: Duration = Duration::from_secs(5);
 
     pub const fn new() -> Self {
         Self::with_ceiling(Self::LONGEST)
@@ -80,7 +82,7 @@ impl Reconnect {
     pub fn wait(&mut self) -> Duration {
         let wait = self.next;
         self.next = (self.next * 2).min(self.longest);
-        wait + jitter(5000)
+        wait + jitter(Self::JITTER.as_millis() as u64)
     }
 }
 
