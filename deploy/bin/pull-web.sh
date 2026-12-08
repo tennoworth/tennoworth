@@ -10,10 +10,6 @@
 # web bundle, is unpacked. The key lives in the main-only collector-release
 # environment. A bundle that does not verify leaves the current dist and the
 # stamp alone and fails the unit, so OnFailure alerts and the next run retries.
-#
-# Rollout: this check ships only after build-web.yml publishes
-# dist.tgz.minisig, and web-latest must carry a verifying signature before
-# pull-app.sh installs this copy from main.
 set -eu
 
 APP=/srv/wfm/app

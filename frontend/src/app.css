@@ -342,9 +342,9 @@ h1, h2, h3, h4, th, .nav-label, .clock-label,
 :is(:lang(ja), :lang(ko), :lang(zh), :lang(th)) em { font-style: normal; font-weight: 600; }
 
 /* Encrypted-dialog chrome. Global, not per-component, because the same
- dialog.cryptobox shell renders from two components - ExportImportDialogs in
- every build, WfmAuthDialogs only under {#if isDesktop} - and Svelte scoping
- forced each to carry its own copy. They had already diverged: WfmAuthDialogs
+ dialog.cryptobox shell renders from several components (the auth, export/import, column-guide,
+ update-notes and gamepad offer dialogs), and Svelte scoping once forced
+ each to carry its own copy. Those copies had already diverged: WfmAuthDialogs
  styled email inputs and selects that ExportImportDialogs' copy didn't cover,
  so a future field added to the export dialog would have rendered unstyled.
  Selector list here is the union. Rules genuinely local to one dialog (the
@@ -427,7 +427,7 @@ dialog.cryptobox footer {
    already were. Four components - ExportImportDialogs, ListingReviewModal,
    MyOrdersPanel, WfmAuthDialogs - mark up
    class="muted" without declaring the rule, and Svelte's per-component
-   scoping means App.svelte's copy never reached them: that text was
+   scoping means a copy in another component never reached them: that text was
    rendering at full --fg instead of --muted. Measured 2026-08-01, e.g. the
    WFM login dialog's explanatory paragraph at rgb(218,227,237) where it
    should have been rgb(138,152,168).
