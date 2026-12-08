@@ -236,6 +236,68 @@ mod tests {
     use super::*;
     use market_domain::inventory::path_name_guess;
 
+    /// Every field here defaults, so a field the pipeline renames would read
+    /// as zero without an error. Hold the names against the snapshot the
+    /// pipeline last wrote.
+    #[test]
+    fn reads_the_fields_the_pipeline_writes_under_their_names() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../frontend/public/market.json");
+        let raw: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let top = raw.as_object().unwrap();
+        for key in [
+            "updated_at",
+            "items",
+            "catalog",
+            "path_to_info",
+            "usage",
+            "set_to_parts",
+            "relic_rewards",
+            "reward_names",
+            "rivens",
+        ] {
+            assert!(top.contains_key(key), "market.json has no `{key}`");
+        }
+        let written: std::collections::HashSet<&str> = top["items"]
+            .as_object()
+            .unwrap()
+            .values()
+            .flat_map(|item| item.as_object().unwrap().keys().map(String::as_str))
+            .collect();
+        // Exhaustive, so a field added to MarketEntry must be named here too.
+        let MarketEntry {
+            vol: _,
+            low_sell: _,
+            avg: _,
+            median_now: _,
+            median_90d: _,
+            low5_avg: _,
+            top_buy: _,
+            donch_top_90d: _,
+            donch_bot_90d: _,
+            vol_28d: _,
+            ducats: _,
+            tags: _,
+        } = serde_json::from_str("{}").unwrap();
+        for field in [
+            "vol",
+            "low_sell",
+            "avg",
+            "median_now",
+            "median_90d",
+            "low5_avg",
+            "top_buy",
+            "donch_top_90d",
+            "donch_bot_90d",
+            "vol_28d",
+            "ducats",
+            "tags",
+        ] {
+            assert!(written.contains(field), "no market.json item has `{field}`");
+        }
+    }
+
     #[test]
     fn the_snapshot_names_the_sets_a_trade_can_be_read_as() {
         let market: MarketData = serde_json::from_value(serde_json::json!({
