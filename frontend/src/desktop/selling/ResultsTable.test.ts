@@ -130,20 +130,26 @@ describe('a scan that lands while the table is on screen', () => {
   const names = (container: HTMLElement) => [...container.querySelectorAll('div.wrap.results tbody tr td.col-name')].map((td) => td.textContent?.trim().slice(0, 1));
 
   it('keeps the row order until the user re-sorts, then applies it', async () => {
+    const onfiltered = vi.fn();
+    const reported = () => (onfiltered.mock.lastCall?.[0] as SellRow[]).map((r) => r.slug);
     const { container, rerender, getByRole, queryByRole } = render(ResultsTable, {
       results: [row('a', 30), row('b', 20), row('c', 10)],
       deltas: new Map(),
       visibleColumns: ['name', 'sell_score'],
+      onfiltered,
     });
     expect(names(container)).toEqual(['A', 'B', 'C']);
     // New scan: C now ranks first, so native returns it first. The rows must
     // not move under the pointer.
     await rerender({ results: [row('c', 99), row('a', 30), row('b', 20)], deltas: new Map([['c', 2]]) });
     expect(names(container)).toEqual(['A', 'B', 'C']);
+    // List on WFM stages what is on screen, not the order behind it.
+    expect(reported()).toEqual(['a', 'b', 'c']);
     const resort = getByRole('button', { name: 'Re-sort' });
     await resort.click();
     await Promise.resolve();
     expect(names(container)).toEqual(['C', 'A', 'B']);
+    expect(reported()).toEqual(['c', 'a', 'b']);
     expect(queryByRole('button', { name: 'Re-sort' })).toBeNull();
   });
 

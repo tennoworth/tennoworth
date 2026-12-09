@@ -51,9 +51,9 @@
     columnsCustomized?: boolean;
     oncolumnschange?: (columns: string[] | null) => void;
     // Emits the rows the table's own name filter and badge chips leave (all
-    // pages) and whether either is active, so the parent's "List on WFM" CTA
-    // stages only rows the user can see. The order is not the table's to give:
-    // the parent stages in the order the rows arrived in.
+    // pages), in the order on screen, and whether either filter is active, so
+    // the parent's "List on WFM" CTA stages what the user sees. That order is
+    // the one the rows arrived in, unless a scan's order is being held.
     onfiltered?: (rows: Row[], filterActive: boolean) => void;
     // Controls inside the table border, three bars with one job each:
     // 1 scope = the parent's presets, then the name filter (ours) and the
@@ -457,11 +457,11 @@
   $effect(() => { shownKeys = sorted.map(keyOf); });
   function resort(): void { heldOrder = null; }
 
-  // Push the rows the table's filters leave up so the parent's List CTA can
-  // act on them. filterActive distinguishes "user narrowed the table" from the
-  // default full view.
+  // Push the rows on screen up so the parent's List CTA can act on them.
+  // filterActive distinguishes "user narrowed the table" from the default
+  // full view.
   let filterActive = $derived(filter.trim() !== '' || activePills.size > 0);
-  $effect(() => { onfiltered?.(filtered, filterActive); });
+  $effect(() => { onfiltered?.(sorted, filterActive); });
 
   // Pagination - clamps current page when sorted/pageSize change so the
   // user doesn't end up on an empty trailing page after filtering.

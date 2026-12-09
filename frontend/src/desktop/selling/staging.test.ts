@@ -20,4 +20,15 @@ describe('stagedRows', () => {
     expect(keys(stagedRows(results, { rows: [], active: false }))).toEqual(['a', 'fish', 'b']);
     expect(keys(stagedRows(results, { rows: [row('b'), row('relic')], active: true }))).toEqual(['b']);
   });
+
+  it('stages in the order on screen while a scan\'s order is held', () => {
+    // Native already re-sorted after the scan; the table still shows the
+    // order from before it until the player re-sorts.
+    const results = [row('c'), row('a'), row('b')];
+    const shown = [row('a'), row('b'), row('c')];
+    expect(keys(stagedRows(results, { rows: shown, active: false }))).toEqual(['a', 'b', 'c']);
+    expect(keys(stagedRows(results, { rows: [shown[1]!, shown[2]!], active: true }))).toEqual(['b', 'c']);
+    // A row the table has not reported yet goes last rather than vanishing.
+    expect(keys(stagedRows([...results, row('d')], { rows: shown, active: false }))).toEqual(['a', 'b', 'c', 'd']);
+  });
 });
