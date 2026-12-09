@@ -28,7 +28,6 @@ export const RIVENS = {
   'riven.ownedCount': m('{count} owned', 'Count.'),
   'riven.empty': m('No rivens in your scanned inventory. Crack some relics or buy veiled ones.', 'Empty state.'),
   'riven.col.weapon': m('Weapon', 'Column header.', 12),
-  'riven.col.actions': m('Actions', 'Screen reader column header.'),
   'riven.col.stats': m('Stats', 'Column header.', 12),
   'riven.col.rolls': m('Rolls', 'Column header: reroll count.', 6),
   'riven.col.rank': m('Rank', 'Column header.', 6),

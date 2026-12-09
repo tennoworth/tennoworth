@@ -10429,12 +10429,6 @@ msgctxt "riven.col.weapon"
 msgid "Weapon"
 msgstr "Arma"
 
-#. Screen reader column header.
-#, fuzzy
-msgctxt "riven.col.actions"
-msgid "Actions"
-msgstr "Ações"
-
 #. Column header.
 #. Max 12 characters.
 #, fuzzy
@@ -15573,12 +15567,6 @@ msgctxt "gaming.fixAll"
 msgid "Fix all prices"
 msgstr ""
 
-#. Row action.
-#. Max 12 characters.
-msgctxt "gaming.fix"
-msgid "Fix"
-msgstr ""
-
 #. Orders when signed out or locked.
 msgctxt "gaming.ordersLocked"
 msgid "Connect warframe.market to see your listings."
@@ -15621,11 +15609,6 @@ msgstr ""
 #. Order row facts.
 msgctxt "gaming.priceQty"
 msgid "{price}p · {quantity} listed"
-msgstr ""
-
-#. Order row: what the fix changes.
-msgctxt "gaming.suggest"
-msgid "{issue}: {from}p → {to}p"
 msgstr ""
 
 #. Watches heading line.
