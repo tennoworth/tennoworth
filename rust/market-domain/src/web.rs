@@ -378,7 +378,7 @@ mod tests {
     }
 
     #[test]
-    fn picks_keep_the_callers_order_and_cap() {
+    fn picks_rank_by_score_whatever_the_callers_order() {
         let row = |score: f64, hold: bool| json!({ "sellable": 1, "patience": false, "hold": hold, "score": score });
         let rows: Vec<_> = (0..8).map(|i| row(f64::from(90 - i), i == 1)).collect();
         assert_eq!(
@@ -388,6 +388,13 @@ mod tests {
         assert_eq!(
             call(json!({ "op": "select_picks", "input": { "rows": rows, "cap": 2 } })),
             json!({ "op": "select_picks", "result": [0, 2] })
+        );
+        // The table may hand its rows over sorted by any column; picks are
+        // still the best scores.
+        let by_name: Vec<_> = rows.iter().rev().cloned().collect();
+        assert_eq!(
+            call(json!({ "op": "select_picks", "input": { "rows": by_name, "cap": 2 } })),
+            json!({ "op": "select_picks", "result": [7, 5] })
         );
     }
 

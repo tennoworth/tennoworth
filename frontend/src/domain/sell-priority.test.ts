@@ -126,6 +126,16 @@ describe('selectPicks', () => {
     expect(selectPicks(rows)).toEqual([]);
   });
 
+  it('picks the best scores whatever column the rows are sorted by', () => {
+    // The Sell table hands its rows over in the player's sort, here by name.
+    const rows = [
+      row({ key: 'alpha', sell_score: 30 }), row({ key: 'bravo', sell_score: 90 }), row({ key: 'charlie', sell_score: 25 }),
+      row({ key: 'delta', sell_score: 70 }), row({ key: 'echo', sell_score: 60 }), row({ key: 'foxtrot', sell_score: 80 }),
+    ];
+    expect(selectPicks(rows).map((r) => r.key)).toEqual(['bravo', 'foxtrot', 'delta', 'echo', 'alpha']);
+    expect(selectPicks([...rows].reverse()).map((r) => r.key)).toEqual(['bravo', 'foxtrot', 'delta', 'echo', 'alpha']);
+  });
+
   it('respects an explicit cap', () => {
     const rows = Array.from({ length: 10 }, (_, i) => row({ sell_score: 100 - i, key: i }));
     const picks = selectPicks(rows, { cap: 3 });
@@ -141,14 +151,5 @@ describe('selectPicks', () => {
   it('holds the score floor at MIN_PICK_SCORE', () => {
     const rows = [row({ sell_score: MIN_PICK_SCORE - 0.01 }), row({ sell_score: MIN_PICK_SCORE })];
     expect(selectPicks(rows)).toEqual([row({ sell_score: MIN_PICK_SCORE })]);
-  });
-
-  it('slices in the given order instead of re-sorting - trusts the caller pre-sorted', () => {
-    // Deliberately out of score order. If selectPicks ever re-sorted, this
-    // would come back ['high', 'low'] and mask a caller regression instead
-    // of surfacing it.
-    const rows = [row({ sell_score: 30, key: 'low' }), row({ sell_score: 90, key: 'high' })];
-    const picks = selectPicks(rows);
-    expect(picks.map((r) => r.key)).toEqual(['low', 'high']);
   });
 });

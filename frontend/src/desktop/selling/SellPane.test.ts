@@ -182,6 +182,24 @@ describe('SellPane', () => {
     expect(screen.queryByText('Hidden for this session.')).toBeNull();
   });
 
+  it('keeps the picks and an Undo receipt when the table is re-sorted', async () => {
+    const rows = [
+      row({ key: 'a', slug: 'a', name: 'Alpha', sell_score: 30 }),
+      row({ key: 'b', slug: 'b', name: 'Bravo', sell_score: 90 }),
+      row({ key: 'c', slug: 'c', name: 'Charlie', sell_score: 60 }),
+    ];
+    const picked = () => [...document.querySelectorAll<HTMLElement>('.pick-actions [data-pick]')].map((el) => el.dataset.pick).filter((k, i, all) => all.indexOf(k) === i);
+    const { rerender } = renderPane({ results: rows });
+    expect(picked()).toEqual(['b', 'c', 'a']);
+    await fireEvent.click(screen.getByRole('button', { name: 'Hide Charlie for this session' }));
+    await waitFor(() => expect(screen.getByText('Hidden for this session.')).toBeTruthy());
+    // Sorted by name, then by a preset's column: the rows arrive in a new order.
+    await rerender({ results: [...rows].reverse() });
+    await rerender({ results: [rows[1]!, rows[0]!, rows[2]!] });
+    expect(picked()).toEqual(['b', 'c', 'a']);
+    expect(screen.getByText('Hidden for this session.')).toBeTruthy();
+  });
+
   it('words a stale snapshot age as a time, not "3 d ago old"', () => {
     renderPane({ marketFreshness: 'stale', marketStaleness: '3 d ago' });
     expect(screen.getByText(/market snapshot was updated 3 d ago\. Rankings/)).toBeTruthy();

@@ -195,8 +195,9 @@
     .map((group) => ({ group, tags: moreTags.filter(([tag]) => tagGroup(tag) === group && tagMatches(tag, tagQuery)) }))
     .filter(({ tags }) => tags.length > 0));
 
-  // Top picks strip. Built from `results`, which is already sorted best-first,
-  // so selectPicks is a cheap filter+slice - no rescoring. Deliberately reads
+  // Top picks strip. Built from `results`, which arrive in the table's column
+  // order; selectPicks ranks them by score itself, so a sort click never
+  // changes the picks - and filters, no rescoring. Deliberately reads
   // `results` rather than `tableView.rows`: the table's own local name-search
   // box and pill-filter chips only narrow `tableView.rows`, so picks stay
   // "global" with respect to those. They are NOT independent of the filter
@@ -217,7 +218,8 @@
   // the pointer. Keyed on the picks' identities, not the array: background
   // recalculation rebuilds the array without changing what is picked.
   let receiptKeys = $state(new Set<string>());
-  let pickSignature = $derived(allPicks.map((p) => p.key ?? p.slug).join('|'));
+  // Sorted, so two picks on an equal score swapping places is not a new set.
+  let pickSignature = $derived(allPicks.map((p) => p.key ?? p.slug).sort().join('|'));
   let shownSignature = '';
   $effect(() => {
     const signature = pickSignature;

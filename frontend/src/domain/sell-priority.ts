@@ -47,8 +47,9 @@ export interface PickCandidate {
   timing?: TimingState;
 }
 
-/** The Top picks of rows already sorted best-first (computeResults sorts the
- *  whole table once). The evening digest applies the same rule. */
+/** The Top picks of `rows`, best score first, whatever order the rows come in
+ *  (the Sell table's are in the player's column sort). The evening digest
+ *  applies the same rule. */
 export function selectPicks<T extends PickCandidate>(rows: T[], { cap }: { cap?: number } = {}): T[] {
   if (rows.length === 0) return [];
   const picked = call({ op: 'select_picks', input: {
