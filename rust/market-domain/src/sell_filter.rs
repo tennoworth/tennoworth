@@ -358,6 +358,47 @@ fn sort_value<'a>(
     }
 }
 
+/// A Latin-1 letter without its accent, lower case: the letters item names
+/// carry ("Höllvanian", "Cathédrale"). Other characters compare as they are.
+fn base_letter(c: char) -> char {
+    match c.to_lowercase().next().unwrap_or(c) {
+        'à'..='å' => 'a',
+        'ç' => 'c',
+        'è'..='ë' => 'e',
+        'ì'..='ï' => 'i',
+        'ñ' => 'n',
+        'ò'..='ö' | 'ø' => 'o',
+        'ù'..='ü' => 'u',
+        'ý' | 'ÿ' => 'y',
+        lower => lower,
+    }
+}
+
+/// Names in the order the page's collation gave them: by letter first, so an
+/// accent or a capital only breaks a tie, then accents, then lower case before
+/// upper. Not full Unicode collation, which would need a collation table in
+/// every build for item names that are English.
+fn collate(a: &str, b: &str) -> Ordering {
+    let lower = |s: &str| s.chars().flat_map(char::to_lowercase).collect::<String>();
+    // Upper and lower case swapped, so that lower case sorts first.
+    let swapped = |s: &str| {
+        s.chars()
+            .map(|c| {
+                if c.is_uppercase() {
+                    c.to_lowercase().next().unwrap_or(c)
+                } else {
+                    c.to_uppercase().next().unwrap_or(c)
+                }
+            })
+            .collect::<String>()
+    };
+    a.chars()
+        .map(base_letter)
+        .cmp(b.chars().map(base_letter))
+        .then_with(|| lower(a).cmp(&lower(b)))
+        .then_with(|| swapped(a).cmp(&swapped(b)))
+}
+
 fn compare_values(a: Option<SortValue>, b: Option<SortValue>, descending: bool) -> Ordering {
     let directed = |o: Ordering| if descending { o.reverse() } else { o };
     match (a, b) {
@@ -365,11 +406,7 @@ fn compare_values(a: Option<SortValue>, b: Option<SortValue>, descending: bool) 
         (None, Some(_)) => Ordering::Greater,
         (Some(_), None) => Ordering::Less,
         (Some(SortValue::Number(a)), Some(SortValue::Number(b))) => directed(a.total_cmp(&b)),
-        (Some(SortValue::Text(a)), Some(SortValue::Text(b))) => directed(
-            a.to_lowercase()
-                .cmp(&b.to_lowercase())
-                .then_with(|| a.cmp(b)),
-        ),
+        (Some(SortValue::Text(a)), Some(SortValue::Text(b))) => directed(collate(a, b)),
         (Some(SortValue::Number(_)), Some(SortValue::Text(_))) => Ordering::Less,
         (Some(SortValue::Text(_)), Some(SortValue::Number(_))) => Ordering::Greater,
     }
@@ -598,6 +635,23 @@ mod tests {
         // Names compare without regard to case.
         assert_eq!(sorted(&rows, "name", false, &[]), [1, 0, 2]);
         assert_eq!(sorted(&rows, "delta", true, &[0.0, -1.0, 4.0]), [2, 0, 1]);
+    }
+
+    #[test]
+    fn names_sort_as_letters_whatever_their_accents_and_case() {
+        let named = |name: &str| row(json!({"name": name, "fact": fact(10.0, json!({}))}));
+        let rows = [
+            named("Hydroid Prime Set"),
+            named("Höllvanian Historic Quarter Scene"),
+            named("Hok"),
+            named("La Cathédrale Scene"),
+            named("La Cathedral"),
+            named("Alpha"),
+            named("alpha"),
+        ];
+        // "Höllvanian" sorts among the "Ho" rows, an accent only breaks a tie,
+        // and lower case comes before upper case, as the page's collation had it.
+        assert_eq!(sorted(&rows, "name", false, &[]), [6, 5, 2, 1, 0, 4, 3]);
     }
 
     #[test]
