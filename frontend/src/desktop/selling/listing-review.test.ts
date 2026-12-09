@@ -143,11 +143,15 @@ it('drops live prices when the WFM session changes during a review', async () =>
   expect(c.plan[0].platinum).toBe(20);
 });
 
-it('prepares every row for the review with its snapshot and bulk status', () => {
-  const context = { snapshotId: 7, bulkSlugs: new Set(['arcane_energize']) };
+it('prepares every row for the review with its snapshot, bulk status and own listed copies', () => {
+  const context = { snapshotId: 7, bulkSlugs: new Set(['arcane_energize']), listedFor: (row: ListingCandidate) => row.slug === 'arcane_energize' ? 2 : 0 };
   const base = { name: 'X', owned: 5, sellable: 3, low_sell: 10, avg_price: 10 };
-  expect(reviewRow({ ...base, slug: 'arcane_energize' }, context)).toMatchObject({ inventory_snapshot_id: 7, bulk: true });
-  expect(reviewRow({ ...base, slug: 'serration' }, context)).toMatchObject({ bulk: false });
+  expect(reviewRow({ ...base, slug: 'arcane_energize' }, context)).toMatchObject({ inventory_snapshot_id: 7, bulk: true, listed: 2 });
+  expect(reviewRow({ ...base, slug: 'serration' }, context)).toMatchObject({ bulk: false, listed: 0 });
+  // A size's order is its subtype's, which the per-item count cannot tell apart;
+  // a set and a Trade Session row bring their own.
+  expect(reviewRow({ ...base, slug: 'arcane_energize', subtype: 'small' }, context).listed).toBe(0);
+  expect(reviewRow({ ...base, slug: 'arcane_energize', components: { part: 1 } }, context).listed).toBe(0);
   // Unknown bulk status and snapshot stay unknown rather than guessed.
-  expect(reviewRow({ ...base, slug: 'arcane_energize' }, { snapshotId: null, bulkSlugs: null })).toMatchObject({ inventory_snapshot_id: undefined, bulk: false });
+  expect(reviewRow({ ...base, slug: 'arcane_energize' }, { ...context, snapshotId: null, bulkSlugs: null })).toMatchObject({ inventory_snapshot_id: undefined, bulk: false });
 });
