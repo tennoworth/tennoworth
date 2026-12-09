@@ -2,7 +2,7 @@
   import ResultsTable from './ResultsTable.svelte';
   import Select from '../../ui/Select.svelte';
   import { PRESETS } from '../../domain/presets';
-  import { MAX_PLAN_ITEMS, MAX_PROTECTED } from '../../domain/limits';
+  import { MAX_PROTECTED } from '../../domain/limits';
   import { selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
 
 
@@ -129,7 +129,7 @@
   // is capped at the first 50 either way. The label stays count-free: the
   // table has no row selection, so a number there read as a fixed batch size
   // (always "50" on a large inventory); the title carries the staged count.
-  let stagedCount = $derived(Math.min(listableRows.length, MAX_PLAN_ITEMS));
+  let stagedCount = $derived(Math.min(listableRows.length, 50));
   let listTitle = $derived(t(tableView.active ? 'sell.listTitleView' : 'sell.listTitleTop', { count: stagedCount }));
 
   // Auto-derived options for the type dropdown label map. The Type filter
@@ -197,7 +197,7 @@
 
   // Top picks strip. Built from `results`, which arrive in the table's column
   // order; selectPicks ranks them by score itself, so a sort click never
-  // changes the picks - and filters, no rescoring. Deliberately reads
+  // changes the picks, and nothing is rescored. Deliberately reads
   // `results` rather than `tableView.rows`: the table's own local name-search
   // box and pill-filter chips only narrow `tableView.rows`, so picks stay
   // "global" with respect to those. They are NOT independent of the filter
@@ -653,7 +653,7 @@
       aria-describedby="list-cta-scope"
       title={listTitle}
     >{t('sell.listOnWfm')}</button>
-    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t('sell.nothingToList') : t('sell.rowsToReview', { count: stagedCount })}</span>
+    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t('sell.nothingToList') : t('sell.rowsToReview', { count: Math.min(stagedCount, 50) })}</span>
   {/if}
 {/snippet}
 
