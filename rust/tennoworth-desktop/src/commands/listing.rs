@@ -541,6 +541,20 @@ pub async fn fetch_orders(session: State<'_, Arc<WfmSession>>) -> Result<Vec<Own
     .map_err(|e| CmdError::internal(format!("orders task failed to run: {e}")))?
 }
 
+/// Whether a patch could list copies the order does not already hold: a
+/// higher quantity or another rank. Lowering a quantity at the same rank
+/// only gives copies back, so it passes even while the listing exceeds what
+/// the keep rules leave, which is the state that fix exists for.
+fn lists_more_copies(row: &serde_json::Value, patch: &UpdateRequest) -> bool {
+    let current = |key: &str| row.get(key).and_then(serde_json::Value::as_u64);
+    patch
+        .rank
+        .is_some_and(|rank| u64::from(rank) != current("rank").unwrap_or(0))
+        || patch.quantity.is_some_and(|quantity| {
+            current("quantity").is_none_or(|held| u64::from(quantity) > held)
+        })
+}
+
 /// PATCH one order: price / quantity / visible / rank.
 #[tauri::command]
 pub async fn update_order(
@@ -563,7 +577,7 @@ pub async fn update_order(
             let data = body.get("data").unwrap_or(&body);
             let rows = data.as_array().or_else(|| data.get("sell").and_then(|v| v.as_array())).ok_or_else(|| CmdError::internal("Current orders unavailable."))?;
             let row = rows.iter().find(|row| row.get("id").and_then(|v| v.as_str()) == Some(order_id.as_str())).ok_or_else(|| CmdError::internal("The order changed; refresh orders."))?;
-            if row.get("type").and_then(|v| v.as_str()) != Some("buy") {
+            if row.get("type").and_then(|v| v.as_str()) != Some("buy") && lists_more_copies(row, &patch) {
                 let item: PlanItem = serde_json::from_value(serde_json::json!({
                     "slug":row.get("item").and_then(|i| i.get("slug")),
                     "quantity":patch.quantity.map(serde_json::Value::from).or_else(|| row.get("quantity").cloned()),
@@ -893,6 +907,55 @@ mod tests {
         )
         .is_err());
         assert!(check(&small, &relic).is_err());
+    }
+
+    #[test]
+    fn lowering_a_listing_quantity_needs_no_free_copies() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let market = serde_json::from_value(serde_json::json!({
+            "items":{"barrel":{"vol":10,"low_sell":10},"lith_a1_relic":{"vol":10,"low_sell":10}},
+            "path_to_info":{"/Lotus/Barrel":{"name":"Barrel","slug":"barrel"}}
+        }))
+        .unwrap();
+        db.insert_snapshot(
+            "memory",
+            None,
+            None,
+            &[crate::persistence::SnapshotItem {
+                slug: "/Lotus/Barrel".into(),
+                count: 3,
+                leveled: 0,
+            }],
+        )
+        .unwrap();
+        db.set_setting("reserve-copies", "1").unwrap();
+        let order = serde_json::json!({"id":"over","itemId":"barrel","type":"sell","platinum":10,"item":{"slug":"barrel"},"quantity":5});
+        let patch = |quantity: Option<u32>, rank: Option<u32>| UpdateRequest {
+            platinum: None,
+            quantity,
+            visible: None,
+            rank,
+        };
+        // Own 3, keep 1, listed 5: the fix that sets 3 still leaves the keep
+        // short, which the send check refuses, yet it lists fewer copies.
+        let lowered: PlanItem = serde_json::from_value(serde_json::json!({"slug":"barrel","quantity":3,"platinum":10,"order_type":"sell","visible":false})).unwrap();
+        assert!(validate_protected_contents(
+            &db,
+            &market,
+            &serde_json::json!({"data":{"sell":[order.clone()],"buy":[]}}),
+            &[lowered]
+        )
+        .is_err());
+        assert!(!lists_more_copies(&order, &patch(Some(3), None)));
+        assert!(!lists_more_copies(&order, &patch(Some(5), Some(0))));
+        assert!(lists_more_copies(&order, &patch(Some(6), None)));
+        assert!(lists_more_copies(&order, &patch(Some(3), Some(5))));
+        assert!(lists_more_copies(&order, &patch(None, Some(5))));
+        let quantityless = serde_json::json!({"id":"odd","type":"sell","item":{"slug":"barrel"}});
+        assert!(lists_more_copies(&quantityless, &patch(Some(1), None)));
+        // A refinement is refused for new sends, never for a reduction.
+        let radiant = serde_json::json!({"id":"relic","itemId":"relic","type":"sell","platinum":10,"item":{"slug":"lith_a1_relic"},"quantity":4,"subtype":"radiant"});
+        assert!(!lists_more_copies(&radiant, &patch(Some(2), None)));
     }
 
     #[test]
