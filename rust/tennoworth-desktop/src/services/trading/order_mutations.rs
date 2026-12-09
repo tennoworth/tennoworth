@@ -19,6 +19,7 @@
 //! abstraction the plan explicitly rules out.
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use wfm_trading::orders::plan::PlanGuard;
 
@@ -52,6 +53,37 @@ impl OrderMutations {
         let guard = self.begin_only()?;
         let unlocked = self.session.require_unlocked()?;
         Ok((guard, unlocked))
+    }
+
+    /// [`begin`](Self::begin) for work that happens on its own, such as the
+    /// adjustment after a sale: another order change in progress is waited
+    /// out for up to `limit`, since giving up would leave the sold listing
+    /// unadjusted for good.
+    pub fn begin_waiting(
+        &self,
+        limit: Duration,
+    ) -> Result<
+        (
+            AccountGuard<'_>,
+            Arc<wfm_trading::orders::listing::Unlocked>,
+        ),
+        CmdError,
+    > {
+        let guard = self.begin_only_waiting(limit)?;
+        let unlocked = self.session.require_unlocked()?;
+        Ok((guard, unlocked))
+    }
+
+    fn begin_only_waiting(&self, limit: Duration) -> Result<AccountGuard<'_>, CmdError> {
+        let deadline = Instant::now() + limit;
+        loop {
+            match self.begin_only() {
+                Err(error) if error.code == "busy" && Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+                result => return result,
+            }
+        }
     }
 
     /// The guard alone, for a caller that already holds an account or needs to
@@ -138,6 +170,32 @@ mod tests {
 
         drop(batch);
         assert!(automatic.begin_only().is_ok());
+    }
+
+    #[test]
+    fn a_waiting_caller_takes_the_account_once_it_is_free() {
+        let session = Arc::new(WfmSession::for_test(tmp_path("waiting")));
+        let held = Arc::new(std::sync::Barrier::new(2));
+        let holder = {
+            let session = Arc::clone(&session);
+            let held = Arc::clone(&held);
+            std::thread::spawn(move || {
+                let mutations = OrderMutations::new(session);
+                let _guard = mutations.begin_only().unwrap();
+                held.wait();
+                std::thread::sleep(Duration::from_millis(400));
+            })
+        };
+        held.wait();
+        let automatic = OrderMutations::new(Arc::clone(&session));
+        // Too short a wait still ends busy.
+        let refused = automatic
+            .begin_only_waiting(Duration::from_millis(50))
+            .err()
+            .unwrap();
+        assert_eq!(refused.code, "busy");
+        assert!(automatic.begin_only_waiting(Duration::from_secs(5)).is_ok());
+        holder.join().unwrap();
     }
 
     /// Authorizing without a session is a typed refusal, not a panic - the

@@ -32,6 +32,9 @@ pub(crate) fn send_mutation(
 pub struct Unlocked {
     pub jwt: String,
     pub username: String,
+    /// The account's in-game name, as warframe.market has it; `None` when
+    /// `/v2/me` did not say.
+    pub ingame_name: Option<String>,
     /// The market the JWT authenticates against (pc / ps4 / xbox / switch).
     /// Carried with the credential so every listing call sends a Platform header
     /// consistent with the JWT, even when serve's startup snapshot said "pc"
@@ -59,10 +62,11 @@ pub fn warm_unlocked(jwt: String, platform: String) -> Result<Unlocked> {
     let http = browser_client(60)?;
     let catalog = fetch_wfm_catalog(&http, &platform)?;
     let id_to_item = index_item_meta(&catalog);
-    let username = fetch_wfm_me(&http, &jwt, &platform)?;
+    let me = fetch_wfm_me(&http, &jwt, &platform)?;
     Ok(Unlocked {
         jwt,
-        username,
+        username: me.username,
+        ingame_name: me.ingame_name,
         platform,
         catalog: Arc::new(catalog),
         id_to_item: Arc::new(id_to_item),
@@ -395,6 +399,7 @@ mod response_tests {
         Unlocked {
             jwt: String::new(),
             username: "fixture".into(),
+            ingame_name: None,
             platform: "pc".into(),
             catalog: Arc::new(BTreeMap::new()),
             id_to_item: Arc::new(BTreeMap::new()),
@@ -500,6 +505,7 @@ mod edit_tests {
         Unlocked {
             jwt: String::new(),
             username: "fixture".into(),
+            ingame_name: None,
             platform: "pc".into(),
             catalog: Arc::new(BTreeMap::new()),
             id_to_item: Arc::new(BTreeMap::new()),

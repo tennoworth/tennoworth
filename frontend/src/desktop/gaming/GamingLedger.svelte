@@ -2,7 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import { t } from '../../i18n/i18n.svelte';
   import { useDesktopServices } from '../shell/desktop-context';
-  import { RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT } from '../../contracts/events';
+  import { LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT } from '../../contracts/events';
   import type { EeLogStatus, TradeRow } from '../../contracts/desktop';
   import type { Market } from '../../contracts/data';
   import { humanError } from '../../contracts/errors';
@@ -43,8 +43,9 @@
   onMount(() => {
     void load();
     const offTrade = listenForTauriEvent(TRADE_DETECTED_EVENT, () => void load());
+    const offLedger = listenForTauriEvent(LEDGER_CHANGED_EVENT, () => void load());
     const offRecording = listenForTauriEvent(RECORDING_CHANGED_EVENT, () => void load());
-    return () => { offTrade(); offRecording(); };
+    return () => { offTrade(); offLedger(); offRecording(); };
   });
   $effect(() => { if (active) untrack(() => void load()); });
 

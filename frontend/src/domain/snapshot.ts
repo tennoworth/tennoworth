@@ -24,7 +24,7 @@
 // keep. Persisted unresolved (compat path, no slug) and resolved against the
 // current market at render. Old v5 snapshots are silently invalidated;
 // reloading the inventory recomputes `rivens` fresh.
-import type { OwnedRiven } from './rivens';
+import { readRivens, type OwnedRiven } from './rivens';
 import type { OwnedRecord } from '../contracts/data';
 import type { JsNumber } from '../contracts/generated/web';
 import { call, jsNumber } from './native';
@@ -41,9 +41,10 @@ export interface SaveSnapshotInput {
   nativeSnapshotId?: number | null;
   invName: string;
   owned: Map<string, OwnedRecord>;
-  /** Parsed rivens from the scanned inventory; absent on older callers
-   *  (and older snapshots) means no rivens saved yet. */
-  rivens?: OwnedRiven[];
+  /** Parsed rivens from the scanned inventory. Required so a caller cannot
+   *  drop them by omission: the encrypted export once saved every backup
+   *  without them. */
+  rivens: OwnedRiven[];
 }
 
 // The single source of truth for the on-the-wire snapshot shape: the
@@ -76,7 +77,7 @@ export function buildSnapshotPayload(
         ...(rec.rank != null ? { rank: rec.rank, in_use: rec.in_use ?? rec.count, ...(rec.used_by ? { used_by: rec.used_by } : {}) } : {}),
       },
     ]),
-    rivens: rivens ?? [],
+    rivens,
   };
 }
 
@@ -92,7 +93,7 @@ export function deserializeSnapshot(raw: string | null): Snapshot | null {
     ts: p.ts,
     invName: p.invName,
     owned: new Map<string, OwnedRecord>(p.owned),
-    rivens: Array.isArray(p.rivens) ? (p.rivens as OwnedRiven[]) : [],
+    rivens: readRivens(p.rivens),
   };
 }
 

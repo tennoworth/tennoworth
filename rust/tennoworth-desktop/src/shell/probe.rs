@@ -610,6 +610,7 @@ pub fn debug_seed_unlocked(
     session.debug_set_unlocked(Unlocked {
         jwt: "probe.jwt.value".into(),
         username: "probe".into(),
+        ingame_name: None,
         platform: "pc".into(),
         catalog: Arc::new(BTreeMap::new()),
         id_to_item: Arc::new(BTreeMap::new()),
@@ -641,6 +642,7 @@ fn check_trade_contention(app: &AppHandle, session: &Arc<WfmSession>) -> Result<
         end: 1,
         observed_after: 0,
     };
+    let recorded = std::time::Instant::now();
     if !matches!(
         handle_trade(app, trade.clone(), position.clone()),
         LedgerOutcome::Recorded
@@ -652,26 +654,47 @@ fn check_trade_contention(app: &AppHandle, session: &Arc<WfmSession>) -> Result<
         .list_trades(100)
         .map_err(|e| CmdError::internal(e.to_string()))?;
     let sales: Vec<_> = rows.iter().filter(|r| r.partner == trade.partner).collect();
-    if sales.len() != 1 || sales.iter().any(|r| r.wfm_closed) {
+    if sales.len() != 1 || sales.iter().any(|r| r.listing_updated()) {
         return Err(CmdError::internal(
             "Contended sale was duplicated or marked adjusted",
         ));
     }
-    let notices = db
-        .list_notifications()
-        .map_err(|e| CmdError::internal(e.to_string()))?;
-    if !notices.iter().any(|n| {
-        n.category == "trades"
-            && n.target == "orders"
-            && n.body.contains("Review My Orders")
-            && n.body.contains("was not adjusted")
-            && !n.body.contains("Sign in")
-            && !n.body.contains("listing updated")
-    }) {
-        return Err(CmdError::internal(
-            "Contended sale lacks accurate follow-up",
-        ));
-    }
+    // The follow-up waits for the account on a thread of its own, and says
+    // the listing was not adjusted only once the wait (2 s under the probe)
+    // runs out. The account stays held throughout, so a notice much sooner
+    // means the follow-up gave up without waiting.
+    let follow_up = |notices: &[crate::contracts::notification::Notification]| {
+        notices.iter().any(|n| {
+            n.category == "trades"
+                && n.target == "orders"
+                && n.body.contains("Review My Orders")
+                && n.body.contains("was not adjusted")
+                && !n.body.contains("Sign in")
+                && !n.body.contains("listing updated")
+        })
+    };
+    let list = || {
+        db.list_notifications()
+            .map_err(|e| CmdError::internal(e.to_string()))
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    let notices = loop {
+        let notices = list()?;
+        if follow_up(&notices) {
+            if recorded.elapsed() < std::time::Duration::from_millis(1500) {
+                return Err(CmdError::internal(
+                    "Contended sale gave up without waiting for the account",
+                ));
+            }
+            break notices;
+        }
+        if std::time::Instant::now() > deadline {
+            return Err(CmdError::internal(
+                "Contended sale lacks accurate follow-up",
+            ));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    };
     if !matches!(
         handle_trade(app, trade, position),
         LedgerOutcome::AlreadyKnown

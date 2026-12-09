@@ -1,0 +1,13 @@
+{
+  "comment": "The stored listing-health setting and the verdicts it mutes. The webview writes and reads it (parseHealthPrefs); the desktop reads the mutes for the trade check (market_domain::listing::muted_in_setting).",
+  "cases": [
+    { "raw": null, "muted": [] },
+    { "raw": "", "muted": [] },
+    { "raw": "not json", "muted": [] },
+    { "raw": "5", "muted": [] },
+    { "raw": "{\"tolerance\":2,\"muted\":[\"underbid\"]}", "muted": ["underbid"] },
+    { "raw": "{\"tolerance\":0,\"muted\":[\"excess-qty\",\"not-owned\"]}", "muted": ["excess-qty", "not-owned"] },
+    { "raw": "{\"muted\":[\"not-owned\",\"from-a-later-build\",3]}", "muted": ["not-owned"] },
+    { "raw": "{\"muted\":\"not-owned\"}", "muted": [] }
+  ]
+}
