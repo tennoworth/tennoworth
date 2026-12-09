@@ -1776,9 +1776,12 @@ mod tests {
         );
         set_auto_close(&db, true).unwrap();
         assert!(auto_close_on(&db));
-        // A row an earlier build wrote through the generic setting command.
-        db.set_setting(SETTING_AUTO_CLOSE, "off").unwrap();
-        assert!(!auto_close_on(&db));
+        // Only an exact "off" turns it off; anything else an earlier build or
+        // a hand edit left in the row keeps the default.
+        for stored in ["", "false", "OFF"] {
+            db.set_setting(SETTING_AUTO_CLOSE, stored).unwrap();
+            assert!(auto_close_on(&db), "{stored:?} must read as on");
+        }
     }
 
     fn nova_set() -> market_domain::ledger::LedgerSet {
