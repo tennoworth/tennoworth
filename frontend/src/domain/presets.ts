@@ -3,6 +3,8 @@
 // default table was overwhelming; presets reshape what shows so the
 // workflow's signal isn't drowned in unrelated numbers.
 
+import type { TableSort } from '../contracts/selling';
+
 export interface Preset {
   minPrice: number;
   hideAtLvl: number;
@@ -24,7 +26,7 @@ export interface Preset {
   /** Hold/Sell mode: only rows the advisor has a verdict for (calendar-dated
    *  primes) - the native advisor, market_domain::advisor. */
   adviceOnly?: boolean;
-  defaultSort?: { key: string; dir: number };
+  defaultSort?: TableSort;
 }
 
 export const PRESETS: Record<string, Preset> = {

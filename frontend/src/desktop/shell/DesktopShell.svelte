@@ -749,7 +749,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     <div data-shell class="view-pane" hidden={!(effectiveView === 'sell' && !restoring)}>
       <SellPane keep={keepSection} {receipts} allSellable={defaultFacts.phase === 'done' && !guidanceUnavailable ? sellableCount : null} {tradeAllowance} {bulkSlugs} priceRule={pricing.rule} market={inventory.market} onmakevisible={makeReceiptVisible} onopenorders={() => filters.setView('orders')}
         bind:minPrice={filters.minPrice} bind:minOwned={filters.minOwned} bind:typeFilter={filters.typeFilter} bind:hideAtLvl={filters.hideAtLvl} bind:activeTags={filters.activeTags}
-        bind:tableView={workspace.tableView}
+        bind:tableView={workspace.tableView} bind:sort={workspace.sort}
         resolved={inventory.resolved} allocation={allocationMatches ? protection.state : null} {results} deltas={inventory.deltas} {totalPotential}
         prevSummary={estimatedGuidance ? null : prevSummary} {sinceScan} ordersSummary={estimatedGuidance ? null : listing.ordersSummary}
         {marketFreshness} {marketStaleness} marketLoadError={inventory.marketLoadError}

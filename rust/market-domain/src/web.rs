@@ -81,6 +81,19 @@ pub struct SellRowsQuery {
     pub filters: sell_filter::SellFilters,
 }
 
+/// The Sell table's rows over a held row set, in the order it shows them.
+#[cfg(feature = "desktop-views")]
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct SellResultsQuery {
+    /// An id from `sell_rows_put`.
+    pub rows: u32,
+    pub filters: sell_filter::SellFilters,
+    pub sort: sell_filter::SellSort,
+    /// Each row's change in count since the previous scan, by its index in the
+    /// set; a missing one is 0.
+    pub deltas: Vec<f64>,
+}
+
 /// Sell row sets held between calls. A filter change re-runs the table, the
 /// chip counts and the previous scan's summary; re-sending their rows each time
 /// spent most of a keystroke reading the same inventory again. The page puts a
@@ -221,8 +234,8 @@ web_operations! {
         sell_rows::remove(input)
     ),
     #[cfg(feature = "desktop-views")]
-    SellResults: SellRowsQuery => Vec<sell_filter::SellResult> = |input: SellRowsQuery|
-        sell_rows::with(input.rows, |set| sell_filter::sell_results(set, &input.filters)),
+    SellResults: SellResultsQuery => Vec<sell_filter::SellResult> = |input: SellResultsQuery|
+        sell_rows::with(input.rows, |set| sell_filter::sell_results(set, &input.filters, input.sort, &input.deltas)),
     #[cfg(feature = "desktop-views")]
     SellTags: SellRowsQuery => Vec<sell_filter::AvailableTag> = |input: SellRowsQuery|
         sell_rows::with(input.rows, |set| sell_filter::available_tags(set, &input.filters)),
@@ -325,21 +338,24 @@ mod tests {
     #[test]
     fn a_held_sell_row_set_answers_each_filter_until_dropped() {
         let row = |avg: f64| {
-            json!({ "count": 1, "type": "Mods", "kept_lvl": null, "leveled": 0, "subtype": null,
-            "avg": avg, "vol": 10, "median_90d": 0, "low5_avg": 0, "ducats": null, "tags": [0], "vault": null,
-            "advice": null, "fact": { "sellable": 1, "sell_score": avg, "timing": "neutral" } })
+            json!({ "name": "Item", "count": 1, "type": "Mods", "kept_lvl": null, "leveled": 0, "subtype": null,
+            "avg": avg, "low_sell": avg, "top_buy": 0, "ratio": 1, "vol": 10, "median_90d": 0, "low5_avg": 0,
+            "ducats": null, "tags": [0], "vault": null, "advice": null,
+            "fact": { "sellable": 1, "sell_score": avg, "timing": "neutral", "ducats": null,
+                "plat_per_100d": null, "delta_90d_pct": null } })
         };
         let filters = |min_price: f64| {
             json!({ "min_price": min_price, "min_owned": 1, "type_filter": "all",
             "hide_at_lvl": 11, "active_tags": [], "vault_only": false, "ducats_only": false, "min_vol": 0,
             "min_median": 0, "types_any": [], "spares_only": false, "advice_only": false })
         };
+        let sort = json!({ "key": "sell_score", "descending": true });
         let put = call(
             json!({ "op": "sell_rows_put", "input": { "tags": ["mod"], "rows": [row(5.0), row(50.0)] } }),
         );
         let id = put["result"].clone();
         let indices = |min_price: f64| -> Vec<Value> {
-            call(json!({ "op": "sell_results", "input": { "rows": id, "filters": filters(min_price) } }))["result"]
+            call(json!({ "op": "sell_results", "input": { "rows": id, "filters": filters(min_price), "sort": sort, "deltas": [] } }))["result"]
                 .as_array().unwrap().iter().map(|r| r["index"].clone()).collect()
         };
         assert_eq!(indices(0.0), [json!(1), json!(0)]);
@@ -354,7 +370,7 @@ mod tests {
             json!({ "op": "sell_rows_drop", "result": true })
         );
         let request: WebRequest = serde_json::from_str(
-            &json!({ "op": "sell_results", "input": { "rows": id, "filters": filters(0.0) } })
+            &json!({ "op": "sell_results", "input": { "rows": id, "filters": filters(0.0), "sort": sort, "deltas": [] } })
                 .to_string(),
         )
         .unwrap();

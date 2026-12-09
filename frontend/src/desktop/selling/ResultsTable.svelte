@@ -12,7 +12,8 @@
   import { shimmer } from '../../ui/shimmer';
 
   import type { ProtectionState } from '../../contracts/protection';
-  import type { SellRow as Row } from '../../contracts/selling';
+  import type { SellRow as Row, TableSort } from '../../contracts/selling';
+  import type { SellSortKey } from '../../contracts/generated/web';
   import { useDisplay } from '../../ui/display.svelte';
   import ItemArt from '../../ui/ItemArt.svelte';
   import Rich from '../../ui/Rich.svelte';
@@ -40,14 +41,19 @@
     estimatedGuidance?: boolean;
     deltas?: Map<string, number>;
     visibleColumns?: string[] | null;
-    presetSort?: { key: string; dir: number } | null;
+    presetSort?: TableSort | null;
+    /** The column order the rows arrive in. The table only chooses it: the
+     *  rows come back from native in that order, so what "List on WFM"
+     *  stages is the top of the same order (domain/filter-engine.ts). */
+    sort?: TableSort;
     // The Columns menu: whether the visible set is the user's own, and where a
     // new choice goes (null = back to the preset's columns).
     columnsCustomized?: boolean;
     oncolumnschange?: (columns: string[] | null) => void;
-    // Emits the table's current filtered+sorted rows (all pages) and whether a
-    // table-local filter is active, so the parent's "List on WFM" CTA can stage
-    // exactly what the user sees instead of the unfiltered preset results.
+    // Emits the rows the table's own name filter and badge chips leave (all
+    // pages) and whether either is active, so the parent's "List on WFM" CTA
+    // stages only rows the user can see. The order is not the table's to give:
+    // the parent stages in the order the rows arrived in.
     onfiltered?: (rows: Row[], filterActive: boolean) => void;
     // Controls inside the table border, three bars with one job each:
     // 1 scope = the parent's presets, then the name filter (ours) and the
@@ -87,7 +93,7 @@
     empty?: Snippet;
   }
   let {
-    results, allocation = null, quantityStatus = false, estimatedGuidance = false, deltas = new Map(), visibleColumns = null, presetSort = null, onfiltered = undefined, columnsCustomized = false, oncolumnschange = undefined,
+    results, allocation = null, quantityStatus = false, estimatedGuidance = false, deltas = new Map(), visibleColumns = null, presetSort = null, sort = $bindable({ key: 'sell_score', dir: -1 }), onfiltered = undefined, columnsCustomized = false, oncolumnschange = undefined,
     scope = undefined, filters = undefined, categories = undefined, narrow = undefined, cta = undefined,
     picks = null, picksCut = null, picksCutRow = undefined, picksHead = undefined, pickActions = undefined, pickReason = undefined, picksEmpty = undefined, pickReceipt = undefined, listedFor = undefined, picksPending = false,
     empty = undefined,
@@ -96,8 +102,8 @@
   // Picks panel collapse - session-only; the rail stays as a one-line reminder.
   let picksOpen = $state(true);
 
-  let sortKey = $state<string>('sell_score');
-  let sortDir = $state(-1);
+  let sortKey = $derived(sort.key);
+  let sortDir = $derived(sort.dir);
   let filter = $state('');
   let pageSize = $state(20);
   let page = $state(0);
@@ -382,7 +388,7 @@
       const signature = `${key}|${dir}`;
       if (signature === appliedPresetSort) return;
       appliedPresetSort = signature;
-      sortKey = key; sortDir = dir; heldOrder = null;
+      sort = { key, dir }; heldOrder = null;
     });
   });
 
@@ -395,7 +401,7 @@
     untrack(() => {
       if (!cols.find((c) => c.key === sortKey)) {
         const fallback = cols.find((c) => c.align === 'right' && !c.noSort);
-        if (fallback) { sortKey = fallback.key; heldOrder = null; }
+        if (fallback) { sort = { key: fallback.key as SellSortKey, dir: sort.dir }; heldOrder = null; }
       }
     });
   });
@@ -404,11 +410,8 @@
     heldOrder = null;
     const col = ALL_COLUMNS.find((c) => c.key === key);
     if (col?.noSort) return;
-    if (sortKey === key) sortDir = -sortDir;
-    else {
-      sortKey = key;
-      sortDir = ['name', 'category'].includes(key) ? 1 : -1;
-    }
+    if (sortKey === key) sort = { key: sortKey, dir: sortDir === 1 ? -1 : 1 };
+    else sort = { key: key as SellSortKey, dir: key === 'name' ? 1 : -1 };
   }
 
   function rowDelta(r: Row): number {
@@ -418,10 +421,6 @@
     return deltas.get(r.key ?? r.slug) ?? 0;
   }
 
-  // Filter and sort are separate deriveds so that changing the SORT doesn't
-  // re-run the pill predicate over every row. (Changing the filter still
-  // invalidates the sort - it has to, the row set changed. The win is
-  // one-directional.)
   let filtered = $derived.by(() => {
     const f = filter.trim().toLowerCase();
     let rows = f
@@ -431,32 +430,6 @@
       rows = rows.filter((r) => rowPills(r).some((p) => activePills.has(p)));
     }
     return rows;
-  });
-
-  // Advice sorts by urgency, not alphabetically ("hold" < "neutral" <
-  // "sell_now" would bury the actionable rows).
-  const ADVICE_RANK: Record<string, number> = { sell_now: 3, hold: 2, neutral: 1 };
-  function sortValue(r: unknown): unknown {
-    if (sortKey === 'delta') return rowDelta(r as never);
-    if (sortKey === 'advice') {
-      const a = (r as { advice?: string | null }).advice;
-      return a ? ADVICE_RANK[a] ?? null : null;
-    }
-    return (r as Record<string, unknown>)[sortKey];
-  }
-
-  let trueSorted = $derived.by(() => {
-    return [...filtered].sort((a, b) => {
-      const av = sortValue(a);
-      const bv = sortValue(b);
-      // Push nulls to the bottom regardless of sort direction - ducats /
-      // p/100d are sparse, and a column full of "-" at the top is useless.
-      if (av == null && bv == null) return 0;
-      if (av == null) return 1;
-      if (bv == null) return -1;
-      if (typeof av === 'string' && typeof bv === 'string') return av.localeCompare(bv) * sortDir;
-      return ((av as number) - (bv as number)) * sortDir;
-    });
   });
 
   // A scan that lands while the table is on screen updates values in place
@@ -476,19 +449,19 @@
     });
   });
   let sorted = $derived.by(() => {
-    if (!heldOrder) return trueSorted;
+    if (!heldOrder) return filtered;
     const rank = new Map(heldOrder.map((k, i) => [k, i]));
-    return [...trueSorted].sort((a, b) => (rank.get(keyOf(a)) ?? Infinity) - (rank.get(keyOf(b)) ?? Infinity));
+    return [...filtered].sort((a, b) => (rank.get(keyOf(a)) ?? Infinity) - (rank.get(keyOf(b)) ?? Infinity));
   });
-  let orderHeld = $derived(heldOrder != null && sorted.some((r, i) => keyOf(r) !== keyOf(trueSorted[i])));
+  let orderHeld = $derived(heldOrder != null && sorted.some((r, i) => keyOf(r) !== keyOf(filtered[i])));
   $effect(() => { shownKeys = sorted.map(keyOf); });
   function resort(): void { heldOrder = null; }
 
-  // Push the displayed (filtered+sorted) rows up so the parent's List CTA can
+  // Push the rows the table's filters leave up so the parent's List CTA can
   // act on them. filterActive distinguishes "user narrowed the table" from the
   // default full view.
   let filterActive = $derived(filter.trim() !== '' || activePills.size > 0);
-  $effect(() => { onfiltered?.(sorted, filterActive); });
+  $effect(() => { onfiltered?.(filtered, filterActive); });
 
   // Pagination - clamps current page when sorted/pageSize change so the
   // user doesn't end up on an empty trailing page after filtering.

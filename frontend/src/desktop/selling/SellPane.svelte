@@ -2,7 +2,7 @@
   import ResultsTable from './ResultsTable.svelte';
   import Select from '../../ui/Select.svelte';
   import { PRESETS } from '../../domain/presets';
-  import { MAX_PROTECTED } from '../../domain/limits';
+  import { MAX_PLAN_ITEMS, MAX_PROTECTED } from '../../domain/limits';
   import { selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
 
 
@@ -14,7 +14,7 @@
   import { listingTrades, splitByTrades } from '../../domain/trade-session';
   import type { ListingCandidate } from '../../contracts/listing';
   import type { EmptyReason } from '../../domain/filter-engine';
-  import type { SellRow } from '../../contracts/selling';
+  import type { SellRow, TableSort } from '../../contracts/selling';
   import { pickReason } from './pick-reason';
   import type { ListingReceipt, ListingReceipts } from './receipts.svelte';
   import { untrack } from 'svelte';
@@ -28,7 +28,7 @@
   import type { MessageKey } from '../../i18n/en';
   interface Props {
     minPrice: number; minOwned: number; typeFilter: string; hideAtLvl: number;
-    activeTags: Set<string>; tableView: { rows: SellRow[]; active: boolean };
+    activeTags: Set<string>; tableView: { rows: SellRow[]; active: boolean }; sort: TableSort;
     resolved: { owned: Map<string, OwnedRecord>; unresolved: Record<string, number> };
     allocation?: ProtectionState | null;
     results: SellRow[]; deltas: Map<string, number>; totalPotential: number;
@@ -40,7 +40,7 @@
     marketFreshness: 'unknown' | 'fresh' | 'aging' | 'stale';
     marketStaleness: string | null; marketLoadError: string | null;
     listableRows: SellRow[]; availableTags: Array<[string, number]>; availableTypes: string[];
-    visibleColumns: string[] | null; presetSort: { key: string; dir: number } | null;
+    visibleColumns: string[] | null; presetSort: TableSort | null;
     columnsCustomized?: boolean; oncolumnschange?: (columns: string[] | null) => void;
     emptyReason: EmptyReason | null; activePreset: string | null; reserveCopies: number;
     filtersOpen: boolean; sellOnboardingDismissed: boolean;
@@ -82,6 +82,7 @@
     hideAtLvl = $bindable(),
     activeTags = $bindable(),
     tableView = $bindable(),
+    sort = $bindable(),
 
     resolved, results, deltas, totalPotential, allSellable = null, allocation = null,
     prevSummary = null, sinceScan = null, ordersSummary = null,
@@ -128,7 +129,7 @@
   // is capped at the first 50 either way. The label stays count-free: the
   // table has no row selection, so a number there read as a fixed batch size
   // (always "50" on a large inventory); the title carries the staged count.
-  let stagedCount = $derived(Math.min(listableRows.length, 50));
+  let stagedCount = $derived(Math.min(listableRows.length, MAX_PLAN_ITEMS));
   let listTitle = $derived(t(tableView.active ? 'sell.listTitleView' : 'sell.listTitleTop', { count: stagedCount }));
 
   // Auto-derived options for the type dropdown label map. The Type filter
@@ -650,7 +651,7 @@
       aria-describedby="list-cta-scope"
       title={listTitle}
     >{t('sell.listOnWfm')}</button>
-    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t('sell.nothingToList') : t('sell.rowsToReview', { count: Math.min(stagedCount, 50) })}</span>
+    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t('sell.nothingToList') : t('sell.rowsToReview', { count: stagedCount })}</span>
   {/if}
 {/snippet}
 
@@ -741,7 +742,7 @@
      picks panel is rendered by the table so both share one colgroup. When the
      cascade leaves nothing, the empty-state card takes the table body's place
      and the presets stay reachable in row A. -->
-<ResultsTable {allocation} quantityStatus {estimatedGuidance} results={tableRows} {deltas} {visibleColumns} {presetSort} {columnsCustomized} {oncolumnschange}
+<ResultsTable {allocation} quantityStatus {estimatedGuidance} results={tableRows} {deltas} {visibleColumns} {presetSort} bind:sort {columnsCustomized} {oncolumnschange}
   onfiltered={(rows, active) => (tableView = { rows, active: active || changesOnly })}
   scope={scopeRow} filters={filtersControl} categories={categoriesRow} narrow={narrowChips} cta={listCta}
   picks={calculationReady && results.length > 0 && allPicks.length > 0 ? picks : null}

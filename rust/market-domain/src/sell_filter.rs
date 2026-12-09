@@ -2,7 +2,9 @@
 //! chips, and the clauses only a preset sets (vault-only, ducats-only,
 //! min-volume, min-median, types-any, spares, advice). The table's rows, the
 //! tag chips' counts and the empty-state diagnosis are three ways of combining
-//! the same clauses, so each clause exists once, here.
+//! the same clauses, so each clause exists once, here. The table's rows come
+//! back in the order the table shows them, which is also the order "List on
+//! WFM" stages them in, so the batch is the top of what the player sees.
 //!
 //! The page sends each owned record already joined to its market entry and
 //! its `score_inventory` fact, with numbers as `Number(x)` reads them
@@ -15,6 +17,7 @@ use crate::math::sell_priority;
 use crate::scoring::Timing;
 use crate::tags::{self, TagGroup};
 use serde::{Deserialize, Serialize};
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use ts_rs::TS;
 
@@ -42,11 +45,15 @@ pub struct SellFilterFact {
     pub sellable: JsNumber,
     pub sell_score: JsNumber,
     pub timing: Timing,
+    pub ducats: Option<JsNumber>,
+    pub plat_per_100d: Option<JsNumber>,
+    pub delta_90d_pct: Option<JsNumber>,
 }
 
 /// One owned record that has a market entry.
 #[derive(Debug, Clone, Deserialize, TS)]
 pub struct SellFilterRow {
+    pub name: String,
     pub count: JsNumber,
     #[serde(rename = "type")]
     pub item_type: Option<String>,
@@ -55,6 +62,9 @@ pub struct SellFilterRow {
     pub leveled: JsNumber,
     pub subtype: Option<String>,
     pub avg: JsNumber,
+    pub low_sell: JsNumber,
+    pub top_buy: JsNumber,
+    pub ratio: JsNumber,
     pub vol: JsNumber,
     pub median_90d: JsNumber,
     pub low5_avg: JsNumber,
@@ -82,6 +92,54 @@ pub struct SellRowSet {
     pub tags: Vec<String>,
     pub rows: Vec<SellFilterRow>,
 }
+
+/// A Sell table column the rows can be ordered by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+pub enum SellSortKey {
+    #[serde(rename = "name")]
+    Name,
+    #[serde(rename = "owned")]
+    Owned,
+    /// The change in count since the previous scan.
+    #[serde(rename = "delta")]
+    Delta,
+    #[serde(rename = "sell_score")]
+    SellScore,
+    #[serde(rename = "avg_price")]
+    AvgPrice,
+    #[serde(rename = "low_sell")]
+    LowSell,
+    #[serde(rename = "top_buy")]
+    TopBuy,
+    #[serde(rename = "delta_90d_pct")]
+    Delta90dPct,
+    #[serde(rename = "volume_48h")]
+    Volume48h,
+    #[serde(rename = "ratio")]
+    Ratio,
+    #[serde(rename = "advice")]
+    Advice,
+    #[serde(rename = "ducats")]
+    Ducats,
+    #[serde(rename = "plat_per_100d")]
+    PlatPer100d,
+    #[serde(rename = "raw_value")]
+    RawValue,
+    #[serde(rename = "potential_plat")]
+    PotentialPlat,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+pub struct SellSort {
+    pub key: SellSortKey,
+    pub descending: bool,
+}
+
+/// The default order: best native score first.
+pub const BEST_FIRST: SellSort = SellSort {
+    key: SellSortKey::SellScore,
+    descending: true,
+};
 
 /// A row that passed, by its index in the request.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -246,10 +304,88 @@ fn passes_except_tag(r: &SellFilterRow, c: &Cascade) -> bool {
         .all(|(kind, passes)| *kind == EmptyKind::Tag || passes(r, c))
 }
 
-/// The Sell table's rows, best native score first (ties keep request order).
+/// A column value as the table orders it: a missing or non-numeric value has
+/// none and sinks below every row that has one, whichever the direction.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum SortValue<'a> {
+    Number(f64),
+    Text(&'a str),
+}
+
+fn number(n: f64) -> Option<SortValue<'static>> {
+    (!n.is_nan()).then_some(SortValue::Number(n + 0.0))
+}
+
+fn optional(n: Option<JsNumber>) -> Option<SortValue<'static>> {
+    n.and_then(|n| number(n.0))
+}
+
+/// Advice orders by urgency, not alphabetically: sell now, then hold, then
+/// neutral, so the actionable rows lead a descending sort.
+fn advice_rank(advice: Option<&Advice>) -> Option<SortValue<'static>> {
+    advice.map(|a| {
+        SortValue::Number(match a {
+            Advice::SellNow => 3.0,
+            Advice::Hold => 2.0,
+            Advice::Neutral => 1.0,
+        })
+    })
+}
+
+fn sort_value<'a>(
+    key: SellSortKey,
+    r: &'a SellFilterRow,
+    fact: &SellFilterFact,
+    result: &SellResult,
+    delta: f64,
+) -> Option<SortValue<'a>> {
+    match key {
+        SellSortKey::Name => Some(SortValue::Text(&r.name)),
+        SellSortKey::Owned => number(r.count.0),
+        SellSortKey::Delta => number(delta),
+        SellSortKey::SellScore => number(fact.sell_score.0),
+        SellSortKey::AvgPrice => number(r.avg.0),
+        SellSortKey::LowSell => number(r.low_sell.0),
+        SellSortKey::TopBuy => number(r.top_buy.0),
+        SellSortKey::Delta90dPct => optional(fact.delta_90d_pct),
+        SellSortKey::Volume48h => number(r.vol.0),
+        SellSortKey::Ratio => number(r.ratio.0),
+        SellSortKey::Advice => advice_rank(r.advice.as_ref()),
+        SellSortKey::Ducats => optional(fact.ducats),
+        SellSortKey::PlatPer100d => optional(fact.plat_per_100d),
+        SellSortKey::RawValue => number(result.raw_value),
+        SellSortKey::PotentialPlat => number(result.potential_plat),
+    }
+}
+
+fn compare_values(a: Option<SortValue>, b: Option<SortValue>, descending: bool) -> Ordering {
+    let directed = |o: Ordering| if descending { o.reverse() } else { o };
+    match (a, b) {
+        (None, None) => Ordering::Equal,
+        (None, Some(_)) => Ordering::Greater,
+        (Some(_), None) => Ordering::Less,
+        (Some(SortValue::Number(a)), Some(SortValue::Number(b))) => directed(a.total_cmp(&b)),
+        (Some(SortValue::Text(a)), Some(SortValue::Text(b))) => directed(
+            a.to_lowercase()
+                .cmp(&b.to_lowercase())
+                .then_with(|| a.cmp(b)),
+        ),
+        (Some(SortValue::Number(_)), Some(SortValue::Text(_))) => Ordering::Less,
+        (Some(SortValue::Text(_)), Some(SortValue::Number(_))) => Ordering::Greater,
+    }
+}
+
+/// The Sell table's rows in the order it shows them: by `sort`, ties in
+/// best-native-score order, then request order. `deltas` are each row's
+/// change since the previous scan, by request index; a missing one is 0.
 /// A row the native scorer has not answered for is not shown: the table never
 /// scores on its own.
-pub fn sell_results(set: &SellRowSet, filters: &SellFilters) -> Vec<SellResult> {
+pub fn sell_results(
+    set: &SellRowSet,
+    filters: &SellFilters,
+    sort: SellSort,
+    deltas: &[f64],
+) -> Vec<SellResult> {
     let c = Cascade::new(set, filters);
     let mut out: Vec<(f64, SellResult)> = Vec::new();
     for (index, r) in set.rows.iter().enumerate() {
@@ -296,6 +432,17 @@ pub fn sell_results(set: &SellRowSet, filters: &SellFilters) -> Vec<SellResult> 
         }
     };
     out.sort_by(|(a, _), (b, _)| key(*b).total_cmp(&key(*a)));
+    if sort != BEST_FIRST {
+        out.sort_by(|(_, a), (_, b)| {
+            let value = |row: &SellResult| {
+                let r = set.rows.get(row.index)?;
+                let fact = r.fact.as_ref()?;
+                let delta = deltas.get(row.index).copied().unwrap_or(0.0);
+                sort_value(sort.key, r, fact, row, delta)
+            };
+            compare_values(value(a), value(b), sort.descending)
+        });
+    }
     out.into_iter().map(|(_, row)| row).collect()
 }
 
@@ -374,13 +521,19 @@ mod tests {
 
     fn row(overrides: Value) -> Value {
         let mut base = json!({
-            "count": 1, "type": "Mods", "kept_lvl": null, "leveled": 0, "subtype": null,
-            "avg": 50, "vol": 10, "median_90d": "NaN", "low5_avg": "NaN", "ducats": null,
+            "name": "Item", "count": 1, "type": "Mods", "kept_lvl": null, "leveled": 0,
+            "subtype": null, "avg": 50, "low_sell": 50, "top_buy": 40, "ratio": 1, "vol": 10,
+            "median_90d": "NaN", "low5_avg": "NaN", "ducats": null,
             "tags": [], "vault": null, "advice": null,
             "fact": { "sellable": 1, "sell_score": 10, "timing": "neutral" },
         });
         for (k, v) in overrides.as_object().unwrap() {
             base[k] = v.clone();
+        }
+        if let Some(fact) = base["fact"].as_object_mut() {
+            for key in ["ducats", "plat_per_100d", "delta_90d_pct"] {
+                fact.entry(key).or_insert(Value::Null);
+            }
         }
         base
     }
@@ -412,7 +565,63 @@ mod tests {
     }
 
     fn results(rows: &[Value], f: &SellFilters) -> Vec<SellResult> {
-        sell_results(&set(rows), f)
+        sell_results(&set(rows), f, BEST_FIRST, &[])
+    }
+
+    fn sorted(rows: &[Value], key: &str, descending: bool, deltas: &[f64]) -> Vec<usize> {
+        let sort = serde_json::from_value(json!({ "key": key, "descending": descending })).unwrap();
+        sell_results(&set(rows), &filters(json!({})), sort, deltas)
+            .iter()
+            .map(|r| r.index)
+            .collect()
+    }
+
+    fn fact(score: f64, extra: Value) -> Value {
+        let mut fact = json!({ "sellable": 1, "sell_score": score, "timing": "neutral" });
+        for (k, v) in extra.as_object().unwrap() {
+            fact[k] = v.clone();
+        }
+        fact
+    }
+
+    #[test]
+    fn a_column_sort_orders_the_rows_and_breaks_ties_by_score() {
+        let rows = [
+            row(json!({"name": "beta", "low_sell": 20, "fact": fact(10.0, json!({}))})),
+            row(json!({"name": "Alpha", "low_sell": 30, "fact": fact(5.0, json!({}))})),
+            row(json!({"name": "gamma", "low_sell": 20, "fact": fact(30.0, json!({}))})),
+        ];
+        assert_eq!(sorted(&rows, "sell_score", true, &[]), [2, 0, 1]);
+        assert_eq!(sorted(&rows, "sell_score", false, &[]), [1, 0, 2]);
+        assert_eq!(sorted(&rows, "low_sell", true, &[]), [1, 2, 0]);
+        assert_eq!(sorted(&rows, "low_sell", false, &[]), [2, 0, 1]);
+        // Names compare without regard to case.
+        assert_eq!(sorted(&rows, "name", false, &[]), [1, 0, 2]);
+        assert_eq!(sorted(&rows, "delta", true, &[0.0, -1.0, 4.0]), [2, 0, 1]);
+    }
+
+    #[test]
+    fn rows_without_a_value_sink_in_either_direction() {
+        let rows = [
+            row(json!({"fact": fact(30.0, json!({}))})),
+            row(json!({"fact": fact(20.0, json!({"ducats": 45}))})),
+            row(json!({"top_buy": "NaN", "fact": fact(10.0, json!({"ducats": 100}))})),
+        ];
+        assert_eq!(sorted(&rows, "ducats", true, &[]), [2, 1, 0]);
+        assert_eq!(sorted(&rows, "ducats", false, &[]), [1, 2, 0]);
+        assert_eq!(sorted(&rows, "top_buy", false, &[]), [0, 1, 2]);
+        assert_eq!(sorted(&rows, "top_buy", true, &[]), [0, 1, 2]);
+    }
+
+    #[test]
+    fn advice_sorts_by_urgency() {
+        let rows = [
+            row(json!({"advice": "neutral", "fact": fact(30.0, json!({}))})),
+            row(json!({"advice": null, "fact": fact(25.0, json!({}))})),
+            row(json!({"advice": "sell_now", "fact": fact(20.0, json!({}))})),
+            row(json!({"advice": "hold", "fact": fact(10.0, json!({}))})),
+        ];
+        assert_eq!(sorted(&rows, "advice", true, &[]), [2, 3, 0, 1]);
     }
 
     fn indices(rows: &[Value], f: &SellFilters) -> Vec<usize> {

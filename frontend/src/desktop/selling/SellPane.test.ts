@@ -26,7 +26,7 @@ function row(overrides: Partial<SellRow> = {}): SellRow {
 function renderPane(props: Partial<ComponentProps<typeof SellPane>> = {}) {
   const base: ComponentProps<typeof SellPane> = {
     minPrice: 10, minOwned: 2, typeFilter: 'all', hideAtLvl: 11,
-    activeTags: new Set(), tableView: { rows: [], active: false },
+    activeTags: new Set(), tableView: { rows: [], active: false }, sort: { key: 'sell_score', dir: -1 },
     resolved: { owned: new Map(), unresolved: {} },
     results: [row()],
     deltas: new Map(),

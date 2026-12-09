@@ -136,8 +136,9 @@ describe('a scan that lands while the table is on screen', () => {
       visibleColumns: ['name', 'sell_score'],
     });
     expect(names(container)).toEqual(['A', 'B', 'C']);
-    // New scan: C now ranks first. The rows must not move under the pointer.
-    await rerender({ results: [row('a', 30), row('b', 20), row('c', 99)], deltas: new Map([['c', 2]]) });
+    // New scan: C now ranks first, so native returns it first. The rows must
+    // not move under the pointer.
+    await rerender({ results: [row('c', 99), row('a', 30), row('b', 20)], deltas: new Map([['c', 2]]) });
     expect(names(container)).toEqual(['A', 'B', 'C']);
     const resort = getByRole('button', { name: 'Re-sort' });
     await resort.click();
@@ -159,13 +160,32 @@ describe('a scan that lands while the table is on screen', () => {
 it('releases a held scan order when the preset changes the sort', async () => {
   const row = (slug: string, price: number, score: number): SellRow => ({ ...ROW, slug, name: slug.toUpperCase(), low_sell: price, sell_score: score });
   const names = (container: HTMLElement) => [...container.querySelectorAll('div.wrap.results tbody tr td.col-name')].map((td) => td.textContent?.trim().slice(0, 1));
+  const sorted = (container: HTMLElement) => container.querySelector('div.wrap.results thead th[aria-sort="descending"]')?.textContent?.trim();
   const { container, rerender } = render(ResultsTable, {
     results: [row('a', 2, 30), row('b', 10, 20)], deltas: new Map(), visibleColumns: ['name', 'low_sell', 'sell_score'], presetSort: { key: 'sell_score', dir: -1 },
   });
-  await rerender({ results: [row('a', 2, 10), row('b', 10, 40)], deltas: new Map([['a', 1]]) });
+  await rerender({ results: [row('b', 10, 40), row('a', 2, 10)], deltas: new Map([['a', 1]]) });
   expect(names(container)).toEqual(['A', 'B']);
   await rerender({ presetSort: { key: 'low_sell', dir: -1 } });
+  expect(sorted(container)).toMatch(/^Low ask/);
   expect(names(container)).toEqual(['B', 'A']);
+});
+
+it('shows the rows in the order they arrive and leaves the order to its caller', async () => {
+  const row = (slug: string, price: number): SellRow => ({ ...ROW, slug, name: slug.toUpperCase(), low_sell: price, sell_score: price });
+  const names = (container: HTMLElement) => [...container.querySelectorAll('div.wrap.results tbody tr td.col-name')].map((td) => td.textContent?.trim().slice(0, 1));
+  const written: unknown[] = [];
+  const onfiltered = vi.fn();
+  const { container, getByRole } = render(ResultsTable, {
+    results: [row('a', 2), row('b', 10)], deltas: new Map(), visibleColumns: ['name', 'low_sell', 'sell_score'], onfiltered,
+    get sort() { return { key: 'sell_score', dir: -1 } as const; }, set sort(value) { written.push(value); },
+  });
+  // Low ask descending would put B first; the table asks for that order and
+  // leaves the rows as they came until its caller sends them sorted.
+  await getByRole('button', { name: /^Low ask/ }).click();
+  expect(written).toEqual([{ key: 'low_sell', dir: -1 }]);
+  expect(names(container)).toEqual(['A', 'B']);
+  expect(onfiltered).toHaveBeenLastCalledWith([expect.objectContaining({ slug: 'a' }), expect.objectContaining({ slug: 'b' })], false);
 });
 
 describe('the name filter', () => {
