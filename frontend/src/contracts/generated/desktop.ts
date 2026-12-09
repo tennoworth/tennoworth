@@ -277,6 +277,8 @@ export const INVENTORY_SCANNED_EVENT = "inventory-scanned" as const;
 
 export const TRADE_DETECTED_EVENT = "trade-detected" as const;
 
+export const LEDGER_CHANGED_EVENT = "ledger-changed" as const;
+
 export const RECORDING_CHANGED_EVENT = "recording-changed" as const;
 
 export const ALLOWANCE_CHANGED_EVENT = "trade-allowance-changed" as const;

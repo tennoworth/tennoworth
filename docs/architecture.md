@@ -77,6 +77,7 @@ rust/
   market-domain-web/         the view rules every surface loads before rendering (wasm32)
   wfm-client/                shared request policy and transport primitives
   announcement-feed/         pure curated announcement feed contract
+  atomic-file/               the one way a file is replaced in place
   tennoworth-publisher/      private publisher API, SQLite history and feed export
   tennoworth-collectors/     opt-in usage and price-report services, shared quota gate
 scripts/                     release, CSP, probe and deployment checks
@@ -199,13 +200,17 @@ flowchart TD
   Desktop --> Client[wfm-client]
   Desktop --> Market[market-domain]
   Desktop --> Feed[announcement-feed]
+  Desktop --> Atomic[atomic-file]
   Desktop -.->|tests only| Collectors[tennoworth-collectors]
   Core --> Client
   Core --> Market
+  Core --> Atomic
+  Client --> Atomic
   Wasm[market-domain-wasm] --> Market
   Web[market-domain-web] --> Market
   Scrape[wfm-scrape] --> Market
   Scrape --> Client
+  Scrape --> Atomic
   Publisher[tennoworth-publisher] --> Feed
   Publisher --> Market
 ```
@@ -383,6 +388,15 @@ one order: an update sets what is still offered rather than adding copies. Sales
 are allocated across the whole retained record before the 30-day summary is
 taken, so an older order keeps its own sales. Writes prune rows older than 180 days, and
 turning the record off deletes it.
+
+Each trade row keeps, beside the items the game logged, what became of the sell
+listing for every line it gave (`line_outcomes`): adjusted at a rank, waiting
+for the scan after the sale, needing review, or not adjusted, with the rank the
+copy left at when the log or the scans before the trade tell. The sale decides
+its lines as it is recorded and adjusted; a scan settles only the lines left
+waiting for it; the trade check reads the recorded rank instead of deriving it
+again from later scans. The Ledger's "listing updated" means one line was
+adjusted.
 
 ## Structural choices and remaining limits
 

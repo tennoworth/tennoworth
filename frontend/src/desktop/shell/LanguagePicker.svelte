@@ -172,7 +172,7 @@
     position: fixed; width: min(46rem, calc(100vw - 2 * var(--s4))); max-height: calc(100vh - 2 * var(--s4));
     margin: auto; padding: 0; overflow: auto;
     background: var(--panel); color: var(--fg); border: 1px solid var(--border);
-    box-shadow: 6px 6px 0 var(--shadow-offset);
+    box-shadow: var(--shadow-pop);
   }
   .language-picker::backdrop { background: var(--scrim); }
 

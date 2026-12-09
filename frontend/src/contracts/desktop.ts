@@ -282,7 +282,7 @@ export interface TradeRow {
   plat: number;
   items: TradeItem[];
   log_stamp: string | null;
-  /** A WFM listing was adjusted after this trade. */
+  /** A WFM listing was adjusted for one of this trade's lines, at the sale or after a scan. */
   wfm_closed: boolean;
   /** The user's correction of how the trade is read; the fields above stay as logged. */
   reading: TradeReading | null;

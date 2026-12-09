@@ -1,0 +1,222 @@
+//! The one way the workspace replaces a file in place.
+//!
+//! The bytes go to a hidden sibling, are flushed to disk, and are renamed over
+//! the target, whose directory is then flushed too. A reader sees the old
+//! file or the new one, never a torn mix, and a crash or power cut leaves one
+//! of the two rather than an empty file. The sibling is created fresh on
+//! every write, so a leftover from an interrupted run can neither lend its
+//! permissions to a private file nor redirect the write through a link.
+
+use std::fs::{self, OpenOptions};
+use std::io::{self, ErrorKind, Write};
+use std::path::{Path, PathBuf};
+
+/// Who may read the file once it is in place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Access {
+    /// The process umask decides, as it does for `std::fs::write`.
+    Default,
+    /// Readable by this user only (0600 on Unix) from the first byte written.
+    /// Windows profile ACLs already keep a user's files to that user.
+    Private,
+}
+
+/// Replace `path` with `bytes`. The directory must already exist.
+///
+/// Writers to one path must not overlap: they share the partial file, so the
+/// caller serializes them. Unserialized writers, even of identical bytes, can
+/// rename each other's unfinished partial and briefly expose a short file;
+/// only serialized writers get the all-or-nothing guarantee.
+/// Errors name the path the failing step touched.
+pub fn write(path: &Path, bytes: &[u8], access: Access) -> io::Result<()> {
+    let partial = partial_path(path)?;
+    remove(&partial)?;
+    let result = fill(&partial, bytes, access).and_then(|()| {
+        fs::rename(&partial, path).map_err(|e| at(path, e))?;
+        sync_directory(path)
+    });
+    if result.is_err() {
+        let _ = remove(&partial);
+    }
+    result
+}
+
+/// Where a write cut short leaves its bytes. Whoever deletes the file because
+/// its contents must go removes this one too.
+pub fn partial_path(path: &Path) -> io::Result<PathBuf> {
+    let name = path.file_name().ok_or_else(|| {
+        io::Error::new(
+            ErrorKind::InvalidInput,
+            format!("{}: no file name", path.display()),
+        )
+    })?;
+    let mut hidden = std::ffi::OsString::from(".");
+    hidden.push(name);
+    hidden.push(".tmp");
+    Ok(path.with_file_name(hidden))
+}
+
+fn fill(partial: &Path, bytes: &[u8], access: Access) -> io::Result<()> {
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    if access == Access::Private {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    #[cfg(not(unix))]
+    let _ = access;
+    let mut file = options.open(partial).map_err(|e| at(partial, e))?;
+    file.write_all(bytes).map_err(|e| at(partial, e))?;
+    file.sync_all().map_err(|e| at(partial, e))
+}
+
+/// Make the rename itself survive a crash. Windows has no directory handle to
+/// flush; its rename is journaled by NTFS.
+fn sync_directory(path: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        let parent = match path.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => parent,
+            _ => Path::new("."),
+        };
+        fs::File::open(parent)
+            .and_then(|dir| dir.sync_all())
+            .map_err(|e| at(parent, e))?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
+fn remove(path: &Path) -> io::Result<()> {
+    match fs::remove_file(path) {
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(at(path, e)),
+        _ => Ok(()),
+    }
+}
+
+fn at(path: &Path, error: io::Error) -> io::Error {
+    io::Error::new(error.kind(), format!("{}: {error}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Dir(PathBuf);
+
+    impl Dir {
+        fn new(name: &str) -> Self {
+            let dir =
+                std::env::temp_dir().join(format!("atomic-file-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn entries(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn replaces_the_file_and_leaves_nothing_beside_it() {
+        let dir = Dir::new("replace");
+        let path = dir.0.join("market.json");
+        write(&path, b"first", Access::Default).unwrap();
+        write(&path, b"second", Access::Default).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"second");
+        assert_eq!(entries(&dir.0), ["market.json"]);
+    }
+
+    #[test]
+    fn siblings_sharing_a_stem_do_not_share_a_partial_file() {
+        let dir = Dir::new("stem");
+        write(&dir.0.join("history.json"), b"json", Access::Default).unwrap();
+        write(&dir.0.join("history.csv"), b"csv", Access::Default).unwrap();
+        assert_eq!(fs::read(dir.0.join("history.json")).unwrap(), b"json");
+        assert_eq!(fs::read(dir.0.join("history.csv")).unwrap(), b"csv");
+    }
+
+    #[test]
+    fn a_failed_write_keeps_the_old_file_and_cleans_up() {
+        let dir = Dir::new("failed");
+        let path = dir.0.join("state.json");
+        write(&path, b"kept", Access::Default).unwrap();
+        // A directory where the target is cannot be replaced by a file.
+        let blocked = dir.0.join("blocked");
+        fs::create_dir(&blocked).unwrap();
+        fs::write(blocked.join("child"), b"").unwrap();
+        let error = write(&blocked, b"new", Access::Default).unwrap_err();
+        assert!(error.to_string().contains("blocked"), "{error}");
+        assert_eq!(fs::read(&path).unwrap(), b"kept");
+        assert_eq!(entries(&dir.0), ["blocked", "state.json"]);
+    }
+
+    #[test]
+    fn a_missing_directory_is_an_error_naming_the_path() {
+        let dir = Dir::new("missing");
+        let path = dir.0.join("absent").join("file.json");
+        let error = write(&path, b"x", Access::Default).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::NotFound);
+        assert!(error.to_string().contains("absent"), "{error}");
+    }
+
+    #[test]
+    fn a_path_without_a_file_name_is_refused() {
+        let error = write(Path::new("/"), b"x", Access::Default).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidInput);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_private_file_is_never_readable_by_others_even_over_a_stale_partial() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = Dir::new("private");
+        let path = dir.0.join("policy.json");
+        let stale = dir.0.join(".policy.json.tmp");
+        fs::write(&stale, b"left by a crash").unwrap();
+        fs::set_permissions(&stale, fs::Permissions::from_mode(0o644)).unwrap();
+        write(&path, b"secret", Access::Private).unwrap();
+        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+        assert_eq!(fs::read(&path).unwrap(), b"secret");
+        assert_eq!(entries(&dir.0), ["policy.json"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_planted_at_the_partial_path_is_not_followed() {
+        let dir = Dir::new("link");
+        let elsewhere = dir.0.join("elsewhere");
+        fs::write(&elsewhere, b"untouched").unwrap();
+        std::os::unix::fs::symlink(&elsewhere, dir.0.join(".out.json.tmp")).unwrap();
+        write(&dir.0.join("out.json"), b"new", Access::Private).unwrap();
+        assert_eq!(fs::read(&elsewhere).unwrap(), b"untouched");
+        assert_eq!(fs::read(dir.0.join("out.json")).unwrap(), b"new");
+    }
+
+    #[test]
+    fn the_partial_file_is_a_hidden_sibling() {
+        assert_eq!(
+            partial_path(Path::new("bare.json")).unwrap(),
+            Path::new(".bare.json.tmp")
+        );
+        assert_eq!(
+            partial_path(Path::new("out/run.csv.partial")).unwrap(),
+            Path::new("out/.run.csv.partial.tmp")
+        );
+    }
+}

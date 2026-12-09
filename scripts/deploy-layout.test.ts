@@ -80,9 +80,9 @@ describe.skipIf(process.platform === 'win32')('checkout puller', () => {
 
 describe.skipIf(process.platform === 'win32')('signed policy bootstrap', () => {
   const workflow = Bun.YAML.parse(readFileSync(fileURLToPath(new URL('../.github/workflows/publish-wfm-policy.yml', import.meta.url)), 'utf8')) as {
-    jobs: { publish: { steps: Array<{ name?: string; run?: string }> } };
+    jobs: { verify: { steps: Array<{ name?: string; run?: string }> } };
   };
-  const verify = workflow.jobs.publish.steps.find(step => step.name === 'Verify signed revision')!.run!;
+  const verify = workflow.jobs.verify.steps.find(step => step.name === 'Verify signed revision')!.run!;
   function run(ref: string, first: boolean, status: number) {
     const root = mkdtempSync(join(tmpdir(), 'policy-bootstrap-')); directories.push(root);
     const bin = join(root, 'bin'); mkdirSync(bin);
@@ -1341,7 +1341,7 @@ describe('host check wiring', () => {
     // The check is installed by the pipeline deploy, so an undeployed change to
     // it is exactly the lag it exists to report.
     const check = readFileSync(checkScript, 'utf8');
-    for (const source of ['rust/wfm-scrape', 'rust/wfm-client', 'rust/market-domain', 'deploy/bin/host-check.sh', 'deploy/systemd/tennoworth-host-check.service']) {
+    for (const source of ['rust/wfm-scrape', 'rust/wfm-client', 'rust/market-domain', 'rust/atomic-file', 'deploy/bin/host-check.sh', 'deploy/systemd/tennoworth-host-check.service']) {
       expect(check).toContain(source);
     }
     expect(check, 'the retired crate must not be a lag source').not.toContain('market-math');
@@ -1720,5 +1720,47 @@ describe.skipIf(process.platform === 'win32')('player-count logger', () => {
     const unit = readFileSync(fileURLToPath(new URL('../deploy/systemd/tennoworth-players.service', import.meta.url)), 'utf8');
     expect(unit).toContain('ExecStart=/srv/wfm/log-players.sh');
     expect(unit).toContain('ReadWritePaths=/srv/wfm/players');
+  });
+});
+
+describe('release write tokens', () => {
+  // A job that compiles runs every locked dependency's build code. Such a job
+  // must not hold a token that can rewrite releases, so builds hand an artifact
+  // to a publish job that compiles nothing. Runner images ship compilers, so a
+  // job can build without any setup step; what it cannot do without is the
+  // sources, so a job that can write checks out only `.github/actions`.
+  const builds = (step: { uses?: string; run?: string }) =>
+    /\/(setup-rust|setup-node|setup-bun)\b|^oven-sh\/setup-bun@|^actions\/setup-node@/.test(step.uses ?? '')
+    || /\b(cargo|bunx|npm|npx|pnpm|yarn)\b|\bbun (install|run|x)\b/.test(step.run ?? '');
+  const fullCheckout = (step: { uses?: string; with?: Record<string, unknown> }) =>
+    /^actions\/checkout@/.test(step.uses ?? '')
+    && String(step.with?.['sparse-checkout'] ?? '').trim() !== '.github/actions';
+  // A local composite action's steps run inside the job that uses it, and so
+  // do those of any local action it uses in turn.
+  const isLocal = (step: any) => /^\.\/\.github\/actions\//.test(step.uses ?? '');
+  const expand = (steps: any[]): any[] => steps.flatMap(step => isLocal(step) ? [step, ...expand(localActionSteps(step.uses))] : [step]);
+  const localActionSteps = (uses: string): any[] => {
+    const dir = fileURLToPath(new URL(`../${uses.slice(2)}/`, import.meta.url));
+    const file = ['action.yml', 'action.yaml'].map(name => join(dir, name)).find(existsSync);
+    if (!file) throw new Error(`${uses}: no action.yml or action.yaml there`);
+    return (Bun.YAML.parse(readFileSync(file, 'utf8')) as any).runs?.steps ?? [];
+  };
+  const workflows = readdirSync(fileURLToPath(new URL('../.github/workflows/', import.meta.url))).filter(file => /\.ya?ml$/.test(file));
+  for (const file of workflows) test(file, () => {
+    const workflow = Bun.YAML.parse(readFileSync(fileURLToPath(new URL(`../.github/workflows/${file}`, import.meta.url)), 'utf8')) as any;
+    // A called workflow's job without its own permissions runs with whatever
+    // its caller grants, which can be write.
+    // `on` may be a single event, a list or a mapping.
+    const events = typeof workflow.on === 'string' ? [workflow.on] : Array.isArray(workflow.on) ? workflow.on : Object.keys(workflow.on ?? {});
+    const called = events.includes('workflow_call');
+    for (const [name, job] of Object.entries<any>(workflow.jobs ?? {})) {
+      const permissions = job.permissions ?? workflow.permissions;
+      const writes = permissions === 'write-all' || permissions?.contents === 'write' || (called && permissions === undefined);
+      if (!writes || !job.steps) continue;
+      const steps = expand(job.steps);
+      const label = (step: any) => step.name ?? step.uses ?? step.run;
+      expect(steps.filter(builds).map(label), `${name} can write contents and builds`).toEqual([]);
+      expect(steps.filter(fullCheckout).map(label), `${name} can write contents and checks out the sources`).toEqual([]);
+    }
   });
 });

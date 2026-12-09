@@ -200,4 +200,22 @@ CREATE TABLE snapshot_item_rank (
   PRIMARY KEY (snapshot_id, slug, rank)
 );
 "#,
+    // What became of the listing for each line a trade gave, as a JSON array
+    // beside `items` (null for a line received), in place of one flag for the
+    // whole trade: a scan settles the one line that waited for it, whatever
+    // the trade's other lines did. A trade already stored keeps no rank and
+    // waits for nothing: when its flag was set every line it gave reads as
+    // adjusted, otherwise as not adjusted.
+    r#"
+ALTER TABLE trade ADD COLUMN line_outcomes TEXT NOT NULL DEFAULT '[]';
+UPDATE trade SET line_outcomes = (
+  SELECT json_group_array(CASE
+      WHEN json_extract(item.value, '$.direction') IS NOT 'given' THEN NULL
+      WHEN trade.wfm_closed != 0 THEN json('{"outcome":"adjusted"}')
+      ELSE json('{"outcome":"not_adjusted"}')
+    END ORDER BY item.key)
+  FROM json_each(trade.items) AS item)
+WHERE json_valid(items) AND json_type(items) = 'array';
+ALTER TABLE trade DROP COLUMN wfm_closed;
+"#,
 ];

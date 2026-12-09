@@ -83,6 +83,9 @@ impl Session {
     /// Recording is off, so leave nothing for the next run.
     pub(super) fn disarm(&self) -> std::io::Result<()> {
         let _running = crate::poison::guard(&self.running);
+        // A write cut short leaves a partial beside the marker; 0.10.111 and
+        // earlier named it `<stem>.tmp`.
+        remove(&atomic_file::partial_path(&self.marker)?)?;
         remove(&self.marker.with_extension("tmp"))?;
         remove(&self.marker)
     }
