@@ -14,7 +14,7 @@ function row(overrides: Partial<SellRow> = {}): SellRow {
   return {
     key: 'k1', slug: 'accelerated_blast', subtype: null, name: 'Accelerated Blast',
     owned: 3, sellable: 2, leveled: 0, type: 'RawUpgrades', kept_lvl: null,
-    ducats: null, plat_per_100d: null, avg_price: 20, low_sell: 15, low5_avg: 14,
+    ducats: null, plat_per_100d: null, avg_price: 20, low_sell: 15, clearing_price: 15, low5_avg: 14,
     top_buy: 10, volume_48h: 40, ratio: 1.4, potential_plat: 100, raw_value: 120,
     sell_score: 45, patience: false, crowded: false, timing: 'peak', medians_7d: [15, 16, 15],
     median_90d: 15, delta_90d_pct: 12, tags: ['peak'], is_augment: false,

@@ -149,8 +149,8 @@ pub fn spare_qty(count: f64, kept_lvl: Option<f64>, leveled: f64) -> f64 {
 ///  - otherwise the live ask (on a liquid book the ask is real information).
 pub fn clearing_price(m: &PricedEntry) -> f64 {
     let low_sell = truthy(m.low_sell);
-    // `median_now || median_90d` in TS: a literal 0 (thin item, no recent
-    // trade) falls through to the 90d baseline.
+    // A literal 0 median (thin item, no recent trade) falls through to the
+    // 90d baseline.
     let median = {
         let now = truthy(m.median_now);
         if now != 0.0 {

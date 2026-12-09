@@ -26,7 +26,7 @@ export interface SellRow {
   plat_per_100d: number | null;
   avg_price: number;
   low_sell: number;
-  clearing_price?: number;
+  clearing_price: number;
   low5_avg: number;
   top_buy: number;
   volume_48h: number;
