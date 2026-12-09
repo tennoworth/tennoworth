@@ -877,8 +877,13 @@ table.tw tr.busy td { color: var(--muted); }
 .ui-segmented .n { font-family: var(--font-mono); font-size: var(--text-caption); }
 .ui-segmented.xs > :is(button, a) { min-height: var(--ctl-xs); padding: 0 var(--s2); }
 
+/* Transitions get 0s, not a token duration: transition-property defaults to
+   `all`, so any nonzero duration here would make every property of every
+   element transition. A layout read straight after a style change then sees
+   the old value, and the fitted tables re-measured forever at the step before
+   the one they set. Nothing listens for transitionend. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
 }
 
 /* ==========================================================================
