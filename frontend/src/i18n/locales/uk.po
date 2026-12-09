@@ -11107,12 +11107,6 @@ msgctxt "offer.skewed"
 msgid "A few large sales pull this weapon’s average well above its median. Read the median."
 msgstr "Кілька великих продажів сильно піднімають середню ціну цієї зброї над медіаною. Орієнтуйтеся на медіану."
 
-#. Note.
-#, fuzzy
-msgctxt "offer.discount"
-msgid "Rerolled rivens on this weapon trade about <b>{pct}</b> below unrolled ones - buyers pay for reroll headroom."
-msgstr "Перекинуті модифікатори розколу для цієї зброї продаються приблизно на <b>{pct}</b> дешевше за неперекинуті - покупці платять за запас перекидів."
-
 #. Caveat.
 #, fuzzy
 msgctxt "offer.caveat.no-data"

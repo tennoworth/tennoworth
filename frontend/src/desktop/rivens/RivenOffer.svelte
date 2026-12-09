@@ -6,11 +6,11 @@
   // arithmetic against DE's weekly distribution for the weapon - where the
   // offer sits and what a reroll would cost. Every number carries the
   // limits of the band it came from.
-  import { appraise, rerolledDiscount } from '../../domain/riven-appraise';
+  import { appraise } from '../../domain/riven-appraise';
   import { bandForRiven } from '../../domain/rivens';
   import type { OwnedRiven } from '../../domain/rivens';
   import type { Market } from '../../contracts/data';
-  import { formatLocale, t } from '../../i18n/i18n.svelte';
+  import { t } from '../../i18n/i18n.svelte';
   import { plat } from '../../ui/format';
   import Rich from '../../ui/Rich.svelte';
   import type { AppraisalCaveat } from '../../domain/riven-appraise';
@@ -36,9 +36,6 @@
   let band = $derived(bandForRiven(riven, market?.riven_stats));
   let result = $derived(appraise(offer, band, riven.rerolls, locked));
 
-  let entry = $derived(riven.slug ? market?.riven_stats?.[riven.slug] : undefined);
-  let discount = $derived(rerolledDiscount(entry?.unrolled, entry?.rolled));
-
   function caveatText(code: AppraisalCaveat): string {
     const d = result.dist;
     if (code === 'band') return t('offer.caveat.band', { pop: d?.pop ?? 0 });
@@ -49,10 +46,6 @@
   function rerollKey(locked: boolean, above: boolean) {
     if (locked) return above ? 'offer.rerollLocked' : 'offer.rerollLockedAtOrBelow';
     return above ? 'offer.reroll' : 'offer.rerollAtOrBelow';
-  }
-
-  function pct(n: number): string {
-    return (n).toLocaleString(formatLocale(), { style: 'percent', maximumFractionDigits: 0 });
   }
 
   /** Position along the min–max track, clamped. `span` has a floor of 1 so a
@@ -119,12 +112,6 @@
     {#if result.skewed}
       <p class="note warnish">
         {t('offer.skewed')}
-      </p>
-    {/if}
-
-    {#if discount != null && discount > 0.02}
-      <p class="note">
-        <Rich text={t('offer.discount', { pct: pct(discount) })} />
       </p>
     {/if}
 

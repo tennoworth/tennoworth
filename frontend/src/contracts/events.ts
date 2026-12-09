@@ -24,11 +24,13 @@ export { INVENTORY_SCANNED_EVENT } from './generated/desktop';
 /**
  * The remaining Rust-emitted channels, each generated from its Rust const so a
  * rename on either side fails the binding export test: a trade EE.log
- * confirmed, trade recording starting or stopping, the trade allowance, the
- * notification inbox, and a market refresh.
+ * confirmed and followed up, the ledger changing (a trade stored before its
+ * follow-up, or a line a scan settled), trade recording starting or stopping,
+ * the trade allowance, the notification inbox, and a market refresh.
  */
 export {
   TRADE_DETECTED_EVENT,
+  LEDGER_CHANGED_EVENT,
   RECORDING_CHANGED_EVENT,
   ALLOWANCE_CHANGED_EVENT,
   NOTIFICATIONS_EVENT,
