@@ -283,16 +283,10 @@ fn tray_rescan(app: &AppHandle) {
     });
 }
 
-/// Build and register the system tray. Best-effort: any failure (including the
-/// forced-failure test hook) returns Err, which the caller logs and swallows so
-/// startup never dies on a tray problem - the Linux baseline is window +
+/// Build and register the system tray. Best-effort: any failure returns Err,
+/// which the caller logs and swallows so startup never dies on a tray problem - the Linux baseline is window +
 /// notifications, tray is a bonus.
 pub fn init_tray(app: &AppHandle) -> tauri::Result<()> {
-    // Test hook: force the tray-init failure path so the graceful-degradation
-    // branch is verifiable (the window must still work).
-    if std::env::var("TENNOWORTH_TRAY_FAIL").ok().as_deref() == Some("1") {
-        return Err(tauri::Error::FailedToReceiveMessage);
-    }
     let rows = rank_all(app);
     let top: Vec<SellableRow> = rows.iter().take(TRAY_LIMIT).cloned().collect();
     let labels = sellable_labels(&top);

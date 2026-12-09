@@ -59,8 +59,9 @@ nothing else. Research, audits, plans, and maintainer or host operations
 runbooks live in the maintainer home, never in `docs/` or another tracked path.
 A procedure CONTRIBUTING tells a contributor to follow belongs here; a note only
 the maintainer needs does not. `bun scripts/check-public-surface.ts` is the
-gate: it fails when ignored internal material is tracked, and when a `docs/`
-document is linked from nowhere outside `docs/`. If maintainer material reaches
+gate: it fails when ignored internal material is tracked, when a `docs/`
+document is linked from nowhere outside `docs/`, and when an image under
+`docs/` is referenced by no tracked file. If maintainer material reaches
 a commit, remove the commits and rebuild the branch - a removal commit leaves
 the text in history.
 
@@ -114,6 +115,12 @@ These exist because each has already gone wrong once:
   `TMPDIR` to task-specific directories on a large disk, reuse them within the
   task only, and remove them afterwards (check with `du` and `df` - a later
   Cargo command once recreated a "cleaned" target).
+- **Heavy commands queue on one machine-wide lock.** The frontend's browser
+  suites take it on their own; run Cargo test/clippy/build, `build:desktop`
+  and the probe through `bun scripts/gate-lock.ts -- <command>`. Every clone
+  and worktree shares the lock, so parallel agents wait instead of starving
+  each other's builds into timeouts that look like product failures.
+  `--status` names who holds it. Quick unit tests and type checks run unlocked.
 - **Classify sandbox failures before changing code.** Mock HTTP servers need
   localhost binds, which a sandbox rejects with `PermissionDenied`. Rerun with
   loopback permission; do not weaken tests or treat EPERM/ENOSPC as product

@@ -204,7 +204,6 @@ describe('MyOrdersPanel listing health', () => {
     // A 50p lot of 6 is 8.33p a unit, not 8.333333333333334p.
     expect(screen.getByText('8.33p →', { exact: false })).toBeTruthy();
     expect(screen.getByText(/last market snapshot \(updated 3 d ago\)/)).toBeTruthy();
-    expect(screen.queryByText(/up to 2 h old/)).toBeNull();
   });
 
   it('reprices a bulk order with a lot total while comparing fractional unit prices', async () => {

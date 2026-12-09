@@ -1,7 +1,6 @@
 <script lang="ts">
   import { fitTable } from '../../ui/table-fit';
-  // The breadth reveal on the hosted landing ({#if !isDesktop} in App.svelte,
-  // after DesktopShowcase, before the FAQ).
+  // The breadth reveal on the hosted landing (rendered by PublicPage.svelte).
   //
   // Everything above this point is search → movers → vaulted → hand-off,
   // which reads as a price-lookup tool. It is one; it is also seven other
@@ -15,7 +14,7 @@
   // re-skins with the theme and can only drift if someone edits it.
   //
   // The column heads, verdict words and reason sentences below are the app's
-  // OWN strings (ResultsTable's pills, advisor.ts's verdicts, listing-health's
+  // OWN strings (ResultsTable's pills, the advisor's verdicts, listing-health's
   // "above the lowest other ask", the watch conditions, the relic planner's
   // "p / crack"). Keep them that way: the point of the rail is that the
   // visitor recognises the real thing when they open it. Every NUMBER is

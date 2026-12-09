@@ -50,7 +50,6 @@ export const GAMING = {
   'gaming.ordersIssues': m('{count, plural, one {# needs a fix} other {# need a fix}}', 'Orders heading line, after the listing count.'),
   'gaming.ordersFine': m('all priced well', 'Orders heading line, after the listing count, when nothing needs fixing.'),
   'gaming.fixAll': m('Fix all prices', 'Button and X legend.', 24),
-  'gaming.fix': m('Fix', 'Row action.', 12),
   'gaming.ordersLocked': m('Connect warframe.market to see your listings.', 'Orders when signed out or locked.'),
   'gaming.connect': m('Connect warframe.market', 'Button.', 28),
   'gaming.noOrders': m('No listings yet. List picks from Sell now.', 'Orders empty state.'),
@@ -59,7 +58,6 @@ export const GAMING = {
   'gaming.hide': m('Hide', 'Row action: hide the listing on warframe.market.', 12),
   'gaming.show': m('Show', 'Row action: make the listing visible on warframe.market.', 12),
   'gaming.priceQty': m('{price}p · {quantity} listed', 'Order row facts.'),
-  'gaming.suggest': m('{issue}: {from}p → {to}p', 'Order row: what the fix changes.'),
 
   'gaming.watchesCount': m('{count} of {max} watches', 'Watches heading line.'),
   'gaming.watchesChecked': m('checked {age}', 'Watches heading line; age is like "5 min ago".'),

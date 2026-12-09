@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
 
-use crate::platform::{chown_to_real_user, restrict_dir_perms, write_restricted};
+use crate::platform::{chown_to_real_user, restrict_dir_perms};
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct PendingPlan {
@@ -96,25 +96,11 @@ pub fn write_pending_atomic(path: &Path, plan: &PendingPlan) -> Result<()> {
         restrict_dir_perms(parent);
         chown_to_real_user(parent);
     }
-    let tmp = path.with_extension("json.tmp");
     let bytes = serde_json::to_vec(plan).context("serializing pending plan")?;
-    // Create the tmp file at 0o600 from the first syscall - pending plans
-    // contain unsubmitted listing details, not OK to leak to other local
-    // users even briefly.
-    write_restricted(&tmp, &bytes)?;
-    fs::OpenOptions::new()
-        .write(true)
-        .open(&tmp)?
-        .sync_all()
-        .context("syncing pending-plan contents")?;
-    fs::rename(&tmp, path)
-        .with_context(|| format!("renaming {} → {}", tmp.display(), path.display()))?;
-    #[cfg(unix)]
-    if let Some(parent) = path.parent() {
-        fs::File::open(parent)?
-            .sync_all()
-            .context("syncing pending-plan directory")?;
-    }
+    // Private from the first byte: pending plans hold unsubmitted listing
+    // details, not for other local users even briefly.
+    atomic_file::write(path, &bytes, atomic_file::Access::Private)
+        .context("writing the pending plan")?;
     // chown the final path back to the real user so a sudo invocation of
     // `serve` doesn't leave a root-owned file in their config dir.
     chown_to_real_user(path);
@@ -367,8 +353,8 @@ mod tests {
     fn atomic_write_leaves_no_tmp_file() {
         let path = tmp_path("notmp");
         write_pending_atomic(&path, &sample_plan()).unwrap();
-        let tmp = path.with_extension("json.tmp");
-        assert!(!tmp.exists(), "tmp file should be renamed away");
+        let partial = atomic_file::partial_path(&path).unwrap();
+        assert!(!partial.exists(), "the partial file should be renamed away");
         assert!(path.exists());
         let _ = clear_pending(&path);
     }

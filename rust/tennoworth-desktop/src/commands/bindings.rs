@@ -44,6 +44,10 @@ fn desktop_bindings_match_rust() {
             crate::services::trading::trades::EVENT_TRADE_DETECTED,
         ),
         (
+            "LEDGER_CHANGED_EVENT",
+            crate::services::trading::trades::EVENT_LEDGER_CHANGED,
+        ),
+        (
             "RECORDING_CHANGED_EVENT",
             crate::services::trading::trades::EVENT_RECORDING_CHANGED,
         ),

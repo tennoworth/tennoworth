@@ -60,7 +60,9 @@ pub fn component_states(db: State<'_, Db>, update: State<'_, UpdateState>) -> Co
         presence: wfm::presence::state(),
         watches: watches::stream::state(),
         listings: super::listing::listing_state(),
-        storage: match db.get_setting("theme") {
+        // A read that only proves the table answers: no row has this key, and
+        // `Ok(None)` counts as working.
+        storage: match db.get_setting("storage-probe") {
             Ok(_) => ComponentState::Working,
             Err(_) => ComponentState::Unknown,
         },

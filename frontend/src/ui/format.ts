@@ -3,6 +3,7 @@
 // one-line wrappers around a builtin.
 import { formatLocale, t } from '../i18n/i18n.svelte';
 import { joinNames } from '../domain/calendar-events';
+import { native } from '../domain/native';
 import type { UsedBy } from '../contracts/generated/domain';
 
 /** What tells two listings of one item apart, as it follows the item's name:
@@ -170,18 +171,22 @@ export function ago(ts: string | number | null | undefined, now: number): string
   return t('format.daysAgo', { n: Math.round(minutes / 1440) });
 }
 
-// A healthy two-hour scrape is under three hours old; a five-hour-old book
-// during a price spike must not look fresh.
-export function marketFreshness(
-  updatedAt: string | number | null | undefined,
-  now: number,
-): 'unknown' | 'fresh' | 'aging' | 'stale' {
-  if (!updatedAt) return 'unknown';
-  const hours = (now - new Date(updatedAt).getTime()) / 3.6e6;
-  // A sweep every 3 hours, plus its jitter and run time, publishes inside 4.
-  if (hours <= 4) return 'fresh';
-  if (hours <= 24) return 'aging';
-  return 'stale';
+export type Freshness = 'unknown' | 'fresh' | 'aging' | 'stale';
+const FRESHNESS: readonly Freshness[] = ['fresh', 'aging', 'stale'];
+
+/** The freshness dot for the price snapshot (clock 0) or the player's last
+ *  scan (clock 1); the buckets are market_domain::stamp::freshness. */
+function freshness(clock: 0 | 1, stamp: string | number | null | undefined, now: number): Freshness {
+  if (!stamp) return 'unknown';
+  return FRESHNESS[native().web_freshness(clock, new Date(stamp).getTime(), now)] ?? 'stale';
+}
+
+export function marketFreshness(updatedAt: string | number | null | undefined, now: number): Freshness {
+  return freshness(0, updatedAt, now);
+}
+
+export function inventoryFreshness(lastUpdated: number | null | undefined, now: number): Freshness {
+  return freshness(1, lastUpdated, now);
 }
 
 export function notificationDate(seconds: number, now: number) {
