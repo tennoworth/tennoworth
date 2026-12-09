@@ -21,18 +21,21 @@
   import { holdPlace } from '../../ui/hold-place';
   import type { MessageKey } from '../../i18n/en';
 
-  interface ColumnDef {
-    key: string;
+  interface ColumnBase {
     label: string;
     labelKey: MessageKey;
     align: 'left' | 'right';
     width: number;   // rem; 0 = takes the remainder
-    noSort?: boolean;
     /** Hides from fit step `drop + 1` when the pane is too narrow (ui/table-fit.ts). */
     drop?: number;
     /** Starts a group of columns: holdings, the ranking, the market, the advice. */
     group?: true;
   }
+  // A sortable column is one native can order by: a new one needs a
+  // SellSortKey (market_domain::sell_filter) before it type-checks here.
+  type SortableColumn = ColumnBase & { key: SellSortKey; noSort?: false };
+  type ColumnDef = SortableColumn | (ColumnBase & { key: 'medians_7d' | 'usage'; noSort: true });
+  type ColumnSpec = ColumnDef extends infer C ? C extends ColumnDef ? Omit<C, 'label'> : never : never;
 
   interface Props {
     results: Row[];
@@ -298,7 +301,7 @@
   // the floor the panel scrolls sideways rather than squeezing Item - and the
   // floor is derived per view, so a preset only ever pays for the columns it
   // actually renders.
-  const COLUMN_DEFS: Omit<ColumnDef, 'label'>[] = [
+  const COLUMN_DEFS: ColumnSpec[] = [
     { key: 'name', labelKey: 'table.col.name', align: 'left', width: 0 },
     { key: 'owned', labelKey: 'table.col.owned', align: 'right', width: 7, group: true },
     { key: 'delta', labelKey: 'table.col.delta', align: 'right', width: 2.75, drop: 3 },
@@ -317,7 +320,7 @@
     { key: 'raw_value', labelKey: 'table.col.raw_value', align: 'right', width: 7, drop: 3 },
     { key: 'potential_plat', labelKey: 'table.col.potential_plat', align: 'right', width: 8.5 },
   ];
-  let ALL_COLUMNS: ColumnDef[] = $derived(COLUMN_DEFS.map((c) => ({ ...c, label: t(c.labelKey) })));
+  let ALL_COLUMNS: ColumnDef[] = $derived(COLUMN_DEFS.map((c) => ({ ...c, label: t(c.labelKey) }) as ColumnDef));
 
   // Ducat-deal threshold: anything below ~20p per 100 ducats is a row
   // where Baro is the better outlet than WFM (you net ≥ 5 ducats per
@@ -335,7 +338,7 @@
     // (calendar-dated primes) - same drop-when-absent shape as delta.
     if (!results.some(hasAdviceCell)) cols = cols.filter((c) => c.key !== 'advice');
     if (Array.isArray(visibleColumns) && visibleColumns.length > 0) {
-      const byKey = new Map(cols.map((c) => [c.key, c]));
+      const byKey = new Map<string, ColumnDef>(cols.map((c) => [c.key, c]));
       cols = visibleColumns.map((k) => byKey.get(k)).filter((c): c is ColumnDef => Boolean(c));
     }
     return cols;
@@ -400,18 +403,16 @@
     const cols = columns;
     untrack(() => {
       if (!cols.find((c) => c.key === sortKey)) {
-        const fallback = cols.find((c) => c.align === 'right' && !c.noSort);
-        if (fallback) { sort = { key: fallback.key as SellSortKey, dir: sort.dir }; heldOrder = null; }
+        const fallback = cols.find((c): c is SortableColumn => c.align === 'right' && !c.noSort);
+        if (fallback) { sort = { key: fallback.key, dir: sort.dir }; heldOrder = null; }
       }
     });
   });
 
-  function setSort(key: string): void {
+  function setSort(key: SellSortKey): void {
     heldOrder = null;
-    const col = ALL_COLUMNS.find((c) => c.key === key);
-    if (col?.noSort) return;
     if (sortKey === key) sort = { key: sortKey, dir: sortDir === 1 ? -1 : 1 };
-    else sort = { key: key as SellSortKey, dir: key === 'name' ? 1 : -1 };
+    else sort = { key, dir: key === 'name' ? 1 : -1 };
   }
 
   function rowDelta(r: Row): number {
