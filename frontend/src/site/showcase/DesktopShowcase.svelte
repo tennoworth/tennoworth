@@ -229,7 +229,7 @@
           {#if install[activeOs].copiable}
             <CopyButton text={install[activeOs].cmd} />
           {:else}
-            <a class="btn" href={RELEASES} target="_blank" rel="noopener noreferrer">Open releases ↗</a>
+            <a class="btn" href={RELEASES} target="_blank" rel="noopener noreferrer">Open latest release ↗</a>
           {/if}
         </div>
         <p class="note">{install[activeOs].note}</p>
