@@ -135,6 +135,23 @@ impl Db {
         guard(&self.conn).query_row("SELECT MAX(id) FROM snapshot", [], |r| r.get(0))
     }
 
+    /// When the newest snapshot was taken, in unix seconds; `None` before the
+    /// first scan.
+    pub fn latest_snapshot_taken_at(&self) -> rusqlite::Result<Option<i64>> {
+        guard(&self.conn)
+            .query_row(
+                "SELECT CAST(strftime('%s', taken_at) AS INTEGER) FROM snapshot
+             WHERE id = (SELECT MAX(id) FROM snapshot)",
+                [],
+                |r| r.get(0),
+            )
+            .map(Some)
+            .or_else(|e| match e {
+                rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                e => Err(e),
+            })
+    }
+
     /// The snapshot recorded before `id`, if any.
     pub fn previous_snapshot_id(&self, id: i64) -> rusqlite::Result<Option<i64>> {
         guard(&self.conn).query_row("SELECT MAX(id) FROM snapshot WHERE id < ?1", [id], |r| {

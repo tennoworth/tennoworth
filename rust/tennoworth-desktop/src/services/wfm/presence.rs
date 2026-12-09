@@ -48,13 +48,13 @@ pub const KEEP_FOR_CHOICES: [u32; 4] = [30, 60, 120, 240];
 pub const MANAGED_DURATION_SECS: u32 = 600;
 pub const RENEW_EVERY: Duration = Duration::from_secs(300);
 
-/// Socket read granularity: how quickly a command or a game change is acted on.
 static PRESENCE: Fault = Fault::new();
 
 pub fn state() -> ComponentState {
     PRESENCE.state()
 }
 
+/// Socket read granularity: how quickly a command or a game change is acted on.
 const TICK: Duration = Duration::from_millis(500);
 /// How often the process list is checked for a game that ended without saying so.
 const GAME_CHECK: Duration = Duration::from_secs(15);

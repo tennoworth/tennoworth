@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { assessListings as assessReport, ownedKey, ownedEvidence, parseHealthPrefs } from './listing-health.js';
 import { DEFAULT_PRICE_RULE } from './price-rule';
+import settingFixture from '../../../tests/fixtures/listing-health-setting.json';
 
 const assessListings = (orders, prefs) => assessReport(orders, prefs).issues;
 const assessListing = (o, prefs) => assessListings([o], prefs);
@@ -166,6 +167,12 @@ describe('health preferences', () => {
     expect(parseHealthPrefs('{"tolerance":-4}', r)).toEqual({ rule: r, tolerance: 0, muted: [] });
     expect(parseHealthPrefs('nope', r)).toEqual({ rule: r, tolerance: 0, muted: [] });
     expect(parseHealthPrefs(null, r)).toEqual({ rule: r, tolerance: 0, muted: [] });
+  });
+
+  it('mutes what the desktop trade check mutes', () => {
+    for (const { raw, muted } of settingFixture.cases) {
+      expect(parseHealthPrefs(raw, DEFAULT_PRICE_RULE).muted, String(raw)).toEqual(muted);
+    }
   });
 });
 
