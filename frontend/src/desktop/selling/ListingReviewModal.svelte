@@ -10,9 +10,9 @@
   import { busy, focusLater, focusView } from '../../ui/keyboard-actions';
   import Rich from '../../ui/Rich.svelte';
   import { t } from '../../i18n/i18n.svelte';
-  let { open = $bindable(false), rows, transport, onauthrequired, onclose, onsent, onvisible, sendThrough = (send) => send(), listingBlockReason = null, onrecheck, listingActionLabel, currentSnapshotId, sessionEpoch = 0, priceRule, market = null }: Omit<ListingReviewInput, 'open' | 'sendThrough'> & { open?: boolean; sendThrough?: ListingReviewInput['sendThrough'] } = $props();
+  let { open = $bindable(false), rows, transport, onauthrequired, onclose, onsent, onvisible, sendThrough = (send) => send(), listingBlockReason = null, onrecheck, listingActionLabel, currentSnapshotId, sessionEpoch = 0, priceRule, priceTolerance = 0, market = null }: Omit<ListingReviewInput, 'open' | 'sendThrough'> & { open?: boolean; sendThrough?: ListingReviewInput['sendThrough'] } = $props();
 
-  const controller = createListingReview({ get transport() { return transport; }, get open() { return open; }, set open(value) { open = value; }, get rows() { return rows; }, get listingBlockReason() { return listingBlockReason; }, get currentSnapshotId() { return currentSnapshotId; }, get sessionEpoch() { return sessionEpoch; }, get priceRule() { return priceRule; }, get market() { return market; }, get onauthrequired() { return onauthrequired; }, get onclose() { return onclose; }, get onsent() { return onsent; }, get onvisible() { return onvisible; }, get sendThrough() { return sendThrough; } }, useDesktopServices());
+  const controller = createListingReview({ get transport() { return transport; }, get open() { return open; }, set open(value) { open = value; }, get rows() { return rows; }, get listingBlockReason() { return listingBlockReason; }, get currentSnapshotId() { return currentSnapshotId; }, get sessionEpoch() { return sessionEpoch; }, get priceRule() { return priceRule; }, get priceTolerance() { return priceTolerance; }, get market() { return market; }, get onauthrequired() { return onauthrequired; }, get onclose() { return onclose; }, get onsent() { return onsent; }, get onvisible() { return onvisible; }, get sendThrough() { return sendThrough; } }, useDesktopServices());
   onMount(() => controller.start());
   // Escape after editing asks first: many people press it to leave one field,
   // and it used to throw every price and quantity away.
@@ -154,7 +154,10 @@
             <tbody>
               {#each controller.plan as row, i (row.key)}
                 {@const live = controller.liveFor(row)}
-                {@const v = controller.liveVerdict(row)}
+                {@const verdict = controller.verdicts[i]}
+                {@const v = verdict?.live}
+                {@const off = row.include && !!verdict?.price_off}
+                {@const byRule = !!controller.ownRule && !row.session}
                 {@const label = [row.name, tierText(null, row.variant)].filter(Boolean).join(' · ')}
                 <tr class:dim={!row.include}>
                   <td><input type="checkbox" aria-label={t('review.includeItem', { item: label })} bind:checked={controller.plan[i].include} /></td>
@@ -207,9 +210,9 @@
                       max={MAX_PLATINUM}
                       bind:value={controller.plan[i].platinum}
                       disabled={!row.include}
-                      class:off={row.include && controller.priceOff(row)}
-                      aria-invalid={row.include && controller.priceOff(row) ? 'true' : undefined}
-                      title={row.include && controller.priceOff(row) ? t('review.priceOff', { avg: row.avg.toFixed(0) }) : undefined}
+                      class:off={off}
+                      aria-invalid={off ? 'true' : undefined}
+                      title={off ? t('review.priceOff', { avg: row.avg.toFixed(0) }) : undefined}
                     />
                   </td>
                   <td class="muted">{plat(row.avg)}</td>
@@ -220,15 +223,16 @@
                       <span class="muted" title={live.error}>{t('review.na')}</span>
                     {:else}
                       {#if live.low_sell != null}
-                        {@const read = controller.liveAsk(row)}
+                        {@const read = verdict?.ask}
                         <button class="linkish" onclick={() => controller.useLive(i)} disabled={!row.include}
-                          title={[t('review.onlineAsks', { asks: live.sells.join(', '), price: controller.livePrice(row) ?? live.low_sell }), read?.ignored != null ? t('review.ignoredAsk', { ask: read.ignored }) : ''].filter(Boolean).join(' ')}>{read?.ask ?? live.low_sell}p</button>{#if read?.ignored != null}<span class="muted skipped" aria-hidden="true">*</span>{/if}
+                          title={[t('review.onlineAsks', { asks: live.sells.join(', '), price: verdict?.live_price ?? live.low_sell }), read?.ignored != null ? t('review.ignoredAsk', { ask: read.ignored }) : ''].filter(Boolean).join(' ')}>{read?.ask ?? live.low_sell}p</button>{#if read?.ignored != null}<span class="muted skipped" aria-hidden="true">*</span>{/if}
                       {:else}<span class="muted" title={t('review.noSellers')}>{t('review.noAsk')}</span>{/if}
                       <span class="muted"> / </span>
                       {#if live.top_buy != null}
                         <span title={t('review.onlineBids', { bids: live.buys.join(', ') })}>{live.top_buy}p<span class="visually-hidden">{t('review.topBidSr', { bids: live.buys.join(', ') })}</span></span>
                       {:else}<span class="muted" title={t('review.noBuyers')}>{t('review.noBid')}</span>{/if}
-                      {#if v === 'above'}<span class="verdict" title={t('review.aboveAsk')}>▲<span class="visually-hidden">{t('review.aboveAskSr')}</span></span>{/if}
+                      {#if v === 'above' && byRule}<span class="verdict" title={t('orders.why.overRule', { rule: controller.ownRule ?? '', target: verdict?.live_price ?? 0, price: row.platinum })}>▲<span class="visually-hidden">{' '}{t('orders.health.overRule')}</span></span>
+                      {:else if v === 'above'}<span class="verdict" title={t('review.aboveAsk')}>▲<span class="visually-hidden">{t('review.aboveAskSr')}</span></span>{/if}
                       {#if v === 'below-bid'}<span class="verdict" title={t('review.belowBid')}>▼<span class="visually-hidden">{t('review.belowBidSr')}</span></span>{/if}
                     {/if}
                   </td>

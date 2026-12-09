@@ -1010,6 +1010,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   bind:open={listing.listingOpen}
   sessionEpoch={listing.sessionEpoch}
   priceRule={pricing.rule}
+  priceTolerance={pricing.healthPrefs.tolerance}
   market={inventory.market}
   rows={listing.reviewRowsOverride ?? listableRows.slice(0, MAX_PLAN_ITEMS).map(forReview)}
   {transport}

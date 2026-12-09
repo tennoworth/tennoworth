@@ -40,25 +40,6 @@ pub extern "C" fn web_sellable_qty(count: f64, reserve: f64, leveled: f64) -> f6
     sell_priority::sellable(count, reserve, leveled)
 }
 
-/// What a listing would realistically clear at (`sell_priority::clearing_price`).
-/// The page passes its fields as `Number(x) || 0` would read them.
-#[no_mangle]
-pub extern "C" fn web_clearing_price(
-    vol: f64,
-    low_sell: f64,
-    avg: f64,
-    median_now: f64,
-    median_90d: f64,
-) -> f64 {
-    sell_priority::clearing_price(&sell_priority::PricedEntry {
-        vol,
-        low_sell,
-        avg,
-        median_now,
-        median_90d,
-    })
-}
-
 /// Whether a book is a queue at one price (`book_depth::crowded_book`); the
 /// page passes its fields as `Number(x) || 0` would read them.
 #[no_mangle]
@@ -218,7 +199,6 @@ mod tests {
     #[test]
     fn the_scalar_exports_are_the_domain_rules() {
         assert_eq!(web_sellable_qty(5.0, 1.0, 2.0), 3.0);
-        assert_eq!(web_clearing_price(20.0, 1.0, 0.0, 38.0, 0.0), 38.0);
         assert!(web_crowded_book(69.0, 70.0, 50.0));
         assert!(!web_crowded_book(50.0, 55.5, 40.0));
         assert_eq!(web_delta_pct(60.0, 50.0), 20.0);

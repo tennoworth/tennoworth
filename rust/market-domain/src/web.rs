@@ -12,7 +12,7 @@ use crate::buyers::{self, BuyerCompareRequest, BuyerComparison};
 use crate::calendar;
 use crate::listing::{
     self, BatchRequest, DriftRequest, DriftRow, HealthReport, HealthRequest, InterruptedBatch,
-    LiveAskRead, LiveAskRequest, PriceRuleRequest,
+    PriceRuleRequest,
 };
 use crate::math::sell_priority::{self, PickCandidate};
 use crate::rivens::appraise::{Appraisal, AppraiseRequest, CompsSampleRead, DescribeCompsRequest};
@@ -187,8 +187,8 @@ web_operations! {
         listing::price_from_rule(input.rule, &input.evidence)
     ),
     #[cfg(feature = "desktop-views")]
-    ReasonableLowestAsk: LiveAskRequest => LiveAskRead = |input: LiveAskRequest| Ok::<_, String>(
-        listing::reasonable_lowest_ask(&input.asks, input.median)
+    ReviewVerdicts: crate::review::VerdictRequest => Vec<crate::review::RowVerdict> = |input: crate::review::VerdictRequest| Ok::<_, String>(
+        crate::review::review_verdicts(&input)
     ),
     #[cfg(feature = "desktop-views")]
     AssessListings: HealthRequest => HealthReport = |input: HealthRequest| Ok::<_, String>(
@@ -423,6 +423,18 @@ mod tests {
             ("MAX_PLATINUM", crate::limits::MAX_PLATINUM.to_string()),
             ("MAX_PROTECTED", crate::limits::MAX_PROTECTED.to_string()),
             ("HIDE_RANKED_OFF", sell_filter::HIDE_RANKED_OFF.to_string()),
+            (
+                "MIN_PRICE_OFFSET",
+                crate::listing::MIN_PRICE_OFFSET.to_string(),
+            ),
+            (
+                "MAX_PRICE_OFFSET",
+                crate::listing::MAX_PRICE_OFFSET.to_string(),
+            ),
+            (
+                "MAX_HEALTH_TOLERANCE",
+                crate::listing::MAX_HEALTH_TOLERANCE.to_string(),
+            ),
         ] {
             expected.push_str(&format!("\nexport const {name} = {value} as const;\n"));
         }

@@ -9,12 +9,12 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
 import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop';
   
   import type { ItemResult, SessionConstraint, ReviewedOrder, MarketItemEntry, Market } from '../../contracts/data';
-  import { rankEvidence, reasonableLowestAsk, type LiveAskRead, type PriceRule } from '../../domain/price-rule';
-  import { listingPrice, ruledPrice } from './listing-price';
+  import { rankEvidence, type PriceRule } from '../../domain/price-rule';
+  import { listingPrice } from './listing-price';
+  import { reviewVerdicts, type RowVerdict } from '../../domain/listing-plan';
   import { isDefaultRule } from '../settings/pricing.svelte';
   import { ruleText } from '../settings/price-rule-text';
   import { listingTrades, validSessionLot } from '../../domain/trade-session';
-  import { clearingPrice } from '../../domain/sell-priority';
   import { MAX_PLATINUM, MIN_PLATINUM, MAX_PLAN_ITEMS, MAX_PER_TRADE } from '../../domain/limits';
   import { humanError } from '../../contracts/errors';
   import { variantEntry } from '../../domain/market';
@@ -82,6 +82,9 @@ import { t } from '../../i18n/i18n.svelte';
     sessionEpoch?: number;
     /** Settings → Selling. Absent means match the lowest ask. */
     priceRule?: PriceRule;
+    /** Platinum a price may sit over the rule's live price before it is
+     *  flagged; the health check's tolerance, so both judge alike. */
+    priceTolerance?: number;
     /** The snapshot, for the rule's bases on rows that do not carry their entry. */
     market?: Market | null;
   }
@@ -118,9 +121,6 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
 
   function evidenceFor(r: { slug: string; subtype?: string | null; bulk?: boolean; market?: MarketItemEntry; rank?: number | null }) {
     return rankEvidence(r.market ?? variantEntry(input.market?.items?.[r.slug], r.subtype), r.rank, r.bulk ?? false);
-  }
-  function byRule(lowestAsk: number, r: PlanRow): number {
-    return ruledPrice(lowestAsk, r, input.priceRule, input.market);
   }
   let ownRule = $derived(input.priceRule && !isDefaultRule(input.priceRule) ? ruleText(input.priceRule) : null);
 
@@ -166,12 +166,6 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         avg: r.avg_price,
       };
     });
-  }
-
-  // Prefill sanity flag: a suggested price far off the 48h average deserves
-  // a second look before it goes out in a batch of up to MAX_PLAN_ITEMS.
-  function priceOff(r: PlanRow): boolean {
-    return r.avg > 0 && (r.platinum > r.avg * 1.3 || r.platinum < r.avg * 0.7);
   }
 
   // Re-initialize when the modal OPENS - and only then.
@@ -304,36 +298,28 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     await liveTop.check(plan.filter((r) => r.include).map((r) => ({ slug: r.slug, rank: r.rank, subtype: r.subtype })));
   }
 
-  /** The cheapest live ask worth competing with; a troll undercut is skipped. */
-  function liveAsk(row: PlanRow): LiveAskRead | null {
-    const t = liveFor(row);
-    if (!t || t.error) return null;
-    return t.sells.length ? reasonableLowestAsk(t.sells, evidenceFor(row).median) : { ask: t.low_sell, ignored: null };
-  }
-  /** What a click on the live ask sets: the rule applied to that ask. */
-  function livePrice(row: PlanRow): number | null {
-    const t = liveFor(row);
-    const read = liveAsk(row);
-    if (!t || read?.ask == null) return null;
-    return Math.max(MIN_PLATINUM, Math.ceil(row.session && row.market
-      ? clearingPrice({ ...row.market, low_sell: t.low_sell ?? read.ask }) : byRule(read.ask, row)));
-  }
+  /** Each row's price against the 48h average (a prefill far off it deserves
+   *  a second look) and the live book, judged by the player's rule and
+   *  tolerance, with what a click on the live ask sets. */
+  let verdicts: RowVerdict[] = $derived(reviewVerdicts({
+    rows: plan.map((r) => {
+      const { median, ...evidence } = evidenceFor(r);
+      const m = r.session ? r.market : undefined;
+      return {
+        platinum: r.platinum, avg: r.avg, evidence, median, live: liveFor(r) ?? null, session: !!r.session,
+        session_market: m ? { vol: m.vol, avg: m.avg, median_now: m.median_now, median_90d: m.median_90d } : null,
+      };
+    }),
+    rule: input.priceRule ?? null,
+    tolerance: input.priceTolerance ?? 0,
+  }));
   function useLive(i: number): void {
-    const price = livePrice(plan[i]);
+    const price = verdicts[i]?.live_price;
     if (price != null) plan[i].platinum = price;
   }
   function useLiveAll(): void {
-    plan.forEach((_, i) => { if (plan[i].include) useLive(i); });
-  }
-  /** How the row's price sits against the live book: over the lowest ask
-   *  (won't sell first), under the top bid (leaving plat on the table), or ok. */
-  function liveVerdict(row: PlanRow): 'above' | 'below-bid' | 'ok' | null {
-    const t = liveFor(row);
-    if (!t || t.error) return null;
-    const ask = liveAsk(row)?.ask;
-    if (ask != null && row.platinum > ask) return 'above';
-    if (t.top_buy != null && row.platinum < t.top_buy) return 'below-bid';
-    return 'ok';
+    const prices = verdicts.map((v) => v.live_price);
+    plan.forEach((row, i) => { const price = prices[i]; if (row.include && price != null) row.platinum = price; });
   }
   let totalPlat = $derived(
     plan
@@ -484,18 +470,15 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let visibleErrCount = $derived(visibilityResults.filter((r) => r.status !== 'ok').length);
 
   return {
-    priceOff,
     refreshSession,
     refreshReviewOrders,
     dispose,
     liveFor,
     checkLivePrices,
     useLive,
-    liveAsk,
-    livePrice,
+    get verdicts() { return verdicts; },
     get ownRule() { return ownRule; },
     useLiveAll,
-    liveVerdict,
     lotOf,
     close,
     send,

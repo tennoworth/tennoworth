@@ -339,6 +339,25 @@ describe('ListingReviewModal under a price rule', () => {
     expect(screen.getByDisplayValue('47')).toBeTruthy();
   });
 
+  it('does not flag the price its own rule set from the live asks, only one past the tolerance', async () => {
+    installTauri(vi.fn(async (cmd: string, args: { queries: Array<{ slug: string; rank: number; subtype: string | null }> }) => cmd === 'wfm_access_status' ? null
+      : args.queries.map((q) => ({ slug: q.slug, rank: q.rank, subtype: q.subtype, sells: [15, 16], buys: [], low_sell: 15, top_buy: null, error: null }))), undefined);
+    const above = { basis: 'median-90d' as const, offset: 5 };
+    const { container } = openModal({ rows: ruled, priceRule: above, priceTolerance: 2 });
+    await fireEvent.click(screen.getByRole('button', { name: /Check live prices/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: '15p' }));
+    // 18p median +5p: above the 15p ask, and exactly what the rule asks for.
+    expect(screen.getByDisplayValue('23')).toBeTruthy();
+    expect(container.querySelector('.verdict')).toBeNull();
+    const price = screen.getByLabelText('Price for Accelerated Blast, platinum');
+    await fireEvent.input(price, { target: { value: '25' } });
+    expect(container.querySelector('.verdict')).toBeNull();
+    await fireEvent.input(price, { target: { value: '26' } });
+    const flag = container.querySelector('.verdict');
+    expect(flag?.getAttribute('title')).toBe('Your price rule (90-day median sale +5p) puts it at 23p (you: 26p).');
+    expect(flag?.textContent).toContain('above your price rule');
+  });
+
   it('matches the believable ask without a rule of your own', async () => {
     installTauri(vi.fn(async (cmd: string, args: { queries: Array<{ slug: string; rank: number; subtype: string | null }> }) => cmd === 'wfm_access_status' ? null
       : args.queries.map((q) => ({ slug: q.slug, rank: q.rank, subtype: q.subtype, sells: [2, 14, 15], buys: [], low_sell: 2, top_buy: null, error: null }))), undefined);
