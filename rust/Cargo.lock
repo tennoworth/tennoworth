@@ -320,6 +320,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "atomic-file"
+version = "0.1.0"
+
+[[package]]
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1265,15 +1269,6 @@ dependencies = [
  "const-oid",
  "crypto-common 0.2.2",
  "ctutils",
-]
-
-[[package]]
-name = "directories"
-version = "6.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "16f5094c54661b38d03bd7e50df373292118db60b585c08a411c6d840017fe7d"
-dependencies = [
- "dirs-sys",
 ]
 
 [[package]]
@@ -5912,6 +5907,7 @@ dependencies = [
  "announcement-feed",
  "anyhow",
  "arboard",
+ "atomic-file",
  "axum",
  "base64 0.23.1",
  "cairo-rs",
@@ -6909,6 +6905,7 @@ checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 name = "wfm-client"
 version = "0.1.0"
 dependencies = [
+ "atomic-file",
  "base64 0.23.1",
  "httpdate",
  "minisign-verify",
@@ -6924,6 +6921,7 @@ dependencies = [
 name = "wfm-scrape"
 version = "0.1.0"
 dependencies = [
+ "atomic-file",
  "base64 0.23.1",
  "csv",
  "image",
@@ -6943,8 +6941,8 @@ version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
+ "atomic-file",
  "base64 0.23.1",
- "directories",
  "libc",
  "market-domain",
  "rand 0.10.4",

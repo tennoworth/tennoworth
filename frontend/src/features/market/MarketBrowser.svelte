@@ -21,6 +21,7 @@
   import Sparkline from '../../ui/Sparkline.svelte';
   import { hasSparkline } from '../../ui/sparkline';
   import { yearViews, type History, type HistorySeries } from '../../domain/history';
+  import { baroPhase, stockIsCurrent } from '../../domain/baro-board';
   import type { YearStats } from '../../contracts/generated/web';
   import MetaDriftPanel from './MetaDriftPanel.svelte';
   import { shimmer, type ShimmerMode } from '../../ui/shimmer';
@@ -173,10 +174,7 @@
       .sort((a, b) => (b.ducats ?? 0) - (a.ducats ?? 0))
       .slice(0, 8);
   });
-  let baroStockIsPast = $derived.by(() => {
-    const b = market?.baro;
-    return Boolean(b?.inventory_for && b.activation && b.inventory_for !== b.activation);
-  });
+  let baroStockIsPast = $derived(Boolean(market?.baro) && !stockIsCurrent(market?.baro?.inventory_for, market?.baro?.activation));
 
   // A minute-resolution clock so the countdown ticks without a reload. Written
   // only by the interval (never read+written inside an $effect).
@@ -190,17 +188,11 @@
     clearTimeout(urlTimer);
   });
 
+  const PHASE_LABEL = { here: 'market.leavesIn', incoming: 'market.arrivesIn', unknown: 'market.nextVisit' } as const;
   let baroState = $derived.by(() => {
     if (!baro) return null;
-    const arr = Date.parse(baro.activation);
-    const exp = Date.parse(baro.expiry);
-    if (Number.isFinite(exp) && now < exp && Number.isFinite(arr) && now >= arr) {
-      return { phase: 'here' as const, label: t('market.leavesIn'), windowMs: exp - now };
-    }
-    if (Number.isFinite(arr) && now < arr) {
-      return { phase: 'incoming' as const, label: t('market.arrivesIn'), windowMs: arr - now };
-    }
-    return { phase: 'unknown' as const, label: t('market.nextVisit'), windowMs: null };
+    const p = baroPhase(baro.activation, baro.expiry, now);
+    return { ...p, label: t(PHASE_LABEL[p.phase]) };
   });
 
   function ratioText(r: number): string {

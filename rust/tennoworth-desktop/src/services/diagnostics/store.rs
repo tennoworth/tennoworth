@@ -190,8 +190,10 @@ impl Store {
     /// entries stay listed if the file could not be deleted, so the app never
     /// says they are gone while they are not.
     pub(super) fn delete(&mut self) -> std::io::Result<()> {
-        // A write cut short leaves its copy of the entries here.
-        remove(&partial(&self.path))?;
+        // A write cut short leaves its copy of the entries beside the file;
+        // 0.10.111 and earlier named that copy `<stem>.tmp`.
+        remove(&atomic_file::partial_path(&self.path)?)?;
+        remove(&self.path.with_extension("tmp"))?;
         remove(&self.path)?;
         self.entries.clear();
         self.untouchable = false;
@@ -199,10 +201,6 @@ impl Store {
         self.unsaved = false;
         Ok(())
     }
-}
-
-fn partial(path: &Path) -> PathBuf {
-    path.with_extension("tmp")
 }
 
 pub(super) fn remove(path: &Path) -> std::io::Result<()> {
@@ -214,19 +212,16 @@ pub(super) fn remove(path: &Path) -> std::io::Result<()> {
 
 /// Replace `path` in one step, readable only by this user from the first write.
 pub(super) fn replace(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let partial = partial(path);
-    remove(&partial)?;
-    wfm_trading::platform::write_restricted(&partial, bytes).map_err(std::io::Error::other)?;
-    std::fs::OpenOptions::new()
-        .write(true)
-        .open(&partial)?
-        .sync_all()?;
-    std::fs::rename(&partial, path)
+    atomic_file::write(path, bytes, atomic_file::Access::Private)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn partial(path: &Path) -> PathBuf {
+        atomic_file::partial_path(path).unwrap()
+    }
 
     const ENTRY: &str = r#"{"hour":"2026-12-01T12:00:00Z","version":"0.10.111","area":"storage","code":"open_failed","count":2}"#;
 
@@ -369,8 +364,8 @@ mod tests {
     #[test]
     fn deleting_also_removes_a_write_that_was_cut_short() {
         let (dir, mut store) = with_file(&file(ENTRY));
-        let partial = partial(&store.path);
-        std::fs::write(&partial, file(ENTRY)).unwrap();
+        std::fs::write(partial(&store.path), file(ENTRY)).unwrap();
+        std::fs::write(store.path.with_extension("tmp"), file(ENTRY)).unwrap();
         store.delete().unwrap();
         assert!(store.entries().is_empty());
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);

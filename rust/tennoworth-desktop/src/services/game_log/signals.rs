@@ -32,6 +32,9 @@ pub enum GameSignal<'a> {
     /// The dojo's trading post opened (`true`) to pick a partner, or closed.
     /// It closes as the trade window opens.
     TradingPost(bool),
+    /// Someone left the squad. After a trade, the buyer leaving; who it was
+    /// is not kept.
+    SquadMemberLeft,
     /// The game window gained (`true`) or lost focus.
     GameFocus(bool),
 }
@@ -62,6 +65,9 @@ pub fn classify(line: &str) -> Option<GameSignal<'_>> {
     if let Some(shown) = after(line, "TradingPost.lua: DBG: HudVis ") {
         return flag(shown).map(GameSignal::TradingPost);
     }
+    if line.contains("Net [Info]: RemoveSquadMember: ") {
+        return Some(GameSignal::SquadMemberLeft);
+    }
     if let Some(active) = after(line, "WM_ACTIVATEAPP ") {
         return flag(active).map(GameSignal::GameFocus);
     }
@@ -82,6 +88,7 @@ impl GameSignal<'_> {
             GameSignal::TradeWindow(false) => "trade window closed",
             GameSignal::TradingPost(true) => "trading post opened",
             GameSignal::TradingPost(false) => "trading post closed",
+            GameSignal::SquadMemberLeft => "squad member left",
             GameSignal::GameFocus(_) => "game focus",
         }
     }
@@ -158,7 +165,11 @@ mod tests {
                 "9778.969 Script [Info]: TradingPost.lua: DBG: HudVis 0",
                 Some(GameSignal::TradingPost(false)),
             ),
-            // Chat and the squad are not read: who the buyer is changes
+            (
+                "9827.266 Net [Info]: RemoveSquadMember: Buyer_1\u{e000}, squadCount=1",
+                Some(GameSignal::SquadMemberLeft),
+            ),
+            // Chat and squad joins are not read: who the buyer is changes
             // nothing the app checks.
             (
                 "9648.481 Script [Info]: ChatRedux.lua: Chat: Filters for FBuyer_1:",

@@ -14,6 +14,12 @@
   import { plat } from '../../ui/format';
   import Rich from '../../ui/Rich.svelte';
   import type { AppraisalCaveat } from '../../domain/riven-appraise';
+  import type { MessageKey } from '../../i18n/en';
+
+  const CAVEAT_KEY = {
+    'no-data': 'offer.caveat.no-data', desirability: 'offer.caveat.desirability',
+    spliced: 'offer.caveat.spliced', rare: 'offer.caveat.rare',
+  } as const satisfies Record<Exclude<AppraisalCaveat, 'band' | 'skewed'>, MessageKey>;
 
   let {
     riven,
@@ -40,7 +46,7 @@
     const d = result.dist;
     if (code === 'band') return t('offer.caveat.band', { pop: d?.pop ?? 0 });
     if (code === 'skewed') return t('offer.caveat.skewed', { avg: plat(d?.avg), median: plat(d?.median) });
-    return t(`offer.caveat.${code}`);
+    return t(CAVEAT_KEY[code]);
   }
 
   function rerollKey(locked: boolean, above: boolean) {

@@ -1,6 +1,6 @@
 //! Instant price-watch alerts from WFM's live order stream.
 //!
-//! The polling checker (watch.rs) stays the reliable path - every 10 minutes
+//! The polling checker (poll.rs) stays the reliable path - every 10 minutes
 //! it evaluates each watch against the real top-of-book, so state converges
 //! even if this stream is down for hours. This thread adds the fast path:
 //! `newOrders` pushes every order anyone posts, and a fresh order that
@@ -69,7 +69,7 @@ impl WatchCache {
 
 /// The pure decision: which watch (if any) does this streamed order fire?
 /// Own orders never fire (listing your own item must not "satisfy" your own
-/// watch); re-arming mirrors watch.rs.
+/// watch); re-arming mirrors poll.rs.
 pub fn match_order(
     o: &NewOrder,
     slug: &str,
