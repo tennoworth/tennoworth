@@ -36,6 +36,12 @@
   },
   "ignore": ["src/dev/gates/architecture.test.ts", "src/dev/gates/design-system.test.ts"],
 
+  // The browser suites run through ../scripts/gate-lock.ts, which hides their
+  // `playwright test --config` from the plugin's package-script reading.
+  "playwright": {
+    "config": ["playwright.config.ts", "playwright.admin.config.ts", "playwright.public.config.ts"]
+  },
+
   // `bun run knip` also runs `knip --production`, which leaves tests out. That
   // is the pass that sees an export only its own test calls - the default pass
   // counts the test as a caller, which is how a dozen such exports survived.

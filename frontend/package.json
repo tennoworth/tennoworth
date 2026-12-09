@@ -12,8 +12,8 @@
     "pretest": "bun run build:web-domain",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:responsive": "playwright test --project=chromium",
-    "test:responsive:all": "playwright test",
+    "test:responsive": "bun ../scripts/gate-lock.ts -- playwright test --project=chromium",
+    "test:responsive:all": "bun ../scripts/gate-lock.ts -- playwright test",
     "build:domain-wasm": "bun ../scripts/build-domain-wasm.ts",
     "build:web-domain": "bun ../scripts/build-domain-wasm.ts web",
     "check": "svelte-check",
@@ -22,8 +22,8 @@
     "icons": "bun ../scripts/build-icons.ts --raster",
     "dev:admin": "vite --config vite.admin.config.ts",
     "build:admin": "bun ../scripts/sync-csp.ts --check && vite build --config vite.admin.config.ts",
-    "test:admin": "playwright test --config playwright.admin.config.ts",
-    "test:public-site": "bun run build && playwright test --config playwright.public.config.ts"
+    "test:admin": "bun ../scripts/gate-lock.ts -- playwright test --config playwright.admin.config.ts",
+    "test:public-site": "bun run build && bun ../scripts/gate-lock.ts -- playwright test --config playwright.public.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

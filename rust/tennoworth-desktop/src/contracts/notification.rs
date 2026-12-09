@@ -71,7 +71,7 @@ pub const CATEGORIES: &[&str] = &[
 /// Categories that can show a card over the focused game. Only these offer
 /// the setting; adding one is a deliberate product decision, because a card
 /// interrupts play where a popup does not.
-/// Trades joined so a buyer check ("Before you trade") and sale notices can
+/// Trades joined so the trade check ("Before you trade") and sale notices can
 /// reach a player mid-trade; like watches, each player opts in.
 pub const IN_GAME_CATEGORIES: &[&str] = &["watches", "trades"];
 

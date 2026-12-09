@@ -144,7 +144,6 @@ export const RIVENS = {
   'offer.rerollLocked': m('Rerolling costs <b>{kuva}</b> kuva with the lock. This weapon’s median trade is <b>{median}p</b>; your offer is above it.', 'Reroll arithmetic.'),
   'offer.rerollLockedAtOrBelow': m('Rerolling costs <b>{kuva}</b> kuva with the lock. This weapon’s median trade is <b>{median}p</b>; your offer is at or below it.', 'Reroll arithmetic.'),
   'offer.skewed': m('A few large sales pull this weapon’s average well above its median. Read the median.', 'Warning.'),
-  'offer.discount': m('Rerolled rivens on this weapon trade about <b>{pct}</b> below unrolled ones - buyers pay for reroll headroom.', 'Note.'),
   'offer.caveat.no-data': m('DE published no price for this weapon and reroll state this week.', 'Caveat.'),
   'offer.caveat.band': m('DE’s weekly band for the weapon’s market, not this riven’s stats. Popularity {pop}/100 is a relative score, not a count of trades.', 'Caveat. Popularity is not a trade count.'),
   'offer.caveat.desirability': m('Stat desirability is not modelled; a god roll and a junk roll sit in the same band.', 'Caveat.'),

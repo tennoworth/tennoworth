@@ -11101,12 +11101,6 @@ msgctxt "offer.skewed"
 msgid "A few large sales pull this weapon’s average well above its median. Read the median."
 msgstr "少数大额成交把此武器的平均价拉得远高于中位数。请参考中位数。"
 
-#. Note.
-#, fuzzy
-msgctxt "offer.discount"
-msgid "Rerolled rivens on this weapon trade about <b>{pct}</b> below unrolled ones - buyers pay for reroll headroom."
-msgstr "此武器上已洗练的裂罅 Mod 成交价比未洗练的低约 <b>{pct}</b>——买家愿意为洗练空间付费。"
-
 #. Caveat.
 #, fuzzy
 msgctxt "offer.caveat.no-data"
