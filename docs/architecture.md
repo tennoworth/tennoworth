@@ -388,6 +388,15 @@ are allocated across the whole retained record before the 30-day summary is
 taken, so an older order keeps its own sales. Writes prune rows older than 180 days, and
 turning the record off deletes it.
 
+Each trade row keeps, beside the items the game logged, what became of the sell
+listing for every line it gave (`line_outcomes`): adjusted at a rank, waiting
+for the scan after the sale, needing review, or not adjusted, with the rank the
+copy left at when the log or the scans before the trade tell. The sale decides
+its lines as it is recorded and adjusted; a scan settles only the lines left
+waiting for it; the trade check reads the recorded rank instead of deriving it
+again from later scans. The Ledger's "listing updated" means one line was
+adjusted.
+
 ## Structural choices and remaining limits
 
 The old single application component mixed runtime selection, feature state,

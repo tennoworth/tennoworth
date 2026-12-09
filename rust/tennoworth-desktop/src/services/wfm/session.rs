@@ -780,6 +780,7 @@ mod tests {
         Unlocked {
             jwt: "jwt.header.body.sig".into(),
             username: "tester".into(),
+            ingame_name: None,
             platform: "pc".into(),
             catalog: Arc::new(BTreeMap::new()),
             id_to_item: Arc::new(BTreeMap::new()),

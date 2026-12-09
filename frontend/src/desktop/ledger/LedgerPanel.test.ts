@@ -5,7 +5,7 @@ import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import LedgerPanel from './LedgerPanel.svelte';
 import { installTauri, removeTauri } from '../../dev/testing/test-utils';
-import { RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT } from '../../contracts/events';
+import { LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT } from '../../contracts/events';
 import type { ListingOutcomes } from '../../contracts/desktop';
 
 afterEach(() => { cleanup(); removeTauri(); vi.restoreAllMocks(); });
@@ -54,6 +54,22 @@ describe('LedgerPanel', () => {
     expect(screen.getByText('Primed Flow', { selector: 'td' })).toBeTruthy();
     expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
     expect(screen.queryByText(/Stale ledger failure/)).toBeNull();
+  });
+
+  it('shows a trade as soon as it is stored, before its follow-up', async () => {
+    const handlers: Record<string, (event: { payload: unknown }) => void> = {};
+    let rows: typeof trades = [];
+    installTauri(vi.fn(async (cmd: string) => {
+      if (cmd === 'list_trades') return rows;
+      if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: true, recording: 'recording' };
+      throw new Error(`unexpected ${cmd}`);
+    }), vi.fn((name, handler) => { handlers[name] = handler; return Promise.resolve(() => {}); }));
+    render(LedgerPanel, { props: {} });
+    await waitFor(() => expect(handlers[LEDGER_CHANGED_EVENT]).toBeDefined());
+    rows = trades;
+    handlers[LEDGER_CHANGED_EVENT]({ payload: null });
+    await screen.findByText('Primed Flow', { selector: 'td' });
+    expect(screen.queryByText(/Sold for/)).toBeNull();
   });
 
   it('shows totals, rows and the listing-updated marker', async () => {

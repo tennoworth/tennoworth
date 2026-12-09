@@ -68,6 +68,7 @@
   </div>
   <h2 id="decision-title" class="decision-title">{text.headline}</h2>
   <p class="decision-quantities">{text.quantities}</p>
+  {#if text.verdict}<p class="decision-verdict">{text.verdict}</p>{/if}
   <div class="decision-numbers">
     <div class="decision-number">
       <span>Complete set</span>
@@ -103,6 +104,7 @@
   .decision-stamp { color: var(--muted); font: var(--text-caption) var(--font-mono); }
   .decision-title { margin: 0 !important; }
   .decision-quantities { margin: 0; color: var(--muted); font-size: var(--text-control); }
+  .decision-verdict { margin: 0; font-size: var(--text-control); }
   .decision-numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
   .decision-number { border: 1px solid var(--border); background: var(--panel); padding: var(--s2) var(--s3); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .decision-number span { color: var(--muted); font: 500 var(--text-caption) var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
