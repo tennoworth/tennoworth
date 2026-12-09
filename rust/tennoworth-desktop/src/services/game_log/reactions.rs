@@ -58,13 +58,12 @@ pub fn react(app: &AppHandle, line: &str) {
             if let Some(scanner) = scanner {
                 scanner.set_trade_window(open);
             }
+            if open {
+                crate::services::trading::trade_check::trade_starting(app);
+            }
         }
-        GameSignal::WhisperTab(buyer) => {
-            crate::services::trading::buyer_check::whisper_opened(app, buyer);
-        }
-        GameSignal::SquadJoined(player) => {
-            crate::services::trading::buyer_check::squad_joined(app, player);
-        }
+        GameSignal::TradingPost(true) => crate::services::trading::trade_check::trade_starting(app),
+        GameSignal::TradingPost(false) => {}
         GameSignal::LoggedIn(name) => logged_in(app, name),
         // The tailer reads the language for trade recording, and the overlay
         // reads focus for its cards.
