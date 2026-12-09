@@ -162,7 +162,7 @@ fn batches_follow_weeks_and_the_mark_covers_skipped_trades() {
         sale(13, THURSDAY, "Primed Flow", 41), // W41
         sale(14, THURSDAY, "Unknown Thing", 5),
     ];
-    let (batches, last) = plan(&trades, today(), &resolve);
+    let (batches, last) = plan(&trades, today(), i64::MIN, &resolve);
     assert_eq!(last, Some(14));
     let summary: Vec<(&str, Vec<i64>, i64)> = batches
         .iter()
@@ -185,7 +185,7 @@ fn a_full_batch_starts_another() {
     let trades: Vec<TradeRow> = (1..=51)
         .map(|id| sale(id, THURSDAY, "Primed Flow", 40))
         .collect();
-    let (batches, _) = plan(&trades, today(), &resolve);
+    let (batches, _) = plan(&trades, today(), i64::MIN, &resolve);
     assert_eq!(
         batches.iter().map(|b| b.sales.len()).collect::<Vec<_>>(),
         [50, 1]
@@ -205,7 +205,7 @@ fn the_service_accepts_what_the_app_builds_and_it_names_no_partner() {
             vec![item("Ash Prime Set", 1, "received")],
         ),
     ];
-    let (batches, _) = plan(&trades, today(), &resolve);
+    let (batches, _) = plan(&trades, today(), i64::MIN, &resolve);
     let body = body(&key(), &batches[0]);
     let parsed: tennoworth_collectors::reports::contract::SalesBatch =
         serde_json::from_value(body.clone()).unwrap();
@@ -262,6 +262,43 @@ fn opting_in_covers_trades_from_now_on_only() {
         .trades_after(mark(&db).unwrap(), TRADES_PER_PASS)
         .unwrap();
     assert_eq!(pending.iter().map(|t| t.id).collect::<Vec<_>>(), [after]);
+}
+
+/// A sale made before sharing was turned on, but read from the game log and
+/// recorded after it, is never sent: consent is by when the sale was made,
+/// not when the ledger stored it. The same holds after deleting reports.
+#[test]
+fn a_sale_from_before_consent_recorded_after_it_is_not_sent() {
+    let db = Db::open_in_memory().unwrap();
+    let state = reports(true);
+    update_preferences(&db, &state, true).unwrap();
+    let boundary = since(&db).unwrap();
+    let earlier = record(&db, 1, boundary - 3_600, "Primed Flow", 40);
+    let later = record(&db, 2, boundary, "Primed Flow", 41);
+    let pending = db
+        .trades_after(mark(&db).unwrap(), TRADES_PER_PASS)
+        .unwrap();
+    assert_eq!(
+        pending.iter().map(|t| t.id).collect::<Vec<_>>(),
+        [earlier, later],
+        "both are queued by id"
+    );
+    let today = utc_date(Timestamp::from_second(boundary).unwrap());
+    let (batches, last) = plan(&pending, today, boundary, &resolve);
+    let sent: Vec<i64> = batches
+        .iter()
+        .flat_map(|b| b.sales.iter().map(|s| s.trade_id))
+        .collect();
+    assert_eq!(sent, [later]);
+    assert_eq!(
+        last,
+        Some(later),
+        "the skipped sale is handled all the same"
+    );
+
+    // Missing, the boundary sends nothing rather than guess.
+    db.set_setting(SINCE, "").unwrap();
+    assert!(since(&db).is_err());
 }
 
 #[test]
@@ -525,7 +562,7 @@ fn a_sold_riven_is_reported_by_weapon_and_verdict_in_its_own_batch() {
         sale(2, THURSDAY, "Acceltra Critacan", 150),
         sale(3, THURSDAY, "Primed Flow", 41),
     ];
-    let (batches, _) = plan(&trades, today(), &resolve);
+    let (batches, _) = plan(&trades, today(), i64::MIN, &resolve);
     let shape: Vec<(bool, Vec<i64>, i64)> = batches
         .iter()
         .map(|b| {

@@ -267,7 +267,11 @@ file's meta CSP so the webview enforces one policy rather than the
 intersection of two. Remote data, including everything from tennoworth.app,
 is fetched in Rust, so the desktop policy names no remote origin. The hosted
 copies stay byte-identical.
-`rust/tennoworth-desktop`'s `frontendDist` points at `dist-desktop`.
+`rust/tennoworth-desktop`'s `frontendDist` points at `dist-desktop`. The desktop
+build leaves out the website-only `public/` files (`SITE_ONLY_PUBLIC` in
+`vite.config.ts`). `scripts/check-admin-build.ts` requires the app to ship
+exactly the tracked `public/` entries minus those, plus `index.html` and
+`assets`.
 
 ---
 

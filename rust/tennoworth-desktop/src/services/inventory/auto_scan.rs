@@ -55,7 +55,9 @@ pub const PROMPT_ATTEMPTS: u32 = 6;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Nudge {
     /// A trade completed. The delay lets a run of trades with one buyer
-    /// finish: each further trade pushes the scan back.
+    /// finish; a further trade does not push the scan back (see
+    /// [`Nudged::after`]), but a trading session holds it until the session
+    /// ends.
     Trade,
     /// A mod or arcane was ranked up, or the mod station closed; more
     /// fusions usually follow.
@@ -94,6 +96,19 @@ impl Nudged {
         Self {
             noted_at: at,
             due: at + nudge.delay(),
+        }
+    }
+
+    /// `self` noted on top of `earlier`. The scan comes at the earlier of the
+    /// two dues: an inventory load asks for one in 10 s, and a fusion five
+    /// seconds later must not push it to a minute. An earlier nudge already
+    /// due is spent and counts for nothing. The note is the newer one, so a
+    /// scan that began in between does not swallow it.
+    pub fn after(self, earlier: Option<Nudged>) -> Self {
+        let pending = earlier.filter(|earlier| earlier.due > self.noted_at);
+        Self {
+            noted_at: self.noted_at,
+            due: pending.map_or(self.due, |earlier| earlier.due.min(self.due)),
         }
     }
 }
@@ -340,10 +355,15 @@ impl AutoScanState {
     /// sets when the next scan is due.
     pub fn note(&self, nudge: Nudge) {
         let now = Instant::now();
-        *crate::poison::guard(&self.nudge) = Some(Nudged::new(nudge, now));
+        self.nudge_at(Nudged::new(nudge, now));
         if nudge == Nudge::Trade {
             self.trade_activity_at(TradeActivity::Traded, now);
         }
+    }
+
+    fn nudge_at(&self, nudged: Nudged) {
+        let mut current = crate::poison::guard(&self.nudge);
+        *current = Some(nudged.after(*current));
     }
 
     pub fn nudge(&self) -> Option<Nudged> {
@@ -380,7 +400,7 @@ impl AutoScanState {
     /// its first trade's nudge was due.
     fn session_ended(&self, ended: Option<bool>, now: Instant) {
         if ended == Some(true) {
-            *crate::poison::guard(&self.nudge) = Some(Nudged::new(Nudge::TradesDone, now));
+            self.nudge_at(Nudged::new(Nudge::TradesDone, now));
         }
     }
 
@@ -802,6 +822,33 @@ mod tests {
         let mut t = tick(now, Some(7), Some(running), Some(last));
         t.nudge = Some(Nudged::new(Nudge::Fusion, now));
         assert_eq!(decide(&t), Decision::Wait(last + NUDGE_SPACING));
+    }
+
+    #[test]
+    fn a_later_nudge_never_delays_an_earlier_one() {
+        let t0 = Instant::now();
+        let at = |secs| t0 + Duration::from_secs(secs);
+        // The sampled order: the inventory loads, then a fusion 5 s later.
+        let synced = Nudged::new(Nudge::InventorySynced, at(0));
+        let fusion = Nudged::new(Nudge::Fusion, at(5)).after(Some(synced));
+        assert_eq!(fusion.due, synced.due);
+        assert_eq!(
+            fusion.noted_at,
+            at(5),
+            "the newer note survives a scan between"
+        );
+        // A later nudge due sooner wins.
+        let trade = Nudged::new(Nudge::Trade, at(0));
+        let sync = Nudged::new(Nudge::InventorySynced, at(5)).after(Some(trade));
+        assert_eq!(sync.due, at(15));
+        // A nudge already due is spent: the new one keeps its own delay.
+        let spent = Nudged::new(Nudge::InventorySynced, at(0));
+        let late = Nudged::new(Nudge::Fusion, at(30)).after(Some(spent));
+        assert_eq!(late.due, at(30) + Nudge::Fusion.delay());
+        assert_eq!(
+            Nudged::new(Nudge::Fusion, at(0)).after(None).due,
+            at(0) + Nudge::Fusion.delay()
+        );
     }
 
     #[test]

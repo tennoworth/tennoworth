@@ -1518,21 +1518,122 @@ fn announce_recording(
 /// an event alone cannot answer "what is true now".
 pub const EVENT_RECORDING_CHANGED: &str = "recording-changed";
 
-/// Start tailing EE.log if it can be found, publishing recording health to
-/// `recorder` and every line to `game_events`. Silent no-op otherwise (the SPA
-/// shows the "not found" state via `eelog_status`).
+/// How often to look for EE.log again while it cannot be found: the game may
+/// not have run yet on this machine, or a Steam library may still be mounting.
+const LOOK_AGAIN: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// EE.log, once it can be found. Blocking.
+fn wait_for_log() -> std::path::PathBuf {
+    let mut said = false;
+    loop {
+        if let Some(path) = crate::services::game_log::eelog::locate_log() {
+            return path;
+        }
+        if !std::mem::replace(&mut said, true) {
+            eprintln!("tennoworth: EE.log not found yet - looking again every {} s (set TENNOWORTH_EELOG to override)", LOOK_AGAIN.as_secs());
+        }
+        std::thread::sleep(LOOK_AGAIN);
+    }
+}
+
+/// What became of one trade the tailer offered to the ledger.
+#[derive(Debug, PartialEq)]
+struct Offered {
+    /// The ledger has it; the tailer may move on.
+    accepted: bool,
+    /// A trade from before the app started was stored, so the trades left
+    /// changed.
+    earlier_recorded: bool,
+    /// The ledger refused a trade it had not refused before: say so once.
+    newly_blocked: Option<String>,
+}
+
+/// Offer one trade to the ledger. A trade from before the app started goes
+/// into the ledger only: nobody is told, no listing changes and no scan is
+/// nudged, since it was over when the app started. No line of it waits for a
+/// scan either: the player may have changed its listings by hand before the
+/// app started. A live one goes through `live`. Either way a refusal holds every later trade behind it, so both
+/// pause recording in `outcome` and ask for the blocked notice.
+fn offer_trade(
+    db: &Db,
+    trade: TradeEvent,
+    position: &crate::services::game_log::eelog::LogPosition,
+    replayed: bool,
+    live: impl FnOnce(TradeEvent) -> LedgerOutcome,
+    blocked: &mut Option<(String, u64)>,
+    outcome: &mut crate::services::game_log::recording::PollOutcome,
+) -> Offered {
+    let result = match replayed {
+        true => {
+            let lines = crate::persistence::given_lines(
+                &trade.items,
+                LineOutcome::NotAdjusted { rank: None },
+            );
+            match db.insert_trade(&trade, position.observed_after, position, &lines) {
+                Ok(Some(_)) => LedgerOutcome::Recorded,
+                Ok(None) => LedgerOutcome::AlreadyKnown,
+                Err(e) => LedgerOutcome::Failed(e.to_string()),
+            }
+        }
+        false => live(trade),
+    };
+    match result {
+        LedgerOutcome::Failed(error) => {
+            let id = (position.session.clone(), position.end);
+            let newly_blocked = (blocked.as_ref() != Some(&id)).then(|| error.clone());
+            *blocked = Some(id);
+            outcome.ledger_error = Some(error);
+            Offered {
+                accepted: false,
+                earlier_recorded: false,
+                newly_blocked,
+            }
+        }
+        recorded => {
+            *blocked = None;
+            outcome.accepted();
+            Offered {
+                accepted: true,
+                earlier_recorded: replayed && matches!(recorded, LedgerOutcome::Recorded),
+                newly_blocked: None,
+            }
+        }
+    }
+}
+
+/// Tail EE.log on a thread of its own, once it can be found, publishing its
+/// path to [`EeLogState`](crate::services::game_log::state::EeLogState),
+/// recording health to `recorder` and every line to `game_events`. Until it is
+/// found the SPA shows the "not found" state via `eelog_status`.
 pub fn start_tailer(
     app: AppHandle,
     recorder: Arc<crate::services::game_log::recording::Recorder>,
     game_events: Arc<GameEvents>,
-) -> Option<std::path::PathBuf> {
-    let path = crate::services::game_log::eelog::locate_log()?;
-    let p = path.clone();
-    let reward_path = path.clone();
-    let line_events = game_events.clone();
+) {
     let spawned = std::thread::Builder::new()
         .name("eelog-tailer".into())
         .spawn(move || {
+            let path = wait_for_log();
+            eprintln!("tennoworth: tailing EE.log at {}", path.display());
+            if let Some(state) = app.try_state::<crate::services::game_log::state::EeLogState>() {
+                state.set_path(path.clone());
+            }
+            let reward_path = path.clone();
+            let reward_events = game_events.clone();
+            if let Err(error) = std::thread::Builder::new()
+                .name("reward-log-watcher".into())
+                .spawn(move || {
+                    crate::services::game_log::eelog::watch_recent_text(
+                        &reward_path,
+                        std::time::Duration::from_millis(250),
+                        move |text| reward_events.publish(GameEvent::RecentLog(text)),
+                    );
+                })
+            {
+                eprintln!("tennoworth: reward log watcher failed to start: {error}");
+            }
+            let p = path;
+            let line_events = game_events;
             let mut blocked: Option<(String, u64)> = None;
             // Both callbacks describe the same poll, so the outcome is shared
             // rather than owned by either closure.
@@ -1540,40 +1641,45 @@ pub fn start_tailer(
                 crate::services::game_log::recording::PollOutcome::default(),
             );
             let recorder = recorder.clone();
+            let on_line = |line: &str| {
+                if let Some(crate::services::game_log::signals::GameSignal::Language(language)) =
+                    crate::services::game_log::signals::classify(line)
+                {
+                    outcome.borrow_mut().language(language);
+                    announce_recording(&app, &outcome.borrow(), &recorder);
+                }
+                line_events.publish(GameEvent::LogLine(line));
+            };
             crate::services::game_log::eelog::tail_forever_with_lines(
                 &p,
                 // Reward choices live for only 15 seconds. A two-second poll
                 // let the retry hotkey beat the automatic trigger and start a
                 // scan before the four slot markers had arrived.
                 std::time::Duration::from_millis(250),
-                |line| {
-                    if let Some(crate::services::game_log::signals::GameSignal::Language(
-                        language,
-                    )) = crate::services::game_log::signals::classify(line)
-                    {
-                        outcome.borrow_mut().language(language);
-                        announce_recording(&app, &outcome.borrow(), &recorder);
-                    }
-                    line_events.publish(GameEvent::LogLine(line));
-                },
+                on_line,
                 |offer| crate::services::trading::trade_check::trade_offered(&app, offer),
-                |trade, position| match handle_trade(&app, trade, position.clone()) {
-                    LedgerOutcome::Failed(error) => {
-                        let id = (position.session.clone(), position.end);
-                        if blocked.as_ref() != Some(&id) {
-                            blocked = Some(id);
-                            report_ledger_blocked(&app, &error, &position);
-                        }
-                        outcome.borrow_mut().ledger_error = Some(error);
-                        announce_recording(&app, &outcome.borrow(), &recorder);
-                        false
+                |trade, position, replayed| {
+                    let offered = offer_trade(
+                        &app.state::<Db>(),
+                        trade,
+                        &position,
+                        replayed,
+                        |trade| handle_trade(&app, trade, position.clone()),
+                        &mut blocked,
+                        &mut outcome.borrow_mut(),
+                    );
+                    if let Some(error) = &offered.newly_blocked {
+                        report_ledger_blocked(&app, error, &position);
                     }
-                    _ => {
-                        blocked = None;
-                        outcome.borrow_mut().accepted();
-                        announce_recording(&app, &outcome.borrow(), &recorder);
-                        true
+                    if offered.earlier_recorded {
+                        let _ = app.emit(
+                            crate::services::game_log::allowance::EVENT_ALLOWANCE_CHANGED,
+                            (),
+                        );
+                        let _ = app.emit(EVENT_LEDGER_CHANGED, ());
                     }
+                    announce_recording(&app, &outcome.borrow(), &recorder);
+                    offered.accepted
                 },
                 |kind| {
                     let reason = if kind == GapKind::Unconfirmed {
@@ -1610,28 +1716,18 @@ pub fn start_tailer(
                     outcome.borrow_mut().log_error = None;
                     announce_recording(&app, &outcome.borrow(), &recorder);
                 },
+                |earlier| {
+                    crate::services::game_log::reactions::earlier(
+                        earlier,
+                        game_acquisition::scan::find_wf_pid().is_some(),
+                        on_line,
+                        |offer| crate::services::trading::trade_check::trade_offered(&app, offer),
+                    )
+                },
             );
         });
-    match spawned {
-        Ok(_) => {
-            if let Err(error) = std::thread::Builder::new()
-                .name("reward-log-watcher".into())
-                .spawn(move || {
-                    crate::services::game_log::eelog::watch_recent_text(
-                        &reward_path,
-                        std::time::Duration::from_millis(250),
-                        move |text| game_events.publish(GameEvent::RecentLog(text)),
-                    );
-                })
-            {
-                eprintln!("tennoworth: reward log watcher failed to start: {error}");
-            }
-            Some(path)
-        }
-        Err(e) => {
-            eprintln!("tennoworth: eelog tailer thread failed to start: {e}");
-            None
-        }
+    if let Err(e) = spawned {
+        eprintln!("tennoworth: eelog tailer thread failed to start: {e}");
     }
 }
 
@@ -1824,6 +1920,87 @@ mod tests {
                 .collect(),
             log_stamp: None,
         }
+    }
+
+    /// A trade from before the app started that the ledger refuses holds every
+    /// live trade behind it, so it must pause recording and raise the notice
+    /// exactly as a refused live trade does.
+    #[test]
+    fn a_refused_earlier_trade_pauses_recording_like_a_live_one() {
+        use crate::services::game_log::eelog::LogPosition;
+        use crate::services::game_log::recording::PollOutcome;
+        let db = Db::open_in_memory().unwrap();
+        let at = |end| LogPosition {
+            session: "log".into(),
+            start: end - 1,
+            end,
+            observed_after: 1_000,
+        };
+        // The ledger refuses a kind it does not know.
+        let refused = TradeEvent {
+            kind: "unknown".into(),
+            ..sale(vec![("Primed Flow", 1, "given")])
+        };
+        let mut blocked = None;
+        let mut outcome = PollOutcome::default();
+        let no_live = |_: TradeEvent| -> LedgerOutcome { panic!("an earlier trade is never live") };
+
+        let first = offer_trade(
+            &db,
+            refused.clone(),
+            &at(10),
+            true,
+            no_live,
+            &mut blocked,
+            &mut outcome,
+        );
+        assert!(!first.accepted);
+        assert!(first.newly_blocked.is_some(), "the refusal is announced");
+        assert!(matches!(outcome.stop(), Some(RecordingStop::Ledger { .. })));
+        // Retried on the next poll: still paused, but announced only once.
+        let again = offer_trade(
+            &db,
+            refused,
+            &at(10),
+            true,
+            no_live,
+            &mut blocked,
+            &mut outcome,
+        );
+        assert_eq!(again.newly_blocked, None);
+        assert!(matches!(outcome.stop(), Some(RecordingStop::Ledger { .. })));
+
+        let stored = sale(vec![("Primed Flow", 1, "given")]);
+        let recorded = offer_trade(
+            &db,
+            stored.clone(),
+            &at(20),
+            true,
+            no_live,
+            &mut blocked,
+            &mut outcome,
+        );
+        assert_eq!(
+            recorded,
+            Offered {
+                accepted: true,
+                earlier_recorded: true,
+                newly_blocked: None
+            }
+        );
+        assert_eq!(outcome.stop(), None, "an accepted trade resumes recording");
+        let known = offer_trade(
+            &db,
+            stored,
+            &at(20),
+            true,
+            no_live,
+            &mut blocked,
+            &mut outcome,
+        );
+        assert!(known.accepted && !known.earlier_recorded);
+        assert_eq!(db.list_trades(10).unwrap().len(), 1);
+        assert_eq!(db.list_trades(10).unwrap()[0].at, 1_000, "timed by the log");
     }
 
     #[test]
@@ -2431,6 +2608,75 @@ mod tests {
         let settled = scans.settle(&walk);
         assert_eq!(settled.lines, BTreeSet::from([(b, 0)]));
         assert_eq!(settled.ranks["arcane_energize"], BTreeSet::from([3]));
+    }
+
+    /// A sale read from the log after the fact is in the ledger, and its
+    /// copies count as given, but no line of it waits for a scan: the player
+    /// may already have changed its listing.
+    #[test]
+    fn a_sale_read_from_the_log_after_the_fact_never_waits_for_a_scan() {
+        use crate::persistence::TradeRow;
+        let tiered = tiers(&[("primed_flow", Tier::Ranked)]);
+        let names = BTreeMap::from([("primed flow".to_string(), "primed_flow".to_string())]);
+        let copies = |ranks: &[(u64, i64)]| {
+            RankCopies::from([("primed_flow".to_string(), ranks.iter().copied().collect())])
+        };
+        // R0 and R10 owned, and one R10 gone by the next scan.
+        let (before, after) = (copies(&[(0, 1), (10, 2)]), copies(&[(0, 1), (10, 1)]));
+        let position = crate::services::game_log::eelog::LogPosition {
+            session: "s".into(),
+            start: 0,
+            end: 1,
+            observed_after: 100,
+        };
+        let sold = sale(vec![("Primed Flow", 1, "given")]);
+        let settles = |rows: &[TradeRow]| {
+            !settled_by_scan(rows, &names, &before, &after, false, |_| true)
+                .sold
+                .is_empty()
+        };
+        let given = |rows: &[TradeRow]| {
+            crate::services::trading::trade_check::given_away(
+                rows.iter().flat_map(TradeRow::lines),
+                &names,
+                true,
+            )
+        };
+
+        let db = Db::open_in_memory().unwrap();
+        let offered = offer_trade(
+            &db,
+            sold.clone(),
+            &position,
+            true,
+            |_| panic!("an earlier trade is never live"),
+            &mut None,
+            &mut crate::services::game_log::recording::PollOutcome::default(),
+        );
+        assert!(offered.accepted && offered.earlier_recorded);
+        let replayed = db.trades_between(0, 200).unwrap();
+        assert!(!replayed.iter().any(waits_for_scan));
+        assert!(!settles(&replayed));
+        assert!(!replayed[0].listing_updated());
+        // The trade check counts its copy, whether or not a scan is coming.
+        assert_eq!(
+            given(&replayed),
+            BTreeMap::from([("primed_flow".to_string(), BTreeMap::from([(None, 1)]))])
+        );
+
+        // The same sale recorded as it happened waits for the scan, which
+        // settles it at R10, and the check leaves it to that scan.
+        let live = Db::open_in_memory().unwrap();
+        let scanned = ScannedRanks::from([("primed_flow".to_string(), BTreeSet::from([0, 10]))]);
+        let lines = recorded_lines(&sold.items, &names, &tiered, &scanned, true);
+        live.insert_trade(&sold, 100, &position, &lines).unwrap();
+        let recorded = live.trades_between(0, 200).unwrap();
+        assert!(recorded.iter().any(waits_for_scan));
+        assert!(settles(&recorded));
+        assert!(given(&recorded).is_empty());
+        // Beside it, the replayed copy still counts against the scan's
+        // change: two copies given, one rank down by one, nothing settles.
+        assert!(!settles(&[replayed, recorded].concat()));
     }
 
     #[test]

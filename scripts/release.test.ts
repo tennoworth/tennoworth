@@ -1,8 +1,8 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 
 import { Buffer } from "node:buffer";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -593,6 +593,111 @@ describe('release signing isolation', () => {
     expect(ocr, 'the OCR boot must run before the uninstall').toBeLessThan(run.indexOf('} finally {'));
     expect(ocr, 'the app probe must stop first: probe mode would mask the OCR boot').toBeGreaterThan(run.indexOf('Remove-Item Env:TENNOWORTH_PROBE'));
     expect(run).toContain("-notmatch '^OCR_BOOT_PROBE_OK backend=windows-window'");
+  });
+
+  test('only the sign job can read the checksum key, and every copy of its public half agrees', () => {
+    const holds = (job: Job | undefined) => JSON.stringify(job ?? {}).includes('secrets.CHECKSUMS_SIGNING_KEY');
+    expect(holds(jobs.sign)).toBe(true);
+    expect(JSON.stringify(jobs.sign.env ?? {})).not.toContain('CHECKSUMS_SIGNING_KEY');
+    for (const name of Object.keys(jobs)) if (name !== 'sign') expect(holds(jobs[name]), name).toBe(false);
+
+    const key = String((release as Workflow & { env: Record<string, string> }).env.CHECKSUMS_PUBLIC_KEY);
+    const raw = Buffer.from(key, 'base64');
+    expect(raw.length, 'an Ed25519 minisign public key is 42 bytes').toBe(42);
+    expect(raw.subarray(0, 2).toString(), 'Ed25519, which every minisign verifies').toBe('Ed');
+    const security = readFileSync(new URL('../SECURITY.md', import.meta.url), 'utf8');
+    expect(security).toContain(`minisign -Vm SHA256SUMS -P ${key}`);
+    // The notes live on the release page, which is what the signature guards
+    // against: a key printed there could be replaced with the files.
+    const notes = String((jobs.publish.steps ?? []).find(step => step.name?.startsWith('Create the draft release'))?.run);
+    expect(notes).not.toContain(key);
+    expect(notes).toContain('SECURITY.md');
+    expect(JSON.stringify(jobs.publish.steps), 'publish verifies the list it is handed, never makes its own').not.toContain('xargs sha256sum');
+  });
+
+  // audit's market-data job installs minisign, so CI never skips these.
+  test.if(!!process.env.CI && process.platform !== 'win32')('CI has minisign for the signing tests', () => {
+    expect(Bun.which('minisign')).not.toBeNull();
+  });
+
+  describe.skipIf(!Bun.which('minisign') || process.platform === 'win32')('SHA256SUMS signing, run with real minisign', () => {
+    const stepRun = (job: string, name: string) => {
+      const step = (jobs[job].steps ?? []).find(s => s.name === name);
+      expect(step?.run, `${job} has a "${name}" step`).toBeDefined();
+      return String(step?.run);
+    };
+    const signScript = stepRun('sign', 'Assemble and sign SHA256SUMS');
+    const verifyScript = stepRun('publish', 'Verify the signed SHA256SUMS');
+
+    const root = mkdtempSync(join(tmpdir(), 'checksums-'));
+    afterAll(() => rmSync(root, { recursive: true, force: true }));
+    const bin = join(root, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'sudo'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    const keypair = (name: string) => {
+      const pub = join(root, `${name}.pub`);
+      const sec = join(root, `${name}.key`);
+      // minisign 2 needs -E for Ed25519; 0.x only makes Ed25519 and has no -E.
+      try { execFileSync('minisign', ['-G', '-E', '-W', '-p', pub, '-s', sec], { stdio: 'ignore' }); }
+      catch { execFileSync('minisign', ['-G', '-W', '-p', pub, '-s', sec], { stdio: 'ignore' }); }
+      return { pub: readFileSync(pub, 'utf8').trim().split('\n')[1], sec: readFileSync(sec, 'utf8') };
+    };
+    const release = keypair('release');
+    const other = keypair('other');
+
+    let n = 0;
+    const bundles = () => {
+      const dir = join(root, `signed-${n++}`);
+      mkdirSync(dir);
+      for (const file of ['TennoWorth_1.0.0_x64-setup.exe', 'TennoWorth_1.0.0_x64-setup.exe.sig', 'TennoWorth-x86_64.AppImage', 'TennoWorth-x86_64.AppImage.sig', 'TennoWorth-x86_64.AppImage.sha256']) {
+        writeFileSync(join(dir, file), `${file} bytes\n`);
+      }
+      return dir;
+    };
+    const run = (script: string, cwd: string, env: Record<string, string>) => Bun.spawnSync(['bash', '-c', script], {
+      cwd, env: { PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: root, TAG: 'desktop-v1.0.0', ...env },
+    });
+    const sign = (dir: string, env: Record<string, string> = {}) =>
+      run(signScript, dir, { CHECKSUMS_SIGNING_KEY: release.sec, CHECKSUMS_PUBLIC_KEY: release.pub, ...env });
+    const verify = (dir: string, env: Record<string, string> = {}) =>
+      run(verifyScript, dir, { CHECKSUMS_PUBLIC_KEY: release.pub, ...env });
+
+    test('a signed release verifies, and the list names every asset but the sidecar', () => {
+      const dir = bundles();
+      const signed = sign(dir);
+      expect(signed.exitCode, signed.stderr.toString()).toBe(0);
+      const listed = readFileSync(join(dir, 'SHA256SUMS'), 'utf8');
+      expect(listed).toContain('TennoWorth_1.0.0_x64-setup.exe.sig');
+      expect(listed).not.toContain('.sha256');
+      expect(existsSync(join(root, 'checksums.key')), 'the key file is removed').toBe(false);
+      const checked = verify(dir);
+      expect(checked.exitCode, checked.stderr.toString() + checked.stdout.toString()).toBe(0);
+    });
+
+    test('the sign job refuses a missing key and a key SECURITY.md does not print', () => {
+      expect(sign(bundles(), { CHECKSUMS_SIGNING_KEY: '' }).stdout.toString()).toContain('No checksum signing key');
+      const mismatch = sign(bundles(), { CHECKSUMS_SIGNING_KEY: other.sec });
+      expect(mismatch.exitCode).not.toBe(0);
+      expect(mismatch.stdout.toString()).toContain('Checksum key mismatch');
+    });
+
+    test('publish refuses a tampered asset, an unlisted one, and a list signed for another release', () => {
+      const tampered = bundles();
+      sign(tampered);
+      writeFileSync(join(tampered, 'TennoWorth-x86_64.AppImage'), 'swapped\n');
+      const swapped = verify(tampered);
+      expect(swapped.exitCode).not.toBe(0);
+      expect(swapped.stdout.toString()).toContain('TennoWorth-x86_64.AppImage: FAILED');
+
+      const extra = bundles();
+      sign(extra);
+      writeFileSync(join(extra, 'payload.exe'), 'x\n');
+      expect(verify(extra).stdout.toString()).toContain('Unlisted asset');
+
+      const replayed = bundles();
+      sign(replayed, { TAG: 'desktop-v0.9.0' });
+      expect(verify(replayed).stdout.toString()).toContain('Bad checksum signature');
+    });
   });
 });
 

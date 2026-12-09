@@ -153,7 +153,12 @@ used by `run-scrape.sh`) rather than unsetting the variable.
    they do not match, so a signing secret holding a different key than the one
    installed apps trust cannot publish updates they would reject. The private
    key and its password live only in the `desktop-release` environment and in
-   the maintainer's offline backups. Before publication, it silently
+   the maintainer's offline backups. The same job assembles `SHA256SUMS` and
+   signs it with `CHECKSUMS_SIGNING_KEY`, an unencrypted Ed25519 minisign key
+   in that environment (`minisign -G -E -W`; minisign 2 makes SLH-DSA keys
+   without `-E`, which the runner's minisign cannot use). It stops unless the
+   signature verifies under `CHECKSUMS_PUBLIC_KEY`, the key SECURITY.md
+   prints, and publish checks it again. Before publication, it silently
    installs and probes the final Windows NSIS package and runs the final repacked
    Linux AppImage under the same native probe contract. The Linux build also
    refuses an AppImage whose directories or files other users cannot read and
