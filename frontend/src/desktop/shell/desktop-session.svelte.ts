@@ -1,4 +1,4 @@
-import { ago, marketFreshness as marketFreshnessBucket } from '../../ui/format';
+import { ago, inventoryFreshness as inventoryDot, marketFreshness as marketFreshnessBucket } from '../../ui/format';
 import { replacesMarket, staleSurfaceTimestamp } from '../../domain/market';
 import { onMount } from 'svelte';
 import type { InventoryController } from '../inventory/controller.svelte';
@@ -127,15 +127,7 @@ export function createDesktopSession({ inventory, listing, transport, store, ser
   let marketStaleness = $derived(ago(inventory.market?.updated_at, displayNow));
   let inventoryStaleness = $derived(ago(inventory.lastUpdated, displayNow));
   let inventoryTimestamp = $derived(inventory.lastUpdated && Number.isFinite(new Date(inventory.lastUpdated).getTime()) ? new Date(inventory.lastUpdated).toISOString() : null);
-  // Same buckets as the market dot, on the inventory's own clock: a scan is
-  // "fresh" for a day (inventories move slower than the order book).
-  let inventoryFreshness = $derived.by(() => {
-    if (!inventory.lastUpdated) return 'unknown';
-    const h = (displayNow - inventory.lastUpdated) / 3.6e6;
-    if (h <= 24) return 'fresh';
-    if (h <= 24 * 7) return 'aging';
-    return 'stale';
-  });
+  let inventoryFreshness = $derived(inventoryDot(inventory.lastUpdated, displayNow));
 
   // Vendor surfaces can lag the price snapshot when their upstream fails.
   // A matching content hash is a successful freshness check even though the
