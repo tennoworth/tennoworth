@@ -631,6 +631,11 @@ checks every desktop view from 960 to 1920px and the hosted pages from 320 to
 1440px for sideways overflow. Select Dense data in the living styleguide to see
 the steps.
 
+The fit reads layout straight after setting each step, so nothing inside a
+fitted table may transition its size or spacing (width, padding, font size):
+the fit would measure the step before and keep refitting. The reduced-motion
+rule gives transitions `0s` for the same reason.
+
 ### Column definition
 
 Row rules alone left columns undefined: a cell's header was found by

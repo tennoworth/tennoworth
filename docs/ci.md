@@ -34,6 +34,13 @@ deployed directly by
 [`deploy/install-pipeline.sh`](../deploy/install-pipeline.sh), which is
 its only installer.
 
+A job that compiles anything holds a read-only token. Workflows that publish
+build in a `contents: read` job, pass the result on as an artifact, and
+publish from a separate job that checks out only `.github/actions` and
+compiles nothing. `deploy-layout.test.ts` checks every workflow for this,
+counting a called workflow's job without its own permissions as able to
+write.
+
 ## Toolkit decisions
 
 Recommendations from
