@@ -360,6 +360,7 @@ jobs:
           # Unsigned here for the same reason as Windows: the key must not be
           # readable by the steps that install dependencies and compile.
           args: >-
+            --verbose
             --bundles appimage
             --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
