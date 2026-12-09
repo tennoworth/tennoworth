@@ -3,7 +3,7 @@
   import type { MessageKey } from '../i18n/en';
   // Light / Dark / System - the app's only theme control. (The four-look
   // picker went away in 2026-08: YoRHa is THE theme, so the choice is a mode.)
-  // Reads and writes through the ThemeController from src/lib/theme.ts, which
+  // Reads and writes through the ThemeController from ui/theme.ts, which
   // owns the <html> attributes and the persisted setting.
   //
   // Two mounts exist and they never coexist: Settings → Appearance in the

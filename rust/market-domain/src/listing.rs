@@ -606,6 +606,15 @@ pub fn summarize(issues: &[HealthIssue]) -> HealthSummary {
     s
 }
 
+/// The verdicts the stored `listing-health` setting mutes, for a check that
+/// reads the setting itself rather than receiving the webview's preferences.
+/// A value that is absent or does not parse mutes nothing, as in the webview.
+pub fn muted_in_setting(raw: Option<&str>) -> Vec<HealthKind> {
+    raw.and_then(|raw| serde_json::from_str::<Value>(raw).ok())
+        .map(|value| HealthPrefs::read(&value).muted)
+        .unwrap_or_default()
+}
+
 /// Every listing's verdicts, in listing order, and their tally.
 pub fn assess_listings(orders: &[HealthInput], prefs: &HealthPrefs) -> HealthReport {
     let issues: Vec<HealthIssue> = orders
@@ -1147,6 +1156,21 @@ mod tests {
             json!({ "platinum": 20, "quantity": 3, "owned": 1, "live": live(json!({ "low_sell": 15 })) }),
         );
         assert_eq!(kinds(&both), ["overpriced", "excess-qty"]);
+    }
+
+    #[test]
+    fn the_stored_setting_mutes_what_the_webview_mutes() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/listing-health-setting.json"
+        ))
+        .unwrap();
+        for case in fixture["cases"].as_array().unwrap() {
+            let muted: Vec<Value> = muted_in_setting(case["raw"].as_str())
+                .into_iter()
+                .map(|kind| serde_json::to_value(kind).unwrap())
+                .collect();
+            assert_eq!(muted, case["muted"].as_array().unwrap().clone(), "{case}");
+        }
     }
 
     #[test]

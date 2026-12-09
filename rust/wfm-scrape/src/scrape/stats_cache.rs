@@ -145,9 +145,8 @@ impl Cache {
         }
         let json =
             serde_json::to_string(self).map_err(|e| format!("serialize statistics cache: {e}"))?;
-        let tmp = path.with_extension("tmp");
-        std::fs::write(&tmp, json).map_err(|e| format!("write {tmp:?}: {e}"))?;
-        std::fs::rename(&tmp, path).map_err(|e| format!("rename {tmp:?} → {path:?}: {e}"))
+        atomic_file::write(path, json.as_bytes(), atomic_file::Access::Default)
+            .map_err(|e| format!("write statistics cache {e}"))
     }
 }
 

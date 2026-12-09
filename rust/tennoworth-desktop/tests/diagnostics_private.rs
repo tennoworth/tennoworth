@@ -22,8 +22,6 @@ const NETWORK: &[&str] = &[
     "telemetry::",
     "process::Command",
 ];
-/// The only use of a crate that can reach the network: its file helper.
-const FILE_HELPER: &str = "wfm_trading::platform::write_restricted";
 /// Holds bytes, but only `rust/<our crate>/src/....rs` gets in: see its tests.
 const LOCATION: (&str, &str) = ("CrashLocation", "u8");
 const PLAIN: &[&str] = &["bool", "u16", "u32", "i64", "Vec", "Option"];
@@ -63,8 +61,7 @@ fn network_uses(source: &str) -> Vec<&'static str> {
         .lines()
         .filter(|line| !line.trim_start().starts_with("//"))
         .map(|line| format!("{line}\n"))
-        .collect::<String>()
-        .replace(FILE_HELPER, "");
+        .collect::<String>();
     NETWORK
         .iter()
         .chain(&["wfm_trading"])
@@ -183,11 +180,33 @@ fn the_only_way_in_takes_a_problem() {
     assert!(module.contains("pub fn record(problem: Problem) {"));
 }
 
+/// The module writes through `atomic_file`, which the gate allows only because
+/// it reaches nothing beyond `std`. A dependency there would reach in here.
+#[test]
+fn the_file_writer_depends_on_std_only() {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../atomic-file/Cargo.toml");
+    let manifest = std::fs::read_to_string(manifest).unwrap();
+    for line in manifest.lines().map(str::trim) {
+        assert!(
+            !(line.starts_with('[') && line.contains("dependencies")),
+            "atomic-file grew a dependency table: {line}"
+        );
+    }
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../atomic-file/src/lib.rs");
+    let source = std::fs::read_to_string(source).unwrap();
+    assert_eq!(network_uses(&source), Vec::<&str>::new());
+}
+
 #[test]
 fn the_gate_sees_what_it_forbids() {
     assert_eq!(network_uses("use reqwest::Client;"), ["reqwest"]);
     assert_eq!(network_uses("wfm_trading::http::get()"), ["wfm_trading"]);
-    assert!(network_uses(&format!("{FILE_HELPER}(path, bytes)")).is_empty());
+    // No crate that can reach the network is excused, its file helpers included.
+    assert_eq!(
+        network_uses("wfm_trading::platform::write_restricted(path, bytes)"),
+        ["wfm_trading"]
+    );
+    assert!(network_uses("atomic_file::write(path, bytes, Access::Private)").is_empty());
     let tests = "\n#[cfg(test)]\nmod tests {\n    use reqwest::Client;\n}\n";
     assert!(network_uses(tests).is_empty());
     assert_eq!(network_uses(&format!("use reqwest;{tests}")), ["reqwest"]);

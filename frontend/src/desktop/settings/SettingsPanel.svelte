@@ -32,7 +32,7 @@
   import { SettingsSections, type SettingsTarget } from './sections.svelte';
 
   interface Props {
-    /** The boot-time controller from src/lib/theme.ts. */
+    /** The boot-time controller from ui/theme.ts. */
     theme: ThemeController;
     /** Desktop only. Shared with the update banner, so either can install. */
     updates?: UpdateController;

@@ -304,3 +304,14 @@ are in the root instruction file. These are frontend-specific:
   columns are visible. Rails that wrap on mobile must override any global
   fixed height with an auto/min height and padding - the Meta Drift year-gap
   label once existed in the DOM but was clipped beneath a one-line rail.
+- **Show the change before and after.** `scripts/ui-compare.ts` (usage in
+  ../CONTRIBUTING.md, "Submit a pull request") serves the merge base and the
+  working tree side by side and captures the same views with the clock held,
+  so its changed-pixel panel shows only the change. It loads each view more
+  than once per side: a view counts as changed when the change produced a
+  rendering the base never did. A view whose base already varies between loads
+  is listed as unstable - a page bug worth its own fix - and a flicker seen only
+  after the change is marked uncertain. Run it on the URLs a UI
+  change touches, including the sample state that reaches the change, and
+  attach it with `--pr`. It is review evidence, not a gate: the responsive
+  suite still proves the behavior.

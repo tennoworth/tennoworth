@@ -5,11 +5,8 @@ import type { SettingsStore, StateStore, SettingKey } from '../contracts/state-s
 // same runtime sniff the transport uses - see `createStateStore()`.
 //
 // It covers EXACTLY the state the SPA persists today, no more:
-//   - the scalar settings (filters-open, view,
-//     keep-copies-nudge-dismissed,
-//     tray-toast-seen, sell-onboarding-dismissed, prompts, auto-close-sold,
-//     routine-checklist, sell-columns,
-//     theme.mode, app-icon, calendar), each a short string;
+//   - the scalar settings, each a short string: every `SettingKey`, listed
+//     once in `LOCAL_SETTING_KEYS` below;
 //   - on desktop, the last-owned inventory snapshot (the reload-restore copy).
 //     The hosted build holds no inventory, so its store persists settings only.
 //
@@ -69,7 +66,7 @@ export const LEGACY_SNAPSHOT_KEY = 'last-owned';
 /**
  * Hosted / `serve` browser build. Behaviour is verbatim the pre-store code:
  * scalars read/written under their historical localStorage keys, the snapshot
- * round-tripped through storage.ts unchanged. localStorage reads are already
+ * round-tripped unchanged. localStorage reads are already
  * synchronous, so `hydrate` is a no-op and `getSetting` reads live.
  */
 export class LocalStorageStateStore implements SettingsStore {

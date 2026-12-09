@@ -10,7 +10,7 @@ export type SettingKey =
   | 'keep-copies-nudge-dismissed'
   | 'tray-toast-seen'
   | 'sell-onboarding-dismissed'
-  /** Optional prompt banners' schedule (JSON, ui/prompts.ts): first use,
+  /** Optional prompt banners' schedule (JSON, desktop/prompts/prompts.ts): first use,
    *  launches, and each prompt's asks. Prompt ids are never reused. */
   | 'prompts'
   | 'dismissed-announcements'

@@ -7,7 +7,7 @@
 import type { RivenAuction } from '../contracts/desktop';
 import type { RivenStatTier } from '../contracts/data';
 import type { Appraisal, AppraisalCaveat, CompsSampleRead } from '../contracts/generated/web';
-import { call, native } from './native';
+import { call } from './native';
 
 export type { Appraisal, AppraisalCaveat, CompsSampleRead };
 
@@ -28,16 +28,6 @@ export function appraise(
     rerolls,
     locked,
   } });
-}
-
-/** How much less a rerolled riven fetches than an unrolled one on this weapon;
- *  null when either band has no price. */
-export function rerolledDiscount(
-  unrolled: RivenStatTier | null | undefined,
-  rolled: RivenStatTier | null | undefined,
-): number | null {
-  const d = native().web_riven_rerolled_discount(num(unrolled?.median), num(rolled?.median));
-  return Number.isNaN(d) ? null : d;
 }
 
 /** What the comps sample on screen is, stated as facts. WFM's instants are

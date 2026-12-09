@@ -549,7 +549,7 @@ mod tests {
             end: 1,
             observed_after: NOW - DAY,
         };
-        db.insert_trade(&trade, NOW - DAY, &position)
+        db.insert_trade(&trade, NOW - DAY, &position, &[])
             .expect("trade");
         // plan_item lists two copies: the 40-day-old order takes both.
         let out = read(&db, &[], &resolve, NOW).expect("summary").manual;
@@ -572,7 +572,7 @@ mod tests {
                 })
                 .collect(),
             log_stamp: None,
-            wfm_closed: false,
+            line_outcomes: Vec::new(),
             reading: None,
         }
     }

@@ -432,13 +432,16 @@ pub fn build(
                 .to_string_lossy()
         );
     } else if !wfstat_slim.is_empty() {
-        let tmp = catalog_out.with_extension("json.tmp");
         let slim_json =
             serde_json::to_string(&wfstat_slim).map_err(|e| format!("serialize: {e}"))?;
         std::fs::create_dir_all(catalog_out.parent().unwrap_or(std::path::Path::new(".")))
             .map_err(|e| format!("mkdir: {e}"))?;
-        std::fs::write(&tmp, &slim_json).map_err(|e| format!("write tmp: {e}"))?;
-        std::fs::rename(&tmp, &catalog_out).map_err(|e| format!("rename: {e}"))?;
+        atomic_file::write(
+            &catalog_out,
+            slim_json.as_bytes(),
+            atomic_file::Access::Default,
+        )
+        .map_err(|e| format!("write {e}"))?;
         eprintln!(
             "  {} entries → {}",
             wfstat_slim.len(),

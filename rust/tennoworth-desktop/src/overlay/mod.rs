@@ -704,7 +704,7 @@ fn wanted_language(app: &AppHandle) -> language::Resolved {
         .clone();
     let detected = if setting == language::AUTO {
         app.try_state::<crate::services::game_log::state::EeLogState>()
-            .and_then(|state| state.path.clone())
+            .and_then(|state| state.path())
             .or_else(crate::services::game_log::eelog::locate_log)
             .and_then(|log| language::detect(&log))
     } else {

@@ -1,6 +1,6 @@
 //! Instant price-watch alerts from WFM's live order stream.
 //!
-//! The polling checker (watch.rs) stays the reliable path - every 10 minutes
+//! The polling checker (poll.rs) stays the reliable path - every 10 minutes
 //! it evaluates each watch against the real top-of-book, so state converges
 //! even if this stream is down for hours. This thread adds the fast path:
 //! `newOrders` pushes every order anyone posts, and a fresh order that
@@ -33,9 +33,6 @@ use crate::services::wfm::session::WfmSession;
 /// often. (The rules prefer WS over polling, but an idle firehose for zero
 /// watches is still waste.)
 const IDLE_RECHECK: Duration = Duration::from_secs(5 * 60);
-/// Reconnect backoff bounds after a dropped stream.
-const BACKOFF_MIN: Duration = Duration::from_secs(15);
-const BACKOFF_MAX: Duration = Duration::from_secs(15 * 60);
 /// How stale the in-memory watch list may get before an event re-reads it.
 const WATCH_CACHE_TTL: Duration = Duration::from_secs(60);
 
@@ -72,7 +69,7 @@ impl WatchCache {
 
 /// The pure decision: which watch (if any) does this streamed order fire?
 /// Own orders never fire (listing your own item must not "satisfy" your own
-/// watch); re-arming mirrors watch.rs.
+/// watch); re-arming mirrors poll.rs.
 pub fn match_order(
     o: &NewOrder,
     slug: &str,
@@ -136,7 +133,7 @@ pub fn state() -> ComponentState {
 }
 
 fn run(app: AppHandle) {
-    let mut backoff = BACKOFF_MIN;
+    let mut backoff = wfm_client::governor::Reconnect::new();
     loop {
         if wfm_client::governor::process()
             .check(
@@ -177,10 +174,10 @@ fn run(app: AppHandle) {
             Ok(catalog) => catalog,
             Err(e) => {
                 eprintln!(
-                    "tennoworth: watch stream: catalog load failed: {e}; retrying in {backoff:?}"
+                    "tennoworth: watch stream: catalog load failed: {e}; retrying in {:?}",
+                    backoff.pending()
                 );
-                std::thread::sleep(backoff + wfm_client::governor::jitter(5000));
-                backoff = (backoff * 2).min(BACKOFF_MAX);
+                std::thread::sleep(backoff.wait());
                 continue;
             }
         };
@@ -245,18 +242,17 @@ fn run(app: AppHandle) {
         match ended {
             Ok(()) => continue,
             Err(e) => {
-                // A connection that lived a while earned a fresh backoff; only
-                // consecutive fast failures escalate.
-                if connected_at.elapsed() > Duration::from_secs(300) {
-                    backoff = BACKOFF_MIN;
+                if backoff.ended_after(connected_at.elapsed()) {
                     STREAM.worked();
                 }
                 if wfm_trading::presence::ws::is_stream_fault(&e) {
                     STREAM.failed(Problem::new(ProblemCode::StreamFailed));
                 }
-                eprintln!("tennoworth: watch stream dropped: {e}; reconnecting in {backoff:?}");
-                std::thread::sleep(backoff + wfm_client::governor::jitter(5000));
-                backoff = (backoff * 2).min(BACKOFF_MAX);
+                eprintln!(
+                    "tennoworth: watch stream dropped: {e}; reconnecting in {:?}",
+                    backoff.pending()
+                );
+                std::thread::sleep(backoff.wait());
             }
         }
     }
