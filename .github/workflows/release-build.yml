@@ -393,8 +393,18 @@ jobs:
           notices=squashfs-root/usr/lib/TennoWorth/licenses/THIRD-PARTY-NOTICES.txt
           [ -f "$notices" ] || { echo "::error title=Notices not bundled::$notices is missing"; exit 1; }
           # The runtime the image starts with is downloaded here, once, so the
-          # notices quote the same file appimagetool puts in front of it.
-          curl -fsSL -o appimage-runtime https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
+          # notices quote the same file appimagetool puts in front of it. Both
+          # tools come from our own copy: upstream publishes them only as a
+          # `continuous` build it replaces in place, so a release would ship
+          # whatever was current that day. To move them, upload the new files
+          # to a new appimage-tools-* pre-release and change the hashes here.
+          tools=https://github.com/tennoworth/tennoworth/releases/download/appimage-tools-2026-12
+          curl -fsSL -o appimage-runtime "$tools/runtime-x86_64"
+          curl -fsSL -o appimagetool "$tools/appimagetool-x86_64.AppImage"
+          sha256sum -c --strict - <<'SUMS' || { echo "::error title=AppImage tools changed::runtime or appimagetool does not match its pinned SHA-256"; exit 1; }
+          617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46  appimage-runtime
+          e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03  appimagetool
+          SUMS
           bun scripts/third-party-notices.ts --out "$notices" --debian-libs squashfs-root/usr/lib --appimage-runtime appimage-runtime
           # Package headings, not crate names: tesseract-sys and leptess appear
           # in the crate section whether or not these resolved.
@@ -409,7 +419,6 @@ jobs:
           # "AppRun: Permission denied". Tauri's 0770 AppRun launcher is the
           # same class and is fixed here too.
           chmod -R a+rX squashfs-root
-          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool
           APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 ./appimagetool -n --runtime-file appimage-runtime squashfs-root dist/TennoWorth-x86_64.AppImage
           cd dist
