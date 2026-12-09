@@ -647,7 +647,7 @@
   .comps-sample { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }
   .comp { border: 1px solid var(--border); border-radius: var(--radius-ctl); padding: var(--s2); display: flex; flex-direction: column; gap: 4px; background: var(--panel); }
   .comp-head { display: flex; align-items: baseline; gap: var(--s2); }
-  .comp .price { font-weight: 700; font-size: var(--text-body); }
+  .comp .price { font-weight: 600; font-size: var(--text-body); }
   .comp-owner { margin-left: auto; white-space: nowrap; font-family: var(--font-mono); }
   .comp-detail { display: flex; gap: var(--s2); flex-wrap: wrap; }
   .comp-stats { display: flex; flex-wrap: wrap; gap: 2px 12px; font-family: var(--font-body); color: var(--fg); }

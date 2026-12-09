@@ -9,7 +9,7 @@
 use market_domain::calendar;
 use market_domain::listing;
 use market_domain::math::sell_priority;
-use market_domain::rivens::{self, appraise};
+use market_domain::rivens;
 use market_domain::trade_session;
 use market_domain::web::WebRequest;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -72,6 +72,23 @@ pub extern "C" fn web_crowded_book(low5: f64, low20: f64, sells: f64) -> bool {
 pub extern "C" fn web_delta_pct(median_now: f64, median_90d: f64) -> f64 {
     let read = |v: f64| (!v.is_nan()).then_some(v);
     browse::delta_pct(read(median_now), read(median_90d)).unwrap_or(f64::NAN)
+}
+
+/// `stamp::freshness` on the market (0) or inventory (1) clock, epoch ms:
+/// 0 fresh, 1 aging, 2 stale.
+#[no_mangle]
+pub extern "C" fn web_freshness(clock: u32, stamp_ms: f64, now_ms: f64) -> u32 {
+    use market_domain::stamp::{freshness, Clock, Freshness};
+    let clock = if clock == 1 {
+        Clock::Inventory
+    } else {
+        Clock::Market
+    };
+    match freshness(clock, stamp_ms, now_ms) {
+        Freshness::Fresh => 0,
+        Freshness::Aging => 1,
+        Freshness::Stale => 2,
+    }
 }
 
 /// Whether a bargain still holds on the live book; a `NaN` bid is no bid.
@@ -154,10 +171,11 @@ pub extern "C" fn web_valid_session_lot(quantity: f64, lot: f64, bulk: i32) -> i
     i32::from(trade_session::valid_session_lot(quantity, lot, bulk != 0))
 }
 
-/// The fewest trades that sell `quantity` copies; `bulk` is 1 or 0.
+/// The trades one listing of `quantity` copies at `unit_price` each takes;
+/// `bulk` is 1 or 0.
 #[no_mangle]
-pub extern "C" fn web_trades_to_sell(quantity: f64, bulk: i32) -> f64 {
-    trade_session::trades_to_sell(quantity, bulk != 0)
+pub extern "C" fn web_listing_trades(quantity: f64, bulk: i32, unit_price: f64) -> f64 {
+    trade_session::listing_trades(quantity, bulk != 0, unit_price)
 }
 /// The DE band a riven reads (`rivens::band_tier`): 0 none, 1 unrolled,
 /// 2 rolled. The flags are whether DE published each tier; integers rather
@@ -169,13 +187,6 @@ pub extern "C" fn web_riven_band(rerolls: f64, has_unrolled: u32, has_rolled: u3
         Some(rivens::BandTier::Unrolled) => 1,
         Some(rivens::BandTier::Rolled) => 2,
     }
-}
-
-/// `appraise::rerolled_discount` of the two bands' medians (0 for a missing
-/// band); NaN when either has no price.
-#[no_mangle]
-pub extern "C" fn web_riven_rerolled_discount(unrolled_median: f64, rolled_median: f64) -> f64 {
-    appraise::rerolled_discount(unrolled_median, rolled_median).unwrap_or(f64::NAN)
 }
 
 #[cfg(test)]
@@ -225,8 +236,9 @@ mod tests {
         );
         assert_eq!(web_valid_session_lot(12.0, 6.0, 1), 1);
         assert_eq!(web_valid_session_lot(12.0, 6.0, 0), 0);
-        assert_eq!(web_trades_to_sell(9.0, 1), 2.0);
-        assert_eq!(web_trades_to_sell(9.0, 0), 9.0);
+        assert_eq!(web_listing_trades(9.0, 1, 20.0), 3.0);
+        assert_eq!(web_listing_trades(6.0, 1, 600.0), 2.0);
+        assert_eq!(web_listing_trades(9.0, 0, 20.0), 9.0);
     }
 
     #[test]
@@ -235,8 +247,6 @@ mod tests {
         assert_eq!(web_riven_band(3.0, 1, 0), 1);
         assert_eq!(web_riven_band(0.0, 0, 7), 2);
         assert_eq!(web_riven_band(0.0, 0, 0), 0);
-        assert!((web_riven_rerolled_discount(200.0, 176.0) - 0.12).abs() < 1e-12);
-        assert!(web_riven_rerolled_discount(200.0, 0.0).is_nan());
     }
 
     #[test]

@@ -5,11 +5,8 @@ import type { SettingsStore, StateStore, SettingKey } from '../contracts/state-s
 // same runtime sniff the transport uses - see `createStateStore()`.
 //
 // It covers EXACTLY the state the SPA persists today, no more:
-//   - the scalar settings (reserve-copies, filters-open, view,
-//     keep-copies-nudge-dismissed,
-//     tray-toast-seen, sell-onboarding-dismissed, prompts, auto-close-sold,
-//     routine-checklist, sell-columns,
-//     theme.mode, app-icon, calendar), each a short string;
+//   - the scalar settings, each a short string: every `SettingKey`, listed
+//     once in `LOCAL_SETTING_KEYS` below;
 //   - on desktop, the last-owned inventory snapshot (the reload-restore copy).
 //     The hosted build holds no inventory, so its store persists settings only.
 //
@@ -35,7 +32,6 @@ export type { Snapshot, SaveSnapshotInput } from '../domain/snapshot';
 // changes, exactly as the pre-store code did. Exported so tests can pin the
 // full set (and hydrate() below derives its key list from it).
 export const LOCAL_SETTING_KEYS: Record<SettingKey, string> = {
-  'reserve-copies': 'wfminv:reserve-copies-v1',
   'filters-open': 'wfminv:filters-open-v1',
   view: 'wfminv:view-v1',
   'keep-copies-nudge-dismissed': 'wfminv:keep-copies-nudge-dismissed-v1',
@@ -63,12 +59,14 @@ export const LOCAL_SETTING_KEYS: Record<SettingKey, string> = {
 
 // The SQLite `setting.key` the desktop store parks the reload-restore snapshot
 // under. Distinct from the `snapshot`/`snapshot_item` history tables.
-const DESKTOP_SNAPSHOT_KEY = 'last-owned-v2';
+export const DESKTOP_SNAPSHOT_KEY = 'last-owned-v2';
+// The key the snapshot used before v2, cleared on every save.
+export const LEGACY_SNAPSHOT_KEY = 'last-owned';
 
 /**
  * Hosted / `serve` browser build. Behaviour is verbatim the pre-store code:
  * scalars read/written under their historical localStorage keys, the snapshot
- * round-tripped through storage.ts unchanged. localStorage reads are already
+ * round-tripped unchanged. localStorage reads are already
  * synchronous, so `hydrate` is a no-op and `getSetting` reads live.
  */
 export class LocalStorageStateStore implements SettingsStore {
@@ -153,7 +151,7 @@ export class TauriStateStore implements StateStore {
       key: DESKTOP_SNAPSHOT_KEY,
       value: serializeSnapshot(input, timestamp),
     });
-    await resolveInvoke()<void>('set_setting', { key: 'last-owned', value: '' }).catch(() => {});
+    await resolveInvoke()<void>('set_setting', { key: LEGACY_SNAPSHOT_KEY, value: '' }).catch(() => {});
   }
 
   async clearSnapshot(): Promise<void> {

@@ -193,11 +193,13 @@ test('open editors and disclosures survive resizing in both directions', async (
   await page.getByRole('button', { name: 'List on WFM', exact: true }).click();
   const review = page.locator('.modal');
   const quantity = review.locator('tbody input[type="number"]').first();
-  await quantity.fill('2');
+  // Not the value the review starts at, or a lost edit would still pass.
+  const edited = await quantity.inputValue() === '1' ? '2' : '1';
+  await quantity.fill(edited);
   for (const [width, height] of [[320, 480], [768, 480], [1200, 480], [901, 700], [320, 480]]) {
     await page.setViewportSize({ width, height });
     await assertWithinViewport(page, review);
-    await expect(quantity).toHaveValue('2');
+    await expect(quantity).toHaveValue(edited);
     expect(await review.locator('.scroll').evaluate(element => element.clientHeight)).toBeGreaterThanOrEqual(80);
     await review.locator('.scroll').evaluate(element => { element.scrollLeft = element.scrollWidth; });
     await review.getByRole('button', { name: /^Send \d+ listings$/ }).click({ trial: true });

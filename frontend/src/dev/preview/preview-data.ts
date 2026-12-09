@@ -298,6 +298,8 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     if (command === 'set_listing_outcomes') { listingOutcomes = { ...listingOutcomes, enabled: Boolean(args?.enabled), session: noOutcome, manual: noOutcome }; return null; }
     if (command === 'get_setting') return settings.get(String(args?.key)) ?? null;
     if (command === 'set_setting') { settings.set(String(args?.key), String(args?.value)); return null; }
+    if (command === 'get_keep_copies') return Number(settings.get('reserve-copies') ?? 0);
+    if (command === 'set_keep_copies') { settings.set('reserve-copies', String(args?.count)); return Number(args?.count); }
     if (command in responses) {
       if (scenario === 'loading') await new Promise(resolve => setTimeout(resolve, 1500));
       if (scenario === 'error' && ['fetch_orders', 'list_watches', 'list_trades', 'riven_comps', 'trade_session_state'].includes(command)) {

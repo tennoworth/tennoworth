@@ -1,12 +1,5 @@
 import type { Market, MarketItemEntry } from '../contracts/data';
-
-const SURFACE_STALE_MS = 3 * 24 * 60 * 60 * 1000;
-
-export function surfaceHasEvidence(disposition: string | undefined): boolean {
-  return disposition === undefined || [
-    'published_fresh', 'merged_partial', 'cleared_authoritative_empty', 'preserved_unchanged',
-  ].includes(disposition);
-}
+import { call } from './native';
 
 export function lookup(market: Market | null | undefined, slug: string): MarketItemEntry | null {
   // Optional-chain guards a half-written `market.json` that's missing
@@ -79,27 +72,19 @@ export function staleSurfaceTimestamp(
   key: string,
   now: number,
 ): string | null {
-  const provenance = market?.surface_provenance?.[key];
-  if (provenance?.disposition && !surfaceHasEvidence(provenance.disposition)
-    && provenance.disposition !== 'preserved_invalid'
-    && provenance.disposition !== 'preserved_unavailable') {
-    return 'unknown';
-  }
-  // The old payload is byte-for-byte current when its upstream content hash
-  // was just revalidated; its original download time remains audit metadata.
-  if (provenance?.disposition === 'preserved_unchanged') return null;
-
-  const provenanceStamp = provenance?.data_fetched_at;
-  const stamp = provenanceStamp === ''
-    ? ''
-    : provenanceStamp && Number.isFinite(Date.parse(provenanceStamp))
-      ? provenanceStamp
-      : market?.surface_fetched_at?.[key];
-  if (!stamp) return provenance || (market && key in market) ? 'unknown' : null;
-  const stampMs = Date.parse(stamp);
-  if (!Number.isFinite(stampMs)) return 'unknown';
-  if (now - stampMs < SURFACE_STALE_MS) return null;
-  return stamp;
+  const provenance: unknown = market?.surface_provenance?.[key];
+  // Only scalars cross: a nested value is just "present but not a stamp" to
+  // the rule, and a deep one would exceed the request's nesting limit.
+  const scalar = (v: unknown) => v !== null && typeof v === 'object' ? true : v ?? null;
+  const record = provenance !== null && typeof provenance === 'object'
+    ? provenance as { disposition?: unknown; data_fetched_at?: unknown } : null;
+  const age = call({ op: 'surface_age', input: {
+    provenance: record ? { disposition: scalar(record.disposition), data_fetched_at: scalar(record.data_fetched_at) } : scalar(provenance),
+    surface_fetched_at: scalar(market?.surface_fetched_at?.[key]),
+    present: !!market && key in market,
+    now_ms: Number.isFinite(now) ? now : null,
+  } });
+  return age == null ? null : age.kind === 'unknown' ? 'unknown' : age.stamp;
 }
 
 // Native refresh uses the same bound; tests/fixtures/market-contract pins both.

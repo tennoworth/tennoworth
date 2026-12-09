@@ -98,14 +98,21 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
     return () => { disposed = true; stop(); };
   });
 
+  // A starting point the player edits before saving: alert on sell orders 20%
+  // under the average (a bargain to buy) or buy orders 20% over it (a buyer
+  // paying well). With no average there is nothing to anchor on, so it
+  // stays 0, which add() refuses, rather than proposing a 1p watch.
+  function defaultThreshold(orderSide: typeof side, avg: number): number {
+    if (!(avg > 0)) return 0;
+    return Math.max(1, Math.round(orderSide === 'sell' ? avg * 0.8 : avg * 1.2));
+  }
+
   function pick(r: BrowseRow): void {
     picked = r;
     query = r.name;
     active = -1;
     focusLater(() => document.querySelector<HTMLInputElement>('.watchlist .threshold input'));
-    // Sensible default: a "buy cheap" watch 20% under the current avg, or a
-    // "sell dear" watch 20% over it. The user edits before saving.
-    threshold = Math.max(1, Math.round(side === 'sell' ? r.avg * 0.8 : r.avg * 1.2));
+    threshold = defaultThreshold(side, r.avg);
   }
   function clearPick(): void {
     picked = null;
@@ -113,7 +120,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
     threshold = 0;
   }
   function onSideChange(): void {
-    if (picked) threshold = Math.max(1, Math.round(side === 'sell' ? picked.avg * 0.8 : picked.avg * 1.2));
+    if (picked) threshold = defaultThreshold(side, picked.avg);
   }
 
   async function add(): Promise<void> {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { appraise, describeComps, rerolledDiscount } from './riven-appraise';
+import { appraise, describeComps } from './riven-appraise';
 import type { RivenAuction } from '../contracts/desktop';
 import type { RivenStatTier } from '../contracts/data';
 import fixture from '../../../tests/fixtures/rivens/appraise.json';
@@ -164,18 +164,6 @@ describe('reroll read', () => {
   });
 });
 
-describe('rerolledDiscount', () => {
-  it('measures the premium buyers pay for reroll headroom', () => {
-    const d = rerolledDiscount(tier({ median: 200 }), tier({ median: 176 }));
-    expect(d).toBeCloseTo(0.12, 4);
-  });
-
-  it('refuses to compare when either side has no price', () => {
-    expect(rerolledDiscount(tier({ median: 200 }), tier({ median: 0 }))).toBeNull();
-    expect(rerolledDiscount(null, tier({}))).toBeNull();
-  });
-});
-
 describe('appraise', () => {
   it('places an offer on a low-popularity band and warns instead of refusing', () => {
     const a = appraise(200, tier({ pop: LOW_POPULARITY }), 0);
@@ -295,21 +283,15 @@ describe('describeComps', () => {
   });
 });
 
-// The outputs the TypeScript rules gave before they moved native.
+// The cases both languages read from tests/fixtures/rivens/appraise.json.
 describe('shared fixture', () => {
-  it('appraises as before', () => {
+  it('appraises the shared cases', () => {
     for (const c of fixture.appraise) {
       expect(appraise(c.price, c.tier as RivenStatTier | null | undefined, c.rerolls, c.locked), c.name).toEqual(c.expected);
     }
   });
 
-  it('measures the rerolled discount as before', () => {
-    for (const c of fixture.rerolled_discount) {
-      expect(rerolledDiscount(c.unrolled as RivenStatTier | null, c.rolled as RivenStatTier | null), c.name).toBe(c.expected);
-    }
-  });
-
-  it('describes comps as before', () => {
+  it('describes comps on the shared cases', () => {
     for (const c of fixture.describe_comps) {
       const comps = c.comps.map((a) => ({ ...comp({}), owner_status: a.owner_status, created: a.created }) as RivenAuction);
       expect(describeComps(comps, c.now_ms as number), c.name).toEqual(c.expected);

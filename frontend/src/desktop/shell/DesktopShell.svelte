@@ -32,7 +32,7 @@ import type { PlanResponse, TradeAllowance } from '../../contracts/data';
   import CrashNotice from './CrashNotice.svelte';
   import { TauriTransport, parseScanPayload } from '../../adapters/desktop';
   import { useDesktopServices } from './desktop-context';
-  const { desktopAccessStatus, desktopWfmStatus, desktopWfmLogout, listenForTauriEvent, desktopProtectionState, desktopSaveProtectionPlan, normalizeInventoryNative } = useDesktopServices();
+  const { desktopAccessStatus, desktopWfmStatus, desktopWfmLogout, listenForTauriEvent, desktopProtectionState, desktopSaveProtectionPlan, desktopSetKeepCopies, normalizeInventoryNative } = useDesktopServices();
   import { ProtectionController } from '../selling/protection.svelte';
   import ProtectedPlan from '../selling/ProtectedPlan.svelte';
   import { webviewMajor, type WfmSession } from '../../features/feedback/feedback';
@@ -86,6 +86,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
   const APP_COMMIT = __APP_COMMIT__;
   import type { StateStore } from '../../contracts/state-store';
+  import type { ListingCandidate } from '../../contracts/listing';
+  import { reviewRow } from '../selling/listing-review.svelte';
   import { PricingController } from '../settings/pricing.svelte';
   import type { SettingsTarget } from '../settings/sections.svelte';
   import type { ThemeController } from '../../ui/theme';
@@ -123,10 +125,10 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   // synchronously with no first-paint flash. Snapshot methods are async.
   // `theme` is the boot-time ThemeController (src/lib/theme.ts) that the mode
   // control in Settings → Appearance (and its footer twin) drives.
-  let { store, theme }: { store: StateStore; theme: ThemeController } = $props();
+  let { store, theme, keepCopies }: { store: StateStore; theme: ThemeController; keepCopies: number } = $props();
   const updates = untrack(() => new UpdateController(notesServices, store));
   onMount(() => updates.start());
-  const filters = untrack(() => new FilterController(store));
+  const filters = untrack(() => new FilterController(store, keepCopies, desktopSetKeepCopies));
   const prompts = untrack(() => new PromptSession(store, PROMPT_ORDER));
   const routines = untrack(() => new RoutineController(store));
   const sidebar = untrack(() => new SidebarLayout(store));
@@ -158,6 +160,25 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   const hideTip = () => { tip = null; };
   const inventory = untrack(() => new InventoryController(store, transport, { loadMarket, loadCatalogs, normalizeInventory: normalizeInventoryNative }));
   const protection = new ProtectionController({ desktopProtectionState, desktopSaveProtectionPlan });
+  // Both keep-copies inputs (Sell filters, keep panel) and the filter chip save
+  // here, so each rechecks the allocation and explains a refusal the same way:
+  // on the input that was typed in, cleared by the next keystroke, or in the
+  // keep panel for the chip, cleared by the next save.
+  let keepError = $state<string | null>(null);
+  async function changeKeep(source: number | HTMLInputElement): Promise<void> {
+    const failure = await filters.setReserveCopies(typeof source === 'number' ? source : source.value);
+    const reason = failure === null ? '' : failure.kind === 'range' ? t('keep.wholeQuantity') : failure.message || t('keep.saveFailed');
+    keepError = typeof source === 'number' && reason ? reason : null;
+    if (typeof source !== 'number') {
+      source.value = String(filters.reserveCopies);
+      source.setCustomValidity(reason);
+      if (reason) {
+        source.reportValidity();
+        source.addEventListener('input', () => source.setCustomValidity(''), { once: true });
+      }
+    }
+    if (failure === null) await protection.refresh();
+  }
   const listing = new ListingController({ getPendingPlan: () => transport.getPendingPlan(), resumePendingPlan: () => transport.resumePendingPlan(), discardPendingPlan: () => transport.discardPendingPlan(), status: desktopWfmStatus, logout: desktopWfmLogout }, (code, next) => wfmAuthDialogsRef?.open(code, next));
   const activity = new ActivityLog();
   const receipts = new ListingReceipts();
@@ -282,6 +303,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     }
   }
   onMount(() => listenForTauriEvent(ALLOWANCE_CHANGED_EVENT, () => void refreshAllowance()));
+  // Every way into the listing review passes its rows through here.
+  const forReview = (row: ListingCandidate) => reviewRow(row, { snapshotId: inventory.nativeSnapshotId, bulkSlugs });
   $effect(() => {
     // A new scan carries a new remaining count; unlocking or locking
     // warframe.market makes bulk status known or unknown.
@@ -549,11 +572,11 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
 {#if gamingLayout}
 <GamingShell
-  ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} {results} ready={calculationsReady && !calculationError} {hasInventory} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} {tradeAllowance}
+  ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {results} ready={calculationsReady && !calculationError} {hasInventory} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} {tradeAllowance}
   scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? t('gaming.scannedAgo', { age: inventoryFreshness }) : t('gaming.notScanned')}
   wfmStatus={listing.wfmStatus} {autoScan} overlayPort={transport}
   ordersInput={{ get transport() { return transport; }, get market() { return inventory.market; }, get ownedQty() { return ownedQtyForOrders; }, get sessionEpoch() { return listing.sessionEpoch; }, onauthrequired: (code) => wfmAuthDialogsRef?.open(code), onsummary: (s) => (listing.ordersSummary = s), get healthPrefs() { return pricing.healthPrefs; } }}
-  onlist={(rows) => void listing.openListingFlow(rows ?? null)}
+  onlist={(rows) => void listing.openListingFlow(rows ? (Array.isArray(rows) ? rows : [rows]).map(forReview) : null)}
   onscan={() => void inventory.pullInventory()}
   onauth={(code) => wfmAuthDialogsRef?.open(code)}
   onsignout={() => listing.handleWfmLogout()}
@@ -724,7 +747,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('sell') && !restoring}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'sell' && !restoring)}>
-      <SellPane keep={keepSection} {receipts} allSellable={defaultFacts.phase === 'done' && !guidanceUnavailable ? sellableCount : null} {tradeAllowance} {bulkSlugs} onmakevisible={makeReceiptVisible} onopenorders={() => filters.setView('orders')}
+      <SellPane keep={keepSection} {receipts} allSellable={defaultFacts.phase === 'done' && !guidanceUnavailable ? sellableCount : null} {tradeAllowance} {bulkSlugs} priceRule={pricing.rule} market={inventory.market} onmakevisible={makeReceiptVisible} onopenorders={() => filters.setView('orders')}
         bind:minPrice={filters.minPrice} bind:minOwned={filters.minOwned} bind:typeFilter={filters.typeFilter} bind:hideAtLvl={filters.hideAtLvl} bind:activeTags={filters.activeTags}
         bind:tableView={workspace.tableView}
         resolved={inventory.resolved} allocation={allocationMatches ? protection.state : null} {results} deltas={inventory.deltas} {totalPotential}
@@ -735,9 +758,9 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         columnsCustomized={filters.columnKey in filters.columnChoice} oncolumnschange={(columns) => filters.setColumns(columns)}
         activePreset={filters.activePreset} reserveCopies={filters.reserveCopies} filtersOpen={filters.filtersOpen}
         sellOnboardingDismissed={filters.sellOnboardingDismissed} keepCopiesNudgeDismissed={filters.keepCopiesNudgeDismissed}
-        applyPreset={(name) => filters.applyPreset(name)} setReserveCopies={(value) => filters.setReserveCopies(value)} toggleFiltersOpen={(event) => filters.toggleFiltersOpen(event)}
+        applyPreset={(name) => filters.applyPreset(name)} setReserveCopies={(value) => void changeKeep(typeof value === 'number' ? value : value.currentTarget as HTMLInputElement)} toggleFiltersOpen={(event) => filters.toggleFiltersOpen(event)}
         dismissSellOnboarding={() => filters.dismissSellOnboarding()} dismissKeepCopiesNudge={() => filters.dismissKeepCopiesNudge()}
-        openListingFlow={(rows) => { if (calculationsReady && !estimatedGuidance) listing.openListingFlow((Array.isArray(rows) ? rows : rows ? [rows] : listableRows).map(row => ({ ...row, inventory_snapshot_id: inventory.nativeSnapshotId ?? undefined }))); }}
+        openListingFlow={(rows) => { if (calculationsReady && !estimatedGuidance) listing.openListingFlow((Array.isArray(rows) ? rows : rows ? [rows] : listableRows).map(forReview)); }}
         {estimatedGuidance} oncheckListings={checkListingRequirements} canList={listingQuantitiesKnown} {listingActionLabel} unavailableCount={unknownSlugs.size}
         {pendingBanner}
         calculationPending={calculationPending || (hasInventory && !inventory.market && !inventory.marketLoadError)} {calculationError} calculationErrorShown={guidanceUnavailable} onretryCalculation={() => workspace.calculationEpoch += 1}
@@ -882,7 +905,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
 {#snippet keepSection()}
   <ProtectedPlan controller={protection} owned={inventory.resolved.owned} market={inventory.market} onconnect={connectForListings}
-    reserveCopies={filters.reserveCopies} onsetKeep={async (value) => { await store.setSetting('reserve-copies', String(value)); filters.reserveCopies = value; }}
+    reserveCopies={filters.reserveCopies} {keepError} onsetKeep={changeKeep}
     unavailableCount={unknownSlugs.size} unavailable={guidanceUnavailable} scanning={inventory.pullingInventory} onscan={() => inventory.pullInventory()} />
   {#if estimatedGuidance && !guidanceUnavailable}
     <p class="ui-notice" role="status" aria-label={t('shell.estimated')}>{t('shell.estimatedNote')}</p>
@@ -987,7 +1010,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   sessionEpoch={listing.sessionEpoch}
   priceRule={pricing.rule}
   market={inventory.market}
-  rows={listing.reviewRowsOverride ?? listableRows.slice(0, 50).map(row => ({ ...row, inventory_snapshot_id: inventory.nativeSnapshotId ?? undefined }))}
+  rows={listing.reviewRowsOverride ?? listableRows.slice(0, 50).map(forReview)}
   {transport}
   onauthrequired={(code) => wfmAuthDialogsRef?.open(code, 'list')}
   sendThrough={(send) => activity.track(t('shell.sendingListings'), () => listing.trackSend(send), (response) => sendSummary(response as PlanResponse), () => t('shell.listingFailed'))}
@@ -1001,6 +1024,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 <ExportImportDialogs
   bind:this={exportImportRef}
   owned={inventory.resolved.owned}
+  rivens={inventory.ownedRivens}
   inventoryName={inventory.inventoryName}
   lastUpdated={inventory.lastUpdated}
   onimport={(result) => inventory.handleImported(result)}

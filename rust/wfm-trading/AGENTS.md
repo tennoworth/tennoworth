@@ -42,12 +42,12 @@ from `wfm-client` (WFM's ToS §11 requires the UA); see its AGENTS.md.
 |---|---|---|
 | Sign in | (webview) `https://warframe.market/auth/signin` | user-driven; keep the `JWT` cookie once `/v2/me` accepts it |
 | Item catalog | `GET /v2/items` | flat `data: [{id, slug, i18n.en.name, …}]` |
-| Current user | `GET /v2/me` | needs JWT cookie; `data.slug` = username |
+| Current user | `GET /v2/me` | needs JWT cookie; `data.slug` = username, `data.ingameName` = the in-game name (the desktop matches the game login against it) |
 | Create listing | `POST /v2/order` | see body schema below |
 | Update listing | `PATCH /v2/order/<id>` | any subset of `{platinum, quantity, visible, rank}` |
 | Delete listing | `DELETE /v2/order/<id>` | - |
 | List my orders | `GET /v2/orders/user/<username>` | response carries `itemId` only - we enrich with `item.name` via the catalog |
-| Own status | WS `@wfm\|cmd/auth/signIn`, then `@wfm\|cmd/status/set` | socket only, no HTTP route; the JWT cookie value is the sign-in `token`; see `trading/presence.rs` |
+| Own status | WS `@wfm\|cmd/auth/signIn`, then `@wfm\|cmd/status/set` | socket only, no HTTP route; the JWT cookie value is the sign-in `token`; see `src/presence/mod.rs` |
 
 If `/v2/orders/user/<username>` starts returning `item` metadata on
 its own, `catalog::attach_item_meta()` already no-clobbers - but check for
@@ -67,7 +67,7 @@ source of truth and these notes as the *why*.
 | `platinum` | required, > 0 | The price of one lot: the per-unit price times `perTrade` (1 when the item is not bulk-tradable). We cap the per-unit price at 5 ≤ p ≤ 3000 and the lot total at 3000 client-side. |
 | `quantity` | required, > 0 | The stack size you're listing. |
 | `visible` | required, bool | We default to `false` and let the user toggle later. |
-| `perTrade` | conditional | **Required for `bulkTradable` items, forbidden otherwise.** Must divide `quantity` EVENLY and be ≤ 6 (in-game trade slots). The reviewed lot is used; without one, `per_trade_for(quantity)` - the largest divisor of quantity that's ≤ 6. qty=27 → 3, qty=10 → 5, qty=7 → 1. Rejected with `app.field.tooBig` if > 6; `app.field.orders.perTradeMustDivideQuantity` if not a divisor. |
+| `perTrade` | conditional | **Required for `bulkTradable` items, forbidden otherwise.** Must divide `quantity` EVENLY and be ≤ 6 (in-game trade slots). The reviewed lot is used; without one, `market_domain::trade_session::listing_lot(quantity, platinum)` - the largest divisor of quantity that's ≤ 6 and keeps the lot within `MAX_PLATINUM`. qty=27 → 3, qty=10 → 5, qty=7 → 1. Rejected with `app.field.tooBig` if > 6; `app.field.orders.perTradeMustDivideQuantity` if not a divisor. |
 | `rank` | conditional | **Required for items with `maxRank` in the catalog** (mods, arcanes); **`app.field.notAllowed` for items without it** (relics, sets, parts). Default 0. |
 | `subtype` | conditional | **Required for items with `subtypes[]` in the catalog** (relics: `intact/exceptional/flawless/radiant`; veiled rivens: `unrevealed/revealed`). `app.field.required` if missing. Default to the first entry - that's the lowest-value variant. |
 

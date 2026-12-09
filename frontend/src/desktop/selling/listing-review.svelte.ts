@@ -9,10 +9,11 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
 import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop';
   
   import type { ItemResult, SessionConstraint, ReviewedOrder, MarketItemEntry, Market } from '../../contracts/data';
-  import { priceFromRule, rankEvidence, reasonableLowestAsk, type LiveAskRead, type PriceRule } from '../../domain/price-rule';
+  import { rankEvidence, reasonableLowestAsk, type LiveAskRead, type PriceRule } from '../../domain/price-rule';
+  import { listingPrice, ruledPrice } from './listing-price';
   import { isDefaultRule } from '../settings/pricing.svelte';
   import { ruleText } from '../settings/price-rule-text';
-  import { validSessionLot } from '../../domain/trade-session';
+  import { listingTrades, validSessionLot } from '../../domain/trade-session';
   import { clearingPrice } from '../../domain/sell-priority';
   import { MAX_PLATINUM, MIN_PLATINUM, MAX_PLAN_ITEMS, MAX_PER_TRADE } from '../../domain/limits';
   import { humanError } from '../../contracts/errors';
@@ -83,6 +84,16 @@ import { t } from '../../i18n/i18n.svelte';
     market?: Market | null;
   }
 
+/** A row on its way into the review, from any of the ways in. The snapshot
+ *  lets the review tell a stale inventory; bulk status lets it show the lot. */
+export function reviewRow(row: InputRow, context: { snapshotId: number | null; bulkSlugs: ReadonlySet<string> | null }): InputRow {
+  return {
+    ...row,
+    inventory_snapshot_id: context.snapshotId ?? undefined,
+    bulk: row.bulk ?? context.bulkSlugs?.has(row.slug) ?? false,
+  };
+}
+
 export function createListingReview(input: ListingReviewInput, services: Pick<DesktopServices, 'desktopAccessStatus' | 'desktopLiveTopPrices' | 'desktopTradeSessionState' | 'listenForTauriEvent'>) {
   const { desktopTradeSessionState, listenForTauriEvent } = services;
   const liveTop = new LiveTopController(services);
@@ -99,26 +110,16 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let networkError = $state<string | null>(null);
   let durabilityError = $state<string | null>(null);
 
-  // Trade Session rows are priced by the session's own plan, whose totals
-  // assume those prices, so the rule leaves them alone.
   function evidenceFor(r: { slug: string; subtype?: string | null; bulk?: boolean; market?: MarketItemEntry; rank?: number | null }) {
     return rankEvidence(r.market ?? variantEntry(input.market?.items?.[r.slug], r.subtype), r.rank, r.bulk ?? false);
   }
-  function byRule(lowestAsk: number, r: { slug: string; subtype?: string | null; bulk?: boolean; market?: MarketItemEntry; rank?: number | null; session?: SessionConstraint }): number {
-    if (!input.priceRule || r.session) return lowestAsk;
-    return priceFromRule(input.priceRule, { ...evidenceFor(r), lowestAsk }) ?? lowestAsk;
+  function byRule(lowestAsk: number, r: PlanRow): number {
+    return ruledPrice(lowestAsk, r, input.priceRule, input.market);
   }
   let ownRule = $derived(input.priceRule && !isDefaultRule(input.priceRule) ? ruleText(input.priceRule) : null);
 
   function initialPlanFor(rows: InputRow[]): PlanRow[] {
     return rows.map((r) => {
-      // Prefill from the clamped clearing price, not raw low_sell - the raw
-      // ask inherits every troll listing (a lone 100p ask on a 10p item, or
-      // a 1p undercut on an undercut day). Falls back for older callers.
-      const target =
-        (r.clearing_price ?? 0) > 0 ? Math.ceil(r.clearing_price as number)
-        : r.low_sell > 0 ? r.low_sell
-        : Math.round(r.avg_price);
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Falls back to owned for callers that
@@ -134,8 +135,10 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         variant: r.variant ?? null,
         name: r.name,
         include: true,
-        platinum: Math.max(5, Math.ceil(byRule(target, r))),
-        quantity: r.proposed_quantity ?? 1,
+        platinum: listingPrice(r, input.priceRule, input.market),
+        // Every copy the player can sell, so the review totals what the pick
+        // quoted; a Trade Session row brings its own quantity and lot.
+        quantity: r.proposed_quantity ?? Math.max(1, sellable),
         per_trade: r.per_trade ?? 1,
         bulk: r.bulk ?? false,
         session: r.session,
@@ -340,10 +343,18 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     return [...used].some(([slug, count]) => !Number.isSafeInteger(count) || count > (limits.get(slug) ?? 0))
       ? t('listing.componentsOver') : null;
   });
+  /** The copies one trade moves. Outside a Trade Session a bulk listing goes
+   *  out in the lot the Sell pane counted its trades with
+   *  (trade_session::listing_lot), which follows the quantity. */
+  function lotOf(r: Pick<PlanRow, 'session' | 'per_trade' | 'bulk' | 'quantity' | 'platinum'>): number {
+    if (r.session) return r.per_trade;
+    const trades = r.bulk ? listingTrades(r.quantity, true, r.platinum) : 0;
+    return trades > 0 ? r.quantity / trades : 1;
+  }
   let canSubmit = $derived(!reviewBlockReason &&
     !allocationProblem && selectedCount > 0 && selectedCount <= MAX_PLAN_ITEMS && plan.every(
       (r) => !r.include || (Number.isSafeInteger(r.platinum) && r.platinum >= MIN_PLATINUM && r.platinum <= MAX_PLATINUM && Number.isSafeInteger(r.quantity) && r.quantity >= 1 && r.quantity <= r.sellable
-        && (!r.session || (validSessionLot(r.quantity, r.per_trade, r.bulk) && r.platinum * r.per_trade <= MAX_PLATINUM)))
+        && (!r.session || validSessionLot(r.quantity, r.per_trade, r.bulk)) && r.platinum * lotOf(r) <= MAX_PLATINUM)
     ) && (!hasSession || (ordersReady && !ordersBusy && !sessionProblem && estimatedTrades != null && estimatedTrades <= (sessionRemaining ?? 0) && estimatedTrades <= (plan[0]?.session?.budget ?? 0)))
   );
 
@@ -379,7 +390,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         slug: r.slug,
         platinum: r.platinum,
         quantity: r.quantity,
-        per_trade: r.session ? r.per_trade : undefined,
+        per_trade: r.session || r.bulk ? lotOf(r) : undefined,
         session: r.session,
         reviewed_order: r.session ? r.reviewed_order : undefined,
         order_type: 'sell' as const,
@@ -476,6 +487,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     get ownRule() { return ownRule; },
     useLiveAll,
     liveVerdict,
+    lotOf,
     close,
     send,
     stopSending,

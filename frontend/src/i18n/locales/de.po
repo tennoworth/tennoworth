@@ -917,8 +917,9 @@ msgstr "Meine Aufträge →"
 
 #. Tooltip on a pick's trade count.
 #, fuzzy
+#| msgid "Trades in bulk: up to 6 copies per trade."
 msgctxt "sell.bulkTrade"
-msgid "Trades in bulk: up to 6 copies per trade."
+msgid "Trades in bulk: listed in equal lots of up to 6 copies, so the count is what the listing needs."
 msgstr "Wird in Mengen gehandelt: bis zu 6 Exemplare pro Trade."
 
 #. Tooltip on a pick's trade count.
@@ -3003,6 +3004,11 @@ msgstr "Zustand des bestehenden Auftrags nicht bestätigt"
 msgctxt "review.owned"
 msgid "{count} owned"
 msgstr "{count} im Besitz"
+
+#. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
+msgctxt "review.lotNote"
+msgid "{units} a trade · {lot}p a lot"
+msgstr ""
 
 #. Tooltip on a price that looks wrong.
 #, fuzzy
@@ -7151,9 +7157,10 @@ msgstr "Aktualisieren"
 
 #. Warning. Keep the <code> parts exactly.
 #, fuzzy
+#| msgid "<b>Game log not found</b> - trade detection is off. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). Run Warframe once, then restart TennoWorth; for an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching."
 msgctxt "ledger.noLog"
-msgid "<b>Game log not found</b> - trade detection is off. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). Run Warframe once, then restart TennoWorth; for an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching."
-msgstr "<b>Spiel-Log nicht gefunden</b> - die Trade-Erkennung ist aus. TennoWorth sucht in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) und in jeder Steam-Bibliothek unter <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). Starte Warframe einmal und dann TennoWorth neu; bei einer ungewöhnlichen Installation setze vor dem Start <code>TENNOWORTH_EELOG=/path/to/EE.log</code>."
+msgid "<b>Game log not found yet</b> - trade detection is off until it appears. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). It looks again every 30 seconds, so starting Warframe is enough. For an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching TennoWorth."
+msgstr "<b>Spiel-Log noch nicht gefunden</b> - die Trade-Erkennung ist aus, bis es auftaucht. TennoWorth sucht in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) und in jeder Steam-Bibliothek unter <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). Es sucht alle 30 Sekunden erneut, Warframe zu starten genügt also. Bei einer ungewöhnlichen Installation setze <code>TENNOWORTH_EELOG=/path/to/EE.log</code>, bevor du TennoWorth startest."
 
 #. Warning.
 #, fuzzy
@@ -7299,9 +7306,10 @@ msgstr "Ergebnisse der Angebote"
 
 #. Note.
 #, fuzzy
+#| msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the game logged while TennoWorth was running. Sales are matched by item name, so a rank or refinement is not told apart."
 msgctxt "ledger.outcomesNote"
-msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the game logged while TennoWorth was running. Sales are matched by item name, so a rank or refinement is not told apart."
-msgstr "Aus Angeboten, die TennoWorth in den letzten {days} Tagen von diesem Gerät gesendet hat, und den Verkäufen, die das Spiel geloggt hat, während TennoWorth lief. Verkäufe werden über den Gegenstandsnamen zugeordnet, Rang oder Verfeinerung werden also nicht unterschieden."
+msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the Ledger recorded from the game’s log. Sales are matched by item name, so a rank or refinement is not told apart."
+msgstr "Aus Angeboten, die TennoWorth in den letzten {days} Tagen von diesem Gerät gesendet hat, und den Verkäufen, die das Handelsbuch aus dem Log des Spiels erfasst hat. Verkäufe werden über den Gegenstandsnamen zugeordnet, Rang oder Verfeinerung werden also nicht unterschieden."
 
 #. Group count.
 #, fuzzy
@@ -10429,12 +10437,6 @@ msgctxt "riven.col.weapon"
 msgid "Weapon"
 msgstr "Waffe"
 
-#. Screen reader column header.
-#, fuzzy
-msgctxt "riven.col.actions"
-msgid "Actions"
-msgstr "Aktionen"
-
 #. Column header.
 #. Max 12 characters.
 #, fuzzy
@@ -11106,12 +11108,6 @@ msgstr "Ein Reroll kostet mit der Sperre <b>{kuva}</b> Kuva. Der Median-Trade di
 msgctxt "offer.skewed"
 msgid "A few large sales pull this weapon’s average well above its median. Read the median."
 msgstr "Ein paar große Verkäufe ziehen den Durchschnitt dieser Waffe deutlich über ihren Median. Halte dich an den Median."
-
-#. Note.
-#, fuzzy
-msgctxt "offer.discount"
-msgid "Rerolled rivens on this weapon trade about <b>{pct}</b> below unrolled ones - buyers pay for reroll headroom."
-msgstr "Gerollte Rivens dieser Waffe werden etwa <b>{pct}</b> unter ungerollten gehandelt - Käufer zahlen für Reroll-Spielraum."
 
 #. Caveat.
 #, fuzzy
@@ -14161,9 +14157,10 @@ msgstr "Während Warframe läuft, durchsucht die Desktop-App den Speicher des Sp
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
+#| msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only tailing of a plain file, the same thing WFInfo and AlecaFrame have done for years. It starts at the end of the file, so nothing from before the app launched is ever read, and if the log isn’t there, trade detection is simply off."
 msgctxt "faq.reads.a2"
-msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only tailing of a plain file, the same thing WFInfo and AlecaFrame have done for years. It starts at the end of the file, so nothing from before the app launched is ever read, and if the log isn’t there, trade detection is simply off."
-msgstr "Für die Trade-Erkennung (das Handelsbuch) <b>liest die App außerdem das eigene Textlog des Spiels</b> (<code>EE.log</code>, die Datei, die Warframe selbst schreibt) - reines Mitlesen einer einfachen Datei, wie es WFInfo und AlecaFrame seit Jahren tun. Sie beginnt am Dateiende, sodass nie etwas von vor dem App-Start gelesen wird, und fehlt das Log, ist die Trade-Erkennung einfach aus."
+msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only access to a plain file on your computer, the same thing WFInfo and AlecaFrame have done for years. The same log tells it which account is logged in and when to check a trade or scan again. When the app starts, it reads the latest game session’s log from its beginning, so trades you made before opening it still reach the Ledger. Chat lines are skipped, and the log itself never leaves your machine. If the log isn’t there yet, the app keeps looking for it, and trade detection is off until it appears."
+msgstr "Für die Trade-Erkennung (das Handelsbuch) <b>liest die App außerdem das eigene Textlog des Spiels</b> (<code>EE.log</code>, die Datei, die Warframe selbst schreibt) - reines Lesen einer einfachen Datei auf deinem Computer, wie es WFInfo und AlecaFrame seit Jahren tun. Dasselbe Log zeigt ihr, welches Konto angemeldet ist und wann ein Trade geprüft oder erneut gescannt werden soll. Beim Start liest die App das Log der letzten Spielsitzung von Anfang an, sodass Trades, die du vor dem Öffnen gemacht hast, trotzdem im Handelsbuch landen. Chatzeilen werden übersprungen, und das Log selbst verlässt nie deinen Rechner. Ist das Log noch nicht da, sucht die App weiter danach, und die Trade-Erkennung bleibt aus, bis es auftaucht."
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
@@ -15582,12 +15579,6 @@ msgctxt "gaming.fixAll"
 msgid "Fix all prices"
 msgstr ""
 
-#. Row action.
-#. Max 12 characters.
-msgctxt "gaming.fix"
-msgid "Fix"
-msgstr ""
-
 #. Orders when signed out or locked.
 msgctxt "gaming.ordersLocked"
 msgid "Connect warframe.market to see your listings."
@@ -15630,11 +15621,6 @@ msgstr ""
 #. Order row facts.
 msgctxt "gaming.priceQty"
 msgid "{price}p · {quantity} listed"
-msgstr ""
-
-#. Order row: what the fix changes.
-msgctxt "gaming.suggest"
-msgid "{issue}: {from}p → {to}p"
 msgstr ""
 
 #. Watches heading line.

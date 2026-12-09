@@ -8,7 +8,7 @@ use std::path::Path;
 /// dropped on its own, and literals and comments are blanked so prose that names
 /// `.send()` is not code. Splitting the text at the first `#[cfg(test)]` instead
 /// hid everything after a test-only type alias near the top of a file - 92% of
-/// `wfm_session.rs`.
+/// `services/wfm/session.rs`.
 fn production(source: &str) -> String {
     let tokens: TokenStream = source
         .parse()

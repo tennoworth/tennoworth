@@ -54,6 +54,30 @@ describe('ListingReviewModal', () => {
     ));
   });
 
+  // A bulk listing goes out in the lot the Sell pane counted its trades with,
+  // not one the order planner picks unseen: 9 copies, 3 a trade.
+  it('shows and sends a bulk row in the lot its quantity divides into', async () => {
+    const arcane = { slug: 'arcane_energize', name: 'Arcane Energize', owned: 9, sellable: 9, bulk: true, low_sell: 20, avg_price: 20, clearing_price: 20 };
+    const transport = makeTransport();
+    openModal({ rows: [arcane], transport });
+    expect(screen.getByText('3 a trade · 60p a lot')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: /Send 1 listing/ }));
+    await waitFor(() => expect(transport.submitPlan).toHaveBeenCalledWith([
+      expect.objectContaining({ slug: 'arcane_energize', platinum: 20, quantity: 9, per_trade: 3 }),
+    ]));
+  });
+
+  it('keeps a dear bulk row\'s lot within warframe.market\'s lot limit', async () => {
+    const arcane = { slug: 'arcane_energize', name: 'Arcane Energize', owned: 6, sellable: 6, bulk: true, low_sell: 600, avg_price: 600, clearing_price: 600 };
+    const transport = makeTransport();
+    openModal({ rows: [arcane], transport });
+    expect(screen.getByText(/^3 a trade · 1,?800p a lot$/)).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: /Send 1 listing/ }));
+    await waitFor(() => expect(transport.submitPlan).toHaveBeenCalledWith([
+      expect.objectContaining({ slug: 'arcane_energize', platinum: 600, quantity: 6, per_trade: 3 }),
+    ]));
+  });
+
   it('prefills rows on open with the clearing-price clamp and an enabled Send', () => {
     openModal();
     expect(screen.getByText('Accelerated Blast')).toBeTruthy();
@@ -96,9 +120,10 @@ describe('ListingReviewModal', () => {
     openModal({ transport });
     await fireEvent.click(screen.getByRole('button', { name: /Send 2 listings/ }));
     await waitFor(() => expect(screen.getByText('2 created')).toBeTruthy());
+    // Every sellable copy (3 owned, 1 kept back), not one and not all owned.
     expect(transport.submitPlan).toHaveBeenCalledWith(
       expect.arrayContaining([
-        expect.objectContaining({ slug: 'accelerated_blast', platinum: 18, quantity: 1, order_type: 'sell', visible: false }),
+        expect.objectContaining({ slug: 'accelerated_blast', platinum: 18, quantity: 2, order_type: 'sell', visible: false }),
         expect.objectContaining({ slug: 'ash_prime_blueprint', platinum: 42 }),
       ]),
     );

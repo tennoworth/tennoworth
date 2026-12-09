@@ -1,0 +1,9 @@
+[package]
+name = "atomic-file"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Replace a file in one step: a reader sees the old bytes or the new ones."
+
+[lints]
+workspace = true

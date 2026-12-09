@@ -4,6 +4,7 @@ import type { DomainResult } from '../selling/domain-result.svelte';
 import type { RelicPlanEntry } from '../../contracts/generated/domain';
 import { plat, wfmItemUrl } from '../../ui/format';
 import { formatLocale, t } from '../../i18n/i18n.svelte';
+import type { MessageKey } from '../../i18n/en';
 import ItemArt from '../../ui/ItemArt.svelte';
 import { REFINE_WORTH_IT } from '../../domain/relic-ev';
 import type { RelicDecision } from '../../contracts/generated/domain';
@@ -21,6 +22,13 @@ const RELIC_PREVIEW = 6;
 let relicVisible = $derived(relicShowAll ? relicPlan : relicPlan.slice(0, RELIC_PREVIEW));
 // Every figure is a SOLO crack; a squad of four changes the maths.
 const RUNGS = ['intact', 'exceptional', 'flawless', 'radiant'] as const;
+const RUNG_KEY = {
+  intact: 'relic.rung.intact', exceptional: 'relic.rung.exceptional',
+  flawless: 'relic.rung.flawless', radiant: 'relic.rung.radiant',
+} as const satisfies Record<(typeof RUNGS)[number], MessageKey>;
+const VERDICT_KEY: Partial<Record<RelicDecision['verdict'], MessageKey>> = {
+  'sell-intact': 'relic.verdict.sell-intact', refine: 'relic.verdict.refine', crack: 'relic.verdict.crack',
+};
 let ownedTotal = $derived(relicPlan.reduce((n, p) => n + p.owned, 0));
 // What following a row's decision is worth: selling intact where that clears
 // more, otherwise cracking. A Sell intact row priced at its crack value
@@ -45,8 +53,7 @@ function pickedRung(decision: RelicDecision | null | undefined): string | null {
   return null;
 }
 function verdictWord(decision: RelicDecision | null | undefined): string {
-  const verdict = decision?.verdict;
-  return t(verdict === 'sell-intact' || verdict === 'refine' || verdict === 'crack' ? `relic.verdict.${verdict}` : 'relic.verdict.review');
+  return t((decision && VERDICT_KEY[decision.verdict]) ?? 'relic.verdict.review');
 }
 // The rung is chosen on plat per trace clearing a bar, not on the highest EV:
 // per trace the rungs are nearly tied by construction, so ranking on that
@@ -59,7 +66,7 @@ function verdictText(decision: RelicDecision): string {
   return t('relic.why.none');
 }
 function rungName(refinement: string): string {
-  return (RUNGS as readonly string[]).includes(refinement) ? t(`relic.rung.${refinement as (typeof RUNGS)[number]}`) : refinement;
+  return (RUNGS as readonly string[]).includes(refinement) ? t(RUNG_KEY[refinement as (typeof RUNGS)[number]]) : refinement;
 }
 function decimal(value: number | null | undefined, digits: number): string {
   return value == null ? '-' : value.toLocaleString(formatLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });

@@ -2,13 +2,16 @@
   import ResultsTable from './ResultsTable.svelte';
   import Select from '../../ui/Select.svelte';
   import { PRESETS } from '../../domain/presets';
+  import { MAX_PROTECTED } from '../../domain/limits';
   import { selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
 
 
   import type { Snippet } from 'svelte';
   import type { ProtectionState } from '../../contracts/protection';
-  import type { OwnedRecord, TradeAllowance } from '../../contracts/data';
-  import { splitByTrades, tradesToSell } from '../../domain/trade-session';
+  import type { Market, OwnedRecord, TradeAllowance } from '../../contracts/data';
+  import type { PriceRule } from '../../domain/price-rule';
+  import { listingPrice } from './listing-price';
+  import { listingTrades, splitByTrades } from '../../domain/trade-session';
   import type { ListingCandidate } from '../../contracts/listing';
   import type { EmptyReason } from '../../domain/filter-engine';
   import type { SellRow } from '../../contracts/selling';
@@ -67,6 +70,9 @@
     /** Items warframe.market trades in bulk (up to six per trade); null while
      *  unknown (warframe.market locked), so trade counts are ranges. */
     bulkSlugs?: ReadonlySet<string> | null;
+    /** For quoting a pick at the price its listing starts at. */
+    priceRule?: PriceRule | null;
+    market?: Market | null;
   }
 
   let {
@@ -89,7 +95,7 @@
     dismissSellOnboarding, dismissKeepCopiesNudge,
     openListingFlow, receipts, onmakevisible, onopenorders,
     pendingBanner, keep, estimatedGuidance = false, canList = true, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, calculationError = null, onretryCalculation, calculationErrorShown = false,
-  tradeAllowance = null, bulkSlugs = null,
+  tradeAllowance = null, bulkSlugs = null, priceRule = null, market = null,
   }: Props = $props();
 
   // Was inline in the template, so it re-filtered the whole results array on
@@ -239,8 +245,10 @@
   // out. Hidden picks spend nothing; the split keeps rank order.
   // Without the bulk list a count is a range (all bulk … none bulk), and a
   // range cannot place the divider, so there is none.
-  const pickTrades = (p: SellRow) => tradesToSell(p.sellable, bulkSlugs?.has(p.slug) ?? false);
-  const pickTradeRange = (p: SellRow): [number, number] => bulkSlugs ? [pickTrades(p), pickTrades(p)] : [tradesToSell(p.sellable, true), tradesToSell(p.sellable, false)];
+  // Counted in the lots the listing will actually go out in, not the fewest
+  // trades the copies could fit: 9 arcanes list 3 a trade, so 3 trades.
+  const pickTrades = (p: SellRow) => listingTrades(p.sellable, bulkSlugs?.has(p.slug) ?? false, listingPrice(p, priceRule, market));
+  const pickTradeRange = (p: SellRow): [number, number] => bulkSlugs ? [pickTrades(p), pickTrades(p)] : [listingTrades(p.sellable, true, listingPrice(p, priceRule, market)), p.sellable];
   let tradesLeft = $derived(tradeAllowance?.remaining ?? null);
   let tradeSplit = $derived(splitByTrades(picks.filter((p) => !isSnoozed(p)), pickTrades, bulkSlugs ? tradesLeft : null));
   let picksCut = $derived(tradeSplit.later.length ? picks.indexOf(tradeSplit.later[0]) : null);
@@ -446,7 +454,7 @@
     <span class="t">
       {pickReason(p)}
       {#if lo > 0 && lo === hi}
-        <span class="pick-trade-count" title={t(bulkSlugs?.has(p.slug) ? 'sell.bulkTrade' : 'sell.oneCopyPerTrade')}>{t('sell.tradeCount', { count: lo })}{#if lo > 1}{' · '}{t('sell.perTrade', { price: Math.round((p.clearing_price ?? p.low_sell) * p.sellable / lo) })}{/if}</span>
+        <span class="pick-trade-count" title={t(bulkSlugs?.has(p.slug) ? 'sell.bulkTrade' : 'sell.oneCopyPerTrade')}>{t('sell.tradeCount', { count: lo })}{#if lo > 1}{' · '}{t('sell.perTrade', { price: Math.round(listingPrice(p, priceRule, market) * p.sellable / lo) })}{/if}</span>
       {:else if lo > 0}
         <span class="pick-trade-count" title={t('sell.tradeRangeTitle')}>{t('sell.tradeRange', { lo, hi })}</span>
       {/if}
@@ -524,7 +532,7 @@
         </label>
         <label title={t('sell.keepCopiesTitle')}>
           {t('sell.keepCopies')}
-          <input type="number" data-testid="reserve-copies" value={reserveCopies} oninput={setReserveCopies} min="0" step="1" style="width:50px" />
+          <input type="number" data-testid="reserve-copies" value={reserveCopies} onchange={setReserveCopies} min="0" max={MAX_PROTECTED} step="1" style="width:50px" />
         </label>
         <span class="field">
           {t('sell.type')}

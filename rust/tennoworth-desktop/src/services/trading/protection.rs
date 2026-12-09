@@ -1,11 +1,49 @@
 use std::collections::BTreeMap;
 
+use market_domain::limits::MAX_PROTECTED;
 use serde::{Deserialize, Serialize};
 
 use crate::persistence::Db;
 use crate::services::market::sellables::MarketData;
 
 const KEY: &str = "protected-selling-plan-v1";
+/// The global "keep N copies" row. Only [`reserve_copies`] reads it and only
+/// [`set_reserve_copies`] writes it; the generic settings commands refuse it.
+pub(crate) const RESERVE_COPIES: &str = "reserve-copies";
+
+/// The global keep-copies reserve: 0 when unset. This setting is what stops a
+/// listing from taking the copies the player keeps, so a value that is not a
+/// whole number is an error in every reader, never a silent 0. A whole number
+/// above [`MAX_PROTECTED`] reads as the cap: older builds stored any size, and
+/// a player who typed a huge count meant "keep them all".
+pub(crate) fn reserve_copies(db: &Db) -> Result<u32, String> {
+    let Some(raw) = db.get_setting(RESERVE_COPIES).map_err(|e| e.to_string())? else {
+        return Ok(0);
+    };
+    let digits = raw.trim();
+    // Those builds wrote a count of 21 or more digits in exponent form.
+    if digits.contains('e')
+        && digits
+            .parse::<f64>()
+            .is_ok_and(|n| n.is_finite() && n >= 1e21)
+    {
+        return Ok(MAX_PROTECTED);
+    }
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return Err("The keep-copy setting is invalid. Set how many copies to keep again.".into());
+    }
+    Ok(digits
+        .parse::<u32>()
+        .map_or(MAX_PROTECTED, |n| n.min(MAX_PROTECTED)))
+}
+
+pub(crate) fn set_reserve_copies(db: &Db, count: u32) -> Result<(), String> {
+    if count > MAX_PROTECTED {
+        return Err(format!("Keep from 0 to {MAX_PROTECTED} copies."));
+    }
+    db.set_setting(RESERVE_COPIES, &count.to_string())
+        .map_err(|e| e.to_string())
+}
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -78,11 +116,7 @@ impl Listed {
 
 impl ProtectionPlan {
     pub fn active(&self, db: &Db) -> Result<bool, String> {
-        Ok(self != &Self::default()
-            || db
-                .get_setting("reserve-copies")
-                .map_err(|e| e.to_string())?
-                .is_some_and(|value| value.parse::<u32>().map_or(true, |n| n > 0)))
+        Ok(self != &Self::default() || reserve_copies(db)? > 0)
     }
     pub fn load(db: &Db) -> Result<Self, String> {
         match db.get_setting(KEY).map_err(|e| e.to_string())? {
@@ -109,7 +143,7 @@ impl ProtectionPlan {
     fn validate_and_store(&self, db: &Db, market: &MarketData) -> Result<(), String> {
         if self.reserves.len() > 1000
             || self.reserves.iter().any(|(slug, count)| {
-                !valid_slug(slug) || *count > 1_000_000 || !market.has_item(slug)
+                !valid_slug(slug) || *count > MAX_PROTECTED || !market.has_item(slug)
             })
         {
             return Err(
@@ -257,15 +291,7 @@ pub fn state(
     if snapshot_id.is_none() {
         issues.push("Scan inventory before allocating copies.".into());
     }
-    let global = db
-        .get_setting("reserve-copies")
-        .map_err(|e| e.to_string())?
-        .map(|raw| {
-            raw.parse::<u32>()
-                .map_err(|_| "The keep-copy setting is invalid.".to_string())
-        })
-        .transpose()?
-        .unwrap_or(0);
+    let global = reserve_copies(db)?;
     let mut items = BTreeMap::new();
     for (slug, (owned, unavailable)) in market.owned_quantities(db)? {
         let required_count = required
@@ -398,15 +424,7 @@ pub fn guidance_state(
             None
         }
     };
-    let global = db
-        .get_setting("reserve-copies")
-        .map_err(|e| e.to_string())?
-        .map(|raw| {
-            raw.parse::<u32>()
-                .map_err(|_| "The keep-copy setting is invalid.".to_string())
-        })
-        .transpose()?
-        .unwrap_or(0);
+    let global = reserve_copies(db)?;
     let ranked = inventory
         .ranked
         .into_iter()
@@ -869,5 +887,40 @@ mod tests {
         );
         db.set_setting(KEY, "{bad").unwrap();
         assert!(ProtectionPlan::load(&db).is_err());
+    }
+
+    #[test]
+    fn keep_copies_has_one_reading() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        assert_eq!(reserve_copies(&db), Ok(0));
+        assert!(!ProtectionPlan::default().active(&db).unwrap());
+        // Older builds stored any non-negative size; a huge one keeps them all.
+        for (raw, read) in [
+            ("0", 0),
+            ("3", 3),
+            (" 3 ", 3),
+            ("1000000", MAX_PROTECTED),
+            ("1000001", MAX_PROTECTED),
+            ("99999999999999999999999", MAX_PROTECTED),
+            ("1e+23", MAX_PROTECTED),
+        ] {
+            db.set_setting(RESERVE_COPIES, raw).unwrap();
+            assert_eq!(reserve_copies(&db), Ok(read), "{raw:?}");
+        }
+        assert!(ProtectionPlan::default().active(&db).unwrap());
+        // Each of these once read as 0 in the Sell table, as protected in this
+        // check, or as 2 in the webview.
+        for raw in ["", "-1", "+3", "2abc", "1.5", "1e3", "-1e+23", "inf", "bad"] {
+            db.set_setting(RESERVE_COPIES, raw).unwrap();
+            assert!(reserve_copies(&db).is_err(), "{raw:?}");
+            assert!(ProtectionPlan::default().active(&db).is_err(), "{raw:?}");
+        }
+        assert!(set_reserve_copies(&db, MAX_PROTECTED + 1).is_err());
+        assert!(
+            reserve_copies(&db).is_err(),
+            "a refused write leaves the row alone"
+        );
+        set_reserve_copies(&db, 4).unwrap();
+        assert_eq!(reserve_copies(&db), Ok(4));
     }
 }

@@ -48,23 +48,36 @@ pub const KEEP_FOR_CHOICES: [u32; 4] = [30, 60, 120, 240];
 pub const MANAGED_DURATION_SECS: u32 = 600;
 pub const RENEW_EVERY: Duration = Duration::from_secs(300);
 
-/// Socket read granularity: how quickly a command or a game change is acted on.
 static PRESENCE: Fault = Fault::new();
 
 pub fn state() -> ComponentState {
     PRESENCE.state()
 }
 
+/// Socket read granularity: how quickly a command or a game change is acted on.
 const TICK: Duration = Duration::from_millis(500);
 /// How often the process list is checked for a game that ended without saying so.
 const GAME_CHECK: Duration = Duration::from_secs(15);
 /// How long a command waits for the server's answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
-/// Reconnect backoff bounds after a dropped or refused connection.
-const BACKOFF_MIN: Duration = Duration::from_secs(15);
-const BACKOFF_MAX: Duration = Duration::from_secs(15 * 60);
 /// How long leaving waits to say Invisible before the app exits anyway.
 const QUIT_TIMEOUT: Duration = Duration::from_secs(3);
+/// Longest wait between reconnects. A kept-up status outlives its last renewal
+/// by the duration minus the renewal period, so one reconnect after a drop,
+/// silent ones included once the keepalive notices them, lands before it
+/// lapses and shows the player offline.
+const RECONNECT_CEILING: Duration = Duration::from_secs(210);
+/// What a reconnect takes beyond its wait: the loop tick that notices it, the
+/// sign-in (up to 10 s), and resending the status.
+const RECONNECT_LANDS: Duration = Duration::from_secs(15);
+const _: () = assert!(
+    RECONNECT_CEILING.as_secs()
+        + wfm_client::governor::Reconnect::JITTER.as_secs()
+        + RECONNECT_LANDS.as_secs()
+        + wfm_trading::presence::SILENT_DROP_DETECTED.as_secs()
+        + TICK.as_secs()
+        < MANAGED_DURATION_SECS as u64 - RENEW_EVERY.as_secs()
+);
 
 /// EE.log lines that mark a game session. The process list catches a session
 /// that ends without the shutdown line, a crash for instance.
@@ -134,8 +147,8 @@ impl Default for PresenceSettings {
 }
 
 impl PresenceSettings {
-    /// Snap onto the offered choices. Applied on read as well as on write: the
-    /// generic settings commands can reach the raw row.
+    /// Snap onto the offered choices. Applied on read as well as on write: older
+    /// builds let the generic settings commands write the raw row.
     pub fn sanitized(self) -> Self {
         let when_closed = match self.when_closed {
             PresenceChoice::Ingame => PresenceChoice::Invisible,
@@ -709,9 +722,10 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
         own_revision: 0,
         quitting: None,
     };
-    let mut backoff = BACKOFF_MIN;
+    let mut backoff = wfm_client::governor::Reconnect::with_ceiling(RECONNECT_CEILING);
     let mut retry_at: Option<Instant> = None;
-    let mut refused_generation: Option<u64> = None;
+    let mut refused_session: Option<u64> = None;
+    let mut seen_session: Option<u64> = None;
 
     loop {
         // Offline: keep following the game and answering commands, but there is
@@ -740,6 +754,14 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
         let session = lp.app.state::<Arc<WfmSession>>();
         let generation = session.session_generation();
         let unlocked = session.require_unlocked().ok();
+        // A sign-in replaces the token without a logout, so the session is
+        // the pair. A new one owes nothing to the last one's failures.
+        let key = unlocked.as_ref().map(|u| session_key(generation, &u.jwt));
+        if key.is_some() && seen_session != key {
+            seen_session = key;
+            backoff = wfm_client::governor::Reconnect::with_ceiling(RECONNECT_CEILING);
+            retry_at = None;
+        }
         let paused = wfm_client::governor::process()
             .check(
                 wfm_client::governor::Kind::WebSocket,
@@ -761,7 +783,7 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
         });
         let Some(unlocked) = unlocked else { continue };
         if paused
-            || refused_generation == Some(generation)
+            || (key.is_some() && refused_session == key)
             || retry_at.is_some_and(|at| Instant::now() < at)
         {
             continue;
@@ -770,9 +792,9 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
         let connected_at = Instant::now();
         match PresenceSocket::connect(&unlocked.jwt, TICK) {
             Ok((socket, current)) => {
+                let signed_in_as = session_key(generation, &unlocked.jwt);
                 drop(unlocked);
                 PRESENCE.worked();
-                backoff = BACKOFF_MIN;
                 retry_at = None;
                 lp.publish(|s| {
                     s.connected = true;
@@ -785,20 +807,19 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
                 if let Some(rev) = current.as_ref().and_then(|c| c.revision) {
                     lp.own_revision = lp.own_revision.max(rev);
                 }
-                let outcome = connected(&mut lp, socket, &rx, generation);
+                let outcome = connected(&mut lp, socket, &rx, signed_in_as);
                 lp.publish(|s| s.connected = false);
                 match outcome {
                     Ended::Quit => return,
                     Ended::SignedOut => {}
                     Ended::Dropped(error) => {
-                        if connected_at.elapsed() > Duration::from_secs(300) {
-                            backoff = BACKOFF_MIN;
-                        }
-                        eprintln!("tennoworth: presence channel dropped: {error}; reconnecting in {backoff:?}");
+                        backoff.ended_after(connected_at.elapsed());
+                        eprintln!(
+                            "tennoworth: presence channel dropped: {error}; reconnecting in {:?}",
+                            backoff.pending()
+                        );
                         lp.publish(|s| s.problem = Some(PresenceProblem::Unreachable));
-                        retry_at =
-                            Some(Instant::now() + backoff + wfm_client::governor::jitter(5000));
-                        backoff = (backoff * 2).min(BACKOFF_MAX);
+                        retry_at = Some(Instant::now() + backoff.wait());
                     }
                 }
             }
@@ -806,7 +827,7 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
                 // The same credentials will be refused again; wait for a new session.
                 eprintln!("tennoworth: presence sign-in refused: {reason}");
                 record_refusal(&reason, ProblemCode::AuthRejected);
-                refused_generation = Some(generation);
+                refused_session = key;
                 lp.publish(|s| {
                     s.problem = Some(detail_problem(&reason));
                     s.detail = Some(reason);
@@ -814,11 +835,11 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
             }
             Err(SignInError::Unavailable(error)) => {
                 eprintln!(
-                    "tennoworth: presence channel unavailable: {error:#}; retrying in {backoff:?}"
+                    "tennoworth: presence channel unavailable: {error:#}; retrying in {:?}",
+                    backoff.pending()
                 );
                 lp.publish(|s| s.problem = Some(PresenceProblem::Unreachable));
-                retry_at = Some(Instant::now() + backoff + wfm_client::governor::jitter(5000));
-                backoff = (backoff * 2).min(BACKOFF_MAX);
+                retry_at = Some(Instant::now() + backoff.wait());
             }
         }
     }
@@ -840,7 +861,7 @@ fn connected(
     lp: &mut Loop,
     mut socket: PresenceSocket,
     rx: &Receiver<Command>,
-    generation: u64,
+    signed_in_as: u64,
 ) -> Ended {
     let mut queued: Vec<(Change, Option<Reply>)> = Vec::new();
     let now = Instant::now();
@@ -862,10 +883,16 @@ fn connected(
             queued.push((send, None));
         }
 
-        // Signed out, or a different session: let go of what the app kept up
-        // while this socket is still signed in, then reconnect as the new one.
+        // Signed out, or a different session (a sign-in can replace the token
+        // without a logout): let go of what the app kept up while this socket
+        // is still signed in, then reconnect as the new one.
         let session = lp.app.state::<Arc<WfmSession>>();
-        let signed_out = !session.is_unlocked() || session.session_generation() != generation;
+        let generation = session.session_generation();
+        let current = session
+            .require_unlocked()
+            .ok()
+            .map(|u| session_key(generation, &u.jwt));
+        let signed_out = current != Some(signed_in_as);
         if signed_out {
             if let Some(send) = lp.brain.leaving() {
                 queued.push((send, None));
@@ -878,16 +905,25 @@ fn connected(
                 &wfm_client::governor::context(),
             )
             .is_err();
+        let mut lost = None;
         for (send, reply) in queued.drain(..) {
             match socket.set_status(send.status, send.duration) {
                 Ok(id) => lp.pending.push((id, now, reply)),
                 Err(error) => {
-                    lp.brain.refused();
+                    // A pause is a refusal; anything else is the connection,
+                    // and the reconnect asserts the kept-up status again.
+                    if ws_paused {
+                        lp.brain.refused();
+                    } else if lost.is_none() {
+                        lost = Some(anyhow::anyhow!("presence send failed: {error:#}"));
+                    }
                     if let Some(reply) = reply {
-                        let _ = reply.send(Err(CmdError::of(
-                            "presence_unavailable",
-                            "The status channel is not available right now.",
-                        )));
+                        let message = if ws_paused {
+                            "The status channel is not available right now."
+                        } else {
+                            CHANNEL_DROPPED
+                        };
+                        let _ = reply.send(Err(CmdError::of("presence_unavailable", message)));
                     }
                     if ws_paused {
                         lp.publish(|s| s.problem = Some(PresenceProblem::Paused));
@@ -897,6 +933,10 @@ fn connected(
             }
         }
         lp.publish(|_| {});
+        if let Some(error) = lost.filter(|_| lp.quitting.is_none() && !signed_out) {
+            fail_pending(lp);
+            return Ended::Dropped(error);
+        }
 
         if let Some(done) = lp.quitting.take() {
             // Give the final send a moment to reach the server before closing.
@@ -941,6 +981,14 @@ fn connected(
         }
         expire_pending(lp, Instant::now());
     }
+}
+
+fn session_key(generation: u64, jwt: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    generation.hash(&mut hasher);
+    jwt.hash(&mut hasher);
+    hasher.finish()
 }
 
 fn take_pending(lp: &mut Loop, id: &str) -> Option<Option<Reply>> {
@@ -999,10 +1047,15 @@ fn refused(lp: &mut Loop, id: Option<String>, reason: String) {
     });
 }
 
+/// The channel went away with a change in flight: the server may have applied
+/// it, and the reconnect asserts whatever the app keeps up.
+const CHANNEL_DROPPED: &str =
+    "The status channel dropped before warframe.market answered. Your status may not have changed.";
+
 fn fail_pending(lp: &mut Loop) {
     for (_, _, reply) in lp.pending.drain(..) {
         if let Some(reply) = reply {
-            let _ = reply.send(Err(CmdError::of("presence_unavailable", "The status channel dropped before warframe.market answered. Your status may not have changed.")));
+            let _ = reply.send(Err(CmdError::of("presence_unavailable", CHANNEL_DROPPED)));
         }
     }
 }
