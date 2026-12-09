@@ -30,6 +30,7 @@ use crate::browse::{
     HandoffPick, HandoffRequest, Movers, MoversRequest, SearchRequest, VaultedRequest,
 };
 use crate::meta_drift::{self, MetaDrift, MetaDriftRequest};
+use crate::planners::{self, SetVsPartsRequest};
 
 /// One row as the picks rule reads it.
 #[derive(Debug, Clone, Copy, Deserialize, TS)]
@@ -173,6 +174,9 @@ web_operations! {
     #[cfg(feature = "desktop-views")]
     FindBargains: BargainsRequest => Vec<BargainLead> = |input: BargainsRequest| Ok::<_, String>(browse::find_bargains(&input)),
     MetaDrift: MetaDriftRequest => Option<MetaDrift> = |input: MetaDriftRequest| meta_drift::meta_drift(&input),
+    SetVerdict: SetVsPartsRequest => planners::SetVerdict = |input: SetVsPartsRequest| Ok::<_, String>(
+        planners::set_verdict(input.set_price, input.parts_total, input.set_volume)
+    ),
     YearViews: YearViewsRequest => Vec<YearView> = |input: YearViewsRequest| Ok::<_, String>(advisor::year_views(&input)),
     #[cfg(feature = "desktop-views")]
     PriceFromRule: PriceRuleRequest => Option<f64> = |input: PriceRuleRequest| Ok::<_, String>(
