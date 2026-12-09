@@ -39,7 +39,7 @@ use market_domain::ledger::{trade_lines, ItemDirection, LedgerItem, LedgerLine, 
 use crate::game_events::{GameEvent, GameEvents};
 use crate::persistence::{Db, LineOutcome};
 use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
-use crate::services::game_log::eelog::{TradeEvent, TradeItem};
+use crate::services::game_log::eelog::{GapKind, TradeEvent, TradeItem};
 use crate::services::game_log::recording::{RecordingState, RecordingStop};
 use crate::services::wfm::session::WfmSession;
 
@@ -312,6 +312,8 @@ pub struct OwnSellOrder {
     pub slug: String,
     pub rank: Option<u64>,
     pub quantity: i64,
+    /// The asking price of one copy.
+    pub platinum: u64,
 }
 
 /// Refused rows stay untouched while independently decoded orders can be adjusted.
@@ -359,6 +361,7 @@ fn own_sell_orders_with_log(
                 slug: meta.slug.clone(),
                 rank: order.rank,
                 quantity,
+                platinum: order.platinum,
             })
         })
         .collect()
@@ -1378,6 +1381,32 @@ fn settle_waiting(
     decided
 }
 
+/// Why the trades left are uncertain after the log could not be followed.
+const MONITORING_INTERRUPTED: &str =
+    "Log monitoring was interrupted; scan again to confirm remaining trades.";
+
+/// Why the trades left are uncertain after a confirmed trade never completed.
+const UNCONFIRMED_TRADE: &str =
+    "A trade you confirmed was not seen completing; scan again to confirm remaining trades.";
+
+/// A trade the player confirmed was never seen completing. Usually the other
+/// player cancelled; if it went through, the Ledger is missing it. Only sent
+/// when no automatic scan will settle it.
+fn unconfirmed_trade(app: &AppHandle) {
+    let now = unix_now();
+    crate::services::notifications::send(
+        app,
+        crate::services::notifications::Candidate::once(
+            format!("trade-unconfirmed:{now}"),
+            "trades",
+            "A confirmed trade did not complete".into(),
+            "If the other player cancelled, there is nothing to do. If the trade went through, the Ledger is missing it and your trades left may be off until the next scan.".into(),
+            "ledger",
+            now,
+        ),
+    );
+}
+
 /// What a notification says changed hands: the side the user parted with
 /// (received, for a purchase), named the way the Ledger reads it, so a
 /// complete set is the set rather than its parts.
@@ -1420,7 +1449,7 @@ fn report_ledger_blocked(
     // figure on screen is now behind it. Best effort: the same database may
     // refuse this marking too, and nothing can restore the tracked figure
     // afterwards - a new scan is what confirms the remaining trades.
-    match app.state::<Db>().allowance_gap() {
+    match app.state::<Db>().allowance_gap(MONITORING_INTERRUPTED) {
         Ok(true) => {
             let _ = app.emit(
                 crate::services::game_log::allowance::EVENT_ALLOWANCE_CHANGED,
@@ -1527,6 +1556,7 @@ pub fn start_tailer(
                     }
                     line_events.publish(GameEvent::LogLine(line));
                 },
+                |offer| crate::services::trading::trade_check::trade_offered(&app, offer),
                 |trade, position| match handle_trade(&app, trade, position.clone()) {
                     LedgerOutcome::Failed(error) => {
                         let id = (position.session.clone(), position.end);
@@ -1546,14 +1576,30 @@ pub fn start_tailer(
                     }
                 },
                 |kind| {
-                    outcome.borrow_mut().log_error = match kind.is_unread() {
-                        true => kind.explanation().map(str::to_string),
-                        // Rotation is what the game does on every restart; it is
-                        // not a fault and must not leave a warning on screen.
-                        false => None,
+                    let reason = if kind == GapKind::Unconfirmed {
+                        // The log reads fine, so the recording warning, if
+                        // any, stays as it was. With automatic scanning on,
+                        // the scan that ends the trading session settles the
+                        // trades left, so there is nothing to ask the player.
+                        let settled = app
+                            .try_state::<crate::services::inventory::auto_scan::AutoScanState>()
+                            .is_some_and(|scanner| scanner.trade_lost());
+                        if !settled {
+                            unconfirmed_trade(&app);
+                        }
+                        UNCONFIRMED_TRADE
+                    } else {
+                        outcome.borrow_mut().log_error = match kind.is_unread() {
+                            true => kind.explanation().map(str::to_string),
+                            // Rotation is what the game does on every restart;
+                            // it is not a fault and must not leave a warning
+                            // on screen.
+                            false => None,
+                        };
+                        announce_recording(&app, &outcome.borrow(), &recorder);
+                        MONITORING_INTERRUPTED
                     };
-                    announce_recording(&app, &outcome.borrow(), &recorder);
-                    if app.state::<Db>().allowance_gap().unwrap_or(false) {
+                    if app.state::<Db>().allowance_gap(reason).unwrap_or(false) {
                         let _ = app.emit(
                             crate::services::game_log::allowance::EVENT_ALLOWANCE_CHANGED,
                             (),
@@ -1748,6 +1794,7 @@ mod tests {
             slug: slug.into(),
             rank: None,
             quantity: q,
+            platinum: 10,
         }
     }
     fn ranked_order(id: &str, slug: &str, rank: u64, q: i64) -> OwnSellOrder {
@@ -1849,12 +1896,14 @@ mod tests {
                 slug: "part".into(),
                 rank: None,
                 quantity: 2,
+                platinum: 10,
             },
             OwnSellOrder {
                 id: "b".into(),
                 slug: "part".into(),
                 rank: None,
                 quantity: 1,
+                platinum: 10,
             },
         ];
         let messages = adjustment_follow_up(

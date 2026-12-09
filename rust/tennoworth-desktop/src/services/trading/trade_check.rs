@@ -13,6 +13,9 @@
 //! line waiting for the next scan to show its rank is left out while
 //! automatic scanning is on: that scan adjusts the listing itself.
 //! Nothing is changed; the player is told only when something needs attention.
+//!
+//! When the trade dialog shows a sale, its price is held against what the
+//! player's own listings ask for the items given, before they press OK.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -24,6 +27,7 @@ use tauri::{AppHandle, Manager};
 
 use super::trades::{OwnSellOrder, Tier};
 use crate::persistence::{Db, LineOutcome};
+use crate::services::game_log::eelog::TradeEvent;
 
 /// Remaining trades at or below this are worth a word before trading.
 const FEW_TRADES_LEFT: u32 = 2;
@@ -40,6 +44,15 @@ const SETTING_LISTING_HEALTH: &str = "listing-health";
 /// of an item without ranks, or of a ranked item that left at a rank nothing
 /// recorded.
 pub(crate) type SoldSince = BTreeMap<String, BTreeMap<Option<u64>, u32>>;
+
+/// A sale paying under this share, in percent, of what the player's own
+/// listings ask for the items given is worth a second look before accepting:
+/// a mistyped price, or a buyer who swapped in a lower one.
+const PRICE_FLOOR_PERCENT: u64 = 70;
+
+/// The listings the last check read, and when: the price check at the trade
+/// dialog reuses them, since the player may confirm within a second.
+static LAST_ORDERS: Mutex<Option<(Instant, Vec<OwnSellOrder>)>> = Mutex::new(None);
 
 /// What the checks last told the player. One record for both, so the notice
 /// after a scan and the card before a trade never repeat each other within a
@@ -311,6 +324,90 @@ pub(crate) fn given_away<'a>(
     sold
 }
 
+/// What a sale on offer pays against what the listings ask for the items it
+/// gives, when it pays less than [`PRICE_FLOOR_PERCENT`] of that. An item
+/// without a listing counts for nothing, and one logged without its rank at
+/// its cheapest listing, so the asking total is never overstated.
+pub(crate) fn price_warning(
+    offer: &TradeEvent,
+    orders: &[OwnSellOrder],
+    names: &BTreeMap<String, String>,
+) -> Option<String> {
+    if offer.kind != "sale" {
+        return None;
+    }
+    let mut asked = 0u64;
+    let mut every_item_listed = true;
+    for item in offer.items.iter().filter(|item| item.direction == "given") {
+        let (base, rank) = super::trades::split_rank(&item.name);
+        let price = names.get(&base.to_lowercase()).and_then(|slug| {
+            orders
+                .iter()
+                .filter(|o| &o.slug == slug && (rank.is_none() || o.rank == rank))
+                .map(|o| o.platinum)
+                .min()
+        });
+        match price {
+            Some(price) => asked += price * item.qty.max(0) as u64,
+            None => every_item_listed = false,
+        }
+    }
+    let paid = offer.plat.max(0) as u64;
+    if asked == 0 || paid * 100 >= asked * PRICE_FLOOR_PERCENT {
+        return None;
+    }
+    let what = if every_item_listed {
+        "what you are giving"
+    } else {
+        "the listed items you are giving"
+    };
+    Some(format!(
+        "This trade pays {paid}p; your listings ask {asked}p for {what}"
+    ))
+}
+
+/// The trade dialog shows what is on offer: for a sale, check its price
+/// against the listings on a thread of its own.
+pub fn trade_offered(app: &AppHandle, offer: TradeEvent) {
+    if offer.kind != "sale" {
+        return;
+    }
+    spawn(app, "price-check", move |app| {
+        let session = app.state::<Arc<crate::services::wfm::session::WfmSession>>();
+        let Ok(unlocked) = session.require_unlocked() else {
+            return;
+        };
+        if crate::services::game_log::reactions::playing_as(&unlocked) == Some(false) {
+            return;
+        }
+        let cached = crate::poison::guard(&LAST_ORDERS)
+            .as_ref()
+            .filter(|(at, _)| at.elapsed() < ONE_VISIT)
+            .map(|(_, orders)| orders.clone());
+        let orders = match cached {
+            Some(orders) => orders,
+            None => match wfm_trading::orders::listing::list_user_order_rows(&unlocked) {
+                Ok(body) => super::trades::own_sell_orders(&body, &unlocked),
+                Err(e) => {
+                    eprintln!("tennoworth: the price check could not read listings: {e}");
+                    return;
+                }
+            },
+        };
+        let names = super::trades::name_to_slug(&unlocked);
+        if let Some(line) = price_warning(&offer, &orders, &names) {
+            let now = crate::services::unix_now();
+            notify(
+                app,
+                "price-check",
+                "Check the price before you accept",
+                &[line],
+                now,
+            );
+        }
+    });
+}
+
 /// The trade window or the trading post opened: check on a thread of its own,
 /// since it reads the listings from warframe.market.
 pub fn trade_starting(app: &AppHandle) {
@@ -434,6 +531,7 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Option<Vec<String>> {
         }
     };
     let orders = super::trades::own_sell_orders(&body, &unlocked);
+    *crate::poison::guard(&LAST_ORDERS) = Some((Instant::now(), orders.clone()));
     let muted = market_domain::listing::muted_in_setting(
         db.get_setting(SETTING_LISTING_HEALTH)
             .ok()
@@ -467,6 +565,7 @@ mod tests {
             slug: slug.into(),
             rank,
             quantity,
+            platinum: 50,
         }
     }
 
@@ -731,6 +830,77 @@ mod tests {
             last: None,
             problems: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_sale_far_under_the_listings_is_worth_a_second_look() {
+        use crate::services::game_log::eelog::TradeItem;
+        let names = BTreeMap::from([
+            ("serration".to_string(), "serration".to_string()),
+            ("primed flow".to_string(), "primed_flow".to_string()),
+            ("forma".to_string(), "forma".to_string()),
+        ]);
+        // Each listing asks 50p a copy (`order`); rank 3 asks 20p.
+        let orders = vec![
+            order("serration", Some(0), 2),
+            OwnSellOrder {
+                platinum: 20,
+                ..order("serration", Some(3), 1)
+            },
+            order("primed_flow", None, 1),
+        ];
+        let offer = |kind: &str, plat, items: &[(&str, i64, &str)]| TradeEvent {
+            partner: "Buyer".into(),
+            kind: kind.into(),
+            plat,
+            items: items
+                .iter()
+                .map(|(name, qty, direction)| TradeItem {
+                    name: (*name).into(),
+                    qty: *qty,
+                    direction: (*direction).into(),
+                })
+                .collect(),
+            log_stamp: None,
+        };
+        let warn = |event: &TradeEvent| price_warning(event, &orders, &names);
+
+        // Two copies at 50p is 100p asked: 70p is fine, 69p is not.
+        let two = [("Primed Flow", 2, "given"), ("Platinum", 69, "received")];
+        assert_eq!(
+            warn(&offer("sale", 69, &two)).as_deref(),
+            Some("This trade pays 69p; your listings ask 100p for what you are giving")
+        );
+        assert_eq!(warn(&offer("sale", 70, &two)), None);
+        // An unlisted item counts for nothing, and the line says so.
+        assert_eq!(
+            warn(&offer(
+                "sale",
+                30,
+                &[("Primed Flow", 1, "given"), ("Forma", 3, "given")]
+            ))
+            .as_deref(),
+            Some("This trade pays 30p; your listings ask 50p for the listed items you are giving")
+        );
+        // A logged rank picks its listing (rank 3 asks 20p, rank 0 50p); no
+        // rank takes the cheapest.
+        let one = |name, plat| warn(&offer("sale", plat, &[(name, 1, "given")]));
+        assert!(one("Serration (RARE RANK 3)", 13).is_some());
+        assert!(one("Serration (RARE RANK 3)", 14).is_none());
+        assert!(one("Serration (RARE RANK 0)", 34).is_some());
+        assert!(one("Serration (RARE RANK 0)", 35).is_none());
+        assert!(one("Serration", 13).is_some());
+        assert!(one("Serration", 14).is_none());
+        // Nothing listed, received items, or not a sale: nothing to say.
+        assert_eq!(warn(&offer("sale", 1, &[("Forma", 1, "given")])), None);
+        assert_eq!(
+            warn(&offer("sale", 1, &[("Primed Flow", 1, "received")])),
+            None
+        );
+        assert_eq!(
+            warn(&offer("trade", 0, &[("Primed Flow", 1, "given")])),
+            None
+        );
     }
 
     #[test]
