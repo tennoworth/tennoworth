@@ -273,9 +273,14 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // A send replaces this order's quantity, and the session's offer left
         // its copies out: keep them, and the session's copies on top.
         const kept = next.state === 'existing' ? next.quantity : 0;
-        row.quantity += kept - row.listed;
-        row.sellable += kept - row.listed;
+        const shift = kept - row.listed;
+        row.quantity += shift;
+        row.sellable += shift;
         row.listed = kept;
+        // The planner sized the lot for the offered copies alone. Drop a part
+        // lot the kept copies leave over, so the review starts sendable.
+        const whole = row.quantity - row.quantity % row.per_trade;
+        if (shift !== 0 && whole !== row.quantity && whole >= Math.max(1, kept)) row.quantity = whole;
       }
       ordersReady = true;
       if (confirm && changed) {
@@ -347,18 +352,23 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let totalPlat = $derived(
     plan
       .filter((r) => r.include)
-      .reduce((s, r) => s + r.platinum * r.quantity, 0)
+      // A session totals the copies it adds, as the session pane planned them.
+      .reduce((s, r) => s + r.platinum * (r.session ? Math.max(0, r.quantity - r.listed) : r.quantity), 0)
   );
   let allocationProblem = $derived.by(() => {
     const used = new Map<string, number>();
     const limits = new Map<string, number>();
+    // The limits are the copies left after every listing; the copies on the
+    // orders these rows replace are back in the pool, as they are in `used`.
+    const kept = new Map<string, number>();
     for (const row of plan.filter(row => row.include && row.component_limits)) {
       for (const [slug, count] of Object.entries(row.components ?? { [row.slug]: 1 })) {
         used.set(slug, (used.get(slug) ?? 0) + count * row.quantity);
+        kept.set(slug, (kept.get(slug) ?? 0) + count * row.listed);
         limits.set(slug, Math.min(limits.get(slug) ?? Infinity, row.component_limits?.[slug] ?? 0));
       }
     }
-    return [...used].some(([slug, count]) => !Number.isSafeInteger(count) || count > (limits.get(slug) ?? 0))
+    return [...used].some(([slug, count]) => !Number.isSafeInteger(count) || count > (limits.get(slug) ?? 0) + (kept.get(slug) ?? 0))
       ? t('listing.componentsOver') : null;
   });
   /** The copies one trade moves. Outside a Trade Session a bulk listing goes
