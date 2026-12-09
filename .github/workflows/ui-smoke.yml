@@ -70,6 +70,7 @@ jobs:
               - 'rust/Cargo.lock'
               - 'rust/Cargo.toml'
               - 'rust/tennoworth-desktop/**'
+              - 'rust/atomic-file/**'
               - 'rust/wfm-client/**'
               - 'rust/market-domain/**'
               - 'rust/market-domain-web/**'

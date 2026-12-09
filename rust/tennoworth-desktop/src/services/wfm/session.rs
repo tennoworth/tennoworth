@@ -26,7 +26,7 @@ use wfm_trading::orders::listing::{warm_unlocked, Unlocked};
 use wfm_trading::orders::pending::{journal_state, JournalState};
 use wfm_trading::orders::plan::PlanGuard;
 use wfm_trading::paths::{config_dir_for, default_jwt_path};
-use wfm_trading::platform::{chown_to_real_user, restrict_dir_perms, write_restricted};
+use wfm_trading::platform::{chown_to_real_user, restrict_dir_perms};
 use zeroize::Zeroize;
 
 use crate::contracts::command_error::CmdError;
@@ -673,7 +673,9 @@ impl WfmSession {
             chown_to_real_user(parent);
         }
         let serialized = serde_json::to_vec_pretty(encrypted).map_err(CmdError::internal)?;
-        write_restricted(&self.jwt_path, &serialized).map_err(CmdError::internal)?;
+        // Replaced in one step: a write cut short must not cost the sign-in.
+        atomic_file::write(&self.jwt_path, &serialized, atomic_file::Access::Private)
+            .map_err(CmdError::internal)?;
         chown_to_real_user(&self.jwt_path);
         Ok(())
     }

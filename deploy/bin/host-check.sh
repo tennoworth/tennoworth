@@ -256,7 +256,7 @@ fi
 # rust/Cargo.lock is judged separately below: every desktop release bumps the
 # desktop package's own entry there, which says nothing about the pipeline.
 SCRAPER_SOURCES=(
-  rust/wfm-scrape rust/wfm-client rust/market-domain rust/Cargo.toml
+  rust/wfm-scrape rust/wfm-client rust/market-domain rust/atomic-file rust/Cargo.toml
   deploy/bin/run-scrape.sh deploy/systemd/tennoworth-scrape.service deploy/systemd/tennoworth-scrape.timer
   deploy/bin/host-check.sh deploy/systemd/tennoworth-host-check.service deploy/systemd/tennoworth-host-check.timer
 )

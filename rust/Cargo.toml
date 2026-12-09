@@ -20,9 +20,11 @@
 #   tennoworth-collectors - the opt-in host collectors (installation counts,
 #                         price reports): two binaries, one shared quota gate.
 #   announcement-feed   - pure feed contract shared by readers and publishers.
+#   atomic-file         - the one way a file is replaced in place (partial
+#                         sibling, flush, rename, flush the directory).
 #   tennoworth-publisher - private host-only announcement publication service.
 [workspace]
-members = ["game-acquisition", "wfm-trading", "market-domain", "market-domain-wasm", "market-domain-web", "wfm-scrape", "wfm-client", "tennoworth-desktop", "tennoworth-collectors", "announcement-feed", "tennoworth-publisher"]
+members = ["atomic-file", "game-acquisition", "wfm-trading", "market-domain", "market-domain-wasm", "market-domain-web", "wfm-scrape", "wfm-client", "tennoworth-desktop", "tennoworth-collectors", "announcement-feed", "tennoworth-publisher"]
 resolver = "2"
 
 # Single version authority for deps shared by 2+ members - a member bumping
