@@ -5,7 +5,7 @@
   import { createListingReview, type ListingReviewInput } from './listing-review.svelte';
   import { plat, ownedBreakdown, leveledNoteTitle, keptNoteTitle, inUseNoteTitle, tierText } from '../../ui/format';
   import { orderUnitPrice } from '../../domain/order-prices';
-  import { MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM, maxLot } from '../../domain/limits';
+  import { MAX_PLATINUM, MIN_PLATINUM, maxLot } from '../../domain/limits';
   import DialogHeader from '../../ui/DialogHeader.svelte';
   import { busy, focusLater, focusView } from '../../ui/keyboard-actions';
   import Rich from '../../ui/Rich.svelte';
@@ -99,7 +99,7 @@
             {t('review.tradeBudget', { trades: controller.estimatedTrades ?? t('review.invalidLot'), budget: controller.plan[0]?.session?.budget ?? '', remaining: controller.sessionRemaining ?? t('review.unknown') })}
           </p>
           {#if controller.sessionProblem}<p class="ui-notice" data-tone="warn">{controller.sessionProblem}</p>{/if}
-          {#if controller.plan.some(r => r.include && r.quantity > r.sellable)}
+          {#if controller.review.problems.includes('over-sellable')}
             <p class="ui-notice" data-tone="warn">{t('review.overSellable')}</p>
           {/if}
           {#if controller.networkError}<p class="ui-notice" data-tone="warn" role="alert">{controller.networkError}</p>{/if}
@@ -158,12 +158,14 @@
                 {@const v = verdict?.live}
                 {@const off = row.include && !!verdict?.price_off}
                 {@const byRule = !!controller.ownRule && !row.session}
+                {@const refused = controller.review.row_problems[i] ?? []}
+                {@const badPrice = refused.some((p) => p === 'price' || p === 'under-reference' || p === 'lot-total')}
                 {@const label = [row.name, tierText(null, row.variant)].filter(Boolean).join(' · ')}
                 <tr class:dim={!row.include}>
                   <td><input type="checkbox" aria-label={t('review.includeItem', { item: label })} bind:checked={controller.plan[i].include} /></td>
                   <td>{row.name}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}
                     {#if !controller.hasSession}
-                      {@const lot = controller.lotOf(row)}
+                      {@const lot = controller.review.lots[i] ?? 1}
                       {#if lot > 1 || (row.bulk && row.listed > 0)}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
                       {#if row.listed > 0}<br /><span class="muted">{t('review.listedNote', { listed: row.listed, quantity: row.quantity })}</span>{/if}
                     {/if}
@@ -174,12 +176,15 @@
                       aria-label={t('review.quantityFor', { item: label })}
                       min="1"
                       max={row.sellable}
+                      aria-invalid={refused.includes('quantity') || refused.includes('over-sellable') ? 'true' : undefined}
+                      class:bad={refused.includes('quantity') || refused.includes('over-sellable')}
                       bind:value={controller.plan[i].quantity}
                       disabled={!row.include}
                     />
                   </td>
                   {#if controller.hasSession}
                     <td><input type="number" aria-label={t('review.unitsFor', { item: label })} min="1" max={maxLot(row.bulk)}
+                      aria-invalid={refused.includes('lot') ? 'true' : undefined} class:bad={refused.includes('lot')}
                       step="1" bind:value={controller.plan[i].per_trade} disabled={!row.include} /></td>
                     <td>
                       {#if row.reviewed_order?.state === 'existing'}
@@ -210,8 +215,9 @@
                       max={MAX_PLATINUM}
                       bind:value={controller.plan[i].platinum}
                       disabled={!row.include}
-                      class:off={off}
-                      aria-invalid={off ? 'true' : undefined}
+                      class:off={off && !badPrice}
+                      class:bad={badPrice}
+                      aria-invalid={off || badPrice ? 'true' : undefined}
                       title={off ? t('review.priceOff', { avg: row.avg.toFixed(0) }) : undefined}
                     />
                   </td>
@@ -269,8 +275,8 @@
           <div class="totals">
             <span><Rich text={t('review.items', { count: controller.selectedCount })} /></span>
             <span><Rich text={t('review.platTotal', { total: plat(controller.totalPlat) })} /></span>
-            {#if controller.selectedCount > MAX_PLAN_ITEMS}
-              <span class="warn">{t('review.batchCap')}</span>
+            {#if controller.sendNote}
+              <span class="warn">{controller.sendNote}</span>
             {/if}
           </div>
           <div class="actions">
@@ -465,6 +471,7 @@
   input[type="number"]:disabled { color: var(--muted); background: var(--panel-2); }
   input[type="number"].rank { width: 46px; }
   input[type="number"].off { border-color: var(--warn); }
+  input[type="number"].bad { border-color: var(--bad); }
   footer {
     display: flex;
     justify-content: space-between;

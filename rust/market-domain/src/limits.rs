@@ -22,6 +22,11 @@ pub const fn max_lot(bulk: bool) -> u32 {
     }
 }
 
+/// A sell priced this many times under the item's lowest ask is refused as a
+/// likely wrong item: a slug that resolved to a cheaper item than the one the
+/// player meant.
+pub const SLUG_MISMATCH_RATIO: u32 = 3;
+
 /// Lowest price a listing may ask, per unit.
 pub const MIN_PLATINUM: u32 = 5;
 

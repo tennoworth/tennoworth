@@ -619,6 +619,44 @@ cap?: number, };
 
 export type Placement = "below-observed" | "bottom" | "middle" | "upper" | "above-observed";
 
+export type PlanProblem = "nothing-selected" | "too-many-items" | "price" | "under-reference" | "lot-total" | "quantity" | "over-sellable" | "lot" | "components-over" | "over-budget" | "over-allowance";
+
+export type PlanRequest = { rows: Array<PlanRow>,
+/**
+ * Set on a Trade Session review.
+ */
+session?: SessionLimits | null, };
+
+export type PlanRow = { include: boolean,
+/**
+ * The per-copy price.
+ */
+platinum: number, quantity: number,
+/**
+ * Copies the row may list.
+ */
+sellable: number,
+/**
+ * A Trade Session row's units per trade.
+ */
+per_trade: number, bulk: boolean,
+/**
+ * A Trade Session row, sent in its own lot.
+ */
+session: boolean, slug: string,
+/**
+ * A set row's parts and how many of each it takes.
+ */
+components?: { [key in string]: number } | null,
+/**
+ * The copies of each part (or of the row's own item) the session can use.
+ */
+component_limits?: { [key in string]: number } | null,
+/**
+ * The snapshot's lowest ask, sent with the item for the slug check.
+ */
+reference_low_sell?: number | null, };
+
 export type PriceBasis = "lowest-ask" | "low5-avg" | "low20-avg" | "avg-48h" | "median-90d";
 
 export type PriceEvidence = {
@@ -678,6 +716,30 @@ export type ResolveRivensRequest = { rivens: Array<RivenCompat>,
  * Each manifest weapon's `game_ref`, in manifest order.
  */
 game_refs: Array<string | null>, };
+
+export type ReviewPlan = { selected: number,
+/**
+ * The selected rows' price times quantity.
+ */
+total: number,
+/**
+ * A Trade Session's trades, or `null` when a lot does not fit (and on
+ * any other review).
+ */
+trades: number | null,
+/**
+ * Each row's units per trade as sent: the session's lot, or the lot a
+ * bulk listing divides into; one otherwise.
+ */
+lots: Array<number>,
+/**
+ * Each row's own problems; empty for a row left out.
+ */
+row_problems: Array<Array<PlanProblem>>,
+/**
+ * Every problem, once each, in this order; empty when Send can go.
+ */
+problems: Array<PlanProblem>, };
 
 export type RivenAttributeRef = { game_ref?: string, slug?: string, name?: string, };
 
@@ -825,6 +887,16 @@ export type SellRowsQuery = {
  * An id from `sell_rows_put`.
  */
 rows: number, filters: SellFilters, };
+
+export type SessionLimits = {
+/**
+ * Trades the game allows today; `null` when not known.
+ */
+remaining?: number | null,
+/**
+ * The trades the session was planned for.
+ */
+budget: number, };
 
 export type SessionMarket = { vol?: number | null, avg?: number | null, median_now?: number | null, median_90d?: number | null, };
 
@@ -1033,9 +1105,9 @@ session_market?: SessionMarket | null, };
 
 export type VisitPhase = "here" | "incoming" | "unknown";
 
-export type WebRequest = { "op": "select_picks", "input": PicksRequest } | { "op": "browse_index", "input": BrowseIndexRequest } | { "op": "slug_name", "input": string } | { "op": "search_items", "input": SearchRequest } | { "op": "top_movers", "input": MoversRequest } | { "op": "vaulted_top", "input": VaultedRequest } | { "op": "disposition_changes", "input": DispositionRequest } | { "op": "handoff_sample", "input": HandoffRequest } | { "op": "find_bargains", "input": BargainsRequest } | { "op": "meta_drift", "input": MetaDriftRequest } | { "op": "surface_age", "input": SurfaceStampRequest } | { "op": "set_verdict", "input": SetVsPartsRequest } | { "op": "year_views", "input": YearViewsRequest } | { "op": "price_from_rule", "input": PriceRuleRequest } | { "op": "review_verdicts", "input": VerdictRequest } | { "op": "assess_listings", "input": HealthRequest } | { "op": "select_drifted", "input": DriftRequest } | { "op": "interrupted_batch", "input": BatchRequest } | { "op": "compare_buyers", "input": BuyerCompareRequest } | { "op": "calendar_feed", "input": CalendarRequest } | { "op": "calendar_events", "input": CalendarRequest } | { "op": "sell_rows_put", "input": SellRowSet } | { "op": "sell_rows_drop", "input": number } | { "op": "sell_results", "input": SellRowsQuery } | { "op": "sell_tags", "input": SellRowsQuery } | { "op": "sell_empty_reason", "input": SellRowsQuery } | { "op": "tag_groups", "input": Array<string> } | { "op": "top_tags", "input": TopTagsRequest } | { "op": "split_by_trades", "input": TradeSplitRequest } | { "op": "ledger_totals", "input": Array<LedgerTrade> } | { "op": "ledger_since", "input": LedgerSinceRequest } | { "op": "sold_by_item", "input": LedgerLinesRequest } | { "op": "ledger_sets", "input": LedgerSetsRequest } | { "op": "ledger_shares", "input": LedgerSharesRequest } | { "op": "ledger_lines", "input": LedgerLinesRequest } | { "op": "top_sellers", "input": TopSellersRequest } | { "op": "median_week", "input": Array<WeekPlat> } | { "op": "ducat_basket", "input": BasketRequest } | { "op": "baro_phase", "input": PhaseRequest } | { "op": "baro_stock_rank", "input": StockRankRequest } | { "op": "diff_owned", "input": DiffOwnedRequest } | { "op": "extract_rivens", "input": ExtractRivensRequest } | { "op": "read_rivens", "input": ReadRivensRequest } | { "op": "resolve_rivens", "input": ResolveRivensRequest } | { "op": "riven_rows", "input": RivenRowsRequest } | { "op": "riven_similarity", "input": RivenSimilarityRequest } | { "op": "spliced_traits", "input": null } | { "op": "appraise_riven", "input": AppraiseRequest } | { "op": "describe_riven_comps", "input": DescribeCompsRequest };
+export type WebRequest = { "op": "select_picks", "input": PicksRequest } | { "op": "browse_index", "input": BrowseIndexRequest } | { "op": "slug_name", "input": string } | { "op": "search_items", "input": SearchRequest } | { "op": "top_movers", "input": MoversRequest } | { "op": "vaulted_top", "input": VaultedRequest } | { "op": "disposition_changes", "input": DispositionRequest } | { "op": "handoff_sample", "input": HandoffRequest } | { "op": "find_bargains", "input": BargainsRequest } | { "op": "meta_drift", "input": MetaDriftRequest } | { "op": "surface_age", "input": SurfaceStampRequest } | { "op": "set_verdict", "input": SetVsPartsRequest } | { "op": "year_views", "input": YearViewsRequest } | { "op": "price_from_rule", "input": PriceRuleRequest } | { "op": "review_verdicts", "input": VerdictRequest } | { "op": "review_plan", "input": PlanRequest } | { "op": "assess_listings", "input": HealthRequest } | { "op": "select_drifted", "input": DriftRequest } | { "op": "interrupted_batch", "input": BatchRequest } | { "op": "compare_buyers", "input": BuyerCompareRequest } | { "op": "calendar_feed", "input": CalendarRequest } | { "op": "calendar_events", "input": CalendarRequest } | { "op": "sell_rows_put", "input": SellRowSet } | { "op": "sell_rows_drop", "input": number } | { "op": "sell_results", "input": SellRowsQuery } | { "op": "sell_tags", "input": SellRowsQuery } | { "op": "sell_empty_reason", "input": SellRowsQuery } | { "op": "tag_groups", "input": Array<string> } | { "op": "top_tags", "input": TopTagsRequest } | { "op": "split_by_trades", "input": TradeSplitRequest } | { "op": "ledger_totals", "input": Array<LedgerTrade> } | { "op": "ledger_since", "input": LedgerSinceRequest } | { "op": "sold_by_item", "input": LedgerLinesRequest } | { "op": "ledger_sets", "input": LedgerSetsRequest } | { "op": "ledger_shares", "input": LedgerSharesRequest } | { "op": "ledger_lines", "input": LedgerLinesRequest } | { "op": "top_sellers", "input": TopSellersRequest } | { "op": "median_week", "input": Array<WeekPlat> } | { "op": "ducat_basket", "input": BasketRequest } | { "op": "baro_phase", "input": PhaseRequest } | { "op": "baro_stock_rank", "input": StockRankRequest } | { "op": "diff_owned", "input": DiffOwnedRequest } | { "op": "extract_rivens", "input": ExtractRivensRequest } | { "op": "read_rivens", "input": ReadRivensRequest } | { "op": "resolve_rivens", "input": ResolveRivensRequest } | { "op": "riven_rows", "input": RivenRowsRequest } | { "op": "riven_similarity", "input": RivenSimilarityRequest } | { "op": "spliced_traits", "input": null } | { "op": "appraise_riven", "input": AppraiseRequest } | { "op": "describe_riven_comps", "input": DescribeCompsRequest };
 
-export type WebResponse = { "op": "select_picks", "result": Array<number> } | { "op": "browse_index", "result": BrowseNames } | { "op": "slug_name", "result": string } | { "op": "search_items", "result": Array<number> } | { "op": "top_movers", "result": Movers } | { "op": "vaulted_top", "result": Array<number> } | { "op": "disposition_changes", "result": Array<number> } | { "op": "handoff_sample", "result": Array<HandoffPick> } | { "op": "find_bargains", "result": Array<BargainLead> } | { "op": "meta_drift", "result": MetaDrift | null } | { "op": "surface_age", "result": SurfaceAge | null } | { "op": "set_verdict", "result": SetVerdict } | { "op": "year_views", "result": Array<YearView> } | { "op": "price_from_rule", "result": number | null } | { "op": "review_verdicts", "result": Array<RowVerdict> } | { "op": "assess_listings", "result": HealthReport } | { "op": "select_drifted", "result": Array<DriftRow> } | { "op": "interrupted_batch", "result": InterruptedBatch | null } | { "op": "compare_buyers", "result": BuyerComparison } | { "op": "calendar_feed", "result": Array<FeedItem> } | { "op": "calendar_events", "result": Array<DatedEvent> } | { "op": "sell_rows_put", "result": number } | { "op": "sell_rows_drop", "result": boolean } | { "op": "sell_results", "result": Array<SellResult> } | { "op": "sell_tags", "result": Array<AvailableTag> } | { "op": "sell_empty_reason", "result": EmptyReason } | { "op": "tag_groups", "result": Array<TagGroup> } | { "op": "top_tags", "result": Array<string> } | { "op": "split_by_trades", "result": TradeSplit } | { "op": "ledger_totals", "result": LedgerTotals } | { "op": "ledger_since", "result": Array<number> } | { "op": "sold_by_item", "result": Array<SoldItemTotal> } | { "op": "ledger_sets", "result": Array<LedgerSet> } | { "op": "ledger_shares", "result": Array<ItemShare> } | { "op": "ledger_lines", "result": Array<Array<LedgerLine>> } | { "op": "top_sellers", "result": TopSellers } | { "op": "median_week", "result": number | null } | { "op": "ducat_basket", "result": DucatBasket } | { "op": "baro_phase", "result": BaroPhase } | { "op": "baro_stock_rank", "result": Array<RankedStock> } | { "op": "diff_owned", "result": Array<[string, number]> } | { "op": "extract_rivens", "result": Array<OwnedRiven> } | { "op": "read_rivens", "result": Array<OwnedRiven> } | { "op": "resolve_rivens", "result": Array<number | null> } | { "op": "riven_rows", "result": Array<RivenRow> } | { "op": "riven_similarity", "result": Array<number | null> } | { "op": "spliced_traits", "result": Array<string> } | { "op": "appraise_riven", "result": Appraisal } | { "op": "describe_riven_comps", "result": CompsSampleRead };
+export type WebResponse = { "op": "select_picks", "result": Array<number> } | { "op": "browse_index", "result": BrowseNames } | { "op": "slug_name", "result": string } | { "op": "search_items", "result": Array<number> } | { "op": "top_movers", "result": Movers } | { "op": "vaulted_top", "result": Array<number> } | { "op": "disposition_changes", "result": Array<number> } | { "op": "handoff_sample", "result": Array<HandoffPick> } | { "op": "find_bargains", "result": Array<BargainLead> } | { "op": "meta_drift", "result": MetaDrift | null } | { "op": "surface_age", "result": SurfaceAge | null } | { "op": "set_verdict", "result": SetVerdict } | { "op": "year_views", "result": Array<YearView> } | { "op": "price_from_rule", "result": number | null } | { "op": "review_verdicts", "result": Array<RowVerdict> } | { "op": "review_plan", "result": ReviewPlan } | { "op": "assess_listings", "result": HealthReport } | { "op": "select_drifted", "result": Array<DriftRow> } | { "op": "interrupted_batch", "result": InterruptedBatch | null } | { "op": "compare_buyers", "result": BuyerComparison } | { "op": "calendar_feed", "result": Array<FeedItem> } | { "op": "calendar_events", "result": Array<DatedEvent> } | { "op": "sell_rows_put", "result": number } | { "op": "sell_rows_drop", "result": boolean } | { "op": "sell_results", "result": Array<SellResult> } | { "op": "sell_tags", "result": Array<AvailableTag> } | { "op": "sell_empty_reason", "result": EmptyReason } | { "op": "tag_groups", "result": Array<TagGroup> } | { "op": "top_tags", "result": Array<string> } | { "op": "split_by_trades", "result": TradeSplit } | { "op": "ledger_totals", "result": LedgerTotals } | { "op": "ledger_since", "result": Array<number> } | { "op": "sold_by_item", "result": Array<SoldItemTotal> } | { "op": "ledger_sets", "result": Array<LedgerSet> } | { "op": "ledger_shares", "result": Array<ItemShare> } | { "op": "ledger_lines", "result": Array<Array<LedgerLine>> } | { "op": "top_sellers", "result": TopSellers } | { "op": "median_week", "result": number | null } | { "op": "ducat_basket", "result": DucatBasket } | { "op": "baro_phase", "result": BaroPhase } | { "op": "baro_stock_rank", "result": Array<RankedStock> } | { "op": "diff_owned", "result": Array<[string, number]> } | { "op": "extract_rivens", "result": Array<OwnedRiven> } | { "op": "read_rivens", "result": Array<OwnedRiven> } | { "op": "resolve_rivens", "result": Array<number | null> } | { "op": "riven_rows", "result": Array<RivenRow> } | { "op": "riven_similarity", "result": Array<number | null> } | { "op": "spliced_traits", "result": Array<string> } | { "op": "appraise_riven", "result": Appraisal } | { "op": "describe_riven_comps", "result": CompsSampleRead };
 
 export type WeekPlat = { plat: number,
 /**

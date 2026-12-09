@@ -146,11 +146,6 @@ pub extern "C" fn web_weekend_nudge(weekday: f64) -> u32 {
         Some(calendar::WeekendNudge::During) => 2,
     }
 }
-/// Whether `quantity` copies can trade `lot` at a time; 1 or 0, as is `bulk`.
-#[no_mangle]
-pub extern "C" fn web_valid_session_lot(quantity: f64, lot: f64, bulk: i32) -> i32 {
-    i32::from(trade_session::valid_session_lot(quantity, lot, bulk != 0))
-}
 
 /// Most copies one trade moves (`limits::max_lot`); `bulk` is 1 or 0.
 #[no_mangle]
@@ -220,8 +215,6 @@ mod tests {
             ],
             [2, 0, 1, 2]
         );
-        assert_eq!(web_valid_session_lot(12.0, 6.0, 1), 1);
-        assert_eq!(web_valid_session_lot(12.0, 6.0, 0), 0);
         assert_eq!([web_max_lot(1), web_max_lot(0)], [6, 1]);
         assert_eq!(web_listing_trades(9.0, 1, 20.0), 3.0);
         assert_eq!(web_listing_trades(6.0, 1, 600.0), 2.0);

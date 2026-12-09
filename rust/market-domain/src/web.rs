@@ -191,6 +191,10 @@ web_operations! {
         crate::review::review_verdicts(&input)
     ),
     #[cfg(feature = "desktop-views")]
+    ReviewPlan: crate::review::PlanRequest => crate::review::ReviewPlan = |input: crate::review::PlanRequest| Ok::<_, String>(
+        crate::review::review_plan(&input)
+    ),
+    #[cfg(feature = "desktop-views")]
     AssessListings: HealthRequest => HealthReport = |input: HealthRequest| Ok::<_, String>(
         listing::assess_listings(&input.orders, &input.prefs)
     ),

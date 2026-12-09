@@ -101,6 +101,19 @@ describe('ListingReviewModal', () => {
     expect(send.disabled).toBe(false);
   });
 
+  it('does not offer Send for a price the send would refuse as a likely wrong item', async () => {
+    openModal({ rows: [{ ...rows[1], low_sell: 30, clearing_price: 30 }] });
+    const send = screen.getByRole('button', { name: /Send 1 listing/ });
+    expect((send as HTMLButtonElement).disabled).toBe(false);
+    const price = screen.getByLabelText('Price for Ash Prime Blueprint, platinum');
+    await fireEvent.input(price, { target: { value: '9' } });
+    expect((send as HTMLButtonElement).disabled).toBe(true);
+    expect(price.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText(/Review quantities, units per trade, prices/)).toBeTruthy();
+    await fireEvent.input(price, { target: { value: '10' } });
+    expect((send as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('deselect-all disables Send; select-all re-enables it', async () => {
     openModal();
     await fireEvent.click(screen.getByText('Deselect all'));

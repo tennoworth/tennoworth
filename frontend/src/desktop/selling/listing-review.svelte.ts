@@ -11,11 +11,10 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import type { ItemResult, SessionConstraint, ReviewedOrder, MarketItemEntry, Market } from '../../contracts/data';
   import { rankEvidence, type PriceRule } from '../../domain/price-rule';
   import { listingPrice } from './listing-price';
-  import { reviewVerdicts, type RowVerdict } from '../../domain/listing-plan';
+  import { reviewPlan, reviewVerdicts, type PlanProblem, type RowVerdict } from '../../domain/listing-plan';
   import { isDefaultRule } from '../settings/pricing.svelte';
   import { ruleText } from '../settings/price-rule-text';
-  import { listingTrades, validSessionLot } from '../../domain/trade-session';
-  import { MAX_PLATINUM, MIN_PLATINUM, MAX_PLAN_ITEMS, MAX_PER_TRADE } from '../../domain/limits';
+  import { MAX_PER_TRADE } from '../../domain/limits';
   import { humanError } from '../../contracts/errors';
   import { variantEntry } from '../../domain/market';
 
@@ -207,15 +206,12 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     });
   });
 
-  let selectedCount = $derived(plan.filter((r) => r.include).length);
   let reviewEpoch = 0;
   let hasSession = $derived(plan.some(r => r.session));
   let ordersReady = $state(false);
   let ordersBusy = $state(false);
   let sessionRemaining = $state<number | null>(null);
   let sessionProblem = $state<string | null>(null);
-  let estimatedTrades = $derived(plan.filter(r => r.include).every(r => validSessionLot(r.quantity, r.per_trade, r.bulk))
-    ? plan.filter(r => r.include).reduce((sum, r) => sum + r.quantity / r.per_trade, 0) : null);
 
   async function refreshSession(): Promise<boolean> {
     if (!hasSession) return true;
@@ -321,37 +317,37 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     const prices = verdicts.map((v) => v.live_price);
     plan.forEach((row, i) => { const price = prices[i]; if (row.include && price != null) row.platinum = price; });
   }
-  let totalPlat = $derived(
-    plan
-      .filter((r) => r.include)
-      .reduce((s, r) => s + r.platinum * r.quantity, 0)
-  );
-  let allocationProblem = $derived.by(() => {
-    const used = new Map<string, number>();
-    const limits = new Map<string, number>();
-    for (const row of plan.filter(row => row.include && row.component_limits)) {
-      for (const [slug, count] of Object.entries(row.components ?? { [row.slug]: 1 })) {
-        used.set(slug, (used.get(slug) ?? 0) + count * row.quantity);
-        limits.set(slug, Math.min(limits.get(slug) ?? Infinity, row.component_limits?.[slug] ?? 0));
-      }
+  /** Whether the batch can go, and why not: the same refusals the send would
+   *  meet, so Send is not offered for a batch that would be turned back
+   *  (market_domain::review::review_plan). Also its trades, total and the lot
+   *  each row goes out in. */
+  let review = $derived(reviewPlan({
+    rows: plan.map((r) => ({
+      include: r.include, platinum: r.platinum, quantity: r.quantity, sellable: r.sellable, per_trade: r.per_trade,
+      bulk: r.bulk, session: !!r.session, slug: r.slug, components: r.components ?? null,
+      component_limits: r.component_limits ?? null, reference_low_sell: r.reference_low_sell || null,
+    })),
+    session: hasSession ? { remaining: sessionRemaining, budget: plan[0]?.session?.budget ?? 0 } : null,
+  }));
+  let selectedCount = $derived(review.selected);
+  let estimatedTrades = $derived(review.trades);
+  let totalPlat = $derived(review.total);
+  let allocationProblem = $derived(review.problems.includes('components-over') ? t('listing.componentsOver') : null);
+  let canSubmit = $derived(!reviewBlockReason && review.problems.length === 0
+    && (!hasSession || (ordersReady && !ordersBusy && !sessionProblem)));
+  /** Why Send is off, worded. A session review shows its component and
+   *  quantity problems above the table already. */
+  function problemText(problems: readonly PlanProblem[], shownAbove: readonly PlanProblem[] = []): string | null {
+    const first = problems.find((p) => p !== 'nothing-selected' && !shownAbove.includes(p));
+    if (!first) return null;
+    switch (first) {
+      case 'too-many-items': return t('review.batchCap');
+      case 'components-over': return t('listing.componentsOver');
+      case 'over-sellable': return t('review.overSellable');
+      default: return t('listing.reviewFirst');
     }
-    return [...used].some(([slug, count]) => !Number.isSafeInteger(count) || count > (limits.get(slug) ?? 0))
-      ? t('listing.componentsOver') : null;
-  });
-  /** The copies one trade moves. Outside a Trade Session a bulk listing goes
-   *  out in the lot the Sell pane counted its trades with
-   *  (trade_session::listing_lot), which follows the quantity. */
-  function lotOf(r: Pick<PlanRow, 'session' | 'per_trade' | 'bulk' | 'quantity' | 'platinum'>): number {
-    if (r.session) return r.per_trade;
-    const trades = r.bulk ? listingTrades(r.quantity, true, r.platinum) : 0;
-    return trades > 0 ? r.quantity / trades : 1;
   }
-  let canSubmit = $derived(!reviewBlockReason &&
-    !allocationProblem && selectedCount > 0 && selectedCount <= MAX_PLAN_ITEMS && plan.every(
-      (r) => !r.include || (Number.isSafeInteger(r.platinum) && r.platinum >= MIN_PLATINUM && r.platinum <= MAX_PLATINUM && Number.isSafeInteger(r.quantity) && r.quantity >= 1 && r.quantity <= r.sellable
-        && (!r.session || validSessionLot(r.quantity, r.per_trade, r.bulk)) && r.platinum * lotOf(r) <= MAX_PLATINUM)
-    ) && (!hasSession || (ordersReady && !ordersBusy && !sessionProblem && estimatedTrades != null && estimatedTrades <= (sessionRemaining ?? 0) && estimatedTrades <= (plan[0]?.session?.budget ?? 0)))
-  );
+  let sendNote = $derived(problemText(review.problems, hasSession ? ['components-over', 'over-sellable'] : []));
 
   function close(): void {
     input.open = false;
@@ -374,18 +370,19 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     validatingSend = true;
     try { if (hasSession && !await refreshReviewOrders(true)) return; } finally { validatingSend = false; }
     await tick();
-    if (!canSubmit) { networkError = t('listing.reviewFirst'); return; }
+    if (!canSubmit) { networkError = problemText(review.problems) ?? sessionProblem ?? t('listing.reviewFirst'); return; }
     phase = 'sending';
     cancellationRequested = false;
     networkError = null;
+    const lots = review.lots;
     const items = plan
-      .filter((r) => r.include)
-      .map((r) => ({
+      .flatMap((r, i) => r.include ? [{ r, lot: lots[i] }] : [])
+      .map(({ r, lot }) => ({
         inventory_snapshot_id: r.inventory_snapshot_id,
         slug: r.slug,
         platinum: r.platinum,
         quantity: r.quantity,
-        per_trade: r.session || r.bulk ? lotOf(r) : undefined,
+        per_trade: r.session || r.bulk ? lot : undefined,
         session: r.session,
         reviewed_order: r.session ? r.reviewed_order : undefined,
         order_type: 'sell' as const,
@@ -479,7 +476,6 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     get verdicts() { return verdicts; },
     get ownRule() { return ownRule; },
     useLiveAll,
-    lotOf,
     close,
     send,
     stopSending,
@@ -505,6 +501,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     get totalPlat() { return totalPlat; },
     get allocationProblem() { return allocationProblem; },
     get canSubmit() { return canSubmit; },
+    get review() { return review; },
+    get sendNote() { return sendNote; },
     get updatedCount() { return updatedCount; },
     get okCount() { return okCount; },
     get pendingCount() { return pendingCount; },

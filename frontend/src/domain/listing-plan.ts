@@ -1,14 +1,20 @@
 import type { PendingPlan } from '../contracts/data';
-import type { InterruptedBatch, RowVerdict, VerdictRequest } from '../contracts/generated/web';
+import type { InterruptedBatch, PlanProblem, PlanRequest, ReviewPlan, RowVerdict, VerdictRequest } from '../contracts/generated/web';
 import { call } from './native';
 
-export type { InterruptedBatch, RowVerdict };
+export type { InterruptedBatch, PlanProblem, RowVerdict };
 
 /** Each review row's price against the 48-hour average and the live book,
  *  judged by the player's price rule and tolerance, and what "Use live" sets
  *  (market_domain::review::review_verdicts). */
 export function reviewVerdicts(request: VerdictRequest): RowVerdict[] {
   return call({ op: 'review_verdicts', input: request });
+}
+
+/** Whether the listing review can send its batch and why not, with its
+ *  trades, total and each row's lot (market_domain::review::review_plan). */
+export function reviewPlan(request: PlanRequest): ReviewPlan {
+  return call({ op: 'review_plan', input: request });
 }
 
 /**
