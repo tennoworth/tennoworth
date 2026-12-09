@@ -101,7 +101,8 @@ restored package's ABI hash and rebuilds what no longer matches, and the
 archive is pruned to the installed packages before it is saved. The action's
 `compatibility-key` output, which the Windows Rust groups below are keyed on,
 is the toolset, the SDK and a digest of the installed packages' ABI hashes,
-with no fallback. Model downloads retain their checksums in each workflow.
+with no fallback. Model downloads retain their checksums in each workflow, as
+do the AppImage build tools (see releasing.md).
 
 Rust caches retain compiler, manifest, lockfile and environment hashing and
 exclude workspace crates. The pinned rust-cache action ignores `key` when
