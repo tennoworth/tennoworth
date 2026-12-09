@@ -13,8 +13,11 @@ use crate::limits::MAX_PER_TRADE;
 use crate::math::sell_priority::{self, PricedEntry, LIQUID_VOL, TROLL_UNDERCUT_RATIO};
 use crate::orders::OrderSide;
 use crate::page::{self, deserialize_by_reading};
+use crate::stamp::{freshness, Clock, Freshness};
 use serde::Serialize;
 use serde_json::Value;
+use std::cmp::Ordering;
+use std::collections::BTreeMap;
 use ts_rs::TS;
 
 /// How far off the reference price a listing must be before it is worth a
@@ -368,7 +371,14 @@ pub struct HealthInput {
     pub vol: Option<f64>,
     /// Live top-of-book for this listing's tier; `null` = not checked.
     pub live: Option<LiveBook>,
-    /// Tradeable copies owned per the latest scan; `null` = unknown.
+    /// The listing's rank; a scan counts only unranked copies.
+    pub rank: Option<f64>,
+    /// The listing's variant, such as a relic's refinement.
+    pub subtype: Option<String>,
+    /// Tradeable copies the player owns, `None` when nothing says. Never read
+    /// from the page: [`assess_against_scan`] measures it from the scan, and
+    /// a native caller with its own count sets it.
+    #[ts(skip)]
     pub owned: Option<f64>,
     pub stats: Option<HealthStats>,
 }
@@ -385,7 +395,9 @@ impl HealthInput {
             per_trade: page::number(v, "perTrade"),
             vol: page::number(v, "vol"),
             live: page::object(v, "live").map(LiveBook::read),
-            owned: page::number(v, "owned"),
+            rank: page::number(v, "rank"),
+            subtype: page::text(v, "subtype"),
+            owned: None,
             stats: page::object(v, "stats").map(HealthStats::read),
         }
     }
@@ -455,9 +467,211 @@ pub struct HealthSummary {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct HealthReport {
     pub issues: Vec<HealthIssue>,
     pub summary: HealthSummary,
+    /// Whether any sell listing was measured against what the player owns.
+    pub owned_checked: bool,
+}
+
+/// The relic refinements a scan counts apart. Every other warframe.market
+/// variant (fish sizes, veiled rivens, ...) is one item in its counts.
+const SCANNED_SUBTYPES: [&str; 4] = ["intact", "exceptional", "flawless", "radiant"];
+
+/// One part of a set and how many of it the set takes.
+#[derive(Debug, Clone, TS)]
+#[ts(optional_fields = nullable)]
+pub struct SetPart {
+    pub slug: String,
+    /// Absent means one.
+    pub quantity: Option<f64>,
+}
+
+/// An item that changed hands in a trade the ledger recorded.
+#[derive(Debug, Clone, TS)]
+#[ts(optional_fields = nullable)]
+pub struct TradedItem {
+    /// `None` when the catalogue does not name the item.
+    pub slug: Option<String>,
+    /// When the trade happened, epoch ms.
+    pub at: f64,
+}
+
+/// A set as the snapshot's `set_to_parts` describes it.
+#[derive(Debug, Clone, TS)]
+pub struct SetParts {
+    pub parts: Vec<SetPart>,
+}
+
+/// What the player's last scan can say about what they own.
+#[derive(Debug, Clone, Default, TS)]
+#[ts(rename_all = "camelCase", optional_fields = nullable)]
+pub struct OwnershipScan {
+    /// Tradeable unranked copies by `slug|refinement`, as `ownedKey` builds it.
+    pub owned: BTreeMap<String, f64>,
+    /// When the scan was taken, epoch ms.
+    pub taken_at: Option<f64>,
+    /// The latest scan attempt failed, so the player may hold something this
+    /// scan never saw.
+    pub failed: bool,
+    /// Inventory entries the scan saw but could not name.
+    pub unresolved: f64,
+    /// Copies above rank 0 by slug, every rank together.
+    pub ranked: BTreeMap<String, f64>,
+    /// Items in the trades the ledger holds; `null` while they are unread
+    /// or could not be read.
+    pub traded: Option<Vec<TradedItem>>,
+    /// The snapshot's `set_to_parts`; `null` until the snapshot loads.
+    #[ts(as = "Option<BTreeMap<String, SetParts>>")]
+    pub sets: Option<BTreeMap<String, Vec<SetPart>>>,
+}
+
+impl OwnershipScan {
+    fn read(v: &Value) -> Self {
+        let counts = |v: &Value| -> BTreeMap<String, f64> {
+            v.as_object()
+                .into_iter()
+                .flatten()
+                .filter_map(|(key, n)| Some((key.clone(), n.as_f64()?)))
+                .collect()
+        };
+        let parts = |v: &Value| -> Vec<SetPart> {
+            page::list(v, "parts")
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|p| {
+                    Some(SetPart {
+                        slug: page::text(p, "slug")?,
+                        quantity: page::number(p, "quantity"),
+                    })
+                })
+                .collect()
+        };
+        Self {
+            owned: v.get("owned").map(counts).unwrap_or_default(),
+            taken_at: page::number(v, "takenAt"),
+            failed: page::flag(v, "failed").unwrap_or(false),
+            unresolved: page::number(v, "unresolved").unwrap_or(f64::NAN),
+            ranked: v.get("ranked").map(counts).unwrap_or_default(),
+            traded: page::list(v, "traded").map(|items| {
+                items
+                    .iter()
+                    .map(|item| TradedItem {
+                        slug: page::text(item, "slug"),
+                        at: page::number(item, "at").unwrap_or(f64::NAN),
+                    })
+                    .collect()
+            }),
+            sets: page::object(v, "sets")
+                .and_then(Value::as_object)
+                .map(|sets| {
+                    sets.iter()
+                        .map(|(slug, set)| (slug.clone(), parts(set)))
+                        .collect()
+                }),
+        }
+    }
+
+    /// Whether the scan still says what the player owns at `now` (epoch ms):
+    /// taken inside the inventory clock's fresh window, not followed by a
+    /// scan attempt that failed (the status strip shows both as a scan to
+    /// replace), and with the trades since it known.
+    fn current(&self, now: f64) -> bool {
+        !self.failed
+            && self.traded.is_some()
+            && self.taken_at.is_some_and(|at| {
+                at.is_finite() && freshness(Clock::Inventory, at, now) == Freshness::Fresh
+            })
+    }
+
+    /// Items traded after the scan; a trade of unknown time counts.
+    fn traded_since(&self) -> impl Iterator<Item = &TradedItem> {
+        let taken = self.taken_at.unwrap_or(f64::NAN);
+        self.traded.iter().flatten().filter(move |item| {
+            !matches!(
+                item.at.partial_cmp(&taken),
+                Some(Ordering::Less | Ordering::Equal)
+            )
+        })
+    }
+
+    /// Whether a trade since the scan moved copies of `slug`: its count is
+    /// then out of date in either direction.
+    fn traded(&self, slug: &str) -> bool {
+        self.traded_since()
+            .any(|item| item.slug.as_deref() == Some(slug))
+    }
+
+    /// Whether everything the scan saw, and everything traded since, has a
+    /// name, so an item it does not list is one the player does not have.
+    fn complete(&self) -> bool {
+        self.unresolved == 0.0 && self.traded_since().all(|item| item.slug.is_some())
+    }
+
+    /// Copies of an unranked, unvaried item or a relic refinement.
+    fn copies(&self, slug: &str, subtype: Option<&str>) -> Option<f64> {
+        if self.traded(slug) {
+            return None;
+        }
+        let counted = self.owned.get(&owned_key(slug, subtype)).copied();
+        // Until the snapshot says which items are sets, an item without a
+        // count may be one.
+        let Some(sets) = &self.sets else {
+            return counted;
+        };
+        match sets.get(slug) {
+            // A scan never reports a set, only its parts: the player owns the
+            // sets the parts complete.
+            Some(parts) => match (counted, self.buildable(parts, sets)) {
+                (Some(a), Some(b)) => Some(a.max(b)),
+                (a, b) => a.or(b),
+            },
+            None => counted.or_else(|| self.complete().then_some(0.0)),
+        }
+    }
+
+    fn buildable(&self, parts: &[SetPart], sets: &BTreeMap<String, Vec<SetPart>>) -> Option<f64> {
+        if parts.is_empty() {
+            return None;
+        }
+        parts.iter().try_fold(f64::INFINITY, |least, part| {
+            let need = part.quantity.filter(|q| *q >= 1.0).unwrap_or(1.0);
+            if self.traded(&part.slug) {
+                return None;
+            }
+            let have = match self.owned.get(&owned_key(&part.slug, None)) {
+                Some(n) => *n,
+                None if self.complete() && !sets.contains_key(&part.slug) => 0.0,
+                None => return None,
+            };
+            Some(least.min((have / need).floor()))
+        })
+    }
+
+    /// Copies the scan says the player owns for listing `o`, `None` when the
+    /// scan cannot say: a variant it does not tell apart, an item traded
+    /// since, or one it has no count for and might have missed.
+    ///
+    /// A listing with a rank is measured against the copies at every rank
+    /// together, and never called unowned: a copy at another rank may be the
+    /// one listed, or be ranked to match it.
+    fn owned_for(&self, o: &HealthInput) -> Option<f64> {
+        let subtype = o.subtype.as_deref().filter(|s| !s.is_empty());
+        if subtype.is_some_and(|s| !SCANNED_SUBTYPES.contains(&s)) {
+            return None;
+        }
+        let copies = self.copies(&o.slug, subtype)?;
+        if o.rank.is_none() {
+            return Some(copies);
+        }
+        let total = copies + self.ranked.get(&o.slug).copied().unwrap_or(0.0);
+        (total > 0.0).then_some(total)
+    }
+}
+
+fn owned_key(slug: &str, subtype: Option<&str>) -> String {
+    format!("{slug}|{}", subtype.unwrap_or_default())
 }
 
 fn lot_size(per_trade: Option<f64>) -> f64 {
@@ -624,7 +838,34 @@ pub fn assess_listings(orders: &[HealthInput], prefs: &HealthPrefs) -> HealthRep
     HealthReport {
         summary: summarize(&issues),
         issues,
+        owned_checked: orders
+            .iter()
+            .any(|o| o.side == Some(OrderSide::Sell) && o.owned.is_some()),
     }
+}
+
+/// [`assess_listings`] with what each listing's player owns read from their
+/// last scan. A "not owned" verdict offers to delete a live listing, so the
+/// scan counts only when it is evidence: no scan, one past the inventory
+/// clock's fresh window, followed by a failed attempt, or with the trades
+/// since it unknown, says nothing about any listing; an item traded since
+/// says nothing about itself; and entries the scan or a trade could not name
+/// say nothing about an item the scan has no count for.
+pub fn assess_against_scan(
+    orders: &[HealthInput],
+    prefs: &HealthPrefs,
+    scan: Option<&OwnershipScan>,
+    now: f64,
+) -> HealthReport {
+    let scan = scan.filter(|scan| scan.current(now));
+    let measured: Vec<HealthInput> = orders
+        .iter()
+        .map(|o| HealthInput {
+            owned: scan.and_then(|scan| scan.owned_for(o)),
+            ..o.clone()
+        })
+        .collect();
+    assess_listings(&measured, prefs)
 }
 
 /// The snapshot fields the clearing price reads.
@@ -827,6 +1068,11 @@ impl LiveAskRequest {
 pub struct HealthRequest {
     pub orders: Vec<HealthInput>,
     pub prefs: HealthPrefs,
+    /// The player's last scan; absent before any.
+    #[ts(optional = nullable)]
+    pub scan: Option<OwnershipScan>,
+    /// Epoch ms the scan's age is judged at.
+    pub now: f64,
 }
 
 impl HealthRequest {
@@ -834,6 +1080,8 @@ impl HealthRequest {
         Self {
             orders: each(v, "orders", HealthInput::read),
             prefs: HealthPrefs::read(v.get("prefs").unwrap_or(&Value::Null)),
+            scan: page::object(v, "scan").map(OwnershipScan::read),
+            now: page::number(v, "now").unwrap_or(f64::NAN),
         }
     }
 }
@@ -1054,7 +1302,11 @@ mod tests {
         for (k, v) in over.as_object().unwrap() {
             base[k] = v.clone();
         }
-        HealthInput::read(&base)
+        // A native caller's own count; the page never sends one.
+        HealthInput {
+            owned: base["owned"].as_f64(),
+            ..HealthInput::read(&base)
+        }
     }
 
     fn live(over: Value) -> Value {
@@ -1156,6 +1408,445 @@ mod tests {
             json!({ "platinum": 20, "quantity": 3, "owned": 1, "live": live(json!({ "low_sell": 15 })) }),
         );
         assert_eq!(kinds(&both), ["overpriced", "excess-qty"]);
+    }
+
+    const HOUR: f64 = 3_600_000.0;
+    const NOW: f64 = 1_000.0 * HOUR;
+
+    /// A scan taken an hour ago that named everything it saw.
+    fn scan(over: Value) -> OwnershipScan {
+        let mut base = json!({
+            "owned": { "primed_flow|": 3, "lith_c5_relic|intact": 2, "ash_prime_blueprint|": 1,
+                       "ash_prime_chassis_blueprint|": 1, "ash_prime_neuroptics_blueprint|": 1,
+                       "ash_prime_systems_blueprint|": 1, "ember_prime_blueprint|": 0 },
+            "takenAt": NOW - HOUR, "failed": false, "unresolved": 0, "ranked": {}, "traded": [],
+            "sets": {
+                "ash_prime_set": { "parts": [
+                    { "slug": "ash_prime_blueprint" }, { "slug": "ash_prime_chassis_blueprint" },
+                    { "slug": "ash_prime_neuroptics_blueprint" }, { "slug": "ash_prime_systems_blueprint" } ] },
+                "dual_kamas_prime_set": { "parts": [
+                    { "slug": "dual_kamas_prime_blueprint", "quantity": 1 },
+                    { "slug": "dual_kamas_prime_blade", "quantity": 2 } ] }
+            }
+        });
+        for (k, v) in over.as_object().unwrap() {
+            base[k] = v.clone();
+        }
+        OwnershipScan::read(&base)
+    }
+
+    /// The ownership verdicts on one listing against `scan`.
+    fn ownership(over: Value, scan: Option<&OwnershipScan>) -> Vec<String> {
+        let report = assess_against_scan(&[listing(over)], &prefs(json!({})), scan, NOW);
+        report
+            .issues
+            .iter()
+            .map(|i| {
+                format!(
+                    "{}:{}",
+                    serde_json::to_value(i.kind).unwrap().as_str().unwrap(),
+                    i.suggested
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn ownership_without_a_scan_says_nothing() {
+        let report = assess_against_scan(
+            &[listing(json!({ "slug": "primed_flow", "quantity": 1 }))],
+            &prefs(json!({})),
+            None,
+            NOW,
+        );
+        assert_eq!(report.issues, []);
+        assert!(!report.owned_checked);
+        // A count that came with the listing is not believed either.
+        let counted = listing(json!({ "slug": "x", "quantity": 1, "owned": 0 }));
+        let report = assess_against_scan(&[counted], &prefs(json!({})), None, NOW);
+        assert_eq!(report.issues, []);
+        let page = HealthRequest::read(&json!({
+            "orders": [{ "id": "o", "slug": "x", "name": "X", "quantity": 1, "type": "sell", "owned": 0 }],
+            "prefs": {}, "now": NOW
+        }));
+        assert_eq!(page.orders[0].owned, None);
+    }
+
+    #[test]
+    fn ownership_calls_an_item_the_scan_lacks_or_counts_at_zero_not_owned() {
+        let fresh = scan(json!({}));
+        assert_eq!(
+            ownership(
+                json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
+                Some(&fresh)
+            ),
+            ["not-owned:0"]
+        );
+        // Every copy leveled: counted, and none tradeable.
+        assert_eq!(
+            ownership(
+                json!({ "slug": "ember_prime_blueprint", "quantity": 2 }),
+                Some(&fresh)
+            ),
+            ["not-owned:0"]
+        );
+        assert_eq!(
+            ownership(
+                json!({ "slug": "primed_flow", "quantity": 5 }),
+                Some(&fresh)
+            ),
+            ["excess-qty:3"]
+        );
+        assert_eq!(
+            ownership(
+                json!({ "slug": "primed_flow", "quantity": 3 }),
+                Some(&fresh)
+            ),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            ownership(
+                json!({ "slug": "lith_c5_relic", "subtype": "radiant", "quantity": 1 }),
+                Some(&fresh)
+            ),
+            ["not-owned:0"]
+        );
+        assert_eq!(
+            ownership(
+                json!({ "slug": "lith_c5_relic", "subtype": "intact", "quantity": 2 }),
+                Some(&fresh)
+            ),
+            Vec::<String>::new()
+        );
+        let report = assess_against_scan(
+            &[listing(json!({ "slug": "primed_flow" }))],
+            &prefs(json!({})),
+            Some(&fresh),
+            NOW,
+        );
+        assert!(report.owned_checked);
+    }
+
+    #[test]
+    fn ownership_of_a_set_is_the_sets_its_parts_complete() {
+        let fresh = scan(json!({}));
+        assert_eq!(
+            ownership(
+                json!({ "slug": "ash_prime_set", "quantity": 1 }),
+                Some(&fresh)
+            ),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            ownership(
+                json!({ "slug": "ash_prime_set", "quantity": 2 }),
+                Some(&fresh)
+            ),
+            ["excess-qty:1"]
+        );
+        // A set takes two blades: one blade builds nothing.
+        let one_blade = scan(
+            json!({ "owned": { "dual_kamas_prime_blueprint|": 3, "dual_kamas_prime_blade|": 1 } }),
+        );
+        assert_eq!(
+            ownership(
+                json!({ "slug": "dual_kamas_prime_set", "quantity": 1 }),
+                Some(&one_blade)
+            ),
+            ["not-owned:0"]
+        );
+        let blades = scan(
+            json!({ "owned": { "dual_kamas_prime_blueprint|": 3, "dual_kamas_prime_blade|": 4 } }),
+        );
+        assert_eq!(
+            ownership(
+                json!({ "slug": "dual_kamas_prime_set", "quantity": 2 }),
+                Some(&blades)
+            ),
+            Vec::<String>::new()
+        );
+        // A count of the set itself is not outvoted down by its parts.
+        let counted = scan(
+            json!({ "owned": { "ash_prime_set|": 0, "ash_prime_blueprint|": 1, "ash_prime_chassis_blueprint|": 1,
+            "ash_prime_neuroptics_blueprint|": 1, "ash_prime_systems_blueprint|": 1 } }),
+        );
+        assert_eq!(
+            ownership(
+                json!({ "slug": "ash_prime_set", "quantity": 1 }),
+                Some(&counted)
+            ),
+            Vec::<String>::new()
+        );
+        // Before the snapshot says which items are sets, an uncounted item may be one.
+        let marketless = scan(json!({ "sets": null }));
+        assert_eq!(
+            ownership(
+                json!({ "slug": "ash_prime_set", "quantity": 1 }),
+                Some(&marketless)
+            ),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            ownership(
+                json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
+                Some(&marketless)
+            ),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            ownership(
+                json!({ "slug": "primed_flow", "quantity": 5 }),
+                Some(&marketless)
+            ),
+            ["excess-qty:3"]
+        );
+    }
+
+    #[test]
+    fn ownership_from_a_stale_scan_says_nothing() {
+        let day_old = scan(json!({ "takenAt": NOW - 24.0 * HOUR }));
+        assert_eq!(
+            ownership(
+                json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
+                Some(&day_old)
+            ),
+            ["not-owned:0"]
+        );
+        let older = scan(json!({ "takenAt": NOW - 24.5 * HOUR }));
+        assert_eq!(
+            ownership(
+                json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
+                Some(&older)
+            ),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            ownership(
+                json!({ "slug": "primed_flow", "quantity": 5 }),
+                Some(&older)
+            ),
+            Vec::<String>::new()
+        );
+        for unknown in [json!(null), json!("yesterday")] {
+            let undated = scan(json!({ "takenAt": unknown }));
+            assert_eq!(
+                ownership(
+                    json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
+                    Some(&undated)
+                ),
+                Vec::<String>::new()
+            );
+        }
+        let report = assess_against_scan(
+            &[listing(json!({ "slug": "primed_flow" }))],
+            &prefs(json!({})),
+            Some(&older),
+            NOW,
+        );
+        assert!(!report.owned_checked);
+    }
+
+    #[test]
+    fn ownership_after_a_failed_or_partial_scan_says_only_what_it_counted() {
+        // A failed attempt: the player scanned for a reason this scan predates.
+        let failed = scan(json!({ "failed": true }));
+        assert_eq!(
+            ownership(
+                json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
+                Some(&failed)
+            ),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            ownership(
+                json!({ "slug": "primed_flow", "quantity": 5 }),
+                Some(&failed)
+            ),
+            Vec::<String>::new()
+        );
+        // Entries the scan could not name may be the listed item.
+        for unresolved in [json!(2), json!(null)] {
+            let partial = scan(json!({ "unresolved": unresolved }));
+            assert_eq!(
+                ownership(
+                    json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
+                    Some(&partial)
+                ),
+                Vec::<String>::new()
+            );
+            assert_eq!(
+                ownership(
+                    json!({ "slug": "lith_c5_relic", "subtype": "radiant", "quantity": 1 }),
+                    Some(&partial)
+                ),
+                Vec::<String>::new()
+            );
+            assert_eq!(
+                ownership(
+                    json!({ "slug": "dual_kamas_prime_set", "quantity": 1 }),
+                    Some(&partial)
+                ),
+                Vec::<String>::new()
+            );
+            assert_eq!(
+                ownership(
+                    json!({ "slug": "primed_flow", "quantity": 5 }),
+                    Some(&partial)
+                ),
+                ["excess-qty:3"]
+            );
+            assert_eq!(
+                ownership(
+                    json!({ "slug": "ember_prime_blueprint", "quantity": 1 }),
+                    Some(&partial)
+                ),
+                ["not-owned:0"]
+            );
+        }
+    }
+
+    #[test]
+    fn ownership_of_a_ranked_listing_is_every_rank_together_and_never_none() {
+        let fresh = scan(
+            json!({ "owned": { "arcane_energize|": 2 }, "ranked": { "arcane_energize": 3, "primed_flow": 1 } }),
+        );
+        let verdicts = |over: Value| ownership(over, Some(&fresh));
+        assert_eq!(
+            verdicts(json!({ "slug": "arcane_energize", "rank": 5, "quantity": 9 })),
+            ["excess-qty:5"]
+        );
+        assert_eq!(
+            verdicts(json!({ "slug": "arcane_energize", "rank": 0, "quantity": 5 })),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            verdicts(json!({ "slug": "arcane_energize", "rank": 0, "quantity": 6 })),
+            ["excess-qty:5"]
+        );
+        // Copies only at another rank still count.
+        assert_eq!(
+            verdicts(json!({ "slug": "primed_flow", "rank": 0, "quantity": 4 })),
+            ["excess-qty:1"]
+        );
+        // No copy at any rank: unknown, not unowned.
+        assert_eq!(
+            verdicts(json!({ "slug": "primed_chamber", "rank": 10, "quantity": 1 })),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            verdicts(json!({ "slug": "primed_chamber", "rank": 0, "quantity": 1 })),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn ownership_of_an_item_traded_since_the_scan_is_unknown() {
+        let after = |slug: Value| json!([{ "slug": slug, "at": NOW - HOUR / 2.0 }]);
+        // Copies given or received since: the count is out of date either way.
+        let traded = scan(json!({ "traded": after(json!("nikana_prime_blade")) }));
+        assert_eq!(
+            ownership(
+                json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
+                Some(&traded)
+            ),
+            Vec::<String>::new()
+        );
+        let sold = scan(json!({ "traded": after(json!("ember_prime_blueprint")) }));
+        assert_eq!(
+            ownership(
+                json!({ "slug": "ember_prime_blueprint", "quantity": 1 }),
+                Some(&sold)
+            ),
+            Vec::<String>::new()
+        );
+        let part = scan(json!({ "traded": after(json!("ash_prime_systems_blueprint")) }));
+        assert_eq!(
+            ownership(
+                json!({ "slug": "ash_prime_set", "quantity": 2 }),
+                Some(&part)
+            ),
+            Vec::<String>::new()
+        );
+        // Other items keep their evidence.
+        assert_eq!(
+            ownership(
+                json!({ "slug": "primed_flow", "quantity": 5 }),
+                Some(&traded)
+            ),
+            ["excess-qty:3"]
+        );
+        assert_eq!(
+            ownership(
+                json!({ "slug": "lith_c4_relic", "quantity": 1 }),
+                Some(&traded)
+            ),
+            ["not-owned:0"]
+        );
+        // A trade the scan already saw changes nothing.
+        let before =
+            scan(json!({ "traded": [{ "slug": "nikana_prime_blade", "at": NOW - 2.0 * HOUR }] }));
+        assert_eq!(
+            ownership(
+                json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
+                Some(&before)
+            ),
+            ["not-owned:0"]
+        );
+        // An item a trade could not name may be any item the scan has no count for.
+        let unnamed = scan(json!({ "traded": after(json!(null)) }));
+        assert_eq!(
+            ownership(
+                json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
+                Some(&unnamed)
+            ),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            ownership(
+                json!({ "slug": "primed_flow", "quantity": 5 }),
+                Some(&unnamed)
+            ),
+            ["excess-qty:3"]
+        );
+        // Trades not yet read: nothing is known.
+        let unread = scan(json!({ "traded": null }));
+        assert_eq!(
+            ownership(
+                json!({ "slug": "primed_flow", "quantity": 5 }),
+                Some(&unread)
+            ),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn ownership_skips_variants_the_scan_does_not_count() {
+        let fresh = scan(json!({ "owned": { "mawfish|": 4 } }));
+        for size in [
+            "small",
+            "medium",
+            "large",
+            "basic",
+            "adorned",
+            "magnificent",
+        ] {
+            assert_eq!(
+                ownership(
+                    json!({ "slug": "mawfish", "subtype": size, "quantity": 9 }),
+                    Some(&fresh)
+                ),
+                Vec::<String>::new()
+            );
+        }
+        for variant in ["revealed", "unrevealed", "blueprint", "crafted"] {
+            assert_eq!(
+                ownership(
+                    json!({ "slug": "x", "subtype": variant, "quantity": 1 }),
+                    Some(&fresh)
+                ),
+                Vec::<String>::new()
+            );
+        }
     }
 
     #[test]

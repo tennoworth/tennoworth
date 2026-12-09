@@ -16,6 +16,7 @@ import type { CompleteSet, RelicPlanEntry, SetReco, Verdict, ScoredInventoryFact
 import { withSets } from './set-rows';
 import type { History } from '../../domain/history';
 import { DomainResult } from './domain-result.svelte';
+import { ownedKey, type OwnershipScan } from '../../domain/listing-health';
 import { computeResults as computeFilteredResults, computeAvailableTags, computeEmptyReason, type FilterState } from '../../domain/filter-engine';
 import { PRESETS, presetStillMatches } from '../../domain/presets';
 import { baroPhase } from '../../domain/baro-board';
@@ -102,17 +103,26 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // The filter cascade's inputs, bundled for domain/filter-engine.ts - the
   // hand-set sliders/chips plus whatever the active preset restricts
   // (vault-only, ducats-only, min-volume, min-median).
-  // Tradeable copies per slug|refinement from the latest scan - the My orders
-  // panel's "you list ×5 but own 2" / "not owned" checks. Null without a scan
-  // so those checks stay silent rather than calling every listing a ghost.
-  let ownedQtyForOrders = $derived.by((): Map<string, number> | null => {
+  // The latest scan for the My orders panel's "you list ×5 but own 2" / "not
+  // owned" checks: tradeable copies per slug|refinement, and what decides
+  // whether they are evidence (its age, a failed rescan, entries it could not
+  // name). Null without a scan, so the checks stay silent rather than calling
+  // every listing a ghost.
+  let scanForOrders = $derived.by((): Omit<OwnershipScan, 'sets' | 'traded'> | null => {
     if (!inventory.resolved.owned.size) return null;
-    const m = new Map<string, number>();
+    const owned: Record<string, number> = {};
+    const ranked: Record<string, number> = {};
     for (const rec of inventory.resolved.owned.values()) {
-      if (rec.rank != null) continue;
-      m.set(`${rec.slug}|${rec.subtype ?? ''}`, Math.max(0, rec.count - (rec.leveled ?? 0)));
+      if (rec.rank != null) ranked[rec.slug] = (ranked[rec.slug] ?? 0) + rec.count;
+      else owned[ownedKey(rec.slug, rec.subtype)] = Math.max(0, rec.count - (rec.leveled ?? 0));
     }
-    return m;
+    return {
+      owned,
+      ranked,
+      takenAt: inventory.lastUpdated,
+      failed: inventory.refreshFailed,
+      unresolved: Object.keys(inventory.resolved.unresolved).length,
+    };
   });
 
   let sparesOnly = $derived(!!PRESETS[filters.activePreset ?? '']?.sparesOnly);
@@ -397,7 +407,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     set tableView(value: typeof tableView) { tableView = value; },
     get visibleColumns() { return visibleColumns; },
     get presetSort() { return presetSort; },
-    get ownedQtyForOrders() { return ownedQtyForOrders; },
+    get scanForOrders() { return scanForOrders; },
     get sparesOnly() { return sparesOnly; },
     get filterState() { return filterState; },
     get advisorHistory() { return advisorHistory; },

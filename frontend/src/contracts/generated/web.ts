@@ -368,9 +368,13 @@ vol?: number | null,
  */
 live?: LiveBook | null,
 /**
- * Tradeable copies owned per the latest scan; `null` = unknown.
+ * The listing's rank; a scan counts only unranked copies.
  */
-owned?: number | null, stats?: HealthStats | null, };
+rank?: number | null,
+/**
+ * The listing's variant, such as a relic's refinement.
+ */
+subtype?: string | null, stats?: HealthStats | null, };
 
 export type HealthIssue = { id: string, slug: string, name: string, kind: HealthKind,
 /**
@@ -408,9 +412,21 @@ tolerance: number,
  */
 muted: Array<HealthKind>, };
 
-export type HealthReport = { issues: Array<HealthIssue>, summary: HealthSummary, };
+export type HealthReport = { issues: Array<HealthIssue>, summary: HealthSummary,
+/**
+ * Whether any sell listing was measured against what the player owns.
+ */
+ownedChecked: boolean, };
 
-export type HealthRequest = { orders: Array<HealthInput>, prefs: HealthPrefs, };
+export type HealthRequest = { orders: Array<HealthInput>, prefs: HealthPrefs,
+/**
+ * The player's last scan; absent before any.
+ */
+scan?: OwnershipScan | null,
+/**
+ * Epoch ms the scan's age is judged at.
+ */
+now: number, };
 
 export type HealthStats = {
 /**
@@ -598,6 +614,38 @@ veiled: boolean,
  * before it was kept.
  */
 raw?: string, };
+
+export type OwnershipScan = {
+/**
+ * Tradeable unranked copies by `slug|refinement`, as `ownedKey` builds it.
+ */
+owned: { [key in string]: number },
+/**
+ * When the scan was taken, epoch ms.
+ */
+takenAt?: number | null,
+/**
+ * The latest scan attempt failed, so the player may hold something this
+ * scan never saw.
+ */
+failed: boolean,
+/**
+ * Inventory entries the scan saw but could not name.
+ */
+unresolved: number,
+/**
+ * Copies above rank 0 by slug, every rank together.
+ */
+ranked: { [key in string]: number },
+/**
+ * Items in the trades the ledger holds; `null` while they are unread
+ * or could not be read.
+ */
+traded?: Array<TradedItem> | null,
+/**
+ * The snapshot's `set_to_parts`; `null` until the snapshot loads.
+ */
+sets?: { [key in string]: SetParts } | null, };
 
 export type PhaseRequest = {
 /**
@@ -811,6 +859,14 @@ rows: number, filters: SellFilters, };
 
 export type SetLinePart = { component: string, qty: number, };
 
+export type SetPart = { slug: string,
+/**
+ * Absent means one.
+ */
+quantity?: number | null, };
+
+export type SetParts = { parts: Array<SetPart>, };
+
 export type SetRecipe = { name: string, parts: Array<SetRecipePart>, };
 
 export type SetRecipePart = { slug: string, component_name: string, quantity?: number, };
@@ -948,6 +1004,16 @@ trades: Array<JsNumber>,
  * Trades left today; `null` (or not finite) is unknown.
  */
 remaining: JsNumber | null, };
+
+export type TradedItem = {
+/**
+ * `None` when the catalogue does not name the item.
+ */
+slug?: string | null,
+/**
+ * When the trade happened, epoch ms.
+ */
+at: number, };
 
 export type Unavailable = "no-data";
 

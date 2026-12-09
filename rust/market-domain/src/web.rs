@@ -192,7 +192,7 @@ web_operations! {
     ),
     #[cfg(feature = "desktop-views")]
     AssessListings: HealthRequest => HealthReport = |input: HealthRequest| Ok::<_, String>(
-        listing::assess_listings(&input.orders, &input.prefs)
+        listing::assess_against_scan(&input.orders, &input.prefs, input.scan.as_ref(), input.now)
     ),
     #[cfg(feature = "desktop-views")]
     SelectDrifted: DriftRequest => Vec<DriftRow> = |input: DriftRequest| Ok::<_, String>(

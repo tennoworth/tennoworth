@@ -7,11 +7,12 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import { MAX_PLATINUM, MIN_PLATINUM } from '../../domain/limits';
   import { humanError } from '../../contracts/errors';
   import { selectDrifted, type DriftRow } from '../../domain/order-drift';
-  import { assessListings, ownedEvidence, type HealthIssue, type HealthPrefs } from '../../domain/listing-health';
+  import { assessListings, type HealthIssue, type HealthPrefs, type OwnershipScan } from '../../domain/listing-health';
   import type { Market, MarketItemEntry } from '../../contracts/data';
   import { orderUnitPrice, orderLotPrice, cachedUnitMarket, marketAtRank } from '../../domain/order-prices';
 
-  import type { OwnOrder } from '../../contracts/generated/desktop';
+  import { LEDGER_CHANGED_EVENT, TRADE_DETECTED_EVENT, type OwnOrder } from '../../contracts/generated/desktop';
+  import type { TradeRow } from '../../contracts/desktop';
 
 import { untrack } from 'svelte';
 import { tierText } from '../../ui/format';
@@ -19,6 +20,9 @@ import { t } from '../../i18n/i18n.svelte';
 import { isDefaultRule } from '../settings/pricing.svelte';
 import { ruleText } from '../settings/price-rule-text';
 import { rankEvidence } from '../../domain/price-rule';
+
+/** Trades read per look: far more than a day between scans brings. */
+const TRADE_PAGE = 200;
 
 // Bulk lots give fractional unit prices; two decimal places are enough to read.
 function plat(value: number): number {
@@ -38,9 +42,9 @@ import type { DesktopServices } from '../../contracts/services';
     /** Desktop lock-state rejection → parent opens the saved sign-in, or the
      *  sign-in dialog when there is none. */
     onauthrequired?: (code: 'needs_login' | 'needs_unlock') => void;
-    /** Tradeable copies owned per the latest scan, keyed by `ownedKey(slug,
-     *  subtype)`. Null when there is no scan - the quantity checks stay off. */
-    ownedQty?: Map<string, number> | null;
+    /** The latest scan, for the quantity checks; null when there is none.
+     *  The sets come from `market`. */
+    scan?: Omit<OwnershipScan, 'sets' | 'traded'> | null;
     /** Age of `market`, e.g. "3 d ago"; null when unknown. The snapshot can lag
      *  far behind its usual two-hour cadence, so its age is shown, not assumed. */
     marketStaleness?: string | null;
@@ -55,7 +59,7 @@ import type { DesktopServices } from '../../contracts/services';
     healthPrefs?: HealthPrefs;
   }
 
-export function createOrdersController(input: OrdersInput, services: Pick<DesktopServices, 'desktopLiveTopPrices' | 'listenForTauriEvent'>) {
+export function createOrdersController(input: OrdersInput, services: Pick<DesktopServices, 'desktopLiveTopPrices' | 'listenForTauriEvent' | 'desktopListTrades'>) {
   const liveTop = new LiveTopController(services);
   type Phase = 'idle' | 'loading' | 'locked' | 'done' | 'error';
   let phase = $state<Phase>('idle');
@@ -332,13 +336,43 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     await liveTop.check(targets.map((o) => ({ slug: itemSlug(o), rank: o.rank ?? 0, subtype: o.subtype ?? null })));
   }
 
-  // Composed items - prime sets are assembled from parts, so a scan of
-  // individual items can never report the set itself. See `ownedEvidence`.
-  let composedSlugs = $derived(input.market?.set_to_parts ? new Set(Object.keys(input.market.set_to_parts)) : null);
+  // The ledger's latest trades, so an item that changed hands after the scan
+  // is not judged by the count from before it. Null while unread, unreadable,
+  // or when the page may stop short of the scan: nothing is judged then.
+  let trades = $state.raw<TradeRow[] | null>(null);
+  let tradesGen = 0;
+  function loadTrades(takenAt: number | null | undefined): void {
+    const gen = ++tradesGen;
+    services.desktopListTrades(TRADE_PAGE).then((rows) => {
+      if (gen !== tradesGen) return;
+      const reachesScan = rows.length < TRADE_PAGE || rows.some((t) => t.at * 1000 <= (takenAt ?? Infinity));
+      trades = reachesScan ? rows : null;
+    }, () => {
+      if (gen === tradesGen) trades = null;
+    });
+  }
+  $effect(() => {
+    if (!input.scan || !(input.active ?? true)) return;
+    const takenAt = input.scan.takenAt;
+    untrack(() => loadTrades(takenAt));
+    const offLedger = services.listenForTauriEvent(LEDGER_CHANGED_EVENT, () => loadTrades(takenAt));
+    const offTrade = services.listenForTauriEvent(TRADE_DETECTED_EVENT, () => loadTrades(takenAt));
+    return () => { offLedger(); offTrade(); };
+  });
+  // The log names items as the game shows them; the catalogue joins a name to
+  // its slug, and a name it lacks travels as unknown.
+  let traded = $derived.by(() => {
+    const catalog = input.market?.catalog;
+    if (!trades || !catalog) return null;
+    return trades.flatMap((t) => t.items.map((item) => ({ slug: catalog[item.name.toLowerCase()] ?? null, at: t.at * 1000 })));
+  });
+  // A scan reports a set's parts, never the set: the native check reads the
+  // sets the parts complete from the snapshot's recipes.
+  let scan = $derived(input.scan ? { ...input.scan, sets: input.market?.set_to_parts ?? null, traded } : null);
 
   // Nothing to assess before a live check or a scan; the tally is still native.
   let healthReport = $derived.by(() => {
-    const checked = liveTop.quotes.size > 0 || !!input.ownedQty;
+    const checked = liveTop.quotes.size > 0 || !!scan;
     return assessListings(
       (checked ? orders : [])
         .filter((o) => o.side !== 'buy')
@@ -350,12 +384,14 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
             platinum: orderUnitPrice(o.platinum, o.per_trade) ?? NaN, quantity: o.quantity, type: 'sell' as const,
             perTrade: o.per_trade, vol: entry ? marketAtRank(entry, o.rank)?.vol : null,
             live: slug ? liveForOrder(o) : null,
-            owned: slug ? ownedEvidence(slug, o.subtype ?? null, o.rank, input.ownedQty, composedSlugs) : null,
+            rank: o.rank, subtype: o.subtype,
             stats: entry && rankEvidence(entry, o.rank, (o.per_trade ?? 1) > 1),
           };
         })
         .filter((r) => r.slug !== '' && Number.isFinite(r.platinum)),
       input.healthPrefs,
+      scan,
+      Date.now(),
     );
   });
   let health: HealthIssue[] = $derived(healthReport.issues);
@@ -570,6 +606,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     get fixAllBusy() { return fixAllBusy; },
     get health() { return health; },
     get healthSummary() { return healthSummary; },
+    /** Whether a listing was measured against a scan that is evidence. */
+    get ownedChecked() { return healthReport.ownedChecked; },
     get overpricedText() { return t(ownRule ? 'orders.health.overRule' : 'orders.health.overpriced'); },
     get underpricedText() { return t(ownRule ? 'orders.health.underRule' : 'orders.health.underpriced'); },
     get fixAllTitle() { return ownRule ? t('orders.fixAllTitleRule', { rule: ownRule }) : t('orders.fixAllTitle'); },
