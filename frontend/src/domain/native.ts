@@ -25,6 +25,7 @@ interface WebExports {
   web_order_lot_price(unit: number, lot: number): number;
   web_weekend_nudge(weekday: number): number;
   web_valid_session_lot(quantity: number, lot: number, bulk: number): number;
+  web_max_lot(bulk: number): number;
   web_listing_trades(quantity: number, bulk: number, unitPrice: number): number;
   web_riven_band(rerolls: number, hasUnrolled: number, hasRolled: number): number;
 }

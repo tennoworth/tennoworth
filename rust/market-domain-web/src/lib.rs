@@ -171,6 +171,12 @@ pub extern "C" fn web_valid_session_lot(quantity: f64, lot: f64, bulk: i32) -> i
     i32::from(trade_session::valid_session_lot(quantity, lot, bulk != 0))
 }
 
+/// Most copies one trade moves (`limits::max_lot`); `bulk` is 1 or 0.
+#[no_mangle]
+pub extern "C" fn web_max_lot(bulk: i32) -> u32 {
+    market_domain::limits::max_lot(bulk != 0)
+}
+
 /// The trades one listing of `quantity` copies at `unit_price` each takes;
 /// `bulk` is 1 or 0.
 #[no_mangle]
@@ -236,6 +242,7 @@ mod tests {
         );
         assert_eq!(web_valid_session_lot(12.0, 6.0, 1), 1);
         assert_eq!(web_valid_session_lot(12.0, 6.0, 0), 0);
+        assert_eq!([web_max_lot(1), web_max_lot(0)], [6, 1]);
         assert_eq!(web_listing_trades(9.0, 1, 20.0), 3.0);
         assert_eq!(web_listing_trades(6.0, 1, 600.0), 2.0);
         assert_eq!(web_listing_trades(9.0, 0, 20.0), 9.0);

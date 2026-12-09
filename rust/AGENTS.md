@@ -48,7 +48,8 @@ These bind every crate here, including callers:
   `MAX_PLATINUM` are defined once in `market-domain/src/limits.rs` and imported
   by every enforcement point (listing plans and order edits in `wfm-trading`, the
   desktop's `commands/listing.rs`, trade-session selection). Never restate a
-  value; the frontend's pre-flight copy is gated by `tests/fixtures/limits.json`.
+  value: the frontend reads them from the generated web bindings, and both
+  sides assert `tests/fixtures/limits.json`.
 - **Nullable auxiliary market maps are not a broken snapshot.** Desktop cache
   loading (`tennoworth-desktop/src/services/market/sellables/`) treats explicit
   `null` for optional `catalog`, `path_to_info`, `usage`, `set_to_parts`,

@@ -169,7 +169,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   }
 
   // Prefill sanity flag: a suggested price far off the 48h average deserves
-  // a second look before it goes out in a 50-item batch.
+  // a second look before it goes out in a batch of up to MAX_PLAN_ITEMS.
   function priceOff(r: PlanRow): boolean {
     return r.avg > 0 && (r.platinum > r.avg * 1.3 || r.platinum < r.avg * 0.7);
   }
@@ -177,11 +177,11 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   // Re-initialize when the modal OPENS - and only then.
   //
   // `rows` is read through untrack() deliberately. The caller passes
-  // `reviewRowsOverride ?? listableRows.slice(0, 50)`, and that .slice() mints
+  // `reviewRowsOverride ?? listableRows.slice(0, MAX_PLAN_ITEMS)`, and that .slice() mints
   // a fresh array identity every time the `listableRows` derived recomputes.
   // Tracking it meant any background recompute while the modal was open
   // re-ran this init and threw away the user's in-flight price and quantity
-  // edits, mid-review, on a batch of up to 50 listings. The rows to review are
+  // edits, mid-review, on a whole batch of listings. The rows to review are
   // whatever they were when the modal opened; nothing here wants live updates.
   $effect(() => {
     if (input.open) {

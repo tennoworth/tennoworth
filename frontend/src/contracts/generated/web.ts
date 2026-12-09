@@ -1000,3 +1000,15 @@ min_days?: number,
  * Defaults to 52.
  */
 buckets?: number, };
+
+export const MAX_PLAN_ITEMS = 50 as const;
+
+export const MAX_PER_TRADE = 6 as const;
+
+export const MIN_PLATINUM = 5 as const;
+
+export const MAX_PLATINUM = 3000 as const;
+
+export const MAX_PROTECTED = 1000000 as const;
+
+export const HIDE_RANKED_OFF = 11 as const;
