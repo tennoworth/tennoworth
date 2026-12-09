@@ -17,8 +17,8 @@ use crate::listing::{
 use crate::math::sell_priority::{self, PickCandidate};
 use crate::rivens::appraise::{Appraisal, AppraiseRequest, CompsSampleRead, DescribeCompsRequest};
 use crate::rivens::{
-    self, ExtractRivensRequest, OwnedRiven, ResolveRivensRequest, RivenRow, RivenRowsRequest,
-    RivenSimilarityRequest,
+    self, ExtractRivensRequest, OwnedRiven, ReadRivensRequest, ResolveRivensRequest, RivenRow,
+    RivenRowsRequest, RivenSimilarityRequest,
 };
 use crate::{baro, inventory, ledger, sell_filter, tags, trade_session};
 use serde::{Deserialize, Serialize};
@@ -30,6 +30,7 @@ use crate::browse::{
     HandoffPick, HandoffRequest, Movers, MoversRequest, SearchRequest, VaultedRequest,
 };
 use crate::meta_drift::{self, MetaDrift, MetaDriftRequest};
+use crate::planners::{self, SetVsPartsRequest};
 
 /// One row as the picks rule reads it.
 #[derive(Debug, Clone, Copy, Deserialize, TS)]
@@ -177,6 +178,9 @@ web_operations! {
     SurfaceAge: crate::stamp::SurfaceStampRequest => Option<crate::stamp::SurfaceAge> = |input: crate::stamp::SurfaceStampRequest| Ok::<_, String>(
         crate::stamp::surface_age(&input)
     ),
+    SetVerdict: SetVsPartsRequest => planners::SetVerdict = |input: SetVsPartsRequest| Ok::<_, String>(
+        planners::set_verdict(input.set_price, input.parts_total, input.set_volume)
+    ),
     YearViews: YearViewsRequest => Vec<YearView> = |input: YearViewsRequest| Ok::<_, String>(advisor::year_views(&input)),
     #[cfg(feature = "desktop-views")]
     PriceFromRule: PriceRuleRequest => Option<f64> = |input: PriceRuleRequest| Ok::<_, String>(
@@ -283,6 +287,9 @@ web_operations! {
     #[cfg(feature = "desktop-views")]
     ExtractRivens: ExtractRivensRequest => Vec<OwnedRiven> =
         |input: ExtractRivensRequest| Ok::<_, String>(rivens::extract_rivens(&input.upgrades)),
+    #[cfg(feature = "desktop-views")]
+    ReadRivens: ReadRivensRequest => Vec<OwnedRiven> =
+        |input: ReadRivensRequest| Ok::<_, String>(rivens::read_rivens(&input.rivens)),
     #[cfg(feature = "desktop-views")]
     ResolveRivens: ResolveRivensRequest => Vec<Option<usize>> =
         |input: ResolveRivensRequest| Ok::<_, String>(rivens::resolve_rivens(&input.rivens, &input.game_refs)),

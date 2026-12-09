@@ -1,5 +1,5 @@
 import { ago, inventoryFreshness as inventoryDot, marketFreshness as marketFreshnessBucket } from '../../ui/format';
-import { staleSurfaceTimestamp } from '../../domain/market';
+import { replacesMarket, staleSurfaceTimestamp } from '../../domain/market';
 import { onMount } from 'svelte';
 import type { InventoryController } from '../inventory/controller.svelte';
 import type { ListingController } from '../selling/controller.svelte';
@@ -29,7 +29,7 @@ export function createDesktopSession({ inventory, listing, transport, store, ser
     const stop = listenForTauriEvent(NOTIFICATIONS_EVENT, () => { void reload(); });
     const stopMarket = listenForTauriEvent(MARKET_REFRESHED_EVENT, async () => {
       const cached = await transport.loadCachedMarket().catch(() => null);
-      if (active && cached && (!inventory.market || Date.parse(cached.updated_at) > Date.parse(inventory.market.updated_at))) inventory.market = cached;
+      if (active && cached && replacesMarket(inventory.market?.updated_at, cached.updated_at, Date.now())) inventory.market = cached;
     });
     void reload();
     return () => { active = false; stop(); stopMarket(); };

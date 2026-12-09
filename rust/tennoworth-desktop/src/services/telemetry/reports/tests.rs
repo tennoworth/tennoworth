@@ -40,7 +40,7 @@ fn trade(id: i64, at: i64, kind: &str, plat: i64, items: Vec<TradeItem>) -> Trad
         plat,
         items,
         log_stamp: Some("1234.5".into()),
-        wfm_closed: false,
+        line_outcomes: Vec::new(),
         reading: None,
     }
 }
@@ -243,7 +243,9 @@ fn record(db: &Db, id_hint: u64, at: i64, name: &str, plat: i64) -> i64 {
         end: id_hint * 10 + 5,
         observed_after: at,
     };
-    db.insert_trade(&event, at, &position).unwrap().unwrap()
+    db.insert_trade(&event, at, &position, &[])
+        .unwrap()
+        .unwrap()
 }
 
 #[test]

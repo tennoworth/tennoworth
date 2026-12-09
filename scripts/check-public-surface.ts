@@ -18,7 +18,8 @@
 //   * Whether a document reads as research. A note deliberately published as
 //     user documentation is user documentation; this checks where maintainer
 //     material lives, not its vocabulary. Do not add a filename denylist here.
-//   * Binary assets and data files under docs/ (screenshots, ruleset JSON).
+//   * Data files under docs/ (ruleset JSON). Images under docs/ are checked
+//     only for having a reference somewhere, by their path under docs/.
 //
 // When this fails, the fix is not to weaken it. A tracked document belongs to
 // the public surface: reference it from README, AGENTS.md, CONTRIBUTING.md or
@@ -73,6 +74,24 @@ for (const doc of documents) {
       `${doc} is tracked but nothing outside docs/ references it: publish it from ` +
         `README, AGENTS.md or CONTRIBUTING.md, or move it to .planning/`,
     );
+  }
+}
+
+// 3. Every image under docs/ is referenced by some tracked text file. A readme
+//    rewrite once left two screenshots that nothing showed for three months.
+//    Matched by the path under docs/, which a link from inside docs/ uses and a
+//    link from outside contains, so an unrelated file of the same name does not
+//    count.
+const IMAGE = /\.(png|jpe?g|gif|svg|webp)$/i;
+for (const image of tracked.filter((path) => path.startsWith("docs/") && IMAGE.test(path))) {
+  const needle = image.slice("docs/".length);
+  const hits = git(["grep", "--cached", "-I", "-l", "-F", "-e", needle]);
+  if (hits.exitCode > 1) {
+    console.error(`check-public-surface: git grep failed for ${image}`);
+    process.exit(2);
+  }
+  if (hits.stdout.toString().trim() === "") {
+    problems.push(`${image} is tracked but no tracked file references it: link it or remove it`);
   }
 }
 

@@ -85,7 +85,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     toastQueue.dispose();
   }
 
-  // Stale-async guard, same shape as App.svelte's verifyGen: only the newest
+  // Stale-async guard: only the newest
   // load may commit. Two GET /orders can be in flight at once (e.g. a manual
   // Refresh during a slow load), and without this an older response landing
   // second overwrites the newer one.

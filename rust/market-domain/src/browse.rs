@@ -145,7 +145,6 @@ pub fn search(request: &SearchRequest) -> Vec<usize> {
 
 #[derive(Debug, Clone, Copy, Deserialize, TS)]
 pub struct MoverItem {
-    /// As a number.
     pub avg: Option<f64>,
     /// As `Number(vol)`.
     pub vol: Option<f64>,

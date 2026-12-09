@@ -76,18 +76,6 @@ pub fn canonical_tag(tag: &str) -> String {
     snake
 }
 
-/// Each tag once, canonical, in first-seen order.
-pub fn canonical_tags<S: AsRef<str>>(tags: &[S]) -> Vec<String> {
-    let mut out: Vec<String> = Vec::with_capacity(tags.len());
-    for tag in tags {
-        let tag = canonical_tag(tag.as_ref());
-        if !out.contains(&tag) {
-            out.push(tag);
-        }
-    }
-    out
-}
-
 // The chip row groups every tag on every render, so the vocabularies are read
 // into one map once rather than scanned per tag.
 fn vocabulary() -> &'static HashMap<&'static str, TagGroup> {
@@ -141,14 +129,15 @@ mod tests {
     #[test]
     fn folds_every_breed_into_its_species_and_nothing_else() {
         assert_eq!(
-            canonical_tags(&[
+            [
                 "mod",
                 "huras_kubrow",
                 "kubrow",
                 "smeeta_kavat",
                 "panzer_vulpaphyla"
-            ]),
-            ["mod", "kubrow", "kavat", "vulpaphyla"]
+            ]
+            .map(canonical_tag),
+            ["mod", "kubrow", "kubrow", "kavat", "vulpaphyla"]
         );
         assert_eq!(canonical_tag("kubrow_claws"), "kubrow_claws");
         assert_eq!(canonical_tag("void key"), "void_key");

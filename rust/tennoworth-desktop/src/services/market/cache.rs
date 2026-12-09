@@ -86,7 +86,7 @@ pub const MARKET: ArtifactSpec = ArtifactSpec {
 };
 
 /// The year-long daily price history (relics.run-derived, built on the box -
-/// see wfm-scrape/src/history.rs). ~1 MB gzipped; fetched on demand, not at
+/// see wfm-scrape/src/pipeline/history.rs). ~1 MB gzipped; fetched on demand, not at
 /// boot, and there is no bundled floor: absent = the 1y surfaces simply hide.
 pub const HISTORY: ArtifactSpec = ArtifactSpec {
     cache_file: "history.json",

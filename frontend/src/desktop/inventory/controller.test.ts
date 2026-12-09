@@ -146,9 +146,19 @@ function normalizationController(normalizeInventory: typeof sources.normalizeInv
 
 it('an import replaces the previous scan rivens instead of keeping them beside it', async () => {
   const c = normalizationController(vi.fn());
-  c.ownedRivens = [{ weapon: 'Previous Scan Weapon' } as unknown as (typeof c.ownedRivens)[number]];
-  await c.handleImported({ invName: 'import', ts: 123, ownedMap: normalized('import').owned });
+  c.ownedRivens = [{ weaponName: 'Previous Scan Weapon' } as unknown as (typeof c.ownedRivens)[number]];
+  await c.handleImported({ invName: 'import', ts: 123, ownedMap: normalized('import').owned, rivens: [] });
   expect(c.ownedRivens).toEqual([]);
+});
+
+it('an import shows and saves the rivens the backup carries', async () => {
+  const storage = store();
+  const c = new InventoryController(storage, { fetchInventory: vi.fn(), loadCachedMarket: vi.fn(), refreshMarket: vi.fn() }, sources);
+  c.market = { items: {} } as import('../../contracts/data').Market;
+  const rivens = [{ weaponName: 'Backed Up Weapon' } as unknown as (typeof c.ownedRivens)[number]];
+  await c.handleImported({ invName: 'import', ts: 123, ownedMap: normalized('import').owned, rivens });
+  expect(c.ownedRivens).toEqual(rivens);
+  expect(storage.saveSnapshot).toHaveBeenCalledWith(expect.objectContaining({ rivens }), 123);
 });
 
 describe('inventory replacement races', () => {
@@ -177,7 +187,7 @@ describe('inventory replacement races', () => {
     const c = normalizationController(normalize);
     const scan = c.handleInventory({ name: 'scan', data: {} });
     await vi.waitFor(() => expect(normalize).toHaveBeenCalled());
-    await c.handleImported({ invName: 'import', ts: 123, ownedMap: normalized('import').owned });
+    await c.handleImported({ invName: 'import', ts: 123, ownedMap: normalized('import').owned, rivens: [] });
     pending.reject(new Error('stale failure'));
     await scan;
     expect(c.phase).toBe('done');
@@ -227,7 +237,7 @@ describe('inventory replacement races', () => {
     const c = new InventoryController(store(), { fetchInventory, loadCachedMarket: vi.fn(), refreshMarket: vi.fn() }, { ...sources, normalizeInventory: normalize });
     c.market = { items: {} } as import('../../contracts/data').Market;
     const scan = c.pullInventory();
-    await c.handleImported({ invName: 'import', ts: 123, ownedMap: normalized('import').owned });
+    await c.handleImported({ invName: 'import', ts: 123, ownedMap: normalized('import').owned, rivens: [] });
     await c.pullInventory();
     expect(fetchInventory).toHaveBeenCalledOnce();
     acquisition.resolve({ data: {}, snapshotId: 1 });
@@ -251,7 +261,7 @@ describe('background scans', () => {
 });
 
 it('ignores a late startup restore after the user has imported an inventory', async () => {  const c = normalizationController(vi.fn(), store(snapshot));
-  await c.handleImported({ invName: 'import', ts: 123, ownedMap: normalized('import').owned });
+  await c.handleImported({ invName: 'import', ts: 123, ownedMap: normalized('import').owned, rivens: [] });
   await c.restore();
   expect(c.inventoryName).toBe('import');
   expect([...c.resolved.owned.keys()]).toEqual(['import']);
@@ -282,7 +292,7 @@ it('reports an active failed import while keeping prior inventory after supersed
   c.lastUpdated = snapshot.ts;
   const scan = c.handleInventory({ name: 'scan', data: {} });
   await vi.waitFor(() => expect(normalize).toHaveBeenCalled());
-  await expect(c.handleImported({ invName: 'import', ts: 123, ownedMap: normalized('import').owned })).rejects.toThrow('Snapshot write failed');
+  await expect(c.handleImported({ invName: 'import', ts: 123, ownedMap: normalized('import').owned, rivens: [] })).rejects.toThrow('Snapshot write failed');
   expect(c.phase).toBe('error');
   expect(c.error).toBe('Snapshot write failed');
   expect(c.inventoryName).toBe('saved');
@@ -351,11 +361,11 @@ it('a successful import clears the failed-refresh marker and preserves its origi
   const storage = store();
   const c = normalizationController(vi.fn(), storage);
   c.refreshFailed = true;
-  await c.handleImported({ invName: 'older import', ts: 123, ownedMap: normalized('import').owned });
+  await c.handleImported({ invName: 'older import', ts: 123, ownedMap: normalized('import').owned, rivens: [] });
   expect(c.refreshFailed).toBe(false);
   expect(c.source).toBe('import');
   expect(c.lastUpdated).toBe(123);
-  expect(storage.saveSnapshot).toHaveBeenCalledWith({ invName: 'older import', owned: normalized('import').owned }, 123);
+  expect(storage.saveSnapshot).toHaveBeenCalledWith({ invName: 'older import', owned: normalized('import').owned, rivens: [] }, 123);
 });
 
 it('distinguishes a scan with no tradeables from a failed refresh and clears that outcome on success', async () => {

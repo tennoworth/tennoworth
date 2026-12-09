@@ -62,6 +62,33 @@ for (const mode of ['light', 'dark'] as const) for (const size of [{ width:320, 
   });
 }
 
+// A fit measures straight after setting each step, so anything that delays
+// layout (the reduced-motion rule once gave every property a 0.01ms
+// transition) makes it measure the previous step and never settle.
+for (const reducedMotion of ['reduce', 'no-preference'] as const) test(`fitted tables settle, reduced motion ${reducedMotion}`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion }); await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+  await expect(page.locator('.scroll[data-fit]').first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  // Sampled once a frame: a fit writes every step it tries, so only a step
+  // that differs between frames shows the table has not settled.
+  const settled = await page.evaluate(() => new Promise<{ changes: number; overflowing: number; tables: number }>(done => {
+    const boxes = [...document.querySelectorAll<HTMLElement>('.scroll[data-fit]')];
+    const steps = () => boxes.map(box => box.dataset.fit).join();
+    let last = steps(), changes = 0;
+    const until = performance.now() + 1000;
+    const sample = () => {
+      const now = steps();
+      if (now !== last) { changes++; last = now; }
+      if (performance.now() < until) requestAnimationFrame(sample);
+      else done({ changes, overflowing: boxes.filter(box => box.scrollWidth > box.clientWidth + 1).length, tables: boxes.length });
+    };
+    requestAnimationFrame(sample);
+  }));
+  expect(settled.tables).toBeGreaterThan(0);
+  expect(settled).toMatchObject({ changes: 0, overflowing: 0 });
+});
+
 test('dated answers survive without JavaScript', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
