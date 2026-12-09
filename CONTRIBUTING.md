@@ -389,6 +389,9 @@ On either platform, use the relevant native workflow/runbook for capture changes
 
 For large local builds, put `CARGO_TARGET_DIR` and `TMPDIR` on a disk with
 sufficient space; a small memory-backed `/tmp` can fill during linking.
+When several checkouts build at once, prefix Cargo and the desktop build with
+`bun scripts/gate-lock.ts --` so heavy commands run one at a time; the browser
+suites' package scripts already do.
 
 ## Domain and pipeline work without the desktop toolchain
 
@@ -421,7 +424,11 @@ Edit CSP directives in `scripts/sync-csp.ts`, then run `bun run csp` from
 
 Open the PR against `develop`. Describe the user-visible problem, resulting
 behavior, checks run, and any verification still pending. For visual changes,
-include both themes and relevant sizes. For risky boundaries, explain recovery
+include both themes and relevant sizes: from `frontend/`,
+`bun scripts/ui-compare.ts --route '<changed URL>' --pr <n>` captures the
+merge base and your working tree in both themes at narrow, short and wide
+sizes, and comments the views that changed, as before / after / changed-pixel
+images (`--route` repeats; without `--pr`, read `test-results/ui-compare/`). For risky boundaries, explain recovery
 and failure behavior. Keep unrelated edits and generated data out of the diff.
 
 Maintainers give every pull request, release and promotion ones included, an

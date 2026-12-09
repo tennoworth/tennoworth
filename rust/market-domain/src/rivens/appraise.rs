@@ -254,20 +254,6 @@ pub fn reroll_read(price: f64, dist: &Distribution, rerolls: f64, locked: bool) 
     }
 }
 
-/// How much less a rerolled riven fetches than an unrolled one on this weapon,
-/// from the two bands' medians.
-///
-/// Straight out of DE's feed, which splits `rerolled` - and nothing in the
-/// ecosystem surfaces it. Buyers pay for reroll headroom, so an unrolled riven
-/// of the same apparent quality is usually worth more. Medians, not means,
-/// because these markets are skewed. None when either side has no price.
-pub fn rerolled_discount(unrolled_median: f64, rolled_median: f64) -> Option<f64> {
-    if unrolled_median <= 0.0 || rolled_median <= 0.0 {
-        return None;
-    }
-    Some((unrolled_median - rolled_median) / unrolled_median)
-}
-
 /// Appraise an offer against a weapon's distribution.
 ///
 /// `price` is supplied by the user. We do not invent it, and the caveats say so.
@@ -462,20 +448,6 @@ mod tests {
                 &c["expected"],
                 c["name"].as_str().unwrap(),
             );
-        }
-    }
-
-    #[test]
-    fn rerolled_discounts_match_the_shared_fixture() {
-        for c in fixture()["rerolled_discount"].as_array().unwrap() {
-            let median = |k: &str| {
-                c.get(k)
-                    .and_then(|t| t.get("median"))
-                    .and_then(Value::as_f64)
-                    .unwrap_or(0.0)
-            };
-            let got = rerolled_discount(median("unrolled"), median("rolled"));
-            assert_eq!(got, c["expected"].as_f64(), "{}", c["name"]);
         }
     }
 

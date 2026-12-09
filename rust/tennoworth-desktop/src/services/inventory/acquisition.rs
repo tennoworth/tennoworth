@@ -123,14 +123,20 @@ fn record_game_scan(
         Ok(id)
     })();
     let snapshot_id = recorded.as_ref().ok().copied();
-    // Only a new snapshot can settle a sale: a repeat of the last inventory
-    // keeps its id, and its window was settled when it was first recorded.
+    if let Some(id) = snapshot_id {
+        crate::services::trading::trades::note_scan_started(id, started_at);
+    }
+    // Only a new snapshot can settle a sale or change what the listings should
+    // say: a repeat of the last inventory keeps its id, and its window was
+    // settled when it was first recorded. The listing check follows the
+    // settlement, so it never reports a listing the settlement is fixing.
     if let Some(id) = snapshot_id.filter(|id| Some(*id) > latest_before) {
         let app = app.clone();
         let spawned = std::thread::Builder::new()
             .name("settle-sales".into())
             .spawn(move || {
-                crate::services::trading::trades::settle_after_scan(&app, id, started_at)
+                crate::services::trading::trades::settle_after_scan(&app, id, started_at);
+                crate::services::trading::trade_check::after_scan(&app);
             });
         if let Err(e) = spawned {
             eprintln!("tennoworth: could not settle sales after the scan: {e}");

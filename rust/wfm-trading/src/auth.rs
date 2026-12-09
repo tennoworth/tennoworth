@@ -150,9 +150,18 @@ fn signed_in_from_status(status: reqwest::StatusCode) -> Result<bool> {
     Ok(true)
 }
 
-/// Resolve the WFM username (`data.slug`) for a decrypted JWT. Used when
-/// warming listing credentials.
-pub fn fetch_wfm_me(client: &Client, jwt: &str, platform: &str) -> Result<String> {
+/// Who a sign-in belongs to, from `/v2/me`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WfmMe {
+    /// The name the market's own routes take (`data.slug`).
+    pub username: String,
+    /// The account's in-game name (`data.ingameName`), when the answer has one.
+    pub ingame_name: Option<String>,
+}
+
+/// Resolve who a decrypted JWT belongs to. Used when warming listing
+/// credentials.
+pub fn fetch_wfm_me(client: &Client, jwt: &str, platform: &str) -> Result<WfmMe> {
     let resp = wfm_client::wfm_authed_headers(
         client.get("https://api.warframe.market/v2/me"),
         platform,
@@ -178,11 +187,11 @@ impl std::fmt::Display for SignInRejected {
 
 impl std::error::Error for SignInRejected {}
 
-/// The username from a `/v2/me` answer. The status decides first: an error
+/// The account in a `/v2/me` answer. The status decides first: an error
 /// page (Cloudflare serves HTML) is a failed request, not a JSON parse
 /// failure. The body is never echoed into the error - on success it is the
 /// user's profile, and errors reach logs.
-fn username_from_me(status: reqwest::StatusCode, body: &str) -> Result<String> {
+fn username_from_me(status: reqwest::StatusCode, body: &str) -> Result<WfmMe> {
     if status == reqwest::StatusCode::UNAUTHORIZED {
         return Err(anyhow!(SignInRejected));
     }
@@ -190,11 +199,19 @@ fn username_from_me(status: reqwest::StatusCode, body: &str) -> Result<String> {
         bail!("/v2/me returned {status}");
     }
     let body: serde_json::Value = serde_json::from_str(body).context("parsing /v2/me")?;
-    body.pointer("/data/slug")
-        .or_else(|| body.pointer("/data/ingameName"))
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_string())
-        .ok_or_else(|| anyhow!("/v2/me response has no data.slug or data.ingameName"))
+    let text = |pointer| {
+        body.pointer(pointer)
+            .and_then(|v| v.as_str())
+            .map(str::to_string)
+    };
+    let ingame_name = text("/data/ingameName");
+    let username = text("/data/slug")
+        .or_else(|| ingame_name.clone())
+        .ok_or_else(|| anyhow!("/v2/me response has no data.slug or data.ingameName"))?;
+    Ok(WfmMe {
+        username,
+        ingame_name,
+    })
 }
 
 #[cfg(test)]
@@ -260,15 +277,28 @@ mod tests {
 
     #[test]
     fn a_me_answer_yields_the_slug_and_never_echoes_the_profile() {
-        let ok = r#"{"data":{"slug":"tenno_one","ingameName":"Tenno One"}}"#;
+        let ok = r#"{"data":{"slug":"tenno_one","ingameName":"Tenno-One"}}"#;
         assert_eq!(
             username_from_me(reqwest::StatusCode::OK, ok).unwrap(),
-            "tenno_one"
+            WfmMe {
+                username: "tenno_one".into(),
+                ingame_name: Some("Tenno-One".into()),
+            }
         );
         let named = r#"{"data":{"ingameName":"Tenno One"}}"#;
         assert_eq!(
             username_from_me(reqwest::StatusCode::OK, named).unwrap(),
-            "Tenno One"
+            WfmMe {
+                username: "Tenno One".into(),
+                ingame_name: Some("Tenno One".into()),
+            }
+        );
+        let slug_only = r#"{"data":{"slug":"tenno_one"}}"#;
+        assert_eq!(
+            username_from_me(reqwest::StatusCode::OK, slug_only)
+                .unwrap()
+                .ingame_name,
+            None
         );
         let odd = r#"{"data":{"email":"someone@example.invalid"}}"#;
         let err = username_from_me(reqwest::StatusCode::OK, odd).unwrap_err();
