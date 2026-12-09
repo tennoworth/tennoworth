@@ -533,8 +533,9 @@ checked" until Check live confirms or retires each one, so a stale lead is
 never shown as current. Ledger separates totals,
 listing automation, and trade history. Top picks labels its decision facts
 independently of the inventory’s optional analytical columns. Each pick names
-the trades it needs under the listing lot rule (bulk items six per trade,
-others one), and the head states how many of today’s trades the picks use.
+the trades it needs in the lot its listing goes out in (a bulk item the
+largest lot of up to six that divides its copies and stays within the lot
+price limit, others one), and the head states how many of today’s trades the picks use.
 Where they run out, a full-width “After the reset” row divides the picks
 without reordering them; the picks below it are muted, stay listable, and the
 row states their trades and lists the unlisted ones in one review (“List these

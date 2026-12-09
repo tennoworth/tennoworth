@@ -109,3 +109,21 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(viewer).toBeHidden();
   });
 }
+
+// A pick opened from the pad must be sendable as it stands: its rows once
+// lacked the inventory snapshot, so every review said the inventory had
+// changed and kept Send disabled. It starts at every copy the pick quoted.
+test('gaming layout: a Sell pick opens a review that can send every copy', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?preview-desktop&gaming&sample');
+  const pick = page.locator('.gm-row').first();
+  const each = /^(\d+) × (\d+)p each$/;
+  await expect(pick.locator('.gm-figs .gm-sub')).toHaveText(each);
+  const quote = (await pick.locator('.gm-figs .gm-sub').textContent())!.match(each)!;
+  await pick.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/Inventory changed/)).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Send 1 listing' })).toBeEnabled();
+  await expect(dialog.getByRole('spinbutton', { name: /quantity/i }).first()).toHaveValue(quote[1]!);
+  await expect(dialog.getByRole('spinbutton', { name: /price/i }).first()).toHaveValue(quote[2]!);
+});

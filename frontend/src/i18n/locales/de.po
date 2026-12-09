@@ -917,8 +917,9 @@ msgstr "Meine Aufträge →"
 
 #. Tooltip on a pick's trade count.
 #, fuzzy
+#| msgid "Trades in bulk: up to 6 copies per trade."
 msgctxt "sell.bulkTrade"
-msgid "Trades in bulk: up to 6 copies per trade."
+msgid "Trades in bulk: listed in equal lots of up to 6 copies, so the count is what the listing needs."
 msgstr "Wird in Mengen gehandelt: bis zu 6 Exemplare pro Trade."
 
 #. Tooltip on a pick's trade count.
@@ -3003,6 +3004,11 @@ msgstr "Zustand des bestehenden Auftrags nicht bestätigt"
 msgctxt "review.owned"
 msgid "{count} owned"
 msgstr "{count} im Besitz"
+
+#. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
+msgctxt "review.lotNote"
+msgid "{units} a trade · {lot}p a lot"
+msgstr ""
 
 #. Tooltip on a price that looks wrong.
 #, fuzzy

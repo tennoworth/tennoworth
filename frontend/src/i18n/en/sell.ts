@@ -63,7 +63,7 @@ export const SELL = {
   'sell.listedReceipt': m('Listed {quantity} at <b>{price}p</b> · {time}', 'A pick listed this session. p = platinum. Keep <b> around the price.'),
   'sell.updatedReceipt': m('Updated to {quantity} at <b>{price}p</b> · {time}', 'A pick whose existing listing was updated this session.'),
   'sell.myOrdersLink': m('My orders →', 'Link to the My orders view.'),
-  'sell.bulkTrade': m('Trades in bulk: up to 6 copies per trade.', 'Tooltip on a pick\'s trade count.'),
+  'sell.bulkTrade': m('Trades in bulk: listed in equal lots of up to 6 copies, so the count is what the listing needs.', 'Tooltip on a pick\'s trade count.'),
   'sell.oneCopyPerTrade': m('One copy per trade.', 'Tooltip on a pick\'s trade count.'),
   'sell.tradeCount': m('{count, plural, one {# trade} other {# trades}}', 'A pick\'s trade count.'),
   'sell.perTrade': m('{price}p per trade', 'After a trade count: platinum per trade.'),

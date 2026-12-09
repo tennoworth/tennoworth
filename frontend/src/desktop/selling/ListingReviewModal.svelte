@@ -158,7 +158,12 @@
                 {@const label = [row.name, tierText(null, row.variant)].filter(Boolean).join(' · ')}
                 <tr class:dim={!row.include}>
                   <td><input type="checkbox" aria-label={t('review.includeItem', { item: label })} bind:checked={controller.plan[i].include} /></td>
-                  <td>{row.name}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}</td>
+                  <td>{row.name}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}
+                    {#if !controller.hasSession}
+                      {@const lot = controller.lotOf(row)}
+                      {#if lot > 1}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
+                    {/if}
+                  </td>
                   <td>
                     <input
                       type="number"
@@ -252,6 +257,8 @@
             <button class="btn" onclick={controller.close}>{t('review.discard')}</button>
           </div>
         {/if}
+        <!-- A session review shows this with its order checks above. -->
+        {#if !controller.hasSession && controller.networkError}<p class="ui-notice" data-tone="warn" role="alert">{controller.networkError}</p>{/if}
         <footer>
           <div class="totals">
             <span><Rich text={t('review.items', { count: controller.selectedCount })} /></span>

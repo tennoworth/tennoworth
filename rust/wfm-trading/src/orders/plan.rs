@@ -22,6 +22,7 @@ use crate::orders::pending::{
 use crate::time::chrono_now_iso;
 use market_domain::limits::{MAX_PER_TRADE, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM};
 use market_domain::orders::{NormalizedOrder, OrderRow, OrderSide};
+use market_domain::trade_session::listing_lot;
 
 /// Resets a plan-in-flight flag on scope exit - including early return and
 /// panic - so a rejected or crashed request can't leave plan execution wedged.
@@ -696,7 +697,7 @@ fn reconcile_item(
     let create_lot = if cat.bulk_tradable {
         u64::from(
             item.per_trade
-                .unwrap_or_else(|| per_trade_for(item.quantity)),
+                .unwrap_or_else(|| listing_lot(item.quantity, item.platinum)),
         )
     } else {
         1
@@ -777,29 +778,6 @@ impl From<&PendingItem> for PlanItem {
             reference_low_sell: item.reference_low_sell,
         }
     }
-}
-
-// `perTrade` must EVENLY DIVIDE `quantity` on bulk-tradable items (relics
-// and similar). Listing qty=27 with perTrade=6 returns
-// `app.field.orders.perTradeMustDivideQuantity` because 27/6 is not an
-// integer. We pick the largest divisor of `quantity` that fits under
-// MAX_PER_TRADE. Examples:
-//   qty=27 → 3   (divisors: 1, 3, 9, 27; only 3 fits ≤ 6)
-//   qty=10 → 5   (1, 2, 5, 10; 5 is the largest ≤ 6)
-//   qty=12 → 6   (1, 2, 3, 4, 6, 12; 6 fits exactly)
-//   qty=7  → 1   (1, 7; only 1 fits)
-//   qty=1  → 1
-pub fn per_trade_for(quantity: u32) -> u32 {
-    if quantity == 0 {
-        return 1;
-    }
-    let start = quantity.min(MAX_PER_TRADE);
-    for d in (1..=start).rev() {
-        if quantity.is_multiple_of(d) {
-            return d;
-        }
-    }
-    1
 }
 
 pub fn validate_lot(
@@ -932,7 +910,7 @@ pub fn build_order_body(item: &PlanItem, cat: &WfmCatalogItem) -> serde_json::Va
     body.insert("type".into(), serde_json::json!(item.order_type));
     let lot = if cat.bulk_tradable {
         item.per_trade
-            .unwrap_or_else(|| per_trade_for(item.quantity))
+            .unwrap_or_else(|| listing_lot(item.quantity, item.platinum))
     } else {
         1
     };
@@ -947,7 +925,7 @@ pub fn build_order_body(item: &PlanItem, cat: &WfmCatalogItem) -> serde_json::Va
             "perTrade".into(),
             serde_json::json!(item
                 .per_trade
-                .unwrap_or_else(|| per_trade_for(item.quantity))),
+                .unwrap_or_else(|| listing_lot(item.quantity, item.platinum))),
         );
     }
     if cat.max_rank.is_some() {
@@ -1112,7 +1090,7 @@ fn execute_one(
 
     let lot = if cat.bulk_tradable {
         item.per_trade
-            .unwrap_or_else(|| per_trade_for(item.quantity))
+            .unwrap_or_else(|| listing_lot(item.quantity, item.platinum))
     } else {
         1
     };
@@ -2415,20 +2393,6 @@ mod tests {
         let item = plan_item("neo_b2_relic", None, Some("super-radiant"));
         let body = build_order_body(&item, &cat);
         assert_eq!(body["subtype"], "intact");
-    }
-
-    #[test]
-    fn per_trade_picks_largest_divisor_under_cap() {
-        // Reproducer for `app.field.orders.perTradeMustDivideQuantity` -
-        // WFM rejects when perTrade does not evenly divide quantity.
-        assert_eq!(per_trade_for(27), 3); // {1,3,9,27} ∩ ≤6 → 3
-        assert_eq!(per_trade_for(10), 5); // {1,2,5,10} ∩ ≤6 → 5
-        assert_eq!(per_trade_for(12), 6); // {1,2,3,4,6,12} ∩ ≤6 → 6
-        assert_eq!(per_trade_for(6), 6); // exact fit
-        assert_eq!(per_trade_for(7), 1); // prime > 6 → only 1 divides
-        assert_eq!(per_trade_for(11), 1); // prime > 6 → 1
-        assert_eq!(per_trade_for(1), 1);
-        assert_eq!(per_trade_for(0), 1); // defensive
     }
 
     #[test]
