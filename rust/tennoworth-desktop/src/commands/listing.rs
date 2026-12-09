@@ -141,8 +141,13 @@ fn validate_protected_contents(
         .iter()
         .filter(|item| item.order_type == "sell")
         .collect();
+    // A fish size's copies are the fish's, so it is checked against the
+    // item; a relic refinement has no such count in the scan.
     if sells.iter().any(|item| {
-        item.subtype.is_some() || (item.rank.unwrap_or(0) != 0 && item.slug.ends_with("_set"))
+        item.subtype
+            .as_deref()
+            .is_some_and(|subtype| !market.prices_variant(&item.slug, subtype))
+            || (item.rank.unwrap_or(0) != 0 && item.slug.ends_with("_set"))
     }) {
         return Err("This protected plan supports confirmed unsubtyped items only. Review the item identity before listing.".into());
     }
@@ -159,7 +164,7 @@ fn validate_protected_contents(
                     == Some(item.slug.as_str())
                     && row.get("rank").and_then(|v| v.as_u64()).unwrap_or(0)
                         == u64::from(item.rank.unwrap_or(0))
-                    && row.get("subtype").is_none_or(|v| v.is_null())
+                    && row.get("subtype").and_then(|v| v.as_str()) == item.subtype.as_deref()
             })
         })
         .cloned()
@@ -167,7 +172,7 @@ fn validate_protected_contents(
     for item in &sells {
         let rank = item.rank.filter(|rank| *rank > 0);
         projected.push(
-            serde_json::json!({"id":format!("projected-{}-{}", item.slug, rank.unwrap_or(0)), "itemId":item.slug, "platinum":item.platinum, "type":"sell", "item":{"slug":item.slug}, "quantity":item.quantity, "rank":rank}),
+            serde_json::json!({"id":format!("projected-{}-{}-{}", item.slug, rank.unwrap_or(0), item.subtype.as_deref().unwrap_or("")), "itemId":item.slug, "platinum":item.platinum, "type":"sell", "item":{"slug":item.slug}, "quantity":item.quantity, "rank":rank, "subtype":item.subtype}),
         );
     }
     let projected_body = serde_json::json!({"data":{"sell":projected,"buy":[]}});
@@ -808,6 +813,86 @@ mod tests {
             (row.own_listed, state.items["arcane_energize"].own_listed),
             (Some(1), Some(0))
         );
+    }
+
+    #[test]
+    fn protection_lists_fish_sizes_against_their_item_and_refuses_refinements() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let market = serde_json::from_value(serde_json::json!({
+            "items":{
+                "murkray":{"vol":10,"low_sell":10,"subtypes":["small","medium","large"]},
+                "barrel":{"vol":10,"low_sell":10},
+                "test_set":{"vol":10,"low_sell":50},
+                "lith_a1_relic":{"vol":10,"low_sell":10}
+            },
+            "path_to_info":{
+                "/Lotus/Types/Items/Fish/Solaris/FishAItem":{"name":"Murkray","slug":"murkray"},
+                "/Lotus/Barrel":{"name":"Barrel","slug":"barrel"}
+            },
+            "set_to_parts":{"test_set":{"parts":[{"slug":"barrel","quantity":1}]}}
+        }))
+        .unwrap();
+        let item = |slug: &str, count: i64| crate::persistence::SnapshotItem {
+            slug: slug.into(),
+            count,
+            leveled: 0,
+        };
+        db.insert_snapshot(
+            "memory",
+            None,
+            None,
+            &[
+                item("/Lotus/Types/Items/Fish/Solaris/FishAItem", 2),
+                item("/Lotus/Types/Items/Fish/Solaris/FishAItemMedium", 1),
+                item("/Lotus/Barrel", 2),
+            ],
+        )
+        .unwrap();
+        let sell = |slug: &str, subtype: Option<&str>, quantity: u32| -> PlanItem {
+            serde_json::from_value(serde_json::json!({"slug":slug,"subtype":subtype,"quantity":quantity,"platinum":20,"order_type":"sell","visible":false})).unwrap()
+        };
+        let listed = |subtype: &str| serde_json::json!({"data":{"sell":[{"id":"fish","itemId":"murkray","platinum":20,"item":{"slug":"murkray"},"quantity":1,"subtype":subtype}],"buy":[]}});
+        let small = listed("small");
+        let check = |orders: &serde_json::Value, items: &[PlanItem]| {
+            validate_protected_contents(&db, &market, orders, items)
+        };
+        let relic = [sell("lith_a1_relic", Some("radiant"), 1)];
+
+        // Keep 0: a set turns the check on.
+        let fish_and_parts = [sell("murkray", Some("small"), 2), sell("barrel", None, 1)];
+        assert_eq!(check(&small, &fish_and_parts), Ok(()));
+        let fish_and_set = [
+            sell("murkray", Some("medium"), 1),
+            sell("test_set", None, 1),
+        ];
+        assert_eq!(check(&small, &fish_and_set), Ok(()));
+        assert!(
+            check(&small, &relic).is_err(),
+            "a refinement is not a priced variant"
+        );
+
+        // Keep 1: three fish of any size leave two to list.
+        db.set_setting("reserve-copies", "1").unwrap();
+        assert_eq!(
+            check(&small, &fish_and_parts),
+            Ok(()),
+            "the small listing is replaced"
+        );
+        assert_eq!(check(&small, &[sell("murkray", Some("medium"), 1)]), Ok(()));
+        assert!(
+            check(&small, &[sell("murkray", Some("medium"), 2)]).is_err(),
+            "another size's listing holds copies of the same fish"
+        );
+        assert!(check(&listed("medium"), &[sell("murkray", Some("small"), 2)]).is_err());
+        assert!(check(
+            &small,
+            &[
+                sell("murkray", Some("small"), 2),
+                sell("murkray", Some("medium"), 1)
+            ]
+        )
+        .is_err());
+        assert!(check(&small, &relic).is_err());
     }
 
     #[test]

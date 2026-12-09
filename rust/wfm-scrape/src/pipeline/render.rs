@@ -514,9 +514,34 @@ mod tests {
         };
 
         let item = serde_json::to_value(render_item(&test_row(), &test_meta())).unwrap();
+        // Only an item priced by size writes its sizes.
+        let tier = |subtype: &str| crate::scrape::SubtypeRow {
+            subtype: subtype.into(),
+            live_buys: 1,
+            live_sells: 1,
+            buy_sell_ratio: 1.0,
+            top_buy_price: 5.0,
+            low_sell_price: 6.0,
+            low5_avg: 6.0,
+            low20_avg: 6.0,
+            volume_48h: 3.0,
+            avg_price_48h: 6.0,
+            median_now: 6.0,
+            median_90d: 6.0,
+        };
+        let fish_row = CsvRow {
+            subtype_tiers: serde_json::to_string(&[tier("small"), tier("large")]).unwrap(),
+            ..test_row()
+        };
+        let fish_meta = CatalogItemMeta {
+            tags: vec!["fish".into()],
+            subtypes: vec!["small".into(), "large".into()],
+            ..Default::default()
+        };
+        let fish = serde_json::to_value(render_item(&fish_row, &fish_meta)).unwrap();
         for field in names("item") {
             assert!(
-                item.get(&field).is_some(),
+                item.get(&field).or_else(|| fish.get(&field)).is_some(),
                 "items no longer carry `{field}`"
             );
         }
