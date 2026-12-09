@@ -8,7 +8,7 @@
 # `cloudflared service install` step by hand.
 #
 # The pipeline itself is not installed here: deploy/install-pipeline.sh owns
-# the scrape binary, its driver script and the wfm-scrape units, and installs
+# the scrape binary, its driver script and the tennoworth-scrape units, and installs
 # them from a reviewed revision. This script provisions the box around it.
 set -euo pipefail
 
@@ -171,7 +171,7 @@ cat <<'NEXT'
 
 3. Deploy the scrape pipeline from the maintainer checkout
    (deploy/install-pipeline.sh). It installs the binary, its driver script
-   and the wfm-scrape units, enables the sweep timer, and refuses a revision
+   and the tennoworth-scrape units, enables the sweep timer, and refuses a revision
    that is not reviewed and clean. Kick a first sweep here:
      systemctl start tennoworth-scrape.service
      journalctl -u tennoworth-scrape.service -f

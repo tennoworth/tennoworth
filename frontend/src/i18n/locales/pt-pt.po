@@ -10431,12 +10431,6 @@ msgctxt "riven.col.weapon"
 msgid "Weapon"
 msgstr "Arma"
 
-#. Screen reader column header.
-#, fuzzy
-msgctxt "riven.col.actions"
-msgid "Actions"
-msgstr "Ações"
-
 #. Column header.
 #. Max 12 characters.
 #, fuzzy
@@ -11108,12 +11102,6 @@ msgstr "Voltar a rolar com o bloqueio custa <b>{kuva}</b> de Kuva. A troca media
 msgctxt "offer.skewed"
 msgid "A few large sales pull this weapon’s average well above its median. Read the median."
 msgstr "Algumas vendas grandes puxam a média desta arma bem acima da mediana. Guie-se pela mediana."
-
-#. Note.
-#, fuzzy
-msgctxt "offer.discount"
-msgid "Rerolled rivens on this weapon trade about <b>{pct}</b> below unrolled ones - buyers pay for reroll headroom."
-msgstr "Os rivens rolados desta arma são trocados cerca de <b>{pct}</b> abaixo dos não rolados - os compradores pagam pela margem de rolagem."
 
 #. Caveat.
 #, fuzzy
@@ -15582,12 +15570,6 @@ msgctxt "gaming.fixAll"
 msgid "Fix all prices"
 msgstr ""
 
-#. Row action.
-#. Max 12 characters.
-msgctxt "gaming.fix"
-msgid "Fix"
-msgstr ""
-
 #. Orders when signed out or locked.
 msgctxt "gaming.ordersLocked"
 msgid "Connect warframe.market to see your listings."
@@ -15630,11 +15612,6 @@ msgstr ""
 #. Order row facts.
 msgctxt "gaming.priceQty"
 msgid "{price}p · {quantity} listed"
-msgstr ""
-
-#. Order row: what the fix changes.
-msgctxt "gaming.suggest"
-msgid "{issue}: {from}p → {to}p"
 msgstr ""
 
 #. Watches heading line.

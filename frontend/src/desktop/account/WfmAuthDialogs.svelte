@@ -36,7 +36,7 @@ import { DesktopCmdError } from '../../contracts/errors';
   let wfmAuthReportable = $state(false);
   // What to do once the session unlocks: 'list' re-opens the listing flow the
   // CTA started; null (the Resume path) leaves the caller where it was.
-  // Threaded through to `onunlocked` rather than acted on here - App.svelte
+  // Threaded through to `onunlocked` rather than acted on here - DesktopShell
   // owns what 'list' means (opening its own listing state).
   let authNext: string | null = null;
 
