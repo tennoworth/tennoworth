@@ -82,9 +82,16 @@ const app = styleguideSurface && !overlaySurface && !noticeSurface
     // loaded: a chunk that fails to load must leave the readable page intact.
     return store.mode === 'tauri'
       ? Promise.all([import('./desktop/shell/DesktopShell.svelte'), import('./adapters/services'), import('./i18n/startup')]).then(async ([{ default: DesktopShell }, { createDesktopServices }, { startLanguage }]) => {
-          await startLanguage(store);
+          const services = createDesktopServices();
+          // Read before mount so the Sell view never scores with a stand-in
+          // count. One the native reader refuses starts at 0 here; the keep
+          // panel shows why, and listing waits until it is set again.
+          const [, keepCopies] = await Promise.all([
+            startLanguage(store),
+            services.desktopKeepCopies().catch((error: unknown) => { console.warn('Keep-copies count unreadable:', error); return 0; }),
+          ]);
           target.replaceChildren();
-          return mount(DesktopShell, { target, props: { store, theme }, context: new Map([[DESKTOP_CONTEXT, createDesktopServices()]]) });
+          return mount(DesktopShell, { target, props: { store, theme, keepCopies }, context: new Map([[DESKTOP_CONTEXT, services]]) });
         })
       : import('./site/shell/HostedShell.svelte').then(({ default: HostedShell }) => {
           target.replaceChildren();

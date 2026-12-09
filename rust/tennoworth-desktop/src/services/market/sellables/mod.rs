@@ -994,6 +994,13 @@ mod tests {
             "the catalog's suffix fallback must reach the tray: {:?}",
             ranked.iter().map(|row| &row.slug).collect::<Vec<_>>()
         );
+
+        // An unreadable keep-copies count offers nothing for sale anywhere,
+        // rather than every copy.
+        db.set_setting(crate::services::trading::protection::RESERVE_COPIES, "2abc")
+            .unwrap();
+        assert!(rank_sellables(&db, &market).is_empty());
+        assert!(market.session_quantities(&db).is_err());
     }
 
     #[test]

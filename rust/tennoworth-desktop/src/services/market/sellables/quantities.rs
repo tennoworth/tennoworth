@@ -185,7 +185,7 @@ impl MarketData {
     ) -> Result<BTreeMap<String, (String, u32)>, String> {
         let protected =
             crate::services::trading::protection::ProtectionPlan::load(db)?.requirements(self)?;
-        let reserve = reserve_copies(db);
+        let reserve = i64::from(crate::services::trading::protection::reserve_copies(db)?);
         let traded = db.traded_names_since_scan().map_err(|e| e.to_string())?;
         let traded_parts = self.traded_set_parts(&traded)?;
         let mut owned = BTreeMap::<String, (String, i64, i64)>::new();
@@ -213,16 +213,4 @@ impl MarketData {
             })
             .collect())
     }
-}
-
-/// Read the user's global "keep N copies" reserve from settings (the SPA's
-/// `reserve-copies`), clamped ≥ 0. A missing/garbage value is 0 (no reserve),
-/// matching the SPA's parse-or-zero.
-fn reserve_copies(db: &Db) -> i64 {
-    db.get_setting("reserve-copies")
-        .ok()
-        .flatten()
-        .and_then(|s| s.trim().parse::<i64>().ok())
-        .filter(|&n| n >= 0)
-        .unwrap_or(0)
 }

@@ -36,6 +36,15 @@ export async function desktopSaveProtectionPlan(plan: import('../contracts/prote
   try { await resolveInvoke()('save_protection_plan', { plan }); } catch (error) { rethrowInvoke(error); }
 }
 
+/** The global keep-copies count; rejects with the reason a stored one is unreadable. */
+export async function desktopKeepCopies(): Promise<number> {
+  try { return await resolveInvoke()<number>('get_keep_copies'); } catch (error) { return rethrowInvoke(error); }
+}
+
+export async function desktopSetKeepCopies(count: number): Promise<number> {
+  try { return await resolveInvoke()<number>('set_keep_copies', { count }); } catch (error) { return rethrowInvoke(error); }
+}
+
 /** Native operations preserve command error codes for authentication routing. */
 export class TauriTransport implements DesktopCapabilities {
   async getDiagnostics(): Promise<import('../contracts/diagnostics').ProblemHistory> { return resolveInvoke()('get_diagnostics'); }
