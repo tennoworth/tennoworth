@@ -154,7 +154,9 @@ describe('ledger charts', () => {
   // Only a zone with daylight saving can fail this (TZ=America/New_York does
   // when weeks step by fixed milliseconds); under UTC it always passes.
   it('steps weeks by calendar date across a daylight-saving change', () => {
-    const weeks = weeklySales([], 6, at(2026, 11, 4) * 1000);
+    // A trade long before keeps every week, so the steps back are all checked.
+    const weeks = weeklySales([t('purchase', 1, at(2026, 9, 1), [r('Y')])], 6, at(2026, 11, 4) * 1000);
+    expect(weeks).toHaveLength(6);
     for (const w of weeks) {
       expect(new Date(w.start).getDay()).toBe(1);
       expect(new Date(w.start).getHours()).toBe(0);
