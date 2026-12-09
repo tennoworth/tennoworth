@@ -130,7 +130,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Falls back to owned for callers that
       // predate the reserve field. Copies on the row's own open order count
-      // again, read with sellable from one orders read (own_listed).
+      // again, read with sellable from one orders read (own_listed). A Trade
+      // Session row's are added once its reviewed order is read.
       const listed = r.session ? 0 : r.listed ?? 0;
       const sellable = (r.sellable ?? r.owned) + listed;
       return {
@@ -221,7 +222,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let sessionRemaining = $state<number | null>(null);
   let sessionProblem = $state<string | null>(null);
   let estimatedTrades = $derived(plan.filter(r => r.include).every(r => validSessionLot(r.quantity, r.per_trade, r.bulk))
-    ? plan.filter(r => r.include).reduce((sum, r) => sum + r.quantity / r.per_trade, 0) : null);
+    ? plan.filter(r => r.include).reduce((sum, r) => sum + (r.session ? addedTrades(r) : r.quantity / r.per_trade), 0) : null);
+  /** The trades a session row adds: the copies already on its order are not new. */
+  function addedTrades(r: PlanRow): number { return Math.ceil(Math.max(0, r.quantity - r.listed) / r.per_trade); }
 
   async function refreshSession(): Promise<boolean> {
     if (!hasSession) return true;
@@ -267,6 +270,12 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
           quantity: prior.quantity, per_trade: prior.per_trade, visible: prior.visible as boolean } : { state: 'new' };
         if (JSON.stringify(row.reviewed_order) !== JSON.stringify(next)) changed = true;
         row.reviewed_order = next;
+        // A send replaces this order's quantity, and the session's offer left
+        // its copies out: keep them, and the session's copies on top.
+        const kept = next.state === 'existing' ? next.quantity : 0;
+        row.quantity += kept - row.listed;
+        row.sellable += kept - row.listed;
+        row.listed = kept;
       }
       ordersReady = true;
       if (confirm && changed) {
@@ -363,7 +372,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let canSubmit = $derived(!reviewBlockReason &&
     !allocationProblem && selectedCount > 0 && selectedCount <= MAX_PLAN_ITEMS && plan.every(
       (r) => !r.include || (Number.isSafeInteger(r.platinum) && r.platinum >= MIN_PLATINUM && r.platinum <= MAX_PLATINUM && Number.isSafeInteger(r.quantity) && r.quantity >= 1 && r.quantity <= r.sellable
-        && (!r.session || validSessionLot(r.quantity, r.per_trade, r.bulk)) && r.platinum * lotOf(r) <= MAX_PLATINUM)
+        && (!r.session || (validSessionLot(r.quantity, r.per_trade, r.bulk) && r.quantity >= r.listed)) && r.platinum * lotOf(r) <= MAX_PLATINUM)
     ) && (!hasSession || (ordersReady && !ordersBusy && !sessionProblem && estimatedTrades != null && estimatedTrades <= (sessionRemaining ?? 0) && estimatedTrades <= (plan[0]?.session?.budget ?? 0)))
   );
 

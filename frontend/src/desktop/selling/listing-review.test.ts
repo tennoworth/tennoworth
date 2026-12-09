@@ -148,10 +148,33 @@ it('prepares every row for the review with its snapshot, bulk status and own lis
   const base = { name: 'X', owned: 5, sellable: 3, low_sell: 10, avg_price: 10 };
   expect(reviewRow({ ...base, slug: 'arcane_energize' }, context)).toMatchObject({ inventory_snapshot_id: 7, bulk: true, listed: 2 });
   expect(reviewRow({ ...base, slug: 'serration' }, context)).toMatchObject({ bulk: false, listed: 0 });
-  // A size's order is its subtype's, which the per-item count cannot tell apart;
-  // a set and a Trade Session row bring their own.
+  // A size's order is its subtype's, which the per-item count cannot tell apart,
+  // and a set row's copies are its parts'. A Trade Session row does not come
+  // through here: its review adds the copies of the order it reads.
   expect(reviewRow({ ...base, slug: 'arcane_energize', subtype: 'small' }, context).listed).toBe(0);
   expect(reviewRow({ ...base, slug: 'arcane_energize', components: { part: 1 } }, context).listed).toBe(0);
   // Unknown bulk status and snapshot stay unknown rather than guessed.
   expect(reviewRow({ ...base, slug: 'arcane_energize' }, { ...context, snapshotId: null, bulkSlugs: null })).toMatchObject({ inventory_snapshot_id: undefined, bulk: false });
+});
+
+// The session offers copies the live order leaves over, and a send replaces
+// that order's quantity: sending the offer alone would shrink the listing.
+it('sends a Trade Session row with the copies already on its order', async () => {
+  const live: OwnOrder = { id: 'o1', item_id: 'i1', slug: 'primed_flow', name: 'Primed Flow', side: 'sell', platinum: 25, quantity: 2, per_trade: 1, visible: true, rank: null, subtype: null };
+  const offer = sessionRows.map(row => ({ ...row, sellable: 1, proposed_quantity: 1, per_trade: 1 }));
+  const { c, transport } = setup(offer, { fetchOrders: vi.fn().mockResolvedValue([live]) });
+  await settle();
+  expect(c.ordersReady).toBe(true);
+  expect(c.plan[0]).toMatchObject({ quantity: 3, sellable: 3, listed: 2 });
+  // Only the copy the session adds spends the trade budget.
+  expect(c.estimatedTrades).toBe(1);
+  c.plan[0].quantity = 1;
+  flushSync();
+  expect(c.canSubmit).toBe(false);
+  c.plan[0].quantity = 3;
+  flushSync();
+  await c.send();
+  expect(transport.submitPlan).toHaveBeenCalledWith([expect.objectContaining({
+    slug: 'primed_flow', quantity: 3, reviewed_order: expect.objectContaining({ state: 'existing', id: 'o1', quantity: 2 }),
+  })]);
 });
