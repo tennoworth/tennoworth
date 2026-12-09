@@ -1005,6 +1005,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 <ExportImportDialogs
   bind:this={exportImportRef}
   owned={inventory.resolved.owned}
+  rivens={inventory.ownedRivens}
   inventoryName={inventory.inventoryName}
   lastUpdated={inventory.lastUpdated}
   onimport={(result) => inventory.handleImported(result)}

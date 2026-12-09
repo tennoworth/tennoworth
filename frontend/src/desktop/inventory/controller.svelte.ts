@@ -147,7 +147,7 @@ export class InventoryController {
     }
   }
 
-  async handleImported({ invName, ts, ownedMap }: { invName: string; ts: number; ownedMap: Map<string, OwnedRecord> }) {
+  async handleImported({ invName, ts, ownedMap, rivens }: { invName: string; ts: number; ownedMap: Map<string, OwnedRecord>; rivens: OwnedRiven[] }) {
     const generation = ++this.generation;
     this.phase = 'loading';
     this.error = null;
@@ -157,7 +157,7 @@ export class InventoryController {
       if (generation !== this.generation) return;
       const market = this.market ?? await this.loadBestMarket();
       if (generation !== this.generation) return;
-      await this.saveSnapshot(generation, { invName, owned: ownedMap }, ts);
+      await this.saveSnapshot(generation, { invName, owned: ownedMap, rivens }, ts);
       if (generation !== this.generation) return;
       this.nativeSnapshotId = null;
       this.inventoryName = invName;
@@ -168,9 +168,9 @@ export class InventoryController {
       this.deltas = diffOwned(previous?.owned, ownedMap);
       this.previousOwned = previous?.owned ?? null;
       this.resolved = { owned: ownedMap, unresolved: {} };
-      // An import carries no rivens, and the snapshot it saves has none; the
-      // previous scan's must not stay on screen beside the imported inventory.
-      this.ownedRivens = [];
+      // The backup's rivens replace the previous scan's, even when it has none:
+      // they must not stay on screen beside the imported inventory.
+      this.ownedRivens = rivens;
       this.market = market;
       this.error = null;
       this.pullError = null;
@@ -229,7 +229,7 @@ export class InventoryController {
         this.lastUpdated = snap.ts;
         this.nativeSnapshotId = snap.nativeSnapshotId;
         this.resolved = { owned: snap.owned, unresolved: {} };
-        this.ownedRivens = snap.rivens ?? [];
+        this.ownedRivens = snap.rivens;
         if (!this.market) {
           try {
             const market = await this.loadBestMarket();

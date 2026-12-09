@@ -632,6 +632,11 @@ checks every desktop view from 960 to 1920px and the hosted pages from 320 to
 1440px for sideways overflow. Select Dense data in the living styleguide to see
 the steps.
 
+The fit reads layout straight after setting each step, so nothing inside a
+fitted table may transition its size or spacing (width, padding, font size):
+the fit would measure the step before and keep refitting. The reduced-motion
+rule gives transitions `0s` for the same reason.
+
 ### Column definition
 
 Row rules alone left columns undefined: a cell's header was found by
@@ -1272,6 +1277,16 @@ before the introductory prose. It answers one question — is the observed set
 median above or below the quantity-weighted sum of its component medians? — and
 then hands the reader to current orders or the desktop app. It is not a personal
 sell list and does not expose inventory, earnings or an intended sale.
+
+- Below the quantities, a separate paragraph (never the heading) states what
+  TennoWorth's set rule says on these medians and names the condition that
+  decided it: the lead against the margin the rule asks for, or the set's
+  reported volume against its floor. When the gap is inside the margin either
+  way, it says the two sales are close instead of presenting a plat or two as a
+  clear call. It is phrased as the rule applied to the page's medians, not as
+  what the desktop app would do, because the app applies the rule to live
+  asks. Without a reported set volume the paragraph is omitted. The volume floor is a liquidity bar, not a sale-speed claim, and the
+  copied decision includes the paragraph.
 
 - The verdict has explicit set-higher, parts-higher, tie and unavailable
   states. Copies are counted across distinct components; the page never turns

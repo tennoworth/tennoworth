@@ -266,8 +266,9 @@ For each desktop release on GitHub:
   public key compiled into the running binary, and replaces itself in
   place. A download that fails that signature check is never installed.
 
-Every release carries one `SHA256SUMS` file listing every asset on it.
-Because it names assets you probably did not download, check it with
+Every release carries one `SHA256SUMS` file listing the installer, the
+AppImage and their updater signatures. Because it names files you
+probably did not download, check it with
 `--ignore-missing`, which skips the ones you do not have instead of
 reporting them as failures.
 
@@ -302,6 +303,31 @@ Select-String -Path .\SHA256SUMS -Pattern 'x64-setup\.exe'
 `FAILED` line, or two hashes that differ - means the file is corrupt or
 tampered: delete it and re-download. Don't run a binary that fails this
 check.
+
+### Checking that the checksums are ours
+
+A checksum only proves the download matches the list next to it. To know
+the list itself came from our release workflow, check its signature,
+`SHA256SUMS.minisig`, with [minisign](https://jedisct1.github.io/minisign/)
+before the checksums. Download both files into the same directory:
+
+```bash
+minisign -Vm SHA256SUMS -P RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5
+```
+
+It must print `Signature and comment signature verified` and a trusted
+comment naming the release you downloaded, for example
+`Trusted comment: tennoworth-checksums desktop-v0.10.112`. A different
+key, a different release, or any error means the list is not ours: don't
+use it. A release without `SHA256SUMS.minisig` cannot be checked this
+way; only its checksums are available.
+
+The key above is the release checksum key. It is separate from the
+updater key compiled into the app, and it is printed here, in the
+repository, so that changing it takes a reviewed commit. Take the key
+only from this file (or its history, for an older release), never from a
+release page: whoever could replace the files there could replace a key
+printed beside them.
 
 (The `.sig` files next to the installers are a different thing: minisign
 signatures used by the in-app updater, verified against the public key

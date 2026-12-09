@@ -206,6 +206,9 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
     // here first and measurably did NOT help (same abort with it set), so it
     // does not ship.
     let probe = crate::shell::probe::enabled();
+    if probe {
+        crate::services::trading::trades::shorten_claim_wait();
+    }
     let ocr_boot_probe = std::env::var_os("TENNOWORTH_OCR_BOOT_PROBE").is_some();
     let runtag = std::env::var("TENNOWORTH_RUNTAG").unwrap_or_else(|_| "na".into());
 
@@ -583,20 +586,18 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             // The recorder is created before the tailer and handed to it, so a
             // surface that mounts after a pause can still ask what is true.
             let recording = crate::services::game_log::recording::Recorder::new();
-            let ee_path = if probe {
-                None
-            } else {
+            // Managed before the tailer starts: it publishes the path here
+            // once it finds the log.
+            app.manage(crate::services::game_log::state::EeLogState::new(
+                recording.clone(),
+            ));
+            if !probe {
                 crate::services::trading::trades::start_tailer(
                     app.handle().clone(),
-                    recording.clone(),
+                    recording,
                     game_events,
-                )
-            };
-            match &ee_path {
-                Some(p) => eprintln!("tennoworth: tailing EE.log at {}", p.display()),
-                None => eprintln!("tennoworth: EE.log not found - trade detection off (set TENNOWORTH_EELOG to override)"),
+                );
             }
-            app.manage(crate::services::game_log::state::EeLogState { path: ee_path, recording });
 
             // Price-watch checker: a background pass every CHECK_INTERVAL
             // over the user's watches (see watch.rs). Not in probe runs -

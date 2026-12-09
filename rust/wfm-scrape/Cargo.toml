@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 market-domain = { path = "../market-domain" }
+atomic-file = { path = "../atomic-file" }
 wfm-client = { path = "../wfm-client" }
 csv = "1"
 serde = { workspace = true }
@@ -25,7 +26,7 @@ jiff = { workspace = true }
 lzma-rs = { version = "0.3.0", default-features = false }
 base64.workspace = true
 # Large item pictures: decode the wiki's original upload and scale it down.
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+image = { workspace = true, features = ["png", "jpeg", "webp", "gif"] }
 # Lossy WebP for those pictures; image's own WebP encoder is lossless only.
 # Builds the bundled libwebp C sources through cc (libwebp-sys), as ring
 # already needs a C compiler on every machine that builds this crate.

@@ -1,8 +1,14 @@
 // An event's title, short label and description, in the reader's language.
 import type { CalendarEvent, CalendarText } from '../../domain/calendar-events';
 import type { FeedText } from '../../domain/calendar-feed';
+import type { MessageKey } from '../../i18n/en';
 import { t } from '../../i18n/i18n.svelte';
 import { listNames } from '../../ui/format';
+
+type Cadence = Extract<CalendarText, { kind: 'routine' }>['cadence'];
+const RESET = {
+  daily: 'cal.routine.daily', weekly: 'cal.routine.weekly', monthly: 'cal.routine.monthly',
+} as const satisfies Record<Cadence, MessageKey>;
 
 const OFFICIAL = ['update', 'devstream', 'prime-access', 'drops', 'nightwave', 'ducats', 'event', 'other'] as const;
 
@@ -65,7 +71,7 @@ export function eventWords(text: CalendarText): EventWords {
     case 'given':
       return { title: text.title, short: text.title, detail: text.detail };
     case 'routine': {
-      const reset = t(`cal.routine.${text.cadence}`);
+      const reset = t(RESET[text.cadence]);
       const shown = text.open.slice(0, 3);
       const tasks = text.open.length > 3
         ? t('cal.routine.openMore', { tasks: shown.join(', '), more: text.open.length - 3 })

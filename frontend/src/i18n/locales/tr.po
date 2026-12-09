@@ -7157,9 +7157,10 @@ msgstr "Yenile"
 
 #. Warning. Keep the <code> parts exactly.
 #, fuzzy
+#| msgid "<b>Game log not found</b> - trade detection is off. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). Run Warframe once, then restart TennoWorth; for an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching."
 msgctxt "ledger.noLog"
-msgid "<b>Game log not found</b> - trade detection is off. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). Run Warframe once, then restart TennoWorth; for an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching."
-msgstr "<b>Oyun kaydı bulunamadı</b> - takas algılama kapalı. TennoWorth <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) ve her Steam kütüphanesindeki <code>compatdata/230410/…/Warframe/EE.log</code> (Linux) konumlarına bakar. Warframe'i bir kez çalıştır, sonra TennoWorth'ü yeniden başlat; alışılmadık bir kurulum için başlatmadan önce <code>TENNOWORTH_EELOG=/path/to/EE.log</code> ayarla."
+msgid "<b>Game log not found yet</b> - trade detection is off until it appears. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). It looks again every 30 seconds, so starting Warframe is enough. For an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching TennoWorth."
+msgstr "<b>Oyun kaydı henüz bulunamadı</b> - kayıt bulunana kadar takas algılama kapalı. TennoWorth <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) ve her Steam kütüphanesindeki <code>compatdata/230410/…/Warframe/EE.log</code> (Linux) konumlarına bakar. 30 saniyede bir yeniden bakar, yani Warframe'i başlatman yeterli. Alışılmadık bir kurulum için TennoWorth'ü başlatmadan önce <code>TENNOWORTH_EELOG=/path/to/EE.log</code> ayarla."
 
 #. Warning.
 #, fuzzy
@@ -7305,9 +7306,10 @@ msgstr "İlan sonuçları"
 
 #. Note.
 #, fuzzy
+#| msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the game logged while TennoWorth was running. Sales are matched by item name, so a rank or refinement is not told apart."
 msgctxt "ledger.outcomesNote"
-msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the game logged while TennoWorth was running. Sales are matched by item name, so a rank or refinement is not told apart."
-msgstr "Son {days} günde TennoWorth'ün bu cihazdan gönderdiği ilanlardan ve TennoWorth çalışırken oyunun kaydettiği satışlardan. Satışlar öge adına göre eşleştirilir, bu yüzden rütbe veya geliştirme seviyesi ayırt edilmez."
+msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the Ledger recorded from the game’s log. Sales are matched by item name, so a rank or refinement is not told apart."
+msgstr "Son {days} günde TennoWorth'ün bu cihazdan gönderdiği ilanlardan ve Defter'in oyunun kaydından kaydettiği satışlardan. Satışlar öge adına göre eşleştirilir, bu yüzden rütbe veya geliştirme seviyesi ayırt edilmez."
 
 #. Group count.
 #, fuzzy
@@ -10435,12 +10437,6 @@ msgctxt "riven.col.weapon"
 msgid "Weapon"
 msgstr "Silah"
 
-#. Screen reader column header.
-#, fuzzy
-msgctxt "riven.col.actions"
-msgid "Actions"
-msgstr "İşlemler"
-
 #. Column header.
 #. Max 12 characters.
 #, fuzzy
@@ -11112,12 +11108,6 @@ msgstr "Kilitle yeniden atış <b>{kuva}</b> Kuva tutar. Bu silahın medyan taka
 msgctxt "offer.skewed"
 msgid "A few large sales pull this weapon’s average well above its median. Read the median."
 msgstr "Birkaç büyük satış bu silahın ortalamasını medyanın çok üzerine çekiyor. Medyana bak."
-
-#. Note.
-#, fuzzy
-msgctxt "offer.discount"
-msgid "Rerolled rivens on this weapon trade about <b>{pct}</b> below unrolled ones - buyers pay for reroll headroom."
-msgstr "Bu silahtaki yeniden atılmış rivenler, hiç atılmamışlardan yaklaşık <b>{pct}</b> daha ucuza takas edilir - alıcılar yeniden atış payı için ödeme yapar."
 
 #. Caveat.
 #, fuzzy
@@ -14164,9 +14154,10 @@ msgstr "Warframe çalışırken masaüstü uygulaması, istemcinin zaten sahip o
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
+#| msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only tailing of a plain file, the same thing WFInfo and AlecaFrame have done for years. It starts at the end of the file, so nothing from before the app launched is ever read, and if the log isn’t there, trade detection is simply off."
 msgctxt "faq.reads.a2"
-msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only tailing of a plain file, the same thing WFInfo and AlecaFrame have done for years. It starts at the end of the file, so nothing from before the app launched is ever read, and if the log isn’t there, trade detection is simply off."
-msgstr "Takas algılama (Defter) için uygulama ayrıca <b>oyunun kendi metin kaydını okur</b> (<code>EE.log</code>, Warframe'in kendisinin yazdığı dosya) - düz bir dosyanın salt okunur takibi; WFInfo ve AlecaFrame'in yıllardır yaptığının aynısı. Dosyanın sonundan başlar, bu yüzden uygulama başlamadan önceki hiçbir şey okunmaz; kayıt yoksa takas algılama basitçe kapalı olur."
+msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only access to a plain file on your computer, the same thing WFInfo and AlecaFrame have done for years. The same log tells it which account is logged in and when to check a trade or scan again. When the app starts, it reads the latest game session’s log from its beginning, so trades you made before opening it still reach the Ledger. Chat lines are skipped, and the log itself never leaves your machine. If the log isn’t there yet, the app keeps looking for it, and trade detection is off until it appears."
+msgstr "Takas algılama (Defter) için uygulama ayrıca <b>oyunun kendi metin kaydını okur</b> (<code>EE.log</code>, Warframe'in kendisinin yazdığı dosya) - bilgisayarındaki düz bir dosyanın salt okunur okunması; WFInfo ve AlecaFrame'in yıllardır yaptığının aynısı. Aynı kayıt, hangi hesapla giriş yapıldığını ve bir takasın ne zaman kontrol edileceğini ya da ne zaman yeniden taranacağını da söyler. Uygulama başlarken son oyun oturumunun kaydını baştan okur; böylece uygulamayı açmadan önce yaptığın takaslar da Defter'e girer. Sohbet satırları atlanır ve kaydın kendisi bilgisayarından asla çıkmaz. Kayıt henüz yoksa uygulama aramaya devam eder ve kayıt bulunana kadar takas algılama kapalı kalır."
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
@@ -15585,12 +15576,6 @@ msgctxt "gaming.fixAll"
 msgid "Fix all prices"
 msgstr ""
 
-#. Row action.
-#. Max 12 characters.
-msgctxt "gaming.fix"
-msgid "Fix"
-msgstr ""
-
 #. Orders when signed out or locked.
 msgctxt "gaming.ordersLocked"
 msgid "Connect warframe.market to see your listings."
@@ -15633,11 +15618,6 @@ msgstr ""
 #. Order row facts.
 msgctxt "gaming.priceQty"
 msgid "{price}p · {quantity} listed"
-msgstr ""
-
-#. Order row: what the fix changes.
-msgctxt "gaming.suggest"
-msgid "{issue}: {from}p → {to}p"
 msgstr ""
 
 #. Watches heading line.

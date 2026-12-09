@@ -3,17 +3,64 @@
 //! state; nothing here sends input to the game.
 
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager};
 
+use super::eelog::Earlier;
 use super::signals::{classify, GameSignal};
 use crate::persistence::Db;
-use crate::services::inventory::auto_scan::{AutoScanState, Nudge};
+use crate::services::inventory::auto_scan::{AutoScanState, Nudge, TradeActivity};
 
 /// Setting key: a fingerprint of the account the game last logged in to.
 /// Never the name itself.
 const LAST_LOGIN: &str = "game-login-v1";
+
+/// The account the game is logged in to this run, as [`account_key`] of its
+/// name; `None` until the log names one.
+static PLAYING_AS: Mutex<Option<String>> = Mutex::new(None);
+
+/// When the log last showed a fusion confirmed, in unix seconds; 0 when it has
+/// not this run.
+static FUSED_AT: AtomicI64 = AtomicI64::new(0);
+
+/// A fingerprint of an in-game name: only its letters and digits, lowercased,
+/// so the platform glyph the game appends to a name drops out.
+fn account_key(name: &str) -> String {
+    let core: String = name
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    wfm_trading::identity::local_fingerprint("tennoworth-game-account-v1", core.as_bytes())
+}
+
+/// Whether the game is logged in to the account `market` signs in to, by the
+/// in-game name warframe.market has for it. Without one, the market's slug
+/// stands in, which only differs from the name in letter case and
+/// punctuation. `None` when the log has not named an account this run.
+pub fn playing_as(market: &wfm_trading::orders::listing::Unlocked) -> Option<bool> {
+    let name = market.ingame_name.as_deref().unwrap_or(&market.username);
+    crate::poison::guard(&PLAYING_AS)
+        .as_deref()
+        .map(|playing| playing == account_key(name))
+}
+
+/// When the log last showed a fusion confirmed, in unix seconds; 0 when it has
+/// not this run. Only a fusion moves a copy between ranks: closing the mod
+/// station, the commonest visit, often fuses nothing, and treating it as a
+/// rank change would hold back every rank-less sale until the next scan.
+pub fn fused_at() -> i64 {
+    FUSED_AT.load(Ordering::SeqCst)
+}
+
+/// Note when `signal` shows a fusion.
+fn note_fusion(signal: &GameSignal<'_>, now: i64) {
+    if matches!(signal, GameSignal::FusionConfirmed) {
+        FUSED_AT.store(now, Ordering::SeqCst);
+    }
+}
 
 /// Signal kinds already reported this run.
 static SEEN: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
@@ -50,25 +97,61 @@ pub fn react(app: &AppHandle, line: &str) {
             }
         }
         GameSignal::FusionConfirmed | GameSignal::ModStationClosed => {
+            note_fusion(&signal, crate::services::unix_now());
             if let Some(scanner) = scanner {
                 scanner.note(Nudge::Fusion);
             }
         }
-        GameSignal::TradeWindow(open) => {
+        GameSignal::TradeWindow(open) | GameSignal::TradingPost(open) => {
             if let Some(scanner) = scanner {
-                scanner.set_trade_window(open);
+                scanner.trade_activity(match open {
+                    true => TradeActivity::Opened,
+                    false => TradeActivity::Closed,
+                });
+            }
+            if open {
+                crate::services::trading::trade_check::trade_starting(app);
             }
         }
-        GameSignal::WhisperTab(buyer) => {
-            crate::services::trading::buyer_check::whisper_opened(app, buyer);
-        }
-        GameSignal::SquadJoined(player) => {
-            crate::services::trading::buyer_check::squad_joined(app, player);
+        GameSignal::SquadMemberLeft => {
+            if let Some(scanner) = scanner {
+                scanner.trade_activity(TradeActivity::PartnerLeft);
+            }
         }
         GameSignal::LoggedIn(name) => logged_in(app, name),
         // The tailer reads the language for trade recording, and the overlay
         // reads focus for its cards.
         GameSignal::Language(_) | GameSignal::GameFocus(_) => {}
+    }
+}
+
+/// Hand on what the log said before the app started ([`Earlier`]). A fusion
+/// then still makes an older scan's ranks doubtful. The login and the
+/// trade dialog still open are news only while the game runs: a log from a
+/// session that already ended names the account it was, which must not read
+/// as a switch away from the one the player went back to, nor check a trade
+/// nobody is making. `live_line` takes a line as if it had just been read, and
+/// `offer` the trade on offer.
+pub fn earlier(
+    earlier: Earlier,
+    game_running: bool,
+    mut live_line: impl FnMut(&str),
+    offer: impl FnOnce(crate::contracts::trading::TradeEvent),
+) {
+    if let Some(at) = earlier.fused_at {
+        FUSED_AT.fetch_max(at, Ordering::SeqCst);
+    }
+    if game_running {
+        if let Some(line) = &earlier.login {
+            live_line(line);
+        }
+        if let Some(trade) = earlier.offer {
+            offer(trade);
+        }
+        return;
+    }
+    if let Some(GameSignal::LoggedIn(name)) = earlier.login.as_deref().and_then(classify) {
+        *crate::poison::guard(&PLAYING_AS) = Some(account_key(name));
     }
 }
 
@@ -83,6 +166,7 @@ fn switched(previous: Option<&str>, current: &str) -> bool {
 /// dropped at once, and the inventory scan that follows the login replaces
 /// its inventory. Without automatic scanning the player is asked to scan.
 fn logged_in(app: &AppHandle, name: &str) {
+    *crate::poison::guard(&PLAYING_AS) = Some(account_key(name));
     let Some(db) = app.try_state::<Db>() else {
         return;
     };
@@ -125,10 +209,112 @@ fn logged_in(app: &AppHandle, name: &str) {
 mod tests {
     use super::*;
 
+    /// Held by every test that sets the account or the fusion time, which the
+    /// whole process shares.
+    static SHARED: Mutex<()> = Mutex::new(());
+
+    fn market(username: &str, ingame_name: Option<&str>) -> wfm_trading::orders::listing::Unlocked {
+        wfm_trading::orders::listing::Unlocked {
+            jwt: String::new(),
+            username: username.into(),
+            ingame_name: ingame_name.map(str::to_string),
+            platform: "pc".into(),
+            catalog: Default::default(),
+            id_to_item: Default::default(),
+        }
+    }
+
     #[test]
     fn only_a_different_account_after_a_known_one_is_a_switch() {
         assert!(!switched(None, "a"));
         assert!(!switched(Some("a"), "a"));
         assert!(switched(Some("a"), "b"));
+    }
+
+    /// A log from a game session that already ended names the account it was
+    /// played on, and nothing more: no switch, and no trade check.
+    #[test]
+    fn an_earlier_login_is_news_only_while_the_game_runs() {
+        let _shared = crate::poison::guard(&SHARED);
+        let logged_in = "13.580 Sys [Info]: Logged in Earlier_Alt";
+        let earlier = || Earlier {
+            login: Some(logged_in.into()),
+            fused_at: None,
+            offer: Some(crate::contracts::trading::TradeEvent {
+                partner: "Buyer".into(),
+                kind: "sale".into(),
+                plat: 45,
+                items: Vec::new(),
+                log_stamp: None,
+            }),
+        };
+        super::earlier(
+            earlier(),
+            false,
+            |line| panic!("{line} handled as live"),
+            |_| panic!("a closed game's dialog offered"),
+        );
+        assert_eq!(playing_as(&market("earlier_alt", None)), Some(true));
+
+        let mut lines = Vec::new();
+        let mut offered = Vec::new();
+        super::earlier(
+            earlier(),
+            true,
+            |line| lines.push(line.to_string()),
+            |trade| offered.push(trade.partner),
+        );
+        assert_eq!(lines, [logged_in]);
+        assert_eq!(offered, ["Buyer"]);
+    }
+
+    /// A fusion before the app started still makes an older scan's ranks
+    /// doubtful, whether or not the game still runs.
+    #[test]
+    fn an_earlier_fusion_counts() {
+        let _shared = crate::poison::guard(&SHARED);
+        let at = 4_000_000_000;
+        super::earlier(
+            Earlier {
+                fused_at: Some(at),
+                ..Earlier::default()
+            },
+            false,
+            |_| {},
+            |_| {},
+        );
+        assert_eq!(fused_at(), at);
+    }
+
+    #[test]
+    fn only_a_confirmed_fusion_counts_as_ranks_changing() {
+        let _shared = crate::poison::guard(&SHARED);
+        note_fusion(&GameSignal::ModStationClosed, 1_000);
+        assert_ne!(fused_at(), 1_000);
+        note_fusion(&GameSignal::FusionConfirmed, 2_000);
+        assert_eq!(fused_at(), 2_000);
+    }
+
+    #[test]
+    fn the_game_account_is_matched_by_the_markets_in_game_name() {
+        let _shared = crate::poison::guard(&SHARED);
+        // The game appends a platform glyph to the name it logs.
+        *crate::poison::guard(&PLAYING_AS) = Some(account_key("Tenno-One\u{e000}"));
+        assert_eq!(
+            playing_as(&market("tenno_one", Some("Tenno-One"))),
+            Some(true)
+        );
+        // A slug kept from an earlier name does not hide the account.
+        assert_eq!(
+            playing_as(&market("old_name", Some("Tenno-One"))),
+            Some(true)
+        );
+        assert_eq!(
+            playing_as(&market("tenno_one", Some("TennoTwo"))),
+            Some(false)
+        );
+        // Without an in-game name, the slug stands in.
+        assert_eq!(playing_as(&market("tenno_one", None)), Some(true));
+        assert_eq!(playing_as(&market("tenno_two", None)), Some(false));
     }
 }

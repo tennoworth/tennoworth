@@ -87,6 +87,10 @@ jobs:
               - 'frontend/vitest.config.ts'
               - 'frontend/playwright.config.ts'
               - 'frontend/tests/browser/**'
+              - 'frontend/scripts/ui-compare.ts'
+              - 'frontend/scripts/ui-compare.test.ts'
+              # The browser suites' package scripts run under the lock.
+              - 'scripts/gate-lock.ts'
               - 'frontend/public/theme-boot.js'
               # The browser suite renders the committed snapshot (see
               # tests/browser/freshness.spec.ts), and build-web no longer reruns
@@ -146,6 +150,8 @@ jobs:
               - 'scripts/release.ts'
               - 'scripts/release/**'
               - 'scripts/release.test.ts'
+              # release.test.ts checks the checksum key SECURITY.md prints.
+              - 'SECURITY.md'
             deploy:
               - 'deploy/**'
               - 'frontend/index.html'
@@ -191,6 +197,8 @@ jobs:
               - 'AGENTS.local.md.example'
               - 'scripts/check-agent-instructions.ts'
               - 'scripts/check-public-surface.ts'
+              - 'scripts/gate-lock.ts'
+              - 'scripts/gate-lock.test.ts'
               - 'CONTRIBUTING.md'
               - '.github/pull_request_template.md'
               - 'docs/**'
@@ -296,6 +304,8 @@ jobs:
           targets: wasm32-unknown-unknown
       - name: tests
         run: bun run test
+      - name: UI comparison helpers
+        run: bun test scripts/ui-compare.test.ts
       - name: type-check
         run: bunx svelte-check --threshold error
       # Dead exports. Neither gate above can see them: noUnusedLocals flags
@@ -635,6 +645,10 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+      # The release's checksum signing tests run the workflow's scripts under
+      # the same packaged minisign the release runner uses.
+      - name: Install minisign
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
       - name: Snapshot validator tests
         run: bun test scripts/release.test.ts
       - name: Validate committed data
@@ -717,6 +731,8 @@ jobs:
       # No install step: the checks read the git index and the filesystem only.
       - name: Documentation path filter regression
         run: bun test scripts/ci-filters.test.ts
+      - name: Heavy-command lock
+        run: bun test scripts/gate-lock.test.ts
       - name: instruction files
         run: bun scripts/check-agent-instructions.ts
       - name: public surface

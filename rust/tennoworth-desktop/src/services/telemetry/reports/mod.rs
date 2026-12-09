@@ -38,6 +38,11 @@ const RIVEN_CONSENT: &str = "reports.riven-sales-consent-v1";
 const KEY: &str = "reports.key-v1";
 /// The id of the last trade already handled (sent, refused or not reportable).
 const MARK: &str = "reports.sales-mark-v1";
+/// When sharing was turned on or reports were last deleted, in unix seconds:
+/// no sale from before it is ever sent. The mark alone cannot promise that,
+/// because a trade read from the game log at startup is recorded after newer
+/// ones, with the time the log gives it.
+const SINCE: &str = "reports.sales-since-v1";
 const SENT: &str = "reports.sent-v1";
 /// The rivens of the last two scans, by weapon and verdict, so a riven sold
 /// between scans can still be matched. Kept only while sharing is on.
@@ -203,11 +208,15 @@ struct Batch {
 fn plan(
     trades: &[TradeRow],
     today: Date,
+    since: i64,
     resolve: &dyn Fn(&str) -> Option<Resolved>,
 ) -> (Vec<Batch>, Option<i64>) {
     let oldest = today.checked_sub(days(MAX_SALE_AGE_DAYS as i64)).ok();
     let mut batches: Vec<Batch> = Vec::new();
     for trade in trades {
+        if trade.at < since {
+            continue;
+        }
         let Some(sale) = sale_of(trade, resolve) else {
             continue;
         };
@@ -314,6 +323,23 @@ fn load_key(db: &Db, create: bool) -> Result<Option<[u8; 32]>, ()> {
     Ok(Some(key))
 }
 
+/// When sharing began covering sales ([`SINCE`]). Missing means unknown, and
+/// nothing is sent until it is set.
+fn since(db: &Db) -> Result<i64, ()> {
+    match db.get_setting(SINCE).map_err(|_| ())? {
+        Some(raw) => raw.parse().map_err(|_| ()),
+        None => Err(()),
+    }
+}
+
+/// Start the consent boundary at `now`: what was recorded before it, and any
+/// sale made before it, stays out.
+fn begin_at(db: &Db, now: i64) -> Result<(), ()> {
+    let newest = db.last_trade_id().map_err(|_| ())?;
+    db.set_setting(SINCE, &now.to_string()).map_err(|_| ())?;
+    db.set_setting(MARK, &newest.to_string()).map_err(|_| ())
+}
+
 fn mark(db: &Db) -> Result<i64, ()> {
     match db.get_setting(MARK).map_err(|_| ())? {
         Some(raw) => raw.parse().map_err(|_| ()),
@@ -385,10 +411,9 @@ fn update_preferences(db: &Db, reports: &PriceReports, enabled: bool) -> Result<
     }
     let failed = || "Could not save this preference. Nothing has been shared.".to_string();
     load_key(db, true).map_err(|_| failed())?;
-    // Consent covers trades from now on, never the ledger already recorded.
-    let newest = db.last_trade_id().map_err(|_| failed())?;
-    db.set_setting(MARK, &newest.to_string())
-        .map_err(|_| failed())?;
+    // Consent covers trades from now on, never the ledger already recorded
+    // nor a sale made before it and read from the log later.
+    begin_at(db, Timestamp::now().as_second()).map_err(|_| failed())?;
     db.set_setting(RIVEN_CONSENT, "true")
         .map_err(|_| failed())?;
     db.set_setting(CONSENT, "true").map_err(|_| failed())?;
@@ -449,9 +474,7 @@ async fn erase_recent(
     };
     // Persist this before contacting the service, including when deletion fails:
     // retries must never upload the trades the user has asked us to remove.
-    let through = db.last_trade_id().map_err(|_| unavailable())?;
-    db.set_setting(MARK, &through.to_string())
-        .map_err(|_| unavailable())?;
+    begin_at(db, Timestamp::now().as_second()).map_err(|_| unavailable())?;
     let today = utc_date(Timestamp::now());
     for week in open_weeks(today) {
         let request = serde_json::json!({
@@ -540,7 +563,7 @@ async fn pass(
     reports: &PriceReports,
 ) -> bool {
     let _delivery = reports.delivery.lock().await;
-    let (Ok(Some(key)), Ok(from)) = (load_key(db, false), mark(db)) else {
+    let (Ok(Some(key)), Ok(from), Ok(since)) = (load_key(db, false), mark(db), since(db)) else {
         return true;
     };
     let Ok(trades) = db.trades_after(from, TRADES_PER_PASS) else {
@@ -557,7 +580,7 @@ async fn pass(
         } else {
             Vec::new()
         };
-        plan(&trades, today, &|name: &str| {
+        plan(&trades, today, since, &|name: &str| {
             market
                 .report_item(name)
                 .map(|(slug, tiered)| Resolved::Item(slug, tiered))
@@ -739,6 +762,12 @@ async fn rate(
 pub fn start(app: tauri::AppHandle) {
     let available = usage::allowed();
     let enabled = available && opted_in(&app.state::<Db>());
+    // Consent given before the boundary had a time: start it now, before the
+    // game log is read, so a sale it replays from before now stays out.
+    let db = app.state::<Db>();
+    if opted_in(&db) && matches!(db.get_setting(SINCE), Ok(None)) {
+        let _ = db.set_setting(SINCE, &Timestamp::now().as_second().to_string());
+    }
     let (consent, mut receiver) = watch::channel(enabled);
     app.manage(PriceReports {
         consent,
