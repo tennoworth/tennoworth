@@ -74,6 +74,22 @@ describe('WatchlistPanel', () => {
     await waitFor(() => expect(unlistenSecond).toHaveBeenCalledTimes(1));
   });
 
+  it('proposes no threshold for an item with no average', async () => {
+    const noAvg = {
+      ...market,
+      catalog: { 'rare thing': 'rare_thing' },
+      items: { rare_thing: { avg: 0, low_sell: null, top_buy: null, vol: 0, ratio: 0, median_now: null, median_90d: null } },
+    } as unknown as Market;
+    installTauri(makeInvoke({ watches: [] }), undefined);
+    render(WatchlistPanel, { props: { market: noAvg } });
+    await screen.findByText('No watches yet. Pick an item above.');
+
+    await fireEvent.input(screen.getByLabelText('Item to watch'), { target: { value: 'rare' } });
+    await fireEvent.click(await screen.findByRole('option', { name: /Rare Thing/ }));
+    expect((screen.getByLabelText('Target price (p)') as HTMLInputElement).value).toBe('0');
+    expect((screen.getByRole('button', { name: 'Add watch' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('adds a watch for the picked item at the chosen threshold, then removes it', async () => {
     const store = { watches: [] as unknown[] };
     const invoke = makeInvoke(store);
