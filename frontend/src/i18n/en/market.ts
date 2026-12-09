@@ -89,7 +89,6 @@ export const MARKET = {
   'market.lastStock': m('Last visit’s stock', 'Column header.'),
   'market.stock': m('Stock', 'Column header.'),
   'market.ducatPrice': m('Ducat price at Baro', 'Tooltip.'),
-  'market.avgNow': m('Avg now', 'Column header.', 8),
   'market.showTop': m('Show top {count}', 'Button.'),
   'market.allItems': m('All {count} items', 'Button.'),
   'market.ducatMath': m('Ducat math for what you own →', 'Link.'),

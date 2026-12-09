@@ -4,6 +4,7 @@
 // order and builds the rendered rows from the snapshot's own entries.
 
 import type { Market, MarketItemEntry, RivenDispoChange, VaultStatus } from '../contracts/data';
+import { declaredMarket } from './declared-market';
 import { call, native } from './native';
 
 /** A single item row rendered by the browser (search, movers, vaulted). */
@@ -142,6 +143,27 @@ export function vaultedTop(
   return picked.map((i) => {
     const [slug, status] = entries[i]!;
     return toRow(index, slug, items[slug]!, status);
+  });
+}
+
+export interface BaroStockRow { name: string; ducats: number | null; price: number | null; perDucat: number | null; slug: string | null }
+
+/** All of Baro's stock in the Baro board's order (market_domain::baro::stock_rank:
+ *  most platinum per ducat first, unpriced last), with the price and ratio
+ *  that order is built from. */
+export function baroStockList(market: Market | null | undefined): BaroStockRow[] {
+  const inv = market?.baro?.inventory;
+  if (!market || !Array.isArray(inv) || inv.length === 0) return [];
+  const stock = inv.filter((s) => s && typeof s.item === 'string').map((s) => ({
+    item: s.item,
+    ducats: asNumber(s.ducats) ?? undefined,
+    slug: typeof s.slug === 'string' ? s.slug : undefined,
+  }));
+  // Slug resolution and pricing happen natively, by the board's own rule.
+  const ranked = call({ op: 'baro_stock_rank', input: { stock, market: declaredMarket('baro_stock_rank', market) } });
+  return ranked.map((r) => {
+    const s = stock[r.index]!;
+    return { name: s.item, ducats: s.ducats ?? null, price: r.price, perDucat: r.plat_per_ducat, slug: r.slug || null };
   });
 }
 

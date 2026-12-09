@@ -113,7 +113,9 @@ describe('planner requests', () => {
     await baroValue([], market, owned);
     await buildPlan('a_set', 'A', [], market, owned, null);
     const sent = Object.fromEntries(invoke.mock.calls.map(([, { request }]) => [request.operation, Object.keys((request as unknown as { input: { market: object } }).input.market).sort()]));
-    expect(sent).toEqual(Object.fromEntries(Object.entries(marketKeys).map(([operation, keys]) => [operation, [...keys].sort()])));
+    // baro_stock_rank is a view op, not a desktop planner; market-browse.test.ts covers it.
+    const planners = Object.entries(marketKeys).filter(([operation]) => operation !== 'baro_stock_rank');
+    expect(sent).toEqual(Object.fromEntries(planners.map(([operation, keys]) => [operation, [...keys].sort()])));
   });
 
   it('keeps a missing snapshot missing', async () => {

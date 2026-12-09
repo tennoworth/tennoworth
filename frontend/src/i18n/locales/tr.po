@@ -12395,6 +12395,16 @@ msgctxt "baro.col.perDucat"
 msgid "p/ducat"
 msgstr "p/Ducat"
 
+#. Tooltip on the Now column header.
+msgctxt "baro.col.nowHint"
+msgid "The average of up to five of the cheapest asks."
+msgstr ""
+
+#. Tooltip on the p/ducat column header.
+msgctxt "baro.col.perDucatHint"
+msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
+msgstr ""
+
 #. Column header.
 #. Max 12 characters.
 #, fuzzy
@@ -13711,13 +13721,6 @@ msgstr "Stok"
 msgctxt "market.ducatPrice"
 msgid "Ducat price at Baro"
 msgstr "Baro'daki Ducat fiyatı"
-
-#. Column header.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "market.avgNow"
-msgid "Avg now"
-msgstr "Güncel"
 
 #. Button.
 #, fuzzy

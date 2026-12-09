@@ -35,6 +35,8 @@ export const BARO = {
   'baro.col.now': m('Now', 'Column header: current price.', 6),
   'baro.col.baseline': m('90d', 'Column header: 90-day median price.', 6),
   'baro.col.perDucat': m('p/ducat', 'Column header: platinum per ducat.', 8),
+  'baro.col.nowHint': m('The average of up to five of the cheapest asks.', 'Tooltip on the Now column header.'),
+  'baro.col.perDucatHint': m('Platinum the item sells for per ducat it costs. The list is sorted by this.', 'Tooltip on the p/ducat column header.'),
   'baro.col.verdict': m('Verdict', 'Column header.', 12),
   'baro.emptyFilter': m('No items in the current value filter. Use the button below to include poor-value or untradeable stock.', 'Empty state.'),
   'baro.scrapFor': m('what to scrap for {ducats} ducats', 'Disclosure.'),

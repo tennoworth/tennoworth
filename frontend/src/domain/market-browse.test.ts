@@ -7,8 +7,10 @@ import {
   vaultedTop,
   dispositionChanges,
   handoffSample,
+  baroStockList,
 } from './market-browse.js';
 import type { Market } from '../contracts/data';
+import { declaredMarket } from './declared-market';
 import collation from '../../../tests/fixtures/collation/ascii.json';
 
 // Minimal snapshot: catalog (name→slug), items (stats), vault_status.
@@ -278,5 +280,46 @@ describe('handoffSample', () => {
     expect(handoffSample(m, idx)).toEqual([]);
     expect(handoffSample({ ...m, handoff_sample: null }, idx)).toEqual([]);
     expect(handoffSample(null, buildBrowseIndex(null))).toEqual([]);
+  });
+});
+
+describe('declaredMarket', () => {
+  it('sends the stock list its declared keys, with only the item fields a planner reads', () => {
+    const market = {
+      catalog: { 'primed fury': 'fury' }, recipes: {},
+      items: { fury: { low5_avg: 142, medians_7d: [1, 2, 3], name: 'Primed Fury' } },
+    } as unknown as Market;
+    expect(declaredMarket('baro_stock_rank', market)).toEqual({ catalog: { 'primed fury': 'fury' }, items: { fury: { low5_avg: 142 } } });
+  });
+});
+
+describe('baroStockList', () => {
+  it("lists Baro's stock in the board's order, not by ducats", () => {
+    const market = {
+      catalog: { 'primed fury': 'fury', 'prisma skana': 'skana' },
+      items: { fury: { low5_avg: 142, avg: 140 }, skana: { low5_avg: 72, avg: 70 } },
+      baro: { inventory: [
+        { item: 'Prisma Skana', ducats: 400 },
+        { item: 'Cosmetic', ducats: 500 },
+        { item: 'Primed Fury', ducats: 350 },
+      ] },
+    } as unknown as Market;
+    const list = baroStockList(market);
+    expect(list.map((s) => s.name)).toEqual(['Primed Fury', 'Prisma Skana', 'Cosmetic']);
+    // The row carries the price and ratio its place comes from, not the sales average.
+    expect(list[0]).toEqual({ name: 'Primed Fury', ducats: 350, price: 142, perDucat: 142 / 350, slug: 'fury' });
+    expect(list[2]).toMatchObject({ name: 'Cosmetic', price: null, perDucat: null });
+    expect(baroStockList(null)).toEqual([]);
+  });
+
+  it("prices a row by the stock's own slug and lists every row", () => {
+    const market = {
+      catalog: { 'primed fury': 'wrong' },
+      items: { fury: { low_sell: 70 }, wrong: { low5_avg: 9000 } },
+      baro: { inventory: Array.from({ length: 12 }, (_, i) => ({ item: i ? `Thing ${i}` : 'Primed Fury', slug: i ? undefined : 'fury', ducats: 100 })) },
+    } as unknown as Market;
+    const list = baroStockList(market);
+    expect(list).toHaveLength(12);
+    expect(list[0]).toMatchObject({ name: 'Primed Fury', slug: 'fury', price: 70 });
   });
 });

@@ -15,6 +15,7 @@
     vaultedTop,
     dispositionChanges,
     handoffSample,
+    baroStockList,
     type BrowseRow,
     type HandoffRow,
   } from '../../domain/market-browse';
@@ -159,21 +160,7 @@
     if (!b) return null;
     return { ...b, location: baroLocation(b.location) };
   });
-  let baroStock = $derived.by(() => {
-    const inv = market?.baro?.inventory;
-    if (!Array.isArray(inv) || inv.length === 0) return [];
-    const catalog = market?.catalog ?? {};
-    const items = market?.items ?? {};
-    return inv
-      .filter((s) => s && typeof s.item === 'string')
-      .map((s) => {
-        const slug = catalog[s.item.toLowerCase()];
-        const e = slug ? items[slug] : undefined;
-        return { name: s.item, ducats: s.ducats ?? null, avg: e?.avg ?? null, slug: slug ?? null };
-      })
-      .sort((a, b) => (b.ducats ?? 0) - (a.ducats ?? 0))
-      .slice(0, 8);
-  });
+  let baroStock = $derived(baroStockList(market));
   let baroStockIsPast = $derived(Boolean(market?.baro) && !stockIsCurrent(market?.baro?.inventory_for, market?.baro?.activation));
 
   // A minute-resolution clock so the countdown ticks without a reload. Written
@@ -454,18 +441,20 @@
         {#if baroStock.length}
           <div class="scroll" use:fitTable use:tableNavigation={t('market.baroTable')}>
           <table class="tw fixed baro-stock">
-            <colgroup><col /><col style="width:4rem" /><col style="width:4.5rem" /></colgroup>
+            <colgroup><col /><col style="width:4rem" /><col style="width:4.5rem" /><col style="width:4.5rem" /></colgroup>
             <thead><tr>
               <th class="l">{t(baroStockIsPast ? 'market.lastStock' : 'market.stock')}</th>
-              <th title={t('market.ducatPrice')}>{t('market.col.ducats')}</th>
-              <th title={t('market.col.avgHelp')}>{t('market.avgNow')}</th>
+              <th data-drop="1" title={t('market.ducatPrice')}>{t('market.col.ducats')}</th>
+              <th title={t('baro.col.nowHint')}>{t('baro.col.now')}</th>
+              <th title={t('baro.col.perDucatHint')}>{t('baro.col.perDucat')}</th>
             </tr></thead>
             <tbody>
               {#each baroStockAll ? baroStock : baroStock.slice(0, BARO_PREVIEW) as s (s.name)}
                 <tr>
                   <td class="l">{#if s.slug}<a href={wfmItemUrl(s.slug)} target="_blank" rel="noopener noreferrer">{s.name}</a>{:else}{s.name}{/if}</td>
                   <td>{#if s.ducats != null}<span class="ducat">{s.ducats}</span>{:else}<span class="faint">-</span>{/if}</td>
-                  <td class="fg">{s.avg != null ? plat(s.avg) : '-'}</td>
+                  <td class="fg">{s.price != null ? plat(s.price) : '-'}</td>
+                  <td>{s.perDucat != null ? s.perDucat.toLocaleString(formatLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-'}</td>
                 </tr>
               {/each}
             </tbody>
@@ -560,8 +549,9 @@
   .results { min-width: 59.25rem; }
   .mini-table { min-width: 27rem; }
   .mini-table.with-ducats { min-width: 31rem; }
-  /* Three columns with a wrapping name fit the Baro panel's third of a wide
-     page; at 27rem Avg now sat behind a sideways scroll at 1440px. */
+  /* Four columns with a wrapping name fit the Baro panel's third of a wide
+     page; narrower, Ducats drops first (Now / p/ducat gives it back), so the
+     price and the ratio the list is ranked by stay in view. */
   .baro-stock { min-width: 20rem; }
   .dispo-table { min-width: 34rem; }
   .dispo-table strong { font-weight: 600; }
