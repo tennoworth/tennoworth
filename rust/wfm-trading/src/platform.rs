@@ -2,7 +2,8 @@
 //!
 //! Two cross-cutting invariants live here:
 //!   * secrets and partial-state files are created at 0600 from the first
-//!     syscall (`write_restricted`), never chmod'd after a default-umask
+//!     syscall (`atomic_file` with `Access::Private` for a file replaced whole,
+//!     `write_restricted` otherwise), never chmod'd after a default-umask
 //!     create - there's no window where another local user can read them;
 //!   * files written under `~` while running as root via `sudo` are chowned
 //!     back to `$SUDO_USER` (`chown_to_real_user`) so the user's file manager
@@ -49,23 +50,42 @@ pub fn restrict_dir_perms(path: &std::path::Path) {
 #[cfg(not(unix))]
 pub fn restrict_dir_perms(_path: &std::path::Path) {}
 
+/// The account that ran `sudo`, when this process is root through sudo.
 #[cfg(unix)]
-pub fn real_user_home() -> Option<PathBuf> {
-    // Resolve $SUDO_USER's home when invoked via sudo so we don't drop the
-    // file into /root.
+struct SudoUser {
+    uid: libc::uid_t,
+    gid: libc::gid_t,
+    home: PathBuf,
+}
+
+#[cfg(unix)]
+fn sudo_user() -> Option<SudoUser> {
     if unsafe { libc::geteuid() } != 0 {
         return None;
     }
     let user = std::env::var("SUDO_USER").ok()?;
     let c_user = std::ffi::CString::new(user).ok()?;
+    // getpwnam returns static storage: copy everything out before another
+    // libc call can overwrite it.
     unsafe {
         let pw = libc::getpwnam(c_user.as_ptr());
         if pw.is_null() {
             return None;
         }
         let dir = std::ffi::CStr::from_ptr((*pw).pw_dir);
-        Some(PathBuf::from(dir.to_string_lossy().into_owned()))
+        Some(SudoUser {
+            uid: (*pw).pw_uid,
+            gid: (*pw).pw_gid,
+            home: PathBuf::from(dir.to_string_lossy().into_owned()),
+        })
     }
+}
+
+#[cfg(unix)]
+pub fn real_user_home() -> Option<PathBuf> {
+    // Resolve $SUDO_USER's home when invoked via sudo so we don't drop the
+    // file into /root.
+    sudo_user().map(|u| u.home)
 }
 
 #[cfg(not(unix))]
@@ -74,30 +94,19 @@ pub fn real_user_home() -> Option<PathBuf> {
 }
 
 pub fn dirs_home() -> PathBuf {
-    directories::UserDirs::new()
-        .and_then(|d| d.home_dir().to_path_buf().into())
-        .unwrap_or_else(|| PathBuf::from("."))
+    std::env::home_dir().unwrap_or_else(|| PathBuf::from("."))
 }
 
 #[cfg(unix)]
 pub fn chown_to_real_user(path: &std::path::Path) {
-    if unsafe { libc::geteuid() } != 0 {
-        return;
-    }
-    let Ok(user) = std::env::var("SUDO_USER") else {
-        return;
-    };
-    let Ok(c_user) = std::ffi::CString::new(user) else {
+    let Some(user) = sudo_user() else {
         return;
     };
     let Ok(c_path) = std::ffi::CString::new(path.to_string_lossy().into_owned()) else {
         return;
     };
     unsafe {
-        let pw = libc::getpwnam(c_user.as_ptr());
-        if !pw.is_null() {
-            libc::chown(c_path.as_ptr(), (*pw).pw_uid, (*pw).pw_gid);
-        }
+        libc::chown(c_path.as_ptr(), user.uid, user.gid);
     }
 }
 

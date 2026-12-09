@@ -1,7 +1,8 @@
 // @ts-nocheck - vitest fixtures; the store's TS contract is exercised by tsc.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { installTauri, removeTauri } from '../dev/testing/test-utils.js';
-import { createStateStore, LocalStorageStateStore, TauriStateStore, LOCAL_SETTING_KEYS } from './state-store';
+import { createStateStore, LocalStorageStateStore, TauriStateStore, LOCAL_SETTING_KEYS, DESKTOP_SNAPSHOT_KEY, LEGACY_SNAPSHOT_KEY } from './state-store';
+import settingKeys from '../../../tests/fixtures/setting-keys.json';
 
 // TauriStateStore + the desktop sniff read the Tauri globals; install/remove
 // them per test so the two modes stay isolated (same pattern as transport.test).
@@ -35,7 +36,6 @@ describe('LocalStorageStateStore - key/shape parity with the pre-store code', ()
   // always written. A returning user's data lives under these names; a
   // rename here silently invalidates it, so this is the guard against that.
   const CASES = [
-    ['reserve-copies', 'wfminv:reserve-copies-v1', '3'],
     ['filters-open', 'wfminv:filters-open-v1', '1'],
     ['view', 'wfminv:view-v1', 'relics'],
     ['keep-copies-nudge-dismissed', 'wfminv:keep-copies-nudge-dismissed-v1', '1'],
@@ -67,6 +67,13 @@ describe('LocalStorageStateStore - key/shape parity with the pre-store code', ()
     expect([...CASES.map((c) => c[0])].sort()).toEqual(
       Object.keys(LOCAL_SETTING_KEYS).sort(),
     );
+  });
+
+  // The desktop refuses any key outside its allowlist; the same fixture pins
+  // that list in rust/tennoworth-desktop/src/commands/settings.rs.
+  it('every key the desktop store sends is on the native allowlist', () => {
+    expect(Object.keys(LOCAL_SETTING_KEYS).sort()).toEqual([...settingKeys.settings].sort());
+    expect([DESKTOP_SNAPSHOT_KEY, LEGACY_SNAPSHOT_KEY].sort()).toEqual([...settingKeys.snapshots].sort());
   });
 
   it.each(CASES)('setSetting(%s) writes the historical localStorage key verbatim', async (key, lsKey, value) => {
@@ -108,7 +115,7 @@ describe('TauriStateStore - command mapping', () => {
   it('hydrate() reads every scalar setting via get_setting and caches it', async () => {
     const invoke = vi.fn(async (_cmd, args) => {
       const table = {
-        'reserve-copies': '2',
+        'filters-open': '1',
         view: 'baro',
       };
       return table[args.key] ?? null;
@@ -116,16 +123,14 @@ describe('TauriStateStore - command mapping', () => {
     installTauri(invoke);
     const s = new TauriStateStore();
     await s.hydrate();
-    expect(invoke).toHaveBeenCalledWith('get_setting', { key: 'reserve-copies' });
     expect(invoke).toHaveBeenCalledWith('get_setting', { key: 'filters-open' });
     expect(invoke).toHaveBeenCalledWith('get_setting', { key: 'view' });
     expect(invoke).toHaveBeenCalledWith('get_setting', { key: 'keep-copies-nudge-dismissed' });
     expect(invoke).toHaveBeenCalledWith('get_setting', { key: 'tray-toast-seen' });
     expect(invoke).toHaveBeenCalledWith('get_setting', { key: 'sell-onboarding-dismissed' });
     // getSetting is synchronous after hydrate, served from the cache.
-    expect(s.getSetting('reserve-copies')).toBe('2');
+    expect(s.getSetting('filters-open')).toBe('1');
     expect(s.getSetting('view')).toBe('baro');
-    expect(s.getSetting('filters-open')).toBeNull();
     expect(s.getSetting('keep-copies-nudge-dismissed')).toBeNull();
     expect(s.getSetting('tray-toast-seen')).toBeNull();
     expect(s.getSetting('sell-onboarding-dismissed')).toBeNull();

@@ -1,7 +1,7 @@
 name: ui-smoke
 
 # Runs the REAL desktop app (Tauri v2, Windows) under the TENNOWORTH_PROBE
-# harness on desktop-affecting pull requests and once weekly: the probe injects
+# harness on desktop-affecting pull requests and once a day: the probe injects
 # a synthetic fixture, drives the scan -> sell view -> listing UI over real IPC,
 # and writes its evidence
 # (console errors, CSP violations, mount state) to a JSON report that
@@ -15,7 +15,7 @@ name: ui-smoke
 # restore from. A pull_request run's caches are scoped to its own merge ref and
 # are unreadable by any other run, so without a non-PR writer every pull request
 # rebuilt tesseract through vcpkg (measured 18 minutes) and the release binary
-# from scratch. audit.yml records the measurement in full.
+# from scratch. docs/ci.md records the measurement in full.
 
 on:
   pull_request:
@@ -70,6 +70,7 @@ jobs:
               - 'rust/Cargo.lock'
               - 'rust/Cargo.toml'
               - 'rust/tennoworth-desktop/**'
+              - 'rust/atomic-file/**'
               - 'rust/wfm-client/**'
               - 'rust/market-domain/**'
               - 'rust/market-domain-web/**'
@@ -179,10 +180,18 @@ jobs:
         working-directory: rust
         run: cargo build --release -p tennoworth-desktop
 
+      # --bin keeps this to the unit-test harness. Without it cargo also
+      # rebuilds the app binary for the integration tests, with the dev
+      # features, over the one built above, and the probe below runs that copy.
+      # Both compilations expand generate_context! into one OUT_DIR, and
+      # tauri-codegen writes its compressed-asset cache in place, so one of
+      # them could embed a half-written market.json; Tauri then fails to
+      # decompress it and serves index.html, which the probe reported as
+      # "Unexpected token '<'" on about one run in four.
       - name: Real three-reward OCR regression
         working-directory: rust
         run: >-
-          cargo test --release -p tennoworth-desktop
+          cargo test --release -p tennoworth-desktop --bin tennoworth-desktop
           real_three_reward_capture_survives_common_display_shapes -- --ignored
 
       # The probe auto-exits after the FINAL report; a hang is a probe bug and

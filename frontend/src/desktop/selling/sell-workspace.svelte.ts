@@ -99,7 +99,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     const sort = filters.activePreset ? PRESETS[filters.activePreset]?.defaultSort : null;
     return sort ? { ...sort } : null;
   });
-  // The filter cascade's inputs, bundled for lib/filter-engine.ts - the
+  // The filter cascade's inputs, bundled for domain/filter-engine.ts - the
   // hand-set sliders/chips plus whatever the active preset restricts
   // (vault-only, ducats-only, min-volume, min-median).
   // Tradeable copies per slug|refinement from the latest scan - the My orders

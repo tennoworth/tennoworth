@@ -4,7 +4,8 @@
   import type { ProtectionController } from './protection.svelte';
   import Select from '../../ui/Select.svelte';
   import { t } from '../../i18n/i18n.svelte';
-  let { controller, owned, market, onconnect, reserveCopies, onsetKeep, unavailableCount, unavailable, onscan, scanning = false }: { controller: ProtectionController; owned: Map<string, OwnedRecord>; market: Market | null; onconnect(): void; reserveCopies: number; onsetKeep(value: number): Promise<void>; unavailableCount: number; unavailable: boolean; onscan(): void; scanning?: boolean } = $props();
+  import { MAX_PROTECTED } from '../../domain/limits';
+  let { controller, owned, market, onconnect, reserveCopies, keepError, onsetKeep, unavailableCount, unavailable, onscan, scanning = false }: { controller: ProtectionController; owned: Map<string, OwnedRecord>; market: Market | null; onconnect(): void; reserveCopies: number; keepError: string | null; onsetKeep(input: HTMLInputElement): Promise<void>; unavailableCount: number; unavailable: boolean; onscan(): void; scanning?: boolean } = $props();
   let editing = $state(false);
   let dialog: HTMLDialogElement;
   let search = $state('');
@@ -34,10 +35,9 @@
     ...(controller.savedPlan ? [goalName ? t('keep.partsFor', { set: goalName }) : t('keep.noGoal'), t('keep.extraRules', { count: manualCount })] : []),
   ].join(' · '));
   let invalidInventory = $derived(controller.error?.includes('Inventory quantities are invalid') ?? false);
-  async function changeKeep(value: number) {
-    keepBusy = true; formError = null;
-    try { await onsetKeep(value); await controller.refresh(); }
-    catch { formError = t('keep.saveFailed'); }
+  async function changeKeep(input: HTMLInputElement) {
+    keepBusy = true;
+    try { await onsetKeep(input); }
     finally { keepBusy = false; }
   }
   let names = $derived(new Map([...owned.values()].map(row => [row.slug, row.name])));
@@ -50,7 +50,7 @@
     dialog.showModal();
   }
   function reserve() {
-    if (!selected || quantity == null || !Number.isSafeInteger(quantity) || quantity < 0 || quantity > 1_000_000) {
+    if (!selected || quantity == null || !Number.isSafeInteger(quantity) || quantity < 0 || quantity > MAX_PROTECTED) {
       formError = t('keep.quantityRange'); return;
     }
     const next = { ...reserves };
@@ -80,6 +80,7 @@
 <section class="keeping" aria-label={t('keep.title')}>
   <h3>{t('keep.title')}</h3>
   <p class="keep-rules">{keepRules}</p>
+  {#if keepError}<p class="ui-notice" data-tone="bad" role="alert">{keepError}</p>{/if}
   <p class="keep-status" class:verified={!conflicts && !unavailable && !unavailableCount && !!controller.state && !controller.loading && !controller.error}>{t(controller.loading ? 'keep.checking' : unavailable ? 'keep.waitingValid' : conflicts ? 'keep.needsReview' : unavailableCount ? 'keep.appliedKnown' : controller.state ? 'keep.applied' : 'keep.waitingInventory')}</p>
   <details>
     <summary>{t('keep.details')}</summary>
@@ -105,7 +106,7 @@
   <div class="ui-stack">
     <p>{t('keep.chooseOnce')}</p>
     <label class="ui-field">{t('keep.copiesOfEvery')}
-      <input class="ui-input" type="number" min="0" max="1000000" step="1" value={reserveCopies} use:busy={controller.saving || keepBusy} onchange={(e) => { const n = Number(e.currentTarget.value); if (Number.isSafeInteger(n) && n >= 0 && n <= 1000000) void changeKeep(n); else formError = t('keep.wholeQuantity'); }} />
+      <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" value={reserveCopies} use:busy={controller.saving || keepBusy} onchange={(e) => void changeKeep(e.currentTarget)} />
     </label>
     <p class="muted">{t('keep.leveledNote')}</p>
   {#if editing}
@@ -120,7 +121,7 @@
           <Select label={t('keep.itemToKeep')} value={selected} options={itemOptions} onchange={(next) => (selected = next)} disabled={controller.saving} />
         </div>
         <label class="ui-field">{t('keep.extraCopies')}
-          <input class="ui-input" type="number" min="0" max="1000000" step="1" bind:value={quantity} use:busy={controller.saving} onkeydown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); reserve(); } }} />
+          <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" bind:value={quantity} use:busy={controller.saving} onkeydown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); reserve(); } }} />
         </label>
         <button class="btn" onclick={reserve} use:busy={controller.saving}>{t('keep.setQuantity')}</button>
       </div>

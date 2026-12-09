@@ -7167,9 +7167,10 @@ msgstr "รีเฟรช"
 
 #. Warning. Keep the <code> parts exactly.
 #, fuzzy
+#| msgid "<b>Game log not found</b> - trade detection is off. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). Run Warframe once, then restart TennoWorth; for an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching."
 msgctxt "ledger.noLog"
-msgid "<b>Game log not found</b> - trade detection is off. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). Run Warframe once, then restart TennoWorth; for an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching."
-msgstr "<b>ไม่พบล็อกเกม</b> การตรวจจับการเทรดปิดอยู่ TennoWorth จะหาใน <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) และ <code>compatdata/230410/…/Warframe/EE.log</code> ของทุกไลบรารี Steam (Linux) เปิด Warframe หนึ่งครั้ง แล้วรีสตาร์ต TennoWorth หากติดตั้งแบบไม่ปกติ ให้ตั้ง <code>TENNOWORTH_EELOG=/path/to/EE.log</code> ก่อนเปิดแอป"
+msgid "<b>Game log not found yet</b> - trade detection is off until it appears. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). It looks again every 30 seconds, so starting Warframe is enough. For an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching TennoWorth."
+msgstr "<b>ยังไม่พบล็อกเกม</b> การตรวจจับการเทรดจะปิดอยู่จนกว่าจะพบ TennoWorth จะหาใน <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) และ <code>compatdata/230410/…/Warframe/EE.log</code> ของทุกไลบรารี Steam (Linux) และหาใหม่ทุก 30 วินาที จึงแค่เปิด Warframe ก็พอ หากติดตั้งแบบไม่ปกติ ให้ตั้ง <code>TENNOWORTH_EELOG=/path/to/EE.log</code> ก่อนเปิด TennoWorth"
 
 #. Warning.
 #, fuzzy
@@ -7315,9 +7316,10 @@ msgstr "ผลของรายการขาย"
 
 #. Note.
 #, fuzzy
+#| msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the game logged while TennoWorth was running. Sales are matched by item name, so a rank or refinement is not told apart."
 msgctxt "ledger.outcomesNote"
-msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the game logged while TennoWorth was running. Sales are matched by item name, so a rank or refinement is not told apart."
-msgstr "จากรายการขายที่ TennoWorth ส่งบนอุปกรณ์นี้ใน {days} วันที่ผ่านมา และการขายที่เกมบันทึกไว้ขณะ TennoWorth ทำงาน การขายจับคู่ด้วยชื่อไอเทม จึงไม่แยกแรงก์หรือระดับอัปเกรด"
+msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the Ledger recorded from the game’s log. Sales are matched by item name, so a rank or refinement is not told apart."
+msgstr "จากรายการขายที่ TennoWorth ส่งบนอุปกรณ์นี้ใน {days} วันที่ผ่านมา และการขายที่บัญชีเทรดบันทึกจากล็อกของเกม การขายจับคู่ด้วยชื่อไอเทม จึงไม่แยกแรงก์หรือระดับอัปเกรด"
 
 #. Group count.
 #, fuzzy
@@ -10445,12 +10447,6 @@ msgctxt "riven.col.weapon"
 msgid "Weapon"
 msgstr "อาวุธ"
 
-#. Screen reader column header.
-#, fuzzy
-msgctxt "riven.col.actions"
-msgid "Actions"
-msgstr "การดำเนินการ"
-
 #. Column header.
 #. Max 12 characters.
 #, fuzzy
@@ -11122,12 +11118,6 @@ msgstr "การรีโรลแบบล็อกใช้ <b>{kuva}</b> ค
 msgctxt "offer.skewed"
 msgid "A few large sales pull this weapon’s average well above its median. Read the median."
 msgstr "การขายราคาสูงไม่กี่ครั้งดึงค่าเฉลี่ยของอาวุธนี้ให้สูงกว่ามัธยฐานมาก ให้ดูที่มัธยฐาน"
-
-#. Note.
-#, fuzzy
-msgctxt "offer.discount"
-msgid "Rerolled rivens on this weapon trade about <b>{pct}</b> below unrolled ones - buyers pay for reroll headroom."
-msgstr "Riven ที่รีโรลแล้วของอาวุธนี้เทรดต่ำกว่าแบบที่ยังไม่รีโรลราว <b>{pct}</b> ผู้ซื้อยอมจ่ายเพื่อโอกาสรีโรล"
 
 #. Caveat.
 #, fuzzy
@@ -14174,9 +14164,10 @@ msgstr "ขณะ Warframe ทำงาน แอปเดสก์ท็อป�
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
+#| msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only tailing of a plain file, the same thing WFInfo and AlecaFrame have done for years. It starts at the end of the file, so nothing from before the app launched is ever read, and if the log isn’t there, trade detection is simply off."
 msgctxt "faq.reads.a2"
-msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only tailing of a plain file, the same thing WFInfo and AlecaFrame have done for years. It starts at the end of the file, so nothing from before the app launched is ever read, and if the log isn’t there, trade detection is simply off."
-msgstr "สำหรับการตรวจจับการเทรด (บัญชีเทรด) แอปยัง<b>อ่านล็อกข้อความของเกมเอง</b> (<code>EE.log</code> ไฟล์ที่ Warframe เขียนเอง) เป็นการอ่านต่อท้ายไฟล์ธรรมดาแบบอ่านอย่างเดียว แบบเดียวกับที่ WFInfo และ AlecaFrame ทำมาหลายปี แอปเริ่มอ่านจากท้ายไฟล์ จึงไม่อ่านอะไรก่อนที่แอปจะเปิด และถ้าไม่มีล็อก การตรวจจับการเทรดก็แค่ปิดไป"
+msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only access to a plain file on your computer, the same thing WFInfo and AlecaFrame have done for years. The same log tells it which account is logged in and when to check a trade or scan again. When the app starts, it reads the latest game session’s log from its beginning, so trades you made before opening it still reach the Ledger. Chat lines are skipped, and the log itself never leaves your machine. If the log isn’t there yet, the app keeps looking for it, and trade detection is off until it appears."
+msgstr "สำหรับการตรวจจับการเทรด (บัญชีเทรด) แอปยัง<b>อ่านล็อกข้อความของเกมเอง</b> (<code>EE.log</code> ไฟล์ที่ Warframe เขียนเอง) เป็นการอ่านไฟล์ธรรมดาบนคอมพิวเตอร์ของคุณแบบอ่านอย่างเดียว แบบเดียวกับที่ WFInfo และ AlecaFrame ทำมาหลายปี ล็อกเดียวกันนี้บอกแอปว่าล็อกอินบัญชีไหนอยู่ และควรตรวจการเทรดหรือสแกนใหม่เมื่อใด เมื่อแอปเริ่มทำงาน แอปจะอ่านล็อกของเซสชันเกมล่าสุดตั้งแต่ต้น การเทรดที่คุณทำก่อนเปิดแอปจึงเข้าบัญชีเทรดด้วย แอปข้ามบรรทัดแชต และตัวล็อกไม่เคยออกจากเครื่องของคุณ ถ้ายังไม่มีล็อก แอปจะคอยหาต่อไป และการตรวจจับการเทรดจะปิดอยู่จนกว่าจะพบ"
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
@@ -15595,12 +15586,6 @@ msgctxt "gaming.fixAll"
 msgid "Fix all prices"
 msgstr ""
 
-#. Row action.
-#. Max 12 characters.
-msgctxt "gaming.fix"
-msgid "Fix"
-msgstr ""
-
 #. Orders when signed out or locked.
 msgctxt "gaming.ordersLocked"
 msgid "Connect warframe.market to see your listings."
@@ -15643,11 +15628,6 @@ msgstr ""
 #. Order row facts.
 msgctxt "gaming.priceQty"
 msgid "{price}p · {quantity} listed"
-msgstr ""
-
-#. Order row: what the fix changes.
-msgctxt "gaming.suggest"
-msgid "{issue}: {from}p → {to}p"
 msgstr ""
 
 #. Watches heading line.

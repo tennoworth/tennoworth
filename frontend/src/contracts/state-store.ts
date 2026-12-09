@@ -5,13 +5,12 @@ import type { Snapshot, SaveSnapshotInput } from '../domain/snapshot';
 // caller owns parsing/validation (the parseInt guard, the VALID_VIEWS set), so
 // the store stays a dumb, byte-faithful key/value - it never interprets a value.
 export type SettingKey =
-  | 'reserve-copies'
   | 'filters-open'
   | 'view'
   | 'keep-copies-nudge-dismissed'
   | 'tray-toast-seen'
   | 'sell-onboarding-dismissed'
-  /** Optional prompt banners' schedule (JSON, ui/prompts.ts): first use,
+  /** Optional prompt banners' schedule (JSON, desktop/prompts/prompts.ts): first use,
    *  launches, and each prompt's asks. Prompt ids are never reused. */
   | 'prompts'
   | 'dismissed-announcements'

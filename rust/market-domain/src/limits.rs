@@ -20,6 +20,10 @@ pub const MIN_PLATINUM: u32 = 5;
 /// sell for 1500-2500p.
 pub const MAX_PLATINUM: u32 = 3000;
 
+/// Most copies a protection can hold back: the global keep-copies setting and
+/// each per-item reserve.
+pub const MAX_PROTECTED: u32 = 1_000_000;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -33,5 +37,6 @@ mod tests {
         assert_eq!(fixture["max_per_trade"], MAX_PER_TRADE);
         assert_eq!(fixture["min_platinum"], MIN_PLATINUM);
         assert_eq!(fixture["max_platinum"], MAX_PLATINUM);
+        assert_eq!(fixture["max_protected"], MAX_PROTECTED);
     }
 }

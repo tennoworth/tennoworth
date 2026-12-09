@@ -976,13 +976,7 @@ fn content_name(bytes: &[u8]) -> String {
 }
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .ok_or_else(|| format!("{}: no file name", path.display()))?;
-    let tmp = path.with_file_name(format!(".{name}.tmp"));
-    std::fs::write(&tmp, bytes).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("rename {}: {e}", path.display()))
+    atomic_file::write(path, bytes, atomic_file::Access::Default).map_err(|e| e.to_string())
 }
 
 /// The picture viewer's picture from an original upload: scaled with Lanczos3

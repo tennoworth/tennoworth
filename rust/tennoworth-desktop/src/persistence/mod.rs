@@ -8,10 +8,11 @@ mod settings;
 pub(crate) mod snapshot;
 mod trades;
 mod watches;
+pub(crate) use inventory::RankCounts;
 pub(crate) use outcomes::RETENTION_SECS as LISTING_RETENTION_SECS;
 pub(crate) use records::{
-    ListedItem, ListingOrigin, NewWatch, SnapshotItem, SnapshotRank, SnapshotSummary, TradeRow,
-    Watch,
+    given_lines, LineOutcome, ListedItem, ListingOrigin, NewWatch, SnapshotItem, SnapshotRank,
+    SnapshotSummary, TradeRow, Watch,
 };
 use schema::MIGRATIONS;
 
@@ -372,11 +373,11 @@ mod tests {
             observed_after: 1000,
         };
         assert!(db
-            .insert_trade(&allowance_trade("sale"), 1001, &position)
+            .insert_trade(&allowance_trade("sale"), 1001, &position, &[])
             .unwrap()
             .is_some());
         assert!(db
-            .insert_trade(&allowance_trade("sale"), 1002, &position)
+            .insert_trade(&allowance_trade("sale"), 1002, &position, &[])
             .unwrap()
             .is_none());
         assert_eq!(db.list_notifications().unwrap().len(), 1);
@@ -881,7 +882,7 @@ mod tests {
             observed_after: 0,
         };
         for (at, stamp) in [(100, "1"), (200, "2"), (300, "3")] {
-            db.insert_trade(&trade(stamp), at, &position(at as u64))
+            db.insert_trade(&trade(stamp), at, &position(at as u64), &[])
                 .unwrap();
         }
         let stamps = |rows: Vec<TradeRow>| {
@@ -1162,26 +1163,93 @@ mod tests {
             observed_after: 1_786_881_600,
         };
         let a = db
-            .insert_trade(&t, 1_786_881_600, &position)
+            .insert_trade(&t, 1_786_881_600, &position, &[])
             .unwrap()
             .unwrap();
         let b = db
-            .insert_trade(&t, 1_786_881_600 + 3600, &position)
+            .insert_trade(&t, 1_786_881_600 + 3600, &position, &[])
             .unwrap();
         assert_eq!(b, None, "replays remain duplicates beyond ten minutes");
         position.session = "two".into();
         let c = db
-            .insert_trade(&t, 1_786_881_600 + 3600, &position)
+            .insert_trade(&t, 1_786_881_600 + 3600, &position, &[])
             .unwrap()
             .unwrap();
         assert_ne!(a, c);
-        db.mark_trade_wfm_closed(a).unwrap();
+        db.set_line_outcomes(a, &[(0, LineOutcome::Adjusted { rank: Some(10) })])
+            .unwrap();
         let rows = db.list_trades(10).unwrap();
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].id, c, "newest first");
-        assert!(!rows[0].wfm_closed);
-        assert!(rows[1].wfm_closed);
+        assert!(!rows[0].listing_updated());
+        assert!(rows[1].listing_updated());
+        assert_eq!(
+            rows[1].outcome(0),
+            Some(LineOutcome::Adjusted { rank: Some(10) })
+        );
         assert_eq!(rows[1].items[0].name, "Primed Flow");
+    }
+
+    /// A trade stored before outcomes were kept per line had one flag for the
+    /// whole trade. Its lines read as that flag said, with no rank and nothing
+    /// waiting, and the Ledger's label stays as it was.
+    #[test]
+    fn trades_stored_with_one_flag_take_it_for_every_line_given() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tennoworth.db");
+        let per_line = MIGRATIONS
+            .iter()
+            .position(|sql| sql.contains("ADD COLUMN line_outcomes"))
+            .unwrap();
+        store_at(&path, per_line);
+        {
+            let conn = Connection::open(&path).unwrap();
+            let insert = |kind: &str, items: &str, closed: i64| {
+                conn.execute(
+                    "INSERT INTO trade (at, partner, kind, plat, items, wfm_closed) VALUES (100, 'P', ?1, 10, ?2, ?3)",
+                    (kind, items, closed),
+                )
+                .unwrap()
+            };
+            let items = r#"[{"name":"Arcane Energize","qty":1,"direction":"given"},{"name":"Platinum","qty":10,"direction":"received"},{"name":"Primed Flow (LEGENDARY RANK 10)","qty":1,"direction":"given"}]"#;
+            insert("sale", items, 1);
+            insert("sale", items, 0);
+            insert(
+                "trade",
+                r#"[{"name":"Forma","qty":1,"direction":"given"}]"#,
+                0,
+            );
+            insert("sale", "not json", 0);
+        }
+        let db = Db::open(&path).unwrap();
+        let rows = db.trades_after(0, 10).unwrap();
+        let outcomes: Vec<_> = rows.iter().map(|row| row.line_outcomes.clone()).collect();
+        let adjusted = Some(LineOutcome::Adjusted { rank: None });
+        let not_adjusted = Some(LineOutcome::NotAdjusted { rank: None });
+        assert_eq!(
+            outcomes,
+            vec![
+                vec![adjusted, None, adjusted],
+                vec![not_adjusted, None, not_adjusted],
+                vec![not_adjusted],
+                vec![],
+            ]
+        );
+        let labels: Vec<_> = rows.iter().map(TradeRow::listing_updated).collect();
+        assert_eq!(labels, [true, false, false, false]);
+        assert_eq!(
+            serde_json::to_value(&rows[0]).unwrap()["wfm_closed"],
+            serde_json::json!(true),
+            "the SPA's flag"
+        );
+        let columns: Vec<String> = guard(&db.conn)
+            .prepare("SELECT name FROM pragma_table_info('trade')")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert!(!columns.iter().any(|c| c == "wfm_closed"), "{columns:?}");
     }
 
     #[test]
@@ -1264,7 +1332,7 @@ mod tests {
             observed_after: 110,
             ..boundary
         };
-        db.insert_trade(&trade, 110, &position).unwrap();
+        db.insert_trade(&trade, 110, &position, &[]).unwrap();
         let rows = crate::services::market::sellables::rank_sellables(&db, &market);
         assert!(rows.is_empty());
         assert!(!market
@@ -1363,11 +1431,11 @@ mod tests {
                 observed_after: 103,
             };
             assert!(db
-                .insert_trade(&allowance_trade(kind), 110, &position)
+                .insert_trade(&allowance_trade(kind), 110, &position, &[])
                 .unwrap()
                 .is_some());
             assert!(db
-                .insert_trade(&allowance_trade(kind), 10_000, &position)
+                .insert_trade(&allowance_trade(kind), 10_000, &position, &[])
                 .unwrap()
                 .is_none());
         }
@@ -1392,7 +1460,10 @@ mod tests {
         };
         let mut sale = allowance_trade("sale");
         sale.items = vec![item("A"), item("B")];
-        let id = db.insert_trade(&sale, 110, &position).unwrap().unwrap();
+        let id = db
+            .insert_trade(&sale, 110, &position, &[])
+            .unwrap()
+            .unwrap();
         assert_eq!(db.list_trades(10).unwrap()[0].reading, None);
 
         let reading = TradeReading {
@@ -1438,7 +1509,7 @@ mod tests {
             end: 220,
             observed_after: 103,
         };
-        db.insert_trade(&allowance_trade("sale"), 110, &position)
+        db.insert_trade(&allowance_trade("sale"), 110, &position, &[])
             .unwrap();
         allowance_scan(&db, "account", 8);
         assert_eq!(db.trade_allowance(110).unwrap().remaining, Some(7));
@@ -1455,11 +1526,11 @@ mod tests {
             observed_after: 103,
         };
         assert!(db
-            .insert_trade(&allowance_trade("invalid-kind"), 110, &position)
+            .insert_trade(&allowance_trade("invalid-kind"), 110, &position, &[])
             .is_err());
         assert_eq!(db.trade_allowance(110).unwrap().remaining, Some(8));
         assert!(db
-            .insert_trade(&allowance_trade("sale"), 110, &position)
+            .insert_trade(&allowance_trade("sale"), 110, &position, &[])
             .unwrap()
             .is_some());
         assert_eq!(db.trade_allowance(110).unwrap().remaining, Some(7));
@@ -1516,7 +1587,7 @@ mod tests {
         {
             let db = Db::open(&path).unwrap();
             allowance_scan(&db, "account", 8);
-            db.insert_trade(&allowance_trade("sale"), 110, &position)
+            db.insert_trade(&allowance_trade("sale"), 110, &position, &[])
                 .unwrap();
         }
         let db = Db::open(&path).unwrap();
@@ -1529,7 +1600,7 @@ mod tests {
         );
         assert!(!view.monitoring);
         assert_eq!(
-            db.insert_trade(&allowance_trade("sale"), 4000, &position)
+            db.insert_trade(&allowance_trade("sale"), 4000, &position, &[])
                 .unwrap(),
             None
         );
@@ -1539,7 +1610,7 @@ mod tests {
             observed_after: 120,
             ..position
         };
-        db.insert_trade(&allowance_trade("sale"), 121, &next)
+        db.insert_trade(&allowance_trade("sale"), 121, &next, &[])
             .unwrap();
         assert_eq!(db.trade_allowance(122).unwrap().remaining, Some(7));
         drop(db);

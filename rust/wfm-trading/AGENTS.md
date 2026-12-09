@@ -42,12 +42,12 @@ from `wfm-client` (WFM's ToS §11 requires the UA); see its AGENTS.md.
 |---|---|---|
 | Sign in | (webview) `https://warframe.market/auth/signin` | user-driven; keep the `JWT` cookie once `/v2/me` accepts it |
 | Item catalog | `GET /v2/items` | flat `data: [{id, slug, i18n.en.name, …}]` |
-| Current user | `GET /v2/me` | needs JWT cookie; `data.slug` = username |
+| Current user | `GET /v2/me` | needs JWT cookie; `data.slug` = username, `data.ingameName` = the in-game name (the desktop matches the game login against it) |
 | Create listing | `POST /v2/order` | see body schema below |
 | Update listing | `PATCH /v2/order/<id>` | any subset of `{platinum, quantity, visible, rank}` |
 | Delete listing | `DELETE /v2/order/<id>` | - |
 | List my orders | `GET /v2/orders/user/<username>` | response carries `itemId` only - we enrich with `item.name` via the catalog |
-| Own status | WS `@wfm\|cmd/auth/signIn`, then `@wfm\|cmd/status/set` | socket only, no HTTP route; the JWT cookie value is the sign-in `token`; see `trading/presence.rs` |
+| Own status | WS `@wfm\|cmd/auth/signIn`, then `@wfm\|cmd/status/set` | socket only, no HTTP route; the JWT cookie value is the sign-in `token`; see `src/presence/mod.rs` |
 
 If `/v2/orders/user/<username>` starts returning `item` metadata on
 its own, `catalog::attach_item_meta()` already no-clobbers - but check for

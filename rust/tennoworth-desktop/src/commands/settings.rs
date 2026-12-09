@@ -68,34 +68,83 @@ pub fn save_protection_plan(
     Ok(())
 }
 
-/// Rows with a typed owner are neither readable nor writable through the
-/// generic commands: a write would bypass that owner's consent or validation,
-/// and the price-report key would link an install's weekly pseudonyms.
-fn reserved_for_typed_commands(key: &str) -> Result<(), String> {
-    if key.starts_with("usage.") {
-        return Err("Usage state is private to its typed commands.".into());
+/// The global keep-copies count, or the reason it cannot be read.
+#[tauri::command]
+pub fn get_keep_copies(db: State<'_, Db>) -> Result<u32, String> {
+    crate::services::trading::protection::reserve_copies(&db)
+}
+
+#[tauri::command]
+pub fn set_keep_copies(
+    app: AppHandle,
+    session: State<'_, Arc<WfmSession>>,
+    count: u32,
+) -> Result<u32, CmdError> {
+    let _guard = session.begin_plan().ok_or_else(|| {
+        CmdError::of(
+            "busy",
+            "Wait for the current listing operation before changing protection.",
+        )
+    })?;
+    let db = app.state::<Db>();
+    crate::services::trading::protection::set_reserve_copies(&db, count)
+        .map_err(CmdError::internal)?;
+    crate::shell::tray::rebuild_tray(&app);
+    Ok(count)
+}
+
+/// The only rows the generic commands reach: the webview's own settings and
+/// its reload-restore snapshot. Every other row has a typed owner, and a
+/// generic write would skip that owner's validation or consent - turning
+/// listing outcomes off without deleting them, saving a protection plan
+/// unchecked, or linking an install's weekly report pseudonyms.
+/// `tests/fixtures/setting-keys.json` keeps this list and the webview's in step.
+const WEBVIEW_SETTINGS: &[&str] = &[
+    "app-icon",
+    "app-language",
+    "auto-close-sold",
+    "auto-update",
+    "calendar",
+    "dismissed-announcements",
+    "display",
+    "filters-open",
+    "keep-copies-nudge-dismissed",
+    "keyboard",
+    "layout",
+    "listing-health",
+    "price-rule",
+    "prompts",
+    "relic-crack-anyway",
+    "routine-checklist",
+    "sell-columns",
+    "sell-onboarding-dismissed",
+    "settings-collapsed",
+    "sidebar",
+    "theme.mode",
+    "tray-toast-seen",
+    "view",
+    // The reload-restore snapshot, and the key it replaced (cleared on save).
+    "last-owned-v2",
+    "last-owned",
+];
+
+fn webview_setting(key: &str) -> Result<(), String> {
+    if WEBVIEW_SETTINGS.contains(&key) {
+        Ok(())
+    } else {
+        Err("This setting is managed by its own command.".into())
     }
-    if key.starts_with("reports.") {
-        return Err("Price report state is private to its typed commands.".into());
-    }
-    if key.starts_with("update-notes.") {
-        return Err("Update history is managed by its own commands.".into());
-    }
-    if key.starts_with(crate::shell::app_icon::RESERVED_PREFIX) {
-        return Err("The app icon is set through its own command.".into());
-    }
-    Ok(())
 }
 
 #[tauri::command]
 pub fn get_setting(db: State<'_, Db>, key: String) -> Result<Option<String>, String> {
-    reserved_for_typed_commands(&key)?;
+    webview_setting(&key)?;
     db.get_setting(&key).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub fn set_setting(db: State<'_, Db>, key: String, value: String) -> Result<(), String> {
-    reserved_for_typed_commands(&key)?;
+    webview_setting(&key)?;
     db.set_setting(&key, &value).map_err(|e| e.to_string())
 }
 
@@ -106,7 +155,8 @@ pub fn list_snapshots(db: State<'_, Db>, limit: i64) -> Result<Vec<SnapshotSumma
 
 #[cfg(test)]
 mod tests {
-    use super::reserved_for_typed_commands;
+    use super::{webview_setting, WEBVIEW_SETTINGS};
+    use std::collections::BTreeSet;
 
     #[test]
     fn typed_settings_are_unreachable_through_the_generic_commands() {
@@ -118,17 +168,37 @@ mod tests {
             "reports.sent-v1",
             "update-notes.history-v1",
             crate::shell::app_icon::SETTING_APPLIED,
-        ] {
-            assert!(reserved_for_typed_commands(key).is_err(), "{key}");
-        }
-        for key in [
-            "theme.mode",
-            "prompts",
-            "app-icon",
-            "auto-close-sold",
+            "protected-selling-plan-v1",
+            "listing-outcomes",
+            "auto-scan-v1",
+            "relic-overlay-v1",
+            "presence-v1",
+            "notifications-v1",
+            "game-login-v1",
+            crate::services::trading::protection::RESERVE_COPIES,
             "reportsx",
+            "",
         ] {
-            assert!(reserved_for_typed_commands(key).is_ok(), "{key}");
+            assert!(webview_setting(key).is_err(), "{key:?}");
         }
+    }
+
+    #[test]
+    fn the_allowlist_matches_the_webview_keys() {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../tests/fixtures/setting-keys.json"))
+                .unwrap();
+        let expected: BTreeSet<&str> = ["settings", "snapshots"]
+            .iter()
+            .flat_map(|group| fixture[group].as_array().unwrap())
+            .map(|key| key.as_str().unwrap())
+            .collect();
+        let allowed: BTreeSet<&str> = WEBVIEW_SETTINGS.iter().copied().collect();
+        assert_eq!(allowed, expected);
+        assert_eq!(
+            allowed.len(),
+            WEBVIEW_SETTINGS.len(),
+            "a key is listed twice"
+        );
     }
 }

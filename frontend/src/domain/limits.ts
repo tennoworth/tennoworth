@@ -12,3 +12,14 @@ export const MAX_PLATINUM = 3000;
 export const MIN_PLATINUM = 5;
 export const MAX_PLAN_ITEMS = 50;
 export const MAX_PER_TRADE = 6;
+/** Most copies the keep-copies setting or a per-item reserve may hold back. */
+export const MAX_PROTECTED = 1_000_000;
+
+/** A keep-copies count as the native reader accepts it - a whole number from 0
+ *  to MAX_PROTECTED - or null. "2abc" is not 2: the native side refuses it. */
+export function keepCopies(raw: unknown): number | null {
+  const text = typeof raw === 'number' ? String(raw) : typeof raw === 'string' ? raw.trim() : '';
+  if (!/^\d+$/.test(text)) return null;
+  const n = Number(text);
+  return n <= MAX_PROTECTED ? n : null;
+}
