@@ -102,7 +102,6 @@ pub fn set_keep_copies(
 const WEBVIEW_SETTINGS: &[&str] = &[
     "app-icon",
     "app-language",
-    "auto-close-sold",
     "auto-update",
     "calendar",
     "dismissed-announcements",
@@ -176,6 +175,7 @@ mod tests {
             "notifications-v1",
             "game-login-v1",
             crate::services::trading::protection::RESERVE_COPIES,
+            crate::services::trading::trades::SETTING_AUTO_CLOSE,
             "reportsx",
             "",
         ] {

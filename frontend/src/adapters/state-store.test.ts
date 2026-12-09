@@ -44,7 +44,6 @@ describe('LocalStorageStateStore - key/shape parity with the pre-store code', ()
     ['prompts', 'wfminv:prompts-v1', '{"launches":1,"prompts":{}}'],
     ['dismissed-announcements', 'wfminv:dismissed-announcements-v1', '["sample-announcement"]'],
     ['sell-columns', 'wfminv:sell-columns-v1', '{"default":["name","owned"]}'],
-    ['auto-close-sold', 'wfminv:auto-close-sold-v1', 'off'],
     ['routine-checklist', 'wfminv:routine-checklist-v2', '{"version":2}'],
     ['price-rule', 'wfminv:price-rule-v1', '{"basis":"median-90d","offset":1}'],
     ['listing-health', 'wfminv:listing-health-v1', '{"tolerance":2,"muted":["underbid"]}'],

@@ -397,6 +397,10 @@ export async function desktopSetListingOutcomes(enabled: boolean): Promise<void>
   try { await resolveInvoke()('set_listing_outcomes', { enabled }); } catch (e) { rethrowInvoke(e); }
 }
 
+export async function desktopSetAutoClose(enabled: boolean): Promise<void> {
+  try { await resolveInvoke()('set_auto_close', { enabled }); } catch (e) { rethrowInvoke(e); }
+}
+
 export async function desktopEelogStatus(): Promise<EeLogStatus> {
   try { return await resolveInvoke()<EeLogStatus>('eelog_status'); } catch (e) { rethrowInvoke(e); }
 }

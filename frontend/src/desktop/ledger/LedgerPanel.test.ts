@@ -1,5 +1,5 @@
 // Ledger panel: renders trades + totals from the desktop, the "log not found"
-// state, and the auto-close toggle writes through the provided callback.
+// state, and the auto-close toggle saves through its typed command.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
@@ -26,6 +26,7 @@ function install(
   const invoke = vi.fn(async (cmd: string) => {
     if (cmd === 'list_trades') return rows;
     if (cmd === 'eelog_status') return status;
+    if (cmd === 'set_auto_close') return null;
     throw new Error(`unexpected ${cmd}`);
   });
   installTauri(invoke, undefined);
@@ -220,14 +221,15 @@ describe('LedgerPanel', () => {
     expect(screen.queryByText(/Trade recording paused/)).toBeNull();
   });
 
-  it('the auto-close toggle writes through the callback', async () => {
-    install({ path: '/x/EE.log', auto_close: true });
-    const onsetautoclose = vi.fn().mockResolvedValue(undefined);
-    render(LedgerPanel, { props: { onsetautoclose } });
+  it('the auto-close toggle saves through its own command', async () => {
+    const invoke = install({ path: '/x/EE.log', auto_close: true });
+    render(LedgerPanel);
     const box = (await screen.findByRole('checkbox')) as HTMLInputElement;
     expect(box.checked).toBe(true);
     await fireEvent.click(box);
-    await waitFor(() => expect(onsetautoclose).toHaveBeenCalledWith(false));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('set_auto_close', { enabled: false }));
+    await waitFor(() => expect(box.checked).toBe(false));
+    expect(invoke).not.toHaveBeenCalledWith('set_setting', expect.anything());
   });
 });
 

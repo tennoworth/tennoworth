@@ -1,9 +1,8 @@
 {
-  "note": "Every setting row the webview may read or write through the generic get_setting/set_setting commands. Rust: WEBVIEW_SETTINGS in rust/tennoworth-desktop/src/commands/settings.rs refuses any other key. TypeScript: settings is the SettingKey set (LOCAL_SETTING_KEYS), snapshots the reload-restore keys in frontend/src/adapters/state-store.ts. Rows with a typed owner (keep-copies count, protection plan, listing outcomes, overlay, presence, notifications, auto-scan, usage, reports, update notes, app icon state, game login) stay off this list so their validation and consent cannot be bypassed.",
+  "note": "Every setting row the webview may read or write through the generic get_setting/set_setting commands. Rust: WEBVIEW_SETTINGS in rust/tennoworth-desktop/src/commands/settings.rs refuses any other key. TypeScript: settings is the SettingKey set (LOCAL_SETTING_KEYS), snapshots the reload-restore keys in frontend/src/adapters/state-store.ts. Rows with a typed owner (keep-copies count, protection plan, listing outcomes, sale auto-close, overlay, presence, notifications, auto-scan, usage, reports, update notes, app icon state, game login) stay off this list so their validation and consent cannot be bypassed.",
   "settings": [
     "app-icon",
     "app-language",
-    "auto-close-sold",
     "auto-update",
     "calendar",
     "dismissed-announcements",

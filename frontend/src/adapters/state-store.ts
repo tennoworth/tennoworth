@@ -40,7 +40,6 @@ export const LOCAL_SETTING_KEYS: Record<SettingKey, string> = {
   prompts: 'wfminv:prompts-v1',
   'dismissed-announcements': 'wfminv:dismissed-announcements-v1',
   'sell-columns': 'wfminv:sell-columns-v1',
-  'auto-close-sold': 'wfminv:auto-close-sold-v1',
   'routine-checklist': 'wfminv:routine-checklist-v2',
   'price-rule': 'wfminv:price-rule-v1',
   'listing-health': 'wfminv:listing-health-v1',
