@@ -1,5 +1,7 @@
 import type { PublicMarket } from '../../contracts/data';
+import type { SetVerdict } from '../../contracts/generated/web';
 import { buildBrowseIndex } from '../../domain/market-browse';
+import { call } from '../../domain/native';
 import { itemPath, pilotSets } from '../../features/market/pages';
 
 export interface PublicItem {
@@ -69,6 +71,9 @@ export interface DecisionAnswer {
   setVolume48h: number | null;
   gap: number | null;
   outcome: DecisionOutcome;
+  /** TennoWorth's set rule (market_domain planners::set_verdict) applied to
+   *  these medians; null without a comparison or a reported set volume. */
+  setRule: SetVerdict | null;
   reason: DecisionReason;
   missing: string[];
   parts: DecisionPart[];
@@ -129,24 +134,30 @@ export function decisionAnswer(data: PublicData, slug: string): DecisionAnswer |
   if (!validStamp) reason = 'invalid-snapshot';
   else if (!platformOk || duplicate || nonfinite) reason = 'incomparable-data';
   else if (setPrice == null || partsTotal == null) reason = 'missing-data';
-  const gap = setPrice == null || partsTotal == null ? null : setPrice - partsTotal;
+  // In hundredths, as the set rule compares: tenth-plat medians otherwise
+  // leave a float residue that reads "0p above" beside a rule that says level.
+  const gap = setPrice == null || partsTotal == null ? null : Math.round((setPrice - partsTotal) * 100) / 100;
   const outcome: DecisionOutcome = reason ? 'unavailable'
     : gap == null ? 'unavailable'
     : gap > 0 ? 'set-higher'
     : gap < 0 ? 'parts-higher'
     : 'tie';
+  const setVolume = setItem?.volume;
+  const setRule = outcome === 'unavailable' || setPrice == null || partsTotal == null || typeof setVolume !== 'number' ? null
+    : call({ op: 'set_verdict', input: { set_price: setPrice, parts_total: partsTotal, set_volume: setVolume } });
   return {
     slug, name, url: `https://tennoworth.app${itemPath(slug)}`,
     setOrdersUrl: `https://warframe.market/items/${slug}`,
     stamp: data.stamp, platform: data.platform.toUpperCase(),
     setPrice, partsTotal, componentCopies, distinctComponents: parts.length,
     setVolume48h: setItem?.volume ?? null,
-    gap, outcome, reason, missing, parts,
+    gap, outcome, setRule, reason, missing, parts,
   };
 }
 
 export function decisionText(answer: DecisionAnswer): {
   headline: string;
+  verdict: string;
   quantities: string;
   evidence: string;
   clipboard: string;
@@ -163,6 +174,7 @@ export function decisionText(answer: DecisionAnswer): {
       : answer.outcome === 'parts-higher'
         ? `The summed parts are ${gapText}p above the set.`
         : `The set and summed parts are equal at ${priceText(answer.setPrice)}.`;
+  const verdict = ruleText(answer);
   const copies = answer.componentCopies == null
     ? 'an unknown number of component copies'
     : `${answer.componentCopies} component ${answer.componentCopies === 1 ? 'copy' : 'copies'}`;
@@ -175,14 +187,39 @@ export function decisionText(answer: DecisionAnswer): {
     : 'evidence unavailable';
   const clipboard = answer.outcome === 'unavailable'
     ? `${answer.name}: set-versus-parts comparison unavailable (${reason}) at snapshot ${stamp}, ${answer.platform}.\nLatest daily medians; estimates, not live offers; not evidence of sale speed.\n${answer.url}`
-    : `${answer.name}: set ${priceText(answer.setPrice)} vs ${priceText(answer.partsTotal)} summed parts (snapshot ${stamp}, ${answer.platform}).\n${headline} ${quantities}\nLatest daily medians; estimates, not live offers; not evidence of sale speed.\n${answer.url}`;
+    : `${answer.name}: set ${priceText(answer.setPrice)} vs ${priceText(answer.partsTotal)} summed parts (snapshot ${stamp}, ${answer.platform}).\n${headline} ${quantities}${verdict ? `\n${verdict}` : ''}\nLatest daily medians; estimates, not live offers; not evidence of sale speed.\n${answer.url}`;
   const ogTitle = answer.outcome === 'unavailable'
     ? `${answer.name}: set-versus-parts comparison`
     : `${answer.name}: ${priceText(answer.setPrice)} set vs ${priceText(answer.partsTotal)} summed parts (${day})`;
   const ogDescription = answer.outcome === 'unavailable'
     ? `The set-versus-parts comparison is unavailable (${reason}). ${answer.platform} snapshot ${day}; estimates, not live offers.`
     : `${headline} ${quantities} Snapshot ${day} · ${answer.platform}. Latest daily medians; estimates, not live offers.`;
-  return { headline, quantities, evidence, clipboard, ogTitle, ogDescription };
+  return { headline, verdict, quantities, evidence, clipboard, ogTitle, ogDescription };
+}
+
+/** The set rule's answer on these medians, naming the condition that decided
+ *  it. The desktop app applies the same rule to live asks, so this is the
+ *  rule, not a quote of the app. */
+function ruleText(answer: DecisionAnswer): string {
+  const rule = answer.setRule;
+  if (!rule) return '';
+  const p = (n: number) => `${Number(n.toFixed(2))}p`;
+  const margin = `${p(rule.edge_needed)} margin (the greater of ${p(rule.edge_flat)} and ${Math.round(rule.edge_share * 100)}% of the parts)`;
+  const volume = `${answer.setVolume48h}/48h`;
+  const needed = `${rule.volume_needed}/48h`;
+  const thin = `its reported volume of ${volume} is under the ${needed} it asks for`;
+  const opening = 'TennoWorth\'s set rule, applied to these medians, says';
+  if (rule.wins) return `${opening} sell the set: it leads by ${p(rule.lead)}, at least the ${margin} the rule asks for, and its reported volume of ${volume} clears ${needed}.`;
+  if (rule.lead_ok) return `${opening} sell the parts: the set leads by ${p(rule.lead)}, but ${thin}.`;
+  // Inside the margin either way the two sales are close; say so rather than
+  // present a plat or two as a clear call.
+  const alsoThin = rule.volume_ok ? '' : `, and ${thin}`;
+  if (rule.lead < 0 && -rule.lead < rule.edge_needed) return `${opening} sell the parts, but it is close: they lead the set by only ${p(-rule.lead)}${alsoThin}.`;
+  if (rule.lead >= 0) {
+    const gap = rule.lead > 0 ? `the set leads by only ${p(rule.lead)}` : 'they are level';
+    return `${opening} sell the parts, but it is close: ${gap}, inside the ${margin} the rule asks of the set${alsoThin}.`;
+  }
+  return `${opening} sell the parts: they lead the set by ${p(-rule.lead)}.`;
 }
 
 export function ducatParts(data: PublicData): PublicItem[] {

@@ -87,6 +87,10 @@ jobs:
               - 'frontend/vitest.config.ts'
               - 'frontend/playwright.config.ts'
               - 'frontend/tests/browser/**'
+              - 'frontend/scripts/ui-compare.ts'
+              - 'frontend/scripts/ui-compare.test.ts'
+              # The browser suites' package scripts run under the lock.
+              - 'scripts/gate-lock.ts'
               - 'frontend/public/theme-boot.js'
               # The browser suite renders the committed snapshot (see
               # tests/browser/freshness.spec.ts), and build-web no longer reruns
@@ -193,6 +197,8 @@ jobs:
               - 'AGENTS.local.md.example'
               - 'scripts/check-agent-instructions.ts'
               - 'scripts/check-public-surface.ts'
+              - 'scripts/gate-lock.ts'
+              - 'scripts/gate-lock.test.ts'
               - 'CONTRIBUTING.md'
               - '.github/pull_request_template.md'
               - 'docs/**'
@@ -298,6 +304,8 @@ jobs:
           targets: wasm32-unknown-unknown
       - name: tests
         run: bun run test
+      - name: UI comparison helpers
+        run: bun test scripts/ui-compare.test.ts
       - name: type-check
         run: bunx svelte-check --threshold error
       # Dead exports. Neither gate above can see them: noUnusedLocals flags
@@ -723,6 +731,8 @@ jobs:
       # No install step: the checks read the git index and the filesystem only.
       - name: Documentation path filter regression
         run: bun test scripts/ci-filters.test.ts
+      - name: Heavy-command lock
+        run: bun test scripts/gate-lock.test.ts
       - name: instruction files
         run: bun scripts/check-agent-instructions.ts
       - name: public surface

@@ -8,7 +8,7 @@
   import type { HandoffRow } from '../../domain/market-browse';
 
   // The hand-off panel on the informational landing (hosted site only -
-  // {#if !isDesktop} in App.svelte; a desktop user is already in the app).
+  // HostedShell renders it; a desktop user is already in the app).
   // Flow v2: instead of a prose showcase, the SAME rows the visitor just read
   // in the search table, now with Own · Priority · Stack value filled (sample owned
   // counts, everything else from the snapshot), beside a site-vs-app table and

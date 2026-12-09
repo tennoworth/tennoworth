@@ -6,7 +6,7 @@ import { UPDATE_AVAILABLE_EVENT, UPDATE_PROGRESS_EVENT, type UpdateProgress, typ
 // updates by redeploy). Deliberately NOT on the DesktopCapabilities seam: updates are a
 // desktop-shell concern with no hosted analogue, like the tray.
 //
-// Contract with the Rust side (tennoworth-desktop/src/update.rs): the check
+// Contract with the Rust side (tennoworth-desktop/src/shell/update.rs): the check
 // never rejects - `outcome` says whether it worked, and a failed one keeps an
 // update found earlier. Only `installUpdate` can reject (download failure, bad
 // signature), and only after the user clicked or turned automatic updates on; the caller shows

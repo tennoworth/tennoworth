@@ -3,17 +3,63 @@
 //! state; nothing here sends input to the game.
 
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager};
 
 use super::signals::{classify, GameSignal};
 use crate::persistence::Db;
-use crate::services::inventory::auto_scan::{AutoScanState, Nudge};
+use crate::services::inventory::auto_scan::{AutoScanState, Nudge, TradeActivity};
 
 /// Setting key: a fingerprint of the account the game last logged in to.
 /// Never the name itself.
 const LAST_LOGIN: &str = "game-login-v1";
+
+/// The account the game is logged in to this run, as [`account_key`] of its
+/// name; `None` until the log names one.
+static PLAYING_AS: Mutex<Option<String>> = Mutex::new(None);
+
+/// When the log last showed a fusion confirmed, in unix seconds; 0 when it has
+/// not this run.
+static FUSED_AT: AtomicI64 = AtomicI64::new(0);
+
+/// A fingerprint of an in-game name: only its letters and digits, lowercased,
+/// so the platform glyph the game appends to a name drops out.
+fn account_key(name: &str) -> String {
+    let core: String = name
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    wfm_trading::identity::local_fingerprint("tennoworth-game-account-v1", core.as_bytes())
+}
+
+/// Whether the game is logged in to the account `market` signs in to, by the
+/// in-game name warframe.market has for it. Without one, the market's slug
+/// stands in, which only differs from the name in letter case and
+/// punctuation. `None` when the log has not named an account this run.
+pub fn playing_as(market: &wfm_trading::orders::listing::Unlocked) -> Option<bool> {
+    let name = market.ingame_name.as_deref().unwrap_or(&market.username);
+    crate::poison::guard(&PLAYING_AS)
+        .as_deref()
+        .map(|playing| playing == account_key(name))
+}
+
+/// When the log last showed a fusion confirmed, in unix seconds; 0 when it has
+/// not this run. Only a fusion moves a copy between ranks: closing the mod
+/// station, the commonest visit, often fuses nothing, and treating it as a
+/// rank change would hold back every rank-less sale until the next scan.
+pub fn fused_at() -> i64 {
+    FUSED_AT.load(Ordering::SeqCst)
+}
+
+/// Note when `signal` shows a fusion.
+fn note_fusion(signal: &GameSignal<'_>, now: i64) {
+    if matches!(signal, GameSignal::FusionConfirmed) {
+        FUSED_AT.store(now, Ordering::SeqCst);
+    }
+}
 
 /// Signal kinds already reported this run.
 static SEEN: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
@@ -50,20 +96,26 @@ pub fn react(app: &AppHandle, line: &str) {
             }
         }
         GameSignal::FusionConfirmed | GameSignal::ModStationClosed => {
+            note_fusion(&signal, crate::services::unix_now());
             if let Some(scanner) = scanner {
                 scanner.note(Nudge::Fusion);
             }
         }
-        GameSignal::TradeWindow(open) => {
+        GameSignal::TradeWindow(open) | GameSignal::TradingPost(open) => {
             if let Some(scanner) = scanner {
-                scanner.set_trade_window(open);
+                scanner.trade_activity(match open {
+                    true => TradeActivity::Opened,
+                    false => TradeActivity::Closed,
+                });
+            }
+            if open {
+                crate::services::trading::trade_check::trade_starting(app);
             }
         }
-        GameSignal::WhisperTab(buyer) => {
-            crate::services::trading::buyer_check::whisper_opened(app, buyer);
-        }
-        GameSignal::SquadJoined(player) => {
-            crate::services::trading::buyer_check::squad_joined(app, player);
+        GameSignal::SquadMemberLeft => {
+            if let Some(scanner) = scanner {
+                scanner.trade_activity(TradeActivity::PartnerLeft);
+            }
         }
         GameSignal::LoggedIn(name) => logged_in(app, name),
         // The tailer reads the language for trade recording, and the overlay
@@ -83,6 +135,7 @@ fn switched(previous: Option<&str>, current: &str) -> bool {
 /// dropped at once, and the inventory scan that follows the login replaces
 /// its inventory. Without automatic scanning the player is asked to scan.
 fn logged_in(app: &AppHandle, name: &str) {
+    *crate::poison::guard(&PLAYING_AS) = Some(account_key(name));
     let Some(db) = app.try_state::<Db>() else {
         return;
     };
@@ -130,5 +183,44 @@ mod tests {
         assert!(!switched(None, "a"));
         assert!(!switched(Some("a"), "a"));
         assert!(switched(Some("a"), "b"));
+    }
+
+    #[test]
+    fn only_a_confirmed_fusion_counts_as_ranks_changing() {
+        note_fusion(&GameSignal::ModStationClosed, 1_000);
+        assert_ne!(fused_at(), 1_000);
+        note_fusion(&GameSignal::FusionConfirmed, 2_000);
+        assert_eq!(fused_at(), 2_000);
+    }
+
+    #[test]
+    fn the_game_account_is_matched_by_the_markets_in_game_name() {
+        let market =
+            |username: &str, ingame_name: Option<&str>| wfm_trading::orders::listing::Unlocked {
+                jwt: String::new(),
+                username: username.into(),
+                ingame_name: ingame_name.map(str::to_string),
+                platform: "pc".into(),
+                catalog: Default::default(),
+                id_to_item: Default::default(),
+            };
+        // The game appends a platform glyph to the name it logs.
+        *crate::poison::guard(&PLAYING_AS) = Some(account_key("Tenno-One\u{e000}"));
+        assert_eq!(
+            playing_as(&market("tenno_one", Some("Tenno-One"))),
+            Some(true)
+        );
+        // A slug kept from an earlier name does not hide the account.
+        assert_eq!(
+            playing_as(&market("old_name", Some("Tenno-One"))),
+            Some(true)
+        );
+        assert_eq!(
+            playing_as(&market("tenno_one", Some("TennoTwo"))),
+            Some(false)
+        );
+        // Without an in-game name, the slug stands in.
+        assert_eq!(playing_as(&market("tenno_one", None)), Some(true));
+        assert_eq!(playing_as(&market("tenno_two", None)), Some(false));
     }
 }

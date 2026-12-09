@@ -29,10 +29,12 @@ pub enum GameSignal<'a> {
     FusionConfirmed,
     /// The trade window opened (`true`) or closed.
     TradeWindow(bool),
-    /// A whisper tab opened with this player: usually a buyer writing first.
-    WhisperTab(&'a str),
-    /// This player joined the squad, as a buyer does to trade.
-    SquadJoined(&'a str),
+    /// The dojo's trading post opened (`true`) to pick a partner, or closed.
+    /// It closes as the trade window opens.
+    TradingPost(bool),
+    /// Someone left the squad. After a trade, the buyer leaving; who it was
+    /// is not kept.
+    SquadMemberLeft,
     /// The game window gained (`true`) or lost focus.
     GameFocus(bool),
 }
@@ -60,14 +62,11 @@ pub fn classify(line: &str) -> Option<GameSignal<'_>> {
     if let Some(shown) = after(line, "Trade.lua: DBG: HudVis ") {
         return flag(shown).map(GameSignal::TradeWindow);
     }
-    if let Some(name) = after(line, "ChatRedux.lua: Chat: Filters for F") {
-        return non_empty(name.trim_end().trim_end_matches(':')).map(GameSignal::WhisperTab);
+    if let Some(shown) = after(line, "TradingPost.lua: DBG: HudVis ") {
+        return flag(shown).map(GameSignal::TradingPost);
     }
-    if let Some(rest) = after(line, "Net [Info]: AddSquadMember: ") {
-        return rest
-            .split_once(" mm=")
-            .and_then(|(name, _)| non_empty(name.trim()))
-            .map(GameSignal::SquadJoined);
+    if line.contains("Net [Info]: RemoveSquadMember: ") {
+        return Some(GameSignal::SquadMemberLeft);
     }
     if let Some(active) = after(line, "WM_ACTIVATEAPP ") {
         return flag(active).map(GameSignal::GameFocus);
@@ -87,8 +86,9 @@ impl GameSignal<'_> {
             GameSignal::FusionConfirmed => "fusion confirmed",
             GameSignal::TradeWindow(true) => "trade window opened",
             GameSignal::TradeWindow(false) => "trade window closed",
-            GameSignal::WhisperTab(_) => "whisper tab",
-            GameSignal::SquadJoined(_) => "squad joined",
+            GameSignal::TradingPost(true) => "trading post opened",
+            GameSignal::TradingPost(false) => "trading post closed",
+            GameSignal::SquadMemberLeft => "squad member left",
             GameSignal::GameFocus(_) => "game focus",
         }
     }
@@ -158,17 +158,26 @@ mod tests {
                 Some(GameSignal::TradeWindow(false)),
             ),
             (
-                "9648.481 Script [Info]: ChatRedux.lua: Chat: Filters for FBuyer_1:",
-                Some(GameSignal::WhisperTab("Buyer_1")),
+                "9775.406 Script [Info]: TradingPost.lua: DBG: HudVis 1",
+                Some(GameSignal::TradingPost(true)),
             ),
-            // A chat channel's tab, not a whisper.
             (
-                "17.814 Script [Info]: ChatRedux.lua: Chat: Filters for Trade:",
+                "9778.969 Script [Info]: TradingPost.lua: DBG: HudVis 0",
+                Some(GameSignal::TradingPost(false)),
+            ),
+            (
+                "9827.266 Net [Info]: RemoveSquadMember: Buyer_1\u{e000}, squadCount=1",
+                Some(GameSignal::SquadMemberLeft),
+            ),
+            // Chat and squad joins are not read: who the buyer is changes
+            // nothing the app checks.
+            (
+                "9648.481 Script [Info]: ChatRedux.lua: Chat: Filters for FBuyer_1:",
                 None,
             ),
             (
-                "9755.653 Net [Info]: AddSquadMember: Buyer_1 mm=97CF994AB4B63C37FBFE154F, squadCount=2",
-                Some(GameSignal::SquadJoined("Buyer_1")),
+                "9755.653 Net [Info]: AddSquadMember: Buyer_1\u{e000}, mm=97CF994AB4B63C37FBFE154F, squadCount=2",
+                None,
             ),
             (
                 "445.102 Sys [Info]: WM_ACTIVATEAPP 0",

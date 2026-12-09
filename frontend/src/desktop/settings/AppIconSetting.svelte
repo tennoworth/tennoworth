@@ -3,11 +3,10 @@
   // Settings → This app → Appearance → App icon. One radio card per choice,
   // each previewing its compact mark on the light and the dark ground, since
   // the point of the choice is how it reads on the user's taskbar.
-  import type { AppIconChoice, AppIconController } from './app-icon.svelte';
+  import { APP_ICON_CHOICES, type AppIconController } from './app-icon.svelte';
 
   let { appIcon }: { appIcon: AppIconController } = $props();
 
-  const OPTIONS: AppIconChoice[] = ['blue', 'match', 'ink', 'rag'];
 </script>
 
 <div class="ui-setting-row app-icon">
@@ -19,7 +18,7 @@
     {/if}
   </div>
   <div class="options" role="radiogroup" aria-labelledby="app-icon-label" aria-describedby="app-icon-help">
-    {#each OPTIONS as option (option)}
+    {#each APP_ICON_CHOICES as option (option)}
       <label class="option" class:selected={appIcon.choice === option}>
         <input
           type="radio"
