@@ -1,0 +1,19 @@
+TennoWorth third-party notices
+
+TennoWorth is built from the open-source work listed below. Each licence text
+follows the components it covers.
+
+================================================================================
+Rust crates
+================================================================================
+{{#each licenses}}
+
+--------------------------------------------------------------------------------
+{{{name}}} ({{id}})
+Used by:
+{{#each used_by}}
+  {{crate.name}} {{crate.version}}{{#if crate.repository}} - {{{crate.repository}}}{{/if}}
+{{/each}}
+
+{{{text}}}
+{{/each}}

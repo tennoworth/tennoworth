@@ -33,6 +33,7 @@ inventory.json
 /.research/
 /.planning/
 /rust/tennoworth-desktop/resources/tessdata/eng.traineddata
+/rust/tennoworth-desktop/resources/licenses/THIRD-PARTY-NOTICES.txt
 /.loop-journal.md
 /docs/onboarding-friction.md
 /docs/rust-port-phase3.md

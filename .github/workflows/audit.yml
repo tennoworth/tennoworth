@@ -126,6 +126,8 @@ jobs:
               - '!rust/Cargo.toml'
               - '!rust/**/Cargo.toml'
               - '!rust/.cargo/audit.toml'
+              - '!rust/about.toml'
+              - '!rust/about.hbs'
               # Instruction files under rust/ are documentation. Without this
               # they match rust/** and a prose edit would run the native and
               # desktop-probe jobs, which the root instruction file promises a
@@ -144,6 +146,8 @@ jobs:
               - 'rust/**/Cargo.toml'
             rust_audit:
               - 'rust/.cargo/audit.toml'
+              - 'rust/about.toml'
+              - 'rust/about.hbs'
             market_data:
               - 'frontend/public/market.json'
               - 'frontend/public/wfstat-catalog.json'
@@ -160,6 +164,8 @@ jobs:
               - 'scripts/cloudflare-web.test.ts'
               - 'scripts/check-public-endpoints.ts'
               - 'scripts/check-public-endpoints.test.ts'
+              - 'scripts/third-party-notices.ts'
+              - 'scripts/third-party-notices.test.ts'
               - '.github/workflows/public-endpoints.yml'
               # check-public-endpoints.test.ts compares its limits with these,
               # and reads the signature fixture.
@@ -450,10 +456,15 @@ jobs:
       # prebuilt fails here instead of quietly compiling from source again.
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
-          tool: cargo-audit
+          tool: cargo-audit,cargo-about
           fallback: none
       - name: cargo audit
         run: cargo audit --deny warnings
+      # The release build writes the desktop's third-party notices with this
+      # configuration; a dependency under a licence it has not accepted fails
+      # here, on the change that brought it, rather than at release time.
+      - name: Third-party licences are accepted
+        run: cargo about generate --locked -m tennoworth-desktop/Cargo.toml -c about.toml about.hbs -o "$RUNNER_TEMP/notices.txt"
       # .cargo/audit.toml ignores RUSTSEC-2026-0543 because chrono is only a
       # lockfile entry that nothing compiles. Hold that premise here.
       - name: chrono stays out of the build
@@ -675,6 +686,8 @@ jobs:
         run: bun test scripts/cloudflare-web.test.ts
       - name: Public endpoint check
         run: bun test scripts/check-public-endpoints.test.ts
+      - name: Third-party notices
+        run: bun test scripts/third-party-notices.test.ts
       - name: Shell syntax
         # Parse each script with the shell its shebang names: bash -n accepts
         # bashisms that the box's /bin/sh (dash) rejects at run time.
