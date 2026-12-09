@@ -9,7 +9,7 @@ for release preparation.
   bundled app notes and the Tauri CLI pin (`release/tauri-cli.ts`); keep its
   contracts covered by `release.test.ts`.
 - `deploy-layout.test.ts` covers ../deploy/: `install-pipeline.sh`,
-  `setup-container.sh`, the box scripts in `bin/`, the units in `systemd/` and
+  `setup-container.sh`, `install-services.sh`, the box scripts in `bin/`, the units in `systemd/` and
   the Caddy config in `caddy/`. Those must preserve live data. On the host it
   lives under `/srv/wfm/data`, never in the checkout (../docs/architecture.md,
   "Data and failure boundaries").

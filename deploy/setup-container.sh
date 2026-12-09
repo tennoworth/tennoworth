@@ -115,16 +115,6 @@ else
   systemctl reload caddy
 fi
 
-# Units were named wfm-* before they took the project's name. Re-running this
-# on such a box retires the ones it installs, so the old timers cannot keep
-# firing beside the new ones.
-for old in wfm-policy-pull.timer wfm-app-pull.timer; do
-  systemctl disable --now "$old" >/dev/null 2>&1 || true
-done
-rm -f /etc/systemd/system/wfm-policy-pull.service /etc/systemd/system/wfm-policy-pull.timer \
-  /etc/systemd/system/wfm-app-pull.service /etc/systemd/system/wfm-app-pull.timer \
-  /etc/systemd/system/wfm-web-pull.service /etc/systemd/system/wfm-alert@.service
-
 install -m 0644 "$DEPLOY/systemd/tennoworth-policy-pull.service" /etc/systemd/system/tennoworth-policy-pull.service
 install -m 0644 "$DEPLOY/systemd/tennoworth-policy-pull.timer" /etc/systemd/system/tennoworth-policy-pull.timer
 # Enable after installing the verifier with the dedicated public key.
@@ -169,7 +159,16 @@ cat <<'NEXT'
    before any rollback:
      systemctl start tennoworth-web-pull.service
 
-3. Deploy the scrape pipeline from the maintainer checkout
+3. Install the services around the pipeline, BEFORE deploying it: the
+   pipeline deploy gives the host check's report to the publisher's group and
+   arms the dashboard's scrape and host-check jobs only if they exist then.
+     /srv/wfm/app/deploy/install-services.sh
+   Place /etc/tennoworth/collector-signing.pub first (the collector pullers
+   verify against it); the publisher binary and /etc/tennoworth-publisher.env
+   can follow: re-run the script once they are there to start the publisher
+   and its backup.
+
+4. Deploy the scrape pipeline from the maintainer checkout
    (deploy/install-pipeline.sh). It installs the binary, its driver script
    and the tennoworth-scrape units, enables the sweep timer, and refuses a revision
    that is not reviewed and clean. Kick a first sweep here:
@@ -179,7 +178,7 @@ cat <<'NEXT'
    string - the form WFM's rules require and the only one verified accepted -
    so this should be fine from a residential IP, but verify.
 
-4. Verify the hosted page and data headers on the live HTTPS URL:
+5. Verify the hosted page and data headers on the live HTTPS URL:
      curl -sI https://wfm.yourdomain.com | grep -iE 'strict-transport|frame-options|content-security'
    Then open the page in a browser, search for an item, and confirm in
    DevTools that the page loads with no CSP violations.

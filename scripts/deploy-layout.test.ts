@@ -274,7 +274,7 @@ describe('host-direct scrape deploy script', () => {
     expect(trap, 'the restore must be an EXIT trap').toBeGreaterThan(-1);
     expect(trap, 'the restore must be armed before the timer is stopped').toBeLessThan(stop);
     // Pin the call, not the warning text that names the same command.
-    expect(deploy, 'the trap must actually start the timer').toMatch(/systemctl start tennoworth-scrape\.timer; else systemctl start wfm-scrape\.timer/);
+    expect(deploy, 'the trap must actually start the timer').toMatch(/\$SSH "\$HOST" "systemctl start tennoworth-scrape\.timer" && return 0/);
     // `enable --now` re-arms the timer in the middle of the very window the hold
     // exists to protect; only `enable` may run inside it.
     expect(deploy).toMatch(/systemctl enable tennoworth-scrape\.timer/);
@@ -381,22 +381,10 @@ function scrapeDeployFixture(options: { states?: string[]; env?: Record<string, 
 
   // The box already runs a deployment; every failure path asserts it survives.
   writeFileSync(join(live, 'srv/wfm/bin/tennoworth-pipeline'), 'old-live-binary');
-  writeFileSync(join(live, 'srv/wfm/bin/wfm-scrape'), 'pre-rename-binary');
   writeFileSync(join(live, 'srv/wfm/run-scrape.sh'), 'old-live-run-scrape');
   mkdirSync(join(live, 'etc/systemd/system'), { recursive: true });
-  // And it still carries the retired on-box archive receipt path and the
-  // retired observation corpus check, as the production box did, plus the
-  // dashboard's job units.
-  for (const unit of ['wfm-archive-receipt-pull.service', 'wfm-archive-receipt-pull.timer',
-    'wfm-observations-check.service', 'wfm-observations-check.timer', 'tennoworth-job-readiness.path', 'tennoworth-job@.path',
-    // The sweep as it was named before the units took the project's name.
-    'wfm-scrape.service', 'wfm-scrape.timer', 'tennoworth-job-scrape.path', 'tennoworth-job-host-check.path']) {
-    writeFileSync(join(live, 'etc/systemd/system', unit), `# ${unit}\n`);
-  }
-  write(join(live, 'etc/systemd/system/wfm-observations-check.service.d/preservation.conf'), '[Unit]\nWants=\nAfter=\n');
-  writeFileSync(join(live, 'etc/wfm-observations-check.env'), 'OBSERVATIONS_PRESERVATION=external-backup\n');
-  writeFileSync(join(live, 'srv/wfm/pull-archive-receipt.sh'), '# retired\n');
-  writeFileSync(join(live, 'srv/wfm/observations-check.sh'), '# retired\n');
+  // And the dashboard's job template, which the deploy arms but never copies.
+  writeFileSync(join(live, 'etc/systemd/system/tennoworth-job@.path'), '# tennoworth-job@.path\n');
   mkdirSync(join(root, 'rust'), { recursive: true });
   // The script stages these from the checkout with relative paths, as it does
   // from the repository root.
@@ -521,12 +509,7 @@ function scrapeDeployFixture(options: { states?: string[]; env?: Record<string, 
     '      if [ -n "$next" ]; then sed -i 1d "$FIXTURE_STATES"; else next="${FIXTURE_SWEEP_STATE:-inactive}"; fi',
     '      printf "is-active %s\\n" "$next" >> "$FIXTURE_ORDER"',
     '      printf "%s\\n" "$next"',
-    // The pre-rename name is asked about in the same call and is long gone.
-    '      [ "${2:-}" = wfm-scrape.service ] && printf "inactive\\n"',
     '      exit 0;;',
-    // An absent unit is inactive, which is what the pre-rename timer is once
-    // the deploy retires it.
-    '    wfm-scrape.timer) [ "$quiet" = 1 ] && exit 3; printf "inactive\\n"; exit 3;;',
     '    tennoworth-scrape.timer)',
     '      state="${FIXTURE_TIMER_STATE:-inactive}"',
     '      if [ "$quiet" = 1 ]; then [ "$state" = active ] && exit 0 || exit 3; fi',
@@ -715,37 +698,20 @@ describe.skipIf(process.platform === 'win32')('host-direct scrape deploy failure
       .not.toContain('enable --now tennoworth-host-check.timer');
   });
 
-  test('the deploy retires what a previous deployment left behind', () => {
-    // An empty Wants= in a drop-in does not reset a dependency the base unit
-    // declares, so a retired pull kept running and alerting every hour. The
-    // deploy removes retired units themselves, and arms only the host check.
+  test('the deploy arms the monitoring units and touches no pre-rename name', () => {
+    // Every box runs the tennoworth-* units now (checked 2026-12-08), so the
+    // deploy no longer carries code that retires the old wfm-* ones.
     const f = scrapeDeployFixture();
     expect(f.run().status).toBe(0);
     const calls = readFileSync(f.systemctlLog, 'utf8');
-    expect(calls).toContain('disable --now wfm-archive-receipt-pull.timer');
-    expect(calls).not.toContain('start wfm-archive-receipt-pull.service');
-    expect(calls).toContain('disable --now wfm-observations-check.timer tennoworth-job-readiness.path');
+    expect(calls).toContain('stop tennoworth-scrape.timer');
+    expect(calls).not.toMatch(/wfm-scrape|archive-receipt|observations-check|tennoworth-job-(scrape|host-check|readiness)\.path/);
     expect(calls).toContain('enable --now tennoworth-host-check.timer');
     expect(calls).toContain('enable --now tennoworth-art.timer');
     expect(calls).toContain('enable --now tennoworth-job@scrape.path tennoworth-job@host-check.path');
     expect(calls).toContain('start tennoworth-host-check.service');
-    // A box from before the unit rename: its sweep schedule is held, then removed
-    // rather than left to run a second sweep beside the new one.
-    expect(calls).toContain('stop tennoworth-scrape.timer wfm-scrape.timer');
-    expect(calls).toContain('disable wfm-scrape.timer tennoworth-job-scrape.path tennoworth-job-host-check.path');
-    expect(calls).not.toContain('start wfm-scrape.timer');
-    expect(existsSync(join(f.live, 'srv/wfm/bin/wfm-scrape'))).toBe(false);
-    const etc = join(f.live, 'etc/systemd/system');
-    for (const retired of ['wfm-archive-receipt-pull.service', 'wfm-archive-receipt-pull.timer', 'wfm-observations-check.service',
-      'wfm-observations-check.timer', 'wfm-observations-check.service.d', 'tennoworth-job-readiness.path',
-      'wfm-scrape.service', 'wfm-scrape.timer', 'tennoworth-job-scrape.path', 'tennoworth-job-host-check.path']) {
-      expect(existsSync(join(etc, retired)), retired).toBe(false);
-    }
-    expect(existsSync(join(f.live, 'etc/wfm-observations-check.env'))).toBe(false);
-    expect(existsSync(join(f.live, 'srv/wfm/pull-archive-receipt.sh'))).toBe(false);
-    expect(existsSync(join(f.live, 'srv/wfm/observations-check.sh'))).toBe(false);
     // The dashboard's template serves both jobs; nothing is copied per job.
-    expect(existsSync(join(etc, 'tennoworth-job@.path'))).toBe(true);
+    expect(existsSync(join(f.live, 'etc/systemd/system/tennoworth-job@.path'))).toBe(true);
   });
 
   test('a box without the dashboard gets no job unit', () => {
@@ -1182,6 +1148,99 @@ describe.skipIf(process.platform === 'win32')('web bundle pull', () => {
     const pub = /\$\{COLLECTOR_SIGNING_PUB:-([^}]+)\}/;
     expect(web.match(pub)?.[1]).toBe(collector.match(pub)?.[1]);
     expect(web).toContain('"tennoworth-web dist.tgz "*)');
+  });
+
+  test('the served site stays root\'s, like the checkout around it', () => {
+    // A wfm-owned site inside root's checkout would let the sweep's account
+    // replace what Caddy serves; extracting as root keeps the packer's owner
+    // unless told not to.
+    const web = readFileSync(new URL('../deploy/bin/pull-web.sh', import.meta.url), 'utf8');
+    expect(web).not.toMatch(/chown/);
+    expect(web).toMatch(/tar --no-same-owner -xzf "\$TMP\/dist\.tgz"/);
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('host service installer', () => {
+  const deployDir = fileURLToPath(new URL('../deploy/', import.meta.url));
+  const installers = ['setup-container.sh', 'install-pipeline.sh', 'install-services.sh']
+    .map(name => readFileSync(join(deployDir, name), 'utf8'));
+
+  test('every tracked unit and tmpfiles rule has an installer', () => {
+    // Eleven units once reached the box only by hand, so a rebuilt box would
+    // have come up without the collectors, the publisher or the backups.
+    // Only a copy counts: an install or scp line naming the file, or an
+    // installer's `for unit in` list. A unit named only in an enable call or a
+    // message is not installed by it.
+    const installed = new Set<string>();
+    for (const text of installers) {
+      for (const list of text.matchAll(/for unit in ([\s\S]*?); do/g)) {
+        for (const name of list[1].split(/[\s\\]+/)) if (name) installed.add(name);
+      }
+      for (const line of text.split('\n').filter(line => /^\s*(install |\$SCP )/.test(line))) {
+        for (const name of line.matchAll(/(?:systemd|\/etc\/systemd\/system|\/etc\/tmpfiles\.d)\/([\w@.-]+)/g)) installed.add(name[1]);
+      }
+    }
+    for (const unit of readdirSync(join(deployDir, 'systemd'))) expect(installed.has(unit), unit).toBe(true);
+  });
+
+  function installServices(withPrograms: boolean) {
+    const root = mkdtempSync(join(tmpdir(), 'install-services-')); directories.push(root);
+    const bin = join(root, 'bin'); mkdirSync(bin);
+    const log = join(root, 'calls');
+    writeFileSync(log, '');
+    const stub = (name: string, body: string) => { writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`); chmodSync(join(bin, name), 0o755); };
+    for (const name of ['systemctl', 'useradd', 'systemd-tmpfiles']) stub(name, `echo "${name} $*" >> "${log}"`);
+    stub('id', 'exit 1');
+    // The real install, without the ownership an unprivileged test cannot set.
+    const realInstall = execFileSync('sh', ['-c', 'command -v install'], { encoding: 'utf8' }).trim();
+    stub('install', `args=""; while [ $# -gt 0 ]; do case "$1" in -o|-g) shift 2;; *) args="$args '$1'"; shift;; esac; done; eval "${realInstall} $args"`);
+    const repo = join(root, 'srv/wfm/app');
+    mkdirSync(repo, { recursive: true });
+    execFileSync('cp', ['-r', deployDir, join(repo, 'deploy')]);
+    for (const dir of ['etc/systemd/system', 'etc/tmpfiles.d', 'srv/wfm/bin']) mkdirSync(join(root, dir), { recursive: true });
+    if (withPrograms) {
+      for (const program of ['tennoworth-usage', 'tennoworth-reports', 'tennoworth-publisher']) {
+        writeFileSync(join(root, 'srv/wfm/bin', program), '#!/bin/sh\n'); chmodSync(join(root, 'srv/wfm/bin', program), 0o755);
+      }
+      writeFileSync(join(root, 'etc/tennoworth-publisher.env'), 'X=1\n');
+    }
+    const script = readFileSync(join(deployDir, 'install-services.sh'), 'utf8')
+      .replaceAll('/srv/wfm', join(root, 'srv/wfm')).replaceAll('/etc/', `${root}/etc/`);
+    writeFileSync(join(root, 'install.sh'), script);
+    const run = spawnSync('bash', [join(root, 'install.sh')], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+    expect(run.status, run.stderr).toBe(0);
+    return { root, run, calls: readFileSync(log, 'utf8') };
+  }
+
+  test('on a new box it installs everything and arms only what can run', () => {
+    const { root, run, calls } = installServices(false);
+    for (const unit of ['tennoworth-collector@.service', 'tennoworth-publisher.service', 'tennoworth-backup.timer', 'tennoworth-players.timer', 'tennoworth-job@.path']) {
+      expect(readFileSync(join(root, 'etc/systemd/system', unit), 'utf8')).toBe(readFileSync(join(deployDir, 'systemd', unit), 'utf8'));
+    }
+    for (const script of ['pull-collector.sh', 'monitor-collector.sh', 'log-players.sh']) {
+      expect(existsSync(join(root, 'srv/wfm', script)), script).toBe(true);
+    }
+    for (const account of ['tennoworth-usage', 'tennoworth-reports', 'tennoworth-publisher']) expect(calls).toContain(account);
+    for (const c of ['usage', 'reports']) {
+      expect(calls).toContain(`enable --now tennoworth-collector-pull@${c}.timer`);
+      // No collector yet: it and its monitor wait, and the puller starts it.
+      expect(calls).toContain(`enable tennoworth-collector@${c}.service tennoworth-collector-monitor@${c}.timer`);
+    }
+    expect(calls).toContain('enable --now tennoworth-players.timer');
+    expect(calls).toContain('enable --now tennoworth-job@web-pull.path tennoworth-job@policy-pull.path');
+    // No publisher binary and no secret: the publisher and the backup that
+    // snapshots it wait for both rather than fail every night.
+    expect(calls).not.toMatch(/tennoworth-publisher\.service|tennoworth-backup\.timer|tennoworth-job@backup\.path/);
+    expect(run.stdout).toContain('are not enabled yet');
+  });
+
+  test('on the running box it starts what is installed, as the box runs it', () => {
+    const { run, calls } = installServices(true);
+    for (const c of ['usage', 'reports']) {
+      expect(calls).toContain(`enable --now tennoworth-collector@${c}.service tennoworth-collector-monitor@${c}.timer`);
+    }
+    expect(calls).toContain('enable --now tennoworth-publisher.service tennoworth-backup.timer tennoworth-job@backup.path');
+    expect(run.stdout).not.toContain('are not enabled yet');
   });
 });
 
