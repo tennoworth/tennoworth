@@ -536,11 +536,7 @@ export type MetaDriftRequest = {
  */
 usage_history: unknown, };
 
-export type MoverItem = {
-/**
- * As a number.
- */
-avg: number | null,
+export type MoverItem = { avg: number | null,
 /**
  * As `Number(vol)`.
  */
