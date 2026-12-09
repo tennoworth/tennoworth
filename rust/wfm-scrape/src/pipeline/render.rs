@@ -499,6 +499,89 @@ mod tests {
     }
 
     #[test]
+    fn writes_every_name_the_desktop_reader_takes() {
+        let contract: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/market-contract/reader-fields.json"
+        ))
+        .unwrap();
+        let names = |key: &str| -> Vec<String> {
+            contract[key]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_string())
+                .collect()
+        };
+
+        let item = serde_json::to_value(render_item(&test_row(), &test_meta())).unwrap();
+        for field in names("item") {
+            assert!(
+                item.get(&field).is_some(),
+                "items no longer carry `{field}`"
+            );
+        }
+
+        let one = |value: serde_json::Value| HashMap::from([("k".to_string(), value)]);
+        let mut snapshot = assemble_snapshot(
+            jiff::Timestamp::UNIX_EPOCH,
+            HashMap::from([("k".to_string(), "k".to_string())]),
+            HashMap::from([("k".to_string(), render_item(&test_row(), &test_meta()))]),
+            one(serde_json::json!({})),
+            one(serde_json::json!({})),
+            one(serde_json::json!([])),
+            HashMap::new(),
+            HashMap::new(),
+            one(serde_json::json!({})),
+            HashMap::new(),
+            HashMap::new(),
+            HashMap::new(),
+            one(serde_json::json!({})),
+            UsageHistorySurface::default(),
+            HashMap::new(),
+        );
+        let localized = crate::pipeline::reward_names::LocalizedNames {
+            fetched_at: String::new(),
+            names: std::collections::BTreeMap::new(),
+        };
+        let localized_value = serde_json::to_value(&localized).unwrap();
+        snapshot.reward_names.insert("de".to_string(), localized);
+        let top = serde_json::to_value(&snapshot).unwrap();
+        for key in names("top") {
+            assert!(
+                top.get(&key).is_some(),
+                "the snapshot no longer writes `{key}`"
+            );
+        }
+        for field in names("reward_names") {
+            assert!(
+                localized_value.get(&field).is_some(),
+                "reward_names entries no longer carry `{field}`"
+            );
+        }
+
+        // The nested maps are built as untyped JSON in ingest, so their names
+        // are held against the builders' source.
+        let catalog = include_str!("../ingest/catalog.rs");
+        let extract = include_str!("../ingest/de/extract.rs");
+        let relics = include_str!("../ingest/relics.rs");
+        for (key, sources) in [
+            ("path_to_info", vec![catalog]),
+            ("set", vec![catalog]),
+            ("set_part", vec![catalog, extract]),
+            ("relic_reward", vec![relics, extract]),
+        ] {
+            for field in names(key) {
+                for source in &sources {
+                    assert!(
+                        source.contains(&format!("\"{field}\"")),
+                        "a {key} builder no longer writes `{field}`"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn render_item_clamps_and_populates_all_fields() {
         let entry = render_item(&test_row(), &test_meta());
         assert_eq!(entry.avg, 43.2); // within 3x of median_90d(33) → unchanged

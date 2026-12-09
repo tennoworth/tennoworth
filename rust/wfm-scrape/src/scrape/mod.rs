@@ -634,7 +634,7 @@ pub fn rows_to_csv(rows: &[AnalyzedRow]) -> Result<Vec<u8>, String> {
     wtr.into_inner().map_err(|e| format!("CSV flush: {e}"))
 }
 
-/// Write the CSV atomically to `path` - `path.tmp` then rename. Callers pass either the mid-run `<out>.partial` checkpoint path
+/// Replace the CSV at `path` in one step. Callers pass either the mid-run `<out>.partial` checkpoint path
 /// or the final `--out` path; each write is torn-file-free on its own path.
 /// Empty results write nothing, so a
 /// throttled run never overwrites a healthy CSV with a header-only file.
@@ -643,10 +643,7 @@ pub fn write_csv(rows: &[AnalyzedRow], path: &Path) -> Result<(), String> {
         return Ok(());
     }
     let data = rows_to_csv(rows)?;
-    let tmp = PathBuf::from(format!("{}.tmp", path.display()));
-    std::fs::write(&tmp, &data).map_err(|e| format!("write {tmp:?}: {e}"))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("rename {tmp:?} → {path:?}: {e}"))?;
-    Ok(())
+    atomic_file::write(path, &data, atomic_file::Access::Default).map_err(|e| format!("write {e}"))
 }
 
 /// Scrape configuration - the CLI flags and their defaults.

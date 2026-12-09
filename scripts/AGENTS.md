@@ -42,6 +42,13 @@ for release preparation.
   lines and assistant links in a pull request's commit messages and body
   (`attribution-check` in audit.yml). Locally:
   `bun scripts/check-attribution.ts github/develop..HEAD`.
+- `gate-lock.ts` - runs a command once it holds a slot of the machine-wide
+  lock in the user's cache directory (rule in ../AGENTS.md); the frontend's
+  Playwright scripts call it themselves. A slot is an atomic directory with an
+  owner file; a waiter takes over one whose owner on this host has died, never
+  one held from another host, and `--clear <n>` frees one by hand. Commands
+  run without a shell and inherit `TENNOWORTH_GATE_HELD`, so nested gated steps
+  do not deadlock. `TENNOWORTH_GATE_SLOTS` raises the limit on a large machine.
 - `check-pr-metadata.ts` - refuses a maintainer pull request without an
   assignee, exactly one type label, an area label (documentation may have
   none) and a `Desktop X.Y.Z` milestone (`pr-metadata.yml`). Pull requests
@@ -52,9 +59,13 @@ for release preparation.
 The `AGENTS.md` files are tracked project policy with one owner per rule: a
 file links to the owner instead of restating it. `check-agent-instructions.ts`
 verifies their relative links resolve and that every tracked `*/AGENTS.md` is
-reachable from the root router; it reads the git index, so stage a new file
-before checking it, and it does not check backticked paths. CI runs it as
-`instruction-check`.
+reachable from the root router, and that a backticked source path (`<crate>/src/<file>.rs`)
+still names a tracked file - a shorthand suffix counts, a bare name shared by
+several files must have one under the naming file's directory, each word of a
+command span is checked, and data files no checkout has are listed in its
+`RUNTIME_NAMES`. It reads the git index, so stage a new file before checking
+it. CI runs it as `instruction-check` on every event, because renaming code
+alone can break it.
 
 Machine-specific detail goes in the gitignored `AGENTS.local.md`, copied from
 ../AGENTS.local.md.example; each clone, including the Windows build host, keeps

@@ -12,7 +12,7 @@ beforeAll(() => {
 
 import { encryptPayload, decryptPayload, isEncrypted } from './encrypted-snapshot';
 import passphraseCases from '../../../tests/fixtures/passphrase-floor.json';
-import kdfFixture from '../../../tests/fixtures/jwt-kdf.json';
+import kdfFixture from '../../../tests/fixtures/export-kdf.json';
 
 const SAMPLE = {
   invName: 'inventory.json',
@@ -32,11 +32,9 @@ describe('encryptPayload / decryptPayload (round-trip)', () => {
     expect(back).toEqual(SAMPLE);
   });
 
-  // Parity gate: rust/wfm-trading/src/auth.rs's JWT_KDF_ITERATIONS must match
-  // this module's KDF_ITERATIONS exactly - a mismatch bricks JWT decryption
-  // with a false "wrong passphrase" error. Both sides read
-  // tests/fixtures/jwt-kdf.json.
-  it('uses the iteration count pinned in the shared KDF fixture', async () => {
+  // tests/fixtures/export-kdf.json pins the export's PBKDF2 count, a format
+  // constant: files already exported depend on it (see the fixture's note).
+  it('uses the iteration count pinned in the export KDF fixture', async () => {
     const blob = await encryptPayload(SAMPLE, 'correct horse battery staple');
     expect(blob.kdf.iterations).toBe(kdfFixture.iterations);
   });

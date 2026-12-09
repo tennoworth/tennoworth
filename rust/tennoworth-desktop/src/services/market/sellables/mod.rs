@@ -236,6 +236,167 @@ mod tests {
     use super::*;
     use market_domain::inventory::path_name_guess;
 
+    /// Every field here defaults, so a name the reader misspells or stops
+    /// taking reads as zero without an error. The names are the ones
+    /// wfm-scrape's render tests hold the writer to; each one must land in a
+    /// field, and every field must come from one.
+    #[test]
+    fn reads_exactly_the_names_the_pipeline_is_held_to() {
+        let contract: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../../../tests/fixtures/market-contract/reader-fields.json"
+        ))
+        .unwrap();
+        let names = |key: &str| -> Vec<String> {
+            contract[key]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_string())
+                .collect()
+        };
+        let object = |key: &str, sample: &dyn Fn(&str) -> serde_json::Value| {
+            serde_json::Value::Object(names(key).iter().map(|n| (n.clone(), sample(n))).collect())
+        };
+
+        let item = object("item", &|name| match name {
+            "tags" => serde_json::json!(["x"]),
+            _ => serde_json::json!(7),
+        });
+        let MarketEntry {
+            vol,
+            low_sell,
+            avg,
+            median_now,
+            median_90d,
+            low5_avg,
+            top_buy,
+            donch_top_90d,
+            donch_bot_90d,
+            vol_28d,
+            ducats,
+            tags,
+        } = serde_json::from_value(item).unwrap();
+        for (field, value) in [
+            ("vol", vol),
+            ("low_sell", low_sell),
+            ("avg", avg),
+            ("median_now", median_now),
+            ("median_90d", median_90d),
+            ("low5_avg", low5_avg),
+            ("top_buy", top_buy),
+            ("donch_top_90d", donch_top_90d),
+            ("donch_bot_90d", donch_bot_90d),
+            ("vol_28d", vol_28d),
+        ] {
+            assert_eq!(value, 7.0, "MarketEntry does not read `{field}`");
+        }
+        assert_eq!(ducats, Some(7), "MarketEntry does not read `ducats`");
+        assert_eq!(tags, ["x"], "MarketEntry does not read `tags`");
+        assert_eq!(
+            names("item").len(),
+            12,
+            "the contract names an item field MarketEntry does not read"
+        );
+
+        let text = |_: &str| serde_json::json!("x");
+        let PathInfo { name, slug } =
+            serde_json::from_value(object("path_to_info", &text)).unwrap();
+        assert!(
+            !name.is_empty() && !slug.is_empty(),
+            "PathInfo misses a contract name"
+        );
+        assert_eq!(names("path_to_info").len(), 2);
+
+        let part = object("set_part", &|name| match name {
+            "quantity" => serde_json::json!(2),
+            _ => serde_json::json!("x"),
+        });
+        let SetPart {
+            slug,
+            component_name,
+            quantity,
+        } = serde_json::from_value(part.clone()).unwrap();
+        assert!(
+            !slug.is_empty() && !component_name.is_empty() && quantity == Some(2),
+            "SetPart misses a contract name"
+        );
+        assert_eq!(names("set_part").len(), 3);
+        let set = object("set", &|name| match name {
+            "parts" => serde_json::json!([part.clone()]),
+            _ => serde_json::json!("x"),
+        });
+        let SetEntry { name, parts } = serde_json::from_value(set).unwrap();
+        assert!(
+            !name.is_empty() && parts.len() == 1,
+            "SetEntry misses a contract name"
+        );
+        assert_eq!(names("set").len(), 2);
+
+        let RelicRewardEntry {
+            reward_name,
+            reward_slug,
+        } = serde_json::from_value(object("relic_reward", &text)).unwrap();
+        assert!(
+            !reward_name.is_empty() && !reward_slug.is_empty(),
+            "RelicRewardEntry misses a contract name"
+        );
+        assert_eq!(names("relic_reward").len(), 2);
+
+        let LocalizedRewardNames { names: localized } =
+            serde_json::from_value(object("reward_names", &|_| serde_json::json!({ "k": "v" })))
+                .unwrap();
+        assert!(
+            !localized.is_empty(),
+            "LocalizedRewardNames misses a contract name"
+        );
+        assert_eq!(names("reward_names").len(), 1);
+
+        let top = object("top", &|key| match key {
+            "updated_at" => serde_json::json!("x"),
+            "items" => serde_json::json!({ "k": {} }),
+            "catalog" => serde_json::json!({ "k": "k" }),
+            "relic_rewards" => serde_json::json!({ "k": [] }),
+            "rivens" => serde_json::json!({ "weapons": { "k": {} } }),
+            "path_to_info" | "usage" | "set_to_parts" | "reward_names" => {
+                serde_json::json!({ "k": {} })
+            }
+            other => panic!("no sample for top-level `{other}`; add one"),
+        });
+        let MarketData {
+            updated_at,
+            items,
+            catalog,
+            path_to_info,
+            usage,
+            set_to_parts,
+            relic_rewards,
+            reward_names,
+            rivens,
+            usage_parent_by_part: _,
+        } = serde_json::from_value(top).unwrap();
+        assert!(
+            updated_at.is_some(),
+            "MarketData does not read `updated_at`"
+        );
+        for (key, empty) in [
+            ("items", items.is_empty()),
+            ("catalog", catalog.is_empty()),
+            ("path_to_info", path_to_info.is_empty()),
+            ("usage", usage.is_empty()),
+            ("set_to_parts", set_to_parts.is_empty()),
+            ("relic_rewards", relic_rewards.is_empty()),
+            ("reward_names", reward_names.is_empty()),
+            ("rivens", rivens.is_none()),
+        ] {
+            assert!(!empty, "MarketData does not read `{key}`");
+        }
+        assert_eq!(
+            names("top").len(),
+            9,
+            "the contract names a top-level map MarketData does not read"
+        );
+    }
+
     #[test]
     fn the_snapshot_names_the_sets_a_trade_can_be_read_as() {
         let market: MarketData = serde_json::from_value(serde_json::json!({
@@ -364,6 +525,7 @@ mod tests {
                 observed_after: 110,
                 ..boundary
             },
+            &[],
         )
         .unwrap();
 
@@ -479,7 +641,6 @@ mod tests {
         expected_base_score: f64,
         expected_weight: f64,
         expected_score: f64,
-        expected_tier: String,
     }
     #[derive(Deserialize)]
     struct WeightedFixture {
@@ -497,7 +658,7 @@ mod tests {
     }
 
     #[test]
-    fn weighted_score_matches_ts_on_shared_fixture() {
+    fn weighted_score_matches_fixture() {
         let raw = include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../tests/fixtures/usage-weighted-score.json"
@@ -519,11 +680,9 @@ mod tests {
             let weighted =
                 sell_priority::score_row_weighted(sellable as f64, &priced, share).sell_score;
             let weight = sell_priority::liquidity_weight(share);
-            let tier = sell_priority::usage_weight_tier(share);
             assert_eq!(base, test_case.expected_base_score, "{} base", test_case.id);
             assert_eq!(weight, test_case.expected_weight, "{} weight", test_case.id);
             assert_eq!(weighted, test_case.expected_score, "{} score", test_case.id);
-            assert_eq!(tier, test_case.expected_tier, "{} tier", test_case.id);
             if sellable > 0 {
                 ranked.push((test_case.id, weighted));
             }

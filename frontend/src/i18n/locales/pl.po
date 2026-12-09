@@ -7151,9 +7151,10 @@ msgstr "Odśwież"
 
 #. Warning. Keep the <code> parts exactly.
 #, fuzzy
+#| msgid "<b>Game log not found</b> - trade detection is off. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). Run Warframe once, then restart TennoWorth; for an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching."
 msgctxt "ledger.noLog"
-msgid "<b>Game log not found</b> - trade detection is off. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). Run Warframe once, then restart TennoWorth; for an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching."
-msgstr "<b>Nie znaleziono logu gry</b> - wykrywanie wymian jest wyłączone. TennoWorth szuka w <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) i w <code>compatdata/230410/…/Warframe/EE.log</code> każdej biblioteki Steam (Linux). Uruchom raz Warframe, a potem zrestartuj TennoWorth; przy nietypowej instalacji ustaw <code>TENNOWORTH_EELOG=/path/to/EE.log</code> przed uruchomieniem."
+msgid "<b>Game log not found yet</b> - trade detection is off until it appears. TennoWorth looks in <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) and every Steam library's <code>compatdata/230410/…/Warframe/EE.log</code> (Linux). It looks again every 30 seconds, so starting Warframe is enough. For an unusual install set <code>TENNOWORTH_EELOG=/path/to/EE.log</code> before launching TennoWorth."
+msgstr "<b>Jeszcze nie znaleziono logu gry</b> - wykrywanie wymian jest wyłączone, dopóki się nie pojawi. TennoWorth szuka w <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> (Windows) i w <code>compatdata/230410/…/Warframe/EE.log</code> każdej biblioteki Steam (Linux). Sprawdza ponownie co 30 sekund, więc wystarczy uruchomić Warframe. Przy nietypowej instalacji ustaw <code>TENNOWORTH_EELOG=/path/to/EE.log</code> przed uruchomieniem TennoWorth."
 
 #. Warning.
 #, fuzzy
@@ -7299,9 +7300,10 @@ msgstr "Wyniki ofert"
 
 #. Note.
 #, fuzzy
+#| msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the game logged while TennoWorth was running. Sales are matched by item name, so a rank or refinement is not told apart."
 msgctxt "ledger.outcomesNote"
-msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the game logged while TennoWorth was running. Sales are matched by item name, so a rank or refinement is not told apart."
-msgstr "Na podstawie ofert wysłanych przez TennoWorth na tym urządzeniu w ostatnich {days} dniach i sprzedaży zapisanych przez grę, gdy TennoWorth działał. Sprzedaże są dopasowywane po nazwie przedmiotu, więc ranga ani rafinacja nie są rozróżniane."
+msgid "From listings TennoWorth sent on this device in the last {days} days, and the sales the Ledger recorded from the game’s log. Sales are matched by item name, so a rank or refinement is not told apart."
+msgstr "Na podstawie ofert wysłanych przez TennoWorth na tym urządzeniu w ostatnich {days} dniach i sprzedaży, które Rejestr zapisał z logu gry. Sprzedaże są dopasowywane po nazwie przedmiotu, więc ranga ani rafinacja nie są rozróżniane."
 
 #. Group count.
 #, fuzzy
@@ -10429,12 +10431,6 @@ msgctxt "riven.col.weapon"
 msgid "Weapon"
 msgstr "Broń"
 
-#. Screen reader column header.
-#, fuzzy
-msgctxt "riven.col.actions"
-msgid "Actions"
-msgstr "Akcje"
-
 #. Column header.
 #. Max 12 characters.
 #, fuzzy
@@ -11106,12 +11102,6 @@ msgstr "Przerzut z blokadą kosztuje <b>{kuva}</b> Kuvy. Mediana wymian tej bron
 msgctxt "offer.skewed"
 msgid "A few large sales pull this weapon’s average well above its median. Read the median."
 msgstr "Kilka dużych sprzedaży mocno zawyża średnią tej broni względem mediany. Patrz na medianę."
-
-#. Note.
-#, fuzzy
-msgctxt "offer.discount"
-msgid "Rerolled rivens on this weapon trade about <b>{pct}</b> below unrolled ones - buyers pay for reroll headroom."
-msgstr "Przerzucone riveny tej broni idą o ok. <b>{pct}</b> taniej niż nieprzerzucone - kupujący płacą za zapas przerzutów."
 
 #. Caveat.
 #, fuzzy
@@ -14158,9 +14148,10 @@ msgstr "Gdy Warframe działa, aplikacja skanuje pamięć gry w poszukiwaniu dwó
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
+#| msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only tailing of a plain file, the same thing WFInfo and AlecaFrame have done for years. It starts at the end of the file, so nothing from before the app launched is ever read, and if the log isn’t there, trade detection is simply off."
 msgctxt "faq.reads.a2"
-msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only tailing of a plain file, the same thing WFInfo and AlecaFrame have done for years. It starts at the end of the file, so nothing from before the app launched is ever read, and if the log isn’t there, trade detection is simply off."
-msgstr "Do wykrywania wymian (Rejestr) aplikacja <b>czyta też własny log tekstowy gry</b> (<code>EE.log</code>, plik, który zapisuje sam Warframe) - śledzi zwykły plik tylko do odczytu, tak jak od lat robią WFInfo i AlecaFrame. Zaczyna od końca pliku, więc nic sprzed uruchomienia aplikacji nie jest czytane, a jeśli logu nie ma, wykrywanie wymian jest po prostu wyłączone."
+msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only access to a plain file on your computer, the same thing WFInfo and AlecaFrame have done for years. The same log tells it which account is logged in and when to check a trade or scan again. When the app starts, it reads the latest game session’s log from its beginning, so trades you made before opening it still reach the Ledger. Chat lines are skipped, and the log itself never leaves your machine. If the log isn’t there yet, the app keeps looking for it, and trade detection is off until it appears."
+msgstr "Do wykrywania wymian (Rejestr) aplikacja <b>czyta też własny log tekstowy gry</b> (<code>EE.log</code>, plik, który zapisuje sam Warframe) - tylko odczyt zwykłego pliku na twoim komputerze, tak jak od lat robią WFInfo i AlecaFrame. Z tego samego logu wie, które konto jest zalogowane i kiedy sprawdzić wymianę lub zeskanować ponownie. Po uruchomieniu aplikacja czyta log ostatniej sesji gry od początku, więc wymiany zrobione przed jej otwarciem też trafiają do Rejestru. Linie czatu są pomijane, a sam log nigdy nie opuszcza twojego komputera. Jeśli logu jeszcze nie ma, aplikacja dalej go szuka, a wykrywanie wymian jest wyłączone, dopóki się nie pojawi."
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
@@ -15579,12 +15570,6 @@ msgctxt "gaming.fixAll"
 msgid "Fix all prices"
 msgstr ""
 
-#. Row action.
-#. Max 12 characters.
-msgctxt "gaming.fix"
-msgid "Fix"
-msgstr ""
-
 #. Orders when signed out or locked.
 msgctxt "gaming.ordersLocked"
 msgid "Connect warframe.market to see your listings."
@@ -15627,11 +15612,6 @@ msgstr ""
 #. Order row facts.
 msgctxt "gaming.priceQty"
 msgid "{price}p · {quantity} listed"
-msgstr ""
-
-#. Order row: what the fix changes.
-msgctxt "gaming.suggest"
-msgid "{issue}: {from}p → {to}p"
 msgstr ""
 
 #. Watches heading line.

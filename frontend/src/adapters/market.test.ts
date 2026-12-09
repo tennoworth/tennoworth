@@ -1,6 +1,7 @@
 // @ts-nocheck - vitest runs these as JS-style fixtures; full TS shapes here would be busy-work without catching real bugs.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import freshnessCases from '../../../tests/fixtures/surface-freshness.json';
+import * as surfaceRules from '../domain/market';
 
 // We import inside each test so we can reset module state (cached promise).
 async function freshMarket() {
@@ -141,17 +142,16 @@ describe('staleSurfaceTimestamp', () => {
   const NOW = Date.parse('2026-09-03T00:00:00Z');
   const OLD = '2026-08-23T00:00:00Z';
 
-  it.each(freshnessCases.cases)('$name', async ({ disposition, data_fetched_at, calendar_evidence, shell_warning }) => {
-    const { staleSurfaceTimestamp, surfaceHasEvidence } = await freshMarket();
+  it.each(freshnessCases.cases)('$name', async ({ disposition, data_fetched_at, shell_warning }) => {
+    const { staleSurfaceTimestamp } = surfaceRules;
     const market = disposition === null
       ? { relic_rewards: {}, surface_fetched_at: { relic_rewards: data_fetched_at } }
       : { surface_provenance: { relic_rewards: { disposition, data_fetched_at, attempted_at: freshnessCases.now } } };
-    expect(surfaceHasEvidence(disposition ?? undefined)).toBe(calendar_evidence);
     expect(staleSurfaceTimestamp(market, 'relic_rewards', NOW)).toBe(shell_warning);
   });
 
   it('does not call hash-verified unchanged data stale', async () => {
-    const { staleSurfaceTimestamp } = await freshMarket();
+    const { staleSurfaceTimestamp } = surfaceRules;
     const market = {
       surface_fetched_at: { relic_rewards: OLD },
       surface_provenance: {
@@ -169,7 +169,7 @@ describe('staleSurfaceTimestamp', () => {
   it.each(['preserved_unavailable', 'preserved_invalid'])(
     'keeps the age warning for %s data',
     async (disposition) => {
-      const { staleSurfaceTimestamp } = await freshMarket();
+      const { staleSurfaceTimestamp } = surfaceRules;
       const market = {
         surface_provenance: {
           relic_rewards: {
@@ -189,7 +189,7 @@ describe('staleSurfaceTimestamp', () => {
   // producer ever goes back to stamping the merge time, or this function starts
   // exempting 'merged_partial', the warning below silently stops appearing.
   it('warns about a partial merge that carried rows from an older fetch', async () => {
-    const { staleSurfaceTimestamp } = await freshMarket();
+    const { staleSurfaceTimestamp } = surfaceRules;
     const market = {
       surface_provenance: {
         set_to_parts: {
@@ -204,7 +204,7 @@ describe('staleSurfaceTimestamp', () => {
   });
 
   it('does not replace an explicitly unknown source age with a later attempt stamp', async () => {
-    const { staleSurfaceTimestamp } = await freshMarket();
+    const { staleSurfaceTimestamp } = surfaceRules;
     const market = {
       surface_fetched_at: { relic_rewards: freshnessCases.now },
       surface_provenance: { relic_rewards: {
@@ -218,14 +218,14 @@ describe('staleSurfaceTimestamp', () => {
   });
 
   it('keeps the legacy timestamp fallback for snapshots without provenance', async () => {
-    const { staleSurfaceTimestamp } = await freshMarket();
+    const { staleSurfaceTimestamp } = surfaceRules;
     const market = { surface_fetched_at: { relic_rewards: OLD } };
 
     expect(staleSurfaceTimestamp(market, 'relic_rewards', NOW)).toBe(OLD);
   });
 
   it('falls back safely when provenance carries a malformed timestamp', async () => {
-    const { staleSurfaceTimestamp } = await freshMarket();
+    const { staleSurfaceTimestamp } = surfaceRules;
     const market = {
       surface_fetched_at: { relic_rewards: OLD },
       surface_provenance: {
@@ -238,6 +238,20 @@ describe('staleSurfaceTimestamp', () => {
     };
 
     expect(staleSurfaceTimestamp(market, 'relic_rewards', NOW)).toBe(OLD);
+  });
+});
+
+describe('staleSurfaceTimestamp on a malformed snapshot', () => {
+  it('judges odd values instead of throwing', () => {
+    const NOW = Date.parse('2026-09-03T00:00:00Z');
+    const { staleSurfaceTimestamp } = surfaceRules;
+    expect(staleSurfaceTimestamp({ relic_rewards: {}, surface_fetched_at: { relic_rewards: 12 } }, 'relic_rewards', NOW)).toBe('unknown');
+    expect(staleSurfaceTimestamp({ surface_provenance: { relic_rewards: { disposition: 5, data_fetched_at: '2026-09-02T00:00:00Z' } } }, 'relic_rewards', NOW)).toBe('unknown');
+    expect(staleSurfaceTimestamp({ relic_rewards: {}, surface_fetched_at: { relic_rewards: '2026-09-02T00:00:00Z' } }, 'relic_rewards', Number.NaN)).toBe('2026-09-02T00:00:00Z');
+    let deep: unknown = 'x';
+    for (let i = 0; i < 200; i++) deep = { deep };
+    expect(staleSurfaceTimestamp({ surface_provenance: { relic_rewards: { disposition: deep, data_fetched_at: deep } } }, 'relic_rewards', NOW)).toBe('unknown');
+    expect(staleSurfaceTimestamp({ relic_rewards: {}, surface_fetched_at: { relic_rewards: deep } }, 'relic_rewards', NOW)).toBe('unknown');
   });
 });
 

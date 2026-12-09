@@ -17,8 +17,12 @@ accounts.
 ## How the app sends sales
 
 The trade ledger is the queue. Enabling price sharing records the newest
-trade already in it, and only trades recorded after that are ever read, so
-history from before consent is never sent. Each minute the app reads the
+trade already in it and the time, and only trades recorded after that trade
+and made after that time are ever sent, so history from before consent is
+never sent. The time matters because the desktop app reads the game log from
+its start when it launches, and records a sale made before it opened after
+newer ones. Installs that consented before the time was kept start it at their
+next launch. Each minute the app reads the
 trades it has not handled yet, skips any that are not plat for one kind of
 item or are older than seven days, and sends the rest in batches. A batch the
 service accepts or refuses for good is settled; a network or server failure
@@ -27,8 +31,9 @@ Turning sharing off stops the next request and cancels one in flight.
 
 "Delete recent reports" in Settings sends the erase secrets for this week and
 the previous one. It waits for an active upload pass to finish and persists a
-queue boundary before contacting the service, so trades already recorded at
-that boundary are not uploaded again, even if deletion must be retried. New
+queue boundary, the same trade and time, before contacting the service, so
+trades already recorded at that boundary are not uploaded again, even if
+deletion must be retried. New
 trades remain eligible while sharing is enabled. A failed deletion must be
 retried to remove reports already held by the service.
 
