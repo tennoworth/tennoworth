@@ -87,6 +87,12 @@ test('the Sell table reference sorts by keyboard and opens its Column guide', as
   await ask.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('columnheader', { name: /^Low ask/ })).toHaveAttribute('aria-sort', 'descending');
+  // The header reorders the rows, not just its arrow.
+  const firstName = page.locator('div.wrap.results tbody tr td.col-name').first();
+  await expect(firstName).toContainText('Primed Flow');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('columnheader', { name: /^Low ask/ })).toHaveAttribute('aria-sort', 'ascending');
+  await expect(firstName).toContainText('Sample long item name');
   const opener = page.getByRole('button', { name: 'Column guide' });
   await opener.click();
   await expect(page.getByRole('dialog', { name: 'Column guide' })).toContainText('Priority ranking');
