@@ -235,9 +235,8 @@ fn run_art_cmd(args: &[String], dirs: Option<&Dirs>) -> Result<(), String> {
         &|d| std::thread::sleep(d),
     )?;
     let body = serde_json::to_vec(&state).map_err(|e| e.to_string())?;
-    let tmp = state_path.with_extension("json.tmp");
-    std::fs::write(&tmp, body).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &state_path).map_err(|e| format!("rename: {e}"))?;
+    atomic_file::write(&state_path, &body, atomic_file::Access::Default)
+        .map_err(|e| format!("write {e}"))?;
     eprintln!(
         "art: {} requested · {} stored · {} unchanged · {} missing · {} published ({} large)",
         summary.requested,
@@ -483,13 +482,12 @@ fn run_history_cmd(args: &[String]) -> Result<(), String> {
         eprintln!("history: nothing new - not rewritten");
         return Ok(());
     }
-    let tmp = out.with_extension("json.tmp");
     let json = serde_json::to_string(&hist).map_err(|e| format!("serialize: {e}"))?;
     if let Some(parent) = out.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("mkdir: {e}"))?;
     }
-    std::fs::write(&tmp, &json).map_err(|e| format!("write tmp: {e}"))?;
-    std::fs::rename(&tmp, &out).map_err(|e| format!("rename: {e}"))?;
+    atomic_file::write(&out, json.as_bytes(), atomic_file::Access::Default)
+        .map_err(|e| format!("write {e}"))?;
     eprintln!(
         "Wrote {} ({} bytes, window {} → {}, data through {})",
         out.display(),

@@ -111,7 +111,7 @@ impl Db {
         Ok(view)
     }
 
-    pub fn allowance_gap(&self) -> rusqlite::Result<bool> {
+    pub fn allowance_gap(&self, reason: &str) -> rusqlite::Result<bool> {
         let conn = guard(&self.conn);
         let Some(mut observation) = read_allowance(&conn)? else {
             return Ok(false);
@@ -119,9 +119,7 @@ impl Db {
         if !observation.monitoring {
             return Ok(false);
         }
-        observation.mark_uncertain(
-            "Log monitoring was interrupted; scan again to confirm remaining trades.",
-        );
+        observation.mark_uncertain(reason);
         write_allowance(&conn, &observation)?;
         Ok(true)
     }

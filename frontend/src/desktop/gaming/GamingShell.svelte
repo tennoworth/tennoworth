@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SECTIONS, type Section } from './sections';
   import { onMount } from 'svelte';
   import { t } from '../../i18n/i18n.svelte';
   import { startNavigator } from './navigator';
@@ -15,8 +16,6 @@
   import type { OrdersInput } from '../orders/controller.svelte';
   import type { AutoScanController } from '../inventory/auto-scan.svelte';
 
-  type Section = 'sell' | 'rewards' | 'orders' | 'watches' | 'ledger' | 'setup';
-  const SECTIONS: Section[] = ['sell', 'rewards', 'orders', 'watches', 'ledger', 'setup'];
   /** Sections whose rows name an item, so View opens its details. */
   const WITH_DETAILS: Section[] = ['sell', 'watches', 'ledger'];
 

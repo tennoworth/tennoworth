@@ -647,7 +647,7 @@ mod tests {
         let recorder = start(&dir);
         recorder.record(PROBLEM);
         flush(&recorder);
-        let blocked = dir.path().join("diagnostics.tmp");
+        let blocked = atomic_file::partial_path(&dir.path().join("diagnostics.json")).unwrap();
         std::fs::create_dir(&blocked).unwrap();
         assert_eq!(recorder.set_enabled(false), Err(NotDone));
         assert_eq!(count(&recorder), 1, "still listed while still on disk");
@@ -793,8 +793,19 @@ mod tests {
         assert!(record.exists());
         recorder.clear().unwrap();
         assert!(!record.exists() && marker.exists());
+        // Partials a write cut short would leave, under both names.
+        let partials = [
+            atomic_file::partial_path(&marker).unwrap(),
+            marker.with_extension("tmp"),
+        ];
+        for partial in &partials {
+            std::fs::write(partial, "{}").unwrap();
+        }
         recorder.set_enabled(false).unwrap();
         assert!(!marker.exists());
+        for partial in &partials {
+            assert!(!partial.exists(), "{}", partial.display());
+        }
         recorder.session.end();
         recorder.session.resume(&recorder.recording);
         assert!(!marker.exists(), "nothing to mark while off");

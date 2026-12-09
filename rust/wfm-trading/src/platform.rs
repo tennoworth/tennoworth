@@ -2,7 +2,8 @@
 //!
 //! Two cross-cutting invariants live here:
 //!   * secrets and partial-state files are created at 0600 from the first
-//!     syscall (`write_restricted`), never chmod'd after a default-umask
+//!     syscall (`atomic_file` with `Access::Private` for a file replaced whole,
+//!     `write_restricted` otherwise), never chmod'd after a default-umask
 //!     create - there's no window where another local user can read them;
 //!   * files written under `~` while running as root via `sudo` are chowned
 //!     back to `$SUDO_USER` (`chown_to_real_user`) so the user's file manager
@@ -93,9 +94,7 @@ pub fn real_user_home() -> Option<PathBuf> {
 }
 
 pub fn dirs_home() -> PathBuf {
-    directories::UserDirs::new()
-        .and_then(|d| d.home_dir().to_path_buf().into())
-        .unwrap_or_else(|| PathBuf::from("."))
+    std::env::home_dir().unwrap_or_else(|| PathBuf::from("."))
 }
 
 #[cfg(unix)]
