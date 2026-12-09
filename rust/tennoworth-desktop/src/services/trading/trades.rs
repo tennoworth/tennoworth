@@ -169,7 +169,10 @@ fn sold_identity<'a>(
 /// copy counts, in use or not: a wider set of ranks can only stop an
 /// inference, never make a wrong one. A scan without ranked copies yields
 /// nothing.
-fn scanned_ranks(market: &crate::services::market::sellables::MarketData, db: &Db) -> ScannedRanks {
+pub(crate) fn scanned_ranks(
+    market: &crate::services::market::sellables::MarketData,
+    db: &Db,
+) -> ScannedRanks {
     let (Ok(Some(ranked)), Ok(unranked)) = (
         market.owned_ranked_quantities(db),
         market.owned_quantities(db),
@@ -190,6 +193,56 @@ fn scanned_ranks(market: &crate::services::market::sellables::MarketData, db: &D
         }
     }
     out
+}
+
+/// How one copy given in a trade counts against the sell listings, for the
+/// trade check.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum SoldCopy {
+    /// Sold at this rank, as the log printed it or the last scan implies;
+    /// `None` for an item without ranks.
+    At(String, Option<u64>),
+    /// A ranked item sold at a rank neither the log nor the last scan tells.
+    Unnamed(String),
+    /// A ranked item whose sale waits for the next scan to show the rank
+    /// ([`SETTLED_BY_NEXT_SCAN`]); the sale notice already said so.
+    WaitsForScan(String),
+}
+
+/// What the trade line `name` sold, judged the way the sale's own adjustment
+/// judged it ([`sold_identity`]). `None` for an item the catalog cannot name.
+pub(crate) fn sold_copy(
+    name: &str,
+    names: &BTreeMap<String, String>,
+    tiers: &BTreeMap<String, Tier>,
+    scanned: &ScannedRanks,
+) -> Option<SoldCopy> {
+    match sold_identity(name, names, tiers, scanned) {
+        Ok((slug, rank)) => Some(SoldCopy::At(slug.clone(), rank)),
+        Err(reason) => {
+            let slug = names.get(&split_rank(name).0.to_lowercase())?.clone();
+            Some(if reason == SETTLED_BY_NEXT_SCAN {
+                SoldCopy::WaitsForScan(slug)
+            } else {
+                SoldCopy::Unnamed(slug)
+            })
+        }
+    }
+}
+
+/// From when the trades since the latest scan count, in unix seconds; `None`
+/// before the first scan or when it cannot be read. A sale while that scan
+/// walked memory may or may not be in its counts, so the window opens when
+/// the walk began, when this run saw it ([`note_scan_started`]): a copy
+/// counted twice only warns, a copy missed hides an oversold listing.
+pub(crate) fn since_latest_scan(db: &Db) -> Option<i64> {
+    counted_from(db, scan_started)
+}
+
+fn counted_from(db: &Db, scan_start: impl Fn(i64) -> Option<i64>) -> Option<i64> {
+    let id = db.latest_snapshot_id().ok()??;
+    let taken_at = db.latest_snapshot_taken_at().ok()??;
+    Some(scan_start(id).map_or(taken_at, |start| start.min(taken_at)))
 }
 
 /// One of the user's sell orders, as much of it as the adjustment needs.
@@ -565,7 +618,7 @@ pub fn handle_trade(
 }
 
 /// Whether a sale may adjust listings: on unless the user turned it off.
-fn auto_close_on(db: &Db) -> bool {
+pub(crate) fn auto_close_on(db: &Db) -> bool {
     db.get_setting(SETTING_AUTO_CLOSE)
         .ok()
         .flatten()
@@ -616,6 +669,22 @@ fn apply_adjustments(
         }
     }
     (adjusted, follow_up)
+}
+
+/// When each scan this run began walking memory, by snapshot id. A snapshot
+/// records when it was taken; only the start says which trades the walk may
+/// have caught. A scan from an earlier run is not here, and its window starts
+/// where it was taken, as before.
+static SCAN_STARTS: std::sync::Mutex<BTreeMap<i64, i64>> = std::sync::Mutex::new(BTreeMap::new());
+
+/// Snapshot `id` came from a scan that began at `started_at`; a repeat of the
+/// same inventory moves it.
+pub fn note_scan_started(id: i64, started_at: i64) {
+    crate::poison::guard(&SCAN_STARTS).insert(id, started_at);
+}
+
+fn scan_started(id: i64) -> Option<i64> {
+    crate::poison::guard(&SCAN_STARTS).get(&id).copied()
 }
 
 /// Copies by rank, keyed by market slug, as one scan saw them.
@@ -1808,5 +1877,21 @@ mod tests {
             "an ambiguous mutation is not an applied adjustment"
         );
         assert!(!mutation_accepted("error"));
+    }
+
+    #[test]
+    fn trades_since_the_latest_scan_count_from_when_its_walk_began() {
+        let db = Db::open_in_memory().unwrap();
+        assert_eq!(counted_from(&db, |_| None), None);
+        db.insert_snapshot("memory", Some("2026-12-05T10:00:00Z"), None, &[])
+            .unwrap();
+        let latest = db
+            .insert_snapshot("memory", Some("2026-12-05T10:31:00Z"), None, &[])
+            .unwrap();
+        let taken_at = 1_796_466_660;
+        assert_eq!(counted_from(&db, |_| None), Some(taken_at));
+        // The walk began a minute before the snapshot was recorded.
+        let walk = |id| (id == latest).then_some(taken_at - 60);
+        assert_eq!(counted_from(&db, walk), Some(taken_at - 60));
     }
 }
