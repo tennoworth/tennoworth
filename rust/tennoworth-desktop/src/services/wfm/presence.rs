@@ -60,11 +60,22 @@ const TICK: Duration = Duration::from_millis(500);
 const GAME_CHECK: Duration = Duration::from_secs(15);
 /// How long a command waits for the server's answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
-/// Reconnect backoff bounds after a dropped or refused connection.
-const BACKOFF_MIN: Duration = Duration::from_secs(15);
-const BACKOFF_MAX: Duration = Duration::from_secs(15 * 60);
 /// How long leaving waits to say Invisible before the app exits anyway.
 const QUIT_TIMEOUT: Duration = Duration::from_secs(3);
+/// Longest wait between reconnects. A kept-up status outlives its last renewal
+/// by the duration minus the renewal period, so one reconnect after a detected
+/// drop lands before it lapses and shows the player offline.
+const RECONNECT_CEILING: Duration = Duration::from_secs(4 * 60);
+/// What a reconnect takes beyond its wait: the loop tick that notices it, the
+/// sign-in (up to 10 s), and resending the status.
+const RECONNECT_LANDS: Duration = Duration::from_secs(15);
+const _: () = assert!(
+    RECONNECT_CEILING.as_secs()
+        + wfm_client::governor::Reconnect::JITTER.as_secs()
+        + RECONNECT_LANDS.as_secs()
+        + TICK.as_secs()
+        < MANAGED_DURATION_SECS as u64 - RENEW_EVERY.as_secs()
+);
 
 /// EE.log lines that mark a game session. The process list catches a session
 /// that ends without the shutdown line, a crash for instance.
@@ -709,9 +720,10 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
         own_revision: 0,
         quitting: None,
     };
-    let mut backoff = BACKOFF_MIN;
+    let mut backoff = wfm_client::governor::Reconnect::with_ceiling(RECONNECT_CEILING);
     let mut retry_at: Option<Instant> = None;
     let mut refused_generation: Option<u64> = None;
+    let mut seen_generation: Option<u64> = None;
 
     loop {
         // Offline: keep following the game and answering commands, but there is
@@ -739,6 +751,11 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
 
         let session = lp.app.state::<Arc<WfmSession>>();
         let generation = session.session_generation();
+        // A new session owes nothing to the last one's failures.
+        if seen_generation.replace(generation) != Some(generation) {
+            backoff = wfm_client::governor::Reconnect::with_ceiling(RECONNECT_CEILING);
+            retry_at = None;
+        }
         let unlocked = session.require_unlocked().ok();
         let paused = wfm_client::governor::process()
             .check(
@@ -772,7 +789,6 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
             Ok((socket, current)) => {
                 drop(unlocked);
                 PRESENCE.worked();
-                backoff = BACKOFF_MIN;
                 retry_at = None;
                 lp.publish(|s| {
                     s.connected = true;
@@ -791,14 +807,13 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
                     Ended::Quit => return,
                     Ended::SignedOut => {}
                     Ended::Dropped(error) => {
-                        if connected_at.elapsed() > Duration::from_secs(300) {
-                            backoff = BACKOFF_MIN;
-                        }
-                        eprintln!("tennoworth: presence channel dropped: {error}; reconnecting in {backoff:?}");
+                        backoff.ended_after(connected_at.elapsed());
+                        eprintln!(
+                            "tennoworth: presence channel dropped: {error}; reconnecting in {:?}",
+                            backoff.pending()
+                        );
                         lp.publish(|s| s.problem = Some(PresenceProblem::Unreachable));
-                        retry_at =
-                            Some(Instant::now() + backoff + wfm_client::governor::jitter(5000));
-                        backoff = (backoff * 2).min(BACKOFF_MAX);
+                        retry_at = Some(Instant::now() + backoff.wait());
                     }
                 }
             }
@@ -814,11 +829,11 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
             }
             Err(SignInError::Unavailable(error)) => {
                 eprintln!(
-                    "tennoworth: presence channel unavailable: {error:#}; retrying in {backoff:?}"
+                    "tennoworth: presence channel unavailable: {error:#}; retrying in {:?}",
+                    backoff.pending()
                 );
                 lp.publish(|s| s.problem = Some(PresenceProblem::Unreachable));
-                retry_at = Some(Instant::now() + backoff + wfm_client::governor::jitter(5000));
-                backoff = (backoff * 2).min(BACKOFF_MAX);
+                retry_at = Some(Instant::now() + backoff.wait());
             }
         }
     }
