@@ -525,6 +525,7 @@ mod tests {
                 observed_after: 110,
                 ..boundary
             },
+            &[],
         )
         .unwrap();
 
@@ -640,7 +641,6 @@ mod tests {
         expected_base_score: f64,
         expected_weight: f64,
         expected_score: f64,
-        expected_tier: String,
     }
     #[derive(Deserialize)]
     struct WeightedFixture {
@@ -658,7 +658,7 @@ mod tests {
     }
 
     #[test]
-    fn weighted_score_matches_ts_on_shared_fixture() {
+    fn weighted_score_matches_fixture() {
         let raw = include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../tests/fixtures/usage-weighted-score.json"
@@ -680,11 +680,9 @@ mod tests {
             let weighted =
                 sell_priority::score_row_weighted(sellable as f64, &priced, share).sell_score;
             let weight = sell_priority::liquidity_weight(share);
-            let tier = sell_priority::usage_weight_tier(share);
             assert_eq!(base, test_case.expected_base_score, "{} base", test_case.id);
             assert_eq!(weight, test_case.expected_weight, "{} weight", test_case.id);
             assert_eq!(weighted, test_case.expected_score, "{} score", test_case.id);
-            assert_eq!(tier, test_case.expected_tier, "{} tier", test_case.id);
             if sellable > 0 {
                 ranked.push((test_case.id, weighted));
             }

@@ -5,7 +5,7 @@
   const { desktopEelogStatus, desktopListTrades, desktopSetTradeReading, desktopListingOutcomes, desktopSetListingOutcomes, listenForTauriEvent } = useDesktopServices();
   import { onMount, onDestroy } from 'svelte';
 
-import { RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT } from '../../contracts/events';
+import { LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT } from '../../contracts/events';
 import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeRow } from '../../contracts/desktop';
 import type { Market } from '../../contracts/data';
 import type { TradeReading } from '../../contracts/generated/web';
@@ -94,12 +94,16 @@ import type { TradeReading } from '../../contracts/generated/web';
       pushToast(tr('ledger.tradeToast', { head, items: describeItems(d.trade, sets), partner: d.trade.partner, adjusted }));
       void load();
     });
+    // A trade is stored before its follow-up, which may wait a minute for the
+    // account; a scan can settle a line later still.
+    const offLedger = listenForTauriEvent(LEDGER_CHANGED_EVENT, () => void load());
     // A pause emits no trade event, so without this the notice would only appear
     // on the next mount - after the user had already completed trades it missed.
     const offRecording = listenForTauriEvent(RECORDING_CHANGED_EVENT, () => void load());
     return () => {
       disposed = true;
       offTrade();
+      offLedger();
       offRecording();
     };
   });

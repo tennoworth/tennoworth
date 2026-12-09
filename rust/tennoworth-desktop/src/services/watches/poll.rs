@@ -27,7 +27,7 @@ use crate::services::wfm::session::WfmSession;
 
 /// How often the background pass runs while the live order stream is down,
 /// or a watch has not been checked yet.
-pub const CHECK_INTERVAL: Duration = Duration::from_secs(10 * 60);
+pub const CHECK_INTERVAL: Duration = Duration::from_millis(wfm_client::governor::WATCH_INTERVAL_MS);
 /// How often it runs while the stream has stayed up since the last pass. The
 /// stream reports new orders within seconds, so this pass only has to catch
 /// what it cannot see: an existing order repriced or coming back online.
