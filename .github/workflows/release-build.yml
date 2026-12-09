@@ -142,7 +142,7 @@ jobs:
           TENNOWORTH_JWT_PATH: '${{ runner.temp }}\package-probe-jwt.enc'
           TENNOWORTH_PENDING_PATH: '${{ runner.temp }}\package-probe-pending.json'
           WEBVIEW2_USER_DATA_FOLDER: '${{ runner.temp }}\package-probe-webview2'
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: |
           $installer = Get-ChildItem .\dist\*_x64-setup.exe
           if (@($installer).Count -ne 1) {
@@ -186,6 +186,29 @@ jobs:
             if ($LASTEXITCODE -ne 0) {
               throw "Installed app probe report failed with code $LASTEXITCODE."
             }
+
+            # Boot OCR from the installed package: Tesseract, its DLLs and the
+            # model load from the install directory, which only the installed
+            # app proves. It captures and recognises nothing. A GUI-subsystem
+            # executable needs Start-Process to be waited on and report.
+            $ocrOut = "${{ runner.temp }}\ocr-boot-probe.txt"
+            Remove-Item Env:TENNOWORTH_PROBE
+            $env:TENNOWORTH_OCR_BOOT_PROBE = '1'
+            $env:TENNOWORTH_OCR_BOOT_PROBE_OUT = $ocrOut
+            $ocr = Start-Process -FilePath $app.FullName -PassThru
+            $null = $ocr.Handle
+            if (-not $ocr.WaitForExit(120000)) {
+              Stop-Process -Id $ocr.Id -Force
+              throw 'The installed OCR boot probe did not exit within 120 seconds.'
+            }
+            if ($ocr.ExitCode -ne 0) {
+              throw "The installed OCR boot probe exited with code $($ocr.ExitCode)."
+            }
+            $evidence = Get-Content $ocrOut -Raw
+            Write-Output $evidence
+            if ($evidence -notmatch '^OCR_BOOT_PROBE_OK backend=windows-window') {
+              throw "Unexpected OCR boot probe output: $evidence"
+            }
           } catch {
             $failure = $_
           } finally {
@@ -209,6 +232,7 @@ jobs:
           path: |
             ${{ runner.temp }}/package-probe-report.json
             ${{ runner.temp }}/package-probe-stdout.log
+            ${{ runner.temp }}/ocr-boot-probe.txt
           if-no-files-found: ignore
           retention-days: 7
 
@@ -446,6 +470,28 @@ jobs:
         env:
           TENNOWORTH_PROBE_EVIDENCE_DIR: '${{ runner.temp }}/package-probe-linux'
         run: bash scripts/probe-smoke-linux.sh --artifact dist/TennoWorth-x86_64.AppImage
+
+      # The probe above never reads the screen. This starts Tesseract from the
+      # same AppImage's bundled libraries and model, which only the on-demand
+      # OCR test build used to check. It does not capture or recognise anything,
+      # and the runner's own Tesseract packages could stand in for a missing
+      # bundled dependency.
+      - name: Boot the final AppImage's OCR
+        run: |
+          set -euo pipefail
+          img=$(realpath dist/TennoWorth-x86_64.AppImage)
+          root="$RUNNER_TEMP/ocr-boot-probe"
+          mkdir -p "$root"
+          cd "$root"
+          "$img" --appimage-extract >/dev/null
+          test -n "$(find squashfs-root/usr/lib -maxdepth 1 \( -name 'libleptonica.so*' -o -name 'liblept.so*' \) -print -quit)" \
+            || { echo "::error title=Leptonica not bundled::the AppImage carries no libleptonica"; exit 1; }
+          out="$RUNNER_TEMP/ocr-boot-probe.txt"
+          xvfb-run -a env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 \
+            TENNOWORTH_OCR_BOOT_PROBE=1 TENNOWORTH_OCR_BOOT_PROBE_OUT="$out" \
+            timeout 120 squashfs-root/AppRun
+          cat "$out"
+          grep -Fx 'OCR_BOOT_PROBE_OK backend=x11-window' "$out"
 
       - name: Upload Linux package-probe evidence
         if: always()
