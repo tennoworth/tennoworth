@@ -258,7 +258,7 @@ describe('rank and size', () => {
         { ...ROW, key: 'yogwun|small', slug: 'yogwun', subtype: 'small', name: 'Yogwun', advice: null, variant: 'small', owned: 6, sellable: 6 },
         { ...ROW, key: 'yogwun|large', slug: 'yogwun', subtype: 'large', name: 'Yogwun', advice: null, variant: 'large', owned: 2, sellable: 2 },
       ],
-      allocation: { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [],
+      allocation: { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [], conflicts: false,
         items: { yogwun: { owned: 8, protected: 0, estimated: 8, listed: 0, available: 8 } } },
       quantityStatus: true,
       deltas: new Map(),

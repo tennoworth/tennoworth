@@ -391,7 +391,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get availableOwned() { return availableOwned; },
     /** Copies on this item's own open order, from the same orders read as its
      *  available count; 0 when the allocation is not the current inventory's. */
-    listedFor(row: { slug: string; rank?: number | null }) { return allocationMatches ? ownListed(protection.state, row) : 0; },
+    listedFor(row: { slug: string; rank?: number | null; variant?: string | null }) { return allocationMatches ? ownListed(protection.state, row) : 0; },
     get results() { return results; },
     get tableView() { return tableView; },
     set tableView(value: typeof tableView) { tableView = value; },

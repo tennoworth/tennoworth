@@ -38,6 +38,14 @@ impl MarketData {
         self.items.contains_key(slug)
     }
 
+    /// A subtype the snapshot prices as a variant of the item, such as a
+    /// fish's size, whose copies the scan counts under the item.
+    pub fn prices_variant(&self, slug: &str, subtype: &str) -> bool {
+        self.items
+            .get(slug)
+            .is_some_and(|entry| entry.subtypes.iter().any(|s| s == subtype))
+    }
+
     pub fn set_recipe(&self, slug: &str) -> Result<BTreeMap<String, u32>, String> {
         let recipe = self
             .set_to_parts

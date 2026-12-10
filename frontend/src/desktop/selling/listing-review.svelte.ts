@@ -99,15 +99,15 @@ import { t } from '../../i18n/i18n.svelte';
 
 /** A row on its way into the review, from any of the ways in. The snapshot
  *  lets the review tell a stale inventory; bulk status lets it show the lot;
- *  copies on the item's own open order are added back, because a send
- *  replaces that order's quantity. A fish size's order is its own subtype's,
- *  which the per-item count cannot tell apart, so a size row gets none. */
+ *  copies on the row's own open order are added back, because a send
+ *  replaces that order's quantity - for a fish size, that size's order. A
+ *  subtype that is not a priced size is never sent, so it gets none. */
 export function reviewRow(row: InputRow, context: { snapshotId: number | null; bulkSlugs: ReadonlySet<string> | null; listedFor: (row: InputRow) => number }): InputRow {
   return {
     ...row,
     inventory_snapshot_id: context.snapshotId ?? undefined,
     bulk: row.bulk ?? context.bulkSlugs?.has(row.slug) ?? false,
-    listed: row.subtype || row.components || row.session ? 0 : context.listedFor(row),
+    listed: (row.subtype && !row.variant) || row.components || row.session ? 0 : context.listedFor(row),
   };
 }
 
