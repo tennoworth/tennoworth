@@ -619,7 +619,7 @@ cap?: number, };
 
 export type Placement = "below-observed" | "bottom" | "middle" | "upper" | "above-observed";
 
-export type PlanProblem = "nothing-selected" | "too-many-items" | "price" | "under-reference" | "lot-total" | "quantity" | "over-sellable" | "lot" | "rank" | "components-over" | "over-budget" | "over-allowance";
+export type PlanProblem = "nothing-selected" | "too-many-items" | "price" | "under-reference" | "lot-total" | "quantity" | "over-sellable" | "below-listed" | "lot" | "rank" | "components-over" | "over-budget" | "over-allowance";
 
 export type PlanRequest = { rows: Array<PlanRow>,
 /**
@@ -664,7 +664,12 @@ rank: number,
  * warframe.market's top rank for the item; `null` when it is not listed
  * by rank or the snapshot does not say.
  */
-max_rank?: number | null, };
+max_rank?: number | null,
+/**
+ * Copies on the open order the row replaces. A Trade Session's offer
+ * leaves them out, so its row keeps them and adds its own on top.
+ */
+listed: number, };
 
 export type PriceAnchor = "suggested" | "average";
 
@@ -736,7 +741,8 @@ game_refs: Array<string | null>, };
 
 export type ReviewPlan = { selected: number,
 /**
- * The selected rows' price times quantity.
+ * The selected rows' price times quantity; a Trade Session row counts
+ * only the copies it adds to its order.
  */
 total: number,
 /**

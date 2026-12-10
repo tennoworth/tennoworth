@@ -49,6 +49,11 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     bulk: boolean;
     /** Copies on the open order a send replaces; its rank stays fixed. */
     listed: number;
+    /** The quantity the row opened with, before any edit or orders read. */
+    planned: number;
+    /** Planned session copies left out so the lot stays whole, with the lot
+     *  and quantity that left them out: the note holds only while both do. */
+    trimmed: { count: number; lot: number; quantity: number } | null;
     session?: SessionConstraint;
     reviewed_order?: ReviewedOrder;
     market?: MarketItemEntry;
@@ -134,7 +139,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Falls back to owned for callers that
       // predate the reserve field. Copies on the row's own open order count
-      // again, read with sellable from one orders read (own_listed).
+      // again, read with sellable from one orders read (own_listed). A Trade
+      // Session row's are added once its reviewed order is read.
       const listed = r.session ? 0 : r.listed ?? 0;
       const sellable = (r.sellable ?? r.owned) + listed;
       return {
@@ -152,7 +158,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // Every copy the player can sell, so the review totals what the pick
         // quoted; a Trade Session row brings its own quantity and lot.
         quantity: r.proposed_quantity ?? Math.max(1, sellable),
+        planned: r.proposed_quantity ?? Math.max(1, sellable),
         listed,
+        trimmed: null,
         per_trade: r.per_trade ?? 1,
         bulk: r.bulk ?? false,
         session: r.session,
@@ -262,8 +270,26 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         }
         const next: ReviewedOrder = prior ? { state: 'existing', id: prior.id, platinum: prior.platinum,
           quantity: prior.quantity, per_trade: prior.per_trade, visible: prior.visible as boolean } : { state: 'new' };
+        const untouched = row.reviewed_order === undefined && row.quantity - row.listed === row.planned;
         if (JSON.stringify(row.reviewed_order) !== JSON.stringify(next)) changed = true;
         row.reviewed_order = next;
+        // A send replaces this order's quantity, and the session's offer left
+        // its copies out: keep them, and the session's copies on top.
+        const kept = next.state === 'existing' ? next.quantity : 0;
+        const shift = kept - row.listed;
+        row.quantity += shift;
+        row.sellable += shift;
+        row.listed = kept;
+        // The planner sized the lot for the offered copies alone. Drop a part
+        // lot the kept copies leave over, so the review starts sendable with
+        // the planned trades. Only on the first read and only the planner's
+        // own quantity: a value the player typed, before or after a read, is
+        // never rounded, and an uneven lot then shows for them to fix.
+        const whole = row.quantity - row.quantity % row.per_trade;
+        if (untouched && whole !== row.quantity && whole >= Math.max(1, kept)) {
+          row.trimmed = { count: row.quantity - whole, lot: row.per_trade, quantity: whole };
+          row.quantity = whole;
+        }
       }
       ordersReady = true;
       if (confirm && changed) {
@@ -333,7 +359,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       include: r.include, platinum: r.platinum, quantity: r.quantity, sellable: r.sellable, per_trade: r.per_trade,
       bulk: r.bulk, session: !!r.session, slug: r.slug, components: r.components ?? null,
       component_limits: r.component_limits ?? null, reference_low_sell: r.reference_low_sell || null,
-      rank: r.rank, max_rank: r.max_rank,
+      rank: r.rank, max_rank: r.max_rank, listed: r.listed,
     })),
     session: hasSession ? { remaining: sessionRemaining, budget: plan[0]?.session?.budget ?? 0 } : null,
   }));
@@ -353,6 +379,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       case 'lot-total': return t('review.refuse.lotTotal', { lot, cap: MAX_PLATINUM, max: b?.max_price ?? 0 });
       case 'quantity': return t('review.refuse.quantity');
       case 'over-sellable': return t('review.refuse.overSellable', { max: b?.max_quantity ?? 0 });
+      case 'below-listed': return t('review.refuse.belowListed', { listed: row.listed });
       case 'lot': return t('review.refuse.lot', { max: b?.max_lot ?? 1 });
       case 'rank': return b?.max_rank != null ? t('review.refuse.rank', { max: b.max_rank }) : t('review.refuse.rankWhole');
       default: return null;
@@ -361,7 +388,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   type Field = 'price' | 'quantity' | 'lot' | 'rank';
   const FIELD: Partial<Record<PlanProblem, Field>> = {
     price: 'price', 'under-reference': 'price', 'lot-total': 'price',
-    quantity: 'quantity', 'over-sellable': 'quantity', lot: 'lot', rank: 'rank',
+    quantity: 'quantity', 'over-sellable': 'quantity', 'below-listed': 'quantity', lot: 'lot', rank: 'rank',
   };
   /** Each row's refusals by field: the first one on each, worded. */
   let refusals = $derived(plan.map((row, i) => {

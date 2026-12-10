@@ -1035,9 +1035,9 @@ fn execute_one(
         return result;
     }
 
-    // An order with this exact identity already exists → PATCH it. The plan's
-    // quantities come from the current inventory scan (they already count the
-    // listed copies), so overwrite price + quantity - never sum. Visibility is
+    // An order with this exact identity already exists → PATCH it. The review
+    // starts each quantity at the copies already on that order plus the ones
+    // it adds, so overwrite price + quantity - never sum. Visibility is
     // left alone: the existing order keeps whatever the user chose on WFM.
     if let Some(prior) = existing.get(&plan_item_key(item, cat)) {
         if prior.ambiguous {
