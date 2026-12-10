@@ -1044,6 +1044,7 @@ describe('sign-with-collector-key', () => {
   test('refuses to run without a key', () => {
     const { dir, result } = sign('');
     expect(result.status).not.toBe(0);
+    expect(result.stderr, 'minisign alone also fails, so the guard is what says why').toContain('Configure COLLECTOR_SIGNING_KEY');
     expect(existsSync(join(dir, 'dist.tgz.minisig'))).toBe(false);
   });
 

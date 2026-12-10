@@ -58,6 +58,7 @@ jobs:
               - '.github/actions/publish-rolling-release/**'
               - '.github/actions/sign-with-collector-key/**'
               - '.github/actions/setup-minisign/**'
+              - '.github/actions/apt-install/**'
               - 'scripts/release.ts'
               - 'scripts/release/snapshot.ts'
               - 'scripts/release/files.ts'
