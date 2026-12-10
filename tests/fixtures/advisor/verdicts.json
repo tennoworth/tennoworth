@@ -1181,5 +1181,29 @@
         "reasons": ["not vaulted"]
       }
     }
+  },
+  {
+    "name": "a new prime dated by its listing gets the launch verdict before its parts are mapped",
+    "request": {
+      "slugs": ["kullervo_prime_set", "kullervo_prime_blueprint"],
+      "market": {
+        "items": { "kullervo_prime_set": { "median_now": 300 } },
+        "set_to_parts": {},
+        "calendar": {
+          "primes": {
+            "kullervo_prime_set": { "name": "Kullervo Prime", "released": "2026-12-09", "vaulted": false }
+          },
+          "resurgence_current": null
+        }
+      },
+      "history": null,
+      "now_ms": 1796860800000
+    },
+    "expected": {
+      "kullervo_prime_set": {
+        "advice": "sell_now",
+        "reasons": ["released 1 d ago - new-prime prices decay toward a floor over the first weeks"]
+      }
+    }
   }
 ]

@@ -295,6 +295,88 @@ pub fn align_calendar_with_vault_status(
     aligned
 }
 
+/// How recent a WFM listing must be to date a prime set warframestat lacks:
+/// the launch window the advisor's new-prime rule reads, with room to spare.
+const LISTED_FILL_DAYS: i64 = 60;
+
+/// Date the prime sets warframestat's catalogue does not know yet by the day
+/// warframe.market listed them.
+///
+/// warframestat lags each content update by days, and the advisor's launch
+/// rule needs `released`: without a row, Kullervo, Rauta and Vitrica Prime
+/// had no verdict in the launch week, the one window where "sell now" is
+/// the answer. WFM lists a new prime the day it ships, so its listing day is
+/// the release day within hours. The row is not vaulted and has no estimate;
+/// warframestat's own row replaces it once it arrives. Returns how many rows
+/// were added.
+///
+/// Only a gap in a working calendar is filled. When warframestat produced no
+/// primes at all (its bulk fetch failed), nothing is added: every old prime
+/// would otherwise read as an unvaulted one and replace the prior calendar.
+/// A set listed more than [`LISTED_FILL_DAYS`] ago is not new, and one whose
+/// `gameRef` warframestat already knows (`known_path`) is a naming mismatch
+/// or a re-created WFM item, not a launch: neither is dated by its listing.
+/// Runs before [`align_calendar_with_vault_status`], so the vault status can
+/// still correct a row it adds.
+pub fn date_unlisted_primes(
+    calendar: &mut HashMap<String, serde_json::Value>,
+    catalog: &HashMap<String, String>,
+    meta: &HashMap<String, crate::pipeline::render::CatalogItemMeta>,
+    known_path: impl Fn(&str) -> bool,
+    now: Timestamp,
+) -> usize {
+    let mut added = serde_json::Map::new();
+    let Some(dated) = calendar
+        .get("primes")
+        .and_then(|p| p.as_object())
+        .filter(|p| !p.is_empty())
+    else {
+        return 0;
+    };
+    let cutoff = now - market_domain::stamp::days(LISTED_FILL_DAYS);
+    for (name, slug) in catalog {
+        let Some(base) = name.strip_suffix(" prime set") else {
+            continue;
+        };
+        if dated.contains_key(slug) {
+            continue;
+        }
+        let Some(m) = meta.get(slug) else {
+            continue;
+        };
+        let Some(listed) = m
+            .listed
+            .as_ref()
+            .filter(|day| clock::parse_isoformat_utc(day).is_some_and(|at| at >= cutoff))
+        else {
+            continue;
+        };
+        if m.game_ref.as_deref().is_some_and(&known_path) {
+            continue;
+        }
+        let display = m
+            .name
+            .as_deref()
+            .and_then(|n| n.strip_suffix(" Set"))
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("{base} prime"));
+        added.insert(
+            slug.clone(),
+            serde_json::json!({ "name": display, "released": listed, "vaulted": false }),
+        );
+    }
+    let count = added.len();
+    if count > 0 {
+        let primes = calendar
+            .entry("primes".to_string())
+            .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
+        if let Some(primes) = primes.as_object_mut() {
+            primes.extend(added);
+        }
+    }
+    count
+}
+
 pub const WFSTAT_VAULT_TRADER_URL: &str = "https://api.warframestat.us/pc/vaultTrader/";
 
 /// The price-shock calendar the hold/sell advisor reasons over, as one
@@ -304,7 +386,9 @@ pub const WFSTAT_VAULT_TRADER_URL: &str = "https://api.warframestat.us/pc/vaultT
 ///   est_vault_date, unvaulted}}` - per prime set, from warframestat's item catalog
 ///   (WFCD warframe-items carries `releaseDate` / `vaultDate` /
 ///   `estimatedVaultDate` / `vaulted`; the same payload the build already
-///   downloads for the resolver, so no extra request).
+///   downloads for the resolver, so no extra request). A prime set
+///   warframestat does not list yet gains a row afterwards from its
+///   warframe.market listing day ([`date_unlisted_primes`]).
 /// - `resurgence: [{from, to, frames: [set_slug]}]` - every Prime Resurgence
 ///   rotation warframestat knows (its `vaultTrader.schedule` is the full
 ///   history since 2022, one entry per rotation with the pack name and its

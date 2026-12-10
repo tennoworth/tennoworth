@@ -28,6 +28,10 @@ pub struct CatalogItemMeta {
     pub name: Option<String>,
     #[serde(skip)]
     pub game_ref: Option<String>,
+    /// The UTC day warframe.market listed the item (`YYYY-MM-DD`), read from
+    /// its `id`. Pipeline input for the calendar, not snapshot output.
+    #[serde(skip)]
+    pub listed: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
