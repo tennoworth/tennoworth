@@ -48,10 +48,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - name: Install minisign
-        run: |
-          sudo apt-get -o Acquire::Retries=5 update -qq
-          sudo apt-get -o Acquire::Retries=5 install -y -qq minisign
+      - uses: ./.github/actions/setup-minisign
       - name: Check the checker
         run: bun test scripts/check-public-endpoints.test.ts
       - name: Check the public endpoints

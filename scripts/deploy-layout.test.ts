@@ -953,8 +953,14 @@ describe.each(collectors)('$name collector signature', ({ name, binary }) => {
     expect(reusable.on.workflow_call.secrets.COLLECTOR_SIGNING_KEY.required).toBe(true);
     expect(caller.jobs.publish.secrets).toEqual({ COLLECTOR_SIGNING_KEY: '${{ secrets.COLLECTOR_SIGNING_KEY }}' });
     const pull = readFileSync(new URL('../deploy/bin/pull-collector.sh', import.meta.url), 'utf8');
-    expect(ci).toContain('-t "tennoworth-collector $CRATE $GITHUB_SHA"');
-    expect(ci).toMatch(/environment: collector-release/);
+    const sign = reusable.jobs.publish.steps.find((step: any) => step.name === 'Sign');
+    expect(sign.uses).toBe('./.github/actions/sign-with-collector-key');
+    expect(sign.with).toEqual({
+      file: 'dist/${{ inputs.crate }}',
+      comment: 'tennoworth-collector ${{ inputs.crate }} ${{ github.sha }}',
+      key: '${{ secrets.COLLECTOR_SIGNING_KEY }}',
+    });
+    expect(reusable.jobs.publish.environment).toBe('collector-release');
     expect(ci).toContain('dist/${{ inputs.crate }}.minisig');
     expect(pull).toContain('"tennoworth-collector $binary "*)');
   });
@@ -963,7 +969,7 @@ describe.each(collectors)('$name collector signature', ({ name, binary }) => {
     // The build stays on 22.04 for its glibc, which has no minisign package;
     // signing there failed every collector publication.
     const jobs = (Bun.YAML.parse(readFileSync(new URL('../.github/workflows/collector-build.yml', import.meta.url), 'utf8')) as any).jobs;
-    const signers = Object.values(jobs).filter((job: any) => job.steps?.some((step: any) => /apt-get install[^\n]*minisign/.test(step.run ?? '')));
+    const signers = Object.values(jobs).filter((job: any) => job.steps?.some((step: any) => step.uses === './.github/actions/sign-with-collector-key'));
     expect(signers).toHaveLength(1);
     expect((signers[0] as any)['runs-on']).not.toBe('ubuntu-22.04');
     expect(jobs.build['runs-on']).toBe('ubuntu-22.04');
@@ -978,7 +984,8 @@ describe('web bundle signature', () => {
     expect(jobs.publish.environment).toBe('collector-release');
     expect(jobs.build.environment, 'the job that runs the npm tree never holds the key').not.toBe('collector-release');
     const sign = jobs.publish.steps.find((step: any) => step.name === 'Sign');
-    expect(sign.run).toContain('-t "tennoworth-web dist.tgz $GITHUB_SHA"');
+    expect(sign.uses).toBe('./.github/actions/sign-with-collector-key');
+    expect(sign.with).toEqual({ file: 'dist/dist.tgz', comment: 'tennoworth-web dist.tgz ${{ github.sha }}', key: '${{ secrets.COLLECTOR_SIGNING_KEY }}' });
     const release = jobs.publish.steps.find((step: any) => step.uses === './.github/actions/publish-rolling-release');
     expect(release.with.files.split('\n').filter(Boolean)).toEqual(['dist/dist.tgz', 'dist/dist.tgz.minisig']);
     const published = Object.values(jobs).filter((job: any) => job.steps?.some((step: any) => step.uses === './.github/actions/publish-rolling-release'));
@@ -1018,6 +1025,40 @@ function runScrapeFixture(scrape: string, env: Record<string, string> = {}) {
 }
 
 const hasMinisign = spawnSync('minisign', ['-v']).status === 0;
+
+describe('sign-with-collector-key', () => {
+  const action = Bun.YAML.parse(readFileSync(new URL('../.github/actions/sign-with-collector-key/action.yml', import.meta.url), 'utf8')) as any;
+  const script: string = action.runs.steps.find((step: any) => step.name === 'Sign').run;
+  const sign = (key: string) => {
+    const dir = mkdtempSync(join(tmpdir(), 'collector-sign-'));
+    directories.push(dir);
+    mkdirSync(join(dir, 'runner'));
+    writeFileSync(join(dir, 'dist.tgz'), 'bundle');
+    const result = spawnSync('bash', ['-c', script], {
+      env: { ...process.env, COLLECTOR_SIGNING_KEY: key, FILE: join(dir, 'dist.tgz'), COMMENT: 'tennoworth-web dist.tgz 0123abc', RUNNER_TEMP: join(dir, 'runner') },
+      encoding: 'utf8',
+    });
+    return { dir, result };
+  };
+
+  test('refuses to run without a key', () => {
+    const { dir, result } = sign('');
+    expect(result.status).not.toBe(0);
+    expect(result.stderr, 'minisign alone also fails, so the guard is what says why').toContain('Configure COLLECTOR_SIGNING_KEY');
+    expect(existsSync(join(dir, 'dist.tgz.minisig'))).toBe(false);
+  });
+
+  test.skipIf(!hasMinisign)('signs with the trusted comment it was given and leaves no key behind', () => {
+    const keys = mkdtempSync(join(tmpdir(), 'collector-key-'));
+    directories.push(keys);
+    execFileSync('minisign', ['-G', '-W', '-p', join(keys, 'k.pub'), '-s', join(keys, 'k.key')], { stdio: 'ignore' });
+    const { dir, result } = sign(readFileSync(join(keys, 'k.key'), 'utf8').trim());
+    expect(result.status, result.stderr).toBe(0);
+    const verified = execFileSync('minisign', ['-V', '-p', join(keys, 'k.pub'), '-m', join(dir, 'dist.tgz'), '-x', join(dir, 'dist.tgz.minisig')], { encoding: 'utf8' });
+    expect(verified).toContain('Trusted comment: tennoworth-web dist.tgz 0123abc\n');
+    expect(readdirSync(join(dir, 'runner')), 'the key file is removed').toEqual([]);
+  });
+});
 
 describe('run-scrape signing', () => {
   const fixture = JSON.parse(readFileSync(new URL('../tests/fixtures/artifact-signature/cases.json', import.meta.url), 'utf8'));

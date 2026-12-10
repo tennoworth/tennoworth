@@ -56,6 +56,9 @@ jobs:
               - '.node-version'
               - '.github/workflows/build-web.yml'
               - '.github/actions/publish-rolling-release/**'
+              - '.github/actions/sign-with-collector-key/**'
+              - '.github/actions/setup-minisign/**'
+              - '.github/actions/apt-install/**'
               - 'scripts/release.ts'
               - 'scripts/release/snapshot.ts'
               - 'scripts/release/files.ts'
@@ -231,17 +234,11 @@ jobs:
       # "tennoworth-web dist.tgz ", and pull-collector.sh requires
       # "tennoworth-collector <binary> ", so neither signature installs as the other.
       - name: Sign
-        env:
-          COLLECTOR_SIGNING_KEY: ${{ secrets.COLLECTOR_SIGNING_KEY }}
-        run: |
-          set -euo pipefail
-          test -n "$COLLECTOR_SIGNING_KEY" || { echo "Configure COLLECTOR_SIGNING_KEY in the collector-release environment." >&2; exit 1; }
-          sudo apt-get update -qq && sudo apt-get install -y -qq minisign
-          key="$RUNNER_TEMP/collector-signing.key"
-          (umask 077 && printf '%s\n' "$COLLECTOR_SIGNING_KEY" > "$key")
-          minisign -S -s "$key" -m dist/dist.tgz -x dist/dist.tgz.minisig \
-            -t "tennoworth-web dist.tgz $GITHUB_SHA" </dev/null
-          rm -f "$key"
+        uses: ./.github/actions/sign-with-collector-key
+        with:
+          file: dist/dist.tgz
+          comment: tennoworth-web dist.tgz ${{ github.sha }}
+          key: ${{ secrets.COLLECTOR_SIGNING_KEY }}
 
       - name: Publish rolling release
         uses: ./.github/actions/publish-rolling-release

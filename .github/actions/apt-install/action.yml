@@ -1,0 +1,19 @@
+name: Install apt packages
+description: >
+  The one apt update-and-install every setup action goes through: up to three
+  attempts, 15 s then 30 s apart, ending when the install succeeds.
+inputs:
+  packages:
+    description: Package names, space-separated.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install apt packages
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+      run: |
+        # $PACKAGES is unquoted on purpose: it is a list of package names.
+        # shellcheck disable=SC2086
+        bash "$GITHUB_ACTION_PATH/apt-install.sh" $PACKAGES

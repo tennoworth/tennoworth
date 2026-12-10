@@ -28,8 +28,16 @@ hour, a read-only check from outside of the update manifest, its downloads and
 the signed data; GitHub can delay or stop scheduled runs, so it is not a
 guaranteed uptime monitor), and the on-demand
 `ocr-windows-test` and `publish-wfm-policy`. Shared composite actions live in
-`.github/actions/`: `setup-rust`, `setup-windows-ocr`, `stage-tessdata` and
-`publish-rolling-release`, which the workflows above call into. The host-only scrape pipeline has no workflow: it is
+`.github/actions/`, which the workflows above call into: `setup-rust`,
+`setup-windows-ocr`, `stage-tessdata`, `setup-tauri-linux` (the Tauri Linux
+`-dev` packages, plus a job's `extras` and, on `ubuntu-26.04`, the `llvm`
+switch that points bindgen at one LLVM release), `setup-minisign` (these
+two install through `apt-install`, which retries the update and install
+together up to three times, 15 s then 30 s apart, because `apt-get update`
+exits 0 when an index fails to download), `sign-with-collector-key` (the box's collector key, for the collector binaries
+and the web rollback bundle) and `publish-rolling-release`. A job installs
+minisign or the Tauri packages only through these; `ci-filters.test.ts` fails
+on a direct `apt` or `apt-get install` of either. The host-only scrape pipeline has no workflow: it is
 deployed directly by
 [`deploy/install-pipeline.sh`](../deploy/install-pipeline.sh), which is
 its only installer.

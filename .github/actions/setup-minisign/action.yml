@@ -1,0 +1,12 @@
+name: Install minisign
+description: >
+  The packaged minisign every signing and verifying job uses, so the release,
+  the publishers and the tests of their scripts all run the same one. Needs an
+  Ubuntu runner that packages it: 22.04 does not.
+runs:
+  using: composite
+  steps:
+    - name: Install minisign
+      uses: ./.github/actions/apt-install
+      with:
+        packages: minisign
