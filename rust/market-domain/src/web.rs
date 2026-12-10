@@ -181,6 +181,10 @@ web_operations! {
     SetVerdict: SetVsPartsRequest => planners::SetVerdict = |input: SetVsPartsRequest| Ok::<_, String>(
         planners::set_verdict(input.set_price, input.parts_total, input.set_volume)
     ),
+    #[cfg(feature = "desktop-views")]
+    AllocateSets: planners::AllocateSetsRequest => planners::SetAllocation = |input: planners::AllocateSetsRequest| Ok::<_, String>(
+        planners::allocate_sets(&input)
+    ),
     YearViews: YearViewsRequest => Vec<YearView> = |input: YearViewsRequest| Ok::<_, String>(advisor::year_views(&input)),
     #[cfg(feature = "desktop-views")]
     PriceFromRule: PriceRuleRequest => Option<f64> = |input: PriceRuleRequest| Ok::<_, String>(

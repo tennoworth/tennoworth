@@ -10,7 +10,7 @@
   onDestroy(() => liveTop.dispose());
   import { computeResults } from '../../domain/filter-engine';
   import { unrankedOwned } from '../../domain/market';
-  import { SESSION_MODES, type SessionPlan, type SessionMode, type SessionRow, type SessionCandidate } from '../../domain/trade-session';
+  import { SESSION_MODES, sessionSets, type SessionPlan, type SessionMode, type SessionRow, type SessionCandidate } from '../../domain/trade-session';
   
 import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   
@@ -87,20 +87,15 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     supported: sessionData?.supported_slugs == null ? undefined : sessionData.supported_slugs.includes(r.slug),
     market: { ...cachedUnitMarket(market!.items[r.slug], sessionData?.bulk_slugs.includes(r.slug)), ...livePrices[r.slug] },
   })));
+  // Sets the market prices, with the copies each may offer: the native rule
+  // Sell counts its sets with, over the parts' copies before any set took them.
+  let setCopies = $derived(market && sessionData ? sessionSets(parts, Object.fromEntries(Object.entries(sessionData.set_recipes ?? {}).filter(([slug]) => market.items[slug]))) : []);
   let candidates = $derived.by<SessionCandidate[]>(() => {
-    if (!includeSets || !market || !sessionData) return parts;
-    const sets: SessionCandidate[] = [];
-    for (const [slug, components] of Object.entries(sessionData.set_recipes ?? {})) {
-      const recipe = Object.entries(components);
-      const rows = recipe.map(([part]) => parts.filter(row => row.slug === part && !row.subtype));
-      if (!recipe.length || rows.some(rows => rows.length !== 1) || !market.items[slug]) continue;
-      const sellable = Math.min(...recipe.map(([, count], i) => Math.floor(rows[i][0].sellable / count)));
-      if (sellable < 1) continue;
-      sets.push({ key: slug, slug, name: `${market.set_to_parts?.[slug]?.name ?? slug} Set`,
-        owned: Math.min(...recipe.map(([, count], i) => Math.floor(rows[i][0].owned / count))),
-        sellable, leveled: 0, subtype: null, type: 'Set', hold: advice.get(slug)?.advice === 'hold',
-        bulk: false, supported: true, components, market: { ...market.items[slug], ...livePrices[slug] } });
-    }
+    if (!includeSets || !market) return parts;
+    const sets: SessionCandidate[] = setCopies.filter(set => set.copies > 0).map(set => ({
+      key: set.slug, slug: set.slug, name: `${market.set_to_parts?.[set.slug]?.name ?? set.slug} Set`,
+      owned: set.owned, sellable: set.copies, leveled: 0, subtype: null, type: 'Set', hold: advice.get(set.slug)?.advice === 'hold',
+      bulk: false, supported: true, components: sessionData?.set_recipes?.[set.slug], market: { ...market.items[set.slug], ...livePrices[set.slug] } }));
     return [...parts, ...sets];
   });
   let plan = $state<SessionPlan>({ rows: [], trades: 0, total: 0, excluded: [], target: null, shortfall: null });
@@ -127,16 +122,6 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   $effect(() => { if (plan.rows.length > 0) retained = plan; });
   let display = $derived(cap === 0 && retained ? retained : plan);
   let allowance = $derived(sessionData?.allowance);
-
-  function partsAsk(components: Record<string, number>): number | null {
-    let total = 0;
-    for (const [slug, count] of Object.entries(components)) {
-      const ask = parts.find(part => part.slug === slug)?.market.low_sell;
-      if (ask == null || !Number.isFinite(ask) || ask <= 0) return null;
-      total += ask * count;
-    }
-    return total;
-  }
 
   async function refresh() {
     const current = ++request;
@@ -299,7 +284,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
               <tr>
                 <td class="l">{row.name}<small>{t('session.rowCounts', { sellable: row.sellable, owned: row.owned })}</small>
                   {#if row.components}
-                    {@const reference = partsAsk(row.components)}
+                    {@const reference = setCopies.find(set => set.slug === row.slug)?.parts_low_sell ?? null}
                     <small>{t('session.perSet', { parts: Object.entries(row.components).map(([slug, count]) => `${parts.find(part => part.slug === slug)?.name ?? slug} ×${count}`).join(', ') })}</small>
                     <small>{t('session.partsReference', { reference: reference == null ? t('session.unknown') : `${Number(reference.toFixed(2))}p`, ask: row.platinum })}</small>
                   {/if}

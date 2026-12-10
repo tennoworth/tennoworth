@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::BTreeMap;
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "kebab-case")]
 pub enum SetRecoKind {
@@ -175,13 +176,12 @@ pub fn complete_sets(r: &PlannerRequest) -> Vec<CompleteSet> {
             .fold(f64::INFINITY, f64::min);
         let set_entry = entry(&r.market, slug);
         let set_low_sell = field(set_entry, "low_sell");
-        if !(copies >= 1.0 && copies.is_finite())
-            || set_low_sell <= 0.0
-            || rows.iter().any(|p| p.low_sell <= 0.0)
-        {
+        let parts_low_sell = parts_ask(rows.iter().map(|p| (p.required, Some(p.low_sell))));
+        let Some(parts_low_sell) =
+            parts_low_sell.filter(|_| copies >= 1.0 && copies.is_finite() && set_low_sell > 0.0)
+        else {
             continue;
-        }
-        let parts_low_sell: f64 = rows.iter().map(|p| p.required * p.low_sell).sum();
+        };
         let set_vol = field(set_entry, "vol");
         out.push(CompleteSet {
             set_slug: slug.clone(),
@@ -195,6 +195,158 @@ pub fn complete_sets(r: &PlannerRequest) -> Vec<CompleteSet> {
         });
     }
     out
+}
+
+/// What one set's worth of parts asks for together: each part's lowest ask
+/// times the copies a set needs. Unknown when any part has no ask.
+fn parts_ask(parts: impl IntoIterator<Item = (f64, Option<f64>)>) -> Option<f64> {
+    parts
+        .into_iter()
+        .try_fold(0.0, |total, (required, low_sell)| {
+            low_sell
+                .filter(|ask| ask.is_finite() && *ask > 0.0)
+                .map(|ask| total + ask * required)
+        })
+}
+
+/// One set as [`allocate_sets`] reads it.
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct SetToAllocate {
+    pub slug: String,
+    /// Part slug to the copies one set needs.
+    pub parts: BTreeMap<String, f64>,
+    /// Whether the set may take copies from its parts. Sell gives them only
+    /// to a set that sells better than its parts; Trade Session lets every
+    /// set compete with its parts for the day's trades.
+    pub takes_copies: bool,
+}
+
+/// One part's copies as [`allocate_sets`] reads them.
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct PartStock {
+    pub slug: String,
+    pub owned: f64,
+    /// Copies that may be sold.
+    pub available: f64,
+    /// The part's lowest ask, for what a set's parts ask together.
+    #[serde(default)]
+    #[ts(optional)]
+    pub low_sell: Option<f64>,
+}
+
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct AllocateSetsRequest {
+    pub sets: Vec<SetToAllocate>,
+    /// Unranked copies with no subtype, one entry per part. A part listed
+    /// twice is ambiguous, and no set uses it.
+    pub parts: Vec<PartStock>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct AllocatedSet {
+    pub slug: String,
+    /// Whole sets the owned parts make.
+    pub owned: f64,
+    /// Sets offered for sale, made from the parts' available copies.
+    pub copies: f64,
+    /// What one set's worth of parts asks for together; null when a part
+    /// has no ask.
+    pub parts_low_sell: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct SetAllocation {
+    /// Every set whose parts are all held, in slug order (see [`allocate_sets`]).
+    pub sets: Vec<AllocatedSet>,
+    /// Each part's available copies once the sets took theirs.
+    pub available: BTreeMap<String, f64>,
+    /// The copies of each part the sets took.
+    pub in_sets: BTreeMap<String, f64>,
+}
+
+/// The copies of each set the parts make. Sell and Trade Session both count
+/// sets with this, from the same listable part copies: Sell gives copies only
+/// to a set that beats its parts, Trade Session to every set. A set that does
+/// not take copies is still counted, with none to offer.
+///
+/// No set in the snapshot shares a part with another today. If one ever
+/// does, slug order is only a tie-break that keeps two sets from counting
+/// the same copy; it does not pick the set that pays more.
+pub fn allocate_sets(request: &AllocateSetsRequest) -> SetAllocation {
+    let whole = |n: f64| {
+        if n.is_finite() && n > 0.0 {
+            n.floor()
+        } else {
+            0.0
+        }
+    };
+    let mut seen = BTreeMap::<&str, usize>::new();
+    for part in &request.parts {
+        *seen.entry(part.slug.as_str()).or_default() += 1;
+    }
+    let stock: BTreeMap<&str, &PartStock> = request
+        .parts
+        .iter()
+        .filter(|part| seen.get(part.slug.as_str()) == Some(&1))
+        .map(|part| (part.slug.as_str(), part))
+        .collect();
+    let mut available: BTreeMap<String, f64> = stock
+        .iter()
+        .map(|(slug, part)| ((*slug).to_owned(), whole(part.available)))
+        .collect();
+    let mut in_sets = BTreeMap::new();
+    let mut recipes: Vec<&SetToAllocate> = request.sets.iter().collect();
+    recipes.sort_by(|a, b| a.slug.cmp(&b.slug));
+    recipes.dedup_by(|a, b| a.slug == b.slug);
+    let mut sets = Vec::new();
+    for recipe in recipes {
+        let parts: Option<Vec<(&str, f64, &PartStock)>> = recipe
+            .parts
+            .iter()
+            .map(|(slug, required)| {
+                let required = (required.is_finite() && *required >= 1.0).then(|| required.floor());
+                Some((slug.as_str(), required?, *stock.get(slug.as_str())?))
+            })
+            .collect();
+        let Some(parts) = parts.filter(|parts| !parts.is_empty()) else {
+            continue;
+        };
+        let owned = parts
+            .iter()
+            .map(|(_, required, part)| (whole(part.owned) / required).floor())
+            .fold(f64::INFINITY, f64::min);
+        let copies = if recipe.takes_copies {
+            parts
+                .iter()
+                .map(|(slug, required, _)| {
+                    (available.get(*slug).copied().unwrap_or(0.0) / required).floor()
+                })
+                .fold(owned, f64::min)
+        } else {
+            0.0
+        };
+        if copies > 0.0 {
+            for (slug, required, _) in &parts {
+                *available.entry((*slug).to_owned()).or_default() -= copies * required;
+                *in_sets.entry((*slug).to_owned()).or_default() += copies * required;
+            }
+        }
+        sets.push(AllocatedSet {
+            slug: recipe.slug.clone(),
+            owned,
+            copies,
+            parts_low_sell: parts_ask(
+                parts
+                    .iter()
+                    .map(|(_, required, part)| (*required, part.low_sell)),
+            ),
+        });
+    }
+    SetAllocation {
+        sets,
+        available,
+        in_sets,
+    }
 }
 
 pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
@@ -375,6 +527,23 @@ mod complete_set_tests {
         assert!(
             complete_sets(&request(&[("a", 2.0), ("b", 1.0)], (60.0, 40.0), &unpriced)).is_empty()
         );
+    }
+
+    #[test]
+    fn sets_take_their_parts_copies_as_the_fixture_says() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/planners/set-allocation.json"
+        ))
+        .unwrap();
+        for case in fixture["cases"].as_array().unwrap() {
+            let request: AllocateSetsRequest =
+                serde_json::from_value(case["request"].clone()).unwrap();
+            crate::rivens::tests::same(
+                &serde_json::to_value(allocate_sets(&request)).unwrap(),
+                &case["result"],
+                case["name"].as_str().unwrap(),
+            );
+        }
     }
 
     #[test]

@@ -79,9 +79,8 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let showLosingSets = $derived(filters.activePreset === 'sets');
   // Scoring sees only the sets that win, so opening the Sets view (which adds
   // the losing ones, with nothing to sell) does not rescore the inventory.
-  let scoredSets = $derived(withSets(PRESETS[filters.activePreset ?? '']?.sparesOnly ? [] : completeSets, guidanceOwned, guidanceAvailability, false));
-  let guidedSets = $derived(withSets(PRESETS[filters.activePreset ?? '']?.sparesOnly ? [] : completeSets, guidanceOwned, guidanceAvailability, showLosingSets));
-  let listedSets = $derived(withSets(PRESETS[filters.activePreset ?? '']?.sparesOnly ? [] : completeSets, guidanceOwned, availability, showLosingSets));
+  let scoredSets = $derived(withSets(PRESETS[filters.activePreset ?? '']?.sparesOnly ? [] : completeSets, availableOwned, guidanceAvailability, false));
+  let guidedSets = $derived(withSets(PRESETS[filters.activePreset ?? '']?.sparesOnly ? [] : completeSets, availableOwned, guidanceAvailability, showLosingSets));
   let sellOwned = $derived(new Map([...guidanceOwned, ...guidedSets.sets]));
 
   let results = $state<SellRow[]>([]);
@@ -385,7 +384,10 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get estimatedGuidance() { return estimatedGuidance; },
     get listingActionLabel() { return listingActionLabel; },
     get listingAction() { return listingAction; },
-    get availability() { return listedSets.availability; },
+    /** Each part's listable copies before any set takes them. Trade Session
+     *  reads these: it shares each part between its set and itself, where Sell
+     *  has already moved a winning set's copies out of its parts. */
+    get availability() { return availability; },
     get guidanceAvailability() { return guidanceAvailability; },
     get guidanceOwned() { return guidanceOwned; },
     get availableOwned() { return availableOwned; },
