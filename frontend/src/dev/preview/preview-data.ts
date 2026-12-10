@@ -294,6 +294,8 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       responses.list_trades = (responses.list_trades as Array<{ id: number }>).map(row => row.id === args?.id ? { ...row, reading: args?.reading ?? null } : row);
       return null;
     }
+    // The sample's one snapshot, confirmed a minute ago, with no trade since.
+    if (command === 'scan_trades') return args?.snapshotId === 1 ? { takenAt: (now - 60) * 1000, traded: [] } : null;
     if (command === 'listing_outcomes') return structuredClone(listingOutcomes);
     if (command === 'set_listing_outcomes') { listingOutcomes = { ...listingOutcomes, enabled: Boolean(args?.enabled), session: noOutcome, manual: noOutcome }; return null; }
     if (command === 'get_setting') return settings.get(String(args?.key)) ?? null;

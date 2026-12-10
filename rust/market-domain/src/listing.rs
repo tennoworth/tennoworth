@@ -488,8 +488,13 @@ pub struct SetPart {
     pub quantity: Option<f64>,
 }
 
+/// A scan's stamp is written when its memory walk ends, and the walk takes
+/// a while: a trade logged this long before the stamp may have moved copies
+/// after the walk counted them, so it counts as one after the scan.
+pub const SCAN_WALK_MS: f64 = 5.0 * 60_000.0;
+
 /// An item that changed hands in a trade the ledger recorded.
-#[derive(Debug, Clone, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(optional_fields = nullable)]
 pub struct TradedItem {
     /// `None` when the catalogue does not name the item.
@@ -587,9 +592,10 @@ impl OwnershipScan {
             })
     }
 
-    /// Items traded after the scan; a trade of unknown time counts.
+    /// Items traded after the scan, or during its walk ([`SCAN_WALK_MS`]); a
+    /// trade of unknown time counts.
     fn traded_since(&self) -> impl Iterator<Item = &TradedItem> {
-        let taken = self.taken_at.unwrap_or(f64::NAN);
+        let taken = self.taken_at.unwrap_or(f64::NAN) - SCAN_WALK_MS;
         self.traded.iter().flatten().filter(move |item| {
             !matches!(
                 item.at.partial_cmp(&taken),
@@ -1793,6 +1799,17 @@ mod tests {
                 Some(&before)
             ),
             ["not-owned:0"]
+        );
+        // One logged while the walk ran may have moved copies it had counted.
+        let walking = scan(
+            json!({ "traded": [{ "slug": "nikana_prime_blade", "at": NOW - HOUR - 120_000.0 }] }),
+        );
+        assert_eq!(
+            ownership(
+                json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
+                Some(&walking)
+            ),
+            Vec::<String>::new()
         );
         // An item a trade could not name may be any item the scan has no count for.
         let unnamed = scan(json!({ "traded": after(json!(null)) }));

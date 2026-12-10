@@ -17,14 +17,25 @@ const ORDERS = [
       { id: 'o2', platinum: 30, visible: true, quantity: 3, name: 'Ash Prime Blueprint', slug: 'ash_prime_blueprint', item_id: 'ash_prime_blueprint', side: 'sell' as const, per_trade: null, subtype: null },
   ];
 
-/** A scan taken a minute ago that named everything it saw. */
-function scanOf(owned: Record<string, number>, over: { takenAt?: number; failed?: boolean; unresolved?: number; ranked?: Record<string, number> } = {}) {
-  return { owned, ranked: {}, takenAt: Date.now() - 60_000, failed: false, unresolved: 0, ...over };
+/** A scan taken this session that named everything it saw. */
+function scanOf(owned: Record<string, number>, over: { failed?: boolean; unresolved?: number | null; ranked?: Record<string, number>; snapshotId?: number | null } = {}) {
+  return { owned, ranked: {}, snapshotId: 1, failed: false, unresolved: 0, ...over };
 }
 
-/** The ledger's trades, newest first, as the desktop lists them. */
-function ledger(trades: unknown[] = []) {
-  installTauri(vi.fn(async (cmd: string) => (cmd === 'list_trades' ? trades : [])), undefined);
+type Evidence = { takenAt?: number; traded?: Array<{ slug: string | null; at: number }> } | null | 'unreadable';
+
+/** The desktop's answer for the scan on screen: taken a minute ago with no
+ *  trade since, unless told otherwise. */
+function evidenceInvoke(evidence: Evidence = {}) {
+  return async (cmd: string) => {
+    if (cmd !== 'scan_trades') return [];
+    if (evidence === 'unreadable') throw new Error('no ledger');
+    return evidence && { takenAt: Date.now() - 60_000, traded: [], ...evidence };
+  };
+}
+
+function ledger(evidence: Evidence = {}) {
+  installTauri(vi.fn(evidenceInvoke(evidence)), undefined);
 }
 
 /** A snapshot that knows its recipes and names, so an item the scan has no
@@ -171,8 +182,7 @@ describe('MyOrdersPanel listing health', () => {
   });
 
   it('desktop: a live check that returns no quotes does not date the snapshot health as live', async () => {
-    const invoke = vi.fn(async () => []);
-    installTauri(invoke, undefined);
+    installTauri(vi.fn(evidenceInvoke()), undefined);
     const scan = scanOf({ 'primed_flow|': 1, 'ash_prime_blueprint|': 2 });
     render(MyOrdersPanel, { props: { transport: makeTransport(), scan , market: LEDGER_MARKET } });
     await screen.findByText('1 over-quantity');
@@ -327,8 +337,8 @@ describe('MyOrdersPanel ownership evidence', () => {
   const owned = { 'primed_flow|': 1, 'ash_prime_blueprint|': 0 };
 
   it('offers no delete and claims no quantity check from a scan past a day old', async () => {
-    ledger();
-    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned, { takenAt: Date.now() - 25 * 3_600_000 }) , market: LEDGER_MARKET } });
+    ledger({ takenAt: Date.now() - 25 * 3_600_000 });
+    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned), market: LEDGER_MARKET } });
     await screen.findByText('Ash Prime Blueprint');
     expect(screen.queryByText(/not owned/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
@@ -355,10 +365,8 @@ describe('MyOrdersPanel ownership evidence', () => {
   });
 
   it('offers no delete for an item traded since the scan', async () => {
-    const market = { catalog: { 'ash prime blueprint': 'ash_prime_blueprint' }, set_to_parts: {} } as unknown as Market;
-    const trade = { id: 1, at: Date.now() / 1000 - 30, partner: 'p', kind: 'purchase', plat: 40, items: [{ name: 'Ash Prime Blueprint', qty: 1, direction: 'received' }], log_stamp: null, wfm_closed: false, reading: null };
-    ledger([trade]);
-    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned), market } });
+    ledger({ traded: [{ slug: 'ash_prime_blueprint', at: Date.now() - 30_000 }] });
+    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned), market: LEDGER_MARKET } });
     await screen.findByText('Ash Prime Blueprint');
     await waitFor(() => expect(document.querySelector('.orders .rail .exp')?.textContent).toMatch(/checked against your last scan/));
     expect(screen.queryByText(/not owned/)).toBeNull();
@@ -366,24 +374,50 @@ describe('MyOrdersPanel ownership evidence', () => {
   });
 
   it('judges nothing while the trades since the scan cannot be read', async () => {
-    installTauri(vi.fn(async (cmd: string) => { if (cmd === 'list_trades') throw new Error('no ledger'); return []; }), undefined);
+    ledger('unreadable');
     render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned), market: LEDGER_MARKET } });
     await screen.findByText('Ash Prime Blueprint');
     expect(screen.queryByText(/not owned/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
   });
 
-  it('judges nothing when the trades read stop short of the scan', async () => {
-    const market = { catalog: { 'primed flow': 'primed_flow' }, set_to_parts: {} } as unknown as Market;
-    const trades = (count: number) => Array.from({ length: count }, (_, id) => ({ id, at: Date.now() / 1000 - 30, partner: 'p', kind: 'sale', plat: 1, items: [{ name: 'Primed Flow', qty: 1, direction: 'given' }], log_stamp: null, wfm_closed: false, reading: null }));
-    ledger(trades(199));
-    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned), market } });
-    await screen.findByText('1 not owned');
-    cleanup();
-    ledger(trades(200));
-    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned), market } });
+  it('judges nothing once a newer scan exists, until it is loaded', async () => {
+    ledger(null);
+    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned), market: LEDGER_MARKET } });
     await screen.findByText('Ash Prime Blueprint');
     expect(screen.queryByText(/not owned/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('stops judging when a newer scan lands, and judges again when it is loaded', async () => {
+    let evidence: Evidence = {};
+    const handlers = new Map<string, (e: { payload: null }) => void>();
+    installTauri(vi.fn((cmd: string) => evidenceInvoke(evidence)(cmd)), vi.fn(async (name: string, handler: (e: { payload: null }) => void) => { handlers.set(name, handler); return () => {}; }));
+    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned), market: LEDGER_MARKET } });
+    await screen.findByText('1 not owned');
+    evidence = null;
+    handlers.get('inventory-scanned')?.({ payload: null });
+    await waitFor(() => expect(screen.queryByText(/not owned/)).toBeNull());
+    evidence = {};
+    handlers.get('ledger-changed')?.({ payload: null });
+    await screen.findByText('1 not owned');
+  });
+
+  it('judges the scan by when the desktop took it, not when the page loaded it', async () => {
+    // Walked an hour ago, held, loaded now: the trade between them counts.
+    ledger({ takenAt: Date.now() - 3_600_000, traded: [{ slug: 'ash_prime_blueprint', at: Date.now() - 1_800_000 }] });
+    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned), market: LEDGER_MARKET } });
+    await screen.findByText('Ash Prime Blueprint');
+    await waitFor(() => expect(document.querySelector('.orders .rail .exp')?.textContent).toMatch(/checked against your last scan/));
+    expect(screen.queryByText(/not owned/)).toBeNull();
+  });
+
+  it('never judges an imported backup: it is no scan of this account the desktop holds', async () => {
+    ledger();
+    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned, { snapshotId: null }), market: LEDGER_MARKET } });
+    await screen.findByText('Ash Prime Blueprint');
+    expect(screen.queryByText(/not owned/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
   });
 
   it('never calls a listing with a rank unowned, and measures it against every rank', async () => {

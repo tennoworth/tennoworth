@@ -385,6 +385,12 @@ export async function desktopListTrades(limit = 200): Promise<TradeRow[]> {
   try { return await resolveInvoke()<TradeRow[]>('list_trades', { limit }); } catch (e) { rethrowInvoke(e); }
 }
 
+/** When the scan on screen was taken and what was traded since; null when a
+ *  newer scan exists. */
+export async function desktopScanTrades(snapshotId: number): Promise<import('../contracts/generated/desktop').ScanTrades | null> {
+  try { return await resolveInvoke()<import('../contracts/generated/desktop').ScanTrades | null>('scan_trades', { snapshotId }); } catch (e) { rethrowInvoke(e); }
+}
+
 export async function desktopSetTradeReading(id: number, reading: import('../contracts/generated/web').TradeReading | null): Promise<void> {
   try { await resolveInvoke()('set_trade_reading', { id, reading }); } catch (e) { rethrowInvoke(e); }
 }

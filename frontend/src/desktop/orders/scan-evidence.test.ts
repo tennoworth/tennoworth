@@ -13,15 +13,16 @@ function held(source: HeldInventory['source'], unresolved: Record<string, number
     ['primed_flow||5', record('primed_flow', 2, { rank: 5 })],
     ['ember_prime_blueprint|', record('ember_prime_blueprint', 1, { leveled: 1 })],
   ]);
-  return { resolved: { owned, unresolved }, source, lastUpdated: NOW - 60_000, refreshFailed: false };
+  return { resolved: { owned, unresolved }, source, refreshFailed: false, nativeSnapshotId: 7 };
 }
 
 const listing = (slug: string) => ({ id: slug, slug, name: slug, platinum: 10, quantity: 1, type: 'sell' as const });
 
 function verdicts(inventory: HeldInventory): string[] {
-  const scan = ordersScan(inventory);
+  const found = ordersScan(inventory);
   const orders = [listing('nikana_prime_blade'), listing('ember_prime_blueprint')];
-  return assessListings(orders, undefined, scan && { ...scan, sets: {}, traded: [] }, NOW).issues.map((i) => `${i.slug}:${i.kind}`);
+  const scan = found && { owned: found.owned, ranked: found.ranked, failed: found.failed, unresolved: found.unresolved, takenAt: NOW - 60_000, sets: {}, traded: [] };
+  return assessListings(orders, undefined, scan, NOW).issues.map((i) => `${i.slug}:${i.kind}`);
 }
 
 describe('ordersScan', () => {
@@ -30,6 +31,7 @@ describe('ordersScan', () => {
       owned: { 'primed_flow|': 3, 'ember_prime_blueprint|': 0 },
       ranked: { primed_flow: 2 },
       unresolved: 0,
+      snapshotId: 7,
     });
     expect(ordersScan({ ...held('scan'), resolved: { owned: new Map(), unresolved: {} } })).toBeNull();
   });

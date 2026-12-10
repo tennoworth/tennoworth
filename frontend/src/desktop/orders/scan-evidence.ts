@@ -8,14 +8,22 @@ import { ownedKey, type OwnershipScan } from '../../domain/listing-health';
 export interface HeldInventory {
   resolved: { owned: ReadonlyMap<string, OwnedRecord>; unresolved: Readonly<Record<string, number>> };
   source: 'scan' | 'saved' | 'import' | null;
-  lastUpdated: number | null;
   refreshFailed: boolean;
+  nativeSnapshotId: number | null;
 }
+
+/** The scan without what the desktop supplies for it: its stamp and the
+ *  trades since (`scan_trades`, by `snapshotId`) and the sets (the snapshot). */
+export type OrdersScan = Omit<OwnershipScan, 'sets' | 'traded' | 'takenAt'> & {
+  /** The native snapshot shown; null for an imported backup, which has none
+   *  and so is never evidence. */
+  snapshotId: number | null;
+};
 
 /** Tradeable copies per slug|refinement, copies above rank 0 per slug, and
  *  what decides whether they are evidence. Null without a scan, so the checks
  *  stay silent rather than calling every listing a ghost. */
-export function ordersScan(inventory: HeldInventory): Omit<OwnershipScan, 'sets' | 'traded'> | null {
+export function ordersScan(inventory: HeldInventory): OrdersScan | null {
   if (!inventory.resolved.owned.size) return null;
   const owned: Record<string, number> = {};
   const ranked: Record<string, number> = {};
@@ -26,7 +34,7 @@ export function ordersScan(inventory: HeldInventory): Omit<OwnershipScan, 'sets'
   return {
     owned,
     ranked,
-    takenAt: inventory.lastUpdated,
+    snapshotId: inventory.nativeSnapshotId,
     failed: inventory.refreshFailed,
     // Only a scan taken in this session knows what it could not name: a
     // restored or imported one keeps no count, so it is unknown, not none.

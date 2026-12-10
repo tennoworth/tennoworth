@@ -2,7 +2,7 @@
 //! snapshot history via [`record_snapshot`], plus an `import_snapshot` command
 //! the probe uses to seed history without a running game.
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::persistence::Db;
 use crate::services::inventory::acquisition::{record_snapshot, scan_and_record, ScannedInventory};
@@ -34,4 +34,21 @@ pub fn import_snapshot(db: State<'_, Db>, inventory_json: String) -> Result<i64,
         return Err("import_snapshot is probe-only".into());
     }
     record_snapshot(&db, "import", None, inventory_json.as_bytes())
+}
+
+/// When the scan on screen (`snapshot_id`) was taken and what was traded
+/// since, for My orders' quantity checks; `None` when a newer scan exists.
+#[tauri::command]
+pub fn scan_trades(
+    app: AppHandle,
+    db: State<'_, Db>,
+    snapshot_id: i64,
+) -> Result<Option<crate::services::inventory::evidence::ScanTrades>, String> {
+    let market = crate::services::market::sellables::MarketData::load(
+        &app.state::<crate::services::market::cache::MarketCache>(),
+    );
+    crate::services::inventory::evidence::scan_trades(&db, snapshot_id, |name| {
+        market.slug_for_name(name)
+    })
+    .map_err(|e| e.to_string())
 }
