@@ -272,7 +272,7 @@
   // {text, unit, dir} so the guide can state the jargon-y bits explicitly (a
   // casual-user persona read a column name without knowing which direction
   // was "good").
-  interface HelpEntry { text: MessageKey; unit?: MessageKey; dir?: MessageKey; }
+  interface HelpEntry { text: MessageKey; args?: Record<string, number>; unit?: MessageKey; dir?: MessageKey; }
   const HELP: Record<string, HelpEntry> = {
     name:           { text: 'table.help.name' },
     owned:          { text: 'table.help.owned', unit: 'table.unit.count' },
@@ -286,12 +286,12 @@
     raw_value:      { text: 'table.help.raw_value', unit: 'table.unit.plat', dir: 'table.help.raw_value.dir' },
     sell_score:     { text: 'table.help.sell_score', unit: 'table.unit.priority', dir: 'table.help.sell_score.dir' },
     ducats:         { text: 'table.help.ducats', unit: 'table.unit.ducats', dir: 'table.help.ducats.dir' },
-    plat_per_100d:  { text: 'table.help.plat_per_100d', unit: 'table.unit.platPer100Ducats', dir: 'table.help.plat_per_100d.dir' },
+    plat_per_100d:  { text: 'table.help.plat_per_100d', args: { limit: DUCAT_DEAL_PLAT_PER_100D }, unit: 'table.unit.platPer100Ducats', dir: 'table.help.plat_per_100d.dir' },
     medians_7d:     { text: 'table.help.medians_7d' },
     delta_90d_pct:  { text: 'table.help.delta_90d_pct', unit: 'table.unit.percent', dir: 'table.help.delta_90d_pct.dir' },
     advice:         { text: 'table.help.advice', dir: 'table.help.advice.dir' },
   };
-  const helpText = (key: string) => (HELP[key] ? t(HELP[key].text) : undefined);
+  const helpText = (key: string) => (HELP[key] ? t(HELP[key].text, HELP[key].args) : undefined);
 
   // Fixed-layout column widths (rem). A sortable column is at least as wide as
   // its label plus the sort arrow, measured in the uppercase header face: the
@@ -341,7 +341,7 @@
 
   let guideEntries = $derived(columns.filter((c) => HELP[c.key]).map((c) => {
     const help = HELP[c.key];
-    return { key: c.key, label: c.label, text: t(help.text), unit: help.unit && t(help.unit), dir: help.dir && t(help.dir) };
+    return { key: c.key, label: c.label, text: t(help.text, help.args), unit: help.unit && t(help.unit), dir: help.dir && t(help.dir) };
   }));
 
   // Columns this data can fill; Item is always shown so it is not offered.

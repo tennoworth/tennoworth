@@ -1627,6 +1627,90 @@ msgctxt "sell.type.SentinelWeapons"
 msgid "Sentinel weapons"
 msgstr "Armi Sentinella"
 
+#. Item type: companion sentinels.
+#, fuzzy
+msgctxt "sell.type.Sentinels"
+msgid "Sentinels"
+msgstr "Sentinelle"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Mods"
+msgid "Mods"
+msgstr "Mod"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Arcanes"
+msgid "Arcanes"
+msgstr "Arcani"
+
+#. Item type: Void relics.
+#, fuzzy
+msgctxt "sell.type.Relics"
+msgid "Relics"
+msgstr "Reliquie"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Weapons"
+msgid "Weapons"
+msgstr "Armi"
+
+#. Item type: Archwing suits and their parts.
+#, fuzzy
+msgctxt "sell.type.Archwing"
+msgid "Archwing"
+msgstr "Archwing"
+
+#. Item type: Kubrows, Kavats and other companions.
+#, fuzzy
+msgctxt "sell.type.Pets"
+msgid "Pets"
+msgstr "Animali"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Fish"
+msgid "Fish"
+msgstr "Pesci"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Resources"
+msgid "Resources"
+msgstr "Risorse"
+
+#. Item type: anything without a more specific type.
+#, fuzzy
+msgctxt "sell.type.Misc"
+msgid "Misc"
+msgstr "Varie"
+
+#. Item type: consumable gear items.
+#, fuzzy
+msgctxt "sell.type.Gear"
+msgid "Gear"
+msgstr "Equipaggiamento"
+
+#. Item type: skins and other cosmetics.
+#, fuzzy
+msgctxt "sell.type.Skins"
+msgid "Cosmetics"
+msgstr "Cosmetici"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Quests"
+msgid "Quest items"
+msgstr "Oggetti missione"
+
+#. Item type: items whose type is not known.
+#, fuzzy
+msgctxt "sell.type.Unknown"
+msgid "Other"
+msgstr "Altro"
+
 #. Preset button.
 #. Max 12 characters.
 #, fuzzy
@@ -1941,9 +2025,10 @@ msgstr "Copie vendibili × la media delle ~5 offerte di vendita attive più econ
 
 #. Column guide: how to read Raw value.
 #, fuzzy
+#| msgid "falls back to Sellable × Avg until the next scrape adds ask-depth data"
 msgctxt "table.help.raw_value.dir"
-msgid "falls back to Sellable × Avg until the next scrape adds ask-depth data"
-msgstr "usa Vendibili × Media finché la prossima raccolta dati non aggiunge la profondità delle offerte"
+msgid "uses Sellable × Avg when no live asks are listed"
+msgstr "usa Vendibili × Media quando non ci sono offerte di vendita attive"
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
@@ -1969,11 +2054,12 @@ msgctxt "table.help.ducats.dir"
 msgid "only prime parts have a non-zero value"
 msgstr "solo le parti Prime hanno un valore diverso da zero"
 
-#. Column guide: p/100d.
+#. Column guide: p/100d. limit is a number of platinum.
 #, fuzzy
+#| msgid "Plat cost per 100 ducats of value. “Deal” badge fires below 20."
 msgctxt "table.help.plat_per_100d"
-msgid "Plat cost per 100 ducats of value. “Deal” badge fires below 20."
-msgstr "Costo in platino per 100 Ducati di valore. L’etichetta «Affare» scatta sotto 20."
+msgid "Plat cost per 100 ducats of value. The “Deal” badge shows at or under {limit}."
+msgstr "Costo in platino per 100 Ducati di valore. L’etichetta «Affare» scatta a {limit} o meno."
 
 #. Column guide: how to read p/100d.
 #, fuzzy
@@ -4464,6 +4550,12 @@ msgstr "L’Inventario o il giorno degli scambi disponibili è cambiato. Chiudi 
 msgctxt "listing.orderIncomplete"
 msgid "Existing order details are incomplete for {item}."
 msgstr "I dettagli dell’ordine esistente per {item} sono incompleti."
+
+#. Error before listing; item is an item name.
+#, fuzzy
+msgctxt "listing.orderAmbiguous"
+msgid "{item} has more than one existing order, so it is unclear which one to update. Resolve them in My orders first."
+msgstr "{item} ha più di un ordine esistente, quindi non è chiaro quale aggiornare. Risolvi prima in I miei ordini."
 
 #. Review dialog warning.
 #, fuzzy
@@ -8198,9 +8290,10 @@ msgstr "ancora {price}p · {seller}"
 
 #. Note under the table.
 #, fuzzy
+#| msgid "From the market snapshot, refreshed every two hours: a bid over the cheapest ask (flip), or one ask far under a book that agrees on the usual price (cheap). Items with under 10 trades in 48 hours are left out, and so are bids far over the usual price."
 msgctxt "bargains.foot"
-msgid "From the market snapshot, refreshed every two hours: a bid over the cheapest ask (flip), or one ask far under a book that agrees on the usual price (cheap). Items with under 10 trades in 48 hours are left out, and so are bids far over the usual price."
-msgstr "Dallo snapshot di mercato, aggiornato ogni due ore: un’offerta d’acquisto sopra la vendita più bassa (flip), o una vendita molto sotto un book che concorda sul prezzo abituale (economico). Gli oggetti con meno di 10 scambi in 48 ore sono esclusi, così come le offerte d’acquisto molto sopra il prezzo abituale."
+msgid "From the market snapshot, refreshed every three hours: a bid over the cheapest ask (flip), or one ask far under a book that agrees on the usual price (cheap). Items with under 10 trades in 48 hours are left out, and so are bids far over the usual price."
+msgstr "Dallo snapshot di mercato, aggiornato ogni tre ore: un’offerta d’acquisto sopra la vendita più bassa (flip), o una vendita molto sotto un book che concorda sul prezzo abituale (economico). Gli oggetti con meno di 10 scambi in 48 ore sono esclusi, così come le offerte d’acquisto molto sopra il prezzo abituale."
 
 #. Button.
 #, fuzzy

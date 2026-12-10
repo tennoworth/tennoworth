@@ -84,7 +84,7 @@ export const WATCHES = {
   'bargains.goneNoAsk': m('gone · no asks online', 'Live column.'),
   'bargains.holds': m('still {price}p', 'Live column: the deal is still there.'),
   'bargains.holdsBy': m('still {price}p · {seller}', 'Live column: price and the seller\'s in-game name.'),
-  'bargains.foot': m('From the market snapshot, refreshed every two hours: a bid over the cheapest ask (flip), or one ask far under a book that agrees on the usual price (cheap). Items with under 10 trades in 48 hours are left out, and so are bids far over the usual price.', 'Note under the table.'),
+  'bargains.foot': m('From the market snapshot, refreshed every three hours: a bid over the cheapest ask (flip), or one ask far under a book that agrees on the usual price (cheap). Items with under 10 trades in 48 hours are left out, and so are bids far over the usual price.', 'Note under the table.'),
   'offer.copy': m('Copy whisper', 'Button.'),
   'offer.watches': m('Watches', 'Button.'),
   'offer.dismiss': m('Dismiss price watch hit', 'Screen reader name of ×.'),
