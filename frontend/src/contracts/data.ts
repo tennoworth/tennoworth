@@ -247,8 +247,8 @@ export interface Market {
   vault_status?: Record<string, VaultStatus>;
   baro?: Baro | null;
   /** Riven weapon dispositions from WFM's manifest + a rolling 90-day change
-   *  log the pipeline diffs on every run. DE only raises dispositions now, so
-   *  each change is a one-sided price event for that weapon's rivens. */
+   *  log the pipeline diffs on every run. A change, either way, moves the
+   *  prices of that weapon's rivens. */
   rivens?: RivenSurface | null;
   /** DE's weekly riven price bands per weapon × reroll-state (see
    *  `fetch_riven_stats` in wfm-scrape). Absent on older snapshots. */

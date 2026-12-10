@@ -129,7 +129,7 @@ pub const WANTED_MANIFESTS: &[&str] = &[
 ///    named only there; skipping it on an unchanged hash would leave the next
 ///    alert to be named from its path.
 ///
-/// Together these are ~6 MB a cycle against a scrape that already runs for
+/// Together these are ~5 MB a cycle against a scrape that already runs for
 /// half an hour. Correctness is worth more than the saving.
 ///
 /// **This list guarantees an ATTEMPT, not a result.** The index can answer

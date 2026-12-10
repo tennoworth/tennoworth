@@ -21,6 +21,13 @@ use wfm_scrape::ingest::de;
 #[test]
 fn build_uses_de_export_and_world_state() {
     let dir = stage_fixtures("build");
+    // A snapshot from before the DE disposition override was retired still
+    // carries its child stamp; the build must drop it.
+    let prior_path = dir.join("prior-market.json");
+    let mut prior: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&prior_path).unwrap()).unwrap();
+    prior["de"]["child_fetched_at"]["de.dispositions"] = "2026-06-01T12:00:00Z".into();
+    std::fs::write(&prior_path, serde_json::to_vec(&prior).unwrap()).unwrap();
     let out = run(
         &[
             "build",
@@ -49,6 +56,10 @@ fn build_uses_de_export_and_world_state() {
     assert!(
         de.get("dispositions").is_none(),
         "the DE disposition override is retired"
+    );
+    assert!(
+        de["child_fetched_at"].get("de.dispositions").is_none(),
+        "the retired override's stamp is not carried"
     );
     assert_eq!(
         de["child_fetched_at"]["world.vault_rotation"],
@@ -1477,15 +1488,15 @@ fn de_endpoints_are_still_alive() {
 
     // One manifest, hash and all - the bare filename 404s, so this also proves
     // the hashed path still works.
-    let entry = &index["ExportWeapons_en.json"];
+    // ExportRecipes, because the pipeline reads it every cycle (ALWAYS_FETCH);
+    // a manifest nothing reads would fail this canary for no reason.
+    let entry = &index["ExportRecipes_en.json"];
     let body = patiently("manifest fetch", || http.get_text(&entry.url()));
     let doc = de::parse_manifest(&body).expect("manifest parse");
-    let rows = de::manifest_rows_for(&doc, "ExportWeapons_en.json");
-    // Guards the two-array trap: ExportWeapons_en.json also carries
-    // ExportRailjackWeapons (~143 rows), which sorts first.
+    let rows = de::manifest_rows_for(&doc, "ExportRecipes_en.json");
     assert!(
-        rows.len() > 500,
-        "only {} weapons - wrong array?",
+        rows.len() > 1000,
+        "only {} recipes - wrong array?",
         rows.len()
     );
 

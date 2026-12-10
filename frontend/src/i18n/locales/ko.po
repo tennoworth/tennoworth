@@ -13754,9 +13754,10 @@ msgstr "리벤 성향 변화"
 
 #. Section note.
 #, fuzzy
+#| msgid "last 90 days · DE only raises dispositions now, so each change is a one-way price event for that weapon’s rivens - WFM reprices within a day"
 msgctxt "market.dispoAbout"
-msgid "last 90 days · DE only raises dispositions now, so each change is a one-way price event for that weapon’s rivens - WFM reprices within a day"
-msgstr "최근 90일 · 이제 DE는 성향을 올리기만 하므로, 각 변화는 해당 무기 리벤의 한 방향 가격 이벤트입니다. WFM 시세는 하루 안에 반영됩니다"
+msgid "last 90 days · each change moves the prices of that weapon’s rivens - WFM reprices within a day"
+msgstr "최근 90일 · 변화가 있을 때마다 해당 무기 리벤의 가격이 움직입니다. WFM 시세는 하루 안에 반영됩니다"
 
 #. Screen reader name.
 #, fuzzy
