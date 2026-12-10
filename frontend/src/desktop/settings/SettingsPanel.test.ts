@@ -178,15 +178,8 @@ describe('SettingsPanel', () => {
     expect(screen.getAllByRole('radio')).toHaveLength(3);
   });
 
-  it('requires an explicit desktop opt-in and persists it through the transport', async () => {
-    const { theme } = fakeTheme();
-    const settings: OverlaySettings = {
-      enabled: false, autoDetect: true, shortcut: 'Ctrl+Shift+O', scale: 1,
-      livePrices: true, showOwned: true,
-      diagnostics: false, ocrLanguage: 'auto',
-    };
-    const updateOverlaySettings = vi.fn(async (next: OverlaySettings) => next);
-    const transport = {
+  function overlayTransport(settings: OverlaySettings, updateOverlaySettings = vi.fn(async (next: OverlaySettings) => next)) {
+    return {
       getDiagnostics: async () => ({ available: false, enabled: false, saved: false, entries: [] }),
       getUsagePreferences: vi.fn(async () => ({ enabled: false, available: true })),
       getPriceReportPreferences: vi.fn(async () => ({ enabled: false, available: true, sent_this_week: 0 })),
@@ -200,7 +193,19 @@ describe('SettingsPanel', () => {
       openOverlayDiagnostics: vi.fn(async () => {}),
       clearOverlayDiagnostics: vi.fn(async () => {}),
     } as unknown as DesktopCapabilities;
-    render(SettingsPanel, { props: { theme, transport } });
+  }
+
+  const overlayOff: OverlaySettings = {
+    enabled: false, autoDetect: true, shortcut: 'Ctrl+Shift+O', scale: 1,
+    livePrices: true, showOwned: true,
+    diagnostics: false, ocrLanguage: 'auto',
+  };
+
+  it('requires an explicit desktop opt-in and persists it through the transport', async () => {
+    const { theme } = fakeTheme();
+    const settings = overlayOff;
+    const updateOverlaySettings = vi.fn(async (next: OverlaySettings) => next);
+    render(SettingsPanel, { props: { theme, transport: overlayTransport(settings, updateOverlaySettings) } });
 
     const consent = await screen.findByRole('checkbox', { name: /Enable local screen recognition/ });
     expect((consent as HTMLInputElement).checked).toBe(false);
@@ -214,9 +219,12 @@ describe('SettingsPanel', () => {
     expect(await screen.findByText(/Diagnostic captures may contain player or game information/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open diagnostics' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Clear diagnostics' })).toBeTruthy();
+  });
 
-    // The slider offers exactly the range Rust clamps a saved scale to.
-    const scale = screen.getByLabelText('Card scale') as HTMLInputElement;
+  it('offers exactly the card-scale range Rust clamps a stored scale to', async () => {
+    const { theme } = fakeTheme();
+    render(SettingsPanel, { props: { theme, transport: overlayTransport(overlayOff) } });
+    const scale = await screen.findByLabelText('Card scale') as HTMLInputElement;
     expect([scale.min, scale.max]).toEqual([String(OVERLAY_CARD_SCALE_MIN), String(OVERLAY_CARD_SCALE_MAX)]);
   });
 

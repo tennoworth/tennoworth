@@ -52,8 +52,10 @@ const REWARD_SLOT_MARKER: &str = "ProjectionRewardChoice.lua: Missing icon data!
 /// webview's card and the Wayland-drawn card both read it: the webview through
 /// the generated bindings, so the two overlays cannot disagree on a slot.
 pub(crate) const RECOMMENDATION_CONFIDENCE: f64 = 0.9;
-/// The card-scale setting's range. A saved value outside it is clamped, and
-/// the settings slider reads the same bounds through the generated bindings.
+/// The card-scale setting's range. A value outside it is clamped when saved and
+/// when loaded, so narrowing the range also bounds a scale stored under the
+/// old one; the settings slider reads the same bounds through the generated
+/// bindings.
 pub(crate) const CARD_SCALE_MIN: f64 = 0.75;
 pub(crate) const CARD_SCALE_MAX: f64 = 1.5;
 // Warframe sizes this part of the reward UI from the viewport height. Keeping
@@ -303,7 +305,11 @@ fn load_settings(db: &Db) -> OverlaySettings {
     db.get_setting(SETTINGS_KEY)
         .ok()
         .flatten()
-        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .and_then(|raw| serde_json::from_str::<OverlaySettings>(&raw).ok())
+        .map(|mut settings| {
+            settings.scale = settings.scale.clamp(CARD_SCALE_MIN, CARD_SCALE_MAX);
+            settings
+        })
         .unwrap_or_default()
 }
 

@@ -694,6 +694,20 @@ fn settings_validation_clamps_scale_and_refuses_empty_shortcuts() {
 }
 
 #[test]
+fn a_stored_scale_outside_the_range_is_clamped_on_load() {
+    let db = Db::open_in_memory().unwrap();
+    for (stored, loaded) in [(9.0, CARD_SCALE_MAX), (0.1, CARD_SCALE_MIN), (1.0, 1.0)] {
+        let settings = OverlaySettings {
+            scale: stored,
+            ..OverlaySettings::default()
+        };
+        db.set_setting(SETTINGS_KEY, &serde_json::to_string(&settings).unwrap())
+            .unwrap();
+        assert_eq!(load_settings(&db).scale, loaded, "stored {stored}");
+    }
+}
+
+#[test]
 fn the_reward_name_language_is_auto_by_default_and_validated() {
     let stored: OverlaySettings = serde_json::from_str(
         r#"{"enabled":true,"autoDetect":true,"shortcut":"Ctrl+Shift+O","scale":1.0,"livePrices":true,"showOwned":true}"#,
