@@ -435,6 +435,9 @@ pub struct ReviewPlan {
     /// The selected rows' price times quantity; a Trade Session row counts
     /// only the copies it adds to its order.
     pub total: f64,
+    /// Each row's share of `total`, in row order, whether or not it is
+    /// selected, so a row's subtotal sums to the total.
+    pub subtotals: Vec<f64>,
     /// A Trade Session's trades, or `null` when a lot does not fit (and on
     /// any other review).
     pub trades: Option<f64>,
@@ -583,6 +586,7 @@ fn added(row: &PlanRow, quantity: f64) -> f64 {
 /// Whether the review can send its batch, and why not.
 pub fn review_plan(request: &PlanRequest) -> ReviewPlan {
     let mut lots = Vec::with_capacity(request.rows.len());
+    let mut subtotals = Vec::with_capacity(request.rows.len());
     let mut row_bounds = Vec::with_capacity(request.rows.len());
     let mut each = Vec::with_capacity(request.rows.len());
     let mut problems = Vec::new();
@@ -595,11 +599,13 @@ pub fn review_plan(request: &PlanRequest) -> ReviewPlan {
         let row_lot = lot(row, platinum, quantity);
         lots.push(row_lot);
         row_bounds.push(bounds(row, row_lot));
+        let subtotal = platinum * added(row, quantity);
+        subtotals.push(subtotal);
         if !row.include {
             each.push(Vec::new());
             continue;
         }
-        total += platinum * added(row, quantity);
+        total += subtotal;
         let per_trade = row.per_trade.unwrap_or(f64::NAN);
         trades = trades
             .filter(|_| valid_session_lot(quantity, per_trade, row.bulk))
@@ -637,6 +643,7 @@ pub fn review_plan(request: &PlanRequest) -> ReviewPlan {
     ReviewPlan {
         selected: selected.len(),
         total,
+        subtotals,
         trades,
         lots,
         row_problems: each,
@@ -997,6 +1004,8 @@ mod tests {
             (review.trades, review.total, review.problems),
             (Some(1.0), 20.0, vec![])
         );
+        // The row's subtotal is its share of that total, not the 3 copies.
+        assert_eq!(review.subtotals, [20.0]);
         // Exactly the listed copies only reprices the order.
         let reprice = plan(json!([session(json!({ "quantity": 2 }))]), limits.clone());
         assert_eq!((reprice.trades, reprice.problems), (Some(0.0), vec![]));

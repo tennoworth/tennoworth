@@ -746,6 +746,11 @@ export type ReviewPlan = { selected: number,
  */
 total: number,
 /**
+ * Each row's share of `total`, in row order, whether or not it is
+ * selected, so a row's subtotal sums to the total.
+ */
+subtotals: Array<number>,
+/**
  * A Trade Session's trades, or `null` when a lot does not fit (and on
  * any other review).
  */

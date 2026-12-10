@@ -263,7 +263,7 @@
                     />
                     {#if why.rank}<span id="review-{i}-rank" class="visually-hidden">{why.rank}</span>{/if}
                   </td>
-                  <td class="right">{plat(row.platinum * row.quantity)}</td>
+                  <td class="right">{plat(controller.subtotal(i))}</td>
                 </tr>
               {/each}
             </tbody>
