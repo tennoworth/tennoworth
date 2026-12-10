@@ -24,7 +24,7 @@ use crate::{baro, inventory, ledger, sell_filter, tags, trade_session};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::advisor::{self, YearView, YearViewsRequest};
+use crate::advisor::{self, Advice, YearView, YearViewsRequest};
 use crate::browse::{
     self, BargainLead, BargainsRequest, BrowseIndexRequest, BrowseNames, DispositionRequest,
     HandoffPick, HandoffRequest, Movers, MoversRequest, SearchRequest, VaultedRequest,
@@ -33,13 +33,17 @@ use crate::meta_drift::{self, MetaDrift, MetaDriftRequest};
 use crate::planners::{self, SetVsPartsRequest};
 
 /// One row as the picks rule reads it.
-#[derive(Debug, Clone, Copy, Deserialize, TS)]
+#[derive(Debug, Clone, Deserialize, TS)]
 pub struct PickRow {
     pub sellable: f64,
     pub patience: bool,
     /// Timing says the price sits near its 90-day low.
     pub hold: bool,
     pub score: f64,
+    /// The calendar advisor's verdict; `null` when it has none.
+    #[serde(default)]
+    #[ts(optional)]
+    pub advice: Option<Advice>,
 }
 
 impl From<PickRow> for PickCandidate {
@@ -49,6 +53,8 @@ impl From<PickRow> for PickCandidate {
             patience: r.patience,
             hold: r.hold,
             score: r.score,
+            advised_hold: r.advice == Some(Advice::Hold),
+            sell_now: r.advice == Some(Advice::SellNow),
         }
     }
 }
@@ -60,6 +66,12 @@ pub struct PicksRequest {
     #[serde(default)]
     #[ts(optional)]
     pub cap: Option<usize>,
+}
+
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct BestRequest {
+    pub scores: Vec<f64>,
+    pub cap: usize,
 }
 
 #[derive(Debug, Clone, Deserialize, TS)]
@@ -176,6 +188,10 @@ web_operations! {
             &input.rows.into_iter().map(PickCandidate::from).collect::<Vec<_>>(),
             input.cap.unwrap_or(sell_priority::MAX_PICKS),
         )
+    ),
+    #[cfg(feature = "desktop-views")]
+    BestByScore: BestRequest => Vec<usize> = |input: BestRequest| Ok::<_, String>(
+        sell_priority::best_by_score(&input.scores, input.cap)
     ),
     BrowseIndex: BrowseIndexRequest => BrowseNames = |input| Ok::<_, String>(browse::browse_index(input)),
     SlugName: String => String = |slug: String| Ok::<_, String>(browse::slug_name(&slug)),
@@ -387,6 +403,25 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(request.execute(), Err(error) if error.contains("not held")));
+    }
+
+    #[test]
+    fn picks_leave_out_advisor_holds_and_lead_with_sell_now() {
+        // Hold / Sell: two sell-now rows and four the advisor says to hold,
+        // which score higher.
+        let row = |score: f64, advice: &str| json!({ "sellable": 1, "patience": false, "hold": false, "score": score, "advice": advice });
+        let rows = json!([
+            row(200.0, "hold"),
+            row(30.0, "sell_now"),
+            row(150.0, "hold"),
+            row(25.0, "sell_now"),
+            row(100.0, "neutral"),
+            row(80.0, "hold")
+        ]);
+        assert_eq!(
+            call(json!({ "op": "select_picks", "input": { "rows": rows } })),
+            json!({ "op": "select_picks", "result": [1, 3, 4] })
+        );
     }
 
     #[test]

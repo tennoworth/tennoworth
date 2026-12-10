@@ -274,7 +274,7 @@ fn validate_session_contents(
         };
         let added = u64::from(item.quantity).checked_sub(kept).ok_or_else(|| {
             format!(
-                "{} already has {kept} listed; a Trade Session send of {} would lower that listing. Review the batch again.",
+                "{} already has {kept} listed; a Trade Session send of {} would lower that listing. Discard this batch and review the item again.",
                 item.slug, item.quantity
             )
         })?;
@@ -939,6 +939,6 @@ mod tests {
         assert!(check(send(6, Some(6)), Some(0)).is_ok());
         // Sending fewer than the order holds would take listed copies off the market.
         let shrink = check(send(3, Some(6)), Some(8)).unwrap_err();
-        assert!(shrink.contains("would lower that listing"), "{shrink}");
+        assert!(shrink.contains("would lower that listing. Discard this batch"), "{shrink}");
     }
 }

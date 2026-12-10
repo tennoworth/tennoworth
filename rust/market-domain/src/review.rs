@@ -17,8 +17,8 @@
 //! suggestion: the market moved, and that is worth a second look.
 use crate::limits::{max_lot, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM, SLUG_MISMATCH_RATIO};
 use crate::listing::{
-    price_from_rule, reasonable_lowest_ask, LiveAskRead, LiveBook, PriceBasis, PriceEvidence,
-    PriceRule,
+    price_from_rule, reasonable_lowest_ask, whole_lot, LiveAskRead, LiveBook, PriceBasis,
+    PriceEvidence, PriceRule,
 };
 use crate::math::sell_priority::{clearing_price, PricedEntry};
 use crate::page::{self, deserialize_by_reading};
@@ -78,6 +78,9 @@ pub struct VerdictRow {
     /// A Trade Session row's snapshot figures: its plan priced it from the
     /// clearing price, so a live ask re-prices it the same way.
     pub session_market: Option<SessionMarket>,
+    /// The copies one trade of the row moves; `null` reads as one.
+    #[ts(type = "number")]
+    pub lot: Option<f64>,
 }
 
 impl VerdictRow {
@@ -91,6 +94,7 @@ impl VerdictRow {
             live: page::object(v, "live").map(LiveBook::read),
             session: page::flag(v, "session").unwrap_or(false),
             session_market: page::object(v, "session_market").map(SessionMarket::read),
+            lot: page::number(v, "lot"),
         }
     }
 }
@@ -247,7 +251,13 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
             }
             (None, None) => ask,
         };
-        price.ceil().max(f64::from(MIN_PLATINUM))
+        // A lot is priced as My orders' health check prices it: the whole
+        // platinum nearest the target for the lot. The send prices each copy,
+        // so take the highest whole per-copy price whose lot stays within it.
+        let lot = row.lot.filter(|n| safe(*n) && *n >= 1.0).unwrap_or(1.0);
+        (whole_lot(price, lot) / lot)
+            .floor()
+            .max(f64::from(MIN_PLATINUM))
     });
     let verdict = match (live_price, live.top_buy) {
         (Some(target), _) if platinum > target + tolerance => LiveVerdict::Above,
@@ -435,6 +445,9 @@ pub struct ReviewPlan {
     /// The selected rows' price times quantity; a Trade Session row counts
     /// only the copies it adds to its order.
     pub total: f64,
+    /// Each row's share of `total`, in row order, whether or not it is
+    /// selected, so a row's subtotal sums to the total.
+    pub subtotals: Vec<f64>,
     /// A Trade Session's trades, or `null` when a lot does not fit (and on
     /// any other review).
     pub trades: Option<f64>,
@@ -583,6 +596,7 @@ fn added(row: &PlanRow, quantity: f64) -> f64 {
 /// Whether the review can send its batch, and why not.
 pub fn review_plan(request: &PlanRequest) -> ReviewPlan {
     let mut lots = Vec::with_capacity(request.rows.len());
+    let mut subtotals = Vec::with_capacity(request.rows.len());
     let mut row_bounds = Vec::with_capacity(request.rows.len());
     let mut each = Vec::with_capacity(request.rows.len());
     let mut problems = Vec::new();
@@ -595,11 +609,13 @@ pub fn review_plan(request: &PlanRequest) -> ReviewPlan {
         let row_lot = lot(row, platinum, quantity);
         lots.push(row_lot);
         row_bounds.push(bounds(row, row_lot));
+        let subtotal = platinum * added(row, quantity);
+        subtotals.push(subtotal);
         if !row.include {
             each.push(Vec::new());
             continue;
         }
-        total += platinum * added(row, quantity);
+        total += subtotal;
         let per_trade = row.per_trade.unwrap_or(f64::NAN);
         trades = trades
             .filter(|_| valid_session_lot(quantity, per_trade, row.bulk))
@@ -637,6 +653,7 @@ pub fn review_plan(request: &PlanRequest) -> ReviewPlan {
     ReviewPlan {
         selected: selected.len(),
         total,
+        subtotals,
         trades,
         lots,
         row_problems: each,
@@ -677,6 +694,64 @@ mod tests {
             Some(LiveVerdict::Above)
         );
         assert_eq!(one(row(36.0), rule, 1.0).live, Some(LiveVerdict::Ok));
+    }
+
+    #[test]
+    fn a_bulk_lot_sent_at_the_use_live_price_is_not_flagged_by_the_health_check() {
+        use crate::listing::{assess_listing, HealthInput, HealthKind, HealthPrefs, HealthStats};
+        use crate::orders::OrderSide;
+        // A fractional basis, 3 copies a trade: the health check's target is
+        // a 101p lot, and 34p a copy (102p) would be flagged the moment it
+        // lands. 33p a copy (99p) is the highest whole price within it.
+        let rule = json!({ "basis": "median-90d", "offset": 0 });
+        let row = |platinum: f64, lot: f64| {
+            json!({ "platinum": platinum, "evidence": { "median90d": 33.4 }, "median": 33.4,
+                    "live": live(30.0, None), "lot": lot })
+        };
+        let set = one(row(0.0, 3.0), rule.clone(), 0.0).live_price.unwrap();
+        assert_eq!(set, 33.0);
+        // The review's own verdict agrees with the health check's.
+        assert_eq!(
+            one(row(33.0, 3.0), rule.clone(), 0.0).live,
+            Some(LiveVerdict::Ok)
+        );
+        assert_eq!(
+            one(row(34.0, 3.0), rule.clone(), 0.0).live,
+            Some(LiveVerdict::Above)
+        );
+        // One copy a trade rounds up, as the health check does.
+        assert_eq!(one(row(0.0, 1.0), rule.clone(), 0.0).live_price, Some(34.0));
+        let listing = |platinum: f64| HealthInput {
+            id: "o1".into(),
+            slug: "x".into(),
+            name: "X".into(),
+            platinum: Some(platinum),
+            quantity: Some(9.0),
+            side: Some(OrderSide::Sell),
+            per_trade: Some(3.0),
+            vol: None,
+            live: Some(LiveBook::read(&live(30.0, None))),
+            owned: None,
+            stats: Some(HealthStats {
+                median_90d: Some(33.4),
+                median: Some(33.4),
+                ..HealthStats::default()
+            }),
+        };
+        let prefs = HealthPrefs {
+            rule: PriceRule::read(&rule),
+            tolerance: 0.0,
+            muted: vec![],
+        };
+        let flagged = |platinum| {
+            assess_listing(&listing(platinum), &prefs)
+                .iter()
+                .any(|i| i.kind == HealthKind::Overpriced)
+        };
+        assert!(!flagged(set));
+        assert!(flagged(set + 1.0));
+        // Nor is the lot under the target called underpriced.
+        assert!(assess_listing(&listing(set), &prefs).is_empty());
     }
 
     #[test]
@@ -997,6 +1072,8 @@ mod tests {
             (review.trades, review.total, review.problems),
             (Some(1.0), 20.0, vec![])
         );
+        // The row's subtotal is its share of that total, not the 3 copies.
+        assert_eq!(review.subtotals, [20.0]);
         // Exactly the listed copies only reprices the order.
         let reprice = plan(json!([session(json!({ "quantity": 2 }))]), limits.clone());
         assert_eq!((reprice.trades, reprice.problems), (Some(0.0), vec![]));
