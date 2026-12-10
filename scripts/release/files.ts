@@ -1,8 +1,6 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-
-export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+import { ROOT } from "../lib/repo";
 
 export const CARGO_TOML = "rust/tennoworth-desktop/Cargo.toml";
 export const CARGO_LOCK = "rust/Cargo.lock";
@@ -16,14 +14,8 @@ export const WFSTAT_CATALOG = "frontend/public/wfstat-catalog.json";
 // when a separate beta endpoint exists.
 export const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
-export const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 export const write = (rel: string, text: string) =>
   writeFileSync(join(ROOT, rel), text);
-
-export function fail(message: string): never {
-  console.error(`error: ${message}`);
-  process.exit(1);
-}
 
 type JsonObject = Record<string, unknown>;
 export function object(value: unknown, name: string): JsonObject {

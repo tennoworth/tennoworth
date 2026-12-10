@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { ROOT, CARGO_TOML, CARGO_LOCK, SEMVER, read, fail } from "./files";
+import { CARGO_TOML, CARGO_LOCK, SEMVER } from "./files";
+import { ROOT, read, fail } from "../lib/repo";
 
 // Reading the pins
 
