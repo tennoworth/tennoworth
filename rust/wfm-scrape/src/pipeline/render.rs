@@ -381,10 +381,6 @@ pub struct DeSurface {
     /// also stamp stale WFM values over fresh, legitimately-corrected ones.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub ducats: std::collections::BTreeMap<String, i64>,
-    /// Only slugs whose disposition was matched to DE. This prevents an
-    /// outage from treating every value in WFM's mirror as first-party.
-    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub dispositions: std::collections::BTreeMap<String, f64>,
 }
 
 /// Assemble a [`Snapshot`] from rendered items + catalog + all surfaces.

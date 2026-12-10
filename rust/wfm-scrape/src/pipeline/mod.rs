@@ -507,19 +507,10 @@ pub fn build(
 
     let rivens::RivenSources {
         rivens,
-        de_dispositions,
-        disposition_state,
         riven_stats,
         riven_stats_children,
         pc_riven_stats_state,
-    } = rivens::fetch(
-        http.as_ref(),
-        &de_snap,
-        &prior,
-        &rivens_old,
-        &riven_stats_old,
-        now,
-    );
+    } = rivens::fetch(http.as_ref(), &rivens_old, &riven_stats_old, now);
 
     let path_to_info_for_de = path_to_info.clone();
     let observation = |data: HashMap<String, serde_json::Value>, complete| {
@@ -734,26 +725,6 @@ pub fn build(
     if let Some(p) = surface_provenance.get_mut("baro") {
         p.source = Some(baro_source.to_string());
     }
-    let prior_disposition_stamp = prior_child_stamps
-        .get("de.dispositions")
-        .cloned()
-        .unwrap_or_else(|| clock::iso_z(now));
-    let disposition_fetched_at =
-        if disposition_state == crate::pipeline::reconcile::Disposition::PublishedFresh {
-            clock::iso_z(now)
-        } else {
-            prior_disposition_stamp
-        };
-    surface_provenance.insert(
-        "de.dispositions".into(),
-        render::SurfaceProvenance {
-            disposition: disposition_state,
-            attempted_at: clock::iso_z(now),
-            data_fetched_at: disposition_fetched_at.clone(),
-            source: Some("de_public_export".into()),
-        },
-    );
-
     eprintln!("Rendering {} CSV rows...", csv_path.display());
     let rows = csv_input::read_csv_rows(&csv_path)?;
     let items = render::render_items(&rows, &meta_by_slug);
@@ -779,6 +750,8 @@ pub fn build(
         world_ok: matches!(de_world_observation, Observation::Usable { .. }),
         child_fetched_at: {
             let mut stamps = prior_child_stamps;
+            // Carried by older snapshots from the retired DE disposition override.
+            stamps.remove("de.dispositions");
             stamps.insert(
                 "world.vault_rotation".into(),
                 r_world_vault.fetched_at.clone(),
@@ -792,7 +765,6 @@ pub fn build(
             );
             stamps.insert("world.goals".into(), r_world_goals.fetched_at.clone());
             stamps.insert("world.events".into(), r_world_events.fetched_at.clone());
-            stamps.insert("de.dispositions".into(), disposition_fetched_at);
             for (child, outcome) in &riven_stats_children {
                 if matches!(
                     outcome,
@@ -810,7 +782,6 @@ pub fn build(
         boosters: r_world_boosters.data,
         nightwave: r_world_nightwave.data,
         ducats: de_ducats,
-        dispositions: de_dispositions,
     };
 
     let mut snapshot = assemble_snapshot(

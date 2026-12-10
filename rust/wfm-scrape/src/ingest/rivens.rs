@@ -16,18 +16,15 @@ pub const RIVEN_CHANGE_RETENTION_DAYS: i64 = 90;
 /// rolling `changes: [{slug, name, from, to, seen_at}]` (newest first,
 /// bounded by [`RIVEN_CHANGE_RETENTION_DAYS`]).
 ///
-/// Why: DE has stopped decreasing dispositions and only raises them (2024
-/// policy, restated in the 2025-26 workshops), so a change is a one-sided
-/// price event for anyone holding that weapon's rivens - and repricing on
-/// WFM lands within a day of the patch notes. The scrape runs every 2 h, so
-/// the log catches it the same day. `seen_at` is when WE first saw the new
-/// value, not DE's patch time.
+/// Why: a disposition change moves the price of every riven for that weapon,
+/// in either direction (Update 45 lowered about half of them to 1.20), and
+/// repricing on WFM lands within a day of the patch notes. The sweep runs
+/// every 3 h, so the log catches it the same day. `seen_at` is when WE first
+/// saw the new value, not DE's patch time.
 ///
-/// Returns `{}` on fetch failure so reconcile falls back to the prior surface.
-/// The riven weapons manifest: slug → {name, disposition, group, riven_type,
-/// req_mr, game_ref}. Dispositions here are warframe.market's MIRROR of DE's;
-/// the caller overrides them from `ExportWeapons` and only then computes the
-/// change log - see `riven_change_log` for why the order matters.
+/// Dispositions are warframe.market's mirror of DE's and are published as
+/// they are; `game_ref` is DE's `uniqueName` for the weapon. Returns `{}` on
+/// fetch failure so reconcile falls back to the prior surface.
 pub fn fetch_rivens(http: &dyn Http) -> HashMap<String, serde_json::Value> {
     let data = match http.get_json(WFM_RIVEN_WEAPONS_URL) {
         Ok(b) => b,
@@ -81,9 +78,8 @@ pub fn fetch_rivens(http: &dyn Http) -> HashMap<String, serde_json::Value> {
         return HashMap::new();
     }
 
-    // NOTE: the disposition change log is NOT computed here. It has to diff
-    // the values that actually get PUBLISHED, and the DE override is applied
-    // by the caller after this returns - see `riven_change_log`.
+    // The disposition change log is computed by the caller from the published
+    // map - see `riven_change_log`.
 
     // The stat-name/unit manifest (`/v2/riven/attributes`). A scanned
     // riven's fingerprint names stats by DE tag (`WeaponCritDamageMod`); this
@@ -132,24 +128,9 @@ pub fn fetch_rivens(http: &dyn Http) -> HashMap<String, serde_json::Value> {
     out
 }
 
-/// The rolling disposition change log, diffed against the FINAL published
-/// weapons map.
-///
-/// This used to live inside `fetch_rivens`, which made it diff
-/// warframe.market's fresh mirror against the prior snapshot's STORED values -
-/// and those are DE's, because the caller overrides them afterwards. The
-/// result was wrong in both directions at once:
-///
-/// - **Phantom changes.** WFM's mirror lags DE. Every cycle where it still
-///   disagreed logged a change from DE's stored value to WFM's stale one, and
-///   then the override rewrote the value back to DE's. Nothing had changed;
-///   the log said something had.
-/// - **Missed changes.** A genuine DE disposition move is applied by the
-///   override *after* the diff ran, so it never appeared in the log at all.
-///
-/// Diffing the published values against the previously published values is the
-/// only comparison that means anything: the log describes what the snapshot
-/// says, not what one upstream happened to report mid-pipeline.
+/// The rolling disposition change log: the published weapons map diffed
+/// against the previously published one, so the log describes what the
+/// snapshot says.
 pub fn riven_change_log(
     weapons: &serde_json::Map<String, serde_json::Value>,
     prior: Option<&HashMap<String, serde_json::Value>>,

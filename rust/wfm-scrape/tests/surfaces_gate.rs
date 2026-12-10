@@ -21,6 +21,13 @@ use wfm_scrape::ingest::de;
 #[test]
 fn build_uses_de_export_and_world_state() {
     let dir = stage_fixtures("build");
+    // A snapshot from before the DE disposition override was retired still
+    // carries its child stamp; the build must drop it.
+    let prior_path = dir.join("prior-market.json");
+    let mut prior: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&prior_path).unwrap()).unwrap();
+    prior["de"]["child_fetched_at"]["de.dispositions"] = "2026-06-01T12:00:00Z".into();
+    std::fs::write(&prior_path, serde_json::to_vec(&prior).unwrap()).unwrap();
     let out = run(
         &[
             "build",
@@ -46,9 +53,13 @@ fn build_uses_de_export_and_world_state() {
         "all indexed manifests recorded"
     );
     assert_eq!(de["world_ok"], true);
-    assert_eq!(
-        de["dispositions"]["volt_prime"], 1.15,
-        "only DE-matched dispositions are provenance"
+    assert!(
+        de.get("dispositions").is_none(),
+        "the DE disposition override is retired"
+    );
+    assert!(
+        de["child_fetched_at"].get("de.dispositions").is_none(),
+        "the retired override's stamp is not carried"
     );
     assert_eq!(
         de["child_fetched_at"]["world.vault_rotation"],
@@ -767,7 +778,7 @@ fn build_skips_manifests_whose_hash_has_not_moved() {
     assert!(first.status.success());
     let first_err = String::from_utf8_lossy(&first.stderr).to_string();
     assert!(
-        first_err.contains("6 fetched"),
+        first_err.contains("5 fetched"),
         "cold run pulls everything:\n{first_err}"
     );
 
@@ -784,8 +795,8 @@ fn build_skips_manifests_whose_hash_has_not_moved() {
     assert!(second.status.success());
     let second_err = String::from_utf8_lossy(&second.stderr).to_string();
     assert!(
-        second_err.contains("2 skipped as unchanged") && second_err.contains("4 fetched"),
-        "a warm run skips the two carryable manifests and still pulls the four \
+        second_err.contains("2 skipped as unchanged") && second_err.contains("3 fetched"),
+        "a warm run skips the two carryable manifests and still pulls the three \
          whose data cannot be carried:\n{second_err}"
     );
     // The relic manifest is never skipped: its table resolves through
@@ -833,13 +844,8 @@ fn build_skips_manifests_whose_hash_has_not_moved() {
         "DE's rarity, not the drop table's mislabel"
     );
 
-    // Dispositions and ducats cannot be carried - both are overrides on
-    // surfaces that are refetched every cycle - so their manifests must be
-    // pulled every time.
-    assert!(
-        second_err.contains("dispositions:"),
-        "ExportWeapons must be refetched even when unchanged:\n{second_err}"
-    );
+    // Ducats cannot be carried - they are an override on a surface that is
+    // refetched every cycle - so their manifest must be pulled every time.
     assert!(
         second_err.contains("ducats:"),
         "ExportRecipes must be refetched even when unchanged:\n{second_err}"
@@ -1482,23 +1488,16 @@ fn de_endpoints_are_still_alive() {
 
     // One manifest, hash and all - the bare filename 404s, so this also proves
     // the hashed path still works.
-    let entry = &index["ExportWeapons_en.json"];
+    // ExportRecipes, because the pipeline reads it every cycle (ALWAYS_FETCH);
+    // a manifest nothing reads would fail this canary for no reason.
+    let entry = &index["ExportRecipes_en.json"];
     let body = patiently("manifest fetch", || http.get_text(&entry.url()));
     let doc = de::parse_manifest(&body).expect("manifest parse");
-    let rows = de::manifest_rows_for(&doc, "ExportWeapons_en.json");
-    // Guards the two-array trap: ExportWeapons_en.json also carries
-    // ExportRailjackWeapons (~143 rows), which sorts first.
+    let rows = de::manifest_rows_for(&doc, "ExportRecipes_en.json");
     assert!(
-        rows.len() > 500,
-        "only {} weapons - wrong array?",
+        rows.len() > 1000,
+        "only {} recipes - wrong array?",
         rows.len()
-    );
-    assert!(
-        rows.iter().any(|r| r
-            .get("omegaAttenuation")
-            .and_then(|v| v.as_f64())
-            .is_some_and(|d| d > 0.0)),
-        "no dispositions in ExportWeapons - the field was renamed"
     );
 
     let world = patiently("worldState", || match de::fetch_world_state(&http) {
@@ -1515,9 +1514,9 @@ fn de_endpoints_are_still_alive() {
 ///
 /// This is the rule the previous five rounds kept rediscovering one surface at
 /// a time: **"the manifest arrived" is not "the manifest produced anything"**,
-/// and each override - ducats, dispositions, relics - has to carry its prior
-/// value when the fresh build comes back empty. Asserting all three together
-/// is the point; testing them one at a time is how the hole kept moving.
+/// and each DE-derived surface - ducats, relics - has to carry its prior value
+/// when the fresh build comes back empty. Asserting them together is the
+/// point; testing them one at a time is how the hole kept moving.
 #[test]
 fn every_de_surface_carries_when_a_manifest_parses_to_nothing() {
     let dir = stage_fixtures("build");
@@ -1530,17 +1529,6 @@ fn every_de_surface_carries_when_a_manifest_parses_to_nothing() {
     ];
 
     let resp_path = dir.join("fixture_responses.json");
-    let mut seeded: serde_json::Map<String, serde_json::Value> =
-        serde_json::from_slice(&std::fs::read(&resp_path).unwrap()).unwrap();
-    seeded["https://api.warframe.market/v2/riven/weapons"]["data"]
-        .as_array_mut()
-        .unwrap()
-        .push(serde_json::json!({
-            "disposition": 0.4, "gameRef": "/Lotus/Weapons/WfmOnly", "group": "rifle",
-            "i18n": {"en": {"name": "WFM Only"}}, "slug": "wfm_only"
-        }));
-    std::fs::write(&resp_path, serde_json::to_vec(&seeded).unwrap()).unwrap();
-
     assert!(run(&args, &dir).status.success());
     std::fs::copy(dir.join("market.json"), dir.join("prior-market.json")).unwrap();
     let good: serde_json::Value =
@@ -1550,12 +1538,8 @@ fn every_de_surface_carries_when_a_manifest_parses_to_nothing() {
     // Well-formed, correctly-keyed, and empty.
     let mut responses: serde_json::Map<String, serde_json::Value> =
         serde_json::from_slice(&std::fs::read(&resp_path).unwrap()).unwrap();
-    responses["https://api.warframe.market/v2/riven/weapons"]["data"]
-        .as_array_mut()
-        .unwrap()[1]["disposition"] = serde_json::json!(0.8);
     for (basename, key) in [
         ("ExportRecipes_en.json", "ExportRecipes"),
-        ("ExportWeapons_en.json", "ExportWeapons"),
         ("ExportRelicArcane_en.json", "ExportRelicArcane"),
     ] {
         let url = responses
@@ -1572,7 +1556,6 @@ fn every_de_surface_carries_when_a_manifest_parses_to_nothing() {
     let stderr = String::from_utf8_lossy(&out.stderr).to_string();
     for expected in [
         "ducats: no DE values this cycle",
-        "dispositions: none from DE this cycle",
         "Relic tables invalid this cycle - carrying the prior DE surface",
     ] {
         assert!(
@@ -1600,19 +1583,6 @@ fn every_de_surface_carries_when_a_manifest_parses_to_nothing() {
         snap["de"]["ducats"]["volt_prime_chassis_blueprint"], 65,
         "and so must their provenance, or the NEXT cycle has nothing to carry"
     );
-    assert_eq!(
-        snap["de"]["dispositions"]["volt_prime"], 1.15,
-        "disposition carry must use exact DE provenance, not every prior WFM row"
-    );
-    assert_eq!(snap["rivens"]["weapons"]["volt_prime"]["disposition"], 1.15);
-    assert_eq!(
-        snap["rivens"]["weapons"]["wfm_only"]["disposition"], 0.8,
-        "a WFM-only mirror stays fresh on DE failure"
-    );
-    assert!(
-        snap["de"]["dispositions"].get("wfm_only").is_none(),
-        "WFM-only rows are never promoted to DE provenance"
-    );
     let rewards = snap["relic_rewards"]["lith_v1_relic"].as_array().unwrap();
     assert!(
         rewards.iter().any(|r| r["chances"]["radiant"] == 16.67),
@@ -1622,127 +1592,11 @@ fn every_de_surface_carries_when_a_manifest_parses_to_nothing() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The disposition change log diffs what is published against the prior
+/// snapshot: a cycle where nothing moved logs nothing, and a move is logged
+/// once, with both values.
 #[test]
-fn all_unmatched_dispositions_preserve_prior_joined_slug_provenance() {
-    let dir = stage_fixtures("build");
-    let path = dir.join("fixture_responses.json");
-    let mut responses: serde_json::Map<String, serde_json::Value> =
-        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    let wfm = responses["https://api.warframe.market/v2/riven/weapons"]["data"]
-        .as_array_mut()
-        .unwrap();
-    for (slug, name, disposition) in [("alpha", "Alpha", 0.2), ("beta", "Beta", 0.3)] {
-        wfm.push(serde_json::json!({"slug":slug,"disposition":disposition,"gameRef":format!("/Lotus/{slug}"),"group":"rifle","i18n":{"en":{"name":name}}}));
-    }
-    let weapons_key = responses
-        .keys()
-        .find(|key| key.contains("ExportWeapons_en.json"))
-        .cloned()
-        .unwrap();
-    let de_rows = responses[&weapons_key]["ExportWeapons"]
-        .as_array_mut()
-        .unwrap();
-    de_rows.push(
-        serde_json::json!({"name":"Alpha","omegaAttenuation":1.1,"uniqueName":"/Lotus/Alpha"}),
-    );
-    de_rows
-        .push(serde_json::json!({"name":"Beta","omegaAttenuation":1.2,"uniqueName":"/Lotus/Beta"}));
-    std::fs::write(&path, serde_json::to_vec(&responses).unwrap()).unwrap();
-    assert!(run(
-        &[
-            "build",
-            "--fixtures-dir",
-            dir.to_str().unwrap(),
-            "--now",
-            "2026-07-01T12:00:00Z"
-        ],
-        &dir
-    )
-    .status
-    .success());
-    std::fs::copy(dir.join("market.json"), dir.join("prior-market.json")).unwrap();
-
-    let wfm = responses["https://api.warframe.market/v2/riven/weapons"]["data"]
-        .as_array_mut()
-        .unwrap();
-    wfm[1]["disposition"] = serde_json::json!(0.8);
-    wfm[2]["disposition"] = serde_json::json!(0.9);
-    responses[&weapons_key]["ExportWeapons"] = serde_json::json!([
-        {"name":"Missing One","omegaAttenuation":1.3,"uniqueName":"/Lotus/M1"},
-        {"name":"Missing Two","omegaAttenuation":1.4,"uniqueName":"/Lotus/M2"},
-        {"name":"Missing Three","omegaAttenuation":1.5,"uniqueName":"/Lotus/M3"}
-    ]);
-    std::fs::write(&path, serde_json::to_vec(&responses).unwrap()).unwrap();
-    assert!(run(
-        &[
-            "build",
-            "--fixtures-dir",
-            dir.to_str().unwrap(),
-            "--now",
-            "2026-07-02T12:00:00Z"
-        ],
-        &dir
-    )
-    .status
-    .success());
-    let snap: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(dir.join("market.json")).unwrap()).unwrap();
-    assert_eq!(snap["rivens"]["weapons"]["alpha"]["disposition"], 1.1);
-    assert_eq!(snap["rivens"]["weapons"]["beta"]["disposition"], 1.2);
-    assert_eq!(snap["de"]["dispositions"].as_object().unwrap().len(), 3);
-    assert_eq!(
-        snap["surface_provenance"]["de.dispositions"]["disposition"],
-        "preserved_invalid"
-    );
-
-    std::fs::copy(dir.join("market.json"), dir.join("prior-market.json")).unwrap();
-    responses[&weapons_key]["ExportWeapons"] = serde_json::json!([
-        {"name":"Volt Prime","omegaAttenuation":1.9,"uniqueName":"/Lotus/Volt"}
-    ]);
-    std::fs::write(&path, serde_json::to_vec(&responses).unwrap()).unwrap();
-    assert!(run(
-        &[
-            "build",
-            "--fixtures-dir",
-            dir.to_str().unwrap(),
-            "--now",
-            "2026-07-03T12:00:00Z"
-        ],
-        &dir
-    )
-    .status
-    .success());
-    let truncated: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(dir.join("market.json")).unwrap()).unwrap();
-    assert_eq!(
-        truncated["rivens"]["weapons"]["volt_prime"]["disposition"], 1.15,
-        "fully joinable truncation preserves prior"
-    );
-    assert_eq!(truncated["rivens"]["weapons"]["alpha"]["disposition"], 1.1);
-    assert_eq!(
-        truncated["de"]["dispositions"].as_object().unwrap().len(),
-        3
-    );
-    assert_eq!(
-        truncated["surface_provenance"]["de.dispositions"]["disposition"],
-        "preserved_invalid"
-    );
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// The disposition change log must diff PUBLISHED values, not WFM's mirror.
-///
-/// The fixture makes the two sources disagree the way they do in production:
-/// warframe.market still reports Volt Prime at 1.30 while DE's ExportWeapons
-/// has moved it to 1.15. The snapshot publishes DE's value, so:
-///
-/// - a cycle whose published value matches the prior one logs NOTHING, even
-///   though the mirror disagrees with both;
-/// - computing the log before the override instead would diff 1.30 against the
-///   stored 1.15 every single cycle and announce a disposition change that
-///   never happened.
-#[test]
-fn the_disposition_log_reports_no_change_when_only_the_mirror_disagrees() {
+fn the_disposition_log_records_a_move_once() {
     let dir = stage_fixtures("build");
     let args = [
         "build",
@@ -1756,28 +1610,50 @@ fn the_disposition_log_reports_no_change_when_only_the_mirror_disagrees() {
     let first: serde_json::Value =
         serde_json::from_slice(&std::fs::read(dir.join("market.json")).unwrap()).unwrap();
     assert_eq!(
-        first["rivens"]["weapons"]["volt_prime"]["disposition"], 1.15,
-        "DE's value is what gets published, not WFM's 1.30"
+        first["rivens"]["weapons"]["volt_prime"]["disposition"], 1.3,
+        "warframe.market's value is published"
     );
 
-    // Feed that snapshot back in and run again. Nothing moved, so nothing may
-    // be logged - the mirror still says 1.30 and must not provoke an entry.
     std::fs::copy(dir.join("market.json"), dir.join("prior-market.json")).unwrap();
     assert!(run(&args, &dir).status.success());
     let second: serde_json::Value =
         serde_json::from_slice(&std::fs::read(dir.join("market.json")).unwrap()).unwrap();
-
-    assert_eq!(
-        second["rivens"]["weapons"]["volt_prime"]["disposition"],
-        1.15
-    );
-    let changes = second["rivens"]["changes"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
+    let logged = |snap: &serde_json::Value| -> Vec<serde_json::Value> {
+        snap["rivens"]["changes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|c| c["slug"] == "volt_prime")
+            .cloned()
+            .collect()
+    };
     assert!(
-        !changes.iter().any(|c| c["slug"] == "volt_prime"),
-        "a lagging mirror must not manufacture a disposition change: {changes:?}"
+        logged(&second).is_empty(),
+        "nothing moved: {:?}",
+        logged(&second)
+    );
+
+    std::fs::copy(dir.join("market.json"), dir.join("prior-market.json")).unwrap();
+    let path = dir.join("fixture_responses.json");
+    let mut responses: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    for row in responses["https://api.warframe.market/v2/riven/weapons"]["data"]
+        .as_array_mut()
+        .unwrap()
+    {
+        if row["slug"] == "volt_prime" {
+            row["disposition"] = serde_json::json!(1.2);
+        }
+    }
+    std::fs::write(&path, serde_json::to_vec(&responses).unwrap()).unwrap();
+    assert!(run(&args, &dir).status.success());
+    let third: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("market.json")).unwrap()).unwrap();
+    let moved = logged(&third);
+    assert_eq!(moved.len(), 1, "{moved:?}");
+    assert_eq!(
+        (moved[0]["from"].clone(), moved[0]["to"].clone()),
+        (1.3.into(), 1.2.into())
     );
 
     let _ = std::fs::remove_dir_all(&dir);
