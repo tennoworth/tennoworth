@@ -3,6 +3,7 @@
 // default table was overwhelming; presets reshape what shows so the
 // workflow's signal isn't drowned in unrelated numbers.
 
+import type { TableSort } from '../contracts/selling';
 import { HIDE_RANKED_OFF } from '../contracts/generated/web';
 
 /** The "hide ranked copies at" value that hides none (sell_filter::HIDE_RANKED_OFF). */
@@ -29,7 +30,7 @@ export interface Preset {
   /** Hold/Sell mode: only rows the advisor has a verdict for (calendar-dated
    *  primes) - the native advisor, market_domain::advisor. */
   adviceOnly?: boolean;
-  defaultSort?: { key: string; dir: number };
+  defaultSort?: TableSort;
 }
 
 export const PRESETS: Record<string, Preset> = {

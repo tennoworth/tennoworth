@@ -1351,14 +1351,16 @@ msgstr "上架到 WFM"
 
 #. Tooltip on List on WFM.
 #, fuzzy
+#| msgid "Stage the {count} rows in your current view (up to the first 50) - the in-table name filter and badge chips are applied; relics and rows with no spare copy are excluded. Review each row in the modal before sending."
 msgctxt "sell.listTitleView"
-msgid "Stage the {count} rows in your current view (up to the first 50) - the in-table name filter and badge chips are applied; relics and rows with no spare copy are excluded. Review each row in the modal before sending."
+msgid "Stage the {count} best-scoring rows in your current view (at most 50), in the order shown - the in-table name filter and badge chips are applied; relics and rows with no spare copy are excluded. Sorting changes only the order. Review each row in the modal before sending."
 msgstr "準備上架目前檢視中的 {count} 列（最多前 50 列）——會套用表格內的名稱篩選和徽章標籤；遺物和沒有多餘副本的列會被排除。送出前請在視窗中逐列確認。"
 
 #. Tooltip on List on WFM.
 #, fuzzy
+#| msgid "Stage the top {count} rows of the current view (up to the first 50) - relics and rows with no spare copy are excluded. Review each row in the modal before sending."
 msgctxt "sell.listTitleTop"
-msgid "Stage the top {count} rows of the current view (up to the first 50) - relics and rows with no spare copy are excluded. Review each row in the modal before sending."
+msgid "Stage the {count} best-scoring rows (at most 50), in the order shown - relics and rows with no spare copy are excluded. Sorting changes only the order. Review each row in the modal before sending."
 msgstr "準備上架目前檢視的前 {count} 列（最多前 50 列）——遺物和沒有多餘副本的列會被排除。送出前請在視窗中逐列確認。"
 
 #. Beside List on WFM.

@@ -1351,14 +1351,16 @@ msgstr "WFM에 등록"
 
 #. Tooltip on List on WFM.
 #, fuzzy
+#| msgid "Stage the {count} rows in your current view (up to the first 50) - the in-table name filter and badge chips are applied; relics and rows with no spare copy are excluded. Review each row in the modal before sending."
 msgctxt "sell.listTitleView"
-msgid "Stage the {count} rows in your current view (up to the first 50) - the in-table name filter and badge chips are applied; relics and rows with no spare copy are excluded. Review each row in the modal before sending."
+msgid "Stage the {count} best-scoring rows in your current view (at most 50), in the order shown - the in-table name filter and badge chips are applied; relics and rows with no spare copy are excluded. Sorting changes only the order. Review each row in the modal before sending."
 msgstr "현재 화면의 {count}개 행을 준비합니다(앞에서 최대 50개). 표 안의 이름 필터와 배지 칩이 적용되며, 성유물과 여분이 없는 행은 제외됩니다. 보내기 전에 창에서 각 행을 확인하세요."
 
 #. Tooltip on List on WFM.
 #, fuzzy
+#| msgid "Stage the top {count} rows of the current view (up to the first 50) - relics and rows with no spare copy are excluded. Review each row in the modal before sending."
 msgctxt "sell.listTitleTop"
-msgid "Stage the top {count} rows of the current view (up to the first 50) - relics and rows with no spare copy are excluded. Review each row in the modal before sending."
+msgid "Stage the {count} best-scoring rows (at most 50), in the order shown - relics and rows with no spare copy are excluded. Sorting changes only the order. Review each row in the modal before sending."
 msgstr "현재 화면의 상위 {count}개 행을 준비합니다(앞에서 최대 50개). 성유물과 여분이 없는 행은 제외됩니다. 보내기 전에 창에서 각 행을 확인하세요."
 
 #. Beside List on WFM.

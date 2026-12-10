@@ -18,9 +18,7 @@
 //!      run before any C4 refresh. The live market prefers the app-data cache
 //!      (last known-good from the server) over the compile-time bundle.
 
-#[cfg(test)]
-use std::collections::BTreeMap;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 #[cfg(test)]
 use market_domain::inventory::{path_guess_candidates, slug_guess};
@@ -210,7 +208,7 @@ pub struct MarketData {
     #[serde(default, deserialize_with = "null_default")]
     path_to_info: HashMap<String, PathInfo>,
     #[serde(default, deserialize_with = "null_default")]
-    usage: HashMap<String, serde_json::Value>,
+    usage: BTreeMap<String, serde_json::Value>,
     #[serde(default, deserialize_with = "null_default")]
     set_to_parts: HashMap<String, SetEntry>,
     #[serde(default, deserialize_with = "null_default")]
@@ -224,8 +222,6 @@ pub struct MarketData {
     /// must not cost the tray its whole market.
     #[serde(default, deserialize_with = "lenient_rivens")]
     rivens: Option<market_domain::rivens::sold::RivenRefs>,
-    #[serde(skip)]
-    usage_parent_by_part: HashMap<String, Option<String>>,
 }
 
 fn lenient_rivens<'de, D: Deserializer<'de>>(
@@ -378,7 +374,6 @@ mod tests {
             relic_rewards,
             reward_names,
             rivens,
-            usage_parent_by_part: _,
         } = serde_json::from_value(top).unwrap();
         assert!(
             updated_at.is_some(),
@@ -700,54 +695,21 @@ mod tests {
         );
     }
 
-    #[derive(Deserialize)]
-    struct ResolutionCase {
-        slug: String,
-        expected_source: Option<String>,
-        expected_inherited: Option<bool>,
-        expected_share: Option<f64>,
-    }
-    #[derive(Deserialize)]
-    struct ResolutionFixture {
-        cases: Vec<ResolutionCase>,
-    }
-
+    /// The tray reads its own set entries into market-domain's index; the
+    /// resolution rules are tested there, the reading here.
     #[test]
-    fn usage_resolution_matches_ts_on_shared_fixture() {
-        let raw = include_str!(concat!(
+    fn tray_usage_index_reads_the_market_sets() {
+        let market: MarketData = serde_json::from_str(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../tests/fixtures/usage-resolution.json"
-        ));
-        let mut market: MarketData = serde_json::from_str(raw).unwrap();
-        let fixture: ResolutionFixture = serde_json::from_str(raw).unwrap();
-        market.build_usage_parent_index();
-        assert_eq!(
-            market.usage_parent_by_part.get("ambiguous_part"),
-            Some(&None)
-        );
-        for test_case in fixture.cases {
-            let hit = market.usage_resolution(&test_case.slug);
-            assert_eq!(
-                hit.as_ref().map(|row| row.0.clone()),
-                test_case.expected_source,
-                "{} source",
-                test_case.slug
-            );
-            if let Some((_, share, inherited)) = hit {
-                assert_eq!(
-                    Some(inherited),
-                    test_case.expected_inherited,
-                    "{} inherited",
-                    test_case.slug
-                );
-                assert_eq!(
-                    Some(share),
-                    test_case.expected_share,
-                    "{} share",
-                    test_case.slug
-                );
-            }
-        }
+        )))
+        .unwrap();
+        let index = market.usage_index();
+        let (usage, inherited) = index.resolve("inherited_part");
+        assert_eq!(usage.map(|u| u.share), Some(0.2));
+        assert!(inherited);
+        assert!(index.resolve("ambiguous_part").0.is_none());
+        assert_eq!(index.resolve("direct_item").0.map(|u| u.share), Some(1.2));
     }
 
     #[test]
@@ -776,7 +738,6 @@ mod tests {
         assert!(market.path_to_info.is_empty());
         assert!(market.usage.is_empty());
         assert!(market.set_to_parts.is_empty());
-        assert!(market.usage_parent_by_part.is_empty());
 
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -1044,7 +1005,7 @@ mod tests {
 
     // ---- decamel / slug_guess helpers ------------------------------------
     #[test]
-    fn decamel_inserts_spaces_like_the_ts_regex() {
+    fn path_name_guess_splits_camel_case_words() {
         assert_eq!(
             path_name_guess("SagekPrimeBarrel").unwrap(),
             "Sagek Prime Barrel"
@@ -1057,7 +1018,7 @@ mod tests {
     }
 
     #[test]
-    fn slug_guess_matches_the_ts_normalisation() {
+    fn slug_guess_normalises_names_to_slugs() {
         assert_eq!(slug_guess("Ash Prime Blueprint"), "ash_prime_blueprint");
         assert_eq!(slug_guess("Secura Dual Cestra"), "secura_dual_cestra");
         assert_eq!(slug_guess("  Odd -- Name!! "), "odd_name");

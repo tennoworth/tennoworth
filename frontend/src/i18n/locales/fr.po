@@ -1351,14 +1351,16 @@ msgstr "Publier sur WFM"
 
 #. Tooltip on List on WFM.
 #, fuzzy
+#| msgid "Stage the {count} rows in your current view (up to the first 50) - the in-table name filter and badge chips are applied; relics and rows with no spare copy are excluded. Review each row in the modal before sending."
 msgctxt "sell.listTitleView"
-msgid "Stage the {count} rows in your current view (up to the first 50) - the in-table name filter and badge chips are applied; relics and rows with no spare copy are excluded. Review each row in the modal before sending."
+msgid "Stage the {count} best-scoring rows in your current view (at most 50), in the order shown - the in-table name filter and badge chips are applied; relics and rows with no spare copy are excluded. Sorting changes only the order. Review each row in the modal before sending."
 msgstr "Préparer les {count} lignes de votre vue actuelle (50 premières au maximum) - le filtre par nom du tableau et les badges sont appliqués ; les reliques et les lignes sans exemplaire de trop sont exclues. Vérifiez chaque ligne dans la fenêtre avant l’envoi."
 
 #. Tooltip on List on WFM.
 #, fuzzy
+#| msgid "Stage the top {count} rows of the current view (up to the first 50) - relics and rows with no spare copy are excluded. Review each row in the modal before sending."
 msgctxt "sell.listTitleTop"
-msgid "Stage the top {count} rows of the current view (up to the first 50) - relics and rows with no spare copy are excluded. Review each row in the modal before sending."
+msgid "Stage the {count} best-scoring rows (at most 50), in the order shown - relics and rows with no spare copy are excluded. Sorting changes only the order. Review each row in the modal before sending."
 msgstr "Préparer les {count} premières lignes de la vue actuelle (50 premières au maximum) - les reliques et les lignes sans exemplaire de trop sont exclues. Vérifiez chaque ligne dans la fenêtre avant l’envoi."
 
 #. Beside List on WFM.

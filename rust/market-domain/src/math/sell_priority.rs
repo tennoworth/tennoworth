@@ -40,18 +40,54 @@ pub struct PickCandidate {
     pub patience: bool,
     pub hold: bool,
     pub score: f64,
+    /// The calendar advisor says to hold: a pick carries a List button, and
+    /// the Advice column beside it would contradict it.
+    pub advised_hold: bool,
+    /// The calendar advisor says to sell now.
+    pub sell_now: bool,
 }
 
-/// Indices of the first `cap` rows that are picks, in the given order: rows
-/// arrive best-first, and re-sorting here would hide a caller that stopped
-/// guaranteeing it.
+/// Indices of the best `cap` rows that are picks: the advisor's sell-now rows
+/// first, then by score, best first (ties keep the given order). A row the
+/// advisor says to hold is no pick. Picks rank themselves: the Sell table
+/// hands its rows over in whatever column the player sorted by, and "what to
+/// sell right now" must not change with that.
 pub fn select_picks(rows: &[PickCandidate], cap: usize) -> Vec<usize> {
-    rows.iter()
+    let mut picks: Vec<usize> = rows
+        .iter()
         .enumerate()
-        .filter(|(_, r)| is_pick(r.sellable, r.patience, r.hold, r.score))
+        .filter(|(_, r)| !r.advised_hold && is_pick(r.sellable, r.patience, r.hold, r.score))
         .map(|(i, _)| i)
-        .take(cap)
-        .collect()
+        .collect();
+    let rank = |i: &usize| {
+        rows.get(*i)
+            .map_or((false, f64::NEG_INFINITY), |r| (r.sell_now, r.score))
+    };
+    picks.sort_by(|a, b| {
+        let (a, b) = (rank(a), rank(b));
+        b.0.cmp(&a.0).then(b.1.total_cmp(&a.1))
+    });
+    picks.truncate(cap);
+    picks
+}
+
+/// Indices of the best `cap` scores, in the given order. List on WFM stages
+/// these: the table's filters choose the candidates and the score chooses the
+/// batch, so a sort the player clicks to read the table never changes which
+/// rows go out. A score that is not a number ranks last.
+pub fn best_by_score(scores: &[f64], cap: usize) -> Vec<usize> {
+    let score = |i: &usize| {
+        scores
+            .get(*i)
+            .copied()
+            .filter(|s| !s.is_nan())
+            .unwrap_or(f64::NEG_INFINITY)
+    };
+    let mut best: Vec<usize> = (0..scores.len()).collect();
+    best.sort_by(|a, b| score(b).total_cmp(&score(a)));
+    best.truncate(cap);
+    best.sort_unstable();
+    best
 }
 
 pub fn is_pick(sellable: f64, patience: bool, hold: bool, score: f64) -> bool {
@@ -149,8 +185,8 @@ pub fn spare_qty(count: f64, kept_lvl: Option<f64>, leveled: f64) -> f64 {
 ///  - otherwise the live ask (on a liquid book the ask is real information).
 pub fn clearing_price(m: &PricedEntry) -> f64 {
     let low_sell = truthy(m.low_sell);
-    // `median_now || median_90d` in TS: a literal 0 (thin item, no recent
-    // trade) falls through to the 90d baseline.
+    // A literal 0 median (thin item, no recent trade) falls through to the
+    // 90d baseline.
     let median = {
         let now = truthy(m.median_now);
         if now != 0.0 {
@@ -207,13 +243,16 @@ mod tests {
         assert_eq!(floor["min_pick_score"].as_f64(), Some(MIN_PICK_SCORE));
         assert_eq!(floor["max_picks"].as_u64(), Some(MAX_PICKS as u64));
         for case in floor["cases"].as_array().unwrap() {
+            let row = PickCandidate {
+                sellable: case["sellable"].as_f64().unwrap(),
+                patience: case["patience"].as_bool().unwrap(),
+                hold: case["timing"] == "hold",
+                score: case["score"].as_f64().unwrap(),
+                advised_hold: case["advice"] == "hold",
+                sell_now: case["advice"] == "sell_now",
+            };
             assert_eq!(
-                is_pick(
-                    case["sellable"].as_f64().unwrap(),
-                    case["patience"].as_bool().unwrap(),
-                    case["timing"] == "hold",
-                    case["score"].as_f64().unwrap(),
-                ),
+                select_picks(&[row], MAX_PICKS).len() == 1,
                 case["pick"].as_bool().unwrap(),
                 "{}",
                 case["name"]
@@ -393,12 +432,14 @@ mod tests {
     }
 
     #[test]
-    fn picks_filter_and_truncate_without_resorting() {
+    fn picks_filter_rank_by_score_and_truncate() {
         let row = |score: f64| PickCandidate {
             sellable: 5.0,
             patience: false,
             hold: false,
             score,
+            advised_hold: false,
+            sell_now: false,
         };
         let rows = [
             row(30.0),
@@ -418,8 +459,31 @@ mod tests {
             row(MIN_PICK_SCORE - 0.01),
             row(MIN_PICK_SCORE),
         ];
-        assert_eq!(select_picks(&rows, MAX_PICKS), vec![0, 1, 6]);
-        assert_eq!(select_picks(&rows, 1), vec![0]);
+        assert_eq!(select_picks(&rows, MAX_PICKS), vec![1, 0, 6]);
+        assert_eq!(select_picks(&rows, 1), vec![1]);
         assert!(select_picks(&[], MAX_PICKS).is_empty());
+        // The advisor's holds are no picks, and its sell-now rows lead.
+        let advised = [
+            PickCandidate {
+                advised_hold: true,
+                ..row(500.0)
+            },
+            row(90.0),
+            PickCandidate {
+                sell_now: true,
+                ..row(30.0)
+            },
+        ];
+        assert_eq!(select_picks(&advised, MAX_PICKS), vec![2, 1]);
+    }
+
+    #[test]
+    fn the_best_scores_keep_their_order() {
+        assert_eq!(best_by_score(&[1.0, 9.0, 5.0, 7.0], 2), vec![1, 3]);
+        assert_eq!(best_by_score(&[f64::NAN, 1.0, 2.0], 2), vec![1, 2]);
+        // Ties keep the earlier row.
+        assert_eq!(best_by_score(&[3.0, 3.0, 3.0], 2), vec![0, 1]);
+        assert_eq!(best_by_score(&[3.0], 5), vec![0]);
+        assert!(best_by_score(&[], 5).is_empty());
     }
 }

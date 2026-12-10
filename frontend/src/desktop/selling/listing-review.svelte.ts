@@ -137,12 +137,11 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       const platinum = listingPrice(r, input.priceRule, input.market);
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
-      // user asked to hold back. Falls back to owned for callers that
-      // predate the reserve field. Copies on the row's own open order count
+      // user asked to hold back. Copies on the row's own open order count
       // again, read with sellable from one orders read (own_listed). A Trade
       // Session row's are added once its reviewed order is read.
       const listed = r.session ? 0 : r.listed ?? 0;
-      const sellable = (r.sellable ?? r.owned) + listed;
+      const sellable = r.sellable + listed;
       return {
         inventory_snapshot_id: r.inventory_snapshot_id,
         key: r.key ?? r.slug,

@@ -22,7 +22,7 @@
   import type { UpdateNotesStatus } from '../../contracts/update';
   import ResultsTable from '../../desktop/selling/ResultsTable.svelte';
   import ItemArtViewer from '../../ui/ItemArtViewer.svelte';
-  import type { SellRow } from '../../contracts/selling';
+  import type { SellRow, TableSort } from '../../contracts/selling';
   import PromptBanner from '../../desktop/prompts/PromptBanner.svelte';
   import CrashNotice from '../../desktop/shell/CrashNotice.svelte';
   import type { SettingsStore } from '../../contracts/state-store';
@@ -50,12 +50,22 @@
   // the shared Column guide.
   const sellRow = (name: string, slug: string, owned: number, low: number, vol: number, score: number): SellRow => ({
     key: slug, slug, subtype: null, name, owned, sellable: owned, leveled: 0, type: 'Upgrades', kept_lvl: null,
-    ducats: null, plat_per_100d: null, avg_price: low + 1, low_sell: low, low5_avg: low, top_buy: low - 2,
+    ducats: null, plat_per_100d: null, avg_price: low + 1, low_sell: low, clearing_price: low, low5_avg: low, top_buy: low - 2,
     volume_48h: vol, ratio: 1, potential_plat: owned * (low + 1), raw_value: owned * low, sell_score: score,
     patience: false, crowded: false, timing: 'neutral', medians_7d: [low, low + 1, low], median_90d: low, delta_90d_pct: 0, tags: [],
     is_augment: false, vault_status: 'available',
   });
   const sellSample = [sellRow('Primed Flow', 'primed_flow', 6, 23, 107, 138), sellRow('Arcane Energize', 'arcane_energize', 12, 7, 362, 84), sellRow('Sample long item name for wrapping', 'sample_long', 4, 4, 68, 18)];
+  // In the app native orders the rows (market_domain::sell_filter); these
+  // three fictional rows are reordered here so the sample's headers sort.
+  // Sample-only: the comparison is not the app's rule.
+  let sellSort = $state<TableSort>({ key: 'sell_score', dir: -1 });
+  let sortedSellSample = $derived([...sellSample].sort((a, b) => {
+    const av = sellSort.key === 'delta' ? 0 : (a as unknown as Record<string, unknown>)[sellSort.key];
+    const bv = sellSort.key === 'delta' ? 0 : (b as unknown as Record<string, unknown>)[sellSort.key];
+    if (av == null || bv == null) return av == null ? (bv == null ? 0 : 1) : -1;
+    return (typeof av === 'string' ? av.localeCompare(String(bv)) : (av as number) - (bv as number)) * sellSort.dir;
+  }));
   // Fictional pilot-set answer for the public decision-summary reference.
   const decisionSample = decisionAnswer({
     stamp: '2026-10-23T14:31:54Z', platform: 'pc',
@@ -288,7 +298,7 @@
     <section class="view-header"><h2>Sell</h2><p class="lede">Items worth listing right now, ranked by priority.</p><div class="vh-end"><div class="ui-totals" role="group" aria-label="Sample totals"><div class="cell"><span class="k">Owned</span><span class="v">5</span></div><div class="cell"><span class="k">Sellable</span><span class="v">3</span><span class="d up">+1</span></div><div class="cell"><span class="k">Stack value</span><span class="v">292<span class="unit">p</span></span></div><div class="cell attn"><span class="k">Needs fixing</span><span class="v">1</span></div></div></div></section>
     <section class="view-header"><h2>My orders</h2><p class="lede">Your active warframe.market listings, fetched live from the desktop app.</p><div class="vh-end"><button class="btn primary" onclick={() => message = 'Check live is the view’s primary action.'}>Check live</button></div></section>
   </section>{/if}
-  {#if dataState === 'sell'}<section class="ui-stack"><h2>Sortable analytical table</h2><p>Headers are sort buttons that announce their order; the Column guide explains every visible column. In Visual, an item's picture opens the picture viewer and its name opens warframe.market.</p><ResultsTable results={sellSample} /><ItemArtViewer loadText={async () => ({ description: 'Reloading drains up to half your Health based on ammo created.', stats: ['+20% Critical Chance and Critical Damage for every 20 Health drained.', 'Capped at 360%.'], ranks: [10, 12, 14, 16, 18, 20].map((pct) => [`+${pct}% Critical Chance and Critical Damage for every 20 Health drained.`, 'Capped at 360%.']), drain: 2 })} /></section>{/if}
+  {#if dataState === 'sell'}<section class="ui-stack"><h2>Sortable analytical table</h2><p>Headers are sort buttons that announce their order; the Column guide explains every visible column. In Visual, an item's picture opens the picture viewer and its name opens warframe.market.</p><ResultsTable results={sortedSellSample} bind:sort={sellSort} /><ItemArtViewer loadText={async () => ({ description: 'Reloading drains up to half your Health based on ammo created.', stats: ['+20% Critical Chance and Critical Damage for every 20 Health drained.', 'Capped at 360%.'], ranks: [10, 12, 14, 16, 18, 20].map((pct) => [`+${pct}% Critical Chance and Critical Damage for every 20 Health drained.`, 'Capped at 360%.']), drain: 2 })} /></section>{/if}
   {#if dataState === 'review'}<section class="ui-panel ui-stack"><h2>Listing review</h2><p>A caution keeps Send on: an amber border, described but valid. A value the send would refuse is marked invalid in red, says what would pass, and the footer repeats the first reason beside the disabled Send.</p><div><button class="btn" onclick={() => (reviewOpen = true)}>Preview listing review</button></div></section><ReviewSample bind:open={reviewOpen} />{/if}
   {#if dataState === 'updates'}<section class="ui-panel ui-stack"><h2>Changes across installed versions</h2><p>One plain-English summary combines skipped releases, with a version history beneath it.</p><button class="btn" onclick={() => notesRef?.open()}>Preview what’s new</button></section>{/if}
   {#if dataState === 'updates'}<UpdateNotes bind:this={notesRef} services={notesServices} />{/if}

@@ -14,7 +14,7 @@ function row(overrides: Partial<SellRow> = {}): SellRow {
   return {
     key: 'k1', slug: 'accelerated_blast', subtype: null, name: 'Accelerated Blast',
     owned: 3, sellable: 2, leveled: 0, type: 'RawUpgrades', kept_lvl: null,
-    ducats: null, plat_per_100d: null, avg_price: 20, low_sell: 15, low5_avg: 14,
+    ducats: null, plat_per_100d: null, avg_price: 20, low_sell: 15, clearing_price: 15, low5_avg: 14,
     top_buy: 10, volume_48h: 40, ratio: 1.4, potential_plat: 100, raw_value: 120,
     sell_score: 45, patience: false, crowded: false, timing: 'peak', medians_7d: [15, 16, 15],
     median_90d: 15, delta_90d_pct: 12, tags: ['peak'], is_augment: false,
@@ -26,7 +26,7 @@ function row(overrides: Partial<SellRow> = {}): SellRow {
 function renderPane(props: Partial<ComponentProps<typeof SellPane>> = {}) {
   const base: ComponentProps<typeof SellPane> = {
     minPrice: 10, minOwned: 2, typeFilter: 'all', hideAtLvl: 11,
-    activeTags: new Set(), tableView: { rows: [], active: false },
+    activeTags: new Set(), tableView: { rows: [], active: false }, sort: { key: 'sell_score', dir: -1 },
     resolved: { owned: new Map(), unresolved: {} },
     results: [row()],
     deltas: new Map(),
@@ -54,7 +54,7 @@ describe('SellPane', () => {
     renderPane();
     expect(screen.getByRole('heading', { name: 'Sell' })).toBeTruthy();
     const stage = screen.getByRole('button', { name: 'List on WFM' });
-    expect(stage.getAttribute('title')).toContain('Stage the top 3 rows');
+    expect(stage.getAttribute('title')).toContain('Stage the 3 best-scoring rows');
   });
 
   it('toggles a tag chip through the bindable activeTags', async () => {
@@ -180,6 +180,24 @@ describe('SellPane', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Undo hiding Accelerated Blast' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'List Accelerated Blast on WFM' })).toBeTruthy());
     expect(screen.queryByText('Hidden for this session.')).toBeNull();
+  });
+
+  it('keeps the picks and an Undo receipt when the table is re-sorted', async () => {
+    const rows = [
+      row({ key: 'a', slug: 'a', name: 'Alpha', sell_score: 30 }),
+      row({ key: 'b', slug: 'b', name: 'Bravo', sell_score: 90 }),
+      row({ key: 'c', slug: 'c', name: 'Charlie', sell_score: 60 }),
+    ];
+    const picked = () => [...document.querySelectorAll<HTMLElement>('.pick-actions [data-pick]')].map((el) => el.dataset.pick).filter((k, i, all) => all.indexOf(k) === i);
+    const { rerender } = renderPane({ results: rows });
+    expect(picked()).toEqual(['b', 'c', 'a']);
+    await fireEvent.click(screen.getByRole('button', { name: 'Hide Charlie for this session' }));
+    await waitFor(() => expect(screen.getByText('Hidden for this session.')).toBeTruthy());
+    // Sorted by name, then by a preset's column: the rows arrive in a new order.
+    await rerender({ results: [...rows].reverse() });
+    await rerender({ results: [rows[1]!, rows[0]!, rows[2]!] });
+    expect(picked()).toEqual(['b', 'c', 'a']);
+    expect(screen.getByText('Hidden for this session.')).toBeTruthy();
   });
 
   it('words a stale snapshot age as a time, not "3 d ago old"', () => {

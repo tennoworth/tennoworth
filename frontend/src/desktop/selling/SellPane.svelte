@@ -14,7 +14,7 @@
   import { listingTrades, splitByTrades } from '../../domain/trade-session';
   import type { ListingCandidate } from '../../contracts/listing';
   import type { EmptyReason } from '../../domain/filter-engine';
-  import type { SellRow } from '../../contracts/selling';
+  import type { SellRow, TableSort } from '../../contracts/selling';
   import { pickReason } from './pick-reason';
   import type { ListingReceipt, ListingReceipts } from './receipts.svelte';
   import { untrack } from 'svelte';
@@ -28,7 +28,7 @@
   import type { MessageKey } from '../../i18n/en';
   interface Props {
     minPrice: number; minOwned: number; typeFilter: string; hideAtLvl: number;
-    activeTags: Set<string>; tableView: { rows: SellRow[]; active: boolean };
+    activeTags: Set<string>; tableView: { rows: SellRow[]; active: boolean }; sort: TableSort;
     resolved: { owned: Map<string, OwnedRecord>; unresolved: Record<string, number> };
     allocation?: ProtectionState | null;
     results: SellRow[]; deltas: Map<string, number>; totalPotential: number;
@@ -40,7 +40,7 @@
     marketFreshness: 'unknown' | 'fresh' | 'aging' | 'stale';
     marketStaleness: string | null; marketLoadError: string | null;
     listableRows: SellRow[]; availableTags: Array<[string, number]>; availableTypes: string[];
-    visibleColumns: string[] | null; presetSort: { key: string; dir: number } | null;
+    visibleColumns: string[] | null; presetSort: TableSort | null;
     columnsCustomized?: boolean; oncolumnschange?: (columns: string[] | null) => void;
     emptyReason: EmptyReason | null; activePreset: string | null; reserveCopies: number;
     filtersOpen: boolean; sellOnboardingDismissed: boolean;
@@ -82,6 +82,7 @@
     hideAtLvl = $bindable(),
     activeTags = $bindable(),
     tableView = $bindable(),
+    sort = $bindable(),
 
     resolved, results, deltas, totalPotential, allSellable = null, allocation = null,
     prevSummary = null, sinceScan = null, ordersSummary = null,
@@ -194,8 +195,9 @@
     .map((group) => ({ group, tags: moreTags.filter(([tag]) => tagGroup(tag) === group && tagMatches(tag, tagQuery)) }))
     .filter(({ tags }) => tags.length > 0));
 
-  // Top picks strip. Built from `results`, which is already sorted best-first,
-  // so selectPicks is a cheap filter+slice - no rescoring. Deliberately reads
+  // Top picks strip. Built from `results`, which arrive in the table's column
+  // order; selectPicks ranks them by score itself, so a sort click never
+  // changes the picks, and nothing is rescored. Deliberately reads
   // `results` rather than `tableView.rows`: the table's own local name-search
   // box and pill-filter chips only narrow `tableView.rows`, so picks stay
   // "global" with respect to those. They are NOT independent of the filter
@@ -216,7 +218,8 @@
   // the pointer. Keyed on the picks' identities, not the array: background
   // recalculation rebuilds the array without changing what is picked.
   let receiptKeys = $state(new Set<string>());
-  let pickSignature = $derived(allPicks.map((p) => p.key ?? p.slug).join('|'));
+  // Sorted, so two picks on an equal score swapping places is not a new set.
+  let pickSignature = $derived(allPicks.map((p) => p.key ?? p.slug).sort().join('|'));
   let shownSignature = '';
   $effect(() => {
     const signature = pickSignature;
@@ -741,7 +744,7 @@
      picks panel is rendered by the table so both share one colgroup. When the
      cascade leaves nothing, the empty-state card takes the table body's place
      and the presets stay reachable in row A. -->
-<ResultsTable {allocation} quantityStatus {estimatedGuidance} results={tableRows} {deltas} {visibleColumns} {presetSort} {columnsCustomized} {oncolumnschange}
+<ResultsTable {allocation} quantityStatus {estimatedGuidance} results={tableRows} {deltas} {visibleColumns} {presetSort} bind:sort {columnsCustomized} {oncolumnschange}
   onfiltered={(rows, active) => (tableView = { rows, active: active || changesOnly })}
   scope={scopeRow} filters={filtersControl} categories={categoriesRow} narrow={narrowChips} cta={listCta}
   picks={calculationReady && results.length > 0 && allPicks.length > 0 ? picks : null}
