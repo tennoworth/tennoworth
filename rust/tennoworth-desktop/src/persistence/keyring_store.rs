@@ -16,8 +16,9 @@
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
-use keyring::Entry;
+use keyring_core::{CredentialStore, Entry, Error as KeyringError};
 use std::path::Path;
+use std::sync::Arc;
 
 const SERVICE: &str = "tennoworth";
 const ACCOUNT: &str = "wfm-jwt-key";
@@ -48,10 +49,20 @@ fn nudge_kde_secret_service() {
     });
 }
 
-fn entry() -> Result<Entry, keyring::Error> {
+/// A store opened for this one call, so a keyring that comes up later in the
+/// session (or a daemon that restarts) is reached by the next call.
+fn entry() -> Result<Entry, KeyringError> {
     #[cfg(target_os = "linux")]
-    nudge_kde_secret_service();
-    Entry::new(SERVICE, ACCOUNT)
+    let store: Arc<CredentialStore> = {
+        nudge_kde_secret_service();
+        zbus_secret_service_keyring_store::Store::new()?
+    };
+    #[cfg(target_os = "windows")]
+    let store: Arc<CredentialStore> = windows_native_keyring_store::Store::new()?;
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    return Err(KeyringError::NoDefaultStore);
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    Entry::new_in_store(&store, SERVICE, ACCOUNT)
 }
 
 /// Store the key in the keyring. The caller falls back to the key file when
@@ -69,7 +80,7 @@ pub fn store_key(key: &[u8; 32]) -> Result<(), String> {
 pub fn load_key() -> Result<Option<[u8; 32]>, String> {
     match entry().and_then(|e| e.get_password()) {
         Ok(encoded) => Ok(decode_key(&encoded)),
-        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(KeyringError::NoEntry) => Ok(None),
         Err(e) => Err(e.to_string()),
     }
 }
@@ -113,7 +124,7 @@ pub fn remove_key_file(path: &Path) {
 /// and when no saved key opens the sign-in file any more.
 pub fn forget_key() {
     match entry().and_then(|e| e.delete_credential()) {
-        Ok(()) | Err(keyring::Error::NoEntry) => {}
+        Ok(()) | Err(KeyringError::NoEntry) => {}
         Err(e) => eprintln!("tennoworth: keyring delete failed: {e}"),
     }
 }
