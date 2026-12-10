@@ -14,7 +14,7 @@ function deferred<T>() {
   return { promise: new Promise<T>(yes => { resolve = yes; }), resolve };
 }
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
-const rows: ListingCandidate[] = [{ slug: 'primed_flow', name: 'Primed Flow', owned: 3, sellable: 3, low_sell: 20, avg_price: 20, inventory_snapshot_id: 1 }];
+const rows: ListingCandidate[] = [{ slug: 'primed_flow', name: 'Primed Flow', owned: 3, sellable: 3, low_sell: 20, clearing_price: 20, avg_price: 20, inventory_snapshot_id: 1 }];
 const sessionRows: ListingCandidate[] = rows.map(row => ({ ...row, session: { snapshot_id: 1, utc_day: 20728, budget: 3 } }));
 const state: TradeSessionState = { allowance: { remaining: 3, snapshot_id: 1, utc_day: 20728 }, quantities: { primed_flow: 3 }, bulk_slugs: [] } as unknown as TradeSessionState;
 const cleanups: (() => void)[] = [];
@@ -145,7 +145,7 @@ it('drops live prices when the WFM session changes during a review', async () =>
 
 it('prepares every row for the review with its snapshot, bulk status and own listed copies', () => {
   const context = { snapshotId: 7, bulkSlugs: new Set(['arcane_energize']), listedFor: (row: ListingCandidate) => row.slug === 'arcane_energize' ? 2 : 0 };
-  const base = { name: 'X', owned: 5, sellable: 3, low_sell: 10, avg_price: 10 };
+  const base = { name: 'X', owned: 5, sellable: 3, low_sell: 10, clearing_price: 10, avg_price: 10 };
   expect(reviewRow({ ...base, slug: 'arcane_energize' }, context)).toMatchObject({ inventory_snapshot_id: 7, bulk: true, listed: 2 });
   expect(reviewRow({ ...base, slug: 'serration' }, context)).toMatchObject({ bulk: false, listed: 0 });
   // A size's order is its subtype's, which the per-item count cannot tell apart;

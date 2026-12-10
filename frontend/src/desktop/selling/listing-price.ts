@@ -19,9 +19,5 @@ export function ruledPrice(lowestAsk: number, row: Pick<ListingCandidate, 'slug'
  *  clamped clearing price rather than the raw low ask, which inherits every
  *  troll listing (a lone 100p ask on a 10p item, a 1p undercut). */
 export function listingPrice(row: ListingCandidate, rule: PriceRule | null | undefined, market: Market | null | undefined): number {
-  const start =
-    (row.clearing_price ?? 0) > 0 ? Math.ceil(row.clearing_price as number)
-    : row.low_sell > 0 ? row.low_sell
-    : Math.round(row.avg_price);
-  return Math.max(MIN_PLATINUM, Math.ceil(ruledPrice(start, row, rule, market)));
+  return Math.max(MIN_PLATINUM, Math.ceil(ruledPrice(Math.ceil(row.clearing_price), row, rule, market)));
 }
