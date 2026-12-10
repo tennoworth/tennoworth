@@ -97,6 +97,7 @@ jobs:
               - '.github/actions/setup-windows-ocr/**'
               - '.github/actions/stage-tessdata/**'
               - '.github/actions/setup-tauri-linux/**'
+              - '.github/actions/apt-install/**'
               - '.github/workflows/ui-smoke.yml'
               - '.bun-version'
               # Instruction files under the Rust crates are

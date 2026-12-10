@@ -7,8 +7,6 @@ runs:
   using: composite
   steps:
     - name: Install minisign
-      shell: bash
-      run: |
-        set -euo pipefail
-        sudo apt-get -o Acquire::Retries=5 update -qq
-        sudo apt-get -o Acquire::Retries=5 install -y -qq minisign
+      uses: ./.github/actions/apt-install
+      with:
+        packages: minisign

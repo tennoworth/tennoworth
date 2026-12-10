@@ -270,6 +270,7 @@ jobs:
             rust/tennoworth-desktop/tauri.conf.json
             .bun-version
             .github/actions/setup-minisign
+            .github/actions/apt-install
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -389,7 +390,9 @@ jobs:
       SHA: ${{ needs.preflight.outputs.sha }}
       NOTES: ${{ needs.preflight.outputs.notes }}
     steps:
-      # Only the composite actions below, from the commit being released.
+      # The composite actions below, from the commit being released. Cone mode
+      # also brings the files at the root and directly in .github/, none of
+      # which this job runs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.preflight.outputs.sha }}
