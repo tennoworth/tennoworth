@@ -46,8 +46,11 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     bulk: boolean;
     /** Copies on the open order a send replaces; its rank stays fixed. */
     listed: number;
-    /** Planned session copies left out so the lot stays whole. */
-    trimmed: number;
+    /** The quantity the row opened with, before any edit or orders read. */
+    planned: number;
+    /** Planned session copies left out so the lot stays whole, with the lot
+     *  and quantity that left them out: the note holds only while both do. */
+    trimmed: { count: number; lot: number; quantity: number } | null;
     session?: SessionConstraint;
     reviewed_order?: ReviewedOrder;
     market?: MarketItemEntry;
@@ -150,8 +153,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // Every copy the player can sell, so the review totals what the pick
         // quoted; a Trade Session row brings its own quantity and lot.
         quantity: r.proposed_quantity ?? Math.max(1, sellable),
+        planned: r.proposed_quantity ?? Math.max(1, sellable),
         listed,
-        trimmed: 0,
+        trimmed: null,
         per_trade: r.per_trade ?? 1,
         bulk: r.bulk ?? false,
         session: r.session,
@@ -271,7 +275,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         }
         const next: ReviewedOrder = prior ? { state: 'existing', id: prior.id, platinum: prior.platinum,
           quantity: prior.quantity, per_trade: prior.per_trade, visible: prior.visible as boolean } : { state: 'new' };
-        const firstRead = row.reviewed_order === undefined;
+        const untouched = row.reviewed_order === undefined && row.quantity - row.listed === row.planned;
         if (JSON.stringify(row.reviewed_order) !== JSON.stringify(next)) changed = true;
         row.reviewed_order = next;
         // A send replaces this order's quantity, and the session's offer left
@@ -283,11 +287,12 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         row.listed = kept;
         // The planner sized the lot for the offered copies alone. Drop a part
         // lot the kept copies leave over, so the review starts sendable with
-        // the planned trades. Only the planner's quantity: a later read never
-        // changes one the player may have typed, and an uneven lot then shows.
+        // the planned trades. Only on the first read and only the planner's
+        // own quantity: a value the player typed, before or after a read, is
+        // never rounded, and an uneven lot then shows for them to fix.
         const whole = row.quantity - row.quantity % row.per_trade;
-        if (firstRead && whole !== row.quantity && whole >= Math.max(1, kept)) {
-          row.trimmed = row.quantity - whole;
+        if (untouched && whole !== row.quantity && whole >= Math.max(1, kept)) {
+          row.trimmed = { count: row.quantity - whole, lot: row.per_trade, quantity: whole };
           row.quantity = whole;
         }
       }

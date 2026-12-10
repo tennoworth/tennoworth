@@ -163,7 +163,7 @@
                       {@const lot = controller.lotOf(row)}
                       {#if lot > 1 || (row.bulk && row.listed > 0)}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
                       {#if row.listed > 0}<br /><span class="muted">{t('review.listedNote', { listed: row.listed, quantity: row.quantity })}</span>{/if}
-                    {:else if row.trimmed > 0}<br /><span class="muted">{t('review.lotTrimmed', { count: row.trimmed, lot: row.per_trade })}</span>
+                    {:else if row.trimmed && row.trimmed.lot === row.per_trade && row.trimmed.quantity === row.quantity}<br /><span class="muted">{t('review.lotTrimmed', { count: row.trimmed.count, lot: row.trimmed.lot })}</span>
                     {/if}
                   </td>
                   <td>

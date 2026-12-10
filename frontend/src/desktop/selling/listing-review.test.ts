@@ -223,7 +223,7 @@ it('keeps a lot the planner chose whole when the order\'s copies are added', asy
     { fetchOrders: vi.fn().mockResolvedValue([order('arcane_energize', 2)]) },
     { desktopTradeSessionState: sessionState({ arcane_energize: 5 }, ['arcane_energize']) });
   await settle();
-  expect(c.plan[0]).toMatchObject({ quantity: 3, listed: 2, per_trade: 3, trimmed: 2 });
+  expect(c.plan[0]).toMatchObject({ quantity: 3, listed: 2, per_trade: 3, trimmed: { count: 2, lot: 3, quantity: 3 } });
   expect(c.estimatedTrades).toBe(1);
   expect(c.canSubmit).toBe(true);
 });
@@ -235,7 +235,7 @@ it('never rounds a quantity the player typed when a later read finds the order c
   const { c, transport } = setup([offer('arcane_energize', 3, { arcane_energize: 3 }, { per_trade: 3, bulk: true })],
     { fetchOrders }, { desktopTradeSessionState: sessionState({ arcane_energize: 6 }, ['arcane_energize']) });
   await settle();
-  expect(c.plan[0]).toMatchObject({ quantity: 6, listed: 3, trimmed: 0 });
+  expect(c.plan[0]).toMatchObject({ quantity: 6, listed: 3, trimmed: null });
   c.plan[0].quantity = 6;
   flushSync();
   await c.send();
@@ -244,4 +244,21 @@ it('never rounds a quantity the player typed when a later read finds the order c
   expect(c.estimatedTrades).toBeNull();
   expect(c.canSubmit).toBe(false);
   expect(transport.submitPlan).not.toHaveBeenCalled();
+});
+
+it('never rounds a quantity the player typed before the first orders read succeeded', async () => {
+  // The read on open fails; the player asks for two lots of 3 (6 of the 6
+  // left over). Refresh then finds 2 listed: 8 is no whole lot, and it stays 8.
+  const fetchOrders = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue([order('arcane_energize', 2)]);
+  const { c } = setup([offer('arcane_energize', 3, { arcane_energize: 6 }, { per_trade: 3, bulk: true, sellable: 6 })],
+    { fetchOrders }, { desktopTradeSessionState: sessionState({ arcane_energize: 8 }, ['arcane_energize']) });
+  await settle();
+  expect(c.ordersReady).toBe(false);
+  c.plan[0].quantity = 6;
+  flushSync();
+  expect(await c.refreshReviewOrders(false)).toBe(true);
+  flushSync();
+  expect(c.plan[0]).toMatchObject({ quantity: 8, listed: 2, trimmed: null });
+  expect(c.estimatedTrades).toBeNull();
+  expect(c.canSubmit).toBe(false);
 });
