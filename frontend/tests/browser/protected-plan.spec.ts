@@ -340,7 +340,7 @@ for (const theme of ['light', 'dark'] as const) {
         const result = await original(command, args);
         if (command !== 'protection_state') return result;
         const over = { owned: 3, protected: 1, estimated: 2, listed: 3, available: 0, own_listed: 3 };
-        return { ...result, ranked: { ...result.ranked, arcane_energize: { 5: over } } };
+        return { ...result, ranked: { ...result.ranked, arcane_energize: { 5: over } }, conflicts: true };
       };
     });
     await keeping.getByText('Quantity details', { exact: true }).click();

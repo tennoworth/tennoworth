@@ -17,16 +17,18 @@ function mount(state: ProtectionState) {
   } });
 }
 
+// Native decides whether an allocation conflicts (ProtectionState.conflicts,
+// tested in Rust); the status shows that verdict whatever the rows hold.
 describe('ProtectedPlan status', () => {
-  const base: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, items: { barrel: allocation(3, 0, 1) }, ranked: {}, issues: [] };
+  const base: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, items: { barrel: allocation(3, 0, 1) }, ranked: {}, issues: [], conflicts: false };
 
-  it('reports the rules applied when every allocation fits', () => {
-    const view = mount({ ...base, ranked: { arcane_energize: { 5: allocation(3, 1, 2) } } });
+  it('reports the rules applied when native finds no conflict', () => {
+    const view = mount({ ...base, ranked: { arcane_energize: { 5: allocation(3, 1, 3) } } });
     expect(view.container.querySelector('.keep-status')?.textContent).toBe('✓ Applied');
   });
 
-  it('asks for review when ranked copies in use and listed exceed the copies owned', () => {
-    const view = mount({ ...base, ranked: { arcane_energize: { 5: allocation(3, 1, 3) } } });
+  it('asks for review when native reports a conflict', () => {
+    const view = mount({ ...base, ranked: { arcane_energize: { 5: allocation(3, 1, 2) } }, conflicts: true });
     expect(view.container.querySelector('.keep-status')?.textContent).toBe('Some quantities need review');
     expect(view.container.querySelector('.ui-notice[data-tone="warn"]')).not.toBeNull();
   });

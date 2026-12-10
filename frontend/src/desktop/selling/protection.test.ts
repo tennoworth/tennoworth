@@ -16,7 +16,7 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 const inventory = (count: number) => new Map<string, OwnedRecord>([['part', { slug: 'part', name: 'Part', count, leveled: 0, subtype: null, kept_lvl: null, type: 'MiscItems' }]]);
 const allocation = (count: number): ProtectionState => ({ plan: { reserves: {}, goal: null }, snapshot_id: 1,
-  items: { part: { owned: count, protected: 0, estimated: count, listed: 0, available: count } }, issues: [] });
+  items: { part: { owned: count, protected: 0, estimated: count, listed: 0, available: count } }, issues: [], conflicts: false });
 
 it('a replacement inventory cannot reuse an outstanding allocation response', async () => {
   let finish!: (value: ProtectionState) => void;
@@ -253,11 +253,17 @@ it('sends ranked copies per rank, apart from the unranked count', async () => {
 // (filter-engine buildRow), while native keeps rank 0 orders under the item.
 it('reads a row\'s own listed copies where native keeps them', () => {
   const copies = (own_listed: number) => ({ owned: 6, protected: 0, estimated: 6, listed: own_listed, available: 6 - own_listed, own_listed });
-  const state: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [],
-    items: { arcane_energize: copies(2), serration: copies(1) }, ranked: { arcane_energize: { 5: copies(3) } } };
+  const state: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [], conflicts: false,
+    items: { arcane_energize: copies(2), serration: copies(1), murkray: { ...copies(0), listed: 3, own_listed_variants: { small: 1, medium: 2 } } },
+    ranked: { arcane_energize: { 5: copies(3) } } };
   expect(ownListed(state, { slug: 'arcane_energize', rank: 0 })).toBe(2);
   expect(ownListed(state, { slug: 'arcane_energize', rank: 5 })).toBe(3);
   expect(ownListed(state, { slug: 'serration', rank: null })).toBe(1);
   expect(ownListed(state, { slug: 'arcane_energize', rank: 3 })).toBe(0);
   expect(ownListed(null, { slug: 'serration' })).toBe(0);
+  // A fish size reads its own size's order, not the fish's other sizes.
+  expect(ownListed(state, { slug: 'murkray', variant: 'small' })).toBe(1);
+  expect(ownListed(state, { slug: 'murkray', variant: 'medium' })).toBe(2);
+  expect(ownListed(state, { slug: 'murkray', variant: 'large' })).toBe(0);
+  expect(ownListed(state, { slug: 'murkray' })).toBe(0);
 });

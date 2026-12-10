@@ -555,6 +555,38 @@ fn lists_more_copies(row: &serde_json::Value, patch: &UpdateRequest) -> bool {
         })
 }
 
+/// The keep check for a quantity or rank edit, against the account's current
+/// orders: a sell order's edit that could list more copies must leave the
+/// keep rules whole, as a send must.
+fn check_order_update(
+    db: &Db,
+    market: &crate::services::market::sellables::MarketData,
+    body: &serde_json::Value,
+    order_id: &str,
+    patch: &UpdateRequest,
+) -> Result<(), CmdError> {
+    let data = body.get("data").unwrap_or(body);
+    let rows = data
+        .as_array()
+        .or_else(|| data.get("sell").and_then(|v| v.as_array()))
+        .ok_or_else(|| CmdError::internal("Current orders unavailable."))?;
+    let row = rows
+        .iter()
+        .find(|row| row.get("id").and_then(|v| v.as_str()) == Some(order_id))
+        .ok_or_else(|| CmdError::internal("The order changed; refresh orders."))?;
+    if row.get("type").and_then(|v| v.as_str()) == Some("buy") || !lists_more_copies(row, patch) {
+        return Ok(());
+    }
+    let item: PlanItem = serde_json::from_value(serde_json::json!({
+        "slug":row.get("item").and_then(|i| i.get("slug")),
+        "quantity":patch.quantity.map(serde_json::Value::from).or_else(|| row.get("quantity").cloned()),
+        "rank":patch.rank.map(serde_json::Value::from).or_else(|| row.get("rank").cloned()),
+        "subtype":row.get("subtype"), "platinum":patch.platinum.unwrap_or(MIN_PLATINUM), "visible":false, "order_type":"sell"
+    }))
+    .map_err(|e| CmdError::internal(e.to_string()))?;
+    validate_protected_contents(db, market, body, &[item]).map_err(CmdError::internal)
+}
+
 /// PATCH one order: price / quantity / visible / rank.
 #[tauri::command]
 pub async fn update_order(
@@ -568,24 +600,22 @@ pub async fn update_order(
     wfm_trading::orders::listing::validate_update(&order_id, &patch).map_err(CmdError::wfm)?;
     let s = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
-        let mutations = crate::services::trading::order_mutations::OrderMutations::new(Arc::clone(&s));
+        let mutations =
+            crate::services::trading::order_mutations::OrderMutations::new(Arc::clone(&s));
         let (_guard, unlocked) = mutations.begin()?;
-        let protection = crate::services::trading::protection::ProtectionPlan::load(&app.state::<Db>()).map_err(CmdError::internal)?;
-        if protection.active(&app.state::<Db>()).map_err(CmdError::internal)? && (patch.quantity.is_some() || patch.rank.is_some()) {
-            let market = crate::services::market::sellables::MarketData::load(&app.state::<crate::services::market::cache::MarketCache>());
+        let protection =
+            crate::services::trading::protection::ProtectionPlan::load(&app.state::<Db>())
+                .map_err(CmdError::internal)?;
+        if protection
+            .active(&app.state::<Db>())
+            .map_err(CmdError::internal)?
+            && (patch.quantity.is_some() || patch.rank.is_some())
+        {
+            let market = crate::services::market::sellables::MarketData::load(
+                &app.state::<crate::services::market::cache::MarketCache>(),
+            );
             let body = list_user_orders(&unlocked).map_err(CmdError::wfm)?;
-            let data = body.get("data").unwrap_or(&body);
-            let rows = data.as_array().or_else(|| data.get("sell").and_then(|v| v.as_array())).ok_or_else(|| CmdError::internal("Current orders unavailable."))?;
-            let row = rows.iter().find(|row| row.get("id").and_then(|v| v.as_str()) == Some(order_id.as_str())).ok_or_else(|| CmdError::internal("The order changed; refresh orders."))?;
-            if row.get("type").and_then(|v| v.as_str()) != Some("buy") && lists_more_copies(row, &patch) {
-                let item: PlanItem = serde_json::from_value(serde_json::json!({
-                    "slug":row.get("item").and_then(|i| i.get("slug")),
-                    "quantity":patch.quantity.map(serde_json::Value::from).or_else(|| row.get("quantity").cloned()),
-                    "rank":patch.rank.map(serde_json::Value::from).or_else(|| row.get("rank").cloned()),
-                    "subtype":row.get("subtype"), "platinum":patch.platinum.unwrap_or(MIN_PLATINUM), "visible":false, "order_type":"sell"
-                })).map_err(|e| CmdError::internal(e.to_string()))?;
-                validate_protected_contents(&app.state::<Db>(), &market, &body, &[item]).map_err(CmdError::internal)?;
-            }
+            check_order_update(&app.state::<Db>(), &market, &body, &order_id, &patch)?;
         }
         core_update_order(&unlocked, &order_id, &patch).map_err(CmdError::wfm)
     })
@@ -827,6 +857,19 @@ mod tests {
             (row.own_listed, state.items["arcane_energize"].own_listed),
             (Some(1), Some(0))
         );
+        assert!(!state.conflicts);
+        // One in use and three listed are more rank 5 copies than the scan holds.
+        let over = serde_json::json!({"data":{"sell":[{"id":"r5","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":3,"rank":5}],"buy":[]}});
+        let state = crate::services::trading::protection::state(&db, &market, Ok(over)).unwrap();
+        assert!(state.conflicts, "a ranked allocation past the copies owned");
+        // So are three unranked copies listed under a keep of 2.
+        let unranked = serde_json::json!({"data":{"sell":[{"id":"r0","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":3}],"buy":[]}});
+        let state =
+            crate::services::trading::protection::state(&db, &market, Ok(unranked)).unwrap();
+        assert!(
+            state.conflicts,
+            "an unranked allocation past the copies owned"
+        );
     }
 
     #[test]
@@ -907,6 +950,22 @@ mod tests {
         )
         .is_err());
         assert!(check(&small, &relic).is_err());
+
+        // The review adds a size's own order back to that size only: a send
+        // for it replaces that order and no other size's.
+        let orders = serde_json::json!({"data":{"sell":[
+            {"id":"s","itemId":"murkray","platinum":20,"item":{"slug":"murkray"},"quantity":1,"subtype":"small"},
+            {"id":"m","itemId":"murkray","platinum":20,"item":{"slug":"murkray"},"quantity":2,"subtype":"medium"},
+            {"id":"r","itemId":"relic","platinum":20,"item":{"slug":"lith_a1_relic"},"quantity":1,"subtype":"radiant"}
+        ],"buy":[]}});
+        let state = crate::services::trading::protection::state(&db, &market, Ok(orders)).unwrap();
+        let fish = &state.items["murkray"];
+        assert_eq!(fish.own_listed, Some(0));
+        assert_eq!(
+            fish.own_listed_variants,
+            std::collections::BTreeMap::from([("medium".into(), 2), ("small".into(), 1)])
+        );
+        assert_eq!(fish.listed, Some(3));
     }
 
     #[test]
@@ -956,6 +1015,20 @@ mod tests {
         // A refinement is refused for new sends, never for a reduction.
         let radiant = serde_json::json!({"id":"relic","itemId":"relic","type":"sell","platinum":10,"item":{"slug":"lith_a1_relic"},"quantity":4,"subtype":"radiant"});
         assert!(!lists_more_copies(&radiant, &patch(Some(2), None)));
+
+        // The edit itself, against the account's orders: lowering the
+        // over-listed order goes through, raising it or moving its rank does not.
+        let orders = serde_json::json!({"data":{"sell":[order.clone(), radiant],"buy":[]}});
+        let edit = |id: &str, quantity: Option<u32>, rank: Option<u32>| {
+            check_order_update(&db, &market, &orders, id, &patch(quantity, rank))
+        };
+        assert!(edit("over", Some(3), None).is_ok());
+        assert!(edit("over", Some(1), None).is_ok());
+        assert!(edit("over", Some(6), None).is_err());
+        assert!(edit("over", Some(3), Some(5)).is_err());
+        assert!(edit("relic", Some(2), None).is_ok());
+        assert!(edit("relic", Some(5), None).is_err());
+        assert!(edit("gone", Some(1), None).is_err());
     }
 
     #[test]

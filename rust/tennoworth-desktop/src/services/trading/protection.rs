@@ -66,6 +66,12 @@ pub struct Allocation {
     /// starts at these plus `available`.
     #[serde(default)]
     pub own_listed: Option<u32>,
+    /// Copies on the item's own open orders for each size priced apart (a
+    /// fish's), which `own_listed` leaves out: a send for a size replaces
+    /// that size's order. Empty when no such order is open or the orders are
+    /// unknown.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub own_listed_variants: BTreeMap<String, u32>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -100,16 +106,33 @@ pub struct ProtectionState {
     /// Empty when the latest scan predates ranked rows.
     pub ranked: BTreeMap<String, BTreeMap<u32, Allocation>>,
     pub issues: Vec<String>,
+    /// Whether any allocation, unranked or ranked, keeps and lists more copies
+    /// than the scan holds. The keep status reads this instead of repeating
+    /// the test, so a new kind of allocation is covered where it is made.
+    pub conflicts: bool,
+}
+
+fn over_owned(row: &Allocation) -> bool {
+    row.protected.saturating_add(row.listed.unwrap_or(0)) > row.owned
+}
+
+fn any_over_owned(
+    items: &BTreeMap<String, Allocation>,
+    ranked: &BTreeMap<String, BTreeMap<u32, Allocation>>,
+) -> bool {
+    items.values().any(over_owned) || ranked.values().flat_map(BTreeMap::values).any(over_owned)
 }
 
 /// Copies already listed: unranked by slug, with set listings expanded into
 /// their parts, and ranked by slug and rank. `own` holds each unranked item's
-/// own orders without a subtype - the ones a listing send replaces; a set's
-/// stay under the set, which no item row reads.
+/// own orders without a subtype and `own_variants` its orders for a size
+/// priced apart, by size - the ones a listing send replaces; a set's stay
+/// under the set, which no item row reads.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Listed {
     pub items: BTreeMap<String, u32>,
     pub own: BTreeMap<String, u32>,
+    pub own_variants: BTreeMap<String, BTreeMap<String, u32>>,
     pub ranked: BTreeMap<String, BTreeMap<u32, u32>>,
 }
 
@@ -199,6 +222,7 @@ pub fn allocate(
         listed,
         available: listed.map(|listed| owned.saturating_sub(protected).saturating_sub(listed)),
         own_listed: None,
+        own_listed_variants: BTreeMap::new(),
     }
 }
 
@@ -254,10 +278,22 @@ pub fn listed_components(body: &serde_json::Value, market: &MarketData) -> Resul
                 .ok_or("Listed quantity exceeds supported limits.")?;
             continue;
         }
-        // A send lists an item without naming a subtype, so it replaces only
-        // the order without one; a crafted or blueprint order stays apart.
-        if order.subtype.is_none() {
-            let own = listed.own.entry(slug.to_owned()).or_default();
+        // A send replaces the order with its own subtype: none for most
+        // items, the size for a fish size priced apart. A crafted or
+        // blueprint order is never sent, so it stays apart.
+        let own = match order.subtype.as_deref() {
+            None => Some(listed.own.entry(slug.to_owned()).or_default()),
+            Some(subtype) if market.prices_variant(slug, subtype) => Some(
+                listed
+                    .own_variants
+                    .entry(slug.to_owned())
+                    .or_default()
+                    .entry(subtype.to_owned())
+                    .or_default(),
+            ),
+            Some(_) => None,
+        };
+        if let Some(own) = own {
             *own = own
                 .checked_add(quantity)
                 .ok_or("Listed quantity exceeds supported limits.")?;
@@ -329,11 +365,15 @@ pub fn state(
         row.own_listed = listed
             .as_ref()
             .map(|l| l.own.get(&slug).copied().unwrap_or(0));
+        row.own_listed_variants = listed
+            .as_ref()
+            .and_then(|l| l.own_variants.get(&slug).cloned())
+            .unwrap_or_default();
         if required.is_none() || snapshot_id.is_none() {
             row.available = None;
             row.estimated = None;
         }
-        if row.protected.saturating_add(row.listed.unwrap_or(0)) > owned {
+        if over_owned(&row) {
             issues.push(format!("{slug}: protected and listed copies exceed the current inventory; review existing orders."));
         }
         items.insert(slug, row);
@@ -357,6 +397,10 @@ pub fn state(
                         own_listed: listed
                             .as_ref()
                             .map(|l| l.own.get(&slug).copied().unwrap_or(0)),
+                        own_listed_variants: listed
+                            .as_ref()
+                            .and_then(|l| l.own_variants.get(&slug).cloned())
+                            .unwrap_or_default(),
                     },
                 );
             }
@@ -378,13 +422,14 @@ pub fn state(
                 row.available = None;
                 row.estimated = None;
             }
-            if row.protected.saturating_add(row.listed.unwrap_or(0)) > owned {
+            if over_owned(&row) {
                 issues.push(format!("{slug} rank {rank}: copies in use and listed exceed the current inventory; review existing orders."));
             }
             ranked.entry(slug.clone()).or_default().insert(rank, row);
         }
     }
     Ok(ProtectionState {
+        conflicts: any_over_owned(&items, &ranked),
         plan,
         snapshot_id,
         items,
@@ -491,6 +536,7 @@ pub fn guidance_state(
         })
         .collect();
     Ok(ProtectionState {
+        conflicts: any_over_owned(&items, &ranked),
         plan,
         snapshot_id: None,
         items,
