@@ -611,15 +611,21 @@ impl OwnershipScan {
             .any(|item| item.slug.as_deref() == Some(slug))
     }
 
-    /// Whether everything the scan saw, and everything traded since, has a
-    /// name, so an item it does not list is one the player does not have.
+    /// Whether everything the scan saw has a name, so an item it does not
+    /// list is one the player does not have.
     fn complete(&self) -> bool {
-        self.unresolved == 0.0 && self.traded_since().all(|item| item.slug.is_some())
+        self.unresolved == 0.0
+    }
+
+    /// Whether a trade since the scan moved an item nothing names: it may be
+    /// any item, counted or not.
+    fn unnamed_trade(&self) -> bool {
+        self.traded_since().any(|item| item.slug.is_none())
     }
 
     /// Copies of an unranked, unvaried item or a relic refinement.
     fn copies(&self, slug: &str, subtype: Option<&str>) -> Option<f64> {
-        if self.traded(slug) {
+        if self.traded(slug) || self.unnamed_trade() {
             return None;
         }
         let counted = self.owned.get(&owned_key(slug, subtype)).copied();
@@ -1811,22 +1817,15 @@ mod tests {
             ),
             Vec::<String>::new()
         );
-        // An item a trade could not name may be any item the scan has no count for.
+        // An item a trade could not name may be any item, counted or not.
         let unnamed = scan(json!({ "traded": after(json!(null)) }));
-        assert_eq!(
-            ownership(
-                json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
-                Some(&unnamed)
-            ),
-            Vec::<String>::new()
-        );
-        assert_eq!(
-            ownership(
-                json!({ "slug": "primed_flow", "quantity": 5 }),
-                Some(&unnamed)
-            ),
-            ["excess-qty:3"]
-        );
+        for over in [
+            json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
+            json!({ "slug": "primed_flow", "quantity": 5 }),
+            json!({ "slug": "ash_prime_set", "quantity": 3 }),
+        ] {
+            assert_eq!(ownership(over, Some(&unnamed)), Vec::<String>::new());
+        }
         // Trades not yet read: nothing is known.
         let unread = scan(json!({ "traded": null }));
         assert_eq!(

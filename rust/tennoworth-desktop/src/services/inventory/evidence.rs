@@ -8,6 +8,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::persistence::Db;
+use crate::services::trading::trades::split_rank;
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -21,8 +22,9 @@ pub struct ScanTrades {
 
 /// The stamp of `snapshot_id` and the items traded since, `None` unless it is
 /// the newest snapshot: a newer one, adopted or held for the player to load,
-/// means the inventory changed after the one on screen. `slug_for` names a
-/// line as the game printed it; `None` keeps the line unnamed.
+/// means the inventory changed after the one on screen. `slug_for` names an
+/// item by its display name, without the "(RARE RANK 0)" tag the game prints
+/// after a mod or arcane; `None` keeps the line unnamed.
 pub fn scan_trades(
     db: &Db,
     snapshot_id: i64,
@@ -40,7 +42,7 @@ pub fn scan_trades(
         .iter()
         .flat_map(|trade| {
             trade.items.iter().map(|item| TradedItem {
-                slug: slug_for(&item.name),
+                slug: slug_for(split_rank(&item.name).0),
                 at: trade.at as f64 * 1000.0,
             })
         })
@@ -97,7 +99,12 @@ mod tests {
     }
 
     fn known(name: &str) -> Option<String> {
-        (name == "Nikana Prime Blade").then(|| "nikana_prime_blade".to_string())
+        match name {
+            "Nikana Prime Blade" => Some("nikana_prime_blade".into()),
+            "Primed Flow" => Some("primed_flow".into()),
+            "Infernum" => Some("infernum".into()),
+            _ => None,
+        }
     }
 
     #[test]
@@ -108,6 +115,12 @@ mod tests {
         trade(&db, taken - 3600, &["Nikana Prime Blade"]);
         trade(&db, taken - 60, &["Nikana Prime Blade"]);
         trade(&db, taken + 600, &["Nikana Prime Blade", "Something New"]);
+        // Mods and arcanes as EE.log prints them.
+        trade(
+            &db,
+            taken + 900,
+            &["Primed Flow (LEGENDARY RANK 0)", "Infernum (RARE RANK 3)"],
+        );
         let evidence = scan_trades(&db, id, known).unwrap().unwrap();
         assert_eq!(evidence.taken_at, taken as f64 * 1000.0);
         let traded: Vec<_> = evidence
@@ -121,6 +134,8 @@ mod tests {
                 (Some("nikana_prime_blade"), (taken - 60) as f64 * 1000.0),
                 (Some("nikana_prime_blade"), (taken + 600) as f64 * 1000.0),
                 (None, (taken + 600) as f64 * 1000.0),
+                (Some("primed_flow"), (taken + 900) as f64 * 1000.0),
+                (Some("infernum"), (taken + 900) as f64 * 1000.0),
             ]
         );
     }
