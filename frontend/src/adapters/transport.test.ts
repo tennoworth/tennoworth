@@ -34,7 +34,7 @@ describe('HostedTransport - the informational site has no interactive ops', () =
   ;
 
   it('loadHistory() fetches same-origin /history.json and validates the shape', async () => {
-    const body = { generated_at: 'g', start: '2025-08-17', days: 365, items: {} };
+    const body = { generated_at: '2026-08-17T06:00:00Z', start: '2025-08-17', days: 365, items: {} };
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => body });
     vi.stubGlobal('fetch', fetchMock);
     try {
@@ -138,24 +138,24 @@ describe('TauriTransport op → invoke mapping', () => {
   });
 
   it('loadHistory() prefers a refreshed body over the cache and survives IPC faults', async () => {
-    const cached = '{"generated_at":"old","start":"2025-08-16","days":365,"items":{}}';
-    const fresh = '{"generated_at":"new","start":"2025-08-17","days":365,"items":{}}';
+    const cached = '{"generated_at":"2026-08-16T06:00:00Z","start":"2025-08-16","days":365,"items":{}}';
+    const fresh = '{"generated_at":"2026-08-17T06:00:00Z","start":"2025-08-17","days":365,"items":{}}';
     const invoke = vi.fn(async (cmd: string) => {
       if (cmd === 'cached_history') return cached;
       if (cmd === 'refresh_history') return { updated: true, body: fresh };
       throw new Error(cmd);
     });
     installTauri(invoke);
-    await expect(new TauriTransport().loadHistory()).resolves.toMatchObject({ generated_at: 'new' });
+    await expect(new TauriTransport().loadHistory()).resolves.toMatchObject({ generated_at: '2026-08-17T06:00:00Z' });
     // 304 path: cache wins
     invoke.mockImplementation(async (cmd: string) => (cmd === 'cached_history' ? cached : { updated: false, body: null }));
-    await expect(new TauriTransport().loadHistory()).resolves.toMatchObject({ generated_at: 'old' });
+    await expect(new TauriTransport().loadHistory()).resolves.toMatchObject({ generated_at: '2026-08-16T06:00:00Z' });
     // nothing anywhere
     invoke.mockImplementation(async (cmd: string) => (cmd === 'cached_history' ? null : { updated: false, body: null }));
     await expect(new TauriTransport().loadHistory()).resolves.toBeNull();
     // IPC fault on refresh keeps the cache
     invoke.mockImplementation(async (cmd: string) => { if (cmd === 'cached_history') return cached; throw new Error('ipc'); });
-    await expect(new TauriTransport().loadHistory()).resolves.toMatchObject({ generated_at: 'old' });
+    await expect(new TauriTransport().loadHistory()).resolves.toMatchObject({ generated_at: '2026-08-16T06:00:00Z' });
   });
 
   it('refreshMarket() on a 200 parses body into market and reports updated+etag', async () => {

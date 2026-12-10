@@ -24,9 +24,37 @@ export interface History {
   missing_days?: string[];
 }
 
+const DAY_MS = 86_400_000;
+/** UTC midnight of a real `YYYY-MM-DD` date; null for anything else, including
+ *  calendar overflow like 2025-02-31 that `Date.parse` would roll forward. */
+export function isoDayMs(day: unknown): number | null {
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const ms = Date.parse(day + 'T00:00:00Z');
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === day ? ms : null;
+}
+export const isoDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
+/** The one shape check for `history.json`, on every surface that loads it. The
+ *  window must be a real date range, `through` must fall inside it, and a gap
+ *  list must be dates; per-item series are checked where they are read. */
 export function isHistory(h: unknown): h is History {
-  const o = h as History | null;
-  return !!o && typeof o === 'object' && typeof o.start === 'string' && typeof o.days === 'number' && !!o.items && typeof o.items === 'object';
+  if (!h || typeof h !== 'object') return false;
+  const o = h as Record<string, unknown>;
+  const start = isoDayMs(o.start);
+  if (start === null || !Number.isInteger(o.days) || (o.days as number) < 1 || (o.days as number) > 4000
+    || typeof o.generated_at !== 'string' || !Number.isFinite(Date.parse(o.generated_at))
+    || !o.items || typeof o.items !== 'object' || Array.isArray(o.items)) return false;
+  if (o.through != null) {
+    const through = isoDayMs(o.through);
+    if (through === null || through < start || through > start + ((o.days as number) - 1) * DAY_MS) return false;
+  }
+  return o.missing_days == null || (Array.isArray(o.missing_days) && o.missing_days.every(day => typeof day === 'string'));
+}
+
+/** The last day of the window that holds data: `through` when the producer
+ *  recorded one, otherwise the window's nominal end. */
+export function historyThrough(h: History): string {
+  return h.through ?? isoDay(isoDayMs(h.start)! + (h.days - 1) * DAY_MS);
 }
 
 /** For each series: its summary over the whole window (`stats`, null under

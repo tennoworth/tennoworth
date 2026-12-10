@@ -6,10 +6,18 @@ const series = (median, volume) => ({ median, volume: volume ?? median.map((m) =
 
 describe('history helpers', () => {
   it('isHistory validates the shape', () => {
-    expect(isHistory({ start: '2025-08-17', days: 365, items: {} })).toBe(true);
+    const doc = { generated_at: '2026-08-17T06:00:00Z', start: '2025-08-17', days: 365, items: {} };
+    expect(isHistory(doc)).toBe(true);
+    expect(isHistory({ ...doc, through: '2026-08-16', missing_days: ['2025-09-01'] })).toBe(true);
     expect(isHistory({ start: '2025-08-17', items: {} })).toBe(false);
     expect(isHistory(null)).toBe(false);
     expect(isHistory('nope')).toBe(false);
+    for (const change of [
+      { start: '2025-02-31' }, { start: 20250817 }, { days: 0 }, { days: 4001 }, { days: 1.5 },
+      { generated_at: 'never' }, { generated_at: undefined }, { items: [] }, { items: null },
+      { through: '2026-99-31' }, { through: '2025-08-16' }, { through: '2026-08-17' }, { through: 5 },
+      { missing_days: '2025-09-01' }, { missing_days: [1] },
+    ]) expect(isHistory({ ...doc, ...change }), JSON.stringify(change)).toBe(false);
   });
 
   it('stats need enough traded days, then report latest/baseline/Δ/high/low', () => {
