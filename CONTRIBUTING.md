@@ -367,6 +367,11 @@ cargo shear
 cargo audit --deny warnings
 ```
 
+CI also runs Clippy with `-D warnings` and the unit tests of `atomic-file`,
+`game-acquisition`, `wfm-trading` and `tennoworth-desktop` on Windows
+(`windows-rust` in [ui-smoke.yml](.github/workflows/ui-smoke.yml)); a change
+to `cfg(windows)` code is checked nowhere else.
+
 As an alternative to `cargo test --workspace`, run both
 `cargo nextest run --workspace` and `cargo test --workspace --doc`; nextest
 does not run doctests. For reward recognition/capture changes, also run

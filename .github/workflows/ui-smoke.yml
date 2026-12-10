@@ -54,6 +54,7 @@ jobs:
     runs-on: ubuntu-26.04
     outputs:
       desktop: ${{ fromJSON(steps.classify.outputs.applies).desktop }}
+      windows_rust: ${{ fromJSON(steps.classify.outputs.applies).windows_rust }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Mirrors audit.yml: a path no filter recognizes counts as affecting the
@@ -101,6 +102,30 @@ jobs:
               - '.bun-version'
               # Instruction files under the Rust crates are
               # documentation; without this a prose edit runs both probes.
+              - '!**/AGENTS.md'
+            # What windows-rust compiles and what its tests read. Narrower
+            # than desktop: a frontend change cannot alter the native code.
+            windows_rust:
+              - 'rust/Cargo.lock'
+              - 'rust/Cargo.toml'
+              - 'rust/clippy.toml'
+              - 'rust/atomic-file/**'
+              - 'rust/game-acquisition/**'
+              - 'rust/wfm-trading/**'
+              - 'rust/tennoworth-desktop/**'
+              - 'rust/wfm-client/**'
+              - 'rust/market-domain/**'
+              - 'rust/announcement-feed/**'
+              - 'rust/tennoworth-collectors/**'
+              - 'tests/fixtures/**'
+              - 'frontend/public/market.json'
+              - 'frontend/public/wfstat-catalog.json'
+              - 'frontend/public/announcements.json'
+              - 'frontend/src/contracts/generated/**'
+              - '.github/actions/setup-rust/**'
+              - '.github/actions/setup-windows-ocr/**'
+              - '.github/actions/stage-tessdata/**'
+              - '.github/workflows/ui-smoke.yml'
               - '!**/AGENTS.md'
             docs_only:
               - '**/*.md'
@@ -266,11 +291,59 @@ jobs:
           path: ${{ runner.temp }}/probe-linux/
           if-no-files-found: ignore
 
+  # The only Windows run of the Rust tests and Clippy. Code behind
+  # cfg(windows) - the memory walk, window capture and focus, the title-bar
+  # icon, the non-unix file and credential paths - compiles on no other runner,
+  # so the Linux jobs in audit.yml cannot see it. Lives here rather than in
+  # audit for the Windows toolchain and its daily cron: the vcpkg archive is
+  # probe-smoke's, and a runner-image roll would otherwise leave this job's
+  # Rust cache cold until audit's weekly run. tennoworth-desktop is a binary
+  # crate, so its unit tests are --bins; its integration tests read source text
+  # and run on Linux.
+  windows-rust:
+    needs: changes
+    if: >-
+      needs.changes.outputs.windows_rust == 'true' ||
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-windows-ocr
+        id: windows-ocr
+        with:
+          cache-namespace: ${{ inputs.cache-namespace }}
+
+      # Its own group: debug and check outputs share nothing with
+      # probe-smoke's release build.
+      - uses: ./.github/actions/setup-rust
+        with:
+          shared-key: windows-rust-debug-${{ steps.windows-ocr.outputs.compatibility-key }}
+
+      - name: Stage pinned OCR model
+        uses: ./.github/actions/stage-tessdata
+
+      - name: cargo clippy
+        run: >-
+          cargo clippy --locked -p atomic-file -p game-acquisition -p wfm-trading
+          -p tennoworth-desktop --all-targets -- -D warnings
+
+      # Two steps, not one: the pwsh step checks only the last command's exit code.
+      - name: cargo test (libraries)
+        run: cargo test --locked -p atomic-file -p game-acquisition -p wfm-trading --lib --tests
+
+      - name: cargo test (desktop)
+        run: cargo test --locked -p tennoworth-desktop --bins
+
   # The required status for this workflow. A skipped probe is intentional for
   # unrelated changes; a failed or cancelled relevant probe blocks promotion.
   ui-gate:
     if: ${{ always() }}
-    needs: [changes, probe-smoke, probe-smoke-linux]
+    needs: [changes, probe-smoke, probe-smoke-linux, windows-rust]
     runs-on: ubuntu-26.04
     steps:
       - name: Require the applicable probe to pass
