@@ -139,6 +139,30 @@ fn subnormal_prices_cannot_turn_a_priced_ducat_ratio_into_null() {
     assert_eq!(ducat_plan(&request).plan.ducats, 0.0);
 }
 
+#[test]
+fn an_unset_keep_above_holds_back_parts_worth_more_than_the_default() {
+    let part = |slug: &str| PlannerOwned {
+        slug: slug.into(),
+        name: slug.into(),
+        count: 2.0,
+        subtype: None,
+    };
+    let request = DucatRequest {
+        owned: vec![part("cheap"), part("dear")],
+        market: serde_json::json!({"items":{
+            "cheap":{"low_sell":KEEP_ABOVE_PLAT,"ducats":45},
+            "dear":{"low_sell":KEEP_ABOVE_PLAT + 1.0,"ducats":100}
+        }}),
+        target: 1000.0,
+        keep_above: None,
+        quantities_are_available: None,
+    };
+    let plan = ducat_plan(&request).plan;
+    let slugs = |rows: &[ScrapCandidate]| rows.iter().map(|r| r.slug.clone()).collect::<Vec<_>>();
+    assert_eq!(slugs(&plan.picks), ["cheap"]);
+    assert_eq!(slugs(&plan.held_back), ["dear"]);
+}
+
 // The webview sends each planner only the snapshot keys listed in
 // market-keys.json. Run every planner on the bundled snapshot with the whole
 // market and with only those keys: a planner that starts reading another key

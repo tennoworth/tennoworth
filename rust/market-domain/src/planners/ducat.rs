@@ -1,4 +1,9 @@
 use super::*;
+
+/// A spare part worth more than this many platinum is held back from the scrap
+/// plan: it is worth more sold than fed to Baro.
+pub const KEEP_ABOVE_PLAT: f64 = 15.0;
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ScrapCandidate {
@@ -28,6 +33,7 @@ pub struct DucatRequest {
     #[ts(type = "unknown")]
     pub market: Value,
     pub target: f64,
+    /// Defaults to `planners::ducat::KEEP_ABOVE_PLAT` in market-domain.
     pub keep_above: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -89,7 +95,7 @@ pub fn ducat_plan(r: &DucatRequest) -> DucatResult {
         if plan.ducats >= r.target {
             break;
         }
-        if c.plat > r.keep_above.unwrap_or(15.0) {
+        if c.plat > r.keep_above.unwrap_or(KEEP_ABOVE_PLAT) {
             plan.held_back.push(c.clone());
             continue;
         }

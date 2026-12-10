@@ -418,8 +418,9 @@ mod tests {
         types.add::<WebRequest>();
         types.add::<WebResponse>();
         let mut expected = types.finish().expect("unique web types");
-        // Values the views check against before a round trip. Generated rather
-        // than restated, so a cap raised here cannot leave a view on the old one.
+        // Values the views check against before a round trip, and the
+        // thresholds a view displays against. Generated rather than restated,
+        // so a value changed here cannot leave a view on the old one.
         for (name, value) in [
             ("MAX_PLAN_ITEMS", crate::limits::MAX_PLAN_ITEMS.to_string()),
             ("MAX_PER_TRADE", crate::limits::MAX_PER_TRADE.to_string()),
@@ -438,6 +439,10 @@ mod tests {
             (
                 "MAX_HEALTH_TOLERANCE",
                 crate::listing::MAX_HEALTH_TOLERANCE.to_string(),
+            ),
+            (
+                "DUCAT_DEAL_PLAT_PER_100D",
+                format!("{:?}", crate::scoring::DUCAT_DEAL_PLAT_PER_100D),
             ),
         ] {
             expected.push_str(&format!("\nexport const {name} = {value} as const;\n"));

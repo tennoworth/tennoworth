@@ -116,6 +116,8 @@ describe('planner requests', () => {
     // baro_stock_rank is a view op, not a desktop planner; market-browse.test.ts covers it.
     const planners = Object.entries(marketKeys).filter(([operation]) => operation !== 'baro_stock_rank');
     expect(sent).toEqual(Object.fromEntries(planners.map(([operation, keys]) => [operation, [...keys].sort()])));
+    // The scrap plan's keep-above line is the native default.
+    expect(invoke.mock.calls.find(([, { request }]) => request.operation === 'ducat_plan')?.[1].request).toMatchObject({ input: { keepAbove: null } });
   });
 
   it('keeps a missing snapshot missing', async () => {
