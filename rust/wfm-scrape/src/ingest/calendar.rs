@@ -8,6 +8,44 @@ use std::collections::HashMap;
 /// holds both to it.
 const VAULT_SOON_DAYS: i64 = 60;
 
+/// Primes returned to the drop tables for good, with the date and the source
+/// that says so. WFCD's `vaulted` flag still read true for Update 45's Prime
+/// Legends the day after they unvaulted; this list holds them available from
+/// their date on, whatever WFCD says, so it needs no change when WFCD agrees.
+const PERMANENT_UNVAULTS: &str = include_str!("permanent-unvaults.json");
+
+/// Each permanently unvaulted prime's lowercased name → the date it left the
+/// vault, for entries whose date has come. An unreadable list is empty; a test
+/// holds the shipped one readable.
+fn permanent_unvaults(now: Timestamp) -> HashMap<String, String> {
+    let doc: serde_json::Value = serde_json::from_str(PERMANENT_UNVAULTS).unwrap_or_default();
+    let mut out = HashMap::new();
+    for entry in doc
+        .get("unvaults")
+        .and_then(|u| u.as_array())
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+    {
+        let Some(since) = entry.get("since").and_then(|s| s.as_str()) else {
+            continue;
+        };
+        if !clock::parse_isoformat_utc(since).is_some_and(|at| at <= now) {
+            continue;
+        }
+        for name in entry
+            .get("primes")
+            .and_then(|p| p.as_array())
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|n| n.as_str())
+        {
+            out.insert(name.to_lowercase(), since.to_string());
+        }
+    }
+    out
+}
+
 /// What WFCD's item sources say about the vault this cycle.
 #[derive(Debug, Default)]
 pub struct VaultFacts {
@@ -16,6 +54,9 @@ pub struct VaultFacts {
     pub status: HashMap<String, String>,
     /// Set slug → WFCD's `vaultDate`, for sets it records as vaulted.
     pub vault_dates: HashMap<String, String>,
+    /// Set slug → the date it was permanently unvaulted
+    /// ([`PERMANENT_UNVAULTS`]); its set, blueprint and parts read `available`.
+    pub unvaulted: HashMap<String, String>,
     /// False when any source failed, so the caller can merge with prior.
     pub complete: bool,
 }
@@ -48,6 +89,27 @@ pub fn fetch_vault_status(
     let vault_soon_cutoff = now + market_domain::stamp::days(VAULT_SOON_DAYS);
     let mut out = HashMap::new();
     let mut vault_dates = HashMap::new();
+    let legends = permanent_unvaults(now);
+    let mut unresolved: Vec<&str> = Vec::new();
+    let unvaulted: HashMap<String, String> = legends
+        .iter()
+        .filter_map(|(name, since)| match catalog.get(&format!("{name} set")) {
+            Some(slug) => Some((slug.clone(), since.clone())),
+            None => {
+                unresolved.push(name);
+                None
+            }
+        })
+        .collect();
+    if !unresolved.is_empty() {
+        // Such a prime's calendar row gets no `unvaulted`, so no verdict; a
+        // naming difference with warframe.market is the usual cause.
+        unresolved.sort_unstable();
+        eprintln!(
+            "  warning: permanent unvaults with no '<name> set' in the catalogue: {}",
+            unresolved.join(", ")
+        );
+    }
     let mut complete = true;
 
     for url in &urls {
@@ -71,13 +133,17 @@ pub fn fetch_vault_status(
             if !parent_name.contains("Prime") {
                 continue;
             }
-            let vaulted = parent
-                .get("vaulted")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
+            // A permanently unvaulted prime keeps a past estimated date, which
+            // would otherwise read as vaulting soon.
+            let legend = legends.contains_key(&parent_name.to_lowercase());
+            let vaulted = !legend
+                && parent
+                    .get("vaulted")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
             let est_raw = parent.get("estimatedVaultDate").and_then(|d| d.as_str());
             let mut soon = false;
-            if !vaulted {
+            if !vaulted && !legend {
                 if let Some(est) = est_raw {
                     let fixed = est.replace('Z', "+00:00");
                     if let Some(est_dt) = clock::parse_isoformat_utc(&fixed) {
@@ -149,6 +215,7 @@ pub fn fetch_vault_status(
     VaultFacts {
         status: out,
         vault_dates,
+        unvaulted,
         complete,
     }
 }
@@ -166,6 +233,9 @@ pub fn fetch_vault_status(
 /// vaulted on 2026-12-09. Without a `vaultDate`, a prime with no vault date
 /// takes its estimated date once that date has passed. Nothing is ever
 /// unvaulted on the status's word: a Resurgence reprint is not an unvault.
+/// Only a permanent unvault ([`PERMANENT_UNVAULTS`]) clears `vaulted`, and it
+/// records its date as `unvaulted` for the advisor; installed apps that do not
+/// know the key read the row as an ordinary unvaulted prime.
 /// Returns how many rows changed.
 pub fn align_calendar_with_vault_status(
     calendar: &mut HashMap<String, serde_json::Value>,
@@ -178,6 +248,17 @@ pub fn align_calendar_with_vault_status(
     };
     let mut aligned = 0;
     for (slug, row) in primes.iter_mut() {
+        if let Some(since) = vault.unvaulted.get(slug) {
+            let Some(row) = row.as_object_mut() else {
+                continue;
+            };
+            let before = (row.get("vaulted").cloned(), row.get("unvaulted").cloned());
+            row.insert("vaulted".into(), serde_json::Value::Bool(false));
+            row.insert("unvaulted".into(), serde_json::Value::String(since.clone()));
+            aligned +=
+                usize::from(before != (row.get("vaulted").cloned(), row.get("unvaulted").cloned()));
+            continue;
+        }
         if vault_status.get(slug).map(String::as_str) != Some("vaulted") {
             continue;
         }
@@ -220,7 +301,7 @@ pub const WFSTAT_VAULT_TRADER_URL: &str = "https://api.warframestat.us/pc/vaultT
 /// `calendar` surface in market.json:
 ///
 /// - `primes: {set_slug: {name, released, vaulted, vault_date,
-///   est_vault_date}}` - per prime set, from warframestat's item catalog
+///   est_vault_date, unvaulted}}` - per prime set, from warframestat's item catalog
 ///   (WFCD warframe-items carries `releaseDate` / `vaultDate` /
 ///   `estimatedVaultDate` / `vaulted`; the same payload the build already
 ///   downloads for the resolver, so no extra request).
@@ -473,5 +554,24 @@ mod tests {
             serde_json::from_str(include_str!("../../../../tests/fixtures/vault-soon.json"))
                 .unwrap();
         assert_eq!(Some(super::VAULT_SOON_DAYS), fixture["days"].as_i64());
+    }
+
+    #[test]
+    fn the_permanent_unvault_list_reads_and_applies_from_its_date() {
+        let before = super::permanent_unvaults("2026-12-08T23:59:59Z".parse().unwrap());
+        assert!(before.is_empty());
+        let after = super::permanent_unvaults("2026-12-09T00:00:00Z".parse().unwrap());
+        // Update 45's Prime Legends: ten frames and 19 weapons, companions and
+        // archwing. The notes also name Bronco and Akbronco Prime, which were
+        // never vaulted, so the unvault brings them no new supply.
+        assert_eq!(after.len(), 29);
+        assert!(!after.contains_key("bronco prime"));
+        assert!(!after.contains_key("akbronco prime"));
+        assert_eq!(
+            after.get("ash prime").map(String::as_str),
+            Some("2026-12-09")
+        );
+        assert!(after.contains_key("odonata prime"));
+        assert!(!after.contains_key("lavos prime"));
     }
 }

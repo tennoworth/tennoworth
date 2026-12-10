@@ -207,6 +207,9 @@ export interface CalendarPrime {
   vaulted: boolean;
   vault_date?: string;
   est_vault_date?: string;
+  /** The day DE returned it to the drop tables for good (Prime Legends);
+   *  `vaulted` is then false. The native advisor reads it. */
+  unvaulted?: string;
 }
 
 /** One 28-day Prime Resurgence rotation (Varzia reprinting those primes'

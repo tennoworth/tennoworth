@@ -104,6 +104,12 @@ a relic, with two or more variants (fish sizes) also carries `by_subtype`:
 each variant's figures from the orders and statistics already fetched, so
 the sweep makes no extra requests. Sell prices each owned size from it, and
 a size with no figures of its own has no price rather than another size's.
+Vault status comes from WFCD, which lags DE: a prime DE returns to the drop
+tables for good goes in `src/ingest/permanent-unvaults.json` with its date and
+source. From that date its set, blueprint and parts read `available` (a value
+every installed app already knows) and its calendar row reads `vaulted: false`
+plus `unvaulted: <date>`, whatever WFCD says later. A Resurgence reprint is not
+a permanent unvault.
 The fixture regression gates in `tests/` (`build_gate`, `scrape_gate`,
 `surfaces_gate`) shell the freshly built binary
 (`env!("CARGO_BIN_EXE_tennoworth-pipeline")`) against the frozen fixtures in
