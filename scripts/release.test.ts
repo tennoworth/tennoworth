@@ -563,6 +563,22 @@ describe('release signing isolation', () => {
     expect(downloads[0].with?.name, 'publish must consume only the signed bundles').toBe('signed-bundles');
   });
 
+  test('desktop-latest carries only the manifest, through the shared rolling-release action', () => {
+    const job = jobs['desktop-latest'];
+    expect([...(job.needs ?? [])]).toContain('publish');
+    const steps = job.steps ?? [];
+    const rolling = steps.filter(step => step.uses === './.github/actions/publish-rolling-release');
+    expect(rolling).toHaveLength(1);
+    expect(rolling[0].with?.tag_name).toBe('desktop-latest');
+    expect(rolling[0].with?.files).toBe('dist/latest.json');
+    const downloads = steps.filter(step => step.uses?.includes('download-artifact'));
+    expect(downloads.map(step => step.with?.name)).toEqual(['updater-manifest']);
+    // The action moves the tag to github.sha; preflight refuses a run whose
+    // commit is not the approved one, so that is the release commit.
+    expect(jobs.preflight.steps?.[0]?.env).toEqual({ EXPECTED_SHA: '${{ inputs.expected_sha }}', ACTUAL_SHA: '${{ github.sha }}' });
+    expect(JSON.stringify(steps)).not.toContain('gh release');
+  });
+
   test('every release AppImage boots its bundled OCR after the repack', () => {
     // The only Linux check that OCR loads from the shipped bundle; it used to
     // live in an on-demand workflow that almost never ran.

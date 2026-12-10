@@ -142,7 +142,11 @@ used by `run-scrape.sh`) rather than unsetting the variable.
    rather than assuming them; the environment's name alone grants no
    authorization. The workflow's
    preflight rejects a repository snapshot older than 24 hours, so skipping the
-   explicit refresh is visible before either platform starts compiling.
+   explicit refresh is visible before either platform starts compiling. It
+   also runs `scripts/check-public-endpoints.ts --only market,history
+   --attempts 1` against the box: a build carrying the live-data key refuses
+   unsigned data, so the live pair must verify under that key, fit the app's
+   size limits, and the market snapshot must be within the host check's age.
 6. Let the workflow build and sign both packages. Both builds and the signing
    step run the Tauri CLI pinned as `TAURI_CLI` in the workflow, never whatever
    npm serves that day. `bun scripts/release.ts check`, run by preflight and by

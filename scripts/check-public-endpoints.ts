@@ -7,6 +7,10 @@
 // Needs `minisign` and, as release builds do, TENNOWORTH_ARTIFACT_PUBLIC_KEY
 // and TENNOWORTH_WFM_POLICY_PUBLIC_KEY.
 //
+// `--only market,history` runs those checks alone and `--attempts 1` fails on
+// the first miss: the release preflight uses both, to refuse a release while
+// the box serves live data the new build would reject.
+//
 // Exit status: 0 healthy, 1 something failed every attempt, 2 it could not run.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -194,9 +198,9 @@ export const CHECKS: Record<string, (context: Context) => Promise<string>> = {
 };
 
 /** Runs each check until it passes once. Returns the ones that never did. */
-export async function run(context: Context, sleep: (ms: number) => Promise<unknown>, log: (line: string) => void, checks = CHECKS): Promise<string[]> {
+export async function run(context: Context, sleep: (ms: number) => Promise<unknown>, log: (line: string) => void, checks = CHECKS, attempts = ATTEMPTS): Promise<string[]> {
   let left = Object.keys(checks);
-  for (let attempt = 1; left.length && attempt <= ATTEMPTS; attempt++) {
+  for (let attempt = 1; left.length && attempt <= attempts; attempt++) {
     if (attempt > 1) await sleep(BETWEEN_ATTEMPTS_MS);
     const failed: string[] = [];
     for (const name of left) {
@@ -204,7 +208,7 @@ export async function run(context: Context, sleep: (ms: number) => Promise<unkno
         log(`ok ${name}: ${await checks[name](context)}`);
       } catch (error) {
         failed.push(name);
-        log(`attempt ${attempt} of ${ATTEMPTS}, ${name}: ${error instanceof Error ? error.message : String(error)}`);
+        log(`attempt ${attempt} of ${attempts}, ${name}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
     left = failed;
@@ -212,7 +216,36 @@ export async function run(context: Context, sleep: (ms: number) => Promise<unkno
   return left;
 }
 
+/** `--only a,b` and `--attempts n`; throws on anything else. */
+export function parseArgs(args: string[]): { checks: typeof CHECKS; attempts: number } {
+  let checks = CHECKS;
+  let attempts = ATTEMPTS;
+  for (let i = 0; i < args.length; i += 2) {
+    const [flag, value] = [args[i], args[i + 1]];
+    if (value === undefined) throw new Error(`${flag} needs a value`);
+    if (flag === '--only') {
+      const names = value.split(',');
+      const unknown = names.filter((name) => !Object.hasOwn(CHECKS, name));
+      if (unknown.length || !value) throw new Error(`unknown check: ${unknown.join(', ') || '(none)'}; known: ${Object.keys(CHECKS).join(', ')}`);
+      checks = Object.fromEntries(names.map((name) => [name, CHECKS[name]]));
+    } else if (flag === '--attempts') {
+      attempts = Number(value);
+      if (!Number.isInteger(attempts) || attempts < 1) throw new Error(`--attempts must be a positive integer, not ${value}`);
+    } else {
+      throw new Error(`unknown argument: ${flag}`);
+    }
+  }
+  return { checks, attempts };
+}
+
 if (import.meta.main) {
+  let options: ReturnType<typeof parseArgs>;
+  try {
+    options = parseArgs(process.argv.slice(2));
+  } catch (error) {
+    console.error(`check-public-endpoints: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(2);
+  }
   const artifactKey = process.env.TENNOWORTH_ARTIFACT_PUBLIC_KEY;
   const policyKey = process.env.TENNOWORTH_WFM_POLICY_PUBLIC_KEY;
   if (!artifactKey || !policyKey || !Bun.which('minisign')) {
@@ -221,7 +254,7 @@ if (import.meta.main) {
   }
   const updaterKey: string = JSON.parse(read('rust/tennoworth-desktop/tauri.conf.json')).plugins.updater.pubkey;
   const context: Context = { fetch, verify: minisign, now: Date.now, updaterKey, artifactKey, policyKey };
-  const failed = await run(context, Bun.sleep, console.log);
-  for (const name of failed) console.log(`::error title=Public endpoint::${name} failed all ${ATTEMPTS} attempts`);
+  const failed = await run(context, Bun.sleep, console.log, options.checks, options.attempts);
+  for (const name of failed) console.log(`::error title=Public endpoint::${name} failed all ${options.attempts} attempts`);
   process.exit(failed.length ? 1 : 0);
 }

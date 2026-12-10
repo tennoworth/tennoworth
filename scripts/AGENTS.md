@@ -32,7 +32,8 @@ for release preparation.
 - `check-probe-report.ts` - the gate for the TENNOWORTH_PROBE smoke run
   (ui-smoke.yml) in the real system webview; the assertions are the script.
 - `check-public-endpoints.ts` - checks the live update path and signed data
-  (`public-endpoints.yml`). It sends only GET requests, never to a collector,
+  (`public-endpoints.yml`; the release preflight runs its `market` and
+  `history` checks once). It sends only GET requests, never to a collector,
   and runs nothing it downloads. Its age limits are read from
   `../deploy/bin/host-check.sh`, and its test compares its size limits with the
   desktop's source, so change them there.

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { CHECKS, MANIFEST_URL, MAX_BYTES, PLATFORMS, checkManifest, get, hostLimit, minisign, run, type Context } from './check-public-endpoints';
+import { CHECKS, MANIFEST_URL, MAX_BYTES, PLATFORMS, checkManifest, get, hostLimit, minisign, parseArgs, run, type Context } from './check-public-endpoints';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const updaterKey: string = JSON.parse(read('rust/tennoworth-desktop/tauri.conf.json')).plugins.updater.pubkey;
@@ -122,6 +122,32 @@ test('a check fails only after three attempts, and a passing one is not repeated
   expect(failed).toEqual(['down']);
   expect(calls).toEqual({ flaky: 3, down: 3, fine: 1 });
   expect(waits).toEqual([300_000, 300_000]);
+});
+
+test('--only and --attempts narrow a run, and anything else is refused', async () => {
+  expect(parseArgs([])).toEqual({ checks: CHECKS, attempts: 3 });
+  const { checks, attempts } = parseArgs(['--only', 'market,history', '--attempts', '1']);
+  expect(Object.keys(checks)).toEqual(['market', 'history']);
+  expect(checks.market).toBe(CHECKS.market);
+  expect(attempts).toBe(1);
+  for (const args of [['--only', 'market,nope'], ['--only', ''], ['--attempts', '0'], ['--attempts', '1.5'], ['--attempts'], ['--retries', '1']]) {
+    expect(() => parseArgs(args)).toThrow();
+  }
+  let calls = 0;
+  const waits: number[] = [];
+  const failed = await run(service().context, async (ms) => waits.push(ms), () => {}, { down: async () => { calls++; throw new Error('down'); } }, 1);
+  expect({ failed, calls, waits }).toEqual({ failed: ['down'], calls: 1, waits: [] });
+});
+
+test('the release preflight checks the live data with this script, once', () => {
+  const preflight = (Bun.YAML.parse(read('.github/workflows/release-desktop.yml')) as any).jobs.preflight;
+  const steps: any[] = preflight.steps;
+  const check = steps.findIndex((step) => step.run === 'bun scripts/check-public-endpoints.ts --only market,history --attempts 1');
+  expect(check).toBeGreaterThan(-1);
+  expect(steps.slice(0, check).some((step) => step.uses === './.github/actions/setup-minisign')).toBe(true);
+  // The policy is checked by the Rust verifier the app itself uses.
+  expect(steps.some((step) => /-p wfm-client --bin wfm-policy/.test(step.run ?? ''))).toBe(true);
+  expect(JSON.stringify(steps)).not.toContain('tennoworth.app/market.json');
 });
 
 test('a retry fetches a file and its signature together', async () => {
