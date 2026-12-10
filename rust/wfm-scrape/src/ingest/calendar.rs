@@ -274,6 +274,59 @@ pub fn align_calendar_with_vault_status(
     aligned
 }
 
+/// Date the prime sets warframestat's catalogue does not know yet by the day
+/// warframe.market listed them.
+///
+/// warframestat lags each content update by days, and the advisor's launch
+/// rule needs `released`: without a row, Kullervo, Rauta and Vitrica Prime
+/// had no verdict in the launch week, the one window where "sell now" is
+/// the answer. WFM lists a new prime the day it ships, so its listing day is
+/// the release day within hours. The row is not vaulted and has no estimate;
+/// warframestat's own row replaces it once it arrives. Returns how many rows
+/// were added.
+pub fn date_unlisted_primes(
+    calendar: &mut HashMap<String, serde_json::Value>,
+    catalog: &HashMap<String, String>,
+    meta: &HashMap<String, crate::pipeline::render::CatalogItemMeta>,
+) -> usize {
+    let mut added = serde_json::Map::new();
+    let dated = calendar.get("primes").and_then(|p| p.as_object());
+    for (name, slug) in catalog {
+        let Some(base) = name.strip_suffix(" prime set") else {
+            continue;
+        };
+        if dated.is_some_and(|p| p.contains_key(slug)) {
+            continue;
+        }
+        let Some(m) = meta.get(slug) else {
+            continue;
+        };
+        let Some(listed) = &m.listed else {
+            continue;
+        };
+        let display = m
+            .name
+            .as_deref()
+            .and_then(|n| n.strip_suffix(" Set"))
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("{base} prime"));
+        added.insert(
+            slug.clone(),
+            serde_json::json!({ "name": display, "released": listed, "vaulted": false }),
+        );
+    }
+    let count = added.len();
+    if count > 0 {
+        let primes = calendar
+            .entry("primes".to_string())
+            .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
+        if let Some(primes) = primes.as_object_mut() {
+            primes.extend(added);
+        }
+    }
+    count
+}
+
 pub const WFSTAT_VAULT_TRADER_URL: &str = "https://api.warframestat.us/pc/vaultTrader/";
 
 /// The price-shock calendar the hold/sell advisor reasons over, as one

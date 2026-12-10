@@ -504,6 +504,18 @@ fn part_to_set(market: &Value) -> BTreeMap<String, String> {
             }
         }
     }
+    // A dated set the parts map does not hold yet is still its own set: DE's
+    // export, which the map is built from, lagged Update 45 by days, and an
+    // owned Kullervo Prime Set had no verdict in its launch week.
+    if let Some(primes) = market
+        .get("calendar")
+        .and_then(|c| c.get("primes"))
+        .and_then(Value::as_object)
+    {
+        for set in primes.keys() {
+            mapping.entry(set.clone()).or_insert_with(|| set.clone());
+        }
+    }
     mapping
 }
 pub fn advise_owned(request: AdvisorRequest) -> BTreeMap<String, Verdict> {

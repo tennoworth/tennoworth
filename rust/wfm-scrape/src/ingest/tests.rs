@@ -765,6 +765,62 @@ fn a_failed_live_endpoint_still_marks_the_surface_incomplete() {
 }
 
 #[test]
+fn a_prime_warframestat_has_not_dated_takes_its_wfm_listing_day() {
+    let mut calendar: HashMap<String, serde_json::Value> =
+        serde_json::from_value(serde_json::json!({
+            "primes": {
+                "volt_prime_set": {"name": "Volt Prime", "released": "2015-03-25", "vaulted": true}
+            }
+        }))
+        .unwrap();
+    let catalog: HashMap<String, String> = [
+        ("kullervo prime set", "kullervo_prime_set"),
+        ("rauta prime set", "rauta_prime_set"),
+        ("volt prime set", "volt_prime_set"),
+        ("kullervo prime blueprint", "kullervo_prime_blueprint"),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .collect();
+    let (_, meta) = fetch_catalog_wfm(
+        &FixtureHttp {
+            responses: HashMap::from([(
+                "wfm".to_string(),
+                serde_json::json!({"data": [
+                    {"id": "6b1981f3093df71c914b3e8f", "slug": "kullervo_prime_set", "i18n": {"en": {"name": "Kullervo Prime Set"}}},
+                    {"id": "6b1981f5093df71c914b3e90", "slug": "kullervo_prime_blueprint", "i18n": {"en": {"name": "Kullervo Prime Blueprint"}}},
+                    {"id": "not-an-object-id", "slug": "rauta_prime_set", "i18n": {"en": {"name": "Rauta Prime Set"}}},
+                    {"id": "5a2feeb1c2c9e90cbdaa23d2", "slug": "volt_prime_set", "i18n": {"en": {"name": "Volt Prime Set"}}}
+                ]}),
+            )]),
+        },
+        "wfm",
+    )
+    .unwrap();
+    assert_eq!(
+        meta["kullervo_prime_set"].listed.as_deref(),
+        Some("2026-12-09")
+    );
+
+    assert_eq!(date_unlisted_primes(&mut calendar, &catalog, &meta), 1);
+    let primes = &calendar["primes"];
+    assert_eq!(
+        primes["kullervo_prime_set"],
+        serde_json::json!({"name": "Kullervo Prime", "released": "2026-12-09", "vaulted": false})
+    );
+    assert!(
+        primes.get("rauta_prime_set").is_none(),
+        "no readable listing day, no row"
+    );
+    assert_eq!(
+        primes["volt_prime_set"]["released"], "2015-03-25",
+        "warframestat's row wins"
+    );
+    assert!(primes.get("kullervo_prime_blueprint").is_none());
+    assert_eq!(date_unlisted_primes(&mut calendar, &catalog, &meta), 0);
+}
+
+#[test]
 fn the_calendar_takes_vaulted_from_the_fresher_vault_status() {
     let now: jiff::Timestamp = "2026-10-01T00:00:00Z".parse().unwrap();
     let mut calendar: HashMap<String, serde_json::Value> = serde_json::from_value(serde_json::json!({

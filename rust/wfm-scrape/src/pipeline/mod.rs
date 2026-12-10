@@ -496,6 +496,10 @@ pub fn build(
         complete: vault_complete,
         ..
     } = vault;
+    let listed = ingest::date_unlisted_primes(&mut calendar, &catalog, &meta_by_slug);
+    if listed > 0 {
+        eprintln!("  {listed} new primes dated by their warframe.market listing");
+    }
     eprintln!(
         "  {} primes dated · {} resurgence rotations",
         calendar
