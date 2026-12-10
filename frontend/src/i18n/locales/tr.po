@@ -3109,6 +3109,11 @@ msgctxt "review.na"
 msgid "n/a"
 msgstr "yok"
 
+#. Tooltip sentence after the online asks, when the live price is too far under the snapshot.
+msgctxt "review.liveUnderReference"
+msgid "The send refuses that price: it is under a third of the snapshot's lowest ask ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes."
+msgstr ""
+
 #. Tooltip.
 #, fuzzy
 msgctxt "review.onlineAsks"

@@ -262,3 +262,33 @@ it('never rounds a quantity the player typed before the first orders read succee
   expect(c.estimatedTrades).toBeNull();
   expect(c.canSubmit).toBe(false);
 });
+
+it('does not count the copies of a listing raised after the planner ran twice', async () => {
+  // Owns 3, 2 listed: the session offers the 1 left. The player then raises the
+  // listing to 3 on the website, so nothing is left to add.
+  const fetchOrders = vi.fn().mockResolvedValueOnce([order('primed_flow', 2)]).mockResolvedValue([order('primed_flow', 3)]);
+  const { c, transport } = setup([offer('primed_flow', 1, { primed_flow: 1 })], { fetchOrders });
+  await settle();
+  expect(c.plan[0]).toMatchObject({ quantity: 3, sellable: 3, listed: 2 });
+  expect(c.canSubmit).toBe(true);
+  expect(await c.refreshReviewOrders(false)).toBe(true);
+  flushSync();
+  expect(c.plan[0]).toMatchObject({ quantity: 4, sellable: 3, listed: 3 });
+  expect(c.allocationProblem).not.toBeNull();
+  expect(c.canSubmit).toBe(false);
+  await c.send();
+  expect(transport.submitPlan).not.toHaveBeenCalled();
+});
+
+it('does not count the copies of a listing raised before the first orders read twice', async () => {
+  const { c } = setup([offer('primed_flow', 1, { primed_flow: 1 })], { fetchOrders: vi.fn().mockResolvedValue([order('primed_flow', 3)]) });
+  await settle();
+  expect(c.plan[0]).toMatchObject({ quantity: 4, sellable: 3, listed: 3 });
+  expect(c.plan[0].component_limits).toEqual({ primed_flow: 0 });
+  expect(c.allocationProblem).not.toBeNull();
+  expect(c.canSubmit).toBe(false);
+  // Repricing the listing at its own quantity still goes out.
+  c.plan[0].quantity = 3;
+  flushSync();
+  expect(c.canSubmit).toBe(true);
+});

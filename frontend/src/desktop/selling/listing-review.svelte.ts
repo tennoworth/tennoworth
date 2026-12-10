@@ -227,6 +227,21 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let sessionRemaining = $state<number | null>(null);
   let sessionProblem = $state<string | null>(null);
 
+  /** The session's copies of each item, listed ones included, from its last read. */
+  let sessionQuantities: Record<string, number> = {};
+  /** A component's free copies can be no more than the session's copies less
+   *  every listed copy the review has read. The planner's limits counted the
+   *  listings it saw; one raised since then takes its copies out of the pool. */
+  function clampLimits(): void {
+    const listed = new Map<string, number>();
+    for (const row of plan) for (const [slug, count] of Object.entries(row.components ?? { [row.slug]: 1 })) {
+      listed.set(slug, (listed.get(slug) ?? 0) + count * row.listed);
+    }
+    for (const row of plan) if (row.component_limits) for (const slug of Object.keys(row.component_limits)) {
+      row.component_limits[slug] = Math.max(0, Math.min(row.component_limits[slug], (sessionQuantities[slug] ?? 0) - (listed.get(slug) ?? 0)));
+    }
+  }
+
   async function refreshSession(): Promise<boolean> {
     if (!hasSession) return true;
     const epoch = reviewEpoch;
@@ -235,14 +250,13 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       if (!input.open || epoch !== reviewEpoch) return false;
       const context = plan[0]?.session;
       sessionRemaining = state.allowance.remaining;
+      sessionQuantities = state.quantities;
       for (const row of plan) {
         row.sellable = Math.min(row.sellable, state.quantities[row.slug] ?? 0);
-        if (row.component_limits) for (const slug of Object.keys(row.component_limits)) {
-          row.component_limits[slug] = Math.min(row.component_limits[slug], state.quantities[slug] ?? 0);
-        }
         if (state.supported_slugs && !state.supported_slugs.includes(row.slug)) row.sellable = 0;
         row.bulk = state.bulk_slugs.includes(row.slug);
       }
+      clampLimits();
       sessionProblem = context && state.allowance.snapshot_id === context.snapshot_id && state.allowance.utc_day === context.utc_day
         ? null : t('listing.dayChanged');
       await tick();
@@ -275,9 +289,11 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // A send replaces this order's quantity, and the session's offer left
         // its copies out: keep them, and the session's copies on top.
         const kept = next.state === 'existing' ? next.quantity : 0;
+        // The session's count already holds the listed copies: a listing
+        // raised since the planner ran adds none, so clamp after the shift.
         const shift = kept - row.listed;
         row.quantity += shift;
-        row.sellable += shift;
+        row.sellable = Math.min(row.sellable + shift, sessionQuantities[row.slug] ?? 0);
         row.listed = kept;
         // The planner sized the lot for the offered copies alone. Drop a part
         // lot the kept copies leave over, so the review starts sendable with
@@ -290,6 +306,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
           row.quantity = whole;
         }
       }
+      clampLimits();
       ordersReady = true;
       if (confirm && changed) {
         networkError = t('listing.ordersChanged');
@@ -330,12 +347,13 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
    *  a second look) and the live book, judged by the player's rule and
    *  tolerance, with what a click on the live ask sets. */
   let verdicts: RowVerdict[] = $derived(reviewVerdicts({
-    rows: plan.map((r) => {
+    rows: plan.map((r, i) => {
       const { median, ...evidence } = evidenceFor(r);
       const m = r.session ? r.market : undefined;
       return {
         platinum: r.platinum, prefill: r.prefill, avg: r.avg, evidence, median, live: liveFor(r) ?? null, session: !!r.session,
         session_market: m ? { vol: m.vol, avg: m.avg, median_now: m.median_now, median_90d: m.median_90d } : null,
+        lot: review.lots[i] ?? 1,
       };
     }),
     rule: input.priceRule ?? null,
@@ -365,6 +383,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let selectedCount = $derived(review.selected);
   let estimatedTrades = $derived(review.trades);
   let totalPlat = $derived(review.total);
+  /** A row's share of the total: a session row counts the copies it adds. */
+  function subtotal(i: number): number { return review.subtotals[i] ?? 0; }
   let allocationProblem = $derived(review.problems.includes('components-over') ? t('listing.componentsOver') : null);
   let canSubmit = $derived(!reviewBlockReason && review.problems.length === 0
     && (!hasSession || (ordersReady && !ordersBusy && !sessionProblem)));
@@ -556,6 +576,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     get verdicts() { return verdicts; },
     get ownRule() { return ownRule; },
     useLiveAll,
+    subtotal,
     close,
     send,
     stopSending,

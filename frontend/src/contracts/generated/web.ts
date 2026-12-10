@@ -746,6 +746,11 @@ export type ReviewPlan = { selected: number,
  */
 total: number,
 /**
+ * Each row's share of `total`, in row order, whether or not it is
+ * selected, so a row's subtotal sums to the total.
+ */
+subtotals: Array<number>,
+/**
  * A Trade Session's trades, or `null` when a lot does not fit (and on
  * any other review).
  */
@@ -1170,7 +1175,11 @@ session?: boolean,
  * A Trade Session row's snapshot figures: its plan priced it from the
  * clearing price, so a live ask re-prices it the same way.
  */
-session_market?: SessionMarket | null, };
+session_market?: SessionMarket | null,
+/**
+ * The copies one trade of the row moves; `null` reads as one.
+ */
+lot: number, };
 
 export type VisitPhase = "here" | "incoming" | "unknown";
 
