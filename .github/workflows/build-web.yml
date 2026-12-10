@@ -59,7 +59,7 @@ jobs:
               - 'scripts/release.ts'
               - 'scripts/release/snapshot.ts'
               - 'scripts/release/files.ts'
-              - 'scripts/lib/repo.ts'
+              - 'scripts/lib/**'
               - 'deploy/cloudflare-web/**'
               # Compiled into the bundle as the view rules (market-domain-web).
               - 'rust/market-domain/**'
