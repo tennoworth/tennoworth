@@ -13838,9 +13838,10 @@ msgstr "Änderungen der Riven-Disposition"
 
 #. Section note.
 #, fuzzy
+#| msgid "last 90 days · DE only raises dispositions now, so each change is a one-way price event for that weapon’s rivens - WFM reprices within a day"
 msgctxt "market.dispoAbout"
-msgid "last 90 days · DE only raises dispositions now, so each change is a one-way price event for that weapon’s rivens - WFM reprices within a day"
-msgstr "letzte 90 Tage · DE erhöht Dispositionen inzwischen nur noch, daher ist jede Änderung ein einseitiges Preisereignis für die Rivens dieser Waffe - WFM preist innerhalb eines Tages neu ein"
+msgid "last 90 days · each change moves the prices of that weapon’s rivens - WFM reprices within a day"
+msgstr "letzte 90 Tage · jede Änderung bewegt die Preise der Rivens dieser Waffe - WFM preist innerhalb eines Tages neu ein"
 
 #. Screen reader name.
 #, fuzzy

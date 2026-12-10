@@ -335,6 +335,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             crate::commands::trades::set_trade_reading,
             crate::commands::trades::listing_outcomes,
             crate::commands::trades::set_listing_outcomes,
+            crate::commands::trades::set_auto_close,
             crate::commands::trades::trade_session_state,
             crate::commands::market::tray_state,
             crate::commands::market::item_text,

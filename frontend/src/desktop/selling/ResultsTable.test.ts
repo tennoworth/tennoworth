@@ -8,6 +8,7 @@ afterEach(cleanup);
 
 import SOURCE from './ResultsTable.svelte?raw';
 import { PRESETS } from '../../domain/presets';
+import { DUCAT_DEAL_PLAT_PER_100D } from '../../contracts/generated/web';
 
 /**
  * The results table is `table-layout: fixed`, so a column is exactly as wide
@@ -233,6 +234,21 @@ describe('plat cells', () => {
   });
 });
 
+describe('the ducat Deal badge', () => {
+  it('marks a row at the native deal line and not one just above it', () => {
+    const { container } = render(ResultsTable, {
+      results: [
+        { ...ROW, slug: 'at', name: 'At the line', plat_per_100d: DUCAT_DEAL_PLAT_PER_100D },
+        { ...ROW, slug: 'above', name: 'Just above', plat_per_100d: DUCAT_DEAL_PLAT_PER_100D + 0.01 },
+      ],
+      deltas: new Map(),
+      visibleColumns: ['name', 'ducats', 'plat_per_100d'],
+    });
+    const badges = [...container.querySelectorAll('tbody tr')].map(row => [row.textContent?.includes('At the line') ? 'at' : 'above', !!row.querySelector('.ducat-badge')]);
+    expect(Object.fromEntries(badges)).toEqual({ at: true, above: false });
+  });
+});
+
 describe('set rows', () => {
   const setRow: SellRow = {
     ...ROW, slug: 'x_prime_set', name: 'X Prime Set', owned: 1, sellable: 1, low_sell: 63, advice: null,
@@ -284,7 +300,7 @@ describe('rank and size', () => {
         { ...ROW, key: 'yogwun|small', slug: 'yogwun', subtype: 'small', name: 'Yogwun', advice: null, variant: 'small', owned: 6, sellable: 6 },
         { ...ROW, key: 'yogwun|large', slug: 'yogwun', subtype: 'large', name: 'Yogwun', advice: null, variant: 'large', owned: 2, sellable: 2 },
       ],
-      allocation: { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [],
+      allocation: { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [], conflicts: false,
         items: { yogwun: { owned: 8, protected: 0, estimated: 8, listed: 0, available: 8 } } },
       quantityStatus: true,
       deltas: new Map(),

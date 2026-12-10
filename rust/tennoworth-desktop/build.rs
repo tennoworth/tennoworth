@@ -75,6 +75,7 @@ const COMMANDS: &[&str] = &[
     "eelog_status",
     "listing_outcomes",
     "set_listing_outcomes",
+    "set_auto_close",
     "trade_session_state",
     "tray_state",
     "item_text",

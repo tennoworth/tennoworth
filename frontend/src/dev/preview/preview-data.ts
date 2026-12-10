@@ -43,9 +43,12 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   }
   // Seed rows must not survive based on their position in the current snapshot.
   if (scenario === 'large') owned.clear();
+  // A relic arrives held intact, as a scan reports it, so the large sample
+  // carries the relic plan request of a player with many relics.
   largeSlugs.forEach((slug, i) => {
     const name = slug.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-    owned.set(slug, { count: 1 + (i % 7), name, type: 'Misc', slug, subtype: null, kept_lvl: null, leveled: 0 });
+    const relic = slug.endsWith('_relic');
+    owned.set(relic ? `${slug}|intact` : slug, { count: 1 + (i % 7), name, type: relic ? 'Relics' : 'Misc', slug, subtype: relic ? 'intact' : null, kept_lvl: null, leveled: 0 });
   });
   if (scenario.startsWith('protection')) {
     owned.set('akbolto_prime_barrel', { count: 5, name: 'Akbolto Prime Barrel', type: 'Misc', slug: 'akbolto_prime_barrel', subtype: null, kept_lvl: null, leveled: 0 });
@@ -307,6 +310,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     // The sample's one snapshot, confirmed a minute ago, with no trade since.
     if (command === 'scan_trades') return args?.snapshotId === 1 ? { takenAt: (now - 60) * 1000, traded: [] } : null;
     if (command === 'listing_outcomes') return structuredClone(listingOutcomes);
+    if (command === 'set_auto_close') { (responses.eelog_status as { auto_close: boolean }).auto_close = Boolean(args?.enabled); return null; }
     if (command === 'set_listing_outcomes') { listingOutcomes = { ...listingOutcomes, enabled: Boolean(args?.enabled), session: noOutcome, manual: noOutcome }; return null; }
     if (command === 'get_setting') return settings.get(String(args?.key)) ?? null;
     if (command === 'set_setting') { settings.set(String(args?.key), String(args?.value)); return null; }

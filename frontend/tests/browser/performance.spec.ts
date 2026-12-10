@@ -20,12 +20,14 @@ for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await observeCalls(page);
     await page.goto('/?preview-desktop&sample=large');
-    await expect(page.getByRole('heading', { name: 'Estimated opportunities', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^(Sell|Estimated opportunities)$/, level: 2 })).toBeVisible();
     await expect.poll(() => page.evaluate(() => (window as any).performanceCalls.filter((call: any) => call.operation === 'set_recos').length)).toBe(1);
+    // The sample holds intact relics, so the budget counts a relic player's
+    // relic plan request, not the near-empty one of a player without any.
+    await expect.poll(() => page.evaluate(() => (window as any).performanceCalls.find((call: any) => call.operation === 'relic_plan')?.bytes ?? 0)).toBeGreaterThan(10_000);
     const calls = await page.evaluate(() => (window as any).performanceCalls.filter((call: any) => call.operation));
-    expect(calls.some((call: any) => call.operation === 'relic_plan')).toBe(false);
-    expect(calls.reduce((sum: number, call: any) => sum + call.bytes, 0)).toBeLessThan(2_000_000);
     await info.attach('planner-payloads', { body: JSON.stringify(calls, null, 2), contentType: 'application/json' });
+    expect(calls.reduce((sum: number, call: any) => sum + call.bytes, 0)).toBeLessThan(2_000_000);
   });
 
   test(theme + ' selected Settings stops polling while the document is hidden', async ({ page }) => {

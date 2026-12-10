@@ -13838,9 +13838,10 @@ msgstr "Cambios de disposición de agrietados"
 
 #. Section note.
 #, fuzzy
+#| msgid "last 90 days · DE only raises dispositions now, so each change is a one-way price event for that weapon’s rivens - WFM reprices within a day"
 msgctxt "market.dispoAbout"
-msgid "last 90 days · DE only raises dispositions now, so each change is a one-way price event for that weapon’s rivens - WFM reprices within a day"
-msgstr "últimos 90 días · ahora DE solo sube las disposiciones, así que cada cambio es un evento de precio en un solo sentido para los agrietados de esa arma; WFM ajusta los precios en menos de un día"
+msgid "last 90 days · each change moves the prices of that weapon’s rivens - WFM reprices within a day"
+msgstr "últimos 90 días · cada cambio mueve los precios de los agrietados de esa arma; WFM ajusta los precios en menos de un día"
 
 #. Screen reader name.
 #, fuzzy

@@ -1,15 +1,24 @@
 // @ts-nocheck
 import { describe, it, expect } from 'vitest';
-import { isHistory, yearViews } from './history.js';
+import cases from '../../../tests/fixtures/history/cases.json';
+import { historyProblem, isHistory, yearViews } from './history.js';
 
 const series = (median, volume) => ({ median, volume: volume ?? median.map((m) => (m == null ? 0 : 1)) });
 
 describe('history helpers', () => {
-  it('isHistory validates the shape', () => {
-    expect(isHistory({ start: '2025-08-17', days: 365, items: {} })).toBe(true);
-    expect(isHistory({ start: '2025-08-17', items: {} })).toBe(false);
-    expect(isHistory(null)).toBe(false);
-    expect(isHistory('nope')).toBe(false);
+  it('isHistory follows the shared history contract', () => {
+    // The same cases hold the producer's output in wfm-scrape.
+    expect(cases.length).toBeGreaterThan(20);
+    for (const { name, body, valid } of cases) expect(isHistory(body), name).toBe(valid);
+  });
+
+  it('historyProblem names the field that fails', () => {
+    const doc = { generated_at: '2026-08-17T06:00:00Z', start: '2025-08-17', days: 365, items: {} };
+    expect(historyProblem(doc)).toBeNull();
+    expect(historyProblem(null)).toBe('document');
+    expect(historyProblem({ ...doc, through: '2026-08-17' })).toBe('through');
+    expect(historyProblem({ ...doc, missing_days: [1] })).toBe('missing_days');
+    expect(historyProblem({ ...doc, generated_at: 'never' })).toBe('generated_at');
   });
 
   it('stats need enough traded days, then report latest/baseline/Δ/high/low', () => {

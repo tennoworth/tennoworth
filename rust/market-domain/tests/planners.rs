@@ -139,10 +139,71 @@ fn subnormal_prices_cannot_turn_a_priced_ducat_ratio_into_null() {
     assert_eq!(ducat_plan(&request).plan.ducats, 0.0);
 }
 
+#[test]
+fn an_unset_keep_above_holds_back_parts_worth_more_than_the_default() {
+    let part = |slug: &str| PlannerOwned {
+        slug: slug.into(),
+        name: slug.into(),
+        count: 2.0,
+        subtype: None,
+    };
+    let request = DucatRequest {
+        owned: vec![part("cheap"), part("dear")],
+        market: serde_json::json!({"items":{
+            "cheap":{"low_sell":KEEP_ABOVE_PLAT,"ducats":45},
+            "dear":{"low_sell":KEEP_ABOVE_PLAT + 1.0,"ducats":100}
+        }}),
+        target: 1000.0,
+        keep_above: None,
+        quantities_are_available: None,
+    };
+    let plan = ducat_plan(&request).plan;
+    let slugs = |rows: &[ScrapCandidate]| rows.iter().map(|r| r.slug.clone()).collect::<Vec<_>>();
+    assert_eq!(slugs(&plan.picks), ["cheap"]);
+    assert_eq!(slugs(&plan.held_back), ["dear"]);
+}
+
+#[test]
+fn available_copies_offer_baro_loose_parts_only() {
+    let row = |slug: &str, subtype: Option<&str>| PlannerOwned {
+        slug: slug.into(),
+        name: slug.into(),
+        count: 2.0,
+        subtype: subtype.map(Into::into),
+    };
+    let request = DucatRequest {
+        owned: vec![
+            row("part", Some("small")),
+            row("part", None),
+            row("thing_set", None),
+        ],
+        market: serde_json::json!({"items":{
+            "part":{"low_sell":5,"ducats":45},
+            "thing_set":{"low_sell":5,"ducats":100}
+        }}),
+        target: 0.0,
+        keep_above: None,
+        quantities_are_available: Some(true),
+    };
+    let candidates = ducat_plan(&request).candidates;
+    let read: Vec<_> = candidates
+        .iter()
+        .map(|c| (c.slug.as_str(), c.spare))
+        .collect();
+    assert_eq!(read, [("part", 2.0)]);
+}
+
 // The webview sends each planner only the snapshot keys listed in
 // market-keys.json. Run every planner on the bundled snapshot with the whole
 // market and with only those keys: a planner that starts reading another key
-// changes its answer here instead of silently in the app.
+// changes its answer here instead of silently in the app. The relic plan is
+// sent less again (adapters/domain.ts relicPlan): only the rows of relics
+// held intact, their reward tables, and the items those name. It runs on the
+// same projection here, from an inventory that also holds refined relics, so
+// a planner that starts reading another row, table or price fails here. The
+// set planner likewise gets only the sets with a loose part owned, those
+// copies and their prices (setRecos), run here from an inventory that holds
+// no loose part of half the sets and some parts only as a subtype.
 #[test]
 fn planners_answer_the_same_from_their_declared_market_keys() {
     use market_domain::dispatch::DomainRequest;
@@ -187,9 +248,46 @@ fn planners_answer_the_same_from_their_declared_market_keys() {
         "some stock lines must be slugless"
     );
     let sets = market["set_to_parts"].as_object().unwrap();
+    let relics_owned: Vec<Value> = owned
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            let mut row = row.clone();
+            if row["subtype"] == "intact" && i % 3 == 0 {
+                row["subtype"] = json!("radiant");
+            }
+            row
+        })
+        .collect();
+    assert!(relics_owned.iter().any(|row| row["subtype"] == "radiant"));
+    // The set planner's inventory leaves every other set without a loose part
+    // and holds some parts only as a subtype, so its projection leaves out
+    // sets, copies and prices a planner reading more would count.
+    let part_slugs = |set: &Value| -> Vec<String> {
+        set["parts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|part| part["slug"].as_str().map(str::to_owned))
+            .collect()
+    };
+    let unheld: std::collections::HashSet<String> =
+        sets.values().step_by(2).flat_map(part_slugs).collect();
+    let mut sets_owned: Vec<Value> = owned
+        .iter()
+        .filter(|row| !unheld.contains(row["slug"].as_str().unwrap()))
+        .cloned()
+        .collect();
+    sets_owned.extend(
+        sets.values()
+            .step_by(2)
+            .take(40)
+            .flat_map(part_slugs)
+            .map(|slug| json!({"slug": slug, "name": slug, "count": 2, "subtype": "small"})),
+    );
     let mut inputs: Vec<(&str, Value)> = vec![
-        ("relic_plan", json!({"owned": owned, "limit": 400})),
-        ("set_recos", json!({"owned": owned, "limit": 400})),
+        ("relic_plan", json!({"owned": relics_owned, "limit": 400})),
+        ("set_recos", json!({"owned": sets_owned, "limit": 400})),
         ("complete_sets", json!({"owned": owned})),
         (
             "ducat_plan",
@@ -225,13 +323,19 @@ fn planners_answer_the_same_from_their_declared_market_keys() {
                 item.retain(|key, _| fields.contains(key));
             }
         }
+        let mut sent = input.clone();
+        match *operation {
+            "relic_plan" => relic_projection(&mut sent, &mut declared),
+            "set_recos" => set_projection(&mut sent, &mut declared),
+            _ => {}
+        }
         let full = run(operation, input, market.clone());
         assert!(
             full["result"].to_string().len() > 40,
             "{operation}: the bundled snapshot gives this case too little to compare"
         );
         compare(
-            &run(operation, input, Value::Object(declared)),
+            &run(operation, &sent, Value::Object(declared)),
             &full,
             operation,
         );
@@ -268,4 +372,89 @@ fn planners_answer_the_same_from_their_declared_market_keys() {
         "too few priced stock lines to compare"
     );
     assert_eq!(rank(Value::Object(declared)), full, "baro_stock_rank");
+}
+
+/// What the webview's relicPlan sends: the intact rows, their reward tables,
+/// and the items those relics and rewards name.
+fn relic_projection(input: &mut Value, market: &mut serde_json::Map<String, Value>) {
+    let intact: Vec<Value> = input["owned"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|row| row["subtype"] == "intact")
+        .cloned()
+        .collect();
+    let held: std::collections::HashSet<&str> = intact
+        .iter()
+        .filter_map(|row| row["slug"].as_str())
+        .collect();
+    let tables: serde_json::Map<String, Value> = market
+        .get("relic_rewards")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter(|(slug, _)| held.contains(slug.as_str()))
+        .map(|(slug, table)| (slug.clone(), table.clone()))
+        .collect();
+    let mut priced: std::collections::HashSet<String> =
+        held.iter().map(|slug| slug.to_string()).collect();
+    for reward in tables.values().filter_map(Value::as_array).flatten() {
+        if let Some(slug) = reward["reward_slug"].as_str() {
+            priced.insert(slug.to_string());
+        }
+    }
+    if let Some(items) = market.get_mut("items").and_then(Value::as_object_mut) {
+        items.retain(|slug, _| priced.contains(slug));
+    }
+    market.insert("relic_rewards".into(), Value::Object(tables));
+    input["owned"] = Value::Array(intact);
+}
+
+/// What the webview's setRecos sends: the sets with a loose part owned, the
+/// loose copies of their parts, and the items those sets and parts name.
+fn set_projection(input: &mut Value, market: &mut serde_json::Map<String, Value>) {
+    let loose: Vec<Value> = input["owned"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|row| row["subtype"].as_str().is_none_or(str::is_empty))
+        .cloned()
+        .collect();
+    let have: std::collections::HashSet<&str> = loose
+        .iter()
+        .filter_map(|row| row["slug"].as_str())
+        .collect();
+    let parts = |set: &Value| -> Vec<String> {
+        set["parts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|part| part["slug"].as_str().map(str::to_owned))
+            .collect()
+    };
+    let sets: serde_json::Map<String, Value> = market
+        .get("set_to_parts")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter(|(_, set)| parts(set).iter().any(|slug| have.contains(slug.as_str())))
+        .map(|(slug, set)| (slug.clone(), set.clone()))
+        .collect();
+    let named: std::collections::HashSet<String> = sets
+        .iter()
+        .flat_map(|(slug, set)| std::iter::once(slug.clone()).chain(parts(set)))
+        .collect();
+    if let Some(items) = market.get_mut("items").and_then(Value::as_object_mut) {
+        items.retain(|slug, _| named.contains(slug));
+    }
+    market.insert("set_to_parts".into(), Value::Object(sets));
+    let kept: Vec<Value> = loose
+        .into_iter()
+        .filter(|row| {
+            row["slug"]
+                .as_str()
+                .is_some_and(|slug| named.contains(slug))
+        })
+        .collect();
+    input["owned"] = Value::Array(kept);
 }

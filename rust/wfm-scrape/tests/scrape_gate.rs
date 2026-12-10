@@ -225,6 +225,10 @@ fn sweep_metrics_count_attempts_retries_and_bytes() {
     );
     assert_eq!(metric(line, "retries="), 2, "two 503s are retried: {line}");
     assert!(
+        line.contains("statistics_due[uncached=1]"),
+        "a run without a statistics cache fetches every item as uncached: {line}"
+    );
+    assert!(
         metric(line, "decoded_bytes=") > 0,
         "the payload we parsed is counted: {line}"
     );

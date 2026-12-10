@@ -105,6 +105,11 @@ pub enum Timing {
     Peak,
     Neutral,
 }
+/// At or under this many platinum per 100 ducats, Baro is the better outlet
+/// than warframe.market: the Sell table marks the row a ducat deal. Parts in
+/// this band rarely move on the market anyway.
+pub const DUCAT_DEAL_PLAT_PER_100D: f64 = 20.0;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct ScoredInventoryFact {
     pub key: String,

@@ -1,6 +1,6 @@
 import { DesktopCmdError } from '../contracts/errors';
 import type { PingResponse, PlanItemInput, OrderPatch, PendingPlan, PlanResponse, ItemResult, Market, OverlaySettings, OverlayStatus } from '../contracts/data';
-import { isHistory, type History } from '../domain/history';
+import { historyProblem, type History } from '../domain/history';
 import { isMarket } from '../domain/market';
 import type { MarketRefreshResult, DesktopCapabilities, DesktopWfmStatus, LiveTopQuery, LiveTop, RivenAuction, RivenStatFilter, Watch, NewWatch, WatchOutcome, TradeRow, EeLogStatus, ListingOutcomes, NotificationEntry, NotificationPreferences, AutoScanSettings, AutoScanStatus, AppIconColour, ItemText, AppIconOutcome, PresenceChoice, PresenceSettings, PresenceStatus, WatchOffer, GameNotice } from '../contracts/desktop';
 import { resolveInvoke, rethrowInvoke } from './runtime';
@@ -174,22 +174,25 @@ export class TauriTransport implements DesktopCapabilities {
   async loadHistory(): Promise<History | null> {
     // Cached copy first (instant), then the conditional refresh; a refreshed
     // body wins. Both are Rust-side; the webview never fetches third-party.
+    // A signed document the contract rejects is otherwise indistinguishable
+    // from one never downloaded, so say which field failed.
+    const usable = (raw: string, from: string): History | null => {
+      const h: unknown = JSON.parse(raw);
+      const problem = historyProblem(h);
+      if (problem === null) return h as History;
+      console.warn(`history.json from the ${from} rejected: ${problem}`);
+      return null;
+    };
     let best: History | null = null;
     try {
       const raw = await resolveInvoke()<string | null>('cached_history');
-      if (raw) {
-        const h = JSON.parse(raw) as History;
-        if (isHistory(h)) best = h;
-      }
+      if (raw) best = usable(raw, 'cache');
     } catch {
       /* corrupt/absent cache → refresh decides */
     }
     try {
       const r = await resolveInvoke()<{ updated: boolean; body: string | null }>('refresh_history');
-      if (r.updated && r.body) {
-        const h = JSON.parse(r.body) as History;
-        if (isHistory(h)) best = h;
-      }
+      if (r.updated && r.body) best = usable(r.body, 'refresh') ?? best;
     } catch {
       /* IPC fault: keep whatever the cache gave us */
     }
@@ -401,6 +404,10 @@ export async function desktopListingOutcomes(): Promise<ListingOutcomes> {
 
 export async function desktopSetListingOutcomes(enabled: boolean): Promise<void> {
   try { await resolveInvoke()('set_listing_outcomes', { enabled }); } catch (e) { rethrowInvoke(e); }
+}
+
+export async function desktopSetAutoClose(enabled: boolean): Promise<void> {
+  try { await resolveInvoke()('set_auto_close', { enabled }); } catch (e) { rethrowInvoke(e); }
 }
 
 export async function desktopEelogStatus(): Promise<EeLogStatus> {

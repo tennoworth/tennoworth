@@ -16,8 +16,10 @@
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
-use keyring::Entry;
+use keyring_core::{CredentialStore, Entry, Error as KeyringError};
 use std::path::Path;
+use std::sync::{mpsc, Arc};
+use std::time::Duration;
 
 const SERVICE: &str = "tennoworth";
 const ACCOUNT: &str = "wfm-jwt-key";
@@ -48,28 +50,87 @@ fn nudge_kde_secret_service() {
     });
 }
 
-fn entry() -> Result<Entry, keyring::Error> {
+/// A store opened for this one call, so a keyring that comes up later in the
+/// session (or a daemon that restarts) is reached by the next call.
+fn entry() -> Result<Entry, KeyringError> {
     #[cfg(target_os = "linux")]
-    nudge_kde_secret_service();
-    Entry::new(SERVICE, ACCOUNT)
+    let store: Arc<CredentialStore> = {
+        nudge_kde_secret_service();
+        zbus_secret_service_keyring_store::Store::new()?
+    };
+    #[cfg(target_os = "windows")]
+    let store: Arc<CredentialStore> = windows_native_keyring_store::Store::new()?;
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    return Err(KeyringError::NoDefaultStore);
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    Entry::new_in_store(&store, SERVICE, ACCOUNT)
+}
+
+/// How long one keyring call may take before it counts as "did not answer".
+/// The zbus store sets no D-Bus call timeout, so a Secret Service daemon that
+/// takes a call and never replies would otherwise block the caller forever,
+/// with the sign-in file's lock held. The same call can be waiting on an
+/// unlock prompt the user is typing into, which is far more common than a
+/// stall, so the bound is long enough not to cut a prompt off. Unlock and
+/// logout both run off the window's thread, so a long wait cannot freeze it.
+const STORE_CALL_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Run one keyring operation on its own thread and give up after `timeout`.
+/// A call that has not answered by then is an `Err`, never "no key". The
+/// thread it ran on stays blocked until the daemon replies or the process
+/// exits; it holds no lock of ours, and its late result is discarded.
+fn bounded<T: Send + 'static>(
+    timeout: Duration,
+    op: impl FnOnce() -> Result<T, KeyringError> + Send + 'static,
+) -> Result<T, KeyringError> {
+    let (tx, rx) = mpsc::sync_channel(1);
+    std::thread::Builder::new()
+        .name("keyring-call".into())
+        .spawn(move || {
+            let _ = tx.send(op());
+        })
+        .map_err(|e| KeyringError::PlatformFailure(Box::new(e)))?;
+    match rx.recv_timeout(timeout) {
+        Ok(result) => result,
+        Err(mpsc::RecvTimeoutError::Timeout) => Err(KeyringError::NoStorageAccess(
+            format!(
+                "the keyring did not answer within {} s",
+                timeout.as_secs_f32()
+            )
+            .into(),
+        )),
+        Err(mpsc::RecvTimeoutError::Disconnected) => Err(KeyringError::PlatformFailure(
+            "the keyring call ended without a result".into(),
+        )),
+    }
 }
 
 /// Store the key in the keyring. The caller falls back to the key file when
 /// this fails.
 pub fn store_key(key: &[u8; 32]) -> Result<(), String> {
     let encoded = B64.encode(key);
-    entry()
-        .and_then(|e| e.set_password(&encoded))
-        .map_err(|e| e.to_string())
+    bounded(STORE_CALL_TIMEOUT, move || {
+        entry().and_then(|e| e.set_password(&encoded))
+    })
+    .map_err(|e| e.to_string())
 }
 
 /// The keyring's key: `Ok(None)` when it has no entry (or one that is not a
-/// key), `Err` when the keyring did not answer - a locked wallet or no daemon,
-/// which may pass, so the caller must not treat it as "no key".
+/// key), `Err` when the keyring did not answer - a locked wallet, no daemon or
+/// one that stalls, which may pass, so the caller must not treat it as "no key".
 pub fn load_key() -> Result<Option<[u8; 32]>, String> {
-    match entry().and_then(|e| e.get_password()) {
+    load_key_within(STORE_CALL_TIMEOUT, || {
+        entry().and_then(|e| e.get_password())
+    })
+}
+
+fn load_key_within(
+    timeout: Duration,
+    read: impl FnOnce() -> Result<String, KeyringError> + Send + 'static,
+) -> Result<Option<[u8; 32]>, String> {
+    match bounded(timeout, read) {
         Ok(encoded) => Ok(decode_key(&encoded)),
-        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(KeyringError::NoEntry) => Ok(None),
         Err(e) => Err(e.to_string()),
     }
 }
@@ -112,8 +173,49 @@ pub fn remove_key_file(path: &Path) {
 /// Drop the keyring entry. Called on logout, when the key moves to the file,
 /// and when no saved key opens the sign-in file any more.
 pub fn forget_key() {
-    match entry().and_then(|e| e.delete_credential()) {
-        Ok(()) | Err(keyring::Error::NoEntry) => {}
+    match bounded(STORE_CALL_TIMEOUT, || {
+        entry().and_then(|e| e.delete_credential())
+    }) {
+        Ok(()) | Err(KeyringError::NoEntry) => {}
         Err(e) => eprintln!("tennoworth: keyring delete failed: {e}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    /// A daemon that takes the call and never replies: the read must come back
+    /// as "did not answer" (so the session reports `keyring_unavailable` and
+    /// keeps the sign-in), not hang and not read as "no key".
+    #[test]
+    fn a_stalled_keyring_read_times_out_as_unavailable() {
+        let (release, stalled) = mpsc::channel::<()>();
+        let started = Instant::now();
+        let read = load_key_within(Duration::from_millis(100), move || {
+            let _ = stalled.recv_timeout(Duration::from_secs(10));
+            Ok(B64.encode([1u8; 32]))
+        });
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "the read waited {:?} for a stalled keyring",
+            started.elapsed()
+        );
+        assert!(read.is_err(), "a stalled keyring read as {read:?}");
+        drop(release);
+    }
+
+    #[test]
+    fn an_answering_keyring_is_read_through_the_bound() {
+        let key = [3u8; 32];
+        assert_eq!(
+            load_key_within(Duration::from_secs(5), move || Ok(B64.encode(key))),
+            Ok(Some(key))
+        );
+        assert_eq!(
+            load_key_within(Duration::from_secs(5), || Err(KeyringError::NoEntry)),
+            Ok(None)
+        );
     }
 }

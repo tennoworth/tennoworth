@@ -148,10 +148,11 @@ it('prepares every row for the review with its snapshot, bulk status and own lis
   const base = { name: 'X', owned: 5, sellable: 3, low_sell: 10, avg_price: 10, clearing_price: 10 };
   expect(reviewRow({ ...base, slug: 'arcane_energize' }, context)).toMatchObject({ inventory_snapshot_id: 7, bulk: true, listed: 2 });
   expect(reviewRow({ ...base, slug: 'serration' }, context)).toMatchObject({ bulk: false, listed: 0 });
-  // A size's order is its subtype's, which the per-item count cannot tell apart,
+  // A fish size gets its own size's order back; another subtype is never sent,
   // and a set row's copies are its parts'. A Trade Session row does not come
   // through here: its review adds the copies of the order it reads.
-  expect(reviewRow({ ...base, slug: 'arcane_energize', subtype: 'small' }, context).listed).toBe(0);
+  expect(reviewRow({ ...base, slug: 'arcane_energize', subtype: 'small', variant: 'small' }, context).listed).toBe(2);
+  expect(reviewRow({ ...base, slug: 'arcane_energize', subtype: 'radiant' }, context).listed).toBe(0);
   expect(reviewRow({ ...base, slug: 'arcane_energize', components: { part: 1 } }, context).listed).toBe(0);
   // Unknown bulk status and snapshot stay unknown rather than guessed.
   expect(reviewRow({ ...base, slug: 'arcane_energize' }, { ...context, snapshotId: null, bulkSlugs: null })).toMatchObject({ inventory_snapshot_id: undefined, bulk: false });

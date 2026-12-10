@@ -100,9 +100,18 @@ pub async fn unlock_jwt(session: State<'_, Arc<WfmSession>>) -> Result<(), CmdEr
 }
 
 /// Log out and remove both the live session and its encrypted on-disk login.
+/// Off the main thread: the logout waits for the sign-in file's lock, which an
+/// unlock holds while the keyring answers, and then calls the keyring itself,
+/// which can show an unlock prompt.
 #[tauri::command]
-pub fn wfm_logout(session: State<'_, Arc<WfmSession>>) -> Result<(), CmdError> {
-    session.logout()
+pub async fn wfm_logout(session: State<'_, Arc<WfmSession>>) -> Result<(), CmdError> {
+    logout_off_thread(Arc::clone(&session)).await
+}
+
+pub(crate) async fn logout_off_thread(session: Arc<WfmSession>) -> Result<(), CmdError> {
+    tauri::async_runtime::spawn_blocking(move || session.logout())
+        .await
+        .map_err(|e| CmdError::internal(format!("logout task failed to run: {e}")))?
 }
 
 pub const WFM_ACCESS_EVENT: &str = "wfm-access-changed";

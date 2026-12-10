@@ -13838,9 +13838,10 @@ msgstr "Riven の傾向の変更"
 
 #. Section note.
 #, fuzzy
+#| msgid "last 90 days · DE only raises dispositions now, so each change is a one-way price event for that weapon’s rivens - WFM reprices within a day"
 msgctxt "market.dispoAbout"
-msgid "last 90 days · DE only raises dispositions now, so each change is a one-way price event for that weapon’s rivens - WFM reprices within a day"
-msgstr "直近90日間 · 現在 DE は傾向を上げるだけなので、変更はその武器の Riven にとって一方向の価格イベントです。WFM では1日以内に価格が変わります"
+msgid "last 90 days · each change moves the prices of that weapon’s rivens - WFM reprices within a day"
+msgstr "直近90日間 · 変更があるたびに、その武器の Riven の価格が動きます。WFM では1日以内に価格が変わります"
 
 #. Screen reader name.
 #, fuzzy

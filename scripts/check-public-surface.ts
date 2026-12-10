@@ -27,22 +27,14 @@
 // `.planning/` and leaves git.
 //
 // Usage: bun scripts/check-public-surface.ts   (from the repository root)
-import { posix, resolve } from "node:path";
+import { posix } from "node:path";
+import { git, gitIndex } from "./lib/repo";
 
-const ROOT = resolve(import.meta.dir, "..");
 const INTERNAL_HOMES = [".planning/", ".research/", ".mockups/", "docs/mockups/"];
 const problems: string[] = [];
 
-function git(args: string[]) {
-  return Bun.spawnSync(["git", ...args], { cwd: ROOT });
-}
-
-const listed = git(["ls-files", "-z"]);
-if (listed.exitCode !== 0) {
-  console.error("check-public-surface: git ls-files failed; run from a git checkout");
-  process.exit(2);
-}
-const tracked = listed.stdout.toString().split("\0").filter(Boolean);
+const index = gitIndex("check-public-surface");
+const tracked = index.tracked;
 
 // 1. Nothing under a maintainer-local home is tracked.
 for (const path of tracked) {
@@ -61,7 +53,7 @@ for (const path of tracked) {
 //    from another document does not count - that is the shape a leak takes.
 const outside = tracked.filter((path) => !path.startsWith("docs/") && path.endsWith(".md"));
 const outsideText = outside
-  .map((path) => git(["show", `:${path}`]).stdout.toString())
+  .map((path) => index.content(path) ?? "")
   .join("\n");
 
 const documents = tracked.filter((path) => path.startsWith("docs/") && path.endsWith(".md"));

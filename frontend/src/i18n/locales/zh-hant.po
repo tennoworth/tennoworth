@@ -13838,9 +13838,10 @@ msgstr "裂罅傾向變化"
 
 #. Section note.
 #, fuzzy
+#| msgid "last 90 days · DE only raises dispositions now, so each change is a one-way price event for that weapon’s rivens - WFM reprices within a day"
 msgctxt "market.dispoAbout"
-msgid "last 90 days · DE only raises dispositions now, so each change is a one-way price event for that weapon’s rivens - WFM reprices within a day"
-msgstr "過去 90 天 · DE 現在只會提高傾向，因此每次變化都是該武器裂罅 MOD 的單向價格事件——WFM 會在一天內反映"
+msgid "last 90 days · each change moves the prices of that weapon’s rivens - WFM reprices within a day"
+msgstr "過去 90 天 · 每次變化都會帶動該武器裂罅 MOD 的價格——WFM 會在一天內反映"
 
 #. Screen reader name.
 #, fuzzy
