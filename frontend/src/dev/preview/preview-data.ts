@@ -52,6 +52,14 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   }
   let protectionPlan: ProtectionPlan = { reserves: {}, goal: null };
   const sampleRecipe = { akbolto_prime_barrel: 2, akbolto_prime_blueprint: 1, akbolto_prime_link: 1, akbolto_prime_receiver: 2 };
+  // `orders-unowned` lists an Akbolto Prime Set: the scan holds its parts,
+  // never the assembled set, and the parts make one.
+  if (scenario === 'orders-unowned') {
+    for (const [slug, required] of Object.entries(sampleRecipe)) {
+      const name = slug.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+      owned.set(slug, { count: required, name, type: 'Misc', slug, subtype: null, kept_lvl: null, leveled: 0 });
+    }
+  }
   if (scenario === 'session-sets') {
     owned.clear();
     for (const [slug, required] of Object.entries(sampleRecipe)) {
@@ -167,7 +175,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       ...(sessionSample ? [{ id: 'preview-flow', platinum: 26, visible: true, quantity: 5, rank: 0, name: 'Primed Flow', slug: 'primed_flow', item_id: 'primed_flow', side: 'sell' as const, per_trade: null, subtype: null }] : []),
       ...(sessionSample ? [{ id: 'preview-arcane', platinum: 48, visible: false, quantity: 12, rank: 0, name: 'Arcane Energize', slug: 'arcane_energize', item_id: 'arcane_energize', side: 'sell' as const, per_trade: 6, subtype: null }] : []),
       ...(unownedSample ? [
-        { id: 'preview-unowned', platinum: 12, visible: true, quantity: 1, rank: 0, name: 'Vitality', slug: 'vitality', item_id: 'vitality', side: 'sell' as const, per_trade: null, subtype: null },
+        { id: 'preview-unowned', platinum: 12, visible: true, quantity: 1, name: 'Ash Prime Blueprint', slug: 'ash_prime_blueprint', item_id: 'ash_prime_blueprint', side: 'sell' as const, per_trade: null, subtype: null },
         { id: 'preview-set', platinum: 200, visible: true, quantity: 1, name: 'Akbolto Prime Set', slug: 'akbolto_prime_set', item_id: 'akbolto_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
       ] : []),
     ],
