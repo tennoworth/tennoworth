@@ -1,0 +1,327 @@
+[
+  {
+    "name": "minimal: stamp, window and no series",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 365,
+      "items": {}
+    },
+    "valid": true
+  },
+  {
+    "name": "through and a gap list inside the window",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 365,
+      "items": {},
+      "through": "2026-08-16",
+      "missing_days": [
+        "2025-09-01"
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "through on the first day",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 365,
+      "items": {},
+      "through": "2025-08-17"
+    },
+    "valid": true
+  },
+  {
+    "name": "through null: the window's nominal end",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 365,
+      "items": {},
+      "through": null
+    },
+    "valid": true
+  },
+  {
+    "name": "missing_days null",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 365,
+      "items": {},
+      "missing_days": null
+    },
+    "valid": true
+  },
+  {
+    "name": "one-day window",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 1,
+      "items": {},
+      "through": "2025-08-17"
+    },
+    "valid": true
+  },
+  {
+    "name": "4000-day window",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 4000,
+      "items": {}
+    },
+    "valid": true
+  },
+  {
+    "name": "series, one with a subtype",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2026-08-14",
+      "days": 3,
+      "items": {
+        "primed_flow": {
+          "median": [
+            null,
+            11.0,
+            12.0
+          ],
+          "volume": [
+            0,
+            2,
+            3
+          ]
+        },
+        "lith_c5_relic": {
+          "median": [
+            null,
+            11.0,
+            12.0
+          ],
+          "volume": [
+            0,
+            2,
+            3
+          ],
+          "subtype": "intact"
+        }
+      },
+      "through": "2026-08-16"
+    },
+    "valid": true
+  },
+  {
+    "name": "not a calendar date: 2025-02-31",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-02-31",
+      "days": 365,
+      "items": {}
+    },
+    "valid": false
+  },
+  {
+    "name": "start without zero padding",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-8-17",
+      "days": 365,
+      "items": {}
+    },
+    "valid": false
+  },
+  {
+    "name": "start as a number",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": 20250817,
+      "days": 365,
+      "items": {}
+    },
+    "valid": false
+  },
+  {
+    "name": "no start",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "days": 365,
+      "items": {}
+    },
+    "valid": false
+  },
+  {
+    "name": "zero days",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 0,
+      "items": {}
+    },
+    "valid": false
+  },
+  {
+    "name": "over 4000 days",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 4001,
+      "items": {}
+    },
+    "valid": false
+  },
+  {
+    "name": "fractional days",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 1.5,
+      "items": {}
+    },
+    "valid": false
+  },
+  {
+    "name": "days as a string",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": "365",
+      "items": {}
+    },
+    "valid": false
+  },
+  {
+    "name": "generated_at not a time",
+    "body": {
+      "generated_at": "never",
+      "start": "2025-08-17",
+      "days": 365,
+      "items": {}
+    },
+    "valid": false
+  },
+  {
+    "name": "no generated_at",
+    "body": {
+      "start": "2025-08-17",
+      "days": 365,
+      "items": {}
+    },
+    "valid": false
+  },
+  {
+    "name": "items as an array",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 365,
+      "items": []
+    },
+    "valid": false
+  },
+  {
+    "name": "items null",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 365,
+      "items": null
+    },
+    "valid": false
+  },
+  {
+    "name": "no items",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 365
+    },
+    "valid": false
+  },
+  {
+    "name": "through not a date",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 365,
+      "items": {},
+      "through": "2026-99-31"
+    },
+    "valid": false
+  },
+  {
+    "name": "through before the window",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 365,
+      "items": {},
+      "through": "2025-08-16"
+    },
+    "valid": false
+  },
+  {
+    "name": "through after the window",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 365,
+      "items": {},
+      "through": "2026-08-17"
+    },
+    "valid": false
+  },
+  {
+    "name": "through as a number",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 365,
+      "items": {},
+      "through": 5
+    },
+    "valid": false
+  },
+  {
+    "name": "missing_days as a string",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 365,
+      "items": {},
+      "missing_days": "2025-09-01"
+    },
+    "valid": false
+  },
+  {
+    "name": "missing_days holding a number",
+    "body": {
+      "generated_at": "2026-08-17T06:00:00Z",
+      "start": "2025-08-17",
+      "days": 365,
+      "items": {},
+      "missing_days": [
+        1
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "null document",
+    "body": null,
+    "valid": false
+  },
+  {
+    "name": "string document",
+    "body": "nope",
+    "valid": false
+  },
+  {
+    "name": "array document",
+    "body": [],
+    "valid": false
+  }
+]
