@@ -234,6 +234,26 @@ entries: Array<ProblemEntry>, };
 
 export type Restrictions = { spacing_ms: number, concurrency: number, contract_spacing_ms: number, watch_interval_ms: number, pause_all: boolean, pause_background: boolean, pause_contracts: boolean, pause_mutations: boolean, pause_websockets: boolean, };
 
+export type ScanTrades = {
+/**
+ * When the snapshot was last confirmed, epoch ms.
+ */
+takenAt: number,
+/**
+ * Items in the trades logged since, or while its walk may have run.
+ */
+traded: Array<TradedItem>, };
+
+export type TradedItem = {
+/**
+ * `None` when the catalogue does not name the item.
+ */
+slug?: string | null,
+/**
+ * When the trade happened, epoch ms.
+ */
+at: number, };
+
 export type WatchOffer = { watch_id: number, slug: string, name: string,
 /**
  * The watch's side: 'sell' watches asks (the player buys), 'buy' watches

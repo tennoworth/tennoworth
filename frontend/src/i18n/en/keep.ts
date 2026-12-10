@@ -14,6 +14,7 @@ export const KEEP = {
   'keep.wholeQuantity': m('Choose a whole quantity from 0 to 1000000.', 'Error.'),
   'keep.cannotCalculate': m('! We can’t calculate what you can sell yet', 'Error heading.'),
   'keep.notApplied': m('Keep rules could not be applied to this inventory. Quantities and sale totals are unavailable.', 'Error text when no detail is known.'),
+  'keep.goalUnresolved': m('Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose the goal again; sale guidance keeps the parts the set still names.', 'Error. The set is the crafting goal.'),
   'keep.scanAgain': m('Scan game again', 'Button.'),
   'keep.recheck': m('Recheck quantities', 'Button.'),
   'keep.notEmpty': m('Your inventory is not being treated as empty. No listings have been changed.', 'Reassurance under an error.'),

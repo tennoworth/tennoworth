@@ -33,6 +33,9 @@ export interface EligibilityInputs extends ProtectedView {
   protectionSnapshotId: number | null;
   /** Snapshot currently displayed. */
   nativeSnapshotId: number | null;
+  /** The saved crafting goal's recipe no longer resolves, so nothing can be
+   *  listed until the player reviews it; guidance still estimates. */
+  goalUnresolved: boolean;
   /** A protection read failed, so its numbers cannot be trusted. */
   protectionError: string | null;
   /** The account can make listing requests without another unlock. */
@@ -69,6 +72,9 @@ export function listingBlockReason(inputs: EligibilityInputs): string | null {
   if (inputs.protectionSnapshotId !== inputs.nativeSnapshotId) {
     return t('listing.block.staleScan');
   }
+  if (inputs.goalUnresolved) {
+    return t('listing.block.goalUnresolved');
+  }
   if (inputs.protectionError || unknownSlugs(inputs).size) {
     return t('listing.block.someUnknown');
   }
@@ -82,15 +88,16 @@ export function listingBlockReason(inputs: EligibilityInputs): string | null {
 }
 
 /** What the listing button does, which is also how the user clears the gate. */
-export type ListingAction = 'scan' | 'recheck' | 'listings';
+export type ListingAction = 'scan' | 'recheck' | 'keep' | 'listings';
 export function listingAction(inputs: EligibilityInputs): ListingAction {
   if (!inputs.hasSnapshot) return 'scan';
   if (!inputs.allocationMatches || !inputs.hasProtection) return 'recheck';
   if (inputs.protectionSnapshotId !== inputs.nativeSnapshotId) return 'scan';
+  if (inputs.goalUnresolved) return 'keep';
   return inputs.protectionError || unknownSlugs(inputs).size ? 'recheck' : 'listings';
 }
 
-const ACTION_LABEL = { scan: 'listing.action.scan', recheck: 'listing.action.recheck', listings: 'sell.checkListings' } as const;
+const ACTION_LABEL = { scan: 'listing.action.scan', recheck: 'listing.action.recheck', keep: 'listing.action.reviewGoal', listings: 'sell.checkListings' } as const;
 
 export function listingActionLabel(inputs: EligibilityInputs): string {
   return t(ACTION_LABEL[listingAction(inputs)]);

@@ -731,6 +731,8 @@ mod tests {
             per_trade: Some(3.0),
             vol: None,
             live: Some(LiveBook::read(&live(30.0, None))),
+            rank: None,
+            subtype: None,
             owned: None,
             stats: Some(HealthStats {
                 median_90d: Some(33.4),

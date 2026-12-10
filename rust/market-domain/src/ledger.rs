@@ -1,7 +1,7 @@
 //! Ledger arithmetic over EE.log-confirmed trades. The trades arrive as the
 //! desktop's own trade store wrote them, so every number is a plain JSON
-//! number. Weeks stay with the page: they are local calendar weeks, and only
-//! the page knows the user's time zone.
+//! number. Week boundaries come from the page: they are local calendar
+//! weeks, and only the page knows the user's time zone.
 
 use crate::js;
 use serde::{Deserialize, Serialize};
@@ -591,6 +591,79 @@ pub fn top_sellers(request: &TopSellersRequest) -> TopSellers {
     }
 }
 
+/// A trade with its time, for the weekly chart.
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct DatedTrade {
+    pub kind: TradeKind,
+    pub plat: f64,
+    /// Unix seconds.
+    pub at: f64,
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub reading: Option<TradeReading>,
+}
+
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct WeeklySalesRequest {
+    pub trades: Vec<DatedTrade>,
+    /// The weeks' local boundaries in epoch ms, ascending: each week's start,
+    /// then the end of the current one. Only the page knows the time zone,
+    /// so it steps them by calendar date.
+    pub bounds: Vec<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct WeekTotal {
+    /// Local midnight on the Monday that starts the week, in ms.
+    pub start: f64,
+    pub plat: f64,
+    pub sales: usize,
+    /// The current week, still running: a short bar is not a drop.
+    pub partial: bool,
+}
+
+/// Plat realised from sales in each week of `bounds`, oldest first, ending
+/// with the current week. Weeks that end before the first recorded trade are
+/// left out: the ledger was not running then, so they are unknown, not weeks
+/// with no sales. A hidden trade does not count.
+pub fn weekly_sales(request: &WeeklySalesRequest) -> Vec<WeekTotal> {
+    let first = request
+        .trades
+        .iter()
+        .map(|t| t.at * 1000.0)
+        .fold(f64::NAN, f64::min);
+    let last = request.bounds.len().saturating_sub(2);
+    request
+        .bounds
+        .windows(2)
+        .enumerate()
+        .filter_map(|(at, week)| {
+            let (&start, &end) = (week.first()?, week.get(1)?);
+            let started = if first.is_nan() {
+                at == last
+            } else {
+                first < end
+            };
+            started.then(|| {
+                let sales = request.trades.iter().filter(|t| {
+                    let ms = t.at * 1000.0;
+                    t.kind == TradeKind::Sale
+                        && !t.reading.as_ref().is_some_and(|r| r.hidden)
+                        && start <= ms
+                        && ms < end
+                });
+                let (plat, count) = sales.fold((0.0, 0), |(plat, n), t| (plat + t.plat, n + 1));
+                WeekTotal {
+                    start,
+                    plat,
+                    sales: count,
+                    partial: at == last,
+                }
+            })
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, Deserialize, TS)]
 pub struct WeekPlat {
     pub plat: f64,
@@ -617,7 +690,7 @@ pub fn median_week(weeks: &[WeekPlat]) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{json, Value};
 
     fn trades() -> Vec<LedgerTrade> {
         serde_json::from_value(json!([
@@ -628,6 +701,54 @@ mod tests {
             {"kind": "sale", "plat": 90, "items": [{"name": "Primed Flow", "qty": 1, "direction": "given"}, {"name": "Lith C5 Relic", "qty": 2, "direction": "given"}]},
         ]))
         .unwrap()
+    }
+
+    const DAY: f64 = 86_400_000.0;
+
+    fn weeks(trades: Value, bounds: &[f64]) -> Vec<(f64, f64, usize, bool)> {
+        weekly_sales(&WeeklySalesRequest {
+            trades: serde_json::from_value(trades).unwrap(),
+            bounds: bounds.to_vec(),
+        })
+        .into_iter()
+        .map(|w| (w.start, w.plat, w.sales, w.partial))
+        .collect()
+    }
+
+    #[test]
+    fn weekly_sales_buckets_sales_into_the_given_weeks_ending_with_the_running_one() {
+        let bounds = [0.0, 7.0 * DAY, 14.0 * DAY, 21.0 * DAY];
+        let secs = |days: f64| days * DAY / 1000.0;
+        let sale = |plat: f64, days: f64| json!({ "kind": "sale", "plat": plat, "at": secs(days) });
+        let trades = json!([
+            sale(50.0, 14.0),
+            sale(20.0, 13.99),
+            sale(7.0, 8.0),
+            { "kind": "purchase", "plat": 99, "at": secs(15.0) },
+            { "kind": "sale", "plat": 500, "at": secs(9.0), "reading": { "hidden": true } },
+            sale(1000.0, 21.0),
+            sale(3.0, -1.0),
+        ]);
+        assert_eq!(
+            weeks(trades, &bounds),
+            [
+                (0.0, 0.0, 0, false),
+                (7.0 * DAY, 27.0, 2, false),
+                (14.0 * DAY, 50.0, 1, true)
+            ]
+        );
+    }
+
+    #[test]
+    fn weekly_sales_starts_at_the_first_recorded_trade() {
+        let bounds = [0.0, 7.0 * DAY, 14.0 * DAY, 21.0 * DAY];
+        let purchase = json!([{ "kind": "purchase", "plat": 5, "at": 8.0 * DAY / 1000.0 }]);
+        assert_eq!(
+            weeks(purchase, &bounds),
+            [(7.0 * DAY, 0.0, 0, false), (14.0 * DAY, 0.0, 0, true)]
+        );
+        assert_eq!(weeks(json!([]), &bounds), [(14.0 * DAY, 0.0, 0, true)]);
+        assert_eq!(weeks(json!([]), &[0.0]), []);
     }
 
     fn lines(trades: Vec<LedgerTrade>, sets: Vec<LedgerSet>) -> LedgerLinesRequest {

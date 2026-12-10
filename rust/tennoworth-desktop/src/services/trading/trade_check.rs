@@ -219,6 +219,8 @@ pub(crate) fn listing_problems(
             per_trade: None,
             vol: None,
             live: None,
+            rank: None,
+            subtype: None,
             owned: Some(f64::from(holding.owned())),
             stats: None,
         })

@@ -53,8 +53,19 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   if (scenario.startsWith('protection')) {
     owned.set('akbolto_prime_barrel', { count: 5, name: 'Akbolto Prime Barrel', type: 'Misc', slug: 'akbolto_prime_barrel', subtype: null, kept_lvl: null, leveled: 0 });
   }
-  let protectionPlan: ProtectionPlan = { reserves: {}, goal: null };
+  // `goal-unresolved`: a saved crafting goal whose set the market data no
+  // longer names, so guidance estimates and listing waits for the goal.
+  const retiredGoal = 'retired_prime_set';
+  let protectionPlan: ProtectionPlan = { reserves: {}, goal: scenario === 'goal-unresolved' ? retiredGoal : null };
   const sampleRecipe = { akbolto_prime_barrel: 2, akbolto_prime_blueprint: 1, akbolto_prime_link: 1, akbolto_prime_receiver: 2 };
+  // `orders-unowned` lists an Akbolto Prime Set: the scan holds its parts,
+  // never the assembled set, and the parts make one.
+  if (scenario === 'orders-unowned') {
+    for (const [slug, required] of Object.entries(sampleRecipe)) {
+      const name = slug.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+      owned.set(slug, { count: required, name, type: 'Misc', slug, subtype: null, kept_lvl: null, leveled: 0 });
+    }
+  }
   if (scenario === 'session-sets') {
     owned.clear();
     for (const [slug, required] of Object.entries(sampleRecipe)) {
@@ -172,7 +183,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       ...(sessionSample ? [{ id: 'preview-flow', platinum: 26, visible: true, quantity: 5, rank: 0, name: 'Primed Flow', slug: 'primed_flow', item_id: 'primed_flow', side: 'sell' as const, per_trade: null, subtype: null }] : []),
       ...(sessionSample ? [{ id: 'preview-arcane', platinum: 48, visible: false, quantity: 12, rank: 0, name: 'Arcane Energize', slug: 'arcane_energize', item_id: 'arcane_energize', side: 'sell' as const, per_trade: 6, subtype: null }] : []),
       ...(unownedSample ? [
-        { id: 'preview-unowned', platinum: 12, visible: true, quantity: 1, rank: 0, name: 'Vitality', slug: 'vitality', item_id: 'vitality', side: 'sell' as const, per_trade: null, subtype: null },
+        { id: 'preview-unowned', platinum: 12, visible: true, quantity: 1, name: 'Ash Prime Blueprint', slug: 'ash_prime_blueprint', item_id: 'ash_prime_blueprint', side: 'sell' as const, per_trade: null, subtype: null },
         { id: 'preview-set', platinum: 200, visible: true, quantity: 1, name: 'Akbolto Prime Set', slug: 'akbolto_prime_set', item_id: 'akbolto_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
       ] : []),
     ],
@@ -256,6 +267,13 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     if (command === 'protection_state') {
       const unknown = scenario === 'protection-error' || !(responses.wfm_auth_status as { unlocked: boolean }).unlocked;
       const listed = new Map((responses.fetch_orders as Array<{quantity:number,slug:string}>).map(row => [row.slug, row.quantity]));
+      if (protectionPlan.goal === retiredGoal) {
+        const state = sampleGuidance({ plan: structuredClone(protectionPlan), snapshot_id: empty ? null : 1,
+          items: Object.fromEntries([...owned.values()].filter(row => row.rank == null && !row.subtype && !row.slug.endsWith('_set')).map(row => [row.slug,
+            { ...sampleAllocation(row.count, row.leveled, Number(settings.get('reserve-copies') ?? 0), protectionPlan.reserves[row.slug] ?? 0, listed.get(row.slug) ?? 0), available: null }])),
+          ranked: {}, issues: [`Recipe for ${retiredGoal} is unresolved; keep its protection until reviewed.`] }, args?.inventory as ProtectionInventory, Number(settings.get('reserve-copies') ?? 0), {});
+        return { ...state, goal_unresolved: true };
+      }
       return sampleGuidance({ plan: structuredClone(protectionPlan), snapshot_id: empty ? null : 1,
         // Counted per item, as the app's allocation is: a fish's sizes add up.
         items: Object.fromEntries([...[...owned.values()].filter(row => row.rank == null).reduce((items, row) => items.set(row.slug, { ...row, count: (items.get(row.slug)?.count ?? 0) + row.count }), new Map<string, typeof owned extends Map<string, infer R> ? R : never>()).values()]
@@ -299,6 +317,8 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       responses.list_trades = (responses.list_trades as Array<{ id: number }>).map(row => row.id === args?.id ? { ...row, reading: args?.reading ?? null } : row);
       return null;
     }
+    // The sample's one snapshot, confirmed a minute ago, with no trade since.
+    if (command === 'scan_trades') return args?.snapshotId === 1 ? { takenAt: (now - 60) * 1000, traded: [] } : null;
     if (command === 'listing_outcomes') return structuredClone(listingOutcomes);
     if (command === 'set_auto_close') { (responses.eelog_status as { auto_close: boolean }).auto_close = Boolean(args?.enabled); return null; }
     if (command === 'set_listing_outcomes') { listingOutcomes = { ...listingOutcomes, enabled: Boolean(args?.enabled), session: noOutcome, manual: noOutcome }; return null; }

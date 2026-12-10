@@ -1,17 +1,24 @@
 // @ts-nocheck
 import { describe, it, expect } from 'vitest';
-import { assessListings as assessReport, ownedKey, ownedEvidence, parseHealthPrefs } from './listing-health.js';
+import { assessListings as assessReport, ownedKey, parseHealthPrefs } from './listing-health.js';
 import { DEFAULT_PRICE_RULE } from './price-rule';
 import settingFixture from '../../../tests/fixtures/listing-health-setting.json';
 
-const assessListings = (orders, prefs) => assessReport(orders, prefs).issues;
+const NOW = Date.UTC(2026, 11, 9);
+// A fresh, complete scan of what `owned` lists; each order names its count.
+const scanFor = (orders) => {
+  const counted = orders.filter((o) => o.owned != null);
+  if (!counted.length) return null;
+  return { owned: Object.fromEntries(counted.map((o) => [ownedKey(o.slug, o.subtype), o.owned])), takenAt: NOW - 60_000, failed: false, unresolved: 0, traded: [], sets: {} };
+};
+const assessListings = (orders, prefs) => assessReport(orders, prefs, scanFor(orders), NOW).issues;
 const assessListing = (o, prefs) => assessListings([o], prefs);
 
 const live = (over = {}) => ({
   slug: 'x', sells: [], buys: [], low_sell: null, top_buy: null, own_ask: null, own_bid: null, error: null, ...over,
 });
 const order = (over = {}) => ({
-  id: 'o1', slug: 'x', name: 'X', platinum: 20, quantity: 1, type: 'sell', live: null, owned: null, ...over,
+  id: 'o1', slug: 'x', name: 'X', platinum: 20, quantity: 1, type: 'sell', live: null, ...over,
 });
 
 describe('assessListing', () => {
@@ -56,11 +63,12 @@ describe('assessListing', () => {
 
 describe('summary / ownedKey', () => {
   it('counts by kind', () => {
-    const { summary } = assessReport([
-      order({ id: 'a', platinum: 20, live: live({ low_sell: 15 }) }),
-      order({ id: 'b', platinum: 5, live: live({ low_sell: 9, top_buy: 7 }) }),
-      order({ id: 'c', quantity: 3, owned: 0 }),
-    ]);
+    const orders = [
+      order({ id: 'a', slug: 'a', platinum: 20, live: live({ low_sell: 15 }) }),
+      order({ id: 'b', slug: 'b', platinum: 5, live: live({ low_sell: 9, top_buy: 7 }) }),
+      order({ id: 'c', slug: 'c', quantity: 3, owned: 0 }),
+    ];
+    const { summary } = assessReport(orders, undefined, { ...scanFor(orders), owned: { 'a|': 1, 'b|': 1, 'c|': 0 } }, NOW);
     expect(summary).toEqual({ overpriced: 1, underbid: 1, underpriced: 0, excessQty: 0, notOwned: 1, total: 3 });
   });
   it('keys owned quantities by slug + refinement, not rank', () => {
@@ -70,67 +78,23 @@ describe('summary / ownedKey', () => {
   });
 });
 
-describe('ownedEvidence', () => {
-  const owned = new Map([['primed_flow|', 3], ['lith_c5_relic|intact', 2], ['ash_prime_set|', 0]]);
-  const composed = new Set(['ash_prime_set']);
+describe('ownership evidence', () => {
+  const blade = order({ slug: 'nikana_prime_blade', quantity: 1 });
+  const fresh = { owned: { 'primed_flow|': 3 }, takenAt: NOW - 60_000, failed: false, unresolved: 0, traded: [], sets: {} };
+  const kinds = (scan) => assessReport([blade], undefined, scan, NOW).issues.map((i) => i.kind);
 
-  it('reports nothing assessable without a scan', () => {
-    expect(ownedEvidence('primed_flow', null, null, null, composed)).toBeNull();
-    expect(ownedEvidence('primed_flow', null, null, undefined, composed)).toBeNull();
+  it('calls an item a fresh, complete scan does not list not owned', () => {
+    expect(kinds(fresh)).toEqual(['not-owned']);
+    expect(assessReport([blade], undefined, fresh, NOW).ownedChecked).toBe(true);
   });
 
-  it('uses a count the scan actually carries, including zero', () => {
-    expect(ownedEvidence('primed_flow', null, null, owned, composed)).toBe(3);
-    // Zero is evidence: the scan looked at this slug and found none.
-    expect(ownedEvidence('ash_prime_set', null, null, owned, composed)).toBe(0);
-  });
-
-  it('honours relic refinement when keying', () => {
-    expect(ownedEvidence('lith_c5_relic', 'intact', null, owned, composed)).toBe(2);
-    expect(ownedEvidence('lith_c5_relic', 'radiant', null, owned, composed)).toBe(0);
-  });
-
-  it('does not judge a ranked listing by the unranked copies a scan counts', () => {
-    const unranked = new Map([['arcane_energize|', 2]]);
-    expect(ownedEvidence('arcane_energize', null, 5, unranked, composed)).toBeNull();
-    // With no unranked copy the listing is unknown too, not "not owned".
-    expect(ownedEvidence('arcane_energize', null, 5, new Map(), composed)).toBeNull();
-    expect(ownedEvidence('arcane_energize', null, 0, unranked, composed)).toBe(2);
-    expect(ownedEvidence('arcane_energize', null, 0, new Map(), composed)).toBe(0);
-  });
-
-  it('does not judge a variant the scan cannot tell apart', () => {
-    const fish = new Map([['mawfish|', 4]]);
-    for (const size of ['small', 'medium', 'large', 'basic', 'adorned', 'magnificent']) {
-      expect(ownedEvidence('mawfish', size, null, fish, composed)).toBeNull();
-    }
-    for (const variant of ['revealed', 'unrevealed', 'regular', 'atragraph', 'blueprint', 'crafted']) {
-      expect(ownedEvidence('x', variant, null, new Map(), composed)).toBeNull();
-    }
-  });
-
-  it('treats an absent composed item as unassessable, not as zero owned', () => {
-    // A set is assembled from parts, so a scan of items never reports it:
-    // absent from the map is no evidence either way.
-    const withoutSet = new Map([['ash_prime_blueprint|', 1]]);
-    expect(ownedEvidence('ash_prime_set', null, null, withoutSet, composed)).toBeNull();
-    // When the map does carry the set, that evidence is used as it stands.
-    expect(ownedEvidence('ash_prime_set', null, null, owned, composed)).toBe(0);
-  });
-
-  it('still reports an ordinary item as unowned when the scan does not list it', () => {
-    // Only composed items get the benefit of the doubt; absent really does mean
-    // absent for everything a scan can see.
-    expect(ownedEvidence('primed_flow', null, null, new Map(), composed)).toBe(0);
-    expect(ownedEvidence('lith_c5_relic', 'radiant', null, new Map(), composed)).toBe(0);
-  });
-
-  it('assesses no absence until the market says which items are composed', () => {
-    // Before the snapshot loads, a listed set looks like any other absent item.
-    expect(ownedEvidence('ash_prime_set', null, null, new Map(), null)).toBeNull();
-    expect(ownedEvidence('primed_flow', null, null, new Map(), null)).toBeNull();
-    // A count the scan carries does not depend on the market.
-    expect(ownedEvidence('primed_flow', null, null, owned, null)).toBe(3);
+  it('says nothing without a scan, from a stale or failed one, or for an item a partial one may have missed', () => {
+    expect(kinds(null)).toEqual([]);
+    expect(kinds({ ...fresh, takenAt: NOW - 25 * 3_600_000 })).toEqual([]);
+    expect(kinds({ ...fresh, failed: true })).toEqual([]);
+    expect(kinds({ ...fresh, unresolved: 1 })).toEqual([]);
+    expect(kinds({ ...fresh, sets: null })).toEqual([]);
+    expect(assessReport([blade], undefined, null, NOW).ownedChecked).toBe(false);
   });
 });
 

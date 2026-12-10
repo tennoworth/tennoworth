@@ -1,10 +1,11 @@
 // Ledger arithmetic over EE.log-confirmed trades. The arithmetic is native
-// (market_domain::ledger); local calendar weeks, a locale's name order and
-// the item text stay here, with the page that knows the time zone and locale.
+// (market_domain::ledger); where local calendar weeks fall, a locale's name
+// order and the item text stay here, with the page that knows the time zone
+// and locale.
 
 import type { TradeRow } from '../contracts/desktop';
 import type { Market } from '../contracts/data';
-import type { ItemShare, LedgerLine, LedgerSet, LedgerTotals, SoldItemTotal, TradeReading } from '../contracts/generated/web';
+import type { ItemShare, LedgerLine, LedgerSet, LedgerTotals, SoldItemTotal, TradeReading, WeekTotal } from '../contracts/generated/web';
 import { call } from './native';
 
 // The trade store's rows go as they are: they carry every field the rules
@@ -55,15 +56,6 @@ export function topSellers(rows: SoldItemTotal[], count: number): { top: SoldIte
   return { top: rows.slice(0, top), other };
 }
 
-export interface WeekTotal {
-  /** Local midnight on the Monday that starts the week, in ms. */
-  start: number;
-  plat: number;
-  sales: number;
-  /** The current week, still running: a short bar is not a drop. */
-  partial: boolean;
-}
-
 function weekStart(ms: number): number {
   const d = new Date(ms);
   d.setHours(0, 0, 0, 0);
@@ -72,27 +64,19 @@ function weekStart(ms: number): number {
 }
 
 /** Plat realised from sales in each of the last `weeks` local weeks, oldest
- *  first, ending with the current week. Weeks before the first recorded trade
- *  are left out: the ledger was not running then, so they are unknown, not
- *  weeks with no sales. Weeks step by calendar date, so a daylight-saving
- *  change does not shift a sale into the wrong week. */
+ *  first, ending with the current week; weeks before the first recorded trade
+ *  are left out (market_domain::ledger::weekly_sales). The boundaries step by
+ *  calendar date in the local zone, so a daylight-saving change does not shift
+ *  a sale into the wrong week. */
 export function weeklySales(trades: TradeRow[], weeks: number, nowMs: number): WeekTotal[] {
   const current = weekStart(nowMs);
-  const first = trades.length ? weekStart(Math.min(...trades.map((t) => t.at)) * 1000) : current;
-  const out: WeekTotal[] = [];
-  for (let back = weeks - 1; back >= 0; back--) {
+  const bounds: number[] = [];
+  for (let back = weeks - 1; back >= -1; back--) {
     const d = new Date(current);
     d.setDate(d.getDate() - 7 * back);
-    if (d.getTime() < first) continue;
-    out.push({ start: d.getTime(), plat: 0, sales: 0, partial: back === 0 });
+    bounds.push(d.getTime());
   }
-  const byStart = new Map(out.map((w) => [w.start, w]));
-  for (const t of trades) {
-    if (t.kind !== 'sale' || t.reading?.hidden) continue;
-    const week = byStart.get(weekStart(t.at * 1000));
-    if (week) { week.plat += t.plat; week.sales += 1; }
-  }
-  return out;
+  return call({ op: 'weekly_sales', input: { trades, bounds } });
 }
 
 /** Median plat of the finished weeks; null when there are none. */

@@ -14,7 +14,7 @@
   const controller = untrack(() => createOrdersController({
     get transport() { return input.transport; },
     get market() { return input.market; },
-    get ownedQty() { return input.ownedQty; },
+    get scan() { return input.scan; },
     get sessionEpoch() { return input.sessionEpoch; },
     get onauthrequired() { return input.onauthrequired; },
     get onsummary() { return input.onsummary; },

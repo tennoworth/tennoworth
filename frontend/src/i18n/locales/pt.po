@@ -2912,8 +2912,9 @@ msgstr "Rank"
 
 #. Tooltip of the Rank header.
 #, fuzzy
+#| msgid "Mod/arcane rank of the copies you're listing. 0 = unranked (dupe stacks). Ignored for items WFM doesn't rank."
 msgctxt "review.col.rankTitle"
-msgid "Mod/arcane rank of the copies you're listing. 0 = unranked (dupe stacks). Ignored for items WFM doesn't rank."
+msgid "Mod/arcane rank of the copies you're listing, from your last scan. 0 = unranked (dupe stacks). Ignored for items WFM doesn't rank."
 msgstr "Rank de mod/arcano das cópias que você está anunciando. 0 = sem rank (pilhas duplicadas). Ignorado para itens sem rank no WFM."
 
 #. Column header.
@@ -2946,12 +2947,6 @@ msgstr "Unidades por troca de {item}"
 msgctxt "review.priceFor"
 msgid "Price for {item}, platinum"
 msgstr "Preço de {item}, em platina"
-
-#. Screen reader name.
-#, fuzzy
-msgctxt "review.rankFor"
-msgid "Rank for {item}"
-msgstr "Rank de {item}"
 
 #. Existing → proposed cell.
 #, fuzzy
@@ -3012,11 +3007,6 @@ msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
 msgstr ""
 
-#. Tooltip on a locked rank field.
-msgctxt "review.rankOfOrder"
-msgid "The rank of the listing this replaces."
-msgstr ""
-
 #. Under an item name in a trade session: the copies already listed left a partial lot, so fewer copies are added than the session planned.
 msgctxt "review.lotTrimmed"
 msgid "{count, plural, one {# planned copy left out} other {# planned copies left out}} to keep whole lots of {lot}"
@@ -3074,14 +3064,9 @@ msgctxt "review.refuse.lot"
 msgid "Units per trade must be from 1 to {max} and divide the quantity."
 msgstr ""
 
-#. Why Send is off, on the rank field.
+#. Why Send is off, on the rank of a row.
 msgctxt "review.refuse.rank"
-msgid "A rank must be a whole number from 0 to {max}."
-msgstr ""
-
-#. Why Send is off, on the rank field, when the top rank is not known.
-msgctxt "review.refuse.rankWhole"
-msgid "A rank must be a whole number, 0 or more."
+msgid "Rank {rank} is past this item's top rank on warframe.market ({max}). Leave this row out and scan again."
 msgstr ""
 
 #. Why Send is off.
@@ -3431,6 +3416,11 @@ msgstr "! Ainda não conseguimos calcular o que você pode vender"
 msgctxt "keep.notApplied"
 msgid "Keep rules could not be applied to this inventory. Quantities and sale totals are unavailable."
 msgstr "Não foi possível aplicar as regras de reserva a este inventário. Quantidades e totais de venda estão indisponíveis."
+
+#. Error. The set is the crafting goal.
+msgctxt "keep.goalUnresolved"
+msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose the goal again; sale guidance keeps the parts the set still names."
+msgstr ""
 
 #. Button.
 #, fuzzy
@@ -4414,6 +4404,11 @@ msgctxt "listing.block.staleScan"
 msgid "The displayed inventory does not match the latest game scan. Scan again before listing."
 msgstr "O inventário exibido não corresponde ao último scan do jogo. Escaneie de novo antes de anunciar."
 
+#. Why listing is blocked. The goal is the set the player keeps parts for.
+msgctxt "listing.block.goalUnresolved"
+msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose the goal again. Sale guidance still shows."
+msgstr ""
+
 #. Why listing is blocked.
 #, fuzzy
 msgctxt "listing.block.someUnknown"
@@ -4438,6 +4433,12 @@ msgstr "Não foi possível verificar os anúncios atuais no WFM. Verifique de no
 msgctxt "listing.action.scan"
 msgid "Scan game"
 msgstr "Escanear o jogo"
+
+#. Button that opens the keep editor to choose the crafting goal again.
+#. Max 22 characters.
+msgctxt "listing.action.reviewGoal"
+msgid "Review the goal"
+msgstr ""
 
 #. Button that clears the block.
 #. Max 22 characters.
