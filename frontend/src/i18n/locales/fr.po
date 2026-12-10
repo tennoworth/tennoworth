@@ -2912,8 +2912,9 @@ msgstr "Rang"
 
 #. Tooltip of the Rank header.
 #, fuzzy
+#| msgid "Mod/arcane rank of the copies you're listing. 0 = unranked (dupe stacks). Ignored for items WFM doesn't rank."
 msgctxt "review.col.rankTitle"
-msgid "Mod/arcane rank of the copies you're listing. 0 = unranked (dupe stacks). Ignored for items WFM doesn't rank."
+msgid "Mod/arcane rank of the copies you're listing, from your last scan. 0 = unranked (dupe stacks). Ignored for items WFM doesn't rank."
 msgstr "Rang de mod/Arcane des exemplaires que vous publiez. 0 = sans rang (piles de doubles). Ignoré pour les objets sans rang sur WFM."
 
 #. Column header.
@@ -2946,12 +2947,6 @@ msgstr "Unités par échange pour {item}"
 msgctxt "review.priceFor"
 msgid "Price for {item}, platinum"
 msgstr "Prix pour {item}, en platine"
-
-#. Screen reader name.
-#, fuzzy
-msgctxt "review.rankFor"
-msgid "Rank for {item}"
-msgstr "Rang pour {item}"
 
 #. Existing → proposed cell.
 #, fuzzy
@@ -3012,11 +3007,6 @@ msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
 msgstr ""
 
-#. Tooltip on a locked rank field.
-msgctxt "review.rankOfOrder"
-msgid "The rank of the listing this replaces."
-msgstr ""
-
 #. Under an item name in a trade session: the copies already listed left a partial lot, so fewer copies are added than the session planned.
 msgctxt "review.lotTrimmed"
 msgid "{count, plural, one {# planned copy left out} other {# planned copies left out}} to keep whole lots of {lot}"
@@ -3074,14 +3064,9 @@ msgctxt "review.refuse.lot"
 msgid "Units per trade must be from 1 to {max} and divide the quantity."
 msgstr ""
 
-#. Why Send is off, on the rank field.
+#. Why Send is off, on the rank of a row.
 msgctxt "review.refuse.rank"
-msgid "A rank must be a whole number from 0 to {max}."
-msgstr ""
-
-#. Why Send is off, on the rank field, when the top rank is not known.
-msgctxt "review.refuse.rankWhole"
-msgid "A rank must be a whole number, 0 or more."
+msgid "Rank {rank} is past this item's top rank on warframe.market ({max}). Leave this row out and scan again."
 msgstr ""
 
 #. Why Send is off.

@@ -167,10 +167,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         owned: r.owned,
         sellable,
         leveled: r.leveled ?? 0,
-        // The row's own rank: 0 for unranked copies, or the rank of a ranked
-        // row's copies. Editable so a leveled copy can be listed at its real
-        // rank; the app only sends rank for items WFM ranks (mods/arcanes),
-        // so a non-zero rank on a rankless item is ignored server-side.
+        // The scan row's rank: 0 for unranked copies, or the rank of a ranked
+        // row's copies. The review never changes it, so the price it opened
+        // with is that rank's and the send names copies the scan holds.
         rank: r.rank ?? 0,
         max_rank: (r.market ?? input.market?.items?.[r.slug])?.max_rank ?? null,
         in_use: r.in_use ?? null,
@@ -400,7 +399,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       case 'over-sellable': return t('review.refuse.overSellable', { max: b?.max_quantity ?? 0 });
       case 'below-listed': return t('review.refuse.belowListed', { listed: row.listed });
       case 'lot': return t('review.refuse.lot', { max: b?.max_lot ?? 1 });
-      case 'rank': return b?.max_rank != null ? t('review.refuse.rank', { max: b.max_rank }) : t('review.refuse.rankWhole');
+      case 'rank': return t('review.refuse.rank', { rank: row.rank, max: b?.max_rank ?? 0 });
       default: return null;
     }
   }

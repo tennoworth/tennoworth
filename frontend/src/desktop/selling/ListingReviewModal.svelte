@@ -248,22 +248,8 @@
                       {#if v === 'below-bid'}<span class="verdict" title={t('review.belowBid')}>▼<span class="visually-hidden">{t('review.belowBidSr')}</span></span>{/if}
                     {/if}
                   </td>
-                  <td>
-                    <input
-                      type="number"
-                      aria-label={t('review.rankFor', { item: label })}
-                      min="0"
-                      max={row.max_rank ?? undefined}
-                      step="1"
-                      class="rank"
-                      bind:value={controller.plan[i].rank}
-                      aria-invalid={why.rank ? 'true' : undefined}
-                      aria-describedby={why.rank ? `review-${i}-rank` : undefined}
-                      title={why.rank ?? (row.listed > 0 ? t('review.rankOfOrder') : undefined)}
-                      disabled={!row.include || !!row.session || row.listed > 0}
-                    />
-                    {#if why.rank}<span id="review-{i}-rank" class="visually-hidden">{why.rank}</span>{/if}
-                  </td>
+                  <!-- The rank is the scan row's: a row lists the copies the scan found at it. -->
+                  <td class={why.rank ? 'refused' : 'muted'} title={why.rank}>{row.rank}{#if why.rank}<span class="visually-hidden">{' '}{why.rank}</span>{/if}</td>
                   <td class="right">{plat(controller.subtotal(i))}</td>
                 </tr>
               {/each}
@@ -479,7 +465,6 @@
     padding: 3px 6px;
   }
   input[type="number"]:disabled { color: var(--muted); background: var(--panel-2); }
-  input[type="number"].rank { width: 46px; }
   input[type="number"].off { border-color: var(--warn); }
   /* As .ui-field: a value the send would refuse is marked invalid. */
   input[type="number"][aria-invalid="true"] { border-color: var(--bad); }
@@ -505,6 +490,7 @@
   }
   .totals :global(b) { color: var(--fg); font-weight: 600; }
   .totals .refusal { color: var(--bad); }
+  td.refused { color: var(--bad); }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; }
   td.ok { color: var(--good); font-weight: 600; }
   td.bad { color: var(--bad); font-weight: 600; }

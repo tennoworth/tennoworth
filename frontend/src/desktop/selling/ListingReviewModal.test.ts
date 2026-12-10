@@ -81,12 +81,11 @@ describe('ListingReviewModal', () => {
 
   // A send replaces the open order's quantity, so starting at the sellable
   // count alone would take the listed copies off the market. The order it
-  // replaces has a rank, so the rank stays.
-  it('keeps copies already on the row\'s own order, at that order\'s rank', async () => {
+  // replaces is at the row's rank.
+  it('keeps copies already on the row\'s own order', async () => {
     const transport = makeTransport();
     openModal({ rows: [{ ...rows[0]!, owned: 5, sellable: 3, listed: 2 }], transport });
     expect(screen.getByText('2 already listed · the listing becomes 5')).toBeTruthy();
-    expect((screen.getByLabelText('Rank for Accelerated Blast') as HTMLInputElement).disabled).toBe(true);
     await fireEvent.click(screen.getByRole('button', { name: /Send 1 listing/ }));
     await waitFor(() => expect(transport.submitPlan).toHaveBeenCalledWith([
       expect.objectContaining({ slug: 'accelerated_blast', quantity: 5, per_trade: undefined }),
@@ -132,18 +131,23 @@ describe('ListingReviewModal', () => {
     expect((screen.getByRole('button', { name: /Send 1 listing/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('does not offer Send for a rank past the item\'s top rank or not whole', async () => {
-    openModal({ rows: [{ ...rows[0], market: { avg: 20, vol: 5, max_rank: 5 } }] });
-    const send = screen.getByRole('button', { name: /Send 1 listing/ }) as HTMLButtonElement;
-    const rank = screen.getByLabelText('Rank for Accelerated Blast');
-    await fireEvent.input(rank, { target: { value: '5' } });
-    expect(send.disabled).toBe(false);
-    for (const value of ['6', '2.5']) {
-      await fireEvent.input(rank, { target: { value } });
-      expect(send.disabled).toBe(true);
-      expect(rank.getAttribute('aria-invalid')).toBe('true');
-      expect(screen.getByText('Accelerated Blast: A rank must be a whole number from 0 to 5.')).toBeTruthy();
-    }
+  // The rank is the scan row's: the review shows it and sends it as it is,
+  // so the send names copies the scan holds at the rank the price is for.
+  it('shows the scan row\'s rank without an edit and sends it unchanged', async () => {
+    const transport = makeTransport();
+    const { container } = openModal({ rows: [{ ...rows[0], rank: 5, market: { avg: 20, vol: 5, max_rank: 5 } }], transport });
+    expect(screen.queryByRole('spinbutton', { name: /Rank/ })).toBeNull();
+    expect(container.querySelectorAll('tbody tr td')[7]?.textContent).toBe('5');
+    await fireEvent.click(screen.getByRole('button', { name: /Send 1 listing/ }));
+    await waitFor(() => expect(transport.submitPlan).toHaveBeenCalledWith([
+      expect.objectContaining({ slug: 'accelerated_blast', rank: 5 }),
+    ]));
+  });
+
+  it('does not offer Send for a scan rank past the item\'s top rank', () => {
+    openModal({ rows: [{ ...rows[0], rank: 6, market: { avg: 20, vol: 5, max_rank: 5 } }] });
+    expect((screen.getByRole('button', { name: /Send 1 listing/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Accelerated Blast: Rank 6 is past this item's top rank on warframe.market (5). Leave this row out and scan again.")).toBeTruthy();
   });
 
   it('names the batch cap when more rows are selected than one batch takes', () => {
@@ -434,11 +438,10 @@ describe('ListingReviewModal under a price rule', () => {
     expect((await screen.findByRole('button', { name: '9p' })).getAttribute('title')).not.toContain('The send refuses');
   });
 
-  it('prices a raised rank from its own live asks, not the rank-0 snapshot', async () => {
+  it('prices a ranked row from its own live asks, not the rank-0 snapshot', async () => {
     installTauri(vi.fn(async (cmd: string, args: { queries: Array<{ slug: string; rank: number; subtype: string | null }> }) => cmd === 'wfm_access_status' ? null
       : args.queries.map((q) => ({ slug: q.slug, rank: q.rank, subtype: q.subtype, sells: q.rank > 0 ? [40, 42, 44] : [15, 16], buys: [], low_sell: q.rank > 0 ? 40 : 15, top_buy: null, error: null }))), undefined);
-    openModal({ rows: ruled, priceRule: { basis: 'low5-avg' as const, offset: 0 } });
-    await fireEvent.input(screen.getByLabelText('Rank for Accelerated Blast'), { target: { value: '3' } });
+    openModal({ rows: [{ ...ruled[0], rank: 3 }], priceRule: { basis: 'low5-avg' as const, offset: 0 } });
     await fireEvent.click(screen.getByRole('button', { name: /Check live prices/ }));
     await fireEvent.click(await screen.findByRole('button', { name: '40p' }));
     expect(screen.getByDisplayValue('40')).toBeTruthy();
@@ -448,8 +451,7 @@ describe('ListingReviewModal under a price rule', () => {
     installTauri(vi.fn(async (cmd: string, args: { queries: Array<{ slug: string; rank: number; subtype: string | null }> }) => cmd === 'wfm_access_status' ? null
       : args.queries.map((q) => ({ slug: q.slug, rank: q.rank, subtype: q.subtype, sells: q.rank > 0 ? [40, 42, 44] : [15, 16], buys: [], low_sell: q.rank > 0 ? 40 : 15, top_buy: null, error: null }))), undefined);
     const ranked = { rank: 5, avg: 46, low_sell: 40, low5_avg: 47, low20_avg: 49, top_buy: 35, vol: 9, buys: 2, sells: 8, median_now: 46, median_90d: 45 };
-    openModal({ rows: [{ ...ruled[0], market: { ...market, ranked } }], priceRule: { basis: 'low5-avg' as const, offset: 0 } });
-    await fireEvent.input(screen.getByLabelText('Rank for Accelerated Blast'), { target: { value: '5' } });
+    openModal({ rows: [{ ...ruled[0], rank: 5, market: { ...market, ranked } }], priceRule: { basis: 'low5-avg' as const, offset: 0 } });
     await fireEvent.click(screen.getByRole('button', { name: /Check live prices/ }));
     await fireEvent.click(await screen.findByRole('button', { name: '40p' }));
     expect(screen.getByDisplayValue('47')).toBeTruthy();
