@@ -130,7 +130,6 @@ impl Db {
         snapshot_ranks(&conn, id).map(Some)
     }
 
-    /// The newest snapshot's id, `None` before the first scan.
     /// The newest snapshot's id and when it was last confirmed, Unix seconds.
     pub fn latest_snapshot_stamp(&self) -> rusqlite::Result<Option<(i64, i64)>> {
         guard(&self.conn)
@@ -146,6 +145,7 @@ impl Db {
             })
     }
 
+    /// The newest snapshot's id, `None` before the first scan.
     pub fn latest_snapshot_id(&self) -> rusqlite::Result<Option<i64>> {
         guard(&self.conn).query_row("SELECT MAX(id) FROM snapshot", [], |r| r.get(0))
     }

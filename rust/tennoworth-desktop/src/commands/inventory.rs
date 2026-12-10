@@ -47,7 +47,23 @@ pub fn scan_trades(
     let market = crate::services::market::sellables::MarketData::load(
         &app.state::<crate::services::market::cache::MarketCache>(),
     );
-    crate::services::inventory::evidence::scan_trades(&db, snapshot_id, |name| {
+    let log = app.state::<crate::services::game_log::state::EeLogState>();
+    let watch = crate::services::inventory::evidence::Watch {
+        recording: log.path().is_some()
+            && !matches!(
+                log.recording.state(),
+                crate::services::game_log::recording::RecordingState::Paused(_)
+            ),
+        same_account: app
+            .state::<std::sync::Arc<crate::services::wfm::session::WfmSession>>()
+            .require_unlocked()
+            .ok()
+            .and_then(|market| crate::services::game_log::reactions::playing_as(&market)),
+        inventory_changed_at: crate::services::game_log::reactions::inventory_changed_at(),
+        scan_started_at: crate::services::trading::trades::scan_started(snapshot_id),
+        now: crate::services::unix_now(),
+    };
+    crate::services::inventory::evidence::scan_trades(&db, snapshot_id, &watch, |name| {
         market.slug_for_name(name)
     })
     .map_err(|e| e.to_string())

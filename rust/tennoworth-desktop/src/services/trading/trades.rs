@@ -982,7 +982,7 @@ pub fn note_scan_started(id: i64, started_at: i64) {
     crate::poison::guard(&SCAN_STARTS).insert(id, started_at);
 }
 
-fn scan_started(id: i64) -> Option<i64> {
+pub(crate) fn scan_started(id: i64) -> Option<i64> {
     crate::poison::guard(&SCAN_STARTS).get(&id).copied()
 }
 
