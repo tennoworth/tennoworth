@@ -71,6 +71,21 @@ impl MarketData {
         Ok(parts)
     }
 
+    /// The parts of a set's recipe the market still names, for a recipe
+    /// [`Self::set_recipe`] cannot resolve whole.
+    pub fn known_recipe_parts(&self, slug: &str) -> BTreeMap<String, u32> {
+        let mut parts = BTreeMap::<String, u32>::new();
+        for part in self.set_to_parts.get(slug).map_or(&[][..], |s| &s.parts) {
+            if let Some(quantity) = part.quantity.filter(|q| *q > 0) {
+                if self.has_item(&part.slug) && !part.slug.ends_with("_set") {
+                    let count = parts.entry(part.slug.clone()).or_default();
+                    *count = count.saturating_add(quantity);
+                }
+            }
+        }
+        parts
+    }
+
     /// Ranked copies in the latest snapshot: slug → rank → (owned, unavailable).
     /// Unavailable are the copies in use, or every copy of an item traded
     /// since the scan, as for unranked copies. `None` when the snapshot

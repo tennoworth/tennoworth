@@ -106,6 +106,10 @@ pub struct ProtectionState {
     /// Empty when the latest scan predates ranked rows.
     pub ranked: BTreeMap<String, BTreeMap<u32, Allocation>>,
     pub issues: Vec<String>,
+    /// The goal's recipe no longer resolves against the market data. Guidance
+    /// still estimates, keeping the parts the recipe still names, but nothing
+    /// is available to list until the player reviews the goal.
+    pub goal_unresolved: bool,
     /// Whether any allocation, unranked or ranked, keeps and lists more copies
     /// than the scan holds. The keep status reads this instead of repeating
     /// the test, so a new kind of allocation is covered where it is made.
@@ -185,6 +189,32 @@ impl ProtectionPlan {
         self.requirements(market)?;
         let raw = serde_json::to_string(self).map_err(|e| e.to_string())?;
         db.set_setting(KEY, &raw).map_err(|e| e.to_string())
+    }
+
+    /// The copies to keep, and whether the goal's recipe resolved. Without it
+    /// the goal keeps the parts its recipe still names, for guidance only.
+    fn guidance_requirements(
+        &self,
+        market: &MarketData,
+        issues: &mut Vec<String>,
+    ) -> (BTreeMap<String, u32>, bool) {
+        match self.requirements(market) {
+            Ok(required) => (required, false),
+            Err(error) => {
+                issues.push(error);
+                let mut required = self.reserves.clone();
+                for (slug, quantity) in self
+                    .goal
+                    .as_deref()
+                    .map(|goal| market.known_recipe_parts(goal))
+                    .unwrap_or_default()
+                {
+                    let count = required.entry(slug).or_default();
+                    *count = count.saturating_add(quantity);
+                }
+                (required, true)
+            }
+        }
     }
 
     pub fn requirements(&self, market: &MarketData) -> Result<BTreeMap<String, u32>, String> {
@@ -328,13 +358,7 @@ pub fn state(
         .first()
         .map(|s| s.id);
     let mut issues = Vec::new();
-    let required = match plan.requirements(market) {
-        Ok(required) => Some(required),
-        Err(error) => {
-            issues.push(error);
-            None
-        }
-    };
+    let (required, goal_unresolved) = plan.guidance_requirements(market, &mut issues);
     let listed = match orders.and_then(|body| listed_components(&body, market)) {
         Ok(listed) => Some(listed),
         Err(error) => {
@@ -348,11 +372,7 @@ pub fn state(
     let global = reserve_copies(db)?;
     let mut items = BTreeMap::new();
     for (slug, (owned, unavailable)) in market.owned_quantities(db)? {
-        let required_count = required
-            .as_ref()
-            .and_then(|r| r.get(&slug))
-            .copied()
-            .unwrap_or(0);
+        let required_count = required.get(&slug).copied().unwrap_or(0);
         let mut row = allocate(
             owned,
             unavailable,
@@ -369,8 +389,10 @@ pub fn state(
             .as_ref()
             .and_then(|l| l.own_variants.get(&slug).cloned())
             .unwrap_or_default();
-        if required.is_none() || snapshot_id.is_none() {
+        if goal_unresolved || snapshot_id.is_none() {
             row.available = None;
+        }
+        if snapshot_id.is_none() {
             row.estimated = None;
         }
         if over_owned(&row) {
@@ -378,32 +400,32 @@ pub fn state(
         }
         items.insert(slug, row);
     }
-    if let Some(required) = &required {
-        for (slug, count) in required.clone() {
-            if count > 0 && !items.contains_key(&slug) {
-                issues.push(format!(
-                    "{slug}: {count} protected copies are not present in the confirmed inventory."
-                ));
-                items.insert(
-                    slug.clone(),
-                    Allocation {
-                        owned: 0,
-                        protected: count,
-                        estimated: snapshot_id.map(|_| 0),
-                        listed: listed
-                            .as_ref()
-                            .map(|l| l.items.get(&slug).copied().unwrap_or(0)),
-                        available: snapshot_id.and(listed.as_ref().map(|_| 0)),
-                        own_listed: listed
-                            .as_ref()
-                            .map(|l| l.own.get(&slug).copied().unwrap_or(0)),
-                        own_listed_variants: listed
-                            .as_ref()
-                            .and_then(|l| l.own_variants.get(&slug).cloned())
-                            .unwrap_or_default(),
-                    },
-                );
-            }
+    for (slug, &count) in &required {
+        if count > 0 && !items.contains_key(slug) {
+            issues.push(format!(
+                "{slug}: {count} protected copies are not present in the confirmed inventory."
+            ));
+            items.insert(
+                slug.clone(),
+                Allocation {
+                    owned: 0,
+                    protected: count,
+                    estimated: snapshot_id.map(|_| 0),
+                    listed: listed
+                        .as_ref()
+                        .map(|l| l.items.get(slug).copied().unwrap_or(0)),
+                    available: snapshot_id
+                        .filter(|_| !goal_unresolved)
+                        .and(listed.as_ref().map(|_| 0)),
+                    own_listed: listed
+                        .as_ref()
+                        .map(|l| l.own.get(slug).copied().unwrap_or(0)),
+                    own_listed_variants: listed
+                        .as_ref()
+                        .and_then(|l| l.own_variants.get(slug).cloned())
+                        .unwrap_or_default(),
+                },
+            );
         }
     }
     let mut ranked = BTreeMap::<String, BTreeMap<u32, Allocation>>::new();
@@ -418,8 +440,10 @@ pub fn state(
             );
             // A ranked order is never a set's, so every listed copy is its own.
             row.own_listed = row.listed;
-            if required.is_none() || snapshot_id.is_none() {
+            if goal_unresolved || snapshot_id.is_none() {
                 row.available = None;
+            }
+            if snapshot_id.is_none() {
                 row.estimated = None;
             }
             if over_owned(&row) {
@@ -435,6 +459,7 @@ pub fn state(
         items,
         ranked,
         issues,
+        goal_unresolved,
     })
 }
 
@@ -488,13 +513,7 @@ pub fn guidance_state(
         }
     }
     let mut issues = Vec::new();
-    let requirements = match plan.requirements(market) {
-        Ok(required) => Some(required),
-        Err(error) => {
-            issues.push(error);
-            None
-        }
-    };
+    let (requirements, goal_unresolved) = plan.guidance_requirements(market, &mut issues);
     let global = reserve_copies(db)?;
     let ranked = inventory
         .ranked
@@ -505,7 +524,7 @@ pub fn guidance_state(
                 .into_iter()
                 .map(|(rank, owned)| {
                     let mut row = allocate(owned.count, owned.in_use, 0, 0, None);
-                    if requirements.is_none() || !known {
+                    if !known {
                         row.estimated = None;
                     }
                     (rank, row)
@@ -522,14 +541,10 @@ pub fn guidance_state(
                 owned.count,
                 owned.leveled,
                 global,
-                requirements
-                    .as_ref()
-                    .and_then(|required| required.get(&slug))
-                    .copied()
-                    .unwrap_or(0),
+                requirements.get(&slug).copied().unwrap_or(0),
                 None,
             );
-            if requirements.is_none() || !market.has_item(&slug) {
+            if !market.has_item(&slug) {
                 row.estimated = None;
             }
             (slug, row)
@@ -542,6 +557,7 @@ pub fn guidance_state(
         items,
         ranked,
         issues,
+        goal_unresolved,
     })
 }
 
@@ -966,10 +982,91 @@ mod tests {
         db.set_setting(KEY, r#"{"reserves":{},"goal":"unknown_set"}"#)
             .unwrap();
         let invalid = state(&db, &market, Ok(serde_json::json!({ "sell_orders": [] }))).unwrap();
-        assert_eq!(invalid.items["test_part"].estimated, None);
+        assert!(invalid.goal_unresolved);
+        assert_eq!(invalid.items["test_part"].estimated, Some(5));
         assert_eq!(invalid.items["test_part"].available, None);
         db.set_setting("reserve-copies", "bad").unwrap();
         assert!(state(&db, &market, Err("Disconnected".into())).is_err());
+    }
+
+    /// The snapshot dropped one part of the goal's set: guidance keeps the
+    /// part it still names, and nothing is available to list.
+    #[test]
+    fn a_goal_that_stops_resolving_keeps_guidance_and_blocks_listing() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let market: MarketData = serde_json::from_value(serde_json::json!({
+            "items": { "barrel": {}, "spare": {} },
+            "path_to_info": {
+                "/Lotus/Barrel": { "name": "Barrel", "slug": "barrel" },
+                "/Lotus/Spare": { "name": "Spare", "slug": "spare" }
+            },
+            "set_to_parts": { "test_set": { "parts": [
+                { "slug": "barrel", "quantity": 1 },
+                { "slug": "dropped_part", "quantity": 1 }
+            ] } }
+        }))
+        .unwrap();
+        db.set_setting(KEY, r#"{"reserves":{},"goal":"test_set"}"#)
+            .unwrap();
+        let item = |slug: &str, count| crate::persistence::SnapshotItem {
+            slug: slug.into(),
+            count,
+            leveled: 0,
+        };
+        db.record_snapshot(
+            "memory",
+            None,
+            &[item("/Lotus/Barrel", 3), item("/Lotus/Spare", 2)],
+            &[crate::persistence::SnapshotRank {
+                slug: "/Lotus/Spare".into(),
+                rank: 5,
+                count: 1,
+                in_use: 0,
+            }],
+        )
+        .unwrap();
+        let orders = || Ok(serde_json::json!({"data":{"sell":[],"buy":[]}}));
+        let checked = state(&db, &market, orders()).unwrap();
+        assert!(checked.goal_unresolved);
+        assert!(checked
+            .issues
+            .iter()
+            .any(|issue| issue.contains("test_set")));
+        let row = |slug: &str| {
+            let row = &checked.items[slug];
+            (row.protected, row.estimated, row.available)
+        };
+        assert_eq!(row("barrel"), (1, Some(2), None));
+        assert_eq!(row("spare"), (0, Some(2), None));
+        let ranked = &checked.ranked["spare"][&5];
+        assert_eq!((ranked.estimated, ranked.available), (Some(1), None));
+
+        // The webview's own counts, when they are not the latest scan's.
+        let guided = guidance_state(
+            &db,
+            &market,
+            orders(),
+            GuidanceInventory {
+                snapshot_id: None,
+                items: BTreeMap::from([(
+                    "barrel".into(),
+                    GuidanceOwned {
+                        count: 3,
+                        leveled: 0,
+                    },
+                )]),
+                ranked: BTreeMap::new(),
+            },
+        )
+        .unwrap();
+        assert!(guided.goal_unresolved);
+        assert_eq!(guided.items["barrel"].estimated, Some(2));
+
+        db.set_setting(KEY, r#"{"reserves":{},"goal":null}"#)
+            .unwrap();
+        let resolved = state(&db, &market, orders()).unwrap();
+        assert!(!resolved.goal_unresolved);
+        assert_eq!(resolved.items["barrel"].available, Some(3));
     }
 
     #[test]

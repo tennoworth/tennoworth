@@ -21,6 +21,9 @@ export interface ProtectionState {
    *  use; the keep-copy setting and reserves protect unranked copies. */
   ranked?: Record<string, Record<string, Allocation>>;
   issues: string[];
+  /** The goal's recipe no longer resolves: `estimated` still keeps the parts
+   *  the recipe names, but `available` is null until the goal is reviewed. */
+  goal_unresolved?: boolean;
   /** Whether any allocation keeps and lists more copies than the scan holds. */
   conflicts: boolean;
 }

@@ -53,7 +53,10 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   if (scenario.startsWith('protection')) {
     owned.set('akbolto_prime_barrel', { count: 5, name: 'Akbolto Prime Barrel', type: 'Misc', slug: 'akbolto_prime_barrel', subtype: null, kept_lvl: null, leveled: 0 });
   }
-  let protectionPlan: ProtectionPlan = { reserves: {}, goal: null };
+  // `goal-unresolved`: a saved crafting goal whose set the market data no
+  // longer names, so guidance estimates and listing waits for the goal.
+  const retiredGoal = 'retired_prime_set';
+  let protectionPlan: ProtectionPlan = { reserves: {}, goal: scenario === 'goal-unresolved' ? retiredGoal : null };
   const sampleRecipe = { akbolto_prime_barrel: 2, akbolto_prime_blueprint: 1, akbolto_prime_link: 1, akbolto_prime_receiver: 2 };
   if (scenario === 'session-sets') {
     owned.clear();
@@ -256,6 +259,13 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     if (command === 'protection_state') {
       const unknown = scenario === 'protection-error' || !(responses.wfm_auth_status as { unlocked: boolean }).unlocked;
       const listed = new Map((responses.fetch_orders as Array<{quantity:number,slug:string}>).map(row => [row.slug, row.quantity]));
+      if (protectionPlan.goal === retiredGoal) {
+        const state = sampleGuidance({ plan: structuredClone(protectionPlan), snapshot_id: empty ? null : 1,
+          items: Object.fromEntries([...owned.values()].filter(row => row.rank == null && !row.subtype && !row.slug.endsWith('_set')).map(row => [row.slug,
+            { ...sampleAllocation(row.count, row.leveled, Number(settings.get('reserve-copies') ?? 0), protectionPlan.reserves[row.slug] ?? 0, listed.get(row.slug) ?? 0), available: null }])),
+          ranked: {}, issues: [`Recipe for ${retiredGoal} is unresolved; keep its protection until reviewed.`] }, args?.inventory as ProtectionInventory, Number(settings.get('reserve-copies') ?? 0), {});
+        return { ...state, goal_unresolved: true };
+      }
       return sampleGuidance({ plan: structuredClone(protectionPlan), snapshot_id: empty ? null : 1,
         // Counted per item, as the app's allocation is: a fish's sizes add up.
         items: Object.fromEntries([...[...owned.values()].filter(row => row.rank == null).reduce((items, row) => items.set(row.slug, { ...row, count: (items.get(row.slug)?.count ?? 0) + row.count }), new Map<string, typeof owned extends Map<string, infer R> ? R : never>()).values()]

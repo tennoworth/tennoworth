@@ -481,7 +481,11 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
       await inventory.pullInventory();
       await protection.refresh();
     } else if (workspace.listingAction === 'recheck') await protection.refresh();
-    else await connectForListings();
+    else if (workspace.listingAction === 'keep') {
+      // Gaming Mode has no Keep editor; the desktop layout opens it.
+      if (gamingLayout) { chooseLayout('desktop'); await tick(); }
+      protection.requestEdit();
+    } else await connectForListings();
   }
   async function connectForListings() {
     try {

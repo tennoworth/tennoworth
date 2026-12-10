@@ -46,6 +46,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     hasProtection: !!protection.state,
     protectionSnapshotId: protection.state?.snapshot_id ?? null,
     nativeSnapshotId: inventory.nativeSnapshotId,
+    goalUnresolved: !!protection.state?.goal_unresolved,
     protectionError: protection.error,
     wfmUnlocked: listing.wfmStatus?.unlocked ?? false,
     availableQuantities: Object.fromEntries([...supportedOwned.values()].map(allocationId).map(id => [id, allocation(id)?.available])),
