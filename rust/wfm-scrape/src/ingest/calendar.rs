@@ -8,14 +8,31 @@ use std::collections::HashMap;
 /// holds both to it.
 const VAULT_SOON_DAYS: i64 = 60;
 
+/// What WFCD's item sources say about the vault this cycle.
+#[derive(Debug, Default)]
+pub struct VaultFacts {
+    /// Slug → `vaulted` / `vaulting-soon` / `available`, for each prime set,
+    /// its blueprint and its parts.
+    pub status: HashMap<String, String>,
+    /// Set slug → WFCD's `vaultDate`, for sets it records as vaulted.
+    pub vault_dates: HashMap<String, String>,
+    /// False when any source failed, so the caller can merge with prior.
+    pub complete: bool,
+}
+
 /// Fetch prime vault status from WFCD warframe-items sources.
-/// Returns `(vault_status, complete)` - `complete` false when any source
-/// failed, so the caller can merge with prior.
+///
+/// WFCD lists a prime's parts as `components` holding only `uniqueName` and
+/// `itemCount` (the `name` they once carried is gone), so a part resolves
+/// through `path_to_info` by its DE path; a component that still has a name
+/// also matches by name. A component that resolves to a set (another weapon
+/// built into this one) is not this prime's part and keeps its own status.
 pub fn fetch_vault_status(
     http: &dyn Http,
     catalog: &HashMap<String, String>,
+    path_to_info: &HashMap<String, serde_json::Value>,
     now: Timestamp,
-) -> (HashMap<String, String>, bool) {
+) -> VaultFacts {
     let urls = [
         "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Warframes.json",
         "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Primary.json",
@@ -30,6 +47,7 @@ pub fn fetch_vault_status(
     ];
     let vault_soon_cutoff = now + market_domain::stamp::days(VAULT_SOON_DAYS);
     let mut out = HashMap::new();
+    let mut vault_dates = HashMap::new();
     let mut complete = true;
 
     for url in &urls {
@@ -77,33 +95,62 @@ pub fn fetch_vault_status(
                 "available"
             };
 
-            let mut candidate_names = vec![
-                format!("{parent_name} set").to_lowercase(),
-                format!("{parent_name} blueprint").to_lowercase(),
-            ];
+            let set_name = format!("{parent_name} set").to_lowercase();
+            if vaulted {
+                // An unreadable date would replace a good one and leave the
+                // advisor no day to count the post-vault hold from.
+                if let (Some(slug), Some(date)) = (
+                    catalog.get(&set_name),
+                    parent
+                        .get("vaultDate")
+                        .and_then(|d| d.as_str())
+                        .filter(|d| {
+                            clock::parse_isoformat_utc(&d.replace('Z', "+00:00")).is_some()
+                        }),
+                ) {
+                    vault_dates.insert(slug.clone(), date.to_string());
+                }
+            }
+            let mut slugs: Vec<&str> =
+                [set_name, format!("{parent_name} blueprint").to_lowercase()]
+                    .iter()
+                    .filter_map(|nm| catalog.get(nm).map(String::as_str))
+                    .collect();
             for comp in parent
                 .get("components")
                 .and_then(|c| c.as_array())
-                .unwrap_or(&vec![])
+                .map(Vec::as_slice)
+                .unwrap_or_default()
             {
+                let by_path = comp
+                    .get("uniqueName")
+                    .and_then(|u| u.as_str())
+                    .and_then(|u| path_to_info.get(u))
+                    .and_then(|info| info.get("slug"))
+                    .and_then(|s| s.as_str())
+                    .filter(|slug| !slug.ends_with("_set"));
+                slugs.extend(by_path);
                 let cn = comp.get("name").and_then(|n| n.as_str()).unwrap_or("");
                 if cn.is_empty() {
                     continue;
                 }
-                candidate_names.push(format!("{parent_name} {cn}").to_lowercase());
-                candidate_names.push(format!("{parent_name} {cn} blueprint").to_lowercase());
-            }
-            let mut seen = std::collections::HashSet::new();
-            for nm in &candidate_names {
-                if let Some(slug) = catalog.get(nm) {
-                    if seen.insert(slug.clone()) {
-                        out.insert(slug.clone(), status.to_string());
-                    }
+                for nm in [
+                    format!("{parent_name} {cn}").to_lowercase(),
+                    format!("{parent_name} {cn} blueprint").to_lowercase(),
+                ] {
+                    slugs.extend(catalog.get(&nm).map(String::as_str));
                 }
+            }
+            for slug in slugs {
+                out.insert(slug.to_string(), status.to_string());
             }
         }
     }
-    (out, complete)
+    VaultFacts {
+        status: out,
+        vault_dates,
+        complete,
+    }
 }
 
 /// Bring the calendar's `vaulted` flag in line with this cycle's vault status.
@@ -113,14 +160,19 @@ pub fn fetch_vault_status(
 /// older copy. On 2026-10-01 Xaku, Quassus and Trumna Prime were vaulted in the
 /// former and not in the latter, so the advisor skipped its post-vault hold for
 /// them and could say "sell now" during the ramp it exists to protect. A prime
-/// the status calls vaulted is marked vaulted here; one with no vault date takes
-/// its estimated date once that date has passed. Nothing is ever unvaulted on
-/// the status's word: a Resurgence reprint is not an unvault.
+/// the status calls vaulted is marked vaulted here and dated by WFCD's
+/// `vaultDate`, which replaces any other: warframestat's older copy dated
+/// Lavos, Cedo and Dual Zoren Prime by their 2026-11-12 estimate, and they
+/// vaulted on 2026-12-09. Without a `vaultDate`, a prime with no vault date
+/// takes its estimated date once that date has passed. Nothing is ever
+/// unvaulted on the status's word: a Resurgence reprint is not an unvault.
+/// Returns how many rows changed.
 pub fn align_calendar_with_vault_status(
     calendar: &mut HashMap<String, serde_json::Value>,
-    vault_status: &HashMap<String, String>,
+    vault: &VaultFacts,
     now: Timestamp,
 ) -> usize {
+    let vault_status = &vault.status;
     let Some(primes) = calendar.get_mut("primes").and_then(|p| p.as_object_mut()) else {
         return 0;
     };
@@ -132,7 +184,15 @@ pub fn align_calendar_with_vault_status(
         let Some(row) = row.as_object_mut() else {
             continue;
         };
+        let mut changed = false;
+        if let Some(date) = vault.vault_dates.get(slug) {
+            if row.get("vault_date").and_then(|d| d.as_str()) != Some(date) {
+                row.insert("vault_date".into(), serde_json::Value::String(date.clone()));
+                changed = true;
+            }
+        }
         if row.get("vaulted").and_then(|v| v.as_bool()) == Some(true) {
+            aligned += usize::from(changed);
             continue;
         }
         row.insert("vaulted".into(), serde_json::Value::Bool(true));

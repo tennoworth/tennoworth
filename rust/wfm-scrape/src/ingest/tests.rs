@@ -786,8 +786,13 @@ fn the_calendar_takes_vaulted_from_the_fresher_vault_status() {
     .map(|(k, v)| (k.to_string(), v.to_string()))
     .collect();
 
+    let facts = VaultFacts {
+        status,
+        vault_dates: HashMap::new(),
+        complete: true,
+    };
     assert_eq!(
-        align_calendar_with_vault_status(&mut calendar, &status, now),
+        align_calendar_with_vault_status(&mut calendar, &facts, now),
         3
     );
     let primes = &calendar["primes"];
@@ -809,4 +814,164 @@ fn the_calendar_takes_vaulted_from_the_fresher_vault_status() {
         primes["reprinted_prime_set"]["vaulted"], true,
         "never unvaulted on the status's word"
     );
+}
+
+const WFCD_DATA: &str = "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json";
+
+/// WFCD's shape since 2026-12: components carry only `uniqueName` and
+/// `itemCount`, and a vaulted prime carries its real `vaultDate`.
+fn wfcd_vault_fixture() -> (
+    FixtureHttp,
+    HashMap<String, String>,
+    HashMap<String, serde_json::Value>,
+) {
+    let mut responses = HashMap::new();
+    for file in [
+        "Warframes",
+        "Primary",
+        "Secondary",
+        "Melee",
+        "Archwing",
+        "Arch-Gun",
+        "Arch-Melee",
+        "SentinelWeapons",
+        "Sentinels",
+        "Pets",
+    ] {
+        responses.insert(format!("{WFCD_DATA}/{file}.json"), serde_json::json!([]));
+    }
+    responses.insert(
+        format!("{WFCD_DATA}/Warframes.json"),
+        serde_json::json!([{
+            "name": "Lavos Prime", "vaulted": true, "vaultDate": "2026-12-09",
+            "estimatedVaultDate": "2026-12-09",
+            "components": [
+                {"uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/LavosPrimeBlueprint", "itemCount": 1},
+                {"uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/LavosPrimeChassisComponent", "itemCount": 1},
+                {"uniqueName": "/Lotus/Types/Items/MiscItems/OrokinCell", "itemCount": 1}
+            ]
+        }]),
+    );
+    responses.insert(
+        format!("{WFCD_DATA}/Secondary.json"),
+        serde_json::json!([{
+            "name": "Akbronco Prime", "vaulted": false, "estimatedVaultDate": "2030-01-01",
+            "components": [
+                {"uniqueName": "/Lotus/Weapons/Tenno/Pistol/BroncoPrime", "itemCount": 2},
+                {"uniqueName": "/Lotus/Types/Recipes/Weapons/WeaponParts/AkBroncoPrimeLink", "itemCount": 1}
+            ]
+        }]),
+    );
+    let catalog: HashMap<String, String> = [
+        ("lavos prime set", "lavos_prime_set"),
+        ("lavos prime blueprint", "lavos_prime_blueprint"),
+        ("akbronco prime set", "akbronco_prime_set"),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .collect();
+    let path_to_info: HashMap<String, serde_json::Value> =
+        serde_json::from_value(serde_json::json!({
+            "/Lotus/Types/Recipes/WarframeRecipes/LavosPrimeBlueprint": {"slug": "lavos_prime_blueprint"},
+            "/Lotus/Types/Recipes/WarframeRecipes/LavosPrimeChassisComponent": {"slug": "lavos_prime_chassis_blueprint"},
+            "/Lotus/Weapons/Tenno/Pistol/BroncoPrime": {"slug": "bronco_prime_set"},
+            "/Lotus/Types/Recipes/Weapons/WeaponParts/AkBroncoPrimeLink": {"slug": "akbronco_prime_link"}
+        }))
+        .unwrap();
+    (FixtureHttp { responses }, catalog, path_to_info)
+}
+
+#[test]
+fn a_prime_part_takes_its_vault_status_through_its_de_path() {
+    let (http, catalog, path_to_info) = wfcd_vault_fixture();
+    let now: jiff::Timestamp = "2026-12-10T00:00:00Z".parse().unwrap();
+    let facts = fetch_vault_status(&http, &catalog, &path_to_info, now);
+    assert!(facts.complete);
+    let status = |slug: &str| facts.status.get(slug).map(String::as_str);
+    assert_eq!(status("lavos_prime_set"), Some("vaulted"));
+    assert_eq!(status("lavos_prime_blueprint"), Some("vaulted"));
+    assert_eq!(status("lavos_prime_chassis_blueprint"), Some("vaulted"));
+    assert_eq!(status("akbronco_prime_set"), Some("available"));
+    assert_eq!(status("akbronco_prime_link"), Some("available"));
+    assert_eq!(
+        status("bronco_prime_set"),
+        None,
+        "a weapon built into another prime keeps its own status"
+    );
+    assert_eq!(facts.status.len(), 5, "{:?}", facts.status);
+    assert_eq!(
+        facts.vault_dates.get("lavos_prime_set").map(String::as_str),
+        Some("2026-12-09")
+    );
+    assert!(!facts.vault_dates.contains_key("akbronco_prime_set"));
+}
+
+#[test]
+fn the_calendar_takes_the_vault_date_wfcd_records_over_the_estimate() {
+    let (http, catalog, path_to_info) = wfcd_vault_fixture();
+    let now: jiff::Timestamp = "2026-12-10T00:00:00Z".parse().unwrap();
+    let facts = fetch_vault_status(&http, &catalog, &path_to_info, now);
+    // warframestat's older copy, as aligned before: dated by the estimate.
+    let mut calendar: HashMap<String, serde_json::Value> =
+        serde_json::from_value(serde_json::json!({
+            "primes": {
+                "lavos_prime_set": {"name": "Lavos Prime", "released": "2025-02-12", "vaulted": true,
+                    "est_vault_date": "2026-11-12", "vault_date": "2026-11-12"}
+            }
+        }))
+        .unwrap();
+    assert_eq!(
+        align_calendar_with_vault_status(&mut calendar, &facts, now),
+        1
+    );
+    assert_eq!(
+        calendar["primes"]["lavos_prime_set"]["vault_date"],
+        "2026-12-09"
+    );
+    assert_eq!(
+        align_calendar_with_vault_status(&mut calendar, &facts, now),
+        0,
+        "an already-right row is not counted"
+    );
+    // A row warframestat has not vaulted yet takes the date with the flag.
+    let mut fresh: HashMap<String, serde_json::Value> =
+        serde_json::from_value(serde_json::json!({
+            "primes": {
+                "lavos_prime_set": {"name": "Lavos Prime", "vaulted": false, "est_vault_date": "2026-11-12"}
+            }
+        }))
+        .unwrap();
+    assert_eq!(align_calendar_with_vault_status(&mut fresh, &facts, now), 1);
+    assert_eq!(fresh["primes"]["lavos_prime_set"]["vaulted"], true);
+    assert_eq!(
+        fresh["primes"]["lavos_prime_set"]["vault_date"],
+        "2026-12-09"
+    );
+}
+
+#[test]
+fn an_unreadable_wfcd_vault_date_does_not_replace_a_good_one() {
+    let (mut http, catalog, path_to_info) = wfcd_vault_fixture();
+    let now: jiff::Timestamp = "2026-12-10T00:00:00Z".parse().unwrap();
+    for bad in ["", "soon", "2026-13-40"] {
+        http.responses.insert(
+            format!("{WFCD_DATA}/Warframes.json"),
+            serde_json::json!([{"name": "Lavos Prime", "vaulted": true, "vaultDate": bad, "components": []}]),
+        );
+        let facts = fetch_vault_status(&http, &catalog, &path_to_info, now);
+        assert!(
+            !facts.vault_dates.contains_key("lavos_prime_set"),
+            "{bad:?}"
+        );
+        let mut calendar: HashMap<String, serde_json::Value> =
+            serde_json::from_value(serde_json::json!({
+                "primes": {"lavos_prime_set": {"name": "Lavos Prime", "vaulted": true, "vault_date": "2026-11-12"}}
+            }))
+            .unwrap();
+        align_calendar_with_vault_status(&mut calendar, &facts, now);
+        assert_eq!(
+            calendar["primes"]["lavos_prime_set"]["vault_date"],
+            "2026-11-12"
+        );
+    }
 }

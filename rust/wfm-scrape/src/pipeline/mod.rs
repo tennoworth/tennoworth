@@ -370,13 +370,13 @@ pub fn build(
     };
 
     eprintln!("Fetching prime vault status...");
-    let (vault_status, vault_complete) = ingest::fetch_vault_status(http.as_ref(), &catalog, now);
+    let vault = ingest::fetch_vault_status(http.as_ref(), &catalog, &path_to_info, now);
     {
         let mut counts: HashMap<&str, usize> = HashMap::new();
-        for v in vault_status.values() {
+        for v in vault.status.values() {
             *counts.entry(v.as_str()).or_default() += 1;
         }
-        eprintln!("  {} slugs tagged · {:?}", vault_status.len(), counts);
+        eprintln!("  {} slugs tagged · {:?}", vault.status.len(), counts);
     }
 
     eprintln!("Fetching Baro Ki'Teer schedule...");
@@ -487,10 +487,18 @@ pub fn build(
 
     eprintln!("Fetching prime release/vault dates + Resurgence rotations...");
     let mut calendar = ingest::fetch_calendar(http.as_ref(), wfstat_raw.as_ref(), &catalog);
-    let aligned = ingest::align_calendar_with_vault_status(&mut calendar, &vault_status, now);
+    let aligned = ingest::align_calendar_with_vault_status(&mut calendar, &vault, now);
     if aligned > 0 {
-        eprintln!("  {aligned} primes marked vaulted from the fresher vault status");
+        eprintln!("  {aligned} primes vaulted or re-dated from the fresher vault status");
     }
+    let ingest::VaultFacts {
+        status: vault_status,
+        complete: vault_complete,
+        ..
+    } = vault;
+    // Part tags resolve through `path_to_info`: when its parent walk is
+    // partial, so is the status, even if every WFCD file loaded.
+    let vault_complete = vault_complete && path_to_info_complete;
     eprintln!(
         "  {} primes dated · {} resurgence rotations",
         calendar

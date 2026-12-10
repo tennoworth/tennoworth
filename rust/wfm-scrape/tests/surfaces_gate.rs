@@ -1896,6 +1896,71 @@ fn annual_usage_history_retries_gaps_and_never_refetches_valid_years() {
 
 // ---- per-key evidence age on partially fetched surfaces ---------------------
 
+/// Part tags resolve through `path_to_info`, which comes from warframestat's
+/// parent walk. When `/weapons/` fails, every WFCD file can still load, but the
+/// weapon parts cannot be resolved: the vault status is partial and must merge
+/// over the prior one, not replace it and drop every weapon part's tag.
+#[test]
+fn a_failed_parent_fetch_merges_vault_status_instead_of_dropping_part_tags() {
+    let dir = stage_fixtures("build");
+    let responses_path = dir.join("fixture_responses.json");
+    let build = |now: &str| {
+        let out = run(
+            &[
+                "build",
+                "--fixtures-dir",
+                dir.to_str().unwrap(),
+                "--now",
+                now,
+            ],
+            &dir,
+        );
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        std::fs::copy(dir.join("market.json"), dir.join("prior-market.json")).unwrap();
+        serde_json::from_slice::<serde_json::Value>(
+            &std::fs::read(dir.join("market.json")).unwrap(),
+        )
+        .unwrap()
+    };
+    let first = build("2026-07-01T12:00:00Z");
+    assert_eq!(
+        first["surface_provenance"]["vault_status"]["disposition"],
+        "published_fresh"
+    );
+
+    // A weapon part tagged last cycle, which only a working /weapons/ resolves.
+    let mut prior: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("prior-market.json")).unwrap()).unwrap();
+    prior["vault_status"]["soma_prime_barrel"] = "vaulted".into();
+    std::fs::write(
+        dir.join("prior-market.json"),
+        serde_json::to_vec(&prior).unwrap(),
+    )
+    .unwrap();
+    let mut responses: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_slice(&std::fs::read(&responses_path).unwrap()).unwrap();
+    assert!(
+        responses
+            .remove("https://api.warframestat.us/weapons/")
+            .is_some(),
+        "fixture serves the parent endpoint this test fails"
+    );
+    std::fs::write(&responses_path, serde_json::to_vec(&responses).unwrap()).unwrap();
+
+    let second = build("2026-07-01T15:00:00Z");
+    assert_eq!(
+        second["surface_provenance"]["vault_status"]["disposition"],
+        "merged_partial"
+    );
+    assert_eq!(second["vault_status"]["soma_prime_barrel"], "vaulted");
+    assert!(second["vault_status"].get("volt_prime_set").is_some());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// A key upstream stopped returning, on a surface one of whose sources keeps
 /// failing: the merge carries it with its own stamp through the next build, and
 /// drops it once it is older than the stale window instead of pinning the
