@@ -53,6 +53,7 @@ export const REVIEW = {
   'review.owned': m('{count} owned', 'Owned cell.'),
   'review.listedNote': m('{listed} already listed · the listing becomes {quantity}', 'Under an item name: copies already on the open order, and the quantity it is replaced with.'),
   'review.rankOfOrder': m('The rank of the listing this replaces.', 'Tooltip on a locked rank field.'),
+  'review.lotTrimmed': m('{count, plural, one {# planned copy left out} other {# planned copies left out}} to keep whole lots of {lot}', 'Under an item name in a trade session: the copies already listed left a partial lot, so fewer copies are added than the session planned.'),
   'review.lotNote': m('{units} a trade · {lot}p a lot', 'Under an item name: how many copies each warframe.market trade moves, and the price of that lot.'),
   'review.priceOff': m('More than 30% off the 48h average ({avg}p) - double-check before sending', 'Tooltip on a price that looks wrong.'),
   'review.na': m('n/a', 'Live cell: the check failed.', 4),

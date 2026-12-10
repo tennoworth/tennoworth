@@ -191,17 +191,18 @@ it('sends a Trade Session row with the copies already on its order', async () =>
 });
 
 it('returns the copies of a live set order and a live part order to the shared part pool', async () => {
-  // 5 of part a and 2 of part b; one set listed (a and b) and 2 of a listed on
-  // their own leave a 2 and b 1. The session offers a set and a spare a.
+  // The set takes 2 of part a. 8 of a and 2 of b; one set listed (2 a, 1 b)
+  // and 2 of a listed on their own leave a 4 and b 1. The session offers a
+  // set and 2 spare a.
   const rows = [
-    offer('x_set', 1, { a: 2, b: 1 }, { components: { a: 1, b: 1 } }),
-    offer('a', 1, { a: 2 }),
+    offer('x_set', 1, { a: 4, b: 1 }, { components: { a: 2, b: 1 } }),
+    offer('a', 2, { a: 4 }),
   ];
-  const { c, transport } = setup(rows, { fetchOrders: vi.fn().mockResolvedValue([order('x_set', 1), order('a', 2)]) }, { desktopTradeSessionState: sessionState({ x_set: 2, a: 5, b: 2 }) });
+  const { c, transport } = setup(rows, { fetchOrders: vi.fn().mockResolvedValue([order('x_set', 1), order('a', 2)]) }, { desktopTradeSessionState: sessionState({ x_set: 2, a: 8, b: 2 }) });
   await settle();
-  expect(c.plan.map(row => [row.quantity, row.listed])).toEqual([[2, 1], [3, 2]]);
+  expect(c.plan.map(row => [row.quantity, row.listed])).toEqual([[2, 1], [4, 2]]);
   expect(c.allocationProblem).toBeNull();
-  expect(c.estimatedTrades).toBe(2);
+  expect(c.estimatedTrades).toBe(3);
   // One more set would take a b the set order does not hold.
   c.plan[0].quantity = 3;
   flushSync();
@@ -211,7 +212,7 @@ it('returns the copies of a live set order and a live part order to the shared p
   await c.send();
   expect(transport.submitPlan).toHaveBeenCalledWith([
     expect.objectContaining({ slug: 'x_set', quantity: 2 }),
-    expect.objectContaining({ slug: 'a', quantity: 3 }),
+    expect.objectContaining({ slug: 'a', quantity: 4 }),
   ]);
 });
 
@@ -222,7 +223,25 @@ it('keeps a lot the planner chose whole when the order\'s copies are added', asy
     { fetchOrders: vi.fn().mockResolvedValue([order('arcane_energize', 2)]) },
     { desktopTradeSessionState: sessionState({ arcane_energize: 5 }, ['arcane_energize']) });
   await settle();
-  expect(c.plan[0]).toMatchObject({ quantity: 3, listed: 2, per_trade: 3 });
+  expect(c.plan[0]).toMatchObject({ quantity: 3, listed: 2, per_trade: 3, trimmed: 2 });
   expect(c.estimatedTrades).toBe(1);
   expect(c.canSubmit).toBe(true);
+});
+
+it('never rounds a quantity the player typed when a later read finds the order changed', async () => {
+  // 3 listed, lot 3: the player adds one lot (6). A copy sells before Send,
+  // so the order holds 2 and the same 3 added make 5, which is no whole lot.
+  const fetchOrders = vi.fn().mockResolvedValueOnce([order('arcane_energize', 3)]).mockResolvedValue([order('arcane_energize', 2)]);
+  const { c, transport } = setup([offer('arcane_energize', 3, { arcane_energize: 3 }, { per_trade: 3, bulk: true })],
+    { fetchOrders }, { desktopTradeSessionState: sessionState({ arcane_energize: 6 }, ['arcane_energize']) });
+  await settle();
+  expect(c.plan[0]).toMatchObject({ quantity: 6, listed: 3, trimmed: 0 });
+  c.plan[0].quantity = 6;
+  flushSync();
+  await c.send();
+  expect(c.plan[0]).toMatchObject({ quantity: 5, listed: 2 });
+  expect(c.networkError).toContain('Your edits were kept');
+  expect(c.estimatedTrades).toBeNull();
+  expect(c.canSubmit).toBe(false);
+  expect(transport.submitPlan).not.toHaveBeenCalled();
 });

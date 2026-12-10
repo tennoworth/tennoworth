@@ -46,6 +46,8 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     bulk: boolean;
     /** Copies on the open order a send replaces; its rank stays fixed. */
     listed: number;
+    /** Planned session copies left out so the lot stays whole. */
+    trimmed: number;
     session?: SessionConstraint;
     reviewed_order?: ReviewedOrder;
     market?: MarketItemEntry;
@@ -149,6 +151,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // quoted; a Trade Session row brings its own quantity and lot.
         quantity: r.proposed_quantity ?? Math.max(1, sellable),
         listed,
+        trimmed: 0,
         per_trade: r.per_trade ?? 1,
         bulk: r.bulk ?? false,
         session: r.session,
@@ -268,6 +271,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         }
         const next: ReviewedOrder = prior ? { state: 'existing', id: prior.id, platinum: prior.platinum,
           quantity: prior.quantity, per_trade: prior.per_trade, visible: prior.visible as boolean } : { state: 'new' };
+        const firstRead = row.reviewed_order === undefined;
         if (JSON.stringify(row.reviewed_order) !== JSON.stringify(next)) changed = true;
         row.reviewed_order = next;
         // A send replaces this order's quantity, and the session's offer left
@@ -278,9 +282,14 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         row.sellable += shift;
         row.listed = kept;
         // The planner sized the lot for the offered copies alone. Drop a part
-        // lot the kept copies leave over, so the review starts sendable.
+        // lot the kept copies leave over, so the review starts sendable with
+        // the planned trades. Only the planner's quantity: a later read never
+        // changes one the player may have typed, and an uneven lot then shows.
         const whole = row.quantity - row.quantity % row.per_trade;
-        if (shift !== 0 && whole !== row.quantity && whole >= Math.max(1, kept)) row.quantity = whole;
+        if (firstRead && whole !== row.quantity && whole >= Math.max(1, kept)) {
+          row.trimmed = row.quantity - whole;
+          row.quantity = whole;
+        }
       }
       ordersReady = true;
       if (confirm && changed) {

@@ -291,6 +291,24 @@ describe('ListingReviewModal', () => {
   });
 });
 
+describe('ListingReviewModal in a Trade Session', () => {
+  afterEach(removeTauri);
+
+  // 2 already listed, one a trade; the session planned 3 more in one lot of 3.
+  // 5 is no whole lot, so the review adds one lot of 3 copies and says why.
+  it('says why it adds fewer copies than the session planned', async () => {
+    installTauri(vi.fn(async (cmd: string) => cmd === 'trade_session_state'
+      ? { allowance: { remaining: 3, snapshot_id: 1, utc_day: 20774 }, quantities: { arcane_energize: 5 }, bulk_slugs: ['arcane_energize'] }
+      : null), undefined);
+    const live = { id: 'o1', item_id: 'i1', slug: 'arcane_energize', name: 'Arcane Energize', side: 'sell', platinum: 20, quantity: 2, per_trade: 1, visible: true, rank: null, subtype: null };
+    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue([live]) });
+    openModal({ transport, rows: [{ slug: 'arcane_energize', name: 'Arcane Energize', owned: 5, sellable: 3, low_sell: 20, avg_price: 20, clearing_price: 20,
+      inventory_snapshot_id: 1, proposed_quantity: 3, per_trade: 3, bulk: true, component_limits: { arcane_energize: 3 }, session: { snapshot_id: 1, utc_day: 20774, budget: 3 } }] });
+    expect(await screen.findByText('2 planned copies left out to keep whole lots of 3')).toBeTruthy();
+    expect((screen.getByLabelText('Quantity for Arcane Energize') as HTMLInputElement).value).toBe('3');
+  });
+});
+
 describe('ListingReviewModal under a price rule', () => {
   afterEach(removeTauri);
   const market = { median_now: 18, median_90d: 18, avg: 20, low5_avg: 16, low20_avg: 17, vol: 30 };
