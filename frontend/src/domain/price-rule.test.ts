@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PRICE_RULE, MAX_PRICE_OFFSET, MIN_PRICE_OFFSET, parsePriceRule, priceFromRule, rankEvidence, reasonableLowestAsk, snapshotEvidence } from './price-rule';
+import { DEFAULT_PRICE_RULE, MAX_PRICE_OFFSET, MIN_PRICE_OFFSET, parsePriceRule, priceFromRule, rankEvidence, snapshotEvidence } from './price-rule';
 
 describe('priceFromRule', () => {
   const evidence = { lowestAsk: 20, low5Avg: 22.4, low20Avg: 27, avg48h: 25.2, median90d: 30 };
@@ -41,28 +41,6 @@ describe('parsePriceRule', () => {
     'falls back to matching the lowest ask for %j',
     raw => expect(parsePriceRule(raw)).toEqual(DEFAULT_PRICE_RULE),
   );
-});
-
-describe('reasonableLowestAsk', () => {
-  it('skips a troll undercut for the next believable ask', () => {
-    expect(reasonableLowestAsk([2, 14, 15], 18)).toEqual({ ask: 14, ignored: 2 });
-    expect(reasonableLowestAsk([1, 2, 14], 18)).toEqual({ ask: 14, ignored: 1 });
-  });
-
-  it('keeps the cheapest ask when it is believable, at the third exactly too', () => {
-    expect(reasonableLowestAsk([12, 14], 18)).toEqual({ ask: 12, ignored: null });
-    expect(reasonableLowestAsk([6, 14], 18)).toEqual({ ask: 6, ignored: null });
-  });
-
-  it('treats a book that is low all the way up as a move, not a troll', () => {
-    expect(reasonableLowestAsk([3, 4, 5], 30)).toEqual({ ask: 3, ignored: null });
-  });
-
-  it('judges nothing without a median or without asks', () => {
-    expect(reasonableLowestAsk([1, 14], null)).toEqual({ ask: 1, ignored: null });
-    expect(reasonableLowestAsk([1, 14], 0)).toEqual({ ask: 1, ignored: null });
-    expect(reasonableLowestAsk([], 18)).toEqual({ ask: null, ignored: null });
-  });
 });
 
 describe('rankEvidence', () => {

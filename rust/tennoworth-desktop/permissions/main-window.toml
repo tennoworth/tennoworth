@@ -71,6 +71,7 @@ permissions = [
   "allow-eelog-status",
   "allow-listing-outcomes",
   "allow-set-listing-outcomes",
+  "allow-set-auto-close",
   "allow-trade-session-state",
   "allow-tray-state",
   "allow-item-text",

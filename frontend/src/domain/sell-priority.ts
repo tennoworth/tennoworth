@@ -4,13 +4,7 @@
 // views print in tooltips. The score comes from score_inventory on the desktop
 // and from the pipeline's handoff_sample on the homepage.
 
-import type { MarketItemEntry } from '../contracts/data';
 import { call, native } from './native';
-
-type PricedEntry = Pick<
-  MarketItemEntry,
-  'vol' | 'low_sell' | 'avg' | 'median_now' | 'median_90d'
-> | null | undefined;
 
 const num = (v: unknown) => Number(v) || 0;
 
@@ -24,12 +18,6 @@ export const MIN_PICK_SCORE = 20;
 /** Copies listable after the "Keep copies" reserve and leveled copies. */
 export function sellableQty(count: number, reserve: number, leveled = 0): number {
   return native().web_sellable_qty(count, reserve, leveled);
-}
-
-/** What a listing would realistically clear at: the ask, sanity-clamped
- *  against the closed-trade median. */
-export function clearingPrice(m: PricedEntry): number {
-  return native().web_clearing_price(num(m?.vol), num(m?.low_sell), num(m?.avg), num(m?.median_now), num(m?.median_90d));
 }
 
 // Where today's median sits in its 90-day channel: native scoring::timing

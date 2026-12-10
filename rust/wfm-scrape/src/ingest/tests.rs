@@ -764,6 +764,129 @@ fn a_failed_live_endpoint_still_marks_the_surface_incomplete() {
     assert!(!complete);
 }
 
+/// The WFM catalogue the listing-day tests read: two Update 45 sets, one
+/// without a readable id, an old prime, a re-created old prime (new id) whose
+/// `gameRef` warframestat knows, and a blueprint.
+fn listed_primes_fixture() -> (
+    HashMap<String, String>,
+    HashMap<String, crate::pipeline::render::CatalogItemMeta>,
+) {
+    let catalog: HashMap<String, String> = [
+        ("kullervo prime set", "kullervo_prime_set"),
+        ("rauta prime set", "rauta_prime_set"),
+        ("volt prime set", "volt_prime_set"),
+        ("frost prime set", "frost_prime_set"),
+        ("soma prime set", "soma_prime_set"),
+        ("kullervo prime blueprint", "kullervo_prime_blueprint"),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .collect();
+    let (_, meta) = fetch_catalog_wfm(
+        &FixtureHttp {
+            responses: HashMap::from([(
+                "wfm".to_string(),
+                serde_json::json!({"data": [
+                    {"id": "6b1981f3093df71c914b3e8f", "slug": "kullervo_prime_set", "gameRef": "/Lotus/Powersuits/PaxDuviricus/KullervoPrime", "i18n": {"en": {"name": "Kullervo Prime Set"}}},
+                    {"id": "6b1981f5093df71c914b3e90", "slug": "kullervo_prime_blueprint", "i18n": {"en": {"name": "Kullervo Prime Blueprint"}}},
+                    {"id": "not-an-object-id", "slug": "rauta_prime_set", "i18n": {"en": {"name": "Rauta Prime Set"}}},
+                    {"id": "5a2feeb1c2c9e90cbdaa23d2", "slug": "volt_prime_set", "i18n": {"en": {"name": "Volt Prime Set"}}},
+                    {"id": "5a2feeb1c2c9e90cbdaa23d3", "slug": "frost_prime_set", "gameRef": "/Lotus/Powersuits/Frost/FrostPrime", "i18n": {"en": {"name": "Frost Prime Set"}}},
+                    {"id": "6b1981f6093df71c914b3e91", "slug": "soma_prime_set", "gameRef": "/Lotus/Weapons/Tenno/LongGuns/PrimeSoma/PrimeSomaRifle", "i18n": {"en": {"name": "Soma Prime Set"}}}
+                ]}),
+            )]),
+        },
+        "wfm",
+    )
+    .unwrap();
+    (catalog, meta)
+}
+
+const SOMA_PRIME: &str = "/Lotus/Weapons/Tenno/LongGuns/PrimeSoma/PrimeSomaRifle";
+
+#[test]
+fn a_prime_warframestat_has_not_dated_takes_its_wfm_listing_day() {
+    let (catalog, meta) = listed_primes_fixture();
+    let now: jiff::Timestamp = "2026-12-10T00:00:00Z".parse().unwrap();
+    let mut calendar: HashMap<String, serde_json::Value> =
+        serde_json::from_value(serde_json::json!({
+            "primes": {
+                "volt_prime_set": {"name": "Volt Prime", "released": "2015-03-25", "vaulted": true}
+            }
+        }))
+        .unwrap();
+    assert_eq!(
+        meta["kullervo_prime_set"].listed.as_deref(),
+        Some("2026-12-09")
+    );
+    let known = |path: &str| path == SOMA_PRIME;
+
+    assert_eq!(
+        date_unlisted_primes(&mut calendar, &catalog, &meta, known, now),
+        1
+    );
+    let primes = &calendar["primes"];
+    assert_eq!(
+        primes["kullervo_prime_set"],
+        serde_json::json!({"name": "Kullervo Prime", "released": "2026-12-09", "vaulted": false})
+    );
+    assert!(
+        primes.get("rauta_prime_set").is_none(),
+        "no readable listing day, no row"
+    );
+    assert_eq!(
+        primes["volt_prime_set"]["released"], "2015-03-25",
+        "warframestat's row wins"
+    );
+    assert!(
+        primes.get("frost_prime_set").is_none(),
+        "listed years ago: not new, whatever the calendar lacks"
+    );
+    assert!(
+        primes.get("soma_prime_set").is_none(),
+        "a re-created item warframestat already knows is not a launch"
+    );
+    assert!(primes.get("kullervo_prime_blueprint").is_none());
+    assert_eq!(
+        date_unlisted_primes(&mut calendar, &catalog, &meta, known, now),
+        0
+    );
+
+    // Sixty-one days on, the listing no longer reads as a launch.
+    let mut later: HashMap<String, serde_json::Value> = serde_json::from_value(
+        serde_json::json!({"primes": {"volt_prime_set": {"name": "Volt Prime", "vaulted": true}}}),
+    )
+    .unwrap();
+    let late: jiff::Timestamp = "2027-02-09T00:00:00Z".parse().unwrap();
+    assert_eq!(
+        date_unlisted_primes(&mut later, &catalog, &meta, known, late),
+        0
+    );
+}
+
+/// warframestat's bulk fetch failed, so the calendar has no primes: the fill
+/// must not stand in for it, or every prime reads as never vaulted and the
+/// synthetic calendar replaces the prior good one.
+#[test]
+fn a_warframestat_outage_dates_no_prime_by_its_listing() {
+    let (catalog, meta) = listed_primes_fixture();
+    let now: jiff::Timestamp = "2026-12-10T00:00:00Z".parse().unwrap();
+    for empty in [
+        serde_json::json!({}),
+        serde_json::json!({"primes": {}}),
+        serde_json::json!({"primes": {}, "resurgence": []}),
+    ] {
+        let mut calendar: HashMap<String, serde_json::Value> =
+            serde_json::from_value(empty.clone()).unwrap();
+        assert_eq!(
+            date_unlisted_primes(&mut calendar, &catalog, &meta, |_| false, now),
+            0,
+            "{empty}"
+        );
+        assert_eq!(serde_json::to_value(&calendar).unwrap(), empty);
+    }
+}
+
 #[test]
 fn the_calendar_takes_vaulted_from_the_fresher_vault_status() {
     let now: jiff::Timestamp = "2026-10-01T00:00:00Z".parse().unwrap();
@@ -786,8 +909,14 @@ fn the_calendar_takes_vaulted_from_the_fresher_vault_status() {
     .map(|(k, v)| (k.to_string(), v.to_string()))
     .collect();
 
+    let facts = VaultFacts {
+        status,
+        vault_dates: HashMap::new(),
+        unvaulted: HashMap::new(),
+        complete: true,
+    };
     assert_eq!(
-        align_calendar_with_vault_status(&mut calendar, &status, now),
+        align_calendar_with_vault_status(&mut calendar, &facts, now),
         3
     );
     let primes = &calendar["primes"];
@@ -809,4 +938,238 @@ fn the_calendar_takes_vaulted_from_the_fresher_vault_status() {
         primes["reprinted_prime_set"]["vaulted"], true,
         "never unvaulted on the status's word"
     );
+}
+
+const WFCD_DATA: &str = "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json";
+
+/// WFCD's shape since 2026-12: components carry only `uniqueName` and
+/// `itemCount`, and a vaulted prime carries its real `vaultDate`.
+fn wfcd_vault_fixture() -> (
+    FixtureHttp,
+    HashMap<String, String>,
+    HashMap<String, serde_json::Value>,
+) {
+    let mut responses = HashMap::new();
+    for file in [
+        "Warframes",
+        "Primary",
+        "Secondary",
+        "Melee",
+        "Archwing",
+        "Arch-Gun",
+        "Arch-Melee",
+        "SentinelWeapons",
+        "Sentinels",
+        "Pets",
+    ] {
+        responses.insert(format!("{WFCD_DATA}/{file}.json"), serde_json::json!([]));
+    }
+    responses.insert(
+        format!("{WFCD_DATA}/Warframes.json"),
+        serde_json::json!([{
+            "name": "Lavos Prime", "vaulted": true, "vaultDate": "2026-12-09",
+            "estimatedVaultDate": "2026-12-09",
+            "components": [
+                {"uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/LavosPrimeBlueprint", "itemCount": 1},
+                {"uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/LavosPrimeChassisComponent", "itemCount": 1},
+                {"uniqueName": "/Lotus/Types/Items/MiscItems/OrokinCell", "itemCount": 1}
+            ]
+        }]),
+    );
+    responses.insert(
+        format!("{WFCD_DATA}/Secondary.json"),
+        serde_json::json!([{
+            "name": "Akbronco Prime", "vaulted": false, "estimatedVaultDate": "2030-01-01",
+            "components": [
+                {"uniqueName": "/Lotus/Weapons/Tenno/Pistol/BroncoPrime", "itemCount": 2},
+                {"uniqueName": "/Lotus/Types/Recipes/Weapons/WeaponParts/AkBroncoPrimeLink", "itemCount": 1}
+            ]
+        }]),
+    );
+    let catalog: HashMap<String, String> = [
+        ("lavos prime set", "lavos_prime_set"),
+        ("lavos prime blueprint", "lavos_prime_blueprint"),
+        ("akbronco prime set", "akbronco_prime_set"),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .collect();
+    let path_to_info: HashMap<String, serde_json::Value> =
+        serde_json::from_value(serde_json::json!({
+            "/Lotus/Types/Recipes/WarframeRecipes/LavosPrimeBlueprint": {"slug": "lavos_prime_blueprint"},
+            "/Lotus/Types/Recipes/WarframeRecipes/LavosPrimeChassisComponent": {"slug": "lavos_prime_chassis_blueprint"},
+            "/Lotus/Weapons/Tenno/Pistol/BroncoPrime": {"slug": "bronco_prime_set"},
+            "/Lotus/Types/Recipes/Weapons/WeaponParts/AkBroncoPrimeLink": {"slug": "akbronco_prime_link"}
+        }))
+        .unwrap();
+    (FixtureHttp { responses }, catalog, path_to_info)
+}
+
+#[test]
+fn a_prime_part_takes_its_vault_status_through_its_de_path() {
+    let (http, catalog, path_to_info) = wfcd_vault_fixture();
+    let now: jiff::Timestamp = "2026-12-10T00:00:00Z".parse().unwrap();
+    let facts = fetch_vault_status(&http, &catalog, &path_to_info, now);
+    assert!(facts.complete);
+    let status = |slug: &str| facts.status.get(slug).map(String::as_str);
+    assert_eq!(status("lavos_prime_set"), Some("vaulted"));
+    assert_eq!(status("lavos_prime_blueprint"), Some("vaulted"));
+    assert_eq!(status("lavos_prime_chassis_blueprint"), Some("vaulted"));
+    assert_eq!(status("akbronco_prime_set"), Some("available"));
+    assert_eq!(status("akbronco_prime_link"), Some("available"));
+    assert_eq!(
+        status("bronco_prime_set"),
+        None,
+        "a weapon built into another prime keeps its own status"
+    );
+    assert_eq!(facts.status.len(), 5, "{:?}", facts.status);
+    assert_eq!(
+        facts.vault_dates.get("lavos_prime_set").map(String::as_str),
+        Some("2026-12-09")
+    );
+    assert!(!facts.vault_dates.contains_key("akbronco_prime_set"));
+}
+
+#[test]
+fn the_calendar_takes_the_vault_date_wfcd_records_over_the_estimate() {
+    let (http, catalog, path_to_info) = wfcd_vault_fixture();
+    let now: jiff::Timestamp = "2026-12-10T00:00:00Z".parse().unwrap();
+    let facts = fetch_vault_status(&http, &catalog, &path_to_info, now);
+    // warframestat's older copy, as aligned before: dated by the estimate.
+    let mut calendar: HashMap<String, serde_json::Value> =
+        serde_json::from_value(serde_json::json!({
+            "primes": {
+                "lavos_prime_set": {"name": "Lavos Prime", "released": "2025-02-12", "vaulted": true,
+                    "est_vault_date": "2026-11-12", "vault_date": "2026-11-12"}
+            }
+        }))
+        .unwrap();
+    assert_eq!(
+        align_calendar_with_vault_status(&mut calendar, &facts, now),
+        1
+    );
+    assert_eq!(
+        calendar["primes"]["lavos_prime_set"]["vault_date"],
+        "2026-12-09"
+    );
+    assert_eq!(
+        align_calendar_with_vault_status(&mut calendar, &facts, now),
+        0,
+        "an already-right row is not counted"
+    );
+    // A row warframestat has not vaulted yet takes the date with the flag.
+    let mut fresh: HashMap<String, serde_json::Value> =
+        serde_json::from_value(serde_json::json!({
+            "primes": {
+                "lavos_prime_set": {"name": "Lavos Prime", "vaulted": false, "est_vault_date": "2026-11-12"}
+            }
+        }))
+        .unwrap();
+    assert_eq!(align_calendar_with_vault_status(&mut fresh, &facts, now), 1);
+    assert_eq!(fresh["primes"]["lavos_prime_set"]["vaulted"], true);
+    assert_eq!(
+        fresh["primes"]["lavos_prime_set"]["vault_date"],
+        "2026-12-09"
+    );
+}
+
+#[test]
+fn a_prime_legend_reads_available_and_unvaulted_whatever_wfcd_says() {
+    let (mut http, mut catalog, mut path_to_info) = wfcd_vault_fixture();
+    // WFCD the day after Update 45: Ash Prime still vaulted, its estimate
+    // eight years past.
+    http.responses.insert(
+        format!("{WFCD_DATA}/Warframes.json"),
+        serde_json::json!([{
+            "name": "Ash Prime", "vaulted": true, "vaultDate": "2017-05-30",
+            "estimatedVaultDate": "2017-05-30",
+            "components": [
+                {"uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/AshPrimeChassisComponent", "itemCount": 1}
+            ]
+        }]),
+    );
+    catalog.insert("ash prime set".into(), "ash_prime_set".into());
+    catalog.insert("ash prime blueprint".into(), "ash_prime_blueprint".into());
+    path_to_info.insert(
+        "/Lotus/Types/Recipes/WarframeRecipes/AshPrimeChassisComponent".into(),
+        serde_json::json!({"slug": "ash_prime_chassis_blueprint"}),
+    );
+    let mut calendar: HashMap<String, serde_json::Value> =
+        serde_json::from_value(serde_json::json!({
+            "primes": {
+                "ash_prime_set": {"name": "Ash Prime", "released": "2015-07-07", "vaulted": true,
+                    "vault_date": "2017-05-30", "est_vault_date": "2017-05-30"}
+            }
+        }))
+        .unwrap();
+
+    let before: jiff::Timestamp = "2026-12-08T00:00:00Z".parse().unwrap();
+    let facts = fetch_vault_status(&http, &catalog, &path_to_info, before);
+    assert_eq!(facts.status["ash_prime_chassis_blueprint"], "vaulted");
+    assert!(facts.unvaulted.is_empty());
+
+    let now: jiff::Timestamp = "2026-12-10T00:00:00Z".parse().unwrap();
+    let facts = fetch_vault_status(&http, &catalog, &path_to_info, now);
+    for slug in [
+        "ash_prime_set",
+        "ash_prime_blueprint",
+        "ash_prime_chassis_blueprint",
+    ] {
+        assert_eq!(facts.status[slug], "available", "{slug}");
+    }
+    assert!(!facts.vault_dates.contains_key("ash_prime_set"));
+    assert_eq!(facts.unvaulted["ash_prime_set"], "2026-12-09");
+
+    assert_eq!(
+        align_calendar_with_vault_status(&mut calendar, &facts, now),
+        1
+    );
+    let ash = &calendar["primes"]["ash_prime_set"];
+    assert_eq!(ash["vaulted"], false);
+    assert_eq!(ash["unvaulted"], "2026-12-09");
+    assert_eq!(
+        align_calendar_with_vault_status(&mut calendar, &facts, now),
+        0
+    );
+
+    // WFCD agreeing later changes nothing.
+    http.responses.insert(
+        format!("{WFCD_DATA}/Warframes.json"),
+        serde_json::json!([{
+            "name": "Ash Prime", "vaulted": false, "estimatedVaultDate": "2017-05-30",
+            "components": [
+                {"uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/AshPrimeChassisComponent", "itemCount": 1}
+            ]
+        }]),
+    );
+    let agreed = fetch_vault_status(&http, &catalog, &path_to_info, now);
+    assert_eq!(agreed.status, facts.status);
+    assert_eq!(agreed.unvaulted, facts.unvaulted);
+}
+
+#[test]
+fn an_unreadable_wfcd_vault_date_does_not_replace_a_good_one() {
+    let (mut http, catalog, path_to_info) = wfcd_vault_fixture();
+    let now: jiff::Timestamp = "2026-12-10T00:00:00Z".parse().unwrap();
+    for bad in ["", "soon", "2026-13-40"] {
+        http.responses.insert(
+            format!("{WFCD_DATA}/Warframes.json"),
+            serde_json::json!([{"name": "Lavos Prime", "vaulted": true, "vaultDate": bad, "components": []}]),
+        );
+        let facts = fetch_vault_status(&http, &catalog, &path_to_info, now);
+        assert!(
+            !facts.vault_dates.contains_key("lavos_prime_set"),
+            "{bad:?}"
+        );
+        let mut calendar: HashMap<String, serde_json::Value> =
+            serde_json::from_value(serde_json::json!({
+                "primes": {"lavos_prime_set": {"name": "Lavos Prime", "vaulted": true, "vault_date": "2026-11-12"}}
+            }))
+            .unwrap();
+        align_calendar_with_vault_status(&mut calendar, &facts, now);
+        assert_eq!(
+            calendar["primes"]["lavos_prime_set"]["vault_date"],
+            "2026-11-12"
+        );
+    }
 }

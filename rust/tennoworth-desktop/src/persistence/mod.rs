@@ -646,6 +646,46 @@ mod tests {
         Db::init(conn).unwrap()
     }
 
+    /// Opens a database at the schema version just before the old snapshot
+    /// row is deleted, seeded by `seed`, and returns it after that migration.
+    fn without_old_snapshot(seed: &str) -> Db {
+        let conn = Connection::open_in_memory().unwrap();
+        let previous = MIGRATIONS
+            .iter()
+            .position(|sql| sql.contains("DELETE FROM setting WHERE key = 'last-owned'"))
+            .unwrap();
+        for sql in MIGRATIONS.iter().take(previous) {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", previous as i64)
+            .unwrap();
+        conn.execute_batch(seed).unwrap();
+        Db::init(conn).unwrap()
+    }
+
+    #[test]
+    fn upgrade_deletes_the_old_snapshot_row_and_keeps_the_current_one() {
+        let db = without_old_snapshot(
+            r#"INSERT INTO setting VALUES ('last-owned', '{"owned":[]}'),
+                                          ('last-owned-v2', 'current'),
+                                          ('view', 'sell');"#,
+        );
+        assert_eq!(db.get_setting("last-owned").unwrap(), None);
+        assert_eq!(
+            db.get_setting("last-owned-v2").unwrap().as_deref(),
+            Some("current")
+        );
+        assert_eq!(db.get_setting("view").unwrap().as_deref(), Some("sell"));
+    }
+
+    #[test]
+    fn upgrade_without_the_old_snapshot_row_changes_nothing() {
+        let db = without_old_snapshot("INSERT INTO setting VALUES ('view', 'sell');");
+        assert_eq!(db.user_version().unwrap(), MIGRATIONS.len() as i64);
+        assert_eq!(db.get_setting("last-owned").unwrap(), None);
+        assert_eq!(db.get_setting("view").unwrap().as_deref(), Some("sell"));
+    }
+
     fn table_exists(db: &Db, name: &str) -> bool {
         let conn = guard(&db.conn);
         conn.query_row(

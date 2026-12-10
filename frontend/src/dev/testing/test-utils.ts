@@ -29,3 +29,14 @@ export function removeTauri() {
   delete globalThis.__TAURI_INTERNALS__;
   delete globalThis.__TAURI__;
 }
+
+/**
+ * An IPC answer as the webview receives it: Tauri hands back parsed JSON, so
+ * every object carries this window's prototypes and `$state` deep-proxies it.
+ * Under the VM pool `structuredClone` is Node's and returns objects from
+ * another realm, which Svelte leaves unproxied - a mock built that way tests
+ * something the app never sees.
+ */
+export function ipcAnswer<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value));
+}

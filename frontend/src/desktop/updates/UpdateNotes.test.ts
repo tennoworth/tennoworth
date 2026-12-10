@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import UpdateNotes from './UpdateNotes.svelte';
 import fixture from '../../../../tests/fixtures/update-notes/status.json';
+import { ipcAnswer } from '../../dev/testing/test-utils';
 import type { UpdateNotesServices, UpdateNotesStatus } from '../../contracts/update';
 function services(overrides: Partial<UpdateNotesServices> = {}): UpdateNotesServices {
-  return { updateNotes: vi.fn(async () => structuredClone(fixture) as UpdateNotesStatus), acknowledgeUpdateNotes: vi.fn(async () => {}), updateNotesCanPresent: vi.fn(async () => true), ...overrides };
+  return { updateNotes: vi.fn(async () => ipcAnswer(fixture) as UpdateNotesStatus), acknowledgeUpdateNotes: vi.fn(async () => {}), updateNotesCanPresent: vi.fn(async () => true), ...overrides };
 }
 beforeEach(() => {
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
@@ -34,7 +35,7 @@ describe('installed update notes', () => {
     expect(onautomatic.mock.calls).toEqual([['pending'], ['dismissed']]);
     cleanup();
     const quiet = vi.fn();
-    render(UpdateNotes, { services: services({ updateNotes: vi.fn(async () => ({ ...structuredClone(fixture), auto_show: false }) as UpdateNotesStatus) }), ready: true, onautomatic: quiet });
+    render(UpdateNotes, { services: services({ updateNotes: vi.fn(async () => ({ ...ipcAnswer(fixture), auto_show: false }) as UpdateNotesStatus) }), ready: true, onautomatic: quiet });
     await waitFor(() => expect(quiet).toHaveBeenCalledWith('none'));
     cleanup();
     const failed = vi.fn();
@@ -74,7 +75,7 @@ describe('installed update notes', () => {
     await waitFor(() => expect(screen.queryByText(/Could not remember/)).toBeNull());
   });
   it('keeps action notices visible even beyond the ordinary highlight limit', async () => {
-    const data=structuredClone(fixture) as UpdateNotesStatus;
+    const data=ipcAnswer(fixture) as UpdateNotesStatus;
     data.changes.push({id:'important',kind:'action',title:'Review your saved plan',body:'Open the plan before your next sale.',platforms:['linux','windows'],supersedes:[]});
     render(UpdateNotes,{services:services({updateNotes:async()=>data}),ready:true});
     await screen.findByRole('heading',{name:'Review your saved plan'});
@@ -83,12 +84,12 @@ describe('installed update notes', () => {
   it('ignores an old startup read after manually opening and acknowledging the notes', async () => {
     let resolveInitial!: (value: UpdateNotesStatus) => void;
     const read = vi.fn().mockImplementationOnce(() => new Promise<UpdateNotesStatus>(resolve => { resolveInitial = resolve; }))
-      .mockResolvedValue(structuredClone(fixture));
+      .mockResolvedValue(ipcAnswer(fixture));
     const { component } = render(UpdateNotes, { services: services({ updateNotes: read }), ready: true });
     await component.open();
     await waitFor(() => expect(document.querySelector('dialog')?.open).toBe(true));
     await fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
-    resolveInitial(structuredClone(fixture) as UpdateNotesStatus);
+    resolveInitial(ipcAnswer(fixture) as UpdateNotesStatus);
     await Promise.resolve();
     await fireEvent(window, new Event('focus'));
     expect(document.querySelector('dialog')?.open).toBe(false);
@@ -101,7 +102,7 @@ it('does not keep checking dialogs after automatic notes have been dismissed', a
   vi.useFakeTimers();
   try {
     const query = vi.spyOn(document, 'querySelectorAll');
-    const api = services({ updateNotes: vi.fn(async () => ({ ...structuredClone(fixture), auto_show: false }) as UpdateNotesStatus) });
+    const api = services({ updateNotes: vi.fn(async () => ({ ...ipcAnswer(fixture), auto_show: false }) as UpdateNotesStatus) });
     render(UpdateNotes, { services: api, ready: true });
     await Promise.resolve();
     await vi.advanceTimersByTimeAsync(3000);
@@ -116,7 +117,7 @@ it('retries an explicit notes request after another dialog closes', async () => 
   blocker.getClientRects = () => [{ width: 10 }] as unknown as DOMRectList;
   document.body.append(blocker);
   try {
-    const api = services({ updateNotes: async () => ({ ...structuredClone(fixture), auto_show: false }) as UpdateNotesStatus });
+    const api = services({ updateNotes: async () => ({ ...ipcAnswer(fixture), auto_show: false }) as UpdateNotesStatus });
     const { component } = render(UpdateNotes, { services: api, ready: true });
     await component.open();
     expect(document.querySelector('dialog')?.open).toBe(false);

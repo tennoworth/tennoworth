@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { ROOT } from './lib/repo';
 
-const frontend = fileURLToPath(new URL('../frontend/', import.meta.url));
+const frontend = join(ROOT, 'frontend');
 for (const output of ['dist', 'dist-desktop']) {
   const root = join(frontend, output);
   if (!existsSync(join(root, 'index.html'))) throw new Error(`Build ${output} before checking artifact boundaries`);

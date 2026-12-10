@@ -38,10 +38,10 @@
     installOpen = true;
   }
 
-  const RELEASES = 'https://github.com/tennoworth/tennoworth/releases';
+  const RELEASES = 'https://github.com/tennoworth/tennoworth/releases/latest';
 
   // Install blocks - keep the commands byte-identical to README.md's, so the
-  // two can't drift (the Windows row points at the releases page instead of a
+  // two can't drift (the Windows row points at the latest release instead of a
   // one-liner; the app auto-updates from there).
   const install = {
     linux: {
@@ -53,7 +53,7 @@
     windows: {
       title: 'Windows',
       note: 'Download the .exe installer from the latest release. Unsigned, so SmartScreen warns - click More info → Run anyway. The app updates itself from there.',
-      cmd: 'Download from the latest release - https://github.com/tennoworth/tennoworth/releases',
+      cmd: 'Download from the latest release - https://github.com/tennoworth/tennoworth/releases/latest',
       copiable: false,
     },
   } as const;
@@ -229,7 +229,7 @@
           {#if install[activeOs].copiable}
             <CopyButton text={install[activeOs].cmd} />
           {:else}
-            <a class="btn" href={RELEASES} target="_blank" rel="noopener noreferrer">Open releases ↗</a>
+            <a class="btn" href={RELEASES} target="_blank" rel="noopener noreferrer">Open latest release ↗</a>
           {/if}
         </div>
         <p class="note">{install[activeOs].note}</p>
