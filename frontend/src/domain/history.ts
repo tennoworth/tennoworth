@@ -34,21 +34,30 @@ export function isoDayMs(day: unknown): number | null {
 }
 export const isoDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
-/** The one shape check for `history.json`, on every surface that loads it. The
- *  window must be a real date range, `through` must fall inside it, and a gap
- *  list must be dates; per-item series are checked where they are read. */
-export function isHistory(h: unknown): h is History {
-  if (!h || typeof h !== 'object') return false;
+/** The one shape check for `history.json`, on every surface that loads it:
+ *  the field that fails it, or null when the document is usable. The window
+ *  must be a real date range, `through` must fall inside it, and a gap list
+ *  must be dates; per-item series are checked where they are read. The cases
+ *  are tests/fixtures/history/cases.json, which the producer's tests
+ *  (rust/wfm-scrape/src/pipeline/history.rs) hold its output to as well. */
+export function historyProblem(h: unknown): string | null {
+  if (!h || typeof h !== 'object' || Array.isArray(h)) return 'document';
   const o = h as Record<string, unknown>;
   const start = isoDayMs(o.start);
-  if (start === null || !Number.isInteger(o.days) || (o.days as number) < 1 || (o.days as number) > 4000
-    || typeof o.generated_at !== 'string' || !Number.isFinite(Date.parse(o.generated_at))
-    || !o.items || typeof o.items !== 'object' || Array.isArray(o.items)) return false;
+  if (start === null) return 'start';
+  if (!Number.isInteger(o.days) || (o.days as number) < 1 || (o.days as number) > 4000) return 'days';
+  if (typeof o.generated_at !== 'string' || !Number.isFinite(Date.parse(o.generated_at))) return 'generated_at';
+  if (!o.items || typeof o.items !== 'object' || Array.isArray(o.items)) return 'items';
   if (o.through != null) {
     const through = isoDayMs(o.through);
-    if (through === null || through < start || through > start + ((o.days as number) - 1) * DAY_MS) return false;
+    if (through === null || through < start || through > start + ((o.days as number) - 1) * DAY_MS) return 'through';
   }
-  return o.missing_days == null || (Array.isArray(o.missing_days) && o.missing_days.every(day => typeof day === 'string'));
+  if (o.missing_days != null && !(Array.isArray(o.missing_days) && o.missing_days.every(day => typeof day === 'string'))) return 'missing_days';
+  return null;
+}
+
+export function isHistory(h: unknown): h is History {
+  return historyProblem(h) === null;
 }
 
 /** The last day of the window that holds data: `through` when the producer

@@ -225,7 +225,7 @@ function ruleText(answer: DecisionAnswer): string {
 }
 
 export function ducatParts(data: PublicData): PublicItem[] {
-  return data.items.filter(item => item.ducatPart && item.price !== null);
+  return data.items.filter(item => item.ducatPart && item.ducats !== null && item.price !== null);
 }
 
 export function activityCandidates(data: PublicData): PublicItem[] {

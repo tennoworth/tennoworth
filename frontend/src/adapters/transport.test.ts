@@ -156,6 +156,16 @@ describe('TauriTransport op → invoke mapping', () => {
     // IPC fault on refresh keeps the cache
     invoke.mockImplementation(async (cmd: string) => { if (cmd === 'cached_history') return cached; throw new Error('ipc'); });
     await expect(new TauriTransport().loadHistory()).resolves.toMatchObject({ generated_at: '2026-08-16T06:00:00Z' });
+    // A refreshed body the contract rejects keeps the cache, and says which field failed.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const outside = '{"generated_at":"2026-08-17T06:00:00Z","start":"2025-08-17","days":365,"through":"2026-08-17","items":{}}';
+      invoke.mockImplementation(async (cmd: string) => (cmd === 'cached_history' ? cached : { updated: true, body: outside }));
+      await expect(new TauriTransport().loadHistory()).resolves.toMatchObject({ generated_at: '2026-08-16T06:00:00Z' });
+      expect(warn).toHaveBeenCalledWith('history.json from the refresh rejected: through');
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('refreshMarket() on a 200 parses body into market and reports updated+etag', async () => {

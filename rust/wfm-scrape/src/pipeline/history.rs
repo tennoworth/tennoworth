@@ -724,4 +724,159 @@ mod tests {
         assert_eq!(hist.start, "2026-08-14");
         assert_eq!(hist.items["primed_flow"].median, vec![None, Some(20.0)]);
     }
+
+    /// The readers' `history.json` contract (`isHistory` in
+    /// frontend/src/domain/history.ts), pinned on both sides by
+    /// tests/fixtures/history/cases.json. A document that fails it is signed
+    /// and cached by the desktop but refused by every view that reads it.
+    fn meets_reader_contract(doc: &serde_json::Value) -> bool {
+        let iso_day = |v: &serde_json::Value| {
+            v.as_str()
+                .filter(|s| s.len() == 10 && s.as_bytes()[4] == b'-' && s.as_bytes()[7] == b'-')
+                .and_then(|s| Date::strptime("%Y-%m-%d", s).ok())
+        };
+        let Some(o) = doc.as_object() else {
+            return false;
+        };
+        let Some(start) = o.get("start").and_then(iso_day) else {
+            return false;
+        };
+        let Some(days) = o
+            .get("days")
+            .and_then(|v| v.as_u64())
+            .filter(|d| (1..=4000).contains(d))
+        else {
+            return false;
+        };
+        let stamp = o
+            .get("generated_at")
+            .and_then(|v| v.as_str())
+            .is_some_and(|s| s.parse::<jiff::Timestamp>().is_ok());
+        let items = o.get("items").is_some_and(|v| v.is_object());
+        let through = match o.get("through") {
+            None | Some(serde_json::Value::Null) => true,
+            Some(v) => {
+                iso_day(v).is_some_and(|t| t >= start && t <= start + stamp::days(days as i64 - 1))
+            }
+        };
+        let missing = match o.get("missing_days") {
+            None | Some(serde_json::Value::Null) => true,
+            Some(v) => v
+                .as_array()
+                .is_some_and(|a| a.iter().all(|d| d.is_string())),
+        };
+        stamp && items && through && missing
+    }
+
+    #[test]
+    fn the_reader_contract_is_the_shared_one() {
+        let cases: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/history/cases.json"
+        ))
+        .unwrap();
+        for case in cases.as_array().unwrap() {
+            assert_eq!(
+                meets_reader_contract(&case["body"]),
+                case["valid"].as_bool().unwrap(),
+                "{}",
+                case["name"]
+            );
+        }
+    }
+
+    /// Every shape a run produces - bootstrap, a window slide, a day not yet
+    /// published at the tail, a failed interior day, a rebuilt prior and a run
+    /// that fetched nothing - is a document the readers accept.
+    #[test]
+    fn every_update_writes_a_document_the_readers_accept() {
+        let stamp = "2026-08-16T04:00:00Z";
+        let accepted = |hist: &History, case: &str| {
+            let doc = serde_json::to_value(hist).unwrap();
+            assert!(meets_reader_contract(&doc), "{case}: {doc}");
+        };
+        let full = http(&[
+            ("2026-08-13", day_body(18.0, 80.0, &[("intact", 7.0, 10.0)])),
+            ("2026-08-14", day_body(19.0, 80.0, &[("intact", 8.0, 10.0)])),
+            ("2026-08-15", day_body(20.0, 80.0, &[("intact", 9.0, 10.0)])),
+        ]);
+        let (boot, _) = update_history(
+            &full,
+            None,
+            &catalog(),
+            d("2026-08-15"),
+            stamp,
+            3,
+            3,
+            &no_sleep,
+        );
+        accepted(&boot, "bootstrap");
+
+        let next = http(&[("2026-08-17", day_body(21.0, 80.0, &[]))]);
+        let (slid, _) = update_history(
+            &next,
+            Some(boot.clone()),
+            &catalog(),
+            d("2026-08-17"),
+            stamp,
+            3,
+            3,
+            &no_sleep,
+        );
+        assert_eq!(slid.missing_days, vec!["2026-08-16".to_string()]);
+        accepted(&slid, "slide over a failed day");
+
+        let lagging = http(&[("2026-08-14", day_body(19.0, 80.0, &[]))]);
+        let (tail, _) = update_history(
+            &lagging,
+            None,
+            &catalog(),
+            d("2026-08-15"),
+            stamp,
+            3,
+            3,
+            &no_sleep,
+        );
+        assert_eq!(tail.through.as_deref(), Some("2026-08-14"));
+        accepted(&tail, "tail not yet published");
+
+        let gap = http(&[
+            ("2026-08-13", day_body(18.0, 80.0, &[])),
+            ("2026-08-15", day_body(20.0, 80.0, &[])),
+        ]);
+        let (interior, _) = update_history(
+            &gap,
+            None,
+            &catalog(),
+            d("2026-08-15"),
+            stamp,
+            3,
+            3,
+            &no_sleep,
+        );
+        accepted(&interior, "interior gap");
+
+        let (rebuilt, _) = update_history(
+            &full,
+            Some(boot),
+            &catalog(),
+            d("2026-08-15"),
+            stamp,
+            2,
+            1,
+            &no_sleep,
+        );
+        accepted(&rebuilt, "rebuilt for a new window length");
+
+        let (nothing, _) = update_history(
+            &http(&[]),
+            None,
+            &catalog(),
+            d("2026-08-15"),
+            stamp,
+            3,
+            3,
+            &no_sleep,
+        );
+        accepted(&nothing, "nothing fetched");
+    }
 }
