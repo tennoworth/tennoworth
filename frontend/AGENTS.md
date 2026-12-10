@@ -173,9 +173,8 @@ New setting → extend `SettingKey` and `LOCAL_SETTING_KEYS` together, and add i
 to `tests/fixtures/setting-keys.json` and `WEBVIEW_SETTINGS` in
 `rust/tennoworth-desktop/src/commands/settings.rs`: the desktop's generic
 setting commands refuse any other key. A value native code validates or a
-listing relies on (the keep-copies count, protection, outcomes) gets a typed
-command instead; `auto-close-sold` stays generic because native code reads it
-as a plain on/off.
+listing relies on (the keep-copies count, protection, outcomes, sale
+auto-close) gets a typed command instead.
 `hydrate()` derives its key list from `LOCAL_SETTING_KEYS` (no separate
 literal), and `state-store.test.ts` pins the full set with a set-equality
 gate - add a key without its fixture and the suite fails, so the "extend
