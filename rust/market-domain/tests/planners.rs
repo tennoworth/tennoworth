@@ -163,6 +163,36 @@ fn an_unset_keep_above_holds_back_parts_worth_more_than_the_default() {
     assert_eq!(slugs(&plan.held_back), ["dear"]);
 }
 
+#[test]
+fn available_copies_offer_baro_loose_parts_only() {
+    let row = |slug: &str, subtype: Option<&str>| PlannerOwned {
+        slug: slug.into(),
+        name: slug.into(),
+        count: 2.0,
+        subtype: subtype.map(Into::into),
+    };
+    let request = DucatRequest {
+        owned: vec![
+            row("part", Some("small")),
+            row("part", None),
+            row("thing_set", None),
+        ],
+        market: serde_json::json!({"items":{
+            "part":{"low_sell":5,"ducats":45},
+            "thing_set":{"low_sell":5,"ducats":100}
+        }}),
+        target: 0.0,
+        keep_above: None,
+        quantities_are_available: Some(true),
+    };
+    let candidates = ducat_plan(&request).candidates;
+    let read: Vec<_> = candidates
+        .iter()
+        .map(|c| (c.slug.as_str(), c.spare))
+        .collect();
+    assert_eq!(read, [("part", 2.0)]);
+}
+
 // The webview sends each planner only the snapshot keys listed in
 // market-keys.json. Run every planner on the bundled snapshot with the whole
 // market and with only those keys: a planner that starts reading another key
