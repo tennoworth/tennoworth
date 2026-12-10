@@ -13,6 +13,7 @@ import outcomes from '../../../../tests/fixtures/wfm-access/outcomes.json';
 import type { ItemResult } from '../../contracts/data';
 import type { PlanResponse } from '../../contracts/data';
 import { installTauri, removeTauri } from '../../dev/testing/test-utils';
+import { MAX_PLAN_ITEMS } from '../../domain/limits';
 
 // globals: false in vitest.config.ts, so testing-library's auto-cleanup
 // does not run; unmount between tests or buttons accumulate in the DOM.
@@ -109,9 +110,47 @@ describe('ListingReviewModal', () => {
     await fireEvent.input(price, { target: { value: '9' } });
     expect((send as HTMLButtonElement).disabled).toBe(true);
     expect(price.getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByText(/Review quantities, units per trade, prices/)).toBeTruthy();
+    const why = "Far under the snapshot's lowest ask (30p), so the send refuses it as a likely wrong item. 10p or more passes.";
+    expect(document.getElementById(price.getAttribute('aria-describedby') ?? '')?.textContent).toBe(why);
+    expect(price.getAttribute('title')).toBe(why);
+    expect(screen.getByText(`Ash Prime Blueprint: ${why}`).classList.contains('refusal')).toBe(true);
     await fireEvent.input(price, { target: { value: '10' } });
     expect((send as HTMLButtonElement).disabled).toBe(false);
+    expect(price.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  // A price far from the suggestion is a caution, not a refusal: it is
+  // described, not marked invalid, and Send stays on.
+  it('describes a price far from its suggestion without marking it invalid', async () => {
+    openModal({ rows: [rows[0]] });
+    const price = screen.getByLabelText('Price for Accelerated Blast, platinum');
+    await fireEvent.input(price, { target: { value: '180' } });
+    expect(price.getAttribute('aria-invalid')).toBeNull();
+    expect(price.classList.contains('off')).toBe(true);
+    expect(document.getElementById(price.getAttribute('aria-describedby') ?? '')?.textContent)
+      .toBe('More than 30% off the suggested price (18p) - double-check before sending');
+    expect((screen.getByRole('button', { name: /Send 1 listing/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('does not offer Send for a rank past the item\'s top rank or not whole', async () => {
+    openModal({ rows: [{ ...rows[0], market: { avg: 20, vol: 5, max_rank: 5 } }] });
+    const send = screen.getByRole('button', { name: /Send 1 listing/ }) as HTMLButtonElement;
+    const rank = screen.getByLabelText('Rank for Accelerated Blast');
+    await fireEvent.input(rank, { target: { value: '5' } });
+    expect(send.disabled).toBe(false);
+    for (const value of ['6', '2.5']) {
+      await fireEvent.input(rank, { target: { value } });
+      expect(send.disabled).toBe(true);
+      expect(rank.getAttribute('aria-invalid')).toBe('true');
+      expect(screen.getByText('Accelerated Blast: A rank must be a whole number from 0 to 5.')).toBeTruthy();
+    }
+  });
+
+  it('names the batch cap when more rows are selected than one batch takes', () => {
+    const many = Array.from({ length: MAX_PLAN_ITEMS + 1 }, (_, i) => ({ ...rows[0], slug: `item_${i}`, key: `item_${i}`, name: `Item ${i}` }));
+    openModal({ rows: many });
+    expect(screen.getByText(`Batch cap is ${MAX_PLAN_ITEMS} - deselect some.`)).toBeTruthy();
+    expect((screen.getByRole('button', { name: /Send \d+ listings/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('deselect-all disables Send; select-all re-enables it', async () => {

@@ -11,10 +11,10 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import type { ItemResult, SessionConstraint, ReviewedOrder, MarketItemEntry, Market } from '../../contracts/data';
   import { rankEvidence, type PriceRule } from '../../domain/price-rule';
   import { listingPrice } from './listing-price';
-  import { reviewPlan, reviewVerdicts, type PlanProblem, type RowVerdict } from '../../domain/listing-plan';
+  import { reviewPlan, reviewVerdicts, type PlanProblem, type RowBounds, type RowVerdict } from '../../domain/listing-plan';
   import { isDefaultRule } from '../settings/pricing.svelte';
   import { ruleText } from '../settings/price-rule-text';
-  import { MAX_PER_TRADE } from '../../domain/limits';
+  import { MAX_PER_TRADE, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM } from '../../domain/limits';
   import { humanError } from '../../contracts/errors';
   import { variantEntry } from '../../domain/market';
 
@@ -32,11 +32,15 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     name: string;
     include: boolean;
     platinum: number;
+    /** The price the review suggested when it opened. */
+    prefill: number;
     quantity: number;
     owned: number;
     sellable: number;
     leveled: number;
     rank: number;
+    /** warframe.market's top rank for the item, when the snapshot says. */
+    max_rank: number | null;
     in_use: number | null;
     used_by: UsedBy | null;
     reference_low_sell: number;
@@ -125,6 +129,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
 
   function initialPlanFor(rows: InputRow[]): PlanRow[] {
     return rows.map((r) => {
+      const platinum = listingPrice(r, input.priceRule, input.market);
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Falls back to owned for callers that
@@ -142,7 +147,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         variant: r.variant ?? null,
         name: r.name,
         include: true,
-        platinum: listingPrice(r, input.priceRule, input.market),
+        platinum,
+        prefill: platinum,
         // Every copy the player can sell, so the review totals what the pick
         // quoted; a Trade Session row brings its own quantity and lot.
         quantity: r.proposed_quantity ?? Math.max(1, sellable),
@@ -159,6 +165,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // rank; the app only sends rank for items WFM ranks (mods/arcanes),
         // so a non-zero rank on a rankless item is ignored server-side.
         rank: r.rank ?? 0,
+        max_rank: (r.market ?? input.market?.items?.[r.slug])?.max_rank ?? null,
         in_use: r.in_use ?? null,
         used_by: r.used_by ?? null,
         reference_low_sell: r.low_sell || 0,
@@ -302,7 +309,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       const { median, ...evidence } = evidenceFor(r);
       const m = r.session ? r.market : undefined;
       return {
-        platinum: r.platinum, avg: r.avg, evidence, median, live: liveFor(r) ?? null, session: !!r.session,
+        platinum: r.platinum, prefill: r.prefill, avg: r.avg, evidence, median, live: liveFor(r) ?? null, session: !!r.session,
         session_market: m ? { vol: m.vol, avg: m.avg, median_now: m.median_now, median_90d: m.median_90d } : null,
       };
     }),
@@ -326,6 +333,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       include: r.include, platinum: r.platinum, quantity: r.quantity, sellable: r.sellable, per_trade: r.per_trade,
       bulk: r.bulk, session: !!r.session, slug: r.slug, components: r.components ?? null,
       component_limits: r.component_limits ?? null, reference_low_sell: r.reference_low_sell || null,
+      rank: r.rank, max_rank: r.max_rank,
     })),
     session: hasSession ? { remaining: sessionRemaining, budget: plan[0]?.session?.budget ?? 0 } : null,
   }));
@@ -335,19 +343,65 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let allocationProblem = $derived(review.problems.includes('components-over') ? t('listing.componentsOver') : null);
   let canSubmit = $derived(!reviewBlockReason && review.problems.length === 0
     && (!hasSession || (ordersReady && !ordersBusy && !sessionProblem)));
-  /** Why Send is off, worded. A session review shows its component and
-   *  quantity problems above the table already. */
+
+  /** Why the send would refuse a row's field, with what would pass. */
+  function refusalText(problem: PlanProblem, row: PlanRow, bounds: RowBounds | undefined, lot: number): string | null {
+    const b = bounds;
+    switch (problem) {
+      case 'price': return t('review.refuse.price', { min: MIN_PLATINUM, max: MAX_PLATINUM });
+      case 'under-reference': return t('review.refuse.underReference', { ask: row.reference_low_sell, min: b?.min_price ?? MIN_PLATINUM });
+      case 'lot-total': return t('review.refuse.lotTotal', { lot, cap: MAX_PLATINUM, max: b?.max_price ?? 0 });
+      case 'quantity': return t('review.refuse.quantity');
+      case 'over-sellable': return t('review.refuse.overSellable', { max: b?.max_quantity ?? 0 });
+      case 'lot': return t('review.refuse.lot', { max: b?.max_lot ?? 1 });
+      case 'rank': return b?.max_rank != null ? t('review.refuse.rank', { max: b.max_rank }) : t('review.refuse.rankWhole');
+      default: return null;
+    }
+  }
+  type Field = 'price' | 'quantity' | 'lot' | 'rank';
+  const FIELD: Partial<Record<PlanProblem, Field>> = {
+    price: 'price', 'under-reference': 'price', 'lot-total': 'price',
+    quantity: 'quantity', 'over-sellable': 'quantity', lot: 'lot', rank: 'rank',
+  };
+  /** Each row's refusals by field: the first one on each, worded. */
+  let refusals = $derived(plan.map((row, i) => {
+    const out: Partial<Record<Field, string>> = {};
+    for (const problem of review.row_problems[i] ?? []) {
+      const field = FIELD[problem];
+      if (!field || out[field]) continue;
+      const text = refusalText(problem, row, review.bounds[i], review.lots[i] ?? 1);
+      if (text) out[field] = text;
+    }
+    return out;
+  }));
+  /** Why Send is off, worded: one reason, with the row it is on. A session
+   *  review shows its component and quantity problems above the table. */
   function problemText(problems: readonly PlanProblem[], shownAbove: readonly PlanProblem[] = []): string | null {
     const first = problems.find((p) => p !== 'nothing-selected' && !shownAbove.includes(p));
     if (!first) return null;
+    const trades = review.trades ?? 0;
     switch (first) {
-      case 'too-many-items': return t('review.batchCap');
+      case 'too-many-items': return t('review.batchCap', { max: MAX_PLAN_ITEMS });
       case 'components-over': return t('listing.componentsOver');
-      case 'over-sellable': return t('review.overSellable');
-      default: return t('listing.reviewFirst');
+      case 'over-budget': return t('review.refuse.overBudget', { trades, budget: plan[0]?.session?.budget ?? 0 });
+      case 'over-allowance': return sessionRemaining == null ? t('review.refuse.allowanceUnknown')
+        : t('review.refuse.overAllowance', { trades, remaining: sessionRemaining });
     }
+    const i = review.row_problems.findIndex((row) => row.includes(first));
+    const row = plan[i];
+    const text = row ? refusalText(first, row, review.bounds[i], review.lots[i] ?? 1) : null;
+    return text ? t('review.refuse.onRow', { item: row.name, reason: text }) : t('listing.reviewFirst');
   }
   let sendNote = $derived(problemText(review.problems, hasSession ? ['components-over', 'over-sellable'] : []));
+
+  /** A price that looks wrong, worded with what it was judged against. */
+  function priceOffText(i: number): string | null {
+    const off = plan[i]?.include ? verdicts[i]?.price_off : null;
+    if (!off) return null;
+    return off.anchor === 'suggested'
+      ? t('review.priceOffSuggested', { pct: off.percent, price: off.reference })
+      : t('review.priceOff', { pct: off.percent, avg: off.reference.toFixed(0) });
+  }
 
   function close(): void {
     input.open = false;
@@ -503,6 +557,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     get canSubmit() { return canSubmit; },
     get review() { return review; },
     get sendNote() { return sendNote; },
+    get refusals() { return refusals; },
+    priceOffText,
     get updatedCount() { return updatedCount; },
     get okCount() { return okCount; },
     get pendingCount() { return pendingCount; },

@@ -156,10 +156,9 @@
                 {@const live = controller.liveFor(row)}
                 {@const verdict = controller.verdicts[i]}
                 {@const v = verdict?.live}
-                {@const off = row.include && !!verdict?.price_off}
+                {@const off = controller.priceOffText(i)}
                 {@const byRule = !!controller.ownRule && !row.session}
-                {@const refused = controller.review.row_problems[i] ?? []}
-                {@const badPrice = refused.some((p) => p === 'price' || p === 'under-reference' || p === 'lot-total')}
+                {@const why = controller.refusals[i] ?? {}}
                 {@const label = [row.name, tierText(null, row.variant)].filter(Boolean).join(' · ')}
                 <tr class:dim={!row.include}>
                   <td><input type="checkbox" aria-label={t('review.includeItem', { item: label })} bind:checked={controller.plan[i].include} /></td>
@@ -176,16 +175,19 @@
                       aria-label={t('review.quantityFor', { item: label })}
                       min="1"
                       max={row.sellable}
-                      aria-invalid={refused.includes('quantity') || refused.includes('over-sellable') ? 'true' : undefined}
-                      class:bad={refused.includes('quantity') || refused.includes('over-sellable')}
+                      aria-invalid={why.quantity ? 'true' : undefined}
+                      aria-describedby={why.quantity ? `review-${i}-quantity` : undefined}
+                      title={why.quantity}
                       bind:value={controller.plan[i].quantity}
                       disabled={!row.include}
                     />
+                    {#if why.quantity}<span id="review-{i}-quantity" class="visually-hidden">{why.quantity}</span>{/if}
                   </td>
                   {#if controller.hasSession}
                     <td><input type="number" aria-label={t('review.unitsFor', { item: label })} min="1" max={maxLot(row.bulk)}
-                      aria-invalid={refused.includes('lot') ? 'true' : undefined} class:bad={refused.includes('lot')}
-                      step="1" bind:value={controller.plan[i].per_trade} disabled={!row.include} /></td>
+                      aria-invalid={why.lot ? 'true' : undefined} aria-describedby={why.lot ? `review-${i}-lot` : undefined} title={why.lot}
+                      step="1" bind:value={controller.plan[i].per_trade} disabled={!row.include} />
+                      {#if why.lot}<span id="review-{i}-lot" class="visually-hidden">{why.lot}</span>{/if}</td>
                     <td>
                       {#if row.reviewed_order?.state === 'existing'}
                         {@const prior = row.reviewed_order}
@@ -215,11 +217,13 @@
                       max={MAX_PLATINUM}
                       bind:value={controller.plan[i].platinum}
                       disabled={!row.include}
-                      class:off={off && !badPrice}
-                      class:bad={badPrice}
-                      aria-invalid={off || badPrice ? 'true' : undefined}
-                      title={off ? t('review.priceOff', { avg: row.avg.toFixed(0) }) : undefined}
+                      class:off={!!off && !why.price}
+                      aria-invalid={why.price ? 'true' : undefined}
+                      aria-describedby={why.price || off ? `review-${i}-price` : undefined}
+                      title={why.price ?? off ?? undefined}
                     />
+                    <!-- A refusal marks the field invalid; a price that only looks off is a caution, described but valid. -->
+                    {#if why.price || off}<span id="review-{i}-price" class="visually-hidden">{why.price ?? off}</span>{/if}
                   </td>
                   <td class="muted">{plat(row.avg)}</td>
                   <td class="live-cell" class:above={v === 'above'} class:belowbid={v === 'below-bid'}>
@@ -247,12 +251,16 @@
                       type="number"
                       aria-label={t('review.rankFor', { item: label })}
                       min="0"
-                      max="10"
+                      max={row.max_rank ?? undefined}
+                      step="1"
                       class="rank"
                       bind:value={controller.plan[i].rank}
-                      title={row.listed > 0 ? t('review.rankOfOrder') : undefined}
+                      aria-invalid={why.rank ? 'true' : undefined}
+                      aria-describedby={why.rank ? `review-${i}-rank` : undefined}
+                      title={why.rank ?? (row.listed > 0 ? t('review.rankOfOrder') : undefined)}
                       disabled={!row.include || !!row.session || row.listed > 0}
                     />
+                    {#if why.rank}<span id="review-{i}-rank" class="visually-hidden">{why.rank}</span>{/if}
                   </td>
                   <td class="right">{plat(row.platinum * row.quantity)}</td>
                 </tr>
@@ -276,7 +284,7 @@
             <span><Rich text={t('review.items', { count: controller.selectedCount })} /></span>
             <span><Rich text={t('review.platTotal', { total: plat(controller.totalPlat) })} /></span>
             {#if controller.sendNote}
-              <span class="warn">{controller.sendNote}</span>
+              <span class="refusal">{controller.sendNote}</span>
             {/if}
           </div>
           <div class="actions">
@@ -471,7 +479,8 @@
   input[type="number"]:disabled { color: var(--muted); background: var(--panel-2); }
   input[type="number"].rank { width: 46px; }
   input[type="number"].off { border-color: var(--warn); }
-  input[type="number"].bad { border-color: var(--bad); }
+  /* As .ui-field: a value the send would refuse is marked invalid. */
+  input[type="number"][aria-invalid="true"] { border-color: var(--bad); }
   footer {
     display: flex;
     justify-content: space-between;
@@ -482,14 +491,18 @@
     flex-wrap: wrap;
   }
   .totals {
+    /* Shrinks beside the actions, so a refusal wraps here rather than pushing
+       Send onto a row of its own and taking the table's height. */
+    flex: 1 1 20rem;
+    min-width: 0;
     display: flex;
-    gap: 18px;
+    gap: 4px 18px;
     flex-wrap: wrap;
     font-size: var(--text-control);
     color: var(--muted);
   }
   .totals :global(b) { color: var(--fg); font-weight: 600; }
-  .totals .warn { color: var(--warn); }
+  .totals .refusal { color: var(--bad); }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; }
   td.ok { color: var(--good); font-weight: 600; }
   td.bad { color: var(--bad); font-weight: 600; }

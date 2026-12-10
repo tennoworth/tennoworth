@@ -619,7 +619,7 @@ cap?: number, };
 
 export type Placement = "below-observed" | "bottom" | "middle" | "upper" | "above-observed";
 
-export type PlanProblem = "nothing-selected" | "too-many-items" | "price" | "under-reference" | "lot-total" | "quantity" | "over-sellable" | "lot" | "components-over" | "over-budget" | "over-allowance";
+export type PlanProblem = "nothing-selected" | "too-many-items" | "price" | "under-reference" | "lot-total" | "quantity" | "over-sellable" | "lot" | "rank" | "components-over" | "over-budget" | "over-allowance";
 
 export type PlanRequest = { rows: Array<PlanRow>,
 /**
@@ -655,7 +655,18 @@ component_limits?: { [key in string]: number } | null,
 /**
  * The snapshot's lowest ask, sent with the item for the slug check.
  */
-reference_low_sell?: number | null, };
+reference_low_sell?: number | null,
+/**
+ * The rank the copies are listed at.
+ */
+rank: number,
+/**
+ * warframe.market's top rank for the item; `null` when it is not listed
+ * by rank or the snapshot does not say.
+ */
+max_rank?: number | null, };
+
+export type PriceAnchor = "suggested" | "average";
 
 export type PriceBasis = "lowest-ask" | "low5-avg" | "low20-avg" | "avg-48h" | "median-90d";
 
@@ -669,6 +680,12 @@ lowestAsk?: number | null, low5Avg?: number | null,
  * Snapshot only: a live check returns at most five asks.
  */
 low20Avg?: number | null, avg48h?: number | null, median90d?: number | null, };
+
+export type PriceOff = { anchor: PriceAnchor, reference: number,
+/**
+ * The band, in percent, for the message.
+ */
+percent: number, };
 
 export type PriceRule = {
 /**
@@ -736,6 +753,10 @@ lots: Array<number>,
  * Each row's own problems; empty for a row left out.
  */
 row_problems: Array<Array<PlanProblem>>,
+/**
+ * Each row's bounds, in row order.
+ */
+bounds: Array<RowBounds>,
 /**
  * Every problem, once each, in this order; empty when Send can go.
  */
@@ -820,12 +841,35 @@ source: string, checked: string, };
 
 export type RollVerdict = "sellable" | "almost" | "weak";
 
+export type RowBounds = {
+/**
+ * The lowest price the send takes: the minimum listing price, or a third
+ * of the snapshot's lowest ask when that is higher.
+ */
+min_price: number,
+/**
+ * The highest per-copy price the row's lot allows.
+ */
+max_price: number,
+/**
+ * The copies the row may list; `null` when not known.
+ */
+max_quantity: number | null,
+/**
+ * The most units one trade of the item moves.
+ */
+max_lot: number,
+/**
+ * The item's top rank; `null` when it is not known.
+ */
+max_rank: number | null, };
+
 export type RowVerdict = {
 /**
- * Further from the 48-hour average than the band, past what the rule's
- * own offset and the tolerance account for.
+ * The price is further than the band from the suggestion, or, on a row
+ * with no rule of its own, from the 48-hour average; `null` otherwise.
  */
-price_off: boolean,
+price_off: PriceOff | null,
 /**
  * The live asks as read: the one worth competing with, and a skipped
  * troll undercut. `null` before a check or when it failed.
@@ -1077,6 +1121,10 @@ export type VerdictRow = {
  * The per-copy price the row would list at.
  */
 platinum: number,
+/**
+ * The price the review suggested when it opened: what the rule produced.
+ */
+prefill: number,
 /**
  * The 48-hour average, `0` when unknown.
  */

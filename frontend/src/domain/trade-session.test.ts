@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { listingTrades, splitByTrades } from './trade-session';
+import { MAX_PER_TRADE, MAX_PLATINUM, MIN_PLATINUM } from './limits';
 import { ALLOWANCE_CHANGED_EVENT } from '../contracts/events';
 import events from '../../../tests/fixtures/trade-session/events.json';
 
@@ -14,15 +15,15 @@ describe('Trade Session', () => {
     expect(listingTrades(12, true, 20)).toBe(2);
     expect(listingTrades(7, true, 20)).toBe(7);
     expect(listingTrades(9, false, 20)).toBe(9);
-    // No lot passes the 3000p lot limit: 6 at 600p go 3 a trade.
+    // No lot passes the lot limit: 6 at 600p go 3 a trade.
     expect(listingTrades(6, true, 600)).toBe(2);
     expect(listingTrades(0, true, 20)).toBe(0);
     expect(listingTrades(2.5, false, 20)).toBe(0);
     // Every lot it implies is one the planner accepts.
-    for (const price of [5, 600, 3000]) for (let q = 1; q <= 30; q++) {
+    for (const price of [MIN_PLATINUM, 600, MAX_PLATINUM]) for (let q = 1; q <= 30; q++) {
       const lot = q / listingTrades(q, true, price);
-      expect(Number.isInteger(lot) && lot >= 1 && lot <= 6 && q % lot === 0).toBe(true);
-      expect(lot * price).toBeLessThanOrEqual(3000);
+      expect(Number.isInteger(lot) && lot >= 1 && lot <= MAX_PER_TRADE && q % lot === 0).toBe(true);
+      expect(lot * price).toBeLessThanOrEqual(MAX_PLATINUM);
     }
   });
 
