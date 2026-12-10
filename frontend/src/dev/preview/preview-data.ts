@@ -158,7 +158,9 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     seen_at: now - 120, rechecked_at: null, still_listed: null,
   } : null;
   const responses: Record<string, unknown> = {
-    fetch_orders: empty || scenario.startsWith('buyers') ? [] : pricingSample ? [
+    // session-sets owns one Pyrana Prime's worth of parts, all free to sell:
+    // the sample's Pyrana listings would leave none.
+    fetch_orders: empty || scenario.startsWith('buyers') || scenario === 'session-sets' ? [] : pricingSample ? [
       { id: 'preview-flow', platinum: 25, visible: true, quantity: 1, rank: 0, name: 'Primed Flow', slug: 'primed_flow', item_id: 'primed_flow', side: 'sell' as const, per_trade: null, subtype: null },
       { id: 'preview-momentum', platinum: 21, visible: true, quantity: 1, rank: 5, name: 'Arcane Momentum', slug: 'arcane_momentum', item_id: 'arcane_momentum', side: 'sell' as const, per_trade: null, subtype: null },
       { id: 'preview-pyrana', platinum: 45, visible: true, quantity: 1, name: 'Pyrana Prime Set', slug: 'pyrana_prime_set', item_id: 'pyrana_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
