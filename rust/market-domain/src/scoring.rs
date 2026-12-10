@@ -147,6 +147,23 @@ pub struct UsageIndex<'a> {
 
 impl<'a> UsageIndex<'a> {
     pub fn new(usage: &'a BTreeMap<String, Value>, sets: &BTreeMap<String, UsageSet>) -> Self {
+        Self::from_sets(
+            usage,
+            sets.iter()
+                .map(|(parent, set)| (parent.as_str(), set.parts.iter().map(|p| p.slug.as_str()))),
+        )
+    }
+
+    /// The same index over any set shape: each set's slug with its parts'
+    /// slugs. The tray reads its own set entries and resolves usage here, so
+    /// the tray and the Sell table cannot disagree on a part's usage.
+    pub fn from_sets<'s, P>(
+        usage: &'a BTreeMap<String, Value>,
+        sets: impl IntoIterator<Item = (&'s str, P)>,
+    ) -> Self
+    where
+        P: IntoIterator<Item = &'s str>,
+    {
         Self {
             usage,
             parents: parent_index(sets),
@@ -171,19 +188,24 @@ impl<'a> UsageIndex<'a> {
     }
 }
 
-fn parent_index(sets: &BTreeMap<String, UsageSet>) -> BTreeMap<String, Option<String>> {
+fn parent_index<'s, P>(
+    sets: impl IntoIterator<Item = (&'s str, P)>,
+) -> BTreeMap<String, Option<String>>
+where
+    P: IntoIterator<Item = &'s str>,
+{
     let mut index = BTreeMap::<String, Option<String>>::new();
-    for (parent, set) in sets {
-        for part in &set.parts {
-            if part.slug.is_empty() {
+    for (parent, parts) in sets {
+        for part in parts {
+            if part.is_empty() {
                 continue;
             }
-            match index.get(&part.slug) {
+            match index.get(part) {
                 None => {
-                    index.insert(part.slug.clone(), Some(parent.clone()));
+                    index.insert(part.to_owned(), Some(parent.to_owned()));
                 }
                 Some(Some(existing)) if existing != parent => {
-                    index.insert(part.slug.clone(), None);
+                    index.insert(part.to_owned(), None);
                 }
                 _ => {}
             }
@@ -394,6 +416,55 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[derive(Deserialize)]
+    struct ResolutionCase {
+        slug: String,
+        expected_source: Option<String>,
+        expected_inherited: Option<bool>,
+        expected_share: Option<f64>,
+    }
+    #[derive(Deserialize)]
+    struct ResolutionFixture {
+        usage: BTreeMap<String, Value>,
+        set_to_parts: BTreeMap<String, UsageSet>,
+        cases: Vec<ResolutionCase>,
+    }
+
+    #[test]
+    fn usage_resolution_matches_the_fixture() {
+        let fixture: ResolutionFixture = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/usage-resolution.json"
+        ))
+        .unwrap();
+        let index = UsageIndex::new(&fixture.usage, &fixture.set_to_parts);
+        for case in fixture.cases {
+            let (usage, inherited) = index.resolve(&case.slug);
+            let source = usage.as_ref().map(|u| {
+                fixture
+                    .usage
+                    .iter()
+                    .find(|(_, v)| valid_usage(v).is_some_and(|row| row.name == u.name))
+                    .map(|(k, _)| k.clone())
+                    .unwrap()
+            });
+            assert_eq!(source, case.expected_source, "{} source", case.slug);
+            if let Some(usage) = usage {
+                assert_eq!(
+                    Some(inherited),
+                    case.expected_inherited,
+                    "{} inherited",
+                    case.slug
+                );
+                assert_eq!(
+                    Some(usage.share),
+                    case.expected_share,
+                    "{} share",
+                    case.slug
+                );
+            }
+        }
+    }
 
     #[test]
     fn timing_matches_the_shared_fixture() {

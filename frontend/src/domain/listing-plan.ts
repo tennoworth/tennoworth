@@ -1,8 +1,22 @@
 import type { PendingPlan } from '../contracts/data';
-import type { InterruptedBatch } from '../contracts/generated/web';
+import type { InterruptedBatch, PlanProblem, PlanRequest, ReviewPlan, RowBounds, RowVerdict, VerdictRequest } from '../contracts/generated/web';
 import { call } from './native';
 
-export type { InterruptedBatch };
+export type { InterruptedBatch, PlanProblem, RowBounds, RowVerdict };
+
+/** Each review row's price against its suggestion (and, with no rule of its
+ *  own, the 48-hour average) and the live book,
+ *  judged by the player's price rule and tolerance, and what "Use live" sets
+ *  (market_domain::review::review_verdicts). */
+export function reviewVerdicts(request: VerdictRequest): RowVerdict[] {
+  return call({ op: 'review_verdicts', input: request });
+}
+
+/** Whether the listing review can send its batch and why not, with its
+ *  trades, total and each row's lot (market_domain::review::review_plan). */
+export function reviewPlan(request: PlanRequest): ReviewPlan {
+  return call({ op: 'review_plan', input: request });
+}
 
 /**
  * What an interrupted listing batch should say for itself, or null when

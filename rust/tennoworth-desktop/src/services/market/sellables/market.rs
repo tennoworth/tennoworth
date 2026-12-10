@@ -1,5 +1,7 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
+
+use market_domain::scoring::UsageIndex;
 
 use crate::services::market::cache::MarketCache;
 
@@ -21,10 +23,7 @@ impl MarketData {
         cache.parsed_market(|body| {
             let cached = body.and_then(|body| serde_json::from_str::<MarketData>(&body).ok());
             match cached {
-                Some(mut m) if !Self::is_older_than_bundle(&m) => {
-                    m.build_usage_parent_index();
-                    m
-                }
+                Some(m) if !Self::is_older_than_bundle(&m) => m,
                 _ => Self::bundled(),
             }
         })
@@ -128,57 +127,30 @@ impl MarketData {
     }
 
     pub(super) fn bundled() -> MarketData {
-        let mut market = serde_json::from_str(BUNDLED_MARKET).unwrap_or(MarketData {
+        serde_json::from_str(BUNDLED_MARKET).unwrap_or(MarketData {
             updated_at: None,
             items: HashMap::new(),
             catalog: HashMap::new(),
             path_to_info: HashMap::new(),
-            usage: HashMap::new(),
+            usage: BTreeMap::new(),
             set_to_parts: HashMap::new(),
             relic_rewards: HashMap::new(),
             reward_names: HashMap::new(),
             rivens: None,
-            usage_parent_by_part: HashMap::new(),
-        });
-        market.build_usage_parent_index();
-        market
+        })
     }
 
-    pub(super) fn build_usage_parent_index(&mut self) {
-        let mut index: HashMap<String, Option<String>> = HashMap::new();
-        for (parent, set) in &self.set_to_parts {
-            for part in &set.parts {
-                if part.slug.is_empty() {
-                    continue;
-                }
-                match index.get(&part.slug) {
-                    None => {
-                        index.insert(part.slug.clone(), Some(parent.clone()));
-                    }
-                    Some(Some(existing)) if existing != parent => {
-                        index.insert(part.slug.clone(), None);
-                    }
-                    _ => {}
-                }
-            }
-        }
-        self.usage_parent_by_part = index;
+    /// The usage index the tray scores with: market-domain's, so a part's
+    /// usage reads the same in the tray as in the Sell table.
+    pub(super) fn usage_index(&self) -> UsageIndex<'_> {
+        UsageIndex::from_sets(
+            &self.usage,
+            self.set_to_parts.iter().map(|(parent, set)| {
+                (
+                    parent.as_str(),
+                    set.parts.iter().map(|part| part.slug.as_str()),
+                )
+            }),
+        )
     }
-
-    pub(super) fn usage_share(&self, slug: &str) -> Option<f64> {
-        self.usage_resolution(slug).map(|(_, share, _)| share)
-    }
-
-    pub(super) fn usage_resolution(&self, slug: &str) -> Option<(String, f64, bool)> {
-        if let Some(direct) = self.usage.get(slug) {
-            return valid_usage_share(direct).map(|share| (slug.to_string(), share, false));
-        }
-        let parent = self.usage_parent_by_part.get(slug)?.as_deref()?;
-        let share = self.usage.get(parent).and_then(valid_usage_share)?;
-        Some((parent.to_string(), share, true))
-    }
-}
-
-fn valid_usage_share(value: &serde_json::Value) -> Option<f64> {
-    market_domain::scoring::valid_usage(value).map(|usage| usage.share)
 }

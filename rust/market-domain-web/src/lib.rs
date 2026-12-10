@@ -40,25 +40,6 @@ pub extern "C" fn web_sellable_qty(count: f64, reserve: f64, leveled: f64) -> f6
     sell_priority::sellable(count, reserve, leveled)
 }
 
-/// What a listing would realistically clear at (`sell_priority::clearing_price`).
-/// The page passes its fields as `Number(x) || 0` would read them.
-#[no_mangle]
-pub extern "C" fn web_clearing_price(
-    vol: f64,
-    low_sell: f64,
-    avg: f64,
-    median_now: f64,
-    median_90d: f64,
-) -> f64 {
-    sell_priority::clearing_price(&sell_priority::PricedEntry {
-        vol,
-        low_sell,
-        avg,
-        median_now,
-        median_90d,
-    })
-}
-
 /// Whether a book is a queue at one price (`book_depth::crowded_book`); the
 /// page passes its fields as `Number(x) || 0` would read them.
 #[no_mangle]
@@ -165,10 +146,11 @@ pub extern "C" fn web_weekend_nudge(weekday: f64) -> u32 {
         Some(calendar::WeekendNudge::During) => 2,
     }
 }
-/// Whether `quantity` copies can trade `lot` at a time; 1 or 0, as is `bulk`.
+
+/// Most copies one trade moves (`limits::max_lot`); `bulk` is 1 or 0.
 #[no_mangle]
-pub extern "C" fn web_valid_session_lot(quantity: f64, lot: f64, bulk: i32) -> i32 {
-    i32::from(trade_session::valid_session_lot(quantity, lot, bulk != 0))
+pub extern "C" fn web_max_lot(bulk: i32) -> u32 {
+    market_domain::limits::max_lot(bulk != 0)
 }
 
 /// The trades one listing of `quantity` copies at `unit_price` each takes;
@@ -177,16 +159,31 @@ pub extern "C" fn web_valid_session_lot(quantity: f64, lot: f64, bulk: i32) -> i
 pub extern "C" fn web_listing_trades(quantity: f64, bulk: i32, unit_price: f64) -> f64 {
     trade_session::listing_trades(quantity, bulk != 0, unit_price)
 }
+/// Whether a Trade Session budget can be planned (`trade_session::budget_fits`): 1 or 0.
+#[no_mangle]
+pub extern "C" fn web_session_budget_fits(budget: f64, cap: f64) -> u32 {
+    u32::from(trade_session::budget_fits(budget, cap))
+}
+
+/// A typed Trade Session budget as the field keeps it (`trade_session::clamp_budget`).
+#[no_mangle]
+pub extern "C" fn web_clamp_session_budget(budget: f64, cap: f64) -> f64 {
+    trade_session::clamp_budget(budget, cap)
+}
+
 /// The DE band a riven reads (`rivens::band_tier`): 0 none, 1 unrolled,
-/// 2 rolled. The flags are whether DE published each tier; integers rather
+/// 2 rolled, plus 4 when that is the closest tier rather than the riven's
+/// own. The flags are whether DE published each tier; integers rather
 /// than `bool`, which the page could hand over as any number.
 #[no_mangle]
 pub extern "C" fn web_riven_band(rerolls: f64, has_unrolled: u32, has_rolled: u32) -> u32 {
-    match rivens::band_tier(rerolls, has_unrolled != 0, has_rolled != 0) {
-        None => 0,
-        Some(rivens::BandTier::Unrolled) => 1,
-        Some(rivens::BandTier::Rolled) => 2,
-    }
+    rivens::band_tier(rerolls, has_unrolled != 0, has_rolled != 0).map_or(0, |band| {
+        let tier = match band.tier {
+            rivens::BandTier::Unrolled => 1,
+            rivens::BandTier::Rolled => 2,
+        };
+        tier | if band.closest { 4 } else { 0 }
+    })
 }
 
 #[cfg(test)]
@@ -212,7 +209,6 @@ mod tests {
     #[test]
     fn the_scalar_exports_are_the_domain_rules() {
         assert_eq!(web_sellable_qty(5.0, 1.0, 2.0), 3.0);
-        assert_eq!(web_clearing_price(20.0, 1.0, 0.0, 38.0, 0.0), 38.0);
         assert!(web_crowded_book(69.0, 70.0, 50.0));
         assert!(!web_crowded_book(50.0, 55.5, 40.0));
         assert_eq!(web_delta_pct(60.0, 50.0), 20.0);
@@ -234,18 +230,25 @@ mod tests {
             ],
             [2, 0, 1, 2]
         );
-        assert_eq!(web_valid_session_lot(12.0, 6.0, 1), 1);
-        assert_eq!(web_valid_session_lot(12.0, 6.0, 0), 0);
+        assert_eq!([web_max_lot(1), web_max_lot(0)], [6, 1]);
         assert_eq!(web_listing_trades(9.0, 1, 20.0), 3.0);
         assert_eq!(web_listing_trades(6.0, 1, 600.0), 2.0);
         assert_eq!(web_listing_trades(9.0, 0, 20.0), 9.0);
     }
 
     #[test]
+    fn the_budget_exports_are_the_domain_rules() {
+        assert_eq!(web_session_budget_fits(3.0, 8.0), 1);
+        assert_eq!(web_session_budget_fits(9.0, 8.0), 0);
+        assert_eq!(web_clamp_session_budget(9.4, 8.0), 8.0);
+    }
+
+    #[test]
     fn the_riven_exports_are_the_domain_rules() {
         assert_eq!(web_riven_band(3.0, 1, 1), 2);
-        assert_eq!(web_riven_band(3.0, 1, 0), 1);
-        assert_eq!(web_riven_band(0.0, 0, 7), 2);
+        assert_eq!(web_riven_band(3.0, 1, 0), 1 | 4);
+        assert_eq!(web_riven_band(0.0, 0, 7), 2 | 4);
+        assert_eq!(web_riven_band(0.0, 1, 7), 1);
         assert_eq!(web_riven_band(0.0, 0, 0), 0);
     }
 

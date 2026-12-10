@@ -3,52 +3,8 @@ import { describe, it, expect } from 'vitest';
 //
 // The rules are native; these run them through the view module, so they also
 // check what the wrappers hand it (missing fields, a null kept_lvl, hold rows).
-import { clearingPrice, sellableQty, selectPicks, MIN_PICK_SCORE } from './sell-priority.js';
+import { sellableQty, selectPicks, MIN_PICK_SCORE } from './sell-priority.js';
 import pickFloor from '../../../tests/fixtures/sell-priority/pick-floor.json';
-
-describe('clearingPrice', () => {
-  it('uses the live ask when it agrees with the median', () => {
-    expect(clearingPrice({ low_sell: 60, median_now: 65, avg: 62, vol: 20 })).toBe(60);
-  });
-
-  it('clamps a troll undercut up to the median (akbolto receiver case)', () => {
-    // One 1p ask under a stable 38p median: one such listing absorbs one
-    // sale; everything else clears near the median.
-    expect(clearingPrice({ low_sell: 1, median_now: 38, avg: 30, vol: 54 })).toBe(38);
-  });
-
-  it('clamps a thin item’s aspirational ask down to 1.5× median', () => {
-    expect(clearingPrice({ low_sell: 2999, median_now: 204, avg: 204, vol: 1 })).toBe(306);
-    // vol 2–4 books get the same treatment - they used to dodge the vol<2 gate
-    expect(clearingPrice({ low_sell: 100, median_now: 10, avg: 10, vol: 2 })).toBe(15);
-    expect(clearingPrice({ low_sell: 100, median_now: 10, avg: 10, vol: 4 })).toBe(15);
-  });
-
-  it('keeps a thin item’s ask when it is within 1.5× of the median', () => {
-    expect(clearingPrice({ low_sell: 14, median_now: 10, avg: 11, vol: 2 })).toBe(14);
-  });
-
-  it('keeps a liquid item’s high ask - there the book is real information', () => {
-    expect(clearingPrice({ low_sell: 700, median_now: 200, avg: 250, vol: 30 })).toBe(700);
-    // LIQUID_VOL boundary: vol 5 counts as liquid
-    expect(clearingPrice({ low_sell: 100, median_now: 10, avg: 10, vol: 5 })).toBe(100);
-  });
-
-  it('falls back median → avg → 1 when there is no ask', () => {
-    expect(clearingPrice({ low_sell: 0, median_now: 42, avg: 50, vol: 5 })).toBe(42);
-    expect(clearingPrice({ low_sell: 0, median_now: 0, avg: 50, vol: 5 })).toBe(50);
-    expect(clearingPrice({ low_sell: 0, median_now: 0, avg: 0, vol: 5 })).toBe(1);
-  });
-
-  it('reads a missing row or garbage fields as no figure', () => {
-    expect(clearingPrice(null)).toBe(1);
-    expect(clearingPrice({ low_sell: 'x', median_now: Number.NaN, avg: 7 })).toBe(7);
-  });
-
-  it('uses median_90d when median_now is absent (pre-split snapshots)', () => {
-    expect(clearingPrice({ low_sell: 1, median_90d: 38, avg: 30, vol: 54 })).toBe(38);
-  });
-});
 
 describe('sellableQty', () => {
   it('passes owned count through untouched when reserve is 0', () => {
@@ -126,6 +82,16 @@ describe('selectPicks', () => {
     expect(selectPicks(rows)).toEqual([]);
   });
 
+  it('picks the best scores whatever column the rows are sorted by', () => {
+    // The Sell table hands its rows over in the player's sort, here by name.
+    const rows = [
+      row({ key: 'alpha', sell_score: 30 }), row({ key: 'bravo', sell_score: 90 }), row({ key: 'charlie', sell_score: 25 }),
+      row({ key: 'delta', sell_score: 70 }), row({ key: 'echo', sell_score: 60 }), row({ key: 'foxtrot', sell_score: 80 }),
+    ];
+    expect(selectPicks(rows).map((r) => r.key)).toEqual(['bravo', 'foxtrot', 'delta', 'echo', 'alpha']);
+    expect(selectPicks([...rows].reverse()).map((r) => r.key)).toEqual(['bravo', 'foxtrot', 'delta', 'echo', 'alpha']);
+  });
+
   it('respects an explicit cap', () => {
     const rows = Array.from({ length: 10 }, (_, i) => row({ sell_score: 100 - i, key: i }));
     const picks = selectPicks(rows, { cap: 3 });
@@ -141,14 +107,5 @@ describe('selectPicks', () => {
   it('holds the score floor at MIN_PICK_SCORE', () => {
     const rows = [row({ sell_score: MIN_PICK_SCORE - 0.01 }), row({ sell_score: MIN_PICK_SCORE })];
     expect(selectPicks(rows)).toEqual([row({ sell_score: MIN_PICK_SCORE })]);
-  });
-
-  it('slices in the given order instead of re-sorting - trusts the caller pre-sorted', () => {
-    // Deliberately out of score order. If selectPicks ever re-sorted, this
-    // would come back ['high', 'low'] and mask a caller regression instead
-    // of surfacing it.
-    const rows = [row({ sell_score: 30, key: 'low' }), row({ sell_score: 90, key: 'high' })];
-    const picks = selectPicks(rows);
-    expect(picks.map((r) => r.key)).toEqual(['low', 'high']);
   });
 });

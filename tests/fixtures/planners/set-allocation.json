@@ -1,0 +1,101 @@
+{
+  "_comment": "How many copies of each set the parts make: the rule Sell and Trade Session both count sets with, from the same listable part copies. Each case is an allocate_sets request (market_domain::planners) and its answer. Read by rust/market-domain/src/planners/sets.rs, and by frontend/src/desktop/selling/set-rows.test.ts, which runs Sell's set rows and Trade Session's set candidates over every case. In Sell a set takes copies only when it sells better than its parts (takes_copies is its verdict); Trade Session lets every set take them. No set in the snapshot shares a part today; the shared-part case pins slug order as a tie-break only, not a choice of the better set.",
+  "cases": [
+    {
+      "name": "a set takes its parts' copies",
+      "request": {
+        "sets": [{ "slug": "example_set", "parts": { "barrel": 2, "blueprint": 1, "receiver": 1 }, "takes_copies": true }],
+        "parts": [
+          { "slug": "barrel", "owned": 5, "available": 5, "low_sell": 12 },
+          { "slug": "receiver", "owned": 2, "available": 2, "low_sell": 14 },
+          { "slug": "blueprint", "owned": 2, "available": 2, "low_sell": 18 }
+        ]
+      },
+      "result": {
+        "sets": [{ "slug": "example_set", "owned": 2, "copies": 2, "parts_low_sell": 56 }],
+        "available": { "barrel": 1, "blueprint": 0, "receiver": 0 },
+        "in_sets": { "barrel": 4, "blueprint": 2, "receiver": 2 }
+      }
+    },
+    {
+      "name": "copies kept back stay with their part",
+      "request": {
+        "sets": [{ "slug": "x_set", "parts": { "a": 1, "b": 2 }, "takes_copies": true }],
+        "parts": [
+          { "slug": "a", "owned": 3, "available": 1, "low_sell": 10 },
+          { "slug": "b", "owned": 6, "available": 6, "low_sell": 5 }
+        ]
+      },
+      "result": {
+        "sets": [{ "slug": "x_set", "owned": 3, "copies": 1, "parts_low_sell": 20 }],
+        "available": { "a": 0, "b": 4 },
+        "in_sets": { "a": 1, "b": 2 }
+      }
+    },
+    {
+      "name": "two sets never count the same copy of a shared part",
+      "request": {
+        "sets": [
+          { "slug": "b_set", "parts": { "b": 1, "shared": 1 }, "takes_copies": true },
+          { "slug": "a_set", "parts": { "a": 1, "shared": 1 }, "takes_copies": true }
+        ],
+        "parts": [
+          { "slug": "shared", "owned": 1, "available": 1 },
+          { "slug": "a", "owned": 1, "available": 1 },
+          { "slug": "b", "owned": 1, "available": 1 }
+        ]
+      },
+      "result": {
+        "sets": [
+          { "slug": "a_set", "owned": 1, "copies": 1, "parts_low_sell": null },
+          { "slug": "b_set", "owned": 1, "copies": 0, "parts_low_sell": null }
+        ],
+        "available": { "a": 0, "b": 1, "shared": 0 },
+        "in_sets": { "a": 1, "shared": 1 }
+      }
+    },
+    {
+      "name": "a set that does not take copies leaves its parts free",
+      "request": {
+        "sets": [{ "slug": "x_set", "parts": { "a": 1 }, "takes_copies": false }],
+        "parts": [{ "slug": "a", "owned": 2, "available": 2, "low_sell": 7 }]
+      },
+      "result": {
+        "sets": [{ "slug": "x_set", "owned": 2, "copies": 0, "parts_low_sell": 7 }],
+        "available": { "a": 2 },
+        "in_sets": {}
+      }
+    },
+    {
+      "name": "a whole set owned but not enough copies free to sell one",
+      "request": {
+        "sets": [{ "slug": "x_set", "parts": { "a": 2 }, "takes_copies": true }],
+        "parts": [{ "slug": "a", "owned": 3, "available": 1, "low_sell": 0 }]
+      },
+      "result": {
+        "sets": [{ "slug": "x_set", "owned": 1, "copies": 0, "parts_low_sell": null }],
+        "available": { "a": 1 },
+        "in_sets": {}
+      }
+    },
+    {
+      "name": "no set from a missing or ambiguous part",
+      "request": {
+        "sets": [
+          { "slug": "x_set", "parts": { "a": 1, "missing": 1 }, "takes_copies": true },
+          { "slug": "y_set", "parts": { "dup": 1 }, "takes_copies": true }
+        ],
+        "parts": [
+          { "slug": "a", "owned": 1, "available": 1 },
+          { "slug": "dup", "owned": 1, "available": 1 },
+          { "slug": "dup", "owned": 1, "available": 1 }
+        ]
+      },
+      "result": {
+        "sets": [],
+        "available": { "a": 1 },
+        "in_sets": {}
+      }
+    }
+  ]
+}

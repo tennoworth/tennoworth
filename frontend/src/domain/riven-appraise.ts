@@ -35,7 +35,7 @@ export function appraise(
 export function describeComps(comps: readonly RivenAuction[], nowMs: number): CompsSampleRead {
   const instant = (ms: number) => (Number.isFinite(ms) ? ms : null);
   return call({ op: 'describe_riven_comps', input: {
-    comps: comps.map((c) => ({ owner_status: c.owner_status, created_ms: instant(Date.parse(c.created ?? '')) })),
+    comps: comps.map((c) => ({ owner_status: c.owner_status, created_ms: instant(Date.parse(c.created ?? '')), traits: c.attributes.map((stat) => stat.url_name) })),
     now_ms: instant(nowMs),
   } });
 }

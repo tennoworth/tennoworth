@@ -46,11 +46,22 @@ export function bandForRiven(
   r: Pick<OwnedRiven, 'slug' | 'rerolls'>,
   stats: Market['riven_stats'],
 ): RivenStatTier | null {
+  return bandChoice(r, stats)?.tier ?? null;
+}
+
+/** Whether the band a riven reads is the closest tier rather than its own,
+ *  because DE published only the other one. */
+export function bandIsClosest(r: Pick<OwnedRiven, 'slug' | 'rerolls'>, stats: Market['riven_stats']): boolean {
+  return bandChoice(r, stats)?.closest ?? false;
+}
+
+function bandChoice(r: Pick<OwnedRiven, 'slug' | 'rerolls'>, stats: Market['riven_stats']): { tier: RivenStatTier; closest: boolean } | null {
   if (!r.slug) return null;
   const entry = stats?.[r.slug];
   if (!entry) return null;
-  const tier = native().web_riven_band(r.rerolls, Number(entry.unrolled != null), Number(entry.rolled != null));
-  return (tier === 2 ? entry.rolled : tier === 1 ? entry.unrolled : null) ?? null;
+  const band = native().web_riven_band(r.rerolls, Number(entry.unrolled != null), Number(entry.rolled != null));
+  const tier = (band & 3) === 2 ? entry.rolled : (band & 3) === 1 ? entry.unrolled : null;
+  return tier ? { tier, closest: (band & 4) !== 0 } : null;
 }
 
 /** The most recent disposition change for a weapon: the rolling log is

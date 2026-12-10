@@ -235,9 +235,17 @@ pub enum BandTier {
     Rolled,
 }
 
+/// The DE weekly band a riven reads, and whether it is the closest tier
+/// rather than its own (DE published only the other one).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BandChoice {
+    pub tier: BandTier,
+    pub closest: bool,
+}
+
 /// The DE weekly band for a riven: the rerolled tier when it has rerolls, else
 /// unrolled; falls back to the other tier when DE only published one.
-pub fn band_tier(rerolls: f64, has_unrolled: bool, has_rolled: bool) -> Option<BandTier> {
+pub fn band_tier(rerolls: f64, has_unrolled: bool, has_rolled: bool) -> Option<BandChoice> {
     let (preferred, other) = if rerolls > 0.0 {
         (
             (has_rolled, BandTier::Rolled),
@@ -249,10 +257,10 @@ pub fn band_tier(rerolls: f64, has_unrolled: bool, has_rolled: bool) -> Option<B
             (has_rolled, BandTier::Rolled),
         )
     };
-    [preferred, other]
+    [(preferred, false), (other, true)]
         .into_iter()
-        .find(|(has, _)| *has)
-        .map(|(_, tier)| tier)
+        .find(|((has, _), _)| *has)
+        .map(|((_, tier), closest)| BandChoice { tier, closest })
 }
 
 /// One stat of WFM's `/riven/attributes` manifest, keyed by the fingerprint's DE
@@ -907,7 +915,7 @@ pub(crate) mod tests {
                 )
             });
             let picked = got.and_then(|t| {
-                tier(if t == BandTier::Rolled {
+                tier(if t.tier == BandTier::Rolled {
                     "rolled"
                 } else {
                     "unrolled"
@@ -917,6 +925,12 @@ pub(crate) mod tests {
                 picked.unwrap_or(&Value::Null),
                 &c["expected"],
                 "{}",
+                c["name"]
+            );
+            assert_eq!(
+                got.is_some_and(|t| t.closest),
+                c["closest"].as_bool().unwrap_or(false),
+                "{} closest",
                 c["name"]
             );
         }

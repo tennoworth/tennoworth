@@ -240,7 +240,7 @@ describe('describeComps', () => {
 
   it('describes an empty sample without inventing ages or a verdict', () => {
     expect(describeComps([], now)).toEqual({
-      size: 0, dated: 0, oldestAskDays: null, newestAskDays: null,
+      size: 0, dated: 0, oldestAskDays: null, newestAskDays: null, spliced: 0,
       status: { online: 0, ingame: 0, offline: 0, unknown: 0 },
     });
   });
@@ -293,7 +293,8 @@ describe('shared fixture', () => {
 
   it('describes comps on the shared cases', () => {
     for (const c of fixture.describe_comps) {
-      const comps = c.comps.map((a) => ({ ...comp({}), owner_status: a.owner_status, created: a.created }) as RivenAuction);
+      const comps = c.comps.map((a) => ({ ...comp({}), owner_status: a.owner_status, created: a.created,
+        attributes: ('traits' in a ? a.traits : []).map((url_name) => ({ url_name, value: 1, positive: true })) }) as RivenAuction);
       expect(describeComps(comps, c.now_ms as number), c.name).toEqual(c.expected);
     }
   });

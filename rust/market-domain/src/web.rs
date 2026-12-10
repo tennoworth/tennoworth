@@ -12,7 +12,7 @@ use crate::buyers::{self, BuyerCompareRequest, BuyerComparison};
 use crate::calendar;
 use crate::listing::{
     self, BatchRequest, DriftRequest, DriftRow, HealthReport, HealthRequest, InterruptedBatch,
-    LiveAskRead, LiveAskRequest, PriceRuleRequest,
+    PriceRuleRequest,
 };
 use crate::math::sell_priority::{self, PickCandidate};
 use crate::rivens::appraise::{Appraisal, AppraiseRequest, CompsSampleRead, DescribeCompsRequest};
@@ -79,6 +79,19 @@ pub struct SellRowsQuery {
     /// An id from `sell_rows_put`.
     pub rows: u32,
     pub filters: sell_filter::SellFilters,
+}
+
+/// The Sell table's rows over a held row set, in the order it shows them.
+#[cfg(feature = "desktop-views")]
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct SellResultsQuery {
+    /// An id from `sell_rows_put`.
+    pub rows: u32,
+    pub filters: sell_filter::SellFilters,
+    pub sort: sell_filter::SellSort,
+    /// Each row's change in count since the previous scan, by its index in the
+    /// set; a missing one is 0.
+    pub deltas: Vec<f64>,
 }
 
 /// Sell row sets held between calls. A filter change re-runs the table, the
@@ -181,14 +194,22 @@ web_operations! {
     SetVerdict: SetVsPartsRequest => planners::SetVerdict = |input: SetVsPartsRequest| Ok::<_, String>(
         planners::set_verdict(input.set_price, input.parts_total, input.set_volume)
     ),
+    #[cfg(feature = "desktop-views")]
+    AllocateSets: planners::AllocateSetsRequest => planners::SetAllocation = |input: planners::AllocateSetsRequest| Ok::<_, String>(
+        planners::allocate_sets(&input)
+    ),
     YearViews: YearViewsRequest => Vec<YearView> = |input: YearViewsRequest| Ok::<_, String>(advisor::year_views(&input)),
     #[cfg(feature = "desktop-views")]
     PriceFromRule: PriceRuleRequest => Option<f64> = |input: PriceRuleRequest| Ok::<_, String>(
         listing::price_from_rule(input.rule, &input.evidence)
     ),
     #[cfg(feature = "desktop-views")]
-    ReasonableLowestAsk: LiveAskRequest => LiveAskRead = |input: LiveAskRequest| Ok::<_, String>(
-        listing::reasonable_lowest_ask(&input.asks, input.median)
+    ReviewVerdicts: crate::review::VerdictRequest => Vec<crate::review::RowVerdict> = |input: crate::review::VerdictRequest| Ok::<_, String>(
+        crate::review::review_verdicts(&input)
+    ),
+    #[cfg(feature = "desktop-views")]
+    ReviewPlan: crate::review::PlanRequest => crate::review::ReviewPlan = |input: crate::review::PlanRequest| Ok::<_, String>(
+        crate::review::review_plan(&input)
     ),
     #[cfg(feature = "desktop-views")]
     AssessListings: HealthRequest => HealthReport = |input: HealthRequest| Ok::<_, String>(
@@ -221,8 +242,8 @@ web_operations! {
         sell_rows::remove(input)
     ),
     #[cfg(feature = "desktop-views")]
-    SellResults: SellRowsQuery => Vec<sell_filter::SellResult> = |input: SellRowsQuery|
-        sell_rows::with(input.rows, |set| sell_filter::sell_results(set, &input.filters)),
+    SellResults: SellResultsQuery => Vec<sell_filter::SellResult> = |input: SellResultsQuery|
+        sell_rows::with(input.rows, |set| sell_filter::sell_results(set, &input.filters, input.sort, &input.deltas)),
     #[cfg(feature = "desktop-views")]
     SellTags: SellRowsQuery => Vec<sell_filter::AvailableTag> = |input: SellRowsQuery|
         sell_rows::with(input.rows, |set| sell_filter::available_tags(set, &input.filters)),
@@ -240,6 +261,10 @@ web_operations! {
     #[cfg(feature = "desktop-views")]
     SplitByTrades: trade_session::TradeSplitRequest => trade_session::TradeSplit = |input: trade_session::TradeSplitRequest| Ok::<_, String>(
         trade_session::split_by_trades(&input)
+    ),
+    #[cfg(feature = "desktop-views")]
+    SessionBudget: trade_session::SessionBudgetRequest => trade_session::SessionBudget = |input: trade_session::SessionBudgetRequest| Ok::<_, String>(
+        trade_session::session_budget(&input)
     ),
     #[cfg(feature = "desktop-views")]
     LedgerTotals: Vec<ledger::LedgerTrade> => ledger::LedgerTotals = |input: Vec<ledger::LedgerTrade>| Ok::<_, String>(
@@ -329,21 +354,24 @@ mod tests {
     #[test]
     fn a_held_sell_row_set_answers_each_filter_until_dropped() {
         let row = |avg: f64| {
-            json!({ "count": 1, "type": "Mods", "kept_lvl": null, "leveled": 0, "subtype": null,
-            "avg": avg, "vol": 10, "median_90d": 0, "low5_avg": 0, "ducats": null, "tags": [0], "vault": null,
-            "advice": null, "fact": { "sellable": 1, "sell_score": avg, "timing": "neutral" } })
+            json!({ "name": "Item", "count": 1, "type": "Mods", "kept_lvl": null, "leveled": 0, "subtype": null,
+            "avg": avg, "low_sell": avg, "top_buy": 0, "ratio": 1, "vol": 10, "median_90d": 0, "low5_avg": 0,
+            "ducats": null, "tags": [0], "vault": null, "advice": null,
+            "fact": { "sellable": 1, "sell_score": avg, "timing": "neutral", "ducats": null,
+                "plat_per_100d": null, "delta_90d_pct": null } })
         };
         let filters = |min_price: f64| {
             json!({ "min_price": min_price, "min_owned": 1, "type_filter": "all",
             "hide_at_lvl": 11, "active_tags": [], "vault_only": false, "ducats_only": false, "min_vol": 0,
             "min_median": 0, "types_any": [], "spares_only": false, "advice_only": false })
         };
+        let sort = json!({ "key": "sell_score", "descending": true });
         let put = call(
             json!({ "op": "sell_rows_put", "input": { "tags": ["mod"], "rows": [row(5.0), row(50.0)] } }),
         );
         let id = put["result"].clone();
         let indices = |min_price: f64| -> Vec<Value> {
-            call(json!({ "op": "sell_results", "input": { "rows": id, "filters": filters(min_price) } }))["result"]
+            call(json!({ "op": "sell_results", "input": { "rows": id, "filters": filters(min_price), "sort": sort, "deltas": [] } }))["result"]
                 .as_array().unwrap().iter().map(|r| r["index"].clone()).collect()
         };
         assert_eq!(indices(0.0), [json!(1), json!(0)]);
@@ -358,7 +386,7 @@ mod tests {
             json!({ "op": "sell_rows_drop", "result": true })
         );
         let request: WebRequest = serde_json::from_str(
-            &json!({ "op": "sell_results", "input": { "rows": id, "filters": filters(0.0) } })
+            &json!({ "op": "sell_results", "input": { "rows": id, "filters": filters(0.0), "sort": sort, "deltas": [] } })
                 .to_string(),
         )
         .unwrap();
@@ -366,7 +394,7 @@ mod tests {
     }
 
     #[test]
-    fn picks_keep_the_callers_order_and_cap() {
+    fn picks_rank_by_score_whatever_the_callers_order() {
         let row = |score: f64, hold: bool| json!({ "sellable": 1, "patience": false, "hold": hold, "score": score });
         let rows: Vec<_> = (0..8).map(|i| row(f64::from(90 - i), i == 1)).collect();
         assert_eq!(
@@ -376,6 +404,13 @@ mod tests {
         assert_eq!(
             call(json!({ "op": "select_picks", "input": { "rows": rows, "cap": 2 } })),
             json!({ "op": "select_picks", "result": [0, 2] })
+        );
+        // The table may hand its rows over sorted by any column; picks are
+        // still the best scores.
+        let by_name: Vec<_> = rows.iter().rev().cloned().collect();
+        assert_eq!(
+            call(json!({ "op": "select_picks", "input": { "rows": by_name, "cap": 2 } })),
+            json!({ "op": "select_picks", "result": [7, 5] })
         );
     }
 
@@ -417,7 +452,31 @@ mod tests {
         let mut types = crate::bindings::TypeScript::default();
         types.add::<WebRequest>();
         types.add::<WebResponse>();
-        let expected = types.finish().expect("unique web types");
+        let mut expected = types.finish().expect("unique web types");
+        // Values the views check against before a round trip. Generated rather
+        // than restated, so a cap raised here cannot leave a view on the old one.
+        for (name, value) in [
+            ("MAX_PLAN_ITEMS", crate::limits::MAX_PLAN_ITEMS.to_string()),
+            ("MAX_PER_TRADE", crate::limits::MAX_PER_TRADE.to_string()),
+            ("MIN_PLATINUM", crate::limits::MIN_PLATINUM.to_string()),
+            ("MAX_PLATINUM", crate::limits::MAX_PLATINUM.to_string()),
+            ("MAX_PROTECTED", crate::limits::MAX_PROTECTED.to_string()),
+            ("HIDE_RANKED_OFF", sell_filter::HIDE_RANKED_OFF.to_string()),
+            (
+                "MIN_PRICE_OFFSET",
+                crate::listing::MIN_PRICE_OFFSET.to_string(),
+            ),
+            (
+                "MAX_PRICE_OFFSET",
+                crate::listing::MAX_PRICE_OFFSET.to_string(),
+            ),
+            (
+                "MAX_HEALTH_TOLERANCE",
+                crate::listing::MAX_HEALTH_TOLERANCE.to_string(),
+            ),
+        ] {
+            expected.push_str(&format!("\nexport const {name} = {value} as const;\n"));
+        }
         let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../frontend/src/contracts/generated/web.ts");
         if std::env::var_os("TENNOWORTH_UPDATE_BINDINGS").is_some() {

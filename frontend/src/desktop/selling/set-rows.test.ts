@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { withSets } from './set-rows';
 import type { CompleteSet } from '../../contracts/generated/domain';
-import type { OwnedRecord } from '../../contracts/data';
+import type { MarketItemEntry, OwnedRecord } from '../../contracts/data';
+import { sessionSets, type SessionCandidate } from '../../domain/trade-session';
+import fixture from '../../../../tests/fixtures/planners/set-allocation.json';
 
 const rec = (slug: string, count: number): OwnedRecord => ({ slug, name: slug, count, type: 'Weapon', subtype: null, kept_lvl: null, leveled: 0 });
 const owned = new Map([['a|', rec('a', 5)], ['b|', rec('b', 3)], ['c|', rec('c', 9)]]);
@@ -43,4 +45,36 @@ describe('set rows', () => {
     const missing = new Map([['a|', rec('a', 5)]]);
     expect(withSets([set(true)], missing, free, true).sets.size).toBe(0);
   });
+});
+
+// One rule for both surfaces: Sell's set rows and Trade Session's set
+// candidates read the same native allocation over the same fixture. They
+// differ only where the fixture says so: Sell gives copies to a winning set.
+describe('set copies offered by Sell and Trade Session', () => {
+  for (const { name, request, result } of fixture.cases) {
+    // An owned map cannot hold a part twice, so Sell never sees the ambiguous one.
+    const once = new Set(request.parts.map((part) => part.slug).filter((slug, _, all) => all.indexOf(slug) === all.lastIndexOf(slug)));
+    const sets = request.sets.filter((set) => Object.keys(set.parts).every((slug) => once.has(slug)));
+    it(`Sell: ${name}`, () => {
+      const complete: CompleteSet[] = sets.map((set) => ({
+        set_slug: set.slug, set_name: set.slug, copies: 0, set_low_sell: 1, set_vol: 1, parts_low_sell: 1, set_wins: set.takes_copies,
+        parts: Object.entries(set.parts).map(([slug, required]) => ({ slug, name: slug, count: 0, required, low_sell: 1 })),
+      }));
+      const out = withSets(complete, new Map(request.parts.map((part) => [`${part.slug}|`, rec(part.slug, part.owned)])),
+        new Map(request.parts.map((part) => [`${part.slug}|`, part.available])), true);
+      expect(result.sets.map((set) => [set.slug, out.sets.get(`${set.slug}|`)?.count, out.availability.get(`${set.slug}|`)]))
+        .toEqual(result.sets.map((set) => [set.slug, set.owned, set.copies]));
+      expect(out.sets.size).toBe(result.sets.length);
+      expect(Object.fromEntries([...out.inSets].map(([key, used]) => [key.slice(0, -1), used]))).toEqual(result.in_sets);
+    });
+    if (!request.sets.every((set) => set.takes_copies)) continue;
+    it(`Trade Session: ${name}`, () => {
+      const parts: SessionCandidate[] = request.parts.map((part) => ({
+        key: part.slug, slug: part.slug, name: part.slug, owned: part.owned, sellable: part.available, leveled: 0, type: 'Prime',
+        hold: false, bulk: false, market: { low_sell: 'low_sell' in part ? part.low_sell : 0 } as MarketItemEntry,
+      }));
+      const offered = sessionSets(parts, Object.fromEntries(request.sets.map((set) => [set.slug, set.parts as Record<string, number>])));
+      expect(offered.map((set) => [set.slug, set.owned, set.copies, set.parts_low_sell])).toEqual(result.sets.map((set) => [set.slug, set.owned, set.copies, set.parts_low_sell]));
+    });
+  }
 });

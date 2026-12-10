@@ -42,16 +42,21 @@ pub struct PickCandidate {
     pub score: f64,
 }
 
-/// Indices of the first `cap` rows that are picks, in the given order: rows
-/// arrive best-first, and re-sorting here would hide a caller that stopped
-/// guaranteeing it.
+/// Indices of the best `cap` rows that are picks, best score first (ties keep
+/// the given order). Picks rank themselves: the Sell table hands its rows over
+/// in whatever column the player sorted by, and "what to sell right now" must
+/// not change with that.
 pub fn select_picks(rows: &[PickCandidate], cap: usize) -> Vec<usize> {
-    rows.iter()
+    let mut picks: Vec<usize> = rows
+        .iter()
         .enumerate()
         .filter(|(_, r)| is_pick(r.sellable, r.patience, r.hold, r.score))
         .map(|(i, _)| i)
-        .take(cap)
-        .collect()
+        .collect();
+    let score = |i: &usize| rows.get(*i).map_or(f64::NEG_INFINITY, |r| r.score);
+    picks.sort_by(|a, b| score(b).total_cmp(&score(a)));
+    picks.truncate(cap);
+    picks
 }
 
 pub fn is_pick(sellable: f64, patience: bool, hold: bool, score: f64) -> bool {
@@ -149,8 +154,8 @@ pub fn spare_qty(count: f64, kept_lvl: Option<f64>, leveled: f64) -> f64 {
 ///  - otherwise the live ask (on a liquid book the ask is real information).
 pub fn clearing_price(m: &PricedEntry) -> f64 {
     let low_sell = truthy(m.low_sell);
-    // `median_now || median_90d` in TS: a literal 0 (thin item, no recent
-    // trade) falls through to the 90d baseline.
+    // A literal 0 median (thin item, no recent trade) falls through to the
+    // 90d baseline.
     let median = {
         let now = truthy(m.median_now);
         if now != 0.0 {
@@ -393,7 +398,7 @@ mod tests {
     }
 
     #[test]
-    fn picks_filter_and_truncate_without_resorting() {
+    fn picks_filter_rank_by_score_and_truncate() {
         let row = |score: f64| PickCandidate {
             sellable: 5.0,
             patience: false,
@@ -418,8 +423,8 @@ mod tests {
             row(MIN_PICK_SCORE - 0.01),
             row(MIN_PICK_SCORE),
         ];
-        assert_eq!(select_picks(&rows, MAX_PICKS), vec![0, 1, 6]);
-        assert_eq!(select_picks(&rows, 1), vec![0]);
+        assert_eq!(select_picks(&rows, MAX_PICKS), vec![1, 0, 6]);
+        assert_eq!(select_picks(&rows, 1), vec![1]);
         assert!(select_picks(&[], MAX_PICKS).is_empty());
     }
 }

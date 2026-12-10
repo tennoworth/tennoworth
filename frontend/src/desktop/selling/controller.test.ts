@@ -126,7 +126,7 @@ it('keeps a failed post-resume journal read visible', async () => {
 describe('WfmAccessController', () => {
   const status = (cooldown_until_ms: number): AccessStatus => ({
     revision: 1, reason: '', cooldown_until_ms, queue_count: 0, outstanding: 0, requests: 0, throttles: 0,
-    cache_hits: 0, cache_misses: 0, queue_rejections: 0,
+    cache_hits: 0, cache_misses: 0, queue_rejections: 0, mutations_paused: false,
     restrictions: { spacing_ms: 0, concurrency: 1, contract_spacing_ms: 0, watch_interval_ms: 0, pause_all: false, pause_background: false, pause_contracts: false, pause_mutations: false, pause_websockets: false },
   });
   function harness(initial: AccessStatus) {
@@ -160,6 +160,22 @@ describe('WfmAccessController', () => {
     vi.advanceTimersByTime(1);
     expect(access.cooling).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
+    stop();
+  });
+
+  // Which restrictions stop a listing change is the governor's rule; the
+  // view reads its answer and only adds the cooldown's clock.
+  it('blocks listing changes while the governor pauses them or a cooldown runs', () => {
+    const { access, push } = harness(status(0));
+    const stop = access.start();
+    push({ ...status(0), restrictions: { ...status(0).restrictions, pause_mutations: true } });
+    expect(access.mutationsBlocked).toBe(false);
+    push({ ...status(0), mutations_paused: true });
+    expect(access.mutationsBlocked).toBe(true);
+    push(status(Date.now() + 5_000));
+    expect(access.mutationsBlocked).toBe(true);
+    push(status(0));
+    expect(access.mutationsBlocked).toBe(false);
     stop();
   });
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { MAX_PLATINUM, MIN_PLATINUM, MAX_PLAN_ITEMS, MAX_PER_TRADE, MAX_PROTECTED } from './limits.js';
+import { MAX_PLATINUM, MIN_PLATINUM, MAX_PLAN_ITEMS, MAX_PER_TRADE, MAX_PROTECTED, maxLot } from './limits.js';
 import limitsFixture from '../../../tests/fixtures/limits.json';
 
 // Parity gate: wfm-trading enforces these natively (listing batches in
@@ -14,5 +14,7 @@ describe('listing limits', () => {
     expect(MIN_PLATINUM).toBe(limitsFixture.min_platinum);
     expect(MAX_PLATINUM).toBe(limitsFixture.max_platinum);
     expect(MAX_PROTECTED).toBe(limitsFixture.max_protected);
+    expect(maxLot(true)).toBe(limitsFixture.max_lot.bulk);
+    expect(maxLot(false)).toBe(limitsFixture.max_lot.single);
   });
 });

@@ -44,7 +44,7 @@ function columnWidths(): { key: string; width: number }[] {
 const ROW: SellRow = {
   slug: 'part', subtype: null, name: 'Part', owned: 2, sellable: 2, leveled: 0,
   type: 'Weapon', kept_lvl: null, ducats: 15, plat_per_100d: 10,
-  avg_price: 10, low_sell: 10, low5_avg: 10, top_buy: 8, volume_48h: 20,
+  avg_price: 10, low_sell: 10, clearing_price: 10, low5_avg: 10, top_buy: 8, volume_48h: 20,
   ratio: 1, potential_plat: 20, raw_value: 20, sell_score: 20,
   advice: 'hold', patience: false, crowded: false, timing: 'neutral', medians_7d: [],
   median_90d: null, delta_90d_pct: null, tags: [], is_augment: false, vault_status: null,
@@ -130,19 +130,26 @@ describe('a scan that lands while the table is on screen', () => {
   const names = (container: HTMLElement) => [...container.querySelectorAll('div.wrap.results tbody tr td.col-name')].map((td) => td.textContent?.trim().slice(0, 1));
 
   it('keeps the row order until the user re-sorts, then applies it', async () => {
+    const onfiltered = vi.fn();
+    const reported = () => (onfiltered.mock.lastCall?.[0] as SellRow[]).map((r) => r.slug);
     const { container, rerender, getByRole, queryByRole } = render(ResultsTable, {
       results: [row('a', 30), row('b', 20), row('c', 10)],
       deltas: new Map(),
       visibleColumns: ['name', 'sell_score'],
+      onfiltered,
     });
     expect(names(container)).toEqual(['A', 'B', 'C']);
-    // New scan: C now ranks first. The rows must not move under the pointer.
-    await rerender({ results: [row('a', 30), row('b', 20), row('c', 99)], deltas: new Map([['c', 2]]) });
+    // New scan: C now ranks first, so native returns it first. The rows must
+    // not move under the pointer.
+    await rerender({ results: [row('c', 99), row('a', 30), row('b', 20)], deltas: new Map([['c', 2]]) });
     expect(names(container)).toEqual(['A', 'B', 'C']);
+    // List on WFM stages what is on screen, not the order behind it.
+    expect(reported()).toEqual(['a', 'b', 'c']);
     const resort = getByRole('button', { name: 'Re-sort' });
     await resort.click();
     await Promise.resolve();
     expect(names(container)).toEqual(['C', 'A', 'B']);
+    expect(reported()).toEqual(['c', 'a', 'b']);
     expect(queryByRole('button', { name: 'Re-sort' })).toBeNull();
   });
 
@@ -159,13 +166,32 @@ describe('a scan that lands while the table is on screen', () => {
 it('releases a held scan order when the preset changes the sort', async () => {
   const row = (slug: string, price: number, score: number): SellRow => ({ ...ROW, slug, name: slug.toUpperCase(), low_sell: price, sell_score: score });
   const names = (container: HTMLElement) => [...container.querySelectorAll('div.wrap.results tbody tr td.col-name')].map((td) => td.textContent?.trim().slice(0, 1));
+  const sorted = (container: HTMLElement) => container.querySelector('div.wrap.results thead th[aria-sort="descending"]')?.textContent?.trim();
   const { container, rerender } = render(ResultsTable, {
     results: [row('a', 2, 30), row('b', 10, 20)], deltas: new Map(), visibleColumns: ['name', 'low_sell', 'sell_score'], presetSort: { key: 'sell_score', dir: -1 },
   });
-  await rerender({ results: [row('a', 2, 10), row('b', 10, 40)], deltas: new Map([['a', 1]]) });
+  await rerender({ results: [row('b', 10, 40), row('a', 2, 10)], deltas: new Map([['a', 1]]) });
   expect(names(container)).toEqual(['A', 'B']);
   await rerender({ presetSort: { key: 'low_sell', dir: -1 } });
+  expect(sorted(container)).toMatch(/^Low ask/);
   expect(names(container)).toEqual(['B', 'A']);
+});
+
+it('shows the rows in the order they arrive and leaves the order to its caller', async () => {
+  const row = (slug: string, price: number): SellRow => ({ ...ROW, slug, name: slug.toUpperCase(), low_sell: price, sell_score: price });
+  const names = (container: HTMLElement) => [...container.querySelectorAll('div.wrap.results tbody tr td.col-name')].map((td) => td.textContent?.trim().slice(0, 1));
+  const written: unknown[] = [];
+  const onfiltered = vi.fn();
+  const { container, getByRole } = render(ResultsTable, {
+    results: [row('a', 2), row('b', 10)], deltas: new Map(), visibleColumns: ['name', 'low_sell', 'sell_score'], onfiltered,
+    get sort() { return { key: 'sell_score', dir: -1 } as const; }, set sort(value) { written.push(value); },
+  });
+  // Low ask descending would put B first; the table asks for that order and
+  // leaves the rows as they came until its caller sends them sorted.
+  await getByRole('button', { name: /^Low ask/ }).click();
+  expect(written).toEqual([{ key: 'low_sell', dir: -1 }]);
+  expect(names(container)).toEqual(['A', 'B']);
+  expect(onfiltered).toHaveBeenLastCalledWith([expect.objectContaining({ slug: 'a' }), expect.objectContaining({ slug: 'b' })], false);
 });
 
 describe('the name filter', () => {

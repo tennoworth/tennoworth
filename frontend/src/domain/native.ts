@@ -16,7 +16,6 @@ interface WebExports {
   web_call(ptr: number, len: number): number;
   web_result_len(): number;
   web_sellable_qty(count: number, reserve: number, leveled: number): number;
-  web_clearing_price(vol: number, lowSell: number, avg: number, medianNow: number, median90d: number): number;
   web_crowded_book(low5: number, low20: number, sells: number): number;
   web_delta_pct(medianNow: number, median90d: number): number;
   web_freshness(clock: number, stampMs: number, nowMs: number): number;
@@ -24,9 +23,11 @@ interface WebExports {
   web_order_unit_price(platinum: number, lot: number): number;
   web_order_lot_price(unit: number, lot: number): number;
   web_weekend_nudge(weekday: number): number;
-  web_valid_session_lot(quantity: number, lot: number, bulk: number): number;
+  web_max_lot(bulk: number): number;
   web_listing_trades(quantity: number, bulk: number, unitPrice: number): number;
   web_riven_band(rerolls: number, hasUnrolled: number, hasRolled: number): number;
+  web_session_budget_fits(budget: number, cap: number): number;
+  web_clamp_session_budget(budget: number, cap: number): number;
 }
 
 let exports: WebExports | null = null;
