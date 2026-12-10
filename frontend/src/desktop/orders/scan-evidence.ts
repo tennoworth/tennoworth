@@ -20,24 +20,25 @@ export type OrdersScan = Omit<OwnershipScan, 'sets' | 'traded' | 'takenAt'> & {
   snapshotId: number | null;
 };
 
-/** Tradeable copies per slug|refinement, copies above rank 0 per slug, and
- *  what decides whether they are evidence. Null without a scan, so the checks
- *  stay silent rather than calling every listing a ghost. */
+/** Tradeable unranked copies per slug|refinement, and what decides whether
+ *  they are evidence. A listing with a rank gets no quantity verdict, so ranked
+ *  copies are not sent. Null without a scan, so the checks stay silent rather
+ *  than calling every listing a ghost. */
 export function ordersScan(inventory: HeldInventory): OrdersScan | null {
   if (!inventory.resolved.owned.size) return null;
   const owned: Record<string, number> = {};
-  const ranked: Record<string, number> = {};
   for (const rec of inventory.resolved.owned.values()) {
-    if (rec.rank != null) ranked[rec.slug] = (ranked[rec.slug] ?? 0) + rec.count;
-    else owned[ownedKey(rec.slug, rec.subtype)] = Math.max(0, rec.count - (rec.leveled ?? 0));
+    if (rec.rank == null) owned[ownedKey(rec.slug, rec.subtype)] = Math.max(0, rec.count - (rec.leveled ?? 0));
   }
   return {
     owned,
-    ranked,
     snapshotId: inventory.nativeSnapshotId,
     failed: inventory.refreshFailed,
     // Only a scan taken in this session knows what it could not name: a
     // restored or imported one keeps no count, so it is unknown, not none.
+    // A restart also loses the trades made while the app was closed and any
+    // failed rescan; the desktop gives a scan from another run no evidence
+    // at all (scan_trades).
     unresolved: inventory.source === 'scan' ? Object.keys(inventory.resolved.unresolved).length : null,
   };
 }

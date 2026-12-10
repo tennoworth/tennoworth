@@ -9,7 +9,7 @@ const NOW = Date.UTC(2026, 11, 9);
 const scanFor = (orders) => {
   const counted = orders.filter((o) => o.owned != null);
   if (!counted.length) return null;
-  return { owned: Object.fromEntries(counted.map((o) => [ownedKey(o.slug, o.subtype), o.owned])), takenAt: NOW - 60_000, failed: false, unresolved: 0, ranked: {}, traded: [], sets: {} };
+  return { owned: Object.fromEntries(counted.map((o) => [ownedKey(o.slug, o.subtype), o.owned])), takenAt: NOW - 60_000, failed: false, unresolved: 0, traded: [], sets: {} };
 };
 const assessListings = (orders, prefs) => assessReport(orders, prefs, scanFor(orders), NOW).issues;
 const assessListing = (o, prefs) => assessListings([o], prefs);
@@ -80,7 +80,7 @@ describe('summary / ownedKey', () => {
 
 describe('ownership evidence', () => {
   const blade = order({ slug: 'nikana_prime_blade', quantity: 1 });
-  const fresh = { owned: { 'primed_flow|': 3 }, takenAt: NOW - 60_000, failed: false, unresolved: 0, ranked: {}, traded: [], sets: {} };
+  const fresh = { owned: { 'primed_flow|': 3 }, takenAt: NOW - 60_000, failed: false, unresolved: 0, traded: [], sets: {} };
   const kinds = (scan) => assessReport([blade], undefined, scan, NOW).issues.map((i) => i.kind);
 
   it('calls an item a fresh, complete scan does not list not owned', () => {

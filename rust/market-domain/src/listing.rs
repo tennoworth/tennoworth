@@ -382,7 +382,8 @@ pub struct HealthInput {
     pub vol: Option<f64>,
     /// Live top-of-book for this listing's tier; `null` = not checked.
     pub live: Option<LiveBook>,
-    /// The listing's rank; a scan counts only unranked copies.
+    /// The listing's rank, set for a mod or arcane; a scan cannot count every
+    /// copy of one, so its quantity gets no verdict.
     pub rank: Option<f64>,
     /// The listing's variant, such as a relic's refinement.
     pub subtype: Option<String>,
@@ -537,8 +538,6 @@ pub struct OwnershipScan {
     /// is unknown, as for a scan restored from disk, which keeps no count.
     #[ts(type = "number | null")]
     pub unresolved: f64,
-    /// Copies above rank 0 by slug, every rank together.
-    pub ranked: BTreeMap<String, f64>,
     /// Items in the trades the ledger holds; `null` while they are unread
     /// or could not be read.
     pub traded: Option<Vec<TradedItem>>,
@@ -573,7 +572,6 @@ impl OwnershipScan {
             taken_at: page::number(v, "takenAt"),
             failed: page::flag(v, "failed").unwrap_or(false),
             unresolved: page::number(v, "unresolved").unwrap_or(f64::NAN),
-            ranked: v.get("ranked").map(counts).unwrap_or_default(),
             traded: page::list(v, "traded").map(|items| {
                 items
                     .iter()
@@ -683,20 +681,20 @@ impl OwnershipScan {
     /// scan cannot say: a variant it does not tell apart, an item traded
     /// since, or one it has no count for and might have missed.
     ///
-    /// A listing with a rank is measured against the copies at every rank
-    /// together, and never called unowned: a copy at another rank may be the
-    /// one listed, or be ranked to match it.
+    /// A listing with a rank (a mod or arcane) gets no verdict at all. The
+    /// scan drops every copy at rank 0 kept in `Upgrades`, and every copy
+    /// whose rank it cannot read, so it can say neither that the player owns
+    /// none nor how many: "not owned" or "over quantity" would offer to
+    /// delete or shrink a live listing on a count that leaves copies out.
     fn owned_for(&self, o: &HealthInput) -> Option<f64> {
+        if o.rank.is_some() {
+            return None;
+        }
         let subtype = o.subtype.as_deref().filter(|s| !s.is_empty());
         if subtype.is_some_and(|s| !SCANNED_SUBTYPES.contains(&s)) {
             return None;
         }
-        let copies = self.copies(&o.slug, subtype)?;
-        if o.rank.is_none() {
-            return Some(copies);
-        }
-        let total = copies + self.ranked.get(&o.slug).copied().unwrap_or(0.0);
-        (total > 0.0).then_some(total)
+        self.copies(&o.slug, subtype)
     }
 }
 
@@ -1426,7 +1424,7 @@ mod tests {
             "owned": { "primed_flow|": 3, "lith_c5_relic|intact": 2, "ash_prime_blueprint|": 1,
                        "ash_prime_chassis_blueprint|": 1, "ash_prime_neuroptics_blueprint|": 1,
                        "ash_prime_systems_blueprint|": 1, "ember_prime_blueprint|": 0 },
-            "takenAt": NOW - HOUR, "failed": false, "unresolved": 0, "ranked": {}, "traded": [],
+            "takenAt": NOW - HOUR, "failed": false, "unresolved": 0, "traded": [],
             "sets": {
                 "ash_prime_set": { "parts": [
                     { "slug": "ash_prime_blueprint" }, { "slug": "ash_prime_chassis_blueprint" },
@@ -1721,36 +1719,26 @@ mod tests {
     }
 
     #[test]
-    fn ownership_of_a_ranked_listing_is_every_rank_together_and_never_none() {
-        let fresh = scan(
-            json!({ "owned": { "arcane_energize|": 2 }, "ranked": { "arcane_energize": 3, "primed_flow": 1 } }),
-        );
+    fn a_listing_with_a_rank_gets_no_quantity_verdict() {
+        // 1 Primed Flow in RawUpgrades; 2 more at rank 0 in Upgrades, which
+        // the scan does not count. Its count says neither "over quantity"
+        // nor "not owned".
+        let fresh = scan(json!({ "owned": { "primed_flow|": 1 } }));
         let verdicts = |over: Value| ownership(over, Some(&fresh));
+        for rank in [0, 3, 10] {
+            assert_eq!(
+                verdicts(json!({ "slug": "primed_flow", "rank": rank, "quantity": 3 })),
+                Vec::<String>::new()
+            );
+            assert_eq!(
+                verdicts(json!({ "slug": "primed_chamber", "rank": rank, "quantity": 1 })),
+                Vec::<String>::new()
+            );
+        }
+        // An item without ranks is still judged.
         assert_eq!(
-            verdicts(json!({ "slug": "arcane_energize", "rank": 5, "quantity": 9 })),
-            ["excess-qty:5"]
-        );
-        assert_eq!(
-            verdicts(json!({ "slug": "arcane_energize", "rank": 0, "quantity": 5 })),
-            Vec::<String>::new()
-        );
-        assert_eq!(
-            verdicts(json!({ "slug": "arcane_energize", "rank": 0, "quantity": 6 })),
-            ["excess-qty:5"]
-        );
-        // Copies only at another rank still count.
-        assert_eq!(
-            verdicts(json!({ "slug": "primed_flow", "rank": 0, "quantity": 4 })),
-            ["excess-qty:1"]
-        );
-        // No copy at any rank: unknown, not unowned.
-        assert_eq!(
-            verdicts(json!({ "slug": "primed_chamber", "rank": 10, "quantity": 1 })),
-            Vec::<String>::new()
-        );
-        assert_eq!(
-            verdicts(json!({ "slug": "primed_chamber", "rank": 0, "quantity": 1 })),
-            Vec::<String>::new()
+            verdicts(json!({ "slug": "nikana_prime_blade", "quantity": 1 })),
+            ["not-owned:0"]
         );
     }
 

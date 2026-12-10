@@ -21,16 +21,16 @@ const listing = (slug: string) => ({ id: slug, slug, name: slug, platinum: 10, q
 function verdicts(inventory: HeldInventory): string[] {
   const found = ordersScan(inventory);
   const orders = [listing('nikana_prime_blade'), listing('ember_prime_blueprint')];
-  const scan = found && { owned: found.owned, ranked: found.ranked, failed: found.failed, unresolved: found.unresolved, takenAt: NOW - 60_000, sets: {}, traded: [] };
+  const scan = found && { owned: found.owned, failed: found.failed, unresolved: found.unresolved, takenAt: NOW - 60_000, sets: {}, traded: [] };
   return assessListings(orders, undefined, scan, NOW).issues.map((i) => `${i.slug}:${i.kind}`);
 }
 
 describe('ordersScan', () => {
-  it('counts tradeable unranked copies by key and ranked copies by slug', () => {
-    expect(ordersScan(held('scan'))).toMatchObject({
+  it('counts tradeable unranked copies by key', () => {
+    expect(ordersScan(held('scan'))).toEqual({
       owned: { 'primed_flow|': 3, 'ember_prime_blueprint|': 0 },
-      ranked: { primed_flow: 2 },
       unresolved: 0,
+      failed: false,
       snapshotId: 7,
     });
     expect(ordersScan({ ...held('scan'), resolved: { owned: new Map(), unresolved: {} } })).toBeNull();

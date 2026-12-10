@@ -407,7 +407,8 @@ vol?: number | null,
  */
 live?: LiveBook | null,
 /**
- * The listing's rank; a scan counts only unranked copies.
+ * The listing's rank, set for a mod or arcane; a scan cannot count every
+ * copy of one, so its quantity gets no verdict.
  */
 rank?: number | null,
 /**
@@ -673,10 +674,6 @@ failed: boolean,
  * is unknown, as for a scan restored from disk, which keeps no count.
  */
 unresolved: number | null,
-/**
- * Copies above rank 0 by slug, every rank together.
- */
-ranked: { [key in string]: number },
 /**
  * Items in the trades the ledger holds; `null` while they are unread
  * or could not be read.
