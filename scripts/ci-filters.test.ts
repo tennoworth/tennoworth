@@ -1,8 +1,9 @@
-import { expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const CLASSIFY = './.github/actions/classify-changes';
 const classifyAction = Bun.YAML.parse(readFileSync(new URL('../.github/actions/classify-changes/action.yml', import.meta.url), 'utf8')) as any;
@@ -216,11 +217,111 @@ test('minisign and the Tauri Linux packages are installed only by their setup ac
     const workflow = Bun.YAML.parse(readFileSync(new URL(name, dir), 'utf8')) as any;
     for (const [job, body] of Object.entries<any>(workflow.jobs ?? {})) {
       for (const step of body.steps ?? []) {
-        if (/apt-get[^\n]*install[^\n]*\b(minisign|libwebkit2gtk)/.test(step.run ?? '')) direct.push(`${name} ${job}`);
+        if (installsDirectly(step.run ?? '')) direct.push(`${name} ${job}`);
         if (step.uses === './.github/actions/setup-tauri-linux') tauri++;
       }
     }
   }
   expect(direct).toEqual([]);
   expect(tauri).toBeGreaterThanOrEqual(4);
+});
+
+// A `\`-continued command is one line to the shell, and `apt` installs as well as `apt-get`.
+function installsDirectly(run: string) {
+  return /\bapt(-get)?\b[^\n]*\binstall\b[^\n]*\b(minisign|libwebkit2gtk)/.test(run.replace(/\\\n/g, ' '));
+}
+
+test('the direct-install check sees continued lines and apt', () => {
+  expect(installsDirectly('sudo apt-get install -y \\\n  libwebkit2gtk-4.1-dev')).toBe(true);
+  expect(installsDirectly('sudo apt install minisign')).toBe(true);
+  expect(installsDirectly('sudo apt-get install -y caddy')).toBe(false);
+});
+
+const actionsDir = new URL('../.github/actions/', import.meta.url);
+const actionSteps = (uses: string): any[] =>
+  (Bun.YAML.parse(readFileSync(new URL(`${uses.replace('./.github/actions/', '')}/action.yml`, actionsDir), 'utf8')) as any).runs?.steps ?? [];
+
+test('both setup actions install through the one apt retry loop', () => {
+  for (const action of ['./.github/actions/setup-tauri-linux', './.github/actions/setup-minisign']) {
+    const steps = actionSteps(action);
+    expect({ action, apt: steps.some(step => step.uses === './.github/actions/apt-install') }).toEqual({ action, apt: true });
+    expect({ action, direct: steps.filter(step => /\bapt(-get)?\b/.test(step.run ?? '')).length }).toEqual({ action, direct: 0 });
+  }
+});
+
+describe('apt-install.sh', () => {
+  const script = fileURLToPath(new URL('apt-install/apt-install.sh', actionsDir));
+  // sudo, apt-get and sleep are stubbed on PATH; apt-get fails its install
+  // until the attempt named by SUCCEED_ON, and every call is logged.
+  const run = (succeedOn: number) => {
+    const bin = mkdtempSync(join(tmpdir(), 'apt-install-'));
+    try {
+      const log = join(bin, 'log');
+      const stub = (name: string, body: string) => {
+        writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
+        chmodSync(join(bin, name), 0o755);
+      };
+      stub('sudo', 'exec "$@"');
+      stub('sleep', `echo "sleep $1" >> '${log}'`);
+      stub('apt-get', [
+        `echo "apt-get $*" >> '${log}'`,
+        'case "$*" in *" install "*) ;; *) exit 0 ;; esac',
+        `n=$(grep -c ' install ' '${log}')`,
+        `[ "$n" -ge ${succeedOn} ]`,
+      ].join('\n'));
+      const result = spawnSync('bash', [script, 'minisign', 'xvfb'], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8' });
+      return { status: result.status, stderr: result.stderr, log: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [] };
+    } finally {
+      rmSync(bin, { recursive: true, force: true });
+    }
+  };
+
+  test('one attempt when the install succeeds', () => {
+    const { status, log } = run(1);
+    expect(status).toBe(0);
+    expect(log).toEqual([
+      'apt-get -o Acquire::Retries=5 update -qq',
+      'apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends minisign xvfb',
+    ]);
+  });
+
+  test('updates again before each retry, 15 s then 30 s apart', () => {
+    const { status, log } = run(3);
+    expect(status).toBe(0);
+    expect(log.filter(line => line.startsWith('sleep'))).toEqual(['sleep 15', 'sleep 30']);
+    expect(log.filter(line => line.includes(' update '))).toHaveLength(3);
+  });
+
+  test('fails after the third attempt', () => {
+    const { status, stderr, log } = run(4);
+    expect(status).toBe(1);
+    expect(stderr).toContain('after 3 attempts');
+    expect(log.filter(line => line.includes(' install '))).toHaveLength(3);
+  });
+});
+
+test('a sparse checkout holds every local action its job uses', () => {
+  // A local action missing from the checkout fails with "Can't find
+  // action.yml" at the step that uses it, which on a release can be after the
+  // draft went public. Nested local actions count too.
+  const used = (steps: any[]): string[] => steps.flatMap(step => {
+    const uses = String(step.uses ?? '');
+    return uses.startsWith('./.github/actions/') ? [uses.slice(2), ...used(actionSteps(uses))] : [];
+  });
+  const dir = new URL('../.github/workflows/', import.meta.url);
+  let sparse = 0;
+  for (const name of readdirSync(dir).filter(name => name.endsWith('.yml'))) {
+    const workflow = Bun.YAML.parse(readFileSync(new URL(name, dir), 'utf8')) as any;
+    for (const [job, body] of Object.entries<any>(workflow.jobs ?? {})) {
+      const steps: any[] = body.steps ?? [];
+      const checkout = steps.find(step => String(step.uses ?? '').startsWith('actions/checkout@'));
+      const paths = checkout?.with?.['sparse-checkout'];
+      if (paths === undefined) continue;
+      sparse++;
+      const listed = String(paths).split('\n').map(path => path.trim().replace(/\/$/, '')).filter(Boolean);
+      const missing = [...new Set(used(steps))].filter(action => !listed.some(path => action === path || action.startsWith(`${path}/`)));
+      expect({ name, job, missing }).toEqual({ name, job, missing: [] });
+    }
+  }
+  expect(sparse).toBeGreaterThan(0);
 });

@@ -80,6 +80,7 @@ jobs:
               - '.github/workflows/collector-build.yml'
               - '.github/actions/sign-with-collector-key/**'
               - '.github/actions/setup-minisign/**'
+              - '.github/actions/apt-install/**'
               - '.github/actions/setup-rust/**'
               - '.github/actions/publish-rolling-release/**'
 
