@@ -592,7 +592,7 @@ mod tests {
     }
 
     #[test]
-    fn ranking_matches_sell_priority_ts_on_shared_fixture() {
+    fn ranking_matches_the_shared_fixture() {
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../tests/fixtures/sell-priority/cases.json"

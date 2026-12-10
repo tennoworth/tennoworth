@@ -296,10 +296,8 @@
 </dialog>
 
 <style>
-  /* Duplicated from App.svelte's shared .cryptobox dialog styling - same
-     rationale as WfmAuthDialogs.svelte's copy (Svelte scopes CSS
-     per-component). Only the password-input subset - these dialogs have no
-     email/select/remember-checkbox fields. */
+  /* The dialog.cryptobox shell lives in app.css, shared with
+     WfmAuthDialogs; these rules are this dialog's own. */
   label { gap: 8px; }
   label .ghost { width: max-content; }
   .file-name { font-size: var(--text-caption); }
