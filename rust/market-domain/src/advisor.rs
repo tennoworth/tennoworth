@@ -219,6 +219,12 @@ fn number(v: &Value, key: &str) -> Option<f64> {
 /// the pipeline's `vaulting-soon` horizon, so a hold always carries the chip and
 /// the Vaulted filter finds it; `tests/fixtures/vault-soon.json` pins both.
 const VAULT_SOON_DAYS: f64 = 60.0;
+/// How long after a permanent unvault the verdict stays "sell now". Unlike a
+/// Resurgence, the relics never stop dropping, so the supply only grows and a
+/// copy is worth most before the new ones reach the market. The span is a
+/// judgment, not a measurement: there is no earlier permanent unvault to
+/// measure; revisit it against the Prime Legends' own series.
+const UNVAULT_SELL_DAYS: f64 = 90.0;
 
 fn days_since(date: Option<&str>, now: f64) -> Option<f64> {
     Some(((now - date_ms(date?)?) / 86_400_000.0).floor())
@@ -339,6 +345,22 @@ fn advise(slug: &str, set: &str, request: &AdvisorRequest, reprint: &Reprint) ->
     if let Some(days) = since_release.filter(|d| *d >= 0.0 && *d < 45.0) {
         let mut reasons = vec![format!(
             "released {days} d ago - new-prime prices decay toward a floor over the first weeks"
+        )];
+        slope_reason(&mut reasons, slope);
+        return Some(Verdict {
+            advice: Advice::SellNow,
+            reasons,
+        });
+    }
+    // The pipeline records `unvaulted` (and clears `vaulted`) for a prime
+    // returned to the drop tables for good, such as Update 45's Prime Legends.
+    let unvaulted = string(cal, "unvaulted");
+    if let Some(days) =
+        days_since(unvaulted, request.now_ms).filter(|d| *d >= 0.0 && *d < UNVAULT_SELL_DAYS)
+    {
+        let mut reasons = vec![format!(
+            "unvaulted for good {} ({days} d ago) - new permanent supply: sell before it lands",
+            unvaulted.unwrap_or_default()
         )];
         slope_reason(&mut reasons, slope);
         return Some(Verdict {

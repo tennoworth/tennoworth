@@ -1,0 +1,44 @@
+{
+  "about": "Primes Digital Extremes returned to the drop tables for good. WFCD's vaulted flag lagged the change, and a Resurgence reprint is not one of these. Each entry is applied from its date on and stays applied when WFCD later agrees. Names are WFCD/warframe.market names; each is matched as '<name> set'.",
+  "unvaults": [
+    {
+      "since": "2026-12-09",
+      "event": "Update 45: Tau - Prime Legends",
+      "source": "https://wiki.warframe.com/w/Update_45:_Tau",
+      "checked": "2026-12-10",
+      "primes": [
+        "Ash Prime",
+        "Ember Prime",
+        "Frost Prime",
+        "Loki Prime",
+        "Mag Prime",
+        "Mesa Prime",
+        "Nova Prime",
+        "Nyx Prime",
+        "Rhino Prime",
+        "Volt Prime",
+        "Boar Prime",
+        "Boltor Prime",
+        "Latron Prime",
+        "Soma Prime",
+        "Vectis Prime",
+        "Akbronco Prime",
+        "Akjagara Prime",
+        "Bronco Prime",
+        "Hikou Prime",
+        "Sicarus Prime",
+        "Vasto Prime",
+        "Ankyros Prime",
+        "Bo Prime",
+        "Dakra Prime",
+        "Glaive Prime",
+        "Reaper Prime",
+        "Redeemer Prime",
+        "Scindo Prime",
+        "Wyrm Prime",
+        "Carrier Prime",
+        "Odonata Prime"
+      ]
+    }
+  ]
+}
