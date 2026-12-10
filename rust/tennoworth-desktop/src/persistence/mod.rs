@@ -212,8 +212,9 @@ fn backup_before_migration(conn: &Connection, version: i64) -> Result<(), OpenEr
 }
 
 /// `VACUUM INTO` takes a consistent copy, including what is still in the
-/// write-ahead log. It writes to a side file renamed into place, so a crash
-/// mid-copy never leaves a partial file under the name a later attempt trusts.
+/// write-ahead log. It writes to a side file flushed and renamed into place,
+/// so a crash mid-copy never leaves a partial file under the name a later
+/// attempt trusts.
 fn write_backup(conn: &Connection, target: &Path) -> Result<(), String> {
     let mut partial = target.as_os_str().to_os_string();
     partial.push(".partial");
@@ -229,7 +230,7 @@ fn write_backup(conn: &Connection, target: &Path) -> Result<(), String> {
     let copied = conn
         .execute("VACUUM INTO ?1", [partial_name])
         .map_err(|e| e.to_string())
-        .and_then(|_| std::fs::rename(&partial, target).map_err(|e| e.to_string()));
+        .and_then(|_| atomic_file::rename(&partial, target).map_err(|e| e.to_string()));
     if copied.is_err() {
         let _ = std::fs::remove_file(&partial);
     }

@@ -19,6 +19,10 @@ pub enum Access {
     /// Readable by this user only (0600 on Unix) from the first byte written.
     /// Windows profile ACLs already keep a user's files to that user.
     Private,
+    /// Readable by everyone (0644 on Unix) whatever the umask, for a file
+    /// another account serves, such as the publisher's feed under a service
+    /// that runs with a private umask. Windows behaves as `Default`.
+    Published,
 }
 
 /// Replace `path` with `bytes`. The directory must already exist.
@@ -41,6 +45,21 @@ pub fn write(path: &Path, bytes: &[u8], access: Access) -> io::Result<()> {
     result
 }
 
+/// Move `partial`, a file another writer filled, over `path`: its bytes are
+/// flushed before the rename and the directory after it, so the rename
+/// survives a crash the way `write`'s does. The caller owns `partial`'s name
+/// and permissions; on error it is left in place for the caller to remove.
+pub fn rename(partial: &Path, path: &Path) -> io::Result<()> {
+    // Windows flushes only through a handle that may write.
+    OpenOptions::new()
+        .write(true)
+        .open(partial)
+        .and_then(|file| file.sync_all())
+        .map_err(|e| at(partial, e))?;
+    fs::rename(partial, path).map_err(|e| at(path, e))?;
+    sync_directory(path)
+}
+
 /// Where a write cut short leaves its bytes. Whoever deletes the file because
 /// its contents must go removes this one too.
 pub fn partial_path(path: &Path) -> io::Result<PathBuf> {
@@ -60,13 +79,29 @@ fn fill(partial: &Path, bytes: &[u8], access: Access) -> io::Result<()> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
-    if access == Access::Private {
+    {
         use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
+        match access {
+            Access::Default => {}
+            Access::Private => {
+                options.mode(0o600);
+            }
+            Access::Published => {
+                options.mode(0o644);
+            }
+        }
+    }
+    let mut file = options.open(partial).map_err(|e| at(partial, e))?;
+    #[cfg(unix)]
+    if access == Access::Published {
+        use std::os::unix::fs::PermissionsExt;
+        // The umask strips bits from the mode a file is created with; an
+        // explicit chmod does not pass through it.
+        file.set_permissions(fs::Permissions::from_mode(0o644))
+            .map_err(|e| at(partial, e))?;
     }
     #[cfg(not(unix))]
     let _ = access;
-    let mut file = options.open(partial).map_err(|e| at(partial, e))?;
     file.write_all(bytes).map_err(|e| at(partial, e))?;
     file.sync_all().map_err(|e| at(partial, e))
 }
@@ -206,6 +241,51 @@ mod tests {
         write(&dir.0.join("out.json"), b"new", Access::Private).unwrap();
         assert_eq!(fs::read(&elsewhere).unwrap(), b"untouched");
         assert_eq!(fs::read(dir.0.join("out.json")).unwrap(), b"new");
+    }
+
+    /// The umask is process-wide, so the check runs in a child of this test
+    /// binary started under a private umask.
+    #[cfg(unix)]
+    #[test]
+    fn a_published_file_is_readable_by_others_under_a_private_umask() {
+        use std::os::unix::fs::PermissionsExt;
+        const CHILD: &str = "ATOMIC_FILE_PUBLISHED_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let exe = std::env::current_exe().unwrap();
+            let status = std::process::Command::new("sh")
+                .arg("-c")
+                .arg("umask 077 && exec \"$0\" --exact \"$1\" --nocapture")
+                .arg(exe)
+                .arg("tests::a_published_file_is_readable_by_others_under_a_private_umask")
+                .env(CHILD, "1")
+                .status()
+                .unwrap();
+            assert!(status.success());
+            return;
+        }
+        let dir = Dir::new("published");
+        let mode = |name: &str, access| {
+            let path = dir.0.join(name);
+            write(&path, b"feed", access).unwrap();
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777
+        };
+        assert_eq!(mode("private.json", Access::Default), 0o600);
+        assert_eq!(mode("feed.json", Access::Published), 0o644);
+    }
+
+    #[test]
+    fn rename_moves_a_filled_file_into_place() {
+        let dir = Dir::new("rename");
+        let path = dir.0.join("store.bak");
+        let partial = dir.0.join("store.bak.partial");
+        fs::write(&path, b"old").unwrap();
+        fs::write(&partial, b"copy").unwrap();
+        rename(&partial, &path).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"copy");
+        assert_eq!(entries(&dir.0), ["store.bak"]);
+        let error = rename(&partial, &path).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::NotFound);
+        assert!(error.to_string().contains("store.bak.partial"), "{error}");
     }
 
     #[test]
