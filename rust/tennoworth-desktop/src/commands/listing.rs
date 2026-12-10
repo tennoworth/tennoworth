@@ -83,15 +83,6 @@ fn validate_protected_plan(
     items: &[PlanItem],
     orders: Option<&serde_json::Value>,
 ) -> Result<(), PlanValidationError> {
-    let db = app.state::<Db>();
-    let protection = crate::services::trading::protection::ProtectionPlan::load(&db)?;
-    if !protection.active(&db)?
-        && items
-            .iter()
-            .all(|item| item.session.is_none() && !item.slug.ends_with("_set"))
-    {
-        return Ok(());
-    }
     let market = crate::services::market::sellables::MarketData::load(
         &app.state::<crate::services::market::cache::MarketCache>(),
     );
@@ -99,13 +90,36 @@ fn validate_protected_plan(
     let unlocked = session
         .require_unlocked()
         .map_err(|_| "Unlock WFM before validating protected quantities.")?;
+    check_sends(
+        &app.state::<Db>(),
+        &market,
+        &unlocked.catalog,
+        items,
+        orders,
+        || list_user_orders(&unlocked).map_err(PlanValidationError::Market),
+    )
+}
+
+/// Every sell is checked against the latest scan and the account's orders,
+/// with or without keep rules: the scan is the only record of which copies
+/// and ranks the player holds, and the webview's quantities are not trusted.
+/// `fetch` reads the orders when the executor has not handed them in.
+fn check_sends(
+    db: &Db,
+    market: &crate::services::market::sellables::MarketData,
+    catalog: &std::collections::BTreeMap<String, wfm_trading::market::catalog::WfmCatalogItem>,
+    items: &[PlanItem],
+    orders: Option<&serde_json::Value>,
+    fetch: impl FnOnce() -> Result<serde_json::Value, PlanValidationError>,
+) -> Result<(), PlanValidationError> {
     // Invalid rows cannot reach a mutation. Let the executor report its
     // per-item errors without requiring a live order book for an empty run.
     if items.iter().all(|item| {
-        item.platinum < MIN_PLATINUM
+        item.order_type != "sell"
+            || item.platinum < MIN_PLATINUM
             || item.platinum > MAX_PLATINUM
             || item.quantity == 0
-            || !unlocked.catalog.contains_key(&item.slug)
+            || !catalog.contains_key(&item.slug)
     }) {
         return Ok(());
     }
@@ -113,11 +127,11 @@ fn validate_protected_plan(
     let body = match orders {
         Some(body) => body,
         None => {
-            fetched = list_user_orders(&unlocked).map_err(PlanValidationError::Market)?;
+            fetched = fetch()?;
             &fetched
         }
     };
-    validate_protected_contents(&db, &market, body, items).map_err(PlanValidationError::from)
+    validate_protected_contents(db, market, body, items).map_err(PlanValidationError::from)
 }
 
 fn validate_protected_contents(
@@ -149,7 +163,7 @@ fn validate_protected_contents(
             .is_some_and(|subtype| !market.prices_variant(&item.slug, subtype))
             || (item.rank.unwrap_or(0) != 0 && item.slug.ends_with("_set"))
     }) {
-        return Err("This protected plan supports confirmed unsubtyped items only. Review the item identity before listing.".into());
+        return Err("Only confirmed items can be listed from here. Review the item identity before listing.".into());
     }
     let mut projected: Vec<_> = rows
         .iter()
@@ -178,7 +192,7 @@ fn validate_protected_contents(
     let projected_body = serde_json::json!({"data":{"sell":projected,"buy":[]}});
     let state = crate::services::trading::protection::state(db, market, Ok(projected_body))?;
     if state.snapshot_id.is_none() {
-        return Err("Scan inventory before listing from a protected plan.".into());
+        return Err("Scan inventory before listing.".into());
     }
     for item in sells {
         if let Some(rank) = item.rank.filter(|rank| *rank > 0) {
@@ -930,7 +944,7 @@ mod tests {
         };
         let relic = [sell("lith_a1_relic", Some("radiant"), 1)];
 
-        // Keep 0: a set turns the check on.
+        // Keep 0.
         let fish_and_parts = [sell("murkray", Some("small"), 2), sell("barrel", None, 1)];
         assert_eq!(check(&small, &fish_and_parts), Ok(()));
         let fish_and_set = [
@@ -981,6 +995,138 @@ mod tests {
             std::collections::BTreeMap::from([("medium".into(), 2), ("small".into(), 1)])
         );
         assert_eq!(fish.listed, Some(3));
+    }
+
+    /// A player with no keep rule: no keep-copies count and no Keep plan.
+    struct NoKeepRule {
+        db: Db,
+        market: crate::services::market::sellables::MarketData,
+        catalog: BTreeMap<String, WfmCatalogItem>,
+    }
+
+    impl NoKeepRule {
+        fn new() -> Self {
+            let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+            assert!(
+                !crate::services::trading::protection::ProtectionPlan::load(&db)
+                    .unwrap()
+                    .active(&db)
+                    .unwrap()
+            );
+            Self {
+                db,
+                market: serde_json::from_value(serde_json::json!({
+                    "items":{"arcane_energize":{"vol":10,"low_sell":10}},
+                    "path_to_info":{"/Lotus/Arcane":{"name":"Arcane Energize","slug":"arcane_energize"}}
+                }))
+                .unwrap(),
+                catalog: BTreeMap::from([(
+                    "arcane_energize".into(),
+                    WfmCatalogItem {
+                        item_id: "arcane".into(),
+                        display_name: "Arcane Energize".into(),
+                        bulk_tradable: true,
+                        session_supported: true,
+                        max_rank: Some(5),
+                        subtypes: vec![],
+                    },
+                )]),
+            }
+        }
+
+        /// A scan holding `unranked` copies, `leveled` of them being leveled,
+        /// and `r5` copies at rank 5.
+        fn scan(&self, unranked: i64, leveled: i64, r5: i64) {
+            let path = "/Lotus/Arcane";
+            let items: Vec<_> = (unranked > 0)
+                .then(|| crate::persistence::SnapshotItem {
+                    slug: path.into(),
+                    count: unranked,
+                    leveled,
+                })
+                .into_iter()
+                .collect();
+            let ranks: Vec<_> = (r5 > 0)
+                .then(|| crate::persistence::SnapshotRank {
+                    slug: path.into(),
+                    rank: 5,
+                    count: r5,
+                    in_use: 0,
+                })
+                .into_iter()
+                .collect();
+            self.db
+                .record_snapshot("memory", None, &items, &ranks)
+                .unwrap();
+        }
+
+        /// Send `quantity` copies at `rank`, with no open orders.
+        fn send(&self, rank: u32, quantity: u32) -> Result<(), String> {
+            let none_listed = serde_json::json!({"data":{"sell":[],"buy":[]}});
+            self.send_with(rank, quantity, Some(&none_listed))
+        }
+
+        fn send_with(
+            &self,
+            rank: u32,
+            quantity: u32,
+            orders: Option<&serde_json::Value>,
+        ) -> Result<(), String> {
+            let item: PlanItem = serde_json::from_value(serde_json::json!({"slug":"arcane_energize","quantity":quantity,"platinum":120,"order_type":"sell","visible":false,"rank":rank})).unwrap();
+            check_sends(
+                &self.db,
+                &self.market,
+                &self.catalog,
+                &[item],
+                orders,
+                || Err("orders unavailable".into()),
+            )
+            .map_err(|error| match error {
+                PlanValidationError::Invalid(message) => message,
+                PlanValidationError::Market(error) => error.to_string(),
+            })
+        }
+    }
+
+    #[test]
+    fn without_a_keep_rule_a_send_at_a_rank_the_scan_lacks_is_refused() {
+        let player = NoKeepRule::new();
+        player.scan(3, 0, 0);
+        let refused = player.send(5, 3).unwrap_err();
+        assert!(refused.contains("no confirmed ranked copies"), "{refused}");
+    }
+
+    #[test]
+    fn without_a_keep_rule_an_unranked_send_of_ranked_copies_is_refused() {
+        let player = NoKeepRule::new();
+        player.scan(0, 0, 2);
+        assert!(player.send(0, 2).is_err());
+    }
+
+    #[test]
+    fn without_a_keep_rule_a_send_past_the_free_copies_is_refused() {
+        let player = NoKeepRule::new();
+        player.scan(3, 1, 2);
+        assert!(player.send(0, 3).is_err(), "a copy being leveled");
+        assert!(player.send(5, 3).is_err(), "two rank 5 copies");
+    }
+
+    #[test]
+    fn without_a_keep_rule_a_send_needs_the_current_orders() {
+        let player = NoKeepRule::new();
+        player.scan(3, 0, 0);
+        assert_eq!(
+            player.send_with(0, 1, None),
+            Err("orders unavailable".into())
+        );
+    }
+
+    #[test]
+    fn without_a_keep_rule_a_send_of_copies_the_scan_holds_passes() {
+        let player = NoKeepRule::new();
+        player.scan(3, 1, 2);
+        assert_eq!(player.send(0, 2), Ok(()));
+        assert_eq!(player.send(5, 2), Ok(()));
     }
 
     #[test]
