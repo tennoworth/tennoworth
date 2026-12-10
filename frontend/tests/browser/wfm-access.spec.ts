@@ -27,7 +27,7 @@ for (const theme of ['light', 'dark'] as const) {
     const dialog = page.getByRole('dialog');
     const price = dialog.locator('tbody tr').filter({ hasText: 'Primed Flow' }).locator('input[type=number]').nth(2);
     await price.fill('99');
-    const status = { revision: 1, reason: 'Temporary market maintenance', cooldown_until_ms: 0, queue_count: 0, outstanding: 0, requests: 0, throttles: 0, cache_hits: 0, cache_misses: 0, queue_rejections: 0, restrictions: { ...defaults, pause_mutations: true } };
+    const status = { revision: 1, reason: 'Temporary market maintenance', cooldown_until_ms: 0, queue_count: 0, outstanding: 0, requests: 0, throttles: 0, cache_hits: 0, cache_misses: 0, queue_rejections: 0, restrictions: { ...defaults, pause_mutations: true }, mutations_paused: true };
     await page.evaluate(({ event, status }) => (window as any).marketEvent(event, status), { event: WFM_ACCESS_EVENT, status });
     await expect(dialog.getByRole('button', { name: /^Send .* listings$/ })).toBeDisabled();
     for (const [width, height] of [[1440, 900], [768, 600], [320, 480]]) {
@@ -38,13 +38,13 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
       await page.screenshot({ path: info.outputPath(`paused-${theme}-${width}.png`) });
     }
-    await page.evaluate(({ event, status }) => (window as any).marketEvent(event, status), { event: WFM_ACCESS_EVENT, status: { ...status, revision: 2, restrictions: defaults, queue_count: 3 } });
+    await page.evaluate(({ event, status }) => (window as any).marketEvent(event, status), { event: WFM_ACCESS_EVENT, status: { ...status, revision: 2, restrictions: defaults, mutations_paused: false, queue_count: 3 } });
     await expect(dialog.getByRole('status')).toContainText('Waiting for market access');
     await expect(price).toHaveValue('99');
-    await page.evaluate(({ event, status }) => (window as any).marketEvent(event, status), { event: WFM_ACCESS_EVENT, status: { ...status, revision: 2, restrictions: defaults, cooldown_until_ms: Date.now() + 60_000 } });
+    await page.evaluate(({ event, status }) => (window as any).marketEvent(event, status), { event: WFM_ACCESS_EVENT, status: { ...status, revision: 2, restrictions: defaults, mutations_paused: false, cooldown_until_ms: Date.now() + 60_000 } });
     await expect(dialog.getByRole('status')).toContainText('cooling down');
     await expect(dialog.getByRole('button', { name: /^Send .* listings$/ })).toBeDisabled();
-    await page.evaluate(({ event, status }) => (window as any).marketEvent(event, status), { event: WFM_ACCESS_EVENT, status: { ...status, revision: 3, restrictions: defaults } });
+    await page.evaluate(({ event, status }) => (window as any).marketEvent(event, status), { event: WFM_ACCESS_EVENT, status: { ...status, revision: 3, restrictions: defaults, mutations_paused: false } });
     await expect(dialog.getByRole('button', { name: /^Send .* listings$/ })).toBeEnabled();
     await expect(price).toHaveValue('99');
     expect(errors).toEqual([]);
