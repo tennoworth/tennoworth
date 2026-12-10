@@ -129,19 +129,24 @@ describe('planner requests', () => {
 });
 
 
-it('sends the relic plan only the reward tables of relics the player holds intact', async () => {
+it('sends the relic plan only the relics held intact, their reward tables and their prices', async () => {
   const invoke = vi.fn(async (_cmd: string, args: { request: { operation: string } }) => ({ operation: args.request.operation, result: [] }));
   vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
-  const table = [{ reward_slug: 'part', reward_name: 'Part', rarity: 'rare', chance: 2 }];
-  const market = { items: {}, relic_rewards: { held_relic: table, radiant_relic: table, other_relic: table } } as unknown as Market;
-  const row = (slug: string, subtype: string) => ({ slug, name: slug, count: 1, subtype, type: 'Relics', kept_lvl: null, leveled: 0 });
-  await relicPlan(new Map([['held_relic|intact', row('held_relic', 'intact')], ['radiant_relic|radiant', row('radiant_relic', 'radiant')]]), market);
-  const rewards = (call: number) => Object.keys((invoke.mock.calls[call][1].request as unknown as { input: { market: { relic_rewards: object } } }).input.market.relic_rewards);
-  expect(invoke.mock.calls[0][1].request).toMatchObject({ input: { market: { relic_rewards: { held_relic: table } } } });
-  expect(rewards(0)).toEqual(['held_relic']);
-  // No call at all when no relic is held intact.
-  await expect(relicPlan(new Map([['radiant_relic|radiant', row('radiant_relic', 'radiant')]]), market)).resolves.toEqual([]);
-  expect(invoke).toHaveBeenCalledTimes(1);
+  const held = [{ reward_slug: 'part', reward_name: 'Part', rarity: 'rare', chance: 2 }];
+  const other = [{ reward_slug: 'other_part', reward_name: 'Other Part', rarity: 'rare', chance: 2 }];
+  const price = { low_sell: 5, vol: 9 };
+  const market = { items: { held_relic: price, radiant_relic: price, part: price, other_part: price, barrel: price },
+    relic_rewards: { held_relic: held, radiant_relic: other, other_relic: other } } as unknown as Market;
+  const row = (slug: string, subtype: string | null) => ({ slug, name: slug, count: 1, subtype, type: 'Relics', kept_lvl: null, leveled: 0 });
+  const input = (call: number) => (invoke.mock.calls[call][1].request as unknown as { input: { owned: Array<{ slug: string }>; market: { items: object; relic_rewards: object } } }).input;
+  await relicPlan(new Map([['held_relic|intact', row('held_relic', 'intact')], ['radiant_relic|radiant', row('radiant_relic', 'radiant')], ['barrel', row('barrel', null)]]), market);
+  expect(input(0).owned.map(owned => owned.slug)).toEqual(['held_relic']);
+  expect(input(0).market.relic_rewards).toEqual({ held_relic: held });
+  expect(Object.keys(input(0).market.items).sort()).toEqual(['held_relic', 'part']);
+  // With no relic held intact the request is all but empty, not skipped:
+  // the planner, not the adapter, decides there is nothing to plan.
+  await relicPlan(new Map([['radiant_relic|radiant', row('radiant_relic', 'radiant')]]), market);
+  expect(input(1)).toMatchObject({ owned: [], market: { items: {}, relic_rewards: {} } });
 });
 it('keeps planner payloads below the large-inventory budget and excludes unrelated item metadata', async () => {
   const invoke = vi.fn(async (_cmd: string, args: any) => ({ operation: args.request.operation, result: [] }));

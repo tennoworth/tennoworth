@@ -43,9 +43,12 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   }
   // Seed rows must not survive based on their position in the current snapshot.
   if (scenario === 'large') owned.clear();
+  // A relic arrives held intact, as a scan reports it, so the large sample
+  // carries the relic plan request of a player with many relics.
   largeSlugs.forEach((slug, i) => {
     const name = slug.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-    owned.set(slug, { count: 1 + (i % 7), name, type: 'Misc', slug, subtype: null, kept_lvl: null, leveled: 0 });
+    const relic = slug.endsWith('_relic');
+    owned.set(relic ? `${slug}|intact` : slug, { count: 1 + (i % 7), name, type: relic ? 'Relics' : 'Misc', slug, subtype: relic ? 'intact' : null, kept_lvl: null, leveled: 0 });
   });
   if (scenario.startsWith('protection')) {
     owned.set('akbolto_prime_barrel', { count: 5, name: 'Akbolto Prime Barrel', type: 'Misc', slug: 'akbolto_prime_barrel', subtype: null, kept_lvl: null, leveled: 0 });

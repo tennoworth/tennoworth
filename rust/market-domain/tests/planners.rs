@@ -196,7 +196,11 @@ fn available_copies_offer_baro_loose_parts_only() {
 // The webview sends each planner only the snapshot keys listed in
 // market-keys.json. Run every planner on the bundled snapshot with the whole
 // market and with only those keys: a planner that starts reading another key
-// changes its answer here instead of silently in the app.
+// changes its answer here instead of silently in the app. The relic plan is
+// sent less again (adapters/domain.ts relicPlan): only the rows of relics
+// held intact, their reward tables, and the items those name. It runs on the
+// same projection here, from an inventory that also holds refined relics, so
+// a planner that starts reading another row, table or price fails here.
 #[test]
 fn planners_answer_the_same_from_their_declared_market_keys() {
     use market_domain::dispatch::DomainRequest;
@@ -241,8 +245,20 @@ fn planners_answer_the_same_from_their_declared_market_keys() {
         "some stock lines must be slugless"
     );
     let sets = market["set_to_parts"].as_object().unwrap();
+    let relics_owned: Vec<Value> = owned
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            let mut row = row.clone();
+            if row["subtype"] == "intact" && i % 3 == 0 {
+                row["subtype"] = json!("radiant");
+            }
+            row
+        })
+        .collect();
+    assert!(relics_owned.iter().any(|row| row["subtype"] == "radiant"));
     let mut inputs: Vec<(&str, Value)> = vec![
-        ("relic_plan", json!({"owned": owned, "limit": 400})),
+        ("relic_plan", json!({"owned": relics_owned, "limit": 400})),
         ("set_recos", json!({"owned": owned, "limit": 400})),
         ("complete_sets", json!({"owned": owned})),
         (
@@ -279,13 +295,17 @@ fn planners_answer_the_same_from_their_declared_market_keys() {
                 item.retain(|key, _| fields.contains(key));
             }
         }
+        let mut sent = input.clone();
+        if *operation == "relic_plan" {
+            relic_projection(&mut sent, &mut declared);
+        }
         let full = run(operation, input, market.clone());
         assert!(
             full["result"].to_string().len() > 40,
             "{operation}: the bundled snapshot gives this case too little to compare"
         );
         compare(
-            &run(operation, input, Value::Object(declared)),
+            &run(operation, &sent, Value::Object(declared)),
             &full,
             operation,
         );
@@ -322,4 +342,40 @@ fn planners_answer_the_same_from_their_declared_market_keys() {
         "too few priced stock lines to compare"
     );
     assert_eq!(rank(Value::Object(declared)), full, "baro_stock_rank");
+}
+
+/// What the webview's relicPlan sends: the intact rows, their reward tables,
+/// and the items those relics and rewards name.
+fn relic_projection(input: &mut Value, market: &mut serde_json::Map<String, Value>) {
+    let intact: Vec<Value> = input["owned"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|row| row["subtype"] == "intact")
+        .cloned()
+        .collect();
+    let held: std::collections::HashSet<&str> = intact
+        .iter()
+        .filter_map(|row| row["slug"].as_str())
+        .collect();
+    let tables: serde_json::Map<String, Value> = market
+        .get("relic_rewards")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter(|(slug, _)| held.contains(slug.as_str()))
+        .map(|(slug, table)| (slug.clone(), table.clone()))
+        .collect();
+    let mut priced: std::collections::HashSet<String> =
+        held.iter().map(|slug| slug.to_string()).collect();
+    for reward in tables.values().filter_map(Value::as_array).flatten() {
+        if let Some(slug) = reward["reward_slug"].as_str() {
+            priced.insert(slug.to_string());
+        }
+    }
+    if let Some(items) = market.get_mut("items").and_then(Value::as_object_mut) {
+        items.retain(|slug, _| priced.contains(slug));
+    }
+    market.insert("relic_rewards".into(), Value::Object(tables));
+    input["owned"] = Value::Array(intact);
 }

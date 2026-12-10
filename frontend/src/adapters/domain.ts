@@ -114,20 +114,22 @@ function records(owned: Map<string, OwnedRecord> | null | undefined) {
   return Array.from(owned ? unrankedOwned(owned).values() : [], ({ slug, name, count, subtype }) => ({ slug, name, count, subtype: subtype ?? null }));
 }
 export function relicPlan(owned: Map<string, OwnedRecord> | null, market: Market | null, limit = 3): Promise<RelicPlanEntry[]> {
-  // The plan ranks opening relics held intact and reads no other reward
-  // table, so the request carries only those: about a megabyte less. With
-  // no intact relic held the call is skipped altogether: even without
-  // tables, a large inventory's request is over 400 KB per refresh, past the
-  // startup payload budget (tests/browser/performance.spec.ts).
-  if (market && owned && ![...owned.values()].some(row => row.subtype === 'intact')
-    && [...owned.values()].every(row => Number.isSafeInteger(row.count) && row.count >= 0)
-    && Number.isSafeInteger([...owned.values()].reduce((total, row) => total + row.count, 0))) return Promise.resolve([]);
+  // The plan reads only the relics held intact: their rows, their reward
+  // tables, and the prices of each relic and its rewards. The request
+  // carries just that, so a player with no intact relic sends almost
+  // nothing, and one with many stays inside the startup payload budget
+  // (tests/browser/performance.spec.ts). The native declared-keys test runs
+  // the plan on the same projection, so a planner that reads more changes
+  // its answer there.
+  const intact = records(owned).filter(row => row.subtype === 'intact');
   const full = plannerMarket('relic_plan', market);
-  const held = new Set(Array.from(owned?.values() ?? [], row => row.subtype === 'intact' ? row.slug : null));
-  const relics = full && object(full.relic_rewards)
-    ? { ...full, relic_rewards: Object.fromEntries(Object.entries(full.relic_rewards).filter(([slug]) => held.has(slug))) }
-    : full;
-  return callDomain('relic_plan', { owned: records(owned), market: relics, limit: Number.isFinite(limit) ? limit : (owned?.size ?? 0) });
+  const limitOrAll = Number.isFinite(limit) ? limit : (owned?.size ?? 0);
+  if (!full) return callDomain('relic_plan', { owned: intact, market: full, limit: limitOrAll });
+  const held = new Set(intact.map(row => row.slug));
+  const tables = object(full.relic_rewards) ? Object.entries(full.relic_rewards).filter(([slug]) => held.has(slug)) : [];
+  const priced = new Set([...held, ...tables.flatMap(([, table]) => Array.isArray(table) ? table.map(reward => object(reward) ? reward.reward_slug : null) : [])]);
+  const items = object(full.items) ? Object.fromEntries(Object.entries(full.items).filter(([slug]) => priced.has(slug))) : full.items;
+  return callDomain('relic_plan', { owned: intact, market: { ...full, items, ...(object(full.relic_rewards) ? { relic_rewards: Object.fromEntries(tables) } : {}) }, limit: limitOrAll });
 }
 export function setRecos(owned: Map<string, OwnedRecord> | null, market: Market | null, limit = 24): Promise<SetReco[]> {
   return callDomain('set_recos', { owned: records(owned), market: plannerMarket('set_recos', market), limit: Number.isFinite(limit) ? limit : Object.keys(market?.set_to_parts ?? {}).length });
