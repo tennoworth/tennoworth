@@ -100,12 +100,11 @@ reqwest = { workspace = true }
 # transitively via aes-gcm, so this pins no new build.
 zeroize = "1"
 # The random key to the saved warframe.market sign-in goes in the OS keyring
-# (a user-only file where none answers). v3 needs explicit
-# per-platform store features or you silently get the mock store; this is the
-# crate README's cross-platform set. Linux talks Secret Service over DBus
-# (GNOME Keyring, KWallet via org.kde.secretservicecompat); crypto-rust avoids
-# an OpenSSL link. Desktop-only dependency.
-keyring = { version = "3", features = ["windows-native", "sync-secret-service", "crypto-rust"] }
+# (a user-only file where none answers). keyring-core is the entry API; each
+# platform's store is a target dependency below. Not the `keyring` wrapper:
+# it opens its store once per process, so a keyring that was not up at the
+# first call would stay unavailable until restart.
+keyring-core = "1"
 # Encoding for the keyring entry value.
 base64 = { workspace = true }
 # Relic reward capture and local OCR. Release/test workflows provide the native
@@ -127,8 +126,15 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsA
 # Hears when a WebView2 process fails, which Tauri only reports on Apple
 # systems. It must move with tauri, because with_webview() hands over its types.
 webview2-com = "0.39"
+# Windows Credential Manager; the same `wfm-jwt-key.tennoworth` target name
+# keyring 3 used, so saved keys carry over.
+windows-native-keyring-store = "1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# Secret Service over zbus (GNOME Keyring, KWallet via
+# org.kde.secretservicecompat). It finds keyring 3's items, which carry the
+# same service and username attributes. crypto-rust avoids an OpenSSL link.
+zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] }
 # gnu_get_libc_version, to show the glibc this system has beside the minimum
 # the AppImage needs. Already in the lockfile through wfm-trading.
 libc = { workspace = true }

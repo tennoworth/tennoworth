@@ -910,6 +910,12 @@ pub(crate) fn auto_close_on(db: &Db) -> bool {
         .unwrap_or(true)
 }
 
+/// Turn the sale follow-up on or off. Written as the "on"/"off" row
+/// [`auto_close_on`] has always read.
+pub(crate) fn set_auto_close(db: &Db, on: bool) -> rusqlite::Result<()> {
+    db.set_setting(SETTING_AUTO_CLOSE, if on { "on" } else { "off" })
+}
+
 /// What [`apply_adjustments`] did.
 struct Applied {
     /// The listings changed, named, with their new quantity.
@@ -1756,6 +1762,26 @@ mod tests {
         tiers: &BTreeMap<String, Tier>,
     ) -> Vec<String> {
         super::adjustment_follow_up(trade, names, orders, tiers, &ScannedRanks::new(), &[])
+    }
+
+    #[test]
+    fn auto_close_is_on_until_turned_off_and_reads_the_stored_row() {
+        let db = Db::open_in_memory().unwrap();
+        assert!(auto_close_on(&db));
+        set_auto_close(&db, false).unwrap();
+        assert!(!auto_close_on(&db));
+        assert_eq!(
+            db.get_setting(SETTING_AUTO_CLOSE).unwrap().as_deref(),
+            Some("off")
+        );
+        set_auto_close(&db, true).unwrap();
+        assert!(auto_close_on(&db));
+        // Only an exact "off" turns it off; anything else an earlier build or
+        // a hand edit left in the row keeps the default.
+        for stored in ["", "false", "OFF"] {
+            db.set_setting(SETTING_AUTO_CLOSE, stored).unwrap();
+            assert!(auto_close_on(&db), "{stored:?} must read as on");
+        }
     }
 
     fn nova_set() -> market_domain::ledger::LedgerSet {

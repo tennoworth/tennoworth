@@ -9,13 +9,12 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
 import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop';
   
   import type { ItemResult, SessionConstraint, ReviewedOrder, MarketItemEntry, Market } from '../../contracts/data';
-  import { rankEvidence, reasonableLowestAsk, type LiveAskRead, type PriceRule } from '../../domain/price-rule';
-  import { listingPrice, ruledPrice } from './listing-price';
+  import { rankEvidence, type PriceRule } from '../../domain/price-rule';
+  import { listingPrice } from './listing-price';
+  import { reviewPlan, reviewVerdicts, type PlanProblem, type RowBounds, type RowVerdict } from '../../domain/listing-plan';
   import { isDefaultRule } from '../settings/pricing.svelte';
   import { ruleText } from '../settings/price-rule-text';
-  import { listingTrades, validSessionLot } from '../../domain/trade-session';
-  import { clearingPrice } from '../../domain/sell-priority';
-  import { MAX_PLATINUM, MIN_PLATINUM, MAX_PLAN_ITEMS, MAX_PER_TRADE } from '../../domain/limits';
+  import { MAX_PER_TRADE, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM } from '../../domain/limits';
   import { humanError } from '../../contracts/errors';
   import { variantEntry } from '../../domain/market';
 
@@ -33,11 +32,15 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     name: string;
     include: boolean;
     platinum: number;
+    /** The price the review suggested when it opened. */
+    prefill: number;
     quantity: number;
     owned: number;
     sellable: number;
     leveled: number;
     rank: number;
+    /** warframe.market's top rank for the item, when the snapshot says. */
+    max_rank: number | null;
     in_use: number | null;
     used_by: UsedBy | null;
     reference_low_sell: number;
@@ -46,6 +49,11 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     bulk: boolean;
     /** Copies on the open order a send replaces; its rank stays fixed. */
     listed: number;
+    /** The quantity the row opened with, before any edit or orders read. */
+    planned: number;
+    /** Planned session copies left out so the lot stays whole, with the lot
+     *  and quantity that left them out: the note holds only while both do. */
+    trimmed: { count: number; lot: number; quantity: number } | null;
     session?: SessionConstraint;
     reviewed_order?: ReviewedOrder;
     market?: MarketItemEntry;
@@ -82,6 +90,9 @@ import { t } from '../../i18n/i18n.svelte';
     sessionEpoch?: number;
     /** Settings → Selling. Absent means match the lowest ask. */
     priceRule?: PriceRule;
+    /** Platinum a price may sit over the rule's live price before it is
+     *  flagged; the health check's tolerance, so both judge alike. */
+    priceTolerance?: number;
     /** The snapshot, for the rule's bases on rows that do not carry their entry. */
     market?: Market | null;
   }
@@ -119,18 +130,17 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   function evidenceFor(r: { slug: string; subtype?: string | null; bulk?: boolean; market?: MarketItemEntry; rank?: number | null }) {
     return rankEvidence(r.market ?? variantEntry(input.market?.items?.[r.slug], r.subtype), r.rank, r.bulk ?? false);
   }
-  function byRule(lowestAsk: number, r: PlanRow): number {
-    return ruledPrice(lowestAsk, r, input.priceRule, input.market);
-  }
   let ownRule = $derived(input.priceRule && !isDefaultRule(input.priceRule) ? ruleText(input.priceRule) : null);
 
   function initialPlanFor(rows: InputRow[]): PlanRow[] {
     return rows.map((r) => {
+      const platinum = listingPrice(r, input.priceRule, input.market);
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Falls back to owned for callers that
       // predate the reserve field. Copies on the row's own open order count
-      // again, read with sellable from one orders read (own_listed).
+      // again, read with sellable from one orders read (own_listed). A Trade
+      // Session row's are added once its reviewed order is read.
       const listed = r.session ? 0 : r.listed ?? 0;
       const sellable = (r.sellable ?? r.owned) + listed;
       return {
@@ -143,11 +153,14 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         variant: r.variant ?? null,
         name: r.name,
         include: true,
-        platinum: listingPrice(r, input.priceRule, input.market),
+        platinum,
+        prefill: platinum,
         // Every copy the player can sell, so the review totals what the pick
         // quoted; a Trade Session row brings its own quantity and lot.
         quantity: r.proposed_quantity ?? Math.max(1, sellable),
+        planned: r.proposed_quantity ?? Math.max(1, sellable),
         listed,
+        trimmed: null,
         per_trade: r.per_trade ?? 1,
         bulk: r.bulk ?? false,
         session: r.session,
@@ -160,6 +173,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // rank; the app only sends rank for items WFM ranks (mods/arcanes),
         // so a non-zero rank on a rankless item is ignored server-side.
         rank: r.rank ?? 0,
+        max_rank: (r.market ?? input.market?.items?.[r.slug])?.max_rank ?? null,
         in_use: r.in_use ?? null,
         used_by: r.used_by ?? null,
         reference_low_sell: r.low_sell || 0,
@@ -168,20 +182,14 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     });
   }
 
-  // Prefill sanity flag: a suggested price far off the 48h average deserves
-  // a second look before it goes out in a 50-item batch.
-  function priceOff(r: PlanRow): boolean {
-    return r.avg > 0 && (r.platinum > r.avg * 1.3 || r.platinum < r.avg * 0.7);
-  }
-
   // Re-initialize when the modal OPENS - and only then.
   //
   // `rows` is read through untrack() deliberately. The caller passes
-  // `reviewRowsOverride ?? listableRows.slice(0, 50)`, and that .slice() mints
+  // `reviewRowsOverride ?? listableRows.slice(0, MAX_PLAN_ITEMS)`, and that .slice() mints
   // a fresh array identity every time the `listableRows` derived recomputes.
   // Tracking it meant any background recompute while the modal was open
   // re-ran this init and threw away the user's in-flight price and quantity
-  // edits, mid-review, on a batch of up to 50 listings. The rows to review are
+  // edits, mid-review, on a whole batch of listings. The rows to review are
   // whatever they were when the modal opened; nothing here wants live updates.
   $effect(() => {
     if (input.open) {
@@ -213,15 +221,27 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     });
   });
 
-  let selectedCount = $derived(plan.filter((r) => r.include).length);
   let reviewEpoch = 0;
   let hasSession = $derived(plan.some(r => r.session));
   let ordersReady = $state(false);
   let ordersBusy = $state(false);
   let sessionRemaining = $state<number | null>(null);
   let sessionProblem = $state<string | null>(null);
-  let estimatedTrades = $derived(plan.filter(r => r.include).every(r => validSessionLot(r.quantity, r.per_trade, r.bulk))
-    ? plan.filter(r => r.include).reduce((sum, r) => sum + r.quantity / r.per_trade, 0) : null);
+
+  /** The session's copies of each item, listed ones included, from its last read. */
+  let sessionQuantities: Record<string, number> = {};
+  /** A component's free copies can be no more than the session's copies less
+   *  every listed copy the review has read. The planner's limits counted the
+   *  listings it saw; one raised since then takes its copies out of the pool. */
+  function clampLimits(): void {
+    const listed = new Map<string, number>();
+    for (const row of plan) for (const [slug, count] of Object.entries(row.components ?? { [row.slug]: 1 })) {
+      listed.set(slug, (listed.get(slug) ?? 0) + count * row.listed);
+    }
+    for (const row of plan) if (row.component_limits) for (const slug of Object.keys(row.component_limits)) {
+      row.component_limits[slug] = Math.max(0, Math.min(row.component_limits[slug], (sessionQuantities[slug] ?? 0) - (listed.get(slug) ?? 0)));
+    }
+  }
 
   async function refreshSession(): Promise<boolean> {
     if (!hasSession) return true;
@@ -231,14 +251,13 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       if (!input.open || epoch !== reviewEpoch) return false;
       const context = plan[0]?.session;
       sessionRemaining = state.allowance.remaining;
+      sessionQuantities = state.quantities;
       for (const row of plan) {
         row.sellable = Math.min(row.sellable, state.quantities[row.slug] ?? 0);
-        if (row.component_limits) for (const slug of Object.keys(row.component_limits)) {
-          row.component_limits[slug] = Math.min(row.component_limits[slug], state.quantities[slug] ?? 0);
-        }
         if (state.supported_slugs && !state.supported_slugs.includes(row.slug)) row.sellable = 0;
         row.bulk = state.bulk_slugs.includes(row.slug);
       }
+      clampLimits();
       sessionProblem = context && state.allowance.snapshot_id === context.snapshot_id && state.allowance.utc_day === context.utc_day
         ? null : t('listing.dayChanged');
       await tick();
@@ -265,9 +284,30 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         }
         const next: ReviewedOrder = prior ? { state: 'existing', id: prior.id, platinum: prior.platinum,
           quantity: prior.quantity, per_trade: prior.per_trade, visible: prior.visible as boolean } : { state: 'new' };
+        const untouched = row.reviewed_order === undefined && row.quantity - row.listed === row.planned;
         if (JSON.stringify(row.reviewed_order) !== JSON.stringify(next)) changed = true;
         row.reviewed_order = next;
+        // A send replaces this order's quantity, and the session's offer left
+        // its copies out: keep them, and the session's copies on top.
+        const kept = next.state === 'existing' ? next.quantity : 0;
+        // The session's count already holds the listed copies: a listing
+        // raised since the planner ran adds none, so clamp after the shift.
+        const shift = kept - row.listed;
+        row.quantity += shift;
+        row.sellable = Math.min(row.sellable + shift, sessionQuantities[row.slug] ?? 0);
+        row.listed = kept;
+        // The planner sized the lot for the offered copies alone. Drop a part
+        // lot the kept copies leave over, so the review starts sendable with
+        // the planned trades. Only on the first read and only the planner's
+        // own quantity: a value the player typed, before or after a read, is
+        // never rounded, and an uneven lot then shows for them to fix.
+        const whole = row.quantity - row.quantity % row.per_trade;
+        if (untouched && whole !== row.quantity && whole >= Math.max(1, kept)) {
+          row.trimmed = { count: row.quantity - whole, lot: row.per_trade, quantity: whole };
+          row.quantity = whole;
+        }
       }
+      clampLimits();
       ordersReady = true;
       if (confirm && changed) {
         networkError = t('listing.ordersChanged');
@@ -304,68 +344,111 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     await liveTop.check(plan.filter((r) => r.include).map((r) => ({ slug: r.slug, rank: r.rank, subtype: r.subtype })));
   }
 
-  /** The cheapest live ask worth competing with; a troll undercut is skipped. */
-  function liveAsk(row: PlanRow): LiveAskRead | null {
-    const t = liveFor(row);
-    if (!t || t.error) return null;
-    return t.sells.length ? reasonableLowestAsk(t.sells, evidenceFor(row).median) : { ask: t.low_sell, ignored: null };
-  }
-  /** What a click on the live ask sets: the rule applied to that ask. */
-  function livePrice(row: PlanRow): number | null {
-    const t = liveFor(row);
-    const read = liveAsk(row);
-    if (!t || read?.ask == null) return null;
-    return Math.max(MIN_PLATINUM, Math.ceil(row.session && row.market
-      ? clearingPrice({ ...row.market, low_sell: t.low_sell ?? read.ask }) : byRule(read.ask, row)));
-  }
+  /** Each row's price against the 48h average (a prefill far off it deserves
+   *  a second look) and the live book, judged by the player's rule and
+   *  tolerance, with what a click on the live ask sets. */
+  let verdicts: RowVerdict[] = $derived(reviewVerdicts({
+    rows: plan.map((r, i) => {
+      const { median, ...evidence } = evidenceFor(r);
+      const m = r.session ? r.market : undefined;
+      return {
+        platinum: r.platinum, prefill: r.prefill, avg: r.avg, evidence, median, live: liveFor(r) ?? null, session: !!r.session,
+        session_market: m ? { vol: m.vol, avg: m.avg, median_now: m.median_now, median_90d: m.median_90d } : null,
+        lot: review.lots[i] ?? 1,
+      };
+    }),
+    rule: input.priceRule ?? null,
+    tolerance: input.priceTolerance ?? 0,
+  }));
   function useLive(i: number): void {
-    const price = livePrice(plan[i]);
+    const price = verdicts[i]?.live_price;
     if (price != null) plan[i].platinum = price;
   }
   function useLiveAll(): void {
-    plan.forEach((_, i) => { if (plan[i].include) useLive(i); });
+    const prices = verdicts.map((v) => v.live_price);
+    plan.forEach((row, i) => { const price = prices[i]; if (row.include && price != null) row.platinum = price; });
   }
-  /** How the row's price sits against the live book: over the lowest ask
-   *  (won't sell first), under the top bid (leaving plat on the table), or ok. */
-  function liveVerdict(row: PlanRow): 'above' | 'below-bid' | 'ok' | null {
-    const t = liveFor(row);
-    if (!t || t.error) return null;
-    const ask = liveAsk(row)?.ask;
-    if (ask != null && row.platinum > ask) return 'above';
-    if (t.top_buy != null && row.platinum < t.top_buy) return 'below-bid';
-    return 'ok';
-  }
-  let totalPlat = $derived(
-    plan
-      .filter((r) => r.include)
-      .reduce((s, r) => s + r.platinum * r.quantity, 0)
-  );
-  let allocationProblem = $derived.by(() => {
-    const used = new Map<string, number>();
-    const limits = new Map<string, number>();
-    for (const row of plan.filter(row => row.include && row.component_limits)) {
-      for (const [slug, count] of Object.entries(row.components ?? { [row.slug]: 1 })) {
-        used.set(slug, (used.get(slug) ?? 0) + count * row.quantity);
-        limits.set(slug, Math.min(limits.get(slug) ?? Infinity, row.component_limits?.[slug] ?? 0));
-      }
+  /** Whether the batch can go, and why not: the same refusals the send would
+   *  meet, so Send is not offered for a batch that would be turned back
+   *  (market_domain::review::review_plan). Also its trades, total and the lot
+   *  each row goes out in. */
+  let review = $derived(reviewPlan({
+    rows: plan.map((r) => ({
+      include: r.include, platinum: r.platinum, quantity: r.quantity, sellable: r.sellable, per_trade: r.per_trade,
+      bulk: r.bulk, session: !!r.session, slug: r.slug, components: r.components ?? null,
+      component_limits: r.component_limits ?? null, reference_low_sell: r.reference_low_sell || null,
+      rank: r.rank, max_rank: r.max_rank, listed: r.listed,
+    })),
+    session: hasSession ? { remaining: sessionRemaining, budget: plan[0]?.session?.budget ?? 0 } : null,
+  }));
+  let selectedCount = $derived(review.selected);
+  let estimatedTrades = $derived(review.trades);
+  let totalPlat = $derived(review.total);
+  /** A row's share of the total: a session row counts the copies it adds. */
+  function subtotal(i: number): number { return review.subtotals[i] ?? 0; }
+  let allocationProblem = $derived(review.problems.includes('components-over') ? t('listing.componentsOver') : null);
+  let canSubmit = $derived(!reviewBlockReason && review.problems.length === 0
+    && (!hasSession || (ordersReady && !ordersBusy && !sessionProblem)));
+
+  /** Why the send would refuse a row's field, with what would pass. */
+  function refusalText(problem: PlanProblem, row: PlanRow, bounds: RowBounds | undefined, lot: number): string | null {
+    const b = bounds;
+    switch (problem) {
+      case 'price': return t('review.refuse.price', { min: MIN_PLATINUM, max: MAX_PLATINUM });
+      case 'under-reference': return t('review.refuse.underReference', { ask: row.reference_low_sell, min: b?.min_price ?? MIN_PLATINUM });
+      case 'lot-total': return t('review.refuse.lotTotal', { lot, cap: MAX_PLATINUM, max: b?.max_price ?? 0 });
+      case 'quantity': return t('review.refuse.quantity');
+      case 'over-sellable': return t('review.refuse.overSellable', { max: b?.max_quantity ?? 0 });
+      case 'below-listed': return t('review.refuse.belowListed', { listed: row.listed });
+      case 'lot': return t('review.refuse.lot', { max: b?.max_lot ?? 1 });
+      case 'rank': return b?.max_rank != null ? t('review.refuse.rank', { max: b.max_rank }) : t('review.refuse.rankWhole');
+      default: return null;
     }
-    return [...used].some(([slug, count]) => !Number.isSafeInteger(count) || count > (limits.get(slug) ?? 0))
-      ? t('listing.componentsOver') : null;
-  });
-  /** The copies one trade moves. Outside a Trade Session a bulk listing goes
-   *  out in the lot the Sell pane counted its trades with
-   *  (trade_session::listing_lot), which follows the quantity. */
-  function lotOf(r: Pick<PlanRow, 'session' | 'per_trade' | 'bulk' | 'quantity' | 'platinum'>): number {
-    if (r.session) return r.per_trade;
-    const trades = r.bulk ? listingTrades(r.quantity, true, r.platinum) : 0;
-    return trades > 0 ? r.quantity / trades : 1;
   }
-  let canSubmit = $derived(!reviewBlockReason &&
-    !allocationProblem && selectedCount > 0 && selectedCount <= MAX_PLAN_ITEMS && plan.every(
-      (r) => !r.include || (Number.isSafeInteger(r.platinum) && r.platinum >= MIN_PLATINUM && r.platinum <= MAX_PLATINUM && Number.isSafeInteger(r.quantity) && r.quantity >= 1 && r.quantity <= r.sellable
-        && (!r.session || validSessionLot(r.quantity, r.per_trade, r.bulk)) && r.platinum * lotOf(r) <= MAX_PLATINUM)
-    ) && (!hasSession || (ordersReady && !ordersBusy && !sessionProblem && estimatedTrades != null && estimatedTrades <= (sessionRemaining ?? 0) && estimatedTrades <= (plan[0]?.session?.budget ?? 0)))
-  );
+  type Field = 'price' | 'quantity' | 'lot' | 'rank';
+  const FIELD: Partial<Record<PlanProblem, Field>> = {
+    price: 'price', 'under-reference': 'price', 'lot-total': 'price',
+    quantity: 'quantity', 'over-sellable': 'quantity', 'below-listed': 'quantity', lot: 'lot', rank: 'rank',
+  };
+  /** Each row's refusals by field: the first one on each, worded. */
+  let refusals = $derived(plan.map((row, i) => {
+    const out: Partial<Record<Field, string>> = {};
+    for (const problem of review.row_problems[i] ?? []) {
+      const field = FIELD[problem];
+      if (!field || out[field]) continue;
+      const text = refusalText(problem, row, review.bounds[i], review.lots[i] ?? 1);
+      if (text) out[field] = text;
+    }
+    return out;
+  }));
+  /** Why Send is off, worded: one reason, with the row it is on. A session
+   *  review shows its component and quantity problems above the table. */
+  function problemText(problems: readonly PlanProblem[], shownAbove: readonly PlanProblem[] = []): string | null {
+    const first = problems.find((p) => p !== 'nothing-selected' && !shownAbove.includes(p));
+    if (!first) return null;
+    const trades = review.trades ?? 0;
+    switch (first) {
+      case 'too-many-items': return t('review.batchCap', { max: MAX_PLAN_ITEMS });
+      case 'components-over': return t('listing.componentsOver');
+      case 'over-budget': return t('review.refuse.overBudget', { trades, budget: plan[0]?.session?.budget ?? 0 });
+      case 'over-allowance': return sessionRemaining == null ? t('review.refuse.allowanceUnknown')
+        : t('review.refuse.overAllowance', { trades, remaining: sessionRemaining });
+    }
+    const i = review.row_problems.findIndex((row) => row.includes(first));
+    const row = plan[i];
+    const text = row ? refusalText(first, row, review.bounds[i], review.lots[i] ?? 1) : null;
+    return text ? t('review.refuse.onRow', { item: row.name, reason: text }) : t('listing.reviewFirst');
+  }
+  let sendNote = $derived(problemText(review.problems, hasSession ? ['components-over', 'over-sellable'] : []));
+
+  /** A price that looks wrong, worded with what it was judged against. */
+  function priceOffText(i: number): string | null {
+    const off = plan[i]?.include ? verdicts[i]?.price_off : null;
+    if (!off) return null;
+    return off.anchor === 'suggested'
+      ? t('review.priceOffSuggested', { pct: off.percent, price: off.reference })
+      : t('review.priceOff', { pct: off.percent, avg: off.reference.toFixed(0) });
+  }
 
   function close(): void {
     input.open = false;
@@ -388,18 +471,19 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     validatingSend = true;
     try { if (hasSession && !await refreshReviewOrders(true)) return; } finally { validatingSend = false; }
     await tick();
-    if (!canSubmit) { networkError = t('listing.reviewFirst'); return; }
+    if (!canSubmit) { networkError = problemText(review.problems) ?? sessionProblem ?? t('listing.reviewFirst'); return; }
     phase = 'sending';
     cancellationRequested = false;
     networkError = null;
+    const lots = review.lots;
     const items = plan
-      .filter((r) => r.include)
-      .map((r) => ({
+      .flatMap((r, i) => r.include ? [{ r, lot: lots[i] }] : [])
+      .map(({ r, lot }) => ({
         inventory_snapshot_id: r.inventory_snapshot_id,
         slug: r.slug,
         platinum: r.platinum,
         quantity: r.quantity,
-        per_trade: r.session || r.bulk ? lotOf(r) : undefined,
+        per_trade: r.session || r.bulk ? lot : undefined,
         session: r.session,
         reviewed_order: r.session ? r.reviewed_order : undefined,
         order_type: 'sell' as const,
@@ -484,19 +568,16 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let visibleErrCount = $derived(visibilityResults.filter((r) => r.status !== 'ok').length);
 
   return {
-    priceOff,
     refreshSession,
     refreshReviewOrders,
     dispose,
     liveFor,
     checkLivePrices,
     useLive,
-    liveAsk,
-    livePrice,
+    get verdicts() { return verdicts; },
     get ownRule() { return ownRule; },
     useLiveAll,
-    liveVerdict,
-    lotOf,
+    subtotal,
     close,
     send,
     stopSending,
@@ -522,6 +603,10 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     get totalPlat() { return totalPlat; },
     get allocationProblem() { return allocationProblem; },
     get canSubmit() { return canSubmit; },
+    get review() { return review; },
+    get sendNote() { return sendNote; },
+    get refusals() { return refusals; },
+    priceOffText,
     get updatedCount() { return updatedCount; },
     get okCount() { return okCount; },
     get pendingCount() { return pendingCount; },

@@ -240,6 +240,10 @@ pub struct SweepMetrics {
     other: ClassCounters,
     cooldown: Mutex<WaitBudget>,
     recovery: Mutex<WaitBudget>,
+    /// Statistics requests by the cache reason that made them due, so the
+    /// footprint of each trigger (young items above all) can be read per
+    /// sweep instead of inferred from the total.
+    statistics_reasons: Mutex<std::collections::BTreeMap<&'static str, u64>>,
 }
 
 impl SweepMetrics {
@@ -277,6 +281,11 @@ impl SweepMetrics {
         self.class(class)
             .decoded_bytes
             .fetch_add(decoded, Ordering::Relaxed);
+    }
+
+    /// One item's statistics were fetched for `reason`.
+    pub fn record_statistics_reason(&self, reason: &'static str) {
+        *lock(&self.statistics_reasons).entry(reason).or_default() += 1;
     }
 
     /// Admit one wait of `wait_ms` against the sweep's throttle patience, or
@@ -341,9 +350,15 @@ impl SweepMetrics {
             elapsed += counters.elapsed_ms.load(Ordering::Relaxed);
             decoded += counters.decoded_bytes.load(Ordering::Relaxed);
         }
+        let reasons = lock(&self.statistics_reasons)
+            .iter()
+            .map(|(reason, count)| format!("{reason}={count}"))
+            .collect::<Vec<_>>()
+            .join(" ");
         let governor = wfm_client::governor::process().status();
         format!(
             "sweep metrics: attempts[{attempts}] ok[{ok}] failed[{failed}] retries={retries} \
+             statistics_due[{reasons}] \
              wire_requests={} throttles={} cooldown_waits={} cooldown_wait_ms={} recovery_waits={} \
              recovery_wait_ms={} decoded_bytes={decoded} elapsed_ms={elapsed} snapshot_age_s={}",
             governor.requests,

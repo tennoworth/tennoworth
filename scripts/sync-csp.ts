@@ -14,10 +14,8 @@
 // intersection of two. It NEVER touches the hosted copies.
 
 import { readFileSync, writeFileSync } from 'fs';
-import { dirname, join } from 'path';
-import { fileURLToPath } from 'url';
-
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+import { join } from 'path';
+import { ROOT } from './lib/repo';
 
 // The two directives that differ between the hosted and desktop builds.
 // The hosted site is informational: everything it loads is baked same-origin,

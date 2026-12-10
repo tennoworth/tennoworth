@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, CHANGELOG, SEMVER, read, write, object } from "./files";
+import { CHANGELOG, SEMVER, write, object } from "./files";
+import { ROOT, read } from "../lib/repo";
 import { cargoTomlVersion, compareVersions } from "./versions";
 
 export interface ReleaseNotesSummary {

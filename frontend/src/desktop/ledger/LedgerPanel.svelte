@@ -2,7 +2,7 @@
   import { busy, focusLater } from '../../ui/keyboard-actions';
   import { fitTable } from '../../ui/table-fit';
   import { useDesktopServices } from '../shell/desktop-context';
-  const { desktopEelogStatus, desktopListTrades, desktopSetTradeReading, desktopListingOutcomes, desktopSetListingOutcomes, listenForTauriEvent } = useDesktopServices();
+  const { desktopEelogStatus, desktopListTrades, desktopSetTradeReading, desktopListingOutcomes, desktopSetListingOutcomes, desktopSetAutoClose, listenForTauriEvent } = useDesktopServices();
   import { onMount, onDestroy } from 'svelte';
 
 import { LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT } from '../../contracts/events';
@@ -23,14 +23,11 @@ import type { TradeReading } from '../../contracts/generated/web';
   import { createToastQueue } from '../../ui/toast-queue.svelte';
 
   interface Props {
-    /** Persist the auto-close preference (App writes the `auto-close-sold`
-     *  setting the Rust tailer reads). */
-    onsetautoclose?: (on: boolean) => Promise<void> | void;
     /** The snapshot names the prime sets, so a set traded as its parts reads
      *  as the set. Without it, trades show the parts the log named. */
     market?: Pick<Market, 'catalog' | 'set_to_parts'> | null;
   }
-  let { onsetautoclose, market = null }: Props = $props();
+  let { market = null }: Props = $props();
   let sets = $derived(ledgerSets(market));
 
   let trades = $state<TradeRow[]>([]);
@@ -109,11 +106,11 @@ import type { TradeReading } from '../../contracts/generated/web';
   });
 
   async function toggleAutoClose(): Promise<void> {
-    if (!onsetautoclose || savingAutoClose) return;
+    if (savingAutoClose) return;
     savingAutoClose = true;
     const next = !autoClose;
     try {
-      await onsetautoclose(next);
+      await desktopSetAutoClose(next);
       autoClose = next;
     } catch (e) {
       pushToast(tr('ledger.saveFailed', { error: humanError(e) }), 'error');

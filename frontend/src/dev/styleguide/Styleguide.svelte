@@ -17,6 +17,7 @@
   import usageSample from '../../../../tests/fixtures/usage/daily.json';
   import UpdateNotes from '../../desktop/updates/UpdateNotes.svelte';
   import WfmTokenGuide from '../../desktop/account/WfmTokenGuide.svelte';
+  import ReviewSample from './ReviewSample.svelte';
   import notesSample from '../../../../tests/fixtures/update-notes/status.json';
   import type { UpdateNotesStatus } from '../../contracts/update';
   import ResultsTable from '../../desktop/selling/ResultsTable.svelte';
@@ -36,6 +37,7 @@
   import { PresenceController } from '../../desktop/presence/presence.svelte';
   import type { PresenceStatus } from '../../contracts/desktop';
   let notesRef = $state<UpdateNotes>();
+  let reviewOpen = $state(false);
   // A fresh, always-due session each time the state is chosen; nothing persists.
   const promptStore: SettingsStore = { mode: 'local', hydrate: async () => {}, getSetting: () => null, setSetting: async () => {} };
   const samplePromptSession = () => untrack(() => {
@@ -119,7 +121,7 @@
   let notificationRead = $state(false);
   let exampleEnabled = $state(true);
   let exampleShortcut = $state('Ctrl+Shift+O');
-  const DATA_STATES = [{ value: 'populated', label: 'Populated' }, { value: 'empty', label: 'Empty' }, { value: 'loading', label: 'Loading' }, { value: 'error', label: 'Error' }, { value: 'notifications', label: 'Alerts' }, { value: 'estimates', label: 'Estimates' }, { value: 'usage', label: 'Community usage' }, { value: 'meters', label: 'Meters' }, { value: 'updates', label: 'Update notes' }, { value: 'token', label: 'WFM token sign-in' }, { value: 'frame', label: 'View header' }, { value: 'sell', label: 'Sell table' }, { value: 'prompt', label: 'Prompt banner' }, { value: 'crash', label: 'Crash notice' }, { value: 'announcements', label: 'Market announcements' }, { value: 'app-icon', label: 'App icon' }, { value: 'shimmer', label: 'Field shimmer' }, { value: 'presence', label: 'Trade presence' }, { value: 'calendar', label: 'Calendar' }, { value: 'keyboard', label: 'Keyboard navigation' }];
+  const DATA_STATES = [{ value: 'populated', label: 'Populated' }, { value: 'empty', label: 'Empty' }, { value: 'loading', label: 'Loading' }, { value: 'error', label: 'Error' }, { value: 'notifications', label: 'Alerts' }, { value: 'estimates', label: 'Estimates' }, { value: 'usage', label: 'Community usage' }, { value: 'meters', label: 'Meters' }, { value: 'updates', label: 'Update notes' }, { value: 'token', label: 'WFM token sign-in' }, { value: 'frame', label: 'View header' }, { value: 'sell', label: 'Sell table' }, { value: 'review', label: 'Listing review' }, { value: 'prompt', label: 'Prompt banner' }, { value: 'crash', label: 'Crash notice' }, { value: 'announcements', label: 'Market announcements' }, { value: 'app-icon', label: 'App icon' }, { value: 'shimmer', label: 'Field shimmer' }, { value: 'presence', label: 'Trade presence' }, { value: 'calendar', label: 'Calendar' }, { value: 'keyboard', label: 'Keyboard navigation' }];
   let dataState = $state('populated');
   let shimmerPulse = $state(0);
   let selected = $state('Fast Cash');
@@ -287,6 +289,7 @@
     <section class="view-header"><h2>My orders</h2><p class="lede">Your active warframe.market listings, fetched live from the desktop app.</p><div class="vh-end"><button class="btn primary" onclick={() => message = 'Check live is the view’s primary action.'}>Check live</button></div></section>
   </section>{/if}
   {#if dataState === 'sell'}<section class="ui-stack"><h2>Sortable analytical table</h2><p>Headers are sort buttons that announce their order; the Column guide explains every visible column. In Visual, an item's picture opens the picture viewer and its name opens warframe.market.</p><ResultsTable results={sellSample} /><ItemArtViewer loadText={async () => ({ description: 'Reloading drains up to half your Health based on ammo created.', stats: ['+20% Critical Chance and Critical Damage for every 20 Health drained.', 'Capped at 360%.'], ranks: [10, 12, 14, 16, 18, 20].map((pct) => [`+${pct}% Critical Chance and Critical Damage for every 20 Health drained.`, 'Capped at 360%.']), drain: 2 })} /></section>{/if}
+  {#if dataState === 'review'}<section class="ui-panel ui-stack"><h2>Listing review</h2><p>A caution keeps Send on: an amber border, described but valid. A value the send would refuse is marked invalid in red, says what would pass, and the footer repeats the first reason beside the disabled Send.</p><div><button class="btn" onclick={() => (reviewOpen = true)}>Preview listing review</button></div></section><ReviewSample bind:open={reviewOpen} />{/if}
   {#if dataState === 'updates'}<section class="ui-panel ui-stack"><h2>Changes across installed versions</h2><p>One plain-English summary combines skipped releases, with a version history beneath it.</p><button class="btn" onclick={() => notesRef?.open()}>Preview what’s new</button></section>{/if}
   {#if dataState === 'updates'}<UpdateNotes bind:this={notesRef} services={notesServices} />{/if}
   {#if dataState === 'token'}<section class="ui-panel ui-stack"><h2>Fallback sign-in</h2><p>When the in-app window cannot load warframe.market, the login dialog asks for the browser's session cookie and shows these steps.</p><div><button class="btn" onclick={() => tokenDialog.showModal()}>Preview token sign-in</button></div></section>{/if}

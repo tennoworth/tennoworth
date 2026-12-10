@@ -35,8 +35,8 @@
 // Usage: bun scripts/check-agent-instructions.ts   (from the repository root)
 import { dirname, posix, resolve } from "node:path";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { ROOT, git, gitIndex } from "./lib/repo";
 
-const ROOT = resolve(import.meta.dir, "..");
 // The root sat at 24.5 KB before this restructuring and 16 KB after it, so warn
 // with headroom rather than on every run - an always-on warning gets ignored.
 const WARN_BYTES = 20_000;
@@ -84,10 +84,7 @@ function checkLocal() {
   }
   // The maintainer home sits beside the main checkout's .git, so every worktree
   // resolves the same one; a fresh clone simply has none.
-  const commonDir = Bun.spawnSync(
-    ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-    { cwd: ROOT },
-  ).stdout.toString().trim();
+  const commonDir = git(["rev-parse", "--path-format=absolute", "--git-common-dir"]).stdout.toString().trim();
   const skills = resolve(commonDir || resolve(ROOT, ".git"), "..", ".planning", "skills");
   if (existsSync(skills)) {
     for (const entry of readdirSync(skills, { withFileTypes: true })) {
@@ -142,21 +139,8 @@ function checkLocal() {
 
 const problems: string[] = [];
 
-function git(args: string[]) {
-  return Bun.spawnSync(["git", ...args], { cwd: ROOT });
-}
-
-const listed = git(["ls-files", "-z"]);
-if (listed.exitCode !== 0) {
-  console.error("check-agent-instructions: git ls-files failed; run from a git checkout");
-  process.exit(2);
-}
-const tracked = new Set(listed.stdout.toString().split("\0").filter(Boolean));
-
-function trackedContent(path: string): string | null {
-  const shown = git(["show", `:${path}`]);
-  return shown.exitCode === 0 ? shown.stdout.toString() : null;
-}
+const index = gitIndex("check-agent-instructions");
+const tracked = new Set(index.tracked);
 
 const isInstructionFile = (path: string) => posix.basename(path) === "AGENTS.md";
 
@@ -210,7 +194,7 @@ const resolveFrom = (file: string, target: string) =>
 
 const contents = new Map<string, string>();
 for (const file of instructionFiles) {
-  const content = trackedContent(file);
+  const content = index.content(file);
   if (content === null) {
     problems.push(`${file} is tracked but unreadable from the index`);
     continue;

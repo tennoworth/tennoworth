@@ -218,4 +218,10 @@ UPDATE trade SET line_outcomes = (
 WHERE json_valid(items) AND json_type(items) = 'array';
 ALTER TABLE trade DROP COLUMN wfm_closed;
 "#,
+    // The reload-restore snapshot moved to `last-owned-v2`, and the webview
+    // blanked the old row on every save to free it. Delete it once here so
+    // no save has to.
+    r#"
+DELETE FROM setting WHERE key = 'last-owned';
+"#,
 ];

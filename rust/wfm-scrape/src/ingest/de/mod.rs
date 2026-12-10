@@ -89,9 +89,8 @@ pub const DE_WEEKLY_RIVEN_PLATFORMS: &[(&str, &str)] = &[
 ];
 
 /// Manifest basenames we actually read. The index lists 16; pulling only these
-/// keeps a cold sync to ~8 MB instead of ~14 MB.
+/// keeps a cold sync to about half of the ~14 MB they total.
 pub const WANTED_MANIFESTS: &[&str] = &[
-    "ExportWeapons_en.json",
     "ExportRecipes_en.json",
     "ExportRelicArcane_en.json",
     "ExportWarframes_en.json",
@@ -105,14 +104,12 @@ pub const WANTED_MANIFESTS: &[&str] = &[
 /// a standalone surface that `reconcile` can carry. Two things disqualify one,
 /// and both bit us:
 ///
-/// 1. **It feeds an override on a surface rebuilt every cycle.** Dispositions
-///    are applied on top of the riven surface (refetched from warframe.market
-///    each run) and ducats on top of the item catalogue (likewise). There is
-///    nothing to carry - the host surface arrives fresh and simply loses the
-///    override - so skipping reverts dispositions to WFM's lagging mirror and
-///    ducats to WFM's value, silently, on the very next cycle. The fixture
-///    disagrees by design: WFM says 45 for a Volt Prime Chassis Blueprint,
-///    DE says 65.
+/// 1. **It feeds an override on a surface rebuilt every cycle.** Ducats are
+///    applied on top of the item catalogue (refetched from warframe.market
+///    each run). There is nothing to carry - the host surface arrives fresh
+///    and simply loses the override - so skipping reverts ducats to WFM's
+///    value, silently, on the very next cycle. The fixture disagrees by
+///    design: WFM says 45 for a Volt Prime Chassis Blueprint, DE says 65.
 /// 2. **Another surface depends on it.** Relic rewards need `ExportRecipes`
 ///    to resolve blueprint paths. Caching the two independently means a cycle
 ///    where only the relic hash moved has no recipes to build with - and the
@@ -132,7 +129,7 @@ pub const WANTED_MANIFESTS: &[&str] = &[
 ///    named only there; skipping it on an unchanged hash would leave the next
 ///    alert to be named from its path.
 ///
-/// Together these are ~6 MB a cycle against a scrape that already runs for
+/// Together these are ~5 MB a cycle against a scrape that already runs for
 /// half an hour. Correctness is worth more than the saving.
 ///
 /// **This list guarantees an ATTEMPT, not a result.** The index can answer
@@ -141,7 +138,6 @@ pub const WANTED_MANIFESTS: &[&str] = &[
 /// value from the prior snapshot, never silently reverting to the other
 /// source.
 pub const ALWAYS_FETCH: &[&str] = &[
-    "ExportWeapons_en.json",
     "ExportRecipes_en.json",
     "ExportRelicArcane_en.json",
     "ExportResources_en.json",

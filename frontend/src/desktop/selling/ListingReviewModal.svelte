@@ -5,14 +5,14 @@
   import { createListingReview, type ListingReviewInput } from './listing-review.svelte';
   import { plat, ownedBreakdown, leveledNoteTitle, keptNoteTitle, inUseNoteTitle, tierText } from '../../ui/format';
   import { orderUnitPrice } from '../../domain/order-prices';
-  import { MAX_PLATINUM } from '../../domain/limits';
+  import { MAX_PLATINUM, MIN_PLATINUM, maxLot } from '../../domain/limits';
   import DialogHeader from '../../ui/DialogHeader.svelte';
   import { busy, focusLater, focusView } from '../../ui/keyboard-actions';
   import Rich from '../../ui/Rich.svelte';
   import { t } from '../../i18n/i18n.svelte';
-  let { open = $bindable(false), rows, transport, onauthrequired, onclose, onsent, onvisible, sendThrough = (send) => send(), listingBlockReason = null, onrecheck, listingActionLabel, currentSnapshotId, sessionEpoch = 0, priceRule, market = null }: Omit<ListingReviewInput, 'open' | 'sendThrough'> & { open?: boolean; sendThrough?: ListingReviewInput['sendThrough'] } = $props();
+  let { open = $bindable(false), rows, transport, onauthrequired, onclose, onsent, onvisible, sendThrough = (send) => send(), listingBlockReason = null, onrecheck, listingActionLabel, currentSnapshotId, sessionEpoch = 0, priceRule, priceTolerance = 0, market = null }: Omit<ListingReviewInput, 'open' | 'sendThrough'> & { open?: boolean; sendThrough?: ListingReviewInput['sendThrough'] } = $props();
 
-  const controller = createListingReview({ get transport() { return transport; }, get open() { return open; }, set open(value) { open = value; }, get rows() { return rows; }, get listingBlockReason() { return listingBlockReason; }, get currentSnapshotId() { return currentSnapshotId; }, get sessionEpoch() { return sessionEpoch; }, get priceRule() { return priceRule; }, get market() { return market; }, get onauthrequired() { return onauthrequired; }, get onclose() { return onclose; }, get onsent() { return onsent; }, get onvisible() { return onvisible; }, get sendThrough() { return sendThrough; } }, useDesktopServices());
+  const controller = createListingReview({ get transport() { return transport; }, get open() { return open; }, set open(value) { open = value; }, get rows() { return rows; }, get listingBlockReason() { return listingBlockReason; }, get currentSnapshotId() { return currentSnapshotId; }, get sessionEpoch() { return sessionEpoch; }, get priceRule() { return priceRule; }, get priceTolerance() { return priceTolerance; }, get market() { return market; }, get onauthrequired() { return onauthrequired; }, get onclose() { return onclose; }, get onsent() { return onsent; }, get onvisible() { return onvisible; }, get sendThrough() { return sendThrough; } }, useDesktopServices());
   onMount(() => controller.start());
   // Escape after editing asks first: many people press it to leave one field,
   // and it used to throw every price and quantity away.
@@ -99,7 +99,7 @@
             {t('review.tradeBudget', { trades: controller.estimatedTrades ?? t('review.invalidLot'), budget: controller.plan[0]?.session?.budget ?? '', remaining: controller.sessionRemaining ?? t('review.unknown') })}
           </p>
           {#if controller.sessionProblem}<p class="ui-notice" data-tone="warn">{controller.sessionProblem}</p>{/if}
-          {#if controller.plan.some(r => r.include && r.quantity > r.sellable)}
+          {#if controller.review.problems.includes('over-sellable')}
             <p class="ui-notice" data-tone="warn">{t('review.overSellable')}</p>
           {/if}
           {#if controller.networkError}<p class="ui-notice" data-tone="warn" role="alert">{controller.networkError}</p>{/if}
@@ -154,15 +154,20 @@
             <tbody>
               {#each controller.plan as row, i (row.key)}
                 {@const live = controller.liveFor(row)}
-                {@const v = controller.liveVerdict(row)}
+                {@const verdict = controller.verdicts[i]}
+                {@const v = verdict?.live}
+                {@const off = controller.priceOffText(i)}
+                {@const byRule = !!controller.ownRule && !row.session}
+                {@const why = controller.refusals[i] ?? {}}
                 {@const label = [row.name, tierText(null, row.variant)].filter(Boolean).join(' · ')}
                 <tr class:dim={!row.include}>
                   <td><input type="checkbox" aria-label={t('review.includeItem', { item: label })} bind:checked={controller.plan[i].include} /></td>
                   <td>{row.name}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}
                     {#if !controller.hasSession}
-                      {@const lot = controller.lotOf(row)}
+                      {@const lot = controller.review.lots[i] ?? 1}
                       {#if lot > 1 || (row.bulk && row.listed > 0)}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
                       {#if row.listed > 0}<br /><span class="muted">{t('review.listedNote', { listed: row.listed, quantity: row.quantity })}</span>{/if}
+                    {:else if row.trimmed && row.trimmed.lot === row.per_trade && row.trimmed.quantity === row.quantity}<br /><span class="muted">{t('review.lotTrimmed', { count: row.trimmed.count, lot: row.trimmed.lot })}</span>
                     {/if}
                   </td>
                   <td>
@@ -171,13 +176,19 @@
                       aria-label={t('review.quantityFor', { item: label })}
                       min="1"
                       max={row.sellable}
+                      aria-invalid={why.quantity ? 'true' : undefined}
+                      aria-describedby={why.quantity ? `review-${i}-quantity` : undefined}
+                      title={why.quantity}
                       bind:value={controller.plan[i].quantity}
                       disabled={!row.include}
                     />
+                    {#if why.quantity}<span id="review-{i}-quantity" class="visually-hidden">{why.quantity}</span>{/if}
                   </td>
                   {#if controller.hasSession}
-                    <td><input type="number" aria-label={t('review.unitsFor', { item: label })} min="1" max={row.bulk ? 6 : 1}
-                      step="1" bind:value={controller.plan[i].per_trade} disabled={!row.include} /></td>
+                    <td><input type="number" aria-label={t('review.unitsFor', { item: label })} min="1" max={maxLot(row.bulk)}
+                      aria-invalid={why.lot ? 'true' : undefined} aria-describedby={why.lot ? `review-${i}-lot` : undefined} title={why.lot}
+                      step="1" bind:value={controller.plan[i].per_trade} disabled={!row.include} />
+                      {#if why.lot}<span id="review-{i}-lot" class="visually-hidden">{why.lot}</span>{/if}</td>
                     <td>
                       {#if row.reviewed_order?.state === 'existing'}
                         {@const prior = row.reviewed_order}
@@ -203,14 +214,17 @@
                       type="number"
                       class="price"
                       aria-label={t('review.priceFor', { item: label })}
-                      min="5"
+                      min={MIN_PLATINUM}
                       max={MAX_PLATINUM}
                       bind:value={controller.plan[i].platinum}
                       disabled={!row.include}
-                      class:off={row.include && controller.priceOff(row)}
-                      aria-invalid={row.include && controller.priceOff(row) ? 'true' : undefined}
-                      title={row.include && controller.priceOff(row) ? t('review.priceOff', { avg: row.avg.toFixed(0) }) : undefined}
+                      class:off={!!off && !why.price}
+                      aria-invalid={why.price ? 'true' : undefined}
+                      aria-describedby={why.price || off ? `review-${i}-price` : undefined}
+                      title={why.price ?? off ?? undefined}
                     />
+                    <!-- A refusal marks the field invalid; a price that only looks off is a caution, described but valid. -->
+                    {#if why.price || off}<span id="review-{i}-price" class="visually-hidden">{why.price ?? off}</span>{/if}
                   </td>
                   <td class="muted">{plat(row.avg)}</td>
                   <td class="live-cell" class:above={v === 'above'} class:belowbid={v === 'below-bid'}>
@@ -220,15 +234,17 @@
                       <span class="muted" title={live.error}>{t('review.na')}</span>
                     {:else}
                       {#if live.low_sell != null}
-                        {@const read = controller.liveAsk(row)}
+                        {@const read = verdict?.ask}
                         <button class="linkish" onclick={() => controller.useLive(i)} disabled={!row.include}
-                          title={[t('review.onlineAsks', { asks: live.sells.join(', '), price: controller.livePrice(row) ?? live.low_sell }), read?.ignored != null ? t('review.ignoredAsk', { ask: read.ignored }) : ''].filter(Boolean).join(' ')}>{read?.ask ?? live.low_sell}p</button>{#if read?.ignored != null}<span class="muted skipped" aria-hidden="true">*</span>{/if}
+                          title={[t('review.onlineAsks', { asks: live.sells.join(', '), price: verdict?.live_price ?? live.low_sell }), read?.ignored != null ? t('review.ignoredAsk', { ask: read.ignored }) : '',
+                            verdict?.live_price != null && verdict.live_price < (controller.review.bounds[i]?.min_price ?? 0) ? t('review.liveUnderReference', { ask: row.reference_low_sell, min: controller.review.bounds[i]?.min_price ?? 0 }) : ''].filter(Boolean).join(' ')}>{read?.ask ?? live.low_sell}p</button>{#if read?.ignored != null}<span class="muted skipped" aria-hidden="true">*</span>{/if}
                       {:else}<span class="muted" title={t('review.noSellers')}>{t('review.noAsk')}</span>{/if}
                       <span class="muted"> / </span>
                       {#if live.top_buy != null}
                         <span title={t('review.onlineBids', { bids: live.buys.join(', ') })}>{live.top_buy}p<span class="visually-hidden">{t('review.topBidSr', { bids: live.buys.join(', ') })}</span></span>
                       {:else}<span class="muted" title={t('review.noBuyers')}>{t('review.noBid')}</span>{/if}
-                      {#if v === 'above'}<span class="verdict" title={t('review.aboveAsk')}>▲<span class="visually-hidden">{t('review.aboveAskSr')}</span></span>{/if}
+                      {#if v === 'above' && byRule}<span class="verdict" title={t('orders.why.overRule', { rule: controller.ownRule ?? '', target: verdict?.live_price ?? 0, price: row.platinum })}>▲<span class="visually-hidden">{' '}{t('orders.health.overRule')}</span></span>
+                      {:else if v === 'above'}<span class="verdict" title={t('review.aboveAsk')}>▲<span class="visually-hidden">{t('review.aboveAskSr')}</span></span>{/if}
                       {#if v === 'below-bid'}<span class="verdict" title={t('review.belowBid')}>▼<span class="visually-hidden">{t('review.belowBidSr')}</span></span>{/if}
                     {/if}
                   </td>
@@ -237,14 +253,18 @@
                       type="number"
                       aria-label={t('review.rankFor', { item: label })}
                       min="0"
-                      max="10"
+                      max={row.max_rank ?? undefined}
+                      step="1"
                       class="rank"
                       bind:value={controller.plan[i].rank}
-                      title={row.listed > 0 ? t('review.rankOfOrder') : undefined}
+                      aria-invalid={why.rank ? 'true' : undefined}
+                      aria-describedby={why.rank ? `review-${i}-rank` : undefined}
+                      title={why.rank ?? (row.listed > 0 ? t('review.rankOfOrder') : undefined)}
                       disabled={!row.include || !!row.session || row.listed > 0}
                     />
+                    {#if why.rank}<span id="review-{i}-rank" class="visually-hidden">{why.rank}</span>{/if}
                   </td>
-                  <td class="right">{plat(row.platinum * row.quantity)}</td>
+                  <td class="right">{plat(controller.subtotal(i))}</td>
                 </tr>
               {/each}
             </tbody>
@@ -265,8 +285,8 @@
           <div class="totals">
             <span><Rich text={t('review.items', { count: controller.selectedCount })} /></span>
             <span><Rich text={t('review.platTotal', { total: plat(controller.totalPlat) })} /></span>
-            {#if controller.selectedCount > 50}
-              <span class="warn">{t('review.batchCap')}</span>
+            {#if controller.sendNote}
+              <span class="refusal">{controller.sendNote}</span>
             {/if}
           </div>
           <div class="actions">
@@ -461,6 +481,8 @@
   input[type="number"]:disabled { color: var(--muted); background: var(--panel-2); }
   input[type="number"].rank { width: 46px; }
   input[type="number"].off { border-color: var(--warn); }
+  /* As .ui-field: a value the send would refuse is marked invalid. */
+  input[type="number"][aria-invalid="true"] { border-color: var(--bad); }
   footer {
     display: flex;
     justify-content: space-between;
@@ -471,14 +493,18 @@
     flex-wrap: wrap;
   }
   .totals {
+    /* Shrinks beside the actions, so a refusal wraps here rather than pushing
+       Send onto a row of its own and taking the table's height. */
+    flex: 1 1 20rem;
+    min-width: 0;
     display: flex;
-    gap: 18px;
+    gap: 4px 18px;
     flex-wrap: wrap;
     font-size: var(--text-control);
     color: var(--muted);
   }
   .totals :global(b) { color: var(--fg); font-weight: 600; }
-  .totals .warn { color: var(--warn); }
+  .totals .refusal { color: var(--bad); }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; }
   td.ok { color: var(--good); font-weight: 600; }
   td.bad { color: var(--bad); font-weight: 600; }

@@ -28,7 +28,8 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, CARGO_TOML, CHANGELOG, SEMVER, read, write, fail } from "./release/files";
+import { CARGO_TOML, CHANGELOG, SEMVER, write } from "./release/files";
+import { ROOT, read, fail } from "./lib/repo";
 import { cmdSnapshot, cmdSnapshotCheck, cmdSnapshotLive, validateSnapshotDirectory, printSnapshotSummary } from "./release/snapshot";
 import { allPins, cargoTomlVersion, publishedVersions, compareVersions, nextVersion, releaseVersionProblem } from "./release/versions";
 import { repositoryTauriCliPinProblems } from "./release/tauri-cli";

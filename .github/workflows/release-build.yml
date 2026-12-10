@@ -255,6 +255,14 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+    env:
+      # Every AppImage build tool, copied from upstream once and checked by
+      # SHA-256 where it is used: upstream serves several only as builds it
+      # replaces in place, so a release would pack whatever was current that
+      # day. To move one, upload it to a new appimage-tools-* pre-release and
+      # change this URL and its hash. Never delete a pre-release a supported
+      # commit still names. Docs: releasing.md, "AppImage build tools".
+      APPIMAGE_TOOLS: https://github.com/tennoworth/tennoworth/releases/download/appimage-tools-2026-12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -309,6 +317,33 @@ jobs:
         working-directory: frontend
         run: bun install --frozen-lockfile
 
+      # Tauri's bundler downloads AppRun, linuxdeploy and the linuxdeploy
+      # AppImage plugin into its cache unless they are already there; the
+      # plugin comes from a `continuous` build replaced in place, and AppRun
+      # ships as the image's entry point. Seeding the cache from our pinned
+      # copies means it never fetches them. Names and directory are those of
+      # the tauri-bundler in TAURI_CLI; a CLI bump must recheck them. The
+      # plugin's own appimagetool would also download upstream's moving
+      # runtime; LDAI_RUNTIME_FILE hands it the pinned one, which the repack
+      # below reuses.
+      - name: Seed Tauri's AppImage tools
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/appimage-runtime" "$APPIMAGE_TOOLS/runtime-x86_64"
+          echo "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46  $RUNNER_TEMP/appimage-runtime" | sha256sum -c --strict - || { echo "::error title=AppImage tools changed::the runtime does not match its pinned SHA-256"; exit 1; }
+          cache="${XDG_CACHE_HOME:-$HOME/.cache}/tauri"
+          mkdir -p "$cache"
+          cd "$cache"
+          curl -fsSL -o AppRun-x86_64 "$APPIMAGE_TOOLS/AppRun-x86_64"
+          curl -fsSL -o linuxdeploy-07333c6-x86_64.AppImage "$APPIMAGE_TOOLS/linuxdeploy-x86_64.AppImage"
+          curl -fsSL -o linuxdeploy-plugin-appimage.AppImage "$APPIMAGE_TOOLS/linuxdeploy-plugin-appimage-x86_64.AppImage"
+          # Hashed before the build: Tauri zeroes three bytes of linuxdeploy.
+          sha256sum -c --strict - <<'SUMS' || { echo "::error title=AppImage tools changed::a Tauri AppImage tool does not match its pinned SHA-256"; exit 1; }
+          f30140a43a0a59e46db21bdefdf749b9e9f2c6946e92afabbacf98b8ae73fb4f  AppRun-x86_64
+          36a2d7e274d12e1050d0e9ecfe11d339ed54720b2bec464c286d53f8b07f5c62  linuxdeploy-07333c6-x86_64.AppImage
+          31e9f25d8f6169cd27cf443facf36232f95a47dd890b007adcda375cacc1b098  linuxdeploy-plugin-appimage.AppImage
+          SUMS
+          chmod 755 AppRun-x86_64 linuxdeploy-07333c6-x86_64.AppImage linuxdeploy-plugin-appimage.AppImage
+
       # `tauri build` rather than `cargo build`: it produces the same binary at
       # target/release/tennoworth-desktop (so the glibc check below is
       # unchanged) AND emits the AppImage, which is the whole Linux release.
@@ -318,6 +353,7 @@ jobs:
       - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          LDAI_RUNTIME_FILE: ${{ runner.temp }}/appimage-runtime
         with:
           projectPath: rust/tennoworth-desktop
           tauriScript: bun x ${{ env.TAURI_CLI }}
@@ -326,6 +362,18 @@ jobs:
           args: >-
             --bundles appimage
             --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      # The shipped AppRun is byte-identical whether seeded or fetched, so only
+      # the cache can show that Tauri used the seeded tools: a CLI bump that
+      # renames one (a new linuxdeploy commit) leaves an unpinned download
+      # beside them.
+      - name: Check Tauri used only the seeded tools
+        run: |
+          extra=$(find "${XDG_CACHE_HOME:-$HOME/.cache}/tauri" -mindepth 1 -maxdepth 1 \
+            ! -name AppRun-x86_64 ! -name linuxdeploy-07333c6-x86_64.AppImage \
+            ! -name linuxdeploy-plugin-appimage.AppImage \
+            ! -name linuxdeploy-plugin-gtk.sh ! -name linuxdeploy-plugin-gstreamer.sh -print)
+          [ -z "$extra" ] || { echo "::error title=Unpinned Tauri tool::Tauri fetched tools the seed step does not pin: $extra"; exit 1; }
 
       # Fails the release rather than shipping a binary that won't start on a
       # user's machine. 2.39 is what ubuntu-24.04 provides; anything higher
@@ -366,9 +414,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          # Only the bundle directory itself: Tauri keeps its linuxdeploy
-          # AppImages in bundle/appimage/tools, and a recursive search can pick
-          # one of those instead of the app.
+          # Only the bundle directory itself: a recursive search could pick up
+          # a tool AppImage left under it instead of the app.
           mapfile -t imgs < <(find rust/target/release/bundle/appimage -maxdepth 1 -type f -name '*.AppImage')
           [ "${#imgs[@]}" -eq 1 ] || { echo "::error title=Expected one AppImage::found ${#imgs[@]}: ${imgs[*]}"; exit 1; }
           img=${imgs[0]}
@@ -388,14 +435,22 @@ jobs:
           # Reward titles over bright item art need Tesseract 5; a 4.x library
           # here means the build moved back to a host that ships one.
           compgen -G 'squashfs-root/usr/lib/libtesseract.so.5*' >/dev/null || { echo "::error title=Tesseract 5 not bundled::found: $(ls squashfs-root/usr/lib | grep -i tesseract || echo none)"; exit 1; }
+          # The launcher every player runs: linuxdeploy writes AppRun as a script
+          # that sources its hooks and execs AppRun.wrapped, which must be the
+          # pinned AppRun. (apprun-old is the same bytes, so this cannot tell a
+          # seeded copy from a fetched one; the cache check above does.)
+          echo "f30140a43a0a59e46db21bdefdf749b9e9f2c6946e92afabbacf98b8ae73fb4f  squashfs-root/AppRun.wrapped" | sha256sum -c --strict - || { echo "::error title=Unpinned AppRun::the AppImage's AppRun.wrapped is not the pinned AppRun-x86_64"; exit 1; }
           # Every shared object bundled above ships under its own licence; add
           # each one's Debian copyright file to the notices inside the image.
           notices=squashfs-root/usr/lib/TennoWorth/licenses/THIRD-PARTY-NOTICES.txt
           [ -f "$notices" ] || { echo "::error title=Notices not bundled::$notices is missing"; exit 1; }
-          # The runtime the image starts with is downloaded here, once, so the
-          # notices quote the same file appimagetool puts in front of it.
-          curl -fsSL -o appimage-runtime https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
-          bun scripts/third-party-notices.ts --out "$notices" --debian-libs squashfs-root/usr/lib --appimage-runtime appimage-runtime
+          # The notices quote the same runtime file appimagetool puts in front
+          # of the image: the one the seed step checked.
+          runtime="$RUNNER_TEMP/appimage-runtime"
+          echo "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46  $runtime" | sha256sum -c --strict - || { echo "::error title=AppImage tools changed::the runtime changed after the seed step"; exit 1; }
+          curl -fsSL -o appimagetool "$APPIMAGE_TOOLS/appimagetool-x86_64.AppImage"
+          echo "e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03  appimagetool" | sha256sum -c --strict - || { echo "::error title=AppImage tools changed::appimagetool does not match its pinned SHA-256"; exit 1; }
+          bun scripts/third-party-notices.ts --out "$notices" --debian-libs squashfs-root/usr/lib --appimage-runtime "$runtime"
           # Package headings, not crate names: tesseract-sys and leptess appear
           # in the crate section whether or not these resolved.
           grep -qx 'libtesseract5' "$notices" && grep -qx 'liblept5' "$notices" || { echo "::error title=OCR notices missing::Tesseract or Leptonica has no package notice in the AppImage"; exit 1; }
@@ -409,9 +464,8 @@ jobs:
           # "AppRun: Permission denied". Tauri's 0770 AppRun launcher is the
           # same class and is fixed here too.
           chmod -R a+rX squashfs-root
-          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool
-          APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 ./appimagetool -n --runtime-file appimage-runtime squashfs-root dist/TennoWorth-x86_64.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 ./appimagetool -n --runtime-file "$runtime" squashfs-root dist/TennoWorth-x86_64.AppImage
           cd dist
           # The digest covers the repacked bytes. Signing does not change them -
           # it adds a detached .sig beside the file - so this stays correct for
