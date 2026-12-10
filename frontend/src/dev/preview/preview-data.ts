@@ -209,12 +209,12 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
           }
         : null,
     trade_session_state: {
-      set_recipes: scenario === 'session-sets' ? { akbolto_prime_set: sampleRecipe } : {},
+      set_recipes: scenario === 'session-sets' ? { akbolto_prime_set: sampleRecipe, pyrana_prime_set: { pyrana_prime_barrel: 1, pyrana_prime_blueprint: 1, pyrana_prime_receiver: 1 } } : {},
       allowance: { remaining: scenario === 'zero-trades' ? 0 : scenario === 'few-trades' ? 3 : scenario === 'unknown-trades' ? null : 24,
         mastery_rank: scenario === 'unknown-trades' ? null : 24, observed_at: now - 120, utc_day: Math.floor(now / 86400), snapshot_id: 1,
         confidence: scenario === 'estimated-trades' ? 'estimated' : scenario === 'unknown-trades' ? 'unknown' : 'scanned',
         reason: null, monitoring: true },
-      quantities: { ...Object.fromEntries([...owned].map(([slug, row]) => [slug, row.count])), ...(scenario === 'session-sets' ? { akbolto_prime_set: 2 } : {}) },
+      quantities: { ...Object.fromEntries([...owned].map(([slug, row]) => [slug, row.count])), ...(scenario === 'session-sets' ? { akbolto_prime_set: 2, pyrana_prime_set: 1 } : {}) },
       bulk_slugs: scenario === 'logged-out' ? [] : ['arcane_energize'],
     },
     riven_comps: [{
