@@ -1160,7 +1160,11 @@ session?: boolean,
  * A Trade Session row's snapshot figures: its plan priced it from the
  * clearing price, so a live ask re-prices it the same way.
  */
-session_market?: SessionMarket | null, };
+session_market?: SessionMarket | null,
+/**
+ * The copies one trade of the row moves; `null` reads as one.
+ */
+lot: number, };
 
 export type VisitPhase = "here" | "incoming" | "unknown";
 

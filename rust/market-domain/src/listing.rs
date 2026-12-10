@@ -485,8 +485,8 @@ fn lot_size(per_trade: Option<f64>) -> f64 {
 /// most half a millionth rounds down to the whole number, and no double sits
 /// exactly at half, so comparing the fraction against the nearest double to
 /// 5e-7 (just under it) decides the ceiling as the rounding would, without
-/// formatting a float.
-fn whole_lot(unit: f64, lot: f64) -> f64 {
+/// formatting a float. The review prices a lot by the same rounding.
+pub(crate) fn whole_lot(unit: f64, lot: f64) -> f64 {
     const HALF_MILLIONTH: f64 = 5e-7;
     let x = unit * lot;
     let floor = x.floor();

@@ -348,12 +348,13 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
    *  a second look) and the live book, judged by the player's rule and
    *  tolerance, with what a click on the live ask sets. */
   let verdicts: RowVerdict[] = $derived(reviewVerdicts({
-    rows: plan.map((r) => {
+    rows: plan.map((r, i) => {
       const { median, ...evidence } = evidenceFor(r);
       const m = r.session ? r.market : undefined;
       return {
         platinum: r.platinum, prefill: r.prefill, avg: r.avg, evidence, median, live: liveFor(r) ?? null, session: !!r.session,
         session_market: m ? { vol: m.vol, avg: m.avg, median_now: m.median_now, median_90d: m.median_90d } : null,
+        lot: review.lots[i] ?? 1,
       };
     }),
     rule: input.priceRule ?? null,
