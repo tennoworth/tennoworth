@@ -72,7 +72,7 @@ test('the required gates run everything for a path no filter lists, and nothing 
     expect({ name, every: every(classify(filters, [], { unlisted: 'run-all' })) }).toEqual({ name, every: true });
     // Documentation alone runs no build or probe.
     const docs = classify(filters, ['docs/ci.md', 'rust/wfm-trading/AGENTS.md'], { unlisted: 'run-all' })!;
-    for (const gate of ['rust_code', 'frontend_runtime', 'desktop']) if (gate in docs) expect({ name, gate, applies: docs[gate] }).toEqual({ name, gate, applies: false });
+    for (const gate of ['rust_code', 'frontend_runtime', 'desktop', 'windows_rust']) if (gate in docs) expect({ name, gate, applies: docs[gate] }).toEqual({ name, gate, applies: false });
     // Without the catch-all the unlisted check cannot see the diff, so it fails rather than pass.
     expect(classify(filters, ['README.md'], { unlisted: 'run-all', omit: 'changed' })).toBeNull();
   }
@@ -143,8 +143,8 @@ test('classify-changes passes paths-filter only inputs its pinned commit declare
 });
 
 test('an instruction file under a code path does not start native jobs', () => {
-  const native = { 'audit.yml': 'rust_code', 'ui-smoke.yml': 'desktop' };
-  for (const [name, filter] of Object.entries(native)) {
+  const native = [['audit.yml', 'rust_code'], ['ui-smoke.yml', 'desktop'], ['ui-smoke.yml', 'windows_rust']];
+  for (const [name, filter] of native) {
     const { filters } = load(name);
     for (const path of ['rust/AGENTS.md', 'rust/wfm-trading/AGENTS.md', 'rust/game-acquisition/AGENTS.md', 'rust/wfm-client/AGENTS.md', 'frontend/AGENTS.md']) {
       expect({ name, path, native: matches(filters[filter], path) }).toEqual({ name, path, native: false });
@@ -153,6 +153,26 @@ test('an instruction file under a code path does not start native jobs', () => {
     expect(matches(filters[filter], 'rust/wfm-trading/src/lib.rs')).toBe(true);
     expect(matches(filters[filter], 'rust/game-acquisition/src/scan.rs')).toBe(true);
   }
+});
+
+test('the Windows Rust job runs for the native code it compiles and not for the frontend', () => {
+  const { workflow, filters } = load('ui-smoke.yml');
+  expect(workflow.jobs['ui-gate'].needs).toContain('windows-rust');
+  expect(workflow.jobs['windows-rust']['runs-on']).toStartWith('windows-');
+  const applies = (path: string) => classify(filters, [path], { unlisted: 'run-all' })!.windows_rust;
+  for (const path of [
+    'rust/game-acquisition/src/scan.rs',
+    'rust/tennoworth-desktop/src/vision/capture/windows.rs',
+    'rust/atomic-file/src/lib.rs',
+    'rust/wfm-client/src/policy.rs',
+    'rust/Cargo.lock',
+    'rust/clippy.toml',
+    'tests/fixtures/reports.json',
+    '.github/actions/setup-windows-ocr/action.yml',
+  ]) expect({ path, applies: applies(path) }).toEqual({ path, applies: true });
+  // Paths the desktop filter lists; an unlisted one runs everything.
+  for (const path of ['frontend/src/App.svelte', 'frontend/src/lib/i18n/en.ts', 'scripts/probe-smoke-linux.sh'])
+    expect({ path, applies: applies(path) }).toEqual({ path, applies: false });
 });
 
 test('a README-only diff runs instruction and public-surface checks', () => {
