@@ -135,6 +135,8 @@ jobs:
           curl --fail --silent --show-error --max-time 15 --max-filesize 65536 https://tennoworth.app/wfm-policy.json -o wfm-policy.json
           cargo run --manifest-path rust/Cargo.toml --release -p wfm-client --bin wfm-policy -- wfm-policy.json
 
+      - uses: ./.github/actions/setup-minisign
+
       # A release carrying the key refuses unsigned live data, so shipping it
       # while the box does not sign would freeze every user on their cached
       # prices. Prove the production pair verifies under this exact key first.
@@ -142,7 +144,6 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$TENNOWORTH_ARTIFACT_PUBLIC_KEY" || { echo "Configure TENNOWORTH_ARTIFACT_PUBLIC_KEY (the box's live-data public key) before publication." >&2; exit 1; }
-          sudo apt-get update -qq && sudo apt-get install -y -qq minisign
           printf 'untrusted comment: box live-data key\n%s\n' "$TENNOWORTH_ARTIFACT_PUBLIC_KEY" > "$RUNNER_TEMP/artifact.pub"
           for name in market.json history.json; do
             curl --fail --silent --show-error --max-time 60 "https://tennoworth.app/$name" -o "$RUNNER_TEMP/$name"
@@ -275,6 +276,7 @@ jobs:
           sparse-checkout: |
             rust/tennoworth-desktop/tauri.conf.json
             .bun-version
+            .github/actions/setup-minisign
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -291,6 +293,8 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+
+      - uses: ./.github/actions/setup-minisign
 
       - name: Sign the updater payloads
         env:
@@ -325,7 +329,6 @@ jobs:
           # it. A secret holding a different key than tauri.conf.json - lost and
           # replaced, or rotated out of order - signs without complaint and ships
           # updates every install rejects. Check before anything is published.
-          sudo apt-get update -qq && sudo apt-get install -y -qq minisign
           jq -r '.plugins.updater.pubkey' rust/tennoworth-desktop/tauri.conf.json | base64 --decode > updater.pub
           for f in "$exe" "$app"; do
             base64 --decode < "$f.sig" > "$RUNNER_TEMP/check.minisig"
@@ -351,7 +354,6 @@ jobs:
           TAG: ${{ needs.preflight.outputs.tag }}
         run: |
           set -euo pipefail
-          sudo apt-get update -qq && sudo apt-get install -y -qq minisign
           test -n "${CHECKSUMS_SIGNING_KEY:-}" || { echo "::error title=No checksum signing key::Configure CHECKSUMS_SIGNING_KEY in the desktop-release environment (SECURITY.md has its public key)."; exit 1; }
           # The redirect creates SHA256SUMS while find is still listing.
           find . -maxdepth 1 -type f ! -name '*.sha256' ! -name 'SHA256SUMS*' -printf '%f\n' \
@@ -394,6 +396,15 @@ jobs:
       SHA: ${{ needs.preflight.outputs.sha }}
       NOTES: ${{ needs.preflight.outputs.notes }}
     steps:
+      # Only the composite actions below, from the commit being released.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.preflight.outputs.sha }}
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-minisign
+
       # Exactly one artifact, by name. Downloading every artifact and merging
       # them let an unsigned copy of a filename land beside the signed one, and
       # it also dragged the package-probe evidence into the release assets.
@@ -452,7 +463,6 @@ jobs:
         working-directory: dist
         run: |
           set -euo pipefail
-          sudo apt-get update -qq && sudo apt-get install -y -qq minisign
           minisign -V -P "$CHECKSUMS_PUBLIC_KEY" -m SHA256SUMS -x SHA256SUMS.minisig \
             | grep -qx "Trusted comment: tennoworth-checksums $TAG" \
             || { echo "::error title=Bad checksum signature::SHA256SUMS is not signed for $TAG by CHECKSUMS_PUBLIC_KEY."; exit 1; }

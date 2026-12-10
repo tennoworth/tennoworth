@@ -96,6 +96,7 @@ jobs:
               - '.github/actions/setup-rust/**'
               - '.github/actions/setup-windows-ocr/**'
               - '.github/actions/stage-tessdata/**'
+              - '.github/actions/setup-tauri-linux/**'
               - '.github/workflows/ui-smoke.yml'
               - '.bun-version'
               # Instruction files under the Rust crates are
@@ -274,12 +275,10 @@ jobs:
         with:
           shared-key: linux-ubuntu-24.04-debug-${{ steps.runner-image.outputs.version }}
           targets: wasm32-unknown-unknown
-      - name: Install native build and display dependencies
-        run: >-
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends
-          libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev
-          librsvg2-dev libtesseract-dev libleptonica-dev libxcb1-dev
-          libwayland-dev libxkbcommon-dev xvfb xauth dbus-x11
+      # The display stack the probe runs under (scripts/probe-smoke-linux.sh).
+      - uses: ./.github/actions/setup-tauri-linux
+        with:
+          extras: libwayland-dev libxkbcommon-dev xvfb xauth dbus-x11
       - name: Stage pinned OCR model
         uses: ./.github/actions/stage-tessdata
       - name: Install frontend dependencies

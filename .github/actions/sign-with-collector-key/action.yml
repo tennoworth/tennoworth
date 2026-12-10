@@ -1,0 +1,35 @@
+name: Sign with the collector key
+description: >
+  Signs one file with COLLECTOR_SIGNING_KEY, the key the box trusts for what it
+  installs as root (the collector binaries and the web rollback bundle), and
+  writes <file>.minisig beside it. The trusted comment says what the signature
+  is for: each puller on the box requires its own prefix, so a signature made
+  for one artifact never installs as another. The key reaches only the signing
+  step's environment and a 0600 file removed when that step ends.
+inputs:
+  file:
+    description: Path of the file to sign.
+    required: true
+  comment:
+    description: Trusted comment, e.g. "tennoworth-web dist.tgz <commit>".
+    required: true
+  key:
+    description: COLLECTOR_SIGNING_KEY, from the collector-release environment.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-minisign
+    - name: Sign
+      shell: bash
+      env:
+        COLLECTOR_SIGNING_KEY: ${{ inputs.key }}
+        FILE: ${{ inputs.file }}
+        COMMENT: ${{ inputs.comment }}
+      run: |
+        set -euo pipefail
+        test -n "$COLLECTOR_SIGNING_KEY" || { echo "Configure COLLECTOR_SIGNING_KEY in the collector-release environment." >&2; exit 1; }
+        key="$RUNNER_TEMP/collector-signing.key"
+        trap 'rm -f "$key"' EXIT
+        (umask 077 && printf '%s\n' "$COLLECTOR_SIGNING_KEY" > "$key")
+        minisign -S -s "$key" -m "$FILE" -x "$FILE.minisig" -t "$COMMENT" </dev/null

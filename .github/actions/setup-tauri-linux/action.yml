@@ -1,0 +1,47 @@
+name: Install the Tauri Linux build dependencies
+description: >
+  The -dev packages tennoworth-desktop (Tauri v2) links on Linux, from one list.
+  Without them the *-sys crates fail at pkg-config before anything builds. Each
+  job used to carry its own copy, and the copies drifted apart.
+inputs:
+  extras:
+    description: >
+      More packages, space-separated, installed in the same apt transaction:
+      the display stack for a probe, the bundled GStreamer for a release.
+    required: false
+    default: ''
+  llvm:
+    description: >
+      'true' points bindgen at one LLVM release, for a runner image that ships
+      several LLVMs and no unversioned clang (ubuntu-26.04).
+    required: false
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Install Tauri Linux deps
+      shell: bash
+      env:
+        EXTRAS: ${{ inputs.extras }}
+      run: |
+        set -euo pipefail
+        sudo apt-get -o Acquire::Retries=5 update -qq
+        # $EXTRAS is unquoted on purpose: it is a list of package names.
+        # shellcheck disable=SC2086
+        sudo apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends \
+          libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+          librsvg2-dev libtesseract-dev libleptonica-dev libxcb1-dev $EXTRAS
+    # bindgen loads the newest libclang but takes its header paths from
+    # whichever clang-N it finds, and a mismatched pair cannot parse
+    # leptonica's <stdatomic.h> ("unknown type name 'atomic_int'"). Point both
+    # at the same release.
+    - name: Use one LLVM release for bindgen
+      if: inputs.llvm == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        llvm="$(ls -d /usr/lib/llvm-[0-9]* | sort -V | tail -n 1)"
+        clang="/usr/bin/clang-${llvm##*-}"
+        test -d "$llvm/lib" && test -x "$clang"
+        echo "LIBCLANG_PATH=$llvm/lib" >> "$GITHUB_ENV"
+        echo "CLANG_PATH=$clang" >> "$GITHUB_ENV"

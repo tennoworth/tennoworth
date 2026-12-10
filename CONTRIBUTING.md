@@ -301,7 +301,9 @@ for its runtime boundaries. Host activation is a separate reviewed operation.
 
 Install the Rust toolchain with Cargo. Native dependencies differ by platform;
 the current build definitions are in [ui-smoke.yml](.github/workflows/ui-smoke.yml)
-and [release-build.yml](.github/workflows/release-build.yml).
+and [release-build.yml](.github/workflows/release-build.yml), and the Linux
+package list CI installs is
+[setup-tauri-linux](.github/actions/setup-tauri-linux/action.yml).
 
 On Ubuntu 24.04, install the build and display packages:
 

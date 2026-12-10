@@ -106,3 +106,21 @@ test('the daily audit schedule runs the advisory audits and nothing else', () =>
     expect(workflow.jobs[name].if).toContain(`github.event.schedule == '${weekly}'`);
   }
 });
+
+test('minisign and the Tauri Linux packages are installed only by their setup actions', () => {
+  // Each job used to carry its own apt list, and the copies drifted apart.
+  const dir = new URL('../.github/workflows/', import.meta.url);
+  const direct: string[] = [];
+  let tauri = 0;
+  for (const name of readdirSync(dir).filter(name => name.endsWith('.yml'))) {
+    const workflow = Bun.YAML.parse(readFileSync(new URL(name, dir), 'utf8')) as any;
+    for (const [job, body] of Object.entries<any>(workflow.jobs ?? {})) {
+      for (const step of body.steps ?? []) {
+        if (/apt-get[^\n]*install[^\n]*\b(minisign|libwebkit2gtk)/.test(step.run ?? '')) direct.push(`${name} ${job}`);
+        if (step.uses === './.github/actions/setup-tauri-linux') tauri++;
+      }
+    }
+  }
+  expect(direct).toEqual([]);
+  expect(tauri).toBeGreaterThanOrEqual(4);
+});
