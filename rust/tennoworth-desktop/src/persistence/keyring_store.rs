@@ -69,10 +69,11 @@ fn entry() -> Result<Entry, KeyringError> {
 /// How long one keyring call may take before it counts as "did not answer".
 /// The zbus store sets no D-Bus call timeout, so a Secret Service daemon that
 /// takes a call and never replies would otherwise block the caller forever,
-/// with the sign-in file's lock held. keyring 3 gave up after 2 s; this leaves
-/// room for a daemon that is still starting, but not for an unlock prompt the
-/// user is reading - that call fails as unavailable, and Retry asks again.
-const STORE_CALL_TIMEOUT: Duration = Duration::from_secs(5);
+/// with the sign-in file's lock held. The same call can be waiting on an
+/// unlock prompt the user is typing into, which is far more common than a
+/// stall, so the bound is long enough not to cut a prompt off. Unlock and
+/// logout both run off the window's thread, so a long wait cannot freeze it.
+const STORE_CALL_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Run one keyring operation on its own thread and give up after `timeout`.
 /// A call that has not answered by then is an `Err`, never "no key". The
