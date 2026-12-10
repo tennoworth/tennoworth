@@ -206,6 +206,19 @@ from before immutable URLs downloaded were removed on 2026-11-28. The same day
 the downloads of the unsupported 0.3-0.9 releases were removed; their tags,
 release pages and notes stay as the record.
 
+## AppImage build tools
+
+The Linux build packs the AppImage with tools held on an `appimage-tools-*`
+pre-release of this repository: the type2 runtime, appimagetool, and the
+AppRun, linuxdeploy and linuxdeploy AppImage plugin that Tauri's bundler would
+otherwise download. `release-build.yml` names the pre-release in
+`APPIMAGE_TOOLS` and checks every file against its SHA-256, so the AppImage's
+tools change only through a reviewed commit. To move a tool, upload it to a new
+`appimage-tools-*` pre-release and change the URL and hashes in one commit; a
+Tauri CLI bump must recheck the cache file names the seeding step writes.
+Cleanups of old release downloads leave these pre-releases alone: a deleted or
+replaced file fails the next build at the download or hash check.
+
 ## Channels
 
 `desktop-latest` is the stable updater feed and must contain only tested stable

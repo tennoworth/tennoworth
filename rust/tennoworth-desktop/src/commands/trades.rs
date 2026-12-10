@@ -116,6 +116,13 @@ pub fn set_listing_outcomes(db: State<'_, Db>, enabled: bool) -> Result<(), CmdE
         .map_err(|e| CmdError::internal(format!("listing outcomes: {e}")))
 }
 
+/// Whether a detected sale may adjust the matching WFM listings.
+#[tauri::command]
+pub fn set_auto_close(db: State<'_, Db>, enabled: bool) -> Result<(), CmdError> {
+    crate::services::trading::trades::set_auto_close(&db, enabled)
+        .map_err(|e| CmdError::internal(format!("auto-close: {e}")))
+}
+
 #[derive(serde::Serialize)]
 pub struct EeLogStatus {
     /// The EE.log path being tailed, or null when the game's log could not be
@@ -137,15 +144,9 @@ pub struct EeLogStatus {
 
 #[tauri::command]
 pub fn eelog_status(db: State<'_, Db>, ee: State<'_, EeLogState>) -> EeLogStatus {
-    let auto_close = db
-        .get_setting(crate::services::trading::trades::SETTING_AUTO_CLOSE)
-        .ok()
-        .flatten()
-        .map(|v| v != "off")
-        .unwrap_or(true);
     EeLogStatus {
         path: ee.path().map(|p| p.display().to_string()),
-        auto_close,
+        auto_close: crate::services::trading::trades::auto_close_on(&db),
         recording: ee.recording.state(),
         game_language: ee
             .path()

@@ -1,7 +1,7 @@
 // @ts-nocheck - vitest fixtures; the store's TS contract is exercised by tsc.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { installTauri, removeTauri } from '../dev/testing/test-utils.js';
-import { createStateStore, LocalStorageStateStore, TauriStateStore, LOCAL_SETTING_KEYS, DESKTOP_SNAPSHOT_KEY, LEGACY_SNAPSHOT_KEY } from './state-store';
+import { createStateStore, LocalStorageStateStore, TauriStateStore, LOCAL_SETTING_KEYS, DESKTOP_SNAPSHOT_KEY } from './state-store';
 import settingKeys from '../../../tests/fixtures/setting-keys.json';
 
 // TauriStateStore + the desktop sniff read the Tauri globals; install/remove
@@ -44,7 +44,6 @@ describe('LocalStorageStateStore - key/shape parity with the pre-store code', ()
     ['prompts', 'wfminv:prompts-v1', '{"launches":1,"prompts":{}}'],
     ['dismissed-announcements', 'wfminv:dismissed-announcements-v1', '["sample-announcement"]'],
     ['sell-columns', 'wfminv:sell-columns-v1', '{"default":["name","owned"]}'],
-    ['auto-close-sold', 'wfminv:auto-close-sold-v1', 'off'],
     ['routine-checklist', 'wfminv:routine-checklist-v2', '{"version":2}'],
     ['price-rule', 'wfminv:price-rule-v1', '{"basis":"median-90d","offset":1}'],
     ['listing-health', 'wfminv:listing-health-v1', '{"tolerance":2,"muted":["underbid"]}'],
@@ -73,7 +72,7 @@ describe('LocalStorageStateStore - key/shape parity with the pre-store code', ()
   // that list in rust/tennoworth-desktop/src/commands/settings.rs.
   it('every key the desktop store sends is on the native allowlist', () => {
     expect(Object.keys(LOCAL_SETTING_KEYS).sort()).toEqual([...settingKeys.settings].sort());
-    expect([DESKTOP_SNAPSHOT_KEY, LEGACY_SNAPSHOT_KEY].sort()).toEqual([...settingKeys.snapshots].sort());
+    expect([DESKTOP_SNAPSHOT_KEY]).toEqual(settingKeys.snapshots);
   });
 
   it.each(CASES)('setSetting(%s) writes the historical localStorage key verbatim', async (key, lsKey, value) => {
@@ -180,6 +179,9 @@ describe('TauriStateStore - command mapping', () => {
     ]);
     await s.saveSnapshot({ invName: 'inv.json', owned });
     expect(typeof stored).toBe('string');
+    // One write per save: the row the snapshot replaced is deleted by a
+    // native migration, not blanked on every save.
+    expect(invoke.mock.calls.map(([cmd]) => cmd)).toEqual(['set_setting']);
     const got = await s.loadSnapshot();
     expect(got.invName).toBe('inv.json');
     expect(got.owned.get('broken_war|').leveled).toBe(2);

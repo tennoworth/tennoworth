@@ -383,6 +383,21 @@ and relevant uncertainty readable. A design migration must not change trading
 calculations or create a second execution flow. New planning surfaces use the
 same patterns without treating illustrative mock data as production behavior.
 
+The listing review tells a caution from a refusal. A price more than 30% from
+the one the review suggested (and, on a row with no price rule of its own,
+from the 48-hour average) is a caution: an amber `--warn` border and a
+tooltip, described to assistive technology but not marked invalid, and Send
+stays on. A value the send would refuse (a price outside the listing caps or
+far under the snapshot's lowest ask, a quantity past what the row may list,
+units per trade, or a rank past the item's top rank) is marked
+`aria-invalid="true"`, which draws the `--bad` border as `.ui-field` does. Its
+reason, with what would pass ("10p or more passes"), is the field's tooltip
+and its `aria-describedby`, and the footer repeats the first one with the item
+name in `--bad` beside the disabled Send. The live column's ▲ compares the
+price with what the player's rule takes from the live asks, plus the My orders
+tolerance, so the price "Use live" sets is never marked ▲. Select Listing
+review in the living styleguide's Data state control for a row in each state.
+
 ## Keeping and quantity status
 
 Use red (`--bad`) for invalid data and blocked calculations, amber (`--warn`)
@@ -475,7 +490,8 @@ or a pending save survives. Selling holds the suggested-price rule: a basis
 (lowest ask, average of the 5 or 20 lowest asks, 48-hour average, 90-day
 median) and a whole-platinum adjustment from -50 to +50, with a worked example
 on a 20p figure. My orders judges and reprices sell listings by it, the
-listing review prefills and prices live clicks by it, and both name the rule
+listing review prefills and prices live clicks by it and judges ▲ by it plus
+the My orders tolerance, and both name the rule
 wherever the default would say "the lowest other ask". Either reads the live
 book "within reason": an ask under a third of the median is skipped for the
 next one, the shown ask carries a `*`, and its tooltip names the skipped ask. Status comes

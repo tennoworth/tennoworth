@@ -13,6 +13,7 @@ import outcomes from '../../../../tests/fixtures/wfm-access/outcomes.json';
 import type { ItemResult } from '../../contracts/data';
 import type { PlanResponse } from '../../contracts/data';
 import { installTauri, removeTauri } from '../../dev/testing/test-utils';
+import { MAX_PLAN_ITEMS } from '../../domain/limits';
 
 // globals: false in vitest.config.ts, so testing-library's auto-cleanup
 // does not run; unmount between tests or buttons accumulate in the DOM.
@@ -99,6 +100,57 @@ describe('ListingReviewModal', () => {
     expect(screen.getByDisplayValue('18')).toBeTruthy();
     const send = screen.getByRole('button', { name: /Send 2 listings/ }) as HTMLButtonElement;
     expect(send.disabled).toBe(false);
+  });
+
+  it('does not offer Send for a price the send would refuse as a likely wrong item', async () => {
+    openModal({ rows: [{ ...rows[1], low_sell: 30, clearing_price: 30 }] });
+    const send = screen.getByRole('button', { name: /Send 1 listing/ });
+    expect((send as HTMLButtonElement).disabled).toBe(false);
+    const price = screen.getByLabelText('Price for Ash Prime Blueprint, platinum');
+    await fireEvent.input(price, { target: { value: '9' } });
+    expect((send as HTMLButtonElement).disabled).toBe(true);
+    expect(price.getAttribute('aria-invalid')).toBe('true');
+    const why = "Far under the snapshot's lowest ask (30p), so the send refuses it as a likely wrong item. 10p or more passes.";
+    expect(document.getElementById(price.getAttribute('aria-describedby') ?? '')?.textContent).toBe(why);
+    expect(price.getAttribute('title')).toBe(why);
+    expect(screen.getByText(`Ash Prime Blueprint: ${why}`).classList.contains('refusal')).toBe(true);
+    await fireEvent.input(price, { target: { value: '10' } });
+    expect((send as HTMLButtonElement).disabled).toBe(false);
+    expect(price.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  // A price far from the suggestion is a caution, not a refusal: it is
+  // described, not marked invalid, and Send stays on.
+  it('describes a price far from its suggestion without marking it invalid', async () => {
+    openModal({ rows: [rows[0]] });
+    const price = screen.getByLabelText('Price for Accelerated Blast, platinum');
+    await fireEvent.input(price, { target: { value: '180' } });
+    expect(price.getAttribute('aria-invalid')).toBeNull();
+    expect(price.classList.contains('off')).toBe(true);
+    expect(document.getElementById(price.getAttribute('aria-describedby') ?? '')?.textContent)
+      .toBe('More than 30% off the suggested price (18p) - double-check before sending');
+    expect((screen.getByRole('button', { name: /Send 1 listing/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('does not offer Send for a rank past the item\'s top rank or not whole', async () => {
+    openModal({ rows: [{ ...rows[0], market: { avg: 20, vol: 5, max_rank: 5 } }] });
+    const send = screen.getByRole('button', { name: /Send 1 listing/ }) as HTMLButtonElement;
+    const rank = screen.getByLabelText('Rank for Accelerated Blast');
+    await fireEvent.input(rank, { target: { value: '5' } });
+    expect(send.disabled).toBe(false);
+    for (const value of ['6', '2.5']) {
+      await fireEvent.input(rank, { target: { value } });
+      expect(send.disabled).toBe(true);
+      expect(rank.getAttribute('aria-invalid')).toBe('true');
+      expect(screen.getByText('Accelerated Blast: A rank must be a whole number from 0 to 5.')).toBeTruthy();
+    }
+  });
+
+  it('names the batch cap when more rows are selected than one batch takes', () => {
+    const many = Array.from({ length: MAX_PLAN_ITEMS + 1 }, (_, i) => ({ ...rows[0], slug: `item_${i}`, key: `item_${i}`, name: `Item ${i}` }));
+    openModal({ rows: many });
+    expect(screen.getByText(`Batch cap is ${MAX_PLAN_ITEMS} - deselect some.`)).toBeTruthy();
+    expect((screen.getByRole('button', { name: /Send \d+ listings/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('deselect-all disables Send; select-all re-enables it', async () => {
@@ -291,6 +343,54 @@ describe('ListingReviewModal', () => {
   });
 });
 
+describe('ListingReviewModal in a Trade Session', () => {
+  afterEach(removeTauri);
+
+  // 2 already listed, one a trade; the session planned 3 more in one lot of 3.
+  // 5 is no whole lot, so the review adds one lot of 3 copies and says why.
+  const note = '2 planned copies left out to keep whole lots of 3';
+  const live = (quantity: number) => ({ id: 'o1', item_id: 'i1', slug: 'arcane_energize', name: 'Arcane Energize', side: 'sell', platinum: 20, quantity, per_trade: 1, visible: true, rank: null, subtype: null });
+  function openTrimmed(fetchOrders: DesktopCapabilities['fetchOrders']) {
+    installTauri(vi.fn(async (cmd: string) => cmd === 'trade_session_state'
+      ? { allowance: { remaining: 3, snapshot_id: 1, utc_day: 20774 }, quantities: { arcane_energize: 5 }, bulk_slugs: ['arcane_energize'] }
+      : null), undefined);
+    openModal({ transport: makeTransport({ fetchOrders }), rows: [{ slug: 'arcane_energize', name: 'Arcane Energize', owned: 5, sellable: 3, low_sell: 20, avg_price: 20, clearing_price: 20,
+      inventory_snapshot_id: 1, proposed_quantity: 3, per_trade: 3, bulk: true, component_limits: { arcane_energize: 3 }, session: { snapshot_id: 1, utc_day: 20774, budget: 3 } }] });
+  }
+
+  it('says why it adds fewer copies than the session planned', async () => {
+    openTrimmed(vi.fn().mockResolvedValue([live(2)]));
+    expect(await screen.findByText(note)).toBeTruthy();
+    expect((screen.getByLabelText('Quantity for Arcane Energize') as HTMLInputElement).value).toBe('3');
+  });
+
+  // The note explains the lot and quantity the review chose; once either moves
+  // it would explain a row that is no longer there.
+  // The footer counts only the copies the send adds; the row says the same.
+  it('subtotals a row with the copies it adds, as the total does', async () => {
+    openTrimmed(vi.fn().mockResolvedValue([live(2)]));
+    await screen.findByText(note);
+    const subtotal = screen.getByLabelText('Quantity for Arcane Energize').closest('tr')!.lastElementChild!.textContent!.trim();
+    expect(subtotal).toBe(document.querySelector('footer .totals > span:nth-child(2) b')!.textContent!.trim());
+    expect(subtotal).toBe('20');
+  });
+
+  it('drops the note once the player changes the lot', async () => {
+    openTrimmed(vi.fn().mockResolvedValue([live(2)]));
+    await screen.findByText(note);
+    await fireEvent.input(screen.getByLabelText('Units per trade for Arcane Energize'), { target: { value: '1' } });
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
+  it('drops the note once a later read changes the listed copies', async () => {
+    openTrimmed(vi.fn().mockResolvedValueOnce([live(2)]).mockResolvedValue([live(1)]));
+    await screen.findByText(note);
+    await fireEvent.click(screen.getByRole('button', { name: 'Refresh existing orders' }));
+    await waitFor(() => expect((screen.getByLabelText('Quantity for Arcane Energize') as HTMLInputElement).value).toBe('2'));
+    expect(screen.queryByText(note)).toBeNull();
+  });
+});
+
 describe('ListingReviewModal under a price rule', () => {
   afterEach(removeTauri);
   const market = { median_now: 18, median_90d: 18, avg: 20, low5_avg: 16, low20_avg: 17, vol: 30 };
@@ -318,6 +418,22 @@ describe('ListingReviewModal under a price rule', () => {
     expect(screen.getByRole('button', { name: 'Price by my rule' }).getAttribute('title')).toContain('Lowest ask −1p');
   });
 
+  // The live book crashed under a third of the snapshot's ask: the click still
+  // sets it, and the tooltip says why the send will refuse it.
+  it('says why a live price the send would refuse is refused', async () => {
+    installTauri(vi.fn(async (cmd: string, args: { queries: Array<{ slug: string; rank: number; subtype: string | null }> }) => cmd === 'wfm_access_status' ? null
+      : args.queries.map((q) => ({ slug: q.slug, rank: q.rank, subtype: q.subtype, sells: [9, 10], buys: [], low_sell: 9, top_buy: null, error: null }))), undefined);
+    openModal({ rows: [{ ...ruled[0], low_sell: 30 }] });
+    await fireEvent.click(screen.getByRole('button', { name: /Check live prices/ }));
+    const ask = await screen.findByRole('button', { name: '9p' });
+    expect(ask.getAttribute('title')).toContain("The send refuses that price: it is under a third of the snapshot's lowest ask (30p)");
+    expect(ask.getAttribute('title')).toContain('10p or more passes.');
+    cleanup();
+    openModal({ rows: [{ ...ruled[0], low_sell: 12 }] });
+    await fireEvent.click(screen.getByRole('button', { name: /Check live prices/ }));
+    expect((await screen.findByRole('button', { name: '9p' })).getAttribute('title')).not.toContain('The send refuses');
+  });
+
   it('prices a raised rank from its own live asks, not the rank-0 snapshot', async () => {
     installTauri(vi.fn(async (cmd: string, args: { queries: Array<{ slug: string; rank: number; subtype: string | null }> }) => cmd === 'wfm_access_status' ? null
       : args.queries.map((q) => ({ slug: q.slug, rank: q.rank, subtype: q.subtype, sells: q.rank > 0 ? [40, 42, 44] : [15, 16], buys: [], low_sell: q.rank > 0 ? 40 : 15, top_buy: null, error: null }))), undefined);
@@ -337,6 +453,25 @@ describe('ListingReviewModal under a price rule', () => {
     await fireEvent.click(screen.getByRole('button', { name: /Check live prices/ }));
     await fireEvent.click(await screen.findByRole('button', { name: '40p' }));
     expect(screen.getByDisplayValue('47')).toBeTruthy();
+  });
+
+  it('does not flag the price its own rule set from the live asks, only one past the tolerance', async () => {
+    installTauri(vi.fn(async (cmd: string, args: { queries: Array<{ slug: string; rank: number; subtype: string | null }> }) => cmd === 'wfm_access_status' ? null
+      : args.queries.map((q) => ({ slug: q.slug, rank: q.rank, subtype: q.subtype, sells: [15, 16], buys: [], low_sell: 15, top_buy: null, error: null }))), undefined);
+    const above = { basis: 'median-90d' as const, offset: 5 };
+    const { container } = openModal({ rows: ruled, priceRule: above, priceTolerance: 2 });
+    await fireEvent.click(screen.getByRole('button', { name: /Check live prices/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: '15p' }));
+    // 18p median +5p: above the 15p ask, and exactly what the rule asks for.
+    expect(screen.getByDisplayValue('23')).toBeTruthy();
+    expect(container.querySelector('.verdict')).toBeNull();
+    const price = screen.getByLabelText('Price for Accelerated Blast, platinum');
+    await fireEvent.input(price, { target: { value: '25' } });
+    expect(container.querySelector('.verdict')).toBeNull();
+    await fireEvent.input(price, { target: { value: '26' } });
+    const flag = container.querySelector('.verdict');
+    expect(flag?.getAttribute('title')).toBe('Your price rule (90-day median sale +5p) puts it at 23p (you: 26p).');
+    expect(flag?.textContent).toContain('above your price rule');
   });
 
   it('matches the believable ask without a rule of your own', async () => {

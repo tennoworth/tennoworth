@@ -8,17 +8,17 @@
 // file reads the stored setting and picks a snapshot row's evidence.
 
 import type { MarketItemEntry } from '../contracts/data';
-import type { LiveAskRead, PriceBasis, PriceEvidence, PriceRule } from '../contracts/generated/web';
+import { MAX_PRICE_OFFSET, MIN_PRICE_OFFSET, type PriceBasis, type PriceEvidence, type PriceRule } from '../contracts/generated/web';
 import { call } from './native';
 import { cachedUnitMarket, marketAtRank } from './order-prices';
 
-export type { LiveAskRead, PriceBasis, PriceEvidence, PriceRule };
+export type { PriceBasis, PriceEvidence, PriceRule };
 
 /** Reproduces the behaviour before rules existed: match the lowest other ask. */
 export const DEFAULT_PRICE_RULE: PriceRule = { basis: 'lowest-ask', offset: 0 };
 
-export const MIN_PRICE_OFFSET = -50;
-export const MAX_PRICE_OFFSET = 50;
+/** The offsets the rule accepts (listing::MIN_PRICE_OFFSET, MAX_PRICE_OFFSET). */
+export { MIN_PRICE_OFFSET, MAX_PRICE_OFFSET };
 
 const BASES: readonly PriceBasis[] = ['lowest-ask', 'low5-avg', 'low20-avg', 'avg-48h', 'median-90d'];
 
@@ -52,12 +52,6 @@ export function rankEvidence(m: MarketItemEntry | null | undefined, rank: number
   if (!m) return { median: null };
   const tier = marketAtRank(m, rank);
   return tier ? snapshotEvidence(cachedUnitMarket(tier, bulk)) : { median: snapshotEvidence(m).median };
-}
-
-/** The cheapest live ask "within reason": a troll undercut under the median
- *  is skipped. `asks` is the live check's list, cheapest first. */
-export function reasonableLowestAsk(asks: readonly number[], median: number | null | undefined): LiveAskRead {
-  return call({ op: 'reasonable_lowest_ask', input: { asks: [...asks], median } });
 }
 
 export function parsePriceRule(raw: string | null): PriceRule {

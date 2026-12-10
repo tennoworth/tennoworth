@@ -520,33 +520,6 @@ pub fn sets_from_recipes(
 }
 
 // ---------------------------------------------------------------------------
-// Dispositions
-// ---------------------------------------------------------------------------
-
-/// Lowercased weapon display name → riven disposition.
-///
-/// `omegaAttenuation` is the disposition, 0.50–1.55. Joining by display name
-/// rather than uniqueName is deliberate: the riven surface is already keyed by
-/// WFM slug via display name, so this drops straight in beside it.
-pub fn dispositions_from_weapons(weapons: &Value) -> HashMap<String, f64> {
-    let mut out = HashMap::new();
-    for row in manifest_rows_for(weapons, "ExportWeapons_en.json") {
-        let (Some(name), Some(dispo)) = (
-            row.get("name").and_then(|v| v.as_str()),
-            row.get("omegaAttenuation").and_then(|v| v.as_f64()),
-        ) else {
-            continue;
-        };
-        // 0 shows up on non-riven-able entries; the real floor is 0.5.
-        if dispo <= 0.0 {
-            continue;
-        }
-        out.insert(name.to_lowercase(), dispo);
-    }
-    out
-}
-
-// ---------------------------------------------------------------------------
 // Usage telemetry
 // ---------------------------------------------------------------------------
 
@@ -1893,18 +1866,6 @@ mod tests {
                 .len(),
             0
         );
-    }
-
-    #[test]
-    fn dispositions_skip_non_riven_weapons() {
-        let w = serde_json::json!({"ExportWeapons": [
-            {"name": "Kuva Nukor", "omegaAttenuation": 0.7},
-            {"name": "Prisma Grakata", "omegaAttenuation": 1.3},
-            {"name": "Some Fixture", "omegaAttenuation": 0.0}
-        ]});
-        let d = dispositions_from_weapons(&w);
-        assert_eq!(d.len(), 2);
-        assert_eq!(d["kuva nukor"], 0.7);
     }
 
     fn world() -> Value {

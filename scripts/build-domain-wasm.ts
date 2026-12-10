@@ -13,7 +13,7 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { ROOT as root } from './lib/repo';
 
 interface Build { crate: string; dir: string[]; file: string; args?: string[]; subdir?: string }
 const builds: Record<string, Build[]> = {
@@ -30,7 +30,6 @@ if (!(which in builds)) {
   console.error(`build-domain-wasm: unknown build "${which}" (expected: web)`);
   process.exit(2);
 }
-const root = fileURLToPath(new URL('..', import.meta.url));
 const rust = join(root, 'rust');
 // CARGO_TARGET_DIR may move the output; cargo reports where it goes.
 const { target_directory } = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1', '--no-deps'],

@@ -1097,6 +1097,37 @@ mod tests {
         let _ = fs::remove_file(&path);
     }
 
+    static LOGOUT_KEYRING_THREAD: Mutex<Option<std::thread::ThreadId>> = Mutex::new(None);
+
+    fn record_logout_keyring_thread(_intent: KeyringIntent<'_>, _permitted: bool) {
+        *LOGOUT_KEYRING_THREAD.lock().expect("thread slot") = Some(std::thread::current().id());
+    }
+
+    /// The logout command waits on the sign-in file's lock and then on the
+    /// keyring, either of which can stall; neither may run on the thread that
+    /// invoked the command, which for a sync Tauri command is the window's.
+    #[test]
+    fn the_logout_command_reaches_the_keyring_off_the_calling_thread() {
+        let path = tmp_path("logout-thread");
+        fs::write(&path, b"encrypted login placeholder").unwrap();
+        let mut s = session_with(path);
+        s.keyring_hook = Some(record_logout_keyring_thread);
+        let s = Arc::new(s);
+        tauri::async_runtime::block_on(crate::commands::auth::logout_off_thread(Arc::clone(&s)))
+            .expect("logout");
+        let keyring_thread = LOGOUT_KEYRING_THREAD
+            .lock()
+            .expect("thread slot")
+            .expect("the logout forgets the device key");
+        assert_ne!(
+            keyring_thread,
+            std::thread::current().id(),
+            "the logout ran its keyring call on the invoking thread"
+        );
+        assert!(!s.jwt_path.exists());
+        cleanup(&s);
+    }
+
     #[test]
     fn logout_clears_the_session_and_saved_login() {
         let path = tmp_path("logout");

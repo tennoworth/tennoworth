@@ -28,7 +28,7 @@ export interface MarketRefreshResult {
 export type { AutoScanSettings, AutoScanStatus } from './generated/desktop';
 export type { ListingOutcomes, OutcomeGroup } from './generated/desktop';
 export type { ItemText } from './generated/desktop';
-export { AUTO_SCAN_CADENCE_CHOICES, APP_ICON_COLOURS, MAX_WATCHES } from './generated/desktop';
+export { AUTO_SCAN_CADENCE_CHOICES, APP_ICON_COLOURS, MAX_WATCHES, OVERLAY_CARD_SCALE_MAX, OVERLAY_CARD_SCALE_MIN } from './generated/desktop';
 import type { AutoScanSettings, AutoScanStatus, NotificationContent, AppIconOutcome, ItemText } from './generated/desktop';
 import type { APP_ICON_COLOURS } from './generated/desktop';
 import type { DiagnosticsCapability } from './diagnostics';

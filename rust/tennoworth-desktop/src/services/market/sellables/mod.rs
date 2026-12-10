@@ -100,6 +100,10 @@ struct MarketEntry {
     ducats: Option<i64>,
     #[serde(default)]
     tags: Vec<String>,
+    /// The variants the snapshot prices apart (a fish's sizes). A relic's
+    /// refinements are not among them.
+    #[serde(default, deserialize_with = "null_default")]
+    subtypes: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -259,7 +263,7 @@ mod tests {
         };
 
         let item = object("item", &|name| match name {
-            "tags" => serde_json::json!(["x"]),
+            "tags" | "subtypes" => serde_json::json!(["x"]),
             _ => serde_json::json!(7),
         });
         let MarketEntry {
@@ -275,6 +279,7 @@ mod tests {
             vol_28d,
             ducats,
             tags,
+            subtypes,
         } = serde_json::from_value(item).unwrap();
         for (field, value) in [
             ("vol", vol),
@@ -292,9 +297,10 @@ mod tests {
         }
         assert_eq!(ducats, Some(7), "MarketEntry does not read `ducats`");
         assert_eq!(tags, ["x"], "MarketEntry does not read `tags`");
+        assert_eq!(subtypes, ["x"], "MarketEntry does not read `subtypes`");
         assert_eq!(
             names("item").len(),
-            12,
+            13,
             "the contract names an item field MarketEntry does not read"
         );
 

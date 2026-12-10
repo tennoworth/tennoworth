@@ -20,7 +20,9 @@ use crate::orders::pending::{
     STATUS_OK, STATUS_PENDING, STATUS_UNCERTAIN,
 };
 use crate::time::chrono_now_iso;
-use market_domain::limits::{MAX_PER_TRADE, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM};
+use market_domain::limits::{
+    MAX_PER_TRADE, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM, SLUG_MISMATCH_RATIO,
+};
 use market_domain::orders::{NormalizedOrder, OrderRow, OrderSide};
 use market_domain::trade_session::listing_lot;
 
@@ -46,8 +48,6 @@ impl Drop for PlanGuard<'_> {
         self.0.store(false, Ordering::SeqCst);
     }
 }
-
-const SLUG_MISMATCH_GUARD_MULTIPLIER: u32 = 3;
 
 #[derive(Deserialize)]
 pub struct PlanRequest {
@@ -970,16 +970,16 @@ fn execute_one(
     // buy or a hopeful sell.
     if let Some(low) = item.reference_low_sell.filter(|low| *low > 0) {
         if item.order_type == "buy" {
-            if item.platinum > low.saturating_mul(SLUG_MISMATCH_GUARD_MULTIPLIER) {
+            if item.platinum > low.saturating_mul(SLUG_MISMATCH_RATIO) {
                 return mk_err(format!(
-                    "our {}p is more than {SLUG_MISMATCH_GUARD_MULTIPLIER}× ref low_sell {low}p; \
+                    "our {}p is more than {SLUG_MISMATCH_RATIO}× ref low_sell {low}p; \
                      likely a slug mismatch - refusing",
                     item.platinum
                 ));
             }
-        } else if low > item.platinum.saturating_mul(SLUG_MISMATCH_GUARD_MULTIPLIER) {
+        } else if low > item.platinum.saturating_mul(SLUG_MISMATCH_RATIO) {
             return mk_err(format!(
-                "ref low_sell {low}p is more than {SLUG_MISMATCH_GUARD_MULTIPLIER}× our {}p; \
+                "ref low_sell {low}p is more than {SLUG_MISMATCH_RATIO}× our {}p; \
                  likely a slug mismatch - refusing",
                 item.platinum
             ));
@@ -1035,9 +1035,9 @@ fn execute_one(
         return result;
     }
 
-    // An order with this exact identity already exists → PATCH it. The plan's
-    // quantities come from the current inventory scan (they already count the
-    // listed copies), so overwrite price + quantity - never sum. Visibility is
+    // An order with this exact identity already exists → PATCH it. The review
+    // starts each quantity at the copies already on that order plus the ones
+    // it adds, so overwrite price + quantity - never sum. Visibility is
     // left alone: the existing order keeps whatever the user chose on WFM.
     if let Some(prior) = existing.get(&plan_item_key(item, cat)) {
         if prior.ambiguous {

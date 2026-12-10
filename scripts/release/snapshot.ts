@@ -2,7 +2,8 @@ import { Buffer } from "node:buffer";
 import { execFileSync } from "node:child_process";
 import { chmodSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { ROOT, MARKET_SNAPSHOT, WFSTAT_CATALOG, fail, object } from "./files";
+import { MARKET_SNAPSHOT, WFSTAT_CATALOG, object } from "./files";
+import { ROOT, fail } from "../lib/repo";
 
 const RELEASE_SNAPSHOT_MAX_AGE_HOURS = 24;
 const MAX_SNAPSHOT_FILE_BYTES = 16 * 1024 * 1024;

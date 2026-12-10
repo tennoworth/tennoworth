@@ -1,5 +1,5 @@
 use crate::js::JsNumber;
-use crate::limits::{MAX_PER_TRADE, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM};
+use crate::limits::{max_lot, MAX_PER_TRADE, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM};
 use crate::math::sell_priority::{clearing_price, PricedEntry, LIQUID_VOL};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -84,9 +84,8 @@ pub fn valid_session_lot(quantity: f64, lot: f64, bulk: bool) -> bool {
     safe(quantity)
         && quantity > 0.0
         && safe(lot)
-        && (1.0..=f64::from(MAX_PER_TRADE)).contains(&lot)
+        && (1.0..=f64::from(max_lot(bulk))).contains(&lot)
         && quantity % lot == 0.0
-        && (bulk || lot == 1.0)
 }
 /// The copies a trade of a bulk-tradable listing outside a Trade Session
 /// moves: the largest divisor of `quantity` up to `MAX_PER_TRADE`, since
