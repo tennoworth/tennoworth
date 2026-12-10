@@ -48,7 +48,7 @@ export type DucatPlan = { picks: Array<ScrapCandidate>, ducats: number, platGive
 
 export type DucatRequest = { owned: Array<PlannerOwned>, market: unknown, target: number,
 /**
- * Defaults to [`KEEP_ABOVE_PLAT`].
+ * Defaults to `planners::ducat::KEEP_ABOVE_PLAT` in market-domain.
  */
 keepAbove: number | null, quantitiesAreAvailable?: boolean, };
 

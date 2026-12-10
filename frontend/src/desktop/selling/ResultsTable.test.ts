@@ -8,6 +8,7 @@ afterEach(cleanup);
 
 import SOURCE from './ResultsTable.svelte?raw';
 import { PRESETS } from '../../domain/presets';
+import { DUCAT_DEAL_PLAT_PER_100D } from '../../contracts/generated/web';
 
 /**
  * The results table is `table-layout: fixed`, so a column is exactly as wide
@@ -204,6 +205,21 @@ describe('plat cells', () => {
     const cells = [...container.querySelectorAll('tbody td')].map(cell => cell.textContent?.trim() ?? '');
     expect(cells.filter(text => text.startsWith(grouped)).length).toBeGreaterThanOrEqual(3);
     expect(cells).toContain('2500');
+  });
+});
+
+describe('the ducat Deal badge', () => {
+  it('marks a row at the native deal line and not one just above it', () => {
+    const { container } = render(ResultsTable, {
+      results: [
+        { ...ROW, slug: 'at', name: 'At the line', plat_per_100d: DUCAT_DEAL_PLAT_PER_100D },
+        { ...ROW, slug: 'above', name: 'Just above', plat_per_100d: DUCAT_DEAL_PLAT_PER_100D + 0.01 },
+      ],
+      deltas: new Map(),
+      visibleColumns: ['name', 'ducats', 'plat_per_100d'],
+    });
+    const badges = [...container.querySelectorAll('tbody tr')].map(row => [row.textContent?.includes('At the line') ? 'at' : 'above', !!row.querySelector('.ducat-badge')]);
+    expect(Object.fromEntries(badges)).toEqual({ at: true, above: false });
   });
 });
 

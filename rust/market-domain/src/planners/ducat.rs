@@ -33,7 +33,7 @@ pub struct DucatRequest {
     #[ts(type = "unknown")]
     pub market: Value,
     pub target: f64,
-    /// Defaults to [`KEEP_ABOVE_PLAT`].
+    /// Defaults to `planners::ducat::KEEP_ABOVE_PLAT` in market-domain.
     pub keep_above: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
