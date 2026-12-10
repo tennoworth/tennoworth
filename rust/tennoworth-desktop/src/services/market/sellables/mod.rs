@@ -689,6 +689,23 @@ mod tests {
         );
     }
 
+    /// The tray reads its own set entries into market-domain's index; the
+    /// resolution rules are tested there, the reading here.
+    #[test]
+    fn tray_usage_index_reads_the_market_sets() {
+        let market: MarketData = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/usage-resolution.json"
+        )))
+        .unwrap();
+        let index = market.usage_index();
+        let (usage, inherited) = index.resolve("inherited_part");
+        assert_eq!(usage.map(|u| u.share), Some(0.2));
+        assert!(inherited);
+        assert!(index.resolve("ambiguous_part").0.is_none());
+        assert_eq!(index.resolve("direct_item").0.map(|u| u.share), Some(1.2));
+    }
+
     #[test]
     fn load_keeps_current_items_when_auxiliary_surfaces_are_null() {
         let dir = std::env::temp_dir().join(format!(
