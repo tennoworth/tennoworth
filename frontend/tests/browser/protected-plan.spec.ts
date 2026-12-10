@@ -325,3 +325,32 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(edit).toBeFocused();
   });
 }
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} a ranked listing past the copies owned needs review, not applied`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto('/?preview-desktop&sample=logged-out');
+    await page.getByRole('button', { name: /^Opportunities\s/ }).click();
+    const keeping = page.getByRole('region', { name: 'What I’m keeping', exact: true });
+    await expect(keeping).toContainText('✓ Applied');
+    await page.evaluate(() => {
+      const w = window as any;
+      const original = w.__TAURI__.core.invoke;
+      w.__TAURI__.core.invoke = async (command: string, args: unknown) => {
+        const result = await original(command, args);
+        if (command !== 'protection_state') return result;
+        const over = { owned: 3, protected: 1, estimated: 2, listed: 3, available: 0, own_listed: 3 };
+        return { ...result, ranked: { ...result.ranked, arcane_energize: { 5: over } } };
+      };
+    });
+    await keeping.getByText('Quantity details', { exact: true }).click();
+    await keeping.getByRole('button', { name: 'Recheck quantities', exact: true }).click();
+    await expect(keeping.locator('.keep-status')).toHaveText('Some quantities need review');
+    await expect(page.getByText('Some keep rules or existing listings exceed the copies you own.', { exact: false })).toBeVisible();
+    for (const [width, height] of [[1440, 900], [1200, 480], [320, 480]]) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({ path: info.outputPath(`ranked-conflict-${theme}-${width}.png`) });
+    }
+  });
+}

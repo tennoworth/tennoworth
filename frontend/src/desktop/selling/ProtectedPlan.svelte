@@ -28,7 +28,7 @@
   let itemOptions = $derived([{ value: '', label: t('keep.chooseItem') }, ...filteredChoices.map(row => ({ value: row.slug, label: row.name }))]);
   let goalName = $derived(controller.savedPlan?.goal ? (market?.set_to_parts?.[controller.savedPlan.goal]?.name ?? controller.savedPlan.goal) : null);
   let manualCount = $derived(Object.keys(controller.savedPlan?.reserves ?? {}).length);
-  let conflicts = $derived(Object.values(controller.state?.items ?? {}).some(row => row.protected + (row.listed ?? 0) > row.owned));
+  let conflicts = $derived([...Object.values(controller.state?.items ?? {}), ...Object.values(controller.state?.ranked ?? {}).flatMap(Object.values)].some(row => row.protected + (row.listed ?? 0) > row.owned));
   let keepRules = $derived([
     t('keep.copiesRule', { count: reserveCopies }),
     t('keep.leveledOut'),
