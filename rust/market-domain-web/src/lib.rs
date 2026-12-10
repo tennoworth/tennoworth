@@ -177,16 +177,31 @@ pub extern "C" fn web_valid_session_lot(quantity: f64, lot: f64, bulk: i32) -> i
 pub extern "C" fn web_listing_trades(quantity: f64, bulk: i32, unit_price: f64) -> f64 {
     trade_session::listing_trades(quantity, bulk != 0, unit_price)
 }
+/// Whether a Trade Session budget can be planned (`trade_session::budget_fits`): 1 or 0.
+#[no_mangle]
+pub extern "C" fn web_session_budget_fits(budget: f64, cap: f64) -> u32 {
+    u32::from(trade_session::budget_fits(budget, cap))
+}
+
+/// A typed Trade Session budget as the field keeps it (`trade_session::clamp_budget`).
+#[no_mangle]
+pub extern "C" fn web_clamp_session_budget(budget: f64, cap: f64) -> f64 {
+    trade_session::clamp_budget(budget, cap)
+}
+
 /// The DE band a riven reads (`rivens::band_tier`): 0 none, 1 unrolled,
-/// 2 rolled. The flags are whether DE published each tier; integers rather
+/// 2 rolled, plus 4 when that is the closest tier rather than the riven's
+/// own. The flags are whether DE published each tier; integers rather
 /// than `bool`, which the page could hand over as any number.
 #[no_mangle]
 pub extern "C" fn web_riven_band(rerolls: f64, has_unrolled: u32, has_rolled: u32) -> u32 {
-    match rivens::band_tier(rerolls, has_unrolled != 0, has_rolled != 0) {
-        None => 0,
-        Some(rivens::BandTier::Unrolled) => 1,
-        Some(rivens::BandTier::Rolled) => 2,
-    }
+    rivens::band_tier(rerolls, has_unrolled != 0, has_rolled != 0).map_or(0, |band| {
+        let tier = match band.tier {
+            rivens::BandTier::Unrolled => 1,
+            rivens::BandTier::Rolled => 2,
+        };
+        tier | if band.closest { 4 } else { 0 }
+    })
 }
 
 #[cfg(test)]
@@ -242,10 +257,18 @@ mod tests {
     }
 
     #[test]
+    fn the_budget_exports_are_the_domain_rules() {
+        assert_eq!(web_session_budget_fits(3.0, 8.0), 1);
+        assert_eq!(web_session_budget_fits(9.0, 8.0), 0);
+        assert_eq!(web_clamp_session_budget(9.4, 8.0), 8.0);
+    }
+
+    #[test]
     fn the_riven_exports_are_the_domain_rules() {
         assert_eq!(web_riven_band(3.0, 1, 1), 2);
-        assert_eq!(web_riven_band(3.0, 1, 0), 1);
-        assert_eq!(web_riven_band(0.0, 0, 7), 2);
+        assert_eq!(web_riven_band(3.0, 1, 0), 1 | 4);
+        assert_eq!(web_riven_band(0.0, 0, 7), 2 | 4);
+        assert_eq!(web_riven_band(0.0, 1, 7), 1);
         assert_eq!(web_riven_band(0.0, 0, 0), 0);
     }
 

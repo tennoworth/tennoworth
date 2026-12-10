@@ -16,6 +16,7 @@
   import { t } from '../../i18n/i18n.svelte';
   import {
     bandForRiven,
+    bandIsClosest,
     dispoChangeFor,
     formatAuctionStat,
     isSplicedStat,
@@ -140,13 +141,10 @@
     const band = bandForRiven(r, market?.riven_stats);
     if (!band || !(band.median > 0)) return null;
     const rerolled = r.rerolls > 0;
-    const entry = market?.riven_stats?.[r.slug ?? ''];
-    const wanted = rerolled ? entry?.rolled : entry?.unrolled;
-    const usedOther = !!entry && !wanted;
     return {
       price: plat(band.median) + 'p',
       range: band.min > 0 || band.max > 0 ? plat(band.min) + '–' + plat(band.max) + 'p' : '',
-      note: [usedOther ? t('riven.closestBand') : '', t(rerolled ? 'riven.rolled' : 'riven.unrolled'), t('riven.popularity', { pop: band.pop })].filter(Boolean).join(' · '),
+      note: [bandIsClosest(r, market?.riven_stats) ? t('riven.closestBand') : '', t(rerolled ? 'riven.rolled' : 'riven.unrolled'), t('riven.popularity', { pop: band.pop })].filter(Boolean).join(' · '),
       bar: band.min > 0 && band.max >= band.min ? { from: bandPos(band.min), to: bandPos(band.max), at: bandPos(band.median) } : null,
     };
   }
@@ -211,8 +209,7 @@
   function sampleLine(comps: RivenAuction[]): string {
     const read = describeComps(comps, Date.now());
     const parts = [t('riven.sample.size', { count: read.size })];
-    const spliced = comps.filter((a) => a.attributes.some((s) => isSplicedStat(s.url_name))).length;
-    if (spliced > 0) parts.push(t('riven.sample.spliced', { count: spliced }));
+    if (read.spliced > 0) parts.push(t('riven.sample.spliced', { count: read.spliced }));
     parts.push(read.dated === 0
       ? t('riven.sample.undated')
       : t('riven.sample.dated', { count: read.dated, oldest: read.oldestAskDays ?? 0, newest: read.newestAskDays ?? 0 }));

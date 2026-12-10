@@ -246,6 +246,10 @@ web_operations! {
         trade_session::split_by_trades(&input)
     ),
     #[cfg(feature = "desktop-views")]
+    SessionBudget: trade_session::SessionBudgetRequest => trade_session::SessionBudget = |input: trade_session::SessionBudgetRequest| Ok::<_, String>(
+        trade_session::session_budget(&input)
+    ),
+    #[cfg(feature = "desktop-views")]
     LedgerTotals: Vec<ledger::LedgerTrade> => ledger::LedgerTotals = |input: Vec<ledger::LedgerTrade>| Ok::<_, String>(
         ledger::totals(&input)
     ),

@@ -191,6 +191,10 @@ pub struct AccessStatus {
     pub queue_count: usize,
     pub outstanding: usize,
     pub restrictions: Restrictions,
+    /// Whether listing changes are paused: the rule [`Governor`] applies to a
+    /// mutation. A cooldown also stops them, but ends on the clock, so a
+    /// reader compares `cooldown_until_ms` itself.
+    pub mutations_paused: bool,
     #[ts(type = "number")]
     pub requests: u64,
     #[ts(type = "number")]
@@ -349,6 +353,7 @@ impl Governor {
                     queue_count: 0,
                     outstanding: 0,
                     restrictions: Restrictions::default(),
+                    mutations_paused: false,
                     requests: 0,
                     throttles: 0,
                     cache_hits: 0,
@@ -374,6 +379,7 @@ impl Governor {
             out.restrictions.pause_all = true;
             out.reason = AccessError::Persistence.to_string();
         }
+        out.mutations_paused = out.restrictions.paused(Kind::Mutation, false);
         out
     }
     pub fn wait_for_status_change(&self, previous: &AccessStatus) -> AccessStatus {
@@ -733,6 +739,45 @@ mod tests {
             Err(AccessError::Cooldown(_))
         ));
         std::fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn status_says_when_listing_changes_are_paused() {
+        let governor = Governor::default();
+        assert!(!governor.status().mutations_paused);
+        for (revision, (restrictions, paused)) in (1..).zip([
+            (
+                Restrictions {
+                    pause_background: true,
+                    pause_contracts: true,
+                    pause_websockets: true,
+                    ..Default::default()
+                },
+                false,
+            ),
+            (
+                Restrictions {
+                    pause_mutations: true,
+                    ..Default::default()
+                },
+                true,
+            ),
+            (
+                Restrictions {
+                    pause_all: true,
+                    ..Default::default()
+                },
+                true,
+            ),
+        ]) {
+            governor
+                .apply_policy(revision, String::new(), restrictions.clone())
+                .unwrap();
+            assert_eq!(
+                governor.status().mutations_paused,
+                paused,
+                "{restrictions:?}"
+            );
+        }
     }
     #[test]
     fn cancellation_and_policy_are_checked_before_admission() {

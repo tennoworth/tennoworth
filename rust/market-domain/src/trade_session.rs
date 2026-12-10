@@ -175,6 +175,86 @@ pub fn split_by_trades(request: &TradeSplitRequest) -> TradeSplit {
     }
 }
 
+/// The budget a Trade Session starts with: a few trades, so a first batch
+/// is small enough to review.
+pub const DEFAULT_SESSION_BUDGET: f64 = 8.0;
+
+#[derive(Clone, Debug, Deserialize, TS)]
+pub struct SessionBudgetRequest {
+    /// The budget field; null when empty.
+    pub budget: Option<JsNumber>,
+    /// The last budget above 0, which a field left at 0 returns to.
+    pub last_positive: Option<JsNumber>,
+    /// Trades left today; null (or not finite) is unknown.
+    pub remaining: Option<JsNumber>,
+    /// Whether the field has had its default yet.
+    pub initialized: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct SessionBudget {
+    pub budget: Option<f64>,
+    /// The most trades one batch may plan: today's trades left, up to
+    /// `MAX_PLAN_ITEMS`; 0 when the allowance is unknown.
+    pub cap: f64,
+    pub last_positive: f64,
+    pub initialized: bool,
+}
+
+/// The budget once today's allowance is read again. The first allowance
+/// that leaves any trades sets the default; after that the player's budget
+/// stays, cut to the new cap, and a budget left at 0 returns to the last one
+/// above it.
+pub fn session_budget(request: &SessionBudgetRequest) -> SessionBudget {
+    let finite = |n: Option<JsNumber>| n.map(|n| n.0).filter(|n| n.is_finite());
+    let cap = finite(request.remaining)
+        .unwrap_or(0.0)
+        .clamp(0.0, MAX_PLAN_ITEMS as f64);
+    let mut last_positive = finite(request.last_positive)
+        .filter(|n| *n > 0.0)
+        .unwrap_or(DEFAULT_SESSION_BUDGET);
+    let mut initialized = request.initialized;
+    let mut budget = finite(request.budget);
+    if !initialized && cap > 0.0 {
+        budget = Some(DEFAULT_SESSION_BUDGET.min(cap));
+        initialized = true;
+    } else if let Some(current) = budget {
+        budget = Some(
+            if current == 0.0 {
+                last_positive
+            } else {
+                current
+            }
+            .min(cap),
+        );
+    }
+    if let Some(positive) = budget.filter(|n| *n > 0.0) {
+        last_positive = positive;
+    }
+    SessionBudget {
+        budget,
+        cap,
+        last_positive,
+        initialized,
+    }
+}
+
+/// Whether a budget can be planned: at least one trade, and no more than the
+/// batch cap.
+pub fn budget_fits(budget: f64, cap: f64) -> bool {
+    budget.is_finite() && budget >= 1.0 && budget <= cap
+}
+
+/// A budget the player typed, as the field keeps it: a whole number of
+/// trades from 1 to the cap. Left as typed while nothing can be planned.
+pub fn clamp_budget(budget: f64, cap: f64) -> f64 {
+    if budget.is_finite() && cap >= 1.0 {
+        budget.round().clamp(1.0, cap)
+    } else {
+        budget
+    }
+}
+
 pub fn select_session(request: SessionRequest) -> SessionPlan {
     let maximum = f64::from(MAX_PLATINUM);
     let cap = if safe(request.budget) {
@@ -469,6 +549,70 @@ pub fn validate_session_request(request: &SessionRequest) -> Result<(), String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_typed_budget_is_kept_within_the_cap_and_only_then_planned() {
+        assert_eq!(clamp_budget(2.6, 10.0), 3.0);
+        assert_eq!(clamp_budget(0.0, 10.0), 1.0);
+        assert_eq!(clamp_budget(40.0, 10.0), 10.0);
+        assert_eq!(clamp_budget(4.0, 0.0), 4.0);
+        assert!(clamp_budget(f64::NAN, 10.0).is_nan());
+        assert!(budget_fits(1.0, 1.0) && budget_fits(10.0, 10.0));
+        assert!(!budget_fits(0.0, 10.0) && !budget_fits(11.0, 10.0));
+        assert!(!budget_fits(f64::NAN, 10.0) && !budget_fits(1.0, 0.0));
+    }
+
+    #[test]
+    fn the_budget_starts_at_the_default_and_keeps_the_players_choice() {
+        let budget =
+            |budget: Option<f64>, last: Option<f64>, remaining: Option<f64>, initialized: bool| {
+                let got = session_budget(&SessionBudgetRequest {
+                    budget: budget.map(JsNumber),
+                    last_positive: last.map(JsNumber),
+                    remaining: remaining.map(JsNumber),
+                    initialized,
+                });
+                (got.budget, got.cap, got.last_positive, got.initialized)
+            };
+        // No allowance yet: no default, nothing to plan.
+        assert_eq!(budget(None, None, None, false), (None, 0.0, 8.0, false));
+        assert_eq!(
+            budget(None, None, Some(0.0), false),
+            (None, 0.0, 8.0, false)
+        );
+        // The first allowance sets the default, under the cap.
+        assert_eq!(
+            budget(None, None, Some(30.0), false),
+            (Some(8.0), 30.0, 8.0, true)
+        );
+        assert_eq!(
+            budget(None, None, Some(3.0), false),
+            (Some(3.0), 3.0, 3.0, true)
+        );
+        // The cap is the per-batch limit when more trades are left.
+        assert_eq!(
+            budget(Some(20.0), Some(20.0), Some(80.0), true),
+            (Some(20.0), 50.0, 20.0, true)
+        );
+        // A smaller allowance cuts the budget; a budget at 0 returns to the last one.
+        assert_eq!(
+            budget(Some(20.0), Some(20.0), Some(4.0), true),
+            (Some(4.0), 4.0, 4.0, true)
+        );
+        assert_eq!(
+            budget(Some(0.0), Some(6.0), Some(10.0), true),
+            (Some(6.0), 10.0, 6.0, true)
+        );
+        assert_eq!(
+            budget(Some(5.0), Some(5.0), Some(0.0), true),
+            (Some(0.0), 0.0, 5.0, true)
+        );
+        // An empty field stays empty.
+        assert_eq!(
+            budget(None, Some(5.0), Some(10.0), true),
+            (None, 10.0, 5.0, true)
+        );
+    }
     #[test]
     fn selector_shared_contract() {
         let cases: Value = serde_json::from_str(include_str!(

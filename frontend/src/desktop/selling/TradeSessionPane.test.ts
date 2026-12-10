@@ -200,3 +200,15 @@ it('offers each set the copies its parts make and prices the parts it uses', asy
     .toMatchObject({ owned: 2, sellable: 1, components: { a: 1, b: 2 }, name: 'X Prime Set' }));
   await screen.findByText('Parts reference: 18p · set ask 30p');
 });
+
+it('keeps a typed budget within the batch cap and holds review while it does not fit', async () => {
+  await mountPane();
+  const field = screen.getByRole('spinbutton', { name: 'Trade budget' }) as HTMLInputElement;
+  await fireEvent.input(field, { target: { value: '0' } });
+  expect(field.getAttribute('aria-invalid')).toBe('true');
+  expect((screen.getByRole('button', { name: 'Review batch' }) as HTMLButtonElement).disabled).toBe(true);
+  await fireEvent.input(field, { target: { value: '20' } });
+  await fireEvent.change(field);
+  await waitFor(() => expect(field.value).toBe('8'));
+  expect(field.getAttribute('aria-invalid')).toBeNull();
+});
