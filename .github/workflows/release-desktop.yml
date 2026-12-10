@@ -72,6 +72,15 @@ on:
         description: 'Version to release, X.Y.ZZZ with a three-digit patch, e.g. 0.8.100 (no leading v, no prerelease suffix)'
         required: true
         type: string
+      # For a hotfix while the box cannot scrape: the market snapshot's age is
+      # about the box's health, not about the build. Everything else the
+      # live-data check covers still applies, and the run summary and the
+      # release notes say the override was used.
+      allow_stale_market:
+        description: 'Release even though the live market snapshot is older than the host check allows (hotfix during a scrape outage)'
+        required: false
+        type: boolean
+        default: false
 
 # Read by default. Only `publish` and `desktop-latest` get write, and only
 # because they create the tag and the release assets. A build job that can
@@ -98,6 +107,7 @@ jobs:
       sha: ${{ steps.check.outputs.sha }}
       tag: ${{ steps.check.outputs.tag }}
       notes: ${{ steps.notes.outputs.body }}
+      market_override: ${{ steps.live.outputs.override }}
     steps:
       - name: Verify approved release revision
         env:
@@ -139,19 +149,27 @@ jobs:
 
       # A release carrying the key refuses unsigned live data, so shipping it
       # while the box does not sign would freeze every user on their cached
-      # prices. Prove the production pair verifies under this exact key first.
+      # prices. Prove the production pair verifies under this exact key first,
+      # with the checks public-endpoints.yml runs: the size limits the app
+      # applies, the prehashed signature format it requires, and the market
+      # snapshot's age. It exits 2 when a key or minisign is missing. The age
+      # check alone can be overridden at dispatch; the override is recorded.
       - name: Verify signed live data
+        id: live
+        env:
+          ALLOW_STALE_MARKET: ${{ inputs.allow_stale_market }}
         run: |
           set -euo pipefail
-          test -n "$TENNOWORTH_ARTIFACT_PUBLIC_KEY" || { echo "Configure TENNOWORTH_ARTIFACT_PUBLIC_KEY (the box's live-data public key) before publication." >&2; exit 1; }
-          printf 'untrusted comment: box live-data key\n%s\n' "$TENNOWORTH_ARTIFACT_PUBLIC_KEY" > "$RUNNER_TEMP/artifact.pub"
-          for name in market.json history.json; do
-            curl --fail --silent --show-error --max-time 60 "https://tennoworth.app/$name" -o "$RUNNER_TEMP/$name"
-            curl --fail --silent --show-error --max-time 15 --max-filesize 4096 "https://tennoworth.app/$name.minisig" -o "$RUNNER_TEMP/$name.minisig"
-            minisign -V -p "$RUNNER_TEMP/artifact.pub" -m "$RUNNER_TEMP/$name" -x "$RUNNER_TEMP/$name.minisig" \
-              | grep -qx "Trusted comment: tennoworth-artifact $name" \
-              || { echo "$name is not signed by the configured key for $name." >&2; exit 1; }
-          done
+          args=(--only market,history --attempts 1)
+          if [ "$ALLOW_STALE_MARKET" = "true" ]; then args+=(--allow-stale-market); fi
+          bun scripts/check-public-endpoints.ts "${args[@]}" | tee "$RUNNER_TEMP/live-data.log"
+          if [ "$ALLOW_STALE_MARKET" = "true" ]; then
+            market=$(sed -n 's/^ok market: //p' "$RUNNER_TEMP/live-data.log")
+            note="This release was published with the market-data age check overridden; the live market snapshot was from $market."
+            echo "::warning title=Market age check overridden::$note"
+            printf '### Market age check overridden\n\n%s\n' "$note" >> "$GITHUB_STEP_SUMMARY"
+            echo "override=$note" >> "$GITHUB_OUTPUT"
+          fi
 
       # Production refreshes every two hours, while the committed pair is the
       # reproducible desktop fallback. Release preparation copies both under
@@ -576,10 +594,14 @@ jobs:
       # tag step: an existing draft (from a re-run) is reused, and --clobber
       # makes the upload safe to repeat.
       - name: Create the draft release and upload every asset
+        env:
+          MARKET_OVERRIDE: ${{ needs.preflight.outputs.market_override }}
         run: |
           set -euo pipefail
           notes_file=$(mktemp)
-          printf '%s\n\n---\n\n' "$NOTES" > "$notes_file"
+          printf '%s\n\n' "$NOTES" > "$notes_file"
+          if [ -n "$MARKET_OVERRIDE" ]; then printf '%s\n\n' "$MARKET_OVERRIDE" >> "$notes_file"; fi
+          printf -- '---\n\n' >> "$notes_file"
           cat >> "$notes_file" <<'EOF'
           **Windows** - one artifact: `TennoWorth_<version>_x64-setup.exe`.
           Download it and verify it against `SHA256SUMS`. The in-app updater
@@ -639,31 +661,30 @@ jobs:
     runs-on: ubuntu-26.04
     permissions:
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      VERSION: ${{ needs.preflight.outputs.version }}
     steps:
+      # The rolling-release action, from the commit being released. Cone mode
+      # also brings the files at the root and directly in .github/, none of
+      # which this job runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.preflight.outputs.sha }}
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: updater-manifest
           path: dist
 
+      # Versioned assets are already public; this release carries only the
+      # manifest, replaced in place. The action also moves the tag to this
+      # run's commit, which preflight required to be the release commit, so
+      # desktop-latest names the version just published; the asset URLs are
+      # keyed by tag name and are unaffected.
       - name: Refresh the rolling updater release
-        run: |
-          set -euo pipefail
-          tag=desktop-latest
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" \
-            --prerelease \
-            --title "$tag (auto-built)" \
-            --notes "Rolling desktop build. The in-app updater reads latest.json from this release. Not a version release - see desktop-v* tags for the versioned desktop app."
-
-          # Versioned assets are already public; this release carries only the
-          # manifest. The pre-0.8 rolling binaries were removed on 2026-11-28.
-          gh release upload "$tag" --clobber dist/latest.json
-
-          # The release existed before this run, so its tag would keep naming
-          # the commit that first created it. Move it to the version just
-          # published; the asset URLs are keyed by tag name and are unaffected.
-          commit=$(gh api "repos/$GH_REPO/commits/desktop-v$VERSION" --jq .sha)
-          gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$tag" -f sha="$commit" -F force=true >/dev/null
+        uses: ./.github/actions/publish-rolling-release
+        with:
+          tag_name: desktop-latest
+          release_name: desktop-latest (auto-built)
+          files: dist/latest.json
+          body: Rolling desktop build. The in-app updater reads latest.json from this release. Not a version release - see desktop-v* tags for the versioned desktop app.

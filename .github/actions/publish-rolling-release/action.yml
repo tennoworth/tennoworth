@@ -1,7 +1,8 @@
 name: Publish rolling release
 description: >
   softprops/action-gh-release with the shared policy for TennoWorth's rolling
-  "-latest" releases (web-latest, usage-latest, reports-latest, wfm-policy-latest): draft off,
+  "-latest" releases (web-latest, usage-latest, reports-latest, wfm-policy-latest,
+  desktop-latest): draft off,
   prerelease on and make_latest off (each keeps a rolling build out of the
   repo's "Latest release" badge - that's reserved for the versioned desktop-v*
   tags). Per-release tag/name/files/body stay caller-supplied so the releases
@@ -32,9 +33,15 @@ runs:
         TAG: ${{ inputs.tag_name }}
       run: |
         set -euo pipefail
-        if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+        # A 404 means the first publish, which creates the tag at this commit.
+        # Any other failure fails the step: skipping the move would leave the
+        # release green and its tag on an older commit.
+        if error=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" 2>&1 >/dev/null); then
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" \
             -f sha="$GITHUB_SHA" -F force=true >/dev/null
+        elif ! grep -q 'HTTP 404' <<<"$error"; then
+          echo "::error::Could not read tag $TAG: $error"
+          exit 1
         fi
     - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
       with:
@@ -45,4 +52,8 @@ runs:
         draft: false
         prerelease: true
         make_latest: false
+        # Otherwise a glob that matches nothing only warns, and the release
+        # stays green with its previous assets: for desktop-latest, a
+        # latest.json naming the previous version.
+        fail_on_unmatched_files: true
         body: ${{ inputs.body }}
