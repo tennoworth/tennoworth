@@ -244,6 +244,15 @@ pub fn baseline_daily_volume(nineties: &[StatsDay], today: i64) -> f64 {
     sum / BASELINE_VOLUME_DAYS as f64
 }
 
+/// Trading days a 90-day series needs before its medians count as a baseline.
+/// The median of three daily medians outvotes one outlier day; the median of
+/// two is their mean, and one day is only itself. A launch-day arcane closed
+/// one 20,000p trade against 10p asks: with that day as its baseline, the
+/// average kept 20000 and the clearing price read the real asks as troll
+/// undercuts. WFM writes a row only for a day with a trade, so three days are
+/// at least three trades.
+pub const MIN_BASELINE_DAYS: usize = 3;
+
 /// `(median_now, median_90d, medians_7d, donch_top, donch_bot)` from an
 /// already tier-narrowed, poison-filtered 90-day series.
 ///
@@ -252,10 +261,15 @@ pub fn baseline_daily_volume(nineties: &[StatsDay], today: i64) -> f64 {
 /// The band is recomputed from the filtered daily medians, not WFM's
 /// precomputed donch values - those still reflect a cap-pinned day even
 /// after we drop it from the series.
+///
+/// A series with fewer than [`MIN_BASELINE_DAYS`] priced days has no
+/// baseline: the medians and the band are 0, as for an empty series, so every
+/// reader (the average's outlier filter, [`clamp_avg`], the clearing price's
+/// troll-undercut test) takes its no-median path. `medians_7d` is kept.
 pub fn series_stats(nineties: &[StatsDay]) -> (f64, f64, Vec<f64>, f64, f64) {
     let daily: Vec<f64> = nineties.iter().map(|d| d.median).collect();
     let medians_7d: Vec<f64> = daily.iter().rev().take(7).rev().copied().collect();
-    if nineties.is_empty() {
+    if daily.iter().filter(|&&m| m > 0.0).count() < MIN_BASELINE_DAYS {
         return (0.0, 0.0, medians_7d, 0.0, 0.0);
     }
     let median_now = nineties.last().map(|d| d.median).unwrap_or(0.0);
@@ -311,11 +325,32 @@ pub fn drop_poisoned_rows(rows: &[StatsDay]) -> Vec<StatsDay> {
 /// 500p sale against a 9p 90d median read avg=500). Weight only day-rows
 /// whose avg_price sits within 3× of the 90d baseline median; if every trade
 /// in the window was an outlier, fall back to that median.
+///
+/// A new item has no 90-day baseline yet (see [`MIN_BASELINE_DAYS`]), so a
+/// window of at least [`MIN_SELF_BASELINE_TRADES`] trades is its own
+/// baseline: the volume-weighted median of its day-rows, which one outlier
+/// day cannot move while the other days outweigh it. A thinner window has no
+/// majority to trust, so it is averaged unfiltered and [`clamp_avg`] bounds
+/// it by the live book.
 pub fn weighted_avg_48h(recent: &[StatsDay], median_90d: f64) -> f64 {
-    let sane: Vec<&StatsDay> = if median_90d > 0.0 {
+    let baseline = if median_90d > 0.0 {
+        median_90d
+    } else {
+        let trades: f64 = recent
+            .iter()
+            .filter(|d| d.avg_price > 0.0)
+            .map(|d| d.volume.max(0.0))
+            .sum();
+        if trades >= MIN_SELF_BASELINE_TRADES {
+            weighted_median_price(recent)
+        } else {
+            0.0
+        }
+    };
+    let sane: Vec<&StatsDay> = if baseline > 0.0 {
         recent
             .iter()
-            .filter(|d| d.avg_price >= median_90d / 3.0 && d.avg_price <= median_90d * 3.0)
+            .filter(|d| d.avg_price >= baseline / 3.0 && d.avg_price <= baseline * 3.0)
             .collect()
     } else {
         recent.iter().collect()
@@ -323,18 +358,65 @@ pub fn weighted_avg_48h(recent: &[StatsDay], median_90d: f64) -> f64 {
     let sane_vol: f64 = sane.iter().map(|d| d.volume).sum();
     if sane_vol > 0.0 {
         sane.iter().map(|d| d.avg_price * d.volume).sum::<f64>() / sane_vol
-    } else if median_90d > 0.0 {
-        median_90d
+    } else if baseline > 0.0 {
+        baseline
     } else {
         0.0
     }
 }
 
+/// Trades a 48-hour window needs before, without a 90-day baseline, it is
+/// its own baseline. With two, the "median" is one of a pair and the filter
+/// then deletes the other: a 300p sale beside a 1p transfer published 1p.
+pub const MIN_SELF_BASELINE_TRADES: f64 = 3.0;
+
+/// The volume-weighted median of the rows' prices; on an exact half split,
+/// the midpoint of the two prices either side, so neither half wins by its
+/// sort position. 0 when no row has both a price and a volume.
+fn weighted_median_price(rows: &[StatsDay]) -> f64 {
+    let mut priced: Vec<(f64, f64)> = rows
+        .iter()
+        .filter(|d| d.avg_price > 0.0 && d.volume > 0.0)
+        .map(|d| (d.avg_price, d.volume))
+        .collect();
+    priced.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let half = priced.iter().map(|p| p.1).sum::<f64>() / 2.0;
+    let mut seen = 0.0;
+    let mut rows = priced.iter().peekable();
+    while let Some(&(price, volume)) = rows.next() {
+        seen += volume;
+        if seen < half {
+            continue;
+        }
+        if seen > half {
+            return price;
+        }
+        return rows
+            .peek()
+            .map_or(price, |&&(next, _)| (price + next) / 2.0);
+    }
+    0.0
+}
+
 /// Rebuild-path weighted-avg clamp: when a stored 48h avg falls outside 3× of
 /// the 90d baseline median, quote the median instead. avg 0 (no recent trades)
 /// stays 0.
-pub fn clamp_avg(avg: f64, median_90d: f64) -> f64 {
-    if avg > 0.0 && median_90d > 0.0 && !(median_90d / 3.0 <= avg && avg <= median_90d * 3.0) {
+///
+/// Without a 90-day baseline the lowest live ask is the only other evidence,
+/// so the average is held within 3× of it either way: one 20,000p trade on a
+/// launch-day arcane with a 10p ask otherwise published avg 20000, and a lone
+/// 1p transfer would prefill a 1p listing under the "48-hour average" price
+/// rule. The bound is continuous, so a small move in trades never makes the
+/// shown average jump. With no ask either, the average stands as traded.
+pub fn clamp_avg(avg: f64, median_90d: f64, low_sell: f64) -> f64 {
+    if median_90d <= 0.0 {
+        return if avg > 0.0 && low_sell > 0.0 {
+            avg.clamp(low_sell / 3.0, low_sell * 3.0)
+        } else {
+            avg
+        };
+    }
+    if avg > 0.0 && !(median_90d / 3.0 <= avg && avg <= median_90d * 3.0) {
         median_90d
     } else {
         avg
@@ -425,6 +507,7 @@ pub fn round_dp(x: f64, dp: usize) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sell_priority::PricedEntry;
 
     // Fixture helpers: minimal StatsDay rows for the heuristic tests below.
     #[test]
@@ -692,11 +775,27 @@ mod tests {
 
     #[test]
     fn series_stats_ignores_zero_median_days_in_baseline() {
-        let rows = [day(0.0), day(10.0), day(20.0)];
+        let rows = [day(0.0), day(10.0), day(20.0), day(30.0), day(40.0)];
         let (now, base, _, top, bot) = series_stats(&rows);
-        assert_eq!(now, 20.0);
-        assert_eq!(base, 15.0); // even-length median: mean of the two middles
-        assert_eq!((top, bot), (20.0, 10.0));
+        assert_eq!(now, 40.0);
+        assert_eq!(base, 25.0); // even-length median: mean of the two middles
+        assert_eq!((top, bot), (40.0, 10.0));
+    }
+
+    #[test]
+    fn series_stats_needs_three_priced_days_for_a_baseline() {
+        // arcane_transposition: its launch day closed one 20,000p trade.
+        let one = [day(20_000.0)];
+        assert_eq!(series_stats(&one), (0.0, 0.0, vec![20_000.0], 0.0, 0.0));
+        // Two days are still their mean; a zero-median day does not count.
+        let two = [day(0.0), day(20_000.0), day(10.0)];
+        assert_eq!(
+            series_stats(&two),
+            (0.0, 0.0, vec![0.0, 20_000.0, 10.0], 0.0, 0.0)
+        );
+        let three = [day(20_000.0), day(10.0), day(12.0)];
+        let (now, base, _, top, bot) = series_stats(&three);
+        assert_eq!((now, base, top, bot), (12.0, 12.0, 20_000.0, 10.0));
     }
 
     // ---- weighted_avg_48h ------------------------------------------------
@@ -729,7 +828,48 @@ mod tests {
     }
 
     #[test]
-    fn weighted_avg_no_baseline_weights_everything() {
+    fn weighted_avg_without_a_baseline_splits_an_even_pair_at_the_midpoint() {
+        // 100p and 350p with equal volume: the lower price as the median
+        // would have filtered the 350p trades out and published 100.
+        let recent = [
+            StatsDay {
+                avg_price: 350.0,
+                volume: 2.0,
+                ..Default::default()
+            },
+            StatsDay {
+                avg_price: 100.0,
+                volume: 2.0,
+                ..Default::default()
+            },
+        ];
+        assert_eq!(weighted_avg_48h(&recent, 0.0), 225.0);
+    }
+
+    #[test]
+    fn weighted_avg_without_a_baseline_does_not_filter_a_thin_window() {
+        // One 300p sale and one 1p transfer: two trades are no majority, so
+        // both stand and clamp_avg bounds the result by the live ask.
+        let recent = [
+            StatsDay {
+                avg_price: 300.0,
+                volume: 1.0,
+                ..Default::default()
+            },
+            StatsDay {
+                avg_price: 1.0,
+                volume: 1.0,
+                ..Default::default()
+            },
+        ];
+        let avg = weighted_avg_48h(&recent, 0.0);
+        assert_eq!(avg, 150.5);
+        assert_eq!(clamp_avg(avg, 0.0, 250.0), 150.5);
+        assert_eq!(clamp_avg(1.0, 0.0, 250.0), 250.0 / 3.0);
+    }
+
+    #[test]
+    fn weighted_avg_no_baseline_keeps_rows_near_their_median() {
         let recent = [
             StatsDay {
                 avg_price: 10.0,
@@ -748,24 +888,149 @@ mod tests {
     // ---- clamp_avg / clamp_low5 -------------------------------------------
     #[test]
     fn clamp_avg_pulls_high_outlier_to_median() {
-        assert_eq!(clamp_avg(500.0, 9.0), 9.0);
+        assert_eq!(clamp_avg(500.0, 9.0, 0.0), 9.0);
     }
 
     #[test]
     fn clamp_avg_pulls_low_outlier_up_to_median() {
-        assert_eq!(clamp_avg(26.0, 80.0), 80.0);
+        assert_eq!(clamp_avg(26.0, 80.0, 0.0), 80.0);
     }
 
     #[test]
     fn clamp_avg_leaves_in_range_value_untouched() {
-        assert_eq!(clamp_avg(12.0, 9.0), 12.0);
-        assert_eq!(clamp_avg(27.0, 9.0), 27.0); // exactly 3x
+        assert_eq!(clamp_avg(12.0, 9.0, 0.0), 12.0);
+        assert_eq!(clamp_avg(27.0, 9.0, 0.0), 27.0); // exactly 3x
     }
 
     #[test]
     fn clamp_avg_keeps_zero_and_handles_missing_median() {
-        assert_eq!(clamp_avg(0.0, 9.0), 0.0);
-        assert_eq!(clamp_avg(500.0, 0.0), 500.0);
+        assert_eq!(clamp_avg(0.0, 9.0, 0.0), 0.0);
+        assert_eq!(clamp_avg(500.0, 0.0, 0.0), 500.0);
+    }
+
+    #[test]
+    fn clamp_avg_without_a_baseline_checks_the_live_ask() {
+        // arcane_transposition at launch: one 20,000p trade, a 10p ask.
+        assert_eq!(clamp_avg(20_000.0, 0.0, 10.0), 30.0);
+        // Continuous at the line: no jump from 30 to the ask.
+        assert_eq!(clamp_avg(30.0, 0.0, 10.0), 30.0);
+        assert_eq!(clamp_avg(31.0, 0.0, 10.0), 30.0);
+        assert_eq!(clamp_avg(4.0, 0.0, 10.0), 4.0);
+        assert_eq!(clamp_avg(2.0, 0.0, 9.0), 3.0);
+        // No trades stays unknown; no ask leaves nothing to check against.
+        assert_eq!(clamp_avg(0.0, 0.0, 10.0), 0.0);
+        assert_eq!(clamp_avg(20_000.0, 0.0, 0.0), 20_000.0);
+        // The baseline still decides when there is one.
+        assert_eq!(clamp_avg(20_000.0, 9.0, 10.0), 9.0);
+    }
+
+    fn priced(vol: f64, low_sell: f64, avg: f64, nineties: &[StatsDay]) -> PricedEntry {
+        let (median_now, median_90d, _, _, _) = series_stats(nineties);
+        PricedEntry {
+            vol,
+            low_sell,
+            avg: clamp_avg(avg, median_90d, low_sell),
+            median_now,
+            median_90d,
+        }
+    }
+
+    #[test]
+    fn a_launch_day_outlier_in_a_thin_series_is_not_a_baseline() {
+        // arcane_transposition the sweep after launch: the 20,000p day has
+        // closed into the 90-day series, the live asks are 10p.
+        let nineties = [StatsDay {
+            median: 20_000.0,
+            avg_price: 20_000.0,
+            max_price: 20_000.0,
+            volume: 1.0,
+            ..Default::default()
+        }];
+        let trade = |avg_price, volume| StatsDay {
+            avg_price,
+            volume,
+            ..Default::default()
+        };
+        let (_, median_90d, _, _, _) = series_stats(&nineties);
+
+        // The 48h window still holds the outlier beside the real trades.
+        let recent = [trade(20_000.0, 1.0), trade(10.0, 4.0)];
+        let avg = weighted_avg_48h(&recent, median_90d);
+        assert_eq!(avg, 10.0);
+        let entry = priced(5.0, 10.0, avg, &nineties);
+        assert_eq!(
+            (entry.avg, entry.median_now, entry.median_90d),
+            (10.0, 0.0, 0.0)
+        );
+        assert_eq!(sell_priority::clearing_price(&entry), 10.0);
+
+        // Only the outlier left in the window: bounded by the ask.
+        let recent = [trade(20_000.0, 1.0)];
+        let avg = weighted_avg_48h(&recent, median_90d);
+        let entry = priced(1.0, 10.0, avg, &nineties);
+        assert_eq!(entry.avg, 30.0);
+        assert_eq!(sell_priority::clearing_price(&entry), 10.0);
+    }
+
+    #[test]
+    fn an_established_series_keeps_its_baseline() {
+        // 30 days around 38p with one 500p day: the baseline is unchanged,
+        // a 1p ask is still a troll undercut and a 500p trade still clamps.
+        let mut nineties: Vec<StatsDay> = (0..29)
+            .map(|i| StatsDay {
+                median: 36.0 + f64::from(i % 5),
+                avg_price: 36.0 + f64::from(i % 5),
+                volume: 6.0,
+                ..Default::default()
+            })
+            .collect();
+        nineties.insert(
+            10,
+            StatsDay {
+                median: 500.0,
+                avg_price: 500.0,
+                volume: 1.0,
+                ..Default::default()
+            },
+        );
+        let (now, base, sevens, top, bot) = series_stats(&nineties);
+        assert_eq!((now, base, top, bot), (39.0, 38.0, 500.0, 36.0));
+        assert_eq!(sevens, vec![38.0, 39.0, 40.0, 36.0, 37.0, 38.0, 39.0]);
+
+        let recent = [
+            StatsDay {
+                avg_price: 500.0,
+                volume: 1.0,
+                ..Default::default()
+            },
+            StatsDay {
+                avg_price: 40.0,
+                volume: 6.0,
+                ..Default::default()
+            },
+        ];
+        let avg = weighted_avg_48h(&recent, base);
+        assert_eq!(avg, 40.0);
+        assert_eq!(clamp_avg(500.0, base, 1.0), 38.0);
+        let entry = priced(7.0, 1.0, avg, &nineties);
+        assert_eq!(sell_priority::clearing_price(&entry), 39.0);
+    }
+
+    #[test]
+    fn weighted_avg_without_a_baseline_drops_an_outlier_day() {
+        let recent = [
+            StatsDay {
+                avg_price: 20_000.0,
+                volume: 1.0,
+                ..Default::default()
+            },
+            StatsDay {
+                avg_price: 10.0,
+                volume: 4.0,
+                ..Default::default()
+            },
+        ];
+        assert_eq!(weighted_avg_48h(&recent, 0.0), 10.0);
     }
 
     #[test]

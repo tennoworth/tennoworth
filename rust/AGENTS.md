@@ -48,7 +48,8 @@ These bind every crate here, including callers:
   `MAX_PLATINUM` are defined once in `market-domain/src/limits.rs` and imported
   by every enforcement point (listing plans and order edits in `wfm-trading`, the
   desktop's `commands/listing.rs`, trade-session selection). Never restate a
-  value; the frontend's pre-flight copy is gated by `tests/fixtures/limits.json`.
+  value: the frontend reads them from the generated web bindings, and both
+  sides assert `tests/fixtures/limits.json`.
 - **Nullable auxiliary market maps are not a broken snapshot.** Desktop cache
   loading (`tennoworth-desktop/src/services/market/sellables/`) treats explicit
   `null` for optional `catalog`, `path_to_info`, `usage`, `set_to_parts`,
@@ -59,7 +60,10 @@ These bind every crate here, including callers:
   cache read, webview) accepts exactly the contract in
   `tests/fixtures/market-contract`: an RFC 3339 `updated_at` and non-empty
   `items`. The local clock never rejects a snapshot; it only stops a stamp far
-  in the future from blocking a newer one.
+  in the future from blocking a newer one. `history.json` has its own reader
+  contract in `tests/fixtures/history`, which the webview's `isHistory` and
+  the tests of `wfm-scrape/src/pipeline/history.rs` both read; the desktop
+  does not check it before caching.
 - **The app never prints secrets.** `accountId` and `nonce` are session secrets
   while a play session is live; the JWT is a multi-month bearer credential.
   Audit every new log line.

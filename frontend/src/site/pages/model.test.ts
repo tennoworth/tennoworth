@@ -70,6 +70,14 @@ describe('public discovery lists', () => {
     m.items.bo_prime_ornament.median_now = 0;
     expect(ducatParts(publicData(m))).toEqual([]);
   });
+  it('never lists a part without a ducat value, however the item was built', () => {
+    // The page sorts by price per ducat; a hand-built item (the styleguide's)
+    // can say ducatPart without ducats.
+    const m = structuredClone(market); m.items.bo_prime_ornament.tags = ['prime','component'];
+    const data = publicData(m);
+    const [part] = ducatParts(data);
+    expect(ducatParts({ ...data, items: [...data.items, { ...part, slug: 'hand_built', ducats: null }] })).toEqual([part]);
+  });
   it('orders candidates by observed activity, excluding unknowns instead of fabricating a score', () => {
     const m = structuredClone(market);
     m.items.bo_prime_set.tags = ['prime','set']; m.items.bo_prime_set.vol = 50;

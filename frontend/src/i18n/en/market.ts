@@ -94,7 +94,7 @@ export const MARKET = {
   'market.ducatMath': m('Ducat math for what you own →', 'Link.'),
   'market.context': m('Market context', 'Screen reader name.'),
   'market.dispoTitle': m('Riven disposition changes', 'Section heading.'),
-  'market.dispoAbout': m('last 90 days · DE only raises dispositions now, so each change is a one-way price event for that weapon’s rivens - WFM reprices within a day', 'Section note.'),
+  'market.dispoAbout': m('last 90 days · each change moves the prices of that weapon’s rivens - WFM reprices within a day', 'Section note.'),
   'market.dispoTable': m('Riven dispositions table', 'Screen reader name.'),
   'market.col.weapon': m('Weapon', 'Column header.', 12),
   'market.col.disposition': m('Disposition', 'Column header.', 12),

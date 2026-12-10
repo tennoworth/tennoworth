@@ -1,12 +1,13 @@
 // @ts-nocheck - vitest runs these as JS-style fixtures; full TS shapes here would be busy-work without catching real bugs.
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { webcrypto } from 'node:crypto';
 
 // jsdom doesn't ship WebCrypto by default; bolt the Node implementation on
-// before the module under test reads `crypto.subtle`.
+// before the module under test reads `crypto.subtle`. The VM pool's window
+// exposes `crypto` as a getter, which plain assignment cannot replace.
 beforeAll(() => {
   if (!globalThis.crypto?.subtle) {
-    globalThis.crypto = webcrypto;
+    vi.stubGlobal('crypto', webcrypto);
   }
 });
 

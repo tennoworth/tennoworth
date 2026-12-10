@@ -370,13 +370,13 @@ pub fn build(
     };
 
     eprintln!("Fetching prime vault status...");
-    let (vault_status, vault_complete) = ingest::fetch_vault_status(http.as_ref(), &catalog, now);
+    let vault = ingest::fetch_vault_status(http.as_ref(), &catalog, &path_to_info, now);
     {
         let mut counts: HashMap<&str, usize> = HashMap::new();
-        for v in vault_status.values() {
+        for v in vault.status.values() {
             *counts.entry(v.as_str()).or_default() += 1;
         }
-        eprintln!("  {} slugs tagged · {:?}", vault_status.len(), counts);
+        eprintln!("  {} slugs tagged · {:?}", vault.status.len(), counts);
     }
 
     eprintln!("Fetching Baro Ki'Teer schedule...");
@@ -487,10 +487,36 @@ pub fn build(
 
     eprintln!("Fetching prime release/vault dates + Resurgence rotations...");
     let mut calendar = ingest::fetch_calendar(http.as_ref(), wfstat_raw.as_ref(), &catalog);
-    let aligned = ingest::align_calendar_with_vault_status(&mut calendar, &vault_status, now);
-    if aligned > 0 {
-        eprintln!("  {aligned} primes marked vaulted from the fresher vault status");
+    let wfstat_paths: std::collections::HashSet<&str> = wfstat_raw
+        .as_ref()
+        .and_then(|raw| raw.as_array())
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|item| item.get("uniqueName").and_then(|u| u.as_str()))
+        .collect();
+    let listed = ingest::date_unlisted_primes(
+        &mut calendar,
+        &catalog,
+        &meta_by_slug,
+        |path| wfstat_paths.contains(path) || path_to_info.contains_key(path),
+        now,
+    );
+    if listed > 0 {
+        eprintln!("  {listed} new primes dated by their warframe.market listing");
     }
+    let aligned = ingest::align_calendar_with_vault_status(&mut calendar, &vault, now);
+    if aligned > 0 {
+        eprintln!("  {aligned} primes vaulted or re-dated from the fresher vault status");
+    }
+    let ingest::VaultFacts {
+        status: vault_status,
+        complete: vault_complete,
+        ..
+    } = vault;
+    // Part tags resolve through `path_to_info`: when its parent walk is
+    // partial, so is the status, even if every WFCD file loaded.
+    let vault_complete = vault_complete && path_to_info_complete;
     eprintln!(
         "  {} primes dated · {} resurgence rotations",
         calendar
@@ -507,19 +533,10 @@ pub fn build(
 
     let rivens::RivenSources {
         rivens,
-        de_dispositions,
-        disposition_state,
         riven_stats,
         riven_stats_children,
         pc_riven_stats_state,
-    } = rivens::fetch(
-        http.as_ref(),
-        &de_snap,
-        &prior,
-        &rivens_old,
-        &riven_stats_old,
-        now,
-    );
+    } = rivens::fetch(http.as_ref(), &rivens_old, &riven_stats_old, now);
 
     let path_to_info_for_de = path_to_info.clone();
     let observation = |data: HashMap<String, serde_json::Value>, complete| {
@@ -734,26 +751,6 @@ pub fn build(
     if let Some(p) = surface_provenance.get_mut("baro") {
         p.source = Some(baro_source.to_string());
     }
-    let prior_disposition_stamp = prior_child_stamps
-        .get("de.dispositions")
-        .cloned()
-        .unwrap_or_else(|| clock::iso_z(now));
-    let disposition_fetched_at =
-        if disposition_state == crate::pipeline::reconcile::Disposition::PublishedFresh {
-            clock::iso_z(now)
-        } else {
-            prior_disposition_stamp
-        };
-    surface_provenance.insert(
-        "de.dispositions".into(),
-        render::SurfaceProvenance {
-            disposition: disposition_state,
-            attempted_at: clock::iso_z(now),
-            data_fetched_at: disposition_fetched_at.clone(),
-            source: Some("de_public_export".into()),
-        },
-    );
-
     eprintln!("Rendering {} CSV rows...", csv_path.display());
     let rows = csv_input::read_csv_rows(&csv_path)?;
     let items = render::render_items(&rows, &meta_by_slug);
@@ -779,6 +776,8 @@ pub fn build(
         world_ok: matches!(de_world_observation, Observation::Usable { .. }),
         child_fetched_at: {
             let mut stamps = prior_child_stamps;
+            // Carried by older snapshots from the retired DE disposition override.
+            stamps.remove("de.dispositions");
             stamps.insert(
                 "world.vault_rotation".into(),
                 r_world_vault.fetched_at.clone(),
@@ -792,7 +791,6 @@ pub fn build(
             );
             stamps.insert("world.goals".into(), r_world_goals.fetched_at.clone());
             stamps.insert("world.events".into(), r_world_events.fetched_at.clone());
-            stamps.insert("de.dispositions".into(), disposition_fetched_at);
             for (child, outcome) in &riven_stats_children {
                 if matches!(
                     outcome,
@@ -810,7 +808,6 @@ pub fn build(
         boosters: r_world_boosters.data,
         nightwave: r_world_nightwave.data,
         ducats: de_ducats,
-        dispositions: de_dispositions,
     };
 
     let mut snapshot = assemble_snapshot(

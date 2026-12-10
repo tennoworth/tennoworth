@@ -47,6 +47,8 @@ export interface DesktopServices extends UpdateNotesServices {
   desktopSetTradeReading(id: number, reading: TradeReading | null): Promise<void>;
   desktopListingOutcomes(): Promise<ListingOutcomes>;
   desktopSetListingOutcomes(enabled: boolean): Promise<void>;
+  /** Whether a detected sale may adjust the matching WFM listings. */
+  desktopSetAutoClose(enabled: boolean): Promise<void>;
   currentOverlayResult(): Promise<import('./data').RelicOverlayResult | null>;
   currentGameNotice(): Promise<import('./desktop').GameNotice | null>;
   desktopLatestWatchOffer(): Promise<import('./desktop').WatchOffer | null>;

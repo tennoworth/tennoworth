@@ -298,6 +298,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       return null;
     }
     if (command === 'listing_outcomes') return structuredClone(listingOutcomes);
+    if (command === 'set_auto_close') { (responses.eelog_status as { auto_close: boolean }).auto_close = Boolean(args?.enabled); return null; }
     if (command === 'set_listing_outcomes') { listingOutcomes = { ...listingOutcomes, enabled: Boolean(args?.enabled), session: noOutcome, manual: noOutcome }; return null; }
     if (command === 'get_setting') return settings.get(String(args?.key)) ?? null;
     if (command === 'set_setting') { settings.set(String(args?.key), String(args?.value)); return null; }

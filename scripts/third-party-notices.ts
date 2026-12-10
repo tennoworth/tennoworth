@@ -14,9 +14,9 @@
 
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+import { ROOT } from './lib/repo';
 
-const ROOT = resolve(import.meta.dir, '..');
 const RULE = '='.repeat(80);
 const LINE = '-'.repeat(80);
 
@@ -162,7 +162,7 @@ export function runtimeNotice(runtime: Uint8Array, lgplAbove: boolean): string |
   const text = new TextDecoder('latin1').decode(runtime);
   const found = /This executable contains code from[\s\S]*?how to obtain and build the source code/.exec(text);
   if (!found) return null;
-  // `continuous` moves; the binary names the revision it was built from.
+  // The binary names the revision it was built from.
   const commit = /https:\/\/github\.com\/AppImage\/type2-runtime\/commit\/[0-9a-f]+/.exec(text)?.[0];
   const lgpl = lgplAbove
     ? 'whose full text is above'

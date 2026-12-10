@@ -207,6 +207,9 @@ export interface CalendarPrime {
   vaulted: boolean;
   vault_date?: string;
   est_vault_date?: string;
+  /** The day DE returned it to the drop tables for good (Prime Legends);
+   *  `vaulted` is then false. The native advisor reads it. */
+  unvaulted?: string;
 }
 
 /** One 28-day Prime Resurgence rotation (Varzia reprinting those primes'
@@ -247,14 +250,16 @@ export interface Market {
   vault_status?: Record<string, VaultStatus>;
   baro?: Baro | null;
   /** Riven weapon dispositions from WFM's manifest + a rolling 90-day change
-   *  log the pipeline diffs on every run. DE only raises dispositions now, so
-   *  each change is a one-sided price event for that weapon's rivens. */
+   *  log the pipeline diffs on every run. A change, either way, moves the
+   *  prices of that weapon's rivens. */
   rivens?: RivenSurface | null;
   /** DE's weekly riven price bands per weapon × reroll-state (see
    *  `fetch_riven_stats` in wfm-scrape). Absent on older snapshots. */
   riven_stats?: RivenStatsSurface | null;
   /** Prime release/vault dates + Resurgence rotations (see `fetch_calendar`
-   *  in wfm-scrape). Absent on older snapshots. */
+   *  in wfm-scrape). A new prime set warframestat does not list yet is dated
+   *  by its warframe.market listing day (`date_unlisted_primes`). Absent on
+   *  older snapshots. */
   calendar?: CalendarSurface | null;
   source?: string;
   // Per-surface fetch timestamps (ISO). On a CSV-only rebuild these can lag

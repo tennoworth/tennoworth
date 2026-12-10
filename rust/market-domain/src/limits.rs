@@ -1,8 +1,8 @@
 //! Listing caps. One definition for every place that enforces them: the listing
 //! plan and order edits in `wfm-trading`, the desktop's own pre-checks, and trade
-//! session selection here. `frontend/src/domain/limits.ts` keeps a copy so the
-//! UI can refuse an out-of-range value before the round trip; the shared
-//! `tests/fixtures/limits.json` keeps the two in step.
+//! session selection here. The web bindings carry the values to
+//! `frontend/src/domain/limits.ts`, so the UI can refuse an out-of-range value
+//! before the round trip; both sides assert `tests/fixtures/limits.json`.
 
 /// Items in one listing batch.
 pub const MAX_PLAN_ITEMS: usize = 50;
@@ -11,6 +11,21 @@ pub const MAX_PLAN_ITEMS: usize = 50;
 /// window. WFM rejects a larger `perTrade` with `app.field.tooBig` (verified on
 /// a real relic listing, May 2026).
 pub const MAX_PER_TRADE: u32 = 6;
+
+/// Most copies one trade of an item may move: a bulk-tradable item fills the
+/// trade window, any other goes one at a time.
+pub const fn max_lot(bulk: bool) -> u32 {
+    if bulk {
+        MAX_PER_TRADE
+    } else {
+        1
+    }
+}
+
+/// A sell priced this many times under the item's lowest ask is refused as a
+/// likely wrong item: a slug that resolved to a cheaper item than the one the
+/// player meant.
+pub const SLUG_MISMATCH_RATIO: u32 = 3;
 
 /// Lowest price a listing may ask, per unit.
 pub const MIN_PLATINUM: u32 = 5;
@@ -38,5 +53,7 @@ mod tests {
         assert_eq!(fixture["min_platinum"], MIN_PLATINUM);
         assert_eq!(fixture["max_platinum"], MAX_PLATINUM);
         assert_eq!(fixture["max_protected"], MAX_PROTECTED);
+        assert_eq!(fixture["max_lot"]["bulk"], max_lot(true));
+        assert_eq!(fixture["max_lot"]["single"], max_lot(false));
     }
 }

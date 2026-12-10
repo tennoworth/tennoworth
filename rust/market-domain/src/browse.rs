@@ -263,8 +263,8 @@ pub struct DispositionRequest {
 }
 
 /// Disposition changes from the rolling log, newest first, capped. Raises and
-/// cuts are both kept - DE says it only raises now, but if a cut ever ships,
-/// hiding it would be the wrong call. Rows without a slug or finite values drop.
+/// cuts are both kept: Update 45 cut about half of them to 1.20. Rows without
+/// a slug or finite values drop.
 pub fn disposition_changes(request: &DispositionRequest) -> Result<Vec<usize>, String> {
     let Some(changes) = request.changes.as_array() else {
         return Ok(Vec::new());

@@ -58,11 +58,25 @@ pub fn fetch_catalog_wfm(http: &dyn Http, url: &str) -> Result<CatalogFetch, Str
                         .and_then(|g| g.as_str())
                         .filter(|g| !g.is_empty())
                         .map(String::from),
+                    listed: it.get("id").and_then(|i| i.as_str()).and_then(listed_day),
                 },
             );
         }
     }
     Ok((catalog, meta))
+}
+
+/// The UTC day a warframe.market item was created. Its `id` is a MongoDB
+/// ObjectId, whose first four bytes are the creation time in Unix seconds
+/// (Kullervo Prime Set: `6b1981f3…` is 2026-12-09 16:29 UTC). Anything else
+/// has no day.
+fn listed_day(id: &str) -> Option<String> {
+    if id.len() != 24 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let secs = i64::from_str_radix(id.get(..8)?, 16).ok()?;
+    let at = jiff::Timestamp::from_second(secs).ok()?;
+    Some(market_domain::stamp::utc_date(at).to_string())
 }
 
 /// Fill `path_to_info` from warframe.market's own `gameRef` paths.
