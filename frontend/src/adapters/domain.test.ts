@@ -149,16 +149,36 @@ it('sends the relic plan only the relics held intact, their reward tables and th
   expect(input(1)).toMatchObject({ owned: [], market: { items: {}, relic_rewards: {} } });
 });
 it('keeps planner payloads below the large-inventory budget and excludes unrelated item metadata', async () => {
-  const invoke = vi.fn(async (_cmd: string, args: any) => ({ operation: args.request.operation, result: [] }));
+  const invoke = vi.fn(async (_cmd: string, args: any) => ({ operation: args.request.operation, result: { candidates: [], plan: { picks: [], heldBack: [] } } }));
   vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
   const items = Object.fromEntries(Array.from({ length: 2700 }, (_, i) => ['item_' + i, {
     low_sell: 10, median_now: 12, median_90d: 11, avg: 12, vol: 20, ducats: 15, top_buy: 9,
     medians_7d: Array(100).fill(11), tags: Array(20).fill('unrelated'),
   }]));
   const market = { items, set_to_parts: {} } as unknown as Market;
-  await setRecos(new Map(), market);
+  // The scrap planner still takes the whole item map, so it shows the field trim.
+  await ducatPlan(new Map(), market, 0);
   const input = invoke.mock.calls[0][1].request.input;
   expect(JSON.stringify(input).length).toBeLessThan(400_000);
   expect(input.market.items.item_0).not.toHaveProperty('medians_7d');
   expect(input.market.items.item_0).not.toHaveProperty('tags');
+});
+it('sends the set planner only the sets with a loose part owned, those copies and their prices', async () => {
+  const invoke = vi.fn(async (_cmd: string, args: { request: { operation: string } }) => ({ operation: args.request.operation, result: [] }));
+  vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+  const price = { low_sell: 5, vol: 9 };
+  const part = (slug: string) => ({ slug, component_name: slug, quantity: 1 });
+  const market = {
+    items: { a_set: price, a_barrel: price, a_stock: price, b_set: price, b_barrel: price, c_set: price, c_barrel: price, loose: price },
+    set_to_parts: { a_set: { name: 'A', parts: [part('a_barrel'), part('a_stock')] }, b_set: { name: 'B', parts: [part('b_barrel')] }, c_set: { name: 'C', parts: [part('c_barrel')] } },
+  } as unknown as Market;
+  const row = (slug: string, subtype: string | null = null) => ({ slug, name: slug, count: 2, subtype, type: 'Misc', kept_lvl: null, leveled: 0 });
+  // c_barrel is held only as a subtype, which the planner does not count.
+  await setRecos(new Map([['a_barrel', row('a_barrel')], ['loose', row('loose')], ['c_barrel|x', row('c_barrel', 'x')]]), market, Infinity);
+  const { input } = invoke.mock.calls[0][1].request as unknown as { input: { owned: Array<{ slug: string }>; market: { items: object; set_to_parts: object }; limit: number } };
+  expect(input.owned.map(owned => owned.slug)).toEqual(['a_barrel']);
+  expect(Object.keys(input.market.set_to_parts)).toEqual(['a_set']);
+  expect(Object.keys(input.market.items).sort()).toEqual(['a_barrel', 'a_set', 'a_stock']);
+  // An unbounded list is still bounded by every set in the snapshot.
+  expect(input.limit).toBe(3);
 });

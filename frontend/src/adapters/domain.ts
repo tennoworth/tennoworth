@@ -132,7 +132,25 @@ export function relicPlan(owned: Map<string, OwnedRecord> | null, market: Market
   return callDomain('relic_plan', { owned: intact, market: { ...full, items, ...(object(full.relic_rewards) ? { relic_rewards: Object.fromEntries(tables) } : {}) }, limit: limitOrAll });
 }
 export function setRecos(owned: Map<string, OwnedRecord> | null, market: Market | null, limit = 24): Promise<SetReco[]> {
-  return callDomain('set_recos', { owned: records(owned), market: plannerMarket('set_recos', market), limit: Number.isFinite(limit) ? limit : Object.keys(market?.set_to_parts ?? {}).length });
+  // The planner reads only sets with a loose part owned: their parts, the
+  // owned loose copies of those parts, and the prices of each set and part.
+  // The whole item map was the largest single part of the startup payload
+  // (tests/browser/performance.spec.ts); the native declared-keys test runs
+  // the planner on the same projection.
+  const limitOrAll = Number.isFinite(limit) ? limit : Object.keys(market?.set_to_parts ?? {}).length;
+  const full = plannerMarket('set_recos', market);
+  if (!full || !object(full.set_to_parts)) return callDomain('set_recos', { owned: records(owned), market: full, limit: limitOrAll });
+  const loose = records(owned).filter(row => !row.subtype);
+  const have = new Set(loose.map(row => row.slug));
+  const partSlugs = (set: unknown) => object(set) && Array.isArray(set.parts) ? set.parts.map(part => object(part) ? part.slug : null) : [];
+  const sets = Object.entries(full.set_to_parts).filter(([, set]) => partSlugs(set).some(slug => typeof slug === 'string' && have.has(slug)));
+  const slugs = new Set<unknown>(sets.flatMap(([slug, set]) => [slug, ...partSlugs(set)]));
+  const items = object(full.items) ? Object.fromEntries(Object.entries(full.items).filter(([slug]) => slugs.has(slug))) : full.items;
+  return callDomain('set_recos', {
+    owned: loose.filter(row => slugs.has(row.slug)),
+    market: { ...full, items, set_to_parts: Object.fromEntries(sets) },
+    limit: limitOrAll,
+  });
 }
 export function completeSets(owned: Map<string, OwnedRecord> | null, market: Market | null): Promise<CompleteSet[]> {
   // Only sets whose every part is owned can be whole, so the request carries
