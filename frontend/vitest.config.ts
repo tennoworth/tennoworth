@@ -13,6 +13,10 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Building a jsdom window per file was over half of the suite's time.
+    // The VM pool gives each file a fresh context in a reused worker, so files
+    // stay isolated while the run takes about half as long.
+    pool: 'vmThreads',
     globals: false,
     include: ['src/**/*.test.{ts,svelte}'],
     setupFiles: ['src/dev/testing/native-setup.ts'],
