@@ -368,14 +368,81 @@ pub struct HealthInput {
     pub vol: Option<f64>,
     /// Live top-of-book for this listing's tier; `null` = not checked.
     pub live: Option<LiveBook>,
-    /// Tradeable copies owned per the latest scan; `null` = unknown.
+    /// The listing's mod or arcane rank.
+    pub rank: Option<f64>,
+    /// The listing's warframe.market subtype (relic refinement, fish size...).
+    pub subtype: Option<String>,
+    /// What the latest scan says about the item; `null` = no scan.
+    pub scan: Option<OwnedScan>,
+    /// Tradeable copies owned, as evidence the ownership verdicts act on;
+    /// `None` = unknown. Read off the wire through [`owned_evidence`]; a native
+    /// caller that resolved its own counts sets it directly.
+    #[ts(skip)]
     pub owned: Option<f64>,
     pub stats: Option<HealthStats>,
 }
 
-impl HealthInput {
+/// What the latest inventory scan says about one listing's item.
+#[derive(Debug, Clone, TS)]
+#[ts(optional_fields = nullable)]
+pub struct OwnedScan {
+    /// The scan's count for the listing's slug and relic refinement; `null`
+    /// when the scan carries no entry for it.
+    pub count: Option<f64>,
+    /// Whether the market snapshot says the item is assembled from parts (a
+    /// prime set); `null` until the snapshot is loaded.
+    pub composed: Option<bool>,
+}
+
+impl OwnedScan {
     fn read(v: &Value) -> Self {
         Self {
+            count: page::number(v, "count"),
+            composed: page::flag(v, "composed"),
+        }
+    }
+}
+
+/// The only subtypes the scan's counts tell apart. Fish sizes, veiled rivens
+/// and the other warframe.market subtypes are counted together.
+const SCANNED_SUBTYPES: [&str; 4] = ["intact", "exceptional", "flawless", "radiant"];
+
+/// The copies of a listing's item the scan proves are owned, or `None` when it
+/// cannot say, which suppresses every ownership verdict.
+///
+/// A false `0` offers a one-click delete of a live listing, so only real
+/// evidence counts. A composed item (a prime set) is never reported by a scan
+/// that reads individual items, so its absence says nothing. The scan's counts
+/// are unranked and merge the variants it cannot tell apart, so they say
+/// nothing about a ranked mod or arcane or such a variant. Until the market
+/// says which items are composed, no absence can be told apart from a set. A
+/// count the scan does carry, zero included, is always used.
+pub fn owned_evidence(
+    rank: Option<f64>,
+    subtype: Option<&str>,
+    scan: Option<&OwnedScan>,
+) -> Option<f64> {
+    let scan = scan?;
+    let merged_variant = subtype.is_some_and(|s| !s.is_empty() && !SCANNED_SUBTYPES.contains(&s));
+    if rank.is_some_and(|r| r > 0.0) || merged_variant {
+        return None;
+    }
+    match scan.count {
+        Some(count) => (count.is_finite() && count >= 0.0).then_some(count),
+        None => (scan.composed == Some(false)).then_some(0.0),
+    }
+}
+
+impl HealthInput {
+    fn read(v: &Value) -> Self {
+        let rank = page::number(v, "rank");
+        let subtype = page::text(v, "subtype");
+        let scan = page::object(v, "scan").map(OwnedScan::read);
+        Self {
+            owned: owned_evidence(rank, subtype.as_deref(), scan.as_ref()),
+            rank,
+            subtype,
+            scan,
             id: page::text(v, "id").unwrap_or_default(),
             slug: page::text(v, "slug").unwrap_or_default(),
             name: page::text(v, "name").unwrap_or_default(),
@@ -385,7 +452,6 @@ impl HealthInput {
             per_trade: page::number(v, "perTrade"),
             vol: page::number(v, "vol"),
             live: page::object(v, "live").map(LiveBook::read),
-            owned: page::number(v, "owned"),
             stats: page::object(v, "stats").map(HealthStats::read),
         }
     }
@@ -1050,7 +1116,7 @@ mod tests {
     // The listing-health cases are the page's own tests, in its JSON shapes,
     // so they also cover how each field is read off the wire.
     fn listing(over: Value) -> HealthInput {
-        let mut base = json!({ "id": "o1", "slug": "x", "name": "X", "platinum": 20, "quantity": 1, "type": "sell", "live": null, "owned": null });
+        let mut base = json!({ "id": "o1", "slug": "x", "name": "X", "platinum": 20, "quantity": 1, "type": "sell", "live": null, "scan": null });
         for (k, v) in over.as_object().unwrap() {
             base[k] = v.clone();
         }
@@ -1139,23 +1205,48 @@ mod tests {
 
     #[test]
     fn health_checks_quantity_against_the_scan() {
-        let q = assess(json!({ "quantity": 5, "owned": 2 }));
+        let q = assess(json!({ "quantity": 5, "scan": { "count": 2 } }));
         assert_eq!(
             (q[0]["kind"].as_str(), q[0]["suggested"].as_f64()),
             (Some("excess-qty"), Some(2.0))
         );
-        let g = assess(json!({ "quantity": 1, "owned": 0 }));
+        let g = assess(json!({ "quantity": 1, "scan": { "count": 0 } }));
         assert_eq!(
             (g[0]["kind"].as_str(), g[0]["suggested"].as_f64()),
             (Some("not-owned"), Some(0.0))
         );
         assert_eq!(g[0].get("suggestedLot"), None);
-        assert_eq!(assess(json!({ "quantity": 1, "owned": null })), json!([]));
-        assert_eq!(assess(json!({ "quantity": 2, "owned": 2 })), json!([]));
+        assert_eq!(assess(json!({ "quantity": 1, "scan": null })), json!([]));
+        assert_eq!(
+            assess(json!({ "quantity": 2, "scan": { "count": 2 } })),
+            json!([])
+        );
         let both = assess(
-            json!({ "platinum": 20, "quantity": 3, "owned": 1, "live": live(json!({ "low_sell": 15 })) }),
+            json!({ "platinum": 20, "quantity": 3, "scan": { "count": 1 }, "live": live(json!({ "low_sell": 15 })) }),
         );
         assert_eq!(kinds(&both), ["overpriced", "excess-qty"]);
+    }
+
+    #[test]
+    fn ownership_verdicts_act_only_on_evidence_the_scan_has() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/listing-health-owned.json"
+        ))
+        .unwrap();
+        for case in fixture["cases"].as_array().unwrap() {
+            let mut wire = case["listing"].clone();
+            wire["id"] = json!("o1");
+            wire["type"] = json!("sell");
+            let input = HealthInput::read(&wire);
+            assert_eq!(input.owned, case["owned"].as_f64(), "{}", case["name"]);
+            let issues = serde_json::to_value(assess_listing(&input, &prefs(json!({})))).unwrap();
+            assert_eq!(
+                kinds(&issues),
+                *case["kinds"].as_array().unwrap(),
+                "{}",
+                case["name"]
+            );
+        }
     }
 
     #[test]
@@ -1178,7 +1269,7 @@ mod tests {
         let orders: Vec<HealthInput> = [
             json!({ "id": "a", "platinum": 20, "live": live(json!({ "low_sell": 15 })) }),
             json!({ "id": "b", "platinum": 5, "live": live(json!({ "low_sell": 9, "top_buy": 7 })) }),
-            json!({ "id": "c", "quantity": 3, "owned": 0 }),
+            json!({ "id": "c", "quantity": 3, "scan": { "count": 0 } }),
         ]
         .into_iter()
         .map(listing)
@@ -1225,7 +1316,7 @@ mod tests {
             assess_with(o, json!({ "tolerance": 1 }))[0]["kind"],
             "overpriced"
         );
-        let both = json!({ "quantity": 5, "owned": 2, "platinum": 20, "live": live(json!({ "low_sell": 15 })) });
+        let both = json!({ "quantity": 5, "scan": { "count": 2 }, "platinum": 20, "live": live(json!({ "low_sell": 15 })) });
         assert_eq!(
             kinds(&assess_with(both, json!({ "muted": ["overpriced"] }))),
             ["excess-qty"]

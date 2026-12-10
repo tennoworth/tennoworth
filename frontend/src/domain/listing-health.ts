@@ -7,11 +7,11 @@
 // (which stays as the always-available fallback). Live data removes that
 // module's two caveats - the snapshot lags by up to 2 h and cannot tell whose
 // order is whose - so the verdicts can be blunter. Everything is a
-// suggestion; the user clicks. The verdicts are native
-// (market_domain::listing::assess_listings); this file reads the stored
-// preferences and the scan's counts.
+// suggestion; the user clicks. The verdicts and what counts as ownership
+// evidence are native (market_domain::listing::assess_listings); this file
+// reads the stored preferences and looks up the scan's counts.
 
-import type { HealthInput, HealthIssue, HealthKind, HealthPrefs, HealthReport } from '../contracts/generated/web';
+import type { HealthInput, HealthIssue, HealthKind, HealthPrefs, HealthReport, OwnedScan } from '../contracts/generated/web';
 import { call } from './native';
 import { DEFAULT_PRICE_RULE, type PriceRule } from './price-rule';
 
@@ -51,10 +51,6 @@ function keepPresentStats(o: HealthInput): HealthInput {
   return o.stats && 'low5Avg' in o.stats ? { ...o, stats: { ...o.stats, low5Avg: o.stats.low5Avg ?? null } } : o;
 }
 
-/** The only variants the owned counts tell apart. Fish sizes, veiled rivens and
- *  the other warframe.market subtypes are not kept apart in them. */
-const SCANNED_SUBTYPES: ReadonlySet<string> = new Set(['intact', 'exceptional', 'flawless', 'radiant']);
-
 /** Key for the owned-quantity map: slug plus relic refinement, matching the
  *  Sell view's `OwnedRecord` keying. Rank isn't part of it - the scan counts
  *  only unranked mods and arcanes. */
@@ -62,34 +58,16 @@ export function ownedKey(slug: string, subtype: string | null | undefined): stri
   return `${slug}|${subtype ?? ''}`;
 }
 
-/** Ownership evidence for one listing, from the last scan's counts.
- *
- *  `null` means "not assessable" and suppresses every ownership verdict.
- *
- *  A composed item - a prime set, assembled from parts - is never reported by a
- *  scan that reads individual items, so its absence from the map is absence of
- *  evidence rather than evidence of absence. Reading that absence as `0`
- *  produced a false "you don't own this" and offered a one-click delete of a
- *  live listing the user could in fact build.
- *
- *  The same goes for a ranked mod or arcane, and for a variant the scan does
- *  not tell apart: its counts say nothing about those copies.
- *
- *  Other evidence that IS present is always used, so a set the scan really
- *  carries a count for is still assessed. A count of `0` is evidence, not absence.
- *
- *  `composed` comes from the market snapshot. Until it is known, no absent item
- *  can be told apart from a set, so every absence is unassessable. */
-export function ownedEvidence(
+/** What the last scan's counts and the market say about one listing's item,
+ *  for `assess_listings` to judge (`market_domain::listing::owned_evidence`
+ *  decides what counts as evidence). `null` = no scan. `composed` is the
+ *  market's set slugs, `null` until the snapshot loads. */
+export function ownedScan(
   slug: string,
   subtype: string | null | undefined,
-  rank: number | null | undefined,
   ownedQty: ReadonlyMap<string, number> | null | undefined,
   composed: ReadonlySet<string> | null,
-): number | null {
+): OwnedScan | null {
   if (!ownedQty) return null;
-  if ((rank ?? 0) > 0 || (subtype && !SCANNED_SUBTYPES.has(subtype))) return null;
-  const known = ownedQty.get(ownedKey(slug, subtype));
-  if (known != null) return known;
-  return !composed || composed.has(slug) ? null : 0;
+  return { count: ownedQty.get(ownedKey(slug, subtype)) ?? null, composed: composed ? composed.has(slug) : null };
 }

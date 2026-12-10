@@ -219,6 +219,10 @@ pub(crate) fn listing_problems(
             per_trade: None,
             vol: None,
             live: None,
+            rank: None,
+            subtype: None,
+            scan: None,
+            // Holding already resolved the tier's copies from the ranked counts.
             owned: Some(f64::from(holding.owned())),
             stats: None,
         })

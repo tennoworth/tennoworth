@@ -7,7 +7,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import { MAX_PLATINUM, MIN_PLATINUM } from '../../domain/limits';
   import { humanError } from '../../contracts/errors';
   import { selectDrifted, type DriftRow } from '../../domain/order-drift';
-  import { assessListings, ownedEvidence, type HealthIssue, type HealthPrefs } from '../../domain/listing-health';
+  import { assessListings, ownedScan, type HealthIssue, type HealthPrefs } from '../../domain/listing-health';
   import type { Market, MarketItemEntry } from '../../contracts/data';
   import { orderUnitPrice, orderLotPrice, cachedUnitMarket, marketAtRank } from '../../domain/order-prices';
 
@@ -333,7 +333,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   }
 
   // Composed items - prime sets are assembled from parts, so a scan of
-  // individual items can never report the set itself. See `ownedEvidence`.
+  // individual items can never report the set itself. See `owned_evidence`.
   let composedSlugs = $derived(input.market?.set_to_parts ? new Set(Object.keys(input.market.set_to_parts)) : null);
 
   // Nothing to assess before a live check or a scan; the tally is still native.
@@ -350,7 +350,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
             platinum: orderUnitPrice(o.platinum, o.per_trade) ?? NaN, quantity: o.quantity, type: 'sell' as const,
             perTrade: o.per_trade, vol: entry ? marketAtRank(entry, o.rank)?.vol : null,
             live: slug ? liveForOrder(o) : null,
-            owned: slug ? ownedEvidence(slug, o.subtype ?? null, o.rank, input.ownedQty, composedSlugs) : null,
+            rank: o.rank ?? null, subtype: o.subtype ?? null,
+            scan: slug ? ownedScan(slug, o.subtype, input.ownedQty, composedSlugs) : null,
             stats: entry && rankEvidence(entry, o.rank, (o.per_trade ?? 1) > 1),
           };
         })

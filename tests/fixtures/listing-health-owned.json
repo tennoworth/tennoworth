@@ -1,0 +1,21 @@
+{
+  "description": "Ownership evidence for Listing health (market_domain::listing::owned_evidence). Each case is one sell listing in the assess_listings wire shape. `owned` is the evidence the native side reads; `kinds` the ownership verdicts it raises. A false not-owned offers a one-click delete of a live listing, so every case where the scan cannot prove absence must raise none.",
+  "cases": [
+    { "name": "no scan yet", "listing": { "slug": "primed_flow", "quantity": 1, "scan": null }, "owned": null, "kinds": [] },
+    { "name": "a count the scan carries", "listing": { "slug": "primed_flow", "quantity": 2, "scan": { "count": 3, "composed": false } }, "owned": 3, "kinds": [] },
+    { "name": "listing more than the scan counts", "listing": { "slug": "primed_flow", "quantity": 5, "scan": { "count": 3, "composed": false } }, "owned": 3, "kinds": ["excess-qty"] },
+    { "name": "a zero count is evidence", "listing": { "slug": "primed_flow", "quantity": 1, "scan": { "count": 0, "composed": false } }, "owned": 0, "kinds": ["not-owned"] },
+    { "name": "an ordinary item absent from the scan", "listing": { "slug": "primed_flow", "quantity": 1, "scan": { "count": null, "composed": false } }, "owned": 0, "kinds": ["not-owned"] },
+    { "name": "relic refinement the scan counts", "listing": { "slug": "lith_c5_relic", "subtype": "radiant", "quantity": 1, "scan": { "count": null, "composed": false } }, "owned": 0, "kinds": ["not-owned"] },
+    { "name": "a set absent from the scan", "listing": { "slug": "ash_prime_set", "quantity": 1, "scan": { "count": null, "composed": true } }, "owned": null, "kinds": [] },
+    { "name": "a set the scan does count", "listing": { "slug": "ash_prime_set", "quantity": 1, "scan": { "count": 0, "composed": true } }, "owned": 0, "kinds": ["not-owned"] },
+    { "name": "absence before the market loads", "listing": { "slug": "ash_prime_set", "quantity": 1, "scan": { "count": null, "composed": null } }, "owned": null, "kinds": [] },
+    { "name": "a count before the market loads", "listing": { "slug": "primed_flow", "quantity": 1, "scan": { "count": 3, "composed": null } }, "owned": 3, "kinds": [] },
+    { "name": "a ranked arcane with unranked copies", "listing": { "slug": "arcane_energize", "rank": 5, "quantity": 1, "scan": { "count": 2, "composed": false } }, "owned": null, "kinds": [] },
+    { "name": "a ranked arcane with no unranked copy", "listing": { "slug": "arcane_energize", "rank": 5, "quantity": 1, "scan": { "count": null, "composed": false } }, "owned": null, "kinds": [] },
+    { "name": "an unranked arcane", "listing": { "slug": "arcane_energize", "rank": 0, "quantity": 1, "scan": { "count": null, "composed": false } }, "owned": 0, "kinds": ["not-owned"] },
+    { "name": "a fish size the scan merges", "listing": { "slug": "mawfish", "subtype": "large", "quantity": 1, "scan": { "count": null, "composed": false } }, "owned": null, "kinds": [] },
+    { "name": "a veiled riven variant", "listing": { "slug": "rifle_riven_mod_veiled", "subtype": "unrevealed", "quantity": 1, "scan": { "count": 0, "composed": false } }, "owned": null, "kinds": [] },
+    { "name": "a blueprint-or-crafted variant", "listing": { "slug": "x", "subtype": "crafted", "quantity": 1, "scan": { "count": null, "composed": false } }, "owned": null, "kinds": [] }
+  ]
+}

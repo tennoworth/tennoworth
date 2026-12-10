@@ -368,9 +368,17 @@ vol?: number | null,
  */
 live?: LiveBook | null,
 /**
- * Tradeable copies owned per the latest scan; `null` = unknown.
+ * The listing's mod or arcane rank.
  */
-owned?: number | null, stats?: HealthStats | null, };
+rank?: number | null,
+/**
+ * The listing's warframe.market subtype (relic refinement, fish size...).
+ */
+subtype?: string | null,
+/**
+ * What the latest scan says about the item; `null` = no scan.
+ */
+scan?: OwnedScan | null, stats?: HealthStats | null, };
 
 export type HealthIssue = { id: string, slug: string, name: string, kind: HealthKind,
 /**
@@ -598,6 +606,18 @@ veiled: boolean,
  * before it was kept.
  */
 raw?: string, };
+
+export type OwnedScan = {
+/**
+ * The scan's count for the listing's slug and relic refinement; `null`
+ * when the scan carries no entry for it.
+ */
+count?: number | null,
+/**
+ * Whether the market snapshot says the item is assembled from parts (a
+ * prime set); `null` until the snapshot is loaded.
+ */
+composed?: boolean | null, };
 
 export type PhaseRequest = {
 /**
