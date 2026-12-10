@@ -71,6 +71,7 @@ export const REVIEW = {
   'review.refuse.allowanceUnknown': m("Today's trade allowance is not known yet.", 'Why Send is off.'),
   'review.refuse.onRow': m('{item}: {reason}', 'Why Send is off, in the footer: the item, then one of the reasons above.'),
   'review.na': m('n/a', 'Live cell: the check failed.', 4),
+  'review.liveUnderReference': m("The send refuses that price: it is under a third of the snapshot's lowest ask ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes.", 'Tooltip sentence after the online asks, when the live price is too far under the snapshot.'),
   'review.onlineAsks': m('Online asks: {asks}p - click to price at {price}p', 'Tooltip.'),
   'review.noSellers': m('No online sellers right now', 'Tooltip.'),
   'review.noAsk': m('no ask', 'Live cell.', 8),

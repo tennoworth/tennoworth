@@ -418,6 +418,22 @@ describe('ListingReviewModal under a price rule', () => {
     expect(screen.getByRole('button', { name: 'Price by my rule' }).getAttribute('title')).toContain('Lowest ask −1p');
   });
 
+  // The live book crashed under a third of the snapshot's ask: the click still
+  // sets it, and the tooltip says why the send will refuse it.
+  it('says why a live price the send would refuse is refused', async () => {
+    installTauri(vi.fn(async (cmd: string, args: { queries: Array<{ slug: string; rank: number; subtype: string | null }> }) => cmd === 'wfm_access_status' ? null
+      : args.queries.map((q) => ({ slug: q.slug, rank: q.rank, subtype: q.subtype, sells: [9, 10], buys: [], low_sell: 9, top_buy: null, error: null }))), undefined);
+    openModal({ rows: [{ ...ruled[0], low_sell: 30 }] });
+    await fireEvent.click(screen.getByRole('button', { name: /Check live prices/ }));
+    const ask = await screen.findByRole('button', { name: '9p' });
+    expect(ask.getAttribute('title')).toContain("The send refuses that price: it is under a third of the snapshot's lowest ask (30p)");
+    expect(ask.getAttribute('title')).toContain('10p or more passes.');
+    cleanup();
+    openModal({ rows: [{ ...ruled[0], low_sell: 12 }] });
+    await fireEvent.click(screen.getByRole('button', { name: /Check live prices/ }));
+    expect((await screen.findByRole('button', { name: '9p' })).getAttribute('title')).not.toContain('The send refuses');
+  });
+
   it('prices a raised rank from its own live asks, not the rank-0 snapshot', async () => {
     installTauri(vi.fn(async (cmd: string, args: { queries: Array<{ slug: string; rank: number; subtype: string | null }> }) => cmd === 'wfm_access_status' ? null
       : args.queries.map((q) => ({ slug: q.slug, rank: q.rank, subtype: q.subtype, sells: q.rank > 0 ? [40, 42, 44] : [15, 16], buys: [], low_sell: q.rank > 0 ? 40 : 15, top_buy: null, error: null }))), undefined);
