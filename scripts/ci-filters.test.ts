@@ -101,9 +101,35 @@ test('every changes output names a filter the classification reports', () => {
     for (const [output, value] of Object.entries<string>(workflow.jobs.changes.outputs)) {
       const filter = /^\$\{\{ fromJSON\(steps\.classify\.outputs\.applies\)\.([a-z_]+) \}\}$/.exec(value)?.[1];
       expect({ name, output, filter }).toEqual({ name, output, filter: output });
-      expect({ name, output, defined: output in filters }).toEqual({ name, output, defined: true });
+      // The action drops paths-filter's `changes` and `_files`/`_count` keys,
+      // so a filter named like one is in `filters` but never reported.
+      const reported = Object.keys(classify(filters, ['x']) ?? {});
+      expect({ name, output, reported: reported.includes(output) }).toEqual({ name, output, reported: true });
     }
   }
+});
+
+test('classify-changes reads the inputs it declares, and wires them where the decision runs', () => {
+  // A renamed input left behind somewhere reads as '', and an empty `base`
+  // makes paths-filter diff a push against develop: a main promotion would
+  // then see no change and publish nothing. The decision step's tests feed its
+  // env directly, so they cannot see this wiring.
+  const text = readFileSync(new URL('../.github/actions/classify-changes/action.yml', import.meta.url), 'utf8');
+  const declared = Object.keys(classifyAction.inputs).sort();
+  const read = [...new Set([...text.matchAll(/\binputs\.([a-z][a-z0-9-]*)/g)].map(m => m[1]))].sort();
+  expect(read).toEqual(declared);
+  const filter = classifyAction.runs.steps.find((s: any) => s.id === 'filter');
+  expect(filter.with.base).toBe("${{ inputs.pushed-range == 'true' && github.event.before || '' }}");
+  expect(filter.with.ref).toBe("${{ inputs.pushed-range == 'true' && github.sha || '' }}");
+  expect(filter.with.filters).toBe('${{ inputs.filters }}');
+  const decide = classifyAction.runs.steps.find((s: any) => s.id === 'decide');
+  expect(decide.env).toEqual({
+    RESULTS: '${{ toJson(steps.filter.outputs) }}',
+    PUSHED_RANGE: '${{ inputs.pushed-range }}',
+    UNLISTED: '${{ inputs.unlisted }}',
+    BEFORE: '${{ github.event.before }}',
+  });
+  expect(classifyAction.outputs.applies.value).toBe('${{ steps.decide.outputs.applies }}');
 });
 
 test('classify-changes passes paths-filter only inputs its pinned commit declares', () => {

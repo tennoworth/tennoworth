@@ -36,8 +36,8 @@ two install through `apt-install`, which retries the update and install
 together up to three times, 15 s then 30 s apart, because `apt-get update`
 exits 0 when an index fails to download), `sign-with-collector-key` (the box's
 collector key, for the collector binaries and the web rollback bundle),
-`publish-rolling-release` and `classify-changes`. The last is the `changes` job of `audit`, `ui-smoke`,
-`build-web` and `collector-build`: it reports which path filters apply as one
+`publish-rolling-release` and `classify-changes`. The last runs in the `changes` job of `audit`,
+`ui-smoke`, `build-web` and `collector-build`: it reports which path filters apply as one
 JSON object. In `audit` and `ui-smoke` (`unlisted: run-all`) a changed path
 no filter lists, or an empty diff, makes every filter apply, because their
 required gates count skipped jobs as passing; the publishers compare the
