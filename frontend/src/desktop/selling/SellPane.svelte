@@ -1,7 +1,7 @@
 <script lang="ts">
   import ResultsTable from './ResultsTable.svelte';
   import Select from '../../ui/Select.svelte';
-  import { HIDE_RANKED_OFF, PRESETS } from '../../domain/presets';
+  import { HIDE_RANKED_OFF, PRESET_NAMES, isPresetName, type PresetName } from '../../domain/presets';
   import { MAX_PLAN_ITEMS, MAX_PROTECTED } from '../../domain/limits';
   import { selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
 
@@ -106,7 +106,7 @@
   let sellableCount = $derived(results.filter((r) => r.sellable > 0).length);
 
   // Since-last-scan deltas for the summary cells. prevSummary is the previous
-  // snapshot pushed through the same filter cascade (App.svelte), so each Δ is
+  // snapshot pushed through the same filter cascade (sell-workspace.svelte.ts), so each Δ is
   // in the cell's own units. Null (no previous scan this session) hides them.
   let ownedDelta = $derived(prevSummary ? resolved.owned.size - prevSummary.owned : null);
   let sellableDelta = $derived(prevSummary ? sellableCount - prevSummary.sellable : null);
@@ -149,9 +149,9 @@
     SentinelWeapons: 'sell.type.SentinelWeapons',
   };
   const typeLabel = (type: string) => (TYPE_LABELS[type] ? t(TYPE_LABELS[type]) : type);
-  // Preset names and hints come from the catalog by preset name; domain/ keeps
-  // its English labels for itself.
-  const PRESET_TEXT: Record<string, [MessageKey, MessageKey]> = {
+  // Preset names and hints come from the catalog by preset name; a preset
+  // without catalog text fails the type check.
+  const PRESET_TEXT: Record<PresetName, [MessageKey, MessageKey]> = {
     default: ['sell.preset.default', 'sell.preset.default.hint'],
     spares: ['sell.preset.spares', 'sell.preset.spares.hint'],
     ducats: ['sell.preset.ducats', 'sell.preset.ducats.hint'],
@@ -160,8 +160,8 @@
     holdsell: ['sell.preset.holdsell', 'sell.preset.holdsell.hint'],
     vault: ['sell.preset.vault', 'sell.preset.vault.hint'],
   };
-  const presetLabel = (name: string) => (PRESET_TEXT[name] ? t(PRESET_TEXT[name][0]) : PRESETS[name].label);
-  const presetHint = (name: string) => (PRESET_TEXT[name] ? t(PRESET_TEXT[name][1]) : PRESETS[name].hint);
+  const presetLabel = (name: PresetName) => t(PRESET_TEXT[name][0]);
+  const presetHint = (name: string) => (isPresetName(name) ? t(PRESET_TEXT[name][1]) : t('sell.customPreset'));
 
   function toggleTag(tag: string) {
     const next = new Set(activeTags);
@@ -201,13 +201,11 @@
   // `results` rather than `tableView.rows`: the table's own local name-search
   // box and pill-filter chips only narrow `tableView.rows`, so picks stay
   // "global" with respect to those. They are NOT independent of the filter
-  // rail / active preset, though - App.svelte's computeResults() reads
-  // minPrice/minOwned/typeFilter/hideAtLvl/activeTags and the active
-  // preset's own floors (vaultOnly/ducatsOnly/minVol/minMedian) directly
-  // rather than taking them as parameters, so `results` (and therefore
-  // picks) narrows along with whatever preset the user has selected. True
-  // preset-independence would need computeResults to accept filter
-  // overrides - out of scope here.
+  // rail / active preset, though - sell-workspace.svelte.ts filters
+  // `results` by minPrice/minOwned/typeFilter/hideAtLvl/activeTags and the
+  // active preset's own floors (vaultOnly/ducatsOnly/minVol/minMedian), so
+  // `results` (and therefore picks) narrows along with whatever preset the
+  // user has selected.
   let allPicks = $derived.by(() => selectPicks(results));
   // Snooze is session-only, no persistence and no new localStorage key - a
   // dismissed pick reappearing on reload is the honest, cheap behaviour; it
@@ -500,7 +498,7 @@
      and this Filters popover at the bar's end. -->
 {#snippet scopeRow()}
   <div class="ui-segmented presets-row" role="group" aria-label={t('sell.scopePreset')} use:roving>
-    {#each Object.keys(PRESETS) as name}
+    {#each PRESET_NAMES as name}
       <button
         type="button"
         aria-pressed={activePreset === name}
@@ -797,8 +795,7 @@
   .card.empty button { flex-shrink: 0; }
   .card :global(code) { background: var(--panel-2); padding: 1px 6px; border-radius: var(--radius-input); font-family: var(--font-mono); font-size: 1em; }
 
-  /* Below this point: sell-view-exclusive, moved (not duplicated) from
-     App.svelte - nothing else in the app used these selectors. */
+  /* Below this point: selectors only the sell view uses. */
 
 
   /* Controls inside the table border (rendered through ResultsTable's SCOPE /
