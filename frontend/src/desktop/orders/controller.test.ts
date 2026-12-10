@@ -20,7 +20,7 @@ function setup(port: Partial<DesktopCapabilities>) {
   let controller!: ReturnType<typeof createOrdersController>;
   const stop = controllerTestRoot(() => {
     controller = createOrdersController({ transport: { fetchOrders: vi.fn().mockResolvedValue([order]), ...port } as DesktopCapabilities }, {
-      desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}),
+      desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopScanTrades: vi.fn().mockResolvedValue(null),
     });
   });
   cleanups.push(() => { controller.dispose(); stop(); });
@@ -79,7 +79,7 @@ it('refreshes when the orders view comes back on screen, and only then', async (
   let controller!: ReturnType<typeof createOrdersController>;
   const stop = controllerTestRoot(() => {
     controller = createOrdersController({ transport: { fetchOrders } as unknown as DesktopCapabilities, get active() { return active.value; } }, {
-      desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}),
+      desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopScanTrades: vi.fn().mockResolvedValue(null),
     });
   });
   cleanups.push(() => { controller.dispose(); stop(); });
@@ -104,7 +104,7 @@ it('does not ask for sign-in from the hidden orders view after a logout elsewher
   let controller!: ReturnType<typeof createOrdersController>;
   const stop = controllerTestRoot(() => {
     controller = createOrdersController({ transport: { fetchOrders } as unknown as DesktopCapabilities, onauthrequired: auth, get active() { return active.value; }, get sessionEpoch() { return epoch.value; } }, {
-      desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}),
+      desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopScanTrades: vi.fn().mockResolvedValue(null),
     });
   });
   cleanups.push(() => { controller.dispose(); stop(); });
@@ -139,7 +139,7 @@ it.each([false, true])('never shows the previous account a live quote after a se
       transport: { fetchOrders: async () => [{ ...order, id: account }] } as unknown as DesktopCapabilities,
       get active() { return active.value; },
       get sessionEpoch() { return epoch.value; },
-    }, { desktopLiveTopPrices, listenForTauriEvent: vi.fn(() => () => {}) } as never);
+    }, { desktopLiveTopPrices, listenForTauriEvent: vi.fn(() => () => {}), desktopScanTrades: vi.fn().mockResolvedValue(null) } as never);
   });
   cleanups.push(() => { controller.dispose(); stop(); });
   await settle();
@@ -180,7 +180,7 @@ function priced(orders: OwnOrder[], quotes: unknown[], market: unknown, rule = {
       transport: { fetchOrders: vi.fn().mockResolvedValue(orders), updateOrder } as unknown as DesktopCapabilities,
       market: market as never,
       healthPrefs: { rule, tolerance: 0, muted: [] },
-    }, { desktopLiveTopPrices: vi.fn().mockResolvedValue(quotes), listenForTauriEvent: vi.fn(() => () => {}) } as never);
+    }, { desktopLiveTopPrices: vi.fn().mockResolvedValue(quotes), listenForTauriEvent: vi.fn(() => () => {}), desktopScanTrades: vi.fn().mockResolvedValue(null) } as never);
   });
   cleanups.push(() => { controller.dispose(); stop(); });
   flushSync();

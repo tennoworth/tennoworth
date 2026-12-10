@@ -7,15 +7,15 @@
 // (which stays as the always-available fallback). Live data removes that
 // module's two caveats - the snapshot lags by up to 2 h and cannot tell whose
 // order is whose - so the verdicts can be blunter. Everything is a
-// suggestion; the user clicks. The verdicts are native
-// (market_domain::listing::assess_listings); this file reads the stored
-// preferences and the scan's counts.
+// suggestion; the user clicks. The verdicts, and whether the scan is evidence
+// of what is owned, are native (market_domain::listing::assess_against_scan);
+// this file reads the stored preferences.
 
-import { MAX_HEALTH_TOLERANCE, type HealthInput, type HealthIssue, type HealthKind, type HealthPrefs, type HealthReport } from '../contracts/generated/web';
+import { MAX_HEALTH_TOLERANCE, type HealthInput, type HealthIssue, type HealthKind, type HealthPrefs, type HealthReport, type OwnershipScan } from '../contracts/generated/web';
 import { call } from './native';
 import { DEFAULT_PRICE_RULE, type PriceRule } from './price-rule';
 
-export type { HealthInput, HealthIssue, HealthKind, HealthPrefs, HealthReport };
+export type { HealthInput, HealthIssue, HealthKind, HealthPrefs, HealthReport, OwnershipScan };
 
 /** The largest tolerance the check accepts (listing::MAX_HEALTH_TOLERANCE). */
 export { MAX_HEALTH_TOLERANCE };
@@ -40,9 +40,17 @@ export function parseHealthPrefs(raw: string | null, rule: PriceRule): HealthPre
   }
 }
 
-/** Every sell listing's verdicts, in listing order, and their tally. */
-export function assessListings(orders: readonly HealthInput[], prefs: HealthPrefs = DEFAULT_HEALTH_PREFS): HealthReport {
-  return call({ op: 'assess_listings', input: { orders: orders.map(keepPresentStats), prefs } });
+/** Every sell listing's verdicts, in listing order, and their tally. What
+ *  each listing's player owns comes from `scan`, and only while it is
+ *  evidence: fresh, not followed by a failed attempt, and for an item it has
+ *  no count for, complete, judged at `now` (epoch ms). */
+export function assessListings(
+  orders: readonly HealthInput[],
+  prefs: HealthPrefs = DEFAULT_HEALTH_PREFS,
+  scan: OwnershipScan | null = null,
+  now = Number.NaN,
+): HealthReport {
+  return call({ op: 'assess_listings', input: { orders: orders.map(keepPresentStats), prefs, scan, now } });
 }
 
 // JSON drops a key whose value is undefined, but a snapshot average that is
@@ -52,45 +60,9 @@ function keepPresentStats(o: HealthInput): HealthInput {
   return o.stats && 'low5Avg' in o.stats ? { ...o, stats: { ...o.stats, low5Avg: o.stats.low5Avg ?? null } } : o;
 }
 
-/** The only variants the owned counts tell apart. Fish sizes, veiled rivens and
- *  the other warframe.market subtypes are not kept apart in them. */
-const SCANNED_SUBTYPES: ReadonlySet<string> = new Set(['intact', 'exceptional', 'flawless', 'radiant']);
-
 /** Key for the owned-quantity map: slug plus relic refinement, matching the
  *  Sell view's `OwnedRecord` keying. Rank isn't part of it - the scan counts
  *  only unranked mods and arcanes. */
 export function ownedKey(slug: string, subtype: string | null | undefined): string {
   return `${slug}|${subtype ?? ''}`;
-}
-
-/** Ownership evidence for one listing, from the last scan's counts.
- *
- *  `null` means "not assessable" and suppresses every ownership verdict.
- *
- *  A composed item - a prime set, assembled from parts - is never reported by a
- *  scan that reads individual items, so its absence from the map is absence of
- *  evidence rather than evidence of absence. Reading that absence as `0`
- *  produced a false "you don't own this" and offered a one-click delete of a
- *  live listing the user could in fact build.
- *
- *  The same goes for a ranked mod or arcane, and for a variant the scan does
- *  not tell apart: its counts say nothing about those copies.
- *
- *  Other evidence that IS present is always used, so a set the scan really
- *  carries a count for is still assessed. A count of `0` is evidence, not absence.
- *
- *  `composed` comes from the market snapshot. Until it is known, no absent item
- *  can be told apart from a set, so every absence is unassessable. */
-export function ownedEvidence(
-  slug: string,
-  subtype: string | null | undefined,
-  rank: number | null | undefined,
-  ownedQty: ReadonlyMap<string, number> | null | undefined,
-  composed: ReadonlySet<string> | null,
-): number | null {
-  if (!ownedQty) return null;
-  if ((rank ?? 0) > 0 || (subtype && !SCANNED_SUBTYPES.has(subtype))) return null;
-  const known = ownedQty.get(ownedKey(slug, subtype));
-  if (known != null) return known;
-  return !composed || composed.has(slug) ? null : 0;
 }

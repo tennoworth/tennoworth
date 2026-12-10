@@ -229,7 +229,7 @@ web_operations! {
     ),
     #[cfg(feature = "desktop-views")]
     AssessListings: HealthRequest => HealthReport = |input: HealthRequest| Ok::<_, String>(
-        listing::assess_listings(&input.orders, &input.prefs)
+        listing::assess_against_scan(&input.orders, &input.prefs, input.scan.as_ref(), input.now)
     ),
     #[cfg(feature = "desktop-views")]
     SelectDrifted: DriftRequest => Vec<DriftRow> = |input: DriftRequest| Ok::<_, String>(
@@ -309,6 +309,10 @@ web_operations! {
     #[cfg(feature = "desktop-views")]
     TopSellers: ledger::TopSellersRequest => ledger::TopSellers = |input: ledger::TopSellersRequest| Ok::<_, String>(
         ledger::top_sellers(&input)
+    ),
+    #[cfg(feature = "desktop-views")]
+    WeeklySales: ledger::WeeklySalesRequest => Vec<ledger::WeekTotal> = |input: ledger::WeeklySalesRequest| Ok::<_, String>(
+        ledger::weekly_sales(&input)
     ),
     #[cfg(feature = "desktop-views")]
     MedianWeek: Vec<ledger::WeekPlat> => Option<f64> = |input: Vec<ledger::WeekPlat>| Ok::<_, String>(

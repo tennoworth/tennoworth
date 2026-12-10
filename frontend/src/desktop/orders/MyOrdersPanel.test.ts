@@ -3,6 +3,7 @@
 // the same transport call as a manual edit.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import MyOrdersPanel from './MyOrdersPanel.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
@@ -16,6 +17,31 @@ const ORDERS = [
       { id: 'o1', platinum: 20, visible: true, quantity: 1, rank: 0, name: 'Primed Flow', slug: 'primed_flow', item_id: 'primed_flow', side: 'sell' as const, per_trade: null, subtype: null },
       { id: 'o2', platinum: 30, visible: true, quantity: 3, name: 'Ash Prime Blueprint', slug: 'ash_prime_blueprint', item_id: 'ash_prime_blueprint', side: 'sell' as const, per_trade: null, subtype: null },
   ];
+
+/** A scan taken this session that named everything it saw. */
+function scanOf(owned: Record<string, number>, over: { failed?: boolean; unresolved?: number | null; snapshotId?: number | null } = {}) {
+  return { owned, snapshotId: 1, failed: false, unresolved: 0, ...over };
+}
+
+type Evidence = { takenAt?: number; traded?: Array<{ slug: string | null; at: number }> } | null | 'unreadable';
+
+/** The desktop's answer for the scan on screen: taken a minute ago with no
+ *  trade since, unless told otherwise. */
+function evidenceInvoke(evidence: Evidence = {}) {
+  return async (cmd: string) => {
+    if (cmd !== 'scan_trades') return [];
+    if (evidence === 'unreadable') throw new Error('no ledger');
+    return evidence && { takenAt: Date.now() - 60_000, traded: [], ...evidence };
+  };
+}
+
+function ledger(evidence: Evidence = {}) {
+  installTauri(vi.fn(evidenceInvoke(evidence)), undefined);
+}
+
+/** A snapshot that knows its recipes and names, so an item the scan has no
+ *  count for is not taken for a set or an unnamed trade. */
+const LEDGER_MARKET = { catalog: {}, set_to_parts: {} } as unknown as Market;
 
 function makeTransport(overrides: Partial<DesktopCapabilities> = {}) {
   return {
@@ -56,8 +82,9 @@ describe('MyOrdersPanel listing health', () => {
 
   it('flags a listing the last scan says you no longer own, and deleting it takes a confirmation', async () => {
     const transport = makeTransport();
-    const ownedQty = new Map([['primed_flow|', 1], ['ash_prime_blueprint|', 0]]);
-    render(MyOrdersPanel, { props: { transport, ownedQty } });
+    const scan = scanOf({ 'primed_flow|': 1, 'ash_prime_blueprint|': 0 });
+    ledger();
+    render(MyOrdersPanel, { props: { transport, scan , market: LEDGER_MARKET } });
     await screen.findByText('1 not owned');
     await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     // Removing a live listing is consequential: one click arms, it does not act.
@@ -90,8 +117,9 @@ describe('MyOrdersPanel listing health', () => {
       { ...ORDERS[0], id: 'arcane', name: 'Arcane Energize', slug: 'arcane_energize', rank: 5 },
       { ...ORDERS[0], id: 'fish', name: 'Mawfish', slug: 'mawfish', rank: null, subtype: 'large' },
     ]) });
-    const ownedQty = new Map([['arcane_energize|', 0], ['mawfish|', 4], ['ash_prime_blueprint|', 0]]);
-    render(MyOrdersPanel, { props: { transport, ownedQty, market: SET_MARKET as unknown as Market } });
+    const scan = scanOf({ 'arcane_energize|': 0, 'mawfish|': 4, 'ash_prime_blueprint|': 0 });
+    ledger();
+    render(MyOrdersPanel, { props: { transport, scan, market: SET_MARKET as unknown as Market } });
     await screen.findByText('Mawfish');
     // The ordinary listing is still flagged, so the check did run.
     await screen.findByText('1 not owned');
@@ -100,8 +128,9 @@ describe('MyOrdersPanel listing health', () => {
 
   it('shows no confirmation until the destructive fix is armed, and cancel restores it', async () => {
     const transport = makeTransport();
-    const ownedQty = new Map([['primed_flow|', 1], ['ash_prime_blueprint|', 0]]);
-    render(MyOrdersPanel, { props: { transport, ownedQty } });
+    const scan = scanOf({ 'primed_flow|': 1, 'ash_prime_blueprint|': 0 });
+    ledger();
+    render(MyOrdersPanel, { props: { transport, scan , market: LEDGER_MARKET } });
     await screen.findByText('1 not owned');
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
@@ -115,8 +144,9 @@ describe('MyOrdersPanel listing health', () => {
 
   it('keeps focus on the control that replaces the one that was activated', async () => {
     const transport = makeTransport();
-    const ownedQty = new Map([['primed_flow|', 1], ['ash_prime_blueprint|', 0]]);
-    render(MyOrdersPanel, { props: { transport, ownedQty } });
+    const scan = scanOf({ 'primed_flow|': 1, 'ash_prime_blueprint|': 0 });
+    ledger();
+    render(MyOrdersPanel, { props: { transport, scan , market: LEDGER_MARKET } });
     await screen.findByText('1 not owned');
 
     const remove = screen.getByRole('button', { name: 'Delete' });
@@ -132,8 +162,9 @@ describe('MyOrdersPanel listing health', () => {
 
   it('flags a listing quantity above what you own and Set qty patches it', async () => {
     const transport = makeTransport();
-    const ownedQty = new Map([['primed_flow|', 1], ['ash_prime_blueprint|', 2]]);
-    render(MyOrdersPanel, { props: { transport, ownedQty } });
+    const scan = scanOf({ 'primed_flow|': 1, 'ash_prime_blueprint|': 2 });
+    ledger();
+    render(MyOrdersPanel, { props: { transport, scan , market: LEDGER_MARKET } });
     await screen.findByText('1 over-quantity');
     await fireEvent.click(screen.getByRole('button', { name: 'Set qty' }));
     await waitFor(() => expect(transport.updateOrder).toHaveBeenCalledWith('o2', { quantity: 2 }));
@@ -152,10 +183,9 @@ describe('MyOrdersPanel listing health', () => {
   });
 
   it('desktop: a live check that returns no quotes does not date the snapshot health as live', async () => {
-    const invoke = vi.fn(async () => []);
-    installTauri(invoke, undefined);
-    const ownedQty = new Map([['primed_flow|', 1], ['ash_prime_blueprint|', 2]]);
-    render(MyOrdersPanel, { props: { transport: makeTransport(), ownedQty } });
+    installTauri(vi.fn(evidenceInvoke()), undefined);
+    const scan = scanOf({ 'primed_flow|': 1, 'ash_prime_blueprint|': 2 });
+    render(MyOrdersPanel, { props: { transport: makeTransport(), scan , market: LEDGER_MARKET } });
     await screen.findByText('1 over-quantity');
     await fireEvent.click(screen.getByRole('button', { name: 'Check live' }));
     await screen.findByRole('button', { name: 'Re-check live' });
@@ -230,8 +260,9 @@ describe('MyOrdersPanel listing health', () => {
     const transport = makeTransport({
       updateOrder: vi.fn().mockResolvedValue({ status: 'pending', message: 'not sent yet' }),
     });
-    const ownedQty = new Map([['primed_flow|', 1], ['ash_prime_blueprint|', 2]]);
-    render(MyOrdersPanel, { props: { transport, ownedQty } });
+    const scan = scanOf({ 'primed_flow|': 1, 'ash_prime_blueprint|': 2 });
+    ledger();
+    render(MyOrdersPanel, { props: { transport, scan , market: LEDGER_MARKET } });
     await screen.findByText('1 over-quantity');
     await fireEvent.click(screen.getByRole('button', { name: 'Set qty' }));
     await waitFor(() => expect(transport.updateOrder).toHaveBeenCalled());
@@ -262,27 +293,175 @@ describe('MyOrdersPanel listing health', () => {
   // absence of evidence, not evidence of absence - and the verdict it used to
   // produce offered a one-click delete of a live listing the user can build.
   const SET_ORDER = [
-    { id: 'set1', platinum: 120, visible: true, quantity: 1, rank: 0, name: 'Ash Prime Set', slug: 'ash_prime_set', item_id: 'ash_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
+    { id: 'set1', platinum: 120, visible: true, quantity: 1, rank: null, name: 'Ash Prime Set', slug: 'ash_prime_set', item_id: 'ash_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
   ];
-  const SET_MARKET = { set_to_parts: { ash_prime_set: { parts: [{ slug: 'ash_prime_blueprint', quantity: 1 }] } } };
+  const SET_MARKET = { catalog: {}, set_to_parts: { ash_prime_set: { parts: [{ slug: 'ash_prime_blueprint', quantity: 1 }] } } };
 
   it('stays silent about a listed set the scan cannot report, and offers no delete', async () => {
     const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue(SET_ORDER) });
     // The scan holds a component of the set, never the assembled set.
-    const ownedQty = new Map([['ash_prime_blueprint|', 1]]);
-    render(MyOrdersPanel, { props: { transport, ownedQty, market: SET_MARKET as unknown as Market } });
+    const scan = scanOf({ 'ash_prime_blueprint|': 1 });
+    ledger();
+    render(MyOrdersPanel, { props: { transport, scan, market: SET_MARKET as unknown as Market } });
     // The set appears in the orders table either way; wait for the load to settle.
     await screen.findAllByText('Ash Prime Set');
     expect(screen.queryByText(/not owned/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
   });
 
+  it('counts a set the scanned parts complete as owned', async () => {
+    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue([{ ...SET_ORDER[0], quantity: 2 }]) });
+    ledger();
+    render(MyOrdersPanel, { props: { transport, scan: scanOf({ 'ash_prime_blueprint|': 1 }), market: SET_MARKET as unknown as Market } });
+    await screen.findByText('1 over-quantity');
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('flags a set whose parts the scan did not find', async () => {
+    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue(SET_ORDER) });
+    ledger();
+    render(MyOrdersPanel, { props: { transport, scan: scanOf({ 'primed_flow|': 1 }), market: SET_MARKET as unknown as Market } });
+    await screen.findByText('1 not owned');
+  });
+
   it('still flags a set the scan holds real evidence about', async () => {
     const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue(SET_ORDER) });
     // Present in the map with a real count: the evidence exists, so assess it.
-    const ownedQty = new Map([['ash_prime_set|', 0]]);
-    render(MyOrdersPanel, { props: { transport, ownedQty, market: SET_MARKET as unknown as Market } });
+    const scan = scanOf({ 'ash_prime_set|': 0 });
+    ledger();
+    render(MyOrdersPanel, { props: { transport, scan, market: SET_MARKET as unknown as Market } });
     await screen.findByText('1 not owned');
+  });
+});
+
+describe('MyOrdersPanel ownership evidence', () => {
+  const owned = { 'primed_flow|': 1, 'ash_prime_blueprint|': 0 };
+  // Primed Flow is listed with a rank, so it gets no quantity verdict: a
+  // listing without one shows that the check ran at all.
+  const withBlade = () => makeTransport({ fetchOrders: vi.fn().mockResolvedValue([
+    ORDERS[1], { ...ORDERS[0], id: 'o3', name: 'Nikana Prime Blade', slug: 'nikana_prime_blade', rank: null },
+  ]) });
+  const ownedWithBlade = { ...owned, 'nikana_prime_blade|': 1 };
+
+  it('offers no delete and claims no quantity check from a scan past a day old', async () => {
+    ledger({ takenAt: Date.now() - 25 * 3_600_000 });
+    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned), market: LEDGER_MARKET } });
+    await screen.findByText('Ash Prime Blueprint');
+    expect(screen.queryByText(/not owned/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(document.querySelector('.orders .rail .exp')?.textContent).not.toMatch(/checked against your last scan/);
+  });
+
+  it('stops judging when the scan turns a day old while the panel stays open', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      ledger({ takenAt: Date.now() - 24 * 3_600_000 + 30_000 });
+      render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned), market: LEDGER_MARKET } });
+      await screen.findByText('1 not owned');
+      vi.advanceTimersByTime(60_000);
+      await tick();
+      expect(screen.queryByText(/not owned/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('offers no delete after a scan attempt failed', async () => {
+    ledger();
+    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned, { failed: true }) , market: LEDGER_MARKET } });
+    await screen.findByText('Ash Prime Blueprint');
+    expect(screen.queryByText(/not owned/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('judges an item a partial scan has no count for as unknown, and one it counted at zero as not owned', async () => {
+    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue([
+      ORDERS[1],
+      { ...ORDERS[0], id: 'o3', name: 'Nikana Prime Blade', slug: 'nikana_prime_blade' },
+    ]) });
+    ledger();
+    render(MyOrdersPanel, { props: { transport, scan: scanOf(owned, { unresolved: 3 }), market: LEDGER_MARKET } });
+    await screen.findByText('1 not owned');
+    expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(1);
+  });
+
+  it('offers no delete for an item traded since the scan', async () => {
+    ledger({ traded: [{ slug: 'ash_prime_blueprint', at: Date.now() - 30_000 }] });
+    render(MyOrdersPanel, { props: { transport: withBlade(), scan: scanOf(ownedWithBlade), market: LEDGER_MARKET } });
+    await screen.findByText('Ash Prime Blueprint');
+    await waitFor(() => expect(document.querySelector('.orders .rail .exp')?.textContent).toMatch(/checked against your last scan/));
+    expect(screen.queryByText(/not owned/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('judges nothing while the trades since the scan cannot be read', async () => {
+    ledger('unreadable');
+    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned), market: LEDGER_MARKET } });
+    await screen.findByText('Ash Prime Blueprint');
+    expect(screen.queryByText(/not owned/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('judges nothing once a newer scan exists, until it is loaded', async () => {
+    ledger(null);
+    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned), market: LEDGER_MARKET } });
+    await screen.findByText('Ash Prime Blueprint');
+    expect(screen.queryByText(/not owned/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('stops judging when a newer scan lands, and judges again when it is loaded', async () => {
+    let evidence: Evidence = {};
+    const handlers = new Map<string, (e: { payload: null }) => void>();
+    installTauri(vi.fn((cmd: string) => evidenceInvoke(evidence)(cmd)), vi.fn(async (name: string, handler: (e: { payload: null }) => void) => { handlers.set(name, handler); return () => {}; }));
+    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned), market: LEDGER_MARKET } });
+    await screen.findByText('1 not owned');
+    evidence = null;
+    handlers.get('inventory-scanned')?.({ payload: null });
+    await waitFor(() => expect(screen.queryByText(/not owned/)).toBeNull());
+    evidence = {};
+    handlers.get('ledger-changed')?.({ payload: null });
+    await screen.findByText('1 not owned');
+  });
+
+  it('judges the scan by when the desktop took it, not when the page loaded it', async () => {
+    // Walked an hour ago, held, loaded now: the trade between them counts.
+    ledger({ takenAt: Date.now() - 3_600_000, traded: [{ slug: 'ash_prime_blueprint', at: Date.now() - 1_800_000 }] });
+    render(MyOrdersPanel, { props: { transport: withBlade(), scan: scanOf(ownedWithBlade), market: LEDGER_MARKET } });
+    await screen.findByText('Ash Prime Blueprint');
+    await waitFor(() => expect(document.querySelector('.orders .rail .exp')?.textContent).toMatch(/checked against your last scan/));
+    expect(screen.queryByText(/not owned/)).toBeNull();
+  });
+
+  it('never judges an imported backup: it is no scan of this account the desktop holds', async () => {
+    ledger();
+    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned, { snapshotId: null }), market: LEDGER_MARKET } });
+    await screen.findByText('Ash Prime Blueprint');
+    expect(screen.queryByText(/not owned/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  // The scan leaves out rank-0 copies kept in Upgrades, so its count of a mod
+  // or arcane can be short: neither a cut nor a delete is offered on it.
+  it('gives a listing with a rank no quantity verdict', async () => {
+    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue([
+      { ...ORDERS[0], id: 'a5', name: 'Arcane Energize', slug: 'arcane_energize', rank: 5, quantity: 4 },
+      { ...ORDERS[0], id: 'pf', name: 'Primed Flow', slug: 'primed_flow', rank: 0, quantity: 3 },
+      { ...ORDERS[0], id: 'pc', name: 'Primed Chamber', slug: 'primed_chamber', rank: 10 },
+    ]) });
+    ledger();
+    render(MyOrdersPanel, { props: { transport, scan: scanOf({ 'arcane_energize|': 1, 'primed_flow|': 1, 'ash_prime_blueprint|': 3 }), market: LEDGER_MARKET } });
+    await screen.findByText('Primed Chamber');
+    expect(screen.queryByText(/over-quantity/)).toBeNull();
+    expect(screen.queryByText(/not owned/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('reports the quantities checked once a fresh scan finds nothing wrong', async () => {
+    ledger();
+    render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf({ 'primed_flow|': 1, 'ash_prime_blueprint|': 3 }) , market: LEDGER_MARKET } });
+    await screen.findByText(/checked against your last scan/);
   });
 });
 

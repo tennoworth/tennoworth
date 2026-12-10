@@ -130,6 +130,21 @@ impl Db {
         snapshot_ranks(&conn, id).map(Some)
     }
 
+    /// The newest snapshot's id and when it was last confirmed, Unix seconds.
+    pub fn latest_snapshot_stamp(&self) -> rusqlite::Result<Option<(i64, i64)>> {
+        guard(&self.conn)
+            .query_row(
+                "SELECT id, CAST(strftime('%s', taken_at) AS INTEGER) FROM snapshot
+             ORDER BY id DESC LIMIT 1",
+                [],
+                |r| Ok(Some((r.get(0)?, r.get(1)?))),
+            )
+            .or_else(|e| match e {
+                rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                e => Err(e),
+            })
+    }
+
     /// The newest snapshot's id, `None` before the first scan.
     pub fn latest_snapshot_id(&self) -> rusqlite::Result<Option<i64>> {
         guard(&self.conn).query_row("SELECT MAX(id) FROM snapshot", [], |r| r.get(0))

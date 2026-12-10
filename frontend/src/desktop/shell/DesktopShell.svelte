@@ -197,7 +197,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let results = $derived(workspace.results);
   let visibleColumns = $derived(workspace.visibleColumns);
   let presetSort = $derived(workspace.presetSort);
-  let ownedQtyForOrders = $derived(workspace.ownedQtyForOrders);
+  let scanForOrders = $derived(workspace.scanForOrders);
   let filterState = $derived(workspace.filterState);
   let adviceMap = $derived(workspace.adviceMap);
   let calculationError = $derived(workspace.calculationError);
@@ -576,7 +576,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {results} ready={calculationsReady && !calculationError} {hasInventory} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} {tradeAllowance}
   scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? t('gaming.scannedAgo', { age: inventoryFreshness }) : t('gaming.notScanned')}
   wfmStatus={listing.wfmStatus} {autoScan} overlayPort={transport}
-  ordersInput={{ get transport() { return transport; }, get market() { return inventory.market; }, get ownedQty() { return ownedQtyForOrders; }, get sessionEpoch() { return listing.sessionEpoch; }, onauthrequired: (code) => wfmAuthDialogsRef?.open(code), onsummary: (s) => (listing.ordersSummary = s), get healthPrefs() { return pricing.healthPrefs; } }}
+  ordersInput={{ get transport() { return transport; }, get market() { return inventory.market; }, get scan() { return scanForOrders; }, get sessionEpoch() { return listing.sessionEpoch; }, onauthrequired: (code) => wfmAuthDialogsRef?.open(code), onsummary: (s) => (listing.ordersSummary = s), get healthPrefs() { return pricing.healthPrefs; } }}
   onlist={(rows) => void listing.openListingFlow(rows ? (Array.isArray(rows) ? rows : [rows]).map(forReview) : null)}
   onscan={() => void inventory.pullInventory()}
   onauth={(code) => wfmAuthDialogsRef?.open(code)}
@@ -826,7 +826,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         {transport}
         market={inventory.market}
         sessionEpoch={listing.sessionEpoch}
-        ownedQty={ownedQtyForOrders}
+        scan={scanForOrders}
         {marketStaleness}
         onauthrequired={(code) => wfmAuthDialogsRef?.open(code)}
         onsummary={(s) => (listing.ordersSummary = s)}

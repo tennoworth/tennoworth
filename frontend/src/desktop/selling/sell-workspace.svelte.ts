@@ -17,6 +17,7 @@ import type { CompleteSet, RelicPlanEntry, SetReco, Verdict, ScoredInventoryFact
 import { withSets } from './set-rows';
 import type { History } from '../../domain/history';
 import { DomainResult } from './domain-result.svelte';
+import { ordersScan } from '../orders/scan-evidence';
 import { computeResults as computeFilteredResults, computeAvailableTags, computeEmptyReason, type FilterState } from '../../domain/filter-engine';
 import { PRESETS, presetStillMatches } from '../../domain/presets';
 import { baroPhase } from '../../domain/baro-board';
@@ -105,18 +106,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // The filter cascade's inputs, bundled for domain/filter-engine.ts - the
   // hand-set sliders/chips plus whatever the active preset restricts
   // (vault-only, ducats-only, min-volume, min-median).
-  // Tradeable copies per slug|refinement from the latest scan - the My orders
-  // panel's "you list ×5 but own 2" / "not owned" checks. Null without a scan
-  // so those checks stay silent rather than calling every listing a ghost.
-  let ownedQtyForOrders = $derived.by((): Map<string, number> | null => {
-    if (!inventory.resolved.owned.size) return null;
-    const m = new Map<string, number>();
-    for (const rec of inventory.resolved.owned.values()) {
-      if (rec.rank != null) continue;
-      m.set(`${rec.slug}|${rec.subtype ?? ''}`, Math.max(0, rec.count - (rec.leveled ?? 0)));
-    }
-    return m;
-  });
+  // The latest scan for the My orders panel's "you list ×5 but own 2" / "not
+  // owned" checks.
+  let scanForOrders = $derived(ordersScan(inventory));
 
   let sparesOnly = $derived(!!PRESETS[filters.activePreset ?? '']?.sparesOnly);
   let filterState = $derived<FilterState>({
@@ -405,7 +397,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     set tableView(value: typeof tableView) { tableView = value; },
     get visibleColumns() { return visibleColumns; },
     get presetSort() { return presetSort; },
-    get ownedQtyForOrders() { return ownedQtyForOrders; },
+    get scanForOrders() { return scanForOrders; },
     get sparesOnly() { return sparesOnly; },
     get filterState() { return filterState; },
     get advisorHistory() { return advisorHistory; },

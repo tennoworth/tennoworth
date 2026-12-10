@@ -29,6 +29,12 @@ impl MarketData {
         })
     }
 
+    /// The slug of an item named as the game prints it: the catalogue's
+    /// keys are lowercase display names.
+    pub fn slug_for_name(&self, name: &str) -> Option<String> {
+        self.catalog.get(&name.to_lowercase()).cloned()
+    }
+
     /// The sets a trade can be read as, the same way the Ledger reads them.
     pub fn ledger_sets(&self) -> Vec<market_domain::ledger::LedgerSet> {
         use market_domain::ledger::{LedgerSetsRequest, SetRecipe, SetRecipePart};
