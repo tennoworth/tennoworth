@@ -161,7 +161,9 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     seen_at: now - 120, rechecked_at: null, still_listed: null,
   } : null;
   const responses: Record<string, unknown> = {
-    fetch_orders: empty || scenario.startsWith('buyers') ? [] : pricingSample ? [
+    // session-sets owns one Pyrana Prime's worth of parts, all free to sell:
+    // the sample's Pyrana listings would leave none.
+    fetch_orders: empty || scenario.startsWith('buyers') || scenario === 'session-sets' ? [] : pricingSample ? [
       { id: 'preview-flow', platinum: 25, visible: true, quantity: 1, rank: 0, name: 'Primed Flow', slug: 'primed_flow', item_id: 'primed_flow', side: 'sell' as const, per_trade: null, subtype: null },
       { id: 'preview-momentum', platinum: 21, visible: true, quantity: 1, rank: 5, name: 'Arcane Momentum', slug: 'arcane_momentum', item_id: 'arcane_momentum', side: 'sell' as const, per_trade: null, subtype: null },
       { id: 'preview-pyrana', platinum: 45, visible: true, quantity: 1, name: 'Pyrana Prime Set', slug: 'pyrana_prime_set', item_id: 'pyrana_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
@@ -212,12 +214,12 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
           }
         : null,
     trade_session_state: {
-      set_recipes: scenario === 'session-sets' ? { akbolto_prime_set: sampleRecipe } : {},
+      set_recipes: scenario === 'session-sets' ? { akbolto_prime_set: sampleRecipe, pyrana_prime_set: { pyrana_prime_barrel: 1, pyrana_prime_blueprint: 1, pyrana_prime_receiver: 1 } } : {},
       allowance: { remaining: scenario === 'zero-trades' ? 0 : scenario === 'few-trades' ? 3 : scenario === 'unknown-trades' ? null : 24,
         mastery_rank: scenario === 'unknown-trades' ? null : 24, observed_at: now - 120, utc_day: Math.floor(now / 86400), snapshot_id: 1,
         confidence: scenario === 'estimated-trades' ? 'estimated' : scenario === 'unknown-trades' ? 'unknown' : 'scanned',
         reason: null, monitoring: true },
-      quantities: { ...Object.fromEntries([...owned].map(([slug, row]) => [slug, row.count])), ...(scenario === 'session-sets' ? { akbolto_prime_set: 2 } : {}) },
+      quantities: { ...Object.fromEntries([...owned].map(([slug, row]) => [slug, row.count])), ...(scenario === 'session-sets' ? { akbolto_prime_set: 2, pyrana_prime_set: 1 } : {}) },
       bulk_slugs: scenario === 'logged-out' ? [] : ['arcane_energize'],
     },
     riven_comps: [{

@@ -55,7 +55,7 @@ export async function installPreview() {
   // release signed by a key this install does not trust does.
   const updateOffered = scenario === 'feedback-update-error' || scenario === 'update-signature' || scenario === 'update-download';
   const empties: Record<string, unknown> = {
-    wfm_access_status: { revision: 0, reason: '', cooldown_until_ms: 0, queue_count: 0, outstanding: 0, requests: 0, throttles: 0, cache_hits: 0, cache_misses: 0, queue_rejections: 0, restrictions: defaults },
+    wfm_access_status: { revision: 0, reason: '', cooldown_until_ms: 0, queue_count: 0, outstanding: 0, requests: 0, throttles: 0, cache_hits: 0, cache_misses: 0, queue_rejections: 0, mutations_paused: false, restrictions: defaults },
     // `&gaming` previews the layout Steam Gaming Mode opens.
     health: { ok: true, platform: 'linux', app_version: '0.0.0-preview', gaming_mode: new URLSearchParams(location.search).has('gaming') },
     wfm_auth_status: { logged_in: false, unlocked: false },

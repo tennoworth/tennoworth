@@ -80,9 +80,8 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let showLosingSets = $derived(filters.activePreset === 'sets');
   // Scoring sees only the sets that win, so opening the Sets view (which adds
   // the losing ones, with nothing to sell) does not rescore the inventory.
-  let scoredSets = $derived(withSets(PRESETS[filters.activePreset ?? '']?.sparesOnly ? [] : completeSets, guidanceOwned, guidanceAvailability, false));
-  let guidedSets = $derived(withSets(PRESETS[filters.activePreset ?? '']?.sparesOnly ? [] : completeSets, guidanceOwned, guidanceAvailability, showLosingSets));
-  let listedSets = $derived(withSets(PRESETS[filters.activePreset ?? '']?.sparesOnly ? [] : completeSets, guidanceOwned, availability, showLosingSets));
+  let scoredSets = $derived(withSets(PRESETS[filters.activePreset ?? '']?.sparesOnly ? [] : completeSets, availableOwned, guidanceAvailability, false));
+  let guidedSets = $derived(withSets(PRESETS[filters.activePreset ?? '']?.sparesOnly ? [] : completeSets, availableOwned, guidanceAvailability, showLosingSets));
   let sellOwned = $derived(new Map([...guidanceOwned, ...guidedSets.sets]));
 
   let results = $state<SellRow[]>([]);
@@ -193,7 +192,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     void inventory.clear();
     results = [];
     tableView = { rows: [], active: false };
-    for (const result of [defaultFacts, spareFacts, previousFacts, advisorResult, setResult, completeResult, setFacts, relicResult]) result.clear();
+    for (const result of [defaultFacts, spareFacts, previousFacts, sessionFacts, advisorResult, setResult, completeResult, setFacts, relicResult]) result.clear();
   }
 
   let setsSettled = $derived(completeResult.phase === 'done' || completeResult.phase === 'error' || !!PRESETS[filters.activePreset ?? '']?.sparesOnly || guidanceUnavailable || !setInput(calcInputs));
@@ -225,6 +224,18 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     return untrack(() => previousFacts.start(() => scoreInventoryNative(run.owned, run.market, run.reserve, run.sparesOnly)));
   });
   let currentFacts = $derived(sparesOnly ? spareFacts : defaultFacts);
+  // Trade Session lets a set compete with its own parts, so it scores the
+  // parts on their copies from before Sell's winning sets take them: Sell's
+  // facts leave every part of a winning set at 0, and the set dropped out.
+  // Scored only while the session is open.
+  const sessionFacts = new DomainResult<Map<string, ScoredInventoryFact>>(() => new Map());
+  $effect(() => {
+    void calculationEpoch;
+    const run = getView() === 'session' ? scoreInput(calcInputs, 'default') : null;
+    if (!run) { untrack(() => sessionFacts.clear()); return; }
+    const available = availability;
+    return untrack(() => sessionFacts.start(() => scoreInventoryNative(run.owned, run.market, run.reserve, false, available)));
+  });
 
 
 
@@ -377,7 +388,10 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get estimatedGuidance() { return estimatedGuidance; },
     get listingActionLabel() { return listingActionLabel; },
     get listingAction() { return listingAction; },
-    get availability() { return listedSets.availability; },
+    /** Each part's listable copies before any set takes them. Trade Session
+     *  reads these: it shares each part between its set and itself, where Sell
+     *  has already moved a winning set's copies out of its parts. */
+    get availability() { return availability; },
     get guidanceAvailability() { return guidanceAvailability; },
     get guidanceOwned() { return guidanceOwned; },
     get availableOwned() { return availableOwned; },
@@ -413,6 +427,8 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get historyResult() { return historyResult; },
     get advisorResult() { return advisorResult; },
     get defaultFacts() { return defaultFacts; },
+    /** Facts for Trade Session: scored on `availability`, before any set takes its parts. */
+    get sessionFacts() { return sessionFacts; },
     get spareFacts() { return spareFacts; },
     get previousFacts() { return previousFacts; },
     get setResult() { return setResult; },

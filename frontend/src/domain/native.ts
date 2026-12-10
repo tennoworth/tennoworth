@@ -26,6 +26,8 @@ interface WebExports {
   web_max_lot(bulk: number): number;
   web_listing_trades(quantity: number, bulk: number, unitPrice: number): number;
   web_riven_band(rerolls: number, hasUnrolled: number, hasRolled: number): number;
+  web_session_budget_fits(budget: number, cap: number): number;
+  web_clamp_session_budget(budget: number, cap: number): number;
 }
 
 let exports: WebExports | null = null;

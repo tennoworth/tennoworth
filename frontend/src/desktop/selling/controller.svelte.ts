@@ -143,7 +143,7 @@ export class WfmAccessController {
   status = $state<AccessStatus | null>(null);
   now = $state(Date.now());
   cooling = $derived(!!this.status && this.status.cooldown_until_ms > this.now);
-  mutationsBlocked = $derived(this.cooling || !!this.status?.restrictions.pause_all || !!this.status?.restrictions.pause_mutations);
+  mutationsBlocked = $derived(this.cooling || !!this.status?.mutations_paused);
   message = $derived.by(() => {
     const status = this.status;
     if (!status) return null;

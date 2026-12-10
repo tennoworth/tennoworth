@@ -10,7 +10,7 @@
   onDestroy(() => liveTop.dispose());
   import { computeResults } from '../../domain/filter-engine';
   import { unrankedOwned } from '../../domain/market';
-  import { SESSION_MODES, type SessionPlan, type SessionMode, type SessionRow, type SessionCandidate } from '../../domain/trade-session';
+  import { SESSION_MODES, budgetFits, clampBudget, sessionBudget, sessionSets, type SessionPlan, type SessionMode, type SessionRow, type SessionCandidate } from '../../domain/trade-session';
   
 import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   
@@ -26,7 +26,6 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   };
   const CONFIDENCE: Record<string, MessageKey> = { scanned: 'session.confidence.scanned', tracked: 'session.confidence.tracked', estimated: 'session.confidence.estimated', unknown: 'session.confidence.unknown' };
   const confidenceWord = (value: string) => (CONFIDENCE[value] ? t(CONFIDENCE[value]) : value);
-  import { MAX_PLAN_ITEMS } from '../../domain/limits';
   import { cachedUnitMarket } from '../../domain/order-prices';
   import type { Market, MarketItemEntry, OwnedRecord, TradeSessionState } from '../../contracts/data';
   import type { ScoredInventoryFact } from '../../contracts/generated/domain';
@@ -73,7 +72,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   let disposed = false;
   let request = 0;
   let budgetInitialized = false;
-  let lastPositiveBudget = 8;
+  let lastPositiveBudget: number | null = null;
   let includeSets = $state(true);
   const filters = { minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity,
     activeTags: new Set<string>(), vaultOnly: false, ducatsOnly: false, minVol: 0,
@@ -87,20 +86,15 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     supported: sessionData?.supported_slugs == null ? undefined : sessionData.supported_slugs.includes(r.slug),
     market: { ...cachedUnitMarket(market!.items[r.slug], sessionData?.bulk_slugs.includes(r.slug)), ...livePrices[r.slug] },
   })));
+  // Sets the market prices, with the copies each may offer: the native rule
+  // Sell counts its sets with, over the parts' copies before any set took them.
+  let setCopies = $derived(market && sessionData ? sessionSets(parts, Object.fromEntries(Object.entries(sessionData.set_recipes ?? {}).filter(([slug]) => market.items[slug]))) : []);
   let candidates = $derived.by<SessionCandidate[]>(() => {
-    if (!includeSets || !market || !sessionData) return parts;
-    const sets: SessionCandidate[] = [];
-    for (const [slug, components] of Object.entries(sessionData.set_recipes ?? {})) {
-      const recipe = Object.entries(components);
-      const rows = recipe.map(([part]) => parts.filter(row => row.slug === part && !row.subtype));
-      if (!recipe.length || rows.some(rows => rows.length !== 1) || !market.items[slug]) continue;
-      const sellable = Math.min(...recipe.map(([, count], i) => Math.floor(rows[i][0].sellable / count)));
-      if (sellable < 1) continue;
-      sets.push({ key: slug, slug, name: `${market.set_to_parts?.[slug]?.name ?? slug} Set`,
-        owned: Math.min(...recipe.map(([, count], i) => Math.floor(rows[i][0].owned / count))),
-        sellable, leveled: 0, subtype: null, type: 'Set', hold: advice.get(slug)?.advice === 'hold',
-        bulk: false, supported: true, components, market: { ...market.items[slug], ...livePrices[slug] } });
-    }
+    if (!includeSets || !market) return parts;
+    const sets: SessionCandidate[] = setCopies.filter(set => set.copies > 0).map(set => ({
+      key: set.slug, slug: set.slug, name: `${market.set_to_parts?.[set.slug]?.name ?? set.slug} Set`,
+      owned: set.owned, sellable: set.copies, leveled: 0, subtype: null, type: 'Set', hold: advice.get(set.slug)?.advice === 'hold',
+      bulk: false, supported: true, components: sessionData?.set_recipes?.[set.slug], market: { ...market.items[set.slug], ...livePrices[set.slug] } }));
     return [...parts, ...sets];
   });
   let plan = $state<SessionPlan>({ rows: [], trades: 0, total: 0, excluded: [], target: null, shortfall: null });
@@ -122,21 +116,11 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     });
     return () => { cancelled = true; };
   });
-  let cap = $derived(Math.min(MAX_PLAN_ITEMS, sessionData?.allowance.remaining ?? 0));
+  let cap = $state(0);
   let retained = $state<SessionPlan | null>(null);
   $effect(() => { if (plan.rows.length > 0) retained = plan; });
   let display = $derived(cap === 0 && retained ? retained : plan);
   let allowance = $derived(sessionData?.allowance);
-
-  function partsAsk(components: Record<string, number>): number | null {
-    let total = 0;
-    for (const [slug, count] of Object.entries(components)) {
-      const ask = parts.find(part => part.slug === slug)?.market.low_sell;
-      if (ask == null || !Number.isFinite(ask) || ask <= 0) return null;
-      total += ask * count;
-    }
-    return total;
-  }
 
   async function refresh() {
     const current = ++request;
@@ -146,14 +130,11 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
       if (!next?.allowance || !next.quantities || !Array.isArray(next.bulk_slugs)) throw new Error(t('session.dataUnavailable'));
       if (sessionData && sessionData.allowance.snapshot_id !== next.allowance.snapshot_id) retained = null;
       sessionData = next;
-      const maximum = Math.min(MAX_PLAN_ITEMS, next.allowance.remaining ?? 0);
-      if (!budgetInitialized && maximum > 0) {
-        budget = Math.min(8, maximum);
-        budgetInitialized = true;
-      } else if (budget != null) {
-        budget = Math.min(budget === 0 ? lastPositiveBudget : budget, maximum);
-      }
-      if (budget != null && budget > 0) lastPositiveBudget = budget;
+      const planned = sessionBudget({ budget: budget ?? null, last_positive: lastPositiveBudget, remaining: next.allowance.remaining ?? null, initialized: budgetInitialized });
+      budget = planned.budget ?? undefined;
+      cap = planned.cap;
+      lastPositiveBudget = planned.last_positive;
+      budgetInitialized = planned.initialized;
       error = null;
     } catch (e) {
       if (!disposed && current === request) error = humanError(e);
@@ -233,8 +214,8 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
       <label class="ui-field budget-field">{t('session.budget')}
         <input class="ui-input" aria-label={t('session.budget')} type="number" min="1" max={cap} step="1"
           bind:value={budget} disabled={cap === 0} aria-describedby="budget-limit"
-          aria-invalid={cap > 0 && (budget == null || budget < 1 || budget > cap) ? 'true' : undefined}
-          onchange={() => { if (budget != null && cap > 0) budget = Math.min(cap, Math.max(1, Math.round(budget))); }} />
+          aria-invalid={cap > 0 && !budgetFits(budget, cap) ? 'true' : undefined}
+          onchange={() => { if (budget != null) budget = clampBudget(budget, cap); }} />
       </label>
       <span class="muted" id="budget-limit">{t(cap > 0 && cap === allowance?.remaining ? 'session.cantExceed' : 'session.upTo', { count: cap })}</span>
     </div>
@@ -277,7 +258,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
       <button class="btn ghost" onclick={refreshPrices} disabled={planning || !!planningError || !plan.rows.length || cap === 0} use:busy={liveBusy}>
         {t(liveBusy ? 'session.checkingPrices' : 'session.checkPrices')}
       </button>
-      <button class="btn primary" disabled={!!listingBlockReason || loading || planning || !!planningError || !!error || cap === 0 || !plan.rows.length || (budget ?? 0) > cap || liveBusy}
+      <button class="btn primary" disabled={!!listingBlockReason || loading || planning || !!planningError || !!error || !budgetFits(budget, cap) || !plan.rows.length || liveBusy}
         onclick={() => !listingBlockReason && sessionData && onreview(plan.rows, budget ?? 0, sessionData)}>{t('session.review')}</button>
     </div>
     <p class="muted">{t('session.potentialNote', { age: market?.updated_at ? shortStamp(market.updated_at) : t('session.unknownAge') })}</p>
@@ -299,7 +280,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
               <tr>
                 <td class="l">{row.name}<small>{t('session.rowCounts', { sellable: row.sellable, owned: row.owned })}</small>
                   {#if row.components}
-                    {@const reference = partsAsk(row.components)}
+                    {@const reference = setCopies.find(set => set.slug === row.slug)?.parts_low_sell ?? null}
                     <small>{t('session.perSet', { parts: Object.entries(row.components).map(([slug, count]) => `${parts.find(part => part.slug === slug)?.name ?? slug} ×${count}`).join(', ') })}</small>
                     <small>{t('session.partsReference', { reference: reference == null ? t('session.unknown') : `${Number(reference.toFixed(2))}p`, ask: row.platinum })}</small>
                   {/if}

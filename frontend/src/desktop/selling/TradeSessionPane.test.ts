@@ -176,3 +176,39 @@ it('drops live prices from the previous session when the account changes', async
   await waitFor(() => expect(services.evaluateTradeSession.mock.calls.at(-1)?.[0].candidates[0].market).toMatchObject({ low_sell: 10, top_buy: 8 }));
   expect(screen.queryByText(/Online competitors checked/)).toBeNull();
 });
+
+// A set offers the copies Sell would (planners::allocate_sets), and its parts
+// reference is what one set's worth of parts asks together.
+it('offers each set the copies its parts make and prices the parts it uses', async () => {
+  services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, quantities: { a: 2, b: 3 }, bulk_slugs: [],
+    set_recipes: { x_set: { a: 1, b: 2 } } });
+  const entry = (low_sell: number) => ({ avg: low_sell, low_sell, top_buy: 0, vol: 30, buys: 1, sells: 1, ratio: 1 });
+  const market: Market = { updated_at: '2026-10-02T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
+    items: { a: entry(10), b: entry(4), x_set: entry(30) }, set_to_parts: { x_set: { name: 'X Prime', parts: [] } } } as unknown as Market;
+  const record = (slug: string, count: number): OwnedRecord => ({ slug, name: slug, type: 'Prime', count, kept_lvl: null, leveled: 0, subtype: null });
+  const owned = new Map<string, OwnedRecord>([['a|', record('a', 4)], ['b|', record('b', 5)]]);
+  const fact = (key: string, sellable: number): ScoredInventoryFact => ({
+    key, sellable, clearing_price: 10, sell_score: 20, patience: false, ducats: null, plat_per_100d: null, potential_plat: 20, raw_value: 20,
+    medians_7d: [], median_90d: null, delta_90d_pct: null, timing: 'neutral', demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null },
+  });
+  services.evaluateTradeSession.mockImplementation(async ({ candidates }: { candidates: Array<Record<string, unknown>> }) => {
+    const set = candidates.find(row => row.slug === 'x_set')!;
+    return { ...plan('x_set'), rows: [{ ...plan('x_set').rows[0]!, ...set, quantity: 1, platinum: 30 }] };
+  });
+  render(TradeSessionPane, { props: { owned, market, nativeFacts: new Map([['a|', fact('a|', 4)], ['b|', fact('b|', 5)]]), advice: new Map(), scanning: false, onscan: async () => {}, onreview: vi.fn() } });
+  await waitFor(() => expect(services.evaluateTradeSession.mock.calls.at(-1)?.[0].candidates.find((row: { slug: string }) => row.slug === 'x_set'))
+    .toMatchObject({ owned: 2, sellable: 1, components: { a: 1, b: 2 }, name: 'X Prime Set' }));
+  await screen.findByText('Parts reference: 18p · set ask 30p');
+});
+
+it('keeps a typed budget within the batch cap and holds review while it does not fit', async () => {
+  await mountPane();
+  const field = screen.getByRole('spinbutton', { name: 'Trade budget' }) as HTMLInputElement;
+  await fireEvent.input(field, { target: { value: '0' } });
+  expect(field.getAttribute('aria-invalid')).toBe('true');
+  expect((screen.getByRole('button', { name: 'Review batch' }) as HTMLButtonElement).disabled).toBe(true);
+  await fireEvent.input(field, { target: { value: '20' } });
+  await fireEvent.change(field);
+  await waitFor(() => expect(field.value).toBe('8'));
+  expect(field.getAttribute('aria-invalid')).toBeNull();
+});

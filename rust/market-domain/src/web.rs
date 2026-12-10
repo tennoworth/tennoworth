@@ -210,6 +210,10 @@ web_operations! {
     SetVerdict: SetVsPartsRequest => planners::SetVerdict = |input: SetVsPartsRequest| Ok::<_, String>(
         planners::set_verdict(input.set_price, input.parts_total, input.set_volume)
     ),
+    #[cfg(feature = "desktop-views")]
+    AllocateSets: planners::AllocateSetsRequest => planners::SetAllocation = |input: planners::AllocateSetsRequest| Ok::<_, String>(
+        planners::allocate_sets(&input)
+    ),
     YearViews: YearViewsRequest => Vec<YearView> = |input: YearViewsRequest| Ok::<_, String>(advisor::year_views(&input)),
     #[cfg(feature = "desktop-views")]
     PriceFromRule: PriceRuleRequest => Option<f64> = |input: PriceRuleRequest| Ok::<_, String>(
@@ -273,6 +277,10 @@ web_operations! {
     #[cfg(feature = "desktop-views")]
     SplitByTrades: trade_session::TradeSplitRequest => trade_session::TradeSplit = |input: trade_session::TradeSplitRequest| Ok::<_, String>(
         trade_session::split_by_trades(&input)
+    ),
+    #[cfg(feature = "desktop-views")]
+    SessionBudget: trade_session::SessionBudgetRequest => trade_session::SessionBudget = |input: trade_session::SessionBudgetRequest| Ok::<_, String>(
+        trade_session::session_budget(&input)
     ),
     #[cfg(feature = "desktop-views")]
     LedgerTotals: Vec<ledger::LedgerTrade> => ledger::LedgerTotals = |input: Vec<ledger::LedgerTrade>| Ok::<_, String>(

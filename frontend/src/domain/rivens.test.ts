@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   bandForRiven,
+  bandIsClosest,
   dispoChangeFor,
   extractRivens,
   formatAuctionStat,
@@ -409,7 +410,10 @@ describe('shared fixture', () => {
   });
 
   it('picks bands as before', () => {
-    for (const c of fixture.band) expect(bandForRiven(c.riven, fixture.band_stats[c.stats]), c.name).toEqual(c.expected);
+    for (const c of fixture.band) {
+      expect(bandForRiven(c.riven, fixture.band_stats[c.stats]), c.name).toEqual(c.expected);
+      expect(bandIsClosest(c.riven, fixture.band_stats[c.stats]), `${c.name} closest`).toBe('closest' in c && c.closest === true);
+    }
   });
 
   it('reads rows as before', () => {

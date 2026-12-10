@@ -331,6 +331,10 @@ pub struct CompAsk {
     pub owner_status: Option<String>,
     #[serde(default)]
     pub created_ms: Option<f64>,
+    /// The auction's stat slugs, for how many carry a spliced trait.
+    #[serde(default)]
+    #[ts(optional)]
+    pub traits: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Deserialize, TS)]
@@ -364,6 +368,9 @@ pub struct CompsSampleRead {
     pub dated: usize,
     pub oldest_ask_days: Option<f64>,
     pub newest_ask_days: Option<f64>,
+    /// Asks carrying a spliced trait: since Update 44.1 the sample mixes
+    /// spliced and classic rivens.
+    pub spliced: usize,
     pub status: CompsStatusCounts,
 }
 
@@ -388,6 +395,15 @@ pub fn describe_comps(comps: &[CompAsk], now_ms: Option<f64>) -> CompsSampleRead
     }
     CompsSampleRead {
         size: comps.len(),
+        spliced: comps
+            .iter()
+            .filter(|comp| {
+                comp.traits
+                    .iter()
+                    .flatten()
+                    .any(|slug| super::is_spliced_stat(slug))
+            })
+            .count(),
         dated: ages.len(),
         oldest_ask_days: ages.iter().copied().reduce(f64::max),
         newest_ask_days: ages.iter().copied().reduce(f64::min),

@@ -8,7 +8,7 @@ import type { ProtectionState } from '../../contracts/protection';
 
 const accessStatus = (): AccessStatus => ({
   revision: 0, reason: '', cooldown_until_ms: 0, queue_count: 0, outstanding: 0,
-  requests: 0, throttles: 0, cache_hits: 0, cache_misses: 0, queue_rejections: 0,
+  requests: 0, throttles: 0, cache_hits: 0, cache_misses: 0, queue_rejections: 0, mutations_paused: false,
   restrictions: { ...defaults },
 });
 
@@ -184,7 +184,7 @@ it('market policy and cooldown changes still refresh quantities', async () => {
   emit(status);
   await settle();
   port.desktopProtectionState.mockClear();
-  emit({ ...status, revision: 1, restrictions: { ...status.restrictions, pause_all: true } });
+  emit({ ...status, revision: 1, restrictions: { ...status.restrictions, pause_all: true }, mutations_paused: true });
   await settle();
   expect(port.desktopProtectionState).toHaveBeenCalledTimes(1);
   emit({ ...status, revision: 2 });
