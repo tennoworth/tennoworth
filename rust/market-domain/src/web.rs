@@ -413,7 +413,13 @@ mod tests {
         let mut types = crate::bindings::TypeScript::default();
         types.add::<WebRequest>();
         types.add::<WebResponse>();
-        let expected = types.finish().expect("unique web types");
+        let mut expected = types.finish().expect("unique web types");
+        // Thresholds a view compares against; the page imports them from here
+        // rather than restating them.
+        expected.push_str(&format!(
+            "\nexport const DUCAT_DEAL_PLAT_PER_100D = {:?} as const;\n",
+            crate::scoring::DUCAT_DEAL_PLAT_PER_100D
+        ));
         let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../frontend/src/contracts/generated/web.ts");
         if std::env::var_os("TENNOWORTH_UPDATE_BINDINGS").is_some() {
