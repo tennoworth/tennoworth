@@ -5,7 +5,7 @@
   import { createListingReview, type ListingReviewInput } from './listing-review.svelte';
   import { plat, ownedBreakdown, leveledNoteTitle, keptNoteTitle, inUseNoteTitle, tierText } from '../../ui/format';
   import { orderUnitPrice } from '../../domain/order-prices';
-  import { MAX_PLATINUM } from '../../domain/limits';
+  import { MAX_PLAN_ITEMS, MAX_PLATINUM, maxLot } from '../../domain/limits';
   import DialogHeader from '../../ui/DialogHeader.svelte';
   import { busy, focusLater, focusView } from '../../ui/keyboard-actions';
   import Rich from '../../ui/Rich.svelte';
@@ -176,7 +176,7 @@
                     />
                   </td>
                   {#if controller.hasSession}
-                    <td><input type="number" aria-label={t('review.unitsFor', { item: label })} min="1" max={row.bulk ? 6 : 1}
+                    <td><input type="number" aria-label={t('review.unitsFor', { item: label })} min="1" max={maxLot(row.bulk)}
                       step="1" bind:value={controller.plan[i].per_trade} disabled={!row.include} /></td>
                     <td>
                       {#if row.reviewed_order?.state === 'existing'}
@@ -265,7 +265,7 @@
           <div class="totals">
             <span><Rich text={t('review.items', { count: controller.selectedCount })} /></span>
             <span><Rich text={t('review.platTotal', { total: plat(controller.totalPlat) })} /></span>
-            {#if controller.selectedCount > 50}
+            {#if controller.selectedCount > MAX_PLAN_ITEMS}
               <span class="warn">{t('review.batchCap')}</span>
             {/if}
           </div>

@@ -12,6 +12,10 @@ export const MAX_PLATINUM = 3000;
 export const MIN_PLATINUM = 5;
 export const MAX_PLAN_ITEMS = 50;
 export const MAX_PER_TRADE = 6;
+/** Units per trade for an item warframe.market does not trade in bulk. */
+export const SINGLE_LOT = 1;
+/** The most copies one trade of an item may move. */
+export const maxLot = (bulk: boolean) => (bulk ? MAX_PER_TRADE : SINGLE_LOT);
 /** Most copies the keep-copies setting or a per-item reserve may hold back. */
 export const MAX_PROTECTED = 1_000_000;
 

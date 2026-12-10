@@ -12,6 +12,19 @@ pub const MAX_PLAN_ITEMS: usize = 50;
 /// a real relic listing, May 2026).
 pub const MAX_PER_TRADE: u32 = 6;
 
+/// Items per trade for an item warframe.market does not trade in bulk: it
+/// refuses any other `perTrade` for one.
+pub const SINGLE_LOT: u32 = 1;
+
+/// The most copies one trade of an item may move.
+pub const fn max_lot(bulk: bool) -> u32 {
+    if bulk {
+        MAX_PER_TRADE
+    } else {
+        SINGLE_LOT
+    }
+}
+
 /// Lowest price a listing may ask, per unit.
 pub const MIN_PLATINUM: u32 = 5;
 
@@ -35,6 +48,7 @@ mod tests {
                 .expect("parse the limits fixture");
         assert_eq!(fixture["max_plan_items"], MAX_PLAN_ITEMS);
         assert_eq!(fixture["max_per_trade"], MAX_PER_TRADE);
+        assert_eq!(fixture["single_lot"], SINGLE_LOT);
         assert_eq!(fixture["min_platinum"], MIN_PLATINUM);
         assert_eq!(fixture["max_platinum"], MAX_PLATINUM);
         assert_eq!(fixture["max_protected"], MAX_PROTECTED);

@@ -1,6 +1,7 @@
 {
   "max_plan_items": 50,
   "max_per_trade": 6,
+  "single_lot": 1,
   "min_platinum": 5,
   "max_platinum": 3000,
   "max_protected": 1000000,

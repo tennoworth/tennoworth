@@ -83,6 +83,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   import { buildMetaDrift } from '../../domain/meta-drift';
 
   import { interruptedBatch } from '../../domain/listing-plan';
+  import { MAX_PLAN_ITEMS } from '../../domain/limits';
 
   const APP_COMMIT = __APP_COMMIT__;
   import type { StateStore } from '../../contracts/state-store';
@@ -1010,7 +1011,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   sessionEpoch={listing.sessionEpoch}
   priceRule={pricing.rule}
   market={inventory.market}
-  rows={listing.reviewRowsOverride ?? listableRows.slice(0, 50).map(forReview)}
+  rows={listing.reviewRowsOverride ?? listableRows.slice(0, MAX_PLAN_ITEMS).map(forReview)}
   {transport}
   onauthrequired={(code) => wfmAuthDialogsRef?.open(code, 'list')}
   sendThrough={(send) => activity.track(t('shell.sendingListings'), () => listing.trackSend(send), (response) => sendSummary(response as PlanResponse), () => t('shell.listingFailed'))}
