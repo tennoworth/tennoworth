@@ -307,6 +307,10 @@ export const PRESENCE_CHANGED_EVENT = "presence-changed" as const;
 
 export const RELIC_RECOMMENDATION_CONFIDENCE = 0.9 as const;
 
+export const OVERLAY_CARD_SCALE_MIN = 0.75 as const;
+
+export const OVERLAY_CARD_SCALE_MAX = 1.5 as const;
+
 export const WATCH_OFFER_FRESH_SECS = 900 as const;
 
 export const IN_GAME_CATEGORIES = ["watches", "trades"] as const;

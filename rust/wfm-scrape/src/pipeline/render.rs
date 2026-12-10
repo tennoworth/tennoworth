@@ -28,6 +28,10 @@ pub struct CatalogItemMeta {
     pub name: Option<String>,
     #[serde(skip)]
     pub game_ref: Option<String>,
+    /// The UTC day warframe.market listed the item (`YYYY-MM-DD`), read from
+    /// its `id`. Pipeline input for the calendar, not snapshot output.
+    #[serde(skip)]
+    pub listed: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -108,7 +112,7 @@ fn render_subtypes(row: &csv_input::CsvRow) -> BTreeMap<String, SubtypeEntry> {
         .map(|t| {
             let low5 = clamp_low5(t.low5_avg, t.median_90d, t.low_sell_price);
             let entry = SubtypeEntry {
-                avg: clamp_avg(t.avg_price_48h, t.median_90d),
+                avg: clamp_avg(t.avg_price_48h, t.median_90d, t.low_sell_price),
                 low_sell: t.low_sell_price,
                 low5_avg: low5,
                 low20_avg: clamp_low20(t.low20_avg, low5, t.median_90d, t.low_sell_price),
@@ -153,7 +157,7 @@ fn render_ranked(row: &csv_input::CsvRow) -> Option<RankedEntry> {
     let low5 = clamp_low5(parse_f64_or(&row.ranked_low5_avg, 0.0), med90, ls);
     Some(RankedEntry {
         rank,
-        avg: clamp_avg(parse_f64_or(&row.ranked_avg_price_48h, 0.0), med90),
+        avg: clamp_avg(parse_f64_or(&row.ranked_avg_price_48h, 0.0), med90, ls),
         low_sell: ls,
         low5_avg: low5,
         low20_avg: clamp_low20(parse_f64_or(&row.ranked_low20_avg, 0.0), low5, med90, ls),
@@ -175,7 +179,7 @@ pub fn render_item(row: &csv_input::CsvRow, meta: &CatalogItemMeta) -> ItemEntry
     let by_subtype = render_subtypes(row);
 
     ItemEntry {
-        avg: clamp_avg(avg_raw, med90),
+        avg: clamp_avg(avg_raw, med90, ls),
         low_sell: ls,
         low5_avg: low5,
         low20_avg: clamp_low20(parse_f64_or(&row.low20_avg, 0.0), low5, med90, ls),
@@ -381,10 +385,6 @@ pub struct DeSurface {
     /// also stamp stale WFM values over fresh, legitimately-corrected ones.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub ducats: std::collections::BTreeMap<String, i64>,
-    /// Only slugs whose disposition was matched to DE. This prevents an
-    /// outage from treating every value in WFM's mirror as first-party.
-    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub dispositions: std::collections::BTreeMap<String, f64>,
 }
 
 /// Assemble a [`Snapshot`] from rendered items + catalog + all surfaces.
@@ -514,9 +514,34 @@ mod tests {
         };
 
         let item = serde_json::to_value(render_item(&test_row(), &test_meta())).unwrap();
+        // Only an item priced by size writes its sizes.
+        let tier = |subtype: &str| crate::scrape::SubtypeRow {
+            subtype: subtype.into(),
+            live_buys: 1,
+            live_sells: 1,
+            buy_sell_ratio: 1.0,
+            top_buy_price: 5.0,
+            low_sell_price: 6.0,
+            low5_avg: 6.0,
+            low20_avg: 6.0,
+            volume_48h: 3.0,
+            avg_price_48h: 6.0,
+            median_now: 6.0,
+            median_90d: 6.0,
+        };
+        let fish_row = CsvRow {
+            subtype_tiers: serde_json::to_string(&[tier("small"), tier("large")]).unwrap(),
+            ..test_row()
+        };
+        let fish_meta = CatalogItemMeta {
+            tags: vec!["fish".into()],
+            subtypes: vec!["small".into(), "large".into()],
+            ..Default::default()
+        };
+        let fish = serde_json::to_value(render_item(&fish_row, &fish_meta)).unwrap();
         for field in names("item") {
             assert!(
-                item.get(&field).is_some(),
+                item.get(&field).or_else(|| fish.get(&field)).is_some(),
                 "items no longer carry `{field}`"
             );
         }
@@ -624,6 +649,17 @@ mod tests {
         row.median_90d = "9".into();
         let entry = render_item(&row, &test_meta());
         assert_eq!(entry.avg, 9.0); // clamped to median
+    }
+
+    #[test]
+    fn render_item_without_a_baseline_clamps_avg_to_the_ask() {
+        // arcane_transposition on launch day: one 20,000p trade, 10p ask.
+        let mut row = test_row();
+        row.avg_price_48h = "20000".into();
+        row.median_90d = "0".into();
+        row.low_sell_price = "10".into();
+        let entry = render_item(&row, &test_meta());
+        assert_eq!(entry.avg, 30.0); // held within 3x of the ask
     }
 
     #[test]

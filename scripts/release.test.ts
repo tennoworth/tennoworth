@@ -338,6 +338,7 @@ test("snapshot CLI resolves its checkout from paths containing spaces and URL ch
     mkdirSync(publicDir, { recursive: true });
     copyFileSync(fileURLToPath(new URL("./release.ts", import.meta.url)), script);
     cpSync(fileURLToPath(new URL("./release", import.meta.url)), join(root, "scripts", "release"), { recursive: true });
+    cpSync(fileURLToPath(new URL("./lib", import.meta.url)), join(root, "scripts", "lib"), { recursive: true });
     writeFileSync(join(publicDir, "market.json"), JSON.stringify({
       ...validMarket(), updated_at: new Date(Date.now() - 1000).toISOString(),
     }));
@@ -404,6 +405,7 @@ describe("three-digit release patch", () => {
         mkdirSync(join(root, "rust", "tennoworth-desktop"), { recursive: true });
         copyFileSync(fileURLToPath(new URL("./release.ts", import.meta.url)), join(root, "scripts", "release.ts"));
         cpSync(fileURLToPath(new URL("./release", import.meta.url)), join(root, "scripts", "release"), { recursive: true });
+        cpSync(fileURLToPath(new URL("./lib", import.meta.url)), join(root, "scripts", "lib"), { recursive: true });
         writeFileSync(join(root, "rust", "tennoworth-desktop", "Cargo.toml"), `[package]\nname = "tennoworth-desktop"\nversion = "${pinned}"\n`);
         writeFileSync(join(root, "rust", "Cargo.lock"), `[[package]]\nname = "tennoworth-desktop"\nversion = "${pinned}"\n`);
         const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args], { cwd: root, stdio: "ignore" });

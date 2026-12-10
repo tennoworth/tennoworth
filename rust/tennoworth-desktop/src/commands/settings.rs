@@ -102,7 +102,6 @@ pub fn set_keep_copies(
 const WEBVIEW_SETTINGS: &[&str] = &[
     "app-icon",
     "app-language",
-    "auto-close-sold",
     "auto-update",
     "calendar",
     "dismissed-announcements",
@@ -123,9 +122,8 @@ const WEBVIEW_SETTINGS: &[&str] = &[
     "theme.mode",
     "tray-toast-seen",
     "view",
-    // The reload-restore snapshot, and the key it replaced (cleared on save).
+    // The reload-restore snapshot.
     "last-owned-v2",
-    "last-owned",
 ];
 
 fn webview_setting(key: &str) -> Result<(), String> {
@@ -176,6 +174,8 @@ mod tests {
             "notifications-v1",
             "game-login-v1",
             crate::services::trading::protection::RESERVE_COPIES,
+            crate::services::trading::trades::SETTING_AUTO_CLOSE,
+            "last-owned",
             "reportsx",
             "",
         ] {

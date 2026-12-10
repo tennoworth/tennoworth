@@ -1,4 +1,9 @@
 use super::*;
+
+/// A spare part worth more than this many platinum is held back from the scrap
+/// plan: it is worth more sold than fed to Baro.
+pub const KEEP_ABOVE_PLAT: f64 = 15.0;
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ScrapCandidate {
@@ -28,6 +33,7 @@ pub struct DucatRequest {
     #[ts(type = "unknown")]
     pub market: Value,
     pub target: f64,
+    /// Defaults to `planners::ducat::KEEP_ABOVE_PLAT` in market-domain.
     pub keep_above: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -41,17 +47,24 @@ pub struct DucatResult {
 pub fn ducat_plan(r: &DucatRequest) -> DucatResult {
     let mut candidates: Vec<ScrapCandidate> = Vec::new();
     let mut seen = std::collections::HashSet::new();
-    for rec in &r.owned {
+    let available = r.quantities_are_available == Some(true);
+    // Available copies are counted for loose parts only: Baro takes no whole
+    // set, and a subtyped row is a relic refinement or a size.
+    let owned: Vec<PlannerOwned> = r
+        .owned
+        .iter()
+        .filter(|rec| {
+            !available
+                || !(rec.subtype.as_deref().is_some_and(|s| !s.is_empty())
+                    || rec.slug.ends_with("_set"))
+        })
+        .cloned()
+        .collect();
+    for rec in &owned {
         if !seen.insert(&rec.slug) {
             continue;
         }
-        let spare = (count(&r.owned, &rec.slug)
-            - if r.quantities_are_available == Some(true) {
-                0.0
-            } else {
-                1.0
-            })
-        .max(0.0);
+        let spare = (count(&owned, &rec.slug) - if available { 0.0 } else { 1.0 }).max(0.0);
         let ducats = field(entry(&r.market, &rec.slug), "ducats");
         if spare == 0.0 || ducats <= 0.0 {
             continue;
@@ -89,7 +102,7 @@ pub fn ducat_plan(r: &DucatRequest) -> DucatResult {
         if plan.ducats >= r.target {
             break;
         }
-        if c.plat > r.keep_above.unwrap_or(15.0) {
+        if c.plat > r.keep_above.unwrap_or(KEEP_ABOVE_PLAT) {
             plan.held_back.push(c.clone());
             continue;
         }

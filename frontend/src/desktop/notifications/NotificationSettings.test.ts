@@ -4,7 +4,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import NotificationSettings from './NotificationSettings.svelte';
-import { installTauri, removeTauri } from '../../dev/testing/test-utils';
+import { installTauri, ipcAnswer, removeTauri } from '../../dev/testing/test-utils';
 import { IN_GAME_CATEGORIES, NOTIFICATION_CATEGORIES, type NotificationPreferences } from '../../contracts/desktop';
 
 afterEach(() => { cleanup(); removeTauri(); vi.restoreAllMocks(); });
@@ -18,8 +18,8 @@ describe('NotificationSettings in game', () => {
     let stored = preferences();
     const saved: NotificationPreferences[] = [];
     installTauri(vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
-      if (cmd === 'get_notification_preferences') return structuredClone(stored);
-      if (cmd === 'set_notification_preferences') { stored = JSON.parse(JSON.stringify(args!.preferences)) as NotificationPreferences; saved.push(stored); return structuredClone(stored); }
+      if (cmd === 'get_notification_preferences') return ipcAnswer(stored);
+      if (cmd === 'set_notification_preferences') { stored = ipcAnswer(args!.preferences as NotificationPreferences); saved.push(stored); return ipcAnswer(stored); }
       throw new Error(`unexpected ${cmd}`);
     }), undefined);
     render(NotificationSettings, { props: {} });

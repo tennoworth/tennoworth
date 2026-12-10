@@ -15,7 +15,7 @@ pub mod orders;
 pub mod stats;
 pub mod stats_cache;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc;
@@ -34,7 +34,7 @@ use crate::coerce::{Coercions, DEFAULT_MAX_COERCIONS};
 use crate::scrape::http::{fetch_json, ScrapeHttp, Sleeper};
 use crate::scrape::orders::{live_orders, parse_orders};
 use crate::scrape::stats::parse_stats;
-use crate::scrape::stats_cache::Cache;
+use crate::scrape::stats_cache::{Cache, Reason};
 
 const API_ROOT: &str = "https://api.warframe.market";
 
@@ -281,6 +281,33 @@ pub struct StatsStage {
     /// it at their next scheduled refresh.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub subtypes: Vec<SubtypeStats>,
+    /// UTC days with a closed trade across both windows, and the earliest of
+    /// them: how young the item's series is (see [`StatsStage::is_young`]).
+    /// Absent on entries cached before they were recorded, which read as no
+    /// evidence of youth.
+    #[serde(default)]
+    pub traded_days: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_traded_day: Option<i64>,
+}
+
+/// A series is young while it has fewer traded days than this...
+pub const YOUNG_TRADED_DAYS: u32 = 7;
+/// ...and its first trade in the 90-day window is under this many days old.
+pub const YOUNG_SPAN_DAYS: i64 = 7;
+
+impl StatsStage {
+    /// Whether this item started trading within the last week and has not yet
+    /// built a series: a launch-day item whose first fetch saw a trade or two.
+    /// Its figures move with every new day, so a day-old copy misprices it.
+    /// The first-trade bound keeps an old item that trades a few times a quarter
+    /// from counting: its first trade in the window is weeks old.
+    pub fn is_young(&self, today: i64) -> bool {
+        self.traded_days < YOUNG_TRADED_DAYS
+            && self
+                .first_traded_day
+                .is_some_and(|first| today - first < YOUNG_SPAN_DAYS)
+    }
 }
 
 /// The statistics half of [`SubtypeRow`].
@@ -431,6 +458,12 @@ pub fn analyze_stats(
     let vol_28d = round_dp(baseline_daily_volume(&nineties, today), 1);
     let ranked = ranked_stats(item, &recent_all, &nineties_all, pick.as_deref());
     let subtypes = subtype_stats(item, &recent_all, &nineties_all);
+    let traded: BTreeSet<i64> = recent
+        .iter()
+        .chain(&nineties)
+        .filter(|d| d.volume > 0.0)
+        .filter_map(|d| d.day)
+        .collect();
 
     Ok(Some(StatsStage {
         pick,
@@ -444,6 +477,8 @@ pub fn analyze_stats(
         vol_28d,
         ranked,
         subtypes,
+        traded_days: u32::try_from(traded.len()).unwrap_or(u32::MAX),
+        first_traded_day: traded.first().copied(),
     }))
 }
 
@@ -699,6 +734,8 @@ pub struct ScrapeSummary {
     /// Statistics requests made, and statistics reused from the cache.
     pub statistics_fetched: usize,
     pub statistics_reused: usize,
+    /// `statistics_fetched` by the reason each item was due.
+    pub statistics_by_reason: BTreeMap<Reason, usize>,
 }
 
 /// One item as a worker reports it back. `coercions` is a delta, so the
@@ -710,7 +747,7 @@ struct ItemOutcome {
     row: Option<AnalyzedRow>,
     slug: String,
     entry: stats_cache::Entry,
-    fetched: bool,
+    fetched: Option<Reason>,
 }
 
 /// One item's scan: the row when it earned one, and its statistics-cache entry.
@@ -718,8 +755,9 @@ struct Scanned {
     row: Option<AnalyzedRow>,
     /// What the statistics cache holds for this item after the scan.
     entry: stats_cache::Entry,
-    /// Whether this scan made the statistics request.
-    fetched: bool,
+    /// Why this scan made the statistics request, or `None` when it reused
+    /// the cached entry.
+    fetched: Option<Reason>,
 }
 
 /// A kept row.
@@ -737,6 +775,18 @@ fn worker_count(concurrency: usize, items: usize) -> usize {
     concurrency.clamp(1, items.max(1))
 }
 
+/// When this item arrived, carried from its cached entry. An item the cache
+/// has never held arrives now, unless the cache is empty: a first sweep or a
+/// lost cache has no idea which items are new.
+fn first_seen(cache: Option<&Cache>, slug: &str, now: jiff::Timestamp) -> Option<String> {
+    let cache = cache?;
+    match cache.entries.get(slug) {
+        Some(entry) => entry.first_seen.clone(),
+        None if cache.entries.is_empty() => None,
+        None => Some(crate::clock::iso_z(now)),
+    }
+}
+
 /// Fetch and analyze one catalog item. The statistics call goes first: its 48h
 /// volume decides the min-volume gate on its own, so an item that would be
 /// dropped anyway never costs the orders call (~30% of the catalog is
@@ -747,18 +797,22 @@ fn scan_item(
     sleeper: &dyn Sleeper,
     cfg: &ScrapeConfig,
     cache: Option<&Cache>,
+    due: Option<&BTreeMap<String, Reason>>,
     item: &CatalogItem,
     co: &mut Coercions,
 ) -> Result<Scanned, String> {
-    let reuse = match (cache, &cfg.stats_cache) {
-        (Some(cache), Some(policy))
-            if cache.due(&item.slug, cfg.now, policy.interval).is_none() =>
-        {
-            cache.entries.get(&item.slug).cloned()
-        }
-        _ => None,
+    let reason = match (cache, due) {
+        (Some(_), Some(due)) => due.get(&item.slug).copied(),
+        _ => Some(Reason::Uncached),
     };
-    let fetched = reuse.is_none();
+    let reuse = match reason {
+        None => cache.and_then(|cache| cache.entries.get(&item.slug).cloned()),
+        Some(_) => None,
+    };
+    let fetched = match reuse {
+        Some(_) => None,
+        None => Some(reason.unwrap_or(Reason::Bootstrap)),
+    };
     let mut entry = match reuse {
         Some(entry) => entry,
         None => {
@@ -782,6 +836,7 @@ fn scan_item(
                 )?,
                 fetched_at: crate::clock::iso_z(cfg.now),
                 empty_book: false,
+                first_seen: first_seen(cache, &item.slug, cfg.now),
             }
         }
     };
@@ -837,6 +892,8 @@ struct SweepInput<'a> {
     partial: &'a Path,
     workers: usize,
     cache: Option<&'a Cache>,
+    /// The items whose statistics are due this sweep, from [`Cache::plan`].
+    due: Option<&'a BTreeMap<String, Reason>>,
 }
 
 /// What a completed sweep hands back to [`run_scrape`].
@@ -846,6 +903,7 @@ struct Swept {
     /// Every attempted item's statistics-cache entry after the sweep.
     entries: BTreeMap<String, stats_cache::Entry>,
     statistics_fetched: usize,
+    statistics_by_reason: BTreeMap<Reason, usize>,
 }
 
 fn sweep_items(
@@ -859,6 +917,7 @@ fn sweep_items(
         partial,
         workers,
         cache,
+        due,
     } = input;
     let next = AtomicUsize::new(0);
     let abort = AtomicBool::new(false);
@@ -881,6 +940,7 @@ fn sweep_items(
     let mut by_index: BTreeMap<usize, AnalyzedRow> = BTreeMap::new();
     let mut entries: BTreeMap<String, stats_cache::Entry> = BTreeMap::new();
     let mut fetched = 0usize;
+    let mut by_reason: BTreeMap<Reason, usize> = BTreeMap::new();
     let mut completed = 0usize;
     let mut total = Coercions::new();
     let mut write_error: Option<String> = None;
@@ -902,7 +962,7 @@ fn sweep_items(
                     while !abort.load(Ordering::Acquire) {
                         let index = next.fetch_add(1, Ordering::Relaxed);
                         let Some(item) = items.get(index) else { break };
-                        match scan_item(http, sleeper, cfg, cache, item, &mut co) {
+                        match scan_item(http, sleeper, cfg, cache, due, item, &mut co) {
                             Ok(scanned) => {
                                 // The budget is process-wide, so report this
                                 // item's share of it and let the collector own
@@ -933,8 +993,10 @@ fn sweep_items(
         drop(tx);
 
         for outcome in rx {
-            if outcome.fetched {
+            if let Some(reason) = outcome.fetched {
                 fetched += 1;
+                *by_reason.entry(reason).or_default() += 1;
+                http::metrics().record_statistics_reason(reason.label());
             }
             entries.insert(outcome.slug, outcome.entry);
             total.count += outcome.coercions;
@@ -973,6 +1035,7 @@ fn sweep_items(
         coercions: total.count,
         entries,
         statistics_fetched: fetched,
+        statistics_by_reason: by_reason,
     })
 }
 
@@ -1034,11 +1097,21 @@ pub fn run_scrape(
         }
         cache
     });
+    let due = match (&cache, &cfg.stats_cache) {
+        (Some(cache), Some(policy)) => Some(cache.plan(
+            items.iter().map(|item| item.slug.as_str()),
+            cfg.now,
+            policy.interval,
+            stats_cache::YOUNG_REFETCH_CAP,
+        )),
+        _ => None,
+    };
     let Swept {
         rows,
         coercions,
         entries,
         statistics_fetched,
+        statistics_by_reason,
     } = sweep_items(
         http,
         sleeper,
@@ -1048,6 +1121,7 @@ pub fn run_scrape(
             partial: &partial,
             workers,
             cache: cache.as_ref(),
+            due: due.as_ref(),
         },
     )?;
 
@@ -1069,12 +1143,9 @@ pub fn run_scrape(
     // Saved only after a completed sweep, so a failed one refetches what it
     // could not finish rather than trusting half an update. A cache that cannot
     // be written costs requests next sweep, never this sweep's snapshot.
-    if let Some(policy) = &cfg.stats_cache {
-        let next = Cache {
-            format: stats_cache::FORMAT,
-            present: items.iter().map(|item| item.slug.clone()).collect(),
-            entries,
-        };
+    if let (Some(policy), Some(prior)) = (&cfg.stats_cache, &cache) {
+        let present = items.iter().map(|item| item.slug.clone()).collect();
+        let next = prior.next(present, entries, cfg.now);
         if let Err(e) = next.save(&policy.path) {
             eprintln!("statistics cache not saved: {e}");
         }
@@ -1087,6 +1158,7 @@ pub fn run_scrape(
         workers,
         statistics_fetched,
         statistics_reused: total - statistics_fetched,
+        statistics_by_reason,
     })
 }
 
@@ -1512,6 +1584,77 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(stage.vol_28d, 2.0);
+        // Eight traded days, the first 80 days ago: an old, thin item.
+        assert_eq!(stage.traded_days, 8);
+        assert_eq!(stage.first_traded_day, Some(FIXTURE_TODAY - 80));
+        assert!(!stage.is_young(FIXTURE_TODAY));
+    }
+
+    #[test]
+    fn a_launch_item_with_two_days_of_trades_is_young_and_a_quiet_old_one_is_not() {
+        let day = |offset: i64| {
+            let date = jiff::civil::Date::constant(1970, 1, 1)
+                + market_domain::stamp::days(FIXTURE_TODAY - offset);
+            format!("{date}T00:00:00.000+00:00")
+        };
+        let item = CatalogItem {
+            slug: "arcane_transposition".into(),
+            name: "Arcane Transposition".into(),
+            tags: vec![],
+            ducats: None,
+            max_rank: None,
+            subtypes: vec![],
+        };
+        let stage = |hours: Value, days: Value| {
+            let stats = json!({"statistics_closed": {"48hours": hours, "90days": days}});
+            analyze_stats(&item, Some(stats), FIXTURE_TODAY, &mut Coercions::new())
+                .unwrap()
+                .unwrap()
+        };
+        let launch = stage(
+            json!([{"datetime": day(0), "volume": 1, "median": 20000, "avg_price": 20000}]),
+            json!([{"datetime": day(1), "volume": 3, "median": 12}]),
+        );
+        assert_eq!(
+            (launch.traded_days, launch.first_traded_day),
+            (2, Some(FIXTURE_TODAY - 1))
+        );
+        assert!(launch.is_young(FIXTURE_TODAY));
+        // An old item whose only trades in the window were weeks ago.
+        let quiet = stage(
+            json!([]),
+            json!([{"datetime": day(40), "volume": 1, "median": 9}]),
+        );
+        assert!(!quiet.is_young(FIXTURE_TODAY));
+        // An item that never traded is not young by its series.
+        let never = stage(json!([]), json!([]));
+        assert_eq!((never.traded_days, never.first_traded_day), (0, None));
+        assert!(!never.is_young(FIXTURE_TODAY));
+    }
+
+    #[test]
+    fn only_an_item_new_to_a_known_catalogue_records_its_arrival() {
+        let now = jiff::Timestamp::UNIX_EPOCH + market_domain::stamp::days(10);
+        assert_eq!(first_seen(None, "a", now), None);
+        let mut cache = Cache::empty();
+        assert_eq!(first_seen(Some(&cache), "a", now), None, "bootstrap");
+        cache.entries.insert(
+            "a".into(),
+            stats_cache::Entry {
+                stage: None,
+                fetched_at: crate::clock::iso_z(now),
+                empty_book: false,
+                first_seen: Some("1970-01-05T00:00:00Z".into()),
+            },
+        );
+        assert_eq!(
+            first_seen(Some(&cache), "a", now).as_deref(),
+            Some("1970-01-05T00:00:00Z")
+        );
+        assert_eq!(
+            first_seen(Some(&cache), "b", now).as_deref(),
+            Some("1970-01-11T00:00:00Z")
+        );
     }
 
     #[test]
@@ -1583,10 +1726,15 @@ mod tests {
                 {"median": 4, "volume": 8, "avg_price": 4.0, "mod_rank": 0},
                 {"median": 60, "volume": 3, "avg_price": 60.0, "mod_rank": 5}
             ],
+            // Three days per tier: fewer is no baseline (MIN_BASELINE_DAYS).
             "90days": [
                 {"median": 4, "volume": 40, "avg_price": 4.0, "mod_rank": 0},
                 {"median": 60, "volume": 9, "avg_price": 60.0, "mod_rank": 5},
-                {"median": 20, "volume": 2, "avg_price": 20.0, "mod_rank": 3}
+                {"median": 20, "volume": 2, "avg_price": 20.0, "mod_rank": 3},
+                {"median": 4, "volume": 40, "avg_price": 4.0, "mod_rank": 0},
+                {"median": 60, "volume": 9, "avg_price": 60.0, "mod_rank": 5},
+                {"median": 4, "volume": 40, "avg_price": 4.0, "mod_rank": 0},
+                {"median": 60, "volume": 9, "avg_price": 60.0, "mod_rank": 5}
             ]
         }});
         let ask = |plat: i64, rank: i64| json!({"type": "sell", "platinum": plat, "rank": rank, "visible": true, "user": {"status": "ingame"}});
@@ -1650,9 +1798,19 @@ mod tests {
             subtypes: sizes.clone(),
         };
         let day = |median: i64, volume: i64, subtype: &str| json!({"median": median, "volume": volume, "avg_price": median as f64, "subtype": subtype});
+        // Three days per size: fewer is no baseline (MIN_BASELINE_DAYS).
+        let nineties: Vec<Value> = (0..3)
+            .flat_map(|_| {
+                [
+                    day(2, 60, "small"),
+                    day(5, 4, "medium"),
+                    day(12, 10, "large"),
+                ]
+            })
+            .collect();
         let stats = json!({"statistics_closed": {
             "48hours": [day(2, 9, "small"), day(12, 2, "large")],
-            "90days": [day(2, 60, "small"), day(5, 4, "medium"), day(12, 10, "large")]
+            "90days": nineties
         }});
         let ask = |plat: i64, subtype: &str| json!({"type": "sell", "platinum": plat, "subtype": subtype, "visible": true, "user": {"status": "ingame"}});
         let orders = json!([
@@ -1857,9 +2015,17 @@ mod tests {
         };
         run_scrape(&fixture(), &NoopSleeper, &only_volt).unwrap();
         let back = fixture();
-        run_scrape(&back, &NoopSleeper, &cached_cfg(&out, &cache, 5)).unwrap();
+        let summary = run_scrape(&back, &NoopSleeper, &cached_cfg(&out, &cache, 5)).unwrap();
         assert!(back.was_fetched(&format!("{API_ROOT}/v1/items/thin_item/statistics")));
         assert!(!back.was_fetched(VOLT_STATS));
+        assert_eq!(
+            summary.statistics_by_reason,
+            BTreeMap::from([(Reason::Reappeared, 1)])
+        );
+        // It returned as itself, not as a new arrival: untraded, but not young.
+        let later = fixture();
+        run_scrape(&later, &NoopSleeper, &cached_cfg(&out, &cache, 7)).unwrap();
+        assert!(!later.was_fetched(&format!("{API_ROOT}/v1/items/thin_item/statistics")));
 
         std::fs::write(&cache, "{not json").unwrap();
         let after_corruption = fixture();
@@ -1870,6 +2036,52 @@ mod tests {
         )
         .unwrap();
         assert_eq!(summary.statistics_fetched, 2);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_new_untraded_item_is_refetched_every_sweep_and_a_bootstrapped_one_is_not() {
+        let dir =
+            std::env::temp_dir().join(format!("wfmscrape_cache_arrival_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (out, cache) = (dir.join("run.csv"), dir.join("stats-cache.json"));
+        let summary = run_scrape(&fixture(), &NoopSleeper, &cached_cfg(&out, &cache, 0)).unwrap();
+        assert_eq!(
+            summary.statistics_by_reason,
+            BTreeMap::from([(Reason::Bootstrap, 2)])
+        );
+
+        let new_stats = format!("{API_ROOT}/v1/items/new_item/statistics");
+        let thin_stats = format!("{API_ROOT}/v1/items/thin_item/statistics");
+        let with_new = || {
+            let mut http = fixture();
+            http.responses.insert(
+                format!("{API_ROOT}/v2/items"),
+                json!({"data": [
+                    {"slug": "volt_prime_barrel", "i18n": {"en": {"name": "Volt Prime Barrel"}}, "tags": ["prime"], "ducats": 45},
+                    {"slug": "thin_item", "i18n": {"en": {"name": "Thin Item"}}, "tags": [], "ducats": null},
+                    {"slug": "new_item", "i18n": {"en": {"name": "New Item"}}, "tags": [], "ducats": null}
+                ]}),
+            );
+            http.responses
+                .insert(new_stats.clone(), stats_days("48hours", json!([])));
+            http
+        };
+        // It arrives at hour 3 and is fetched as first sight...
+        let arrival = with_new();
+        run_scrape(&arrival, &NoopSleeper, &cached_cfg(&out, &cache, 3)).unwrap();
+        assert!(arrival.was_fetched(&new_stats));
+        // ...and again three hours later, inside the six-hour interval, while
+        // the untraded item the first sweep bootstrapped is reused.
+        let next = with_new();
+        let summary = run_scrape(&next, &NoopSleeper, &cached_cfg(&out, &cache, 5)).unwrap();
+        assert!(next.was_fetched(&new_stats));
+        assert!(!next.was_fetched(&thin_stats));
+        assert_eq!(
+            summary.statistics_by_reason,
+            BTreeMap::from([(Reason::Young, 1)])
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 

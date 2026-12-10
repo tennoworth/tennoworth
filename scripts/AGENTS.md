@@ -23,6 +23,21 @@ for release preparation.
   rasterise, so commit those files with their SVGs.
 - `flaky-tests.ts` - lists the browser tests that passed only on Playwright's
   CI retry, as warnings and in the `responsive` job summary.
+- `lib/repo.ts` - the repository root, `read`, `fail` and the git-index reader
+  the scripts share. Import them rather than working out the root again; a test
+  that copies a script into a scratch tree copies `lib/` with it.
+- `build-domain-wasm.ts` - compiles market-domain to wasm for the frontend
+  (`bun run build:web-domain`); the frontend's dev, build, test and desktop
+  build run it first.
+- `check-announcements.ts` - validates `frontend/public/announcements.json`
+  against the shared limits fixture in the frontend prebuild.
+- `check-admin-build.ts` - after a build, refuses the publisher UI in `dist`
+  or `dist-desktop` and a website-only public file in the desktop build.
+- `probe-smoke-linux.sh` - builds and runs the desktop probe (or a packaged
+  AppImage with `--artifact`) under its own X display and D-Bus session;
+  `probe-readiness.test.ts` runs the probe's page script against fixtures.
+- `cloudflare-web.test.ts` - holds ../deploy/cloudflare-web and the Caddy site
+  to the same headers and routes.
 - `third-party-notices.ts` - writes the licence notices the desktop installers
   ship (crates through cargo-about and `../rust/about.toml`, the native
   libraries each platform bundles with a source offer for the Debian ones, and

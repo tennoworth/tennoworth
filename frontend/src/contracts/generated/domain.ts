@@ -46,7 +46,11 @@ export type DomainResponse = { "operation": "normalize_inventory", "result": Nor
 
 export type DucatPlan = { picks: Array<ScrapCandidate>, ducats: number, platGivenUp: number, short: number, heldBack: Array<ScrapCandidate>, };
 
-export type DucatRequest = { owned: Array<PlannerOwned>, market: unknown, target: number, keepAbove: number | null, quantitiesAreAvailable?: boolean, };
+export type DucatRequest = { owned: Array<PlannerOwned>, market: unknown, target: number,
+/**
+ * Defaults to `planners::ducat::KEEP_ABOVE_PLAT` in market-domain.
+ */
+keepAbove: number | null, quantitiesAreAvailable?: boolean, };
 
 export type DucatResult = { candidates: Array<ScrapCandidate>, plan: DucatPlan, };
 

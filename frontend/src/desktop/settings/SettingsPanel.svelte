@@ -16,7 +16,7 @@
   import { untrack, onMount, tick } from 'svelte';
   import type { ThemeController } from '../../ui/theme';
   import type { DesktopWfmStatus, DesktopCapabilities } from '../../contracts/desktop';
-  import { AUTO_SCAN_CADENCE_CHOICES, type AutoScanSettings, type AutoScanStatus } from '../../contracts/desktop';
+  import { AUTO_SCAN_CADENCE_CHOICES, OVERLAY_CARD_SCALE_MAX, OVERLAY_CARD_SCALE_MIN, type AutoScanSettings, type AutoScanStatus } from '../../contracts/desktop';
   import type { AutoScanController } from '../inventory/auto-scan.svelte';
   import { OVERLAY_LANGUAGES, type OverlayLanguage, type OverlaySettings, type OverlayStatus } from '../../contracts/data';
   import { LATEST_RELEASE_URL, type UpdateController } from '../updates/update-controller.svelte';
@@ -383,7 +383,7 @@
         </div>
         <div class="ui-section-group">
           <h4>{t('settings.rewardCards')}</h4>
-          <div class="ui-setting-row"><div class="ui-setting-copy"><label for="overlay-scale">{t('settings.cardScale')}</label></div><div class="ui-setting-control"><input id="overlay-scale" type="range" min="0.75" max="1.5" step="0.05" value={overlay.scale} disabled={!overlay.enabled} use:pending={savingOverlay} onchange={(event) => saveOverlay({ ...overlay!, scale: Number(event.currentTarget.value) })}><output class="mono" for="overlay-scale">{Math.round(overlay.scale * 100)}%</output></div></div>
+          <div class="ui-setting-row"><div class="ui-setting-copy"><label for="overlay-scale">{t('settings.cardScale')}</label></div><div class="ui-setting-control"><input id="overlay-scale" type="range" min={OVERLAY_CARD_SCALE_MIN} max={OVERLAY_CARD_SCALE_MAX} step="0.05" value={overlay.scale} disabled={!overlay.enabled} use:pending={savingOverlay} onchange={(event) => saveOverlay({ ...overlay!, scale: Number(event.currentTarget.value) })}><output class="mono" for="overlay-scale">{Math.round(overlay.scale * 100)}%</output></div></div>
           <div class="ui-setting-row"><div class="ui-setting-copy"><label for="overlay-prices">{t('settings.liveAsks')}</label><p>{t('settings.liveAsksHelp')}</p></div><label class="ui-setting-check"><input id="overlay-prices" type="checkbox" checked={overlay.livePrices} disabled={!overlay.enabled} use:pending={savingOverlay} onchange={(event) => saveOverlay({ ...overlay!, livePrices: event.currentTarget.checked })}><span>{t('settings.enabled')}</span></label></div>
           <div class="ui-setting-row"><div class="ui-setting-copy"><label for="overlay-owned">{t('settings.ownedCount')}</label><p>{t('settings.ownedCountHelp')}</p></div><label class="ui-setting-check"><input id="overlay-owned" type="checkbox" checked={overlay.showOwned} disabled={!overlay.enabled} use:pending={savingOverlay} onchange={(event) => saveOverlay({ ...overlay!, showOwned: event.currentTarget.checked })}><span>{t('settings.shown')}</span></label></div>
         </div>

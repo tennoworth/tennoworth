@@ -89,6 +89,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   import type { ListingCandidate } from '../../contracts/listing';
   import { reviewRow } from '../selling/listing-review.svelte';
   import { PricingController } from '../settings/pricing.svelte';
+  import { MAX_PLAN_ITEMS } from '../../domain/limits';
   import type { SettingsTarget } from '../settings/sections.svelte';
   import type { ThemeController } from '../../ui/theme';
   import { DisplayController, provideDisplay } from '../../ui/display.svelte';
@@ -846,7 +847,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('ledger')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'ledger')}>
-      <LedgerPanel market={inventory.market} onsetautoclose={(on) => store.setSetting('auto-close-sold', on ? 'on' : 'off')} />
+      <LedgerPanel market={inventory.market} />
     </div>
     {/if}
     {#if visited.has('install')}
@@ -1009,8 +1010,9 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   bind:open={listing.listingOpen}
   sessionEpoch={listing.sessionEpoch}
   priceRule={pricing.rule}
+  priceTolerance={pricing.healthPrefs.tolerance}
   market={inventory.market}
-  rows={listing.reviewRowsOverride ?? listableRows.slice(0, 50).map(forReview)}
+  rows={listing.reviewRowsOverride ?? listableRows.slice(0, MAX_PLAN_ITEMS).map(forReview)}
   {transport}
   onauthrequired={(code) => wfmAuthDialogsRef?.open(code, 'list')}
   sendThrough={(send) => activity.track(t('shell.sendingListings'), () => listing.trackSend(send), (response) => sendSummary(response as PlanResponse), () => t('shell.listingFailed'))}

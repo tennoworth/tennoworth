@@ -116,6 +116,8 @@ describe('planner requests', () => {
     // baro_stock_rank is a view op, not a desktop planner; market-browse.test.ts covers it.
     const planners = Object.entries(marketKeys).filter(([operation]) => operation !== 'baro_stock_rank');
     expect(sent).toEqual(Object.fromEntries(planners.map(([operation, keys]) => [operation, [...keys].sort()])));
+    // The scrap plan's keep-above line is the native default.
+    expect(invoke.mock.calls.find(([, { request }]) => request.operation === 'ducat_plan')?.[1].request).toMatchObject({ input: { keepAbove: null } });
   });
 
   it('keeps a missing snapshot missing', async () => {
@@ -127,25 +129,56 @@ describe('planner requests', () => {
 });
 
 
-it('skips relic IPC when none of the owned rows is intact', async () => {
-  const invoke = invokeMock();
-  const market = { items: {}, relic_rewards: {} } as unknown as Market;
-  const row = { slug: 'part', name: 'Part', count: 1, subtype: null, type: 'Misc', kept_lvl: null, leveled: 0 };
-  expect(await relicPlan(new Map([['part', row]]), market)).toEqual([]);
-  expect(await relicPlan(new Map([['part', { ...row, subtype: 'radiant' }]]), market)).toEqual([]);
-  expect(invoke).toHaveBeenCalledTimes(0);
+it('sends the relic plan only the relics held intact, their reward tables and their prices', async () => {
+  const invoke = vi.fn(async (_cmd: string, args: { request: { operation: string } }) => ({ operation: args.request.operation, result: [] }));
+  vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+  const held = [{ reward_slug: 'part', reward_name: 'Part', rarity: 'rare', chance: 2 }];
+  const other = [{ reward_slug: 'other_part', reward_name: 'Other Part', rarity: 'rare', chance: 2 }];
+  const price = { low_sell: 5, vol: 9 };
+  const market = { items: { held_relic: price, radiant_relic: price, part: price, other_part: price, barrel: price },
+    relic_rewards: { held_relic: held, radiant_relic: other, other_relic: other } } as unknown as Market;
+  const row = (slug: string, subtype: string | null) => ({ slug, name: slug, count: 1, subtype, type: 'Relics', kept_lvl: null, leveled: 0 });
+  const input = (call: number) => (invoke.mock.calls[call][1].request as unknown as { input: { owned: Array<{ slug: string }>; market: { items: object; relic_rewards: object } } }).input;
+  await relicPlan(new Map([['held_relic|intact', row('held_relic', 'intact')], ['radiant_relic|radiant', row('radiant_relic', 'radiant')], ['barrel', row('barrel', null)]]), market);
+  expect(input(0).owned.map(owned => owned.slug)).toEqual(['held_relic']);
+  expect(input(0).market.relic_rewards).toEqual({ held_relic: held });
+  expect(Object.keys(input(0).market.items).sort()).toEqual(['held_relic', 'part']);
+  // With no relic held intact the request is all but empty, not skipped:
+  // the planner, not the adapter, decides there is nothing to plan.
+  await relicPlan(new Map([['radiant_relic|radiant', row('radiant_relic', 'radiant')]]), market);
+  expect(input(1)).toMatchObject({ owned: [], market: { items: {}, relic_rewards: {} } });
 });
 it('keeps planner payloads below the large-inventory budget and excludes unrelated item metadata', async () => {
-  const invoke = vi.fn(async (_cmd: string, args: any) => ({ operation: args.request.operation, result: [] }));
+  const invoke = vi.fn(async (_cmd: string, args: any) => ({ operation: args.request.operation, result: { candidates: [], plan: { picks: [], heldBack: [] } } }));
   vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
   const items = Object.fromEntries(Array.from({ length: 2700 }, (_, i) => ['item_' + i, {
     low_sell: 10, median_now: 12, median_90d: 11, avg: 12, vol: 20, ducats: 15, top_buy: 9,
     medians_7d: Array(100).fill(11), tags: Array(20).fill('unrelated'),
   }]));
   const market = { items, set_to_parts: {} } as unknown as Market;
-  await setRecos(new Map(), market);
+  // The scrap planner still takes the whole item map, so it shows the field trim.
+  await ducatPlan(new Map(), market, 0);
   const input = invoke.mock.calls[0][1].request.input;
   expect(JSON.stringify(input).length).toBeLessThan(400_000);
   expect(input.market.items.item_0).not.toHaveProperty('medians_7d');
   expect(input.market.items.item_0).not.toHaveProperty('tags');
+});
+it('sends the set planner only the sets with a loose part owned, those copies and their prices', async () => {
+  const invoke = vi.fn(async (_cmd: string, args: { request: { operation: string } }) => ({ operation: args.request.operation, result: [] }));
+  vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+  const price = { low_sell: 5, vol: 9 };
+  const part = (slug: string) => ({ slug, component_name: slug, quantity: 1 });
+  const market = {
+    items: { a_set: price, a_barrel: price, a_stock: price, b_set: price, b_barrel: price, c_set: price, c_barrel: price, loose: price },
+    set_to_parts: { a_set: { name: 'A', parts: [part('a_barrel'), part('a_stock')] }, b_set: { name: 'B', parts: [part('b_barrel')] }, c_set: { name: 'C', parts: [part('c_barrel')] } },
+  } as unknown as Market;
+  const row = (slug: string, subtype: string | null = null) => ({ slug, name: slug, count: 2, subtype, type: 'Misc', kept_lvl: null, leveled: 0 });
+  // c_barrel is held only as a subtype, which the planner does not count.
+  await setRecos(new Map([['a_barrel', row('a_barrel')], ['loose', row('loose')], ['c_barrel|x', row('c_barrel', 'x')]]), market, Infinity);
+  const { input } = invoke.mock.calls[0][1].request as unknown as { input: { owned: Array<{ slug: string }>; market: { items: object; set_to_parts: object }; limit: number } };
+  expect(input.owned.map(owned => owned.slug)).toEqual(['a_barrel']);
+  expect(Object.keys(input.market.set_to_parts)).toEqual(['a_set']);
+  expect(Object.keys(input.market.items).sort()).toEqual(['a_barrel', 'a_set', 'a_stock']);
+  // An unbounded list is still bounded by every set in the snapshot.
+  expect(input.limit).toBe(3);
 });
