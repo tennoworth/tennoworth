@@ -108,7 +108,7 @@ fn render_subtypes(row: &csv_input::CsvRow) -> BTreeMap<String, SubtypeEntry> {
         .map(|t| {
             let low5 = clamp_low5(t.low5_avg, t.median_90d, t.low_sell_price);
             let entry = SubtypeEntry {
-                avg: clamp_avg(t.avg_price_48h, t.median_90d),
+                avg: clamp_avg(t.avg_price_48h, t.median_90d, t.low_sell_price),
                 low_sell: t.low_sell_price,
                 low5_avg: low5,
                 low20_avg: clamp_low20(t.low20_avg, low5, t.median_90d, t.low_sell_price),
@@ -153,7 +153,7 @@ fn render_ranked(row: &csv_input::CsvRow) -> Option<RankedEntry> {
     let low5 = clamp_low5(parse_f64_or(&row.ranked_low5_avg, 0.0), med90, ls);
     Some(RankedEntry {
         rank,
-        avg: clamp_avg(parse_f64_or(&row.ranked_avg_price_48h, 0.0), med90),
+        avg: clamp_avg(parse_f64_or(&row.ranked_avg_price_48h, 0.0), med90, ls),
         low_sell: ls,
         low5_avg: low5,
         low20_avg: clamp_low20(parse_f64_or(&row.ranked_low20_avg, 0.0), low5, med90, ls),
@@ -175,7 +175,7 @@ pub fn render_item(row: &csv_input::CsvRow, meta: &CatalogItemMeta) -> ItemEntry
     let by_subtype = render_subtypes(row);
 
     ItemEntry {
-        avg: clamp_avg(avg_raw, med90),
+        avg: clamp_avg(avg_raw, med90, ls),
         low_sell: ls,
         low5_avg: low5,
         low20_avg: clamp_low20(parse_f64_or(&row.low20_avg, 0.0), low5, med90, ls),
@@ -624,6 +624,17 @@ mod tests {
         row.median_90d = "9".into();
         let entry = render_item(&row, &test_meta());
         assert_eq!(entry.avg, 9.0); // clamped to median
+    }
+
+    #[test]
+    fn render_item_without_a_baseline_clamps_avg_to_the_ask() {
+        // arcane_transposition on launch day: one 20,000p trade, 10p ask.
+        let mut row = test_row();
+        row.avg_price_48h = "20000".into();
+        row.median_90d = "0".into();
+        row.low_sell_price = "10".into();
+        let entry = render_item(&row, &test_meta());
+        assert_eq!(entry.avg, 30.0); // held within 3x of the ask
     }
 
     #[test]

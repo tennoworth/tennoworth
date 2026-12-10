@@ -1583,10 +1583,15 @@ mod tests {
                 {"median": 4, "volume": 8, "avg_price": 4.0, "mod_rank": 0},
                 {"median": 60, "volume": 3, "avg_price": 60.0, "mod_rank": 5}
             ],
+            // Three days per tier: fewer is no baseline (MIN_BASELINE_DAYS).
             "90days": [
                 {"median": 4, "volume": 40, "avg_price": 4.0, "mod_rank": 0},
                 {"median": 60, "volume": 9, "avg_price": 60.0, "mod_rank": 5},
-                {"median": 20, "volume": 2, "avg_price": 20.0, "mod_rank": 3}
+                {"median": 20, "volume": 2, "avg_price": 20.0, "mod_rank": 3},
+                {"median": 4, "volume": 40, "avg_price": 4.0, "mod_rank": 0},
+                {"median": 60, "volume": 9, "avg_price": 60.0, "mod_rank": 5},
+                {"median": 4, "volume": 40, "avg_price": 4.0, "mod_rank": 0},
+                {"median": 60, "volume": 9, "avg_price": 60.0, "mod_rank": 5}
             ]
         }});
         let ask = |plat: i64, rank: i64| json!({"type": "sell", "platinum": plat, "rank": rank, "visible": true, "user": {"status": "ingame"}});
@@ -1650,9 +1655,19 @@ mod tests {
             subtypes: sizes.clone(),
         };
         let day = |median: i64, volume: i64, subtype: &str| json!({"median": median, "volume": volume, "avg_price": median as f64, "subtype": subtype});
+        // Three days per size: fewer is no baseline (MIN_BASELINE_DAYS).
+        let nineties: Vec<Value> = (0..3)
+            .flat_map(|_| {
+                [
+                    day(2, 60, "small"),
+                    day(5, 4, "medium"),
+                    day(12, 10, "large"),
+                ]
+            })
+            .collect();
         let stats = json!({"statistics_closed": {
             "48hours": [day(2, 9, "small"), day(12, 2, "large")],
-            "90days": [day(2, 60, "small"), day(5, 4, "medium"), day(12, 10, "large")]
+            "90days": nineties
         }});
         let ask = |plat: i64, subtype: &str| json!({"type": "sell", "platinum": plat, "subtype": subtype, "visible": true, "user": {"status": "ingame"}});
         let orders = json!([
