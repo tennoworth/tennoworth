@@ -487,6 +487,24 @@ pub fn build(
 
     eprintln!("Fetching prime release/vault dates + Resurgence rotations...");
     let mut calendar = ingest::fetch_calendar(http.as_ref(), wfstat_raw.as_ref(), &catalog);
+    let wfstat_paths: std::collections::HashSet<&str> = wfstat_raw
+        .as_ref()
+        .and_then(|raw| raw.as_array())
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|item| item.get("uniqueName").and_then(|u| u.as_str()))
+        .collect();
+    let listed = ingest::date_unlisted_primes(
+        &mut calendar,
+        &catalog,
+        &meta_by_slug,
+        |path| wfstat_paths.contains(path) || path_to_info.contains_key(path),
+        now,
+    );
+    if listed > 0 {
+        eprintln!("  {listed} new primes dated by their warframe.market listing");
+    }
     let aligned = ingest::align_calendar_with_vault_status(&mut calendar, &vault, now);
     if aligned > 0 {
         eprintln!("  {aligned} primes vaulted or re-dated from the fresher vault status");
@@ -496,10 +514,6 @@ pub fn build(
         complete: vault_complete,
         ..
     } = vault;
-    let listed = ingest::date_unlisted_primes(&mut calendar, &catalog, &meta_by_slug);
-    if listed > 0 {
-        eprintln!("  {listed} new primes dated by their warframe.market listing");
-    }
     // Part tags resolve through `path_to_info`: when its parent walk is
     // partial, so is the status, even if every WFCD file loaded.
     let vault_complete = vault_complete && path_to_info_complete;
