@@ -97,9 +97,16 @@ pub fn fetch_vault_status(
 
             let set_name = format!("{parent_name} set").to_lowercase();
             if vaulted {
+                // An unreadable date would replace a good one and leave the
+                // advisor no day to count the post-vault hold from.
                 if let (Some(slug), Some(date)) = (
                     catalog.get(&set_name),
-                    parent.get("vaultDate").and_then(|d| d.as_str()),
+                    parent
+                        .get("vaultDate")
+                        .and_then(|d| d.as_str())
+                        .filter(|d| {
+                            clock::parse_isoformat_utc(&d.replace('Z', "+00:00")).is_some()
+                        }),
                 ) {
                     vault_dates.insert(slug.clone(), date.to_string());
                 }
