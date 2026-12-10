@@ -680,12 +680,31 @@ fn settings_validation_clamps_scale_and_refuses_empty_shortcuts() {
         scale: 9.0,
         ..OverlaySettings::default()
     };
-    assert_eq!(validate_settings(settings).unwrap().scale, 1.5);
+    assert_eq!(validate_settings(settings).unwrap().scale, CARD_SCALE_MAX);
+    let settings = OverlaySettings {
+        scale: 0.1,
+        ..OverlaySettings::default()
+    };
+    assert_eq!(validate_settings(settings).unwrap().scale, CARD_SCALE_MIN);
     let settings = OverlaySettings {
         shortcut: "   ".into(),
         ..OverlaySettings::default()
     };
     assert!(validate_settings(settings).is_err());
+}
+
+#[test]
+fn a_stored_scale_outside_the_range_is_clamped_on_load() {
+    let db = Db::open_in_memory().unwrap();
+    for (stored, loaded) in [(9.0, CARD_SCALE_MAX), (0.1, CARD_SCALE_MIN), (1.0, 1.0)] {
+        let settings = OverlaySettings {
+            scale: stored,
+            ..OverlaySettings::default()
+        };
+        db.set_setting(SETTINGS_KEY, &serde_json::to_string(&settings).unwrap())
+            .unwrap();
+        assert_eq!(load_settings(&db).scale, loaded, "stored {stored}");
+    }
 }
 
 #[test]
