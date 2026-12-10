@@ -6,6 +6,7 @@
       "event": "Update 45: Tau - Prime Legends",
       "source": "https://wiki.warframe.com/w/Update_45:_Tau",
       "checked": "2026-12-10",
+      "left_out": "The Update 45 notes also list Bronco and Akbronco Prime. Bronco Prime was never vaulted (https://wiki.warframe.com/w/Bronco_Prime: Never Vaulted Weapons, an unvaulted relic for every part), so this brings it no new supply.",
       "primes": [
         "Ash Prime",
         "Ember Prime",
@@ -22,9 +23,7 @@
         "Latron Prime",
         "Soma Prime",
         "Vectis Prime",
-        "Akbronco Prime",
         "Akjagara Prime",
-        "Bronco Prime",
         "Hikou Prime",
         "Sicarus Prime",
         "Vasto Prime",
