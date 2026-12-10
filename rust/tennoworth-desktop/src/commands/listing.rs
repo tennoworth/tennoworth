@@ -939,6 +939,9 @@ mod tests {
         assert!(check(send(6, Some(6)), Some(0)).is_ok());
         // Sending fewer than the order holds would take listed copies off the market.
         let shrink = check(send(3, Some(6)), Some(8)).unwrap_err();
-        assert!(shrink.contains("would lower that listing. Discard this batch"), "{shrink}");
+        assert!(
+            shrink.contains("would lower that listing. Discard this batch"),
+            "{shrink}"
+        );
     }
 }
