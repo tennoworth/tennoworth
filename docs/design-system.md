@@ -389,10 +389,11 @@ from the 48-hour average) is a caution: an amber `--warn` border and a
 tooltip, described to assistive technology but not marked invalid, and Send
 stays on. A value the send would refuse (a price outside the listing caps or
 far under the snapshot's lowest ask, a quantity past what the row may list,
-units per trade, or a rank past the item's top rank) is marked
-`aria-invalid="true"`, which draws the `--bad` border as `.ui-field` does. Its
-reason, with what would pass ("10p or more passes"), is the field's tooltip
-and its `aria-describedby`, and the footer repeats the first one with the item
+or units per trade) is marked `aria-invalid="true"`, which draws the `--bad`
+border as `.ui-field` does. Its reason, with what would pass ("10p or more
+passes"), is the field's tooltip and its `aria-describedby`; a scan rank past
+the item's top rank, which has no field, turns the rank text `--bad` with its
+reason as the tooltip. The footer repeats the first one with the item
 name in `--bad` beside the disabled Send. The live column's ▲ compares the
 price with what the player's rule takes from the live asks, plus the My orders
 tolerance, so the price "Use live" sets is never marked ▲. Select Listing
@@ -457,7 +458,8 @@ row's delete, visibility and price controls carry them, because two listings
 of one item can differ by nothing else. Sell and its listing review follow the same rule: unranked copies of a
 ranked item read "· rank 0", and copies the scan found at the top rank the
 snapshot prices are a row of their own ("· rank 5"), priced by that rank and
-listed at it. Their Own cell says how many are in use ("1 in use": equipped
+listed at it; the listing review's Rank column shows that rank as text, with no
+edit, so a send never names a rank the scan does not hold. Their Own cell says how many are in use ("1 in use": equipped
 in a loadout, or the scan could not tell), and those are never offered; the
 Keep copies setting applies to unranked copies only. A muted line under the
 name says where they are, so nobody searches the arsenal to trust it: "In use
