@@ -1351,14 +1351,16 @@ msgstr "WFM'de listele"
 
 #. Tooltip on List on WFM.
 #, fuzzy
+#| msgid "Stage the {count} rows in your current view (up to the first 50) - the in-table name filter and badge chips are applied; relics and rows with no spare copy are excluded. Review each row in the modal before sending."
 msgctxt "sell.listTitleView"
-msgid "Stage the {count} rows in your current view (up to the first 50) - the in-table name filter and badge chips are applied; relics and rows with no spare copy are excluded. Review each row in the modal before sending."
+msgid "Stage the {count} best-scoring rows in your current view (at most 50), in the order shown - the in-table name filter and badge chips are applied; relics and rows with no spare copy are excluded. Sorting changes only the order. Review each row in the modal before sending."
 msgstr "Geçerli görünümdeki {count} satırı hazırla (ilk 50'ye kadar) - tablodaki ad filtresi ve rozet çipleri uygulanır; relikler ve yedek kopyası olmayan satırlar hariç tutulur. Göndermeden önce pencerede her satırı gözden geçir."
 
 #. Tooltip on List on WFM.
 #, fuzzy
+#| msgid "Stage the top {count} rows of the current view (up to the first 50) - relics and rows with no spare copy are excluded. Review each row in the modal before sending."
 msgctxt "sell.listTitleTop"
-msgid "Stage the top {count} rows of the current view (up to the first 50) - relics and rows with no spare copy are excluded. Review each row in the modal before sending."
+msgid "Stage the {count} best-scoring rows (at most 50), in the order shown - relics and rows with no spare copy are excluded. Sorting changes only the order. Review each row in the modal before sending."
 msgstr "Geçerli görünümün ilk {count} satırını hazırla (ilk 50'ye kadar) - relikler ve yedek kopyası olmayan satırlar hariç tutulur. Göndermeden önce pencerede her satırı gözden geçir."
 
 #. Beside List on WFM.
