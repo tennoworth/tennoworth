@@ -46,6 +46,11 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     bulk: boolean;
     /** Copies on the open order a send replaces; its rank stays fixed. */
     listed: number;
+    /** The quantity the row opened with, before any edit or orders read. */
+    planned: number;
+    /** Planned session copies left out so the lot stays whole, with the lot
+     *  and quantity that left them out: the note holds only while both do. */
+    trimmed: { count: number; lot: number; quantity: number } | null;
     session?: SessionConstraint;
     reviewed_order?: ReviewedOrder;
     market?: MarketItemEntry;
@@ -130,7 +135,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Falls back to owned for callers that
       // predate the reserve field. Copies on the row's own open order count
-      // again, read with sellable from one orders read (own_listed).
+      // again, read with sellable from one orders read (own_listed). A Trade
+      // Session row's are added once its reviewed order is read.
       const listed = r.session ? 0 : r.listed ?? 0;
       const sellable = (r.sellable ?? r.owned) + listed;
       return {
@@ -147,7 +153,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // Every copy the player can sell, so the review totals what the pick
         // quoted; a Trade Session row brings its own quantity and lot.
         quantity: r.proposed_quantity ?? Math.max(1, sellable),
+        planned: r.proposed_quantity ?? Math.max(1, sellable),
         listed,
+        trimmed: null,
         per_trade: r.per_trade ?? 1,
         bulk: r.bulk ?? false,
         session: r.session,
@@ -221,7 +229,24 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let sessionRemaining = $state<number | null>(null);
   let sessionProblem = $state<string | null>(null);
   let estimatedTrades = $derived(plan.filter(r => r.include).every(r => validSessionLot(r.quantity, r.per_trade, r.bulk))
-    ? plan.filter(r => r.include).reduce((sum, r) => sum + r.quantity / r.per_trade, 0) : null);
+    ? plan.filter(r => r.include).reduce((sum, r) => sum + (r.session ? addedTrades(r) : r.quantity / r.per_trade), 0) : null);
+  /** The trades a session row adds: the copies already on its order are not new. */
+  function addedTrades(r: PlanRow): number { return Math.ceil(Math.max(0, r.quantity - r.listed) / r.per_trade); }
+
+  /** The session's copies of each item, listed ones included, from its last read. */
+  let sessionQuantities: Record<string, number> = {};
+  /** A component's free copies can be no more than the session's copies less
+   *  every listed copy the review has read. The planner's limits counted the
+   *  listings it saw; one raised since then takes its copies out of the pool. */
+  function clampLimits(): void {
+    const listed = new Map<string, number>();
+    for (const row of plan) for (const [slug, count] of Object.entries(row.components ?? { [row.slug]: 1 })) {
+      listed.set(slug, (listed.get(slug) ?? 0) + count * row.listed);
+    }
+    for (const row of plan) if (row.component_limits) for (const slug of Object.keys(row.component_limits)) {
+      row.component_limits[slug] = Math.max(0, Math.min(row.component_limits[slug], (sessionQuantities[slug] ?? 0) - (listed.get(slug) ?? 0)));
+    }
+  }
 
   async function refreshSession(): Promise<boolean> {
     if (!hasSession) return true;
@@ -231,14 +256,13 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       if (!input.open || epoch !== reviewEpoch) return false;
       const context = plan[0]?.session;
       sessionRemaining = state.allowance.remaining;
+      sessionQuantities = state.quantities;
       for (const row of plan) {
         row.sellable = Math.min(row.sellable, state.quantities[row.slug] ?? 0);
-        if (row.component_limits) for (const slug of Object.keys(row.component_limits)) {
-          row.component_limits[slug] = Math.min(row.component_limits[slug], state.quantities[slug] ?? 0);
-        }
         if (state.supported_slugs && !state.supported_slugs.includes(row.slug)) row.sellable = 0;
         row.bulk = state.bulk_slugs.includes(row.slug);
       }
+      clampLimits();
       sessionProblem = context && state.allowance.snapshot_id === context.snapshot_id && state.allowance.utc_day === context.utc_day
         ? null : t('listing.dayChanged');
       await tick();
@@ -265,9 +289,30 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         }
         const next: ReviewedOrder = prior ? { state: 'existing', id: prior.id, platinum: prior.platinum,
           quantity: prior.quantity, per_trade: prior.per_trade, visible: prior.visible as boolean } : { state: 'new' };
+        const untouched = row.reviewed_order === undefined && row.quantity - row.listed === row.planned;
         if (JSON.stringify(row.reviewed_order) !== JSON.stringify(next)) changed = true;
         row.reviewed_order = next;
+        // A send replaces this order's quantity, and the session's offer left
+        // its copies out: keep them, and the session's copies on top.
+        const kept = next.state === 'existing' ? next.quantity : 0;
+        // The session's count already holds the listed copies: a listing
+        // raised since the planner ran adds none, so clamp after the shift.
+        const shift = kept - row.listed;
+        row.quantity += shift;
+        row.sellable = Math.min(row.sellable + shift, sessionQuantities[row.slug] ?? 0);
+        row.listed = kept;
+        // The planner sized the lot for the offered copies alone. Drop a part
+        // lot the kept copies leave over, so the review starts sendable with
+        // the planned trades. Only on the first read and only the planner's
+        // own quantity: a value the player typed, before or after a read, is
+        // never rounded, and an uneven lot then shows for them to fix.
+        const whole = row.quantity - row.quantity % row.per_trade;
+        if (untouched && whole !== row.quantity && whole >= Math.max(1, kept)) {
+          row.trimmed = { count: row.quantity - whole, lot: row.per_trade, quantity: whole };
+          row.quantity = whole;
+        }
       }
+      clampLimits();
       ordersReady = true;
       if (confirm && changed) {
         networkError = t('listing.ordersChanged');
@@ -335,21 +380,26 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     if (t.top_buy != null && row.platinum < t.top_buy) return 'below-bid';
     return 'ok';
   }
-  let totalPlat = $derived(
-    plan
-      .filter((r) => r.include)
-      .reduce((s, r) => s + r.platinum * r.quantity, 0)
-  );
+  /** A row's worth in the total: a session row counts the copies it adds, as
+   *  the session pane planned them. */
+  function subtotal(r: Pick<PlanRow, 'platinum' | 'quantity' | 'listed' | 'session'>): number {
+    return r.platinum * (r.session ? Math.max(0, r.quantity - r.listed) : r.quantity);
+  }
+  let totalPlat = $derived(plan.filter((r) => r.include).reduce((s, r) => s + subtotal(r), 0));
   let allocationProblem = $derived.by(() => {
     const used = new Map<string, number>();
     const limits = new Map<string, number>();
+    // The limits are the copies left after every listing; the copies on the
+    // orders these rows replace are back in the pool, as they are in `used`.
+    const kept = new Map<string, number>();
     for (const row of plan.filter(row => row.include && row.component_limits)) {
       for (const [slug, count] of Object.entries(row.components ?? { [row.slug]: 1 })) {
         used.set(slug, (used.get(slug) ?? 0) + count * row.quantity);
+        kept.set(slug, (kept.get(slug) ?? 0) + count * row.listed);
         limits.set(slug, Math.min(limits.get(slug) ?? Infinity, row.component_limits?.[slug] ?? 0));
       }
     }
-    return [...used].some(([slug, count]) => !Number.isSafeInteger(count) || count > (limits.get(slug) ?? 0))
+    return [...used].some(([slug, count]) => !Number.isSafeInteger(count) || count > (limits.get(slug) ?? 0) + (kept.get(slug) ?? 0))
       ? t('listing.componentsOver') : null;
   });
   /** The copies one trade moves. Outside a Trade Session a bulk listing goes
@@ -363,7 +413,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let canSubmit = $derived(!reviewBlockReason &&
     !allocationProblem && selectedCount > 0 && selectedCount <= MAX_PLAN_ITEMS && plan.every(
       (r) => !r.include || (Number.isSafeInteger(r.platinum) && r.platinum >= MIN_PLATINUM && r.platinum <= MAX_PLATINUM && Number.isSafeInteger(r.quantity) && r.quantity >= 1 && r.quantity <= r.sellable
-        && (!r.session || validSessionLot(r.quantity, r.per_trade, r.bulk)) && r.platinum * lotOf(r) <= MAX_PLATINUM)
+        && (!r.session || (validSessionLot(r.quantity, r.per_trade, r.bulk) && r.quantity >= r.listed)) && r.platinum * lotOf(r) <= MAX_PLATINUM)
     ) && (!hasSession || (ordersReady && !ordersBusy && !sessionProblem && estimatedTrades != null && estimatedTrades <= (sessionRemaining ?? 0) && estimatedTrades <= (plan[0]?.session?.budget ?? 0)))
   );
 
@@ -497,6 +547,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     useLiveAll,
     liveVerdict,
     lotOf,
+    subtotal,
     close,
     send,
     stopSending,
