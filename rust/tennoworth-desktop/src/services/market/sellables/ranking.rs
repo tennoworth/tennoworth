@@ -19,6 +19,7 @@ pub fn rank_sellables(db: &Db, market: &MarketData) -> Vec<SellableRow> {
             return vec![];
         }
     };
+    let usage = market.usage_index();
     let mut rows: Vec<SellableRow> = Vec::new();
     for (slug, (name, safe)) in inventory {
         let Some(entry) = market.items.get(&slug) else {
@@ -29,8 +30,11 @@ pub fn rank_sellables(db: &Db, market: &MarketData) -> Vec<SellableRow> {
             continue;
         }
         let priced = entry.priced();
-        let score =
-            sell_priority::score_row_weighted(sellable as f64, &priced, market.usage_share(&slug));
+        let score = sell_priority::score_row_weighted(
+            sellable as f64,
+            &priced,
+            usage.resolve(&slug).0.map(|u| u.share),
+        );
         if score.sell_score <= 0.0 {
             continue;
         }

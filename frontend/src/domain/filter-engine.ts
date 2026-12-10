@@ -14,6 +14,7 @@ import { crowdedBook } from './book-depth';
 import { call, jsNumber, native } from './native';
 import { rememberTagGroups } from './tag-groups';
 import type { Market, MarketItemEntry, OwnedRecord } from '../contracts/data';
+import type { TableSort } from '../contracts/selling';
 
 export interface FilterState {
   minPrice: number;
@@ -64,9 +65,10 @@ function join(owned: Map<string, OwnedRecord>, market: Market | null | undefined
     if (!m) continue;
     joined.push({ key, rec, m });
     rows.push({
-      count: jsNumber(rec.count), type: rec.type ?? null,
+      name: rec.name, count: jsNumber(rec.count), type: rec.type ?? null,
       kept_lvl: rec.kept_lvl === null ? null : jsNumber(rec.kept_lvl), leveled: jsNumber(rec.leveled ?? 0),
-      subtype: rec.subtype ?? null, avg: jsNumber(m.avg), vol: jsNumber(m.vol), median_90d: jsNumber(m.median_90d),
+      subtype: rec.subtype ?? null, avg: jsNumber(m.avg), low_sell: jsNumber(m.low_sell), top_buy: jsNumber(m.top_buy),
+      ratio: jsNumber(m.ratio), vol: jsNumber(m.vol), median_90d: jsNumber(m.median_90d),
       low5_avg: jsNumber(m.low5_avg), ducats: m.ducats == null ? null : jsNumber(m.ducats), tags: (m.tags ?? []).map(intern),
       vault: market?.vault_status?.[rec.slug] ?? null, advice: advice?.get(rec.slug)?.advice ?? null,
     });
@@ -109,7 +111,13 @@ function rowSet(
   if (nativeFacts) {
     joined.forEach(({ key }, i) => {
       const fact = nativeFacts.get(key);
-      if (fact) rows[i]!.fact = { sellable: jsNumber(fact.sellable), sell_score: jsNumber(fact.sell_score), timing: fact.timing };
+      if (fact) {
+        const optional = (n: number | null) => n == null ? null : jsNumber(n);
+        rows[i]!.fact = {
+          sellable: jsNumber(fact.sellable), sell_score: jsNumber(fact.sell_score), timing: fact.timing,
+          ducats: optional(fact.ducats), plat_per_100d: optional(fact.plat_per_100d), delta_90d_pct: optional(fact.delta_90d_pct),
+        };
+      }
       if (availability) rows[i]!.allocation = jsNumber(availability.get(key) ?? 0);
     });
   }
@@ -180,7 +188,11 @@ function buildRow({ key, rec, m }: Joined, market: Market | null | undefined, fa
   };
 }
 
-/** The Sell table's filtered + scored rows, best score first. */
+const BEST_FIRST: TableSort = { key: 'sell_score', dir: -1 };
+
+/** The Sell table's filtered + scored rows, in the table's order: `sort`, with
+ *  ties best score first. `deltas` is each row's change since the previous
+ *  scan, by row key, for the Change column's order. */
 export function computeResults(
   owned: Map<string, OwnedRecord>,
   market: Market | null | undefined,
@@ -190,10 +202,16 @@ export function computeResults(
   nativeFacts: ReadonlyMap<string, ScoredInventoryFact>,
   advice?: Map<string, Verdict>,
   availability?: ReadonlyMap<string, number>,
+  sort: TableSort = BEST_FIRST,
+  deltas?: ReadonlyMap<string, number>,
 ) {
   const { joined, id } = rowSet(owned, market, advice, nativeFacts, availability);
   if (joined.length === 0) return [];
-  return call({ op: 'sell_results', input: { rows: id, filters: filtersFor(filters) } }).map((answer) => {
+  const order = {
+    sort: { key: sort.key, descending: sort.dir === -1 },
+    deltas: sort.key === 'delta' && deltas ? joined.map(({ key }) => deltas.get(key) ?? 0) : [],
+  };
+  return call({ op: 'sell_results', input: { rows: id, filters: filtersFor(filters), ...order } }).map((answer) => {
     const row = joined[answer.index]!;
     return buildRow(row, market, nativeFacts.get(row.key)!, answer, advice?.get(row.rec.slug));
   });

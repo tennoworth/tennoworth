@@ -3,7 +3,7 @@
 // The score is native; these are the pieces of its rules the views still
 // apply synchronously, pinned to the values the native side uses.
 import { describe, it, expect } from 'vitest';
-import { clearingPrice, LIQUID_VOL, MIN_PICK_SCORE, selectPicks, sellableQty } from './sell-priority.js';
+import { LIQUID_VOL, MIN_PICK_SCORE, selectPicks, sellableQty } from './sell-priority.js';
 import fixture from '../../../tests/fixtures/sell-priority/cases.json';
 import boundary from '../../../tests/fixtures/sell-priority/liquidity-boundary.json';
 import pickFloor from '../../../tests/fixtures/sell-priority/pick-floor.json';
@@ -18,9 +18,6 @@ describe('sell-priority rules the views share with the native side', () => {
 
   it('draws the thin-book line where the native side does', () => {
     expect(LIQUID_VOL).toBe(boundary.liquid_vol);
-    for (const c of boundary.cases) {
-      expect(clearingPrice({ vol: c.vol, low_sell: c.low_sell, median_90d: c.median_90d }), `vol ${c.vol}`).toBe(c.clearing);
-    }
   });
 
   it('excludes rows the reserve zeroes out (sellable_qty 0)', () => {

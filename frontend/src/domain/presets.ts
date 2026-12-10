@@ -3,6 +3,12 @@
 // default table was overwhelming; presets reshape what shows so the
 // workflow's signal isn't drowned in unrelated numbers.
 
+import type { TableSort } from '../contracts/selling';
+import { HIDE_RANKED_OFF } from '../contracts/generated/web';
+
+/** The "hide ranked copies at" value that hides none (sell_filter::HIDE_RANKED_OFF). */
+export { HIDE_RANKED_OFF };
+
 export interface Preset {
   minPrice: number;
   hideAtLvl: number;
@@ -24,7 +30,7 @@ export interface Preset {
   /** Hold/Sell mode: only rows the advisor has a verdict for (calendar-dated
    *  primes) - the native advisor, market_domain::advisor. */
   adviceOnly?: boolean;
-  defaultSort?: { key: string; dir: number };
+  defaultSort?: TableSort;
 }
 
 export const PRESETS: Record<string, Preset> = {
@@ -37,7 +43,7 @@ export const PRESETS: Record<string, Preset> = {
     defaultSort: { key: 'sell_score', dir: -1 },
   },
   spares: {
-    minPrice: 3, hideAtLvl: 11, typeFilter: 'all', activeTags: [],
+    minPrice: 3, hideAtLvl: HIDE_RANKED_OFF, typeFilter: 'all', activeTags: [],
     label: 'Spares', hint: 'duplicate mods & arcanes worth ≥ 3p - sell these instead of dissolving them (keeps one unless you own a ranked copy)',
     columns: ['name', 'owned', 'low_sell', 'volume_48h', 'sell_score', 'potential_plat'],
     typesAny: ['Mods', 'Arcanes'],
@@ -45,7 +51,7 @@ export const PRESETS: Record<string, Preset> = {
     defaultSort: { key: 'potential_plat', dir: -1 },
   },
   ducats: {
-    minPrice: 0, hideAtLvl: 11, typeFilter: 'all', activeTags: [],
+    minPrice: 0, hideAtLvl: HIDE_RANKED_OFF, typeFilter: 'all', activeTags: [],
     label: 'Ducats', hint: 'prime parts worth feeding to Baro (ducats = his currency)',
     columns: ['name', 'owned', 'sell_score', 'low_sell', 'volume_48h', 'ducats', 'plat_per_100d'],
     // Rank by plat-per-100-ducats ASCENDING: lowest plat value per ducat =
@@ -62,20 +68,20 @@ export const PRESETS: Record<string, Preset> = {
     minMedian: 5,
   },
   sets: {
-    minPrice: 0, hideAtLvl: 11, typeFilter: 'all', activeTags: ['set'],
+    minPrice: 0, hideAtLvl: HIDE_RANKED_OFF, typeFilter: 'all', activeTags: ['set'],
     label: 'Sets', hint: 'only set-tagged rows',
     columns: ['name', 'owned', 'sell_score', 'low_sell', 'top_buy', 'advice', 'potential_plat'],
     defaultSort: { key: 'sell_score', dir: -1 },
   },
   holdsell: {
-    minPrice: 0, hideAtLvl: 11, typeFilter: 'all', activeTags: [],
+    minPrice: 0, hideAtLvl: HIDE_RANKED_OFF, typeFilter: 'all', activeTags: [],
     label: 'Hold / Sell', hint: 'calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers',
     columns: ['name', 'owned', 'advice', 'low_sell', 'medians_7d', 'volume_48h', 'potential_plat'],
     adviceOnly: true,
     defaultSort: { key: 'advice', dir: -1 },
   },
   vault: {
-    minPrice: 0, hideAtLvl: 11, typeFilter: 'all', activeTags: [],
+    minPrice: 0, hideAtLvl: HIDE_RANKED_OFF, typeFilter: 'all', activeTags: [],
     label: 'Vaulted', hint: 'vaulted + vaulting-soon prime parts (prices usually climb once relics stop dropping)',
     columns: ['name', 'owned', 'sell_score', 'low_sell', 'top_buy', 'volume_48h', 'potential_plat'],
     vaultOnly: true,

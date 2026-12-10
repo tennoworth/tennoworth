@@ -1,0 +1,1050 @@
+//! What the listing review says about the batch it is about to send: each
+//! row's price against what was suggested for it and against the live book,
+//! and whether the batch can be sent at all. The review calls them through
+//! `market-domain-web` on every edit; the page only renders them.
+//!
+//! The live verdict judges a row's price against the player's own price rule
+//! and tolerance, the same target My orders' health check uses, so the price
+//! "Use live" sets is never the price the live verdict flags, and a listing
+//! sent at it is not flagged by the health check the moment it lands.
+//!
+//! The price-off warning is a typo check, not a market check. It judges the
+//! price against the row's own suggested price, so it never flags what the
+//! rule produced, whatever its basis. Only a row with no rule of its own (the
+//! default lowest ask, or a Trade Session row) is also held to the 48-hour
+//! average, as the review always did. A price "Use live" sets can still be
+//! warned about when the live ask has moved more than the band from the
+//! suggestion: the market moved, and that is worth a second look.
+use crate::limits::{max_lot, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM, SLUG_MISMATCH_RATIO};
+use crate::listing::{
+    price_from_rule, reasonable_lowest_ask, LiveAskRead, LiveBook, PriceBasis, PriceEvidence,
+    PriceRule,
+};
+use crate::math::sell_priority::{clearing_price, PricedEntry};
+use crate::page::{self, deserialize_by_reading};
+use crate::trade_session::{listing_trades, valid_session_lot};
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::BTreeMap;
+use ts_rs::TS;
+
+/// How far, as a share of the price a row was judged against, its price may
+/// sit from it before the review asks for a second look.
+pub const PRICE_OFF_BAND: f64 = 0.3;
+
+/// The snapshot figures a Trade Session row's clearing price reads.
+#[derive(Debug, Clone, Default, TS)]
+#[ts(optional_fields = nullable)]
+pub struct SessionMarket {
+    pub vol: Option<f64>,
+    pub avg: Option<f64>,
+    pub median_now: Option<f64>,
+    pub median_90d: Option<f64>,
+}
+
+impl SessionMarket {
+    fn read(v: &Value) -> Self {
+        Self {
+            vol: page::number(v, "vol"),
+            avg: page::number(v, "avg"),
+            median_now: page::number(v, "median_now"),
+            median_90d: page::number(v, "median_90d"),
+        }
+    }
+}
+
+/// One review row's price and what is known about its market.
+#[derive(Debug, Clone, TS)]
+#[ts(optional_fields = nullable)]
+pub struct VerdictRow {
+    /// The per-copy price the row would list at.
+    #[ts(type = "number")]
+    pub platinum: Option<f64>,
+    /// The price the review suggested when it opened: what the rule produced.
+    #[ts(type = "number")]
+    pub prefill: Option<f64>,
+    /// The 48-hour average, `0` when unknown.
+    #[ts(type = "number")]
+    pub avg: Option<f64>,
+    /// The snapshot figures of the row's rank the rule can start from.
+    pub evidence: Option<PriceEvidence>,
+    /// What the live-ask read judges a troll undercut against.
+    pub median: Option<f64>,
+    /// The row's live check; `null` before one.
+    pub live: Option<LiveBook>,
+    /// A Trade Session row: its plan priced it, so the rule does not move it.
+    #[ts(optional, as = "Option<bool>")]
+    pub session: bool,
+    /// A Trade Session row's snapshot figures: its plan priced it from the
+    /// clearing price, so a live ask re-prices it the same way.
+    pub session_market: Option<SessionMarket>,
+}
+
+impl VerdictRow {
+    fn read(v: &Value) -> Self {
+        Self {
+            platinum: page::number(v, "platinum"),
+            prefill: page::number(v, "prefill"),
+            avg: page::number(v, "avg"),
+            evidence: page::object(v, "evidence").map(PriceEvidence::read),
+            median: page::number(v, "median"),
+            live: page::object(v, "live").map(LiveBook::read),
+            session: page::flag(v, "session").unwrap_or(false),
+            session_market: page::object(v, "session_market").map(SessionMarket::read),
+        }
+    }
+}
+
+#[derive(Debug, Clone, TS)]
+#[ts(optional_fields = nullable)]
+pub struct VerdictRequest {
+    pub rows: Vec<VerdictRow>,
+    /// The player's price rule; `null` matches the lowest ask.
+    pub rule: Option<PriceRule>,
+    /// Platinum a price may sit above the rule's target before it is flagged.
+    #[ts(type = "number")]
+    pub tolerance: Option<f64>,
+}
+
+impl VerdictRequest {
+    fn read(v: &Value) -> Self {
+        Self {
+            rows: page::list(v, "rows")
+                .unwrap_or_default()
+                .iter()
+                .map(VerdictRow::read)
+                .collect(),
+            rule: page::object(v, "rule").map(PriceRule::read),
+            tolerance: page::number(v, "tolerance"),
+        }
+    }
+}
+
+deserialize_by_reading!(VerdictRequest, PlanRequest);
+
+/// How a row's price sits against the live book.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum LiveVerdict {
+    /// Above the price the rule takes from the live asks, past the tolerance:
+    /// it won't sell first.
+    Above,
+    /// Under the top live bid: platinum left on the table.
+    BelowBid,
+    Ok,
+}
+
+/// What a price that looks wrong was judged against.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum PriceAnchor {
+    /// The price the review suggested for the row.
+    Suggested,
+    /// The 48-hour average, for a row with no rule of its own.
+    Average,
+}
+
+/// A price further than the band from what it was judged against.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+pub struct PriceOff {
+    pub anchor: PriceAnchor,
+    pub reference: f64,
+    /// The band, in percent, for the message.
+    pub percent: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct RowVerdict {
+    /// The price is further than the band from the suggestion, or, on a row
+    /// with no rule of its own, from the 48-hour average; `null` otherwise.
+    pub price_off: Option<PriceOff>,
+    /// The live asks as read: the one worth competing with, and a skipped
+    /// troll undercut. `null` before a check or when it failed.
+    pub ask: Option<LiveAskRead>,
+    /// What "Use live" sets: the rule applied to the live ask (the clearing
+    /// price for a Trade Session row), never under the minimum listing price.
+    pub live_price: Option<f64>,
+    pub live: Option<LiveVerdict>,
+}
+
+/// A rule the player chose: anything but matching the lowest ask. A basis
+/// this build does not know prices nothing, so the ask stands.
+fn own_rule(rule: Option<&PriceRule>) -> bool {
+    rule.is_some_and(|r| {
+        r.basis.is_some_and(|b| {
+            b != PriceBasis::LowestAsk || (r.offset.is_finite() && r.offset != 0.0)
+        })
+    })
+}
+
+fn off_band(platinum: f64, reference: f64) -> bool {
+    reference > 0.0 && (platinum - reference).abs() > reference * PRICE_OFF_BAND
+}
+
+fn price_off(platinum: f64, prefill: f64, avg: f64, own_rule: bool) -> Option<PriceOff> {
+    let anchor = if off_band(platinum, prefill) {
+        (PriceAnchor::Suggested, prefill)
+    } else if !own_rule && off_band(platinum, avg) {
+        (PriceAnchor::Average, avg)
+    } else {
+        return None;
+    };
+    Some(PriceOff {
+        anchor: anchor.0,
+        reference: anchor.1,
+        percent: (PRICE_OFF_BAND * 100.0).round(),
+    })
+}
+
+fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVerdict {
+    let platinum = row.platinum.unwrap_or(f64::NAN);
+    // A Trade Session row was priced by its plan, so the rule does not move it.
+    let rule = rule.filter(|_| !row.session);
+    // A blank price is a refusal of its own, not a price to second-guess.
+    let price_off = Some(platinum).filter(|p| p.is_finite()).and_then(|p| {
+        price_off(
+            p,
+            row.prefill.unwrap_or(0.0),
+            row.avg.unwrap_or(0.0),
+            own_rule(rule),
+        )
+    });
+    let Some(live) = row
+        .live
+        .as_ref()
+        .filter(|live| live.error.as_deref().is_none_or(str::is_empty))
+    else {
+        return RowVerdict {
+            price_off,
+            ask: None,
+            live_price: None,
+            live: None,
+        };
+    };
+    let read = if live.sells.is_empty() {
+        LiveAskRead {
+            ask: live.low_sell,
+            ignored: None,
+        }
+    } else {
+        reasonable_lowest_ask(&live.sells, row.median)
+    };
+    let live_price = read.ask.map(|ask| {
+        let price = match (&row.session_market, rule) {
+            (Some(m), _) => clearing_price(&PricedEntry {
+                vol: m.vol.unwrap_or(0.0),
+                low_sell: live.low_sell.unwrap_or(ask),
+                avg: m.avg.unwrap_or(0.0),
+                median_now: m.median_now.unwrap_or(0.0),
+                median_90d: m.median_90d.unwrap_or(0.0),
+            }),
+            (None, Some(rule)) => {
+                let evidence = PriceEvidence {
+                    lowest_ask: Some(ask),
+                    ..row.evidence.clone().unwrap_or_default()
+                };
+                price_from_rule(*rule, &evidence).unwrap_or(ask)
+            }
+            (None, None) => ask,
+        };
+        price.ceil().max(f64::from(MIN_PLATINUM))
+    });
+    let verdict = match (live_price, live.top_buy) {
+        (Some(target), _) if platinum > target + tolerance => LiveVerdict::Above,
+        (_, Some(bid)) if platinum < bid => LiveVerdict::BelowBid,
+        _ => LiveVerdict::Ok,
+    };
+    RowVerdict {
+        price_off,
+        ask: Some(read),
+        live_price,
+        live: Some(verdict),
+    }
+}
+
+/// Every row's verdict, in row order.
+pub fn review_verdicts(request: &VerdictRequest) -> Vec<RowVerdict> {
+    let tolerance = request
+        .tolerance
+        .filter(|t| t.is_finite())
+        .unwrap_or(0.0)
+        .clamp(0.0, f64::from(crate::listing::MAX_HEALTH_TOLERANCE));
+    request
+        .rows
+        .iter()
+        .map(|row| verdict(row, request.rule.as_ref(), tolerance))
+        .collect()
+}
+
+/// One review row as the batch would send it.
+#[derive(Debug, Clone, TS)]
+#[ts(optional_fields = nullable)]
+pub struct PlanRow {
+    pub include: bool,
+    /// The per-copy price.
+    #[ts(type = "number")]
+    pub platinum: Option<f64>,
+    #[ts(type = "number")]
+    pub quantity: Option<f64>,
+    /// Copies the row may list.
+    #[ts(type = "number")]
+    pub sellable: Option<f64>,
+    /// A Trade Session row's units per trade.
+    #[ts(type = "number")]
+    pub per_trade: Option<f64>,
+    pub bulk: bool,
+    /// A Trade Session row, sent in its own lot.
+    pub session: bool,
+    pub slug: String,
+    /// A set row's parts and how many of each it takes.
+    pub components: Option<BTreeMap<String, f64>>,
+    /// The copies of each part (or of the row's own item) the session can use.
+    pub component_limits: Option<BTreeMap<String, f64>>,
+    /// The snapshot's lowest ask, sent with the item for the slug check.
+    pub reference_low_sell: Option<f64>,
+    /// The rank the copies are listed at.
+    #[ts(type = "number")]
+    pub rank: Option<f64>,
+    /// warframe.market's top rank for the item; `null` when it is not listed
+    /// by rank or the snapshot does not say.
+    pub max_rank: Option<f64>,
+    /// Copies on the open order the row replaces. A Trade Session's offer
+    /// leaves them out, so its row keeps them and adds its own on top.
+    #[ts(type = "number")]
+    pub listed: Option<f64>,
+}
+
+fn counts(v: &Value, key: &str) -> Option<BTreeMap<String, f64>> {
+    page::object(v, key).and_then(Value::as_object).map(|map| {
+        map.iter()
+            .map(|(slug, n)| (slug.clone(), n.as_f64().unwrap_or(f64::NAN)))
+            .collect()
+    })
+}
+
+impl PlanRow {
+    fn read(v: &Value) -> Self {
+        Self {
+            include: page::flag(v, "include").unwrap_or(false),
+            platinum: page::number(v, "platinum"),
+            quantity: page::number(v, "quantity"),
+            sellable: page::number(v, "sellable"),
+            per_trade: page::number(v, "per_trade"),
+            bulk: page::flag(v, "bulk").unwrap_or(false),
+            session: page::flag(v, "session").unwrap_or(false),
+            slug: page::text(v, "slug").unwrap_or_default(),
+            components: counts(v, "components"),
+            component_limits: counts(v, "component_limits"),
+            reference_low_sell: page::number(v, "reference_low_sell"),
+            rank: page::number(v, "rank"),
+            max_rank: page::number(v, "max_rank"),
+            listed: page::number(v, "listed"),
+        }
+    }
+}
+
+/// What a Trade Session review is held to.
+#[derive(Debug, Clone, TS)]
+#[ts(optional_fields = nullable)]
+pub struct SessionLimits {
+    /// Trades the game allows today; `null` when not known.
+    pub remaining: Option<f64>,
+    /// The trades the session was planned for.
+    #[ts(type = "number")]
+    pub budget: Option<f64>,
+}
+
+#[derive(Debug, Clone, TS)]
+#[ts(optional_fields = nullable)]
+pub struct PlanRequest {
+    pub rows: Vec<PlanRow>,
+    /// Set on a Trade Session review.
+    pub session: Option<SessionLimits>,
+}
+
+impl PlanRequest {
+    fn read(v: &Value) -> Self {
+        Self {
+            rows: page::list(v, "rows")
+                .unwrap_or_default()
+                .iter()
+                .map(PlanRow::read)
+                .collect(),
+            session: page::object(v, "session").map(|s| SessionLimits {
+                remaining: page::number(s, "remaining"),
+                budget: page::number(s, "budget"),
+            }),
+        }
+    }
+}
+
+/// Why the batch cannot be sent: the refusals the page can see. Each mirrors
+/// one the send would meet in the desktop or in `wfm-trading`. Refusals that
+/// depend on the database or the order book (the protection checks, a Trade
+/// Session's identity and scanned quantities) are still only met on send.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum PlanProblem {
+    NothingSelected,
+    /// More rows than one batch takes.
+    TooManyItems,
+    /// A price that is not a whole number within the listing caps.
+    Price,
+    /// A price so far under the item's lowest ask that the send would refuse
+    /// it as a likely wrong item.
+    UnderReference,
+    /// A lot whose total passes the price cap.
+    LotTotal,
+    /// A quantity that is not a whole number of at least one.
+    Quantity,
+    /// More copies than the row may list.
+    OverSellable,
+    /// A Trade Session row below the copies already on the order it
+    /// replaces: the send would lower a live listing.
+    BelowListed,
+    /// Units per trade the item cannot trade, or that do not divide the quantity.
+    Lot,
+    /// A rank that is not a whole number from 0 to the item's top rank.
+    Rank,
+    /// Set and part rows that together need more of a part than there is.
+    ComponentsOver,
+    OverBudget,
+    /// More trades than the game allows today, or an allowance not known.
+    OverAllowance,
+}
+
+/// The bounds a row's fields are held to, so a refusal can say what passes.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+pub struct RowBounds {
+    /// The lowest price the send takes: the minimum listing price, or a third
+    /// of the snapshot's lowest ask when that is higher.
+    pub min_price: f64,
+    /// The highest per-copy price the row's lot allows.
+    pub max_price: f64,
+    /// The copies the row may list; `null` when not known.
+    pub max_quantity: Option<f64>,
+    /// The most units one trade of the item moves.
+    pub max_lot: f64,
+    /// The item's top rank; `null` when it is not known.
+    pub max_rank: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct ReviewPlan {
+    pub selected: usize,
+    /// The selected rows' price times quantity; a Trade Session row counts
+    /// only the copies it adds to its order.
+    pub total: f64,
+    /// A Trade Session's trades, or `null` when a lot does not fit (and on
+    /// any other review).
+    pub trades: Option<f64>,
+    /// Each row's units per trade as sent: the session's lot, or the lot a
+    /// bulk listing divides into; one otherwise.
+    pub lots: Vec<f64>,
+    /// Each row's own problems; empty for a row left out.
+    pub row_problems: Vec<Vec<PlanProblem>>,
+    /// Each row's bounds, in row order.
+    pub bounds: Vec<RowBounds>,
+    /// Every problem, once each, in this order; empty when Send can go.
+    pub problems: Vec<PlanProblem>,
+}
+
+fn safe(n: f64) -> bool {
+    n.is_finite() && n.fract() == 0.0 && n.abs() <= 9_007_199_254_740_991.0
+}
+
+/// `value <= cap`, which a `NaN` on either side fails.
+fn at_most(value: f64, cap: f64) -> bool {
+    value <= cap
+}
+
+fn lot(row: &PlanRow, platinum: f64, quantity: f64) -> f64 {
+    if row.session {
+        return row.per_trade.unwrap_or(f64::NAN);
+    }
+    let trades = if row.bulk {
+        listing_trades(quantity, true, platinum)
+    } else {
+        0.0
+    };
+    if trades > 0.0 {
+        quantity / trades
+    } else {
+        1.0
+    }
+}
+
+fn bounds(row: &PlanRow, lot: f64) -> RowBounds {
+    let min = f64::from(MIN_PLATINUM);
+    let reference = row
+        .reference_low_sell
+        .filter(|low| low.is_finite() && *low > 0.0)
+        .map_or(min, |low| (low / f64::from(SLUG_MISMATCH_RATIO)).ceil());
+    let max = f64::from(MAX_PLATINUM);
+    RowBounds {
+        min_price: min.max(reference),
+        max_price: if safe(lot) && lot >= 1.0 {
+            (max / lot).floor()
+        } else {
+            max
+        },
+        max_quantity: row.sellable.filter(|n| n.is_finite()),
+        max_lot: f64::from(max_lot(row.bulk)),
+        max_rank: row.max_rank.filter(|n| safe(*n) && *n >= 0.0),
+    }
+}
+
+fn row_problems(row: &PlanRow, platinum: f64, quantity: f64, lot: f64) -> Vec<PlanProblem> {
+    let mut out = Vec::new();
+    if !safe(platinum) || platinum < f64::from(MIN_PLATINUM) || platinum > f64::from(MAX_PLATINUM) {
+        out.push(PlanProblem::Price);
+    }
+    if row
+        .reference_low_sell
+        .is_some_and(|low| low > 0.0 && low > platinum * f64::from(SLUG_MISMATCH_RATIO))
+    {
+        out.push(PlanProblem::UnderReference);
+    }
+    if !at_most(platinum * lot, f64::from(MAX_PLATINUM)) {
+        out.push(PlanProblem::LotTotal);
+    }
+    if !safe(quantity) || quantity < 1.0 {
+        out.push(PlanProblem::Quantity);
+    } else if !at_most(quantity, row.sellable.unwrap_or(f64::NAN)) {
+        out.push(PlanProblem::OverSellable);
+    } else if row.session && quantity < listed(row) {
+        out.push(PlanProblem::BelowListed);
+    }
+    if row.session && !valid_session_lot(quantity, lot, row.bulk) {
+        out.push(PlanProblem::Lot);
+    }
+    // The send reads the rank as a whole number, and warframe.market refuses
+    // one past the item's top rank.
+    let rank = row.rank.unwrap_or(0.0);
+    let top = row
+        .max_rank
+        .filter(|n| safe(*n) && *n >= 0.0)
+        .unwrap_or(f64::from(u32::MAX));
+    if !safe(rank) || rank < 0.0 || rank > top {
+        out.push(PlanProblem::Rank);
+    }
+    out
+}
+
+/// Set and part rows of a Trade Session share parts: every selected row
+/// draws its parts (or its own item) from the fewest copies any row may use.
+/// The limits are the copies left after every listing, so the copies on the
+/// orders these rows replace go back into the pool.
+fn components_over(rows: &[&PlanRow]) -> bool {
+    let mut used = BTreeMap::<&str, f64>::new();
+    let mut limits = BTreeMap::<&str, f64>::new();
+    let mut kept = BTreeMap::<&str, f64>::new();
+    for row in rows {
+        let Some(row_limits) = &row.component_limits else {
+            continue;
+        };
+        let quantity = row.quantity.unwrap_or(f64::NAN);
+        let own = [(row.slug.as_str(), 1.0)];
+        let parts: Vec<(&str, f64)> = match &row.components {
+            Some(parts) => parts.iter().map(|(s, n)| (s.as_str(), *n)).collect(),
+            None => own.to_vec(),
+        };
+        for (slug, count) in parts {
+            *used.entry(slug).or_insert(0.0) += count * quantity;
+            *kept.entry(slug).or_insert(0.0) += count * listed(row);
+            let limit = row_limits.get(slug).copied().unwrap_or(0.0);
+            let entry = limits.entry(slug).or_insert(f64::INFINITY);
+            *entry = entry.min(limit);
+        }
+    }
+    used.iter().any(|(slug, n)| {
+        let pool =
+            limits.get(slug).copied().unwrap_or(0.0) + kept.get(slug).copied().unwrap_or(0.0);
+        !safe(*n) || *n > pool
+    })
+}
+
+fn listed(row: &PlanRow) -> f64 {
+    row.listed
+        .filter(|n| n.is_finite() && *n > 0.0)
+        .unwrap_or(0.0)
+}
+
+/// The copies a row sends that are not on its order already: a Trade Session
+/// counts only these against its trades and its total.
+fn added(row: &PlanRow, quantity: f64) -> f64 {
+    if row.session {
+        (quantity - listed(row)).max(0.0)
+    } else {
+        quantity
+    }
+}
+
+/// Whether the review can send its batch, and why not.
+pub fn review_plan(request: &PlanRequest) -> ReviewPlan {
+    let mut lots = Vec::with_capacity(request.rows.len());
+    let mut row_bounds = Vec::with_capacity(request.rows.len());
+    let mut each = Vec::with_capacity(request.rows.len());
+    let mut problems = Vec::new();
+    let mut total = 0.0;
+    let mut trades = Some(0.0);
+    let selected: Vec<&PlanRow> = request.rows.iter().filter(|r| r.include).collect();
+    for row in &request.rows {
+        let platinum = row.platinum.unwrap_or(f64::NAN);
+        let quantity = row.quantity.unwrap_or(f64::NAN);
+        let row_lot = lot(row, platinum, quantity);
+        lots.push(row_lot);
+        row_bounds.push(bounds(row, row_lot));
+        if !row.include {
+            each.push(Vec::new());
+            continue;
+        }
+        total += platinum * added(row, quantity);
+        let per_trade = row.per_trade.unwrap_or(f64::NAN);
+        trades = trades
+            .filter(|_| valid_session_lot(quantity, per_trade, row.bulk))
+            .map(|t| t + (added(row, quantity) / per_trade).ceil());
+        let found = row_problems(row, platinum, quantity, row_lot);
+        problems.extend(found.iter().copied());
+        each.push(found);
+    }
+    if selected.is_empty() {
+        problems.push(PlanProblem::NothingSelected);
+    }
+    if selected.len() > MAX_PLAN_ITEMS {
+        problems.push(PlanProblem::TooManyItems);
+    }
+    if components_over(&selected) {
+        problems.push(PlanProblem::ComponentsOver);
+    }
+    let trades = request.session.as_ref().and(trades);
+    if let Some(session) = &request.session {
+        match trades {
+            // A lot that does not fit is already a row's problem.
+            None => {}
+            Some(trades) => {
+                if !at_most(trades, session.budget.unwrap_or(0.0)) {
+                    problems.push(PlanProblem::OverBudget);
+                }
+                if !at_most(trades, session.remaining.unwrap_or(0.0)) {
+                    problems.push(PlanProblem::OverAllowance);
+                }
+            }
+        }
+    }
+    problems.sort_unstable();
+    problems.dedup();
+    ReviewPlan {
+        selected: selected.len(),
+        total,
+        trades,
+        lots,
+        row_problems: each,
+        bounds: row_bounds,
+        problems,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::limits::MAX_PER_TRADE;
+    use serde_json::json;
+
+    fn one(row: Value, rule: Value, tolerance: f64) -> RowVerdict {
+        let request =
+            VerdictRequest::read(&json!({ "rows": [row], "rule": rule, "tolerance": tolerance }));
+        review_verdicts(&request).remove(0)
+    }
+
+    fn live(low: f64, bid: Option<f64>) -> Value {
+        json!({ "sells": [low, low + 1.0], "low_sell": low, "top_buy": bid, "error": null })
+    }
+
+    #[test]
+    fn use_live_is_never_flagged_above_by_its_own_rule() {
+        let rule = json!({ "basis": "median-90d", "offset": 5 });
+        let row = |platinum: f64| {
+            json!({ "platinum": platinum, "avg": 30, "evidence": { "median90d": 30 }, "median": 30,
+                    "live": live(25.0, None) })
+        };
+        let set = one(row(0.0), rule.clone(), 0.0).live_price.unwrap();
+        assert_eq!(set, 35.0);
+        // Above the lowest ask, but exactly what the rule asks for.
+        assert_eq!(one(row(set), rule.clone(), 0.0).live, Some(LiveVerdict::Ok));
+        assert_eq!(
+            one(row(36.0), rule.clone(), 0.0).live,
+            Some(LiveVerdict::Above)
+        );
+        assert_eq!(one(row(36.0), rule, 1.0).live, Some(LiveVerdict::Ok));
+    }
+
+    #[test]
+    fn without_a_rule_the_live_ask_is_the_target() {
+        let row = |platinum: f64, bid: Option<f64>| json!({ "platinum": platinum, "avg": 20, "live": live(20.0, bid) });
+        assert_eq!(
+            one(row(20.0, None), Value::Null, 0.0).live,
+            Some(LiveVerdict::Ok)
+        );
+        assert_eq!(
+            one(row(21.0, None), Value::Null, 0.0).live,
+            Some(LiveVerdict::Above)
+        );
+        assert_eq!(
+            one(row(18.0, Some(19.0)), Value::Null, 0.0).live,
+            Some(LiveVerdict::BelowBid)
+        );
+        // A 2p ask cannot be matched below the minimum listing price.
+        let cheap = json!({ "platinum": 5, "avg": 3, "live": live(2.0, None) });
+        let cheap = one(cheap, Value::Null, 0.0);
+        assert_eq!(cheap.live_price, Some(f64::from(MIN_PLATINUM)));
+        assert_eq!(cheap.live, Some(LiveVerdict::Ok));
+    }
+
+    #[test]
+    fn a_troll_undercut_is_skipped_and_reported() {
+        let row = json!({ "platinum": 30, "avg": 30, "median": 30,
+                          "live": { "sells": [1, 29, 30], "low_sell": 1, "top_buy": null } });
+        let verdict = one(row, Value::Null, 0.0);
+        assert_eq!(
+            verdict.ask,
+            Some(LiveAskRead {
+                ask: Some(29.0),
+                ignored: Some(1.0)
+            })
+        );
+        assert_eq!(verdict.live_price, Some(29.0));
+        assert_eq!(verdict.live, Some(LiveVerdict::Above));
+    }
+
+    #[test]
+    fn a_session_row_reprices_from_its_clearing_price_not_the_rule() {
+        let rule = json!({ "basis": "lowest-ask", "offset": 10 });
+        let row = json!({ "platinum": 40, "avg": 40, "live": live(1.0, None), "session": true,
+                          "session_market": { "vol": 20, "avg": 40, "median_now": 40, "median_90d": 40 } });
+        let verdict = one(row, rule, 0.0);
+        // The 1p ask is a troll under the 40p median: the clearing price holds.
+        assert_eq!(verdict.live_price, Some(40.0));
+        assert_eq!(verdict.live, Some(LiveVerdict::Ok));
+        // Without its snapshot figures it matches the believable ask, still by no rule.
+        let bare = json!({ "platinum": 40, "avg": 40, "live": live(30.0, None), "session": true });
+        assert_eq!(
+            one(bare, json!({ "basis": "lowest-ask", "offset": 10 }), 0.0).live_price,
+            Some(30.0)
+        );
+    }
+
+    #[test]
+    fn no_live_verdict_before_a_check_or_after_a_failed_one() {
+        let failed = json!({ "platinum": 20, "avg": 20,
+                             "live": { "sells": [], "low_sell": null, "top_buy": null, "error": "timeout" } });
+        let verdict = one(failed, Value::Null, 0.0);
+        assert_eq!(
+            (verdict.ask, verdict.live_price, verdict.live),
+            (None, None, None)
+        );
+        let unchecked = one(json!({ "platinum": 20, "avg": 20 }), Value::Null, 0.0);
+        assert_eq!(unchecked.live, None);
+        let no_asks = json!({ "platinum": 20, "avg": 20,
+                              "live": { "sells": [], "low_sell": null, "top_buy": 25 } });
+        let verdict = one(no_asks, Value::Null, 0.0);
+        assert_eq!(verdict.live_price, None);
+        assert_eq!(verdict.live, Some(LiveVerdict::BelowBid));
+    }
+
+    fn off(platinum: f64, prefill: f64, avg: f64, rule: Value, tolerance: f64) -> Option<PriceOff> {
+        let row = json!({ "platinum": platinum, "prefill": prefill, "avg": avg });
+        one(row, rule, tolerance).price_off
+    }
+
+    #[test]
+    fn a_typo_is_flagged_against_the_suggestion_whatever_the_tolerance() {
+        let max = f64::from(crate::listing::MAX_HEALTH_TOLERANCE);
+        // A 10p part typed as 100p.
+        let typo = off(100.0, 10.0, 10.0, Value::Null, max).unwrap();
+        assert_eq!(
+            (typo.anchor, typo.reference, typo.percent),
+            (PriceAnchor::Suggested, 10.0, 30.0)
+        );
+        let rule = json!({ "basis": "median-90d", "offset": 5 });
+        assert!(off(100.0, 10.0, 10.0, rule.clone(), max).is_some());
+        assert!(off(13.0, 10.0, 10.0, rule.clone(), max).is_none());
+        assert!(off(14.0, 10.0, 10.0, rule.clone(), 0.0).is_some());
+        assert!(off(7.0, 10.0, 10.0, rule.clone(), 0.0).is_none());
+        assert!(off(6.0, 10.0, 10.0, rule, 0.0).is_some());
+    }
+
+    #[test]
+    fn the_rules_own_price_is_never_flagged_for_any_basis() {
+        for basis in [
+            "lowest-ask",
+            "low5-avg",
+            "low20-avg",
+            "avg-48h",
+            "median-90d",
+        ] {
+            for offset in [-50, -5, 0, 5, 50] {
+                if basis == "lowest-ask" && offset == 0 {
+                    continue;
+                }
+                let rule = json!({ "basis": basis, "offset": offset });
+                // A rising median puts the rule well over the 48-hour average.
+                for (prefill, avg) in [(30.0, 20.0), (10.0, 40.0), (5.0, 300.0), (900.0, 100.0)] {
+                    assert_eq!(
+                        off(prefill, prefill, avg, rule.clone(), 0.0),
+                        None,
+                        "{basis} {offset:+}: {prefill}p on a {avg}p average"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_row_with_no_rule_of_its_own_is_also_held_to_the_average() {
+        let default = json!({ "basis": "lowest-ask", "offset": 0 });
+        for rule in [Value::Null, default] {
+            let far = off(14.0, 14.0, 10.0, rule.clone(), 0.0).unwrap();
+            assert_eq!((far.anchor, far.reference), (PriceAnchor::Average, 10.0));
+            assert!(off(13.0, 13.0, 10.0, rule.clone(), 0.0).is_none());
+            assert!(off(7.0, 7.0, 10.0, rule.clone(), 0.0).is_none());
+            assert!(off(6.0, 6.0, 10.0, rule, 0.0).is_some());
+        }
+        // A Trade Session row was priced by its plan, not the player's rule.
+        let session = json!({ "platinum": 14, "prefill": 14, "avg": 10, "session": true });
+        let rule = json!({ "basis": "median-90d", "offset": 5 });
+        assert!(one(session, rule, 0.0).price_off.is_some());
+        // Nothing to judge against, and a blank price is a refusal instead.
+        assert!(off(1000.0, 0.0, 0.0, Value::Null, 0.0).is_none());
+        let blank = json!({ "platinum": null, "prefill": 10, "avg": 10 });
+        assert!(one(blank, Value::Null, 0.0).price_off.is_none());
+    }
+
+    fn plan(rows: Value, session: Value) -> ReviewPlan {
+        review_plan(&PlanRequest::read(
+            &json!({ "rows": rows, "session": session }),
+        ))
+    }
+
+    fn row(over: Value) -> Value {
+        let mut base = json!({ "include": true, "platinum": 20, "quantity": 2, "sellable": 2,
+                               "per_trade": 1, "bulk": false, "session": false, "slug": "x" });
+        for (k, v) in over.as_object().unwrap() {
+            base[k] = v.clone();
+        }
+        base
+    }
+
+    use PlanProblem::*;
+
+    #[test]
+    fn a_clean_batch_can_go_and_counts_what_it_sends() {
+        let review = plan(
+            json!([
+                row(json!({})),
+                row(json!({ "include": false, "platinum": 1 }))
+            ]),
+            Value::Null,
+        );
+        assert_eq!(review.problems, []);
+        assert_eq!(
+            (review.selected, review.total, review.trades),
+            (1, 40.0, None)
+        );
+        assert_eq!(review.row_problems, [vec![], vec![]]);
+        assert_eq!(
+            plan(json!([row(json!({ "include": false }))]), Value::Null).problems,
+            [NothingSelected]
+        );
+    }
+
+    #[test]
+    fn each_row_refusal_is_named_on_its_row() {
+        let one = |over: Value| plan(json!([row(over)]), Value::Null).row_problems.remove(0);
+        assert_eq!(one(json!({ "platinum": 4 })), [Price]);
+        assert_eq!(one(json!({ "platinum": 3001 })), [Price, LotTotal]);
+        assert_eq!(one(json!({ "platinum": null })), [Price, LotTotal]);
+        assert_eq!(one(json!({ "platinum": 5.5 })), [Price]);
+        assert_eq!(one(json!({ "quantity": 0 })), [Quantity]);
+        assert_eq!(one(json!({ "quantity": 3 })), [OverSellable]);
+        // The send refuses a sell under a third of the item's lowest ask.
+        assert_eq!(
+            one(json!({ "platinum": 5, "reference_low_sell": 16 })),
+            [UnderReference]
+        );
+        assert_eq!(one(json!({ "platinum": 5, "reference_low_sell": 15 })), []);
+    }
+
+    #[test]
+    fn a_rank_must_be_whole_and_within_the_items_top_rank() {
+        let one = |over: Value| plan(json!([row(over)]), Value::Null).row_problems.remove(0);
+        assert_eq!(one(json!({ "rank": 10, "max_rank": 10 })), []);
+        assert_eq!(one(json!({ "rank": 11, "max_rank": 10 })), [Rank]);
+        assert_eq!(one(json!({ "rank": 2.5, "max_rank": 10 })), [Rank]);
+        assert_eq!(one(json!({ "rank": -1 })), [Rank]);
+        assert_eq!(one(json!({ "rank": 2.5 })), [Rank]);
+        // Not known to be ranked: warframe.market ignores a whole rank.
+        assert_eq!(one(json!({ "rank": 3 })), []);
+        assert_eq!(one(json!({ "rank": null })), []);
+    }
+
+    #[test]
+    fn each_row_says_what_its_fields_may_hold() {
+        let bounds = |over: Value| plan(json!([row(over)]), Value::Null).bounds[0];
+        let plain = bounds(json!({ "max_rank": 5 }));
+        assert_eq!(
+            plain,
+            RowBounds {
+                min_price: f64::from(MIN_PLATINUM),
+                max_price: f64::from(MAX_PLATINUM),
+                max_quantity: Some(2.0),
+                max_lot: 1.0,
+                max_rank: Some(5.0),
+            }
+        );
+        // A third of a 30p ask, rounded up, is what the slug check passes.
+        assert_eq!(bounds(json!({ "reference_low_sell": 30 })).min_price, 10.0);
+        assert_eq!(bounds(json!({ "reference_low_sell": 31 })).min_price, 11.0);
+        assert_eq!(bounds(json!({ "reference_low_sell": 6 })).min_price, 5.0);
+        let lot = bounds(json!({ "session": true, "bulk": true, "per_trade": 4 }));
+        assert_eq!(
+            (lot.max_price, lot.max_lot),
+            (750.0, f64::from(MAX_PER_TRADE))
+        );
+        for (price, problems) in [(10.0, vec![]), (9.0, vec![UnderReference])] {
+            let over = json!({ "platinum": price, "reference_low_sell": 30 });
+            assert_eq!(
+                plan(json!([row(over)]), Value::Null).row_problems[0],
+                problems
+            );
+        }
+    }
+
+    #[test]
+    fn a_bulk_listing_goes_out_in_the_lot_its_quantity_divides_into() {
+        let review = plan(
+            json!([row(json!({ "bulk": true, "quantity": 9, "sellable": 9 }))]),
+            Value::Null,
+        );
+        assert_eq!(review.lots, [3.0]);
+        let dear = plan(
+            json!([row(
+                json!({ "bulk": true, "quantity": 6, "sellable": 6, "platinum": 600 })
+            )]),
+            Value::Null,
+        );
+        assert_eq!((dear.lots.clone(), dear.problems), (vec![3.0], vec![]));
+    }
+
+    #[test]
+    fn a_session_is_held_to_its_lots_budget_and_allowance() {
+        let session = |mut over: Value| {
+            over["session"] = json!(true);
+            row(over)
+        };
+        let limits = json!({ "remaining": 10, "budget": 10 });
+        let review = plan(
+            json!([session(
+                json!({ "bulk": true, "quantity": 6, "sellable": 6, "per_trade": 3 })
+            )]),
+            limits.clone(),
+        );
+        assert_eq!(
+            (review.trades, review.lots.clone(), review.problems),
+            (Some(2.0), vec![3.0], vec![])
+        );
+        let uneven = plan(
+            json!([session(
+                json!({ "bulk": true, "quantity": 4, "sellable": 4, "per_trade": 3 })
+            )]),
+            limits.clone(),
+        );
+        assert_eq!((uneven.trades, uneven.problems), (None, vec![Lot]));
+        let single = plan(
+            json!([session(json!({ "quantity": 2, "per_trade": 2 }))]),
+            limits,
+        );
+        assert_eq!(single.problems, [Lot]);
+        let two = json!([session(json!({})), session(json!({ "slug": "y" }))]);
+        assert_eq!(
+            plan(two.clone(), json!({ "remaining": 10, "budget": 3 })).problems,
+            [OverBudget]
+        );
+        assert_eq!(
+            plan(two.clone(), json!({ "remaining": 3, "budget": 10 })).problems,
+            [OverAllowance]
+        );
+        assert_eq!(
+            plan(two, json!({ "remaining": null, "budget": 10 })).problems,
+            [OverAllowance]
+        );
+    }
+
+    #[test]
+    fn a_session_row_keeps_the_listed_copies_and_counts_only_the_ones_it_adds() {
+        // 2 listed, 1 offered: the row opens at 3 and adds one trade.
+        let session = |over: Value| {
+            let mut base = json!({ "session": true, "listed": 2, "quantity": 3, "sellable": 3,
+                                   "component_limits": { "x": 1 } });
+            for (k, v) in over.as_object().unwrap() {
+                base[k] = v.clone();
+            }
+            row(base)
+        };
+        let limits = json!({ "remaining": 1, "budget": 1 });
+        let review = plan(json!([session(json!({}))]), limits.clone());
+        assert_eq!(
+            (review.trades, review.total, review.problems),
+            (Some(1.0), 20.0, vec![])
+        );
+        // Exactly the listed copies only reprices the order.
+        let reprice = plan(json!([session(json!({ "quantity": 2 }))]), limits.clone());
+        assert_eq!((reprice.trades, reprice.problems), (Some(0.0), vec![]));
+        // Below them, the send would lower a live listing.
+        let lower = plan(json!([session(json!({ "quantity": 1 }))]), limits.clone());
+        assert_eq!(lower.row_problems[0], [BelowListed]);
+        // A part lot the listed copies leave over is still one trade.
+        let bulk = session(
+            json!({ "bulk": true, "listed": 1, "quantity": 4, "sellable": 4,
+                                    "per_trade": 2, "component_limits": { "x": 3 } }),
+        );
+        assert_eq!(
+            plan(json!([bulk]), json!({ "remaining": 2, "budget": 2 })).trades,
+            Some(2.0)
+        );
+        // A Sell row replaces its order whatever its quantity.
+        let sell = row(json!({ "listed": 2, "quantity": 1 }));
+        assert_eq!(plan(json!([sell]), Value::Null).problems, []);
+    }
+
+    #[test]
+    fn set_and_part_rows_cannot_spend_the_same_part_twice() {
+        let set = row(
+            json!({ "slug": "s", "quantity": 1, "sellable": 1, "components": { "a": 1, "b": 1 },
+                              "component_limits": { "a": 1, "b": 1 } }),
+        );
+        let part = row(
+            json!({ "slug": "a", "quantity": 1, "sellable": 1, "component_limits": { "a": 1 } }),
+        );
+        assert_eq!(plan(json!([set.clone()]), Value::Null).problems, []);
+        assert_eq!(
+            plan(json!([set.clone(), part.clone()]), Value::Null).problems,
+            [ComponentsOver]
+        );
+        let mut spare = part;
+        spare["component_limits"] = json!({ "a": 2 });
+        // The fewest copies any row may use is the limit.
+        assert_eq!(
+            plan(json!([set, spare]), Value::Null).problems,
+            [ComponentsOver]
+        );
+    }
+
+    #[test]
+    fn a_batch_past_the_cap_cannot_go() {
+        let rows: Vec<Value> = (0..=MAX_PLAN_ITEMS)
+            .map(|i| row(json!({ "slug": format!("x{i}") })))
+            .collect();
+        assert_eq!(plan(json!(rows), Value::Null).problems, [TooManyItems]);
+    }
+}

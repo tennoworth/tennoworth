@@ -39,10 +39,6 @@ export interface SessionRow extends SessionCandidate {
   bid: number | null;
 }
 
-export function validSessionLot(quantity: number, lot: number, bulk: boolean): boolean {
-  return native().web_valid_session_lot(quantity, lot, bulk ? 1 : 0) === 1;
-}
-
 /** What the native Trade Session selection returns (market_domain::trade_session), with each row's market restored from its candidate. */
 export interface SessionPlan {
   rows: SessionRow[];

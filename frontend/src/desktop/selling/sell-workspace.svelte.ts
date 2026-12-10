@@ -10,7 +10,8 @@ import type { ListingController } from './controller.svelte';
 import type { FilterController, View } from './filters.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { DesktopServices } from '../../contracts/services';
-import type { SellRow } from '../../contracts/selling';
+import type { SellRow, TableSort } from '../../contracts/selling';
+import { stagedRows, type TableView } from './staging';
 import type { OwnedRecord } from '../../contracts/data';
 import type { CompleteSet, RelicPlanEntry, SetReco, Verdict, ScoredInventoryFact } from '../../contracts/generated/domain';
 import { withSets } from './set-rows';
@@ -84,10 +85,13 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let sellOwned = $derived(new Map([...guidanceOwned, ...guidedSets.sets]));
 
   let results = $state<SellRow[]>([]);
-  // The Sell table pushes its filtered+sorted rows up here so the "List on WFM"
-  // CTA stages exactly what the user sees (name filter + badge chips), not the
+  // The Sell table's column order. Native returns `results` already in it, so
+  // the table shows them and "List on WFM" stages them in one order.
+  let sort = $state<TableSort>({ key: 'sell_score', dir: -1 });
+  // The Sell table pushes the rows its name filter and badge chips leave up
+  // here so the "List on WFM" CTA stages only what the user can see, not the
   // unfiltered preset results.
-  let tableView = $state<{ rows: SellRow[]; active: boolean }>({ rows: [], active: false });
+  let tableView = $state<TableView>({ rows: [], active: false });
 
   let visibleColumns = $derived<string[] | null>(filters.columnChoice[filters.columnKey] ?? (filters.activePreset ? PRESETS[filters.activePreset]?.columns ?? null : null));
   // A preset's optional default sort, handed to ResultsTable. Stable object
@@ -228,23 +232,11 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let calculationPending = $derived(inventory.resolved.owned.size > 0 && !!inventory.market &&
     ((!protection.state && protection.loading) || currentFacts.phase === 'idle' || currentFacts.phase === 'loading' || (filterState.adviceOnly && advisorResult.phase === 'loading')));
   let calculationsReady = $derived(!calculationPending && !calculationError && currentFacts.phase === 'done');
-  // Rows eligible for the bulk "List on WFM" action: the table-filtered set when
-  // a table filter is active, else all results - minus relics (subtyped rows
-  // other than a fish's sizes), since selling an intact relic at a few plat
-  // usually loses to cracking it (the Relic planner ranks those), so they
-  // shouldn't be staged by default.
-  let listableRows = $derived.by(() => {
-    if (!calculationsReady || estimatedGuidance) return [];
-    const current = new Map(results.map(row => [row.key ?? row.slug, row]));
-    const visible = tableView.active ? tableView.rows.flatMap(row => {
-      const match = current.get(row.key ?? row.slug);
-      return match ? [match] : [];
-    }) : results;
-    return visible.filter(row => (!row.subtype || row.variant) && row.sellable > 0);
-  });
+  // The rows the bulk "List on WFM" action stages (desktop/selling/staging.ts).
+  let listableRows = $derived(!calculationsReady || estimatedGuidance ? [] : stagedRows(results, tableView));
   $effect(() => {
     const facts = guidedSets.sets.size ? new Map([...currentFacts.value, ...setFacts.value]) : currentFacts.value;
-    results = computeFilteredResults(sellOwned, inventory.market, filterState, facts, adviceMap, guidedSets.availability).map(row => {
+    results = computeFilteredResults(sellOwned, inventory.market, filterState, facts, adviceMap, guidedSets.availability, sort, inventory.deltas).map(row => {
       const set = guidedSets.info.get(row.slug);
       const inSets = guidedSets.inSets.get(row.key ?? row.slug);
       return set ? { ...row, set } : inSets ? { ...row, in_sets: inSets } : row;
@@ -395,6 +387,8 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
      *  available count; 0 when the allocation is not the current inventory's. */
     listedFor(row: { slug: string; rank?: number | null }) { return allocationMatches ? ownListed(protection.state, row) : 0; },
     get results() { return results; },
+    get sort() { return sort; },
+    set sort(value: TableSort) { sort = value; },
     get tableView() { return tableView; },
     set tableView(value: typeof tableView) { tableView = value; },
     get visibleColumns() { return visibleColumns; },

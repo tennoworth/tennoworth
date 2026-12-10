@@ -34,6 +34,29 @@ const factsFor = (recs, overrides = {}) => new Map([...recs.keys()].map((key) =>
 const results = (recs, mkt, filters, overrides, advice, availability) =>
   computeResults(recs, mkt, filters, factsFor(recs, overrides), advice, availability);
 
+describe('the table order', () => {
+  // The rows come back in the order the table shows and "List on WFM" stages
+  // them in, so the batch is the top of what the player sees.
+  const recs = owned(rec('a', { name: 'Bravo' }), rec('b', { name: 'alpha' }), rec('c', { name: 'Charlie' }));
+  const mkt = market({ a: item({ low_sell: 30 }), b: item({ low_sell: 10, top_buy: undefined }), c: item({ low_sell: 20 }) });
+  const facts = factsFor(recs, { a: { sell_score: 5 }, b: { sell_score: 50, ducats: 45 }, c: { sell_score: 20 } });
+  const order = (sort, deltas) => computeResults(recs, mkt, baseFilters(), facts, undefined, undefined, sort, deltas).map((r) => r.slug);
+
+  it('is best score first by default', () => {
+    expect(order()).toEqual(['b', 'c', 'a']);
+  });
+  it('follows the chosen column and direction', () => {
+    expect(order({ key: 'low_sell', dir: 1 })).toEqual(['b', 'c', 'a']);
+    expect(order({ key: 'low_sell', dir: -1 })).toEqual(['a', 'c', 'b']);
+    expect(order({ key: 'name', dir: 1 })).toEqual(['b', 'a', 'c']);
+    expect(order({ key: 'delta', dir: -1 }, new Map([['a', 3], ['c', -1]]))).toEqual(['a', 'b', 'c']);
+  });
+  it('puts rows with no value last in either direction', () => {
+    expect(order({ key: 'top_buy', dir: 1 })).toEqual(['c', 'a', 'b']);
+    expect(order({ key: 'ducats', dir: 1 })).toEqual(['b', 'c', 'a']);
+  });
+});
+
 describe('computeResults', () => {
   // The rows stay in the module between filter changes, keyed by their inputs.
   it('answers a new inventory, new scores or a new market with their own rows', () => {

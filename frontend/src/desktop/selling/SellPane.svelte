@@ -1,8 +1,8 @@
 <script lang="ts">
   import ResultsTable from './ResultsTable.svelte';
   import Select from '../../ui/Select.svelte';
-  import { PRESETS } from '../../domain/presets';
-  import { MAX_PROTECTED } from '../../domain/limits';
+  import { HIDE_RANKED_OFF, PRESETS } from '../../domain/presets';
+  import { MAX_PLAN_ITEMS, MAX_PROTECTED } from '../../domain/limits';
   import { selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
 
 
@@ -14,7 +14,7 @@
   import { listingTrades, splitByTrades } from '../../domain/trade-session';
   import type { ListingCandidate } from '../../contracts/listing';
   import type { EmptyReason } from '../../domain/filter-engine';
-  import type { SellRow } from '../../contracts/selling';
+  import type { SellRow, TableSort } from '../../contracts/selling';
   import { pickReason } from './pick-reason';
   import type { ListingReceipt, ListingReceipts } from './receipts.svelte';
   import { untrack } from 'svelte';
@@ -28,7 +28,7 @@
   import type { MessageKey } from '../../i18n/en';
   interface Props {
     minPrice: number; minOwned: number; typeFilter: string; hideAtLvl: number;
-    activeTags: Set<string>; tableView: { rows: SellRow[]; active: boolean };
+    activeTags: Set<string>; tableView: { rows: SellRow[]; active: boolean }; sort: TableSort;
     resolved: { owned: Map<string, OwnedRecord>; unresolved: Record<string, number> };
     allocation?: ProtectionState | null;
     results: SellRow[]; deltas: Map<string, number>; totalPotential: number;
@@ -40,7 +40,7 @@
     marketFreshness: 'unknown' | 'fresh' | 'aging' | 'stale';
     marketStaleness: string | null; marketLoadError: string | null;
     listableRows: SellRow[]; availableTags: Array<[string, number]>; availableTypes: string[];
-    visibleColumns: string[] | null; presetSort: { key: string; dir: number } | null;
+    visibleColumns: string[] | null; presetSort: TableSort | null;
     columnsCustomized?: boolean; oncolumnschange?: (columns: string[] | null) => void;
     emptyReason: EmptyReason | null; activePreset: string | null; reserveCopies: number;
     filtersOpen: boolean; sellOnboardingDismissed: boolean;
@@ -82,6 +82,7 @@
     hideAtLvl = $bindable(),
     activeTags = $bindable(),
     tableView = $bindable(),
+    sort = $bindable(),
 
     resolved, results, deltas, totalPotential, allSellable = null, allocation = null,
     prevSummary = null, sinceScan = null, ordersSummary = null,
@@ -125,10 +126,10 @@
 
   // Bulk "List on WFM" staging copy. listableRows is already the filtered (or
   // unfiltered) set minus relics (subtyped rows) and no-spare rows; the batch
-  // is capped at the first 50 either way. The label stays count-free: the
+  // is capped at the first MAX_PLAN_ITEMS either way. The label stays count-free: the
   // table has no row selection, so a number there read as a fixed batch size
   // (always "50" on a large inventory); the title carries the staged count.
-  let stagedCount = $derived(Math.min(listableRows.length, 50));
+  let stagedCount = $derived(Math.min(listableRows.length, MAX_PLAN_ITEMS));
   let listTitle = $derived(t(tableView.active ? 'sell.listTitleView' : 'sell.listTitleTop', { count: stagedCount }));
 
   // Auto-derived options for the type dropdown label map. The Type filter
@@ -194,8 +195,9 @@
     .map((group) => ({ group, tags: moreTags.filter(([tag]) => tagGroup(tag) === group && tagMatches(tag, tagQuery)) }))
     .filter(({ tags }) => tags.length > 0));
 
-  // Top picks strip. Built from `results`, which is already sorted best-first,
-  // so selectPicks is a cheap filter+slice - no rescoring. Deliberately reads
+  // Top picks strip. Built from `results`, which arrive in the table's column
+  // order; selectPicks ranks them by score itself, so a sort click never
+  // changes the picks, and nothing is rescored. Deliberately reads
   // `results` rather than `tableView.rows`: the table's own local name-search
   // box and pill-filter chips only narrow `tableView.rows`, so picks stay
   // "global" with respect to those. They are NOT independent of the filter
@@ -216,7 +218,8 @@
   // the pointer. Keyed on the picks' identities, not the array: background
   // recalculation rebuilds the array without changing what is picked.
   let receiptKeys = $state(new Set<string>());
-  let pickSignature = $derived(allPicks.map((p) => p.key ?? p.slug).join('|'));
+  // Sorted, so two picks on an equal score swapping places is not a new set.
+  let pickSignature = $derived(allPicks.map((p) => p.key ?? p.slug).sort().join('|'));
   let shownSignature = '';
   $effect(() => {
     const signature = pickSignature;
@@ -288,7 +291,7 @@
     if (minOwned > 1) out.push({ key: 'owned', label: t('sell.chipMinOwned', { count: minOwned }), clear: () => (minOwned = 1) });
     if (reserveCopies > 0) out.push({ key: 'reserve', label: t('sell.chipKeep', { count: reserveCopies }), clear: () => setReserveCopies(0) });
     if (typeFilter !== 'all') out.push({ key: 'type', label: t('sell.chipType', { type: typeLabel(typeFilter) }), clear: () => (typeFilter = 'all') });
-    if (hideAtLvl < 11) out.push({ key: 'kept', label: t('sell.chipRanked', { rank: hideAtLvl }), clear: () => (hideAtLvl = 11) });
+    if (hideAtLvl < HIDE_RANKED_OFF) out.push({ key: 'kept', label: t('sell.chipRanked', { rank: hideAtLvl }), clear: () => (hideAtLvl = HIDE_RANKED_OFF) });
     return out;
   });
 
@@ -300,7 +303,7 @@
     if (kind === 'price') minPrice = 1;
     if (kind === 'owned') minOwned = 1;
     if (kind === 'type')  typeFilter = 'all';
-    if (kind === 'kept')  hideAtLvl = 11;
+    if (kind === 'kept')  hideAtLvl = HIDE_RANKED_OFF;
     if (PRESET_EMPTY_KINDS.has(kind)) applyPreset('default');
   }
 </script>
@@ -540,7 +543,7 @@
         </span>
         <label title={t('sell.hideRankedTitle')}>
           {t('sell.hideRanked')}
-          <input type="number" bind:value={hideAtLvl} min="0" max="11" step="1" style="width:55px" />
+          <input type="number" bind:value={hideAtLvl} min="0" max={HIDE_RANKED_OFF} step="1" style="width:55px" />
         </label>
       </div>
     </div>
@@ -650,7 +653,7 @@
       aria-describedby="list-cta-scope"
       title={listTitle}
     >{t('sell.listOnWfm')}</button>
-    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t('sell.nothingToList') : t('sell.rowsToReview', { count: Math.min(stagedCount, 50) })}</span>
+    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t('sell.nothingToList') : t('sell.rowsToReview', { count: stagedCount })}</span>
   {/if}
 {/snippet}
 
@@ -741,7 +744,7 @@
      picks panel is rendered by the table so both share one colgroup. When the
      cascade leaves nothing, the empty-state card takes the table body's place
      and the presets stay reachable in row A. -->
-<ResultsTable {allocation} quantityStatus {estimatedGuidance} results={tableRows} {deltas} {visibleColumns} {presetSort} {columnsCustomized} {oncolumnschange}
+<ResultsTable {allocation} quantityStatus {estimatedGuidance} results={tableRows} {deltas} {visibleColumns} {presetSort} bind:sort {columnsCustomized} {oncolumnschange}
   onfiltered={(rows, active) => (tableView = { rows, active: active || changesOnly })}
   scope={scopeRow} filters={filtersControl} categories={categoriesRow} narrow={narrowChips} cta={listCta}
   picks={calculationReady && results.length > 0 && allPicks.length > 0 ? picks : null}

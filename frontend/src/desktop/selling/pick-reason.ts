@@ -6,7 +6,7 @@ import type { SellRow } from '../../contracts/selling';
 // row; the clearing price is named only when the troll-undercut clamp made it
 // differ from the low ask the row shows.
 export function pickReason(p: SellRow) {
-  const price = Math.round(p.clearing_price ?? p.low_sell);
+  const price = Math.round(p.clearing_price);
   const clamp = price !== Math.round(p.low_sell) ? t('sell.reasonClears', { price }) : '';
   const d = p.delta_90d_pct;
   if (p.timing === 'drop') return t('sell.reasonDrop') + clamp;

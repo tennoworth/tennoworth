@@ -1,4 +1,12 @@
 import type { DemandRead } from './generated/domain';
+import type { SellSortKey } from './generated/web';
+
+/** The Sell table's column order: a column and its direction (-1 is
+ *  descending). The rows come back from native already in it. */
+export interface TableSort {
+  key: SellSortKey;
+  dir: 1 | -1;
+}
 export interface SellRow {
   key?: string;
   /** A complete set the owned parts make, with its set-or-parts verdict. */
@@ -26,7 +34,7 @@ export interface SellRow {
   plat_per_100d: number | null;
   avg_price: number;
   low_sell: number;
-  clearing_price?: number;
+  clearing_price: number;
   low5_avg: number;
   top_buy: number;
   volume_48h: number;

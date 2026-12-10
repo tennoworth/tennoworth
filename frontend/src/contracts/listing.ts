@@ -11,7 +11,7 @@ export interface ListingCandidate {
   variant?: string | null;
   name: string;
   owned: number;
-  sellable?: number;
+  sellable: number;
   leveled?: number;
   /** The rank of a ranked row's copies; 0 or absent for unranked ones. */
   rank?: number | null;
@@ -21,7 +21,7 @@ export interface ListingCandidate {
   used_by?: import('./generated/domain').UsedBy | null;
   low_sell: number;
   avg_price: number;
-  clearing_price?: number;
+  clearing_price: number;
   kept_lvl?: number | null;
   proposed_quantity?: number;
   /** Copies on the open order a send for this row replaces. `sellable`
