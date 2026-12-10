@@ -8,7 +8,7 @@ import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import SettingsPanel from './SettingsPanel.svelte';
 import type { ModePref, ThemeController } from '../../ui/theme';
 import type { DesktopCapabilities } from '../../contracts/desktop';
-import { AUTO_SCAN_CADENCE_CHOICES, type AutoScanSettings, type AutoScanStatus } from '../../contracts/desktop';
+import { AUTO_SCAN_CADENCE_CHOICES, OVERLAY_CARD_SCALE_MAX, OVERLAY_CARD_SCALE_MIN, type AutoScanSettings, type AutoScanStatus } from '../../contracts/desktop';
 import { AutoScanController } from '../inventory/auto-scan.svelte';
 import type { OverlaySettings } from '../../contracts/data';
 import { installTauri, removeTauri } from '../../dev/testing/test-utils';
@@ -214,6 +214,10 @@ describe('SettingsPanel', () => {
     expect(await screen.findByText(/Diagnostic captures may contain player or game information/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open diagnostics' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Clear diagnostics' })).toBeTruthy();
+
+    // The slider offers exactly the range Rust clamps a saved scale to.
+    const scale = screen.getByLabelText('Card scale') as HTMLInputElement;
+    expect([scale.min, scale.max]).toEqual([String(OVERLAY_CARD_SCALE_MIN), String(OVERLAY_CARD_SCALE_MAX)]);
   });
 
   it('saves the reward name language and says why recognition still reads English', async () => {

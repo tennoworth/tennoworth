@@ -680,7 +680,12 @@ fn settings_validation_clamps_scale_and_refuses_empty_shortcuts() {
         scale: 9.0,
         ..OverlaySettings::default()
     };
-    assert_eq!(validate_settings(settings).unwrap().scale, 1.5);
+    assert_eq!(validate_settings(settings).unwrap().scale, CARD_SCALE_MAX);
+    let settings = OverlaySettings {
+        scale: 0.1,
+        ..OverlaySettings::default()
+    };
+    assert_eq!(validate_settings(settings).unwrap().scale, CARD_SCALE_MIN);
     let settings = OverlaySettings {
         shortcut: "   ".into(),
         ..OverlaySettings::default()
