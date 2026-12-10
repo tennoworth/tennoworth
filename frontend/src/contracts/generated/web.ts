@@ -1000,3 +1000,5 @@ min_days?: number,
  * Defaults to 52.
  */
 buckets?: number, };
+
+export const DUCAT_DEAL_PLAT_PER_100D = 20.0 as const;

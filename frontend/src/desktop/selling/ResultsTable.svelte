@@ -9,6 +9,7 @@
   import { hasSparkline } from '../../ui/sparkline';
   import { plat, wfmItemUrl, ownedBreakdown, leveledNoteTitle, keptNoteTitle, inUseNoteTitle, tierText, loadoutNames, listNames } from '../../ui/format';
   import type { UsedBy } from '../../contracts/generated/domain';
+  import { DUCAT_DEAL_PLAT_PER_100D } from '../../contracts/generated/web';
   import { shimmer } from '../../ui/shimmer';
 
   import type { ProtectionState } from '../../contracts/protection';
@@ -312,12 +313,6 @@
     { key: 'potential_plat', labelKey: 'table.col.potential_plat', align: 'right', width: 8.5 },
   ];
   let ALL_COLUMNS: ColumnDef[] = $derived(COLUMN_DEFS.map((c) => ({ ...c, label: t(c.labelKey) })));
-
-  // Ducat-deal threshold: anything below ~20p per 100 ducats is a row
-  // where Baro is the better outlet than WFM (you net ≥ 5 ducats per
-  // plat you'd otherwise lose). Junk primes in this band rarely move
-  // on WFM anyway - clear them at Baro instead.
-  const DUCAT_DEAL_THRESHOLD = 20.0;
 
   // Column filtering. (1) drop the delta column when no prior snapshot
   // is loaded - it'd be all zeros. (2) when a preset specifies a column
@@ -633,7 +628,7 @@
   {:else if col.key === 'ducats'}
     {#if r.ducats != null}
       <span class="ducat-num">{r.ducats}</span>
-      {#if r.plat_per_100d != null && r.plat_per_100d <= DUCAT_DEAL_THRESHOLD}
+      {#if r.plat_per_100d != null && r.plat_per_100d <= DUCAT_DEAL_PLAT_PER_100D}
         <span class="ducat-badge" title={t('table.dealTitle')}>{t('table.deal')}</span>
       {/if}
     {:else}
@@ -641,7 +636,7 @@
     {/if}
   {:else if col.key === 'plat_per_100d'}
     {#if r.plat_per_100d != null}
-      <span class={r.plat_per_100d <= DUCAT_DEAL_THRESHOLD ? 'ducat-num' : ''}>{fmt(r.plat_per_100d, col.key)}</span>
+      <span class={r.plat_per_100d <= DUCAT_DEAL_PLAT_PER_100D ? 'ducat-num' : ''}>{fmt(r.plat_per_100d, col.key)}</span>
     {:else}
       <span class="muted">-</span>
     {/if}
