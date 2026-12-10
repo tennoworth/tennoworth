@@ -142,6 +142,10 @@ bun run build:domain-wasm
 bun run test:responsive:all
 ```
 
+A change that removes a desktop command's last `invoke` from `frontend/src`,
+or registers a command, also runs `bun scripts/check-command-callers.ts` from
+the root; CI runs it on every change.
+
 `bun run test` runs Vitest under Node, not Bun. CI uses the version in
 `.node-version` (26); Vitest supports Node 22.12+, 24, or 26+. Node 20 and 25
 are not supported.
