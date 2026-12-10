@@ -1023,3 +1023,30 @@ fn a_prime_legend_reads_available_and_unvaulted_whatever_wfcd_says() {
     assert_eq!(agreed.status, facts.status);
     assert_eq!(agreed.unvaulted, facts.unvaulted);
 }
+
+#[test]
+fn an_unreadable_wfcd_vault_date_does_not_replace_a_good_one() {
+    let (mut http, catalog, path_to_info) = wfcd_vault_fixture();
+    let now: jiff::Timestamp = "2026-12-10T00:00:00Z".parse().unwrap();
+    for bad in ["", "soon", "2026-13-40"] {
+        http.responses.insert(
+            format!("{WFCD_DATA}/Warframes.json"),
+            serde_json::json!([{"name": "Lavos Prime", "vaulted": true, "vaultDate": bad, "components": []}]),
+        );
+        let facts = fetch_vault_status(&http, &catalog, &path_to_info, now);
+        assert!(
+            !facts.vault_dates.contains_key("lavos_prime_set"),
+            "{bad:?}"
+        );
+        let mut calendar: HashMap<String, serde_json::Value> =
+            serde_json::from_value(serde_json::json!({
+                "primes": {"lavos_prime_set": {"name": "Lavos Prime", "vaulted": true, "vault_date": "2026-11-12"}}
+            }))
+            .unwrap();
+        align_calendar_with_vault_status(&mut calendar, &facts, now);
+        assert_eq!(
+            calendar["primes"]["lavos_prime_set"]["vault_date"],
+            "2026-11-12"
+        );
+    }
+}

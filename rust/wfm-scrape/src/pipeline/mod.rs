@@ -496,6 +496,9 @@ pub fn build(
         complete: vault_complete,
         ..
     } = vault;
+    // Part tags resolve through `path_to_info`: when its parent walk is
+    // partial, so is the status, even if every WFCD file loaded.
+    let vault_complete = vault_complete && path_to_info_complete;
     eprintln!(
         "  {} primes dated · {} resurgence rotations",
         calendar
