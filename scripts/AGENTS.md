@@ -68,7 +68,8 @@ for release preparation.
   assignee, exactly one type label, an area label (documentation may have
   none) and a `Desktop X.Y.Z` milestone (`pr-metadata.yml`). Pull requests
   from forks pass; the labels are listed in ../CONTRIBUTING.md.
-- `ci-filters.test.ts` - holds the workflows' shape: the path filters, the
+- `ci-filters.test.ts` - holds the workflows' shape: the path filters, which
+  it runs through `classify-changes`' decision step for sample diffs, the
   schedules, the Bun pin, and that minisign and the Tauri Linux packages are
   installed only through the composite actions ../docs/ci.md lists. A new
   workflow step that needs either uses those actions instead of `apt-get`.

@@ -1,0 +1,101 @@
+name: Classify changes
+description: >
+  dorny/paths-filter with the repository's policy around it. It reports, for
+  each filter, whether that filter applies to this change, as one JSON object
+  in `applies`. A change the classification cannot rule anything out for makes
+  every filter apply: a pushed range with no previous tree, and, in
+  `unlisted: 'run-all'` mode, an empty diff or any changed path that no filter
+  matched.
+inputs:
+  filters:
+    description: >
+      The paths-filter filters, as YAML. Patterns are evaluated with the
+      `some-with-excludes` quantifier, so a `!pattern` excludes. With
+      `unlisted: 'run-all'` it must define `changed: ['**']`.
+    required: true
+  pushed-range:
+    description: >
+      'true' compares the pushed range (github.event.before..github.sha)
+      rather than paths-filter's default base, which for a push is the
+      repository's default branch, develop.
+    required: false
+    default: 'false'
+  unlisted:
+    description: >
+      'run-all' makes every filter apply when a changed path matches no
+      filter or nothing changed: a required gate that counts skipped jobs as
+      passing must not let an unlisted file through with nothing run.
+      'ignore' leaves an allowlist as it is.
+    required: false
+    default: 'ignore'
+outputs:
+  applies:
+    description: JSON object, filter name to true or false.
+    value: ${{ steps.decide.outputs.applies }}
+runs:
+  using: composite
+  steps:
+    - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+      id: filter
+      with:
+        base: ${{ inputs.pushed-range == 'true' && github.event.before || '' }}
+        ref: ${{ inputs.pushed-range == 'true' && github.sha || '' }}
+        # The default `some` quantifier ORs the patterns independently, so a
+        # negated `!pattern` matches every other path instead of excluding it
+        # and its filter reports true for almost any change. Only this mode
+        # applies pattern order.
+        predicate-quantifier: 'some-with-excludes'
+        # The unlisted check compares each changed file with the union of what
+        # every filter matched.
+        list-files: json
+        filters: ${{ inputs.filters }}
+
+    # dorny/paths-filter reports false for files it was never told about, and
+    # the required gates count an all-skipped run as success, so an unlisted
+    # new file (a fresh scripts/*.ts, an extra frontend/public asset, a root
+    # file like .gitignore) could otherwise merge with zero checks executed.
+    #
+    # The test is per file, not per workflow. A diff that matches one filter
+    # and also carries an unlisted path passes every aggregate-boolean check,
+    # so this subtracts the union of every filter's matched files from the
+    # changed set and stands down only when that difference is empty.
+    - name: Decide which filters apply
+      id: decide
+      shell: bash
+      env:
+        RESULTS: ${{ toJson(steps.filter.outputs) }}
+        PUSHED_RANGE: ${{ inputs.pushed-range }}
+        UNLISTED: ${{ inputs.unlisted }}
+        BEFORE: ${{ github.event.before }}
+      run: |
+        set -euo pipefail
+        all=false
+        case "$UNLISTED" in run-all|ignore) ;; *) echo "::error::unlisted must be run-all or ignore, not '$UNLISTED'"; exit 1 ;; esac
+        # An absent or all-zero `before` means there is no previous tree to
+        # compare against, so nothing can be ruled out.
+        if [ "$PUSHED_RANGE" = "true" ] && { [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; }; then
+          all=true
+          echo "No previous tree to compare against; every filter applies."
+        fi
+        if [ "$UNLISTED" = "run-all" ]; then
+          changed=$(echo "$RESULTS" | jq -er '.changed_files | fromjson | length')
+          unmatched=$(echo "$RESULTS" | jq -r '
+            (.changed_files | fromjson) as $all
+            | ([ to_entries[]
+                 | select(.key != "changed_files")
+                 | select(.key | endswith("_files"))
+                 | .value | fromjson ] | add // [] | unique) as $matched
+            | ($all - $matched) | length
+          ')
+          if [ "$changed" = "0" ] || [ "$unmatched" != "0" ]; then
+            all=true
+            echo "$unmatched path(s) matched no filter (of $changed changed); every filter applies."
+          fi
+        fi
+        # `changes` is paths-filter's list of matching filter names; the
+        # _files and _count keys describe a filter rather than name one.
+        applies=$(echo "$RESULTS" | jq -c --argjson all "$all" '
+          with_entries(select(.key != "changes" and (.key | test("_(files|count)$") | not)))
+          | map_values(. == "true" or $all)')
+        echo "applies=$applies" >> "$GITHUB_OUTPUT"
+        echo "$applies" | jq .

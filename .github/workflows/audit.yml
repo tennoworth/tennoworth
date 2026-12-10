@@ -44,32 +44,30 @@ jobs:
   changes:
     runs-on: ubuntu-26.04
     outputs:
-      # Every filter output carries the unclassified term, so a change no filter
-      # recognizes makes every surface applicable without repeating that OR in
-      # nine separate job conditions.
-      frontend_runtime: ${{ steps.filter.outputs.frontend_runtime == 'true' || steps.unclassified.outputs.value == 'true' }}
-      frontend_deps: ${{ steps.filter.outputs.frontend_deps == 'true' || steps.unclassified.outputs.value == 'true' }}
-      rust_code: ${{ steps.filter.outputs.rust_code == 'true' || steps.unclassified.outputs.value == 'true' }}
-      rust_deps: ${{ steps.filter.outputs.rust_deps == 'true' || steps.unclassified.outputs.value == 'true' }}
-      rust_audit: ${{ steps.filter.outputs.rust_audit == 'true' || steps.unclassified.outputs.value == 'true' }}
-      market_data: ${{ steps.filter.outputs.market_data == 'true' || steps.unclassified.outputs.value == 'true' }}
-      deploy: ${{ steps.filter.outputs.deploy == 'true' || steps.unclassified.outputs.value == 'true' }}
-      version: ${{ steps.filter.outputs.version == 'true' || steps.unclassified.outputs.value == 'true' }}
-      ci: ${{ steps.filter.outputs.ci == 'true' || steps.unclassified.outputs.value == 'true' }}
-      instructions: ${{ steps.filter.outputs.instructions == 'true' || steps.unclassified.outputs.value == 'true' }}
+      # classify-changes folds the unlisted-path rule into every filter, so a
+      # change no filter recognizes makes every surface applicable without
+      # repeating that OR in nine separate job conditions.
+      frontend_runtime: ${{ fromJSON(steps.classify.outputs.applies).frontend_runtime }}
+      frontend_deps: ${{ fromJSON(steps.classify.outputs.applies).frontend_deps }}
+      rust_code: ${{ fromJSON(steps.classify.outputs.applies).rust_code }}
+      rust_deps: ${{ fromJSON(steps.classify.outputs.applies).rust_deps }}
+      rust_audit: ${{ fromJSON(steps.classify.outputs.applies).rust_audit }}
+      market_data: ${{ fromJSON(steps.classify.outputs.applies).market_data }}
+      deploy: ${{ fromJSON(steps.classify.outputs.applies).deploy }}
+      version: ${{ fromJSON(steps.classify.outputs.applies).version }}
+      ci: ${{ fromJSON(steps.classify.outputs.applies).ci }}
+      instructions: ${{ fromJSON(steps.classify.outputs.applies).instructions }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
+      # A path no filter recognizes must count as affecting everything, not as
+      # affecting nothing (`unlisted: run-all`; the action says why).
+      # Documentation-only changes stay exempt through docs_only, which is what
+      # CONTRIBUTING.md promises for them. The exclusions in rust_code depend on
+      # the action's `some-with-excludes` quantifier.
+      - uses: ./.github/actions/classify-changes
+        id: classify
         with:
-          # The default `some` quantifier ORs the patterns independently, so a
-          # negated `!pattern` matches every other path instead of excluding it
-          # and its filter reports true for almost any change. Only this mode
-          # applies pattern order, so the exclusions in rust_code depend on it.
-          predicate-quantifier: 'some-with-excludes'
-          # Needed by the unclassified check below, which compares each file
-          # against the union of what every filter matched.
-          list-files: json
+          unlisted: run-all
           filters: |
             frontend_runtime:
               - 'frontend/src/**'
@@ -218,40 +216,6 @@ jobs:
               - 'docs/**'
             changed:
               - '**'
-
-      # A path no filter recognizes must count as affecting everything, not as
-      # affecting nothing. dorny/paths-filter reports false for files it was
-      # never told about, and audit-gate counts an all-skipped run as success, so
-      # an unlisted new file (a fresh scripts/*.ts, an extra frontend/public
-      # asset, a root file like .gitignore) could otherwise merge with zero
-      # checks executed. Documentation-only changes stay exempt, which is what
-      # CONTRIBUTING.md promises for them.
-      #
-      # The test is per file, not per workflow. A diff that matches one filter
-      # and also carries an unlisted path passes every aggregate-boolean check,
-      # so this subtracts the union of every filter's matched files from the
-      # changed set and stands down only when that difference is empty.
-      - name: Treat unclassified changes as affecting every surface
-        id: unclassified
-        env:
-          RESULTS: ${{ toJson(steps.filter.outputs) }}
-        run: |
-          set -euo pipefail
-          changed=$(echo "$RESULTS" | jq -r '.changed_files | fromjson | length')
-          unmatched=$(echo "$RESULTS" | jq -r '
-            (.changed_files | fromjson) as $all
-            | ([ to_entries[]
-                 | select(.key != "changed_files")
-                 | select(.key | endswith("_files"))
-                 | .value | fromjson ] | add // [] | unique) as $matched
-            | ($all - $matched) | length
-          ')
-          if [ "$changed" = "0" ] || [ "$unmatched" != "0" ]; then
-            echo "value=true" >> "$GITHUB_OUTPUT"
-            echo "$unmatched path(s) matched no filter (of $changed changed); every gate will run."
-          else
-            echo "value=false" >> "$GITHUB_OUTPUT"
-          fi
 
   # The responsive browser suite runs in its own job per browser, beside this
   # one, because it was the critical path of the whole audit when they shared a

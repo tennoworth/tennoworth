@@ -49,23 +49,23 @@ jobs:
     permissions:
       contents: read
     outputs:
-      build: ${{ steps.decide.outputs.value }}
+      build: ${{ fromJSON(steps.classify.outputs.applies).build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
+      # Compare the pushed range itself. paths-filter's default base for a push
+      # is the repository default branch, `develop`; since main is normally an
+      # ancestor of develop that diff is empty, so every push published and a
+      # revert on main could still be missed. A push with no previous tree
+      # publishes rather than trust the action's fallback.
+      #
+      # `build` covers the paths the binary is built from, not a fail-closed net:
+      # an unrelated change - a frontend-only promotion - must not republish a
+      # collector. Its inputs are its own module and bin, the shared gate and
+      # crate root, and the manifests; the other collector's module is not one.
+      - uses: ./.github/actions/classify-changes
+        id: classify
         with:
-          # Without an explicit `base` the action falls back to the repository
-          # default branch, which is `develop` here. A push to `main` would then
-          # compare main against develop through their merge base; since main is
-          # normally an ancestor of develop that diff is empty, so every push
-          # published and a revert on main could still be missed. Compare the
-          # pushed range itself.
-          base: ${{ github.event.before }}
-          ref: ${{ github.sha }}
-          # The default `some` quantifier ORs the patterns independently, so the
-          # exclusion below would match every other path instead of excluding it.
-          predicate-quantifier: 'some-with-excludes'
+          pushed-range: 'true'
           filters: |
             build:
               - 'rust/tennoworth-collectors/Cargo.toml'
@@ -83,29 +83,6 @@ jobs:
               - '.github/actions/apt-install/**'
               - '.github/actions/setup-rust/**'
               - '.github/actions/publish-rolling-release/**'
-
-      # `build` covers the paths the binary is built from, not a fail-closed net:
-      # an unrelated change - a frontend-only promotion - must not republish a
-      # collector. Its inputs are its own module and bin, the shared gate and
-      # crate root, and the manifests; the other collector's module is not one.
-      - name: Publish only when the service's inputs changed
-        id: decide
-        env:
-          RESULTS: ${{ toJson(steps.filter.outputs) }}
-          BEFORE: ${{ github.event.before }}
-          CRATE: ${{ inputs.crate }}
-          TAG: ${{ inputs.tag }}
-        run: |
-          set -euo pipefail
-          build=$(echo "$RESULTS" | jq -r '.build')
-          # An absent or all-zero `before` means there is no previous tree to
-          # compare against, so publish rather than trust the action's fallback.
-          if [ "$build" = "true" ] || [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
-            echo "value=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "value=false" >> "$GITHUB_OUTPUT"
-            echo "No input to $CRATE changed; leaving $TAG as it is."
-          fi
 
   build:
     needs: changes
