@@ -515,7 +515,9 @@ pub struct OwnershipScan {
     /// The latest scan attempt failed, so the player may hold something this
     /// scan never saw.
     pub failed: bool,
-    /// Inventory entries the scan saw but could not name.
+    /// Inventory entries the scan saw but could not name; `null` when that
+    /// is unknown, as for a scan restored from disk, which keeps no count.
+    #[ts(type = "number | null")]
     pub unresolved: f64,
     /// Copies above rank 0 by slug, every rank together.
     pub ranked: BTreeMap<String, f64>,

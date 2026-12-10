@@ -16,7 +16,7 @@ import type { CompleteSet, RelicPlanEntry, SetReco, Verdict, ScoredInventoryFact
 import { withSets } from './set-rows';
 import type { History } from '../../domain/history';
 import { DomainResult } from './domain-result.svelte';
-import { ownedKey, type OwnershipScan } from '../../domain/listing-health';
+import { ordersScan } from '../orders/scan-evidence';
 import { computeResults as computeFilteredResults, computeAvailableTags, computeEmptyReason, type FilterState } from '../../domain/filter-engine';
 import { PRESETS, presetStillMatches } from '../../domain/presets';
 import { baroPhase } from '../../domain/baro-board';
@@ -104,26 +104,8 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // hand-set sliders/chips plus whatever the active preset restricts
   // (vault-only, ducats-only, min-volume, min-median).
   // The latest scan for the My orders panel's "you list ×5 but own 2" / "not
-  // owned" checks: tradeable copies per slug|refinement, and what decides
-  // whether they are evidence (its age, a failed rescan, entries it could not
-  // name). Null without a scan, so the checks stay silent rather than calling
-  // every listing a ghost.
-  let scanForOrders = $derived.by((): Omit<OwnershipScan, 'sets' | 'traded'> | null => {
-    if (!inventory.resolved.owned.size) return null;
-    const owned: Record<string, number> = {};
-    const ranked: Record<string, number> = {};
-    for (const rec of inventory.resolved.owned.values()) {
-      if (rec.rank != null) ranked[rec.slug] = (ranked[rec.slug] ?? 0) + rec.count;
-      else owned[ownedKey(rec.slug, rec.subtype)] = Math.max(0, rec.count - (rec.leveled ?? 0));
-    }
-    return {
-      owned,
-      ranked,
-      takenAt: inventory.lastUpdated,
-      failed: inventory.refreshFailed,
-      unresolved: Object.keys(inventory.resolved.unresolved).length,
-    };
-  });
+  // owned" checks.
+  let scanForOrders = $derived(ordersScan(inventory));
 
   let sparesOnly = $derived(!!PRESETS[filters.activePreset ?? '']?.sparesOnly);
   let filterState = $derived<FilterState>({

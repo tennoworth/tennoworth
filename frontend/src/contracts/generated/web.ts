@@ -636,9 +636,10 @@ takenAt?: number | null,
  */
 failed: boolean,
 /**
- * Inventory entries the scan saw but could not name.
+ * Inventory entries the scan saw but could not name; `null` when that
+ * is unknown, as for a scan restored from disk, which keeps no count.
  */
-unresolved: number,
+unresolved: number | null,
 /**
  * Copies above rank 0 by slug, every rank together.
  */
