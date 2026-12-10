@@ -270,6 +270,10 @@ web_operations! {
         ledger::top_sellers(&input)
     ),
     #[cfg(feature = "desktop-views")]
+    WeeklySales: ledger::WeeklySalesRequest => Vec<ledger::WeekTotal> = |input: ledger::WeeklySalesRequest| Ok::<_, String>(
+        ledger::weekly_sales(&input)
+    ),
+    #[cfg(feature = "desktop-views")]
     MedianWeek: Vec<ledger::WeekPlat> => Option<f64> = |input: Vec<ledger::WeekPlat>| Ok::<_, String>(
         ledger::median_week(&input)
     ),

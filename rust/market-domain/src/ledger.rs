@@ -591,6 +591,88 @@ pub fn top_sellers(request: &TopSellersRequest) -> TopSellers {
     }
 }
 
+/// A trade as the weekly chart reads it.
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct DatedTrade {
+    /// Unix seconds.
+    pub at: f64,
+    pub kind: TradeKind,
+    pub plat: f64,
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub reading: Option<TradeReading>,
+}
+
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct WeeklySalesRequest {
+    pub trades: Vec<DatedTrade>,
+    /// Where each week starts, oldest first, then where the week after the
+    /// last one starts, in epoch ms. Weeks are the player's local calendar
+    /// weeks, so the caller, which knows the time zone, draws the lines.
+    pub bounds: Vec<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct WeekTotal {
+    /// Epoch ms of the week's local start.
+    pub start: f64,
+    pub plat: f64,
+    pub sales: u32,
+    /// The current week, still running: a short bar is not a drop.
+    pub partial: bool,
+}
+
+/// Plat realised from sales in each week between `bounds`, oldest first; the
+/// last week is the running one. Weeks that end before the first recorded
+/// trade are left out: the ledger was not running then, so they are unknown,
+/// not weeks with no sales. Hidden trades count toward neither.
+pub fn weekly_sales(request: &WeeklySalesRequest) -> Vec<WeekTotal> {
+    let bounds = &request.bounds;
+    if bounds.len() < 2 || bounds.windows(2).any(|w| !matches!(w, [a, b] if a < b)) {
+        return Vec::new();
+    }
+    let first = request
+        .trades
+        .iter()
+        .map(|t| t.at * 1000.0)
+        .filter(|ms| ms.is_finite())
+        .fold(f64::INFINITY, f64::min);
+    let weeks = bounds.len() - 1;
+    let mut out: Vec<WeekTotal> = bounds
+        .windows(2)
+        .enumerate()
+        .filter_map(|(i, w)| match w {
+            // With no trade at all, only the running week is shown.
+            [start, end] if *end > first || (first.is_infinite() && i + 1 == weeks) => {
+                Some(WeekTotal {
+                    start: *start,
+                    plat: 0.0,
+                    sales: 0,
+                    partial: i + 1 == weeks,
+                })
+            }
+            _ => None,
+        })
+        .collect();
+    for trade in &request.trades {
+        if trade.kind != TradeKind::Sale || trade.reading.as_ref().is_some_and(|r| r.hidden) {
+            continue;
+        }
+        let ms = trade.at * 1000.0;
+        let Some(at) = bounds
+            .windows(2)
+            .position(|w| matches!(w, [a, b] if *a <= ms && ms < *b))
+        else {
+            continue;
+        };
+        if let Some(week) = out.iter_mut().find(|w| bounds.get(at) == Some(&w.start)) {
+            week.plat += trade.plat;
+            week.sales += 1;
+        }
+    }
+    out
+}
+
 #[derive(Debug, Clone, Deserialize, TS)]
 pub struct WeekPlat {
     pub plat: f64,
@@ -1059,6 +1141,46 @@ mod tests {
                 other: None
             }
         );
+    }
+
+    #[test]
+    fn weekly_sales_bins_sales_between_the_callers_week_lines() {
+        let week = 7.0 * 86_400_000.0;
+        let bounds: Vec<f64> = (0..4).map(|i| f64::from(i) * week).collect();
+        let request = |trades: serde_json::Value| WeeklySalesRequest {
+            trades: serde_json::from_value(trades).unwrap(),
+            bounds: bounds.clone(),
+        };
+        let at = |ms: f64| ms / 1000.0;
+        let weeks = weekly_sales(&request(json!([
+            {"at": at(week + 1.0), "kind": "purchase", "plat": 99},
+            {"at": at(week), "kind": "sale", "plat": 20},
+            {"at": at(2.0 * week - 1.0), "kind": "sale", "plat": 7},
+            {"at": at(2.0 * week), "kind": "sale", "plat": 50},
+            {"at": at(2.0 * week + 5.0), "kind": "sale", "plat": 500, "reading": {"as_parts": false, "shares": null, "hidden": true}},
+            {"at": at(3.0 * week), "kind": "sale", "plat": 1000},
+        ])));
+        let row = |start: f64, plat: f64, sales: u32, partial: bool| WeekTotal {
+            start,
+            plat,
+            sales,
+            partial,
+        };
+        // The week before the first trade is unknown, not empty; a sale past
+        // the last line belongs to no week shown.
+        assert_eq!(
+            weeks,
+            [row(week, 27.0, 2, false), row(2.0 * week, 50.0, 1, true)]
+        );
+        assert_eq!(
+            weekly_sales(&request(json!([]))),
+            [row(2.0 * week, 0.0, 0, true)]
+        );
+        let unordered = WeeklySalesRequest {
+            trades: Vec::new(),
+            bounds: vec![week, 0.0],
+        };
+        assert_eq!(weekly_sales(&unordered), []);
     }
 
     #[test]
