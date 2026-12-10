@@ -6,7 +6,11 @@
 //! (2026-09-16 to 2026-10-13, 317 sweeps): refresh on first sight, on an
 //! unusable cached entry, when the item reappears after an absence, when the
 //! last book actually fetched was empty, and when the cached entry's age
-//! reaches the interval. Everything else reuses the cache. Each trigger is
+//! reaches the interval. It also refreshes an item whose
+//! series is young (first traded within the week, fewer than seven traded
+//! days) or that arrived in the catalogue within the week and has not traded
+//! yet: a launch item's first fetch is otherwise its price for a day.
+//! Everything else reuses the cache. Each trigger is
 //! evidence a production run has before it fetches; a gate crossing that only
 //! fresh statistics would reveal is not one.
 //!
@@ -20,7 +24,7 @@ use std::path::Path;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::scrape::StatsStage;
+use crate::scrape::{StatsStage, YOUNG_SPAN_DAYS};
 
 /// Bumped whenever an entry's meaning changes; a reader discards other formats.
 pub const FORMAT: u32 = 1;
@@ -35,6 +39,31 @@ pub struct Entry {
     /// The last book this item's sweep fetched held no live orders, which
     /// contradicts statistics that made it eligible.
     pub empty_book: bool,
+    /// When a sweep first met this item in a catalogue the cache already
+    /// knew, so a new item can be told from one a fresh cache has never seen.
+    /// Absent for every item a bootstrap fetched.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_seen: Option<String>,
+}
+
+impl Entry {
+    /// A young series, or a new item that has not traded yet: either way the
+    /// next sweep's statistics can differ from these by a whole day of trades.
+    fn young(&self, now: Timestamp) -> bool {
+        let Some(stage) = &self.stage else {
+            return false;
+        };
+        let today = crate::clock::utc_day(market_domain::stamp::utc_date(now));
+        if stage.first_traded_day.is_some() {
+            return stage.is_young(today);
+        }
+        self.first_seen
+            .as_deref()
+            .and_then(crate::clock::parse_stamp)
+            .is_some_and(|seen| {
+                now.duration_since(seen) < market_domain::stamp::days(YOUNG_SPAN_DAYS)
+            })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -51,6 +80,7 @@ pub enum Reason {
     UnusableCache,
     Reappeared,
     EmptyBook,
+    Young,
     Scheduled,
 }
 
@@ -61,6 +91,7 @@ impl Reason {
             Reason::UnusableCache => "unusable_cache",
             Reason::Reappeared => "reappeared",
             Reason::EmptyBook => "empty_book",
+            Reason::Young => "young",
             Reason::Scheduled => "scheduled",
         }
     }
@@ -128,6 +159,8 @@ impl Cache {
             Some(Reason::Reappeared)
         } else if entry.empty_book {
             Some(Reason::EmptyBook)
+        } else if entry.young(now) {
+            Some(Reason::Young)
         } else if crate::clock::parse_stamp(&entry.fetched_at)
             .is_none_or(|fetched| now.duration_since(fetched) >= interval)
         {
@@ -189,6 +222,8 @@ mod tests {
             vol_28d: 4.0,
             ranked: None,
             subtypes: vec![],
+            traded_days: 30,
+            first_traded_day: Some(0),
         }
     }
     fn at(hour: i64) -> Timestamp {
@@ -207,6 +242,7 @@ mod tests {
                 stage: Some(stage()),
                 fetched_at: crate::clock::iso_z(at(0)),
                 empty_book: false,
+                first_seen: None,
             },
         );
         assert_eq!(cache.due("a", at(2), six), None);
@@ -222,6 +258,51 @@ mod tests {
         assert_eq!(cache.due("a", at(2), six), Some(Reason::Scheduled));
         cache.entries.get_mut("a").unwrap().stage = None;
         assert_eq!(cache.due("a", at(2), six), Some(Reason::UnusableCache));
+    }
+
+    #[test]
+    fn a_young_series_or_a_new_untraded_item_refreshes_every_sweep() {
+        let interval = jiff::SignedDuration::from_hours(24);
+        let now = at(24 * 20);
+        let today = 20;
+        let entry = |traded_days, first_traded_day, first_seen: Option<i64>| Entry {
+            stage: Some(StatsStage {
+                traded_days,
+                first_traded_day,
+                ..stage()
+            }),
+            fetched_at: crate::clock::iso_z(now - jiff::SignedDuration::from_hours(3)),
+            empty_book: false,
+            first_seen: first_seen.map(|h| crate::clock::iso_z(at(h))),
+        };
+        let mut cache = Cache::empty();
+        cache.present.insert("a".into());
+        let mut due = |e: Entry| {
+            cache.entries.insert("a".into(), e);
+            cache.due("a", now, interval)
+        };
+        // Two traded days, the first yesterday: refetched three hours later.
+        assert_eq!(due(entry(2, Some(today - 1), None)), Some(Reason::Young));
+        // A week of trading is a series; so is a first trade weeks ago.
+        assert_eq!(due(entry(7, Some(today - 6), None)), None);
+        assert_eq!(due(entry(2, Some(today - 7), None)), None);
+        // Untraded: young only while its arrival is under a week old.
+        assert_eq!(due(entry(0, None, Some(24 * 15))), Some(Reason::Young));
+        assert_eq!(due(entry(0, None, Some(24 * 13))), None);
+        // Untraded and never seen arriving: an old quiet item, or a bootstrap.
+        assert_eq!(due(entry(0, None, None)), None);
+        // An entry cached before the fields existed reads as not young.
+        let old: Entry = serde_json::from_value(serde_json::json!({
+            "stage": {
+                "pick": null, "volume_48h": 1.0, "median_now": 0.0, "median_90d": 0.0,
+                "medians_7d": [], "donch_top_90d": 0.0, "donch_bot_90d": 0.0,
+                "avg_price_48h": 9.0
+            },
+            "fetched_at": crate::clock::iso_z(now),
+            "empty_book": false
+        }))
+        .unwrap();
+        assert_eq!(due(old), None);
     }
 
     #[test]
@@ -241,6 +322,7 @@ mod tests {
                 stage: Some(stage()),
                 fetched_at: crate::clock::iso_z(at(3)),
                 empty_book: true,
+                first_seen: Some(crate::clock::iso_z(at(1))),
             },
         );
         saved.save(&path).unwrap();

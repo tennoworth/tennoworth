@@ -15,7 +15,7 @@ pub mod orders;
 pub mod stats;
 pub mod stats_cache;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc;
@@ -281,6 +281,33 @@ pub struct StatsStage {
     /// it at their next scheduled refresh.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub subtypes: Vec<SubtypeStats>,
+    /// UTC days with a closed trade across both windows, and the earliest of
+    /// them: how young the item's series is (see [`StatsStage::is_young`]).
+    /// Absent on entries cached before they were recorded, which read as no
+    /// evidence of youth.
+    #[serde(default)]
+    pub traded_days: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_traded_day: Option<i64>,
+}
+
+/// A series is young while it has fewer traded days than this...
+pub const YOUNG_TRADED_DAYS: u32 = 7;
+/// ...and its first trade in the 90-day window is under this many days old.
+pub const YOUNG_SPAN_DAYS: i64 = 7;
+
+impl StatsStage {
+    /// Whether this item started trading within the last week and has not yet
+    /// built a series: a launch-day item whose first fetch saw a trade or two.
+    /// Its figures move with every new day, so a day-old copy misprices it.
+    /// The first-trade bound keeps an old item that trades a few times a quarter
+    /// from counting: its first trade in the window is weeks old.
+    pub fn is_young(&self, today: i64) -> bool {
+        self.traded_days < YOUNG_TRADED_DAYS
+            && self
+                .first_traded_day
+                .is_some_and(|first| today - first < YOUNG_SPAN_DAYS)
+    }
 }
 
 /// The statistics half of [`SubtypeRow`].
@@ -431,6 +458,12 @@ pub fn analyze_stats(
     let vol_28d = round_dp(baseline_daily_volume(&nineties, today), 1);
     let ranked = ranked_stats(item, &recent_all, &nineties_all, pick.as_deref());
     let subtypes = subtype_stats(item, &recent_all, &nineties_all);
+    let traded: BTreeSet<i64> = recent
+        .iter()
+        .chain(&nineties)
+        .filter(|d| d.volume > 0.0)
+        .filter_map(|d| d.day)
+        .collect();
 
     Ok(Some(StatsStage {
         pick,
@@ -444,6 +477,8 @@ pub fn analyze_stats(
         vol_28d,
         ranked,
         subtypes,
+        traded_days: u32::try_from(traded.len()).unwrap_or(u32::MAX),
+        first_traded_day: traded.first().copied(),
     }))
 }
 
@@ -737,6 +772,18 @@ fn worker_count(concurrency: usize, items: usize) -> usize {
     concurrency.clamp(1, items.max(1))
 }
 
+/// When this item arrived, carried from its cached entry. An item the cache
+/// has never held arrives now, unless the cache is empty: a first sweep or a
+/// lost cache has no idea which items are new.
+fn first_seen(cache: Option<&Cache>, slug: &str, now: jiff::Timestamp) -> Option<String> {
+    let cache = cache?;
+    match cache.entries.get(slug) {
+        Some(entry) => entry.first_seen.clone(),
+        None if cache.entries.is_empty() => None,
+        None => Some(crate::clock::iso_z(now)),
+    }
+}
+
 /// Fetch and analyze one catalog item. The statistics call goes first: its 48h
 /// volume decides the min-volume gate on its own, so an item that would be
 /// dropped anyway never costs the orders call (~30% of the catalog is
@@ -782,6 +829,7 @@ fn scan_item(
                 )?,
                 fetched_at: crate::clock::iso_z(cfg.now),
                 empty_book: false,
+                first_seen: first_seen(cache, &item.slug, cfg.now),
             }
         }
     };
@@ -1512,6 +1560,77 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(stage.vol_28d, 2.0);
+        // Eight traded days, the first 80 days ago: an old, thin item.
+        assert_eq!(stage.traded_days, 8);
+        assert_eq!(stage.first_traded_day, Some(FIXTURE_TODAY - 80));
+        assert!(!stage.is_young(FIXTURE_TODAY));
+    }
+
+    #[test]
+    fn a_launch_item_with_two_days_of_trades_is_young_and_a_quiet_old_one_is_not() {
+        let day = |offset: i64| {
+            let date = jiff::civil::Date::constant(1970, 1, 1)
+                + market_domain::stamp::days(FIXTURE_TODAY - offset);
+            format!("{date}T00:00:00.000+00:00")
+        };
+        let item = CatalogItem {
+            slug: "arcane_transposition".into(),
+            name: "Arcane Transposition".into(),
+            tags: vec![],
+            ducats: None,
+            max_rank: None,
+            subtypes: vec![],
+        };
+        let stage = |hours: Value, days: Value| {
+            let stats = json!({"statistics_closed": {"48hours": hours, "90days": days}});
+            analyze_stats(&item, Some(stats), FIXTURE_TODAY, &mut Coercions::new())
+                .unwrap()
+                .unwrap()
+        };
+        let launch = stage(
+            json!([{"datetime": day(0), "volume": 1, "median": 20000, "avg_price": 20000}]),
+            json!([{"datetime": day(1), "volume": 3, "median": 12}]),
+        );
+        assert_eq!(
+            (launch.traded_days, launch.first_traded_day),
+            (2, Some(FIXTURE_TODAY - 1))
+        );
+        assert!(launch.is_young(FIXTURE_TODAY));
+        // An old item whose only trades in the window were weeks ago.
+        let quiet = stage(
+            json!([]),
+            json!([{"datetime": day(40), "volume": 1, "median": 9}]),
+        );
+        assert!(!quiet.is_young(FIXTURE_TODAY));
+        // An item that never traded is not young by its series.
+        let never = stage(json!([]), json!([]));
+        assert_eq!((never.traded_days, never.first_traded_day), (0, None));
+        assert!(!never.is_young(FIXTURE_TODAY));
+    }
+
+    #[test]
+    fn only_an_item_new_to_a_known_catalogue_records_its_arrival() {
+        let now = jiff::Timestamp::UNIX_EPOCH + market_domain::stamp::days(10);
+        assert_eq!(first_seen(None, "a", now), None);
+        let mut cache = Cache::empty();
+        assert_eq!(first_seen(Some(&cache), "a", now), None, "bootstrap");
+        cache.entries.insert(
+            "a".into(),
+            stats_cache::Entry {
+                stage: None,
+                fetched_at: crate::clock::iso_z(now),
+                empty_book: false,
+                first_seen: Some("1970-01-05T00:00:00Z".into()),
+            },
+        );
+        assert_eq!(
+            first_seen(Some(&cache), "a", now).as_deref(),
+            Some("1970-01-05T00:00:00Z")
+        );
+        assert_eq!(
+            first_seen(Some(&cache), "b", now).as_deref(),
+            Some("1970-01-11T00:00:00Z")
+        );
     }
 
     #[test]
