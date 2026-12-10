@@ -1079,5 +1079,131 @@
         "reasons": ["vaulted 1167 d ago", "at 80% of its 1-year high", "30 d move -20%"]
       }
     }
+  },
+  {
+    "name": "a permanent unvault is sell now from its first days",
+    "request": {
+      "slugs": ["ash_prime_chassis_blueprint", "ash_prime_set"],
+      "market": {
+        "items": { "ash_prime_chassis_blueprint": { "median_now": 40 } },
+        "set_to_parts": { "ash_prime_set": { "parts": [{ "slug": "ash_prime_chassis_blueprint" }] } },
+        "calendar": {
+          "primes": {
+            "ash_prime_set": {
+              "released": "2015-07-07",
+              "vaulted": false,
+              "vault_date": "2017-05-30",
+              "est_vault_date": "2017-05-30",
+              "unvaulted": "2026-12-09"
+            }
+          },
+          "resurgence_current": null
+        }
+      },
+      "history": null,
+      "now_ms": 1796860800000
+    },
+    "expected": {
+      "ash_prime_chassis_blueprint": {
+        "advice": "sell_now",
+        "reasons": ["unvaulted for good 2026-12-09 (1 d ago) - new permanent supply; prices settle lower"]
+      },
+      "ash_prime_set": {
+        "advice": "sell_now",
+        "reasons": ["unvaulted for good 2026-12-09 (1 d ago) - new permanent supply; prices settle lower"]
+      }
+    }
+  },
+  {
+    "name": "eighty-nine days after a permanent unvault it is still sell now",
+    "request": {
+      "slugs": ["ash_prime_chassis_blueprint", "ash_prime_set"],
+      "market": {
+        "items": { "ash_prime_chassis_blueprint": { "median_now": 40 } },
+        "set_to_parts": { "ash_prime_set": { "parts": [{ "slug": "ash_prime_chassis_blueprint" }] } },
+        "calendar": {
+          "primes": {
+            "ash_prime_set": {
+              "released": "2015-07-07",
+              "vaulted": false,
+              "vault_date": "2017-05-30",
+              "est_vault_date": "2017-05-30",
+              "unvaulted": "2026-12-09"
+            }
+          },
+          "resurgence_current": null
+        }
+      },
+      "history": null,
+      "now_ms": 1804464000000
+    },
+    "expected": {
+      "ash_prime_chassis_blueprint": {
+        "advice": "sell_now",
+        "reasons": ["unvaulted for good 2026-12-09 (89 d ago) - new permanent supply; prices settle lower"]
+      },
+      "ash_prime_set": {
+        "advice": "sell_now",
+        "reasons": ["unvaulted for good 2026-12-09 (89 d ago) - new permanent supply; prices settle lower"]
+      }
+    }
+  },
+  {
+    "name": "ninety days after a permanent unvault the verdict is ordinary again",
+    "request": {
+      "slugs": ["ash_prime_chassis_blueprint", "ash_prime_set"],
+      "market": {
+        "items": { "ash_prime_chassis_blueprint": { "median_now": 40 } },
+        "set_to_parts": { "ash_prime_set": { "parts": [{ "slug": "ash_prime_chassis_blueprint" }] } },
+        "calendar": {
+          "primes": {
+            "ash_prime_set": {
+              "released": "2015-07-07",
+              "vaulted": false,
+              "vault_date": "2017-05-30",
+              "est_vault_date": "2017-05-30",
+              "unvaulted": "2026-12-09"
+            }
+          },
+          "resurgence_current": null
+        }
+      },
+      "history": null,
+      "now_ms": 1804550400000
+    },
+    "expected": {
+      "ash_prime_chassis_blueprint": {
+        "advice": "neutral",
+        "reasons": ["not vaulted"]
+      },
+      "ash_prime_set": {
+        "advice": "neutral",
+        "reasons": ["not vaulted"]
+      }
+    }
+  },
+  {
+    "name": "a new prime dated by its listing gets the launch verdict before its parts are mapped",
+    "request": {
+      "slugs": ["kullervo_prime_set", "kullervo_prime_blueprint"],
+      "market": {
+        "items": { "kullervo_prime_set": { "median_now": 300 } },
+        "set_to_parts": {},
+        "calendar": {
+          "primes": {
+            "kullervo_prime_set": { "name": "Kullervo Prime", "released": "2026-12-09", "vaulted": false }
+          },
+          "resurgence_current": null
+        }
+      },
+      "history": null,
+      "now_ms": 1796860800000
+    },
+    "expected": {
+      "kullervo_prime_set": {
+        "advice": "sell_now",
+        "reasons": ["released 1 d ago - new-prime prices decay toward a floor over the first weeks"]
+      }
+    }
   }
 ]

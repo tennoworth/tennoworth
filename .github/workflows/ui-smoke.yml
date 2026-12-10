@@ -73,6 +73,7 @@ jobs:
               - 'rust/market-domain/**'
               - 'rust/market-domain-web/**'
               - 'scripts/build-domain-wasm.ts'
+              - 'scripts/lib/**'
               - 'rust/game-acquisition/**'
               - 'rust/wfm-trading/**'
               - 'frontend/src/**'

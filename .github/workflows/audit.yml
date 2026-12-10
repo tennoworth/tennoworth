@@ -105,6 +105,7 @@ jobs:
               - '.github/actions/setup-rust/**'
               - 'rust/Cargo.lock'
               - 'scripts/build-domain-wasm.ts'
+              - 'scripts/lib/**'
               - 'scripts/sync-csp.ts'
               - 'scripts/check-admin-build.ts'
               - 'scripts/flaky-tests.ts'
@@ -151,6 +152,7 @@ jobs:
               - 'frontend/public/wfstat-catalog.json'
               - 'scripts/release.ts'
               - 'scripts/release/**'
+              - 'scripts/lib/**'
               - 'scripts/release.test.ts'
               # release.test.ts checks the checksum key SECURITY.md prints.
               - 'SECURITY.md'
@@ -172,6 +174,7 @@ jobs:
               - 'rust/wfm-client/src/policy.rs'
               - 'tests/fixtures/artifact-signature/**'
               - 'scripts/sync-csp.ts'
+              - 'scripts/lib/**'
               # Cloudflare's copy of the site headers and upload exclusions,
               # compared with deploy/caddy/Caddyfile by cloudflare-web.test.ts.
               - 'frontend/public/_headers'
@@ -184,6 +187,7 @@ jobs:
               - 'CHANGELOG.md'
               - 'scripts/release.ts'
               - 'scripts/release/**'
+              - 'scripts/lib/**'
               - 'scripts/release.test.ts'
               - '.github/workflows/release-desktop.yml'
             ci:
@@ -201,6 +205,7 @@ jobs:
               - 'AGENTS.local.md.example'
               - 'scripts/check-agent-instructions.ts'
               - 'scripts/check-public-surface.ts'
+              - 'scripts/lib/**'
               - 'scripts/gate-lock.ts'
               - 'scripts/gate-lock.test.ts'
               - 'CONTRIBUTING.md'

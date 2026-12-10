@@ -17,9 +17,6 @@ export type SettingKey =
   /** Sell table columns the user picked, per preset (JSON: preset name, or
    *  'custom' when none is active, to an ordered column-key list). */
   | 'sell-columns'
-  /** Desktop: EE.log sold-detection may adjust WFM listings ('on' | 'off'). The
-   *  Rust tailer reads the same `setting` row (trades.rs SETTING_AUTO_CLOSE). */
-  | 'auto-close-sold'
   /** Manual Routine checklist state, versioned and validated by the feature. */
   | 'routine-checklist'
   /** Suggested-price rule (JSON, domain/price-rule.ts): basis + platinum offset. */

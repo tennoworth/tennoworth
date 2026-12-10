@@ -5,12 +5,14 @@ export function sampleAllocation(owned: number, unavailable: number, globalKeep:
     available: listed == null ? null : Math.max(0, owned - protectedCount - listed) };
 }
 
-export function sampleGuidance(native: ProtectionState, inventory: ProtectionInventory, globalKeep: number, required: Record<string, number>, source = 'memory'): ProtectionState {
+export function sampleGuidance(native: Omit<ProtectionState, 'conflicts'>, inventory: ProtectionInventory, globalKeep: number, required: Record<string, number>, source = 'memory'): ProtectionState {
   const nativeRows = Object.entries(native.items);
   const verified = source === 'memory' && inventory.snapshot_id != null && inventory.snapshot_id === native.snapshot_id
     && Object.keys(inventory.items).length === nativeRows.length
     && nativeRows.every(([slug, row]) => inventory.items[slug]?.count === row.owned);
-  if (verified) return native;
-  return { ...native, snapshot_id: null, items: Object.fromEntries(Object.entries(inventory.items).map(([slug, row]) =>
+  const state = verified ? native : { ...native, snapshot_id: null, items: Object.fromEntries(Object.entries(inventory.items).map(([slug, row]) =>
     [slug, sampleAllocation(row.count, row.leveled, globalKeep, (native.plan.reserves[slug] ?? 0) + (required[slug] ?? 0), null)])) };
+  // The preview stands in for the native state, which sets this flag.
+  const rows = [...Object.values(state.items), ...Object.values(state.ranked ?? {}).flatMap(Object.values)];
+  return { ...state, conflicts: rows.some(row => row.protected + (row.listed ?? 0) > row.owned) };
 }

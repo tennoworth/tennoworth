@@ -1,10 +1,10 @@
 // Ledger panel: renders trades + totals from the desktop, the "log not found"
-// state, and the auto-close toggle writes through the provided callback.
+// state, and the auto-close toggle saves through its typed command.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import LedgerPanel from './LedgerPanel.svelte';
-import { installTauri, removeTauri } from '../../dev/testing/test-utils';
+import { installTauri, ipcAnswer, removeTauri } from '../../dev/testing/test-utils';
 import { LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT } from '../../contracts/events';
 import type { ListingOutcomes } from '../../contracts/desktop';
 
@@ -26,6 +26,7 @@ function install(
   const invoke = vi.fn(async (cmd: string) => {
     if (cmd === 'list_trades') return rows;
     if (cmd === 'eelog_status') return status;
+    if (cmd === 'set_auto_close') return null;
     throw new Error(`unexpected ${cmd}`);
   });
   installTauri(invoke, undefined);
@@ -87,7 +88,7 @@ describe('LedgerPanel', () => {
       { name: 'Primed Flow', qty: 1, direction: 'given' }, { name: 'Lith C5 Relic', qty: 2, direction: 'given' },
     ], log_stamp: null, wfm_closed: false, reading: null as unknown };
     function editable(row = multi) {
-      let current = structuredClone(row);
+      let current = ipcAnswer(row);
       const invoke = vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
         if (cmd === 'list_trades') return [current];
         if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: true, recording: 'recording' };
@@ -220,14 +221,15 @@ describe('LedgerPanel', () => {
     expect(screen.queryByText(/Trade recording paused/)).toBeNull();
   });
 
-  it('the auto-close toggle writes through the callback', async () => {
-    install({ path: '/x/EE.log', auto_close: true });
-    const onsetautoclose = vi.fn().mockResolvedValue(undefined);
-    render(LedgerPanel, { props: { onsetautoclose } });
+  it('the auto-close toggle saves through its own command', async () => {
+    const invoke = install({ path: '/x/EE.log', auto_close: true });
+    render(LedgerPanel);
     const box = (await screen.findByRole('checkbox')) as HTMLInputElement;
     expect(box.checked).toBe(true);
     await fireEvent.click(box);
-    await waitFor(() => expect(onsetautoclose).toHaveBeenCalledWith(false));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('set_auto_close', { enabled: false }));
+    await waitFor(() => expect(box.checked).toBe(false));
+    expect(invoke).not.toHaveBeenCalledWith('set_setting', expect.anything());
   });
 });
 

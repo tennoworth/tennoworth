@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, CARGO_LOCK, read } from "./files";
+import { CARGO_LOCK } from "./files";
+import { ROOT, read } from "../lib/repo";
 
 // The Tauri CLI builds the bundle around the tauri crate, so it is pinned and
 // moves with that crate. tauri-action falls back to `npm install -g

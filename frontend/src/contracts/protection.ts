@@ -8,6 +8,9 @@ export interface Allocation {
   /** Copies on the item's own open sell orders, read from the same orders as
    *  `listed` (which also counts set orders split into their parts). */
   own_listed?: number | null;
+  /** Copies on the item's own open orders for each size priced apart (a
+   *  fish's), by size; `own_listed` leaves them out. */
+  own_listed_variants?: Record<string, number>;
 }
 
 export interface ProtectionState {
@@ -18,6 +21,8 @@ export interface ProtectionState {
    *  use; the keep-copy setting and reserves protect unranked copies. */
   ranked?: Record<string, Record<string, Allocation>>;
   issues: string[];
+  /** Whether any allocation keeps and lists more copies than the scan holds. */
+  conflicts: boolean;
 }
 
 export interface ProtectionInventory {

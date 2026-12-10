@@ -26,9 +26,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { spawnSync } from 'child_process';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
-import { fileURLToPath } from 'url';
+import { ROOT } from './lib/repo';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DESKTOP_ICONS = 'rust/tennoworth-desktop/icons';
 
 type Mode = 'light' | 'dark';

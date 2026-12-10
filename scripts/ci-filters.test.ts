@@ -351,3 +351,18 @@ test('a sparse checkout holds every local action its job uses', () => {
   }
   expect(sparse).toBeGreaterThan(0);
 });
+
+test('every filter that follows the shared script helpers takes all of scripts/lib', () => {
+  // A helper added next to repo.ts and imported by a script these filters
+  // name changes that script's behaviour as much as repo.ts does.
+  const dir = new URL('../.github/workflows/', import.meta.url);
+  let seen = 0;
+  for (const name of readdirSync(dir).filter(name => name.endsWith('.yml'))) {
+    const text = readFileSync(new URL(name, dir), 'utf8');
+    for (const pattern of text.matchAll(/^\s*- '(scripts\/lib\/[^']*)'$/gm)) {
+      seen++;
+      expect({ name, pattern: pattern[1] }).toEqual({ name, pattern: 'scripts/lib/**' });
+    }
+  }
+  expect(seen).toBeGreaterThan(0);
+});

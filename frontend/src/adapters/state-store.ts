@@ -40,7 +40,6 @@ export const LOCAL_SETTING_KEYS: Record<SettingKey, string> = {
   prompts: 'wfminv:prompts-v1',
   'dismissed-announcements': 'wfminv:dismissed-announcements-v1',
   'sell-columns': 'wfminv:sell-columns-v1',
-  'auto-close-sold': 'wfminv:auto-close-sold-v1',
   'routine-checklist': 'wfminv:routine-checklist-v2',
   'price-rule': 'wfminv:price-rule-v1',
   'listing-health': 'wfminv:listing-health-v1',
@@ -60,8 +59,6 @@ export const LOCAL_SETTING_KEYS: Record<SettingKey, string> = {
 // The SQLite `setting.key` the desktop store parks the reload-restore snapshot
 // under. Distinct from the `snapshot`/`snapshot_item` history tables.
 export const DESKTOP_SNAPSHOT_KEY = 'last-owned-v2';
-// The key the snapshot used before v2, cleared on every save.
-export const LEGACY_SNAPSHOT_KEY = 'last-owned';
 
 /**
  * Hosted / `serve` browser build. Behaviour is verbatim the pre-store code:
@@ -151,7 +148,6 @@ export class TauriStateStore implements StateStore {
       key: DESKTOP_SNAPSHOT_KEY,
       value: serializeSnapshot(input, timestamp),
     });
-    await resolveInvoke()<void>('set_setting', { key: LEGACY_SNAPSHOT_KEY, value: '' }).catch(() => {});
   }
 
   async clearSnapshot(): Promise<void> {
