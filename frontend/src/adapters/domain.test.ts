@@ -129,13 +129,15 @@ describe('planner requests', () => {
 });
 
 
-it('skips relic IPC when none of the owned rows is intact', async () => {
-  const invoke = invokeMock();
-  const market = { items: {}, relic_rewards: {} } as unknown as Market;
-  const row = { slug: 'part', name: 'Part', count: 1, subtype: null, type: 'Misc', kept_lvl: null, leveled: 0 };
-  expect(await relicPlan(new Map([['part', row]]), market)).toEqual([]);
-  expect(await relicPlan(new Map([['part', { ...row, subtype: 'radiant' }]]), market)).toEqual([]);
-  expect(invoke).toHaveBeenCalledTimes(0);
+it('sends the relic plan only the reward tables of relics the player holds', async () => {
+  const invoke = vi.fn(async (_cmd: string, args: { request: { operation: string } }) => ({ operation: args.request.operation, result: [] }));
+  vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+  const table = [{ reward_slug: 'part', reward_name: 'Part', rarity: 'rare', chance: 2 }];
+  const market = { items: {}, relic_rewards: { held_relic: table, other_relic: table } } as unknown as Market;
+  const row = { slug: 'held_relic', name: 'Held Relic', count: 1, subtype: 'radiant', type: 'Relics', kept_lvl: null, leveled: 0 };
+  await relicPlan(new Map([['held_relic|radiant', row]]), market);
+  expect(invoke.mock.calls[0][1].request).toMatchObject({ input: { market: { relic_rewards: { held_relic: table } } } });
+  expect(Object.keys((invoke.mock.calls[0][1].request as unknown as { input: { market: { relic_rewards: object } } }).input.market.relic_rewards)).toEqual(['held_relic']);
 });
 it('keeps planner payloads below the large-inventory budget and excludes unrelated item metadata', async () => {
   const invoke = vi.fn(async (_cmd: string, args: any) => ({ operation: args.request.operation, result: [] }));

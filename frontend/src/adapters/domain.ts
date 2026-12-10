@@ -114,10 +114,14 @@ function records(owned: Map<string, OwnedRecord> | null | undefined) {
   return Array.from(owned ? unrankedOwned(owned).values() : [], ({ slug, name, count, subtype }) => ({ slug, name, count, subtype: subtype ?? null }));
 }
 export function relicPlan(owned: Map<string, OwnedRecord> | null, market: Market | null, limit = 3): Promise<RelicPlanEntry[]> {
-  if (market && owned && ![...owned.values()].some(row => row.subtype === 'intact')
-    && [...owned.values()].every(row => Number.isSafeInteger(row.count) && row.count >= 0)
-    && Number.isSafeInteger([...owned.values()].reduce((total, row) => total + row.count, 0))) return Promise.resolve([]);
-  return callDomain('relic_plan', { owned: records(owned), market: plannerMarket('relic_plan', market), limit: Number.isFinite(limit) ? limit : (owned?.size ?? 0) });
+  // The plan reads the reward table of a relic the player holds and no other,
+  // so the request carries only those (about a megabyte less).
+  const full = plannerMarket('relic_plan', market);
+  const held = new Set(Array.from(owned?.values() ?? [], row => row.slug));
+  const relics = full && object(full.relic_rewards)
+    ? { ...full, relic_rewards: Object.fromEntries(Object.entries(full.relic_rewards).filter(([slug]) => held.has(slug))) }
+    : full;
+  return callDomain('relic_plan', { owned: records(owned), market: relics, limit: Number.isFinite(limit) ? limit : (owned?.size ?? 0) });
 }
 export function setRecos(owned: Map<string, OwnedRecord> | null, market: Market | null, limit = 24): Promise<SetReco[]> {
   return callDomain('set_recos', { owned: records(owned), market: plannerMarket('set_recos', market), limit: Number.isFinite(limit) ? limit : Object.keys(market?.set_to_parts ?? {}).length });
@@ -138,7 +142,7 @@ export function completeSets(owned: Map<string, OwnedRecord> | null, market: Mar
   });
 }
 export async function ducatPlan(owned: Map<string, OwnedRecord> | null, market: Market | null, target: number, availability?: ReadonlyMap<string, number>): Promise<{ candidates: ScrapCandidate[]; plan: DucatPlan }> {
-  const availableOwned = availability && owned ? new Map([...owned].map(([key, row]) => [key, { ...row, count: row.subtype || row.slug.endsWith('_set') ? 0 : availability.get(key) ?? 0 }])) : owned;
+  const availableOwned = availability && owned ? new Map([...owned].map(([key, row]) => [key, { ...row, count: availability.get(key) ?? 0 }])) : owned;
   const result = await callDomain('ducat_plan', { quantitiesAreAvailable: !!availability, owned: records(availableOwned), market: plannerMarket('ducat_plan', market), target, keepAbove: null });
   const hydrate = (candidate: Omit<ScrapCandidate, 'ducatsPerPlat'> & { ducatsPerPlat: number | null }): ScrapCandidate => ({ ...candidate, ducatsPerPlat: candidate.ducatsPerPlat ?? Infinity });
   return { candidates: result.candidates.map(hydrate), plan: { ...result.plan, picks: result.plan.picks.map(hydrate), heldBack: result.plan.heldBack.map(hydrate) } };
