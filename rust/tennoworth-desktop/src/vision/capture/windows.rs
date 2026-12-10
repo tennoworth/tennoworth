@@ -20,12 +20,8 @@ pub(crate) fn capture_warframe() -> Result<CapturedFrame, String> {
     let window = chosen
         .and_then(|(index, _)| windows.into_iter().nth(index))
         .ok_or_else(|| {
-            if std::env::var_os("WAYLAND_DISPLAY").is_some() {
-                "window_not_found: Warframe window not found - capture runs through XWayland for now; run Warframe borderless/windowed with XWayland enabled"
-                    .to_string()
-            } else {
-                "window_not_found: Warframe window not found; use borderless or windowed mode".to_string()
-            }
+            "window_not_found: Warframe window not found; use borderless or windowed mode"
+                .to_string()
         })?;
     let x = window
         .x()
