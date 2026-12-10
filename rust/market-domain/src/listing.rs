@@ -29,6 +29,15 @@ pub const MIN_DRIFT_PLAT: f64 = 3.0;
 /// How many drifted listings My orders shows by default.
 pub const DRIFT_LIMIT: usize = 25;
 
+/// The platinum a price rule may take off its basis, and add to it. A stored
+/// rule past either end reads as that end.
+pub const MIN_PRICE_OFFSET: i32 = -50;
+pub const MAX_PRICE_OFFSET: i32 = 50;
+
+/// Most platinum per unit the health check lets an ask sit above the rule's
+/// target before it is flagged; a larger stored value reads as this.
+pub const MAX_HEALTH_TOLERANCE: u32 = 100;
+
 const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 
 fn is_safe_integer(x: f64) -> bool {
@@ -146,13 +155,15 @@ pub struct PriceRule {
 }
 
 impl PriceRule {
-    fn read(v: &Value) -> Self {
+    pub(crate) fn read(v: &Value) -> Self {
         Self {
             basis: v
                 .get("basis")
                 .and_then(Value::as_str)
                 .and_then(PriceBasis::parse),
-            offset: page::number(v, "offset").unwrap_or(f64::NAN),
+            offset: page::number(v, "offset").map_or(f64::NAN, |offset| {
+                offset.clamp(f64::from(MIN_PRICE_OFFSET), f64::from(MAX_PRICE_OFFSET))
+            }),
         }
     }
 }
@@ -174,7 +185,7 @@ pub struct PriceEvidence {
 }
 
 impl PriceEvidence {
-    fn read(v: &Value) -> Self {
+    pub(crate) fn read(v: &Value) -> Self {
         Self {
             lowest_ask: page::number(v, "lowestAsk"),
             low5_avg: page::number(v, "low5Avg"),
@@ -303,7 +314,7 @@ pub struct LiveBook {
 }
 
 impl LiveBook {
-    fn read(v: &Value) -> Self {
+    pub(crate) fn read(v: &Value) -> Self {
         Self {
             sells: page::numbers(v, "sells"),
             low_sell: page::number(v, "low_sell"),
@@ -406,7 +417,9 @@ impl HealthPrefs {
     fn read(v: &Value) -> Self {
         Self {
             rule: PriceRule::read(v.get("rule").unwrap_or(&Value::Null)),
-            tolerance: page::number(v, "tolerance").unwrap_or(f64::NAN),
+            tolerance: page::number(v, "tolerance").map_or(f64::NAN, |tolerance| {
+                tolerance.clamp(0.0, f64::from(MAX_HEALTH_TOLERANCE))
+            }),
             muted: page::list(v, "muted")
                 .unwrap_or_default()
                 .iter()
@@ -472,8 +485,8 @@ fn lot_size(per_trade: Option<f64>) -> f64 {
 /// most half a millionth rounds down to the whole number, and no double sits
 /// exactly at half, so comparing the fraction against the nearest double to
 /// 5e-7 (just under it) decides the ceiling as the rounding would, without
-/// formatting a float.
-fn whole_lot(unit: f64, lot: f64) -> f64 {
+/// formatting a float. The review prices a lot by the same rounding.
+pub(crate) fn whole_lot(unit: f64, lot: f64) -> f64 {
     const HALF_MILLIONTH: f64 = 5e-7;
     let x = unit * lot;
     let floor = x.floor();
@@ -807,23 +820,6 @@ impl PriceRuleRequest {
 }
 
 #[derive(Debug, Clone, TS)]
-pub struct LiveAskRequest {
-    #[ts(as = "Vec<Option<f64>>")]
-    pub asks: Vec<f64>,
-    #[ts(optional = nullable)]
-    pub median: Option<f64>,
-}
-
-impl LiveAskRequest {
-    fn read(v: &Value) -> Self {
-        Self {
-            asks: page::numbers(v, "asks"),
-            median: page::number(v, "median"),
-        }
-    }
-}
-
-#[derive(Debug, Clone, TS)]
 pub struct HealthRequest {
     pub orders: Vec<HealthInput>,
     pub prefs: HealthPrefs,
@@ -873,13 +869,7 @@ impl BatchRequest {
     }
 }
 
-deserialize_by_reading!(
-    PriceRuleRequest,
-    LiveAskRequest,
-    HealthRequest,
-    DriftRequest,
-    BatchRequest
-);
+deserialize_by_reading!(PriceRuleRequest, HealthRequest, DriftRequest, BatchRequest);
 
 #[cfg(test)]
 mod tests {
@@ -1225,6 +1215,22 @@ mod tests {
             assess_with(o, json!({ "tolerance": 1 }))[0]["kind"],
             "overpriced"
         );
+        // A stored tolerance past the setting's bound reads as the bound.
+        let at_bound = json!({ "platinum": 115, "live": live(json!({ "low_sell": 15 })) });
+        assert_eq!(
+            assess_with(at_bound, json!({ "tolerance": 100 })),
+            json!([])
+        );
+        let past_bound = json!({ "platinum": 116, "live": live(json!({ "low_sell": 15 })) });
+        assert_eq!(
+            assess_with(past_bound, json!({ "tolerance": 500 }))[0]["kind"],
+            "overpriced"
+        );
+        let rule =
+            |offset: i32| PriceRule::read(&json!({ "basis": "lowest-ask", "offset": offset }));
+        assert_eq!(rule(80).offset, f64::from(MAX_PRICE_OFFSET));
+        assert_eq!(rule(-80).offset, f64::from(MIN_PRICE_OFFSET));
+        assert_eq!(rule(-7).offset, -7.0);
         let both = json!({ "quantity": 5, "owned": 2, "platinum": 20, "live": live(json!({ "low_sell": 15 })) });
         assert_eq!(
             kinds(&assess_with(both, json!({ "muted": ["overpriced"] }))),
