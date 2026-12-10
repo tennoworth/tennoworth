@@ -21,9 +21,11 @@ test('complete sets compete with their parts and edited quantities cannot reuse 
   });
   await page.goto('/?preview-desktop&sample=session-sets');
   await page.getByRole('button', { name: /^Plat per Trade/ }).click();
-  await page.getByLabel('Trade budget').fill('2');
+  // Three trades: Pyrana Prime's set, Akbolto Prime's set and a part beside it.
+  await page.getByLabel('Trade budget').fill('3');
   const table = page.locator('.session-table');
   await expect(table).toContainText('Akbolto Prime Set');
+  await expect(table).toContainText('Akbolto Prime Receiver');
   await expect(table).toContainText('Akbolto Prime Barrel ×2');
   await page.getByText('Target and complete sets', { exact: true }).click();
   await page.getByLabel('Include complete owned sets').uncheck();
