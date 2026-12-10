@@ -314,6 +314,15 @@ describe('ListingReviewModal in a Trade Session', () => {
 
   // The note explains the lot and quantity the review chose; once either moves
   // it would explain a row that is no longer there.
+  // The footer counts only the copies the send adds; the row says the same.
+  it('subtotals a row with the copies it adds, as the total does', async () => {
+    openTrimmed(vi.fn().mockResolvedValue([live(2)]));
+    await screen.findByText(note);
+    const subtotal = screen.getByLabelText('Quantity for Arcane Energize').closest('tr')!.lastElementChild!.textContent!.trim();
+    expect(subtotal).toBe(document.querySelector('footer .totals > span:nth-child(2) b')!.textContent!.trim());
+    expect(subtotal).toBe('20');
+  });
+
   it('drops the note once the player changes the lot', async () => {
     openTrimmed(vi.fn().mockResolvedValue([live(2)]));
     await screen.findByText(note);

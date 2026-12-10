@@ -245,7 +245,7 @@
                       disabled={!row.include || !!row.session || row.listed > 0}
                     />
                   </td>
-                  <td class="right">{plat(row.platinum * row.quantity)}</td>
+                  <td class="right">{plat(controller.subtotal(row))}</td>
                 </tr>
               {/each}
             </tbody>

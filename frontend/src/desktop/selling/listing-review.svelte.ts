@@ -233,6 +233,21 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   /** The trades a session row adds: the copies already on its order are not new. */
   function addedTrades(r: PlanRow): number { return Math.ceil(Math.max(0, r.quantity - r.listed) / r.per_trade); }
 
+  /** The session's copies of each item, listed ones included, from its last read. */
+  let sessionQuantities: Record<string, number> = {};
+  /** A component's free copies can be no more than the session's copies less
+   *  every listed copy the review has read. The planner's limits counted the
+   *  listings it saw; one raised since then takes its copies out of the pool. */
+  function clampLimits(): void {
+    const listed = new Map<string, number>();
+    for (const row of plan) for (const [slug, count] of Object.entries(row.components ?? { [row.slug]: 1 })) {
+      listed.set(slug, (listed.get(slug) ?? 0) + count * row.listed);
+    }
+    for (const row of plan) if (row.component_limits) for (const slug of Object.keys(row.component_limits)) {
+      row.component_limits[slug] = Math.max(0, Math.min(row.component_limits[slug], (sessionQuantities[slug] ?? 0) - (listed.get(slug) ?? 0)));
+    }
+  }
+
   async function refreshSession(): Promise<boolean> {
     if (!hasSession) return true;
     const epoch = reviewEpoch;
@@ -241,14 +256,13 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       if (!input.open || epoch !== reviewEpoch) return false;
       const context = plan[0]?.session;
       sessionRemaining = state.allowance.remaining;
+      sessionQuantities = state.quantities;
       for (const row of plan) {
         row.sellable = Math.min(row.sellable, state.quantities[row.slug] ?? 0);
-        if (row.component_limits) for (const slug of Object.keys(row.component_limits)) {
-          row.component_limits[slug] = Math.min(row.component_limits[slug], state.quantities[slug] ?? 0);
-        }
         if (state.supported_slugs && !state.supported_slugs.includes(row.slug)) row.sellable = 0;
         row.bulk = state.bulk_slugs.includes(row.slug);
       }
+      clampLimits();
       sessionProblem = context && state.allowance.snapshot_id === context.snapshot_id && state.allowance.utc_day === context.utc_day
         ? null : t('listing.dayChanged');
       await tick();
@@ -281,9 +295,11 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // A send replaces this order's quantity, and the session's offer left
         // its copies out: keep them, and the session's copies on top.
         const kept = next.state === 'existing' ? next.quantity : 0;
+        // The session's count already holds the listed copies: a listing
+        // raised since the planner ran adds none, so clamp after the shift.
         const shift = kept - row.listed;
         row.quantity += shift;
-        row.sellable += shift;
+        row.sellable = Math.min(row.sellable + shift, sessionQuantities[row.slug] ?? 0);
         row.listed = kept;
         // The planner sized the lot for the offered copies alone. Drop a part
         // lot the kept copies leave over, so the review starts sendable with
@@ -296,6 +312,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
           row.quantity = whole;
         }
       }
+      clampLimits();
       ordersReady = true;
       if (confirm && changed) {
         networkError = t('listing.ordersChanged');
@@ -363,12 +380,12 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     if (t.top_buy != null && row.platinum < t.top_buy) return 'below-bid';
     return 'ok';
   }
-  let totalPlat = $derived(
-    plan
-      .filter((r) => r.include)
-      // A session totals the copies it adds, as the session pane planned them.
-      .reduce((s, r) => s + r.platinum * (r.session ? Math.max(0, r.quantity - r.listed) : r.quantity), 0)
-  );
+  /** A row's worth in the total: a session row counts the copies it adds, as
+   *  the session pane planned them. */
+  function subtotal(r: Pick<PlanRow, 'platinum' | 'quantity' | 'listed' | 'session'>): number {
+    return r.platinum * (r.session ? Math.max(0, r.quantity - r.listed) : r.quantity);
+  }
+  let totalPlat = $derived(plan.filter((r) => r.include).reduce((s, r) => s + subtotal(r), 0));
   let allocationProblem = $derived.by(() => {
     const used = new Map<string, number>();
     const limits = new Map<string, number>();
@@ -530,6 +547,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     useLiveAll,
     liveVerdict,
     lotOf,
+    subtotal,
     close,
     send,
     stopSending,
