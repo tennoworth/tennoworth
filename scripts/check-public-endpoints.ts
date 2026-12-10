@@ -8,12 +8,10 @@
 // and TENNOWORTH_WFM_POLICY_PUBLIC_KEY.
 //
 // Exit status: 0 healthy, 1 something failed every attempt, 2 it could not run.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-const root = new URL('../', import.meta.url);
-const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
+import { read } from './lib/repo';
 
 export const MANIFEST_URL: string = JSON.parse(read('rust/tennoworth-desktop/tauri.conf.json')).plugins.updater.endpoints[0];
 const RELEASES = 'https://github.com/tennoworth/tennoworth/releases/download';
