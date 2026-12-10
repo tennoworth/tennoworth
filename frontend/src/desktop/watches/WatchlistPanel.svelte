@@ -329,13 +329,13 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
   .pick input { flex: 1; min-width: 0; }
   .suggest {
     position: absolute; top: 100%; left: 0; right: 0; z-index: var(--layer-menu);
-    margin: 2px 0 0; padding: 4px; list-style: none;
+    margin: 2px 0 0; padding: var(--s1); list-style: none;
     background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-panel);
     box-shadow: var(--shadow-pop);
   }
   .suggest li {
     display: flex; justify-content: space-between; gap: var(--s3);
-    padding: 6px 8px; color: var(--fg); cursor: pointer; border-radius: var(--radius-ctl);
+    padding: var(--s1) var(--s2); color: var(--fg); cursor: pointer; border-radius: var(--radius-ctl);
   }
   .suggest li:hover { background: var(--panel-2); }
   /* The keyboard's current option: focus stays in the field, so the option
@@ -347,7 +347,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
   .good { color: var(--good); font-weight: 600; }
   .bad { color: var(--bad); }
   .muted { color: var(--muted); }
-  .empty { padding: 10px 0; }
+  .empty { padding: var(--s2) 0; }
   .scroll { overflow: auto; }
   @media (max-width: 35rem) {
     .pick { flex-basis: 100%; min-width: 0; }

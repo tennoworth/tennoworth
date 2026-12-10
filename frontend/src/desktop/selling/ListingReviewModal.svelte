@@ -371,7 +371,7 @@
     display: grid;
     place-items: center;
     z-index: var(--layer-modal);
-    padding: clamp(8px, 3vw, 24px);
+    padding: clamp(var(--s2), 3vw, var(--s5));
   }
   .modal {
     background: var(--panel);
@@ -388,7 +388,7 @@
   .modal.session .scroll { min-height: 12rem; max-height: 45dvh; flex-shrink: 0; }
   .modal.session table { min-width: 70rem; }
   .lead {
-    padding: 14px 18px 0;
+    padding: var(--s3) var(--inset) 0;
     margin: 0;
     font-size: var(--text-control);
     color: var(--muted);
@@ -402,16 +402,16 @@
   .lead :global(b) { color: var(--fg); }
   .bulkrow {
     display: flex;
-    gap: 8px;
-    padding: 8px 18px 0;
+    gap: var(--s2);
+    padding: var(--s2) var(--inset) 0;
     align-items: center;
     flex-wrap: wrap;
   }
   .bulkrow .spacer { flex: 1; }
   .live-err { color: var(--bad); font-size: var(--text-caption); }
   td.live-cell { white-space: nowrap; font-variant-numeric: tabular-nums; }
-  td.live-cell.above .verdict { color: var(--warn); margin-left: 4px; }
-  td.live-cell.belowbid .verdict { color: var(--warn); margin-left: 4px; }
+  td.live-cell.above .verdict { color: var(--warn); margin-left: var(--s1); }
+  td.live-cell.belowbid .verdict { color: var(--warn); margin-left: var(--s1); }
   button.linkish {
     background: none;
     border: 0;
@@ -426,7 +426,7 @@
   .scroll {
     overflow: auto;
     min-height: 5rem;
-    margin: 12px 0;
+    margin: var(--s3) 0;
     border-top: 1px solid var(--border);
     border-bottom: 1px solid var(--border);
   }
@@ -437,7 +437,7 @@
     font-variant-numeric: tabular-nums;
   }
   th, td {
-    padding: 7px 12px;
+    padding: var(--cell) var(--s3);
     text-align: left;
     border-bottom: 1px solid var(--border);
     font-size: var(--text-control);
@@ -460,7 +460,7 @@
     color: var(--muted);
     font-family: var(--font-mono);
     font-size: var(--text-caption);
-    margin-left: 6px;
+    margin-left: var(--s1);
   }
   /* Leveled gear is a harder constraint than the Keep-copies reserve - the
      game itself won't let you trade it - so it gets the same warm tint
@@ -476,7 +476,7 @@
     border: 1px solid var(--border);
     color: var(--fg);
     border-radius: var(--radius-ctl);
-    padding: 3px 6px;
+    padding: var(--s1);
   }
   input[type="number"]:disabled { color: var(--muted); background: var(--panel-2); }
   input[type="number"].rank { width: 46px; }
@@ -487,9 +487,9 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 18px;
+    padding: var(--s3) var(--inset);
     border-top: 1px solid var(--border);
-    gap: 12px;
+    gap: var(--s3);
     flex-wrap: wrap;
   }
   .totals {
@@ -498,20 +498,20 @@
     flex: 1 1 20rem;
     min-width: 0;
     display: flex;
-    gap: 4px 18px;
+    gap: var(--s1) var(--s4);
     flex-wrap: wrap;
     font-size: var(--text-control);
     color: var(--muted);
   }
   .totals :global(b) { color: var(--fg); font-weight: 600; }
   .totals .refusal { color: var(--bad); }
-  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
   td.ok { color: var(--good); font-weight: 600; }
   td.bad { color: var(--bad); font-weight: 600; }
   .ok { color: var(--good); }
   .bad { color: var(--bad); }
   .spinner {
-    padding: 32px;
+    padding: var(--s6);
     text-align: center;
     color: var(--muted);
   }

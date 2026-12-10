@@ -474,7 +474,7 @@ import type { TradeReading } from '../../contracts/generated/web';
   .caption { margin: 0; font-size: var(--text-caption); color: var(--muted); }
   .table-view summary { cursor: pointer; font-size: var(--text-control); }
   .week-table { margin-top: var(--s2); }
-  .sellers { list-style: none; margin: 0; padding: var(--s3) var(--inset); display: grid; gap: 6px; font-size: var(--text-control); }
+  .sellers { list-style: none; margin: 0; padding: var(--s3) var(--inset); display: grid; gap: var(--s1); font-size: var(--text-control); }
   .sellers li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(3rem, 6rem) auto 2.5rem; align-items: center; gap: var(--s2); }
   .sellers .sname { min-width: 0; overflow-wrap: anywhere; color: var(--fg); }
   .sellers .sbar { height: 8px; background: var(--panel-2); }
@@ -485,13 +485,13 @@ import type { TradeReading } from '../../contracts/generated/web';
   .sellers .sqty { text-align: right; }
   .r { text-align: right; }
   .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .kind { font-size: var(--text-caption); padding: 1px 7px; border-radius: var(--radius-pill); border: 1px solid var(--border); color: var(--muted); }
+  .kind { font-size: var(--text-caption); padding: 1px var(--s2); border-radius: var(--radius-pill); border: 1px solid var(--border); color: var(--muted); }
   .kind.sale { color: var(--good); border-color: var(--good); }
   .kind.purchase { color: var(--warn); border-color: var(--warn); }
   .good, .v.good { color: var(--good); }
   .bad, .v.bad { color: var(--bad); }
   .muted { color: var(--muted); font-family: var(--font-body); }
   .parts { color: var(--muted); }
-  .empty { padding: 10px 0; }
+  .empty { padding: var(--s2) 0; }
   .scroll { overflow: auto; }
 </style>
