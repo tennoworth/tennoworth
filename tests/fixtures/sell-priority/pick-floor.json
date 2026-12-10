@@ -1,5 +1,5 @@
 {
-  "_comment": "What makes a row a Top pick, and an evening sell-digest line, so both name the same items: copies to sell, a book that moves, not a dip to wait out (a flooded drop still counts), and at least min_pick_score; at most max_picks, best first. Read by frontend/src/domain/sell-priority.parity.test.ts and rust/market-domain/src/math/sell_priority.rs.",
+  "_comment": "What makes a row a Top pick, and an evening sell-digest line, so both name the same items: copies to sell, a book that moves, not a dip to wait out (a flooded drop still counts), not a row the calendar advisor says to hold (Top picks only: the digest has no advice), and at least min_pick_score; at most max_picks, sell-now rows first, then best score. Read by frontend/src/domain/sell-priority.parity.test.ts and rust/market-domain/src/math/sell_priority.rs.",
   "min_pick_score": 20,
   "max_picks": 5,
   "cases": [
@@ -57,6 +57,24 @@
       "patience": false,
       "timing": "peak",
       "score": 40,
+      "pick": true
+    },
+    {
+      "name": "the calendar advisor says hold",
+      "sellable": 3,
+      "patience": false,
+      "timing": "neutral",
+      "advice": "hold",
+      "score": 500,
+      "pick": false
+    },
+    {
+      "name": "the calendar advisor says sell now",
+      "sellable": 3,
+      "patience": false,
+      "timing": "neutral",
+      "advice": "sell_now",
+      "score": 20,
       "pick": true
     }
   ]

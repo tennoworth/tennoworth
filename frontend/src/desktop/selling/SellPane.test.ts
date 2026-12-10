@@ -54,7 +54,7 @@ describe('SellPane', () => {
     renderPane();
     expect(screen.getByRole('heading', { name: 'Sell' })).toBeTruthy();
     const stage = screen.getByRole('button', { name: 'List on WFM' });
-    expect(stage.getAttribute('title')).toContain('Stage the top 3 rows');
+    expect(stage.getAttribute('title')).toContain('Stage the 3 best-scoring rows');
   });
 
   it('toggles a tag chip through the bindable activeTags', async () => {

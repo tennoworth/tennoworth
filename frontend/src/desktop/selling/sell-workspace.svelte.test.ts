@@ -13,7 +13,7 @@ const winner: CompleteSet = {
   parts: [{ slug: 'ash_prime_blueprint', name: 'Blueprint', count: 1, required: 1, low_sell: 20 }, { slug: 'ash_prime_chassis', name: 'Chassis', count: 1, required: 1, low_sell: 20 }],
 };
 
-function workspace() {
+function workspace(view = 'sell') {
   const owned = new Map(winner.parts.map((part) => [`${part.slug}|`, record(part.slug)]));
   const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
     items: { ash_prime_blueprint: { low_sell: 20, vol: 30 }, ash_prime_chassis: { low_sell: 20, vol: 30 }, ash_prime_set: { low_sell: 60, vol: 40 } },
@@ -35,7 +35,7 @@ function workspace() {
       listing: { wfmStatus: { unlocked: true } } as never,
       transport: { loadHistory: async () => null } as never,
       services: services as never,
-      getView: () => 'sell' as never,
+      getView: () => view as never,
       getNow: () => Date.parse('2026-12-01T00:00:00Z'),
     });
   });
@@ -61,5 +61,29 @@ describe('sell workspace', () => {
     });
     expect(ws().availability.get('ash_prime_blueprint|')).toBe(1);
     expect(ws().availability.get('ash_prime_chassis|')).toBe(1);
+  });
+
+  // Sell's facts cap each part at its copies after the set split, 0 for a
+  // winning set's parts; Trade Session scores the parts on their own copies.
+  it('scores Trade Session\'s parts on their copies before the set takes them', async () => {
+    const { ws, services, stop } = workspace('session');
+    cleanup = stop;
+    // Once Sell has split the winning set off its parts.
+    await vi.waitFor(() => {
+      flushSync();
+      expect(services.scoreInventoryNative.mock.calls.some((call) => ((call as unknown[])[0] as Map<string, unknown>).has('ash_prime_set|'))).toBe(true);
+      expect(ws().sessionFacts.phase).toBe('done');
+    });
+    const session = services.scoreInventoryNative.mock.calls.filter((call) => !((call as unknown[])[0] as Map<string, unknown>).has('ash_prime_set|')).at(-1) as unknown[];
+    expect((session[4] as Map<string, number>).get('ash_prime_blueprint|')).toBe(1);
+    expect((session[4] as Map<string, number>).get('ash_prime_chassis|')).toBe(1);
+  });
+
+  it('does not score for Trade Session while it is closed', async () => {
+    const { ws, stop } = workspace('sell');
+    cleanup = stop;
+    flushSync();
+    await Promise.resolve();
+    expect(ws().sessionFacts.phase).toBe('idle');
   });
 });

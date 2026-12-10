@@ -12,7 +12,7 @@ describe('sell-priority rules the views share with the native side', () => {
   it('picks the rows the native digest does', () => {
     expect(MIN_PICK_SCORE).toBe(pickFloor.min_pick_score);
     for (const c of pickFloor.cases) {
-      expect(selectPicks([{ sellable: c.sellable, patience: c.patience, timing: c.timing, sell_score: c.score }]).length, c.name).toBe(c.pick ? 1 : 0);
+      expect(selectPicks([{ sellable: c.sellable, patience: c.patience, timing: c.timing, advice: c.advice, sell_score: c.score }]).length, c.name).toBe(c.pick ? 1 : 0);
     }
   });
 

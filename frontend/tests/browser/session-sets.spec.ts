@@ -40,6 +40,27 @@ test('complete sets compete with their parts and edited quantities cannot reuse 
   await expect(dialog.getByRole('button', { name: /^Send/ })).toBeDisabled();
 });
 
+// Sell moves a winning set's copies out of its parts; Trade Session lets the
+// set compete with them, so it must read the parts' copies from before that
+// split. Reading Sell's scored facts left every part at 0 and the set the
+// player should sell first out of the batch. This crosses the real workspace,
+// its native scoring and the session planner.
+test('Trade Session offers a set that wins in Sell', async ({ page }) => {
+  await page.route('**/market.json', async route => {
+    const market = await (await route.fetch()).json();
+    Object.assign(market.items, AKBOLTO, PYRANA);
+    await route.fulfill({ json: market });
+  });
+  await page.goto('/?preview-desktop&sample=session-sets');
+  await page.getByRole('button', { name: /^Sell/ }).first().click();
+  const rows = page.locator('td.col-owned').locator('xpath=ancestor::table').locator('tbody tr');
+  await expect(rows.filter({ hasText: 'Pyrana Prime Set' }).locator('.set-verdict')).toHaveText(/^set$/i);
+  await page.getByRole('button', { name: /^Trade Session/ }).first().click();
+  await page.getByRole('button', { name: /^Plat per Trade/ }).click();
+  await page.getByLabel('Trade budget').fill('20');
+  await expect(page.locator('.session-table')).toContainText('Pyrana Prime Set');
+});
+
 test('the Sell table offers a set that sells better than its parts, and names one that does not', async ({ page }) => {
   await page.route('**/market.json', async route => {
     const market = await (await route.fetch()).json();

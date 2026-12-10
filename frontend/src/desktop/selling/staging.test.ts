@@ -15,6 +15,23 @@ describe('stagedRows', () => {
     expect(staged.at(-1)!.key).toBe(`r${MAX_PLAN_ITEMS - 1}`);
   });
 
+  // Ducats sorts by plat per 100 ducats, ascending: the parts best fed to Baro
+  // come first. A sort is for reading the table; the best 50 by score still go,
+  // in the order shown.
+  it('stages the best-scoring rows whatever the sort, in the order on screen', () => {
+    const results = Array.from({ length: MAX_PLAN_ITEMS + 30 }, (_, i) => row(`r${i}`, { sell_score: i }));
+    const best = new Set(results.slice(30).map((r) => r.key));
+    const byScore = stagedRows([...results].reverse(), { rows: [], active: false });
+    const ascending = stagedRows(results, { rows: [], active: false });
+    expect(new Set(keys(byScore))).toEqual(best);
+    expect(new Set(keys(ascending))).toEqual(best);
+    expect(keys(ascending)).toEqual(results.slice(30).map((r) => r.key));
+    expect(keys(byScore)).toEqual(results.slice(30).map((r) => r.key).reverse());
+    // A filter still decides the candidates, even weak ones.
+    const shown = results.slice(0, 3);
+    expect(keys(stagedRows(results, { rows: shown, active: true }))).toEqual(['r0', 'r1', 'r2']);
+  });
+
   it('keeps only the rows a table filter leaves, and leaves out relics and rows with no spare copy', () => {
     const results = [row('a'), row('relic', { subtype: 'intact' }), row('fish', { subtype: 'large', variant: 'large' }), row('kept', { sellable: 0 }), row('b')];
     expect(keys(stagedRows(results, { rows: [], active: false }))).toEqual(['a', 'fish', 'b']);
