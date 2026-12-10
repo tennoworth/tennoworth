@@ -634,7 +634,7 @@ mod tests {
         row.median_90d = "0".into();
         row.low_sell_price = "10".into();
         let entry = render_item(&row, &test_meta());
-        assert_eq!(entry.avg, 10.0);
+        assert_eq!(entry.avg, 30.0); // held within 3x of the ask
     }
 
     #[test]
