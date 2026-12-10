@@ -14,17 +14,17 @@
 
 /// Below this many closed trades / 48 h the book is too thin to trust its ask
 /// as a forecast - the ask clamp, the trend badges and the thin liquidity
-/// class share it. Pinned against `LIQUID_VOL` in sell-priority.ts by
-/// `tests/fixtures/sell-priority/liquidity-boundary.json`, checked from
-/// market-domain so this crate stays dependency-free.
+/// class share it. The views read it from the generated web bindings;
+/// `tests/fixtures/sell-priority/liquidity-boundary.json` pins the clamp's
+/// side of the line.
 pub const LIQUID_VOL: f64 = 5.0;
 /// An ask this many times under the median is a troll or stale undercut, not
 /// a price: the clearing price falls back to the median, and the live-ask read
 /// of the listing rules (`crate::listing`) skips to the next ask.
 pub const TROLL_UNDERCUT_RATIO: f64 = 3.0;
 /// The priority a row needs to be a Top pick; the evening digest uses the same
-/// bar so both name the same items. Pinned against `MIN_PICK_SCORE` in
-/// sell-priority.ts by `tests/fixtures/sell-priority/pick-floor.json`.
+/// bar so both name the same items. The picks tooltip reads it from the
+/// generated web bindings.
 pub const MIN_PICK_SCORE: f64 = 20.0;
 /// How many Top picks, and digest lines, at most.
 pub const MAX_PICKS: usize = 5;
@@ -240,7 +240,6 @@ mod tests {
             "../../../../tests/fixtures/sell-priority/pick-floor.json"
         ))
         .unwrap();
-        assert_eq!(floor["min_pick_score"].as_f64(), Some(MIN_PICK_SCORE));
         assert_eq!(floor["max_picks"].as_u64(), Some(MAX_PICKS as u64));
         for case in floor["cases"].as_array().unwrap() {
             let row = PickCandidate {
