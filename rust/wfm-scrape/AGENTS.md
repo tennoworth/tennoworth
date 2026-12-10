@@ -152,7 +152,17 @@ in the app's and site's footers, not on each picture.
 item's statistics between sweeps while its book is still read every sweep. It
 refreshes on the policy that replay validated: first sight, an unusable cached
 entry, a reappearance after an absence, an empty book last time, or age at the
-interval. It caches the derived figures (`StatsStage`), not the daily rows,
+interval. It also refreshes a young item every sweep: a series whose first
+trade is under a week old with fewer than seven traded days, or an untraded
+item that arrived in an already-cached catalogue under a week ago
+(`Entry::first_seen`; a bootstrap records no arrival, so a lost cache does not
+make every quiet item young). Never key youth on row count alone: about a
+third of the catalogue has no trades at all. The saved cache keeps an absent
+item's entry for 90 days, so an item missing from one sweep returns as a
+reappearance, not as a new arrival. Young refetches are capped at
+`YOUNG_REFETCH_CAP` (300) a sweep, stalest first; the rest wait for the normal
+schedule. The run's summary and `sweep metrics:` line (`statistics_due[...]`)
+count statistics fetches by reason. It caches the derived figures (`StatsStage`), not the daily rows,
 writes the file only after a completed sweep, and treats a missing or foreign
 file as a full refresh, never a failure. A figure added to `StatsStage` takes
 `#[serde(default)]` so older entries read it as unknown until their next
