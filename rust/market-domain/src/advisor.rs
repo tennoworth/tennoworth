@@ -359,7 +359,7 @@ fn advise(slug: &str, set: &str, request: &AdvisorRequest, reprint: &Reprint) ->
         days_since(unvaulted, request.now_ms).filter(|d| *d >= 0.0 && *d < UNVAULT_SELL_DAYS)
     {
         let mut reasons = vec![format!(
-            "unvaulted for good {} ({days} d ago) - new permanent supply: sell before it lands",
+            "unvaulted for good {} ({days} d ago) - new permanent supply; prices settle lower",
             unvaulted.unwrap_or_default()
         )];
         slope_reason(&mut reasons, slope);

@@ -90,12 +90,26 @@ pub fn fetch_vault_status(
     let mut out = HashMap::new();
     let mut vault_dates = HashMap::new();
     let legends = permanent_unvaults(now);
+    let mut unresolved: Vec<&str> = Vec::new();
     let unvaulted: HashMap<String, String> = legends
         .iter()
-        .filter_map(|(name, since)| {
-            Some((catalog.get(&format!("{name} set"))?.clone(), since.clone()))
+        .filter_map(|(name, since)| match catalog.get(&format!("{name} set")) {
+            Some(slug) => Some((slug.clone(), since.clone())),
+            None => {
+                unresolved.push(name);
+                None
+            }
         })
         .collect();
+    if !unresolved.is_empty() {
+        // Such a prime's calendar row gets no `unvaulted`, so no verdict; a
+        // naming difference with warframe.market is the usual cause.
+        unresolved.sort_unstable();
+        eprintln!(
+            "  warning: permanent unvaults with no '<name> set' in the catalogue: {}",
+            unresolved.join(", ")
+        );
+    }
     let mut complete = true;
 
     for url in &urls {
@@ -149,9 +163,16 @@ pub fn fetch_vault_status(
 
             let set_name = format!("{parent_name} set").to_lowercase();
             if vaulted {
+                // An unreadable date would replace a good one and leave the
+                // advisor no day to count the post-vault hold from.
                 if let (Some(slug), Some(date)) = (
                     catalog.get(&set_name),
-                    parent.get("vaultDate").and_then(|d| d.as_str()),
+                    parent
+                        .get("vaultDate")
+                        .and_then(|d| d.as_str())
+                        .filter(|d| {
+                            clock::parse_isoformat_utc(&d.replace('Z', "+00:00")).is_some()
+                        }),
                 ) {
                     vault_dates.insert(slug.clone(), date.to_string());
                 }
@@ -593,9 +614,12 @@ mod tests {
         let before = super::permanent_unvaults("2026-12-08T23:59:59Z".parse().unwrap());
         assert!(before.is_empty());
         let after = super::permanent_unvaults("2026-12-09T00:00:00Z".parse().unwrap());
-        // Update 45's Prime Legends: ten frames and their 21 weapons,
-        // companions and archwing.
-        assert_eq!(after.len(), 31);
+        // Update 45's Prime Legends: ten frames and 19 weapons, companions and
+        // archwing. The notes also name Bronco and Akbronco Prime, which were
+        // never vaulted, so the unvault brings them no new supply.
+        assert_eq!(after.len(), 29);
+        assert!(!after.contains_key("bronco prime"));
+        assert!(!after.contains_key("akbronco prime"));
         assert_eq!(
             after.get("ash prime").map(String::as_str),
             Some("2026-12-09")
