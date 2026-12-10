@@ -56,11 +56,18 @@ export class ProtectionController {
   loading = $state(false);
   saving = $state(false);
   error = $state<string | null>(null);
+  /** Counts requests to open the Keep editor from outside it (a listing
+   *  blocked on the goal); the editor on screen opens for each one. */
+  editRequests = $state(0);
   private input = $state.raw<{ owned: Map<string, OwnedRecord>; snapshotId: number | null; request: ProtectionInventory } | null>(null);
   private request = 0;
 
   matchesInventory(owned: Map<string, OwnedRecord>, snapshotId: number | null) {
     return this.input?.owned === owned && this.input.snapshotId === snapshotId;
+  }
+
+  requestEdit() {
+    this.editRequests++;
   }
 
   async setInventory(owned: Map<string, OwnedRecord>, snapshotId: number | null) {

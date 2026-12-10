@@ -16,6 +16,7 @@ function ready(over: Partial<EligibilityInputs> = {}): EligibilityInputs {
     hasProtection: true,
     protectionSnapshotId: 7,
     nativeSnapshotId: 7,
+    goalUnresolved: false,
     protectionError: null,
     supportedSlugs: ['primed_flow'],
     known: ['primed_flow'],
@@ -44,6 +45,7 @@ describe('listingBlockReason', () => {
     { over: { pullingInventory: true }, reason: /scan is in progress/ },
     { over: { allocationMatches: false }, reason: /protection is unavailable/ },
     { over: { protectionSnapshotId: 1 }, reason: /latest game scan/ },
+    { over: { goalUnresolved: true }, reason: /crafting goal/ },
     { over: { protectionError: 'Unavailable' }, reason: /unavailable for some items/ },
     { over: { known: [] }, reason: /unavailable for some items/ },
   ])('keeps earlier protection blockers ahead of account and live checks ($over)', ({ over, reason }) => {
@@ -93,6 +95,16 @@ describe('listingBlockReason', () => {
     expect(
       listingBlockReason(ready({ protectionError: 'ipc down', supportedSlugs: ['a', 'b'], known: ['a'] })),
     ).toMatch(/unavailable for some items/);
+  });
+
+  // The goal blocks listing while every quantity is known as an estimate, so
+  // without its own reason the gate fell through to "Check WFM listings",
+  // which reruns the same failure.
+  it('names the goal ahead of the listings it cannot check, and after the scan', () => {
+    const goal = ready({ goalUnresolved: true, availableQuantities: { primed_flow: null } });
+    expect(listingBlockReason(goal)).toMatch(/crafting goal/);
+    expect(listingActionLabel(goal)).toBe('Review the goal');
+    expect(listingBlockReason(ready({ goalUnresolved: true, protectionSnapshotId: 1 }))).toMatch(/latest game scan/);
   });
 
   it('distinguishes an allocation mismatch from a stale snapshot', () => {

@@ -13,7 +13,7 @@ const winner: CompleteSet = {
   parts: [{ slug: 'ash_prime_blueprint', name: 'Blueprint', count: 1, required: 1, low_sell: 20 }, { slug: 'ash_prime_chassis', name: 'Chassis', count: 1, required: 1, low_sell: 20 }],
 };
 
-function workspace(view = 'sell') {
+function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id: 1, items: Object.fromEntries(winner.parts.map((part) => [part.slug, allocation])) }) {
   const owned = new Map(winner.parts.map((part) => [`${part.slug}|`, record(part.slug)]));
   const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
     items: { ash_prime_blueprint: { low_sell: 20, vol: 30 }, ash_prime_chassis: { low_sell: 20, vol: 30 }, ash_prime_set: { low_sell: 60, vol: 40 } },
@@ -31,7 +31,7 @@ function workspace(view = 'sell') {
     ws = createSellWorkspace({
       inventory: { resolved: { owned }, market, nativeSnapshotId: 1, pullingInventory: false, previousOwned: null } as never,
       filters: { activePreset: null, reserveCopies: 0, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
-      protection: { state: { snapshot_id: 1, items: Object.fromEntries(winner.parts.map((part) => [part.slug, allocation])) }, error: null, matchesInventory: () => true } as never,
+      protection: { state, error: null, matchesInventory: () => true } as never,
       listing: { wfmStatus: { unlocked: true } } as never,
       transport: { loadHistory: async () => null } as never,
       services: services as never,
@@ -77,6 +77,24 @@ describe('sell workspace', () => {
     const session = services.scoreInventoryNative.mock.calls.filter((call) => !((call as unknown[])[0] as Map<string, unknown>).has('ash_prime_set|')).at(-1) as unknown[];
     expect((session[4] as Map<string, number>).get('ash_prime_blueprint|')).toBe(1);
     expect((session[4] as Map<string, number>).get('ash_prime_chassis|')).toBe(1);
+  });
+
+  // A goal whose recipe stopped resolving leaves every row estimated but none
+  // available: Sell keeps its guidance and only the send waits for the goal.
+  it('keeps guidance when the goal no longer resolves, and blocks only listing', () => {
+    const estimated = { ...allocation, available: null };
+    const { ws, stop } = workspace('sell', { snapshot_id: 1, goal_unresolved: true, issues: ['Recipe for gone_set is unresolved.'],
+      items: Object.fromEntries(winner.parts.map((part) => [part.slug, estimated])) });
+    cleanup = stop;
+    flushSync();
+    expect(ws().guidanceUnavailable).toBe(false);
+    expect(ws().calculationError).toBeNull();
+    expect(ws().guidanceOwned.size).toBe(2);
+    expect(ws().guidanceAvailability.get('ash_prime_blueprint|')).toBe(1);
+    expect(ws().listingBlockReason).toMatch(/crafting goal/);
+    expect(ws().listingAction).toBe('keep');
+    expect(ws().listingActionLabel).toBe('Review the goal');
+    expect(ws().listableRows).toEqual([]);
   });
 
   it('does not score for Trade Session while it is closed', async () => {

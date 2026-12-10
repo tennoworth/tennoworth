@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { busy, focusLater } from '../../ui/keyboard-actions';
   import type { Market, OwnedRecord } from '../../contracts/data';
   import type { ProtectionController } from './protection.svelte';
@@ -29,6 +30,7 @@
   let goalName = $derived(controller.savedPlan?.goal ? (market?.set_to_parts?.[controller.savedPlan.goal]?.name ?? controller.savedPlan.goal) : null);
   let manualCount = $derived(Object.keys(controller.savedPlan?.reserves ?? {}).length);
   let conflicts = $derived(controller.state?.conflicts ?? false);
+  let goalUnresolved = $derived(!!controller.state?.goal_unresolved);
   let keepRules = $derived([
     t('keep.copiesRule', { count: reserveCopies }),
     t('keep.leveledOut'),
@@ -58,6 +60,16 @@
     reserves = next;
     formError = null;
   }
+  // A blocked listing asks for the editor; every view keeps its own copy of
+  // this section mounted, so only the one on screen opens.
+  let section: HTMLElement;
+  let editRequestsSeen = untrack(() => controller.editRequests);
+  $effect(() => {
+    const requests = controller.editRequests;
+    if (requests === editRequestsSeen) return;
+    editRequestsSeen = requests;
+    if (section.checkVisibility() && !dialog.open) untrack(edit);
+  });
   async function save() {
     if (await controller.save({ reserves, goal: goal || null })) { editing = false; dialog.close(); }
   }
@@ -70,6 +82,8 @@
     <div class="ui-toolbar"><button class="btn primary" disabled={scanning || controller.saving} onclick={() => invalidInventory ? onscan() : controller.refresh()}>{t(invalidInventory ? 'keep.scanAgain' : 'keep.recheck')}</button></div>
     <p class="muted">{t('keep.notEmpty')}</p>
   </section>
+{:else if goalUnresolved && !controller.loading}
+  <p class="ui-notice" data-tone="bad" role="status">{t('keep.goalUnresolved', { set: goalName ?? '' })} <button class="btn" onclick={edit} use:busy={controller.saving}>{t('listing.action.reviewGoal')}</button></p>
 {:else if conflicts && !controller.loading}
   <p class="ui-notice" data-tone="warn">{t('keep.conflicts')}</p>
 {:else if unavailableCount && !controller.loading}
@@ -77,11 +91,11 @@
 {/if}
 <!-- One line while healthy: problems already surface as the notices above, so
      the settings themselves stay quiet. Details open below the line. -->
-<section class="keeping" aria-label={t('keep.title')}>
+<section class="keeping" aria-label={t('keep.title')} bind:this={section}>
   <h3>{t('keep.title')}</h3>
   <p class="keep-rules">{keepRules}</p>
   {#if keepError}<p class="ui-notice" data-tone="bad" role="alert">{keepError}</p>{/if}
-  <p class="keep-status" class:verified={!conflicts && !unavailable && !unavailableCount && !!controller.state && !controller.loading && !controller.error}>{t(controller.loading ? 'keep.checking' : unavailable ? 'keep.waitingValid' : conflicts ? 'keep.needsReview' : unavailableCount ? 'keep.appliedKnown' : controller.state ? 'keep.applied' : 'keep.waitingInventory')}</p>
+  <p class="keep-status" class:verified={!conflicts && !goalUnresolved && !unavailable && !unavailableCount && !!controller.state && !controller.loading && !controller.error}>{t(controller.loading ? 'keep.checking' : unavailable ? 'keep.waitingValid' : conflicts || goalUnresolved ? 'keep.needsReview' : unavailableCount ? 'keep.appliedKnown' : controller.state ? 'keep.applied' : 'keep.waitingInventory')}</p>
   <details>
     <summary>{t('keep.details')}</summary>
     <div class="ui-toolbar"><button class="btn" onclick={() => controller.refresh()} disabled={controller.loading || controller.saving}>{t(controller.loading ? 'keep.checking' : 'keep.recheck')}</button>
