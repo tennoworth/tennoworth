@@ -129,15 +129,19 @@ describe('planner requests', () => {
 });
 
 
-it('sends the relic plan only the reward tables of relics the player holds', async () => {
+it('sends the relic plan only the reward tables of relics the player holds intact', async () => {
   const invoke = vi.fn(async (_cmd: string, args: { request: { operation: string } }) => ({ operation: args.request.operation, result: [] }));
   vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
   const table = [{ reward_slug: 'part', reward_name: 'Part', rarity: 'rare', chance: 2 }];
-  const market = { items: {}, relic_rewards: { held_relic: table, other_relic: table } } as unknown as Market;
-  const row = { slug: 'held_relic', name: 'Held Relic', count: 1, subtype: 'radiant', type: 'Relics', kept_lvl: null, leveled: 0 };
-  await relicPlan(new Map([['held_relic|radiant', row]]), market);
+  const market = { items: {}, relic_rewards: { held_relic: table, radiant_relic: table, other_relic: table } } as unknown as Market;
+  const row = (slug: string, subtype: string) => ({ slug, name: slug, count: 1, subtype, type: 'Relics', kept_lvl: null, leveled: 0 });
+  await relicPlan(new Map([['held_relic|intact', row('held_relic', 'intact')], ['radiant_relic|radiant', row('radiant_relic', 'radiant')]]), market);
+  const rewards = (call: number) => Object.keys((invoke.mock.calls[call][1].request as unknown as { input: { market: { relic_rewards: object } } }).input.market.relic_rewards);
   expect(invoke.mock.calls[0][1].request).toMatchObject({ input: { market: { relic_rewards: { held_relic: table } } } });
-  expect(Object.keys((invoke.mock.calls[0][1].request as unknown as { input: { market: { relic_rewards: object } } }).input.market.relic_rewards)).toEqual(['held_relic']);
+  expect(rewards(0)).toEqual(['held_relic']);
+  // No call at all when no relic is held intact.
+  await expect(relicPlan(new Map([['radiant_relic|radiant', row('radiant_relic', 'radiant')]]), market)).resolves.toEqual([]);
+  expect(invoke).toHaveBeenCalledTimes(1);
 });
 it('keeps planner payloads below the large-inventory budget and excludes unrelated item metadata', async () => {
   const invoke = vi.fn(async (_cmd: string, args: any) => ({ operation: args.request.operation, result: [] }));

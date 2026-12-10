@@ -114,10 +114,16 @@ function records(owned: Map<string, OwnedRecord> | null | undefined) {
   return Array.from(owned ? unrankedOwned(owned).values() : [], ({ slug, name, count, subtype }) => ({ slug, name, count, subtype: subtype ?? null }));
 }
 export function relicPlan(owned: Map<string, OwnedRecord> | null, market: Market | null, limit = 3): Promise<RelicPlanEntry[]> {
-  // The plan reads the reward table of a relic the player holds and no other,
-  // so the request carries only those (about a megabyte less).
+  // The plan ranks opening relics held intact and reads no other reward
+  // table, so the request carries only those: about a megabyte less. With
+  // no intact relic held the call is skipped altogether: even without
+  // tables, a large inventory's request is over 400 KB per refresh, past the
+  // startup payload budget (tests/browser/performance.spec.ts).
+  if (market && owned && ![...owned.values()].some(row => row.subtype === 'intact')
+    && [...owned.values()].every(row => Number.isSafeInteger(row.count) && row.count >= 0)
+    && Number.isSafeInteger([...owned.values()].reduce((total, row) => total + row.count, 0))) return Promise.resolve([]);
   const full = plannerMarket('relic_plan', market);
-  const held = new Set(Array.from(owned?.values() ?? [], row => row.slug));
+  const held = new Set(Array.from(owned?.values() ?? [], row => row.subtype === 'intact' ? row.slug : null));
   const relics = full && object(full.relic_rewards)
     ? { ...full, relic_rewards: Object.fromEntries(Object.entries(full.relic_rewards).filter(([slug]) => held.has(slug))) }
     : full;
