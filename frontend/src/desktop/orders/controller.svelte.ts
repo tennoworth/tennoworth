@@ -338,11 +338,20 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   // Null while unread, unreadable, or when a newer scan exists (adopted or
   // held for the player to load): nothing is judged then.
   let evidence = $state.raw<ScanTrades | null>(null);
+  // The clock verdicts are judged at: a scan ages out of evidence while the
+  // panel stays open, and a fresh stamp is never read against an older now.
+  let now = $state(Date.now());
+  $effect(() => {
+    if (!(input.active ?? true)) return;
+    now = Date.now();
+    const timer = setInterval(() => { now = Date.now(); }, 60_000);
+    return () => clearInterval(timer);
+  });
   let evidenceGen = 0;
   function loadEvidence(snapshotId: number): void {
     const gen = ++evidenceGen;
     services.desktopScanTrades(snapshotId).then((found) => {
-      if (gen === evidenceGen) evidence = found;
+      if (gen === evidenceGen) { now = Date.now(); evidence = found; }
     }, () => {
       if (gen === evidenceGen) evidence = null;
     });
@@ -385,7 +394,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
         .filter((r) => r.slug !== '' && Number.isFinite(r.platinum)),
       input.healthPrefs,
       scan,
-      Date.now(),
+      now,
     );
   });
   let health: HealthIssue[] = $derived(healthReport.issues);

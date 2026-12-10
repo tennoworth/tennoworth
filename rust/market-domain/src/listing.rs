@@ -583,12 +583,15 @@ impl OwnershipScan {
     /// Whether the scan still says what the player owns at `now` (epoch ms):
     /// taken inside the inventory clock's fresh window, not followed by a
     /// scan attempt that failed (the status strip shows both as a scan to
-    /// replace), and with the trades since it known.
+    /// replace), and with the trades since it known. A stamp after `now`
+    /// means a clock moved, so nothing says how old the scan is.
     fn current(&self, now: f64) -> bool {
         !self.failed
             && self.traded.is_some()
             && self.taken_at.is_some_and(|at| {
-                at.is_finite() && freshness(Clock::Inventory, at, now) == Freshness::Fresh
+                at.is_finite()
+                    && at <= now
+                    && freshness(Clock::Inventory, at, now) == Freshness::Fresh
             })
     }
 
@@ -1638,6 +1641,14 @@ mod tests {
             ownership(
                 json!({ "slug": "primed_flow", "quantity": 5 }),
                 Some(&older)
+            ),
+            Vec::<String>::new()
+        );
+        let ahead = scan(json!({ "takenAt": NOW + HOUR }));
+        assert_eq!(
+            ownership(
+                json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
+                Some(&ahead)
             ),
             Vec::<String>::new()
         );

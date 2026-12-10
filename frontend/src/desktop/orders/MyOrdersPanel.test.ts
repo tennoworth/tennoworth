@@ -3,6 +3,7 @@
 // the same transport call as a manual edit.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import MyOrdersPanel from './MyOrdersPanel.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
@@ -343,6 +344,21 @@ describe('MyOrdersPanel ownership evidence', () => {
     expect(screen.queryByText(/not owned/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
     expect(document.querySelector('.orders .rail .exp')?.textContent).not.toMatch(/checked against your last scan/);
+  });
+
+  it('stops judging when the scan turns a day old while the panel stays open', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      ledger({ takenAt: Date.now() - 24 * 3_600_000 + 30_000 });
+      render(MyOrdersPanel, { props: { transport: makeTransport(), scan: scanOf(owned), market: LEDGER_MARKET } });
+      await screen.findByText('1 not owned');
+      vi.advanceTimersByTime(60_000);
+      await tick();
+      expect(screen.queryByText(/not owned/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('offers no delete after a scan attempt failed', async () => {
