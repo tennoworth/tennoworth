@@ -9,7 +9,10 @@
 //
 // `--only market,history` runs those checks alone and `--attempts 1` fails on
 // the first miss: the release preflight uses both, to refuse a release while
-// the box serves live data the new build would reject.
+// the box serves live data the new build would reject. `--allow-stale-market`
+// passes a market snapshot older than the host check's limit, saying so in its
+// line; the signature, size and future-skew checks still apply. The preflight
+// passes it only when the release was dispatched with `allow_stale_market`.
 //
 // Exit status: 0 healthy, 1 something failed every attempt, 2 it could not run.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -50,6 +53,7 @@ export interface Context {
   updaterKey: string;
   artifactKey: string;
   policyKey: string;
+  allowStaleMarket?: boolean;
 }
 
 /** The age limits belong to the host check, so they are read from it. */
@@ -158,8 +162,12 @@ async function checkArtifact({ fetch, verify, artifactKey }: Context, name: 'mar
 async function checkMarket(context: Context): Promise<string> {
   const stamp = await checkArtifact(context, 'market.json', 'updated_at');
   const age = context.now() - Date.parse(stamp);
-  if (age > hostLimit('MAX_SNAPSHOT_AGE_HOURS') * 3_600_000) throw new Error(`prices are from ${stamp}`);
+  const hours = hostLimit('MAX_SNAPSHOT_AGE_HOURS');
   if (-age > hostLimit('FUTURE_SKEW_SECONDS') * 1000) throw new Error(`prices are from the future: ${stamp}`);
+  if (age > hours * 3_600_000) {
+    if (!context.allowStaleMarket) throw new Error(`prices are from ${stamp}`);
+    return `${stamp}, older than ${hours} h, allowed by --allow-stale-market`;
+  }
   return stamp;
 }
 
@@ -216,12 +224,18 @@ export async function run(context: Context, sleep: (ms: number) => Promise<unkno
   return left;
 }
 
-/** `--only a,b` and `--attempts n`; throws on anything else. */
-export function parseArgs(args: string[]): { checks: typeof CHECKS; attempts: number } {
+/** `--only a,b`, `--attempts n` and `--allow-stale-market`; throws on anything else. */
+export function parseArgs(args: string[]): { checks: typeof CHECKS; attempts: number; allowStaleMarket: boolean } {
   let checks = CHECKS;
   let attempts = ATTEMPTS;
-  for (let i = 0; i < args.length; i += 2) {
-    const [flag, value] = [args[i], args[i + 1]];
+  let allowStaleMarket = false;
+  for (let i = 0; i < args.length; i++) {
+    const flag = args[i];
+    if (flag === '--allow-stale-market') {
+      allowStaleMarket = true;
+      continue;
+    }
+    const value = args[++i];
     if (value === undefined) throw new Error(`${flag} needs a value`);
     if (flag === '--only') {
       const names = value.split(',');
@@ -235,7 +249,7 @@ export function parseArgs(args: string[]): { checks: typeof CHECKS; attempts: nu
       throw new Error(`unknown argument: ${flag}`);
     }
   }
-  return { checks, attempts };
+  return { checks, attempts, allowStaleMarket };
 }
 
 if (import.meta.main) {
@@ -253,7 +267,7 @@ if (import.meta.main) {
     process.exit(2);
   }
   const updaterKey: string = JSON.parse(read('rust/tennoworth-desktop/tauri.conf.json')).plugins.updater.pubkey;
-  const context: Context = { fetch, verify: minisign, now: Date.now, updaterKey, artifactKey, policyKey };
+  const context: Context = { fetch, verify: minisign, now: Date.now, updaterKey, artifactKey, policyKey, allowStaleMarket: options.allowStaleMarket };
   const failed = await run(context, Bun.sleep, console.log, options.checks, options.attempts);
   for (const name of failed) console.log(`::error title=Public endpoint::${name} failed all ${options.attempts} attempts`);
   process.exit(failed.length ? 1 : 0);

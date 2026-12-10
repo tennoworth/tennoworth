@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, test } from "bun:test";
 
 import { Buffer } from "node:buffer";
-import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -486,6 +486,71 @@ describe('bundled app notes', () => {
   });
 });
 
+/** Runs a workflow step's script with the named commands stubbed on PATH.
+ *  Returns what it wrote to GITHUB_OUTPUT and GITHUB_STEP_SUMMARY, and the
+ *  files the stubs left in RUNNER_TEMP. */
+function runStep(script: string, env: Record<string, string>, stubs: Record<string, string>) {
+  const dir = mkdtempSync(join(tmpdir(), "workflow-step-"));
+  try {
+    const bin = join(dir, "bin");
+    const temp = join(dir, "temp");
+    mkdirSync(bin);
+    mkdirSync(temp);
+    for (const [name, body] of Object.entries(stubs)) {
+      writeFileSync(join(bin, name), `#!/bin/bash\n${body}\n`);
+      chmodSync(join(bin, name), 0o755);
+    }
+    const output = join(dir, "output");
+    const summary = join(dir, "summary");
+    writeFileSync(output, "");
+    writeFileSync(summary, "");
+    const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: temp, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary, ...env },
+      encoding: "utf8",
+    });
+    const files = Object.fromEntries(readdirSync(temp).map(name => [name, readFileSync(join(temp, name), "utf8")]));
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr, output: readFileSync(output, "utf8"), summary: readFileSync(summary, "utf8"), files };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe('publish-rolling-release', () => {
+  const action = Bun.YAML.parse(readFileSync(new URL('../.github/actions/publish-rolling-release/action.yml', import.meta.url), 'utf8')) as any;
+
+  test('a files entry that matches nothing fails the release', () => {
+    // softprops at the pinned commit declares the input and defaults it to
+    // false, which only warns and leaves the previous assets in place.
+    const release = action.runs.steps.find((step: any) => String(step.uses).startsWith('softprops/action-gh-release@'));
+    expect(release.uses).toStartWith('softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3');
+    expect(release.with.fail_on_unmatched_files).toBe(true);
+  });
+
+  test('the tag moves when it exists, is left to the release when absent, and an API error fails', () => {
+    const move = action.runs.steps.find((step: any) => step.name === 'Point the rolling tag at the built commit');
+    const gh = [
+      'echo "$*" >> "$RUNNER_TEMP/calls"',
+      'case "$*" in',
+      '  "api -X PATCH"*) exit 0 ;;',
+      '  *) case "$TAG_STATE" in',
+      '       exists) echo \'{"ref":"refs/tags/web-latest"}\' ;;',
+      '       missing) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;',
+      '       *) echo "gh: Server Error (HTTP 502)" >&2; exit 1 ;;',
+      '     esac ;;',
+      'esac',
+    ].join('\n');
+    const env = { GITHUB_REPOSITORY: 'tennoworth/tennoworth', TAG: 'web-latest', GITHUB_SHA: 'b'.repeat(40) };
+    const patched = (calls = '') => calls.split('\n').some(line => line.startsWith('api -X PATCH'));
+    const exists = runStep(move.run, { ...env, TAG_STATE: 'exists' }, { gh });
+    expect({ status: exists.status, patched: patched(exists.files.calls) }).toEqual({ status: 0, patched: true });
+    const missing = runStep(move.run, { ...env, TAG_STATE: 'missing' }, { gh });
+    expect({ status: missing.status, patched: patched(missing.files.calls) }).toEqual({ status: 0, patched: false });
+    const broken = runStep(move.run, { ...env, TAG_STATE: 'error' }, { gh });
+    expect({ status: broken.status, patched: patched(broken.files.calls) }).toEqual({ status: 1, patched: false });
+    expect(broken.stdout).toContain('HTTP 502');
+  });
+});
+
 describe('release signing isolation', () => {
   type Step = { name?: string; uses?: string; env?: Record<string, string>; run?: string; with?: Record<string, unknown> };
   type Job = {
@@ -569,6 +634,14 @@ describe('release signing isolation', () => {
     const steps = job.steps ?? [];
     const rolling = steps.filter(step => step.uses === './.github/actions/publish-rolling-release');
     expect(rolling).toHaveLength(1);
+    // Without the action on disk the step fails with "Can't find action.yml"
+    // after the release is already public, and a re-run fails the same way.
+    const checkout = steps.slice(0, steps.indexOf(rolling[0])).filter(step => step.uses?.startsWith('actions/checkout@'));
+    expect(checkout.map(step => step.with)).toEqual([{
+      ref: '${{ needs.preflight.outputs.sha }}',
+      'sparse-checkout': '.github/actions',
+      'persist-credentials': false,
+    }]);
     expect(rolling[0].with?.tag_name).toBe('desktop-latest');
     expect(rolling[0].with?.files).toBe('dist/latest.json');
     const downloads = steps.filter(step => step.uses?.includes('download-artifact'));
@@ -577,6 +650,53 @@ describe('release signing isolation', () => {
     // commit is not the approved one, so that is the release commit.
     expect(jobs.preflight.steps?.[0]?.env).toEqual({ EXPECTED_SHA: '${{ inputs.expected_sha }}', ACTUAL_SHA: '${{ github.sha }}' });
     expect(JSON.stringify(steps)).not.toContain('gh release');
+  });
+
+  test('the market-age override is off unless asked for, and recorded when used', () => {
+    const input = release.on.workflow_dispatch.inputs.allow_stale_market;
+    expect(input).toMatchObject({ type: 'boolean', default: false, required: false });
+    const live = (jobs.preflight.steps ?? []).find(step => step.name === 'Verify signed live data')!;
+    expect(live.env).toEqual({ ALLOW_STALE_MARKET: '${{ inputs.allow_stale_market }}' });
+    const bun = [
+      'echo "$*" >> "$RUNNER_TEMP/calls"',
+      'echo "ok market: 2026-12-01T03:59:00Z, older than 8 h, allowed by --allow-stale-market"',
+      'echo "ok history: 2026-12-01T03:00:00Z"',
+      'exit "${BUN_STATUS:-0}"',
+    ].join('\n');
+
+    const off = runStep(live.run!, { ALLOW_STALE_MARKET: 'false' }, { bun });
+    expect(off.status).toBe(0);
+    expect(off.files.calls).toBe('scripts/check-public-endpoints.ts --only market,history --attempts 1\n');
+    expect({ summary: off.summary, output: off.output }).toEqual({ summary: '', output: '' });
+    // A failed check fails the step, through the tee.
+    expect(runStep(live.run!, { ALLOW_STALE_MARKET: 'false', BUN_STATUS: '1' }, { bun }).status).not.toBe(0);
+    expect(runStep(live.run!, { ALLOW_STALE_MARKET: 'true', BUN_STATUS: '1' }, { bun }).status).not.toBe(0);
+
+    const on = runStep(live.run!, { ALLOW_STALE_MARKET: 'true' }, { bun });
+    expect(on.status).toBe(0);
+    expect(on.files.calls).toBe('scripts/check-public-endpoints.ts --only market,history --attempts 1 --allow-stale-market\n');
+    const note = 'This release was published with the market-data age check overridden; the live market snapshot was from 2026-12-01T03:59:00Z, older than 8 h, allowed by --allow-stale-market.';
+    expect(on.summary).toBe(`### Market age check overridden\n\n${note}\n`);
+    expect(on.output).toBe(`override=${note}\n`);
+    expect(on.stdout).toContain(`::warning title=Market age check overridden::${note}`);
+
+    // From preflight into the draft's notes, ahead of the fixed footer.
+    expect((jobs.preflight as any).outputs.market_override).toBe('${{ steps.live.outputs.override }}');
+    const draft = (jobs.publish.steps ?? []).find(step => step.name === 'Create the draft release and upload every asset')!;
+    expect(draft.env).toEqual({ MARKET_OVERRIDE: '${{ needs.preflight.outputs.market_override }}' });
+    const gh = [
+      'case "$1 $2" in',
+      '  "release view") case "$*" in *--json*) exit 0 ;; *) exit 1 ;; esac ;;',
+      '  "release create") while [ $# -gt 0 ]; do [ "$1" = --notes-file ] && cp "$2" "$RUNNER_TEMP/notes"; shift; done ;;',
+      'esac',
+    ].join('\n');
+    const env = { NOTES: 'Release notes.', TAG: 'desktop-v1.2.300', SHA: 'a'.repeat(40) };
+    const plain = runStep(draft.run!, { ...env, MARKET_OVERRIDE: '' }, { gh });
+    expect(plain.status, plain.stderr).toBe(0);
+    expect(plain.files.notes).toStartWith('Release notes.\n\n---\n\n**Windows**');
+    const overridden = runStep(draft.run!, { ...env, MARKET_OVERRIDE: note }, { gh });
+    expect(overridden.status, overridden.stderr).toBe(0);
+    expect(overridden.files.notes).toStartWith(`Release notes.\n\n${note}\n\n---\n\n**Windows**`);
   });
 
   test('every release AppImage boots its bundled OCR after the repack', () => {

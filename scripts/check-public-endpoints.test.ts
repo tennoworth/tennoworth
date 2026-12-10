@@ -95,6 +95,26 @@ test('each kind of bad answer fails its own check', async () => {
   expect((await failures({ [`${site}/definitions.json`]: envelope({ purpose: 'scan-definitions' }) })).failed).toEqual([]);
 });
 
+test('--allow-stale-market passes an old snapshot and says so, and nothing else', async () => {
+  const site = 'https://tennoworth.app';
+  const old = { [`${site}/market.json`]: '{"updated_at":"2026-12-01T03:59:00Z"}' };
+  const allowed = service(old);
+  allowed.context.allowStaleMarket = true;
+  const lines: string[] = [];
+  expect(await run(allowed.context, async () => {}, (line) => lines.push(line), { market: CHECKS.market })).toEqual([]);
+  expect(lines).toEqual(['ok market: 2026-12-01T03:59:00Z, older than 8 h, allowed by --allow-stale-market']);
+  expect((await failures(old)).failed).toEqual(['market']);
+  // A snapshot from the future, or one signed for another file, still fails.
+  for (const changes of [
+    { [`${site}/market.json`]: '{"updated_at":"2026-12-01T13:01:00Z"}' },
+    { ...old, [`${site}/market.json.minisig`]: 'history.json' },
+  ]) {
+    const { context } = service(changes);
+    context.allowStaleMarket = true;
+    expect(await run(context, async () => {}, () => {}, { market: CHECKS.market })).toEqual(['market']);
+  }
+});
+
 test('the manifest must offer this version on every platform, signed by our key for that file', () => {
   expect(checkManifest(manifest(), updaterKey)).toHaveLength(2);
   const otherKey = Buffer.from(`x\n${Buffer.alloc(42, 7).toString('base64')}\n`).toString('base64');
@@ -125,7 +145,8 @@ test('a check fails only after three attempts, and a passing one is not repeated
 });
 
 test('--only and --attempts narrow a run, and anything else is refused', async () => {
-  expect(parseArgs([])).toEqual({ checks: CHECKS, attempts: 3 });
+  expect(parseArgs([])).toEqual({ checks: CHECKS, attempts: 3, allowStaleMarket: false });
+  expect(parseArgs(['--allow-stale-market', '--only', 'market']).allowStaleMarket).toBe(true);
   const { checks, attempts } = parseArgs(['--only', 'market,history', '--attempts', '1']);
   expect(Object.keys(checks)).toEqual(['market', 'history']);
   expect(checks.market).toBe(CHECKS.market);
@@ -142,8 +163,11 @@ test('--only and --attempts narrow a run, and anything else is refused', async (
 test('the release preflight checks the live data with this script, once', () => {
   const preflight = (Bun.YAML.parse(read('.github/workflows/release-desktop.yml')) as any).jobs.preflight;
   const steps: any[] = preflight.steps;
-  const check = steps.findIndex((step) => step.run === 'bun scripts/check-public-endpoints.ts --only market,history --attempts 1');
+  // release.test.ts runs this step, with and without the market-age override.
+  const check = steps.findIndex((step) => step.name === 'Verify signed live data');
   expect(check).toBeGreaterThan(-1);
+  expect(steps[check].run).toContain('args=(--only market,history --attempts 1)');
+  expect(steps[check].run).toContain('bun scripts/check-public-endpoints.ts "${args[@]}"');
   expect(steps.slice(0, check).some((step) => step.uses === './.github/actions/setup-minisign')).toBe(true);
   // The policy is checked by the Rust verifier the app itself uses.
   expect(steps.some((step) => /-p wfm-client --bin wfm-policy/.test(step.run ?? ''))).toBe(true);
