@@ -21,6 +21,10 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use ts_rs::TS;
 
+/// The `hide_at_lvl` that hides no ranked copy: no mod or arcane ranks past
+/// 10, so every kept level sits under it. The Sell filter's input tops out here.
+pub const HIDE_RANKED_OFF: u32 = 11;
+
 #[derive(Debug, Clone, Deserialize, TS)]
 pub struct SellFilters {
     pub min_price: JsNumber,
@@ -546,7 +550,7 @@ mod tests {
 
     fn filters(overrides: Value) -> SellFilters {
         let mut base = json!({
-            "min_price": 0, "min_owned": 1, "type_filter": "all", "hide_at_lvl": 11,
+            "min_price": 0, "min_owned": 1, "type_filter": "all", "hide_at_lvl": HIDE_RANKED_OFF,
             "active_tags": [], "vault_only": false, "ducats_only": false, "min_vol": 0,
             "min_median": 0, "types_any": [], "spares_only": false, "advice_only": false,
         });
@@ -689,6 +693,8 @@ mod tests {
         assert_eq!(one(json!({"avg": 3}), json!({"min_price": 5})), none);
         assert_eq!(one(json!({"count": 1}), json!({"min_owned": 2})), none);
         assert_eq!(one(json!({"kept_lvl": 5}), json!({"hide_at_lvl": 5})), none);
+        // Off hides nothing: a Primed mod kept at its top rank still shows.
+        assert_eq!(one(json!({"kept_lvl": 10}), json!({})), [0]);
         assert_eq!(
             one(json!({"kept_lvl": 5}), json!({"hide_at_lvl": "Infinity"})),
             [0]

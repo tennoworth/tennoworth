@@ -3015,6 +3015,11 @@ msgctxt "review.rankOfOrder"
 msgid "The rank of the listing this replaces."
 msgstr ""
 
+#. Under an item name in a trade session: the copies already listed left a partial lot, so fewer copies are added than the session planned.
+msgctxt "review.lotTrimmed"
+msgid "{count, plural, one {# planned copy left out} other {# planned copies left out}} to keep whole lots of {lot}"
+msgstr ""
+
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
 msgctxt "review.lotNote"
 msgid "{units} a trade · {lot}p a lot"
@@ -3022,9 +3027,80 @@ msgstr ""
 
 #. Tooltip on a price that looks wrong.
 #, fuzzy
+#| msgid "More than 30% off the 48h average ({avg}p) - double-check before sending"
 msgctxt "review.priceOff"
-msgid "More than 30% off the 48h average ({avg}p) - double-check before sending"
-msgstr "Se desvía más de un 30% de la media de 48 h ({avg}p): compruébalo antes de enviar"
+msgid "More than {pct}% off the 48h average ({avg}p) - double-check before sending"
+msgstr "Se desvía más de un {pct}% de la media de 48 h ({avg}p): compruébalo antes de enviar"
+
+#. Tooltip on a price far from the one the review suggested, often a typo.
+msgctxt "review.priceOffSuggested"
+msgid "More than {pct}% off the suggested price ({price}p) - double-check before sending"
+msgstr ""
+
+#. Why Send is off, on the price field.
+msgctxt "review.refuse.price"
+msgid "A price must be a whole number from {min}p to {max}p."
+msgstr ""
+
+#. Why Send is off, on the price field.
+msgctxt "review.refuse.underReference"
+msgid "Far under the snapshot's lowest ask ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes."
+msgstr ""
+
+#. Why Send is off, on the price field; {lot} is units per trade.
+msgctxt "review.refuse.lotTotal"
+msgid "{lot} a trade at this price passes the {cap}p lot cap: {max}p or less each passes."
+msgstr ""
+
+#. Why Send is off, on the quantity field.
+msgctxt "review.refuse.quantity"
+msgid "A quantity must be a whole number, 1 or more."
+msgstr ""
+
+#. Why Send is off, on the quantity field.
+msgctxt "review.refuse.overSellable"
+msgid "More than the {max} you can list."
+msgstr ""
+
+#. Why Send is off, on a trade session quantity: sending fewer would lower a live listing.
+msgctxt "review.refuse.belowListed"
+msgid "{listed, plural, one {# copy is} other {# copies are}} already on this listing: {listed} or more passes."
+msgstr ""
+
+#. Why Send is off, on the units per trade field.
+msgctxt "review.refuse.lot"
+msgid "Units per trade must be from 1 to {max} and divide the quantity."
+msgstr ""
+
+#. Why Send is off, on the rank field.
+msgctxt "review.refuse.rank"
+msgid "A rank must be a whole number from 0 to {max}."
+msgstr ""
+
+#. Why Send is off, on the rank field, when the top rank is not known.
+msgctxt "review.refuse.rankWhole"
+msgid "A rank must be a whole number, 0 or more."
+msgstr ""
+
+#. Why Send is off.
+msgctxt "review.refuse.overBudget"
+msgid "{trades, plural, one {# trade is} other {# trades are}} more than the {budget} the session planned."
+msgstr ""
+
+#. Why Send is off.
+msgctxt "review.refuse.overAllowance"
+msgid "{trades, plural, one {# trade is} other {# trades are}} more than the {remaining} left today."
+msgstr ""
+
+#. Why Send is off.
+msgctxt "review.refuse.allowanceUnknown"
+msgid "Today's trade allowance is not known yet."
+msgstr ""
+
+#. Why Send is off, in the footer: the item, then one of the reasons above.
+msgctxt "review.refuse.onRow"
+msgid "{item}: {reason}"
+msgstr ""
 
 #. Live cell: the check failed.
 #. Max 4 characters.
@@ -3133,9 +3209,10 @@ msgstr "<b>{total}</b> plat en total"
 
 #. Footer warning.
 #, fuzzy
+#| msgid "Batch cap is 50 - deselect some."
 msgctxt "review.batchCap"
-msgid "Batch cap is 50 - deselect some."
-msgstr "El límite por lote es 50: deselecciona algunos."
+msgid "Batch cap is {max} - deselect some."
+msgstr "El límite por lote es {max}: deselecciona algunos."
 
 #. Button.
 #, fuzzy

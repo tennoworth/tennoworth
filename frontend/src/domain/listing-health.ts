@@ -11,13 +11,14 @@
 // (market_domain::listing::assess_listings); this file reads the stored
 // preferences and the scan's counts.
 
-import type { HealthInput, HealthIssue, HealthKind, HealthPrefs, HealthReport } from '../contracts/generated/web';
+import { MAX_HEALTH_TOLERANCE, type HealthInput, type HealthIssue, type HealthKind, type HealthPrefs, type HealthReport } from '../contracts/generated/web';
 import { call } from './native';
 import { DEFAULT_PRICE_RULE, type PriceRule } from './price-rule';
 
 export type { HealthInput, HealthIssue, HealthKind, HealthPrefs, HealthReport };
 
-export const MAX_HEALTH_TOLERANCE = 100;
+/** The largest tolerance the check accepts (listing::MAX_HEALTH_TOLERANCE). */
+export { MAX_HEALTH_TOLERANCE };
 export const HEALTH_KINDS: readonly HealthKind[] = ['overpriced', 'underbid', 'underpriced', 'excess-qty', 'not-owned'];
 
 /** The verdicts from before preferences existed. */

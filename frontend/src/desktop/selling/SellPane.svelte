@@ -1,8 +1,8 @@
 <script lang="ts">
   import ResultsTable from './ResultsTable.svelte';
   import Select from '../../ui/Select.svelte';
-  import { PRESETS } from '../../domain/presets';
-  import { MAX_PROTECTED } from '../../domain/limits';
+  import { HIDE_RANKED_OFF, PRESETS } from '../../domain/presets';
+  import { MAX_PLAN_ITEMS, MAX_PROTECTED } from '../../domain/limits';
   import { selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
 
 
@@ -126,10 +126,10 @@
 
   // Bulk "List on WFM" staging copy. listableRows is already the filtered (or
   // unfiltered) set minus relics (subtyped rows) and no-spare rows; the batch
-  // is capped at the first 50 either way. The label stays count-free: the
+  // is capped at the first MAX_PLAN_ITEMS either way. The label stays count-free: the
   // table has no row selection, so a number there read as a fixed batch size
   // (always "50" on a large inventory); the title carries the staged count.
-  let stagedCount = $derived(Math.min(listableRows.length, 50));
+  let stagedCount = $derived(Math.min(listableRows.length, MAX_PLAN_ITEMS));
   let listTitle = $derived(t(tableView.active ? 'sell.listTitleView' : 'sell.listTitleTop', { count: stagedCount }));
 
   // Auto-derived options for the type dropdown label map. The Type filter
@@ -291,7 +291,7 @@
     if (minOwned > 1) out.push({ key: 'owned', label: t('sell.chipMinOwned', { count: minOwned }), clear: () => (minOwned = 1) });
     if (reserveCopies > 0) out.push({ key: 'reserve', label: t('sell.chipKeep', { count: reserveCopies }), clear: () => setReserveCopies(0) });
     if (typeFilter !== 'all') out.push({ key: 'type', label: t('sell.chipType', { type: typeLabel(typeFilter) }), clear: () => (typeFilter = 'all') });
-    if (hideAtLvl < 11) out.push({ key: 'kept', label: t('sell.chipRanked', { rank: hideAtLvl }), clear: () => (hideAtLvl = 11) });
+    if (hideAtLvl < HIDE_RANKED_OFF) out.push({ key: 'kept', label: t('sell.chipRanked', { rank: hideAtLvl }), clear: () => (hideAtLvl = HIDE_RANKED_OFF) });
     return out;
   });
 
@@ -303,7 +303,7 @@
     if (kind === 'price') minPrice = 1;
     if (kind === 'owned') minOwned = 1;
     if (kind === 'type')  typeFilter = 'all';
-    if (kind === 'kept')  hideAtLvl = 11;
+    if (kind === 'kept')  hideAtLvl = HIDE_RANKED_OFF;
     if (PRESET_EMPTY_KINDS.has(kind)) applyPreset('default');
   }
 </script>
@@ -543,7 +543,7 @@
         </span>
         <label title={t('sell.hideRankedTitle')}>
           {t('sell.hideRanked')}
-          <input type="number" bind:value={hideAtLvl} min="0" max="11" step="1" style="width:55px" />
+          <input type="number" bind:value={hideAtLvl} min="0" max={HIDE_RANKED_OFF} step="1" style="width:55px" />
         </label>
       </div>
     </div>
@@ -653,7 +653,7 @@
       aria-describedby="list-cta-scope"
       title={listTitle}
     >{t('sell.listOnWfm')}</button>
-    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t('sell.nothingToList') : t('sell.rowsToReview', { count: Math.min(stagedCount, 50) })}</span>
+    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t('sell.nothingToList') : t('sell.rowsToReview', { count: stagedCount })}</span>
   {/if}
 {/snippet}
 
