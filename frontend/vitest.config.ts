@@ -14,8 +14,15 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     // Building a jsdom window per file was over half of the suite's time.
-    // The VM pool gives each file a fresh context in a reused worker, so files
-    // stay isolated while the run takes about half as long.
+    // The VM pool gives each file a fresh window and module graph in a reused
+    // worker, so the run takes about half as long. `process.env` and the Node
+    // builtins (`node:fs`, `node:crypto`, ...) are shared by every file a
+    // worker runs, so a test that stubs them restores them.
+    //
+    // Node-provided globals - `structuredClone`, `fetch`, `Response` - return
+    // objects from Node's realm, not the window's, and `$state` does not proxy
+    // those. A mocked IPC answer goes through `ipcAnswer` (JSON, as Tauri
+    // delivers it), never `structuredClone`.
     pool: 'vmThreads',
     globals: false,
     include: ['src/**/*.test.{ts,svelte}'],

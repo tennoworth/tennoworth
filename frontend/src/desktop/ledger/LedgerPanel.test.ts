@@ -4,7 +4,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import LedgerPanel from './LedgerPanel.svelte';
-import { installTauri, removeTauri } from '../../dev/testing/test-utils';
+import { installTauri, ipcAnswer, removeTauri } from '../../dev/testing/test-utils';
 import { LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT } from '../../contracts/events';
 import type { ListingOutcomes } from '../../contracts/desktop';
 
@@ -87,7 +87,7 @@ describe('LedgerPanel', () => {
       { name: 'Primed Flow', qty: 1, direction: 'given' }, { name: 'Lith C5 Relic', qty: 2, direction: 'given' },
     ], log_stamp: null, wfm_closed: false, reading: null as unknown };
     function editable(row = multi) {
-      let current = structuredClone(row);
+      let current = ipcAnswer(row);
       const invoke = vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
         if (cmd === 'list_trades') return [current];
         if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: true, recording: 'recording' };
