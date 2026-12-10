@@ -1,11 +1,17 @@
 import { expect, test } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const CLASSIFY = './.github/actions/classify-changes';
+const classifyAction = Bun.YAML.parse(readFileSync(new URL('../.github/actions/classify-changes/action.yml', import.meta.url), 'utf8')) as any;
 
 function load(name: string) {
   const workflow = Bun.YAML.parse(readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8')) as any;
-  const filterStep = workflow.jobs.changes.steps.find((step: any) => step.id === 'filter');
-  expect(filterStep.with['predicate-quantifier']).toBe('some-with-excludes');
-  return { workflow, filters: Bun.YAML.parse(filterStep.with.filters) as Record<string, string[]> };
+  const classify = workflow.jobs.changes.steps.find((step: any) => step.id === 'classify');
+  expect(classify.uses).toBe(CLASSIFY);
+  return { workflow, classify, filters: Bun.YAML.parse(classify.with.filters) as Record<string, string[]> };
 }
 
 // paths-filter's `some-with-excludes`: any positive pattern matches and no `!` pattern does.
@@ -14,6 +20,100 @@ function matches(patterns: string[], path: string) {
   return patterns.filter(p => !p.startsWith('!')).some(glob)
     && !patterns.filter(p => p.startsWith('!')).some(p => glob(p.slice(1)));
 }
+
+/** Runs classify-changes' decision step on what paths-filter would report for
+ *  `paths`, and returns its `applies` object, or null when the step fails. */
+function classify(filters: Record<string, string[]>, paths: string[], inputs: { unlisted?: string; pushedRange?: boolean; before?: string; omit?: string } = {}) {
+  const results: Record<string, string> = {};
+  const matched: string[] = [];
+  for (const [name, patterns] of Object.entries(filters)) {
+    if (name === inputs.omit) continue;
+    const files = paths.filter(path => matches(patterns, path));
+    if (files.length) matched.push(name);
+    results[name] = String(files.length > 0);
+    results[`${name}_count`] = String(files.length);
+    results[`${name}_files`] = JSON.stringify(files);
+  }
+  results.changes = JSON.stringify(matched);
+  const step = classifyAction.runs.steps.find((s: any) => s.id === 'decide');
+  const dir = mkdtempSync(join(tmpdir(), 'classify-'));
+  try {
+    const output = join(dir, 'output');
+    const run = spawnSync('bash', ['-c', step.run], {
+      env: {
+        ...process.env,
+        RESULTS: JSON.stringify(results),
+        PUSHED_RANGE: String(inputs.pushedRange ?? false),
+        UNLISTED: inputs.unlisted ?? 'ignore',
+        BEFORE: inputs.before ?? '',
+        GITHUB_OUTPUT: output,
+      },
+      encoding: 'utf8',
+    });
+    if (run.status !== 0) return null;
+    const line = readFileSync(output, 'utf8').split('\n').find(l => l.startsWith('applies='))!;
+    return JSON.parse(line.slice('applies='.length)) as Record<string, boolean>;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('the required gates run everything for a path no filter lists, and nothing extra for documentation', () => {
+  for (const name of ['audit.yml', 'ui-smoke.yml']) {
+    const { classify: step, filters } = load(name);
+    expect({ name, unlisted: step.with.unlisted }).toEqual({ name, unlisted: 'run-all' });
+    expect(filters.changed).toEqual(['**']);
+    const gates = Object.keys(filters).filter(f => !['docs_only', 'changed'].includes(f));
+    const every = (applies: Record<string, boolean> | null) => gates.every(f => applies?.[f] === true);
+    // An unlisted file, alone or beside a listed one, and an empty diff.
+    expect({ name, every: every(classify(filters, ['.gitignore'], { unlisted: 'run-all' })) }).toEqual({ name, every: true });
+    expect({ name, every: every(classify(filters, ['frontend/src/App.svelte', 'scripts/new-tool.ts'], { unlisted: 'run-all' })) }).toEqual({ name, every: true });
+    expect({ name, every: every(classify(filters, [], { unlisted: 'run-all' })) }).toEqual({ name, every: true });
+    // Documentation alone runs no build or probe.
+    const docs = classify(filters, ['docs/ci.md', 'rust/wfm-trading/AGENTS.md'], { unlisted: 'run-all' })!;
+    for (const gate of ['rust_code', 'frontend_runtime', 'desktop']) if (gate in docs) expect({ name, gate, applies: docs[gate] }).toEqual({ name, gate, applies: false });
+    // Without the catch-all the unlisted check cannot see the diff, so it fails rather than pass.
+    expect(classify(filters, ['README.md'], { unlisted: 'run-all', omit: 'changed' })).toBeNull();
+  }
+  const { filters } = load('audit.yml');
+  const rust = classify(filters, ['rust/wfm-trading/src/lib.rs'], { unlisted: 'run-all' })!;
+  expect(rust.rust_code).toBe(true);
+  expect(rust.frontend_runtime).toBe(false);
+});
+
+test('the publishers decide from the pushed range and publish when there is none', () => {
+  for (const name of ['build-web.yml', 'collector-build.yml']) {
+    const { classify: step, filters } = load(name);
+    expect({ name, pushed: step.with['pushed-range'], unlisted: step.with.unlisted }).toEqual({ name, pushed: 'true', unlisted: undefined });
+    const before = '1'.repeat(40);
+    expect(classify(filters, ['README.md'], { pushedRange: true, before })).toEqual({ build: false });
+    expect(classify(filters, ['README.md'], { pushedRange: true, before: '0'.repeat(40) })).toEqual({ build: true });
+    expect(classify(filters, ['README.md'], { pushedRange: true, before: '' })).toEqual({ build: true });
+    expect(classify(filters, ['.github/workflows/collector-build.yml', '.github/workflows/build-web.yml'], { pushedRange: true, before })).toEqual({ build: true });
+  }
+});
+
+test('every changes output names a filter the classification reports', () => {
+  // A misspelt filter name reads as an empty string, which skips its jobs.
+  for (const name of ['audit.yml', 'ui-smoke.yml', 'build-web.yml', 'collector-build.yml']) {
+    const { workflow, filters } = load(name);
+    for (const [output, value] of Object.entries<string>(workflow.jobs.changes.outputs)) {
+      const filter = /^\$\{\{ fromJSON\(steps\.classify\.outputs\.applies\)\.([a-z_]+) \}\}$/.exec(value)?.[1];
+      expect({ name, output, filter }).toEqual({ name, output, filter: output });
+      expect({ name, output, defined: output in filters }).toEqual({ name, output, defined: true });
+    }
+  }
+});
+
+test('classify-changes passes paths-filter only inputs its pinned commit declares', () => {
+  const step = classifyAction.runs.steps.find((s: any) => String(s.uses).startsWith('dorny/paths-filter@'));
+  // action.yml at ceb8a2b8 (v4.0.3) declares these.
+  expect(step.uses).toStartWith('dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d');
+  const declared = ['token', 'working-directory', 'ref', 'base', 'filters', 'list-files', 'initial-fetch-depth', 'predicate-quantifier'];
+  for (const input of Object.keys(step.with)) expect({ input, declared: declared.includes(input) }).toEqual({ input, declared: true });
+  expect(step.with['predicate-quantifier']).toBe('some-with-excludes');
+  expect(step.with['list-files']).toBe('json');
+});
 
 test('an instruction file under a code path does not start native jobs', () => {
   const native = { 'audit.yml': 'rust_code', 'ui-smoke.yml': 'desktop' };

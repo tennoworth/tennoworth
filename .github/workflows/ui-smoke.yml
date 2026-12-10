@@ -53,18 +53,16 @@ jobs:
   changes:
     runs-on: ubuntu-26.04
     outputs:
-      desktop: ${{ steps.filter.outputs.desktop == 'true' || steps.unclassified.outputs.value == 'true' }}
+      desktop: ${{ fromJSON(steps.classify.outputs.applies).desktop }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
+      # Mirrors audit.yml: a path no filter recognizes counts as affecting the
+      # desktop app. An all-skipped run still reports ui-gate success, so an
+      # unlisted file could otherwise merge with no probe run at all.
+      - uses: ./.github/actions/classify-changes
+        id: classify
         with:
-          # The default `some` quantifier ORs the patterns independently, so a
-          # negated `!pattern` matches every other path instead of excluding it.
-          predicate-quantifier: 'some-with-excludes'
-          # Needed by the unclassified check below, which compares each file
-          # against the union of what every filter matched.
-          list-files: json
+          unlisted: run-all
           filters: |
             desktop:
               - 'rust/Cargo.lock'
@@ -107,36 +105,6 @@ jobs:
               - 'docs/**'
             changed:
               - '**'
-
-      # Mirrors audit.yml: a path no filter recognizes counts as affecting the
-      # desktop app. An all-skipped run still reports ui-gate success, so an
-      # unlisted file could otherwise merge with no probe run at all.
-      #
-      # The test is per file, not per workflow. A diff that matches one filter
-      # and also carries an unlisted path passes every aggregate-boolean check,
-      # so this subtracts the union of every filter's matched files from the
-      # changed set and stands down only when that difference is empty.
-      - name: Treat unclassified changes as affecting the desktop app
-        id: unclassified
-        env:
-          RESULTS: ${{ toJson(steps.filter.outputs) }}
-        run: |
-          set -euo pipefail
-          changed=$(echo "$RESULTS" | jq -r '.changed_files | fromjson | length')
-          unmatched=$(echo "$RESULTS" | jq -r '
-            (.changed_files | fromjson) as $all
-            | ([ to_entries[]
-                 | select(.key != "changed_files")
-                 | select(.key | endswith("_files"))
-                 | .value | fromjson ] | add // [] | unique) as $matched
-            | ($all - $matched) | length
-          ')
-          if [ "$changed" = "0" ] || [ "$unmatched" != "0" ]; then
-            echo "value=true" >> "$GITHUB_OUTPUT"
-            echo "$unmatched path(s) matched no filter (of $changed changed); the probes will run."
-          else
-            echo "value=false" >> "$GITHUB_OUTPUT"
-          fi
 
   probe-smoke:
     needs: changes

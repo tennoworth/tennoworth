@@ -33,7 +33,14 @@ guaranteed uptime monitor), and the on-demand
 `-dev` packages, plus a job's `extras` and, on `ubuntu-26.04`, the `llvm`
 switch that points bindgen at one LLVM release), `setup-minisign`,
 `sign-with-collector-key` (the box's collector key, for the collector binaries
-and the web rollback bundle) and `publish-rolling-release`. A job installs
+and the web rollback bundle), `publish-rolling-release` and
+`classify-changes`. The last is the `changes` job of `audit`, `ui-smoke`,
+`build-web` and `collector-build`: it reports which path filters apply as one
+JSON object. In `audit` and `ui-smoke` (`unlisted: run-all`) a changed path
+no filter lists, or an empty diff, makes every filter apply, because their
+required gates count skipped jobs as passing; the publishers compare the
+pushed range (`pushed-range: 'true'`) and publish when there is no previous
+tree. A job installs
 minisign or the Tauri packages only through these; `ci-filters.test.ts` fails
 on a direct `apt-get install` of either. The host-only scrape pipeline has no workflow: it is
 deployed directly by
