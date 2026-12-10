@@ -9,7 +9,9 @@
 //! reaches the interval. It also refreshes an item whose
 //! series is young (first traded within the week, fewer than seven traded
 //! days) or that arrived in the catalogue within the week and has not traded
-//! yet: a launch item's first fetch is otherwise its price for a day.
+//! yet: a launch item's first fetch is otherwise its price for a day. At most
+//! [`YOUNG_REFETCH_CAP`] young items are refetched a sweep, stalest first; the
+//! rest wait for the normal schedule, so the extra cost has a ceiling.
 //! Everything else reuses the cache. Each trigger is
 //! evidence a production run has before it fetches; a gate crossing that only
 //! fresh statistics would reveal is not one.
@@ -28,6 +30,16 @@ use crate::scrape::{StatsStage, YOUNG_SPAN_DAYS};
 
 /// Bumped whenever an entry's meaning changes; a reader discards other formats.
 pub const FORMAT: u32 = 1;
+
+/// Young refetches allowed in one sweep. A normal launch week stays under it;
+/// it bounds a week whose new-item count nobody predicted (a large update, or
+/// a catalogue gap) at about 300 x 8 sweeps extra requests a day.
+pub const YOUNG_REFETCH_CAP: usize = 300;
+
+/// How long an absent item's entry is kept. Carrying it lets a reappearance
+/// read as one, not as a new arrival; an item gone for longer than this is
+/// forgotten so the file does not grow with every delisted item.
+const ABSENT_ENTRY_DAYS: i64 = 90;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
@@ -74,8 +86,10 @@ pub struct Cache {
     pub entries: BTreeMap<String, Entry>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Reason {
+    /// Run without a statistics cache: every item is fetched.
+    Uncached,
     Bootstrap,
     UnusableCache,
     Reappeared,
@@ -87,6 +101,7 @@ pub enum Reason {
 impl Reason {
     pub fn label(self) -> &'static str {
         match self {
+            Reason::Uncached => "uncached",
             Reason::Bootstrap => "bootstrap",
             Reason::UnusableCache => "unusable_cache",
             Reason::Reappeared => "reappeared",
@@ -150,6 +165,86 @@ impl Cache {
         now: Timestamp,
         interval: jiff::SignedDuration,
     ) -> Option<Reason> {
+        self.due_with(slug, now, interval, true)
+    }
+
+    /// Every due item of this sweep and why, with young refetches capped at
+    /// `young_cap`: the stalest young entries go first, and the rest are due
+    /// only if the normal schedule says so.
+    pub fn plan<'a>(
+        &self,
+        slugs: impl IntoIterator<Item = &'a str>,
+        now: Timestamp,
+        interval: jiff::SignedDuration,
+        young_cap: usize,
+    ) -> BTreeMap<String, Reason> {
+        let mut due = BTreeMap::new();
+        let mut young = Vec::new();
+        for slug in slugs {
+            match self.due(slug, now, interval) {
+                Some(Reason::Young) => {
+                    let fetched = self
+                        .entries
+                        .get(slug)
+                        .and_then(|entry| crate::clock::parse_stamp(&entry.fetched_at));
+                    young.push((fetched, slug));
+                }
+                Some(reason) => {
+                    due.insert(slug.to_string(), reason);
+                }
+                None => {}
+            }
+        }
+        // `None` (an unreadable stamp) sorts first: it is the stalest of all.
+        young.sort();
+        for (index, (_, slug)) in young.into_iter().enumerate() {
+            let reason = if index < young_cap {
+                Some(Reason::Young)
+            } else {
+                self.due_with(slug, now, interval, false)
+            };
+            if let Some(reason) = reason {
+                due.insert(slug.to_string(), reason);
+            }
+        }
+        due
+    }
+
+    /// The cache a completed sweep saves: this sweep's `entries` for the
+    /// `present` slugs, plus the prior entries of slugs it did not see, kept
+    /// for [`ABSENT_ENTRY_DAYS`] so a returning item is a reappearance and
+    /// not a new arrival.
+    pub fn next(
+        &self,
+        present: BTreeSet<String>,
+        mut entries: BTreeMap<String, Entry>,
+        now: Timestamp,
+    ) -> Cache {
+        for (slug, entry) in &self.entries {
+            if present.contains(slug) || entries.contains_key(slug) {
+                continue;
+            }
+            let recent = crate::clock::parse_stamp(&entry.fetched_at).is_some_and(|fetched| {
+                now.duration_since(fetched) < market_domain::stamp::days(ABSENT_ENTRY_DAYS)
+            });
+            if recent {
+                entries.insert(slug.clone(), entry.clone());
+            }
+        }
+        Cache {
+            format: FORMAT,
+            present,
+            entries,
+        }
+    }
+
+    fn due_with(
+        &self,
+        slug: &str,
+        now: Timestamp,
+        interval: jiff::SignedDuration,
+        allow_young: bool,
+    ) -> Option<Reason> {
         let Some(entry) = self.entries.get(slug) else {
             return Some(Reason::Bootstrap);
         };
@@ -159,7 +254,7 @@ impl Cache {
             Some(Reason::Reappeared)
         } else if entry.empty_book {
             Some(Reason::EmptyBook)
-        } else if entry.young(now) {
+        } else if allow_young && entry.young(now) {
             Some(Reason::Young)
         } else if crate::clock::parse_stamp(&entry.fetched_at)
             .is_none_or(|fetched| now.duration_since(fetched) >= interval)
@@ -303,6 +398,79 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(due(old), None);
+    }
+
+    #[test]
+    fn young_refetches_are_capped_stalest_first_and_the_rest_wait_for_the_schedule() {
+        let interval = jiff::SignedDuration::from_hours(24);
+        let now = at(24 * 20);
+        let young = |fetched_hours_ago: i64| Entry {
+            stage: Some(StatsStage {
+                traded_days: 1,
+                first_traded_day: Some(19),
+                ..stage()
+            }),
+            fetched_at: crate::clock::iso_z(
+                now - jiff::SignedDuration::from_hours(fetched_hours_ago),
+            ),
+            empty_book: false,
+            first_seen: None,
+        };
+        let mut cache = Cache::empty();
+        for (slug, hours) in [("fresh", 3), ("stale", 9), ("overdue", 30)] {
+            cache.present.insert(slug.into());
+            cache.entries.insert(slug.into(), young(hours));
+        }
+        let slugs = ["fresh", "stale", "overdue", "new"];
+        let plan = cache.plan(slugs, now, interval, 2);
+        assert_eq!(plan.get("overdue"), Some(&Reason::Young));
+        assert_eq!(plan.get("stale"), Some(&Reason::Young));
+        assert_eq!(
+            plan.get("fresh"),
+            None,
+            "over the cap: reused until scheduled"
+        );
+        assert_eq!(
+            plan.get("new"),
+            Some(&Reason::Bootstrap),
+            "other reasons are uncapped"
+        );
+        // Over the cap and past the interval: due on the normal schedule.
+        let plan = cache.plan(slugs, now, interval, 0);
+        assert_eq!(plan.get("overdue"), Some(&Reason::Scheduled));
+        assert_eq!(plan.get("stale"), None);
+        let plan = cache.plan(slugs, now, interval, YOUNG_REFETCH_CAP);
+        assert_eq!(plan.get("fresh"), Some(&Reason::Young));
+    }
+
+    #[test]
+    fn an_absent_item_keeps_its_entry_until_it_is_long_gone() {
+        let entry = |hour: i64| Entry {
+            stage: Some(stage()),
+            fetched_at: crate::clock::iso_z(at(hour)),
+            empty_book: false,
+            first_seen: None,
+        };
+        let mut prior = Cache::empty();
+        for slug in ["kept", "absent", "gone"] {
+            prior.present.insert(slug.into());
+        }
+        prior.entries.insert("kept".into(), entry(0));
+        prior.entries.insert("absent".into(), entry(24 * 80));
+        prior.entries.insert("gone".into(), entry(0));
+        let now = at(24 * 100);
+        let present: BTreeSet<String> = ["kept".to_string()].into();
+        let swept = BTreeMap::from([("kept".to_string(), entry(24 * 100))]);
+        let next = prior.next(present.clone(), swept, now);
+        assert_eq!(next.present, present);
+        assert_eq!(next.entries.get("kept"), Some(&entry(24 * 100)));
+        assert_eq!(next.entries.get("absent"), Some(&entry(24 * 80)));
+        assert_eq!(next.entries.get("gone"), None, "absent for over 90 days");
+        // Back next sweep: a reappearance, not a new item.
+        assert_eq!(
+            next.due("absent", now, jiff::SignedDuration::from_hours(24 * 365)),
+            Some(Reason::Reappeared)
+        );
     }
 
     #[test]

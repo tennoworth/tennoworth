@@ -34,7 +34,7 @@ use crate::coerce::{Coercions, DEFAULT_MAX_COERCIONS};
 use crate::scrape::http::{fetch_json, ScrapeHttp, Sleeper};
 use crate::scrape::orders::{live_orders, parse_orders};
 use crate::scrape::stats::parse_stats;
-use crate::scrape::stats_cache::Cache;
+use crate::scrape::stats_cache::{Cache, Reason};
 
 const API_ROOT: &str = "https://api.warframe.market";
 
@@ -734,6 +734,8 @@ pub struct ScrapeSummary {
     /// Statistics requests made, and statistics reused from the cache.
     pub statistics_fetched: usize,
     pub statistics_reused: usize,
+    /// `statistics_fetched` by the reason each item was due.
+    pub statistics_by_reason: BTreeMap<Reason, usize>,
 }
 
 /// One item as a worker reports it back. `coercions` is a delta, so the
@@ -745,7 +747,7 @@ struct ItemOutcome {
     row: Option<AnalyzedRow>,
     slug: String,
     entry: stats_cache::Entry,
-    fetched: bool,
+    fetched: Option<Reason>,
 }
 
 /// One item's scan: the row when it earned one, and its statistics-cache entry.
@@ -753,8 +755,9 @@ struct Scanned {
     row: Option<AnalyzedRow>,
     /// What the statistics cache holds for this item after the scan.
     entry: stats_cache::Entry,
-    /// Whether this scan made the statistics request.
-    fetched: bool,
+    /// Why this scan made the statistics request, or `None` when it reused
+    /// the cached entry.
+    fetched: Option<Reason>,
 }
 
 /// A kept row.
@@ -794,18 +797,22 @@ fn scan_item(
     sleeper: &dyn Sleeper,
     cfg: &ScrapeConfig,
     cache: Option<&Cache>,
+    due: Option<&BTreeMap<String, Reason>>,
     item: &CatalogItem,
     co: &mut Coercions,
 ) -> Result<Scanned, String> {
-    let reuse = match (cache, &cfg.stats_cache) {
-        (Some(cache), Some(policy))
-            if cache.due(&item.slug, cfg.now, policy.interval).is_none() =>
-        {
-            cache.entries.get(&item.slug).cloned()
-        }
-        _ => None,
+    let reason = match (cache, due) {
+        (Some(_), Some(due)) => due.get(&item.slug).copied(),
+        _ => Some(Reason::Uncached),
     };
-    let fetched = reuse.is_none();
+    let reuse = match reason {
+        None => cache.and_then(|cache| cache.entries.get(&item.slug).cloned()),
+        Some(_) => None,
+    };
+    let fetched = match reuse {
+        Some(_) => None,
+        None => Some(reason.unwrap_or(Reason::Bootstrap)),
+    };
     let mut entry = match reuse {
         Some(entry) => entry,
         None => {
@@ -885,6 +892,8 @@ struct SweepInput<'a> {
     partial: &'a Path,
     workers: usize,
     cache: Option<&'a Cache>,
+    /// The items whose statistics are due this sweep, from [`Cache::plan`].
+    due: Option<&'a BTreeMap<String, Reason>>,
 }
 
 /// What a completed sweep hands back to [`run_scrape`].
@@ -894,6 +903,7 @@ struct Swept {
     /// Every attempted item's statistics-cache entry after the sweep.
     entries: BTreeMap<String, stats_cache::Entry>,
     statistics_fetched: usize,
+    statistics_by_reason: BTreeMap<Reason, usize>,
 }
 
 fn sweep_items(
@@ -907,6 +917,7 @@ fn sweep_items(
         partial,
         workers,
         cache,
+        due,
     } = input;
     let next = AtomicUsize::new(0);
     let abort = AtomicBool::new(false);
@@ -929,6 +940,7 @@ fn sweep_items(
     let mut by_index: BTreeMap<usize, AnalyzedRow> = BTreeMap::new();
     let mut entries: BTreeMap<String, stats_cache::Entry> = BTreeMap::new();
     let mut fetched = 0usize;
+    let mut by_reason: BTreeMap<Reason, usize> = BTreeMap::new();
     let mut completed = 0usize;
     let mut total = Coercions::new();
     let mut write_error: Option<String> = None;
@@ -950,7 +962,7 @@ fn sweep_items(
                     while !abort.load(Ordering::Acquire) {
                         let index = next.fetch_add(1, Ordering::Relaxed);
                         let Some(item) = items.get(index) else { break };
-                        match scan_item(http, sleeper, cfg, cache, item, &mut co) {
+                        match scan_item(http, sleeper, cfg, cache, due, item, &mut co) {
                             Ok(scanned) => {
                                 // The budget is process-wide, so report this
                                 // item's share of it and let the collector own
@@ -981,8 +993,10 @@ fn sweep_items(
         drop(tx);
 
         for outcome in rx {
-            if outcome.fetched {
+            if let Some(reason) = outcome.fetched {
                 fetched += 1;
+                *by_reason.entry(reason).or_default() += 1;
+                http::metrics().record_statistics_reason(reason.label());
             }
             entries.insert(outcome.slug, outcome.entry);
             total.count += outcome.coercions;
@@ -1021,6 +1035,7 @@ fn sweep_items(
         coercions: total.count,
         entries,
         statistics_fetched: fetched,
+        statistics_by_reason: by_reason,
     })
 }
 
@@ -1082,11 +1097,21 @@ pub fn run_scrape(
         }
         cache
     });
+    let due = match (&cache, &cfg.stats_cache) {
+        (Some(cache), Some(policy)) => Some(cache.plan(
+            items.iter().map(|item| item.slug.as_str()),
+            cfg.now,
+            policy.interval,
+            stats_cache::YOUNG_REFETCH_CAP,
+        )),
+        _ => None,
+    };
     let Swept {
         rows,
         coercions,
         entries,
         statistics_fetched,
+        statistics_by_reason,
     } = sweep_items(
         http,
         sleeper,
@@ -1096,6 +1121,7 @@ pub fn run_scrape(
             partial: &partial,
             workers,
             cache: cache.as_ref(),
+            due: due.as_ref(),
         },
     )?;
 
@@ -1117,12 +1143,9 @@ pub fn run_scrape(
     // Saved only after a completed sweep, so a failed one refetches what it
     // could not finish rather than trusting half an update. A cache that cannot
     // be written costs requests next sweep, never this sweep's snapshot.
-    if let Some(policy) = &cfg.stats_cache {
-        let next = Cache {
-            format: stats_cache::FORMAT,
-            present: items.iter().map(|item| item.slug.clone()).collect(),
-            entries,
-        };
+    if let (Some(policy), Some(prior)) = (&cfg.stats_cache, &cache) {
+        let present = items.iter().map(|item| item.slug.clone()).collect();
+        let next = prior.next(present, entries, cfg.now);
         if let Err(e) = next.save(&policy.path) {
             eprintln!("statistics cache not saved: {e}");
         }
@@ -1135,6 +1158,7 @@ pub fn run_scrape(
         workers,
         statistics_fetched,
         statistics_reused: total - statistics_fetched,
+        statistics_by_reason,
     })
 }
 
@@ -1976,9 +2000,17 @@ mod tests {
         };
         run_scrape(&fixture(), &NoopSleeper, &only_volt).unwrap();
         let back = fixture();
-        run_scrape(&back, &NoopSleeper, &cached_cfg(&out, &cache, 5)).unwrap();
+        let summary = run_scrape(&back, &NoopSleeper, &cached_cfg(&out, &cache, 5)).unwrap();
         assert!(back.was_fetched(&format!("{API_ROOT}/v1/items/thin_item/statistics")));
         assert!(!back.was_fetched(VOLT_STATS));
+        assert_eq!(
+            summary.statistics_by_reason,
+            BTreeMap::from([(Reason::Reappeared, 1)])
+        );
+        // It returned as itself, not as a new arrival: untraded, but not young.
+        let later = fixture();
+        run_scrape(&later, &NoopSleeper, &cached_cfg(&out, &cache, 7)).unwrap();
+        assert!(!later.was_fetched(&format!("{API_ROOT}/v1/items/thin_item/statistics")));
 
         std::fs::write(&cache, "{not json").unwrap();
         let after_corruption = fixture();
@@ -1989,6 +2021,52 @@ mod tests {
         )
         .unwrap();
         assert_eq!(summary.statistics_fetched, 2);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_new_untraded_item_is_refetched_every_sweep_and_a_bootstrapped_one_is_not() {
+        let dir =
+            std::env::temp_dir().join(format!("wfmscrape_cache_arrival_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (out, cache) = (dir.join("run.csv"), dir.join("stats-cache.json"));
+        let summary = run_scrape(&fixture(), &NoopSleeper, &cached_cfg(&out, &cache, 0)).unwrap();
+        assert_eq!(
+            summary.statistics_by_reason,
+            BTreeMap::from([(Reason::Bootstrap, 2)])
+        );
+
+        let new_stats = format!("{API_ROOT}/v1/items/new_item/statistics");
+        let thin_stats = format!("{API_ROOT}/v1/items/thin_item/statistics");
+        let with_new = || {
+            let mut http = fixture();
+            http.responses.insert(
+                format!("{API_ROOT}/v2/items"),
+                json!({"data": [
+                    {"slug": "volt_prime_barrel", "i18n": {"en": {"name": "Volt Prime Barrel"}}, "tags": ["prime"], "ducats": 45},
+                    {"slug": "thin_item", "i18n": {"en": {"name": "Thin Item"}}, "tags": [], "ducats": null},
+                    {"slug": "new_item", "i18n": {"en": {"name": "New Item"}}, "tags": [], "ducats": null}
+                ]}),
+            );
+            http.responses
+                .insert(new_stats.clone(), stats_days("48hours", json!([])));
+            http
+        };
+        // It arrives at hour 3 and is fetched as first sight...
+        let arrival = with_new();
+        run_scrape(&arrival, &NoopSleeper, &cached_cfg(&out, &cache, 3)).unwrap();
+        assert!(arrival.was_fetched(&new_stats));
+        // ...and again three hours later, inside the six-hour interval, while
+        // the untraded item the first sweep bootstrapped is reused.
+        let next = with_new();
+        let summary = run_scrape(&next, &NoopSleeper, &cached_cfg(&out, &cache, 5)).unwrap();
+        assert!(next.was_fetched(&new_stats));
+        assert!(!next.was_fetched(&thin_stats));
+        assert_eq!(
+            summary.statistics_by_reason,
+            BTreeMap::from([(Reason::Young, 1)])
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 

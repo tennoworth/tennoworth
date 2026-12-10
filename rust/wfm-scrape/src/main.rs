@@ -374,12 +374,18 @@ fn run_scrape_cmd(args: &[String]) -> Result<(), String> {
 
     let summary = run_scrape(http.as_ref(), sleeper.as_ref(), &cfg)?;
     eprintln!(
-        "scrape complete: scanned {}, kept {}, coercions {}, workers {}, statistics fetched {} reused {} → {}",
+        "scrape complete: scanned {}, kept {}, coercions {}, workers {}, statistics fetched {} ({}) reused {} → {}",
         summary.scanned,
         summary.kept,
         summary.coercions,
         summary.workers,
         summary.statistics_fetched,
+        summary
+            .statistics_by_reason
+            .iter()
+            .map(|(reason, count)| format!("{} {count}", reason.label()))
+            .collect::<Vec<_>>()
+            .join(", "),
         summary.statistics_reused,
         cfg.out.display()
     );
