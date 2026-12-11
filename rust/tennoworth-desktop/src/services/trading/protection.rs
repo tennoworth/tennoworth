@@ -28,8 +28,7 @@ fn remember_orders(orders: &[OwnSell]) {
     }
 }
 
-/// Signing out or in as someone else makes the last read another account's.
-pub fn forget_orders() {
+pub(super) fn forget_orders() {
     if let Ok(mut last) = LAST_ORDERS.lock() {
         *last = None;
     }

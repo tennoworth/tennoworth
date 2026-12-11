@@ -111,9 +111,7 @@ pub async fn wfm_logout(session: State<'_, Arc<WfmSession>>) -> Result<(), CmdEr
 pub(crate) async fn logout_off_thread(session: Arc<WfmSession>) -> Result<(), CmdError> {
     tauri::async_runtime::spawn_blocking(move || session.logout())
         .await
-        .map_err(|e| CmdError::internal(format!("logout task failed to run: {e}")))??;
-    crate::services::trading::protection::forget_orders();
-    Ok(())
+        .map_err(|e| CmdError::internal(format!("logout task failed to run: {e}")))?
 }
 
 pub const WFM_ACCESS_EVENT: &str = "wfm-access-changed";

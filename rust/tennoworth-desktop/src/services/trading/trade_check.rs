@@ -50,9 +50,30 @@ pub(crate) type SoldSince = BTreeMap<String, BTreeMap<Option<u64>, u32>>;
 /// a mistyped price, or a buyer who swapped in a lower one.
 const PRICE_FLOOR_PERCENT: u64 = 70;
 
-/// The listings the last check read, and when: the price check at the trade
-/// dialog reuses them, since the player may confirm within a second.
-static LAST_ORDERS: Mutex<Option<(Instant, Vec<OwnSellOrder>)>> = Mutex::new(None);
+/// The listings the last check read, when, and whose: the price check at the
+/// trade dialog reuses them, since the player may confirm within a second. The
+/// account name keeps a read that finishes after a sign-in as someone else from
+/// standing in for the new account's listings.
+static LAST_ORDERS: Mutex<Option<(Instant, String, Vec<OwnSellOrder>)>> = Mutex::new(None);
+
+pub(crate) fn remember_orders(account: &str, orders: &[OwnSellOrder]) {
+    *crate::poison::guard(&LAST_ORDERS) =
+        Some((Instant::now(), account.to_owned(), orders.to_vec()));
+}
+
+pub(crate) fn recent_orders(account: &str) -> Option<Vec<OwnSellOrder>> {
+    crate::poison::guard(&LAST_ORDERS)
+        .as_ref()
+        .filter(|(at, whose, _)| at.elapsed() < ONE_VISIT && whose == account)
+        .map(|(_, _, orders)| orders.clone())
+}
+
+/// The listings and listing problems held here belong to the account that was
+/// signed in when they were read.
+pub(super) fn forget_account() {
+    *crate::poison::guard(&LAST_ORDERS) = None;
+    crate::poison::guard(&TOLD).problems.clear();
+}
 
 /// What the checks last told the player. One record for both, so the notice
 /// after a scan and the card before a trade never repeat each other within a
@@ -384,11 +405,7 @@ pub fn trade_offered(app: &AppHandle, offer: TradeEvent) {
         if crate::services::game_log::reactions::playing_as(&unlocked) == Some(false) {
             return;
         }
-        let cached = crate::poison::guard(&LAST_ORDERS)
-            .as_ref()
-            .filter(|(at, _)| at.elapsed() < ONE_VISIT)
-            .map(|(_, orders)| orders.clone());
-        let orders = match cached {
+        let orders = match recent_orders(&unlocked.username) {
             Some(orders) => orders,
             None => match wfm_trading::orders::listing::list_user_order_rows(&unlocked) {
                 Ok(body) => super::trades::own_sell_orders(&body, &unlocked),
@@ -535,7 +552,7 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Option<Vec<String>> {
         }
     };
     let orders = super::trades::own_sell_orders(&body, &unlocked);
-    *crate::poison::guard(&LAST_ORDERS) = Some((Instant::now(), orders.clone()));
+    remember_orders(&unlocked.username, &orders);
     let muted = market_domain::listing::muted_in_setting(
         db.get_setting(SETTING_LISTING_HEALTH)
             .ok()
@@ -987,5 +1004,12 @@ mod tests {
         let mut told = self::told();
         assert_eq!(told.before_trade(Vec::new(), Some(one()), now), Some(one()));
         assert_eq!(told.after_scan(Some(one()), now + ONE_VISIT * 3), None);
+    }
+
+    #[test]
+    fn the_kept_listings_answer_only_for_the_account_that_read_them() {
+        let orders = vec![order("arcane_energize", Some(5), 1)];
+        remember_orders("kept-listings-a", &orders);
+        assert_eq!(recent_orders("kept-listings-b"), None);
     }
 }
