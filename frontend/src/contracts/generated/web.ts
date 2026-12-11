@@ -712,7 +712,12 @@ traded?: Array<TradedItem> | null,
 /**
  * The snapshot's `set_to_parts`; `null` until the snapshot loads.
  */
-sets?: { [key in string]: SetParts } | null, };
+sets?: { [key in string]: SetParts } | null,
+/**
+ * The slugs the snapshot's `path_to_info` names: what the scan can put
+ * a count against. `null` until the snapshot loads, when it names none.
+ */
+named?: Array<string> | null, };
 
 export type PartStock = { slug: string, owned: number,
 /**

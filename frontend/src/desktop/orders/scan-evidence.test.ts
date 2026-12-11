@@ -21,7 +21,7 @@ const listing = (slug: string) => ({ id: slug, slug, name: slug, platinum: 10, q
 function verdicts(inventory: HeldInventory): string[] {
   const found = ordersScan(inventory);
   const orders = [listing('nikana_prime_blade'), listing('ember_prime_blueprint')];
-  const scan = found && { owned: found.owned, failed: found.failed, unresolved: found.unresolved, takenAt: NOW - 60_000, sets: {}, traded: [] };
+  const scan = found && { owned: found.owned, failed: found.failed, unresolved: found.unresolved, takenAt: NOW - 60_000, sets: {}, named: ['nikana_prime_blade', 'ember_prime_blueprint'], traded: [] };
   return assessListings(orders, undefined, scan, NOW).issues.map((i) => `${i.slug}:${i.kind}`);
 }
 

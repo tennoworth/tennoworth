@@ -81,7 +81,7 @@ describe('summary / ownedKey', () => {
 
 describe('ownership evidence', () => {
   const blade = order({ slug: 'nikana_prime_blade', quantity: 1, tags: ['prime', 'component'] });
-  const fresh = { owned: { 'primed_flow|': 3 }, takenAt: NOW - 60_000, failed: false, unresolved: 0, traded: [], sets: {} };
+  const fresh = { owned: { 'primed_flow|': 3 }, takenAt: NOW - 60_000, failed: false, unresolved: 0, traded: [], sets: {}, named: ['primed_flow', 'nikana_prime_blade'] };
   const kinds = (scan) => assessReport([blade], undefined, scan, NOW).issues.map((i) => i.kind);
 
   it('calls an item a fresh, complete scan does not list not owned', () => {

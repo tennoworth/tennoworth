@@ -295,7 +295,7 @@ describe('MyOrdersPanel listing health', () => {
   const SET_ORDER = [
     { id: 'set1', platinum: 120, visible: true, quantity: 1, rank: null, name: 'Ash Prime Set', slug: 'ash_prime_set', item_id: 'ash_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
   ];
-  const SET_MARKET = { catalog: {}, items: { ash_prime_set: { tags: ['prime', 'set', 'warframe'] } }, set_to_parts: { ash_prime_set: { parts: [{ slug: 'ash_prime_blueprint', quantity: 1 }] } } };
+  const SET_MARKET = { catalog: {}, items: { ash_prime_set: { tags: ['prime', 'set', 'warframe'] } }, path_to_info: { '/Lotus/AshPrimeBlueprint': { name: 'Ash Prime Blueprint', slug: 'ash_prime_blueprint', category: 'Warframes' } }, set_to_parts: { ash_prime_set: { parts: [{ slug: 'ash_prime_blueprint', quantity: 1 }] } } };
 
   it('stays silent about a listed set the scan cannot report, and offers no delete', async () => {
     const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue(SET_ORDER) });

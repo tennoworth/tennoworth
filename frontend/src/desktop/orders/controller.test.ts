@@ -333,7 +333,7 @@ function judged(scanTrades: ReturnType<typeof vi.fn>, listed: OwnOrder[] = [ghos
   const stop = controllerTestRoot(() => {
     controller = createOrdersController({
       transport: transport as unknown as DesktopCapabilities,
-      market: { catalog: {}, items: { nikana_prime_blade: { tags: ['prime', 'component', 'weapon'] }, primed_flow: { tags: ['mod', 'legendary'] }, ayatan_anasa_sculpture: { tags: ['ayatan_sculpture'] } }, set_to_parts: {} } as unknown as Market,
+      market: { catalog: {}, items: { nikana_prime_blade: { tags: ['prime', 'component', 'weapon'] }, primed_flow: { tags: ['mod', 'legendary'] }, ayatan_anasa_sculpture: { tags: ['ayatan_sculpture'] } }, set_to_parts: {}, path_to_info: Object.fromEntries(['nikana_prime_blade', 'primed_flow', 'ayatan_anasa_sculpture'].map((slug) => [`/Lotus/${slug}`, { name: slug, slug, category: 'Misc' }])) } as unknown as Market,
       scan: { owned: { 'primed_flow|': 1 }, snapshotId: 1, failed: false, unresolved: 0 },
     }, {
       desktopLiveTopPrices: vi.fn(),

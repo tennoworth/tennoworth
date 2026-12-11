@@ -18,7 +18,7 @@ use crate::stamp::{freshness, Clock, Freshness};
 use serde::Serialize;
 use serde_json::Value;
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use ts_rs::TS;
 
 /// How far off the reference price a listing must be before it is worth a
@@ -567,6 +567,11 @@ pub struct SetPart {
 /// after the walk counted them, so it counts as one after the scan.
 pub const SCAN_WALK_MS: f64 = 5.0 * 60_000.0;
 
+/// How far the local clock that stamps a scan may run ahead of the market's,
+/// which stamps an order's creation: without it, an order listed just after
+/// the scan on a fast PC clock reads as older than the scan.
+const ORDER_CLOCK_SKEW_MS: f64 = 5.0 * 60_000.0;
+
 /// An item that changed hands in a trade the ledger recorded.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(optional_fields = nullable)]
@@ -604,6 +609,10 @@ pub struct OwnershipScan {
     /// The snapshot's `set_to_parts`; `null` until the snapshot loads.
     #[ts(as = "Option<BTreeMap<String, SetParts>>")]
     pub sets: Option<BTreeMap<String, Vec<SetPart>>>,
+    /// The slugs the snapshot's `path_to_info` names: what the scan can put
+    /// a count against. `null` until the snapshot loads, when it names none.
+    #[ts(as = "Option<Vec<String>>")]
+    pub named: Option<BTreeSet<String>>,
 }
 
 impl OwnershipScan {
@@ -648,6 +657,12 @@ impl OwnershipScan {
                         .map(|(slug, set)| (slug.clone(), parts(set)))
                         .collect()
                 }),
+            named: page::list(v, "named").map(|slugs| {
+                slugs
+                    .iter()
+                    .filter_map(|slug| slug.as_str().map(String::from))
+                    .collect()
+            }),
         }
     }
 
@@ -674,6 +689,24 @@ impl OwnershipScan {
             at.partial_cmp(&began),
             Some(Ordering::Less | Ordering::Equal)
         )
+    }
+
+    /// Whether an order created at `at` (epoch ms, the market's clock) may
+    /// list copies the scan never saw. The stamp is compared with the local
+    /// clock's scan stamp, so the walk's margin widens by [`ORDER_CLOCK_SKEW_MS`].
+    fn created_since(&self, at: f64) -> bool {
+        self.after_walk_began(at + ORDER_CLOCK_SKEW_MS)
+    }
+
+    /// Whether the scan could put a count against `slug`: a slug a DE path
+    /// maps to, or a relic, which it names by its refinement. A set has no
+    /// path; it is counted through its parts.
+    fn names(&self, slug: &str, subtype: Option<&str>) -> bool {
+        (subtype.is_some() && slug.ends_with("_relic"))
+            || self
+                .named
+                .as_ref()
+                .is_some_and(|named| named.contains(slug))
     }
 
     /// Items traded after the scan, or during its walk; a trade of unknown
@@ -706,7 +739,7 @@ impl OwnershipScan {
 
     /// Copies of an unranked, unvaried item or a relic refinement. `readable`
     /// says the scan reads the item's section, so a complete scan that has no
-    /// count of it found none.
+    /// count of an item it can name found none.
     fn copies(&self, slug: &str, subtype: Option<&str>, readable: bool) -> Option<f64> {
         if self.traded(slug) || self.unnamed_trade() {
             return None;
@@ -724,7 +757,9 @@ impl OwnershipScan {
                 (Some(a), Some(b)) => Some(a.max(b)),
                 (a, b) => a.or(b),
             },
-            None => counted.or_else(|| (readable && self.complete()).then_some(0.0)),
+            None => counted.or_else(|| {
+                (readable && self.complete() && self.names(slug, subtype)).then_some(0.0)
+            }),
         }
     }
 
@@ -744,7 +779,13 @@ impl OwnershipScan {
             }
             let have = match self.owned.get(&owned_key(&part.slug, None)) {
                 Some(n) => *n,
-                None if readable && self.complete() && !sets.contains_key(&part.slug) => 0.0,
+                None if readable
+                    && self.complete()
+                    && !sets.contains_key(&part.slug)
+                    && self.names(&part.slug, None) =>
+                {
+                    0.0
+                }
                 None => return None,
             };
             Some(least.min((have / need).floor()))
@@ -770,7 +811,7 @@ impl OwnershipScan {
         if subtype.is_some_and(|s| !SCANNED_SUBTYPES.contains(&s)) {
             return None;
         }
-        if o.created_at.is_some_and(|at| self.after_walk_began(at)) {
+        if o.created_at.is_some_and(|at| self.created_since(at)) {
             return None;
         }
         self.copies(&o.slug, subtype, scan_reads(&o.tags))
@@ -1613,6 +1654,9 @@ mod tests {
                        "ash_prime_chassis_blueprint|": 1, "ash_prime_neuroptics_blueprint|": 1,
                        "ash_prime_systems_blueprint|": 1, "ember_prime_blueprint|": 0 },
             "takenAt": NOW - HOUR, "failed": false, "unresolved": 0, "traded": [],
+            "named": ["x", "primed_flow", "primed_chamber", "nikana_prime_blade", "ember_prime_blueprint",
+                      "ash_prime_blueprint", "ash_prime_chassis_blueprint", "ash_prime_neuroptics_blueprint",
+                      "ash_prime_systems_blueprint", "dual_kamas_prime_blueprint", "dual_kamas_prime_blade"],
             "sets": {
                 "ash_prime_set": { "parts": [
                     { "slug": "ash_prime_blueprint" }, { "slug": "ash_prime_chassis_blueprint" },
@@ -1968,7 +2012,7 @@ mod tests {
         );
         assert_eq!(
             ownership(
-                json!({ "slug": "lith_c4_relic", "quantity": 1 }),
+                json!({ "slug": "lith_c4_relic", "subtype": "intact", "quantity": 1 }),
                 Some(&traded)
             ),
             ["not-owned:0"]
