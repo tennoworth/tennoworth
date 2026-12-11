@@ -491,3 +491,55 @@ test('every filter that follows the shared script helpers takes all of scripts/l
   }
   expect(seen).toBeGreaterThan(0);
 });
+
+test('every check develop requires also runs on the merge queue', () => {
+  // A required check that never reports on a merge group leaves the queue
+  // waiting until it times out, so no pull request merges at all.
+  const ruleset = JSON.parse(readFileSync(new URL('../docs/github-rulesets/develop-integration.json', import.meta.url), 'utf8'));
+  const required: string[] = ruleset.rules
+    .find((rule: any) => rule.type === 'required_status_checks')
+    .parameters.required_status_checks.map((check: any) => check.context);
+  const dir = new URL('../.github/workflows/', import.meta.url);
+  const found: string[] = [];
+  for (const file of readdirSync(dir).filter(f => f.endsWith('.yml'))) {
+    const workflow = Bun.YAML.parse(readFileSync(new URL(file, dir), 'utf8')) as any;
+    for (const job of Object.keys(workflow.jobs ?? {}).filter(job => required.includes(job))) {
+      expect({ file, job, merge_group: 'merge_group' in (workflow.on ?? {}) }).toEqual({ file, job, merge_group: true });
+      found.push(job);
+    }
+  }
+  expect(found.sort()).toEqual([...required].sort());
+});
+
+test('build caches are saved only by runs whose caches a pull request can read', () => {
+  // pull_request and merge_group runs are scoped to a temporary ref; what they
+  // save is unreadable elsewhere and evicts the default-branch entries
+  // (setup-rust explains the 2026-09-13 measurement).
+  const files = [
+    ...readdirSync(new URL('../.github/workflows/', import.meta.url)).filter(f => f.endsWith('.yml')).map(f => `../.github/workflows/${f}`),
+    ...readdirSync(new URL('../.github/actions/', import.meta.url))
+      .filter(dir => existsSync(new URL(`../.github/actions/${dir}/action.yml`, import.meta.url)))
+      .map(dir => `../.github/actions/${dir}/action.yml`),
+  ];
+  let saves = 0;
+  for (const file of files) {
+    const parsed = Bun.YAML.parse(readFileSync(new URL(file, import.meta.url), 'utf8')) as any;
+    const steps = [
+      ...(parsed.runs?.steps ?? []),
+      ...Object.values<any>(parsed.jobs ?? {}).flatMap(job => job.steps ?? []),
+    ];
+    for (const step of steps) {
+      const uses = String(step.uses ?? '');
+      const condition = uses.startsWith('actions/cache/save@') ? String(step.if ?? '')
+        : step.with?.['save-if'] !== undefined ? String(step.with['save-if'])
+        : null;
+      if (condition === null) continue;
+      saves++;
+      for (const event of ['pull_request', 'merge_group']) {
+        expect({ file, step: step.name ?? uses, excludes: condition.includes(`github.event_name != '${event}'`) })
+          .toEqual({ file, step: step.name ?? uses, excludes: true });
+      }
+    }
+  }
+  expect(saves).toBeGreaterThanOrEqual(3);
+});

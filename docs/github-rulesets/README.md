@@ -18,7 +18,7 @@ Ids: `gh api repos/tennoworth/tennoworth/rulesets --jq '.[]|"\(.id) \(.name)"'`.
 | File | Live ruleset | Purpose |
 |---|---|---|
 | `desktop-release-tags.json` | Desktop release tags | `desktop-v*` tags can be neither deleted nor moved. No bypass actors: a wedged release is recovered by re-running its `publish` job, never by retagging. |
-| `develop-integration.json` | Integration branch (develop), ID `21067958` | PR-only integration, no required approval, and completion gates (`audit-gate`, `ui-gate`) that do not require the branch to be up to date. Only `PedroAmorimP` (user ID `40967190`) can bypass through a PR. |
+| `develop-integration.json` | Integration branch (develop), ID `21067958` | PR-only integration, no required approval, completion gates (`audit-gate`, `ui-gate`) that do not require the branch to be up to date, and a merge queue that runs them on the current tip before merging. Only `PedroAmorimP` (user ID `40967190`) can bypass through a PR. |
 | `protected-branch-history.json` | Protected branch history, ID `22310181` | Blocks deletion and non-fast-forward updates on both `develop` and `main`, with no bypass. |
 | `main-production.json` | Production branch (main) | PR + 1 approval + required completion gates (`audit-gate`, `ui-gate`). Each gate verifies its applicable checks and accepts intentionally skipped work, so documentation-only changes do not consume desktop or Rust runners. Repository admins may bypass: the maintainer cannot approve their own promotion PRs, while contributors' PRs still need the maintainer's review. |
 
@@ -38,8 +38,19 @@ every other open PR stale, and updating it re-ran the full gate set, the Windows
 desktop probe included. Production keeps strict checks, so the promotion PR
 still verifies the exact tree that reaches `main`.
 
-For routine integration, open a PR into `develop` and use auto-merge to wait
-for the applicable checks. When intentionally overriding a failing or pending
+Since 2026-12-11 `develop` has a merge queue. A PR that was green against an
+older base could still break `develop` in combination with another merge (two
+holdings PRs merged eight minutes apart did, #687 and #696). The queue tests
+each group of up to five PRs on the current tip with the same two gates, so
+strict checks stay off and an open PR is never re-run just because another
+merged. `audit` and `ui-smoke` run on `merge_group` for this, and save no
+build caches there (`ci-filters.test.ts` holds both). The export carries the rule
+from the PR that added those triggers; it is applied live, and read back here,
+once that PR is on `develop`, because a queue whose required checks never
+report merges nothing.
+
+For routine integration, open a PR into `develop` and add it to the queue
+(`gh pr merge <n>`, or auto-merge, which queues it when its checks pass). When intentionally overriding a failing or pending
 gate, the maintainer can use the PR bypass without editing repository settings.
 The bypass is attached to one user, not every administrator or contributor,
 and it does not permit direct pushes through the integration ruleset.

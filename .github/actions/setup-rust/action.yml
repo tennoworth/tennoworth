@@ -49,7 +49,8 @@ runs:
         # 10 GB per-repository limit, 9.46 GiB of it stranded on merge refs.
         # That pressure evicts the default-branch entries a pull request can
         # actually restore from, so PRs compiled cold *and* re-uploaded the
-        # result - the cache thrashing GitHub documents. push, schedule and
+        # result - the cache thrashing GitHub documents. A merge queue run is
+        # scoped to its temporary gh-readonly-queue ref the same way. push, schedule and
         # workflow_dispatch runs still save; those are the runs whose caches a
         # pull request is allowed to read.
-        save-if: ${{ github.event_name != 'pull_request' }}
+        save-if: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' }}

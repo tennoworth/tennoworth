@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# The cheap checks a pushed branch most often fails in CI when they are skipped
+# locally: rustfmt when the push touches rust/, svelte-check when it touches
+# frontend/. Enable once per clone: git config core.hooksPath scripts/githooks
+# Skip once: git push --no-verify.
+set -euo pipefail
+
+remote=${1:-github}
+root=$(git rev-parse --show-toplevel)
+zero=0000000000000000000000000000000000000000
+changed=""
+everything=false
+
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue  # deleting a branch
+  base=""
+  if [ "$remote_sha" != "$zero" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    base=$remote_sha
+  else
+    base=$(git merge-base "$local_sha" "$remote/develop" 2>/dev/null || true)
+  fi
+  if [ -z "$base" ]; then
+    everything=true
+  else
+    changed+=$(git diff --name-only "$base" "$local_sha")$'\n'
+  fi
+done
+
+touches() { $everything || grep -q "^$1/" <<<"$changed"; }
+
+if touches rust && ! command -v cargo >/dev/null; then
+  echo "pre-push: skipped rustfmt (cargo not installed)" >&2
+elif touches rust; then
+  echo "pre-push: cargo fmt --all --check" >&2
+  (cd "$root/rust" && cargo fmt --all --check) || {
+    echo "pre-push: run 'cargo fmt --all' in rust/ (or push with --no-verify)" >&2
+    exit 1
+  }
+fi
+
+if touches frontend; then
+  # A fresh worktree has neither; svelte-check would then report errors that
+  # are not in the change.
+  if [ -d "$root/frontend/node_modules" ] && [ -d "$root/frontend/src/generated" ]; then
+    bun=$(command -v bun || echo "$HOME/.bun/bin/bun")
+    echo "pre-push: bun run check (frontend)" >&2
+    (cd "$root/frontend" && "$bun" run check) || exit 1
+  else
+    echo "pre-push: skipped svelte-check (frontend not installed or not built here)" >&2
+  fi
+fi
