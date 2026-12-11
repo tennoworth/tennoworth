@@ -133,11 +133,9 @@ exclude workspace crates. The pinned rust-cache action ignores `key` when
 `shared-key` is set, so compatibility identities are part of `shared-key` itself.
 Windows release and smoke share a release-profile
 group keyed by the native compatibility identity; `windows-rust` has its own
-debug group under the same identity, seeded by `ui-smoke`'s daily cron. Its
-line-tables archives on 2026-12-11 were about 0.99 GB and 1.13 GB, under keys
-that differ in both the vcpkg ABI and the dependency hash, and both stay cached
-until evicted. No full-debug archive was measured under the same keys, so the
-size effect of line tables is unknown. OCR
+debug group under the same identity, seeded by `ui-smoke`'s daily cron. No
+full-debug archive has been measured under the same keys, so the size effect of
+its line tables is unknown. OCR
 installers have their own groups. Linux Ubuntu 24.04 release and smoke debug groups
 are separate, with runner image identity included. Preflight and audit jobs
 keep their existing job-specific caches, except `cargo-audit` and
