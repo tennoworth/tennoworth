@@ -18,7 +18,7 @@ use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use keyring_core::{CredentialStore, Entry, Error as KeyringError};
 use std::path::Path;
-use std::sync::{mpsc, Arc};
+use std::sync::{mpsc, Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 const SERVICE: &str = "tennoworth";
@@ -75,21 +75,91 @@ fn entry() -> Result<Entry, KeyringError> {
 /// logout both run off the window's thread, so a long wait cannot freeze it.
 const STORE_CALL_TIMEOUT: Duration = Duration::from_secs(60);
 
+/// Keyring operations reach the daemon one at a time, in the order they were
+/// issued. A call that timed out is abandoned, not cancelled: its thread still
+/// performs the write or delete once the daemon (or an unlock prompt) answers.
+/// Without an order, a logout's late delete could land after the next
+/// sign-in's write and remove the new key, signing the player out at the next
+/// start. With it, a wedged daemon reads as a timeout to every later caller.
+struct CallQueue {
+    /// (next ticket to hand out, ticket whose turn it is)
+    tickets: Mutex<(u64, u64)>,
+    turn: Condvar,
+}
+
+impl CallQueue {
+    const fn new() -> Self {
+        Self {
+            tickets: Mutex::new((0, 0)),
+            turn: Condvar::new(),
+        }
+    }
+
+    fn take_ticket(&self) -> u64 {
+        let mut t = self.tickets.lock().unwrap_or_else(PoisonError::into_inner);
+        t.0 += 1;
+        t.0 - 1
+    }
+
+    fn wait_for(&self, ticket: u64) {
+        let t = self.tickets.lock().unwrap_or_else(PoisonError::into_inner);
+        drop(
+            self.turn
+                .wait_while(t, |t| t.1 != ticket)
+                .unwrap_or_else(PoisonError::into_inner),
+        );
+    }
+
+    fn done(&self) {
+        self.tickets
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .1 += 1;
+        self.turn.notify_all();
+    }
+}
+
+static KEYRING_CALLS: CallQueue = CallQueue::new();
+
 /// Run one keyring operation on its own thread and give up after `timeout`.
 /// A call that has not answered by then is an `Err`, never "no key". The
 /// thread it ran on stays blocked until the daemon replies or the process
-/// exits; it holds no lock of ours, and its late result is discarded.
+/// exits, and later calls wait their turn behind it; it holds no lock of the
+/// caller's, and its late result is discarded.
 fn bounded<T: Send + 'static>(
     timeout: Duration,
     op: impl FnOnce() -> Result<T, KeyringError> + Send + 'static,
 ) -> Result<T, KeyringError> {
+    bounded_in(&KEYRING_CALLS, timeout, op)
+}
+
+fn bounded_in<T: Send + 'static>(
+    queue: &'static CallQueue,
+    timeout: Duration,
+    op: impl FnOnce() -> Result<T, KeyringError> + Send + 'static,
+) -> Result<T, KeyringError> {
+    struct Turn(&'static CallQueue);
+    impl Drop for Turn {
+        fn drop(&mut self) {
+            self.0.done();
+        }
+    }
+
+    let ticket = queue.take_ticket();
     let (tx, rx) = mpsc::sync_channel(1);
-    std::thread::Builder::new()
+    let spawned = std::thread::Builder::new()
         .name("keyring-call".into())
         .spawn(move || {
+            queue.wait_for(ticket);
+            let _turn = Turn(queue);
             let _ = tx.send(op());
-        })
-        .map_err(|e| KeyringError::PlatformFailure(Box::new(e)))?;
+        });
+    if let Err(e) = spawned {
+        // The ticket was issued, so its turn must still pass.
+        queue.wait_for(ticket);
+        queue.done();
+        return Err(KeyringError::PlatformFailure(Box::new(e)));
+    }
     match rx.recv_timeout(timeout) {
         Ok(result) => result,
         Err(mpsc::RecvTimeoutError::Timeout) => Err(KeyringError::NoStorageAccess(
@@ -204,6 +274,46 @@ mod tests {
         );
         assert!(read.is_err(), "a stalled keyring read as {read:?}");
         drop(release);
+    }
+
+    /// A call abandoned after its timeout still runs to completion later. A
+    /// call issued after it must reach the keyring only once it has, so a
+    /// late delete can never land on top of a newer key.
+    #[test]
+    fn a_call_issued_after_an_abandoned_one_runs_after_it() {
+        let queue: &'static CallQueue = Box::leak(Box::new(CallQueue::new()));
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let (release, stalled) = mpsc::channel::<()>();
+
+        let first_log = Arc::clone(&log);
+        let first = bounded_in(queue, Duration::from_millis(50), move || {
+            let _ = stalled.recv_timeout(Duration::from_secs(10));
+            first_log.lock().unwrap().push("delete old key");
+            Ok(())
+        });
+        assert!(first.is_err(), "the stalled call answered: {first:?}");
+
+        let second_log = Arc::clone(&log);
+        let second = bounded_in(queue, Duration::from_millis(50), move || {
+            second_log.lock().unwrap().push("store new key");
+            Ok(())
+        });
+        assert!(
+            second.is_err(),
+            "the newer call reached the keyring while an older one was still pending"
+        );
+
+        drop(release);
+        let third_log = Arc::clone(&log);
+        bounded_in(queue, Duration::from_secs(5), move || {
+            third_log.lock().unwrap().push("read");
+            Ok(())
+        })
+        .expect("the queue drains once the stalled call answers");
+        assert_eq!(
+            *log.lock().unwrap(),
+            ["delete old key", "store new key", "read"]
+        );
     }
 
     #[test]
