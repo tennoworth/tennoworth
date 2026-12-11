@@ -8,10 +8,12 @@
   import { listingPrice } from '../selling/listing-price';
   import { busy } from '../../ui/keyboard-actions';
 
-  let { results, market, priceRule, ready, pending, hasInventory, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry }: {
+  let { results, market, priceRule, bulkSlugs, ready, pending, hasInventory, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry }: {
     results: SellRow[];
     market: Market | null;
     priceRule: PriceRule;
+    /** Items that trade in bulk, which price in lots; null when not known. */
+    bulkSlugs: ReadonlySet<string> | null;
     ready: boolean;
     /** Calculations are under way. Not ready and not pending (quantities
      *  unknown, so nothing will be worked out) leaves only the block notice. */
@@ -48,7 +50,7 @@
   let picks = $derived(selectPicks(results));
   // Each pick at the price its listing review starts from, not the market's
   // rounded clearing price.
-  const price = (p: SellRow) => listingPrice(p, priceRule, market);
+  const price = (p: SellRow) => listingPrice(p, { quantity: p.sellable, bulk: bulkSlugs?.has(p.slug) ?? false }, priceRule, market);
   let value = $derived(picks.reduce((sum, p) => sum + price(p) * p.sellable, 0));
   let tradesLeft = $derived(tradeAllowance?.remaining ?? null);
 

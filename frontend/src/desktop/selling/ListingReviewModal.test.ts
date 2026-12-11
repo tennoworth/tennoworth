@@ -423,6 +423,19 @@ describe('ListingReviewModal under a price rule', () => {
     expect(screen.getByDisplayValue('18')).toBeTruthy();
   });
 
+  // A 33.4p rule target makes a 101p lot of 3: 34p a copy would be flagged
+  // above the rule by the review's own live check and by My orders.
+  it("prefills a bulk row within the rule's whole-lot target", async () => {
+    installTauri(vi.fn(async (cmd: string, args: { queries: Array<{ slug: string; rank: number; subtype: string | null }> }) => cmd === 'wfm_access_status' ? null
+      : args.queries.map((q) => ({ slug: q.slug, rank: q.rank, subtype: q.subtype, sells: [30, 31], buys: [], low_sell: 30, top_buy: null, error: null }))), undefined);
+    const lot = { ...rows[0], owned: 3, sellable: 3, bulk: true, market: { ...market, median_90d: 33.4 } };
+    const { container } = openModal({ rows: [lot], priceRule: { basis: 'median-90d' as const, offset: 0 } });
+    expect(screen.getByDisplayValue('33')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: /Check live prices/ }));
+    await screen.findByRole('button', { name: '30p' });
+    expect(container.querySelector('.verdict')).toBeNull();
+  });
+
   it('prices a live click from the believable ask, skipping a troll undercut', async () => {
     installTauri(vi.fn(async (cmd: string, args: { queries: Array<{ slug: string; rank: number; subtype: string | null }> }) => cmd === 'wfm_access_status' ? null
       : args.queries.map((q) => ({ slug: q.slug, rank: q.rank, subtype: q.subtype, sells: [2, 14, 15], buys: [9], low_sell: 2, top_buy: 9, error: null }))), undefined);

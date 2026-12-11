@@ -17,12 +17,12 @@
 //! suggestion: the market moved, and that is worth a second look.
 use crate::limits::{max_lot, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM, SLUG_MISMATCH_RATIO};
 use crate::listing::{
-    price_from_rule, reasonable_lowest_ask, whole_lot, LiveAskRead, LiveBook, PriceBasis,
-    PriceEvidence, PriceRule,
+    bulk_lot, listing_price, reasonable_lowest_ask, ListingPriceRequest, LiveAskRead, LiveBook,
+    PriceBasis, PriceEvidence, PriceRule,
 };
 use crate::math::sell_priority::{clearing_price, PricedEntry};
 use crate::page::{self, deserialize_by_reading};
-use crate::trade_session::{listing_trades, session_added, valid_session_lot, SessionAdded};
+use crate::trade_session::{session_added, valid_session_lot, SessionAdded};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -240,10 +240,10 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
         reasonable_lowest_ask(&live.sells, row.median)
     };
     let live_price = read.ask.map(|ask| {
-        let price = match (&row.session_market, rule) {
-            // The Trade Session planner rounds its clearing price up per copy,
-            // so the review must too, or it flags the planner's own price.
-            (Some(m), _) => clearing_price(&PricedEntry {
+        // The Trade Session planner prices from its clearing price, so the
+        // review must too, or it flags the planner's own price.
+        let ask = row.session_market.as_ref().map_or(ask, |m| {
+            clearing_price(&PricedEntry {
                 vol: m.vol.unwrap_or(0.0),
                 low_sell: live.low_sell.unwrap_or(ask),
                 avg: m.avg.unwrap_or(0.0),
@@ -251,29 +251,15 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
                 median_90d: m.median_90d.unwrap_or(0.0),
                 thin_median: m.thin_median.unwrap_or(0.0),
             })
-            .ceil(),
-            (None, Some(rule)) => {
-                let evidence = PriceEvidence {
-                    lowest_ask: Some(ask),
-                    ..row.evidence.clone().unwrap_or_default()
-                };
-                let target = price_from_rule(*rule, &evidence).unwrap_or(ask);
-                // A rule's lot is priced as My orders' health check prices it:
-                // the whole platinum nearest the target for the lot. The send
-                // prices each copy, so take the highest whole per-copy price
-                // whose lot stays within it. The lot is the one the copies go
-                // in at that price, not at the row's current one: past 500p a
-                // copy, six go three a trade instead of six.
-                let lot = if row.bulk {
-                    bulk_lot(row.quantity.unwrap_or(f64::NAN), target.ceil())
-                } else {
-                    1.0
-                };
-                (whole_lot(target, lot) / lot).floor()
-            }
-            (None, None) => ask.ceil(),
-        };
-        price.max(f64::from(MIN_PLATINUM))
+        });
+        listing_price(&ListingPriceRequest {
+            ask,
+            rule: rule.copied(),
+            evidence: row.evidence.clone(),
+            session: row.session || row.session_market.is_some(),
+            bulk: row.bulk,
+            quantity: row.quantity,
+        })
     });
     let verdict = match (live_price, live.top_buy) {
         (Some(target), _) if platinum > target + tolerance => LiveVerdict::Above,
@@ -496,17 +482,6 @@ fn lot(row: &PlanRow, platinum: f64, quantity: f64) -> f64 {
         row.per_trade.unwrap_or(f64::NAN)
     } else if row.bulk {
         bulk_lot(quantity, platinum)
-    } else {
-        1.0
-    }
-}
-
-/// The copies one trade of a bulk-tradable listing moves at `platinum` a
-/// copy; one when the quantity is not a whole number of copies.
-fn bulk_lot(quantity: f64, platinum: f64) -> f64 {
-    let trades = listing_trades(quantity, true, platinum);
-    if trades > 0.0 {
-        quantity / trades
     } else {
         1.0
     }

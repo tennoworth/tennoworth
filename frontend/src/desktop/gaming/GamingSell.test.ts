@@ -19,7 +19,7 @@ const row: SellRow = {
 };
 
 const props = {
-  results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask' as const, offset: 0 },
+  results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask' as const, offset: 0 }, bulkSlugs: null,
   ready: true, pending: false, hasInventory: true, canList: true, blockReason: null as string | null, actionLabel: null, tradeAllowance: null, adviceError: null as string | null, adviceRetrying: false, calculationError: null as string | null, marketLoadError: null as string | null, marketReloading: false, onreloadmarket: vi.fn(),
   onlist: vi.fn(), oncheck: vi.fn(), onretry: vi.fn(),
 };
@@ -28,7 +28,7 @@ const props = {
 // lists at the platinum floor, after the player's rule: 3p shown, 5p listed.
 it('quotes each pick at the price its listing starts at', () => {
   render(GamingSell, { props: {
-    results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask', offset: 0 },
+    results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask', offset: 0 }, bulkSlugs: null,
     ready: true, pending: false, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null, adviceError: null, adviceRetrying: false, calculationError: null, marketLoadError: null, marketReloading: false, onreloadmarket: vi.fn(),
     onlist: vi.fn(), oncheck: vi.fn(), onretry: vi.fn(),
   } });
