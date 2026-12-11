@@ -241,9 +241,9 @@ export class TauriTransport implements DesktopCapabilities {
       rethrowInvoke(e);
     }
   }
-  async updateOrder(orderId: string, patch: OrderPatch): Promise<unknown> {
+  async updateOrder(orderId: string, patch: OrderPatch, options?: { kept?: boolean }): Promise<unknown> {
     try {
-      return await resolveInvoke()<unknown>('update_order', { orderId, patch });
+      return await resolveInvoke()<unknown>('update_order', options?.kept ? { orderId, patch, kept: true } : { orderId, patch });
     } catch (e) {
       rethrowInvoke(e);
     }

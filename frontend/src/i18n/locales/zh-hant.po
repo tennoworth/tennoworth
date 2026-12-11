@@ -6374,6 +6374,11 @@ msgctxt "orders.chip.notOwned"
 msgid "{count} not owned"
 msgstr "{count} 筆未持有"
 
+#. Issue chip: listings that, together with the player's other listings of the same copies (a set listing and one of its parts), list more than the player owns.
+msgctxt "orders.chip.overListed"
+msgid "{count} listed beside another listing"
+msgstr ""
+
 #. Issue chip: listings that sell copies the player chose to keep.
 msgctxt "orders.chip.kept"
 msgid "{count} selling kept copies"
@@ -6726,6 +6731,11 @@ msgctxt "orders.health.notOwned"
 msgid "not in your inventory"
 msgstr "不在你的倉庫中"
 
+#. Health cell: with the player's other listings of the same copies, the listing lists more than they own. No fix is offered.
+msgctxt "orders.health.overListed"
+msgid "shares copies with another listing"
+msgstr ""
+
 #. Health cell: the listing is larger than the copies left after the keep rules.
 msgctxt "orders.health.kept"
 msgid "sells copies you keep"
@@ -6896,6 +6906,11 @@ msgctxt "orders.why.notOwned"
 msgid "Your last scan found no tradeable copy - the listing can only disappoint a buyer."
 msgstr "你上次的掃描沒有找到可交易的副本——這筆上架只會讓買家失望。"
 
+#. Tooltip and Gaming row reason. "Other listings" are, for example, a set listing that uses this part, or a part listing that the set uses.
+msgctxt "orders.why.overListed"
+msgid "Listed ×{listed}, but your other listings take the same copies: beside them this one can hold {free, plural, =0 {no copy} one {# copy} other {# copies}}. Lower this listing or the other one, whichever you would rather sell."
+msgstr ""
+
 #. Tooltip and Gaming row reason.
 msgctxt "orders.why.kept"
 msgid "Listed ×{listed}, but your keep rules leave {free, plural, =0 {no copy} one {# copy} other {# copies}} of it to sell. Lower the listing or keep fewer."
@@ -7032,6 +7047,16 @@ msgstr "{item} 已重新定價為每批 {total}p。"
 msgctxt "orders.qtySet"
 msgid "{item} quantity set to {count}."
 msgstr "{item} 的數量已設為 {count}。"
+
+#. Toast, when the new quantity could not be read back.
+msgctxt "orders.qtyChanged"
+msgid "{item} quantity lowered."
+msgstr ""
+
+#. Toast. A not-owned or over-quantity fix is refused because the scan no longer vouches for the inventory.
+msgctxt "orders.scanNoLongerHolds"
+msgid "Left {item} as it is: the inventory may have changed since the last scan. Scan again to check it."
+msgstr ""
 
 #. Toast.
 #, fuzzy
@@ -9018,6 +9043,11 @@ msgstr "上架數量多於你持有的數量"
 msgctxt "settings.health.not-owned"
 msgid "Listing something you no longer own"
 msgstr "上架了你已不再持有的物品"
+
+#. Checkbox: a listing problem My orders can point out (a set and one of its parts listed together beyond what is owned).
+msgctxt "settings.health.over-listed"
+msgid "Listings sharing the same copies"
+msgstr ""
 
 #. Checkbox: a listing problem My orders can point out.
 msgctxt "settings.health.kept-qty"
