@@ -1,0 +1,77 @@
+{
+  "name": "a rank the scan does not hold is refused under a keep rule (D2)",
+  "input": {
+    "recipes": {},
+    "traded": [],
+    "orders": [],
+    "items": {
+      "arcane_energize": {
+        "priced_rank": 5
+      }
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 1,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "arcane_energize|",
+        "slug": "arcane_energize",
+        "count": 3,
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "items": {
+      "arcane_energize": {
+        "owned": 3,
+        "protected": 1,
+        "estimated": 2,
+        "listed": 0,
+        "available": 2,
+        "own_listed": 0
+      }
+    },
+    "rows": {
+      "arcane_energize|": {
+        "identity": "listable",
+        "free": 2,
+        "own_listed": 0,
+        "estimated": 2
+      }
+    },
+    "protectable": [
+      "arcane_energize"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "arcane_energize",
+            "quantity": 3,
+            "rank": 5
+          }
+        ],
+        "ok": false
+      },
+      {
+        "send": [
+          {
+            "slug": "arcane_energize",
+            "quantity": 3
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "arcane_energize|": 2
+  }
+}

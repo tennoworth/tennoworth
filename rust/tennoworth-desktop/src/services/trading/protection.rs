@@ -52,48 +52,15 @@ pub struct ProtectionPlan {
     pub goal: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
-pub struct Allocation {
-    pub owned: u32,
-    pub protected: u32,
-    /// Local protection only; never authorizes posting without current orders.
-    pub estimated: Option<u32>,
-    pub listed: Option<u32>,
-    pub available: Option<u32>,
-    /// Copies on the item's own open sell orders, read with `listed` from the
-    /// same orders: set listings stay sets rather than counting toward their
-    /// parts. A listing send replaces that order's quantity, so the review
-    /// starts at these plus `available`.
-    #[serde(default)]
-    pub own_listed: Option<u32>,
-    /// Copies on the item's own open orders for each size priced apart (a
-    /// fish's), which `own_listed` leaves out: a send for a size replaces
-    /// that size's order. Empty when no such order is open or the orders are
-    /// unknown.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub own_listed_variants: BTreeMap<String, u32>,
-}
+pub use market_domain::holdings::Allocation;
+use market_domain::holdings::{HeldRow, Holdings, HoldingsInput, Issue, OwnSell, RowHolding, Scan};
 
+/// The rows the Sell view shows, for estimates when they are not the latest
+/// scan's, and to confirm that they are.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct GuidanceInventory {
     pub snapshot_id: Option<i64>,
-    pub items: BTreeMap<String, GuidanceOwned>,
-    /// Ranked copies by slug and rank. Kept apart from `items`, which count
-    /// unranked copies only.
-    #[serde(default)]
-    pub ranked: BTreeMap<String, BTreeMap<u32, GuidanceRanked>>,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct GuidanceRanked {
-    pub count: u32,
-    pub in_use: u32,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct GuidanceOwned {
-    pub count: u32,
-    pub leveled: u32,
+    pub rows: Vec<HeldRow>,
 }
 
 #[derive(Serialize)]
@@ -114,40 +81,14 @@ pub struct ProtectionState {
     /// than the scan holds. The keep status reads this instead of repeating
     /// the test, so a new kind of allocation is covered where it is made.
     pub conflicts: bool,
-}
-
-fn over_owned(row: &Allocation) -> bool {
-    row.protected.saturating_add(row.listed.unwrap_or(0)) > row.owned
-}
-
-fn any_over_owned(
-    items: &BTreeMap<String, Allocation>,
-    ranked: &BTreeMap<String, BTreeMap<u32, Allocation>>,
-) -> bool {
-    items.values().any(over_owned) || ranked.values().flat_map(BTreeMap::values).any(over_owned)
-}
-
-/// Copies already listed: unranked by slug, with set listings expanded into
-/// their parts, and ranked by slug and rank. `own` holds each unranked item's
-/// own orders without a subtype and `own_variants` its orders for a size
-/// priced apart, by size - the ones a listing send replaces; a set's stay
-/// under the set, which no item row reads.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct Listed {
-    pub items: BTreeMap<String, u32>,
-    pub own: BTreeMap<String, u32>,
-    pub own_variants: BTreeMap<String, BTreeMap<String, u32>>,
-    pub ranked: BTreeMap<String, BTreeMap<u32, u32>>,
-}
-
-impl Listed {
-    fn ranked(&self, slug: &str, rank: u32) -> u32 {
-        self.ranked
-            .get(slug)
-            .and_then(|ranks| ranks.get(&rank))
-            .copied()
-            .unwrap_or(0)
-    }
+    /// Each row's share of its allocation, by the row's key.
+    pub rows: BTreeMap<String, RowHolding>,
+    /// Slugs the Keep editor can protect.
+    pub protectable: Vec<String>,
+    /// Listable rows whose copies could not be placed.
+    pub unknown: u32,
+    /// Listable rows placed without current orders.
+    pub unchecked: u32,
 }
 
 impl ProtectionPlan {
@@ -191,32 +132,6 @@ impl ProtectionPlan {
         db.set_setting(KEY, &raw).map_err(|e| e.to_string())
     }
 
-    /// The copies to keep, and whether the goal's recipe resolved. Without it
-    /// the goal keeps the parts its recipe still names, for guidance only.
-    fn guidance_requirements(
-        &self,
-        market: &MarketData,
-        issues: &mut Vec<String>,
-    ) -> (BTreeMap<String, u32>, bool) {
-        match self.requirements(market) {
-            Ok(required) => (required, false),
-            Err(error) => {
-                issues.push(error);
-                let mut required = self.reserves.clone();
-                for (slug, quantity) in self
-                    .goal
-                    .as_deref()
-                    .map(|goal| market.known_recipe_parts(goal))
-                    .unwrap_or_default()
-                {
-                    let count = required.entry(slug).or_default();
-                    *count = count.saturating_add(quantity);
-                }
-                (required, true)
-            }
-        }
-    }
-
     pub fn requirements(&self, market: &MarketData) -> Result<BTreeMap<String, u32>, String> {
         let mut requirements = self.reserves.clone();
         if let Some(goal) = &self.goal {
@@ -237,27 +152,10 @@ fn valid_slug(slug: &str) -> bool {
     !slug.is_empty() && slug.len() <= 512 && !slug.chars().any(char::is_control)
 }
 
-pub fn allocate(
-    owned: u32,
-    unavailable: u32,
-    global_keep: u32,
-    reserved: u32,
-    listed: Option<u32>,
-) -> Allocation {
-    let protected = global_keep.max(unavailable.saturating_add(reserved));
-    Allocation {
-        owned,
-        protected,
-        estimated: Some(owned.saturating_sub(protected)),
-        listed,
-        available: listed.map(|listed| owned.saturating_sub(protected).saturating_sub(listed)),
-        own_listed: None,
-        own_listed_variants: BTreeMap::new(),
-    }
-}
-
-/// Expand existing set listings into the same component pool as part listings.
-pub fn listed_components(body: &serde_json::Value, market: &MarketData) -> Result<Listed, String> {
+/// The account's open sell orders, as holdings reads them. Any order that
+/// cannot be decoded fails the whole read: a partial book would under-count
+/// what is listed.
+pub fn own_sells(body: &serde_json::Value) -> Result<Vec<OwnSell>, String> {
     struct Unconstrained;
     impl market_domain::orders::ItemConstraints for Unconstrained {
         fn accepts(&self, _: &str, _: Option<u64>, _: Option<&str>) -> bool {
@@ -282,7 +180,7 @@ pub fn listed_components(body: &serde_json::Value, market: &MarketData) -> Resul
             (!slug.is_empty()).then_some((id, slug))
         })
         .collect();
-    let mut listed = Listed::default();
+    let mut sells = Vec::new();
     for row in decoded.orders {
         let market_domain::orders::OrderRow::Supported(order) = row else {
             return Err("An existing order could not be decoded.".into());
@@ -295,55 +193,121 @@ pub fn listed_components(body: &serde_json::Value, market: &MarketData) -> Resul
             .ok_or("An existing order has no resolved item identity.")?;
         let quantity = u32::try_from(order.quantity)
             .map_err(|_| "An existing order has an invalid quantity.")?;
-        if let Some(rank) = order.rank.filter(|rank| *rank > 0) {
-            let rank = u32::try_from(rank).map_err(|_| "An existing order has an invalid rank.")?;
-            let value = listed
-                .ranked
-                .entry(slug.to_owned())
-                .or_default()
-                .entry(rank)
-                .or_default();
-            *value = value
-                .checked_add(quantity)
-                .ok_or("Listed quantity exceeds supported limits.")?;
-            continue;
-        }
-        // A send replaces the order with its own subtype: none for most
-        // items, the size for a fish size priced apart. A crafted or
-        // blueprint order is never sent, so it stays apart.
-        let own = match order.subtype.as_deref() {
-            None => Some(listed.own.entry(slug.to_owned()).or_default()),
-            Some(subtype) if market.prices_variant(slug, subtype) => Some(
-                listed
-                    .own_variants
-                    .entry(slug.to_owned())
-                    .or_default()
-                    .entry(subtype.to_owned())
-                    .or_default(),
-            ),
-            Some(_) => None,
-        };
-        if let Some(own) = own {
-            *own = own
-                .checked_add(quantity)
-                .ok_or("Listed quantity exceeds supported limits.")?;
-        }
-        let parts = if slug.ends_with("_set") {
-            market.set_recipe(slug)?
-        } else {
-            BTreeMap::from([(slug.to_owned(), 1)])
-        };
-        for (part, count) in parts {
-            let quantity = quantity
-                .checked_mul(count)
-                .ok_or("Listed quantity exceeds supported limits.")?;
-            let value = listed.items.entry(part).or_default();
-            *value = value
-                .checked_add(quantity)
-                .ok_or("Listed quantity exceeds supported limits.")?;
-        }
+        let rank = order
+            .rank
+            .filter(|rank| *rank > 0)
+            .map(u32::try_from)
+            .transpose()
+            .map_err(|_| "An existing order has an invalid rank.")?;
+        sells.push(OwnSell {
+            slug: slug.to_owned(),
+            subtype: order.subtype,
+            rank,
+            quantity,
+        });
     }
-    Ok(listed)
+    Ok(sells)
+}
+
+/// Everything holdings reads, gathered for the rows and the slugs traded
+/// since the scan (as [`MarketData::held_rows`] reads them). `slugs` are further items
+/// whose market facts a caller needs, such as a batch's.
+pub fn holdings_input(
+    db: &Db,
+    market: &MarketData,
+    plan: &ProtectionPlan,
+    (rows, traded): (Vec<HeldRow>, std::collections::BTreeSet<String>),
+    orders: Result<Vec<OwnSell>, String>,
+    scan: Scan,
+    slugs: &[&str],
+) -> Result<HoldingsInput, String> {
+    let (orders, orders_error) = match orders {
+        Ok(orders) => (Some(orders), None),
+        Err(error) => (None, Some(error)),
+    };
+    let mut recipes = BTreeMap::new();
+    let sets = plan
+        .goal
+        .iter()
+        .map(String::as_str)
+        .chain(orders.iter().flatten().map(|order| order.slug.as_str()))
+        .chain(slugs.iter().copied())
+        .filter(|slug| plan.goal.as_deref() == Some(*slug) || slug.ends_with("_set"));
+    for set in sets {
+        recipes
+            .entry(set.to_owned())
+            .or_insert_with(|| market.holdings_recipe(set));
+    }
+    let named: std::collections::BTreeSet<&str> = rows
+        .iter()
+        .map(|row| row.slug.as_str())
+        .chain(orders.iter().flatten().map(|order| order.slug.as_str()))
+        .chain(plan.reserves.keys().map(String::as_str))
+        .chain(
+            recipes
+                .values()
+                .flat_map(|recipe| recipe.parts.keys().map(String::as_str)),
+        )
+        .chain(slugs.iter().copied())
+        .collect();
+    let items = named
+        .into_iter()
+        .filter_map(|slug| Some((slug.to_owned(), market.item_facts(slug)?)))
+        .collect();
+    Ok(HoldingsInput {
+        rows,
+        items,
+        recipes,
+        keep: market_domain::holdings::Keep {
+            reserve_copies: reserve_copies(db)?,
+            reserves: plan.reserves.clone(),
+            goal: plan.goal.clone(),
+        },
+        traded,
+        orders,
+        orders_error,
+        scan,
+    })
+}
+
+fn issue_text(issue: Issue) -> String {
+    match issue {
+        Issue::Goal { message } | Issue::Orders { message } => message,
+        Issue::NoScan => "Scan inventory before allocating copies.".into(),
+        Issue::OverOwned { slug, rank: None } => format!("{slug}: protected and listed copies exceed the current inventory; review existing orders."),
+        Issue::OverOwned { slug, rank: Some(rank) } => format!("{slug} rank {rank}: copies in use and listed exceed the current inventory; review existing orders."),
+        Issue::MissingProtected { slug, count } => format!(
+            "{slug}: {count} protected copies are not present in the confirmed inventory."
+        ),
+    }
+}
+
+fn protection_state(
+    plan: ProtectionPlan,
+    snapshot_id: Option<i64>,
+    holdings: Holdings,
+) -> ProtectionState {
+    ProtectionState {
+        plan,
+        snapshot_id,
+        items: holdings.items,
+        ranked: holdings.ranked,
+        issues: holdings.issues.into_iter().map(issue_text).collect(),
+        goal_unresolved: holdings.goal_unresolved,
+        conflicts: holdings.conflicts,
+        rows: holdings.rows,
+        protectable: holdings.protectable,
+        unknown: holdings.unknown,
+        unchecked: holdings.unchecked,
+    }
+}
+
+fn latest_snapshot(db: &Db) -> Result<Option<i64>, String> {
+    Ok(db
+        .list_snapshots(1)
+        .map_err(|e| e.to_string())?
+        .first()
+        .map(|s| s.id))
 }
 
 pub fn state(
@@ -352,115 +316,30 @@ pub fn state(
     orders: Result<serde_json::Value, String>,
 ) -> Result<ProtectionState, String> {
     let plan = ProtectionPlan::load(db)?;
-    let snapshot_id = db
-        .list_snapshots(1)
-        .map_err(|e| e.to_string())?
-        .first()
-        .map(|s| s.id);
-    let mut issues = Vec::new();
-    let (required, goal_unresolved) = plan.guidance_requirements(market, &mut issues);
-    let listed = match orders.and_then(|body| listed_components(&body, market)) {
-        Ok(listed) => Some(listed),
-        Err(error) => {
-            issues.push(error);
-            None
-        }
+    let snapshot_id = latest_snapshot(db)?;
+    let held = market.held_rows(db)?;
+    let scan = if snapshot_id.is_some() {
+        Scan::Latest
+    } else {
+        Scan::Missing
     };
-    if snapshot_id.is_none() {
-        issues.push("Scan inventory before allocating copies.".into());
-    }
-    let global = reserve_copies(db)?;
-    let mut items = BTreeMap::new();
-    for (slug, (owned, unavailable)) in market.owned_quantities(db)? {
-        let required_count = required.get(&slug).copied().unwrap_or(0);
-        let mut row = allocate(
-            owned,
-            unavailable,
-            global,
-            required_count,
-            listed
-                .as_ref()
-                .map(|l| l.items.get(&slug).copied().unwrap_or(0)),
-        );
-        row.own_listed = listed
-            .as_ref()
-            .map(|l| l.own.get(&slug).copied().unwrap_or(0));
-        row.own_listed_variants = listed
-            .as_ref()
-            .and_then(|l| l.own_variants.get(&slug).cloned())
-            .unwrap_or_default();
-        if goal_unresolved || snapshot_id.is_none() {
-            row.available = None;
-        }
-        if snapshot_id.is_none() {
-            row.estimated = None;
-        }
-        if over_owned(&row) {
-            issues.push(format!("{slug}: protected and listed copies exceed the current inventory; review existing orders."));
-        }
-        items.insert(slug, row);
-    }
-    for (slug, &count) in &required {
-        if count > 0 && !items.contains_key(slug) {
-            issues.push(format!(
-                "{slug}: {count} protected copies are not present in the confirmed inventory."
-            ));
-            items.insert(
-                slug.clone(),
-                Allocation {
-                    owned: 0,
-                    protected: count,
-                    estimated: snapshot_id.map(|_| 0),
-                    listed: listed
-                        .as_ref()
-                        .map(|l| l.items.get(slug).copied().unwrap_or(0)),
-                    available: snapshot_id
-                        .filter(|_| !goal_unresolved)
-                        .and(listed.as_ref().map(|_| 0)),
-                    own_listed: listed
-                        .as_ref()
-                        .map(|l| l.own.get(slug).copied().unwrap_or(0)),
-                    own_listed_variants: listed
-                        .as_ref()
-                        .and_then(|l| l.own_variants.get(slug).cloned())
-                        .unwrap_or_default(),
-                },
-            );
-        }
-    }
-    let mut ranked = BTreeMap::<String, BTreeMap<u32, Allocation>>::new();
-    for (slug, ranks) in market.owned_ranked_quantities(db)?.unwrap_or_default() {
-        for (rank, (owned, in_use)) in ranks {
-            let mut row = allocate(
-                owned,
-                in_use,
-                0,
-                0,
-                listed.as_ref().map(|l| l.ranked(&slug, rank)),
-            );
-            // A ranked order is never a set's, so every listed copy is its own.
-            row.own_listed = row.listed;
-            if goal_unresolved || snapshot_id.is_none() {
-                row.available = None;
-            }
-            if snapshot_id.is_none() {
-                row.estimated = None;
-            }
-            if over_owned(&row) {
-                issues.push(format!("{slug} rank {rank}: copies in use and listed exceed the current inventory; review existing orders."));
-            }
-            ranked.entry(slug.clone()).or_default().insert(rank, row);
-        }
-    }
-    Ok(ProtectionState {
-        conflicts: any_over_owned(&items, &ranked),
-        plan,
-        snapshot_id,
-        items,
-        ranked,
-        issues,
-        goal_unresolved,
-    })
+    let orders = orders.and_then(|body| own_sells(&body));
+    let input = holdings_input(db, market, &plan, held, orders, scan, &[])?;
+    let holdings = market_domain::holdings::holdings(&input);
+    Ok(protection_state(plan, snapshot_id, holdings))
+}
+
+/// The rows a scan and the Sell view are compared on: market items that can
+/// have an allocation.
+fn compared(rows: &[HeldRow], market: &MarketData) -> BTreeMap<String, u32> {
+    rows.iter()
+        .filter(|row| {
+            market.has_item(&row.slug)
+                && !row.slug.ends_with("_set")
+                && !row.slug.ends_with("_relic")
+        })
+        .map(|row| (row.key.clone(), row.count))
+        .collect()
 }
 
 /// Advisory input cannot create a trusted snapshot or authorize a mutation.
@@ -470,16 +349,16 @@ pub fn guidance_state(
     orders: Result<serde_json::Value, String>,
     inventory: GuidanceInventory,
 ) -> Result<ProtectionState, String> {
-    if inventory.items.len() > 100_000
-        || inventory
-            .items
-            .iter()
-            .any(|(slug, row)| !valid_slug(slug) || row.leveled > row.count)
-        || inventory.ranked.iter().any(|(slug, ranks)| {
-            !valid_slug(slug)
-                || ranks
-                    .iter()
-                    .any(|(rank, row)| *rank == 0 || row.in_use > row.count)
+    let mut keys = std::collections::BTreeSet::new();
+    if inventory.rows.len() > 100_000
+        || inventory.rows.iter().any(|row| {
+            !valid_slug(&row.slug)
+                || row.key.len() > 1024
+                || !keys.insert(row.key.as_str())
+                || match row.rank {
+                    Some(rank) => rank == 0 || row.in_use > row.count,
+                    None => row.leveled > row.count,
+                }
         })
     {
         return Err(
@@ -487,104 +366,24 @@ pub fn guidance_state(
         );
     }
     let plan = ProtectionPlan::load(db)?;
-    if validate_snapshot(db, inventory.snapshot_id).is_ok() {
-        let native = state(db, market, orders)?;
-        let native_owned = market.owned_quantities(db)?;
-        let verified = inventory.snapshot_id == native.snapshot_id
-            && validate_snapshot(db, inventory.snapshot_id).is_ok()
-            && inventory
-                .items
-                .keys()
-                .filter(|slug| market.has_item(slug))
-                .count()
-                == native_owned.len()
-            && inventory
-                .items
-                .iter()
-                .filter(|(slug, _)| market.has_item(slug))
-                .all(|(slug, row)| {
-                    native_owned
-                        .get(slug)
-                        .is_some_and(|(count, _)| *count == row.count)
-                })
-            && ranked_counts_match(&inventory.ranked, &native.ranked, market);
-        if verified {
-            return Ok(native);
+    let snapshot_id = latest_snapshot(db)?;
+    if snapshot_id.is_some() && validate_snapshot(db, inventory.snapshot_id).is_ok() {
+        let (rows, _) = market.held_rows(db)?;
+        if compared(&inventory.rows, market) == compared(&rows, market) {
+            return state(db, market, orders);
         }
     }
-    let mut issues = Vec::new();
-    let (requirements, goal_unresolved) = plan.guidance_requirements(market, &mut issues);
-    let global = reserve_copies(db)?;
-    let ranked = inventory
-        .ranked
-        .into_iter()
-        .map(|(slug, ranks)| {
-            let known = market.has_item(&slug);
-            let ranks = ranks
-                .into_iter()
-                .map(|(rank, owned)| {
-                    let mut row = allocate(owned.count, owned.in_use, 0, 0, None);
-                    if !known {
-                        row.estimated = None;
-                    }
-                    (rank, row)
-                })
-                .collect();
-            (slug, ranks)
-        })
-        .collect();
-    let items = inventory
-        .items
-        .into_iter()
-        .map(|(slug, owned)| {
-            let mut row = allocate(
-                owned.count,
-                owned.leveled,
-                global,
-                requirements.get(&slug).copied().unwrap_or(0),
-                None,
-            );
-            if !market.has_item(&slug) {
-                row.estimated = None;
-            }
-            (slug, row)
-        })
-        .collect();
-    Ok(ProtectionState {
-        conflicts: any_over_owned(&items, &ranked),
-        plan,
-        snapshot_id: None,
-        items,
-        ranked,
-        issues,
-        goal_unresolved,
-    })
-}
-
-/// Whether the displayed ranked copies are the latest scan's, for market items.
-fn ranked_counts_match(
-    shown: &BTreeMap<String, BTreeMap<u32, GuidanceRanked>>,
-    native: &BTreeMap<String, BTreeMap<u32, Allocation>>,
-    market: &MarketData,
-) -> bool {
-    let shown: BTreeMap<(&str, u32), u32> = shown
-        .iter()
-        .filter(|(slug, _)| market.has_item(slug))
-        .flat_map(|(slug, ranks)| {
-            ranks
-                .iter()
-                .map(move |(rank, row)| ((slug.as_str(), *rank), row.count))
-        })
-        .collect();
-    let native: BTreeMap<(&str, u32), u32> = native
-        .iter()
-        .flat_map(|(slug, ranks)| {
-            ranks
-                .iter()
-                .map(move |(rank, row)| ((slug.as_str(), *rank), row.owned))
-        })
-        .collect();
-    shown == native
+    let input = holdings_input(
+        db,
+        market,
+        &plan,
+        (inventory.rows, std::collections::BTreeSet::new()),
+        Err(String::new()),
+        Scan::Unverified,
+        &[],
+    )?;
+    let holdings = market_domain::holdings::holdings(&input);
+    Ok(protection_state(plan, None, holdings))
 }
 
 pub fn validate_snapshot(db: &Db, snapshot_id: Option<i64>) -> Result<(), String> {
@@ -607,26 +406,57 @@ pub fn validate_snapshot(db: &Db, snapshot_id: Option<i64>) -> Result<(), String
 #[cfg(test)]
 mod tests {
     use super::*;
+    use market_domain::holdings::allocate;
+    /// Holdings over `orders`, with 100 copies of each `slugs` item held.
+    fn listed(market: &MarketData, slugs: &[&str], orders: &serde_json::Value) -> Holdings {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let rows = slugs
+            .iter()
+            .map(|slug| HeldRow {
+                key: market_domain::inventory::owned_key(slug, None, None),
+                slug: (*slug).into(),
+                subtype: None,
+                rank: None,
+                count: 100,
+                leveled: 0,
+                in_use: 0,
+            })
+            .collect();
+        let input = holdings_input(
+            &db,
+            market,
+            &ProtectionPlan::default(),
+            (rows, Default::default()),
+            own_sells(orders),
+            Scan::Latest,
+            &[],
+        )
+        .unwrap();
+        market_domain::holdings::holdings(&input)
+    }
+
     #[test]
-    fn listed_components_refuses_an_odd_row_instead_of_partial_protection() {
+    fn an_odd_order_refuses_the_whole_book_instead_of_partial_protection() {
         let market: MarketData =
             serde_json::from_value(serde_json::json!({"items":{"part":{}}})).unwrap();
         let row = serde_json::json!({"id":"a","itemId":"item","type":"sell","platinum":10,"quantity":2,"item":{"slug":"part"}});
         assert_eq!(
-            listed_components(&serde_json::json!({"data":[row.clone()]}), &market)
-                .unwrap()
-                .items["part"],
-            2
+            listed(
+                &market,
+                &["part"],
+                &serde_json::json!({"data":[row.clone()]})
+            )
+            .items["part"]
+                .listed,
+            Some(2)
         );
         for odd in [
             serde_json::json!({"id":"odd","itemId":"item","type":"sell","platinum":10}),
             serde_json::json!({"id":"odd","itemId":"item","type":"auction","platinum":10,"quantity":1}),
         ] {
-            assert!(
-                listed_components(&serde_json::json!({"data":[row.clone(),odd]}), &market).is_err()
-            );
+            assert!(own_sells(&serde_json::json!({"data":[row.clone(),odd]})).is_err());
         }
-        assert!(listed_components(&serde_json::json!({"data":{"sell":[]}}), &market).is_err());
+        assert!(own_sells(&serde_json::json!({"data":{"sell":[]}})).is_err());
     }
 
     #[test]
@@ -640,13 +470,13 @@ mod tests {
             row
         };
         // A crafted order is another listing: the send names no subtype.
-        let listed = listed_components(
-            &serde_json::json!({"data":{"sell":[order("plain", 2, None), order("crafted", 3, Some("crafted"))],"buy":[]}}),
+        let held = listed(
             &market,
-        )
-        .unwrap();
-        assert_eq!(listed.own["receiver"], 2);
-        assert_eq!(listed.items["receiver"], 5);
+            &["receiver"],
+            &serde_json::json!({"data":{"sell":[order("plain", 2, None), order("crafted", 3, Some("crafted"))],"buy":[]}}),
+        );
+        assert_eq!(held.items["receiver"].own_listed, Some(2));
+        assert_eq!(held.items["receiver"].listed, Some(5));
     }
     #[test]
     fn set_listings_consume_the_same_component_quantities_as_the_selector() {
@@ -661,11 +491,15 @@ mod tests {
         let market = serde_json::from_value(serde_json::json!({"items":{"barrel":{},"receiver":{},"blueprint":{}},
             "set_to_parts":{"example_set":{"parts":parts.iter().map(|(slug,count)| serde_json::json!({"slug":slug,"quantity":count})).collect::<Vec<_>>()}}
         })).unwrap();
-        let listed = listed_components(&serde_json::json!({"data":{"sell":[{"id":"set", "itemId":"set", "platinum":10, "item":{"slug":"example_set"},"quantity":fixture["expected_sets"]}],"buy":[]}}), &market).unwrap();
+        let held = listed(
+            &market,
+            &["barrel", "receiver", "blueprint"],
+            &serde_json::json!({"data":{"sell":[{"id":"set", "itemId":"set", "platinum":10, "item":{"slug":"example_set"},"quantity":fixture["expected_sets"]}],"buy":[]}}),
+        );
         let left: BTreeMap<String, u32> = owned
             .into_iter()
             .map(|(slug, count)| {
-                let remain = count - listed.items[&slug];
+                let remain = count - held.items[&slug].listed.unwrap();
                 (slug, remain)
             })
             .collect();
@@ -675,7 +509,9 @@ mod tests {
         );
         // The parts have no orders of their own: a send for one creates an
         // order rather than replacing the set's.
-        assert!(parts.keys().all(|part| !listed.own.contains_key(part)));
+        assert!(parts
+            .keys()
+            .all(|part| held.items[part].own_listed == Some(0)));
         assert_eq!(
             parts.values().sum::<u32>(),
             fixture["trade_slots"].as_u64().unwrap() as u32
@@ -734,14 +570,15 @@ mod tests {
             .unwrap();
             let input = GuidanceInventory {
                 snapshot_id: case.request_id,
-                ranked: BTreeMap::new(),
-                items: BTreeMap::from([(
-                    "part".into(),
-                    GuidanceOwned {
-                        count: case.input_count,
-                        leveled: case.leveled,
-                    },
-                )]),
+                rows: vec![HeldRow {
+                    key: market_domain::inventory::owned_key("part", None, None),
+                    slug: ("part").into(),
+                    subtype: None,
+                    rank: None,
+                    count: case.input_count,
+                    leveled: case.leveled,
+                    in_use: 0,
+                }],
             };
             let orders = if case.orders {
                 Ok(serde_json::json!({"data":{"sell":[],"buy":[]}}))
@@ -779,18 +616,17 @@ mod tests {
         .unwrap();
         let input = GuidanceInventory {
             snapshot_id: None,
-            ranked: BTreeMap::new(),
-            items: slugs
+            rows: slugs
                 .iter()
                 .chain(["unknown/codex_item"].iter())
-                .map(|slug| {
-                    (
-                        (*slug).into(),
-                        GuidanceOwned {
-                            count: 4,
-                            leveled: 1,
-                        },
-                    )
+                .map(|slug| HeldRow {
+                    key: market_domain::inventory::owned_key(slug, None, None),
+                    slug: (*slug).into(),
+                    subtype: None,
+                    rank: None,
+                    count: 4,
+                    leveled: 1,
+                    in_use: 0,
                 })
                 .collect(),
         };
@@ -827,14 +663,15 @@ mod tests {
         assert!(changed.save(&db, &market).is_err());
         let invalid = GuidanceInventory {
             snapshot_id: None,
-            ranked: BTreeMap::new(),
-            items: BTreeMap::from([(
-                "part".into(),
-                GuidanceOwned {
-                    count: 1,
-                    leveled: 2,
-                },
-            )]),
+            rows: vec![HeldRow {
+                key: market_domain::inventory::owned_key("part", None, None),
+                slug: ("part").into(),
+                subtype: None,
+                rank: None,
+                count: 1,
+                leveled: 2,
+                in_use: 0,
+            }],
         };
         assert!(guidance_state(&db, &market, Err("Disconnected".into()), invalid).is_err());
     }
@@ -859,23 +696,26 @@ mod tests {
             .unwrap();
         let mut input = GuidanceInventory {
             snapshot_id: Some(id),
-            ranked: BTreeMap::new(),
-            items: BTreeMap::from([
-                (
-                    "part".into(),
-                    GuidanceOwned {
-                        count: 4,
-                        leveled: 0,
-                    },
-                ),
-                (
-                    "non_market_item".into(),
-                    GuidanceOwned {
-                        count: 50,
-                        leveled: 0,
-                    },
-                ),
-            ]),
+            rows: vec![
+                HeldRow {
+                    key: market_domain::inventory::owned_key("part", None, None),
+                    slug: ("part").into(),
+                    subtype: None,
+                    rank: None,
+                    count: 4,
+                    leveled: 0,
+                    in_use: 0,
+                },
+                HeldRow {
+                    key: market_domain::inventory::owned_key("non_market_item", None, None),
+                    slug: ("non_market_item").into(),
+                    subtype: None,
+                    rank: None,
+                    count: 50,
+                    leveled: 0,
+                    in_use: 0,
+                },
+            ],
         };
         let result = guidance_state(
             &db,
@@ -886,7 +726,7 @@ mod tests {
         .unwrap();
         assert_eq!(result.snapshot_id, Some(id));
         assert_eq!(result.items["part"].available, Some(4));
-        input.items.get_mut("part").unwrap().count = 5;
+        input.rows[0].count = 5;
         let changed = guidance_state(
             &db,
             &market,
@@ -1048,14 +888,15 @@ mod tests {
             orders(),
             GuidanceInventory {
                 snapshot_id: None,
-                items: BTreeMap::from([(
-                    "barrel".into(),
-                    GuidanceOwned {
-                        count: 3,
-                        leveled: 0,
-                    },
-                )]),
-                ranked: BTreeMap::new(),
+                rows: vec![HeldRow {
+                    key: market_domain::inventory::owned_key("barrel", None, None),
+                    slug: ("barrel").into(),
+                    subtype: None,
+                    rank: None,
+                    count: 3,
+                    leveled: 0,
+                    in_use: 0,
+                }],
             },
         )
         .unwrap();

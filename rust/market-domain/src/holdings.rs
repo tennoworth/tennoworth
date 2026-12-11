@@ -1,0 +1,999 @@
+//! Which owned rows can be listed or protected, and how many copies each may
+//! offer. One owner for the question every listing surface asks: the Sell
+//! view, the review, the Keep editor and the native send check all read
+//! [`holdings`], so a view cannot offer what the send check refuses.
+//!
+//! Pure: the desktop gathers the scan's rows, the keep settings, the recipes
+//! and the account's orders, and calls it; the browser preview calls it the
+//! same way through `market-domain-wasm`.
+
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use ts_rs::TS;
+
+/// One owned row, keyed as the Sell view keys it (`inventory::owned_key`).
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, TS)]
+pub struct HeldRow {
+    pub key: String,
+    pub slug: String,
+    #[serde(default)]
+    pub subtype: Option<String>,
+    /// Set on ranked copies above rank 0.
+    #[serde(default)]
+    pub rank: Option<u32>,
+    pub count: u32,
+    /// Unranked copies that carry progress and cannot be traded.
+    #[serde(default)]
+    pub leveled: u32,
+    /// Ranked copies a loadout equips, or whose use the scan could not rule out.
+    #[serde(default)]
+    pub in_use: u32,
+}
+
+/// What the market snapshot says about one item. An item absent from
+/// [`HoldingsInput::items`] is not on the market.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq, TS)]
+pub struct ItemFacts {
+    /// The variants priced apart (a fish's sizes).
+    #[serde(default)]
+    pub subtypes: Vec<String>,
+    /// The one rank above 0 the snapshot prices.
+    #[serde(default)]
+    pub priced_rank: Option<u32>,
+}
+
+/// A set's recipe. `error` says why it does not resolve whole; `parts` then
+/// holds the parts the market still names.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq, TS)]
+pub struct Recipe {
+    pub parts: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub error: Option<String>,
+}
+
+/// The player's keep rules.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq, TS)]
+pub struct Keep {
+    /// Copies of every unranked item kept back.
+    #[serde(default)]
+    pub reserve_copies: u32,
+    /// Copies of a named item kept back on top of the leveled ones.
+    #[serde(default)]
+    pub reserves: BTreeMap<String, u32>,
+    /// A set whose recipe's parts are kept back.
+    #[serde(default)]
+    pub goal: Option<String>,
+}
+
+/// One of the account's open sell orders.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, TS)]
+pub struct OwnSell {
+    pub slug: String,
+    #[serde(default)]
+    pub subtype: Option<String>,
+    #[serde(default)]
+    pub rank: Option<u32>,
+    pub quantity: u32,
+}
+
+/// A listing a batch would send. Each replaces the account's own order with
+/// the same slug, subtype and rank.
+pub type Send = OwnSell;
+
+/// Whose rows these are.
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Scan {
+    /// No scan was recorded: nothing can be placed.
+    Missing,
+    /// The latest recorded game scan.
+    Latest,
+    /// Rows the view shows that are not the latest scan's: estimates only.
+    Unverified,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, TS)]
+pub struct HoldingsInput {
+    pub rows: Vec<HeldRow>,
+    pub items: BTreeMap<String, ItemFacts>,
+    /// Every set the goal or an open order names.
+    #[serde(default)]
+    pub recipes: BTreeMap<String, Recipe>,
+    #[serde(default)]
+    pub keep: Keep,
+    /// Slugs traded since the scan, with a traded set's parts: their copies
+    /// may be gone.
+    #[serde(default)]
+    pub traded: BTreeSet<String>,
+    /// `None` when the orders could not be read; `orders_error` says why.
+    #[serde(default)]
+    pub orders: Option<Vec<OwnSell>>,
+    #[serde(default)]
+    pub orders_error: Option<String>,
+    pub scan: Scan,
+}
+
+/// The copies of one item (or one rank of it) and where they go.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, TS)]
+pub struct Allocation {
+    pub owned: u32,
+    pub protected: u32,
+    /// Local protection only; never authorizes posting without current orders.
+    pub estimated: Option<u32>,
+    pub listed: Option<u32>,
+    pub available: Option<u32>,
+    /// Copies on the item's own open sell orders, read with `listed` from the
+    /// same orders: set listings stay sets rather than counting toward their
+    /// parts. A listing send replaces that order's quantity, so the review
+    /// starts at these plus `available`.
+    #[serde(default)]
+    pub own_listed: Option<u32>,
+    /// Copies on the item's own open orders for each size priced apart (a
+    /// fish's), which `own_listed` leaves out: a send for a size replaces
+    /// that size's order. Empty when no such order is open or the orders are
+    /// unknown.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub own_listed_variants: BTreeMap<String, u32>,
+}
+
+pub fn allocate(
+    owned: u32,
+    unavailable: u32,
+    global_keep: u32,
+    reserved: u32,
+    listed: Option<u32>,
+) -> Allocation {
+    let protected = global_keep.max(unavailable.saturating_add(reserved));
+    Allocation {
+        owned,
+        protected,
+        estimated: Some(owned.saturating_sub(protected)),
+        listed,
+        available: listed.map(|listed| owned.saturating_sub(protected).saturating_sub(listed)),
+        own_listed: None,
+        own_listed_variants: BTreeMap::new(),
+    }
+}
+
+impl Allocation {
+    /// Kept and listed copies the scan does not hold.
+    pub fn over_owned(&self) -> bool {
+        self.protected.saturating_add(self.listed.unwrap_or(0)) > self.owned
+    }
+}
+
+/// Whether a row can be offered for listing, and if not, why.
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Identity {
+    Listable,
+    Set,
+    Relic,
+    NotInMarket,
+    /// Ranked copies at a rank the market does not price.
+    UnpricedRank,
+    /// A subtype that is not a variant priced apart (a relic refinement).
+    UnpricedVariant,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, TS)]
+pub struct RowHolding {
+    pub slug: String,
+    /// Set on ranked copies: the allocation is that rank's.
+    pub rank: Option<u32>,
+    pub identity: Identity,
+    /// This row's share of the allocation's `estimated`, for guidance.
+    pub estimated: Option<u32>,
+    /// This row's share of the allocation's `available`: the copies a send
+    /// may add to the row's own order. `None` when that is unknown.
+    pub free: Option<u32>,
+    /// Copies on this row's own order, which a send replaces. `None` when the
+    /// orders are unread.
+    pub own_listed: Option<u32>,
+}
+
+/// Something the player should know; the view words it.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Issue {
+    /// The goal's recipe does not resolve whole.
+    Goal {
+        message: String,
+    },
+    /// The orders could not be read or understood.
+    Orders {
+        message: String,
+    },
+    NoScan,
+    /// Kept and listed copies of an allocation exceed the copies held.
+    OverOwned {
+        slug: String,
+        rank: Option<u32>,
+    },
+    /// Copies kept of an item the scan does not hold.
+    MissingProtected {
+        slug: String,
+        count: u32,
+    },
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq, TS)]
+pub struct Holdings {
+    /// Unranked copies by slug, a fish's sizes together.
+    pub items: BTreeMap<String, Allocation>,
+    /// Ranked copies by slug and rank.
+    pub ranked: BTreeMap<String, BTreeMap<u32, Allocation>>,
+    /// Each row by its key.
+    pub rows: BTreeMap<String, RowHolding>,
+    /// Slugs the Keep editor can protect: unranked market items, a fish by
+    /// its item rather than its sizes.
+    pub protectable: Vec<String>,
+    /// Whether any allocation keeps and lists more copies than the scan holds.
+    pub conflicts: bool,
+    /// The goal's recipe does not resolve whole: estimates keep the parts it
+    /// still names, and nothing is available.
+    pub goal_unresolved: bool,
+    pub issues: Vec<Issue>,
+    /// Listable rows whose copies could not be placed.
+    pub unknown: u32,
+    /// Listable rows placed without current orders.
+    pub unchecked: u32,
+}
+
+fn is_set(slug: &str) -> bool {
+    slug.ends_with("_set")
+}
+
+fn is_relic(slug: &str) -> bool {
+    slug.ends_with("_relic")
+}
+
+fn priced_variant(items: &BTreeMap<String, ItemFacts>, slug: &str, subtype: &str) -> bool {
+    items
+        .get(slug)
+        .is_some_and(|item| item.subtypes.iter().any(|s| s == subtype))
+}
+
+fn identity(input: &HoldingsInput, row: &HeldRow) -> Identity {
+    let Some(item) = input.items.get(&row.slug) else {
+        return Identity::NotInMarket;
+    };
+    if is_set(&row.slug) {
+        return Identity::Set;
+    }
+    if is_relic(&row.slug) {
+        return Identity::Relic;
+    }
+    if let Some(subtype) = &row.subtype {
+        if !item.subtypes.contains(subtype) {
+            return Identity::UnpricedVariant;
+        }
+    }
+    match row.rank {
+        Some(rank) if item.priced_rank != Some(rank) => Identity::UnpricedRank,
+        _ => Identity::Listable,
+    }
+}
+
+/// Copies of a row that cannot be traded: leveled or in use, or every copy of
+/// an item traded since the scan.
+fn unavailable(input: &HoldingsInput, row: &HeldRow) -> u32 {
+    if input.traded.contains(&row.slug) {
+        row.count
+    } else if row.rank.is_some() {
+        row.in_use.min(row.count)
+    } else {
+        row.leveled.min(row.count)
+    }
+}
+
+/// Whether the row counts toward an unranked allocation.
+fn allocated_unranked(row: &HeldRow) -> bool {
+    row.rank.is_none() && !is_set(&row.slug) && !is_relic(&row.slug)
+}
+
+/// Copies already listed: unranked by slug, with set listings expanded into
+/// their parts, and ranked by slug and rank. `own` holds each unranked item's
+/// own orders without a subtype and `own_variants` its orders for a size
+/// priced apart, by size - the ones a listing send replaces; a set's stay
+/// under the set, which no item row reads.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Listed {
+    items: BTreeMap<String, u32>,
+    own: BTreeMap<String, u32>,
+    own_variants: BTreeMap<String, BTreeMap<String, u32>>,
+    ranked: BTreeMap<String, BTreeMap<u32, u32>>,
+}
+
+const LISTED_LIMIT: &str = "Listed quantity exceeds supported limits.";
+
+fn add(value: &mut u32, quantity: u32) -> Result<(), String> {
+    *value = value.checked_add(quantity).ok_or(LISTED_LIMIT)?;
+    Ok(())
+}
+
+fn recipe<'a>(input: &'a HoldingsInput, set: &str) -> Result<&'a BTreeMap<String, u32>, String> {
+    match input.recipes.get(set) {
+        Some(Recipe { parts, error: None }) if !parts.is_empty() => Ok(parts),
+        Some(Recipe {
+            error: Some(error), ..
+        }) => Err(error.clone()),
+        _ => Err(format!(
+            "Recipe for {set} is unresolved; keep its protection until reviewed."
+        )),
+    }
+}
+
+fn listed(input: &HoldingsInput, orders: &[OwnSell]) -> Result<Listed, String> {
+    let mut listed = Listed::default();
+    for order in orders {
+        if let Some(rank) = order.rank.filter(|rank| *rank > 0) {
+            add(
+                listed
+                    .ranked
+                    .entry(order.slug.clone())
+                    .or_default()
+                    .entry(rank)
+                    .or_default(),
+                order.quantity,
+            )?;
+            continue;
+        }
+        // A send replaces the order with its own subtype: none for most
+        // items, the size for a fish size priced apart. A crafted or
+        // blueprint order is never sent, so it stays apart.
+        let own = match order.subtype.as_deref() {
+            None => Some(listed.own.entry(order.slug.clone()).or_default()),
+            Some(subtype) if priced_variant(&input.items, &order.slug, subtype) => Some(
+                listed
+                    .own_variants
+                    .entry(order.slug.clone())
+                    .or_default()
+                    .entry(subtype.to_owned())
+                    .or_default(),
+            ),
+            Some(_) => None,
+        };
+        if let Some(own) = own {
+            add(own, order.quantity)?;
+        }
+        let single = BTreeMap::from([(order.slug.clone(), 1)]);
+        let parts = if is_set(&order.slug) {
+            recipe(input, &order.slug)?
+        } else {
+            &single
+        };
+        for (part, count) in parts {
+            let quantity = order.quantity.checked_mul(*count).ok_or(LISTED_LIMIT)?;
+            add(listed.items.entry(part.clone()).or_default(), quantity)?;
+        }
+    }
+    Ok(listed)
+}
+
+/// The copies the keep rules hold back per item, and whether the goal's
+/// recipe resolved. Without it the goal keeps the parts its recipe still
+/// names, for guidance only.
+fn requirements(input: &HoldingsInput, issues: &mut Vec<Issue>) -> (BTreeMap<String, u32>, bool) {
+    let mut required = input.keep.reserves.clone();
+    let Some(goal) = &input.keep.goal else {
+        return (required, false);
+    };
+    let (parts, error) = match input.recipes.get(goal) {
+        Some(recipe) => (recipe.parts.clone(), recipe.error.clone()),
+        None => (
+            BTreeMap::new(),
+            Some(format!(
+                "Recipe for {goal} is unresolved; keep its protection until reviewed."
+            )),
+        ),
+    };
+    let error = error.or_else(|| {
+        parts.is_empty().then(|| {
+            format!("Recipe for {goal} is unresolved; keep its protection until reviewed.")
+        })
+    });
+    let mut overflow = false;
+    for (slug, quantity) in parts {
+        let count = required.entry(slug).or_default();
+        overflow |= count.checked_add(quantity).is_none();
+        *count = count.saturating_add(quantity);
+    }
+    let error =
+        error.or_else(|| overflow.then(|| "Protected quantity exceeds supported limits.".into()));
+    match error {
+        Some(message) => {
+            issues.push(Issue::Goal { message });
+            (required, true)
+        }
+        None => (required, false),
+    }
+}
+
+fn sum(values: impl Iterator<Item = u32>) -> u32 {
+    values.fold(0, u32::saturating_add)
+}
+
+/// Each row's copies, and which rows can be listed or protected.
+pub fn holdings(input: &HoldingsInput) -> Holdings {
+    let mut issues = Vec::new();
+    let (required, goal_unresolved) = requirements(input, &mut issues);
+    let listed = match &input.orders {
+        Some(orders) => match listed(input, orders) {
+            Ok(listed) => Some(listed),
+            Err(message) => {
+                issues.push(Issue::Orders { message });
+                None
+            }
+        },
+        // Estimates from unverified rows never read orders.
+        None if input.scan == Scan::Unverified => None,
+        None => {
+            issues.push(Issue::Orders {
+                message: input
+                    .orders_error
+                    .clone()
+                    .unwrap_or_else(|| "Current orders are unavailable.".into()),
+            });
+            None
+        }
+    };
+    let latest = input.scan == Scan::Latest;
+    let missing = input.scan == Scan::Missing;
+    if missing {
+        issues.push(Issue::NoScan);
+    }
+    let known = |slug: &str| input.items.contains_key(slug);
+    let settle = |row: &mut Allocation| {
+        if goal_unresolved || missing {
+            row.available = None;
+        }
+        if missing {
+            row.estimated = None;
+        }
+    };
+
+    let mut items = BTreeMap::<String, Allocation>::new();
+    let mut unranked = BTreeMap::<&str, (u32, u32)>::new();
+    for row in input.rows.iter().filter(|row| allocated_unranked(row)) {
+        let slot = unranked.entry(row.slug.as_str()).or_default();
+        slot.0 = slot.0.saturating_add(row.count);
+        slot.1 = slot.1.saturating_add(unavailable(input, row));
+    }
+    for (slug, (owned, unavailable)) in unranked {
+        let mut row = allocate(
+            owned,
+            unavailable,
+            input.keep.reserve_copies,
+            required.get(slug).copied().unwrap_or(0),
+            listed
+                .as_ref()
+                .map(|l| l.items.get(slug).copied().unwrap_or(0)),
+        );
+        row.own_listed = listed
+            .as_ref()
+            .map(|l| l.own.get(slug).copied().unwrap_or(0));
+        row.own_listed_variants = listed
+            .as_ref()
+            .and_then(|l| l.own_variants.get(slug).cloned())
+            .unwrap_or_default();
+        settle(&mut row);
+        if !known(slug) {
+            row.estimated = None;
+            row.available = None;
+        }
+        if row.over_owned() {
+            issues.push(Issue::OverOwned {
+                slug: slug.to_owned(),
+                rank: None,
+            });
+        }
+        items.insert(slug.to_owned(), row);
+    }
+    // Copies kept of an item the latest scan does not hold hold nothing back,
+    // but the player is told and nothing of it can be listed.
+    if latest || missing {
+        for (slug, &count) in &required {
+            if count == 0 || items.contains_key(slug) {
+                continue;
+            }
+            issues.push(Issue::MissingProtected {
+                slug: slug.clone(),
+                count,
+            });
+            items.insert(
+                slug.clone(),
+                Allocation {
+                    owned: 0,
+                    protected: count,
+                    estimated: (!missing).then_some(0),
+                    listed: listed
+                        .as_ref()
+                        .map(|l| l.items.get(slug).copied().unwrap_or(0)),
+                    available: (!missing && !goal_unresolved)
+                        .then_some(())
+                        .and(listed.as_ref().map(|_| 0)),
+                    own_listed: listed
+                        .as_ref()
+                        .map(|l| l.own.get(slug).copied().unwrap_or(0)),
+                    own_listed_variants: listed
+                        .as_ref()
+                        .and_then(|l| l.own_variants.get(slug).cloned())
+                        .unwrap_or_default(),
+                },
+            );
+        }
+    }
+
+    let mut ranked_owned = BTreeMap::<(&str, u32), (u32, u32)>::new();
+    for row in &input.rows {
+        if let Some(rank) = row.rank {
+            let slot = ranked_owned.entry((row.slug.as_str(), rank)).or_default();
+            slot.0 = slot.0.saturating_add(row.count);
+            slot.1 = slot.1.saturating_add(unavailable(input, row));
+        }
+    }
+    let mut ranked = BTreeMap::<String, BTreeMap<u32, Allocation>>::new();
+    for ((slug, rank), (owned, in_use)) in ranked_owned {
+        let rank_listed = listed.as_ref().map(|l| {
+            l.ranked
+                .get(slug)
+                .and_then(|ranks| ranks.get(&rank))
+                .copied()
+                .unwrap_or(0)
+        });
+        let mut row = allocate(owned, in_use, 0, 0, rank_listed);
+        // A ranked order is never a set's, so every listed copy is its own.
+        row.own_listed = row.listed;
+        settle(&mut row);
+        if !known(slug) {
+            row.estimated = None;
+            row.available = None;
+        }
+        if row.over_owned() {
+            issues.push(Issue::OverOwned {
+                slug: slug.to_owned(),
+                rank: Some(rank),
+            });
+        }
+        ranked.entry(slug.to_owned()).or_default().insert(rank, row);
+    }
+
+    let rows = share(input, listed.as_ref(), &items, &ranked);
+    let listable = || {
+        rows.values()
+            .filter(|row| row.identity == Identity::Listable)
+    };
+    let unknown =
+        u32::try_from(listable().filter(|row| row.estimated.is_none()).count()).unwrap_or(u32::MAX);
+    let unchecked =
+        u32::try_from(listable().filter(|row| row.free.is_none()).count()).unwrap_or(u32::MAX);
+    let protectable: BTreeSet<String> = input
+        .rows
+        .iter()
+        .filter(|row| allocated_unranked(row) && known(&row.slug))
+        .map(|row| row.slug.clone())
+        .collect();
+    let conflicts = items.values().any(Allocation::over_owned)
+        || ranked
+            .values()
+            .flat_map(BTreeMap::values)
+            .any(Allocation::over_owned);
+    Holdings {
+        items,
+        ranked,
+        rows,
+        protectable: protectable.into_iter().collect(),
+        conflicts,
+        goal_unresolved,
+        issues,
+        unknown,
+        unchecked,
+    }
+}
+
+/// Rows that share an allocation (a fish's sizes) take from it in key order.
+/// Each takes no more than its own tradeable copies less its own listing, so
+/// a row plus its own order never exceeds the copies it holds.
+fn share(
+    input: &HoldingsInput,
+    listed: Option<&Listed>,
+    items: &BTreeMap<String, Allocation>,
+    ranked: &BTreeMap<String, BTreeMap<u32, Allocation>>,
+) -> BTreeMap<String, RowHolding> {
+    let mut sorted: Vec<&HeldRow> = input.rows.iter().collect();
+    sorted.sort_by(|a, b| a.key.cmp(&b.key));
+    // What is left of each allocation's (available, estimated).
+    let mut left = BTreeMap::<(&str, Option<u32>), (Option<u32>, Option<u32>)>::new();
+    let mut out = BTreeMap::new();
+    for row in sorted {
+        let identity = identity(input, row);
+        let own_listed = listed.map(|l| match (row.rank, row.subtype.as_deref()) {
+            (Some(rank), _) => l
+                .ranked
+                .get(&row.slug)
+                .and_then(|ranks| ranks.get(&rank))
+                .copied()
+                .unwrap_or(0),
+            (None, None) => l.own.get(&row.slug).copied().unwrap_or(0),
+            (None, Some(subtype)) => l
+                .own_variants
+                .get(&row.slug)
+                .and_then(|sizes| sizes.get(subtype))
+                .copied()
+                .unwrap_or(0),
+        });
+        let (free, estimated) = if identity == Identity::Listable {
+            let allocation = match row.rank {
+                Some(rank) => ranked.get(&row.slug).and_then(|ranks| ranks.get(&rank)),
+                None => items.get(&row.slug),
+            };
+            let slot = left
+                .entry((row.slug.as_str(), row.rank))
+                .or_insert_with(|| allocation.map_or((None, None), |a| (a.available, a.estimated)));
+            let tradeable = row.count.saturating_sub(unavailable(input, row));
+            let free = slot
+                .0
+                .map(|remaining| remaining.min(tradeable.saturating_sub(own_listed.unwrap_or(0))));
+            let estimated = slot.1.map(|remaining| remaining.min(tradeable));
+            slot.0 = slot.0.zip(free).map(|(r, f)| r - f);
+            slot.1 = slot.1.zip(estimated).map(|(r, e)| r - e);
+            (free, estimated)
+        } else {
+            (Some(0), Some(0))
+        };
+        out.insert(
+            row.key.clone(),
+            RowHolding {
+                slug: row.slug.clone(),
+                rank: row.rank,
+                identity,
+                estimated,
+                free,
+                own_listed,
+            },
+        );
+    }
+    out
+}
+
+/// Why a batch cannot be sent. [`SendRefusal::message`] words it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SendRefusal {
+    Orders(String),
+    /// A subtype that is not priced apart, or a ranked set.
+    Identity,
+    Recipe(String),
+    NoScan,
+    NoRankedCopies {
+        slug: String,
+        rank: u32,
+    },
+    RankedOver {
+        slug: String,
+        rank: u32,
+    },
+    NoInventory {
+        slug: String,
+    },
+    Over {
+        slug: String,
+    },
+    /// More of one size than that size's tradeable copies.
+    RowOver {
+        slug: String,
+        subtype: Option<String>,
+    },
+}
+
+impl SendRefusal {
+    pub fn message(&self) -> String {
+        match self {
+            Self::Orders(message) | Self::Recipe(message) => message.clone(),
+            Self::Identity => "Only confirmed items can be listed from here. Review the item identity before listing.".into(),
+            Self::NoScan => "Scan inventory before listing.".into(),
+            Self::NoRankedCopies { slug, rank } => format!(
+                "{slug} rank {rank}: no confirmed ranked copies for this listing. Scan again."
+            ),
+            Self::RankedOver { slug, rank } => format!("{slug} rank {rank}: the batch would list copies in use or already listed. Scan and review again."),
+            Self::NoInventory { slug } => format!("{slug}: no confirmed inventory for this listing."),
+            Self::Over { slug } => format!("{slug}: the batch would consume protected or already allocated copies. Scan and review again."),
+            Self::RowOver { slug, subtype } => match subtype {
+                Some(subtype) => format!("{slug} ({subtype}): the batch would list more copies than this size holds. Scan and review again."),
+                None => format!("{slug}: the batch would list more copies than the scan holds. Scan and review again."),
+            },
+        }
+    }
+}
+
+impl std::fmt::Display for SendRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message())
+    }
+}
+
+fn rank_of(rank: Option<u32>) -> Option<u32> {
+    rank.filter(|rank| *rank > 0)
+}
+
+/// [`holdings`] over the orders with `sends` projected in (each send replaces
+/// the own order with the same slug, subtype and rank), then each send's
+/// checks: its allocation keeps and lists no more than the scan holds, and no
+/// send lists more of one row than that row's tradeable copies.
+pub fn check_send(input: &HoldingsInput, sends: &[Send]) -> Result<(), SendRefusal> {
+    // A fish size's copies are the fish's, so it is checked against the
+    // item; a relic refinement has no such count in the scan.
+    if sends.iter().any(|send| {
+        send.subtype
+            .as_deref()
+            .is_some_and(|subtype| !priced_variant(&input.items, &send.slug, subtype))
+            || (rank_of(send.rank).is_some() && is_set(&send.slug))
+    }) {
+        return Err(SendRefusal::Identity);
+    }
+    let Some(orders) = &input.orders else {
+        return Err(SendRefusal::Orders(
+            input
+                .orders_error
+                .clone()
+                .unwrap_or_else(|| "Current orders are unavailable.".into()),
+        ));
+    };
+    let same = |order: &OwnSell, send: &Send| {
+        order.slug == send.slug
+            && rank_of(order.rank) == rank_of(send.rank)
+            && order.subtype == send.subtype
+    };
+    let mut projected: Vec<OwnSell> = orders
+        .iter()
+        .filter(|order| !sends.iter().any(|send| same(order, send)))
+        .cloned()
+        .collect();
+    projected.extend(sends.iter().map(|send| OwnSell {
+        rank: rank_of(send.rank),
+        ..send.clone()
+    }));
+    let projected_input = HoldingsInput {
+        orders: Some(projected),
+        ..input.clone()
+    };
+    let state = holdings(&projected_input);
+    if input.scan != Scan::Latest {
+        return Err(SendRefusal::NoScan);
+    }
+    for send in sends {
+        if let Some(rank) = rank_of(send.rank) {
+            let row = state
+                .ranked
+                .get(&send.slug)
+                .and_then(|ranks| ranks.get(&rank))
+                .ok_or_else(|| SendRefusal::NoRankedCopies {
+                    slug: send.slug.clone(),
+                    rank,
+                })?;
+            if row.available.is_none()
+                || row.protected.saturating_add(row.listed.unwrap_or(u32::MAX)) > row.owned
+            {
+                return Err(SendRefusal::RankedOver {
+                    slug: send.slug.clone(),
+                    rank,
+                });
+            }
+            continue;
+        }
+        let single = BTreeMap::from([(send.slug.clone(), 1)]);
+        let parts = if is_set(&send.slug) {
+            recipe(input, &send.slug).map_err(SendRefusal::Recipe)?
+        } else {
+            &single
+        };
+        for slug in parts.keys() {
+            let row = state
+                .items
+                .get(slug)
+                .ok_or_else(|| SendRefusal::NoInventory { slug: slug.clone() })?;
+            if row.available.is_none()
+                || row.protected.saturating_add(row.listed.unwrap_or(u32::MAX)) > row.owned
+            {
+                return Err(SendRefusal::Over { slug: slug.clone() });
+            }
+        }
+        if !is_set(&send.slug) {
+            let tradeable = sum(input
+                .rows
+                .iter()
+                .filter(|row| {
+                    row.rank.is_none() && row.slug == send.slug && row.subtype == send.subtype
+                })
+                .map(|row| row.count.saturating_sub(unavailable(input, row))));
+            if send.quantity > tradeable {
+                return Err(SendRefusal::RowOver {
+                    slug: send.slug.clone(),
+                    subtype: send.subtype.clone(),
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::Value;
+
+    #[derive(Deserialize)]
+    struct Case {
+        name: String,
+        input: HoldingsInput,
+        expect: Value,
+        today_start: BTreeMap<String, u32>,
+        #[serde(default)]
+        intended: Vec<String>,
+    }
+
+    fn cases() -> Vec<Case> {
+        let dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/holdings");
+        let mut files: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+            .collect();
+        files.sort();
+        assert!(files.len() >= 20, "the holdings fixture lost its cases");
+        files
+            .iter()
+            .map(|path| {
+                serde_json::from_str(&std::fs::read_to_string(path).unwrap())
+                    .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+            })
+            .collect()
+    }
+
+    /// Every key the fixture names matches; keys it leaves out are not checked.
+    fn matches(name: &str, path: &str, actual: &Value, expected: &Value) {
+        match expected {
+            Value::Object(fields) => {
+                for (key, value) in fields {
+                    let got = actual.get(key).unwrap_or(&Value::Null);
+                    matches(name, &format!("{path}.{key}"), got, value);
+                }
+                if let Value::Object(got) = actual {
+                    if path.ends_with(".items")
+                        || path.ends_with(".rows")
+                        || path.ends_with(".ranked")
+                    {
+                        let extra: Vec<_> =
+                            got.keys().filter(|k| !fields.contains_key(*k)).collect();
+                        assert!(extra.is_empty(), "{name}: {path} has unexpected {extra:?}");
+                    }
+                }
+            }
+            _ => assert_eq!(actual, expected, "{name}: {path}"),
+        }
+    }
+
+    #[test]
+    fn holdings_match_the_fixture() {
+        for case in cases() {
+            let held = holdings(&case.input);
+            let actual = serde_json::to_value(&held).unwrap();
+            let mut expected = case.expect.clone();
+            let sends = expected.as_object_mut().unwrap().remove("sends");
+            matches(&case.name, "", &actual, &expected);
+            for check in sends.unwrap().as_array().unwrap() {
+                let sends: Vec<Send> = serde_json::from_value(check["send"].clone()).unwrap();
+                let ok = check["ok"].as_bool().unwrap();
+                let result = check_send(&case.input, &sends);
+                assert_eq!(
+                    result.is_ok(),
+                    ok,
+                    "{}: {sends:?} gave {result:?}",
+                    case.name
+                );
+            }
+        }
+    }
+
+    fn send_of(row: &HeldRow, quantity: u32) -> Send {
+        Send {
+            slug: row.slug.clone(),
+            subtype: row.subtype.clone(),
+            rank: row.rank,
+            quantity,
+        }
+    }
+
+    fn unavailable_copies(input: &HoldingsInput, row: &HeldRow) -> u32 {
+        super::unavailable(input, row)
+    }
+
+    /// The view offers what the send check accepts, and no more.
+    #[test]
+    fn what_is_offered_is_what_a_send_may_list() {
+        for case in cases() {
+            let held = holdings(&case.input);
+            let conflicting = |row: &RowHolding| match row.rank {
+                Some(rank) => held.ranked[&row.slug][&rank].over_owned(),
+                None => held.items[&row.slug].over_owned(),
+            };
+            // 1. Every listable row at what it offers, together.
+            let batch: Vec<(&HeldRow, u32)> = case
+                .input
+                .rows
+                .iter()
+                .filter_map(|row| {
+                    let holding = &held.rows[&row.key];
+                    let offer = holding.free? + holding.own_listed?;
+                    (holding.identity == Identity::Listable && offer > 0 && !conflicting(holding))
+                        .then_some((row, offer))
+                })
+                .collect();
+            let sends: Vec<Send> = batch.iter().map(|(row, n)| send_of(row, *n)).collect();
+            if !sends.is_empty() {
+                assert_eq!(
+                    check_send(&case.input, &sends),
+                    Ok(()),
+                    "{}: the full batch",
+                    case.name
+                );
+            }
+            // 2. One copy more on any row of it is refused.
+            for (i, (row, _)) in batch.iter().enumerate() {
+                let mut more = sends.clone();
+                more[i].quantity += 1;
+                assert!(
+                    check_send(&case.input, &more).is_err(),
+                    "{}: {} one over",
+                    case.name,
+                    row.key
+                );
+            }
+            for row in &case.input.rows {
+                let holding = &held.rows[&row.key];
+                // 3. A row that is not listable offers nothing and cannot be sent.
+                if holding.identity != Identity::Listable {
+                    assert_eq!(
+                        (holding.free, holding.estimated),
+                        (Some(0), Some(0)),
+                        "{}: {}",
+                        case.name,
+                        row.key
+                    );
+                    if !matches!(holding.identity, Identity::Set | Identity::UnpricedRank) {
+                        assert!(
+                            check_send(&case.input, &[send_of(row, 1)]).is_err(),
+                            "{}: {}",
+                            case.name,
+                            row.key
+                        );
+                    }
+                }
+                // 4. A row and its own order never exceed its tradeable copies,
+                // unless the listing already did before the app sent anything.
+                let tradeable = row.count - unavailable_copies(&case.input, row);
+                let over = holding.identity == Identity::Listable && conflicting(holding);
+                assert!(
+                    over || holding.free.unwrap_or(0) + holding.own_listed.unwrap_or(0)
+                        <= tradeable,
+                    "{}: {} offers more than it holds",
+                    case.name,
+                    row.key
+                );
+                // 5. No row starts lower than develop started it, except the
+                // changes the case names.
+                if !case.intended.contains(&row.key) {
+                    let start = holding.free.unwrap_or(0) + holding.own_listed.unwrap_or(0);
+                    let before = case.today_start.get(&row.key).copied().unwrap_or(0);
+                    assert!(
+                        start >= before,
+                        "{}: {} starts at {start}, was {before}",
+                        case.name,
+                        row.key
+                    );
+                }
+            }
+        }
+    }
+}

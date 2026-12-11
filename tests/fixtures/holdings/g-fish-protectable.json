@@ -1,0 +1,108 @@
+{
+  "name": "a fish held only in sizes can be kept (G)",
+  "input": {
+    "recipes": {},
+    "traded": [],
+    "orders": [],
+    "items": {
+      "murkray": {
+        "subtypes": [
+          "small",
+          "medium",
+          "large"
+        ]
+      }
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {
+        "murkray": 1
+      },
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "murkray|small",
+        "slug": "murkray",
+        "count": 2,
+        "subtype": "small",
+        "leveled": 0
+      },
+      {
+        "key": "murkray|large",
+        "slug": "murkray",
+        "count": 1,
+        "subtype": "large",
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "items": {
+      "murkray": {
+        "owned": 3,
+        "protected": 1,
+        "estimated": 2,
+        "listed": 0,
+        "available": 2,
+        "own_listed": 0
+      }
+    },
+    "rows": {
+      "murkray|large": {
+        "identity": "listable",
+        "free": 1,
+        "own_listed": 0,
+        "estimated": 1
+      },
+      "murkray|small": {
+        "identity": "listable",
+        "free": 1,
+        "own_listed": 0,
+        "estimated": 1
+      }
+    },
+    "protectable": [
+      "murkray"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "murkray",
+            "quantity": 2,
+            "subtype": "small"
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "murkray",
+            "quantity": 2,
+            "subtype": "small"
+          },
+          {
+            "slug": "murkray",
+            "quantity": 1,
+            "subtype": "large"
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "murkray|small": 2,
+    "murkray|large": 0
+  },
+  "intended": [
+    "murkray|small"
+  ],
+  "note": "sizes take their fish's copies in key order; no live listing is involved"
+}

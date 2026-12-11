@@ -1,0 +1,127 @@
+{
+  "name": "a set listing takes copies from each part",
+  "input": {
+    "recipes": {
+      "test_set": {
+        "parts": {
+          "barrel": 1,
+          "receiver": 1
+        }
+      }
+    },
+    "traded": [],
+    "orders": [
+      {
+        "slug": "test_set",
+        "quantity": 1
+      },
+      {
+        "slug": "barrel",
+        "quantity": 1
+      }
+    ],
+    "items": {
+      "barrel": {},
+      "receiver": {},
+      "test_set": {}
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 3,
+        "leveled": 0
+      },
+      {
+        "key": "receiver|",
+        "slug": "receiver",
+        "count": 2,
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "items": {
+      "barrel": {
+        "owned": 3,
+        "protected": 0,
+        "estimated": 3,
+        "listed": 2,
+        "available": 1,
+        "own_listed": 1
+      },
+      "receiver": {
+        "owned": 2,
+        "protected": 0,
+        "estimated": 2,
+        "listed": 1,
+        "available": 1,
+        "own_listed": 0
+      }
+    },
+    "rows": {
+      "barrel|": {
+        "identity": "listable",
+        "free": 1,
+        "own_listed": 1,
+        "estimated": 3
+      },
+      "receiver|": {
+        "identity": "listable",
+        "free": 1,
+        "own_listed": 0,
+        "estimated": 2
+      }
+    },
+    "protectable": [
+      "barrel",
+      "receiver"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "barrel",
+            "quantity": 2
+          },
+          {
+            "slug": "receiver",
+            "quantity": 1
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "test_set",
+            "quantity": 2
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "test_set",
+            "quantity": 3
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "barrel|": 2,
+    "receiver|": 1
+  }
+}

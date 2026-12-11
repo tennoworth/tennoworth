@@ -6,9 +6,9 @@ import { loadDomainEvaluator } from './domain-wasm';
 import type { DomainRequest } from '../../contracts/generated/domain';
 import type { UpdateStatus } from '../../contracts/update';
 import type { ComponentStates, ProblemEntry, ProblemHistory } from '../../contracts/diagnostics';
-import { sampleAllocation, sampleGuidance } from './protection-preview';
+import { previewProtection } from './protection-preview';
 import type { ProtectionInventory, ProtectionPlan } from '../../contracts/protection';
-import type { OwnedRecord } from '../../contracts/data';
+import type { Market } from '../../contracts/data';
 import { APP_ICON_COLOURS, type PresenceStatus, type PresenceSettings } from '../../contracts/desktop';
 import { PRESENCE_CHANGED_EVENT } from '../../contracts/events';
 import type { CommunityRivenPrice, RollVote } from '../../contracts/price-reports';
@@ -26,11 +26,17 @@ export async function installPreview() {
   // it, while the rest of the preview keeps working.
   const domain = loadDomainEvaluator();
   domain.catch(error => console.error(error));
+  let market: Promise<Market> | null = null;
+  const previewMarket = () => market ??= fetch('/market.json').then(response => response.json() as Promise<Market>);
+  // Started now, so the preview's protection state answers about as
+  // promptly as the IPC it stands in for.
+  void previewMarket().catch(() => undefined);
   const preview = scenario !== null
     ? (await import('./preview-data')).createPreview(
       scenario || 'populated',
       scenario === 'announcements' ? await loadAnnouncements().catch(() => null) : null,
       scenario === 'large' ? Object.keys((await (await fetch('/market.json')).json()).items).slice(0, 1500) : [],
+      { evaluate: domain, market: previewMarket },
     )
     : null;
   let notes: import('../../contracts/update').UpdateNotesStatus = structuredClone(notesSample) as import('../../contracts/update').UpdateNotesStatus;
@@ -170,11 +176,11 @@ export async function installPreview() {
     if (preview && ['protection_state', 'save_protection_plan', 'get_keep_copies', 'set_keep_copies', 'get_setting', 'set_setting', 'fetch_orders', 'list_watches', 'list_trades', 'scan_trades', 'set_trade_reading', 'listing_outcomes', 'set_listing_outcomes', 'set_auto_close', 'get_pending_plan', 'eelog_status', 'riven_comps', 'wfm_auth_status', 'wfm_logout', 'live_top_prices', 'trade_session_state', 'submit_plan', 'bulk_visibility', 'list_notifications', 'mark_notifications_read', 'clear_notifications', 'get_notification_preferences', 'set_notification_preferences', 'test_notification', 'latest_watch_offer', 'dismiss_watch_offer', 'copy_watch_whisper', 'recheck_watch_offer', 'delete_watch', 'check_watches_now'].includes(cmd)) return preview(cmd, args);
     if (cmd === 'save_protection_plan') { protectionPlan = JSON.parse(JSON.stringify(args?.plan)) as ProtectionPlan; return Promise.resolve(null); }
     if (cmd === 'protection_state') {
-      const snapshot = JSON.parse(localStorage.getItem('last-owned-v2') ?? '{"owned":[]}') as { owned: Array<[string, OwnedRecord]> };
-      return Promise.resolve(sampleGuidance({ plan: protectionPlan, snapshot_id: snapshot.owned.length ? 1 : null,
-        items: Object.fromEntries(snapshot.owned.filter(([, row]) => !row.subtype && !row.slug.endsWith('_set') && !row.slug.endsWith('_relic')).map(([, row]) => [row.slug, sampleAllocation(row.count, row.leveled ?? 0,
-          Number(localStorage.getItem('reserve-copies') ?? 0), protectionPlan.reserves[row.slug] ?? 0, protectionPlan.goal ? null : 0)])),
-        issues: protectionPlan.goal ? ['Open the protected-plan sample to preview a pinned goal.'] : [] }, args?.inventory as ProtectionInventory, Number(localStorage.getItem('reserve-copies') ?? 0), {}));
+      const snapshot = JSON.parse(localStorage.getItem('last-owned-v2') ?? '{"owned":[]}') as { owned: unknown[] };
+      return Promise.all([domain, previewMarket()]).then(([evaluate, market]) => previewProtection(evaluate, market, {
+        plan: protectionPlan, reserveCopies: Number(localStorage.getItem('reserve-copies') ?? 0), snapshotId: snapshot.owned.length ? 1 : null,
+        orders: protectionPlan.goal ? null : [], ordersError: 'Open the protected-plan sample to preview a pinned goal.',
+      }, args?.inventory as ProtectionInventory));
     }
     if (cmd === 'get_price_report_preferences') return Promise.resolve({ ...priceReports });
     if (cmd === 'include_riven_sales') {

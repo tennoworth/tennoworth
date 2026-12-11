@@ -184,6 +184,116 @@ impl MarketData {
         }
         Ok(owned)
     }
+    /// The latest snapshot's market rows, keyed as the webview keys them
+    /// (`owned_key`), with the slugs traded since the scan. A fish's sizes
+    /// are rows of their own; ranked copies are rows by rank.
+    pub fn held_rows(
+        &self,
+        db: &Db,
+    ) -> Result<
+        (
+            Vec<market_domain::holdings::HeldRow>,
+            std::collections::BTreeSet<String>,
+        ),
+        String,
+    > {
+        use market_domain::holdings::HeldRow;
+        use market_domain::inventory::owned_key;
+        let names = db.traded_names_since_scan().map_err(|e| e.to_string())?;
+        let mut traded = self.traded_set_parts(&names)?;
+        let mut rows = BTreeMap::<String, HeldRow>::new();
+        let quantity = |value: i64, error: &str| u32::try_from(value).map_err(|_| error.to_owned());
+        for item in db.latest_snapshot_items().map_err(|e| e.to_string())? {
+            let Some((name, slug, subtype)) = self.resolve_row(&item.slug) else {
+                continue;
+            };
+            if !self.has_item(&slug) {
+                continue;
+            }
+            if names.contains(&name.to_lowercase()) {
+                traded.insert(slug.clone());
+            }
+            let count = quantity(item.count, "Inventory quantity is invalid.")?;
+            let leveled = quantity(item.leveled, "Untradeable quantity is invalid.")?;
+            let key = owned_key(&slug, subtype.as_deref(), None);
+            let row = rows.entry(key.clone()).or_insert_with(|| HeldRow {
+                key,
+                slug,
+                subtype,
+                rank: None,
+                count: 0,
+                leveled: 0,
+                in_use: 0,
+            });
+            row.count = row
+                .count
+                .checked_add(count)
+                .ok_or("Inventory quantity exceeds supported limits.")?;
+            row.leveled = row.leveled.saturating_add(leveled);
+        }
+        for copies in db
+            .latest_snapshot_ranks()
+            .map_err(|e| e.to_string())?
+            .unwrap_or_default()
+        {
+            let Some((name, slug)) = self.resolve(&copies.slug) else {
+                continue;
+            };
+            if !self.has_item(&slug) {
+                continue;
+            }
+            if names.contains(&name.to_lowercase()) {
+                traded.insert(slug.clone());
+            }
+            let rank = u32::try_from(copies.rank).map_err(|_| "Inventory rank is invalid.")?;
+            let count = quantity(copies.count, "Inventory quantity is invalid.")?;
+            let in_use = quantity(copies.in_use, "Inventory quantity is invalid.")?;
+            let key = owned_key(&slug, None, Some(rank));
+            let row = rows.entry(key.clone()).or_insert_with(|| HeldRow {
+                key,
+                slug,
+                subtype: None,
+                rank: Some(rank),
+                count: 0,
+                leveled: 0,
+                in_use: 0,
+            });
+            row.count = row
+                .count
+                .checked_add(count)
+                .ok_or("Inventory quantity exceeds supported limits.")?;
+            row.in_use = row.in_use.saturating_add(in_use.min(count));
+        }
+        Ok((rows.into_values().collect(), traded))
+    }
+
+    /// What holdings needs to know of a market item, `None` off the market.
+    pub fn item_facts(&self, slug: &str) -> Option<market_domain::holdings::ItemFacts> {
+        let entry = self.items.get(slug)?;
+        Some(market_domain::holdings::ItemFacts {
+            subtypes: entry.subtypes.clone(),
+            priced_rank: entry
+                .ranked
+                .as_ref()
+                .and_then(|tier| tier.get("rank"))
+                .and_then(serde_json::Value::as_u64)
+                .and_then(|rank| u32::try_from(rank).ok())
+                .filter(|rank| *rank > 0),
+        })
+    }
+
+    /// A set's recipe for holdings: whole, or the parts the market still
+    /// names and why the rest does not resolve.
+    pub fn holdings_recipe(&self, slug: &str) -> market_domain::holdings::Recipe {
+        match self.set_recipe(slug) {
+            Ok(parts) => market_domain::holdings::Recipe { parts, error: None },
+            Err(error) => market_domain::holdings::Recipe {
+                parts: self.known_recipe_parts(slug),
+                error: Some(error),
+            },
+        }
+    }
+
     pub fn session_quantities(&self, db: &Db) -> Result<BTreeMap<String, u32>, String> {
         self.sellable_inventory(db).map(|rows| {
             let mut quantities: BTreeMap<String, u32> = rows

@@ -140,6 +140,7 @@ fn validate_protected_contents(
     body: &serde_json::Value,
     items: &[PlanItem],
 ) -> Result<(), String> {
+    use crate::services::trading::protection;
     let data = body.get("data").unwrap_or(body);
     let rows = data
         .as_array()
@@ -151,86 +152,34 @@ fn validate_protected_contents(
     }) {
         return Err("An existing order has an unresolved rank identity.".into());
     }
-    let sells: Vec<_> = items
+    let sends: Vec<market_domain::holdings::Send> = items
         .iter()
         .filter(|item| item.order_type == "sell")
-        .collect();
-    // A fish size's copies are the fish's, so it is checked against the
-    // item; a relic refinement has no such count in the scan.
-    if sells.iter().any(|item| {
-        item.subtype
-            .as_deref()
-            .is_some_and(|subtype| !market.prices_variant(&item.slug, subtype))
-            || (item.rank.unwrap_or(0) != 0 && item.slug.ends_with("_set"))
-    }) {
-        return Err("Only confirmed items can be listed from here. Review the item identity before listing.".into());
-    }
-    let mut projected: Vec<_> = rows
-        .iter()
-        .filter(|row| {
-            if row.get("type").and_then(|v| v.as_str()) == Some("buy") {
-                return false;
-            }
-            !sells.iter().any(|item| {
-                row.get("item")
-                    .and_then(|i| i.get("slug"))
-                    .and_then(|v| v.as_str())
-                    == Some(item.slug.as_str())
-                    && row.get("rank").and_then(|v| v.as_u64()).unwrap_or(0)
-                        == u64::from(item.rank.unwrap_or(0))
-                    && row.get("subtype").and_then(|v| v.as_str()) == item.subtype.as_deref()
-            })
+        .map(|item| market_domain::holdings::Send {
+            slug: item.slug.clone(),
+            subtype: item.subtype.clone(),
+            rank: item.rank.filter(|rank| *rank > 0),
+            quantity: item.quantity,
         })
-        .cloned()
         .collect();
-    for item in &sells {
-        let rank = item.rank.filter(|rank| *rank > 0);
-        projected.push(
-            serde_json::json!({"id":format!("projected-{}-{}-{}", item.slug, rank.unwrap_or(0), item.subtype.as_deref().unwrap_or("")), "itemId":item.slug, "platinum":item.platinum, "type":"sell", "item":{"slug":item.slug}, "quantity":item.quantity, "rank":rank, "subtype":item.subtype}),
-        );
-    }
-    let projected_body = serde_json::json!({"data":{"sell":projected,"buy":[]}});
-    let state = crate::services::trading::protection::state(db, market, Ok(projected_body))?;
-    if state.snapshot_id.is_none() {
-        return Err("Scan inventory before listing.".into());
-    }
-    for item in sells {
-        if let Some(rank) = item.rank.filter(|rank| *rank > 0) {
-            let row = state
-                .ranked
-                .get(&item.slug)
-                .and_then(|ranks| ranks.get(&rank))
-                .ok_or_else(|| {
-                    format!(
-                        "{} rank {rank}: no confirmed ranked copies for this listing. Scan again.",
-                        item.slug
-                    )
-                })?;
-            if row.available.is_none()
-                || row.protected.saturating_add(row.listed.unwrap_or(u32::MAX)) > row.owned
-            {
-                return Err(format!("{} rank {rank}: the batch would list copies in use or already listed. Scan and review again.", item.slug));
-            }
-            continue;
-        }
-        let parts = if item.slug.ends_with("_set") {
-            market.set_recipe(&item.slug)?
-        } else {
-            std::collections::BTreeMap::from([(item.slug.clone(), 1)])
-        };
-        for slug in parts.keys() {
-            let row = state
-                .items
-                .get(slug)
-                .ok_or_else(|| format!("{slug}: no confirmed inventory for this listing."))?;
-            if row.available.is_none()
-                || row.protected.saturating_add(row.listed.unwrap_or(u32::MAX)) > row.owned
-            {
-                return Err(format!("{slug}: the batch would consume protected or already allocated copies. Scan and review again."));
-            }
-        }
-    }
-    Ok(())
+    let plan = protection::ProtectionPlan::load(db)?;
+    let scan = if db.list_snapshots(1).map_err(|e| e.to_string())?.is_empty() {
+        market_domain::holdings::Scan::Missing
+    } else {
+        market_domain::holdings::Scan::Latest
+    };
+    let held = market.held_rows(db)?;
+    let slugs: Vec<&str> = sends.iter().map(|send| send.slug.as_str()).collect();
+    let input = protection::holdings_input(
+        db,
+        market,
+        &plan,
+        held,
+        protection::own_sells(body),
+        scan,
+        &slugs,
+    )?;
+    market_domain::holdings::check_send(&input, &sends).map_err(|refusal| refusal.message())
 }
 
 fn validate_session_contents(
@@ -1310,5 +1259,266 @@ mod tests {
             shrink.contains("would lower that listing. Discard this batch"),
             "{shrink}"
         );
+    }
+    /// The holdings fixture through the desktop's own gathering: each case's
+    /// scan, keep rules, trades and orders go into a database, and the state
+    /// and the send check read them back. A stub of the gathering would leave
+    /// it ungated.
+    #[test]
+    fn holdings_fixture_through_the_database() {
+        use crate::contracts::trading::{LogPosition, Observation, TradeEvent, TradeItem};
+        use crate::persistence::{SnapshotItem, SnapshotRank};
+        use market_domain::holdings::{HoldingsInput, Identity, Scan};
+        #[derive(serde::Deserialize)]
+        struct Case {
+            name: String,
+            input: HoldingsInput,
+            expect: serde_json::Value,
+        }
+        const FISH: &str = "/Lotus/Types/Items/Fish/Test/";
+        let dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/holdings");
+        let mut files: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        files.sort();
+        for file in files {
+            let case: Case =
+                serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+            let input = &case.input;
+            let name = &case.name;
+            let fish = |slug: &str| {
+                input
+                    .items
+                    .get(slug)
+                    .is_some_and(|item| !item.subtypes.is_empty())
+            };
+            let base = |slug: &str| {
+                if fish(slug) {
+                    format!("{FISH}{slug}Item")
+                } else {
+                    format!("/Lotus/Test/{slug}")
+                }
+            };
+            // The rows a game scan can hold: a market item, a size priced apart.
+            let native = |row: &market_domain::holdings::HeldRow| {
+                input.items.contains_key(&row.slug)
+                    && row
+                        .subtype
+                        .as_ref()
+                        .is_none_or(|s| input.items[&row.slug].subtypes.contains(s))
+            };
+            let mut items = serde_json::Map::new();
+            for (slug, facts) in &input.items {
+                let mut entry = serde_json::json!({"subtypes": facts.subtypes});
+                if let Some(rank) = facts.priced_rank {
+                    entry["ranked"] = serde_json::json!({"rank": rank});
+                }
+                items.insert(slug.clone(), entry);
+            }
+            let paths: serde_json::Map<_, _> = input
+                .items
+                .keys()
+                .map(|slug| (base(slug), serde_json::json!({"name": slug, "slug": slug})))
+                .collect();
+            let sets: serde_json::Map<_, _> = input
+                .recipes
+                .iter()
+                .map(|(set, recipe)| {
+                    let mut parts: Vec<_> = recipe
+                        .parts
+                        .iter()
+                        .map(|(slug, n)| serde_json::json!({"slug": slug, "quantity": n}))
+                        .collect();
+                    if recipe.error.is_some() {
+                        parts.push(serde_json::json!({"slug": "dropped_part", "quantity": 1}));
+                    }
+                    (
+                        set.clone(),
+                        serde_json::json!({"name": set, "parts": parts}),
+                    )
+                })
+                .collect();
+            let market: crate::services::market::sellables::MarketData = serde_json::from_value(
+                serde_json::json!({"items": items, "path_to_info": paths, "set_to_parts": sets}),
+            )
+            .unwrap();
+            let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+            db.set_setting("reserve-copies", &input.keep.reserve_copies.to_string())
+                .unwrap();
+            db.set_setting(
+                "protected-selling-plan-v1",
+                &serde_json::json!({"reserves": input.keep.reserves, "goal": input.keep.goal})
+                    .to_string(),
+            )
+            .unwrap();
+            let size = |subtype: &str| {
+                ["", "Medium", "Large"][["small", "medium", "large"]
+                    .iter()
+                    .position(|s| *s == subtype)
+                    .unwrap()]
+            };
+            let scanned: Vec<_> = input
+                .rows
+                .iter()
+                .filter(|row| row.rank.is_none() && native(row))
+                .map(|row| SnapshotItem {
+                    slug: format!(
+                        "{}{}",
+                        base(&row.slug),
+                        row.subtype.as_deref().map_or("", size)
+                    ),
+                    count: i64::from(row.count),
+                    leveled: i64::from(row.leveled),
+                })
+                .collect();
+            let ranks: Vec<_> = input
+                .rows
+                .iter()
+                .filter_map(|row| {
+                    Some(SnapshotRank {
+                        slug: base(&row.slug),
+                        rank: i64::from(row.rank?),
+                        count: i64::from(row.count),
+                        in_use: i64::from(row.in_use),
+                    })
+                })
+                .collect();
+            if input.scan == Scan::Latest {
+                let id = db
+                    .record_snapshot("memory", None, &scanned, &ranks)
+                    .unwrap();
+                if !input.traded.is_empty() {
+                    let at = |offset: u64| LogPosition {
+                        session: "s".into(),
+                        start: offset,
+                        end: offset,
+                        observed_after: 100,
+                    };
+                    db.save_allowance(Observation::scanned(
+                        "account".into(),
+                        id,
+                        &serde_json::json!({"TradesRemaining": 8}),
+                        Some(at(100)),
+                        Some(at(100)),
+                        100,
+                        100,
+                    ))
+                    .unwrap();
+                    let event = TradeEvent {
+                        partner: "p".into(),
+                        kind: "sale".into(),
+                        plat: 10,
+                        items: input
+                            .traded
+                            .iter()
+                            .map(|slug| TradeItem {
+                                name: slug.clone(),
+                                qty: 1,
+                                direction: "given".into(),
+                            })
+                            .collect(),
+                        log_stamp: Some("200".into()),
+                    };
+                    db.insert_trade(
+                        &event,
+                        200,
+                        &LogPosition {
+                            session: "s".into(),
+                            start: 200,
+                            end: 201,
+                            observed_after: 100,
+                        },
+                        &[],
+                    )
+                    .unwrap();
+                }
+            }
+            let orders = |orders: &[market_domain::holdings::OwnSell]| {
+                serde_json::json!({"data": {"sell": orders.iter().enumerate().map(|(i, o)| serde_json::json!({
+                "id": format!("o{i}"), "itemId": o.slug, "platinum": 10, "item": {"slug": o.slug},
+                "quantity": o.quantity, "rank": o.rank, "subtype": o.subtype,
+            })).collect::<Vec<_>>(), "buy": []}})
+            };
+            // An order the decoder refuses stands for orders that cannot be read.
+            let unreadable = serde_json::json!({"data": {"sell": [{"id": "odd", "itemId": "x", "platinum": 10}], "buy": []}});
+            let body = input.orders.as_deref().map_or(unreadable.clone(), orders);
+            let state = if input.scan == Scan::Unverified {
+                crate::services::trading::protection::guidance_state(
+                    &db,
+                    &market,
+                    Err("not read".into()),
+                    crate::services::trading::protection::GuidanceInventory {
+                        snapshot_id: None,
+                        rows: input.rows.clone(),
+                    },
+                )
+                .unwrap()
+            } else {
+                crate::services::trading::protection::state(
+                    &db,
+                    &market,
+                    input
+                        .orders
+                        .as_deref()
+                        .map(orders)
+                        .ok_or_else(|| "not read".to_string()),
+                )
+                .unwrap()
+            };
+            let actual = serde_json::json!({"items": state.items, "ranked": state.ranked, "rows": state.rows, "conflicts": state.conflicts, "goal_unresolved": state.goal_unresolved});
+            for key in ["items", "ranked"] {
+                for (slug, expected) in case.expect[key].as_object().into_iter().flatten() {
+                    if input
+                        .rows
+                        .iter()
+                        .any(|row| &row.slug == slug && !native(row))
+                        && input.scan != Scan::Unverified
+                    {
+                        continue;
+                    }
+                    assert_eq!(&actual[key][slug], expected, "{name}: {key}.{slug}");
+                }
+            }
+            for row in input
+                .rows
+                .iter()
+                .filter(|row| native(row) || input.scan == Scan::Unverified)
+            {
+                let expected = &case.expect["rows"][&row.key];
+                for field in ["identity", "free", "own_listed", "estimated"] {
+                    if let Some(value) = expected.get(field) {
+                        assert_eq!(
+                            &actual["rows"][&row.key][field], value,
+                            "{name}: {} {field}",
+                            row.key
+                        );
+                    }
+                }
+            }
+            if case.expect["rows"].as_object().is_some_and(|rows| {
+                rows.values()
+                    .all(|r| r["identity"] == serde_json::json!(Identity::Listable))
+            }) {
+                assert_eq!(
+                    actual["conflicts"], case.expect["conflicts"],
+                    "{name}: conflicts"
+                );
+            }
+            for check in case.expect["sends"].as_array().unwrap() {
+                let items: Vec<PlanItem> = check["send"].as_array().unwrap().iter().map(|send| serde_json::from_value(serde_json::json!({
+                    "slug": send["slug"], "subtype": send.get("subtype"), "rank": send.get("rank"), "quantity": send["quantity"],
+                    "platinum": 10, "order_type": "sell", "visible": false,
+                })).unwrap()).collect();
+                let result = validate_protected_contents(&db, &market, &body, &items);
+                assert_eq!(
+                    result.is_ok(),
+                    check["ok"].as_bool().unwrap(),
+                    "{name}: {} gave {result:?}",
+                    check["send"]
+                );
+            }
+        }
     }
 }

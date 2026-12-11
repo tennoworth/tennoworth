@@ -1,0 +1,110 @@
+{
+  "name": "a fish size lists with other rows under a keep rule (A)",
+  "input": {
+    "recipes": {},
+    "traded": [],
+    "orders": [],
+    "items": {
+      "murkray": {
+        "subtypes": [
+          "small",
+          "medium",
+          "large"
+        ]
+      },
+      "barrel": {}
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 1,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "murkray|large",
+        "slug": "murkray",
+        "count": 3,
+        "subtype": "large",
+        "leveled": 0
+      },
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 2,
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "items": {
+      "murkray": {
+        "owned": 3,
+        "protected": 1,
+        "estimated": 2,
+        "listed": 0,
+        "available": 2,
+        "own_listed": 0
+      },
+      "barrel": {
+        "owned": 2,
+        "protected": 1,
+        "estimated": 1,
+        "listed": 0,
+        "available": 1,
+        "own_listed": 0
+      }
+    },
+    "rows": {
+      "murkray|large": {
+        "identity": "listable",
+        "free": 2,
+        "own_listed": 0,
+        "estimated": 2
+      },
+      "barrel|": {
+        "identity": "listable",
+        "free": 1,
+        "own_listed": 0,
+        "estimated": 1
+      }
+    },
+    "protectable": [
+      "barrel",
+      "murkray"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "murkray",
+            "quantity": 2,
+            "subtype": "large"
+          },
+          {
+            "slug": "barrel",
+            "quantity": 1
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "murkray",
+            "quantity": 3,
+            "subtype": "large"
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "murkray|large": 2,
+    "barrel|": 1
+  }
+}

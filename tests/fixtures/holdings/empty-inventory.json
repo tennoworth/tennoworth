@@ -1,0 +1,38 @@
+{
+  "name": "an empty inventory lists nothing",
+  "input": {
+    "recipes": {},
+    "traded": [],
+    "orders": [],
+    "items": {
+      "barrel": {}
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": []
+  },
+  "expect": {
+    "items": {},
+    "rows": {},
+    "protectable": [],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "barrel",
+            "quantity": 1
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {}
+}

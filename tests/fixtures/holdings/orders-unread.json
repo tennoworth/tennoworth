@@ -1,0 +1,66 @@
+{
+  "name": "without the orders nothing is checked",
+  "input": {
+    "recipes": {},
+    "traded": [],
+    "orders": null,
+    "items": {
+      "barrel": {}
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "orders_error": "Unlock WFM to account for your current listings.",
+    "rows": [
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 2,
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "items": {
+      "barrel": {
+        "owned": 2,
+        "protected": 0,
+        "estimated": 2,
+        "listed": null,
+        "available": null,
+        "own_listed": null
+      }
+    },
+    "rows": {
+      "barrel|": {
+        "identity": "listable",
+        "free": null,
+        "own_listed": null,
+        "estimated": 2
+      }
+    },
+    "protectable": [
+      "barrel"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 1,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "barrel",
+            "quantity": 1
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "barrel|": 0
+  }
+}

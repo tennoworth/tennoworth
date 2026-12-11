@@ -1,0 +1,112 @@
+{
+  "name": "ranked copies at a rank the market does not price are not listed",
+  "input": {
+    "recipes": {},
+    "traded": [],
+    "orders": [],
+    "items": {
+      "arcane_energize": {
+        "priced_rank": 5
+      }
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "arcane_energize||3",
+        "slug": "arcane_energize",
+        "count": 2,
+        "rank": 3,
+        "in_use": 0
+      },
+      {
+        "key": "arcane_energize||5",
+        "slug": "arcane_energize",
+        "count": 1,
+        "rank": 5,
+        "in_use": 0
+      }
+    ]
+  },
+  "expect": {
+    "ranked": {
+      "arcane_energize": {
+        "3": {
+          "owned": 2,
+          "protected": 0,
+          "estimated": 2,
+          "listed": 0,
+          "available": 2,
+          "own_listed": 0
+        },
+        "5": {
+          "owned": 1,
+          "protected": 0,
+          "estimated": 1,
+          "listed": 0,
+          "available": 1,
+          "own_listed": 0
+        }
+      }
+    },
+    "rows": {
+      "arcane_energize||3": {
+        "identity": "unpriced_rank",
+        "free": 0,
+        "own_listed": 0,
+        "estimated": 0
+      },
+      "arcane_energize||5": {
+        "identity": "listable",
+        "free": 1,
+        "own_listed": 0,
+        "estimated": 1
+      }
+    },
+    "protectable": [],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "arcane_energize",
+            "quantity": 1,
+            "rank": 5
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "arcane_energize",
+            "quantity": 1,
+            "rank": 3
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "arcane_energize",
+            "quantity": 1,
+            "rank": 4
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "arcane_energize||3": 0,
+    "arcane_energize||5": 1
+  },
+  "note": "a held rank stays sendable (an existing order at that rank can be edited); only the priced rank is offered"
+}

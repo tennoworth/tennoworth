@@ -1,0 +1,96 @@
+{
+  "name": "a goal that stops resolving keeps estimates and blocks listing (J)",
+  "input": {
+    "recipes": {
+      "test_set": {
+        "parts": {
+          "barrel": 1
+        },
+        "error": "Recipe identity for test_set is unresolved."
+      }
+    },
+    "traded": [],
+    "orders": [],
+    "items": {
+      "barrel": {},
+      "spare": {}
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": "test_set"
+    },
+    "rows": [
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 3,
+        "leveled": 0
+      },
+      {
+        "key": "spare|",
+        "slug": "spare",
+        "count": 2,
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "goal_unresolved": true,
+    "items": {
+      "barrel": {
+        "owned": 3,
+        "protected": 1,
+        "estimated": 2,
+        "listed": 0,
+        "available": null,
+        "own_listed": 0
+      },
+      "spare": {
+        "owned": 2,
+        "protected": 0,
+        "estimated": 2,
+        "listed": 0,
+        "available": null,
+        "own_listed": 0
+      }
+    },
+    "rows": {
+      "barrel|": {
+        "identity": "listable",
+        "free": null,
+        "own_listed": 0,
+        "estimated": 2
+      },
+      "spare|": {
+        "identity": "listable",
+        "free": null,
+        "own_listed": 0,
+        "estimated": 2
+      }
+    },
+    "protectable": [
+      "barrel",
+      "spare"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 2,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "spare",
+            "quantity": 1
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "barrel|": 0,
+    "spare|": 0
+  }
+}

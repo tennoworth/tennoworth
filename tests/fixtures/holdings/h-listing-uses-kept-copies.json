@@ -1,0 +1,79 @@
+{
+  "name": "a listing that uses kept copies is a conflict (H)",
+  "input": {
+    "recipes": {},
+    "traded": [],
+    "orders": [
+      {
+        "slug": "barrel",
+        "quantity": 3
+      }
+    ],
+    "items": {
+      "barrel": {}
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 2,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 3,
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "items": {
+      "barrel": {
+        "owned": 3,
+        "protected": 2,
+        "estimated": 1,
+        "listed": 3,
+        "available": 0,
+        "own_listed": 3
+      }
+    },
+    "rows": {
+      "barrel|": {
+        "identity": "listable",
+        "free": 0,
+        "own_listed": 3,
+        "estimated": 1
+      }
+    },
+    "protectable": [
+      "barrel"
+    ],
+    "conflicts": true,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "barrel",
+            "quantity": 3
+          }
+        ],
+        "ok": false
+      },
+      {
+        "send": [
+          {
+            "slug": "barrel",
+            "quantity": 1
+          }
+        ],
+        "ok": true
+      }
+    ]
+  },
+  "today_start": {
+    "barrel|": 3
+  }
+}

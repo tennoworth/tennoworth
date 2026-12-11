@@ -72,21 +72,13 @@ export class ProtectionController {
 
   async setInventory(owned: Map<string, OwnedRecord>, snapshotId: number | null) {
     this.request++;
-    // Counted per item, as the native allocation counts its own scan: a fish's
-    // sizes add up to the one count the native side keeps for the fish.
-    const items: ProtectionInventory['items'] = {};
-    const ranked: ProtectionInventory['ranked'] = {};
-    for (const row of owned.values()) {
-      if (row.slug.endsWith('_set') || row.slug.endsWith('_relic')) continue;
-      if (row.rank != null) {
-        (ranked[row.slug] ??= {})[row.rank] = { count: row.count, in_use: row.in_use ?? row.count };
-        continue;
-      }
-      const item = items[row.slug] ??= { count: 0, leveled: 0 };
-      item.count += row.count;
-      item.leveled += row.leveled ?? 0;
-    }
-    this.input = { owned, snapshotId, request: { snapshot_id: snapshotId, items, ranked } };
+    // Row by row, keyed as the Sell view keys them: native shares each
+    // item's copies among its rows (a fish's sizes) and confirms the rows are
+    // its scan's.
+    const rows: ProtectionInventory['rows'] = [...owned].filter(([, row]) => !row.slug.endsWith('_set') && !row.slug.endsWith('_relic'))
+      .map(([key, row]) => ({ key, slug: row.slug, subtype: row.subtype ?? null, rank: row.rank ?? null, count: row.count,
+        leveled: row.rank != null ? 0 : row.leveled ?? 0, in_use: row.rank != null ? row.in_use ?? row.count : 0 }));
+    this.input = { owned, snapshotId, request: { snapshot_id: snapshotId, rows } };
     this.state = null;
     await this.refresh();
   }
