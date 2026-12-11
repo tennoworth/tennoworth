@@ -2996,6 +2996,11 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "Subtotale"
 
+#. Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.
+msgctxt "review.adviceHold"
+msgid "Advice: hold. Left out unless you tick it."
+msgstr ""
+
 #. Screen reader name of a row checkbox.
 #, fuzzy
 msgctxt "review.includeItem"

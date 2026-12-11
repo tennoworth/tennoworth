@@ -35,6 +35,7 @@ export const REVIEW = {
   'review.col.live': m('Live ask / bid', 'Column header.', 14),
   'review.col.liveTitle': m('Live lowest online ask / highest online bid for this exact rank or refinement (after “Check live prices”). Click a value to use it.', 'Tooltip of the Live ask / bid header.'),
   'review.col.subtotal': m('Subtotal', 'Column header.', 10),
+  'review.adviceHold': m('Advice: hold. Left out unless you tick it.', 'Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.'),
   'review.includeItem': m('Include {item}', 'Screen reader name of a row checkbox.'),
   'review.quantityFor': m('Quantity for {item}', 'Screen reader name.'),
   'review.unitsFor': m('Units per trade for {item}', 'Screen reader name.'),

@@ -143,6 +143,15 @@ it('drops live prices when the WFM session changes during a review', async () =>
   expect(c.plan[0].platinum).toBe(20);
 });
 
+it('starts the rows the advisor says to hold left out of a batch, but not one listed alone', () => {
+  const held = { ...rows[0], slug: 'ash_prime_set', key: 'ash_prime_set', name: 'Ash Prime Set', advice: 'hold' as const };
+  const { c } = setup([rows[0], held]);
+  expect(c.plan.map(r => [r.slug, r.include, r.held])).toEqual([['primed_flow', true, false], ['ash_prime_set', false, true]]);
+  expect(c.selectedCount).toBe(1);
+  const alone = setup([held]).c;
+  expect(alone.plan[0]).toMatchObject({ include: true, held: true });
+});
+
 it('prepares every row for the review with its snapshot, bulk status and own listed copies', () => {
   const context = { snapshotId: 7, bulkSlugs: new Set(['arcane_energize']), listedFor: (row: ListingCandidate) => row.slug === 'arcane_energize' ? 2 : 0 };
   const base = { name: 'X', owned: 5, sellable: 3, low_sell: 10, avg_price: 10, clearing_price: 10 };

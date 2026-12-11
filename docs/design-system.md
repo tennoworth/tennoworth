@@ -399,7 +399,10 @@ border as `.ui-field` does. Its reason, with what would pass ("10p or more
 passes"), is the field's tooltip and its `aria-describedby`; a scan rank past
 the item's top rank, which has no field, turns the rank text `--bad` with its
 reason as the tooltip. The footer repeats the first one with the item
-name in `--bad` beside the disabled Send. The live column's ▲ compares the
+name in `--bad` beside the disabled Send. A batch keeps the rows the Advice
+column says to hold, but starts them unticked with a muted "Advice: hold" line
+under the name, so the player overrules the advice deliberately; a row listed
+on its own starts ticked. The live column's ▲ compares the
 price with what the player's rule takes from the live asks, plus the My orders
 tolerance, so the price "Use live" sets is never marked ▲. Select Listing
 review in the living styleguide's Data state control for a row in each state.

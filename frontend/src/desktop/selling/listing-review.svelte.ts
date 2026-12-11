@@ -55,6 +55,8 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
      *  and quantity that left them out: the note holds only while both do. */
     trimmed: { count: number; lot: number; quantity: number } | null;
     session?: SessionConstraint;
+    /** The calendar advisor says to hold this item. */
+    held: boolean;
     /** What the planner offered, before any orders read: the session caps
      *  are recomputed from it on each read, so a listing raised and then put
      *  back gives its copies back. */
@@ -138,6 +140,10 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
 
   function initialPlanFor(rows: InputRow[]): PlanRow[] {
     return rows.map((r) => {
+      // A batch keeps the rows the advisor says to hold, so the player can
+      // overrule it, but does not send them unless the player does. A row
+      // listed on its own was chosen, so it starts ticked.
+      const held = r.advice === 'hold';
       const platinum = listingPrice(r, input.priceRule, input.market);
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
@@ -155,7 +161,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         subtype: r.subtype ?? null,
         variant: r.variant ?? null,
         name: r.name,
-        include: true,
+        include: !held || rows.length === 1,
+        held,
         platinum,
         prefill: platinum,
         // Every copy the player can sell, so the review totals what the pick
