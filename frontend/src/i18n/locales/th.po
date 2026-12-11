@@ -731,10 +731,9 @@ msgstr "ตอนนี้ยังไม่มีไอเทมที่ผ่
 
 #. Card text under "No picks clear the bar right now."
 #, fuzzy
-#| msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
 msgctxt "sell.noPicksBody"
 msgid "Nothing owned is a pick today - check the table below for the rest."
-msgstr "ไม่มีของที่คุณมีซึ่งเทรดบ่อยพอและอันดับสูงพอจะขึ้นแนะนำ ดูไอเทมอื่นในตารางด้านล่าง"
+msgstr "วันนี้ไม่มีของที่คุณมีขึ้นแนะนำ ดูไอเทมอื่นในตารางด้านล่าง"
 
 #. Heading of the best items to sell now.
 #, fuzzy
@@ -768,10 +767,9 @@ msgstr "คืนค่า"
 
 #. Line under "Top picks".
 #, fuzzy
-#| msgid "Best sells right now, ranked by priority - patience listings excluded."
 msgctxt "sell.picksExplain"
 msgid "Best sells right now: sell-now advice first, then by priority."
-msgstr "ของที่ควรขายที่สุดตอนนี้ เรียงตามลำดับความสำคัญ ไม่รวมรายการที่ต้องรอนาน"
+msgstr "ของที่ควรขายที่สุดตอนนี้: คำแนะนำ “ขายเลย” มาก่อน แล้วเรียงตามลำดับความสำคัญ"
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
 #, fuzzy
@@ -787,10 +785,9 @@ msgstr "สุดสัปดาห์: ผู้ซื้อมากกว่�
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
-#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
 msgctxt "sell.picksExplainTitle"
 msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
-msgstr "ใช้ Priority เดียวกับตารางด้านล่าง คือ ราคา × โอกาสขายได้ × น้ำหนักการใช้ DE แบบมีขอบเขต ไม่ใช่แพลทินัมที่คาดว่าจะได้ต่อวัน ไอเทมแนะนำต้องมีอย่างน้อย 3 เทรด/48 ชม. และ {minScore} คะแนน Priority จึงจะผ่านเกณฑ์"
+msgstr "ใช้ Priority เดียวกับตารางด้านล่าง คือ ราคา × โอกาสขายได้ × น้ำหนักการใช้ DE แบบมีขอบเขต ไม่ใช่แพลทินัมที่คาดว่าจะได้ต่อวัน ไอเทมแนะนำต้องมีอย่างน้อย 3 เทรด/48 ชม. และ {minScore} คะแนน Priority จึงจะผ่านเกณฑ์ ไม่รวมของที่คอลัมน์คำแนะนำบอกให้ถือไว้และรายการที่ต้องรอนาน"
 
 #. Tooltip on the trades-left line.
 #, fuzzy
@@ -2994,9 +2991,10 @@ msgid "Subtotal"
 msgstr "รวมย่อย"
 
 #. Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.
+#, fuzzy
 msgctxt "review.adviceHold"
 msgid "Advice: hold. Left out unless you tick it."
-msgstr ""
+msgstr "คำแนะนำ: ถือไว้ จะไม่รวมจนกว่าคุณจะติ๊ก"
 
 #. Screen reader name of a row checkbox.
 #, fuzzy
@@ -3077,19 +3075,22 @@ msgid "{count} owned"
 msgstr "มี {count}"
 
 #. Under an item name: copies already on the open order, and the quantity it is replaced with.
+#, fuzzy
 msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
-msgstr ""
+msgstr "ลงขายแล้ว {listed} · รายการจะเป็น {quantity}"
 
 #. Under an item name in a trade session: the copies already listed left a partial lot, so fewer copies are added than the session planned.
+#, fuzzy
 msgctxt "review.lotTrimmed"
 msgid "{count, plural, one {# planned copy left out} other {# planned copies left out}} to keep whole lots of {lot}"
-msgstr ""
+msgstr "ตัดออก {count, plural, other {# ชิ้น}} จากที่วางแผนไว้ เพื่อให้เป็นล็อตเต็มละ {lot}"
 
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
+#, fuzzy
 msgctxt "review.lotNote"
 msgid "{units} a trade · {lot}p a lot"
-msgstr ""
+msgstr "เทรดละ {units} ชิ้น · ล็อตละ {lot}p"
 
 #. Tooltip on a price that looks wrong.
 #, fuzzy
@@ -3099,69 +3100,82 @@ msgid "More than {pct}% off the 48h average ({avg}p) - double-check before sendi
 msgstr "ต่ำกว่าค่าเฉลี่ย 48 ชม. ({avg}p) เกิน {pct}% ตรวจอีกครั้งก่อนส่ง"
 
 #. Tooltip on a price far from the one the review suggested, often a typo.
+#, fuzzy
 msgctxt "review.priceOffSuggested"
 msgid "More than {pct}% off the suggested price ({price}p) - double-check before sending"
-msgstr ""
+msgstr "ห่างจากราคาที่แนะนำ ({price}p) เกิน {pct}% ตรวจอีกครั้งก่อนส่ง"
 
 #. Why Send is off, on the price field.
+#, fuzzy
 msgctxt "review.refuse.price"
 msgid "A price must be a whole number from {min}p to {max}p."
-msgstr ""
+msgstr "ราคาต้องเป็นจำนวนเต็มตั้งแต่ {min}p ถึง {max}p"
 
 #. Why Send is off, on the price field.
+#, fuzzy
 msgctxt "review.refuse.underReference"
 msgid "Far under the snapshot's lowest ask ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes."
-msgstr ""
+msgstr "ต่ำกว่าราคาขายต่ำสุดในสแนปช็อต ({ask}p) มาก การส่งจึงปฏิเสธเพราะน่าจะเป็นไอเทมผิด ตั้งแต่ {min}p ขึ้นไปจะผ่าน"
 
 #. Why Send is off, on the price field; {lot} is units per trade.
+#, fuzzy
 msgctxt "review.refuse.lotTotal"
 msgid "{lot} a trade at this price passes the {cap}p lot cap: {max}p or less each passes."
-msgstr ""
+msgstr "เทรดละ {lot} ชิ้นที่ราคานี้เกินเพดานล็อต {cap}p ตั้งชิ้นละ {max}p หรือต่ำกว่าจะผ่าน"
 
 #. Why Send is off, on the quantity field.
+#, fuzzy
 msgctxt "review.refuse.quantity"
 msgid "A quantity must be a whole number, 1 or more."
-msgstr ""
+msgstr "จำนวนต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป"
 
 #. Why Send is off, on the quantity field.
+#, fuzzy
 msgctxt "review.refuse.overSellable"
 msgid "More than the {max} you can list."
-msgstr ""
+msgstr "มากกว่า {max} ที่คุณลงขายได้"
 
 #. Why Send is off, on a trade session quantity: sending fewer would lower a live listing.
+#, fuzzy
 msgctxt "review.refuse.belowListed"
 msgid "{listed, plural, one {# copy is} other {# copies are}} already on this listing: {listed} or more passes."
-msgstr ""
+msgstr "รายการนี้มีอยู่แล้ว {listed, plural, other {# ชิ้น}} ตั้งแต่ {listed} ขึ้นไปจะผ่าน"
 
 #. Why Send is off, on the units per trade field.
+#, fuzzy
 msgctxt "review.refuse.lot"
 msgid "Units per trade must be from 1 to {max} and divide the quantity."
-msgstr ""
+msgstr "จำนวนชิ้นต่อเทรดต้องอยู่ระหว่าง 1 ถึง {max} และหารจำนวนได้ลงตัว"
 
 #. Why Send is off, on the rank of a row.
+#, fuzzy
 msgctxt "review.refuse.rank"
 msgid "Rank {rank} is past this item's top rank on warframe.market ({max}). Leave this row out: its market data changed since it was priced."
-msgstr ""
+msgstr "แรงก์ {rank} เกินแรงก์สูงสุดของไอเทมนี้บน warframe.market ({max}) ไม่ต้องรวมแถวนี้ ข้อมูลตลาดเปลี่ยนไปหลังตั้งราคา"
 
 #. Why Send is off.
+#, fuzzy
 msgctxt "review.refuse.overBudget"
 msgid "{trades, plural, one {# trade is} other {# trades are}} more than the {budget} the session planned."
-msgstr ""
+msgstr "{trades, plural, other {# เทรด}} มากกว่า {budget} ที่เซสชันวางแผนไว้"
 
 #. Why Send is off.
+#, fuzzy
 msgctxt "review.refuse.overAllowance"
 msgid "{trades, plural, one {# trade is} other {# trades are}} more than the {remaining} left today."
-msgstr ""
+msgstr "{trades, plural, other {# เทรด}} มากกว่า {remaining} ที่เหลือวันนี้"
 
 #. Why Send is off.
+#, fuzzy
 msgctxt "review.refuse.allowanceUnknown"
 msgid "Today's trade allowance is not known yet."
-msgstr ""
+msgstr "ยังไม่ทราบโควตาเทรดของวันนี้"
 
 #. Why Send is off, in the footer: the item, then one of the reasons above.
+#, fuzzy
 msgctxt "review.refuse.onRow"
 msgid "{item}: {reason}"
-msgstr ""
+msgstr "{item}: {reason}"
 
 #. Live cell: the check failed.
 #. Max 4 characters.
@@ -3171,9 +3185,10 @@ msgid "n/a"
 msgstr "n/a"
 
 #. Tooltip sentence after the online asks, when the live price is too far under the snapshot.
+#, fuzzy
 msgctxt "review.liveUnderReference"
 msgid "The send refuses that price: it is under a third of the snapshot's lowest ask ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes."
-msgstr ""
+msgstr "การส่งจะปฏิเสธราคานี้ เพราะต่ำกว่าหนึ่งในสามของราคาขายต่ำสุดในสแนปช็อต ({ask}p) ซึ่งมักแปลว่าไอเทมผิด ตรวจสอบไอเทมหรือไม่รวมแถวนี้ ตั้งแต่ {min}p ขึ้นไปจะผ่าน"
 
 #. Tooltip.
 #, fuzzy
@@ -3492,9 +3507,10 @@ msgid "Keep rules could not be applied to this inventory. Quantities and sale to
 msgstr "ใช้กฎการเก็บกับคลังนี้ไม่ได้ ไม่มีข้อมูลจำนวนและยอดขายรวม"
 
 #. Error. The set is the crafting goal.
+#, fuzzy
 msgctxt "keep.goalUnresolved"
 msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose another goal or none, or until the market data names every part again; sale guidance keeps the parts the set still names."
-msgstr ""
+msgstr "ไม่สามารถหาชิ้นส่วนสำหรับ {set} จากข้อมูลตลาดปัจจุบันได้ การลงขายหยุดไว้จนกว่าคุณจะเลือกเป้าหมายอื่นหรือไม่เลือกเลย หรือจนกว่าข้อมูลตลาดจะระบุชิ้นส่วนครบอีกครั้ง คำแนะนำการขายยังเก็บชิ้นส่วนที่ชุดยังระบุไว้"
 
 #. Button.
 #, fuzzy
@@ -4479,9 +4495,10 @@ msgid "The displayed inventory does not match the latest game scan. Scan again b
 msgstr "คลังที่แสดงไม่ตรงกับผลสแกนเกมล่าสุด สแกนอีกครั้งก่อนลงขาย"
 
 #. Why listing is blocked. The goal is the set the player keeps parts for.
+#, fuzzy
 msgctxt "listing.block.goalUnresolved"
 msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose another goal or none. It clears by itself once the market data names every part again. Sale guidance still shows."
-msgstr ""
+msgstr "ชุดของเป้าหมายการสร้างของคุณไม่ตรงกับข้อมูลตลาดแล้ว จึงลงขายอะไรไม่ได้จนกว่าคุณจะเลือกเป้าหมายอื่นหรือไม่เลือกเลย จะหายไปเองเมื่อข้อมูลตลาดระบุชิ้นส่วนครบอีกครั้ง คำแนะนำการขายยังแสดงอยู่"
 
 #. Why listing is blocked.
 #, fuzzy
@@ -4510,9 +4527,10 @@ msgstr "สแกนเกม"
 
 #. Button that opens the keep editor to choose the crafting goal again.
 #. Max 22 characters.
+#, fuzzy
 msgctxt "listing.action.reviewGoal"
 msgid "Review the goal"
-msgstr ""
+msgstr "ตรวจเป้าหมาย"
 
 #. Button that clears the block.
 #. Max 22 characters.
@@ -6369,14 +6387,16 @@ msgid "{count} not owned"
 msgstr "ไม่มีของ {count}"
 
 #. Issue chip: listings that, together with the player's other listings of the same copies (a set listing and one of its parts), list more than the player owns.
+#, fuzzy
 msgctxt "orders.chip.overListed"
 msgid "{count} listed beside another listing"
-msgstr ""
+msgstr "ลงขายซ้อนกับรายการอื่น {count}"
 
 #. Issue chip: listings that sell copies the player chose to keep.
+#, fuzzy
 msgctxt "orders.chip.kept"
 msgid "{count} selling kept copies"
-msgstr ""
+msgstr "ขายของที่เก็บไว้ {count}"
 
 #. Error.
 #, fuzzy
@@ -6621,14 +6641,16 @@ msgstr "ตั้งจำนวน"
 
 #. Button: opens the editor for what the player keeps, the other way to fix a listing that sells kept copies.
 #. Max 12 characters.
+#, fuzzy
 msgctxt "orders.action.keepRules"
 msgid "Keep rules"
-msgstr ""
+msgstr "กฎการเก็บ"
 
 #. Screen reader name of the Keep rules button on a listing.
+#, fuzzy
 msgctxt "orders.keepRulesFor"
 msgid "Change the keep rules for {item}"
-msgstr ""
+msgstr "เปลี่ยนกฎการเก็บของ {item}"
 
 #. Fix button.
 #. Max 10 characters.
@@ -6737,14 +6759,16 @@ msgid "not in your inventory"
 msgstr "ไม่อยู่ในคลังของคุณ"
 
 #. Health cell: with the player's other listings of the same copies, the listing lists more than they own. No fix is offered.
+#, fuzzy
 msgctxt "orders.health.overListed"
 msgid "shares copies with another listing"
-msgstr ""
+msgstr "ใช้ของชุดเดียวกับรายการอื่น"
 
 #. Health cell: the listing is larger than the copies left after the keep rules.
+#, fuzzy
 msgctxt "orders.health.kept"
 msgid "sells copies you keep"
-msgstr ""
+msgstr "ขายของที่คุณเก็บไว้"
 
 #. Health cell: price above the last market snapshot.
 #, fuzzy
@@ -6912,14 +6936,16 @@ msgid "Your last scan found no tradeable copy - the listing can only disappoint 
 msgstr "การสแกนล่าสุดไม่พบชิ้นที่เทรดได้ รายการขายนี้มีแต่จะทำให้ผู้ซื้อผิดหวัง"
 
 #. Tooltip and Gaming row reason. "Other listings" are, for example, a set listing that uses this part, or a part listing that the set uses.
+#, fuzzy
 msgctxt "orders.why.overListed"
 msgid "Listed ×{listed}, but your other listings take the same copies: beside them this one can hold {free, plural, =0 {no copy} one {# copy} other {# copies}}. Lower this listing or the other one, whichever you would rather sell."
-msgstr ""
+msgstr "ลงขาย ×{listed} แต่รายการอื่นของคุณใช้ของชุดเดียวกัน เมื่อรวมกับรายการเหล่านั้น รายการนี้ลงได้ {free, plural, other {# ชิ้น}} ลดรายการนี้หรือรายการอื่น แล้วแต่ว่าคุณอยากขายอันไหนมากกว่า"
 
 #. Tooltip and Gaming row reason.
+#, fuzzy
 msgctxt "orders.why.kept"
 msgid "Listed ×{listed}, but your keep rules leave {free, plural, =0 {no copy} one {# copy} other {# copies}} of it to sell. Lower the listing or keep fewer."
-msgstr ""
+msgstr "ลงขาย ×{listed} แต่กฎการเก็บเหลือให้ขายได้ {free, plural, other {# ชิ้น}} ลดจำนวนที่ลงขายหรือเก็บให้น้อยลง"
 
 #. Tooltip.
 #, fuzzy
@@ -7054,14 +7080,16 @@ msgid "{item} quantity set to {count}."
 msgstr "ตั้งจำนวน {item} เป็น {count}"
 
 #. Toast, when the new quantity could not be read back.
+#, fuzzy
 msgctxt "orders.qtyChanged"
 msgid "{item} quantity lowered."
-msgstr ""
+msgstr "ลดจำนวน {item} แล้ว"
 
 #. Toast. A not-owned or over-quantity fix is refused because the scan no longer vouches for the inventory.
+#, fuzzy
 msgctxt "orders.scanNoLongerHolds"
 msgid "Left {item} as it is: the inventory may have changed since the last scan. Scan again to check it."
-msgstr ""
+msgstr "ปล่อย {item} ไว้ตามเดิม คลังอาจเปลี่ยนไปตั้งแต่การสแกนครั้งล่าสุด สแกนอีกครั้งเพื่อตรวจสอบ"
 
 #. Toast.
 #, fuzzy
@@ -9050,14 +9078,16 @@ msgid "Listing something you no longer own"
 msgstr "ลงขายของที่คุณไม่มีแล้ว"
 
 #. Checkbox: a listing problem My orders can point out (a set and one of its parts listed together beyond what is owned).
+#, fuzzy
 msgctxt "settings.health.over-listed"
 msgid "Listings sharing the same copies"
-msgstr ""
+msgstr "รายการที่ใช้ของชุดเดียวกัน"
 
 #. Checkbox: a listing problem My orders can point out.
+#, fuzzy
 msgctxt "settings.health.kept-qty"
 msgid "Listing copies you keep"
-msgstr ""
+msgstr "ลงขายของที่คุณเก็บไว้"
 
 #. Price basis option.
 #, fuzzy
@@ -12623,14 +12653,16 @@ msgid "p/ducat"
 msgstr "p/Ducat"
 
 #. Tooltip on the Now column header.
+#, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
-msgstr ""
+msgstr "ค่าเฉลี่ยของราคาขายที่ถูกที่สุดไม่เกินห้ารายการ"
 
 #. Tooltip on the p/ducat column header.
+#, fuzzy
 msgctxt "baro.col.perDucatHint"
 msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr ""
+msgstr "แพลทินัมที่ขายได้ต่อ Ducat ที่ใช้ซื้อ รายการเรียงตามค่านี้"
 
 #. Column header.
 #. Max 12 characters.

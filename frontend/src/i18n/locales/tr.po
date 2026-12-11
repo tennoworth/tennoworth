@@ -731,10 +731,9 @@ msgstr "Şu an çıtayı geçen öneri yok."
 
 #. Card text under "No picks clear the bar right now."
 #, fuzzy
-#| msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
 msgctxt "sell.noPicksBody"
 msgid "Nothing owned is a pick today - check the table below for the rest."
-msgstr "Sahip olduğun hiçbir şey öne çıkacak kadar sık takas edilmiyor ve yeterince üst sırada değil - geri kalanı için aşağıdaki tabloya bak."
+msgstr "Bugün sahip olduğun hiçbir şey öneri değil - geri kalanı için aşağıdaki tabloya bak."
 
 #. Heading of the best items to sell now.
 #, fuzzy
@@ -768,10 +767,9 @@ msgstr "geri getir"
 
 #. Line under "Top picks".
 #, fuzzy
-#| msgid "Best sells right now, ranked by priority - patience listings excluded."
 msgctxt "sell.picksExplain"
 msgid "Best sells right now: sell-now advice first, then by priority."
-msgstr "Şu an en iyi satışlar, önceliğe göre sıralı - sabır isteyen ilanlar hariç."
+msgstr "Şu an en iyi satışlar: önce “şimdi sat” önerisi, sonra önceliğe göre."
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
 #, fuzzy
@@ -787,10 +785,9 @@ msgstr "Hafta sonu: hafta içine göre yaklaşık dörtte bir daha fazla alıcı
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
-#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
 msgctxt "sell.picksExplainTitle"
 msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
-msgstr "Aşağıdaki tablodaki Öncelik ile aynı - fiyat × olası satılma oranı × sınırlı bir DE kullanım ağırlığı. Beklenen günlük plat değildir. Önerilerin çıtayı geçmesi için ayrıca en az 3 takas/48sa ve {minScore} öncelik puanı gerekir."
+msgstr "Aşağıdaki tablodaki Öncelik ile aynı - fiyat × olası satılma oranı × sınırlı bir DE kullanım ağırlığı. Beklenen günlük plat değildir. Önerilerin çıtayı geçmesi için ayrıca en az 3 takas/48sa ve {minScore} öncelik puanı gerekir. Öneri sütununun tutmanı söylediği her şey ve sabır isteyen ilanlar hariç tutulur."
 
 #. Tooltip on the trades-left line.
 #, fuzzy
@@ -2994,9 +2991,10 @@ msgid "Subtotal"
 msgstr "Ara toplam"
 
 #. Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.
+#, fuzzy
 msgctxt "review.adviceHold"
 msgid "Advice: hold. Left out unless you tick it."
-msgstr ""
+msgstr "Öneri: tut. İşaretlemedikçe dahil edilmez."
 
 #. Screen reader name of a row checkbox.
 #, fuzzy
@@ -3077,19 +3075,22 @@ msgid "{count} owned"
 msgstr "{count} sahip"
 
 #. Under an item name: copies already on the open order, and the quantity it is replaced with.
+#, fuzzy
 msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
-msgstr ""
+msgstr "{listed} zaten ilanda · ilan {quantity} olur"
 
 #. Under an item name in a trade session: the copies already listed left a partial lot, so fewer copies are added than the session planned.
+#, fuzzy
 msgctxt "review.lotTrimmed"
 msgid "{count, plural, one {# planned copy left out} other {# planned copies left out}} to keep whole lots of {lot}"
-msgstr ""
+msgstr "{lot} adetlik tam lotlar korunsun diye {count, plural, one {# planlı kopya dışarıda bırakıldı} other {# planlı kopya dışarıda bırakıldı}}"
 
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
+#, fuzzy
 msgctxt "review.lotNote"
 msgid "{units} a trade · {lot}p a lot"
-msgstr ""
+msgstr "takas başına {units} · lot başına {lot}p"
 
 #. Tooltip on a price that looks wrong.
 #, fuzzy
@@ -3099,69 +3100,82 @@ msgid "More than {pct}% off the 48h average ({avg}p) - double-check before sendi
 msgstr "48 saatlik ortalamadan ({avg}p) %{pct}'dan fazla sapıyor - göndermeden önce iki kez kontrol et"
 
 #. Tooltip on a price far from the one the review suggested, often a typo.
+#, fuzzy
 msgctxt "review.priceOffSuggested"
 msgid "More than {pct}% off the suggested price ({price}p) - double-check before sending"
-msgstr ""
+msgstr "Önerilen fiyattan ({price}p) %{pct} üzeri sapma - göndermeden önce kontrol et"
 
 #. Why Send is off, on the price field.
+#, fuzzy
 msgctxt "review.refuse.price"
 msgid "A price must be a whole number from {min}p to {max}p."
-msgstr ""
+msgstr "Fiyat {min}p ile {max}p arasında bir tam sayı olmalı."
 
 #. Why Send is off, on the price field.
+#, fuzzy
 msgctxt "review.refuse.underReference"
 msgid "Far under the snapshot's lowest ask ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes."
-msgstr ""
+msgstr "Verideki en düşük satış fiyatının ({ask}p) çok altında; gönderim bunu muhtemelen yanlış eşya diye reddediyor. {min}p veya üstü geçer."
 
 #. Why Send is off, on the price field; {lot} is units per trade.
+#, fuzzy
 msgctxt "review.refuse.lotTotal"
 msgid "{lot} a trade at this price passes the {cap}p lot cap: {max}p or less each passes."
-msgstr ""
+msgstr "Bu fiyattan takas başına {lot}, {cap}p lot sınırını aşıyor: tanesi {max}p veya altı geçer."
 
 #. Why Send is off, on the quantity field.
+#, fuzzy
 msgctxt "review.refuse.quantity"
 msgid "A quantity must be a whole number, 1 or more."
-msgstr ""
+msgstr "Miktar 1 veya daha büyük bir tam sayı olmalı."
 
 #. Why Send is off, on the quantity field.
+#, fuzzy
 msgctxt "review.refuse.overSellable"
 msgid "More than the {max} you can list."
-msgstr ""
+msgstr "İlana koyabileceğin {max} adetten fazla."
 
 #. Why Send is off, on a trade session quantity: sending fewer would lower a live listing.
+#, fuzzy
 msgctxt "review.refuse.belowListed"
 msgid "{listed, plural, one {# copy is} other {# copies are}} already on this listing: {listed} or more passes."
-msgstr ""
+msgstr "Bu ilanda zaten {listed, plural, one {# kopya var} other {# kopya var}}: {listed} veya üstü geçer."
 
 #. Why Send is off, on the units per trade field.
+#, fuzzy
 msgctxt "review.refuse.lot"
 msgid "Units per trade must be from 1 to {max} and divide the quantity."
-msgstr ""
+msgstr "Takas başına birim 1 ile {max} arasında olmalı ve miktarı tam bölmeli."
 
 #. Why Send is off, on the rank of a row.
+#, fuzzy
 msgctxt "review.refuse.rank"
 msgid "Rank {rank} is past this item's top rank on warframe.market ({max}). Leave this row out: its market data changed since it was priced."
-msgstr ""
+msgstr "Rütbe {rank}, bu eşyanın warframe.market'teki en yüksek rütbesini ({max}) aşıyor. Bu satırı dışarıda bırak: fiyatlandığından beri pazar verileri değişti."
 
 #. Why Send is off.
+#, fuzzy
 msgctxt "review.refuse.overBudget"
 msgid "{trades, plural, one {# trade is} other {# trades are}} more than the {budget} the session planned."
-msgstr ""
+msgstr "{trades, plural, one {# takas} other {# takas}}, oturumun planladığı {budget} takastan fazla."
 
 #. Why Send is off.
+#, fuzzy
 msgctxt "review.refuse.overAllowance"
 msgid "{trades, plural, one {# trade is} other {# trades are}} more than the {remaining} left today."
-msgstr ""
+msgstr "{trades, plural, one {# takas} other {# takas}}, bugün kalan {remaining} haktan fazla."
 
 #. Why Send is off.
+#, fuzzy
 msgctxt "review.refuse.allowanceUnknown"
 msgid "Today's trade allowance is not known yet."
-msgstr ""
+msgstr "Bugünkü takas hakkı henüz bilinmiyor."
 
 #. Why Send is off, in the footer: the item, then one of the reasons above.
+#, fuzzy
 msgctxt "review.refuse.onRow"
 msgid "{item}: {reason}"
-msgstr ""
+msgstr "{item}: {reason}"
 
 #. Live cell: the check failed.
 #. Max 4 characters.
@@ -3171,9 +3185,10 @@ msgid "n/a"
 msgstr "yok"
 
 #. Tooltip sentence after the online asks, when the live price is too far under the snapshot.
+#, fuzzy
 msgctxt "review.liveUnderReference"
 msgid "The send refuses that price: it is under a third of the snapshot's lowest ask ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes."
-msgstr ""
+msgstr "Gönderim bu fiyatı reddediyor: verideki en düşük satış fiyatının ({ask}p) üçte birinin altında; yanlış eşya böyle görünür. Eşyayı kontrol et ya da satırı dışarıda bırak. {min}p veya üstü geçer."
 
 #. Tooltip.
 #, fuzzy
@@ -3492,9 +3507,10 @@ msgid "Keep rules could not be applied to this inventory. Quantities and sale to
 msgstr "Saklama kuralları bu Envantere uygulanamadı. Miktarlar ve satış toplamları kullanılamıyor."
 
 #. Error. The set is the crafting goal.
+#, fuzzy
 msgctxt "keep.goalUnresolved"
 msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose another goal or none, or until the market data names every part again; sale guidance keeps the parts the set still names."
-msgstr ""
+msgstr "{set} için parçalar mevcut pazar verilerinden belirlenemiyor. Başka bir hedef seçene ya da hedefi kaldırana veya pazar verileri tüm parçaları yeniden adlandırana kadar ilan verme duraklatıldı; satış önerileri setin hâlâ adlandırdığı parçaları saklar."
 
 #. Button.
 #, fuzzy
@@ -4479,9 +4495,10 @@ msgid "The displayed inventory does not match the latest game scan. Scan again b
 msgstr "Gösterilen Envanter son oyun taramasıyla eşleşmiyor. İlana koymadan önce yeniden tara."
 
 #. Why listing is blocked. The goal is the set the player keeps parts for.
+#, fuzzy
 msgctxt "listing.block.goalUnresolved"
 msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose another goal or none. It clears by itself once the market data names every part again. Sale guidance still shows."
-msgstr ""
+msgstr "Üretim hedefinin seti artık pazar verileriyle eşleşmiyor; başka bir hedef seçene ya da hedefi kaldırana kadar hiçbir şey ilana konamaz. Pazar verileri tüm parçaları yeniden adlandırdığında kendiliğinden düzelir. Satış önerileri görünmeye devam eder."
 
 #. Why listing is blocked.
 #, fuzzy
@@ -4510,9 +4527,10 @@ msgstr "Oyunu tara"
 
 #. Button that opens the keep editor to choose the crafting goal again.
 #. Max 22 characters.
+#, fuzzy
 msgctxt "listing.action.reviewGoal"
 msgid "Review the goal"
-msgstr ""
+msgstr "Hedefi gözden geçir"
 
 #. Button that clears the block.
 #. Max 22 characters.
@@ -6369,14 +6387,16 @@ msgid "{count} not owned"
 msgstr "{count} sahip olunmayan"
 
 #. Issue chip: listings that, together with the player's other listings of the same copies (a set listing and one of its parts), list more than the player owns.
+#, fuzzy
 msgctxt "orders.chip.overListed"
 msgid "{count} listed beside another listing"
-msgstr ""
+msgstr "{count} başka bir ilanla birlikte listelenmiş"
 
 #. Issue chip: listings that sell copies the player chose to keep.
+#, fuzzy
 msgctxt "orders.chip.kept"
 msgid "{count} selling kept copies"
-msgstr ""
+msgstr "{count} saklanan kopyaları satıyor"
 
 #. Error.
 #, fuzzy
@@ -6621,14 +6641,16 @@ msgstr "Adet gir"
 
 #. Button: opens the editor for what the player keeps, the other way to fix a listing that sells kept copies.
 #. Max 12 characters.
+#, fuzzy
 msgctxt "orders.action.keepRules"
 msgid "Keep rules"
-msgstr ""
+msgstr "Saklama"
 
 #. Screen reader name of the Keep rules button on a listing.
+#, fuzzy
 msgctxt "orders.keepRulesFor"
 msgid "Change the keep rules for {item}"
-msgstr ""
+msgstr "{item} için saklama kurallarını değiştir"
 
 #. Fix button.
 #. Max 10 characters.
@@ -6737,14 +6759,16 @@ msgid "not in your inventory"
 msgstr "Envanterinde yok"
 
 #. Health cell: with the player's other listings of the same copies, the listing lists more than they own. No fix is offered.
+#, fuzzy
 msgctxt "orders.health.overListed"
 msgid "shares copies with another listing"
-msgstr ""
+msgstr "kopyaları başka bir ilanla paylaşıyor"
 
 #. Health cell: the listing is larger than the copies left after the keep rules.
+#, fuzzy
 msgctxt "orders.health.kept"
 msgid "sells copies you keep"
-msgstr ""
+msgstr "sakladığın kopyaları satıyor"
 
 #. Health cell: price above the last market snapshot.
 #, fuzzy
@@ -6912,14 +6936,16 @@ msgid "Your last scan found no tradeable copy - the listing can only disappoint 
 msgstr "Son taraman takas edilebilir bir kopya bulamadı - bu ilan yalnızca bir alıcıyı hayal kırıklığına uğratabilir."
 
 #. Tooltip and Gaming row reason. "Other listings" are, for example, a set listing that uses this part, or a part listing that the set uses.
+#, fuzzy
 msgctxt "orders.why.overListed"
 msgid "Listed ×{listed}, but your other listings take the same copies: beside them this one can hold {free, plural, =0 {no copy} one {# copy} other {# copies}}. Lower this listing or the other one, whichever you would rather sell."
-msgstr ""
+msgstr "×{listed} ilanda, ama diğer ilanların aynı kopyaları kullanıyor: onların yanında bu ilana {free, plural, =0 {hiç kopya kalmıyor} one {# kopya kalıyor} other {# kopya kalıyor}}. Bu ilanı ya da diğerini düşür; hangisini satmayı tercih ediyorsan."
 
 #. Tooltip and Gaming row reason.
+#, fuzzy
 msgctxt "orders.why.kept"
 msgid "Listed ×{listed}, but your keep rules leave {free, plural, =0 {no copy} one {# copy} other {# copies}} of it to sell. Lower the listing or keep fewer."
-msgstr ""
+msgstr "×{listed} ilanda, ama saklama kurallarına göre satılabilecek {free, plural, =0 {kopya yok} one {# kopya var} other {# kopya var}}. İlanı düşür ya da daha az sakla."
 
 #. Tooltip.
 #, fuzzy
@@ -7054,14 +7080,16 @@ msgid "{item} quantity set to {count}."
 msgstr "{item} miktarı {count} olarak ayarlandı."
 
 #. Toast, when the new quantity could not be read back.
+#, fuzzy
 msgctxt "orders.qtyChanged"
 msgid "{item} quantity lowered."
-msgstr ""
+msgstr "{item} miktarı düşürüldü."
 
 #. Toast. A not-owned or over-quantity fix is refused because the scan no longer vouches for the inventory.
+#, fuzzy
 msgctxt "orders.scanNoLongerHolds"
 msgid "Left {item} as it is: the inventory may have changed since the last scan. Scan again to check it."
-msgstr ""
+msgstr "{item} olduğu gibi bırakıldı: Envanter son taramadan beri değişmiş olabilir. Kontrol etmek için yeniden tara."
 
 #. Toast.
 #, fuzzy
@@ -9050,14 +9078,16 @@ msgid "Listing something you no longer own"
 msgstr "Artık sahip olmadığın bir şey ilanda"
 
 #. Checkbox: a listing problem My orders can point out (a set and one of its parts listed together beyond what is owned).
+#, fuzzy
 msgctxt "settings.health.over-listed"
 msgid "Listings sharing the same copies"
-msgstr ""
+msgstr "Aynı kopyaları paylaşan ilanlar"
 
 #. Checkbox: a listing problem My orders can point out.
+#, fuzzy
 msgctxt "settings.health.kept-qty"
 msgid "Listing copies you keep"
-msgstr ""
+msgstr "Sakladığın kopyaları ilana koyma"
 
 #. Price basis option.
 #, fuzzy
@@ -12623,14 +12653,16 @@ msgid "p/ducat"
 msgstr "p/Ducat"
 
 #. Tooltip on the Now column header.
+#, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
-msgstr ""
+msgstr "En ucuz satış fiyatlarından en fazla beşinin ortalaması."
 
 #. Tooltip on the p/ducat column header.
+#, fuzzy
 msgctxt "baro.col.perDucatHint"
 msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr ""
+msgstr "Eşyanın maliyetindeki her Ducat başına satıldığı platin. Liste buna göre sıralanır."
 
 #. Column header.
 #. Max 12 characters.

@@ -119,6 +119,13 @@ bun scripts/i18n.ts           # check every catalog and print each language's pr
 A changed English message turns its translations back into drafts that keep the
 old English (`#| msgid`) for the reviewer. `bun run test` runs the same check.
 
+A change that adds a message also adds its drafts: write a translation in
+every catalog and leave it marked `#, fuzzy` for a reviewer. The check fails
+on an empty `msgstr` unless the key is in
+[`backlog.json`](../frontend/src/i18n/backlog.json), the messages that
+predate this rule. The backlog only shrinks: `--write` drops a key once every
+catalog has a draft for it, and nothing adds one back.
+
 ### Message syntax
 
 Messages use a small part of ICU MessageFormat: `{name}`, `{n, number}`,

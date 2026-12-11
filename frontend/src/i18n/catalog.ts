@@ -63,8 +63,24 @@ function tagsMatch(translation: string, english: string): boolean {
   return balanced && kinds(ours.rich) === kinds(theirs.rich) && ours.literal === theirs.literal;
 }
 
-export function checkCatalogs(sources: Sources, files: Record<string, string>, languages: readonly string[]): CheckResult {
+/**
+ * The keys still waiting for a draft in some catalog. Only this backlog may
+ * stay empty: a message added after it needs a draft, fuzzy is enough, in
+ * every catalog. The backlog only shrinks.
+ */
+export function untranslatedKeys(sources: Sources, files: Record<string, string>, backlog: readonly string[]): string[] {
+  const empty = new Set<string>();
+  for (const raw of Object.values(files)) {
+    let file: PoFile;
+    try { file = parsePo(raw); } catch { continue; }
+    for (const entry of file.entries) if (!entry.translation) empty.add(entry.key);
+  }
+  return backlog.filter(key => key in sources && empty.has(key));
+}
+
+export function checkCatalogs(sources: Sources, files: Record<string, string>, languages: readonly string[], backlog?: readonly string[]): CheckResult {
   const result: CheckResult = { errors: [], warnings: [], coverage: {} };
+  const waiting = new Set(backlog);
   const sourceArgs = new Map<string, string[]>();
   for (const [key, source] of Object.entries(sources)) {
     try { sourceArgs.set(key, argumentNames(source.text)); }
@@ -83,6 +99,9 @@ export function checkCatalogs(sources: Sources, files: Record<string, string>, l
     const coverage: Coverage = { total: Object.keys(sources).length, translated: 0, reviewed: 0 };
     for (const entry of file.entries) {
       const source = sources[entry.key];
+      if (source && !entry.translation && backlog && !waiting.has(entry.key)) {
+        result.errors.push(`${language} ${entry.key}: no translation; a new message needs a draft (fuzzy is enough) in every catalog`);
+      }
       if (!source || !entry.translation) continue;
       coverage.translated++;
       if (!entry.fuzzy) coverage.reviewed++;
@@ -100,6 +119,11 @@ export function checkCatalogs(sources: Sources, files: Record<string, string>, l
       }
     }
     result.coverage[language] = coverage;
+  }
+  if (backlog) {
+    const current = new Set(untranslatedKeys(sources, files, backlog));
+    const done = backlog.filter(key => !current.has(key));
+    if (done.length) result.errors.push(`backlog lists ${done.join(', ')}, translated or removed since; run bun scripts/i18n.ts --write`);
   }
   return result;
 }
