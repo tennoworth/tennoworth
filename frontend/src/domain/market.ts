@@ -69,7 +69,7 @@ export function staleSurfaceTimestamp(
 
 // Native refresh uses the same bound; tests/fixtures/market-contract pins both.
 const MAX_FUTURE_SKEW_MS = 60 * 60 * 1000;
-const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/i;
+export const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/i;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

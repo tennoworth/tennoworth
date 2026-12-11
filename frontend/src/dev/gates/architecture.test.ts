@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 import homeMarket from '../../../../tests/fixtures/public-market/home.json';
@@ -53,6 +54,29 @@ describe('architecture boundaries', () => {
       visit(ast);
       expect(runtimeCalls, path).toEqual([]);
     }
+  });
+
+  it('lets domain code read only shared fixtures beyond domain and contracts', () => {
+    // A JSON import is allowed only from tests/fixtures/ and only when a Rust
+    // test reads the same file, so the value it carries has a native gate too.
+    const rust = readdirSync('../rust', { recursive: true, encoding: 'utf8' })
+      .filter(file => file.endsWith('.rs') && !file.split(/[\\/]/).includes('target'))
+      .map(file => readFileSync(`../rust/${file}`, 'utf8'))
+      .join('\n');
+    const outside: string[] = [];
+    for (const [path, source] of Object.entries(sources).filter(([path]) => under('domain')(path))) {
+      for (const specifier of imports(source)) {
+        if (!specifier.startsWith('.')) { outside.push(`${path}: ${specifier}`); continue; }
+        const target = new URL(specifier, new URL(path, 'https://source.invalid/src/dev/')).pathname;
+        if (target.endsWith('.json')) {
+          const fixture = target.startsWith('/tests/fixtures/') && target.slice('/tests/fixtures/'.length);
+          if (!fixture || !rust.includes(fixture)) outside.push(`${path}: ${specifier}`);
+        } else if (![target, `${target}.ts`, target.replace(/\.js$/, '.ts')].some(candidate => `../..${candidate.replace(/^\/src/, '')}` in sources)) {
+          outside.push(`${path}: ${specifier}`);
+        }
+      }
+    }
+    expect(outside, 'domain/ imports domain/, contracts/ and Rust-read fixtures only').toEqual([]);
   });
 
   it('keeps feature implementations on injected capabilities', () => {

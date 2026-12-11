@@ -1,0 +1,101 @@
+//! The readers' `history.json` contract, shared by the producer's tests
+//! (wfm-scrape `pipeline/history.rs`), the desktop cache (which refuses a
+//! refresh that fails it, so a rejected body never replaces a good cached
+//! copy) and the webview's `historyProblem` (frontend/src/domain/history.ts).
+//! The cases are tests/fixtures/history/cases.json, which both languages read.
+
+use jiff::civil::Date;
+use serde_json::Value;
+
+use crate::stamp;
+
+/// The longest window a reader accepts, in days.
+const MAX_DAYS: u64 = 4000;
+
+/// The field that makes `doc` unusable, or `None` when it is a history
+/// document: a real date window of 1..=4000 days, an RFC 3339
+/// `generated_at`, an `items` object, a `through` inside the window and a
+/// gap list of strings. Per-item series are checked where they are read.
+pub fn history_problem(doc: &Value) -> Option<&'static str> {
+    let iso_day = |v: &Value| {
+        v.as_str()
+            .filter(|s| s.len() == 10 && s.as_bytes().get(4) == Some(&b'-'))
+            .and_then(|s| Date::strptime("%Y-%m-%d", s).ok())
+    };
+    let Some(o) = doc.as_object() else {
+        return Some("document");
+    };
+    let Some(start) = o.get("start").and_then(iso_day) else {
+        return Some("start");
+    };
+    // JSON has one number type: 365.0 is the integer 365, as it is to the
+    // webview.
+    let Some(days) = o
+        .get("days")
+        .and_then(Value::as_f64)
+        .filter(|d| d.fract() == 0.0 && (1.0..=MAX_DAYS as f64).contains(d))
+    else {
+        return Some("days");
+    };
+    if o.get("generated_at")
+        .and_then(Value::as_str)
+        .and_then(stamp::parse_rfc3339)
+        .is_none()
+    {
+        return Some("generated_at");
+    }
+    if !o.get("items").is_some_and(Value::is_object) {
+        return Some("items");
+    }
+    match o.get("through") {
+        None | Some(Value::Null) => {}
+        Some(v) => {
+            let end = start + stamp::days(days as i64 - 1);
+            if !iso_day(v).is_some_and(|t| t >= start && t <= end) {
+                return Some("through");
+            }
+        }
+    }
+    match o.get("missing_days") {
+        None | Some(Value::Null) => None,
+        Some(v) if v.as_array().is_some_and(|a| a.iter().all(Value::is_string)) => None,
+        Some(_) => Some("missing_days"),
+    }
+}
+
+/// A fetched `history.json`'s `generated_at`, when the body is a document
+/// the readers accept.
+pub fn validated_history_stamp(body: &str) -> Option<String> {
+    let doc: Value = serde_json::from_str(body).ok()?;
+    if history_problem(&doc).is_some() {
+        return None;
+    }
+    doc.get("generated_at")?.as_str().map(str::to_string)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_contract_is_the_shared_one() {
+        let cases: Value =
+            serde_json::from_str(include_str!("../../../tests/fixtures/history/cases.json"))
+                .unwrap();
+        for case in cases.as_array().unwrap() {
+            assert_eq!(
+                history_problem(&case["body"]).is_none(),
+                case["valid"].as_bool().unwrap(),
+                "{}",
+                case["name"]
+            );
+            let body = case["body"].to_string();
+            assert_eq!(
+                validated_history_stamp(&body).is_some(),
+                case["valid"].as_bool().unwrap(),
+                "{}",
+                case["name"]
+            );
+        }
+    }
+}

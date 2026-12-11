@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -159,12 +159,15 @@ test('the Windows Rust job runs for the native code it compiles and not for the 
   const { workflow, filters } = load('ui-smoke.yml');
   expect(workflow.jobs['ui-gate'].needs).toContain('windows-rust');
   expect(workflow.jobs['windows-rust']['runs-on']).toStartWith('windows-');
+  // Full debug info would make its cached target about 1.1 GB.
+  expect(workflow.jobs['windows-rust'].env).toEqual({ CARGO_PROFILE_DEV_DEBUG: 'line-tables-only', CARGO_PROFILE_TEST_DEBUG: 'line-tables-only' });
   const applies = (path: string) => classify(filters, [path], { unlisted: 'run-all' })!.windows_rust;
   for (const path of [
     'rust/game-acquisition/src/scan.rs',
     'rust/tennoworth-desktop/src/vision/capture/windows.rs',
     'rust/atomic-file/src/lib.rs',
     'rust/wfm-client/src/policy.rs',
+    'rust/wfm-trading/src/platform.rs',
     'rust/Cargo.lock',
     'rust/clippy.toml',
     'tests/fixtures/reports.json',
@@ -173,6 +176,33 @@ test('the Windows Rust job runs for the native code it compiles and not for the 
   // Paths the desktop filter lists; an unlisted one runs everything.
   for (const path of ['frontend/src/App.svelte', 'frontend/src/lib/i18n/en.ts', 'scripts/probe-smoke-linux.sh'])
     expect({ path, applies: applies(path) }).toEqual({ path, applies: false });
+});
+
+test("the Windows Rust filter covers every crate the job builds and the crates' path dependencies", () => {
+  const { workflow, filters } = load('ui-smoke.yml');
+  // The roots are the crates the job lints; the closure follows each
+  // Cargo.toml's `path = "../crate"` dependencies, so a dependency added to
+  // a crate's manifest must reach the filter too.
+  const clippy = workflow.jobs['windows-rust'].steps.find((step: any) => step.name === 'cargo clippy');
+  const roots = [...String(clippy.run).matchAll(/-p (\S+)/g)].map(match => match[1]);
+  expect(roots).toContain('tennoworth-desktop');
+  const crates = new Set<string>();
+  const visit = (crate: string) => {
+    if (crates.has(crate)) return;
+    crates.add(crate);
+    const manifest = readFileSync(new URL(`../rust/${crate}/Cargo.toml`, import.meta.url), 'utf8');
+    for (const [, dep] of manifest.matchAll(/\bpath\s*=\s*"\.\.\/([\w-]+)"/g)) visit(dep);
+  };
+  roots.forEach(visit);
+  expect(crates.size).toBeGreaterThan(roots.length);
+  for (const crate of crates) {
+    const src = fileURLToPath(new URL(`../rust/${crate}/src/`, import.meta.url));
+    const file = readdirSync(src).find(name => name.endsWith('.rs'))!;
+    const path = `rust/${crate}/src/${file}`;
+    // The filter itself, not classify: the desktop filter lists most of these
+    // too, so a path dropped from windows_rust would not fall to run-all.
+    expect({ path, listed: matches(filters.windows_rust, path) }).toEqual({ path, listed: true });
+  }
 });
 
 test('a README-only diff runs instruction and public-surface checks', () => {
@@ -321,12 +351,18 @@ test('both setup actions install through the one apt retry loop', () => {
 
 describe('apt-install.sh', () => {
   const script = fileURLToPath(new URL('apt-install/apt-install.sh', actionsDir));
-  // sudo, apt-get and sleep are stubbed on PATH; apt-get fails its install
-  // until the attempt named by SUCCEED_ON, and every call is logged.
-  const run = (succeedOn: number) => {
+  // sudo, apt-get, apt-cache and sleep are stubbed on PATH; apt-get fails its
+  // install until the attempt named by succeedOn, and every call is logged.
+  // apt-cache reports the Ubuntu archive when the VM booted with it
+  // (`archive`) or once the script has written ubuntu.sources.
+  const run = (succeedOn: number, { archive = true } = {}) => {
     const bin = mkdtempSync(join(tmpdir(), 'apt-install-'));
     try {
       const log = join(bin, 'log');
+      const sources = join(bin, 'sources.list.d');
+      mkdirSync(sources);
+      const osRelease = join(bin, 'os-release');
+      writeFileSync(osRelease, 'NAME="Ubuntu"\nVERSION_CODENAME=resolute\n');
       const stub = (name: string, body: string) => {
         writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
         chmodSync(join(bin, name), 0o755);
@@ -339,27 +375,47 @@ describe('apt-install.sh', () => {
         `n=$(grep -c ' install ' '${log}')`,
         `[ "$n" -ge ${succeedOn} ]`,
       ].join('\n'));
-      const result = spawnSync('bash', [script, 'minisign', 'xvfb'], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8' });
-      return { status: result.status, stderr: result.stderr, log: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [] };
+      stub('apt-cache', [
+        `echo "apt-cache $*" >> '${log}'`,
+        "echo ' 500 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main amd64 Packages'",
+        "echo '     release o=microsoft-ubuntu-resolute-prod resolute,a=resolute,c=main,b=amd64'",
+        `if [ ${archive ? 1 : 0} = 1 ] || [ -f '${sources}/ubuntu.sources' ]; then`,
+        "  echo '     release v=26.04,o=Ubuntu,a=resolute,n=resolute,l=Ubuntu,c=main,b=amd64'",
+        'fi',
+      ].join('\n'));
+      const result = spawnSync('bash', [script, 'minisign', 'xvfb'], {
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, APT_SOURCES_DIR: sources, OS_RELEASE_FILE: osRelease },
+        encoding: 'utf8',
+      });
+      const written = join(sources, 'ubuntu.sources');
+      return {
+        status: result.status,
+        stdout: result.stdout,
+        stderr: result.stderr,
+        log: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [],
+        sources: existsSync(written) ? readFileSync(written, 'utf8') : null,
+      };
     } finally {
       rmSync(bin, { recursive: true, force: true });
     }
   };
 
   test('one attempt when the install succeeds', () => {
-    const { status, log } = run(1);
+    const { status, log, sources } = run(1);
     expect(status).toBe(0);
     expect(log).toEqual([
-      'apt-get -o Acquire::Retries=5 update -qq',
+      'apt-get -o Acquire::Retries=5 update',
+      'apt-cache policy',
       'apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends minisign xvfb',
     ]);
+    expect(sources).toBeNull();
   });
 
   test('updates again before each retry, 15 s then 30 s apart', () => {
     const { status, log } = run(3);
     expect(status).toBe(0);
     expect(log.filter(line => line.startsWith('sleep'))).toEqual(['sleep 15', 'sleep 30']);
-    expect(log.filter(line => line.includes(' update '))).toHaveLength(3);
+    expect(log.filter(line => line.includes(' update'))).toHaveLength(3);
   });
 
   test('fails after the third attempt', () => {
@@ -367,6 +423,25 @@ describe('apt-install.sh', () => {
     expect(status).toBe(1);
     expect(stderr).toContain('after 3 attempts');
     expect(log.filter(line => line.includes(' install '))).toHaveLength(3);
+  });
+
+  test('a VM without the Ubuntu archive gets it written and installs on the first attempt', () => {
+    const { status, stdout, log, sources } = run(1, { archive: false });
+    expect(status).toBe(0);
+    expect(sources).toBe([
+      'Types: deb',
+      'URIs: http://archive.ubuntu.com/ubuntu/',
+      'Suites: resolute resolute-updates resolute-security',
+      'Components: main universe',
+      'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg',
+      '',
+    ].join('\n'));
+    // The warning carries the policy and the directory listing on one line.
+    const warning = stdout.split('\n').find(line => line.startsWith('::warning::No Ubuntu archive'));
+    expect(warning).toContain('packages.microsoft.com');
+    expect(warning).toContain('sources.list.d:');
+    expect(log.filter(line => line.includes(' update'))).toHaveLength(2);
+    expect(log.filter(line => line.startsWith('sleep'))).toEqual([]);
   });
 });
 

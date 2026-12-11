@@ -1320,6 +1320,48 @@
         },
         "flat_count": 2
       }
+    },
+    {
+      "name": "an uncategorised MiscItems entry takes the catalog's Misc type, so the type list holds one Misc",
+      "request": {
+        "inventory": {
+          "MiscItems": [
+            {
+              "ItemType": "/Lotus/Types/Items/MiscItems/Uncategorised",
+              "ItemCount": 3
+            }
+          ]
+        },
+        "catalog": [],
+        "market": {
+          "catalog": {},
+          "path_to_info": {
+            "/Lotus/Types/Items/MiscItems/Uncategorised": {
+              "name": "Uncategorised Thing",
+              "slug": "uncategorised_thing",
+              "category": null
+            }
+          }
+        }
+      },
+      "expected": {
+        "owned": [
+          [
+            "uncategorised_thing|",
+            {
+              "count": 3,
+              "name": "Uncategorised Thing",
+              "type": "Misc",
+              "slug": "uncategorised_thing",
+              "subtype": null,
+              "kept_lvl": null,
+              "leveled": 0
+            }
+          ]
+        ],
+        "unresolved": {},
+        "flat_count": 1
+      }
     }
   ]
 }

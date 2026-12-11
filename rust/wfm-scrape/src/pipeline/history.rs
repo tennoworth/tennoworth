@@ -725,47 +725,10 @@ mod tests {
         assert_eq!(hist.items["primed_flow"].median, vec![None, Some(20.0)]);
     }
 
-    /// The readers' `history.json` contract (`isHistory` in
-    /// frontend/src/domain/history.ts), pinned on both sides by
-    /// tests/fixtures/history/cases.json. A document that fails it is signed
-    /// and cached by the desktop but refused by every view that reads it.
+    /// The readers' `history.json` contract, which the desktop cache and
+    /// the webview enforce: a document that fails it is refused.
     fn meets_reader_contract(doc: &serde_json::Value) -> bool {
-        let iso_day = |v: &serde_json::Value| {
-            v.as_str()
-                .filter(|s| s.len() == 10 && s.as_bytes()[4] == b'-' && s.as_bytes()[7] == b'-')
-                .and_then(|s| Date::strptime("%Y-%m-%d", s).ok())
-        };
-        let Some(o) = doc.as_object() else {
-            return false;
-        };
-        let Some(start) = o.get("start").and_then(iso_day) else {
-            return false;
-        };
-        let Some(days) = o
-            .get("days")
-            .and_then(|v| v.as_u64())
-            .filter(|d| (1..=4000).contains(d))
-        else {
-            return false;
-        };
-        let stamp = o
-            .get("generated_at")
-            .and_then(|v| v.as_str())
-            .is_some_and(|s| s.parse::<jiff::Timestamp>().is_ok());
-        let items = o.get("items").is_some_and(|v| v.is_object());
-        let through = match o.get("through") {
-            None | Some(serde_json::Value::Null) => true,
-            Some(v) => {
-                iso_day(v).is_some_and(|t| t >= start && t <= start + stamp::days(days as i64 - 1))
-            }
-        };
-        let missing = match o.get("missing_days") {
-            None | Some(serde_json::Value::Null) => true,
-            Some(v) => v
-                .as_array()
-                .is_some_and(|a| a.iter().all(|d| d.is_string())),
-        };
-        stamp && items && through && missing
+        market_domain::history::history_problem(doc).is_none()
     }
 
     #[test]
