@@ -100,13 +100,14 @@ pub fn tray_state(state: State<'_, TrayState>) -> TrayStateReport {
 pub fn top_sellables(
     db: State<'_, Db>,
     cache: State<'_, MarketCache>,
+    session: State<'_, Arc<WfmSession>>,
     limit: usize,
 ) -> Vec<SellableRow> {
     let market = sellables::MarketData::load(&cache);
     let mut rows = sellables::rank_sellables(
         &db,
         &market,
-        crate::services::trading::protection::recent_orders(),
+        crate::services::trading::protection::signed_in_orders(&session),
     );
     rows.truncate(limit);
     rows

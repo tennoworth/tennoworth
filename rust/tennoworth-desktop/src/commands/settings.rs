@@ -23,7 +23,7 @@ pub async fn protection_state(
         let market = crate::services::market::sellables::MarketData::load(
             &app.state::<crate::services::market::cache::MarketCache>(),
         );
-        let orders = crate::services::trading::protection::validate_snapshot(
+        let unlocked = crate::services::trading::protection::validate_snapshot(
             &app.state::<Db>(),
             inventory.snapshot_id,
         )
@@ -31,14 +31,18 @@ pub async fn protection_state(
             session
                 .require_unlocked()
                 .map_err(|_| "Unlock WFM to account for your current listings.".to_string())
-        })
-        .and_then(|unlocked| {
-            wfm_trading::orders::listing::list_user_orders(&unlocked).map_err(|e| e.to_string())
         });
+        let orders = unlocked
+            .as_ref()
+            .map_err(Clone::clone)
+            .and_then(|unlocked| {
+                wfm_trading::orders::listing::list_user_orders(unlocked).map_err(|e| e.to_string())
+            });
         crate::services::trading::protection::guidance_state(
             &app.state::<Db>(),
             &market,
             orders,
+            unlocked.as_ref().ok().map(|u| u.username.as_str()),
             inventory,
         )
         .map_err(CmdError::internal)
