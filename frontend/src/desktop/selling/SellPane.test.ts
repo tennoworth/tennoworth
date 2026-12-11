@@ -34,7 +34,7 @@ function renderPane(props: Partial<ComponentProps<typeof SellPane>> = {}) {
     marketFreshness: 'fresh', marketStaleness: null, marketLoadError: null,
     listableRows: [row({ slug: 'a', key: 'a' }), row({ slug: 'b', key: 'b' }), row({ slug: 'c', key: 'c' })],
     availableTags: [['prime', 1]],
-    availableTypes: ['RawUpgrades', 'MiscItems'],
+    availableTypes: ['RawUpgrades', 'Misc'],
     visibleColumns: null, presetSort: null, emptyReason: null,
     activePreset: null, reserveCopies: 0, filtersOpen: false,
     sellOnboardingDismissed: true, keepCopiesNudgeDismissed: true,
@@ -55,6 +55,13 @@ describe('SellPane', () => {
     expect(screen.getByRole('heading', { name: 'Sell' })).toBeTruthy();
     const stage = screen.getByRole('button', { name: 'List on WFM' });
     expect(stage.getAttribute('title')).toContain('Stage the 3 best-scoring rows');
+  });
+
+  it('lists item types alphabetically by the name shown, after All', async () => {
+    renderPane({ filtersOpen: true, availableTypes: ['Skins', 'Recipes', 'Arcanes', 'Misc'] });
+    await fireEvent.click(screen.getByRole('combobox', { name: 'Type' }));
+    const options = await screen.findAllByRole('option');
+    expect(options.map((o) => o.textContent?.trim())).toEqual(['All', 'Arcanes', 'Blueprints', 'Cosmetics', 'Misc']);
   });
 
   it('toggles a tag chip through the bindable activeTags', async () => {
