@@ -65,6 +65,8 @@ pub struct SellableRow {
     pub patience: bool,
     /// Priced near its 90-day low; see `MarketEntry::hold`.
     pub hold: bool,
+    /// The snapshot's average price, which Sell's default price floor reads.
+    pub avg: f64,
 }
 
 /// The post-scan summary payload: how many items are worth listing and
@@ -1051,6 +1053,7 @@ mod tests {
             score,
             patience: false,
             hold: false,
+            avg: price,
         }
     }
 

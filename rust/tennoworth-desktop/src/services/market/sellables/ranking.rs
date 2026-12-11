@@ -1,12 +1,13 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
-use market_domain::advisor::{advise_owned, Advice, AdvisorRequest};
+use market_domain::advisor::{advise_slugs, Advice, AdvisorInput};
 use market_domain::math::sell_priority;
 use market_domain::planners::{
     allocate_sets, complete_sets, AllocateSetsRequest, PartStock, PlannerOwned, PlannerRequest,
     SetToAllocate,
 };
+use market_domain::sell_filter;
 use serde_json::{json, Value};
 
 use crate::persistence::Db;
@@ -66,6 +67,7 @@ pub fn rank_sellables(
             score: score.sell_score,
             patience: score.patience,
             hold: entry.hold(),
+            avg: entry.avg,
         });
     }
 
@@ -179,19 +181,25 @@ impl MarketData {
 }
 
 /// What Top picks name from `rows`, at most `cap`: the calendar advisor's
-/// sell-now rows first, then best score, leaving out a slow book, a price near
-/// its 90-day low, a long-tail score and a row the advisor says to hold. The
-/// tray and the evening digest both list these, so neither can offer a row
-/// Sell's Top picks leave out. Sell asks the advisor by default, so this does
-/// too; `market` is the raw snapshot the advisor reads its calendar from.
+/// sell-now rows first, then best score, leaving out a row under the default
+/// preset's price floor, a slow book, a price near its 90-day low, a long-tail
+/// score and a row the advisor says to hold. The tray and the evening digest
+/// both list these, so neither can offer a row Sell's Top picks leave out.
+/// Sell asks the advisor by default, so this does too; `market` is the raw
+/// snapshot the advisor reads its calendar from.
 pub fn top_picks(rows: &[SellableRow], market: &Value, now: i64, cap: usize) -> Vec<SellableRow> {
-    let advice = advise_owned(AdvisorRequest {
-        slugs: rows.iter().map(|r| r.slug.clone()).collect(),
-        market: market.clone(),
-        history: None,
-        now_ms: now as f64 * 1000.0,
-    });
-    let candidates: Vec<_> = rows
+    let floor = f64::from(sell_filter::DEFAULT_MIN_PRICE);
+    let shown: Vec<&SellableRow> = rows.iter().filter(|r| r.avg >= floor).collect();
+    let slugs: Vec<String> = shown.iter().map(|r| r.slug.clone()).collect();
+    let advice = advise_slugs(
+        &slugs,
+        AdvisorInput {
+            market,
+            history: None,
+            now_ms: now as f64 * 1000.0,
+        },
+    );
+    let candidates: Vec<_> = shown
         .iter()
         .map(|r| {
             let advice = advice.get(&r.slug).map(|verdict| &verdict.advice);
@@ -207,7 +215,7 @@ pub fn top_picks(rows: &[SellableRow], market: &Value, now: i64, cap: usize) -> 
         .collect();
     sell_priority::select_picks(&candidates, cap)
         .into_iter()
-        .filter_map(|i| rows.get(i).cloned())
+        .filter_map(|i| shown.get(i).map(|r| (*r).clone()))
         .collect()
 }
 
@@ -268,6 +276,7 @@ pub(crate) mod tests {
                 score: case["score"].as_f64().unwrap(),
                 patience: case["patience"].as_bool().unwrap(),
                 hold: case["timing"] == "hold",
+                avg: case["avg"].as_f64().unwrap_or(f64::INFINITY),
             }
         };
         let mut lists: Vec<_> = floor["cases"]

@@ -270,9 +270,19 @@ mod tests {
                 case["name"]
             );
         }
+        let on_sells_table = |row: &&serde_json::Value| {
+            row["avg"]
+                .as_f64()
+                .is_none_or(|avg| avg >= f64::from(crate::sell_filter::DEFAULT_MIN_PRICE))
+        };
         for list in floor["lists"].as_array().unwrap() {
-            let rows = list["rows"].as_array().unwrap();
-            let candidates: Vec<_> = rows.iter().map(candidate).collect();
+            let rows: Vec<_> = list["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(on_sells_table)
+                .collect();
+            let candidates: Vec<_> = rows.iter().map(|row| candidate(row)).collect();
             let picked: Vec<_> = select_picks(&candidates, MAX_PICKS)
                 .into_iter()
                 .map(|i| rows[i]["name"].as_str().unwrap())

@@ -534,6 +534,10 @@ mod tests {
             ("MAX_PROTECTED", crate::limits::MAX_PROTECTED.to_string()),
             ("HIDE_RANKED_OFF", sell_filter::HIDE_RANKED_OFF.to_string()),
             (
+                "DEFAULT_MIN_PRICE",
+                sell_filter::DEFAULT_MIN_PRICE.to_string(),
+            ),
+            (
                 "MIN_PRICE_OFFSET",
                 crate::listing::MIN_PRICE_OFFSET.to_string(),
             ),

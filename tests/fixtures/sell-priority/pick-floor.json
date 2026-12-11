@@ -1,5 +1,5 @@
 {
-  "_comment": "What makes a row a Top pick, and a tray or evening sell-digest line, so all three name the same items: copies to sell, a book that moves, not a dip to wait out (a flooded drop still counts), not a row the calendar advisor says to hold, and at least MIN_PICK_SCORE (market_domain::math::sell_priority); at most max_picks, sell-now rows first, then best score. `lists` rank several rows at once, `picks` naming the rows picked in order. Read by frontend/src/domain/sell-priority.parity.test.ts, rust/market-domain/src/math/sell_priority.rs and the desktop's sellables::top_picks (rust/tennoworth-desktop/src/services/market/sellables/ranking.rs).",
+  "_comment": "What makes a row a Top pick, and a tray or evening sell-digest line, so all three name the same items: copies to sell, a book that moves, not a dip to wait out (a flooded drop still counts), not a row the calendar advisor says to hold, and at least MIN_PICK_SCORE (market_domain::math::sell_priority); at most max_picks, sell-now rows first, then best score. `lists` rank several rows at once, `picks` naming the rows picked in order; a row with an `avg` under DEFAULT_MIN_PRICE (market_domain::sell_filter, Sell's default preset) is not on Sell's table, so it is never a pick, and a row without one is above it. Read by frontend/src/domain/sell-priority.parity.test.ts, rust/market-domain/src/math/sell_priority.rs and the desktop's sellables::top_picks (rust/tennoworth-desktop/src/services/market/sellables/ranking.rs).",
   "max_picks": 5,
   "cases": [
     {
@@ -191,6 +191,39 @@
         "f",
         "d",
         "c"
+      ]
+    },
+    {
+      "name": "a row under Sell's default price floor",
+      "rows": [
+        {
+          "name": "cheap",
+          "sellable": 6,
+          "patience": false,
+          "timing": "neutral",
+          "score": 24,
+          "avg": 4
+        },
+        {
+          "name": "at the floor",
+          "sellable": 1,
+          "patience": false,
+          "timing": "neutral",
+          "score": 25,
+          "avg": 5
+        },
+        {
+          "name": "plain",
+          "sellable": 1,
+          "patience": false,
+          "timing": "neutral",
+          "score": 30,
+          "avg": 10
+        }
+      ],
+      "picks": [
+        "plain",
+        "at the floor"
       ]
     }
   ]

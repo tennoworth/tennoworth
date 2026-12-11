@@ -207,6 +207,13 @@ pub struct AdvisorRequest {
     pub history: Option<Value>,
     pub now_ms: f64,
 }
+/// What [`advise_slugs`] reads of an [`AdvisorRequest`], borrowed.
+#[derive(Clone, Copy, Debug)]
+pub struct AdvisorInput<'a> {
+    pub market: &'a Value,
+    pub history: Option<&'a Value>,
+    pub now_ms: f64,
+}
 fn string<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key).and_then(Value::as_str)
 }
@@ -316,7 +323,7 @@ fn current_reprint(market: &Value, mapping: &BTreeMap<String, String>) -> Reprin
     from_relics.extend(sets);
     Reprint { sold, from_relics }
 }
-fn advise(slug: &str, set: &str, request: &AdvisorRequest, reprint: &Reprint) -> Option<Verdict> {
+fn advise(slug: &str, set: &str, request: AdvisorInput<'_>, reprint: &Reprint) -> Option<Verdict> {
     let calendar = request.market.get("calendar")?;
     let cal = calendar.get("primes")?.get(set)?;
     if !cal.is_object() {
@@ -328,7 +335,7 @@ fn advise(slug: &str, set: &str, request: &AdvisorRequest, reprint: &Reprint) ->
         .and_then(|m| m.get(slug))
         .unwrap_or(&Value::Null);
     let now = number(market, "median_now").or_else(|| number(market, "median_90d"));
-    let history = request.history.as_ref();
+    let history = request.history;
     let series: Option<HistorySeries> = history
         .and_then(|h| h.get("items"))
         .and_then(|i| i.get(slug))
@@ -534,20 +541,28 @@ fn part_to_set(market: &Value) -> BTreeMap<String, String> {
     mapping
 }
 pub fn advise_owned(request: AdvisorRequest) -> BTreeMap<String, Verdict> {
-    let mapping = part_to_set(&request.market);
-    let reprint = current_reprint(&request.market, &mapping);
+    advise_slugs(
+        &request.slugs,
+        AdvisorInput {
+            market: &request.market,
+            history: request.history.as_ref(),
+            now_ms: request.now_ms,
+        },
+    )
+}
+/// [`advise_owned`] over a borrowed snapshot, for a caller that holds the
+/// market already and would otherwise copy all of it into a request.
+pub fn advise_slugs(slugs: &[String], request: AdvisorInput<'_>) -> BTreeMap<String, Verdict> {
+    let mapping = part_to_set(request.market);
+    let reprint = current_reprint(request.market, &mapping);
     let mut out = BTreeMap::new();
     if !request.now_ms.is_finite() {
         return out;
     }
-    for slug in request
-        .slugs
-        .iter()
-        .collect::<std::collections::BTreeSet<_>>()
-    {
+    for slug in slugs.iter().collect::<std::collections::BTreeSet<_>>() {
         if let Some(verdict) = mapping
             .get(slug)
-            .and_then(|set| advise(slug, set, &request, &reprint))
+            .and_then(|set| advise(slug, set, request, &reprint))
         {
             out.insert(slug.clone(), verdict);
         }

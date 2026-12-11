@@ -34,8 +34,7 @@ impl MarketData {
     /// malformed snapshot is never joined against the inventory.
     pub fn raw(cache: &MarketCache) -> Option<serde_json::Value> {
         cache
-            .cached()
-            .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+            .cached_market_value()
             .or_else(|| serde_json::from_str(BUNDLED_MARKET).ok())
             .filter(|raw| raw.get("items").is_some_and(serde_json::Value::is_object))
     }

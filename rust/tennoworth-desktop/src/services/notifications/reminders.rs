@@ -599,6 +599,7 @@ mod tests {
                 score: row["score"].as_f64().unwrap(),
                 patience: false,
                 hold: false,
+                avg: row["price"].as_f64().unwrap(),
             })
             .collect();
         let notice = digest(
@@ -749,6 +750,7 @@ mod tests {
             score: 24.0,
             patience: false,
             hold: false,
+            avg: 12.0,
         }];
         assert!(digest(&m, &rows, START, now, "2026-09-04", 17).is_none());
         let c = digest(&m, &rows, START, now, "2026-09-04", 18).unwrap();
@@ -771,6 +773,7 @@ mod tests {
             score,
             patience,
             hold,
+            avg: 10.0,
         };
         let rows = vec![
             row("Slow", 90.0, true, false),
@@ -799,6 +802,7 @@ mod tests {
             score,
             patience: false,
             hold: false,
+            avg: 10.0,
         };
         let rows = vec![
             row("held_set", 90.0),

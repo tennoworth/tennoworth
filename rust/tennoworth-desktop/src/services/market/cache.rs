@@ -178,6 +178,14 @@ impl MarketCache {
         read_valid_cache(&self.dir, &MARKET)
     }
 
+    /// The cached snapshot parsed once, under the same gate as [`Self::cached`],
+    /// for a reader that wants the JSON rather than the text.
+    pub fn cached_market_value(&self) -> Option<serde_json::Value> {
+        read_cache(&self.dir, &MARKET)
+            .and_then(|body| serde_json::from_str(&body).ok())
+            .filter(|value| market_stamp(value).is_some())
+    }
+
     /// The cached history body, if any and still a document the readers
     /// accept. No network.
     pub fn cached_history(&self) -> Option<String> {
@@ -259,7 +267,10 @@ const MAX_FUTURE_SKEW_SECS: i64 = 60 * 60;
 /// plays no part, because a slow clock must not reject real snapshots. Release
 /// completeness is checked separately, when a snapshot is prepared.
 fn validated_market_stamp(body: &str) -> Option<String> {
-    let value: serde_json::Value = serde_json::from_str(body).ok()?;
+    market_stamp(&serde_json::from_str(body).ok()?)
+}
+
+fn market_stamp(value: &serde_json::Value) -> Option<String> {
     let root = value.as_object()?;
     let stamp = root.get("updated_at")?.as_str()?;
     stamp_instant(stamp)?;
@@ -1176,6 +1187,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(cache.cached(), None);
+        assert_eq!(cache.cached_market_value(), None);
+        write_atomic(&cache_path(&dir, &MARKET), BODY.as_bytes()).unwrap();
+        assert_eq!(
+            cache.cached_market_value(),
+            Some(serde_json::from_str(BODY).unwrap())
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

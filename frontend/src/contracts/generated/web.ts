@@ -1439,6 +1439,8 @@ export const MAX_PROTECTED = 1000000 as const;
 
 export const HIDE_RANKED_OFF = 11 as const;
 
+export const DEFAULT_MIN_PRICE = 5 as const;
+
 export const MIN_PRICE_OFFSET = -50 as const;
 
 export const MAX_PRICE_OFFSET = 50 as const;
