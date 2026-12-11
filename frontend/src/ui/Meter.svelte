@@ -14,7 +14,7 @@
 </div>
 
 <style>
-  .ui-meter { display: grid; gap: 4px; min-width: 0; }
+  .ui-meter { display: grid; gap: var(--s1); min-width: 0; }
   .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--s1) var(--s3); }
   .k { font: 600 var(--text-caption)/1 var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .v { font: 600 var(--text-caption)/1rem var(--font-mono); font-variant-numeric: tabular-nums; color: var(--fg); }

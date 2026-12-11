@@ -33,7 +33,7 @@
     right: 18px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--s2);
     z-index: var(--layer-toast);
     max-width: min(380px, calc(100vw - 36px));
   }
@@ -41,11 +41,11 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 10px;
+    gap: var(--s2);
     background: var(--panel-2);
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
-    padding: 10px 12px;
+    padding: var(--s2) var(--s3);
     box-shadow: var(--shadow-pop);
     font-size: var(--text-control);
     line-height: 1.5;
@@ -64,7 +64,7 @@
     font-size: var(--text-section);
     line-height: 1;
     cursor: pointer;
-    padding: 2px 3px;
+    padding: 2px var(--s1);
     flex-shrink: 0;
   }
   .toast-dismiss:hover { color: var(--fg); }

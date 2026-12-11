@@ -216,6 +216,7 @@ flowchart TD
   Scrape --> Atomic
   Publisher[tennoworth-publisher] --> Feed
   Publisher --> Market
+  Publisher --> Atomic
 ```
 
 Shells choose implementations and provide desktop services through Svelte

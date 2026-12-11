@@ -161,7 +161,7 @@
   .note,
   .warn {
     margin: 0;
-    font-size: 0.88rem;
+    font-size: var(--text-control);
     color: var(--muted);
   }
   .warn {
@@ -182,7 +182,7 @@
     padding: 0.3rem 0.6rem;
     text-align: left;
     border-bottom: 1px solid var(--hairline);
-    font-size: 0.88rem;
+    font-size: var(--text-body);
   }
   thead th {
     background: var(--panel-2);

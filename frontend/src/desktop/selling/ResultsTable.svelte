@@ -981,7 +981,7 @@
      and the in-row pill it filters on read as the same object. */
   .pill-filters {
     display: flex;
-    gap: 6px;
+    gap: var(--s2);
     flex-wrap: wrap;
     align-items: center;
   }
@@ -1127,7 +1127,7 @@
      something actually holds copies back, so the column looks unchanged
      for the feature-off (default, no leveled gear) case. */
   .kept-note {
-    margin-left: 5px;
+    margin-left: var(--s1);
     font-size: var(--text-caption);
     color: var(--muted);
   }
@@ -1154,7 +1154,7 @@
      along as the highlighted "@price" so the multiplier is auditable
      at a glance. */
   .ask-avg {
-    margin-left: 5px;
+    margin-left: var(--s1);
     font-size: var(--text-caption);
     font-family: var(--font-mono);
     color: var(--accent);
@@ -1166,8 +1166,8 @@
   .ducat-num { color: var(--ducat); }
   .ducat-badge {
     display: inline-block;
-    margin-left: 6px;
-    padding: 0 5px;
+    margin-left: var(--s1);
+    padding: 0 var(--s1);
     font-size: var(--text-caption);
     font-weight: 600;
     letter-spacing: 0.1em;
@@ -1181,14 +1181,14 @@
 
 
   .no-match {
-    padding: 18px 14px;
+    padding: var(--s4) var(--inset);
     font-size: var(--text-control);
     color: var(--muted);
     text-align: center;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: var(--s2);
     flex-wrap: wrap;
   }
   .no-match-clear {
@@ -1198,7 +1198,7 @@
     background: transparent;
     border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
     border-radius: var(--radius-ctl);
-    padding: 3px 10px;
+    padding: var(--s1) var(--s2);
     cursor: pointer;
   }
   .no-match-clear:hover { background: var(--panel-2); }
@@ -1216,7 +1216,7 @@
   .pager-controls {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--s2);
     flex-wrap: wrap;
   }
   .pager-spacer { width: 8px; }
@@ -1225,7 +1225,7 @@
     border: 1px solid var(--border);
     color: var(--fg);
     font-size: var(--text-caption);
-    padding: 4px 10px;
+    padding: var(--s1) var(--s2);
     border-radius: var(--radius-ctl);
     cursor: pointer;
     transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
@@ -1257,9 +1257,9 @@
     z-index: var(--layer-popover);
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: var(--s1);
     max-width: min(240px, calc(100vw - 2rem));
-    padding: 8px;
+    padding: var(--s2);
     background: var(--panel);
     border: 1px solid var(--accent);
     border-radius: var(--radius-panel);
