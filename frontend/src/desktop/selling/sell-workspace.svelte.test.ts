@@ -15,7 +15,7 @@ const winner: CompleteSet = {
 };
 
 function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id: 1, items: Object.fromEntries(winner.parts.map((part) => [part.slug, allocation])),
-  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0 }) {
+  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, kept_listings: [] }) {
   const owned = new Map(winner.parts.map((part) => [`${part.slug}|`, record(part.slug)]));
   const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
     items: { ash_prime_blueprint: { low_sell: 20, vol: 30 }, ash_prime_chassis: { low_sell: 20, vol: 30 }, ash_prime_set: { low_sell: 60, vol: 40 } },

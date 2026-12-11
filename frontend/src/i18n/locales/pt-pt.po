@@ -6288,6 +6288,11 @@ msgctxt "orders.chip.notOwned"
 msgid "{count} not owned"
 msgstr "{count} que não possui"
 
+#. Issue chip: listings that sell copies the player chose to keep.
+msgctxt "orders.chip.kept"
+msgid "{count} selling kept copies"
+msgstr ""
+
 #. Error.
 #, fuzzy
 msgctxt "orders.liveFailed"
@@ -6635,6 +6640,11 @@ msgctxt "orders.health.notOwned"
 msgid "not in your inventory"
 msgstr "não está no seu inventário"
 
+#. Health cell: the listing is larger than the copies left after the keep rules.
+msgctxt "orders.health.kept"
+msgid "sells copies you keep"
+msgstr ""
+
 #. Health cell: price above the last market snapshot.
 #, fuzzy
 msgctxt "orders.drift.over"
@@ -6799,6 +6809,11 @@ msgstr "Um comprador online oferece {bid}p - mais do que o seu preço de {price}
 msgctxt "orders.why.notOwned"
 msgid "Your last scan found no tradeable copy - the listing can only disappoint a buyer."
 msgstr "A sua última análise não encontrou nenhuma cópia negociável - o anúncio só pode desiludir um comprador."
+
+#. Tooltip and Gaming row reason.
+msgctxt "orders.why.kept"
+msgid "Listed ×{listed}, but your keep rules leave {free, plural, =0 {no copy} one {# copy} other {# copies}} of it to sell. Lower the listing or keep fewer."
+msgstr ""
 
 #. Tooltip.
 #, fuzzy
@@ -8916,6 +8931,11 @@ msgstr "Anúncio com mais cópias do que possui"
 msgctxt "settings.health.not-owned"
 msgid "Listing something you no longer own"
 msgstr "Anúncio de algo que já não possui"
+
+#. Checkbox: a listing problem My orders can point out.
+msgctxt "settings.health.kept-qty"
+msgid "Listing copies you keep"
+msgstr ""
 
 #. Price basis option.
 #, fuzzy

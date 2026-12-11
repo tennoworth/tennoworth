@@ -53,7 +53,9 @@ pub struct ProtectionPlan {
 }
 
 pub use market_domain::holdings::Allocation;
-use market_domain::holdings::{HeldRow, Holdings, HoldingsInput, Issue, OwnSell, RowHolding, Scan};
+use market_domain::holdings::{
+    HeldRow, Holdings, HoldingsInput, Issue, KeptListing, OwnSell, RowHolding, Scan,
+};
 
 /// The rows the Sell view shows, for estimates when they are not the latest
 /// scan's, and to confirm that they are.
@@ -89,6 +91,8 @@ pub struct ProtectionState {
     pub unknown: u32,
     /// Listable rows placed without current orders.
     pub unchecked: u32,
+    /// Own orders that sell copies the keep rules hold, for My orders.
+    pub kept_listings: Vec<KeptListing>,
 }
 
 impl ProtectionPlan {
@@ -299,6 +303,7 @@ fn protection_state(
         protectable: holdings.protectable,
         unknown: holdings.unknown,
         unchecked: holdings.unchecked,
+        kept_listings: holdings.kept_listings,
     }
 }
 

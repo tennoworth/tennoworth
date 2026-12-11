@@ -1497,6 +1497,13 @@ mod tests {
                     }
                 }
             }
+            if input.scan == Scan::Latest {
+                assert_eq!(
+                    serde_json::json!(state.kept_listings),
+                    case.expect["kept_listings"],
+                    "{name}: kept listings"
+                );
+            }
             if case.expect["rows"].as_object().is_some_and(|rows| {
                 rows.values()
                     .all(|r| r["identity"] == serde_json::json!(Identity::Listable))

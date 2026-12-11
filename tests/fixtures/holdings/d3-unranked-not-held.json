@@ -26,6 +26,7 @@
     ]
   },
   "expect": {
+    "kept_listings": [],
     "ranked": {
       "arcane_energize": {
         "5": {

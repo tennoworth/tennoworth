@@ -16,6 +16,7 @@
     "rows": []
   },
   "expect": {
+    "kept_listings": [],
     "items": {},
     "rows": {},
     "protectable": [],

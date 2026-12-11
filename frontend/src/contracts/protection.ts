@@ -1,4 +1,4 @@
-import type { HeldRow, RowHolding } from './generated/desktop';
+import type { HeldRow, KeptListing, RowHolding } from './generated/desktop';
 
 export interface ProtectionPlan {
   reserves: Record<string, number>;
@@ -36,6 +36,8 @@ export interface ProtectionState {
   unknown: number;
   /** Listable rows placed without current orders. */
   unchecked: number;
+  /** Own orders that sell copies the keep rules hold. */
+  kept_listings: KeptListing[];
 }
 
 /** The rows the Sell view shows: native confirms they are its latest scan's,

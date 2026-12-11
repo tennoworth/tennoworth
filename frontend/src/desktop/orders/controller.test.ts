@@ -243,3 +243,30 @@ it('leaves raising an underpriced listing out of Fix all prices', async () => {
   await c.applyFix(c.health[0]);
   expect(updateOrder).toHaveBeenCalledWith('one', { platinum: 25 });
 });
+
+// Own 3, keep 2, listed 3: the scan holds the copies, so nothing says "more
+// than owned", but the listing sells the two kept. Native holdings say how
+// many fit (KeptListing.fits); My orders offers to lower it to that.
+it.each([[1, true], [0, false]])('flags a listing that sells kept copies (fits %s)', async (fits, fixable) => {
+  const barrel: OwnOrder = { ...order, id: 'barrel', slug: 'barrel', name: 'Barrel', item_id: 'barrel', quantity: 3, rank: null };
+  const updateOrder = vi.fn().mockResolvedValue({ status: 'ok' });
+  let controller!: ReturnType<typeof createOrdersController>;
+  const stop = controllerTestRoot(() => {
+    controller = createOrdersController({
+      transport: { fetchOrders: vi.fn().mockResolvedValue([barrel]), updateOrder } as unknown as DesktopCapabilities,
+      kept: [{ slug: 'barrel', subtype: null, listed: 3, fits }],
+    }, { desktopLiveTopPrices: vi.fn().mockResolvedValue([{ slug: 'barrel', rank: 0, low_sell: 20, top_buy: null, sells: [20], buys: [] }]), listenForTauriEvent: vi.fn(() => () => {}), desktopScanTrades: vi.fn().mockResolvedValue(null) } as never);
+  });
+  cleanups.push(() => { controller.dispose(); stop(); });
+  flushSync();
+  await settle();
+  await controller.checkLive();
+  flushSync();
+  expect(controller.health).toEqual([expect.objectContaining({ kind: 'kept-qty', current: 3, suggested: fits })]);
+  expect(controller.healthSummary.keptQty).toBe(1);
+  expect(controller.healthWhy(controller.health[0]!)).toBe(`Listed ×3, but your keep rules leave ${fits ? '1 copy' : 'no copy'} of it to sell. Lower the listing or keep fewer.`);
+  expect(controller.canFix(controller.health[0]!)).toBe(fixable);
+  controller.armOrFix(controller.health[0]!);
+  await settle();
+  expect(updateOrder.mock.calls).toEqual(fixable ? [['barrel', { quantity: 1 }]] : []);
+});

@@ -280,6 +280,9 @@ pub enum HealthKind {
     ExcessQty,
     /// The last scan says none is owned: the listing is a ghost.
     NotOwned,
+    /// The listing fits the copies the scan can trade, but not the ones the
+    /// keep rules leave: selling it sells copies the player keeps.
+    KeptQty,
 }
 
 impl HealthKind {
@@ -290,6 +293,7 @@ impl HealthKind {
             "underpriced" => Self::Underpriced,
             "excess-qty" => Self::ExcessQty,
             "not-owned" => Self::NotOwned,
+            "kept-qty" => Self::KeptQty,
             _ => return None,
         })
     }
@@ -392,6 +396,11 @@ pub struct HealthInput {
     /// a native caller with its own count sets it.
     #[ts(skip)]
     pub owned: Option<f64>,
+    /// The most this listing can hold and leave every kept copy alone, from
+    /// native holdings (`KeptListing::fits`); `null` when it lists no kept
+    /// copy or nothing says.
+    #[ts(optional)]
+    pub kept_fits: Option<f64>,
     pub stats: Option<HealthStats>,
 }
 
@@ -410,6 +419,7 @@ impl HealthInput {
             rank: page::number(v, "rank"),
             subtype: page::text(v, "subtype"),
             owned: None,
+            kept_fits: page::number(v, "keptFits"),
             stats: page::object(v, "stats").map(HealthStats::read),
         }
     }
@@ -477,6 +487,7 @@ pub struct HealthSummary {
     pub underpriced: usize,
     pub excess_qty: usize,
     pub not_owned: usize,
+    pub kept_qty: usize,
     pub total: usize,
 }
 
@@ -826,6 +837,15 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
             out.push(issue(HealthKind::ExcessQty, quantity, owned));
         }
     }
+    if let Some(fits) = o.kept_fits {
+        let quantity = o.quantity.unwrap_or(f64::NAN);
+        let counted = out
+            .iter()
+            .any(|i| matches!(i.kind, HealthKind::ExcessQty | HealthKind::NotOwned));
+        if !counted && quantity > fits {
+            out.push(issue(HealthKind::KeptQty, quantity, fits));
+        }
+    }
     out.retain(|i| !prefs.muted.contains(&i.kind));
     out
 }
@@ -842,6 +862,7 @@ pub fn summarize(issues: &[HealthIssue]) -> HealthSummary {
             HealthKind::Underpriced => &mut s.underpriced,
             HealthKind::ExcessQty => &mut s.excess_qty,
             HealthKind::NotOwned => &mut s.not_owned,
+            HealthKind::KeptQty => &mut s.kept_qty,
         };
         *count += 1;
     }
@@ -1415,6 +1436,41 @@ mod tests {
         assert_eq!(kinds(&both), ["overpriced", "excess-qty"]);
     }
 
+    /// Own 3, keep 2, listed 3: the scan holds the copies, but selling all
+    /// three sells the two kept. Native holdings say one fits.
+    #[test]
+    fn health_flags_a_listing_that_sells_kept_copies() {
+        let kept = assess(json!({ "quantity": 3, "owned": 3, "keptFits": 1 }));
+        assert_eq!(
+            (
+                kept[0]["kind"].as_str(),
+                kept[0]["current"].as_f64(),
+                kept[0]["suggested"].as_f64()
+            ),
+            (Some("kept-qty"), Some(3.0), Some(1.0))
+        );
+        assert_eq!(assess(json!({ "quantity": 1, "keptFits": 1 })), json!([]));
+        // More than owned is said once, as more than owned.
+        assert_eq!(
+            kinds(&assess(json!({ "quantity": 5, "owned": 2, "keptFits": 0 }))),
+            ["excess-qty"]
+        );
+        assert_eq!(
+            kinds(&assess(json!({ "quantity": 2, "owned": 0, "keptFits": 0 }))),
+            ["not-owned"]
+        );
+        let report = assess_listings(
+            &[listing(json!({ "quantity": 3, "keptFits": 0 }))],
+            &prefs(json!({})),
+        );
+        assert_eq!(report.summary.kept_qty, 1);
+        let muted = assess_listings(
+            &[listing(json!({ "quantity": 3, "keptFits": 0 }))],
+            &prefs(json!({ "muted": ["kept-qty"] })),
+        );
+        assert!(muted.issues.is_empty());
+    }
+
     const HOUR: f64 = 3_600_000.0;
     const NOW: f64 = 1_000.0 * HOUR;
 
@@ -1884,7 +1940,7 @@ mod tests {
         let report = assess_listings(&orders, &prefs(json!({})));
         assert_eq!(
             serde_json::to_value(report.summary).unwrap(),
-            json!({ "overpriced": 1, "underbid": 1, "underpriced": 0, "excessQty": 0, "notOwned": 1, "total": 3 })
+            json!({ "overpriced": 1, "underbid": 1, "underpriced": 0, "excessQty": 0, "notOwned": 1, "keptQty": 0, "total": 3 })
         );
     }
 
