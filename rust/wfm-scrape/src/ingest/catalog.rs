@@ -214,6 +214,7 @@ pub fn fetch_parent_data(
     let mut path_to_info: HashMap<String, serde_json::Value> = HashMap::new();
     let mut set_to_parts: HashMap<String, serde_json::Value> = HashMap::new();
     let mut complete = true;
+    let mut readable = true;
 
     for (url, fallback_cat) in &endpoints {
         let arr = match http.get_json(url) {
@@ -233,7 +234,7 @@ pub fn fetch_parent_data(
             }
         };
         for parent in items {
-            absorb_parent(
+            readable &= absorb_parent(
                 parent,
                 fallback_cat,
                 catalog,
@@ -253,7 +254,7 @@ pub fn fetch_parent_data(
                 .iter()
                 .filter(|it| it.get("category").and_then(|c| c.as_str()) == Some("Sentinels"))
             {
-                absorb_parent(
+                readable &= absorb_parent(
                     parent,
                     "Sentinels",
                     catalog,
@@ -268,7 +269,13 @@ pub fn fetch_parent_data(
         }
     }
 
-    (path_to_info, set_to_parts, complete)
+    if !readable {
+        eprintln!(
+            "  warning: a prime part has no name and no path WFM lists - \
+             warframestat changed shape; keeping the prior component maps"
+        );
+    }
+    (path_to_info, set_to_parts, complete && readable)
 }
 
 /// Fold one warframestat parent (a Warframe/weapon/sentinel with `components`)
@@ -276,17 +283,25 @@ pub fn fetch_parent_data(
 ///
 /// Extracted so the sentinel source, which no longer comes from its own
 /// endpoint, runs byte-identical logic to the two that still do.
+///
+/// WFCD's newer data names no component; warframestat serves an older copy
+/// that still does, and will catch up. A nameless component is named from its
+/// path ([`component_name_from_path`]). Returns false when a component of a
+/// set WFM lists has neither a name nor a path that names a WFM item: the
+/// caller then marks the maps partial, so reconcile merges over the prior
+/// maps instead of publishing shrunken ones as complete.
 fn absorb_parent(
     parent: &serde_json::Value,
     fallback_cat: &str,
     catalog: &HashMap<String, String>,
     path_to_info: &mut HashMap<String, serde_json::Value>,
     set_to_parts: &mut HashMap<String, serde_json::Value>,
-) {
+) -> bool {
     let parent_name = parent.get("name").and_then(|n| n.as_str()).unwrap_or("");
     if !parent_name.contains("Prime") {
-        return;
+        return true;
     }
+    let mut readable = true;
     let parent_cat = parent
         .get("category")
         .and_then(|c| c.as_str())
@@ -303,13 +318,27 @@ fn absorb_parent(
             .get("uniqueName")
             .and_then(|u| u.as_str())
             .unwrap_or("");
-        let cn = comp.get("name").and_then(|n| n.as_str()).unwrap_or("");
-        if un.is_empty() || cn.is_empty() {
+        if un.is_empty() || un.starts_with("/Lotus/Types/Items/MiscItems/") {
             continue;
         }
-        if un.starts_with("/Lotus/Types/Items/MiscItems/") {
-            continue;
-        }
+        let named = comp
+            .get("name")
+            .and_then(|n| n.as_str())
+            .filter(|n| !n.is_empty());
+        let derived;
+        let cn = match named {
+            Some(cn) => cn,
+            None => match component_name_from_path(un, parent_name, catalog) {
+                Some(cn) => {
+                    derived = cn;
+                    derived.as_str()
+                }
+                None => {
+                    readable &= set_slug.is_none();
+                    continue;
+                }
+            },
+        };
         let full_name = format!("{parent_name} {cn}");
         let slug = catalog
             .get(&format!("{} blueprint", full_name.to_lowercase()))
@@ -360,6 +389,33 @@ fn absorb_parent(
             serde_json::json!({"name": parent_name, "parts": this_set_parts}),
         );
     }
+    readable
+}
+
+/// A nameless component's name as WFCD would give it ("Chassis",
+/// "Neuroptics", "Blueprint"), read from its path: the first of
+/// [`market_domain::inventory::path_guess_candidates`] that is a WFM item of
+/// this parent, without the parent's name and a trailing " Blueprint". Only an
+/// exact catalogue hit counts, so a wrong guess names nothing.
+fn component_name_from_path(
+    path: &str,
+    parent_name: &str,
+    catalog: &HashMap<String, String>,
+) -> Option<String> {
+    let prefix = format!("{} ", parent_name.to_lowercase());
+    market_domain::inventory::path_guess_candidates(path)
+        .into_iter()
+        .find_map(|name| {
+            let key = name.to_lowercase();
+            if !catalog.contains_key(&key) {
+                return None;
+            }
+            let rest = name
+                .get(prefix.len()..)
+                .filter(|_| key.starts_with(&prefix))?;
+            let rest = rest.strip_suffix(" Blueprint").unwrap_or(rest);
+            Some(rest.to_string())
+        })
 }
 
 /// warframestat's path → category, from the slim `[uniqueName, {name,
@@ -563,6 +619,97 @@ mod tests {
                 "no Blueprint sibling for {component}"
             );
         }
+    }
+
+    /// WFCD's newer shape names no component; warframestat will serve it once
+    /// it catches up. The parts must keep their paths, names and set.
+    #[test]
+    fn a_nameless_component_is_named_from_its_path() {
+        let catalog = catalogs(&[
+            ("ash prime set", "ash_prime_set"),
+            ("ash prime blueprint", "ash_prime_blueprint"),
+            ("ash prime chassis blueprint", "ash_prime_chassis_blueprint"),
+            (
+                "ash prime neuroptics blueprint",
+                "ash_prime_neuroptics_blueprint",
+            ),
+        ]);
+        let parent = json!({
+            "name": "Ash Prime",
+            "category": "Warframes",
+            "components": [
+                {"uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/AshPrimeBlueprint", "itemCount": 1},
+                {"uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/AshPrimeChassisComponent", "itemCount": 1},
+                {"uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/AshPrimeHelmetComponent", "itemCount": 1},
+                {"uniqueName": "/Lotus/Types/Items/MiscItems/OrokinCell", "itemCount": 1}
+            ]
+        });
+        let mut path_to_info = HashMap::new();
+        let mut set_to_parts = HashMap::new();
+        let readable = absorb_parent(
+            &parent,
+            "Warframes",
+            &catalog,
+            &mut path_to_info,
+            &mut set_to_parts,
+        );
+        assert!(readable);
+        let helmet = &path_to_info["/Lotus/Types/Recipes/WarframeRecipes/AshPrimeHelmetComponent"];
+        assert_eq!(helmet["slug"], "ash_prime_neuroptics_blueprint");
+        assert_eq!(helmet["name"], "Ash Prime Neuroptics Blueprint");
+        assert_eq!(
+            path_to_info["/Lotus/Types/Recipes/WarframeRecipes/AshPrimeChassisBlueprint"]["slug"],
+            "ash_prime_chassis_blueprint"
+        );
+        let parts: Vec<(&str, &str)> = set_to_parts["ash_prime_set"]["parts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| {
+                (
+                    p["slug"].as_str().unwrap(),
+                    p["component_name"].as_str().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            parts,
+            [
+                ("ash_prime_blueprint", "Blueprint"),
+                ("ash_prime_chassis_blueprint", "Chassis"),
+                ("ash_prime_neuroptics_blueprint", "Neuroptics"),
+            ]
+        );
+    }
+
+    /// A nameless part no path guess names would silently leave the maps; the
+    /// parent reports it so the caller keeps the prior maps.
+    #[test]
+    fn a_nameless_part_nothing_names_marks_the_parent_unreadable() {
+        let catalog = catalogs(&[
+            ("paris prime set", "paris_prime_set"),
+            ("paris prime grip", "paris_prime_grip"),
+        ]);
+        let parent = |name: Option<&str>| {
+            let mut grip = json!({"uniqueName": "/Lotus/Types/Recipes/Weapons/WeaponParts/PrimeBowGrip", "itemCount": 1});
+            if let Some(name) = name {
+                grip["name"] = json!(name);
+            }
+            json!({"name": "Paris Prime", "category": "Primary", "components": [grip]})
+        };
+        let absorb_one = |parent: &serde_json::Value, catalog: &HashMap<String, String>| {
+            absorb_parent(
+                parent,
+                "Weapons",
+                catalog,
+                &mut HashMap::new(),
+                &mut HashMap::new(),
+            )
+        };
+        assert!(absorb_one(&parent(Some("Grip")), &catalog));
+        assert!(!absorb_one(&parent(None), &catalog));
+        // A prime WFM does not list cannot lose anything.
+        assert!(absorb_one(&parent(None), &HashMap::new()));
     }
 
     /// A component that resolved only through its set must not hand that set
