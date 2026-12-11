@@ -278,6 +278,7 @@ pub(crate) fn listing_problems(
             stats: None,
             tags: Vec::new(),
             created_at: None,
+            verdict: None,
         })
         .collect();
     let prefs = HealthPrefs {
@@ -715,6 +716,7 @@ mod tests {
             platinum: 50,
             per_trade: 1,
             visible: true,
+            created_at: None,
         }
     }
 

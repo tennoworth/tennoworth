@@ -2,7 +2,6 @@
   "name": "without a scan nothing is placed",
   "input": {
     "recipes": {},
-    "traded": [],
     "orders": [],
     "items": {
       "barrel": {}

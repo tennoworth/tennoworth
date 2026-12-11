@@ -290,6 +290,7 @@ mod tests {
                     platinum: 10,
                     per_trade: 3,
                     visible: true,
+                    created_at: None,
                 }],
                 left_out: vec![],
             })
@@ -327,6 +328,7 @@ mod tests {
                     platinum: 10,
                     per_trade: 1,
                     visible: false,
+                    created_at: None,
                 }],
                 left_out: vec![],
             })

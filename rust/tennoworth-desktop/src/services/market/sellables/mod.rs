@@ -568,6 +568,153 @@ mod tests {
         );
     }
 
+    // Scenario: since a scan the player sold a set (its listing waits for
+    // the next scan), sold a part on its own and once more under a name the
+    // log gives it apart from the scan's, gave a riven nothing names, and
+    // received a set; later they are handed something nothing names. A
+    // refined relic sits in the inventory.
+    #[test]
+    fn the_trade_window_names_what_moved_since_the_scan() {
+        use crate::persistence::LineOutcome;
+        use market_domain::holdings::{TradeWindow, TradedCopies};
+        let market: MarketData = serde_json::from_value(serde_json::json!({
+            "items": {
+                "test_barrel": { "tags": ["prime", "component"] },
+                "test_receiver": { "tags": ["prime", "component"] },
+                "test_set": { "tags": ["prime", "set"] },
+                "lith_a1_relic": { "tags": ["relic"] },
+                "test_mod": { "tags": ["mod"] },
+                "test_sculpture": { "tags": ["ayatan_sculpture"] }
+            },
+            "catalog": { "lith a1 relic": "lith_a1_relic", "old barrel name": "test_barrel" },
+            "path_to_info": {
+                "/Lotus/TestBarrel": { "name": "Test Barrel", "slug": "test_barrel" },
+                "/Lotus/TestReceiver": { "name": "Test Receiver", "slug": "test_receiver" }
+            },
+            "set_to_parts": { "test_set": { "name": "Test", "parts": [
+                { "slug": "test_barrel", "component_name": "Barrel", "quantity": 1 },
+                { "slug": "test_receiver", "component_name": "Receiver", "quantity": 2 }
+            ]}}
+        }))
+        .unwrap();
+        let db = Db::open_in_memory().unwrap();
+        let item = |slug: &str, count| crate::persistence::SnapshotItem {
+            slug: slug.into(),
+            count,
+            leveled: 0,
+        };
+        let id = db
+            .insert_snapshot(
+                "memory",
+                Some("2026-06-15T12:00:00Z"),
+                None,
+                &[
+                    item("/Lotus/Types/Game/Projections/T1VoidProjectionGPlatinum", 2),
+                    item("/Lotus/TestBarrel", 1),
+                    item("/Lotus/TestReceiver", 2),
+                ],
+            )
+            .unwrap();
+        let taken = db.snapshot_taken_at(id).unwrap().unwrap();
+        let line = |name: &str, direction: &str| crate::services::game_log::eelog::TradeItem {
+            name: name.into(),
+            qty: 1,
+            direction: direction.into(),
+        };
+        db.insert_trade(
+            &crate::services::game_log::eelog::TradeEvent {
+                partner: "Buyer".into(),
+                kind: "sale".into(),
+                plat: 90,
+                log_stamp: Some("1".into()),
+                items: vec![
+                    line("Test Set", "given"),
+                    line("Test Barrel", "given"),
+                    line("Old Barrel Name", "given"),
+                    line("Riven Mod", "given"),
+                    line("Test Set", "received"),
+                ],
+            },
+            taken + 10,
+            &crate::services::game_log::eelog::LogPosition {
+                session: "s".into(),
+                start: 10,
+                end: 20,
+                observed_after: taken,
+            },
+            &[Some(LineOutcome::AwaitsScan), None, None, None, None],
+        )
+        .unwrap();
+
+        let (rows, window) = market.held_rows(&db).unwrap();
+        let relic = rows
+            .iter()
+            .find(|row| row.slug == "lith_a1_relic")
+            .expect("a refined relic is a row of its own");
+        assert_eq!(
+            (relic.subtype.as_deref(), relic.count),
+            (Some("radiant"), 2)
+        );
+        let copies = |copies| TradedCopies {
+            copies,
+            ranks: Default::default(),
+        };
+        // Without a scan to settle it, the set's sale counts as given, its
+        // parts with it; the set received counts for its parts too.
+        assert_eq!(
+            window,
+            TradeWindow {
+                given: [
+                    ("test_barrel".to_owned(), copies(3)),
+                    ("test_receiver".to_owned(), copies(2)),
+                    ("test_set".to_owned(), copies(1)),
+                ]
+                .into(),
+                settling: Default::default(),
+                received: ["test_barrel", "test_receiver", "test_set"]
+                    .map(str::to_owned)
+                    .into(),
+                unnamed: false,
+            }
+        );
+        db.insert_trade(
+            &crate::services::game_log::eelog::TradeEvent {
+                partner: "Seller".into(),
+                kind: "purchase".into(),
+                plat: 5,
+                log_stamp: Some("2".into()),
+                items: vec![line("Something Unnamed", "received")],
+            },
+            taken + 20,
+            &crate::services::game_log::eelog::LogPosition {
+                session: "s".into(),
+                start: 30,
+                end: 40,
+                observed_after: taken,
+            },
+            &[None],
+        )
+        .unwrap();
+        assert!(market.held_rows(&db).unwrap().1.unnamed);
+
+        let facts = market.item_facts([
+            "test_barrel",
+            "lith_a1_relic",
+            "test_mod",
+            "test_sculpture",
+            "off_market",
+        ]);
+        let read = |slug: &str| {
+            let f = &facts[slug];
+            (f.ranked, f.scanned, f.named)
+        };
+        assert_eq!(read("test_barrel"), (false, true, true));
+        assert_eq!(read("lith_a1_relic"), (false, true, false));
+        assert_eq!(read("test_mod"), (true, true, false));
+        assert_eq!(read("test_sculpture"), (false, false, false));
+        assert!(!facts.contains_key("off_market"));
+    }
+
     // Scenario: the player sells a Primed Flow while an automatic scan walks
     // memory, then restarts the app. The log names the mod with its rank, and
     // the trade is logged before the scan's stamp.
@@ -614,8 +761,8 @@ mod tests {
             taken,
         ))
         .unwrap();
-        let (_, traded) = market.held_rows(&db).unwrap();
-        assert!(traded.is_empty());
+        let (_, window) = market.held_rows(&db).unwrap();
+        assert_eq!(window, market_domain::holdings::TradeWindow::default());
         db.insert_trade(
             &crate::services::game_log::eelog::TradeEvent {
                 partner: "Buyer".into(),
@@ -638,11 +785,13 @@ mod tests {
             &[],
         )
         .unwrap();
-        let (_, traded) = market.held_rows(&db).unwrap();
+        let (_, window) = market.held_rows(&db).unwrap();
         assert_eq!(
-            traded,
-            std::collections::BTreeSet::from(["primed_flow".to_string()])
+            window.given.keys().collect::<Vec<_>>(),
+            ["primed_flow"],
+            "the copy given counts at the rank the log printed: {window:?}"
         );
+        assert_eq!(window.given["primed_flow"].ranks.get(&0), Some(&1));
     }
 
     /// A unique empty dir per test, so a parallel run never shares a cache.

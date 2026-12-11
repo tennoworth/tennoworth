@@ -125,6 +125,8 @@ pub struct OwnSellOrder {
     pub per_trade: u32,
     /// Whether buyers can see it; an order that does not say is taken as seen.
     pub visible: bool,
+    /// When the market says the order was created, epoch ms.
+    pub created_at: Option<i64>,
 }
 
 /// Why a row of the account's orders is missing from an [`OwnSellBook`].
@@ -207,6 +209,7 @@ pub fn own_sell_book(rows: Vec<OrderRow>, slug_of: impl Fn(&str) -> Option<Strin
                 .filter(|lot| *lot > 0)
                 .unwrap_or(1),
             visible: order.visible.unwrap_or(true),
+            created_at: order.created_at,
         });
     }
     book
@@ -216,7 +219,7 @@ impl OwnSellBook {
     /// Every order as holdings counts it, or why the book cannot stand for the
     /// whole account: a book with a row left out would under-count what is
     /// listed, and holdings would offer copies that are already for sale.
-    pub fn holdings(&self) -> Result<Vec<crate::holdings::OwnSell>, String> {
+    pub fn holdings(&self) -> Result<Vec<crate::holdings::Listing>, String> {
         if let Some(left_out) = self.left_out.first() {
             return Err(left_out.message());
         }
@@ -231,18 +234,20 @@ impl OwnSellOrder {
     /// only place a read of the account's orders maps it. Other inputs map it on
     /// their own: the listings sent, holdings' own filters, the trade checks'
     /// buckets.
-    pub fn holding(&self) -> Result<crate::holdings::OwnSell, String> {
+    pub fn holding(&self) -> Result<crate::holdings::Listing, String> {
         let rank = self
             .rank
             .filter(|rank| *rank > 0)
             .map(u32::try_from)
             .transpose()
             .map_err(|_| "An existing order has an invalid rank.")?;
-        Ok(crate::holdings::OwnSell {
+        Ok(crate::holdings::Listing {
+            id: self.id.clone(),
             slug: self.slug.clone(),
             subtype: self.subtype.clone(),
             rank,
             quantity: self.quantity,
+            created_at: self.created_at,
         })
     }
 }

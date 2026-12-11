@@ -2,7 +2,6 @@
   "name": "ranked copies in use and listed are a conflict (B)",
   "input": {
     "recipes": {},
-    "traded": [],
     "orders": [
       {
         "slug": "arcane_energize",

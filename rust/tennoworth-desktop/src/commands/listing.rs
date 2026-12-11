@@ -1687,6 +1687,7 @@ mod tests {
                 platinum: 10,
                 per_trade: 2,
                 visible: true,
+                created_at: None,
             }],
             left_out: vec![],
         };
@@ -1825,7 +1826,7 @@ mod tests {
                 let id = db
                     .record_snapshot("memory", None, &scanned, &ranks)
                     .unwrap();
-                if !input.traded.is_empty() {
+                if !input.window.given.is_empty() {
                     let at = |offset: u64| LogPosition {
                         session: "s".into(),
                         start: offset,
@@ -1847,8 +1848,9 @@ mod tests {
                         kind: "sale".into(),
                         plat: 10,
                         items: input
-                            .traded
-                            .iter()
+                            .window
+                            .given
+                            .keys()
                             .map(|slug| TradeItem {
                                 name: slug.clone(),
                                 qty: 1,
@@ -1871,7 +1873,7 @@ mod tests {
                     .unwrap();
                 }
             }
-            let orders = |orders: &[market_domain::holdings::OwnSell]| {
+            let orders = |orders: &[market_domain::holdings::Listing]| {
                 serde_json::json!({"data": {"sell": orders.iter().enumerate().map(|(i, o)| serde_json::json!({
                 "id": format!("o{i}"), "itemId": o.slug, "platinum": 10, "item": {"slug": o.slug},
                 "quantity": o.quantity, "rank": o.rank, "subtype": o.subtype,

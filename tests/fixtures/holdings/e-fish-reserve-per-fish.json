@@ -2,7 +2,6 @@
   "name": "the keep reserve applies per fish, not per size (E)",
   "input": {
     "recipes": {},
-    "traded": [],
     "orders": [],
     "items": {
       "murkray": {

@@ -19,14 +19,14 @@ const RECENT_ORDERS: std::time::Duration = std::time::Duration::from_secs(30 * 6
 /// them whole, while recent: the tray and the digest offer what Sell offers
 /// without a request of their own. A later read with an order left out does
 /// not replace it. `None` while signed out.
-pub fn signed_in_orders(session: &WfmSession) -> Option<Vec<OwnSell>> {
+pub fn signed_in_orders(session: &WfmSession) -> Option<Vec<Listing>> {
     let signed_in = session.require_signed_in().ok()?;
     let book = signed_in.reads.whole_orders(RECENT_ORDERS)?;
     book.holdings().ok()
 }
 
 /// [`signed_in_orders`] through the app's session.
-pub fn app_orders(app: &tauri::AppHandle) -> Option<Vec<OwnSell>> {
+pub fn app_orders(app: &tauri::AppHandle) -> Option<Vec<Listing>> {
     use tauri::Manager;
     let session = app.try_state::<std::sync::Arc<WfmSession>>()?;
     signed_in_orders(&session)
@@ -79,7 +79,7 @@ pub struct ProtectionPlan {
 
 pub use market_domain::holdings::Allocation;
 use market_domain::holdings::{
-    HeldRow, Holdings, HoldingsInput, Issue, KeptListing, OwnSell, RowHolding, Scan,
+    HeldRow, Holdings, HoldingsInput, Issue, KeptListing, Listing, RowHolding, Scan,
 };
 
 /// The rows the Sell view shows, for estimates when they are not the latest
@@ -218,19 +218,19 @@ pub fn sell_book(body: &serde_json::Value) -> Result<OwnSellBook, String> {
 /// The account's open sell orders, as holdings reads them. Any order that
 /// cannot be read fails the whole read: a partial book would under-count what
 /// is listed.
-pub fn own_sells(body: &serde_json::Value) -> Result<Vec<OwnSell>, String> {
+pub fn own_sells(body: &serde_json::Value) -> Result<Vec<Listing>, String> {
     sell_book(body)?.holdings()
 }
 
-/// Everything holdings reads, gathered for the rows and the slugs traded
-/// since the scan (as [`MarketData::held_rows`] reads them). `slugs` are further items
+/// Everything holdings reads, gathered for the rows and what the trades since
+/// the scan moved (as [`MarketData::held_rows`] reads them). `slugs` are further items
 /// whose market facts a caller needs, such as a batch's.
 pub fn holdings_input(
     db: &Db,
     market: &MarketData,
     plan: &ProtectionPlan,
-    (rows, traded): (Vec<HeldRow>, std::collections::BTreeSet<String>),
-    orders: Result<Vec<OwnSell>, String>,
+    (rows, window): (Vec<HeldRow>, market_domain::holdings::TradeWindow),
+    orders: Result<Vec<Listing>, String>,
     scan: Scan,
     slugs: &[&str],
 ) -> Result<HoldingsInput, String> {
@@ -263,10 +263,7 @@ pub fn holdings_input(
         )
         .chain(slugs.iter().copied())
         .collect();
-    let items = named
-        .into_iter()
-        .filter_map(|slug| Some((slug.to_owned(), market.item_facts(slug)?)))
-        .collect();
+    let items = market.item_facts(named);
     Ok(HoldingsInput {
         rows,
         items,
@@ -276,10 +273,16 @@ pub fn holdings_input(
             reserves: plan.reserves.clone(),
             goal: plan.goal.clone(),
         },
-        traded,
+        window,
         orders,
         orders_error,
         scan,
+        // The verdict's own evidence is gathered where a surface reads it;
+        // until then no order is judged.
+        book_at_scan: None,
+        started_at: None,
+        evidence: market_domain::holdings::Evidence::default(),
+        unresolved: None,
     })
 }
 
@@ -391,7 +394,7 @@ pub fn guidance_state(
         db,
         market,
         &plan,
-        (inventory.rows, std::collections::BTreeSet::new()),
+        (inventory.rows, Default::default()),
         Err(String::new()),
         Scan::Unverified,
         &[],
@@ -979,12 +982,14 @@ mod tests {
         assert_eq!(reserve_copies(&db), Ok(4));
     }
 
-    fn one_sell() -> Vec<OwnSell> {
-        vec![OwnSell {
+    fn one_sell() -> Vec<Listing> {
+        vec![Listing {
+            id: "o".into(),
             slug: "arcane_energize".into(),
             subtype: None,
             rank: Some(5),
             quantity: 1,
+            created_at: None,
         }]
     }
 

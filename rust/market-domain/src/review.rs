@@ -766,6 +766,7 @@ mod tests {
             }),
             tags: vec![],
             created_at: None,
+            verdict: None,
         };
         let prefs = HealthPrefs {
             rule: PriceRule::read(&rule),

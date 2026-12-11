@@ -2,7 +2,6 @@
   "name": "rank 0 is refused when only ranked copies are held (D3)",
   "input": {
     "recipes": {},
-    "traded": [],
     "orders": [],
     "items": {
       "arcane_energize": {

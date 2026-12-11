@@ -1,0 +1,234 @@
+{
+  "cases": [
+    {
+      "name": "a scan taken an hour ago and watched since",
+      "facts": {
+        "scan": true,
+        "latest": true,
+        "attempt_failed": false,
+        "same_account": true,
+        "inventory_changed": false,
+        "monitoring": true,
+        "taken_at": 356400000,
+        "now": 360000000
+      },
+      "expect": {
+        "kind": "watched"
+      }
+    },
+    {
+      "name": "no scan",
+      "facts": {
+        "scan": false,
+        "latest": false,
+        "attempt_failed": false,
+        "same_account": true,
+        "inventory_changed": false,
+        "monitoring": false,
+        "taken_at": null,
+        "now": 360000000
+      },
+      "expect": {
+        "kind": "none",
+        "gap": "no_scan"
+      }
+    },
+    {
+      "name": "a newer scan than the one judged",
+      "facts": {
+        "scan": true,
+        "latest": false,
+        "attempt_failed": false,
+        "same_account": true,
+        "inventory_changed": false,
+        "monitoring": true,
+        "taken_at": 356400000,
+        "now": 360000000
+      },
+      "expect": {
+        "kind": "none",
+        "gap": "not_latest"
+      }
+    },
+    {
+      "name": "the latest attempt failed",
+      "facts": {
+        "scan": true,
+        "latest": true,
+        "attempt_failed": true,
+        "same_account": true,
+        "inventory_changed": false,
+        "monitoring": true,
+        "taken_at": 356400000,
+        "now": 360000000
+      },
+      "expect": {
+        "kind": "none",
+        "gap": "attempt_failed"
+      }
+    },
+    {
+      "name": "another account is logged in",
+      "facts": {
+        "scan": true,
+        "latest": true,
+        "attempt_failed": false,
+        "same_account": false,
+        "inventory_changed": false,
+        "monitoring": true,
+        "taken_at": 356400000,
+        "now": 360000000
+      },
+      "expect": {
+        "kind": "none",
+        "gap": "other_account"
+      }
+    },
+    {
+      "name": "the inventory changed outside a trade",
+      "facts": {
+        "scan": true,
+        "latest": true,
+        "attempt_failed": false,
+        "same_account": true,
+        "inventory_changed": true,
+        "monitoring": true,
+        "taken_at": 356400000,
+        "now": 360000000
+      },
+      "expect": {
+        "kind": "none",
+        "gap": "inventory_changed"
+      }
+    },
+    {
+      "name": "a gap outranks lost monitoring and age",
+      "facts": {
+        "scan": true,
+        "latest": true,
+        "attempt_failed": true,
+        "same_account": true,
+        "inventory_changed": false,
+        "monitoring": false,
+        "taken_at": 187200000,
+        "now": 360000000
+      },
+      "expect": {
+        "kind": "none",
+        "gap": "attempt_failed"
+      }
+    },
+    {
+      "name": "monitoring lost after a restart",
+      "facts": {
+        "scan": true,
+        "latest": true,
+        "attempt_failed": false,
+        "same_account": true,
+        "inventory_changed": false,
+        "monitoring": false,
+        "taken_at": 356400000,
+        "now": 360000000
+      },
+      "expect": {
+        "kind": "unwatched"
+      }
+    },
+    {
+      "name": "no account named by the log this run",
+      "facts": {
+        "scan": true,
+        "latest": true,
+        "attempt_failed": false,
+        "same_account": null,
+        "inventory_changed": false,
+        "monitoring": true,
+        "taken_at": 356400000,
+        "now": 360000000
+      },
+      "expect": {
+        "kind": "unwatched"
+      }
+    },
+    {
+      "name": "monitoring lost and the scan over a day old: unwatched wins",
+      "facts": {
+        "scan": true,
+        "latest": true,
+        "attempt_failed": false,
+        "same_account": true,
+        "inventory_changed": false,
+        "monitoring": false,
+        "taken_at": 187200000,
+        "now": 360000000
+      },
+      "expect": {
+        "kind": "unwatched"
+      }
+    },
+    {
+      "name": "a watched scan over a day old",
+      "facts": {
+        "scan": true,
+        "latest": true,
+        "attempt_failed": false,
+        "same_account": true,
+        "inventory_changed": false,
+        "monitoring": true,
+        "taken_at": 273599999,
+        "now": 360000000
+      },
+      "expect": {
+        "kind": "watched_old"
+      }
+    },
+    {
+      "name": "a watched scan exactly a day old",
+      "facts": {
+        "scan": true,
+        "latest": true,
+        "attempt_failed": false,
+        "same_account": true,
+        "inventory_changed": false,
+        "monitoring": true,
+        "taken_at": 273600000,
+        "now": 360000000
+      },
+      "expect": {
+        "kind": "watched"
+      }
+    },
+    {
+      "name": "a scan stamped after now",
+      "facts": {
+        "scan": true,
+        "latest": true,
+        "attempt_failed": false,
+        "same_account": true,
+        "inventory_changed": false,
+        "monitoring": true,
+        "taken_at": 360060000,
+        "now": 360000000
+      },
+      "expect": {
+        "kind": "watched_old"
+      }
+    },
+    {
+      "name": "a scan without a stamp",
+      "facts": {
+        "scan": true,
+        "latest": true,
+        "attempt_failed": false,
+        "same_account": true,
+        "inventory_changed": false,
+        "monitoring": true,
+        "taken_at": null,
+        "now": 360000000
+      },
+      "expect": {
+        "kind": "watched_old"
+      }
+    }
+  ]
+}

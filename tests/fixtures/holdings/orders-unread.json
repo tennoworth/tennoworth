@@ -2,7 +2,6 @@
   "name": "without the orders nothing is checked",
   "input": {
     "recipes": {},
-    "traded": [],
     "orders": null,
     "items": {
       "barrel": {}

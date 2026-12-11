@@ -1447,11 +1447,13 @@ mod tests {
         let market = held_market();
         scan_parts(&db, 3);
         let listed = |quantity| {
-            Some(vec![market_domain::holdings::OwnSell {
+            Some(vec![market_domain::holdings::Listing {
+                id: "o1".into(),
                 slug: "test_part".into(),
                 subtype: None,
                 rank: None,
                 quantity,
+                created_at: None,
             }])
         };
         let rank =
