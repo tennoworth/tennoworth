@@ -825,8 +825,8 @@ pub const CHECK_ITEM_LINES: usize = 3;
 /// The trade check's lines for `listings` judged by `verdicts` (by order id),
 /// in listing order, the kinds the player muted left out. Each verdict the app
 /// can vouch for is a line of its own, up to [`CHECK_ITEM_LINES`]; the others
-/// share one line. A ranked listing short of its rank stays out: the scan may
-/// miss ranked copies, and My orders already advises on it.
+/// share one line, a ranked listing short of its rank among them: the scan
+/// may miss ranked copies, so it is never one the app vouches for.
 pub fn check_lines(
     listings: &[Listing],
     verdicts: &BTreeMap<String, OrderQuantity>,
@@ -835,10 +835,7 @@ pub fn check_lines(
     let mut lines = Vec::new();
     let (mut may, mut more) = (0_u32, 0_u32);
     for listing in listings {
-        let Some((verdict, kind)) = verdicts
-            .get(&listing.id)
-            .and_then(|v| Some((v, v.kind?)))
-            .filter(|(_, kind)| *kind != QuantityKind::RankShort)
+        let Some((verdict, kind)) = verdicts.get(&listing.id).and_then(|v| Some((v, v.kind?)))
         else {
             continue;
         };

@@ -348,6 +348,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   // trade allowance may have changed what the scan vouches for. Null until
   // read, and while it cannot be: no listing is then measured.
   let verdicts = $state.raw<OrderVerdicts | null>(null);
+  // The last read failed or answered nothing readable, as against not read yet.
+  let verdictsFailed = $state(false);
   let verdictGen = 0;
   function loadVerdicts(): void {
     const gen = ++verdictGen;
@@ -357,8 +359,11 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       const readable = !!found?.evidence && typeof found.orders === 'object' && found.orders !== null;
       if (!readable) console.error('Order verdicts could not be read.', found);
       verdicts = readable ? found : null;
+      verdictsFailed = !readable;
     }, () => {
-      if (gen === verdictGen) verdicts = null;
+      if (gen !== verdictGen) return;
+      verdicts = null;
+      verdictsFailed = true;
     });
   }
   $effect(() => {
@@ -400,7 +405,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   // listings the app could not place (an unread or partly read book, or a
   // verdict the page could not read). Never shown as "nothing wrong".
   let uncheckedWhy = $derived.by((): Gap | 'orders_unread' | null => {
-    if (phase !== 'done' || !orders.some((o) => o.side !== 'buy') || !verdicts) return null;
+    if (phase !== 'done' || !orders.some((o) => o.side !== 'buy')) return null;
+    if (!verdicts) return verdictsFailed ? 'orders_unread' : null;
     if (verdicts.evidence.kind === 'none') return verdicts.evidence.gap;
     return Object.keys(verdicts.orders).length === 0 || healthReport.verdictsDropped ? 'orders_unread' : null;
   });

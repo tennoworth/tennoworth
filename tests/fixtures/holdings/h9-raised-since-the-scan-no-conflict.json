@@ -77,7 +77,8 @@
       }
     },
     "sends": [],
-    "kept_listings": []
+    "kept_listings": [],
+    "issues": []
   },
   "today_start": {
     "barrel|": 0

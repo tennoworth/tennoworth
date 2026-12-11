@@ -82,7 +82,8 @@
         "ok": true
       }
     ],
-    "may_conflict": false
+    "may_conflict": false,
+    "issues": []
   },
   "today_start": {
     "barrel|": 3

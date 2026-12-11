@@ -239,7 +239,7 @@ it('pools the copies of a live set order and a live part order with the free par
 // Two items the native planner plans, one with a live listing of 2.
 const market = { avg: 20, low_sell: 20, median_now: 20, median_90d: 20, vol: 300, top_buy: 0 } as SessionCandidate['market'];
 const candidate = (slug: string, owned: number, sellable: number, listed: number): SessionCandidate => ({
-  key: slug, slug, name: slug, owned, sellable, leveled: 0, type: 'Mod', hold: false, bulk: false, supported: true, market, listed, listed_per_trade: listed ? 1 : 0, holds: owned,
+  key: slug, slug, name: slug, owned, sellable, leveled: 0, type: 'Mod', hold: false, bulk: false, supported: true, market, listed, listed_per_trade: listed ? 1 : 0,
 });
 const planned = (request: SessionRequest) => sessionReviewRows(selectSession(request).rows, { snapshotId: 1, session: { ...session, budget: request.budget } });
 

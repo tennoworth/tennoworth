@@ -641,7 +641,7 @@ mod tests {
                 item("a", QuantityKind::Excess),
                 item("b", QuantityKind::Kept),
                 item("d", QuantityKind::NotOwned),
-                CheckLine::MayBeOff { count: 1 },
+                CheckLine::MayBeOff { count: 2 },
             ]
         );
         verdicts.insert("f".into(), verdict(QuantityKind::OverListed, true));
@@ -651,7 +651,7 @@ mod tests {
                 item("a", QuantityKind::Excess),
                 item("b", QuantityKind::Kept),
                 item("d", QuantityKind::NotOwned),
-                CheckLine::More { count: 2 },
+                CheckLine::More { count: 3 },
             ]
         );
         assert_eq!(
@@ -660,7 +660,7 @@ mod tests {
                 item("a", QuantityKind::Excess),
                 item("d", QuantityKind::NotOwned),
                 item("f", QuantityKind::OverListed),
-                CheckLine::MayBeOff { count: 1 },
+                CheckLine::MayBeOff { count: 2 },
             ]
         );
     }
@@ -890,7 +890,8 @@ mod tests {
                 .iter()
                 .flatten()
                 .filter_map(|order| {
-                    let verdict = &held.orders[&order.id];
+                    // No order is judged while one cannot be placed.
+                    let verdict = held.orders.get(&order.id)?;
                     let overlisted = match verdict.kind? {
                         QuantityKind::Kept => false,
                         QuantityKind::OverListed => true,

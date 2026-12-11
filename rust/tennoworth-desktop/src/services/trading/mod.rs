@@ -52,6 +52,12 @@ struct KeptOrders {
     at_walk: Option<(i64, BTreeMap<String, u32>)>,
 }
 
+/// The oldest read that stands for the orders as a walk began. An order
+/// missing from the book is taken for one listed since the walk, so an old
+/// read would hide every listing made after it: past this the verdicts go by
+/// each order's creation time instead.
+const BOOK_AT_WALK: Duration = Duration::from_secs(10 * 60);
+
 /// How long a failed orders read stands: within it the orders are unread
 /// and nothing asks warframe.market again, so a poll that runs every few
 /// seconds costs one request in this time while the market is down or
@@ -121,17 +127,25 @@ impl AccountReads {
     /// A scan's walk began at `started_at` (unix seconds): keep each order's
     /// quantity as the last read before it says, so a later verdict can tell
     /// an order the scan saw from one created or raised since. Nothing is
-    /// kept when no read is.
+    /// kept when no read is, or only one older than [`BOOK_AT_WALK`].
     pub(crate) fn note_walk(&self, started_at: i64) {
+        self.note_walk_at(started_at, Instant::now());
+    }
+
+    fn note_walk_at(&self, started_at: i64, now: Instant) {
         let mut orders = guard(&self.orders);
-        orders.at_walk = orders.latest.as_ref().map(|(_, book)| {
-            let quantities = book
-                .orders
-                .iter()
-                .map(|order| (order.id.clone(), order.quantity))
-                .collect();
-            (started_at, quantities)
-        });
+        orders.at_walk = orders
+            .latest
+            .as_ref()
+            .filter(|(read, _)| now.saturating_duration_since(*read) <= BOOK_AT_WALK)
+            .map(|(_, book)| {
+                let quantities = book
+                    .orders
+                    .iter()
+                    .map(|order| (order.id.clone(), order.quantity))
+                    .collect();
+                (started_at, quantities)
+            });
     }
 
     /// Each order's quantity in the last read before the walk that began at
@@ -247,6 +261,15 @@ mod tests {
             "a read kept after the walk began is not the book before it"
         );
         assert_eq!(reads.book_at_walk(100), None, "another walk's book");
+        let read = Instant::now();
+        reads.note_walk_at(300, read + BOOK_AT_WALK + Duration::from_secs(1));
+        assert_eq!(
+            reads.book_at_walk(300),
+            None,
+            "a read long before the walk would hide orders listed since it"
+        );
+        reads.note_walk_at(400, read);
+        assert!(reads.book_at_walk(400).is_some());
     }
 
     #[test]

@@ -498,6 +498,9 @@ need review"; on a scan the app cannot vouch for they are a neutral notice
 pointing to My orders and "Some listings may need a check"; while no listing
 could be measured the status stops short of Applied. Gaming Mode's Orders line
 counts only what one press fixes as needing a fix, the rest as to check.
+Muting a listing problem in Settings quiets My orders and the trade check
+only; the Keep status still counts it, since it answers whether the keep
+rules hold.
 A listing's rank and variant follow its name in muted text ("· rank 5",
 "· large"), there and in Gaming Mode's Orders, and the names of the desktop
 row's delete, visibility and price controls carry them, because two listings

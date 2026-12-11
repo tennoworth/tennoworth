@@ -19,7 +19,7 @@ export const KEEP = {
   'keep.recheck': m('Recheck quantities', 'Button.'),
   'keep.notEmpty': m('Your inventory is not being treated as empty. No listings have been changed.', 'Reassurance under an error.'),
   'keep.conflicts': m('△ Some keep rules or existing listings exceed the copies you own. Review the quantity details below.', 'Warning.'),
-  'keep.mayConflict': m('△ Some listings may exceed the copies you own: the app can’t vouch for every trade since your last scan. Check them in My orders.', 'Notice. Shown instead of the conflict warning when the scan may be out of date, so the listings may or may not exceed what the player owns.'),
+  'keep.mayConflict': m('△ Some listings may exceed the copies you own. Check them in My orders, which says why for each.', 'Notice. Shown instead of the conflict warning when the app cannot be sure: the scan may be out of date, or may miss ranked copies.'),
   'keep.unavailable': m('{count, plural, one {△ Quantities unavailable for # item. These items are excluded from opportunities and totals.} other {△ Quantities unavailable for # items. These items are excluded from opportunities and totals.}}', 'Warning.'),
   'keep.title': m('What I’m keeping', 'Section and dialog heading.'),
   'keep.checking': m('Checking quantities…', 'Status.'),

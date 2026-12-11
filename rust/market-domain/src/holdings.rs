@@ -333,7 +333,8 @@ pub enum Issue {
         message: String,
     },
     NoScan,
-    /// Kept and listed copies of an allocation exceed the copies held.
+    /// Kept copies of an allocation exceed the copies held. A listing past
+    /// them is its order's verdict to report, never an issue here.
     OverOwned {
         slug: String,
         rank: Option<u32>,
@@ -350,11 +351,16 @@ impl Issue {
         match self {
             Self::Goal { message } | Self::Orders { message } => message.clone(),
             Self::NoScan => "Scan inventory before allocating copies.".into(),
-            Self::OverOwned { slug, rank: None } => format!("{slug}: kept and listed copies exceed the current inventory; review existing orders."),
-            Self::OverOwned { slug, rank: Some(rank) } => format!("{slug} rank {rank}: copies in use and listed exceed the current inventory; review existing orders."),
-            Self::MissingProtected { slug, count } => format!(
-                "{slug}: {count} kept copies are not present in the confirmed inventory."
-            ),
+            Self::OverOwned { slug, rank: None } => {
+                format!("{slug}: kept copies exceed the current inventory; review what you keep.")
+            }
+            Self::OverOwned {
+                slug,
+                rank: Some(rank),
+            } => format!("{slug} rank {rank}: copies in use exceed the current inventory."),
+            Self::MissingProtected { slug, count } => {
+                format!("{slug}: {count} kept copies are not present in the confirmed inventory.")
+            }
         }
     }
 }
@@ -420,7 +426,7 @@ pub struct Holdings {
     /// Copies on each own set order, by set slug. A scan holds a set only as
     /// its parts, so no row carries them, but a send for the set replaces
     /// the order and must keep them. An order that lists kept copies counts
-    /// only the copies that fit (its [`KeptListing::fits`]).
+    /// only the copies that fit beside what is kept.
     pub own_sets: BTreeMap<String, u32>,
 }
 
@@ -674,7 +680,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
             row.estimated = None;
             row.available = None;
         }
-        if row.over_owned() {
+        if row.protected > row.owned {
             issues.push(Issue::OverOwned {
                 slug: slug.to_owned(),
                 rank: None,
@@ -733,7 +739,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
             row.estimated = None;
             row.available = None;
         }
-        if row.over_owned() {
+        if row.protected > row.owned {
             issues.push(Issue::OverOwned {
                 slug: slug.to_owned(),
                 rank: Some(rank),

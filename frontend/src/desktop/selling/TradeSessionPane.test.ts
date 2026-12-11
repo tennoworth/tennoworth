@@ -268,7 +268,7 @@ describe('whole listings', () => {
     mount({ copies: { Initial: { free: 2, estimated: 5, listed: 3, listed_per_trade: 1, holds: 5 } }, orders_read: true, listings: 4 },
       { trades: 1, listed_trades: 3, other_listings: 3, rows: [{ listed: 3, quantity: 4 } as Plan['rows'][number]] });
     await waitFor(() => expect(services.evaluateTradeSession.mock.calls.at(-1)?.[0]).toMatchObject({
-      remaining: 8, listings: 4, candidates: [expect.objectContaining({ sellable: 2, listed: 3, listed_per_trade: 1, holds: 5 })],
+      remaining: 8, listings: 4, candidates: [expect.objectContaining({ sellable: 2, listed: 3, listed_per_trade: 1 })],
     }));
     expect(await screen.findByText('1 new trade · 3 for copies already listed · 8 left today')).toBeTruthy();
     expect(screen.getByText('3 other listings may also use trades today.')).toBeTruthy();

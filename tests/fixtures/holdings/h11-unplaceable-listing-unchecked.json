@@ -1,0 +1,91 @@
+{
+  "name": "a listing that cannot be placed leaves every listing unchecked (H11)",
+  "input": {
+    "recipes": {
+      "test_set": {
+        "parts": {
+          "barrel": 2
+        },
+        "error": "Recipe identity for test_set is unresolved."
+      }
+    },
+    "items": {
+      "barrel": {
+        "scanned": true,
+        "named": true
+      },
+      "test_set": {
+        "scanned": true,
+        "named": true
+      }
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 4,
+        "leveled": 0
+      }
+    ],
+    "unresolved": 0,
+    "orders": [
+      {
+        "id": "set-0",
+        "slug": "test_set",
+        "quantity": 1,
+        "created_at": 0
+      },
+      {
+        "id": "barrel-1",
+        "slug": "barrel",
+        "quantity": 1,
+        "created_at": 0
+      }
+    ],
+    "started_at": 10000000,
+    "evidence": {
+      "kind": "watched"
+    }
+  },
+  "expect": {
+    "items": {
+      "barrel": {
+        "owned": 4,
+        "protected": 0,
+        "estimated": 4,
+        "listed": null,
+        "available": null
+      }
+    },
+    "ranked": {},
+    "rows": {
+      "barrel|": {
+        "identity": "listable",
+        "estimated": 4,
+        "free": null,
+        "own_listed": null
+      }
+    },
+    "protectable": [
+      "barrel"
+    ],
+    "unknown": 0,
+    "unchecked": 1,
+    "goal_unresolved": false,
+    "conflicts": false,
+    "may_conflict": false,
+    "listings_unchecked": true,
+    "orders": {},
+    "sends": [],
+    "kept_listings": []
+  },
+  "today_start": {
+    "barrel|": 0
+  }
+}

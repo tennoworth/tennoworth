@@ -412,6 +412,7 @@ it('judges no listing when the verdicts cannot be read, dropping the last ones r
   flushSync();
   expect(controller.health).toEqual([]);
   expect(controller.ownedChecked).toBe(false);
+  expect(controller.uncheckedWhy).toBe('orders_unread');
 });
 
 // A listing's verdict can rest on the others (a set and its parts), so an

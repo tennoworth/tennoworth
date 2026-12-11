@@ -170,7 +170,7 @@ orders: { [key in string]: OrderQuantity },
  * Copies on each own set order, by set slug. A scan holds a set only as
  * its parts, so no row carries them, but a send for the set replaces
  * the order and must keep them. An order that lists kept copies counts
- * only the copies that fit (its [`KeptListing::fits`]).
+ * only the copies that fit beside what is kept.
  */
 own_sets: { [key in string]: number }, };
 
@@ -506,8 +506,10 @@ listed: number | null,
  */
 listed_per_trade: number | null,
 /**
- * The most the item's own order can list (see
- * [`SessionCandidate::holds`]). Null when the orders are unread.
+ * The most copies the item's own order can list: the copies the scan
+ * holds that can trade, or for a set what its parts make once kept
+ * copies and other listings are set aside. Null when the orders are
+ * unread.
  */
 holds: number | null,
 /**

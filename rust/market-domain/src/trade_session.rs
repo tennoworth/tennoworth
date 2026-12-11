@@ -47,13 +47,6 @@ pub struct SessionCandidate {
     #[serde(default)]
     #[ts(optional, as = "Option<f64>")]
     pub listed_per_trade: f64,
-    /// The most copies the item's own order can list: the copies the scan
-    /// holds that can trade, or for a set what its parts make once kept
-    /// copies and other listings are set aside. Null when the orders are
-    /// unread.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub holds: Option<f64>,
     /// The verdict on the item's own live order (`holdings::Holdings::orders`)
     /// when it has a kind: an order My orders flags, sure or not, is left
     /// for the player to fix there.
@@ -820,8 +813,10 @@ pub struct SessionCopies {
     pub listed: Option<u32>,
     /// The copies one trade of that order moves; null when nothing is listed.
     pub listed_per_trade: Option<u32>,
-    /// The most the item's own order can list (see
-    /// [`SessionCandidate::holds`]). Null when the orders are unread.
+    /// The most copies the item's own order can list: the copies the scan
+    /// holds that can trade, or for a set what its parts make once kept
+    /// copies and other listings are set aside. Null when the orders are
+    /// unread.
     pub holds: Option<u32>,
     /// The verdict on the item's own order when it has a kind (see
     /// [`SessionCandidate::verdict`]).
@@ -1016,7 +1011,6 @@ pub fn refresh_candidates(request: RefreshRequest) -> Vec<SessionCandidate> {
             let Some(copies) = copies else {
                 candidate.listed = 0.0;
                 candidate.listed_per_trade = 0.0;
-                candidate.holds = None;
                 candidate.verdict = None;
                 candidate.listed_hidden = false;
                 candidate.sellable = 0.0;
@@ -1037,7 +1031,6 @@ pub fn refresh_candidates(request: RefreshRequest) -> Vec<SessionCandidate> {
             candidate.listed_per_trade =
                 live.map_or(0.0, |order| f64::from(order.per_trade.unwrap_or(1).max(1)));
             candidate.listed_hidden = live.is_some_and(|order| !order.visible);
-            candidate.holds = copies.holds.map(f64::from);
             candidate.verdict.clone_from(&copies.verdict);
             candidate
         })
@@ -1346,8 +1339,7 @@ mod tests {
                         c.sellable,
                         c.listed,
                         c.listed_per_trade,
-                        c.listed_hidden,
-                        c.holds
+                        c.listed_hidden
                     ])
                 })
                 .collect();
@@ -1356,14 +1348,7 @@ mod tests {
                 .unwrap()
                 .iter()
                 .map(|r| {
-                    serde_json::json!([
-                        r[0],
-                        r[1].as_f64(),
-                        r[2].as_f64(),
-                        r[3].as_f64(),
-                        r[4],
-                        r[5].as_f64()
-                    ])
+                    serde_json::json!([r[0], r[1].as_f64(), r[2].as_f64(), r[3].as_f64(), r[4]])
                 })
                 .collect();
             assert_eq!(actual, expected, "{name}");

@@ -3548,11 +3548,11 @@ msgctxt "keep.conflicts"
 msgid "△ Some keep rules or existing listings exceed the copies you own. Review the quantity details below."
 msgstr "△ กฎการเก็บหรือรายการขายที่มีอยู่บางรายการเกินจำนวนที่คุณมี ดูรายละเอียดจำนวนด้านล่าง"
 
-#. Notice. Shown instead of the conflict warning when the scan may be out of date, so the listings may or may not exceed what the player owns.
+#. Notice. Shown instead of the conflict warning when the app cannot be sure: the scan may be out of date, or may miss ranked copies.
 #, fuzzy
 msgctxt "keep.mayConflict"
-msgid "△ Some listings may exceed the copies you own: the app can’t vouch for every trade since your last scan. Check them in My orders."
-msgstr "△ รายการขายบางรายการอาจเกินจำนวนที่คุณมี แอปยืนยันทุกการเทรดตั้งแต่สแกนครั้งล่าสุดไม่ได้ ตรวจดูได้ที่ออเดอร์ของฉัน"
+msgid "△ Some listings may exceed the copies you own. Check them in My orders, which says why for each."
+msgstr "△ รายการขายบางรายการอาจเกินจำนวนที่คุณมี ตรวจดูได้ที่ออเดอร์ของฉัน ซึ่งบอกเหตุผลของแต่ละรายการ"
 
 #. Warning.
 #, fuzzy

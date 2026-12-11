@@ -304,6 +304,7 @@ describe('MyOrdersPanel order verdicts', () => {
     ledger('unreadable');
     render(MyOrdersPanel, { props: { transport: makeTransport() } });
     await screen.findByText('Ash Prime Blueprint');
+    await waitFor(() => expect(document.querySelector('.orders .rail .exp')?.textContent).toMatch(/quantities not checked: some listings could not be read/));
     expect(screen.queryByText(/not owned/)).toBeNull();
     expect(document.querySelector('.orders .rail .exp')?.textContent).not.toMatch(/checked against your last scan/);
   });

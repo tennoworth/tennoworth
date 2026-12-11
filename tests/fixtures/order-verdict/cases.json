@@ -1636,7 +1636,7 @@
           },
           {
             "line": "may_be_off",
-            "count": 1
+            "count": 2
           }
         ]
       }
@@ -1769,6 +1769,10 @@
             "line": "item",
             "id": "o1",
             "kind": "excess"
+          },
+          {
+            "line": "may_be_off",
+            "count": 1
           }
         ]
       },

@@ -24,7 +24,7 @@ describe('Trade Session', () => {
 
   it.each(wholeListings.refresh.map((c) => [c.name, c] as const))('refreshes candidates in the page: %s', (_, c) => {
     const refreshed = refreshCandidates(c.request.candidates as unknown as SessionCandidate[], c.request.copies as never, c.request.orders);
-    expect(refreshed.map((r) => [r.key, r.sellable, r.listed, r.listed_per_trade, r.listed_hidden ?? false, r.holds ?? null])).toEqual(c.expect);
+    expect(refreshed.map((r) => [r.key, r.sellable, r.listed, r.listed_per_trade, r.listed_hidden ?? false])).toEqual(c.expect);
     expect(refreshed[0].market).toEqual(c.request.candidates[0].market);
   });
 

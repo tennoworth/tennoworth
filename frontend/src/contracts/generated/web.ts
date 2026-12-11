@@ -1143,13 +1143,6 @@ listed?: number,
  */
 listed_per_trade?: number,
 /**
- * The most copies the item's own order can list: the copies the scan
- * holds that can trade, or for a set what its parts make once kept
- * copies and other listings are set aside. Null when the orders are
- * unread.
- */
-holds?: number,
-/**
  * The verdict on the item's own live order (`holdings::Holdings::orders`)
  * when it has a kind: an order My orders flags, sure or not, is left
  * for the player to fix there.
@@ -1182,8 +1175,10 @@ listed: number | null,
  */
 listed_per_trade: number | null,
 /**
- * The most the item's own order can list (see
- * [`SessionCandidate::holds`]). Null when the orders are unread.
+ * The most copies the item's own order can list: the copies the scan
+ * holds that can trade, or for a set what its parts make once kept
+ * copies and other listings are set aside. Null when the orders are
+ * unread.
  */
 holds: number | null,
 /**
@@ -1265,13 +1260,6 @@ listed?: number,
  * The copies one trade of that order moves; 0 when nothing is listed.
  */
 listed_per_trade?: number,
-/**
- * The most copies the item's own order can list: the copies the scan
- * holds that can trade, or for a set what its parts make once kept
- * copies and other listings are set aside. Null when the orders are
- * unread.
- */
-holds?: number,
 /**
  * The verdict on the item's own live order (`holdings::Holdings::orders`)
  * when it has a kind: an order My orders flags, sure or not, is left
