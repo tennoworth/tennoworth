@@ -1485,7 +1485,7 @@ mod tests {
         s.warm_hook = Some(successful_warm);
         s.debug_set_unlocked(dummy_unlocked());
         let before = s.require_signed_in().expect("signed in");
-        before.reads.keep_orders(one_listing());
+        before.reads.start_read().keep(one_listing());
         assert_eq!(kept(&s).as_deref(), Some(&one_listing()));
 
         let s = Arc::new(s);
@@ -1499,11 +1499,11 @@ mod tests {
         assert!(kept(&s).is_none(), "the same account, but a new sign-in");
 
         // A read that started before the sign-out finishes now.
-        before.reads.keep_orders(one_listing());
+        before.reads.start_read().keep(one_listing());
         assert!(kept(&s).is_none());
 
         let after = s.require_signed_in().expect("signed in");
-        after.reads.keep_orders(one_listing());
+        after.reads.start_read().keep(one_listing());
         assert_eq!(kept(&s).as_deref(), Some(&one_listing()));
         cleanup(&s);
     }
@@ -1518,13 +1518,13 @@ mod tests {
             ..dummy_unlocked()
         });
         let before = s.require_signed_in().expect("signed in");
-        before.reads.keep_orders(one_listing());
+        before.reads.start_read().keep(one_listing());
 
         s.login(s.session_generation(), "jwt.new.sig".into(), "pc")
             .expect("sign-in publishes");
 
         assert!(kept(&s).is_none());
-        before.reads.keep_orders(one_listing());
+        before.reads.start_read().keep(one_listing());
         assert!(kept(&s).is_none(), "a late read for the replaced session");
         cleanup(&s);
     }

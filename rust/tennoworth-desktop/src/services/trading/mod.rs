@@ -36,6 +36,9 @@ struct KeptOrders {
     /// take its place: a reader that needs every order would go without, and
     /// fall back to counting listed copies as free.
     whole: Option<Kept>,
+    /// Advanced by every forget, so a read that started before one is not
+    /// kept after it.
+    generation: u64,
 }
 
 fn within(kept: Option<&Kept>, max_age: Duration) -> Option<Arc<OwnSellBook>> {
@@ -43,14 +46,37 @@ fn within(kept: Option<&Kept>, max_age: Duration) -> Option<Arc<OwnSellBook>> {
         .map(|(_, book)| Arc::clone(book))
 }
 
-impl AccountReads {
-    pub(crate) fn keep_orders(&self, book: OwnSellBook) {
+/// A read of the account's orders, begun before its request is sent. An
+/// order change the app makes while it is in flight can land before or after
+/// the market answers it, so its result is kept only when no change ended in
+/// between.
+pub(crate) struct OrdersRead<'a> {
+    reads: &'a AccountReads,
+    generation: u64,
+}
+
+impl OrdersRead<'_> {
+    pub(crate) fn keep(self, book: OwnSellBook) {
+        let mut orders = guard(&self.reads.orders);
+        if orders.generation != self.generation {
+            return;
+        }
         let kept = (Instant::now(), Arc::new(book));
-        let mut orders = guard(&self.orders);
         if kept.1.left_out.is_empty() {
             orders.whole = Some(kept.clone());
         }
         orders.latest = Some(kept);
+    }
+}
+
+impl AccountReads {
+    /// Call before sending the request whose result [`OrdersRead::keep`]
+    /// keeps.
+    pub(crate) fn start_read(&self) -> OrdersRead<'_> {
+        OrdersRead {
+            reads: self,
+            generation: guard(&self.orders).generation,
+        }
     }
 
     /// The last read of the orders, unless it is older than `max_age`.
@@ -66,6 +92,10 @@ impl AccountReads {
     /// The app changed the account's orders, so no read made before stands
     /// for them any more.
     pub(crate) fn forget_orders(&self) {
-        *guard(&self.orders) = KeptOrders::default();
+        let mut orders = guard(&self.orders);
+        *orders = KeptOrders {
+            generation: orders.generation.wrapping_add(1),
+            ..KeptOrders::default()
+        };
     }
 }

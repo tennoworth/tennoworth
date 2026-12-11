@@ -32,6 +32,10 @@ pub async fn protection_state(
                 .require_signed_in()
                 .map_err(|_| "Unlock WFM to account for your current listings.".to_string())
         });
+        let read = signed_in
+            .as_ref()
+            .ok()
+            .map(|signed_in| signed_in.reads.start_read());
         let orders = signed_in
             .as_ref()
             .map_err(Clone::clone)
@@ -43,7 +47,7 @@ pub async fn protection_state(
             &app.state::<Db>(),
             &market,
             orders,
-            signed_in.as_ref().ok().map(|signed_in| &*signed_in.reads),
+            read,
             inventory,
         )
         .map_err(CmdError::internal)

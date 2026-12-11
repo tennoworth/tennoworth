@@ -502,16 +502,17 @@ fn notify(app: &AppHandle, key: &str, title: &str, lines: &[String], now: i64) {
     );
 }
 
-/// The account's sell orders in `body`, kept for `signed_in` when `body` is a
-/// list of orders at all: an error body kept as no orders would leave the
-/// price check without listings.
+/// The account's sell orders in `body`, kept by `read` when `body` is a list
+/// of orders at all: an error body kept as no orders would leave the price
+/// check without listings.
 fn read_listings(
     body: &serde_json::Value,
-    signed_in: &SignedIn,
+    unlocked: &wfm_trading::orders::listing::Unlocked,
+    read: super::OrdersRead<'_>,
 ) -> Result<market_domain::orders::OwnSellBook, String> {
-    let book = super::trades::own_sell_book(body, &signed_in.unlocked);
+    let book = super::trades::own_sell_book(body, unlocked);
     if let Ok(book) = &book {
-        signed_in.reads.keep_orders(book.clone());
+        read.keep(book.clone());
     }
     book
 }
@@ -564,6 +565,7 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64, signed_in: &SignedIn) -> Op
         &names,
         scan_settles,
     );
+    let read = signed_in.reads.start_read();
     let body = match wfm_trading::orders::listing::list_user_order_rows(unlocked) {
         Ok(body) => body,
         Err(e) => {
@@ -571,7 +573,7 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64, signed_in: &SignedIn) -> Op
             return None;
         }
     };
-    let orders = super::trades::orders_to_adjust(read_listings(&body, signed_in));
+    let orders = super::trades::orders_to_adjust(read_listings(&body, unlocked, read));
     let muted = market_domain::listing::muted_in_setting(
         db.get_setting(SETTING_LISTING_HEALTH)
             .ok()
@@ -1082,11 +1084,21 @@ mod tests {
         });
         let signed_in = session.require_signed_in().unwrap();
 
-        assert!(read_listings(&serde_json::json!({"error": "unavailable"}), &signed_in).is_err());
+        assert!(read_listings(
+            &serde_json::json!({"error": "unavailable"}),
+            &signed_in.unlocked,
+            signed_in.reads.start_read(),
+        )
+        .is_err());
         assert_eq!(signed_in.reads.orders(ONE_VISIT), None);
 
         let none_listed = serde_json::json!({"data": []});
-        assert!(read_listings(&none_listed, &signed_in).is_ok());
+        assert!(read_listings(
+            &none_listed,
+            &signed_in.unlocked,
+            signed_in.reads.start_read(),
+        )
+        .is_ok());
         assert_eq!(
             signed_in.reads.orders(ONE_VISIT).as_deref(),
             Some(&market_domain::orders::OwnSellBook::default())

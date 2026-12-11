@@ -4,7 +4,7 @@ use market_domain::limits::MAX_PROTECTED;
 use market_domain::orders::OwnSellBook;
 use serde::{Deserialize, Serialize};
 
-use super::AccountReads;
+use super::OrdersRead;
 use crate::persistence::Db;
 use crate::services::market::sellables::MarketData;
 use crate::services::wfm::session::WfmSession;
@@ -313,13 +313,13 @@ fn latest_snapshot(db: &Db) -> Result<Option<i64>, String> {
         .map(|s| s.id))
 }
 
-/// `reads` keeps a whole read of `orders` for the sign-in they were read
+/// `read` keeps a whole read of `orders` for the sign-in they were read
 /// with, when they were read for one.
 pub fn state(
     db: &Db,
     market: &MarketData,
     orders: Result<serde_json::Value, String>,
-    reads: Option<&AccountReads>,
+    read: Option<OrdersRead<'_>>,
 ) -> Result<ProtectionState, String> {
     let plan = ProtectionPlan::load(db)?;
     let snapshot_id = latest_snapshot(db)?;
@@ -334,8 +334,8 @@ pub fn state(
         .as_ref()
         .map_err(Clone::clone)
         .and_then(OwnSellBook::holdings);
-    if let (Ok(_), Ok(book), Some(reads)) = (&orders, book, reads) {
-        reads.keep_orders(book);
+    if let (Ok(_), Ok(book), Some(read)) = (&orders, book, read) {
+        read.keep(book);
     }
     let input = holdings_input(db, market, &plan, held, orders, scan, &[])?;
     let holdings = market_domain::holdings::holdings(&input);
@@ -360,7 +360,7 @@ pub fn guidance_state(
     db: &Db,
     market: &MarketData,
     orders: Result<serde_json::Value, String>,
-    reads: Option<&AccountReads>,
+    read: Option<OrdersRead<'_>>,
     inventory: GuidanceInventory,
 ) -> Result<ProtectionState, String> {
     let mut keys = std::collections::BTreeSet::new();
@@ -384,7 +384,7 @@ pub fn guidance_state(
     if snapshot_id.is_some() && validate_snapshot(db, inventory.snapshot_id).is_ok() {
         let (rows, _) = market.held_rows(db)?;
         if compared(&inventory.rows, market) == compared(&rows, market) {
-            return state(db, market, orders, reads);
+            return state(db, market, orders, read);
         }
     }
     let input = holdings_input(
@@ -1021,17 +1021,17 @@ mod tests {
         let session = session_as("tray-reads-a");
         assert_eq!(signed_in_orders(&session), None);
         let a = session.require_signed_in().unwrap();
-        state(&db, &market, body(), Some(&a.reads)).unwrap();
+        state(&db, &market, body(), Some(a.reads.start_read())).unwrap();
         assert_eq!(signed_in_orders(&session), Some(one_sell()));
 
         session.debug_set_unlocked(unlocked_as("tray-reads-b"));
         assert_eq!(signed_in_orders(&session), None);
         // A's read finishing after the sign-in as B.
-        state(&db, &market, body(), Some(&a.reads)).unwrap();
+        state(&db, &market, body(), Some(a.reads.start_read())).unwrap();
         assert_eq!(signed_in_orders(&session), None);
 
         let b = session.require_signed_in().unwrap();
-        state(&db, &market, body(), Some(&b.reads)).unwrap();
+        state(&db, &market, body(), Some(b.reads.start_read())).unwrap();
         assert_eq!(signed_in_orders(&session), Some(one_sell()));
     }
 
@@ -1046,10 +1046,10 @@ mod tests {
         ]}))
         .unwrap();
         assert_eq!(book.left_out.len(), 1);
-        reads.keep_orders(book.clone());
+        reads.start_read().keep(book.clone());
         assert_eq!(signed_in_orders(&session), None);
         book.left_out.clear();
-        reads.keep_orders(book);
+        reads.start_read().keep(book);
         assert_eq!(signed_in_orders(&session), Some(one_sell()));
     }
 
@@ -1062,14 +1062,14 @@ mod tests {
                 "item":{"slug":"arcane_energize"}}
         ]}))
         .unwrap();
-        reads.keep_orders(whole);
+        reads.start_read().keep(whole);
         let partial = sell_book(&serde_json::json!({"data":[
             {"id":"o","itemId":"arcane","type":"sell","platinum":40,"quantity":1,"rank":5,
                 "item":{"slug":"arcane_energize"}},
             {"id":"new","itemId":"unknown","type":"sell","platinum":40,"quantity":1}
         ]}))
         .unwrap();
-        reads.keep_orders(partial.clone());
+        reads.start_read().keep(partial.clone());
 
         assert_eq!(signed_in_orders(&session), Some(one_sell()));
         assert_eq!(
