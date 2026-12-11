@@ -144,7 +144,9 @@ owns the message syntax, rich tags and catalog workflow. The invariants:
 - `domain/` does not import `i18n`: return codes and data and word them in the
   view. Never branch on displayed text; branch on a kind or code.
 - After changing English, run `bun scripts/i18n.ts --write` so every catalog
-  follows; `bun run test` fails on a catalog out of step.
+  follows; `bun run test` fails on a catalog out of step. A new message ships
+  with a fuzzy draft in every catalog: only keys in `src/i18n/backlog.json`
+  may stay empty, and that list only shrinks.
 - The desktop loads its language before mount; the relic overlay window reads
   it from local storage because it has no settings permission. The hosted site
   stays English. Check layouts with the preview's `&lang=pseudo`.

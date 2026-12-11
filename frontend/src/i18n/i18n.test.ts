@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { argumentNames, formatMessage, mapText, parseMessage, richParts } from './message';
 import { formatPo, parsePo } from './po';
-import { checkCatalogs, syncCatalog } from './catalog';
+import { checkCatalogs, syncCatalog, untranslatedKeys } from './catalog';
 import { pseudoLocalize } from './pseudo';
 import { i18n, previewLanguage, savedLanguage } from './i18n.svelte';
 import { EN } from './en';
@@ -97,9 +97,22 @@ describe('catalogs', () => {
     expect(checkCatalogs(path, { fr: file('Lire <code>/proc/<pid>/mem</code> <pid>.') }, ['fr']).errors.join()).toMatch(/tags differ/);
   });
 
-  it('the shipped catalogs are in step with en.ts and valid', () => {
+  it('wants a draft for every message outside the backlog, and a backlog that only shrinks', () => {
+    const sources = { old: { text: 'Old', note: 'x' }, done: { text: 'Done', note: 'x' }, added: { text: 'New', note: 'x' } };
+    const file = (translations: Record<string, string>) => formatPo({ language: 'fr', entries: syncCatalog(sources, 'fr', null).entries.map(entry => ({ ...entry, translation: translations[entry.key] ?? '', fuzzy: true })) });
+    const backlog = ['old', 'done'];
+    const errors = (translations: Record<string, string>, list = backlog) => checkCatalogs(sources, { fr: file(translations) }, ['fr'], list).errors.join('\n');
+    expect(errors({ done: 'Fait', added: 'Nouveau' }, ['old'])).toBe('');
+    expect(errors({ done: 'Fait' }, ['old'])).toMatch(/fr added: no translation/);
+    expect(errors({ done: 'Fait', added: 'Nouveau' })).toMatch(/backlog lists done/);
+    expect(untranslatedKeys(sources, { fr: file({ done: 'Fait' }) }, [...backlog, 'gone'])).toEqual(['old']);
+    expect(checkCatalogs(sources, { fr: file({}) }, ['fr']).errors).toEqual([]);
+  });
+
+  it('the shipped catalogs are in step with en.ts, valid, and draft every message outside the backlog', () => {
     const files = Object.fromEntries(TRANSLATED.map(language => [language, readFileSync(`src/i18n/locales/${language}.po`, 'utf8')]));
-    expect(checkCatalogs(EN, files, TRANSLATED).errors).toEqual([]);
+    const backlog = JSON.parse(readFileSync('src/i18n/backlog.json', 'utf8')) as string[];
+    expect(checkCatalogs(EN, files, TRANSLATED, backlog).errors).toEqual([]);
   });
 });
 
