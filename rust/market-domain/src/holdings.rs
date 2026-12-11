@@ -217,16 +217,22 @@ pub enum Issue {
     },
 }
 
-/// An own order that lists copies the keep rules hold back: it fits the
-/// copies the scan can trade, but not the ones left once kept copies and the
-/// item's other listings are set aside.
+/// An own order that lists copies it cannot sell alongside the account's
+/// other orders: on its own it fits the copies the scan can trade, but not
+/// the ones left once kept copies and the item's other listings (a set
+/// listing's parts among them) are set aside.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, TS)]
 pub struct KeptListing {
     pub slug: String,
     pub subtype: Option<String>,
     pub listed: u32,
-    /// The most this order can list and leave every kept copy alone.
+    /// The most this order can list and leave every kept copy and every
+    /// other listing alone.
     pub fits: u32,
+    /// The item's listings together list more copies than the scan can
+    /// trade, kept copies aside: which listing to lower is the player's call,
+    /// so nothing offers a one-click cut.
+    pub overlisted: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq, TS)]
@@ -250,8 +256,12 @@ pub struct Holdings {
     pub unknown: u32,
     /// Listable rows placed without current orders.
     pub unchecked: u32,
-    /// Own orders that list kept copies.
+    /// Own orders that list kept copies. Empty while the goal is unresolved.
     pub kept_listings: Vec<KeptListing>,
+    /// Copies on each own set order, by set slug. A scan holds a set only as
+    /// its parts, so no row carries them, but a send for the set replaces
+    /// the order and must keep them.
+    pub own_sets: BTreeMap<String, u32>,
 }
 
 fn is_set(slug: &str) -> bool {
@@ -592,9 +602,23 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         .filter(|row| allocated_unranked(row) && known(&row.slug))
         .map(|row| row.slug.clone())
         .collect();
+    // An unresolved goal keeps the parts its recipe still names only until
+    // the player reviews it, so no listing is cut to that estimate.
     let kept_listings = listed
         .as_ref()
-        .map(|listed| kept(listed, &items, &unavailable_by_slug))
+        .filter(|_| !goal_unresolved)
+        .map(|listed| kept(input, listed, &items, &unavailable_by_slug))
+        .unwrap_or_default();
+    let own_sets = listed
+        .as_ref()
+        .map(|listed| {
+            listed
+                .own
+                .iter()
+                .filter(|(slug, quantity)| is_set(slug) && **quantity > 0)
+                .map(|(slug, quantity)| (slug.clone(), *quantity))
+                .collect()
+        })
         .unwrap_or_default();
     let conflicts = items.values().any(Allocation::over_owned)
         || ranked
@@ -612,13 +636,19 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         unknown,
         unchecked,
         kept_listings,
+        own_sets,
     }
 }
 
-/// Own unranked orders that list copies a keep rule holds. One that lists
-/// more than the scan can trade is not one: My orders already calls it more
-/// than owned.
+/// Own unranked orders, sets included, that list copies a keep rule holds
+/// or another of the account's listings already takes. One that lists more
+/// than the scan can trade on its own is not one: My orders already calls it
+/// more than owned. Each order's `fits` assumes the item's other orders stay
+/// as listed, so two orders of one item (a fish's sizes) each answer as if
+/// the other were not cut: the desktop recomputes against fresh orders before
+/// every cut.
 fn kept(
+    input: &HoldingsInput,
     listed: &Listed,
     items: &BTreeMap<String, Allocation>,
     unavailable: &BTreeMap<&str, u32>,
@@ -634,21 +664,40 @@ fn kept(
         }));
     own.filter(|(_, _, quantity)| *quantity > 0)
         .filter_map(|(slug, subtype, quantity)| {
-            let allocation = items.get(slug)?;
-            let others = allocation.listed?.saturating_sub(quantity);
-            let tradeable = allocation
-                .owned
-                .saturating_sub(unavailable.get(slug.as_str()).copied().unwrap_or(0))
-                .saturating_sub(others);
-            let fits = allocation
-                .owned
-                .saturating_sub(allocation.protected)
-                .saturating_sub(others);
-            (quantity > fits && quantity <= tradeable).then(|| KeptListing {
+            // The copies one listed copy takes: a set's parts, or the item.
+            let single = BTreeMap::from([(slug.clone(), 1)]);
+            let parts = if is_set(slug) {
+                recipe(input, slug).ok()?
+            } else {
+                &single
+            };
+            let (mut fits, mut room, mut alone) = (u32::MAX, u32::MAX, u32::MAX);
+            for (part, count) in parts {
+                let count = (*count).max(1);
+                let allocation = items.get(part)?;
+                let others = allocation
+                    .listed?
+                    .saturating_sub(quantity.checked_mul(count)?);
+                let tradeable = allocation
+                    .owned
+                    .saturating_sub(unavailable.get(part.as_str()).copied().unwrap_or(0));
+                fits = fits.min(
+                    allocation
+                        .owned
+                        .saturating_sub(allocation.protected)
+                        .saturating_sub(others)
+                        / count,
+                );
+                room = room.min(tradeable.saturating_sub(others) / count);
+                alone = alone.min(tradeable / count);
+            }
+            let overlisted = quantity > room;
+            (quantity > fits && quantity <= alone).then(|| KeptListing {
                 slug: slug.clone(),
                 subtype: subtype.cloned(),
                 listed: quantity,
-                fits,
+                fits: fits.min(room),
+                overlisted,
             })
         })
         .collect()
@@ -1055,6 +1104,41 @@ mod tests {
                         row.key
                     );
                 }
+            }
+            // 6. A set offered at the copies its parts have free, plus those
+            // on its own order, is a send the check accepts: the send replaces
+            // the order, so starting at the free copies alone would lower it.
+            for (set, own) in &held.own_sets {
+                let Some(parts) = case.input.recipes.get(set) else {
+                    continue;
+                };
+                let free = parts
+                    .parts
+                    .iter()
+                    .map(|(part, count)| {
+                        let free = case
+                            .input
+                            .rows
+                            .iter()
+                            .filter(|row| &row.slug == part)
+                            .filter_map(|row| held.rows[&row.key].free)
+                            .sum::<u32>();
+                        free / count
+                    })
+                    .min()
+                    .unwrap_or(0);
+                let send = Send {
+                    slug: set.clone(),
+                    subtype: None,
+                    rank: None,
+                    quantity: free + own,
+                };
+                assert_eq!(
+                    check_send(&case.input, &[send]),
+                    Ok(()),
+                    "{}: {set} at {free} free and {own} listed",
+                    case.name
+                );
             }
         }
     }

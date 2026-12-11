@@ -166,7 +166,7 @@
   .day > header h3 { margin: 0; font-size: var(--text-section); }
   .day > header span { color: var(--rail-muted); font-size: var(--text-caption); }
   .day .big { margin: 0; display: flex; align-items: baseline; gap: var(--s3); border-bottom: 2px solid var(--fg); padding-bottom: var(--s2); }
-  .day .big b { font: 500 2.5rem/0.9 var(--font-ui); }
+  .day .big b { font: 500 var(--text-dialog-title)/0.9 var(--font-ui); }
   .day .big span { font: 600 var(--text-section)/1.2 var(--font-ui); letter-spacing: .06em; }
   .entry { display: grid; gap: var(--s1); padding-left: var(--s3); border-left: 3px solid var(--k); }
   .entry.estimate { border-left-style: dashed; }

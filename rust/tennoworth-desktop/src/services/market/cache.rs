@@ -96,7 +96,9 @@ pub const HISTORY: ArtifactSpec = ArtifactSpec {
     default_url: HISTORY_URL,
     // ~10 MB published.
     max_bytes: 64 * 1024 * 1024,
-    validate: None,
+    // The readers' contract (tests/fixtures/history): a body the webview
+    // would refuse must not replace a good cached copy across launches.
+    validate: Some(market_domain::history::validated_history_stamp),
     signed_as: Some("history.json"),
 };
 
@@ -176,9 +178,10 @@ impl MarketCache {
         read_valid_cache(&self.dir, &MARKET)
     }
 
-    /// The cached history body, if any. No network.
+    /// The cached history body, if any and still a document the readers
+    /// accept. No network.
     pub fn cached_history(&self) -> Option<String> {
-        read_cache(&self.dir, &HISTORY)
+        read_valid_cache(&self.dir, &HISTORY)
     }
 
     pub fn cached_announcements(&self) -> Option<String> {
@@ -755,7 +758,7 @@ mod tests {
         assert!(read_cache(&dir, &HISTORY).is_none());
         write_atomic(
             &cache_path(&dir, &HISTORY),
-            br#"{"generated_at":"2026-08-17T06:00:00Z","items":{"a":{}}}"#,
+            br#"{"generated_at":"2026-08-17T06:00:00Z","start":"2025-08-17","days":365,"items":{"a":{}}}"#,
         )
         .unwrap();
         assert_eq!(
@@ -1003,6 +1006,36 @@ mod tests {
             "the reported freshness is the snapshot actually held"
         );
         let _ = handle.join();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A history body the webview would refuse is refused here too, so it is
+    /// never written over a good copy that the next launch would then lose.
+    #[test]
+    fn a_history_refresh_the_readers_refuse_keeps_the_good_cache() {
+        let dir = temp_dir();
+        let good =
+            r#"{"generated_at":"2026-08-17T06:00:00Z","start":"2025-08-17","days":365,"items":{}}"#;
+        write_atomic(&cache_path(&dir, &HISTORY), good.as_bytes()).unwrap();
+        // Newer, but its `through` lies outside its window.
+        let refused = r#"{"generated_at":"2026-08-18T06:00:00Z","start":"2025-08-18","days":365,"items":{},"through":"2027-01-01"}"#;
+        let (url, handle) = spawn_mock_serving(1, refused);
+        let r = refresh_artifact(&dir, &HISTORY, &url);
+        handle.join().unwrap();
+        assert!(!r.updated);
+        assert_eq!(read_cache(&dir, &HISTORY).as_deref(), Some(good));
+        let cache = MarketCache {
+            dir: dir.clone(),
+            announcements: std::sync::Mutex::new(None),
+            parsed: std::sync::Mutex::new(None),
+        };
+        assert_eq!(cache.cached_history().as_deref(), Some(good));
+        write_atomic(&cache_path(&dir, &HISTORY), refused.as_bytes()).unwrap();
+        assert_eq!(
+            cache.cached_history(),
+            None,
+            "a refused copy reads as absent"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

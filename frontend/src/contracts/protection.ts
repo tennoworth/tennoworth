@@ -38,6 +38,8 @@ export interface ProtectionState {
   unchecked: number;
   /** Own orders that sell copies the keep rules hold. */
   kept_listings: KeptListing[];
+  /** Copies on each own set order, by set slug: a send for the set keeps them. */
+  own_sets: Record<string, number>;
 }
 
 /** The rows the Sell view shows: native confirms they are its latest scan's,

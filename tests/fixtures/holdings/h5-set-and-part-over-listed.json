@@ -1,0 +1,130 @@
+{
+  "name": "a set listed beside one of its parts lists more than owned, with no cut offered",
+  "input": {
+    "recipes": {
+      "test_set": {
+        "parts": {
+          "barrel": 1,
+          "receiver": 1
+        }
+      }
+    },
+    "traded": [],
+    "orders": [
+      {
+        "slug": "test_set",
+        "quantity": 1
+      },
+      {
+        "slug": "barrel",
+        "quantity": 1
+      }
+    ],
+    "items": {
+      "barrel": {},
+      "receiver": {},
+      "test_set": {}
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 1,
+        "leveled": 0
+      },
+      {
+        "key": "receiver|",
+        "slug": "receiver",
+        "count": 1,
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "kept_listings": [
+      {
+        "slug": "barrel",
+        "subtype": null,
+        "listed": 1,
+        "fits": 0,
+        "overlisted": true
+      },
+      {
+        "slug": "test_set",
+        "subtype": null,
+        "listed": 1,
+        "fits": 0,
+        "overlisted": true
+      }
+    ],
+    "items": {
+      "barrel": {
+        "owned": 1,
+        "protected": 0,
+        "estimated": 1,
+        "listed": 2,
+        "available": 0,
+        "own_listed": 1
+      },
+      "receiver": {
+        "owned": 1,
+        "protected": 0,
+        "estimated": 1,
+        "listed": 1,
+        "available": 0,
+        "own_listed": 0
+      }
+    },
+    "rows": {
+      "barrel|": {
+        "identity": "listable",
+        "free": 0,
+        "own_listed": 1,
+        "estimated": 1
+      },
+      "receiver|": {
+        "identity": "listable",
+        "free": 0,
+        "own_listed": 0,
+        "estimated": 1
+      }
+    },
+    "protectable": [
+      "barrel",
+      "receiver"
+    ],
+    "conflicts": true,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "barrel",
+            "quantity": 1
+          }
+        ],
+        "ok": false
+      },
+      {
+        "send": [
+          {
+            "slug": "test_set",
+            "quantity": 1
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "barrel|": 1,
+    "receiver|": 0
+  }
+}

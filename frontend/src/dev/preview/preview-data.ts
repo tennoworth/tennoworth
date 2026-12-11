@@ -188,6 +188,9 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     ] : [
       { id: 'preview-order', platinum: 90, visible: true, quantity: 2, name: 'Pyrana Prime Set', slug: 'pyrana_prime_set', item_id: 'pyrana_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
       ...(sessionSample ? [{ id: 'preview-flow', platinum: 26, visible: true, quantity: 5, rank: 0, name: 'Primed Flow', slug: 'primed_flow', item_id: 'primed_flow', side: 'sell' as const, per_trade: null, subtype: null }] : []),
+      // An unranked listing of every copy held, which a keep rule then cuts
+      // into: a rank-0 listing gets no such verdict, the scan cannot count it.
+      ...(scenario.startsWith('protection') ? [{ id: 'preview-ivara', platinum: 15, visible: true, quantity: 4, name: 'Ivara Prime Neuroptics Blueprint', slug: 'ivara_prime_neuroptics_blueprint', item_id: 'ivara_prime_neuroptics_blueprint', side: 'sell' as const, per_trade: null, subtype: null }] : []),
       ...(sessionSample ? [{ id: 'preview-arcane', platinum: 48, visible: false, quantity: 12, rank: 0, name: 'Arcane Energize', slug: 'arcane_energize', item_id: 'arcane_energize', side: 'sell' as const, per_trade: 6, subtype: null }] : []),
       ...(unownedSample ? [
         { id: 'preview-unowned', platinum: 12, visible: true, quantity: 1, name: 'Ash Prime Blueprint', slug: 'ash_prime_blueprint', item_id: 'ash_prime_blueprint', side: 'sell' as const, per_trade: null, subtype: null },

@@ -130,6 +130,11 @@ webview2-com = "0.39"
 # keyring 3 used, so saved keys carry over.
 windows-native-keyring-store = "1"
 
+# The keyring test writes a credential the way keyring 3 did, through the
+# Credential Manager API itself.
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+windows = { version = "0.62", features = ["Win32_Security_Credentials"] }
+
 [target.'cfg(target_os = "linux")'.dependencies]
 # Secret Service over zbus (GNOME Keyring, KWallet via
 # org.kde.secretservicecompat). It finds keyring 3's items, which carry the

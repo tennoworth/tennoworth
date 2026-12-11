@@ -131,8 +131,10 @@ test('keyboard: arming carries focus to the confirmation, and cancelling hands i
   await expect(queue.getByText('not in your inventory')).toHaveCount(1);
 });
 
-// Keep 2 copies of every item while 5 of 6 Primed Flow are listed: the scan
-// holds them, but the listing sells the kept ones, as native holdings say.
+// Keep 2 copies of every item while all 4 Ivara Prime Neuroptics Blueprints
+// are listed: the scan holds them, but the listing sells the kept ones, as
+// native holdings say. Primed Flow is listed at rank 0, which the scan cannot
+// count (copies in Upgrades), so it gets no verdict.
 test('a listing that sells kept copies is flagged with what fits', async ({ page }) => {
   await page.goto('/?preview-desktop&sample=protection');
   await page.locator('.sidebar').getByRole('button', { name: /^(Sell|Opportunities)/ }).click();
@@ -144,7 +146,8 @@ test('a listing that sells kept copies is flagged with what fits', async ({ page
   await page.locator('.sidebar').getByRole('button', { name: /^My orders/ }).click();
   const health = page.getByRole('region', { name: 'My WFM listings' });
   await expect(health.getByText('1 selling kept copies')).toBeVisible();
-  const row = health.locator('tr', { hasText: 'Primed Flow' });
-  await expect(row).toContainText('×5→ ×4 sells copies you keep');
+  const row = health.locator('tr', { hasText: 'Ivara Prime Neuroptics Blueprint' });
+  await expect(row).toContainText('×4 → ×2 sells copies you keep');
   await expect(row.getByRole('button', { name: 'Set qty' })).toBeVisible();
+  await expect(health.locator('tr', { hasText: 'Primed Flow' })).not.toContainText('sells copies you keep');
 });

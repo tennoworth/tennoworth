@@ -239,6 +239,9 @@ describe('TauriTransport op → invoke mapping', () => {
     const t = new TauriTransport();
     await t.updateOrder('o9', { platinum: 25 });
     expect(invoke).toHaveBeenCalledWith('update_order', { orderId: 'o9', patch: { platinum: 25 } });
+    // A keep fix asks native to recompute the quantity against current orders.
+    await t.updateOrder('o9', { quantity: 2 }, { kept: true });
+    expect(invoke).toHaveBeenLastCalledWith('update_order', { orderId: 'o9', patch: { quantity: 2 }, kept: true });
     invoke.mockResolvedValue(null);
     await t.deleteOrder('o9');
     expect(invoke).toHaveBeenCalledWith('delete_order', { orderId: 'o9' });

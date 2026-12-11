@@ -158,9 +158,15 @@ unknown: number,
  */
 unchecked: number,
 /**
- * Own orders that list kept copies.
+ * Own orders that list kept copies. Empty while the goal is unresolved.
  */
-kept_listings: Array<KeptListing>, };
+kept_listings: Array<KeptListing>,
+/**
+ * Copies on each own set order, by set slug. A scan holds a set only as
+ * its parts, so no row carries them, but a send for the set replaces
+ * the order and must keep them.
+ */
+own_sets: { [key in string]: number }, };
 
 export type HoldingsInput = { rows: Array<HeldRow>, items: { [key in string]: ItemFacts },
 /**
@@ -228,9 +234,16 @@ goal: string | null, };
 
 export type KeptListing = { slug: string, subtype: string | null, listed: number,
 /**
- * The most this order can list and leave every kept copy alone.
+ * The most this order can list and leave every kept copy and every
+ * other listing alone.
  */
-fits: number, };
+fits: number,
+/**
+ * The item's listings together list more copies than the scan can
+ * trade, kept copies aside: which listing to lower is the player's call,
+ * so nothing offers a one-click cut.
+ */
+overlisted: boolean, };
 
 export type ListingOutcomes = { enabled: boolean, window_days: number, session: OutcomeGroup, manual: OutcomeGroup, };
 

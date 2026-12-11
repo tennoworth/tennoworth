@@ -9,13 +9,19 @@ describe('ipcAnswer', () => {
     expect(Object.getPrototypeOf(answer.changes)).toBe(Array.prototype);
   });
 
-  it('is how the desktop suites answer, not structuredClone', () => {
+  it('is how the suites answer, not structuredClone', () => {
     // Under the VM pool structuredClone returns another realm's objects, which
-    // $state leaves unproxied; a desktop mock built with it tests a component
-    // the app never runs.
-    const sources = import.meta.glob('/src/desktop/**/*.test.{ts,svelte}', { query: '?raw', import: 'default', eager: true });
+    // $state leaves unproxied; a mock built with it tests a component the app
+    // never runs. Adapters and shared UI mount components too, so every suite
+    // is checked except those whose subject is a pure function with no $state.
+    const pure = [
+      /^\/src\/domain\//,
+      /^\/src\/site\/pages\/model\.test\.ts$/,
+      /^\/src\/dev\/testing\/test-utils\.test\.ts$/,
+    ];
+    const sources = import.meta.glob('/src/**/*.test.{ts,svelte}', { query: '?raw', import: 'default', eager: true });
     const files = Object.keys(sources);
-    expect(files.length).toBeGreaterThan(10);
-    expect(files.filter(file => String(sources[file]).includes('structuredClone('))).toEqual([]);
+    expect(files.filter(file => file.startsWith('/src/adapters/')).length).toBeGreaterThan(3);
+    expect(files.filter(file => !pure.some(rule => rule.test(file)) && String(sources[file]).includes('structuredClone('))).toEqual([]);
   });
 });
