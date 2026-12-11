@@ -4,6 +4,8 @@
     "recipes": {},
     "orders": [
       {
+        "id": "energize",
+        "created_at": 0,
         "slug": "arcane_energize",
         "quantity": 1,
         "rank": 5
@@ -11,7 +13,10 @@
     ],
     "items": {
       "arcane_energize": {
-        "priced_rank": 5
+        "priced_rank": 5,
+        "ranked": true,
+        "scanned": true,
+        "named": true
       }
     },
     "scan": "latest",
@@ -31,7 +36,9 @@
     ],
     "evidence": {
       "kind": "watched"
-    }
+    },
+    "started_at": 10000000,
+    "unresolved": 0
   },
   "expect": {
     "kept_listings": [],

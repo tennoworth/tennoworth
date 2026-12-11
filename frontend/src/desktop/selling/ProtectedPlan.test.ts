@@ -20,7 +20,7 @@ function mount(state: ProtectionState) {
 // Native decides whether an allocation conflicts (ProtectionState.conflicts,
 // tested in Rust); the status shows that verdict whatever the rows hold.
 describe('ProtectedPlan status', () => {
-  const base: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, items: { barrel: allocation(3, 0, 1) }, ranked: {}, issues: [], conflicts: false, rows: {}, protectable: [], unknown: 0, unchecked: 0, may_conflict: false, own_sets: {} };
+  const base: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, items: { barrel: allocation(3, 0, 1) }, ranked: {}, issues: [], conflicts: false, rows: {}, protectable: [], unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false, own_sets: {} };
 
   it('reports the rules applied when native finds no conflict', () => {
     const view = mount({ ...base, ranked: { arcane_energize: { 5: allocation(3, 1, 3) } } });
@@ -32,6 +32,21 @@ describe('ProtectedPlan status', () => {
     expect(view.container.querySelector('.keep-status')?.textContent).toBe('Some quantities need review');
     expect(view.container.querySelector('.ui-notice[data-tone="warn"]')).not.toBeNull();
   });
+
+  it('points to My orders, in a neutral tone, when listings may exceed what is owned', () => {
+    const view = mount({ ...base, may_conflict: true });
+    expect(view.container.querySelector('.keep-status')?.textContent).toBe('Some listings may need a check');
+    expect(view.container.querySelector('.keep-status.verified')).toBeNull();
+    const notice = [...view.container.querySelectorAll('.ui-notice')].find((el) => el.textContent?.includes('Check them in My orders'));
+    expect(notice?.getAttribute('data-tone')).toBeNull();
+  });
+
+  // Listings no verdict measured are no proof the rules hold.
+  it('stops short of Applied while no listing could be checked', () => {
+    const view = mount({ ...base, listings_unchecked: true });
+    expect(view.container.querySelector('.keep-status')?.textContent).toBe('Applied · your listings could not be checked against the scan');
+    expect(view.container.querySelector('.keep-status.verified')).toBeNull();
+  });
 });
 
 // Native says which items can be kept (ProtectionState.protectable): a fish
@@ -42,7 +57,7 @@ describe('ProtectedPlan choices and details', () => {
     ['murkray|small', row('murkray', 'Murkray', { subtype: 'small' })], ['murkray|large', row('murkray', 'Murkray', { subtype: 'large' })],
     ['barrel|', row('barrel', 'Barrel')], ['arcane_energize||5', row('arcane_energize', 'Arcane Energize', { rank: 5, in_use: 1 })],
   ]);
-  const state: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [], conflicts: false, rows: {}, unknown: 0, unchecked: 0, may_conflict: false, own_sets: {},
+  const state: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [], conflicts: false, rows: {}, unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false, own_sets: {},
     items: { barrel: allocation(2, 0, 0), murkray: allocation(4, 0, 0) }, ranked: { arcane_energize: { 5: allocation(2, 1, 1) } }, protectable: ['barrel', 'murkray'] };
   const open = (props: Record<string, unknown> = {}) => {
     const controller = { state, savedPlan: state.plan, loading: false, saving: false, error: null, editRequests: 0, refresh: async () => {}, save: async () => true } as unknown as ProtectionController;
@@ -70,7 +85,7 @@ describe('ProtectedPlan choices and details', () => {
 // another goal, and choosing the same set again cannot work, so it says so.
 describe('ProtectedPlan with an unresolved goal', () => {
   const market = { items: {}, set_to_parts: { ash_prime_set: { name: 'Ash Prime', parts: [{ slug: 'ash_prime_blueprint', component_name: 'Blueprint', quantity: 1 }] } } } as never;
-  const state: ProtectionState = { plan: { reserves: {}, goal: 'ash_prime_set' }, snapshot_id: 1, issues: [], conflicts: false, rows: {}, unknown: 0, unchecked: 0, may_conflict: false, own_sets: {},
+  const state: ProtectionState = { plan: { reserves: {}, goal: 'ash_prime_set' }, snapshot_id: 1, issues: [], conflicts: false, rows: {}, unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false, own_sets: {},
     items: {}, ranked: {}, protectable: [], goal_unresolved: true };
   const open = (over: Partial<ProtectionState> = {}) => {
     const next = { ...state, ...over };

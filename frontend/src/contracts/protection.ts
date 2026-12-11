@@ -26,6 +26,8 @@ export interface ProtectionState {
   /** Whether listings may exceed the copies owned, on a scan the app vouches
    *  for only in part: one to check, as My orders says. */
   may_conflict: boolean;
+  /** Whether there are listings no order verdict could measure. */
+  listings_unchecked: boolean;
   /** Each owned row's share of its allocation, by the row's key. */
   rows: Record<string, RowHolding>;
   /** Slugs the Keep editor can protect. */

@@ -931,7 +931,7 @@ mod tests {
     fn protection_counts_ranked_copies_apart_and_keeps_the_ones_in_use() {
         let db = Db::open(std::path::Path::new(":memory:")).unwrap();
         let market = serde_json::from_value(serde_json::json!({
-            "items":{"arcane_energize":{"vol":10,"low_sell":10}},
+            "items":{"arcane_energize":{"vol":10,"low_sell":10,"tags":["mod"]}},
             "path_to_info":{"/Lotus/Arcane":{"name":"Arcane Energize","slug":"arcane_energize"}}
         }))
         .unwrap();
@@ -985,27 +985,36 @@ mod tests {
         assert!(!state.conflicts);
         // One in use and three listed are more rank 5 copies than the scan holds.
         let over = serde_json::json!({"data":{"sell":[{"id":"r5","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":3,"rank":5}],"buy":[]}});
-        let state =
-            crate::services::trading::protection::state(&db, &market, Ok(over), None, &watched())
-                .unwrap();
+        // Listed at that quantity before the scan, so its verdict stands.
+        let held_then = |id: &str| crate::services::trading::verdicts::Judge {
+            book_at_scan: Some([(id.to_owned(), 3)].into()),
+            ..watched()
+        };
+        let state = crate::services::trading::protection::state(
+            &db,
+            &market,
+            Ok(over),
+            None,
+            &held_then("r5"),
+        )
+        .unwrap();
         assert!(
             !state.conflicts && state.may_conflict,
             "a ranked listing past the copies owned may conflict: the scan may miss ranked copies"
         );
-        // So are three unranked copies listed under a keep of 2.
+        // A listing of unranked copies of a ranked item is judged by no
+        // surface, since the scan misses those kept in Upgrades, so the Keep
+        // status claims no conflict for it either.
         let unranked = serde_json::json!({"data":{"sell":[{"id":"r0","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":3}],"buy":[]}});
         let state = crate::services::trading::protection::state(
             &db,
             &market,
             Ok(unranked),
             None,
-            &watched(),
+            &held_then("r0"),
         )
         .unwrap();
-        assert!(
-            state.conflicts,
-            "an unranked allocation past the copies owned"
-        );
+        assert!(!state.conflicts && !state.may_conflict);
     }
 
     #[test]
@@ -1650,7 +1659,9 @@ mod tests {
             };
             let mut items = serde_json::Map::new();
             for (slug, facts) in &input.items {
-                let mut entry = serde_json::json!({"subtypes": facts.subtypes});
+                // A tag the scan reads, for an item the case says it counts.
+                let tags = if facts.scanned { vec!["prime"] } else { vec![] };
+                let mut entry = serde_json::json!({"subtypes": facts.subtypes, "tags": tags});
                 if let Some(rank) = facts.priced_rank {
                     entry["ranked"] = serde_json::json!({"rank": rank});
                 }
@@ -1774,16 +1785,28 @@ mod tests {
             }
             let orders = |orders: &[market_domain::holdings::Listing]| {
                 serde_json::json!({"data": {"sell": orders.iter().enumerate().map(|(i, o)| serde_json::json!({
-                "id": format!("o{i}"), "itemId": o.slug, "platinum": 10, "item": {"slug": o.slug},
+                "id": if o.id.is_empty() { format!("o{i}") } else { o.id.clone() }, "itemId": o.slug, "platinum": 10, "item": {"slug": o.slug},
                 "quantity": o.quantity, "rank": o.rank, "subtype": o.subtype,
             })).collect::<Vec<_>>(), "buy": []}})
             };
             // An order the decoder refuses stands for orders that cannot be read.
             let unreadable = serde_json::json!({"data": {"sell": [{"id": "odd", "itemId": "x", "platinum": 10}], "buy": []}});
             let body = input.orders.as_deref().map_or(unreadable.clone(), orders);
+            // The fixture's order times are not sent through the WFM shape, so
+            // an order its walk start says came before the scan is one the
+            // book read then already held.
+            let before_walk = input.started_at.map(|_| {
+                input
+                    .orders
+                    .iter()
+                    .flatten()
+                    .filter(|o| o.created_at.is_some())
+                    .map(|o| (o.id.clone(), o.quantity))
+                    .collect()
+            });
             let judge = crate::services::trading::verdicts::Judge {
                 evidence: input.evidence,
-                book_at_scan: input.book_at_scan.clone(),
+                book_at_scan: input.book_at_scan.clone().or(before_walk),
                 started_at: input.started_at,
                 scan_settles: false,
             };
@@ -1814,7 +1837,7 @@ mod tests {
                 )
                 .unwrap()
             };
-            let actual = serde_json::json!({"items": state.items, "ranked": state.ranked, "rows": state.rows, "conflicts": state.conflicts, "may_conflict": state.may_conflict, "goal_unresolved": state.goal_unresolved});
+            let actual = serde_json::json!({"items": state.items, "ranked": state.ranked, "rows": state.rows, "conflicts": state.conflicts, "may_conflict": state.may_conflict, "listings_unchecked": state.listings_unchecked, "goal_unresolved": state.goal_unresolved});
             for key in ["items", "ranked"] {
                 for (slug, expected) in case.expect[key].as_object().into_iter().flatten() {
                     if input
@@ -1852,8 +1875,10 @@ mod tests {
                     actual["conflicts"], case.expect["conflicts"],
                     "{name}: conflicts"
                 );
-                if let Some(may) = case.expect.get("may_conflict") {
-                    assert_eq!(&actual["may_conflict"], may, "{name}: may_conflict");
+                for key in ["may_conflict", "listings_unchecked"] {
+                    if let Some(expected) = case.expect.get(key) {
+                        assert_eq!(&actual[key], expected, "{name}: {key}");
+                    }
                 }
             }
             for check in case.expect["sends"].as_array().unwrap() {

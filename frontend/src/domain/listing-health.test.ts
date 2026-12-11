@@ -86,7 +86,10 @@ describe('quantity verdicts', () => {
   it('logs a verdict it cannot read and judges the prices without it', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const broken = order({ platinum: 20, live: live({ low_sell: 15 }), quantity: 2, verdict: { kind: 'sideways', listed: 2 } });
-    expect(assessReport([broken]).issues.map((i) => i.kind)).toEqual(['overpriced']);
+    const report = assessReport([broken]);
+    expect(report.issues.map((i) => i.kind)).toEqual(['overpriced']);
+    expect(report.verdictsDropped).toBe(true);
+    expect(assessReport([order(owning(1, 1))]).verdictsDropped).toBeUndefined();
     expect(error).toHaveBeenCalledTimes(1);
   });
 });

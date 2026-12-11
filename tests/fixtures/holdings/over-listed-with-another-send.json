@@ -4,13 +4,21 @@
     "recipes": {},
     "orders": [
       {
+        "id": "barrel-0",
         "slug": "barrel",
-        "quantity": 3
+        "quantity": 3,
+        "created_at": 0
       }
     ],
     "items": {
-      "barrel": {},
-      "receiver": {}
+      "barrel": {
+        "scanned": true,
+        "named": true
+      },
+      "receiver": {
+        "scanned": true,
+        "named": true
+      }
     },
     "scan": "latest",
     "keep": {
@@ -34,7 +42,9 @@
     ],
     "evidence": {
       "kind": "watched"
-    }
+    },
+    "started_at": 10000000,
+    "unresolved": 0
   },
   "expect": {
     "kept_listings": [],

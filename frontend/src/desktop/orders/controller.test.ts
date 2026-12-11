@@ -368,7 +368,7 @@ it('leaves the listing and reads the verdicts again when native refuses a change
   flushSync();
   expect(transport.applyQuantityFix).toHaveBeenCalledTimes(1);
   expect(controller.toasts.at(-1)).toEqual(expect.objectContaining({ kind: 'error', text: expect.stringContaining('Left Barrel as it is') }));
-  expect(desktopOrderVerdicts).toHaveBeenCalledTimes(2);
+  expect(desktopOrderVerdicts.mock.calls.length).toBeGreaterThanOrEqual(2);
   expect(controller.health).toEqual([]);
 });
 
@@ -389,6 +389,7 @@ it.each([ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT])('reads the verdicts 
 // An empty verdict map is a listing nobody measured, not one that is fine.
 it.each([
   ['no verdicts', unchecked, false, 'no_scan'],
+  ['an orders book the app could not place', { evidence: { kind: 'watched' }, orders: {} } satisfies OrderVerdicts, false, 'orders_unread'],
   ['a verdict with no kind', { evidence: { kind: 'watched' }, orders: { barrel: verdict({ kind: null, fits: null }) } } satisfies OrderVerdicts, true, null],
 ] as const)('says whether a listing was checked against the scan (%s)', async (_, verdicts, checked, why) => {
   const { controller, desktopOrderVerdicts } = judged({});
@@ -411,4 +412,17 @@ it('judges no listing when the verdicts cannot be read, dropping the last ones r
   flushSync();
   expect(controller.health).toEqual([]);
   expect(controller.ownedChecked).toBe(false);
+});
+
+// A listing's verdict can rest on the others (a set and its parts), so an
+// edit here reads them again.
+it('reads the verdicts again after a listing is deleted', async () => {
+  const { controller, desktopOrderVerdicts } = judged({ barrel: verdict({ kind: 'excess', fits: 1, scanned: 1 }) });
+  await settle();
+  const before = desktopOrderVerdicts.mock.calls.length;
+  const listing = controller.orders[0]!;
+  await controller.removeOne(listing);
+  await controller.removeOne(listing);
+  await settle();
+  expect(desktopOrderVerdicts.mock.calls.length).toBeGreaterThan(before);
 });

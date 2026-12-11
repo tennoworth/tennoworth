@@ -11,18 +11,31 @@
     },
     "orders": [
       {
+        "id": "test_set-0",
         "slug": "test_set",
-        "quantity": 1
+        "quantity": 1,
+        "created_at": 0
       },
       {
+        "id": "barrel-1",
         "slug": "barrel",
-        "quantity": 1
+        "quantity": 1,
+        "created_at": 0
       }
     ],
     "items": {
-      "barrel": {},
-      "receiver": {},
-      "test_set": {}
+      "barrel": {
+        "scanned": true,
+        "named": true
+      },
+      "receiver": {
+        "scanned": true,
+        "named": true
+      },
+      "test_set": {
+        "scanned": true,
+        "named": true
+      }
     },
     "scan": "latest",
     "keep": {
@@ -46,7 +59,9 @@
     ],
     "evidence": {
       "kind": "watched"
-    }
+    },
+    "started_at": 10000000,
+    "unresolved": 0
   },
   "expect": {
     "kept_listings": [],

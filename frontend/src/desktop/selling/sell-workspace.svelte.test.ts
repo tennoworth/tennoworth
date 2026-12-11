@@ -17,7 +17,7 @@ const winner: CompleteSet = {
 };
 
 function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id: 1, items: Object.fromEntries(winner.parts.map((part) => [part.slug, allocation])),
-  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false }) {
+  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }) {
   const owned = new Map(winner.parts.map((part) => [`${part.slug}|`, record(part.slug)]));
   const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
     items: { ash_prime_blueprint: { low_sell: 20, vol: 30 }, ash_prime_chassis: { low_sell: 20, vol: 30 }, ash_prime_set: { low_sell: 60, vol: 40 } },
@@ -133,7 +133,7 @@ describe('sell workspace', () => {
   // any row; a send for the set replaces that order and must keep its copies.
   it('starts a set row\'s review at its free copies plus its own order', () => {
     const { ws, stop } = workspace('sell', { snapshot_id: 1, items: Object.fromEntries(winner.parts.map((part) => [part.slug, allocation])),
-      rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, own_sets: { ash_prime_set: 2 } });
+      rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false, own_sets: { ash_prime_set: 2 } });
     cleanup = stop;
     flushSync();
     const set = { slug: 'ash_prime_set', key: 'ash_prime_set|', name: 'Ash Prime Set', owned: 1, sellable: 1, low_sell: 60, avg_price: 60, clearing_price: 60,

@@ -78,4 +78,6 @@ it('shows a verdict the app cannot vouch for as a row with nothing to press', as
   } });
   await screen.findByText(/check the listing yourself/);
   expect(screen.queryByRole('button', { name: /Barrel/ })).toBeNull();
+  // Advice is to check, never a fix the pad can make.
+  expect(screen.getByRole('status').textContent).toContain('1 to check');
 });

@@ -4,14 +4,18 @@
     "recipes": {},
     "orders": [
       {
+        "id": "murkray-0",
         "slug": "murkray",
         "subtype": "small",
-        "quantity": 2
+        "quantity": 2,
+        "created_at": 0
       },
       {
+        "id": "murkray-1",
         "slug": "murkray",
         "subtype": "large",
-        "quantity": 2
+        "quantity": 2,
+        "created_at": 0
       }
     ],
     "items": {
@@ -20,7 +24,9 @@
           "small",
           "medium",
           "large"
-        ]
+        ],
+        "scanned": true,
+        "named": true
       }
     },
     "scan": "latest",
@@ -47,7 +53,9 @@
     ],
     "evidence": {
       "kind": "watched"
-    }
+    },
+    "started_at": 10000000,
+    "unresolved": 0
   },
   "expect": {
     "kept_listings": [

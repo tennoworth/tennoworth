@@ -42,16 +42,16 @@ export function parseHealthPrefs(raw: string | null, rule: PriceRule): HealthPre
 
 /** Every sell listing's verdicts, in listing order, and their tally. A
  *  listing's quantity verdict is the desktop's (`verdict`); one the page
- *  cannot read is logged and the listings are judged without any, so a wire
- *  change never passes as "nothing wrong" without a trace. */
-export function assessListings(orders: readonly HealthInput[], prefs: HealthPrefs = DEFAULT_HEALTH_PREFS): HealthReport {
+ *  cannot read is logged and the listings are judged without any, marked
+ *  `verdictsDropped` so a wire change never passes as "nothing wrong". */
+export function assessListings(orders: readonly HealthInput[], prefs: HealthPrefs = DEFAULT_HEALTH_PREFS): HealthReport & { verdictsDropped?: true } {
   const assess = (orders: readonly HealthInput[]): HealthReport => call({ op: 'assess_listings', input: { orders: orders.map(keepPresentStats), prefs } });
   try {
     return assess(orders);
   } catch (error) {
     if (!orders.some(o => o.verdict != null)) throw error;
     console.error('Listing verdicts could not be read; judging without them.', error);
-    return assess(orders.map(o => ({ ...o, verdict: undefined })));
+    return { ...assess(orders.map(o => ({ ...o, verdict: undefined }))), verdictsDropped: true };
   }
 }
 

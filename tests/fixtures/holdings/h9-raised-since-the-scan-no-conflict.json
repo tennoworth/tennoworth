@@ -1,0 +1,85 @@
+{
+  "name": "a listing raised since the scan is judged by no surface, Keep included (H9)",
+  "input": {
+    "recipes": {},
+    "items": {
+      "barrel": {
+        "scanned": true,
+        "named": true
+      }
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 1,
+        "leveled": 0
+      }
+    ],
+    "unresolved": 0,
+    "orders": [
+      {
+        "id": "barrel-0",
+        "slug": "barrel",
+        "quantity": 3
+      }
+    ],
+    "book_at_scan": {
+      "barrel-0": 1
+    },
+    "evidence": {
+      "kind": "watched"
+    }
+  },
+  "expect": {
+    "items": {
+      "barrel": {
+        "owned": 1,
+        "protected": 0,
+        "estimated": 1,
+        "listed": 3,
+        "available": 0
+      }
+    },
+    "ranked": {},
+    "rows": {
+      "barrel|": {
+        "identity": "listable",
+        "estimated": 1,
+        "free": 0,
+        "own_listed": 3
+      }
+    },
+    "protectable": [
+      "barrel"
+    ],
+    "unknown": 0,
+    "unchecked": 0,
+    "goal_unresolved": false,
+    "conflicts": false,
+    "may_conflict": false,
+    "listings_unchecked": false,
+    "orders": {
+      "barrel-0": {
+        "kind": null,
+        "listed": 3,
+        "fits": null,
+        "scanned": null,
+        "given": 0,
+        "unsure": 0,
+        "certain": false
+      }
+    },
+    "sends": [],
+    "kept_listings": []
+  },
+  "today_start": {
+    "barrel|": 0
+  }
+}

@@ -26,6 +26,7 @@ export const KEEP = {
   'keep.waitingValid': m('Waiting for valid quantities', 'Status.'),
   'keep.needsReview': m('Some quantities need review', 'Status.'),
   'keep.mayNeedCheck': m('Some listings may need a check', 'Status, when listings may exceed the copies owned but the app cannot be sure.'),
+  'keep.listingsUnchecked': m('Applied · your listings could not be checked against the scan', 'Status, when the keep rules apply but no listing could be measured against the last scan (see My orders for why).'),
   'keep.appliedKnown': m('Applied to items with known quantities', 'Status.'),
   'keep.applied': m('✓ Applied', 'Status.'),
   'keep.waitingInventory': m('Waiting for inventory', 'Status.'),

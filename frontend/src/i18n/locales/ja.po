@@ -3590,6 +3590,12 @@ msgctxt "keep.mayNeedCheck"
 msgid "Some listings may need a check"
 msgstr "一部の出品は確認が必要かもしれません"
 
+#. Status, when the keep rules apply but no listing could be measured against the last scan (see My orders for why).
+#, fuzzy
+msgctxt "keep.listingsUnchecked"
+msgid "Applied · your listings could not be checked against the scan"
+msgstr "適用済み · 出品をスキャンと照合できませんでした"
+
 #. Status.
 #, fuzzy
 msgctxt "keep.appliedKnown"
@@ -7067,6 +7073,12 @@ msgstr "このランクで ×{listed} 出品中ですが、前回のスキャン
 msgctxt "orders.why.mayCheck"
 msgid "The app can’t vouch for every trade since your last scan, so check the listing yourself, or scan again."
 msgstr "前回のスキャン以降のすべての取引をアプリが確認できていないため、出品を自分で確認するか、もう一度スキャンしてください。"
+
+#. Panel status line when no listing is checked against the inventory: the app could not place every listing (an item it does not know yet, or a failed read).
+#, fuzzy
+msgctxt "orders.unchecked.orders_unread"
+msgid "quantities not checked: some listings could not be read"
+msgstr "数量は未確認: 一部の出品を読み取れませんでした"
 
 #. Panel status line when no listing is checked against the inventory.
 #, fuzzy
@@ -15988,6 +16000,12 @@ msgstr ""
 msgctxt "gaming.ordersIssues"
 msgid "{count, plural, one {# needs a fix} other {# need a fix}}"
 msgstr ""
+
+#. Orders heading line, after the listing count, when listings have advice but nothing one press fixes.
+#, fuzzy
+msgctxt "gaming.ordersToCheck"
+msgid "{count, plural, one {# to check} other {# to check}}"
+msgstr "{count, plural, other {# 件を確認}}"
 
 #. Orders heading line, after the listing count, when nothing needs fixing.
 msgctxt "gaming.ordersFine"

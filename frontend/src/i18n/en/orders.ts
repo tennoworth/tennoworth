@@ -133,6 +133,7 @@ export const ORDERS = {
   'orders.why.kept': m('Listed ×{listed}, but your keep rules leave {free, plural, =0 {no copy} one {# copy} other {# copies}} of it to sell. Lower the listing or keep fewer.', 'Tooltip and Gaming row reason.'),
   'orders.why.rankShort': m('Listed ×{listed} at this rank, but your last scan found {free, plural, =0 {no free copy} one {# free copy} other {# free copies}} at it. The scan can miss ranked copies and does not see a rank-up, so check the listing yourself.', 'Tooltip and Gaming row reason. No fix is offered.'),
   'orders.why.mayCheck': m('The app can’t vouch for every trade since your last scan, so check the listing yourself, or scan again.', 'Added after a quantity reason when no one-click fix is offered because the scan may be out of date.'),
+  'orders.unchecked.orders_unread': m('quantities not checked: some listings could not be read', 'Panel status line when no listing is checked against the inventory: the app could not place every listing (an item it does not know yet, or a failed read).'),
   'orders.unchecked.no_scan': m('quantities not checked: no game scan yet', 'Panel status line when no listing is checked against the inventory.'),
   'orders.unchecked.not_latest': m('quantities not checked: a newer scan is waiting', 'Panel status line when no listing is checked against the inventory.'),
   'orders.unchecked.attempt_failed': m('quantities not checked: the last scan attempt failed', 'Panel status line when no listing is checked against the inventory.'),

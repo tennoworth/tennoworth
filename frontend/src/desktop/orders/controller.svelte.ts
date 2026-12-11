@@ -160,8 +160,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     if (on) next.add(id); else next.delete(id);
     busyIds = next;
     // Every edit here ends by clearing its busy mark, whatever WFM answered:
-    // a failed or uncertain edit may still have changed the order.
-    if (!on) input.onchanged?.();
+    // a failed or uncertain edit may still have changed the order, and a
+    // listing's verdict can rest on the others (a set and its parts).
+    if (!on) { input.onchanged?.(); if (phase === 'done') loadVerdicts(); }
   }
 
   // The desktop command relays WFM rejections as a per-order
@@ -395,10 +396,17 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   $effect(() => {
     input.onsummary?.(phase === 'done' ? { live: orders.length, issues: health.length } : null);
   });
-  // Why no listing was measured against the scan, when the app says.
-  let uncheckedWhy = $derived(phase === 'done' && orders.some((o) => o.side !== 'buy') && verdicts?.evidence.kind === 'none' ? verdicts.evidence.gap : null);
+  // Why no listing was measured against the scan: the scan's own gap, or
+  // listings the app could not place (an unread or partly read book, or a
+  // verdict the page could not read). Never shown as "nothing wrong".
+  let uncheckedWhy = $derived.by((): Gap | 'orders_unread' | null => {
+    if (phase !== 'done' || !orders.some((o) => o.side !== 'buy') || !verdicts) return null;
+    if (verdicts.evidence.kind === 'none') return verdicts.evidence.gap;
+    return Object.keys(verdicts.orders).length === 0 || healthReport.verdictsDropped ? 'orders_unread' : null;
+  });
 
-  const UNCHECKED: Record<Gap, () => string> = {
+  const UNCHECKED: Record<Gap | 'orders_unread', () => string> = {
+    orders_unread: () => t('orders.unchecked.orders_unread'),
     no_scan: () => t('orders.unchecked.no_scan'),
     not_latest: () => t('orders.unchecked.not_latest'),
     attempt_failed: () => t('orders.unchecked.attempt_failed'),

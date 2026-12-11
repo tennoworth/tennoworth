@@ -36,6 +36,8 @@
     });
   });
 
+  // Only what one press fixes counts as needing a fix; advice is to check.
+  let fixable = $derived(controller.health.filter((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue)).length);
   let issueIds = $derived(new Set(controller.health.map((issue) => issue.id)));
   // The pad starts on the first fix it can apply, so A does something.
   let padDefault = $derived(Math.max(0, controller.health.findIndex((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue))));
@@ -48,7 +50,7 @@
   <header class="gm-head">
     <h2 id="gm-orders-title">{t('gaming.orders')}</h2>
     {#if controller.phase === 'done'}
-      <p class="muted" role="status">{t('gaming.ordersCount', { count: controller.orders.length })} · {controller.health.length ? t('gaming.ordersIssues', { count: controller.health.length }) : t('gaming.ordersFine')}</p>
+      <p class="muted" role="status">{t('gaming.ordersCount', { count: controller.orders.length })} · {fixable ? t('gaming.ordersIssues', { count: fixable }) : controller.health.length ? t('gaming.ordersToCheck', { count: controller.health.length }) : t('gaming.ordersFine')}{#if controller.uncheckedText} · {controller.uncheckedText}{/if}</p>
       {#if controller.health.length}<button type="button" class="gm-action" disabled={controller.fixAllBusy} onclick={secondary}><kbd class="gm-key">X</kbd>{t('gaming.fixAll')}</button>{/if}
     {/if}
   </header>

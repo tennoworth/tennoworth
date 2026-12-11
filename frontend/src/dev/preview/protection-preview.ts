@@ -86,7 +86,7 @@ export function previewProtection(evaluate: Evaluate, market: Market, account: P
   return {
     plan: account.plan, snapshot_id: latest ? account.snapshotId : null,
     items: held.items, ranked: held.ranked as ProtectionState['ranked'], issues: held.issues,
-    goal_unresolved: held.goal_unresolved, conflicts: held.conflicts, may_conflict: held.may_conflict,
+    goal_unresolved: held.goal_unresolved, conflicts: held.conflicts, may_conflict: held.may_conflict, listings_unchecked: held.listings_unchecked,
     rows: held.rows, protectable: held.protectable, unknown: held.unknown, unchecked: held.unchecked,
     own_sets: held.own_sets,
   };

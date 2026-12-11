@@ -112,6 +112,8 @@ pub struct ProtectionState {
     /// vouches for only in part: the keep status says to check, as My orders
     /// does.
     pub may_conflict: bool,
+    /// Listings no order verdict could measure (`Holdings::listings_unchecked`).
+    pub listings_unchecked: bool,
     /// Each row's share of its allocation, by the row's key.
     pub rows: BTreeMap<String, RowHolding>,
     /// Slugs the Keep editor can protect.
@@ -307,6 +309,7 @@ fn protection_state(
         goal_unresolved: holdings.goal_unresolved,
         conflicts: holdings.conflicts,
         may_conflict: holdings.may_conflict,
+        listings_unchecked: holdings.listings_unchecked,
         rows: holdings.rows,
         protectable: holdings.protectable,
         unknown: holdings.unknown,

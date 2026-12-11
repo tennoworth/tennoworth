@@ -11,18 +11,31 @@
     },
     "orders": [
       {
+        "id": "braton_prime_set-0",
         "slug": "braton_prime_set",
-        "quantity": 1
+        "quantity": 1,
+        "created_at": 0
       },
       {
+        "id": "braton_prime_barrel-1",
         "slug": "braton_prime_barrel",
-        "quantity": 3
+        "quantity": 3,
+        "created_at": 0
       }
     ],
     "items": {
-      "braton_prime_barrel": {},
-      "braton_prime_receiver": {},
-      "braton_prime_set": {}
+      "braton_prime_barrel": {
+        "scanned": true,
+        "named": true
+      },
+      "braton_prime_receiver": {
+        "scanned": true,
+        "named": true
+      },
+      "braton_prime_set": {
+        "scanned": true,
+        "named": true
+      }
     },
     "scan": "latest",
     "keep": {
@@ -46,7 +59,9 @@
     ],
     "evidence": {
       "kind": "watched"
-    }
+    },
+    "started_at": 10000000,
+    "unresolved": 0
   },
   "expect": {
     "kept_listings": [

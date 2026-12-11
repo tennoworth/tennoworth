@@ -40,6 +40,9 @@
   // Listings past the copies owned on a scan the app vouches for only in
   // part: advice to check in My orders, never a claim that they conflict.
   let mayConflict = $derived(!conflicts && (controller.state?.may_conflict ?? false));
+  // Listings nothing measured are no proof the rules hold, so the status
+  // stays short of Applied, as My orders says they were not checked.
+  let listingsUnchecked = $derived(controller.state?.listings_unchecked ?? false);
   let goalUnresolved = $derived(!!controller.state?.goal_unresolved);
   let keepRules = $derived([
     t('keep.copiesRule', { count: reserveCopies }),
@@ -113,7 +116,7 @@
   <h3>{t('keep.title')}</h3>
   <p class="keep-rules">{keepRules}</p>
   {#if keepError}<p class="ui-notice" data-tone="bad" role="alert">{keepError}</p>{/if}
-  <p class="keep-status" class:verified={!conflicts && !mayConflict && !goalUnresolved && !unavailable && !unavailableCount && !!controller.state && !controller.loading && !controller.error}>{t(controller.loading ? 'keep.checking' : unavailable ? 'keep.waitingValid' : conflicts || goalUnresolved ? 'keep.needsReview' : mayConflict ? 'keep.mayNeedCheck' : unavailableCount ? 'keep.appliedKnown' : controller.state ? 'keep.applied' : 'keep.waitingInventory')}</p>
+  <p class="keep-status" class:verified={!conflicts && !mayConflict && !listingsUnchecked && !goalUnresolved && !unavailable && !unavailableCount && !!controller.state && !controller.loading && !controller.error}>{t(controller.loading ? 'keep.checking' : unavailable ? 'keep.waitingValid' : conflicts || goalUnresolved ? 'keep.needsReview' : mayConflict ? 'keep.mayNeedCheck' : listingsUnchecked ? 'keep.listingsUnchecked' : unavailableCount ? 'keep.appliedKnown' : controller.state ? 'keep.applied' : 'keep.waitingInventory')}</p>
   <details>
     <summary>{t('keep.details')}</summary>
     <div class="ui-toolbar"><button class="btn" onclick={() => controller.refresh()} disabled={controller.loading || controller.saving}>{t(controller.loading ? 'keep.checking' : 'keep.recheck')}</button>

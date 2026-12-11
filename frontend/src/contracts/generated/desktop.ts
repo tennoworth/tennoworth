@@ -131,17 +131,21 @@ rows: { [key in string]: RowHolding },
  */
 protectable: Array<string>,
 /**
- * Whether any allocation keeps more copies than the scan holds, or keeps
- * and lists more on a scan the app vouches for, as an order's verdict
- * would ([`OrderQuantity::certain`]).
+ * Whether any allocation keeps more copies than the scan holds, or an
+ * order's verdict is certain ([`OrderQuantity::certain`]).
  */
 conflicts: boolean,
 /**
- * Whether some allocation keeps and lists more copies than the scan
- * holds on a scan the app cannot fully vouch for: one the player may
- * want to check. False whenever `conflicts` is true.
+ * Whether some order has a verdict the app cannot vouch for: one the
+ * player may want to check. False whenever `conflicts` is true.
  */
 may_conflict: boolean,
+/**
+ * Whether there are listings but no order could be measured against
+ * the scan (no evidence, or a listing that cannot be placed): the Keep
+ * status must not read that as "nothing wrong".
+ */
+listings_unchecked: boolean,
 /**
  * The goal's recipe does not resolve whole: estimates keep the parts it
  * still names, and nothing is available.
@@ -155,10 +159,6 @@ unknown: number,
  * Listable rows placed without current orders.
  */
 unchecked: number,
-/**
- * Own orders that list kept copies. Empty while the goal is unresolved.
- */
-kept_listings: Array<KeptListing>,
 /**
  * Each own order's quantity against the scan, by order id. Empty while
  * the orders are unread, and when any listing cannot be placed (a set
@@ -276,19 +276,6 @@ reserves: { [key in string]: number },
  * A set whose recipe's parts are kept back.
  */
 goal: string | null, };
-
-export type KeptListing = { slug: string, subtype: string | null, listed: number,
-/**
- * The most this order can list and leave every kept copy and every
- * other listing alone.
- */
-fits: number,
-/**
- * The item's listings together list more copies than the scan can
- * trade, kept copies aside: which listing to lower is the player's call,
- * so nothing offers a one-click cut.
- */
-overlisted: boolean, };
 
 export type Listing = {
 /**
