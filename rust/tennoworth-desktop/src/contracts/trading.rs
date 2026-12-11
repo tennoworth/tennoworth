@@ -79,6 +79,10 @@ pub struct Observation {
     pub before: Option<LogPosition>,
     pub after: Option<LogPosition>,
     pub monitoring: bool,
+    /// When the scan began walking memory, unix seconds; `None` on a row an
+    /// older build saved.
+    #[serde(default)]
+    pub started_at: Option<i64>,
 }
 
 impl Observation {
@@ -120,6 +124,7 @@ impl Observation {
             before,
             after,
             monitoring,
+            started_at: Some(started_at),
         };
         if started_at.div_euclid(86_400) != result.utc_day {
             result.remaining = mastery_rank;

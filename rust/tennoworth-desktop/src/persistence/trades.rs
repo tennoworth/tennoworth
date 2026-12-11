@@ -1,3 +1,5 @@
+use market_domain::listing::SCAN_WALK_SECS;
+
 use super::{guard, read_allowance, write_allowance, Db, LineOutcome, TradeRow};
 
 impl Db {
@@ -129,42 +131,59 @@ impl Db {
         Ok(())
     }
 
-    pub fn traded_names_since_scan(&self) -> rusqlite::Result<std::collections::BTreeSet<String>> {
+    /// When the scan that recorded snapshot `id` began walking memory, unix
+    /// seconds, as its trade allowance row keeps it; `None` when the row is
+    /// another snapshot's, or an older build saved it.
+    pub fn scan_started_at(&self, id: i64) -> rusqlite::Result<Option<i64>> {
         let conn = guard(&self.conn);
-        let Some(observation) = read_allowance(&conn)? else {
-            return Ok(Default::default());
+        Ok(read_allowance(&conn)?
+            .filter(|observation| observation.snapshot_id == id)
+            .and_then(|observation| observation.started_at))
+    }
+
+    /// From when trades may have moved copies snapshot `id` did not count,
+    /// unix seconds: when its walk began, else [`SCAN_WALK_SECS`] before its
+    /// stamp. `None` when there is no such snapshot.
+    pub fn scan_window_start(&self, id: i64) -> rusqlite::Result<Option<i64>> {
+        let Some(taken_at) = self.snapshot_taken_at(id)? else {
+            return Ok(None);
         };
-        let session = observation
-            .before
-            .as_ref()
-            .map(|p| p.session.as_str())
-            .unwrap_or("");
-        let end = observation.before.as_ref().map(|p| p.end).unwrap_or(0);
-        let mut stmt = conn.prepare(
-            "SELECT t.items FROM trade_log_event e JOIN trade t ON t.id = e.trade_id
-            WHERE (e.session = ?1 AND e.end_offset > ?2) OR (e.session != ?1 AND t.at >= ?3)",
-        )?;
-        let rows = stmt.query_map((session, end, observation.observed_at), |r| {
-            r.get::<_, String>(0)
-        })?;
-        let mut names = std::collections::BTreeSet::new();
-        for row in rows {
-            let items: Vec<crate::contracts::trading::TradeItem> = serde_json::from_str(&row?)
-                .map_err(|e| {
-                    rusqlite::Error::FromSqlConversionFailure(
-                        0,
-                        rusqlite::types::Type::Text,
-                        Box::new(e),
-                    )
-                })?;
-            names.extend(
-                items
-                    .into_iter()
-                    .filter(|i| i.direction == "given" && i.qty > 0)
-                    .map(|i| i.name.to_lowercase()),
-            );
-        }
-        Ok(names)
+        Ok(Some(
+            self.scan_started_at(id)?
+                .unwrap_or(taken_at - SCAN_WALK_SECS),
+        ))
+    }
+
+    /// The trades since snapshot `id` was scanned, oldest first: the one
+    /// window holdings, Trade Session, the trade check and My orders read.
+    ///
+    /// When the scan's trade allowance row has the log position read before
+    /// its walk, a trade in that log counts when it ends past the position,
+    /// whatever its time, so a sale during the walk is never lost to a clock
+    /// or a restart. A trade in another log, and every trade without that
+    /// position, counts from [`Db::scan_window_start`]: a copy counted twice
+    /// only warns, a copy missed hides an oversold listing.
+    pub fn trades_since_scan(&self, id: i64) -> rusqlite::Result<Vec<TradeRow>> {
+        let Some(start) = self.scan_window_start(id)? else {
+            return Ok(Vec::new());
+        };
+        let before = {
+            let conn = guard(&self.conn);
+            read_allowance(&conn)?
+                .filter(|observation| observation.snapshot_id == id)
+                .and_then(|observation| observation.before)
+        };
+        let Some(before) = before else {
+            return self.trades_between(start - 1, i64::MAX);
+        };
+        let end = i64::try_from(before.end).unwrap_or(i64::MAX);
+        self.query_trades(
+            "SELECT id, at, partner, kind, plat, items, log_stamp, line_outcomes, r.as_parts, r.shares, r.hidden FROM trade LEFT JOIN trade_reading r ON r.trade_id = trade.id
+             WHERE EXISTS (SELECT 1 FROM trade_log_event e WHERE e.trade_id = trade.id AND e.session = ?1 AND e.end_offset > ?2)
+                OR (NOT EXISTS (SELECT 1 FROM trade_log_event e WHERE e.trade_id = trade.id AND e.session = ?1) AND at >= ?3)
+             ORDER BY id",
+            (&before.session, end, start),
+        )
     }
 
     /// Record what became of the listing for the lines of trade `id` at the

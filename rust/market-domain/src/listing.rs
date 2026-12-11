@@ -563,9 +563,12 @@ pub struct SetPart {
 }
 
 /// A scan's stamp is written when its memory walk ends, and the walk takes
-/// a while: a trade logged this long before the stamp may have moved copies
-/// after the walk counted them, so it counts as one after the scan.
-pub const SCAN_WALK_MS: f64 = 5.0 * 60_000.0;
+/// a while: when nothing kept when the walk began, it began at most this many
+/// seconds before the stamp.
+pub const SCAN_WALK_SECS: i64 = 5 * 60;
+
+/// [`SCAN_WALK_SECS`] against the epoch-ms stamps a request carries.
+const SCAN_WALK_MS: f64 = (SCAN_WALK_SECS * 1000) as f64;
 
 /// How far the local clock that stamps a scan may run ahead of the market's,
 /// which stamps an order's creation: without it, an order listed just after
@@ -578,7 +581,8 @@ const ORDER_CLOCK_SKEW_MS: f64 = 5.0 * 60_000.0;
 pub struct TradedItem {
     /// `None` when the catalogue does not name the item.
     pub slug: Option<String>,
-    /// When the trade happened, epoch ms.
+    /// When the trade was recorded, epoch ms; the desktop's window, not
+    /// this time, decides whether the trade counts.
     pub at: f64,
 }
 
@@ -603,8 +607,9 @@ pub struct OwnershipScan {
     /// is unknown, as for a scan restored from disk, which keeps no count.
     #[ts(type = "number | null")]
     pub unresolved: f64,
-    /// Items in the trades the ledger holds; `null` while they are unread
-    /// or could not be read.
+    /// Items in the trades since the scan, as the desktop's one window
+    /// counts them (`Db::trades_since_scan`), each counted whatever its
+    /// time; `null` while they are unread or could not be read.
     pub traded: Option<Vec<TradedItem>>,
     /// The snapshot's `set_to_parts`; `null` until the snapshot loads.
     #[ts(as = "Option<BTreeMap<String, SetParts>>")]
@@ -681,21 +686,17 @@ impl OwnershipScan {
             })
     }
 
-    /// Whether `at` (epoch ms) falls after the scan, or during its walk
-    /// ([`SCAN_WALK_MS`]); an unknown time does.
-    fn after_walk_began(&self, at: f64) -> bool {
+    /// Whether an order created at `at` (epoch ms, the market's clock) may
+    /// list copies the scan never saw: created after the scan or during its
+    /// walk ([`SCAN_WALK_MS`]), or at an unknown time. The stamp is compared
+    /// with the local clock's scan stamp, so the margin widens by
+    /// [`ORDER_CLOCK_SKEW_MS`].
+    fn created_since(&self, at: f64) -> bool {
         let began = self.taken_at.unwrap_or(f64::NAN) - SCAN_WALK_MS;
         !matches!(
-            at.partial_cmp(&began),
+            (at + ORDER_CLOCK_SKEW_MS).partial_cmp(&began),
             Some(Ordering::Less | Ordering::Equal)
         )
-    }
-
-    /// Whether an order created at `at` (epoch ms, the market's clock) may
-    /// list copies the scan never saw. The stamp is compared with the local
-    /// clock's scan stamp, so the walk's margin widens by [`ORDER_CLOCK_SKEW_MS`].
-    fn created_since(&self, at: f64) -> bool {
-        self.after_walk_began(at + ORDER_CLOCK_SKEW_MS)
     }
 
     /// Whether the snapshot names `slug` by a DE path.
@@ -711,19 +712,12 @@ impl OwnershipScan {
         self.complete() && absent_means_none(slug, subtype, tags, |slug| self.named(slug))
     }
 
-    /// Items traded after the scan, or during its walk; a trade of unknown
-    /// time counts.
-    fn traded_since(&self) -> impl Iterator<Item = &TradedItem> {
-        self.traded
-            .iter()
-            .flatten()
-            .filter(|item| self.after_walk_began(item.at))
-    }
-
     /// Whether a trade since the scan moved copies of `slug`: its count is
     /// then out of date in either direction.
     fn traded(&self, slug: &str) -> bool {
-        self.traded_since()
+        self.traded
+            .iter()
+            .flatten()
             .any(|item| item.slug.as_deref() == Some(slug))
     }
 
@@ -736,7 +730,7 @@ impl OwnershipScan {
     /// Whether a trade since the scan moved an item nothing names: it may be
     /// any item, counted or not.
     fn unnamed_trade(&self) -> bool {
-        self.traded_since().any(|item| item.slug.is_none())
+        self.traded.iter().flatten().any(|item| item.slug.is_none())
     }
 
     /// Copies of an unranked, unvaried item or a relic refinement, whose
@@ -2015,27 +2009,6 @@ mod tests {
             ),
             ["not-owned:0"]
         );
-        // A trade the scan already saw changes nothing.
-        let before =
-            scan(json!({ "traded": [{ "slug": "nikana_prime_blade", "at": NOW - 2.0 * HOUR }] }));
-        assert_eq!(
-            ownership(
-                json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
-                Some(&before)
-            ),
-            ["not-owned:0"]
-        );
-        // One logged while the walk ran may have moved copies it had counted.
-        let walking = scan(
-            json!({ "traded": [{ "slug": "nikana_prime_blade", "at": NOW - HOUR - 120_000.0 }] }),
-        );
-        assert_eq!(
-            ownership(
-                json!({ "slug": "nikana_prime_blade", "quantity": 1 }),
-                Some(&walking)
-            ),
-            Vec::<String>::new()
-        );
         // An item a trade could not name may be any item, counted or not.
         let unnamed = scan(json!({ "traded": after(json!(null)) }));
         for over in [
@@ -2098,8 +2071,12 @@ mod tests {
             for (k, v) in case["order"].as_object().unwrap() {
                 order[k] = v.clone();
             }
+            let mut scan = fixture["scan"].clone();
+            if let Some(traded) = case.get("traded") {
+                scan["traded"] = traded.clone();
+            }
             let request = HealthRequest::read(&json!({
-                "orders": [order], "prefs": {}, "scan": fixture["scan"], "now": fixture["now"]
+                "orders": [order], "prefs": {}, "scan": scan, "now": fixture["now"]
             }));
             let report = assess_against_scan(
                 &request.orders,

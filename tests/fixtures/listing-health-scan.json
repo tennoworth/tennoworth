@@ -1,5 +1,5 @@
 {
-  "about": "Ownership verdicts on one sell listing against the last scan: the assess_listings request (orders, scan, now) and the kinds it must report. Read by market_domain::listing and frontend/src/domain/listing-health.test.ts. The scan is complete and was taken an hour before now. `named` lists the slugs the snapshot's path_to_info names; sets are named by their part map, relics by their refinement. An order created within ten minutes of the stamp (the walk plus clock skew) gets no verdict.",
+  "about": "Ownership verdicts on one sell listing against the last scan: the assess_listings request (orders, scan, now) and the kinds it must report. Read by market_domain::listing and frontend/src/domain/listing-health.test.ts. The scan is complete and was taken an hour before now. `named` lists the slugs the snapshot's path_to_info names; sets are named by their part map, relics by their refinement. An order created within ten minutes of the stamp (the walk plus clock skew) gets no verdict. A case's `traded` replaces the scan's: the trades the desktop's window (tests/fixtures/scan-window.json) returned, each counted whatever its time.",
   "now": 3600000000,
   "scan": {
     "owned": {
@@ -388,6 +388,44 @@
       },
       "kinds": [
         "not-owned"
+      ]
+    },
+    {
+      "name": "an item in a trade the desktop's window returned is unknown, though logged long before the stamp",
+      "traded": [
+        {
+          "slug": "primed_flow",
+          "at": 3592800000
+        }
+      ],
+      "order": {
+        "slug": "primed_flow",
+        "quantity": 3,
+        "tags": [
+          "mod",
+          "legendary"
+        ]
+      },
+      "kinds": []
+    },
+    {
+      "name": "an item in no returned trade keeps its verdict",
+      "traded": [
+        {
+          "slug": "ash_prime_blueprint",
+          "at": 3592800000
+        }
+      ],
+      "order": {
+        "slug": "primed_flow",
+        "quantity": 3,
+        "tags": [
+          "mod",
+          "legendary"
+        ]
+      },
+      "kinds": [
+        "excess-qty"
       ]
     }
   ]

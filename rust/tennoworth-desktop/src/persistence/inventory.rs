@@ -1,3 +1,5 @@
+use rusqlite::OptionalExtension;
+
 use super::{guard, Db, SnapshotItem, SnapshotRank, SnapshotSummary};
 
 impl Db {
@@ -165,6 +167,18 @@ impl Db {
                 rusqlite::Error::QueryReturnedNoRows => Ok(None),
                 e => Err(e),
             })
+    }
+
+    /// When snapshot `id` was last confirmed, unix seconds; `None` when there
+    /// is no such snapshot.
+    pub fn snapshot_taken_at(&self, id: i64) -> rusqlite::Result<Option<i64>> {
+        guard(&self.conn)
+            .query_row(
+                "SELECT CAST(strftime('%s', taken_at) AS INTEGER) FROM snapshot WHERE id = ?1",
+                [id],
+                |r| r.get(0),
+            )
+            .optional()
     }
 
     /// The newest snapshot last confirmed at or before unix time `at`, as its

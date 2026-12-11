@@ -60,7 +60,6 @@ pub fn scan_trades(
             .ok()
             .and_then(|market| crate::services::game_log::reactions::playing_as(&market)),
         inventory_changed_at: crate::services::game_log::reactions::inventory_changed_at(),
-        scan_started_at: crate::services::trading::trades::scan_started(snapshot_id),
         now: crate::services::unix_now(),
     };
     crate::services::inventory::evidence::scan_trades(&db, snapshot_id, &watch, |name| {
