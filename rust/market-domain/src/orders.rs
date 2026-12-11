@@ -212,7 +212,10 @@ impl OwnSellBook {
 impl OwnSellOrder {
     /// This order as holdings counts it. Holdings keeps rank-0 copies with the
     /// unranked ones, as the scan does (it cannot tell a rank-0 copy from one
-    /// of an item without ranks), so rank 0 becomes `None` here and only here.
+    /// of an item without ranks), so rank 0 becomes `None` here. This is the
+    /// only place a read of the account's orders maps it. Other inputs map it on
+    /// their own: the listings sent, holdings' own filters, the trade checks'
+    /// buckets.
     pub fn holding(&self) -> Result<crate::holdings::OwnSell, String> {
         let rank = self
             .rank

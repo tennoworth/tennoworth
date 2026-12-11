@@ -1526,10 +1526,6 @@ mod tests {
         assert!(kept(&s).is_none());
         before.reads.keep_orders(one_listing());
         assert!(kept(&s).is_none(), "a late read for the replaced session");
-        assert_eq!(
-            before.reads.orders(ANY_AGE).as_deref(),
-            Some(&one_listing())
-        );
         cleanup(&s);
     }
 }

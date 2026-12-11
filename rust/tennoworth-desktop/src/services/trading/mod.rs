@@ -19,24 +19,53 @@ pub(crate) mod trades;
 /// reads any more.
 #[derive(Default)]
 pub(crate) struct AccountReads {
-    /// The account's sell orders as last read, and when. Each reader says how
-    /// old a read it accepts.
-    orders: Mutex<Option<(Instant, Arc<OwnSellBook>)>>,
+    orders: Mutex<KeptOrders>,
     /// The listing problems the player last heard about; empty once the
     /// listings were fine again.
     heard: Mutex<Vec<String>>,
 }
 
+type Kept = (Instant, Arc<OwnSellBook>);
+
+/// The account's sell orders as read, and when. Each reader says how old a
+/// read it accepts.
+#[derive(Default)]
+struct KeptOrders {
+    latest: Option<Kept>,
+    /// The last read with no row left out. A read with one left out must not
+    /// take its place: a reader that needs every order would go without, and
+    /// fall back to counting listed copies as free.
+    whole: Option<Kept>,
+}
+
+fn within(kept: Option<&Kept>, max_age: Duration) -> Option<Arc<OwnSellBook>> {
+    kept.filter(|(at, _)| at.elapsed() <= max_age)
+        .map(|(_, book)| Arc::clone(book))
+}
+
 impl AccountReads {
     pub(crate) fn keep_orders(&self, book: OwnSellBook) {
-        *guard(&self.orders) = Some((Instant::now(), Arc::new(book)));
+        let kept = (Instant::now(), Arc::new(book));
+        let mut orders = guard(&self.orders);
+        if kept.1.left_out.is_empty() {
+            orders.whole = Some(kept.clone());
+        }
+        orders.latest = Some(kept);
     }
 
     /// The last read of the orders, unless it is older than `max_age`.
     pub(crate) fn orders(&self, max_age: Duration) -> Option<Arc<OwnSellBook>> {
-        guard(&self.orders)
-            .as_ref()
-            .filter(|(at, _)| at.elapsed() <= max_age)
-            .map(|(_, book)| Arc::clone(book))
+        within(guard(&self.orders).latest.as_ref(), max_age)
+    }
+
+    /// The last read with every order in it, unless it is older than `max_age`.
+    pub(crate) fn whole_orders(&self, max_age: Duration) -> Option<Arc<OwnSellBook>> {
+        within(guard(&self.orders).whole.as_ref(), max_age)
+    }
+
+    /// The app changed the account's orders, so no read made before stands
+    /// for them any more.
+    pub(crate) fn forget_orders(&self) {
+        *guard(&self.orders) = KeptOrders::default();
     }
 }

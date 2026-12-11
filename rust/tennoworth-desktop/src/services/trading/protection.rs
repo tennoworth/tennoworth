@@ -16,11 +16,12 @@ const KEY: &str = "protected-selling-plan-v1";
 const RECENT_ORDERS: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 
 /// The sell orders of the account signed in to `session`, as the app last read
-/// them, while recent and whole: the tray and the digest offer what Sell
-/// offers without a request of their own. `None` while signed out.
+/// them whole, while recent: the tray and the digest offer what Sell offers
+/// without a request of their own. A later read with an order left out does
+/// not replace it. `None` while signed out.
 pub fn signed_in_orders(session: &WfmSession) -> Option<Vec<OwnSell>> {
     let signed_in = session.require_signed_in().ok()?;
-    let book = signed_in.reads.orders(RECENT_ORDERS)?;
+    let book = signed_in.reads.whole_orders(RECENT_ORDERS)?;
     book.holdings().ok()
 }
 
@@ -1050,5 +1051,31 @@ mod tests {
         book.left_out.clear();
         reads.keep_orders(book);
         assert_eq!(signed_in_orders(&session), Some(one_sell()));
+    }
+
+    #[test]
+    fn a_read_with_an_order_left_out_leaves_the_tray_the_last_whole_one() {
+        let session = session_as("tray-whole-then-partial");
+        let reads = &session.require_signed_in().unwrap().reads;
+        let whole = sell_book(&serde_json::json!({"data":[
+            {"id":"o","itemId":"arcane","type":"sell","platinum":40,"quantity":1,"rank":5,
+                "item":{"slug":"arcane_energize"}}
+        ]}))
+        .unwrap();
+        reads.keep_orders(whole);
+        let partial = sell_book(&serde_json::json!({"data":[
+            {"id":"o","itemId":"arcane","type":"sell","platinum":40,"quantity":1,"rank":5,
+                "item":{"slug":"arcane_energize"}},
+            {"id":"new","itemId":"unknown","type":"sell","platinum":40,"quantity":1}
+        ]}))
+        .unwrap();
+        reads.keep_orders(partial.clone());
+
+        assert_eq!(signed_in_orders(&session), Some(one_sell()));
+        assert_eq!(
+            reads.orders(RECENT_ORDERS).as_deref(),
+            Some(&partial),
+            "the trade check still sees the newest read"
+        );
     }
 }
