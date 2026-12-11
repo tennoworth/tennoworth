@@ -3499,7 +3499,7 @@ msgstr "Не удалось применить правила резерва к 
 
 #. Error. The set is the crafting goal.
 msgctxt "keep.goalUnresolved"
-msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose the goal again; sale guidance keeps the parts the set still names."
+msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose another goal or none, or until the market data names every part again; sale guidance keeps the parts the set still names."
 msgstr ""
 
 #. Button.
@@ -4486,7 +4486,7 @@ msgstr "Показанный инвентарь не совпадает с по�
 
 #. Why listing is blocked. The goal is the set the player keeps parts for.
 msgctxt "listing.block.goalUnresolved"
-msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose the goal again. Sale guidance still shows."
+msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose another goal or none. It clears by itself once the market data names every part again. Sale guidance still shows."
 msgstr ""
 
 #. Why listing is blocked.

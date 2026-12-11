@@ -586,8 +586,13 @@ offers Recheck protection; a review tied to an older scan offers Close review
 so a new batch can be prepared. A crafting goal whose set the market data no
 longer resolves blocks listing only: guidance stays, as estimates that keep
 the parts the set still names, a bad-toned notice above the keep strip says
-so, and the listing action reads Review the goal and opens the Keep editor
-(in Gaming Mode it switches to the desktop layout first). Check it in
+so, and the listing action reads Review the goal and opens the Keep editor.
+In Gaming Mode it shows the desktop layout for the editor without saving that
+as the player's layout, and from a view without the keep strip it opens Sell.
+The editor labels the saved goal "recipe unresolved" even while the market
+still lists its set, since choosing it again cannot save; the notice asks for
+another goal or none. The listings estimate note stays away in this state, and
+the order totals stay, since the orders were read. Check it in
 `?preview-desktop&sample=goal-unresolved`. Hide prior listing
 totals when current listings are unknown. The living styleguide includes an
 Estimates state.

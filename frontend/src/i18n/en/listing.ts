@@ -6,7 +6,7 @@ export const LISTING = {
   'listing.block.scanning': m('A scan is in progress. Your review edits are kept.', 'Why listing is blocked.'),
   'listing.block.noProtection': m('Inventory protection is unavailable. Recheck quantities before listing.', 'Why listing is blocked. Protection = the copies the player keeps.'),
   'listing.block.staleScan': m('The displayed inventory does not match the latest game scan. Scan again before listing.', 'Why listing is blocked.'),
-  'listing.block.goalUnresolved': m('Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose the goal again. Sale guidance still shows.', 'Why listing is blocked. The goal is the set the player keeps parts for.'),
+  'listing.block.goalUnresolved': m('Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose another goal or none. It clears by itself once the market data names every part again. Sale guidance still shows.', 'Why listing is blocked. The goal is the set the player keeps parts for.'),
   'listing.block.someUnknown': m('Protection quantities are unavailable for some items. Recheck before listing.', 'Why listing is blocked.'),
   'listing.block.connect': m('Connect WFM to check current listings before posting.', 'Why listing is blocked. WFM = warframe.market.'),
   'listing.block.unchecked': m('Current WFM listings could not be checked. Recheck before posting.', 'Why listing is blocked.'),

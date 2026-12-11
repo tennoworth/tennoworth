@@ -191,6 +191,10 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let listingQuantitiesKnown = $derived(workspace.listingQuantitiesKnown);
   let estimatedGuidance = $derived(workspace.estimatedGuidance);
   let listingActionLabel = $derived(workspace.listingActionLabel);
+  let listingAction = $derived(workspace.listingAction);
+  // An unresolved goal blocks listing with the orders read fine, so their
+  // totals stay; any other estimate means the listings are not known.
+  let listingsUnknown = $derived(estimatedGuidance && listingAction !== 'keep');
   let availability = $derived(workspace.availability);
   let guidanceAvailability = $derived(workspace.guidanceAvailability);
   let guidanceOwned = $derived(workspace.guidanceOwned);
@@ -484,11 +488,19 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
       await inventory.pullInventory();
       await protection.refresh();
     } else if (workspace.listingAction === 'recheck') await protection.refresh();
-    else if (workspace.listingAction === 'keep') {
-      // Gaming Mode has no Keep editor; the desktop layout opens it.
-      if (gamingLayout) { chooseLayout('desktop'); await tick(); }
-      protection.requestEdit();
-    } else await connectForListings();
+    else if (workspace.listingAction === 'keep') await openKeepEditor();
+    else await connectForListings();
+  }
+  // The views that draw the keep strip, and so can open its editor.
+  const KEEP_VIEWS = new Set<View>(['sell', 'session', 'sets', 'baro']);
+  /** Open the Keep editor from anywhere: Gaming Mode has none, so it shows
+   *  the desktop layout for now without saving that as the player's choice,
+   *  and a view without the keep strip gives way to Sell. */
+  async function openKeepEditor() {
+    if (gamingLayout) layoutChoice = 'desktop';
+    if (!KEEP_VIEWS.has(effectiveView)) filters.setView('sell');
+    await tick();
+    protection.requestEdit();
   }
   async function connectForListings() {
     try {
@@ -759,7 +771,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         bind:minPrice={filters.minPrice} bind:minOwned={filters.minOwned} bind:typeFilter={filters.typeFilter} bind:hideAtLvl={filters.hideAtLvl} bind:activeTags={filters.activeTags}
         bind:tableView={workspace.tableView} bind:sort={workspace.sort}
         resolved={inventory.resolved} allocation={allocationMatches ? protection.state : null} {results} deltas={inventory.deltas} {totalPotential}
-        prevSummary={estimatedGuidance ? null : prevSummary} {sinceScan} ordersSummary={estimatedGuidance ? null : listing.ordersSummary}
+        prevSummary={listingsUnknown ? null : prevSummary} {sinceScan} ordersSummary={listingsUnknown ? null : listing.ordersSummary}
         {marketFreshness} {marketStaleness} marketLoadError={inventory.marketLoadError}
         {listableRows} {availableTags} {availableTypes}
         {visibleColumns} {presetSort} {emptyReason}
@@ -911,7 +923,9 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   <ProtectedPlan controller={protection} owned={inventory.resolved.owned} market={inventory.market} onconnect={connectForListings}
     reserveCopies={filters.reserveCopies} {keepError} onsetKeep={changeKeep}
     unavailableCount={unknownSlugs.size} unavailable={guidanceUnavailable} scanning={inventory.pullingInventory} onscan={() => inventory.pullInventory()} />
-  {#if estimatedGuidance && !guidanceUnavailable}
+  <!-- Only while the listings are what is unchecked: with an unresolved goal
+       the goal notice above says what to do, and this would contradict it. -->
+  {#if estimatedGuidance && !guidanceUnavailable && listingAction === 'listings'}
     <p class="ui-notice" role="status" aria-label={t('shell.estimated')}>{t('shell.estimatedNote')}</p>
   {/if}
 {/snippet}

@@ -371,3 +371,30 @@ for (const theme of ['light', 'dark'] as const) {
     }
   });
 }
+
+// "Review the goal" opens the Keep editor from wherever it is pressed: Gaming
+// Mode shows the desktop layout for it without saving that as the player's
+// layout, and a view without the keep strip gives way to Sell.
+test('Review the goal opens the Keep editor from Gaming Mode on a view without the keep strip', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?preview-desktop&gaming&sample=goal-unresolved');
+  const layout = () => page.evaluate(() => (window as unknown as { __TAURI_INTERNALS__: { invoke(cmd: string, args: unknown): Promise<string | null> } })
+    .__TAURI_INTERNALS__.invoke('get_setting', { key: 'layout' }));
+  // The way into Gaming Mode on a Steam Deck: Settings, then back to gaming,
+  // which leaves Settings as the desktop view.
+  await page.getByRole('tab', { name: 'Setup' }).click();
+  await page.getByRole('button', { name: 'Use desktop layout' }).click();
+  await page.locator('.sidebar').getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Use controller layout' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-layout', 'gaming');
+  expect(await layout()).toBe('gaming');
+
+  await page.getByRole('button', { name: /Review the goal/ }).first().click();
+  await expect(page.locator('dialog.keep-dialog')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-layout', 'desktop');
+  expect(await layout()).toBe('gaming');
+  // The goal notice says what to do; the listings note would contradict it.
+  await page.keyboard.press('Escape');
+  await expect(page.getByText(/choose another goal or none/).first()).toBeVisible();
+  await expect(page.getByText('Check WFM listings before posting', { exact: false })).toHaveCount(0);
+});
