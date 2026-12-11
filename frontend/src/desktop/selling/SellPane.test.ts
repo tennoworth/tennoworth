@@ -126,6 +126,15 @@ describe('SellPane', () => {
     expect(screen.getByText('2 trades · 5p per trade')).toBeTruthy();
   });
 
+  // A pick's listing replaces its live order: 7 free + 2 listed relist as 9
+  // copies, three lots of 3 at 33p, not 7 copies one a trade.
+  it('counts trades for the copies the listing sends, listed ones included', () => {
+    const arcane = row({ key: 'arc', slug: 'arcane', name: 'Arcane', owned: 9, sellable: 7, low_sell: 30, clearing_price: 30 });
+    const market = { items: { arcane: { price_basis: 'unit', median_90d: 33.4, vol: 40 } } } as unknown as ComponentProps<typeof SellPane>['market'];
+    renderPane({ results: [arcane], bulkSlugs: new Set(['arcane']), liveListed: () => 2, priceRule: { basis: 'median-90d', offset: 0 }, market });
+    expect(screen.getByText('3 trades · 99p per trade')).toBeTruthy();
+  });
+
   it('splits the picks where today\'s trades run out, and not when the allowance is unknown', async () => {
     const allowance = { remaining: 3, mastery_rank: 12, observed_at: 1, utc_day: 1, snapshot_id: 1, confidence: 'scanned' as const, reason: null, monitoring: true };
     // Two non-bulk copies take 2 trades; nine bulk copies list 3 a trade, so 3
