@@ -17,7 +17,7 @@
 //! When the trade dialog shows a sale, its price is held against what the
 //! player's own listings ask for the items given, before they press OK.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -45,6 +45,23 @@ const SETTING_LISTING_HEALTH: &str = "listing-health";
 /// of an item without ranks, or of a ranked item that left at a rank nothing
 /// recorded.
 pub(crate) type SoldSince = BTreeMap<String, BTreeMap<Option<u64>, u32>>;
+
+/// What trades since the last scan did to the copies it counted: the copies
+/// given, and the items received, of which the scan's count is out of date.
+#[derive(Debug, Default)]
+pub(crate) struct SinceScan {
+    pub given: SoldSince,
+    pub received: BTreeSet<String>,
+}
+
+impl From<SoldSince> for SinceScan {
+    fn from(given: SoldSince) -> Self {
+        Self {
+            given,
+            received: BTreeSet::new(),
+        }
+    }
+}
 
 /// A sale paying under this share, in percent, of what the player's own
 /// listings ask for the items given is worth a second look before accepting:
@@ -136,27 +153,28 @@ struct Holding {
 impl Holding {
     /// The listing of `order`, or `None` when the scan does not count it the
     /// way the listing names it: sets, relics and items with variants, a
-    /// ranked listing when the scan predates ranked copies, and an item the
-    /// scan has no count of when that does not mean it found none
-    /// (`finds_none`). A ranked item
+    /// ranked listing when the scan predates ranked copies, an item received
+    /// since the scan, and an item the scan has no count of when that does not
+    /// mean it found none (`finds_none`). A ranked item
     /// logged without its rank counts against every rank, so the check may
     /// warn but never hides a problem; the warning says it may.
     fn of(
         order: &OwnSellOrder,
         unranked: &BTreeMap<String, u32>,
         ranked: Option<&BTreeMap<String, BTreeMap<u32, u32>>>,
-        sold: &SoldSince,
+        since: &SinceScan,
         tiers: &BTreeMap<String, Tier>,
         finds_none: &impl Fn(&str) -> bool,
     ) -> Option<Self> {
         if order.slug.ends_with("_set")
             || order.slug.ends_with("_relic")
             || tiers.get(&order.slug) == Some(&Tier::Subtyped)
+            || since.received.contains(&order.slug)
         {
             return None;
         }
         let none = BTreeMap::new();
-        let gone = sold.get(&order.slug).unwrap_or(&none);
+        let gone = since.given.get(&order.slug).unwrap_or(&none);
         let count = |rank: Option<u64>| gone.get(&rank).copied().unwrap_or(0);
         // For an item without ranks the log's name is the whole answer.
         let unsure = if tiers.get(&order.slug) == Some(&Tier::Ranked) {
@@ -194,9 +212,10 @@ impl Holding {
 
 /// Sell listings that ask for more copies than the player has, as lines for
 /// the player. `unranked` is slug → copies the last scan found; `ranked` is
-/// slug → rank → copies, `None` when the scan predates ranked copies. `sold`
-/// is what left in trades since. `finds_none` says whether a scan without a
-/// count of a slug found none of it ([`MarketData::scan_finds_none`]). The verdict is Listing health's own
+/// slug → rank → copies, `None` when the scan predates ranked copies. `since`
+/// is what trades since moved ([`since_scan`]). `finds_none` says whether a
+/// scan without a count of a slug found none of it
+/// ([`MarketData::scan_finds_none`]). The verdict is Listing health's own
 /// ([`assess_listings`]), so the kinds the player muted there (`muted`) stay
 /// quiet here too.
 #[allow(
@@ -207,7 +226,7 @@ pub(crate) fn listing_problems(
     orders: &[OwnSellOrder],
     unranked: &BTreeMap<String, u32>,
     ranked: Option<&BTreeMap<String, BTreeMap<u32, u32>>>,
-    sold: &SoldSince,
+    since: &SinceScan,
     tiers: &BTreeMap<String, Tier>,
     finds_none: impl Fn(&str) -> bool,
     muted: &[HealthKind],
@@ -218,7 +237,7 @@ pub(crate) fn listing_problems(
         .filter_map(|order| {
             Some((
                 order,
-                Holding::of(order, unranked, ranked, sold, tiers, &finds_none)?,
+                Holding::of(order, unranked, ranked, since, tiers, &finds_none)?,
             ))
         })
         .collect();
@@ -344,6 +363,33 @@ pub(crate) fn given_away<'a>(
         *slot = slot.saturating_add(copies);
     }
     sold
+}
+
+/// What the trade `lines` since the scan moved: the copies given
+/// ([`given_away`]), and the items received.
+pub(crate) fn since_scan<'a>(
+    lines: impl IntoIterator<
+        Item = (
+            &'a crate::contracts::trading::TradeItem,
+            Option<LineOutcome>,
+        ),
+    >,
+    names: &BTreeMap<String, String>,
+    scan_settles: bool,
+) -> SinceScan {
+    let lines: Vec<_> = lines.into_iter().collect();
+    let received = lines
+        .iter()
+        .filter(|(item, _)| item.direction == "received" && item.qty > 0)
+        .filter_map(|(item, _)| {
+            let (base, _) = super::trades::split_rank(&item.name);
+            names.get(&base.to_lowercase()).cloned()
+        })
+        .collect();
+    SinceScan {
+        given: given_away(lines, names, scan_settles),
+        received,
+    }
 }
 
 /// What a sale on offer pays against what the listings ask for the items it
@@ -578,7 +624,7 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64, signed_in: &SignedIn) -> Op
     // Each line counts at the rank recorded with its trade, so the check
     // never contradicts what the sale notice said about its listing.
     let trades = db.trades_between(since, now).ok()?;
-    let sold = given_away(
+    let since = since_scan(
         trades.iter().flat_map(crate::persistence::TradeRow::lines),
         &names,
         scan_settles,
@@ -602,7 +648,7 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64, signed_in: &SignedIn) -> Op
         &orders,
         &unranked,
         ranked.as_ref(),
-        &sold,
+        &since,
         &tiers,
         market.scan_finds_none(),
         &muted,
@@ -658,7 +704,7 @@ mod tests {
             order("nova_prime_set", None, 1),
             order("glappid", None, 9),
         ];
-        let none = SoldSince::new();
+        let none = SinceScan::default();
         assert_eq!(
             listing_problems(
                 &orders,
@@ -721,13 +767,57 @@ mod tests {
                 &orders,
                 &BTreeMap::new(),
                 None,
-                &SoldSince::new(),
+                &SinceScan::default(),
                 &tiers(),
                 market.scan_finds_none(),
                 &[],
                 display
             ),
             vec!["nikana prime blade is listed, but your last scan found none"]
+        );
+    }
+
+    /// A copy received since the scan leaves its count out of date, as My
+    /// orders treats it: the check says nothing of that item.
+    #[test]
+    fn an_item_received_since_the_scan_is_not_called_missing() {
+        let bought = crate::contracts::trading::TradeItem {
+            name: "Ash Prime Blueprint".into(),
+            qty: 1,
+            direction: "received".into(),
+        };
+        let sold = crate::contracts::trading::TradeItem {
+            name: "Burston Prime Blueprint".into(),
+            qty: 1,
+            direction: "given".into(),
+        };
+        let names = BTreeMap::from([
+            (
+                "ash prime blueprint".to_string(),
+                "ash_prime_blueprint".to_string(),
+            ),
+            (
+                "burston prime blueprint".to_string(),
+                "burston_prime_blueprint".to_string(),
+            ),
+        ]);
+        let since = since_scan([(&bought, None), (&sold, None)], &names, false);
+        let orders = [
+            order("ash_prime_blueprint", None, 1),
+            order("burston_prime_blueprint", None, 1),
+        ];
+        assert_eq!(
+            listing_problems(
+                &orders,
+                &BTreeMap::new(),
+                None,
+                &since,
+                &tiers(),
+                |_| true,
+                &[],
+                display
+            ),
+            vec!["burston prime blueprint is listed, but trades since your last scan leave none"]
         );
     }
 
@@ -748,7 +838,7 @@ mod tests {
                 &orders,
                 &unranked,
                 Some(&ranked),
-                &sold,
+                &SinceScan::from(sold.clone()),
                 &tiers(),
                 |_| true,
                 &[],
@@ -772,7 +862,7 @@ mod tests {
             order("burston_prime_blueprint", None, 3),
             order("primed_chamber", Some(0), 1),
         ];
-        let none = SoldSince::new();
+        let none = SinceScan::default();
         let problems = |muted: &[HealthKind]| {
             listing_problems(
                 &orders,
@@ -824,7 +914,7 @@ mod tests {
                 &orders,
                 &unranked,
                 Some(&ranked),
-                &sold,
+                &SinceScan::from(sold.clone()),
                 &tiers(),
                 |_| true,
                 &[],
@@ -846,7 +936,7 @@ mod tests {
                 &orders[1..],
                 &unranked,
                 Some(&ranked),
-                &elsewhere,
+                &SinceScan::from(elsewhere.clone()),
                 &tiers(),
                 |_| true,
                 &[],

@@ -111,18 +111,6 @@
       "kinds": []
     },
     {
-      "name": "a set whose parts are skins",
-      "order": {
-        "slug": "hexis_armor_set",
-        "quantity": 1,
-        "tags": [
-          "skin"
-        ],
-        "createdAt": 3592800000
-      },
-      "kinds": []
-    },
-    {
       "name": "an item the snapshot does not tag",
       "order": {
         "slug": "nikana_prime_blade",

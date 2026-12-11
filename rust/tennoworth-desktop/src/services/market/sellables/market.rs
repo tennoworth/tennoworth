@@ -10,8 +10,8 @@ use super::{MarketData, BUNDLED_MARKET};
 impl MarketData {
     /// Whether a complete scan without a count of a slug means the player has
     /// none ([`market_domain::inventory::absent_means_none`]), for a listing
-    /// without a variant: the rule My orders applies, so the trade check names
-    /// no listing My orders would not.
+    /// without a variant: the rule My orders applies to an item its scan has
+    /// no count of.
     pub fn scan_finds_none(&self) -> impl Fn(&str) -> bool + '_ {
         let named: HashSet<&str> = self
             .path_to_info
