@@ -506,14 +506,29 @@ fn part_to_set(market: &Value) -> BTreeMap<String, String> {
     }
     // A dated set the parts map does not hold yet is still its own set: DE's
     // export, which the map is built from, lagged Update 45 by days, and an
-    // owned Kullervo Prime Set had no verdict in its launch week.
+    // owned Kullervo Prime Set had no verdict in its launch week. Its parts
+    // are the listed items named after it (`kullervo_prime_*`), the rule the
+    // pipeline's recipe join uses; loose parts are what most players hold in
+    // launch week.
     if let Some(primes) = market
         .get("calendar")
         .and_then(|c| c.get("primes"))
         .and_then(Value::as_object)
     {
+        let items = market.get("items").and_then(Value::as_object);
         for set in primes.keys() {
-            mapping.entry(set.clone()).or_insert_with(|| set.clone());
+            if mapping.contains_key(set) {
+                continue;
+            }
+            mapping.insert(set.clone(), set.clone());
+            let Some(stem) = set.strip_suffix("set") else {
+                continue;
+            };
+            for slug in items.into_iter().flat_map(|items| items.keys()) {
+                if slug.starts_with(stem) && !slug.ends_with("_set") {
+                    mapping.entry(slug.clone()).or_insert_with(|| set.clone());
+                }
+            }
         }
     }
     mapping
