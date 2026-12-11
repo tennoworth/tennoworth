@@ -2,10 +2,11 @@
   import { untrack } from 'svelte';
   import { busy, focusLater } from '../../ui/keyboard-actions';
   import type { Market, OwnedRecord } from '../../contracts/data';
-  import type { ProtectionController } from './protection.svelte';
+  import { keepable, type ProtectionController } from './protection.svelte';
   import Select from '../../ui/Select.svelte';
   import { t } from '../../i18n/i18n.svelte';
   import { MAX_PROTECTED } from '../../domain/limits';
+  import { tierText } from '../../ui/format';
   let { controller, owned, market, onconnect, reserveCopies, keepError, onsetKeep, unavailableCount, unavailable, onscan, scanning = false }: { controller: ProtectionController; owned: Map<string, OwnedRecord>; market: Market | null; onconnect(): void; reserveCopies: number; keepError: string | null; onsetKeep(input: HTMLInputElement): Promise<void>; unavailableCount: number; unavailable: boolean; onscan(): void; scanning?: boolean } = $props();
   let editing = $state(false);
   let dialog: HTMLDialogElement;
@@ -18,8 +19,10 @@
   let quantity = $state<number | undefined>(1);
   let reserves = $state<Record<string, number>>({});
   let formError = $state<string | null>(null);
-  let choices = $derived([...owned.values()].filter(row => !row.subtype && row.rank == null && !row.slug.endsWith('_set') && !row.slug.endsWith('_relic') && market?.items[row.slug])
-    .filter((row, i, rows) => rows.findIndex(other => other.slug === row.slug) === i).sort((a, b) => a.name.localeCompare(b.name)));
+  let names = $derived(new Map([...owned.values()].map(row => [row.slug, row.name])));
+  // Native says what can be kept: unranked market items, a fish by the fish
+  // rather than its sizes. Without its answer the editor still works.
+  let choices = $derived((controller.state?.protectable ?? keepable(owned.values(), market)).map(slug => ({ slug, name: names.get(slug) ?? slug })).sort((a, b) => a.name.localeCompare(b.name)));
   let filteredChoices = $derived(choices.filter(row => row.name.toLowerCase().includes(search.toLowerCase())));
   let goalOptions = $derived([
     { value: '', label: t('keep.noGoal') },
@@ -42,8 +45,12 @@
     try { await onsetKeep(input); }
     finally { keepBusy = false; }
   }
-  let names = $derived(new Map([...owned.values()].map(row => [row.slug, row.name])));
-  let detailRows = $derived(Object.entries(controller.state?.items ?? {}).filter(([slug]) => (names.get(slug) ?? slug).toLowerCase().includes(detailSearch.toLowerCase())));
+  // Unranked copies by item, each rank's copies beside them; a rank keeps
+  // the copies in use.
+  let detailRows = $derived([
+    ...Object.entries(controller.state?.items ?? {}).map(([slug, row]) => ({ key: slug, name: names.get(slug) ?? slug, row })),
+    ...Object.entries(controller.state?.ranked ?? {}).flatMap(([slug, ranks]) => Object.entries(ranks).map(([rank, row]) => ({ key: `${slug}||${rank}`, name: `${names.get(slug) ?? slug} · ${tierText(Number(rank), null)}`, row }))),
+  ].filter(({ name }) => name.toLowerCase().includes(detailSearch.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name)));
   function edit() {
     reserves = { ...controller.savedPlan?.reserves };
     goal = controller.savedPlan?.goal ?? '';
@@ -103,12 +110,12 @@
     <p class="muted">{t('keep.detailsNote')}</p>
     {#if controller.error && !unavailable}<p class="ui-notice" data-tone="bad">{controller.error}</p>{/if}
     {#if controller.state?.issues.length}<ul class="ui-notice" data-tone="warn">{#each controller.state.issues as issue}<li>{issue}</li>{/each}</ul>{/if}
-    {#if controller.state && Object.keys(controller.state.items).length}
+    {#if controller.state && (Object.keys(controller.state.items).length || Object.keys(controller.state.ranked ?? {}).length)}
       <label class="ui-field">{t('keep.findInDetails')}<input class="ui-input" type="search" bind:value={detailSearch} oninput={() => detailLimit = 25} /></label>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users must reach every quantity column.) -->
       <div class="wrap tw" role="region" aria-label={t('keep.allocation')} tabindex="0">
         <table class="tw"><thead><tr><th class="l">{t('keep.col.item')}</th><th>{t('keep.col.own')}</th><th>{t('keep.col.keep')}</th><th>{t('keep.col.listed')}</th><th>{t('keep.col.canSell')}</th></tr></thead>
-        <tbody>{#each detailRows.slice(0, detailLimit) as [slug, row]}<tr><td class="l">{names.get(slug) ?? slug}</td><td>{row.owned}</td><td>{row.protected}</td><td>{row.listed ?? t('keep.unknown')}</td><td>{row.available ?? (row.estimated == null ? t('keep.unavailableCell') : t('keep.estimated', { count: row.estimated }))}</td></tr>{/each}</tbody></table>
+        <tbody>{#each detailRows.slice(0, detailLimit) as { key, name, row } (key)}<tr><td class="l">{name}</td><td>{row.owned}</td><td>{row.protected}</td><td>{row.listed ?? t('keep.unknown')}</td><td>{row.available ?? (row.estimated == null ? t('keep.unavailableCell') : t('keep.estimated', { count: row.estimated }))}</td></tr>{/each}</tbody></table>
       </div>
       <div class="ui-toolbar"><span class="muted">{t('keep.showing', { shown: Math.min(detailLimit, detailRows.length), count: detailRows.length })}</span>{#if detailRows.length > detailLimit}<button class="btn" onclick={() => detailLimit += 25}>{t('keep.showMore')}</button>{/if}</div>
     {/if}

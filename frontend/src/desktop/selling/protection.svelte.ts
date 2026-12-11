@@ -39,6 +39,15 @@ export interface ProtectionSchedule {
   reviewing: () => boolean;
 }
 
+/** The items a keep rule can name when native has not answered (a failed or
+ *  pending read), by the rule native's `protectable` follows: unranked copies
+ *  of a market item that is not a set or relic, a fish by the fish. Native
+ *  checks every saved rule again; tests/fixtures/holdings pins the two
+ *  together. */
+export function keepable(owned: Iterable<{ slug: string; rank?: number | null }>, market: { items: Record<string, unknown> } | null | undefined): string[] {
+  return [...new Set([...owned].filter(row => row.rank == null && !row.slug.endsWith('_set') && !row.slug.endsWith('_relic') && market?.items[row.slug]).map(row => row.slug))].sort();
+}
+
 export class ProtectionController {
   constructor(private port: Pick<DesktopServices, 'desktopProtectionState' | 'desktopSaveProtectionPlan'>) {}
   state = $state<ProtectionState | null>(null);

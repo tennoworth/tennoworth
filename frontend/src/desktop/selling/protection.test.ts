@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import defaults from '../../../../tests/fixtures/pacing.json';
 import { type AccessStatus, WFM_ACCESS_EVENT } from '../../contracts/generated/desktop';
 
-import { ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule } from './protection.svelte';
+import { keepable, ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule } from './protection.svelte';
 import type { OwnedRecord } from '../../contracts/data';
 import type { ProtectionState } from '../../contracts/protection';
 
@@ -256,3 +256,11 @@ it('sends ranked copies per rank, apart from the unranked count', async () => {
   ] });
 });
 
+
+// Without native's answer the Keep editor offers what native would.
+const holdingsCases = import.meta.glob('../../../../tests/fixtures/holdings/*.json', { eager: true, import: 'default' }) as Record<string, {
+  name: string; input: { rows: Array<{ slug: string; rank?: number | null }>; items: Record<string, unknown>; scan: string }; expect: { protectable: string[] };
+}>;
+it.each(Object.values(holdingsCases).filter(c => c.input.scan !== 'missing').map(c => [c.name, c] as const))('offers what native can keep: %s', (_, c) => {
+  expect(keepable(c.input.rows, c.input)).toEqual(c.expect.protectable);
+});
