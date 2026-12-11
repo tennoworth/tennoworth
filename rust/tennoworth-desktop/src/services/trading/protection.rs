@@ -1027,7 +1027,10 @@ mod tests {
 
     #[test]
     fn the_kept_orders_answer_only_for_the_account_that_read_them() {
-        remember_orders("kept-orders-a", &one_sell());
+        {
+            let _held = crate::poison::guard(&crate::services::trading::KEEP_ORDERS);
+            remember_orders("kept-orders-a", &one_sell());
+        }
         assert_eq!(recent_orders("kept-orders-b"), None);
     }
 

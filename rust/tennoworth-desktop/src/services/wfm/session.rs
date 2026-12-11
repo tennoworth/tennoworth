@@ -1460,7 +1460,10 @@ mod tests {
             username: "orders-logout-a".into(),
             ..dummy_unlocked()
         });
-        trade_check::remember_orders("orders-logout-a", &one_listing());
+        {
+            let _held = crate::poison::guard(&crate::services::trading::KEEP_ORDERS);
+            trade_check::remember_orders("orders-logout-a", &one_listing());
+        }
 
         let s = Arc::new(s);
         tauri::async_runtime::block_on(crate::commands::auth::logout_off_thread(Arc::clone(&s)))
@@ -1476,7 +1479,10 @@ mod tests {
         let mut s = session_with(tmp_path("login-orders"));
         s.keyring_hook = Some(ignore_keyring);
         s.warm_hook = Some(successful_warm);
-        trade_check::remember_orders("orders-login-a", &one_listing());
+        {
+            let _held = crate::poison::guard(&crate::services::trading::KEEP_ORDERS);
+            trade_check::remember_orders("orders-login-a", &one_listing());
+        }
 
         s.login(s.session_generation(), "jwt.new.sig".into(), "pc")
             .expect("sign-in publishes");
