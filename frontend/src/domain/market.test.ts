@@ -30,6 +30,10 @@ describe('variants priced apart', () => {
     expect([large.medians_7d, large.donch_top_90d, large.vol_28d]).toEqual([[], 0, 0]);
   });
 
+  it('does not lend a size the busiest size\'s thin-series cap', () => {
+    expect(variantEntry({ ...fish, thin_median: 2 }, 'large')!.thin_median).toBeUndefined();
+  });
+
   it('gives a size without a tier no price rather than another size\'s', () => {
     expect(variantEntry(fish, 'medium')).toBeNull();
   });

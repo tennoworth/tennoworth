@@ -935,6 +935,7 @@ pub struct DriftMarket {
     pub avg: Option<f64>,
     pub median_now: Option<f64>,
     pub median_90d: Option<f64>,
+    pub thin_median: Option<f64>,
 }
 
 #[derive(Debug, Clone, TS)]
@@ -965,6 +966,7 @@ impl DriftInput {
                 avg: page::number(m, "avg"),
                 median_now: page::number(m, "median_now"),
                 median_90d: page::number(m, "median_90d"),
+                thin_median: page::number(m, "thin_median"),
             }),
         }
     }
@@ -1021,6 +1023,7 @@ pub fn select_drifted(orders: &[DriftInput], limit: usize) -> Vec<DriftRow> {
                 avg: num(m.avg),
                 median_now: num(m.median_now),
                 median_90d: num(m.median_90d),
+                thin_median: num(m.thin_median),
             })
             .ceil();
             if suggested <= 0.0 {

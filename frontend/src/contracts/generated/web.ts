@@ -265,7 +265,7 @@ type?: OrderSide | null, m?: DriftMarket | null, };
 
 export type DriftKind = "overpriced" | "underpriced";
 
-export type DriftMarket = { vol?: number | null, low_sell?: number | null, avg?: number | null, median_now?: number | null, median_90d?: number | null, };
+export type DriftMarket = { vol?: number | null, low_sell?: number | null, avg?: number | null, median_now?: number | null, median_90d?: number | null, thin_median?: number | null, };
 
 export type DriftRequest = { orders: Array<DriftInput>,
 /**
@@ -1098,7 +1098,7 @@ remaining?: number | null,
  */
 budget: number, };
 
-export type SessionMarket = { vol?: number | null, avg?: number | null, median_now?: number | null, median_90d?: number | null, };
+export type SessionMarket = { vol?: number | null, avg?: number | null, median_now?: number | null, median_90d?: number | null, thin_median?: number | null, };
 
 export type SetAllocation = {
 /**

@@ -84,7 +84,7 @@ export async function scoreInventoryNative(owned: Map<string, OwnedRecord>, mark
     // scorer reads before the slug (and for a rank, instead of it).
     items[m === base ? rec.slug : key] = {
       vol: m.vol ?? null, low_sell: m.low_sell ?? null, avg: m.avg ?? null,
-      median_now: m.median_now ?? null, median_90d: m.median_90d ?? null,
+      median_now: m.median_now ?? null, median_90d: m.median_90d ?? null, thin_median: m.thin_median ?? null,
       low5_avg: m.low5_avg ?? null, ducats: m.ducats ?? null,
       donch_top_90d: m.donch_top_90d ?? null, donch_bot_90d: m.donch_bot_90d ?? null,
       vol_28d: m.vol_28d ?? null,
