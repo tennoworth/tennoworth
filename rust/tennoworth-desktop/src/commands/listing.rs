@@ -240,16 +240,20 @@ fn validate_session_contents(
             Some(wfm_trading::orders::plan::ReviewedOrder::Existing { quantity, .. }) => *quantity,
             _ => 0,
         };
-        let added = u64::from(item.quantity).checked_sub(kept).ok_or_else(|| {
+        let added = market_domain::trade_session::session_added(
+            f64::from(item.quantity),
+            kept as f64,
+            f64::from(lot),
+        )
+        .ok_or_else(|| {
             format!(
                 "{} already has {kept} listed; a Trade Session send of {} would lower that listing. Discard this batch and review the item again.",
                 item.slug, item.quantity
             )
         })?;
-        let added_trades = u32::try_from(added.div_ceil(u64::from(lot)))
-            .map_err(|_| "Trade estimate is too large.")?;
+        // At most `quantity` trades, so the cast is exact.
         trades = trades
-            .checked_add(added_trades)
+            .checked_add(added.trades as u32)
             .ok_or("Trade estimate is too large.")?;
     }
     if trades > context.budget || trades > remaining.unwrap_or(0) {
@@ -1491,8 +1495,13 @@ mod tests {
         assert!(check(&[item], Some(8), &quantities, &catalog).is_err());
     }
 
+    /// The shared added-copies cases, which the review's plan also reads.
     #[test]
     fn session_validation_keeps_the_live_listing_and_budgets_only_added_copies() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/trade-session/added-copies.json"
+        ))
+        .unwrap();
         let context = SessionConstraint {
             snapshot_id: 1,
             utc_day: 20_000,
@@ -1510,41 +1519,45 @@ mod tests {
             },
         )]);
         let quantities = BTreeMap::from([("arcane".into(), 12)]);
-        let send = |quantity: u32, listed: Option<u64>| -> PlanItem {
-            let reviewed = match listed {
-                Some(quantity) => {
-                    serde_json::json!({"state":"existing","id":"o1","platinum":60,"quantity":quantity,"per_trade":3,"visible":true})
-                }
-                None => serde_json::json!({"state":"new"}),
+        for case in fixture["cases"].as_array().unwrap() {
+            let name = case["name"].as_str().unwrap();
+            let listed = case["listed"].as_u64().unwrap();
+            let reviewed = if listed > 0 {
+                serde_json::json!({"state":"existing","id":"o1","platinum":60,"quantity":listed,"per_trade":case["per_trade"],"visible":true})
+            } else {
+                serde_json::json!({"state":"new"})
             };
-            serde_json::from_value(serde_json::json!({
-                "slug":"arcane", "platinum":20, "quantity":quantity, "per_trade":3,
+            let item: PlanItem = serde_json::from_value(serde_json::json!({
+                "slug":"arcane", "platinum":20, "quantity":case["quantity"], "per_trade":case["per_trade"],
                 "order_type":"sell", "visible":false, "session":context, "reviewed_order":reviewed
             }))
-            .unwrap()
-        };
-        let check = |item: PlanItem, remaining| {
-            validate_session_contents(
-                &[item],
-                &context,
-                remaining,
-                &quantities,
-                &catalog,
-                &BTreeMap::new(),
-            )
-        };
-        // 6 copies already on the order and 6 added: two new trades, not four.
-        assert!(check(send(12, Some(6)), Some(2)).is_ok());
-        assert!(check(send(12, Some(6)), Some(1)).is_err());
-        assert!(check(send(12, None), Some(2)).is_err());
-        // Repricing the listing at its own quantity adds no trade.
-        assert!(check(send(6, Some(6)), Some(0)).is_ok());
-        // Sending fewer than the order holds would take listed copies off the market.
-        let shrink = check(send(3, Some(6)), Some(8)).unwrap_err();
-        assert!(
-            shrink.contains("would lower that listing. Discard this batch"),
-            "{shrink}"
-        );
+            .unwrap();
+            let check = |remaining: u64| {
+                validate_session_contents(
+                    std::slice::from_ref(&item),
+                    &context,
+                    Some(u32::try_from(remaining).unwrap()),
+                    &quantities,
+                    &catalog,
+                    &BTreeMap::new(),
+                )
+            };
+            match case["trades"].as_u64() {
+                Some(trades) => {
+                    assert!(check(trades).is_ok(), "{name}");
+                    if trades > 0 {
+                        assert!(check(trades - 1).is_err(), "{name}");
+                    }
+                }
+                None => {
+                    let shrink = check(8).unwrap_err();
+                    assert!(
+                        shrink.contains("would lower that listing. Discard this batch"),
+                        "{name}: {shrink}"
+                    );
+                }
+            }
+        }
     }
     /// The holdings fixture through the desktop's own gathering: each case's
     /// scan, keep rules, trades and orders go into a database, and the state

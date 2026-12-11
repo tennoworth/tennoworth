@@ -22,7 +22,7 @@ use crate::listing::{
 };
 use crate::math::sell_priority::{clearing_price, PricedEntry};
 use crate::page::{self, deserialize_by_reading};
-use crate::trade_session::{listing_trades, valid_session_lot};
+use crate::trade_session::{listing_trades, session_added, valid_session_lot, SessionAdded};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -604,13 +604,18 @@ fn listed(row: &PlanRow) -> f64 {
         .unwrap_or(0.0)
 }
 
-/// The copies a row sends that are not on its order already: a Trade Session
-/// counts only these against its trades and its total.
-fn added(row: &PlanRow, quantity: f64) -> f64 {
+/// The copies a row sends that are not on its order already, and their
+/// trades: a Trade Session counts only these against its trades and total.
+/// A Sell row replaces its order whatever its quantity, so all its copies
+/// count.
+fn added(row: &PlanRow, quantity: f64, per_trade: f64) -> SessionAdded {
     if row.session {
-        (quantity - listed(row)).max(0.0)
+        session_added(quantity, listed(row), per_trade).unwrap_or_default()
     } else {
-        quantity
+        SessionAdded {
+            copies: quantity,
+            trades: (quantity / per_trade).ceil(),
+        }
     }
 }
 
@@ -630,17 +635,18 @@ pub fn review_plan(request: &PlanRequest) -> ReviewPlan {
         let row_lot = lot(row, platinum, quantity);
         lots.push(row_lot);
         row_bounds.push(bounds(row, row_lot));
-        let subtotal = platinum * added(row, quantity);
+        let per_trade = row.per_trade.unwrap_or(f64::NAN);
+        let added = added(row, quantity, per_trade);
+        let subtotal = platinum * added.copies;
         subtotals.push(subtotal);
         if !row.include {
             each.push(Vec::new());
             continue;
         }
         total += subtotal;
-        let per_trade = row.per_trade.unwrap_or(f64::NAN);
         trades = trades
             .filter(|_| valid_session_lot(quantity, per_trade, row.bulk))
-            .map(|t| t + (added(row, quantity) / per_trade).ceil());
+            .map(|t| t + added.trades);
         let found = row_problems(row, platinum, quantity, row_lot);
         problems.extend(found.iter().copied());
         each.push(found);
@@ -1110,40 +1116,30 @@ mod tests {
         );
     }
 
+    /// The shared added-copies cases, which the desktop's send check also
+    /// reads.
     #[test]
     fn a_session_row_keeps_the_listed_copies_and_counts_only_the_ones_it_adds() {
-        // 2 listed, 1 offered: the row opens at 3 and adds one trade.
-        let session = |over: Value| {
-            let mut base = json!({ "session": true, "listed": 2, "quantity": 3, "sellable": 3,
-                                   "component_limits": { "x": 1 } });
-            for (k, v) in over.as_object().unwrap() {
-                base[k] = v.clone();
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/trade-session/added-copies.json"
+        ))
+        .unwrap();
+        for case in fixture["cases"].as_array().unwrap() {
+            let name = case["name"].as_str().unwrap();
+            let quantity = &case["quantity"];
+            let session = row(json!({ "session": true, "bulk": true, "quantity": quantity,
+                "sellable": quantity, "listed": case["listed"], "per_trade": case["per_trade"],
+                "component_limits": { "x": quantity } }));
+            let review = plan(json!([session]), json!({ "remaining": 8, "budget": 8 }));
+            match case["added"].as_f64() {
+                Some(added) => {
+                    assert_eq!(review.problems, [], "{name}");
+                    assert_eq!(review.trades, case["trades"].as_f64(), "{name}");
+                    assert_eq!(review.subtotals, [20.0 * added], "{name}");
+                }
+                None => assert_eq!(review.row_problems[0], [BelowListed], "{name}"),
             }
-            row(base)
-        };
-        let limits = json!({ "remaining": 1, "budget": 1 });
-        let review = plan(json!([session(json!({}))]), limits.clone());
-        assert_eq!(
-            (review.trades, review.total, review.problems),
-            (Some(1.0), 20.0, vec![])
-        );
-        // The row's subtotal is its share of that total, not the 3 copies.
-        assert_eq!(review.subtotals, [20.0]);
-        // Exactly the listed copies only reprices the order.
-        let reprice = plan(json!([session(json!({ "quantity": 2 }))]), limits.clone());
-        assert_eq!((reprice.trades, reprice.problems), (Some(0.0), vec![]));
-        // Below them, the send would lower a live listing.
-        let lower = plan(json!([session(json!({ "quantity": 1 }))]), limits.clone());
-        assert_eq!(lower.row_problems[0], [BelowListed]);
-        // A part lot the listed copies leave over is still one trade.
-        let bulk = session(
-            json!({ "bulk": true, "listed": 1, "quantity": 4, "sellable": 4,
-                                    "per_trade": 2, "component_limits": { "x": 3 } }),
-        );
-        assert_eq!(
-            plan(json!([bulk]), json!({ "remaining": 2, "budget": 2 })).trades,
-            Some(2.0)
-        );
+        }
         // A Sell row replaces its order whatever its quantity.
         let sell = row(json!({ "listed": 2, "quantity": 1 }));
         assert_eq!(plan(json!([sell]), Value::Null).problems, []);
