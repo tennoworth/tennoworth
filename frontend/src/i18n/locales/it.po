@@ -3086,6 +3086,12 @@ msgctxt "review.overListed"
 msgid "Listed {listed}, but only {cap} can be listed now - lower it in My orders. Left out of this batch."
 msgstr "{listed} in vendita, ma ora se ne possono mettere solo {cap} - abbassalo in I miei ordini. Escluso da questo lotto."
 
+#. Under an item name in a trade session: every copy the live listing offered has sold, so the account holds none to list; the order is left open on warframe.market.
+#, fuzzy
+msgctxt "review.listedSold"
+msgid "Every listed copy sold - close the order in My orders. Left out of this batch."
+msgstr "Tutte le copie in vendita sono state vendute - chiudi l'ordine in I miei ordini. Escluso da questo lotto."
+
 #. Under an item name: copies already on the open order, and the quantity it is replaced with.
 #, fuzzy
 msgctxt "review.listedNote"

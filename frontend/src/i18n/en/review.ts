@@ -49,6 +49,7 @@ export const REVIEW = {
   'review.notConfirmed': m('Existing order state not confirmed', 'Existing → proposed cell.'),
   'review.owned': m('{count} owned', 'Owned cell.'),
   'review.overListed': m('Listed {listed}, but only {cap} can be listed now - lower it in My orders. Left out of this batch.', 'Under an item name in a trade session: copies sold from the live listing left it listing more than the account holds.'),
+  'review.listedSold': m('Every listed copy sold - close the order in My orders. Left out of this batch.', 'Under an item name in a trade session: every copy the live listing offered has sold, so the account holds none to list; the order is left open on warframe.market.'),
   'review.listedNote': m('{listed} already listed · the listing becomes {quantity}', 'Under an item name: copies already on the open order, and the quantity it is replaced with.'),
   'review.lotNote': m('{units} a trade · {lot}p a lot', 'Under an item name: how many copies each warframe.market trade moves, and the price of that lot.'),
   'review.priceOff': m('More than {pct}% off the 48h average ({avg}p) - double-check before sending', 'Tooltip on a price that looks wrong.'),

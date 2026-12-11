@@ -173,11 +173,15 @@ test('an item listed on a hidden order is left out of the batch with why', async
       return response;
     };
   });
+  // Coming back on screen rereads the session at once; the bound below is well
+  // under the 10 s poll, so only that reread can pass it.
+  const sidebar = page.locator('.sidebar');
+  await sidebar.getByRole('button', { name: /^Sell/ }).click();
+  await sidebar.getByRole('button', { name: 'Trade Session', exact: true }).click();
   await page.getByRole('button', { name: /^Max Value/ }).click();
   const excluded = page.locator('.session-batch details').filter({ hasText: /not included/ });
-  await expect(excluded).toBeVisible({ timeout: 20_000 });
-  await excluded.locator('summary').click();
-  await expect(excluded).toContainText('Arcane Energize: Hidden on warframe.market - show it in My orders.', { timeout: 20_000 });
+  await excluded.locator('summary').click({ timeout: 3_000 });
+  await expect(excluded).toContainText('Arcane Energize: Hidden on warframe.market - show it in My orders.', { timeout: 3_000 });
 });
 
 for (const scenario of ['zero-trades', 'unknown-trades']) {

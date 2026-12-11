@@ -369,9 +369,10 @@ describe('ListingReviewModal in a Trade Session', () => {
   // 2 already listed, one a trade: the session relists them and adds 3, a
   // copy a trade, so the row sends 5.
   const live = (quantity: number) => ({ id: 'o1', item_id: 'i1', slug: 'arcane_energize', name: 'Arcane Energize', side: 'sell', platinum: 20, quantity, per_trade: 1, visible: true, rank: null, subtype: null });
-  function openPlanned(fetchOrders: DesktopCapabilities['fetchOrders']) {
+  const planCopies = { free: 3, estimated: 5, listed: 2, listed_per_trade: 1, holds: 5, hidden: false, cap: 5 };
+  function openPlanned(fetchOrders: DesktopCapabilities['fetchOrders'], copies = planCopies) {
     installTauri(vi.fn(async (cmd: string) => cmd === 'trade_session_state'
-      ? { allowance: { remaining: 8, snapshot_id: 1, utc_day: 20774 }, copies: { arcane_energize: { free: 3, estimated: 5, listed: 2, listed_per_trade: 1, holds: 5, hidden: false, cap: 5 } },
+      ? { allowance: { remaining: 8, snapshot_id: 1, utc_day: 20774 }, copies: { arcane_energize: copies },
         orders_read: true, listings: 1, bulk_slugs: ['arcane_energize'] }
       : null), undefined);
     openModal({ transport: makeTransport({ fetchOrders }), rows: [{ slug: 'arcane_energize', name: 'Arcane Energize', owned: 5, sellable: 3, low_sell: 20, avg_price: 20, clearing_price: 20,
@@ -384,6 +385,17 @@ describe('ListingReviewModal in a Trade Session', () => {
     expect(screen.getByText('2 already listed · the listing becomes 5')).toBeTruthy();
     expect((screen.getByLabelText('Quantity for Arcane Energize') as HTMLInputElement).value).toBe('5');
     await waitFor(() => expect(screen.getByRole('button', { name: /Send 1 listing/ }).hasAttribute('disabled')).toBe(false));
+  });
+
+  // Lowering a listing that has nothing left to list fixes nothing: a sold-out
+  // listing is told to close, one that sold down to lower.
+  it('tells a listing that sold out to close and one that sold down to lower', async () => {
+    openPlanned(vi.fn().mockResolvedValue([live(2)]), { ...planCopies, free: 0, estimated: 0, holds: 0, cap: 0 });
+    expect(await screen.findByText('Every listed copy sold - close the order in My orders. Left out of this batch.')).toBeTruthy();
+    cleanup();
+    removeTauri();
+    openPlanned(vi.fn().mockResolvedValue([live(2)]), { ...planCopies, free: 0, estimated: 1, holds: 1, cap: 1 });
+    expect(await screen.findByText('Listed 2, but only 1 can be listed now - lower it in My orders. Left out of this batch.')).toBeTruthy();
   });
 
   // The footer counts only the copies the send adds; the row says the same.
