@@ -244,6 +244,9 @@ pub struct SweepMetrics {
     /// footprint of each trigger (young items above all) can be read per
     /// sweep instead of inferred from the total.
     statistics_reasons: Mutex<std::collections::BTreeMap<&'static str, u64>>,
+    /// Young items past the per-sweep cap, left to the normal schedule: how
+    /// far over the cap the young set is, which `young=` alone cannot show.
+    young_deferred: AtomicU64,
 }
 
 impl SweepMetrics {
@@ -281,6 +284,11 @@ impl SweepMetrics {
         self.class(class)
             .decoded_bytes
             .fetch_add(decoded, Ordering::Relaxed);
+    }
+
+    /// The sweep's plan left `count` young items to the normal schedule.
+    pub fn record_young_deferred(&self, count: u64) {
+        self.young_deferred.store(count, Ordering::Relaxed);
     }
 
     /// One item's statistics were fetched for `reason`.
@@ -358,9 +366,10 @@ impl SweepMetrics {
         let governor = wfm_client::governor::process().status();
         format!(
             "sweep metrics: attempts[{attempts}] ok[{ok}] failed[{failed}] retries={retries} \
-             statistics_due[{reasons}] \
+             statistics_due[{reasons}] young_deferred={} \
              wire_requests={} throttles={} cooldown_waits={} cooldown_wait_ms={} recovery_waits={} \
              recovery_wait_ms={} decoded_bytes={decoded} elapsed_ms={elapsed} snapshot_age_s={}",
+            self.young_deferred.load(Ordering::Relaxed),
             governor.requests,
             governor.throttles,
             self.cooldown_waits(),

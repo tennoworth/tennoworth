@@ -439,20 +439,6 @@
   "https://content.warframe.com/PublicExport/Manifest/ExportWarframes_en.json!00_wARFRAMEShash": {
     "ExportWarframes": []
   },
-  "https://content.warframe.com/PublicExport/Manifest/ExportWeapons_en.json!00_wEAPONShash": {
-    "ExportWeapons": [
-      {
-        "name": "Volt Prime",
-        "omegaAttenuation": 1.15,
-        "uniqueName": "/Lotus/Weapons/X"
-      },
-      {
-        "name": "Primed Continuity",
-        "omegaAttenuation": 0.0,
-        "uniqueName": "/Lotus/Weapons/Y"
-      }
-    ]
-  },
   "https://content.warframe.com/PublicExport/index_en.txt.lzma": "base64:XQAAgAD//////////wAingoHEY9IBeul/igQedVd/DS3zFnbU+I+EHKVGBvhUM+3ViDc4QOENKk43NA0jhr9NGV+IAQrSJ0CRMKdenU+vd9Yzo47/ZcST7OmVpfJfRkZ9Q6M2TVz9C8Ye9AHVgxsQlk5kufsM8M3h8v3TfxN+IUm5wR/+lC7wA==",
   "https://drops.warframestat.us/data/relics.json": {
     "relics": [

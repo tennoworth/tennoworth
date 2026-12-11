@@ -228,6 +228,11 @@ fn sweep_metrics_count_attempts_retries_and_bytes() {
         line.contains("statistics_due[uncached=1]"),
         "a run without a statistics cache fetches every item as uncached: {line}"
     );
+    assert_eq!(
+        metric(line, "young_deferred="),
+        0,
+        "no cache, no young items left over: {line}"
+    );
     assert!(
         metric(line, "decoded_bytes=") > 0,
         "the payload we parsed is counted: {line}"
