@@ -160,7 +160,6 @@ export const ORDERS = {
   'orders.repriceFailed': m("Couldn't reprice: {error}", 'Toast.'),
   'orders.repriced': m('{item} repriced to {total}p per lot.', 'Toast.'),
   'orders.qtySet': m('{item} quantity set to {count}.', 'Toast.'),
-  'orders.qtyChanged': m('{item} quantity lowered.', 'Toast, when the new quantity could not be read back.'),
   'orders.scanNoLongerHolds': m("Left {item} as it is: the inventory may have changed since the last scan. Scan again to check it.", 'Toast. A not-owned or over-quantity fix is refused because the scan no longer vouches for the inventory.'),
   'orders.fixFailed': m("Couldn't fix {item}: {error}", 'Toast.'),
 } satisfies Record<string, Source>;

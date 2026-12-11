@@ -3549,9 +3549,10 @@ msgid "△ Some keep rules or existing listings exceed the copies you own. Revie
 msgstr "△ Einige Behalten-Regeln oder bestehende Angebote übersteigen die Exemplare in deinem Besitz. Sieh dir die Mengendetails unten an."
 
 #. Notice. Shown instead of the conflict warning when the scan may be out of date, so the listings may or may not exceed what the player owns.
+#, fuzzy
 msgctxt "keep.mayConflict"
 msgid "△ Some listings may exceed the copies you own: the app can’t vouch for every trade since your last scan. Check them in My orders."
-msgstr ""
+msgstr "△ Einige Angebote übersteigen vielleicht die Exemplare in deinem Besitz: Die App kann nicht für jeden Handel seit deinem letzten Scan bürgen. Prüfe sie unter Meine Aufträge."
 
 #. Warning.
 #, fuzzy
@@ -3584,9 +3585,10 @@ msgid "Some quantities need review"
 msgstr "Einige Mengen müssen geprüft werden"
 
 #. Status, when listings may exceed the copies owned but the app cannot be sure.
+#, fuzzy
 msgctxt "keep.mayNeedCheck"
 msgid "Some listings may need a check"
-msgstr ""
+msgstr "Einige Angebote sollten geprüft werden"
 
 #. Status.
 #, fuzzy
@@ -6464,9 +6466,10 @@ msgid "{count} listed beside another listing"
 msgstr "{count} neben einem anderen Angebot eingestellt"
 
 #. Issue chip: ranked listings that list more copies at their rank than the scan found free. Advice only: the scan may miss ranked copies.
+#, fuzzy
 msgctxt "orders.chip.rankShort"
 msgid "{count} above the rank's free copies"
-msgstr ""
+msgstr "{count} über den freien Exemplaren des Rangs"
 
 #. Issue chip: listings that sell copies the player chose to keep.
 #, fuzzy
@@ -6841,29 +6844,34 @@ msgid "shares copies with another listing"
 msgstr "teilt Exemplare mit einem anderen Angebot"
 
 #. Health cell: a ranked listing lists more copies at its rank than the scan found free. Advice only.
+#, fuzzy
 msgctxt "orders.health.rankShort"
 msgid "more than this rank’s free copies"
-msgstr ""
+msgstr "mehr als die freien Exemplare dieses Rangs"
 
 #. Health cell: the last scan says the listing is larger than the copies owned, but the app cannot vouch for every trade since. Advice only.
+#, fuzzy
 msgctxt "orders.health.mayExcess"
 msgid "may be more than you own"
-msgstr ""
+msgstr "vielleicht mehr als du besitzt"
 
 #. Health cell: the last scan found no copy, but the app cannot vouch for every trade since. Advice only.
+#, fuzzy
 msgctxt "orders.health.mayNotOwned"
 msgid "may no longer be in your inventory"
-msgstr ""
+msgstr "vielleicht nicht mehr in deinem Inventar"
 
 #. Health cell: as "sells copies you keep", but the app cannot vouch for every trade since the scan. Advice only.
+#, fuzzy
 msgctxt "orders.health.mayKept"
 msgid "may sell copies you keep"
-msgstr ""
+msgstr "verkauft vielleicht behaltene Exemplare"
 
 #. Health cell: as "shares copies with another listing", but the app cannot vouch for every trade since the scan.
+#, fuzzy
 msgctxt "orders.health.mayOverListed"
 msgid "may share copies with another listing"
-msgstr ""
+msgstr "teilt vielleicht Exemplare mit einem anderen Angebot"
 
 #. Health cell: the listing is larger than the copies left after the keep rules.
 #, fuzzy
@@ -7049,39 +7057,46 @@ msgid "Listed ×{listed}, but your keep rules leave {free, plural, =0 {no copy} 
 msgstr "×{listed} eingestellt, aber deine Behalten-Regeln lassen {free, plural, =0 {kein Exemplar} one {# Exemplar} other {# Exemplare}} davon zum Verkauf übrig. Senke das Angebot oder behalte weniger."
 
 #. Tooltip and Gaming row reason. No fix is offered.
+#, fuzzy
 msgctxt "orders.why.rankShort"
 msgid "Listed ×{listed} at this rank, but your last scan found {free, plural, =0 {no free copy} one {# free copy} other {# free copies}} at it. The scan can miss ranked copies and does not see a rank-up, so check the listing yourself."
-msgstr ""
+msgstr "×{listed} auf diesem Rang eingestellt, aber dein letzter Scan fand {free, plural, =0 {kein freies Exemplar} one {# freies Exemplar} other {# freie Exemplare}} darauf. Der Scan kann Exemplare mit Rang übersehen und sieht kein Aufwerten, prüfe das Angebot also selbst."
 
 #. Added after a quantity reason when no one-click fix is offered because the scan may be out of date.
+#, fuzzy
 msgctxt "orders.why.mayCheck"
 msgid "The app can’t vouch for every trade since your last scan, so check the listing yourself, or scan again."
-msgstr ""
+msgstr "Die App kann nicht für jeden Handel seit deinem letzten Scan bürgen, prüfe das Angebot also selbst oder scanne erneut."
 
 #. Panel status line when no listing is checked against the inventory.
+#, fuzzy
 msgctxt "orders.unchecked.no_scan"
 msgid "quantities not checked: no game scan yet"
-msgstr ""
+msgstr "Mengen nicht geprüft: noch kein Spielscan"
 
 #. Panel status line when no listing is checked against the inventory.
+#, fuzzy
 msgctxt "orders.unchecked.not_latest"
 msgid "quantities not checked: a newer scan is waiting"
-msgstr ""
+msgstr "Mengen nicht geprüft: ein neuerer Scan wartet"
 
 #. Panel status line when no listing is checked against the inventory.
+#, fuzzy
 msgctxt "orders.unchecked.attempt_failed"
 msgid "quantities not checked: the last scan attempt failed"
-msgstr ""
+msgstr "Mengen nicht geprüft: der letzte Scanversuch ist fehlgeschlagen"
 
 #. Panel status line when no listing is checked against the inventory.
+#, fuzzy
 msgctxt "orders.unchecked.other_account"
 msgid "quantities not checked: the game is logged in to another account"
-msgstr ""
+msgstr "Mengen nicht geprüft: das Spiel ist mit einem anderen Konto angemeldet"
 
 #. Panel status line when no listing is checked against the inventory.
+#, fuzzy
 msgctxt "orders.unchecked.inventory_changed"
 msgid "quantities not checked: the game says your inventory changed since the last scan"
-msgstr ""
+msgstr "Mengen nicht geprüft: laut Spiel hat sich dein Inventar seit dem letzten Scan geändert"
 
 #. Tooltip.
 #, fuzzy
@@ -7214,12 +7229,6 @@ msgstr "{item} neu bepreist auf {total}p pro Los."
 msgctxt "orders.qtySet"
 msgid "{item} quantity set to {count}."
 msgstr "Menge von {item} auf {count} gesetzt."
-
-#. Toast, when the new quantity could not be read back.
-#, fuzzy
-msgctxt "orders.qtyChanged"
-msgid "{item} quantity lowered."
-msgstr "Menge von {item} gesenkt."
 
 #. Toast. A not-owned or over-quantity fix is refused because the scan no longer vouches for the inventory.
 #, fuzzy
@@ -9220,9 +9229,10 @@ msgid "Listings sharing the same copies"
 msgstr "Angebote, die dieselben Exemplare teilen"
 
 #. Checkbox: a listing problem My orders can point out. Advice only, for mods and arcanes listed at a rank.
+#, fuzzy
 msgctxt "settings.health.rank-short"
 msgid "Listing more of a rank than the scan found free"
-msgstr ""
+msgstr "Mehr eines Rangs anbieten, als der Scan frei fand"
 
 #. Checkbox: a listing problem My orders can point out.
 #, fuzzy

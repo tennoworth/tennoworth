@@ -3549,9 +3549,10 @@ msgid "△ Some keep rules or existing listings exceed the copies you own. Revie
 msgstr "△ 一部の保持ルールまたは既存の出品が所持数を超えています。下の数量の詳細を確認してください。"
 
 #. Notice. Shown instead of the conflict warning when the scan may be out of date, so the listings may or may not exceed what the player owns.
+#, fuzzy
 msgctxt "keep.mayConflict"
 msgid "△ Some listings may exceed the copies you own: the app can’t vouch for every trade since your last scan. Check them in My orders."
-msgstr ""
+msgstr "△ 一部の出品が所持数を超えているかもしれません。前回のスキャン以降のすべての取引をアプリが確認できていません。自分の注文で確認してください。"
 
 #. Warning.
 #, fuzzy
@@ -3584,9 +3585,10 @@ msgid "Some quantities need review"
 msgstr "一部の数量に確認が必要です"
 
 #. Status, when listings may exceed the copies owned but the app cannot be sure.
+#, fuzzy
 msgctxt "keep.mayNeedCheck"
 msgid "Some listings may need a check"
-msgstr ""
+msgstr "一部の出品は確認が必要かもしれません"
 
 #. Status.
 #, fuzzy
@@ -6464,9 +6466,10 @@ msgid "{count} listed beside another listing"
 msgstr "他の出品と重複 {count} 件"
 
 #. Issue chip: ranked listings that list more copies at their rank than the scan found free. Advice only: the scan may miss ranked copies.
+#, fuzzy
 msgctxt "orders.chip.rankShort"
 msgid "{count} above the rank's free copies"
-msgstr ""
+msgstr "ランクの空き数を超える出品 {count} 件"
 
 #. Issue chip: listings that sell copies the player chose to keep.
 #, fuzzy
@@ -6841,29 +6844,34 @@ msgid "shares copies with another listing"
 msgstr "他の出品とコピーを共有"
 
 #. Health cell: a ranked listing lists more copies at its rank than the scan found free. Advice only.
+#, fuzzy
 msgctxt "orders.health.rankShort"
 msgid "more than this rank’s free copies"
-msgstr ""
+msgstr "このランクの空き数より多い"
 
 #. Health cell: the last scan says the listing is larger than the copies owned, but the app cannot vouch for every trade since. Advice only.
+#, fuzzy
 msgctxt "orders.health.mayExcess"
 msgid "may be more than you own"
-msgstr ""
+msgstr "所持数より多いかもしれません"
 
 #. Health cell: the last scan found no copy, but the app cannot vouch for every trade since. Advice only.
+#, fuzzy
 msgctxt "orders.health.mayNotOwned"
 msgid "may no longer be in your inventory"
-msgstr ""
+msgstr "もうインベントリにないかもしれません"
 
 #. Health cell: as "sells copies you keep", but the app cannot vouch for every trade since the scan. Advice only.
+#, fuzzy
 msgctxt "orders.health.mayKept"
 msgid "may sell copies you keep"
-msgstr ""
+msgstr "保持するコピーを出品しているかもしれません"
 
 #. Health cell: as "shares copies with another listing", but the app cannot vouch for every trade since the scan.
+#, fuzzy
 msgctxt "orders.health.mayOverListed"
 msgid "may share copies with another listing"
-msgstr ""
+msgstr "他の出品とコピーを共有しているかもしれません"
 
 #. Health cell: the listing is larger than the copies left after the keep rules.
 #, fuzzy
@@ -7049,39 +7057,46 @@ msgid "Listed ×{listed}, but your keep rules leave {free, plural, =0 {no copy} 
 msgstr "×{listed} 出品中ですが、保持ルールで売れるのは {free, plural, other {# 個}} です。出品数を減らすか、保持数を減らしてください。"
 
 #. Tooltip and Gaming row reason. No fix is offered.
+#, fuzzy
 msgctxt "orders.why.rankShort"
 msgid "Listed ×{listed} at this rank, but your last scan found {free, plural, =0 {no free copy} one {# free copy} other {# free copies}} at it. The scan can miss ranked copies and does not see a rank-up, so check the listing yourself."
-msgstr ""
+msgstr "このランクで ×{listed} 出品中ですが、前回のスキャンで見つかった空きは {free, plural, other {# 個}} です。スキャンはランク付きのコピーを見落とすことがあり、ランクアップも見えないため、出品を自分で確認してください。"
 
 #. Added after a quantity reason when no one-click fix is offered because the scan may be out of date.
+#, fuzzy
 msgctxt "orders.why.mayCheck"
 msgid "The app can’t vouch for every trade since your last scan, so check the listing yourself, or scan again."
-msgstr ""
+msgstr "前回のスキャン以降のすべての取引をアプリが確認できていないため、出品を自分で確認するか、もう一度スキャンしてください。"
 
 #. Panel status line when no listing is checked against the inventory.
+#, fuzzy
 msgctxt "orders.unchecked.no_scan"
 msgid "quantities not checked: no game scan yet"
-msgstr ""
+msgstr "数量は未確認: まだゲームのスキャンがありません"
 
 #. Panel status line when no listing is checked against the inventory.
+#, fuzzy
 msgctxt "orders.unchecked.not_latest"
 msgid "quantities not checked: a newer scan is waiting"
-msgstr ""
+msgstr "数量は未確認: 新しいスキャンが待機中です"
 
 #. Panel status line when no listing is checked against the inventory.
+#, fuzzy
 msgctxt "orders.unchecked.attempt_failed"
 msgid "quantities not checked: the last scan attempt failed"
-msgstr ""
+msgstr "数量は未確認: 前回のスキャンに失敗しました"
 
 #. Panel status line when no listing is checked against the inventory.
+#, fuzzy
 msgctxt "orders.unchecked.other_account"
 msgid "quantities not checked: the game is logged in to another account"
-msgstr ""
+msgstr "数量は未確認: ゲームが別のアカウントでログインしています"
 
 #. Panel status line when no listing is checked against the inventory.
+#, fuzzy
 msgctxt "orders.unchecked.inventory_changed"
 msgid "quantities not checked: the game says your inventory changed since the last scan"
-msgstr ""
+msgstr "数量は未確認: 前回のスキャン以降にインベントリが変わったとゲームが示しています"
 
 #. Tooltip.
 #, fuzzy
@@ -7214,12 +7229,6 @@ msgstr "{item} を1ロット {total}p に変更しました。"
 msgctxt "orders.qtySet"
 msgid "{item} quantity set to {count}."
 msgstr "{item} の数量を {count} にしました。"
-
-#. Toast, when the new quantity could not be read back.
-#, fuzzy
-msgctxt "orders.qtyChanged"
-msgid "{item} quantity lowered."
-msgstr "{item} の数量を減らしました。"
 
 #. Toast. A not-owned or over-quantity fix is refused because the scan no longer vouches for the inventory.
 #, fuzzy
@@ -9220,9 +9229,10 @@ msgid "Listings sharing the same copies"
 msgstr "同じコピーを共有する出品"
 
 #. Checkbox: a listing problem My orders can point out. Advice only, for mods and arcanes listed at a rank.
+#, fuzzy
 msgctxt "settings.health.rank-short"
 msgid "Listing more of a rank than the scan found free"
-msgstr ""
+msgstr "スキャンで空いていた数より多くそのランクを出品"
 
 #. Checkbox: a listing problem My orders can point out.
 #, fuzzy

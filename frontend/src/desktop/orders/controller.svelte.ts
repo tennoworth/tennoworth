@@ -11,7 +11,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import type { Market, MarketItemEntry } from '../../contracts/data';
   import { orderUnitPrice, orderLotPrice, cachedUnitMarket, marketAtRank } from '../../domain/order-prices';
 
-  import { ALLOWANCE_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT, type OrderVerdicts, type OwnOrder, type QuantityKind } from '../../contracts/generated/desktop';
+  import { ALLOWANCE_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT, type Gap, type OrderVerdicts, type OwnOrder, type QuantityKind } from '../../contracts/generated/desktop';
 
 import { untrack } from 'svelte';
 import { tierText } from '../../ui/format';
@@ -398,6 +398,13 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   // Why no listing was measured against the scan, when the app says.
   let uncheckedWhy = $derived(phase === 'done' && orders.some((o) => o.side !== 'buy') && verdicts?.evidence.kind === 'none' ? verdicts.evidence.gap : null);
 
+  const UNCHECKED: Record<Gap, () => string> = {
+    no_scan: () => t('orders.unchecked.no_scan'),
+    not_latest: () => t('orders.unchecked.not_latest'),
+    attempt_failed: () => t('orders.unchecked.attempt_failed'),
+    other_account: () => t('orders.unchecked.other_account'),
+    inventory_changed: () => t('orders.unchecked.inventory_changed'),
+  };
   const QUANTITY_FIX: Partial<Record<HealthIssue['kind'], QuantityKind>> = { 'not-owned': 'not_owned', 'excess-qty': 'excess', 'kept-qty': 'kept' };
 
   async function applyFix(issue: HealthIssue): Promise<void> {
@@ -644,6 +651,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     get ownedChecked() { return healthReport.ownedChecked; },
     /** Why no listing was measured against the scan, when the app says. */
     get uncheckedWhy() { return uncheckedWhy; },
+    /** The panel line for `uncheckedWhy`. */
+    get uncheckedText() { return uncheckedWhy ? UNCHECKED[uncheckedWhy]() : null; },
     get overpricedText() { return t(ownRule ? 'orders.health.overRule' : 'orders.health.overpriced'); },
     get underpricedText() { return t(ownRule ? 'orders.health.underRule' : 'orders.health.underpriced'); },
     get fixAllTitle() { return ownRule ? t('orders.fixAllTitleRule', { rule: ownRule }) : t('orders.fixAllTitle'); },

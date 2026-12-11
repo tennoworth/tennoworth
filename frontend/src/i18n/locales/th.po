@@ -3549,9 +3549,10 @@ msgid "△ Some keep rules or existing listings exceed the copies you own. Revie
 msgstr "△ กฎการเก็บหรือรายการขายที่มีอยู่บางรายการเกินจำนวนที่คุณมี ดูรายละเอียดจำนวนด้านล่าง"
 
 #. Notice. Shown instead of the conflict warning when the scan may be out of date, so the listings may or may not exceed what the player owns.
+#, fuzzy
 msgctxt "keep.mayConflict"
 msgid "△ Some listings may exceed the copies you own: the app can’t vouch for every trade since your last scan. Check them in My orders."
-msgstr ""
+msgstr "△ รายการขายบางรายการอาจเกินจำนวนที่คุณมี แอปยืนยันทุกการเทรดตั้งแต่สแกนครั้งล่าสุดไม่ได้ ตรวจดูได้ที่ออเดอร์ของฉัน"
 
 #. Warning.
 #, fuzzy
@@ -3584,9 +3585,10 @@ msgid "Some quantities need review"
 msgstr "บางจำนวนต้องตรวจดู"
 
 #. Status, when listings may exceed the copies owned but the app cannot be sure.
+#, fuzzy
 msgctxt "keep.mayNeedCheck"
 msgid "Some listings may need a check"
-msgstr ""
+msgstr "รายการขายบางรายการอาจต้องตรวจดู"
 
 #. Status.
 #, fuzzy
@@ -6464,9 +6466,10 @@ msgid "{count} listed beside another listing"
 msgstr "ลงขายซ้อนกับรายการอื่น {count}"
 
 #. Issue chip: ranked listings that list more copies at their rank than the scan found free. Advice only: the scan may miss ranked copies.
+#, fuzzy
 msgctxt "orders.chip.rankShort"
 msgid "{count} above the rank's free copies"
-msgstr ""
+msgstr "เกินของว่างของแรงก์ {count}"
 
 #. Issue chip: listings that sell copies the player chose to keep.
 #, fuzzy
@@ -6841,29 +6844,34 @@ msgid "shares copies with another listing"
 msgstr "ใช้ของชุดเดียวกับรายการอื่น"
 
 #. Health cell: a ranked listing lists more copies at its rank than the scan found free. Advice only.
+#, fuzzy
 msgctxt "orders.health.rankShort"
 msgid "more than this rank’s free copies"
-msgstr ""
+msgstr "มากกว่าของว่างของแรงก์นี้"
 
 #. Health cell: the last scan says the listing is larger than the copies owned, but the app cannot vouch for every trade since. Advice only.
+#, fuzzy
 msgctxt "orders.health.mayExcess"
 msgid "may be more than you own"
-msgstr ""
+msgstr "อาจมากกว่าที่คุณมี"
 
 #. Health cell: the last scan found no copy, but the app cannot vouch for every trade since. Advice only.
+#, fuzzy
 msgctxt "orders.health.mayNotOwned"
 msgid "may no longer be in your inventory"
-msgstr ""
+msgstr "อาจไม่อยู่ในคลังแล้ว"
 
 #. Health cell: as "sells copies you keep", but the app cannot vouch for every trade since the scan. Advice only.
+#, fuzzy
 msgctxt "orders.health.mayKept"
 msgid "may sell copies you keep"
-msgstr ""
+msgstr "อาจขายของที่เก็บไว้"
 
 #. Health cell: as "shares copies with another listing", but the app cannot vouch for every trade since the scan.
+#, fuzzy
 msgctxt "orders.health.mayOverListed"
 msgid "may share copies with another listing"
-msgstr ""
+msgstr "อาจใช้ของชุดเดียวกับรายการอื่น"
 
 #. Health cell: the listing is larger than the copies left after the keep rules.
 #, fuzzy
@@ -7049,39 +7057,46 @@ msgid "Listed ×{listed}, but your keep rules leave {free, plural, =0 {no copy} 
 msgstr "ลงขาย ×{listed} แต่กฎการเก็บเหลือให้ขายได้ {free, plural, other {# ชิ้น}} ลดจำนวนที่ลงขายหรือเก็บให้น้อยลง"
 
 #. Tooltip and Gaming row reason. No fix is offered.
+#, fuzzy
 msgctxt "orders.why.rankShort"
 msgid "Listed ×{listed} at this rank, but your last scan found {free, plural, =0 {no free copy} one {# free copy} other {# free copies}} at it. The scan can miss ranked copies and does not see a rank-up, so check the listing yourself."
-msgstr ""
+msgstr "ลงขาย ×{listed} ที่แรงก์นี้ แต่สแกนครั้งล่าสุดพบของว่าง {free, plural, other {# ชิ้น}} การสแกนอาจตกหล่นของที่มีแรงก์และไม่เห็นการอัปแรงก์ จึงควรตรวจรายการขายเอง"
 
 #. Added after a quantity reason when no one-click fix is offered because the scan may be out of date.
+#, fuzzy
 msgctxt "orders.why.mayCheck"
 msgid "The app can’t vouch for every trade since your last scan, so check the listing yourself, or scan again."
-msgstr ""
+msgstr "แอปยืนยันทุกการเทรดตั้งแต่สแกนครั้งล่าสุดไม่ได้ จึงควรตรวจรายการขายเองหรือสแกนใหม่"
 
 #. Panel status line when no listing is checked against the inventory.
+#, fuzzy
 msgctxt "orders.unchecked.no_scan"
 msgid "quantities not checked: no game scan yet"
-msgstr ""
+msgstr "ยังไม่ได้ตรวจจำนวน: ยังไม่มีผลสแกนเกม"
 
 #. Panel status line when no listing is checked against the inventory.
+#, fuzzy
 msgctxt "orders.unchecked.not_latest"
 msgid "quantities not checked: a newer scan is waiting"
-msgstr ""
+msgstr "ยังไม่ได้ตรวจจำนวน: มีผลสแกนที่ใหม่กว่ารออยู่"
 
 #. Panel status line when no listing is checked against the inventory.
+#, fuzzy
 msgctxt "orders.unchecked.attempt_failed"
 msgid "quantities not checked: the last scan attempt failed"
-msgstr ""
+msgstr "ยังไม่ได้ตรวจจำนวน: การสแกนครั้งล่าสุดล้มเหลว"
 
 #. Panel status line when no listing is checked against the inventory.
+#, fuzzy
 msgctxt "orders.unchecked.other_account"
 msgid "quantities not checked: the game is logged in to another account"
-msgstr ""
+msgstr "ยังไม่ได้ตรวจจำนวน: เกมล็อกอินบัญชีอื่นอยู่"
 
 #. Panel status line when no listing is checked against the inventory.
+#, fuzzy
 msgctxt "orders.unchecked.inventory_changed"
 msgid "quantities not checked: the game says your inventory changed since the last scan"
-msgstr ""
+msgstr "ยังไม่ได้ตรวจจำนวน: เกมแจ้งว่าคลังของคุณเปลี่ยนไปตั้งแต่สแกนครั้งล่าสุด"
 
 #. Tooltip.
 #, fuzzy
@@ -7214,12 +7229,6 @@ msgstr "ปรับราคา {item} เป็น {total}p ต่อล็อ
 msgctxt "orders.qtySet"
 msgid "{item} quantity set to {count}."
 msgstr "ตั้งจำนวน {item} เป็น {count}"
-
-#. Toast, when the new quantity could not be read back.
-#, fuzzy
-msgctxt "orders.qtyChanged"
-msgid "{item} quantity lowered."
-msgstr "ลดจำนวน {item} แล้ว"
 
 #. Toast. A not-owned or over-quantity fix is refused because the scan no longer vouches for the inventory.
 #, fuzzy
@@ -9220,9 +9229,10 @@ msgid "Listings sharing the same copies"
 msgstr "รายการที่ใช้ของชุดเดียวกัน"
 
 #. Checkbox: a listing problem My orders can point out. Advice only, for mods and arcanes listed at a rank.
+#, fuzzy
 msgctxt "settings.health.rank-short"
 msgid "Listing more of a rank than the scan found free"
-msgstr ""
+msgstr "ลงขายแรงก์หนึ่งมากกว่าของว่างที่สแกนพบ"
 
 #. Checkbox: a listing problem My orders can point out.
 #, fuzzy

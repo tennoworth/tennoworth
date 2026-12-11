@@ -233,15 +233,15 @@ describe('TauriTransport op → invoke mapping', () => {
     expect(invoke).toHaveBeenCalledWith('get_pending_plan');
   });
 
-  it('updateOrder()/deleteOrder() pass orderId + patch through', async () => {
+  it('updateOrder()/applyQuantityFix()/deleteOrder() pass orderId + patch through', async () => {
     const invoke = vi.fn().mockResolvedValue({ order_id: 'o9', status: 'ok', message: null });
     installTauri(invoke);
     const t = new TauriTransport();
     await t.updateOrder('o9', { platinum: 25 });
     expect(invoke).toHaveBeenCalledWith('update_order', { orderId: 'o9', patch: { platinum: 25 } });
-    // A keep fix asks native to recompute the quantity against current orders.
-    await t.updateOrder('o9', { quantity: 2 }, { kept: true });
-    expect(invoke).toHaveBeenLastCalledWith('update_order', { orderId: 'o9', patch: { quantity: 2 }, kept: true });
+    // A quantity fix names the verdict, which native judges again first.
+    await t.applyQuantityFix('o9', 'kept', 2);
+    expect(invoke).toHaveBeenLastCalledWith('apply_quantity_fix', { orderId: 'o9', kind: 'kept', suggested: 2 });
     invoke.mockResolvedValue(null);
     await t.deleteOrder('o9');
     expect(invoke).toHaveBeenCalledWith('delete_order', { orderId: 'o9' });

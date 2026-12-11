@@ -113,7 +113,7 @@
       {:else if controller.liveTop.quotes.size > 0}{t('orders.noIssuesLive', { count: controller.orders.length })}{liveAt ? t('orders.at', { time: liveAt }) : ''}
       {:else if controller.ownedChecked}{t('orders.noIssuesScan', { count: controller.orders.length })}
       {:else}{t('orders.nothingFlagged')}
-      {/if}{#if controller.uncheckedWhy} · {t(`orders.unchecked.${controller.uncheckedWhy}`)}{/if}
+      {/if}{#if controller.uncheckedText} · {controller.uncheckedText}{/if}
     </span>
     <span class="grow"></span>
     {#if controller.healthSummary.overpriced + controller.healthSummary.underbid > 1}
