@@ -280,6 +280,35 @@ it('does not count the copies of a listing raised after the planner ran twice', 
   expect(transport.submitPlan).not.toHaveBeenCalled();
 });
 
+it('gives the copies back when a raised listing is put back', async () => {
+  // Owns 3, 2 listed, the session offers 1. The listing goes to 3 on the
+  // website, then back to 2: the planned 3 copies can go out again.
+  const fetchOrders = vi.fn().mockResolvedValueOnce([order('primed_flow', 2)])
+    .mockResolvedValueOnce([order('primed_flow', 3)]).mockResolvedValue([order('primed_flow', 2)]);
+  const { c } = setup([offer('primed_flow', 1, { primed_flow: 1 })], { fetchOrders });
+  await settle();
+  expect(await c.refreshReviewOrders(false)).toBe(true);
+  flushSync();
+  expect(c.canSubmit).toBe(false);
+  expect(await c.refreshReviewOrders(false)).toBe(true);
+  flushSync();
+  expect(c.plan[0]).toMatchObject({ quantity: 3, sellable: 3, listed: 2 });
+  expect(c.plan[0].component_limits).toEqual({ primed_flow: 1 });
+  expect(c.allocationProblem).toBeNull();
+  expect(c.canSubmit).toBe(true);
+});
+
+it('names no left-out copies for a trim that still leaves the row over its copies', async () => {
+  // Lots of 3, 5 copies in the session, 3 offered over 2 listed; the listing
+  // is now 4. The 7 copies trimmed to 6 are still over 5, so nothing is trimmed.
+  const { c } = setup([offer('arcane_energize', 3, { arcane_energize: 3 }, { per_trade: 3, bulk: true })],
+    { fetchOrders: vi.fn().mockResolvedValue([order('arcane_energize', 4)]) },
+    { desktopTradeSessionState: sessionState({ arcane_energize: 5 }, ['arcane_energize']) });
+  await settle();
+  expect(c.plan[0]).toMatchObject({ quantity: 7, sellable: 5, listed: 4, trimmed: null });
+  expect(c.canSubmit).toBe(false);
+});
+
 it('does not count the copies of a listing raised before the first orders read twice', async () => {
   const { c } = setup([offer('primed_flow', 1, { primed_flow: 1 })], { fetchOrders: vi.fn().mockResolvedValue([order('primed_flow', 3)]) });
   await settle();
