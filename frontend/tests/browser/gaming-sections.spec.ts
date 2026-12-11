@@ -130,33 +130,41 @@ test('gaming layout: a Sell pick opens a review that can send every copy', async
 
 // Without the hold/sell advice the picks include rows it would hold. The
 // desktop layout warns with Retry; the pad layout listed them with no sign.
+async function refuseAdvice(page: Page) {
+  await page.addInitScript(() => {
+    const w = globalThis as unknown as Record<string, unknown> & { __refuseAdvice: boolean };
+    w.__refuseAdvice = true;
+    type Invoke = (cmd: string, args?: { request?: { operation?: string } }) => Promise<unknown>;
+    const refusing = (invoke: Invoke): Invoke => (cmd, args) =>
+      w.__refuseAdvice && cmd === 'evaluate_domain' && args?.request?.operation === 'advisor' ? Promise.reject('history unavailable') : invoke(cmd, args);
+    for (const key of ['__TAURI_INTERNALS__', '__TAURI__']) {
+      let value: { invoke?: Invoke; core?: { invoke: Invoke } } | undefined;
+      Object.defineProperty(w, key, {
+        configurable: true,
+        get: () => value,
+        set: (next: typeof value) => {
+          if (next?.invoke) next.invoke = refusing(next.invoke);
+          if (next?.core) next.core.invoke = refusing(next.core.invoke);
+          value = next;
+        },
+      });
+    }
+  });
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`${theme} gaming layout: Sell now says when hold/sell advice failed and retries it`, async ({ page }, testInfo) => {
-    await page.addInitScript(() => {
-      const w = globalThis as unknown as Record<string, unknown> & { __refuseAdvice: boolean };
-      w.__refuseAdvice = true;
-      type Invoke = (cmd: string, args?: { request?: { operation?: string } }) => Promise<unknown>;
-      const refusing = (invoke: Invoke): Invoke => (cmd, args) =>
-        w.__refuseAdvice && cmd === 'evaluate_domain' && args?.request?.operation === 'advisor' ? Promise.reject('history unavailable') : invoke(cmd, args);
-      for (const key of ['__TAURI_INTERNALS__', '__TAURI__']) {
-        let value: { invoke?: Invoke; core?: { invoke: Invoke } } | undefined;
-        Object.defineProperty(w, key, {
-          configurable: true,
-          get: () => value,
-          set: (next: typeof value) => {
-            if (next?.invoke) next.invoke = refusing(next.invoke);
-            if (next?.core) next.core.invoke = refusing(next.core.invoke);
-            value = next;
-          },
-        });
-      }
-    });
+    await refuseAdvice(page);
     await page.emulateMedia({ colorScheme: theme });
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/?preview-desktop&gaming&sample');
     const notice = page.locator('.gm-pane:not([hidden]) .gm-notice').filter({ hasText: 'Hold/sell advice unavailable' });
     await expect(notice).toContainText('Hold/sell advice unavailable: history unavailable');
-    await expect(page.locator('.gm-row').first()).toBeVisible();
+    // A opens the top pick; Retry is one move up.
+    const first = page.locator('.gm-row').first();
+    await expect(first).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(notice.getByRole('button', { name: 'Retry calculations' })).toBeFocused();
     const legend = (await page.locator('.gm-legend').boundingBox())!;
     expect(legend.y + legend.height).toBeLessThanOrEqual(800);
     await page.screenshot({ path: testInfo.outputPath(`gaming-advice-failed-${theme}.png`) });
@@ -165,3 +173,21 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(notice).toHaveCount(0);
   });
 }
+
+// With the Hold/sell preset the advice is the calculation itself: Sell now
+// says the calculation failed, rather than warning about picks it does not
+// have above a wait that never ends.
+test('gaming layout: the Hold/sell preset shows its failed calculation, not the advice warning', async ({ page }) => {
+  await refuseAdvice(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?preview-desktop&gaming&sample');
+  await page.getByRole('tab', { name: 'Setup' }).click();
+  await page.getByRole('button', { name: /Use desktop layout/ }).click();
+  await page.getByRole('button', { name: 'Hold / Sell', exact: true }).click();
+  await page.locator('.sidebar').getByRole('button', { name: /^Settings/ }).click();
+  await page.getByRole('button', { name: 'Use controller layout' }).click();
+  const pane = page.locator('.gm-pane:not([hidden])');
+  await expect(pane.getByRole('alert')).toContainText('Sale calculations unavailable: history unavailable');
+  await expect(pane.getByText('Hold/sell advice unavailable', { exact: false })).toHaveCount(0);
+  await expect(pane.getByText('Working out what sells…')).toHaveCount(0);
+});

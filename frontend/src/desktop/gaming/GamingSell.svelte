@@ -7,7 +7,7 @@
   import type { PriceRule } from '../../domain/price-rule';
   import { listingPrice } from '../selling/listing-price';
 
-  let { results, market, priceRule, ready, hasInventory, canList, blockReason, actionLabel, tradeAllowance, adviceError, onlist, oncheck, onretryadvice }: {
+  let { results, market, priceRule, ready, hasInventory, canList, blockReason, actionLabel, tradeAllowance, adviceError, calculationError, onlist, oncheck, onretry }: {
     results: SellRow[];
     market: Market | null;
     priceRule: PriceRule;
@@ -19,12 +19,17 @@
     blockReason: string | null;
     actionLabel: string | null;
     tradeAllowance: TradeAllowance | null;
-    /** Why the hold/sell advisor failed. Picks then include rows it would
-     *  hold, so the layout says so, as the desktop layout does. */
+    /** Why the hold/sell advisor failed, when picks are still shown: they
+     *  then include rows it would hold, so the layout says so, as the desktop
+     *  layout does. */
     adviceError: string | null;
+    /** Why the picks cannot be worked out (the Hold/sell preset without its
+     *  advice, for one), shown instead of a wait that would never end. */
+    calculationError: string | null;
     onlist: (rows?: SellRow | SellRow[]) => void;
     oncheck: () => void;
-    onretryadvice: () => void;
+    /** Asks for the calculations again. */
+    onretry: () => void;
   } = $props();
 
   let picks = $derived(selectPicks(results));
@@ -34,13 +39,26 @@
   let value = $derived(picks.reduce((sum, p) => sum + price(p) * p.sellable, 0));
   let tradesLeft = $derived(tradeAllowance?.remaining ?? null);
 
+  // A arms the top pick, not Retry above it: when the picks arrive after the
+  // advice notice, focus that landed on Retry moves to the first pick. Retry
+  // stays one move up.
+  let section = $state<HTMLElement>();
+  let retry = $state<HTMLButtonElement>();
+  let showsPicks = $derived(ready && picks.length > 0 && canList);
+  $effect(() => {
+    if (!showsPicks || !section) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== retry) return;
+    section.querySelector<HTMLElement>('.gm-row[data-pad-default]')?.focus({ preventScroll: true });
+  });
+
   export function secondary() {
     if (!canList) oncheck();
     else if (ready && picks.length) onlist(picks);
   }
 </script>
 
-<section class="gm-section" aria-labelledby="gm-sell-title">
+<section class="gm-section" aria-labelledby="gm-sell-title" bind:this={section}>
   <header class="gm-head">
     <h2 id="gm-sell-title">{t('gaming.sell')}</h2>
     {#if ready && picks.length}
@@ -57,11 +75,16 @@
   {#if hasInventory && adviceError}
     <div class="gm-notice" role="status">
       <p>{t('shell.adviceUnavailable', { error: adviceError })}</p>
-      <button type="button" class="gm-action" onclick={onretryadvice}>{t('shell.retryCalculations')}</button>
+      <button type="button" class="gm-action" bind:this={retry} onclick={onretry}>{t('shell.retryCalculations')}</button>
     </div>
   {/if}
   {#if !hasInventory}
     <div class="gm-empty"><strong>{t('gaming.needScanTitle')}</strong><p>{t('gaming.needScanBody')}</p></div>
+  {:else if !ready && calculationError}
+    <div class="gm-notice" data-tone="bad" role="alert">
+      <p>{t('sell.calculationError', { error: calculationError })}</p>
+      <button type="button" class="gm-action" onclick={onretry}>{t('sell.retryCalculations')}</button>
+    </div>
   {:else if !ready}
     <div class="gm-empty"><p>{t('gaming.calculating')}</p></div>
   {:else if picks.length === 0}

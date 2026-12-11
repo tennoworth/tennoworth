@@ -20,7 +20,7 @@
   /** Sections whose rows name an item, so View opens its details. */
   const WITH_DETAILS: Section[] = ['sell', 'watches', 'ledger'];
 
-  let { ordersIssues, market, priceRule, results, ready, hasInventory, canList, blockReason, actionLabel, oncheck, adviceError, onretryadvice, tradeAllowance, scanning, scanText, wfmStatus, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
+  let { ordersIssues, market, priceRule, results, ready, hasInventory, canList, blockReason, actionLabel, oncheck, adviceError, calculationError, onretry, tradeAllowance, scanning, scanText, wfmStatus, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
     results: SellRow[];
     ready: boolean;
     hasInventory: boolean;
@@ -33,7 +33,8 @@
     actionLabel: string | null;
     oncheck: () => void;
     adviceError: string | null;
-    onretryadvice: () => void;
+    calculationError: string | null;
+    onretry: () => void;
     tradeAllowance: TradeAllowance | null;
     scanning: boolean;
     scanText: string;
@@ -133,7 +134,7 @@
   </header>
   <div class="gm-notices"><GamingOffer /></div>
   <main class="gm-body">
-    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {ready} {hasInventory} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {onlist} {oncheck} {onretryadvice} /></div>
+    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {ready} {hasInventory} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {calculationError} {onlist} {oncheck} {onretry} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>
     <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} input={ordersInput} active={section === 'orders'} {wfmStatus} onconnect={connect} /></div>
     <div class="gm-pane" hidden={section !== 'watches'}><GamingWatches bind:this={watches} active={section === 'watches'} oncount={(count) => (watchCount = count)} /></div>
@@ -221,6 +222,7 @@
   .gaming :global(.gm-section) { display: flex; flex-direction: column; gap: var(--s3); height: 100%; min-height: 0; }
   .gaming :global(.gm-section > .gm-list) { flex: 1; min-height: 0; }
   .gaming :global(.gm-notice) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--border); box-shadow: inset 3px 0 0 var(--warn); background: var(--panel); }
+  .gaming :global(.gm-notice[data-tone='bad']) { box-shadow: inset 3px 0 0 var(--bad); }
   .gaming :global(.gm-notice p) { margin: 0; flex: 1 1 20rem; }
   .gaming :global(.gm-head) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
   .gaming :global(.gm-head h2) { margin: 0; font-family: var(--font-ui); font-size: var(--text-heading); }
