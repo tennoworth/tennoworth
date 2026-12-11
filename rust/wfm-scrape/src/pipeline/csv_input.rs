@@ -46,6 +46,8 @@ pub struct CsvRow {
     /// The per-variant tiers as a JSON list of the scrape's `SubtypeRow`s,
     /// blank when the item has none.
     pub subtype_tiers: String,
+    pub thin_median: String,
+    pub ranked_thin_median: String,
 }
 
 impl CsvRow {
@@ -91,6 +93,8 @@ impl CsvRow {
             ranked_median_now: g("ranked_median_now"),
             ranked_median_90d: g("ranked_median_90d"),
             subtype_tiers: g("subtype_tiers"),
+            thin_median: g("thin_median"),
+            ranked_thin_median: g("ranked_thin_median"),
         }
     }
 }

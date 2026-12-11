@@ -40,6 +40,7 @@ pub struct SessionMarket {
     pub avg: Option<f64>,
     pub median_now: Option<f64>,
     pub median_90d: Option<f64>,
+    pub thin_median: Option<f64>,
 }
 
 impl SessionMarket {
@@ -49,6 +50,7 @@ impl SessionMarket {
             avg: page::number(v, "avg"),
             median_now: page::number(v, "median_now"),
             median_90d: page::number(v, "median_90d"),
+            thin_median: page::number(v, "thin_median"),
         }
     }
 }
@@ -243,6 +245,7 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
                 avg: m.avg.unwrap_or(0.0),
                 median_now: m.median_now.unwrap_or(0.0),
                 median_90d: m.median_90d.unwrap_or(0.0),
+                thin_median: m.thin_median.unwrap_or(0.0),
             })
             .ceil(),
             (None, Some(rule)) => {

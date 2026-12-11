@@ -1205,5 +1205,57 @@
         "reasons": ["released 1 d ago - new-prime prices decay toward a floor over the first weeks"]
       }
     }
+  },
+  {
+    "name": "loose parts of a new prime the parts map does not hold yet get its launch verdict",
+    "request": {
+      "slugs": [
+        "kullervo_prime_neuroptics_blueprint",
+        "kullervo_prime_systems_blueprint",
+        "kullervo_prime_set",
+        "ash_prime_systems_blueprint"
+      ],
+      "market": {
+        "items": {
+          "kullervo_prime_set": { "median_now": 300 },
+          "kullervo_prime_neuroptics_blueprint": { "median_now": 90 },
+          "kullervo_prime_systems_blueprint": { "median_now": 60 },
+          "ash_prime_systems_blueprint": { "median_now": 20 }
+        },
+        "set_to_parts": {},
+        "calendar": {
+          "primes": {
+            "kullervo_prime_set": {
+              "name": "Kullervo Prime",
+              "released": "2026-12-09",
+              "vaulted": false
+            }
+          },
+          "resurgence_current": null
+        }
+      },
+      "history": null,
+      "now_ms": 1796860800000
+    },
+    "expected": {
+      "kullervo_prime_neuroptics_blueprint": {
+        "advice": "sell_now",
+        "reasons": [
+          "released 1 d ago - new-prime prices decay toward a floor over the first weeks"
+        ]
+      },
+      "kullervo_prime_set": {
+        "advice": "sell_now",
+        "reasons": [
+          "released 1 d ago - new-prime prices decay toward a floor over the first weeks"
+        ]
+      },
+      "kullervo_prime_systems_blueprint": {
+        "advice": "sell_now",
+        "reasons": [
+          "released 1 d ago - new-prime prices decay toward a floor over the first weeks"
+        ]
+      }
+    }
   }
 ]

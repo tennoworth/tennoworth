@@ -260,7 +260,8 @@ pub struct Holdings {
     pub kept_listings: Vec<KeptListing>,
     /// Copies on each own set order, by set slug. A scan holds a set only as
     /// its parts, so no row carries them, but a send for the set replaces
-    /// the order and must keep them.
+    /// the order and must keep them. An order that lists kept copies counts
+    /// only the copies that fit (its [`KeptListing::fits`]).
     pub own_sets: BTreeMap<String, u32>,
 }
 
@@ -609,6 +610,9 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         .filter(|_| !goal_unresolved)
         .map(|listed| kept(input, listed, &items, &unavailable_by_slug))
         .unwrap_or_default();
+    // A set order that lists kept copies keeps only what fits: a send at
+    // its full quantity would be refused, and the review must not open at
+    // a number the check rejects.
     let own_sets = listed
         .as_ref()
         .map(|listed| {
@@ -616,7 +620,13 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
                 .own
                 .iter()
                 .filter(|(slug, quantity)| is_set(slug) && **quantity > 0)
-                .map(|(slug, quantity)| (slug.clone(), *quantity))
+                .map(|(slug, quantity)| {
+                    let fits = kept_listings
+                        .iter()
+                        .find(|kept| &kept.slug == slug && kept.subtype.is_none())
+                        .map_or(*quantity, |kept| kept.fits);
+                    (slug.clone(), fits.min(*quantity))
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -712,8 +722,22 @@ fn share(
     items: &BTreeMap<String, Allocation>,
     ranked: &BTreeMap<String, BTreeMap<u32, Allocation>>,
 ) -> BTreeMap<String, RowHolding> {
+    // Rows that share an allocation take from it in turn, so the order decides
+    // who gets the free copies. A fish's largest size, its most valuable, goes
+    // first, and a keep rule holds back the cheapest. Key order put the large
+    // size first under one fish naming and last under the other.
+    let size = |row: &HeldRow| {
+        row.subtype
+            .as_deref()
+            .and_then(crate::inventory::fish_size_index)
+    };
     let mut sorted: Vec<&HeldRow> = input.rows.iter().collect();
-    sorted.sort_by(|a, b| a.key.cmp(&b.key));
+    sorted.sort_by(|a, b| {
+        (a.slug.as_str(), a.rank)
+            .cmp(&(b.slug.as_str(), b.rank))
+            .then(size(b).cmp(&size(a)))
+            .then(a.key.cmp(&b.key))
+    });
     // What is left of each allocation's (available, estimated).
     let mut left = BTreeMap::<(&str, Option<u32>), (Option<u32>, Option<u32>)>::new();
     let mut out = BTreeMap::new();
@@ -1112,16 +1136,6 @@ mod tests {
                 let Some(parts) = case.input.recipes.get(set) else {
                     continue;
                 };
-                // Listings that already sell kept copies of a part are My
-                // orders' to fix; a send cannot be judged against them.
-                let kept_sold = parts.parts.keys().any(|part| {
-                    held.items.get(part).is_some_and(|a| {
-                        a.over_owned() || a.listed.unwrap_or(0) > a.estimated.unwrap_or(0)
-                    })
-                });
-                if kept_sold {
-                    continue;
-                }
                 let free = parts
                     .parts
                     .iter()

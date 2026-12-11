@@ -39,6 +39,8 @@ export interface CalcInputs {
   sparesOnly: boolean;
   /** Loaded on demand; advice degrades to calendar-only rules without it. */
   advisorHistory: History | null;
+  /** The complete sets the owned parts make, which Sell can offer as rows. */
+  setSlugs: readonly string[];
 }
 
 export interface ScoreRun {
@@ -49,8 +51,9 @@ export interface ScoreRun {
   available?: ReadonlyMap<string, number>;
 }
 
-/** Which of the three inventory scorings is being asked for. */
-export type ScoreKind = 'default' | 'spare' | 'previous';
+/** Which of the inventory scorings is being asked for. Trade Session's
+ *  brings its own availability, so it does not wait on Sell's. */
+export type ScoreKind = 'default' | 'spare' | 'previous' | 'session';
 
 /**
  * Scoring never needs a calendar or a plan's worth of metadata - only items and
@@ -69,6 +72,11 @@ export function scoreInput(inputs: CalcInputs, kind: ScoreKind): ScoreRun | null
   }
 
   if (!inputs.owned.size) return null;
+  // Every current-scan run is given its copies by native holdings, which
+  // already hold the keep reserve back once per item; native ignores the
+  // per-row reserve then, so the request says 0 rather than a figure that
+  // does nothing, and a Keep copies change does not rescore stale copies.
+  if (kind === 'session') return { owned: inputs.owned, market, reserve: 0, sparesOnly: false };
   if (kind === 'spare') {
     // Withheld until asked for, so toggling the filter cannot disturb the full
     // set the table is already showing.
@@ -76,7 +84,7 @@ export function scoreInput(inputs: CalcInputs, kind: ScoreKind): ScoreRun | null
     return {
       owned: inputs.owned,
       market,
-      reserve: inputs.reserve,
+      reserve: 0,
       sparesOnly: true,
       available: inputs.available,
     };
@@ -84,7 +92,7 @@ export function scoreInput(inputs: CalcInputs, kind: ScoreKind): ScoreRun | null
   return {
     owned: inputs.owned,
     market,
-    reserve: inputs.reserve,
+    reserve: 0,
     sparesOnly: false,
     available: inputs.available,
   };
@@ -103,7 +111,9 @@ export function advisorInput(inputs: CalcInputs): AdvisorRun | null {
   const market = inputs.market;
   if (!market?.calendar?.primes) return null;
   return {
-    slugs: [...inputs.owned.values()].map((row) => row.slug),
+    // A set row is offered like any item, so it needs advice of its own: a
+    // set the calendar says to hold must not head the picks.
+    slugs: [...[...inputs.owned.values()].map((row) => row.slug), ...inputs.setSlugs],
     market,
     history: inputs.advisorHistory,
   };

@@ -212,3 +212,31 @@ it('keeps a typed budget within the batch cap and holds review while it does not
   await waitFor(() => expect(field.value).toBe('8'));
   expect(field.getAttribute('aria-invalid')).toBeNull();
 });
+
+// The batch is planned from the session's own scoring, so its state is the
+// one the pane reports: a failed scoring is not "nothing to sell".
+describe('the session scoring behind the batch', () => {
+  async function mountWith(props: Record<string, unknown>) {
+    services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, quantities: {}, bulk_slugs: [] });
+    services.evaluateTradeSession.mockImplementation(async () => ({ ...plan('Initial'), rows: [] }));
+    const view = render(TradeSessionPane, { props: { owned: new Map(), market: null, advice: new Map(), scanning: false, onscan: async () => {}, onreview: vi.fn(), ...props } });
+    await waitFor(() => expect(services.evaluateTradeSession).toHaveBeenCalled());
+    return view;
+  }
+
+  it('says the sales could not be calculated, with Retry, instead of no batch', async () => {
+    const onretryFacts = vi.fn();
+    await mountWith({ factsPhase: 'error', factsError: 'IPC failed', onretryFacts });
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('IPC failed');
+    expect(screen.queryByText(/No eligible batch/)).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Retry calculations' }));
+    expect(onretryFacts).toHaveBeenCalledOnce();
+  });
+
+  it('says it is calculating, not that there is no batch, while the scoring loads', async () => {
+    await mountWith({ factsPhase: 'loading' });
+    await waitFor(() => expect(screen.getAllByRole('status').some(node => /Calculating/i.test(node.textContent ?? ''))).toBe(true));
+    expect(screen.queryByText(/No eligible batch/)).toBeNull();
+  });
+});

@@ -11,9 +11,9 @@
   import { LIQUID_VOL } from '../../domain/sell-priority';
   import { MAX_PLATINUM } from '../../domain/limits';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
-  let { transport, market = null, sessionEpoch = 0, onauthrequired, scan = null, marketStaleness = null, onsummary, banner, active = true, activity, healthPrefs, kept = null, onchanged }: OrdersInput & { banner?: Snippet; activity?: ActivityLog } = $props();
+  let { transport, market = null, sessionEpoch = 0, onauthrequired, scan = null, marketStaleness = null, onsummary, banner, active = true, activity, healthPrefs, kept = null, onchanged, onkeeprules }: OrdersInput & { banner?: Snippet; activity?: ActivityLog } = $props();
 
-  const controller = createOrdersController({ get transport() { return transport; }, get market() { return market; }, get scan() { return scan; }, get sessionEpoch() { return sessionEpoch; }, get onauthrequired() { return onauthrequired; }, get onsummary() { return onsummary; }, get active() { return active; }, get healthPrefs() { return healthPrefs; }, get kept() { return kept; }, get onchanged() { return onchanged; } }, useDesktopServices());
+  const controller = createOrdersController({ get transport() { return transport; }, get market() { return market; }, get scan() { return scan; }, get sessionEpoch() { return sessionEpoch; }, get onauthrequired() { return onauthrequired; }, get onsummary() { return onsummary; }, get active() { return active; }, get healthPrefs() { return healthPrefs; }, get kept() { return kept; }, get onchanged() { return onchanged; }, get onkeeprules() { return onkeeprules; } }, useDesktopServices());
   // Rows on screen but not freshly confirmed (refreshing, or the refresh
   // failed): they stay readable, and changes wait for a confirmed list.
   let unconfirmed = $derived(controller.phase !== 'done');
@@ -203,6 +203,8 @@
                     {:else if controller.canFix(q.h)}
                       <button class="btn xs" class:bad={q.h.kind === 'not-owned'} use:focusIf={controller.restoreFocusTo === q.id} onclick={() => controller.armOrFix(q.h)} disabled={unconfirmed} use:waiting={busy} title={controller.healthWhy(q.h)}>{controller.healthAction(q.h)}</button>
                     {/if}
+                    {@const keepRules = controller.keepRulesFor(q.h)}
+                    {#if keepRules}<button class="btn xs ghost" onclick={keepRules} title={controller.healthWhy(q.h)} aria-label={t('orders.keepRulesFor', { item: controller.itemLabel(o) })}>{t('orders.action.keepRules')}</button>{/if}
                   {:else}
                     <button class="btn xs" onclick={() => controller.reprice(q.d)} disabled={unconfirmed} use:waiting={busy} title={t('orders.repriceTitle', { price: q.d.suggested })}>{t('orders.action.reprice')}</button>
                   {/if}

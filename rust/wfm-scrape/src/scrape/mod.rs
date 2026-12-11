@@ -26,8 +26,8 @@ use serde_json::Value;
 use market_domain::math::{
     avg_lowest_asks, baseline_daily_volume, canonical_subtype, clamp_low20, clamp_low5,
     demand_ratio, drop_poisoned_rows, low_sell, rank0_orders, rank0_rows, rank_orders, rank_rows,
-    round_dp, score, series_stats, spread, subtype_rows, top_buy, weighted_avg_48h, LiveOrder,
-    StatsDay,
+    round_dp, score, series_stats, spread, subtype_rows, thin_median, top_buy, weighted_avg_48h,
+    LiveOrder, StatsDay,
 };
 
 use crate::coerce::{Coercions, DEFAULT_MAX_COERCIONS};
@@ -40,7 +40,7 @@ const API_ROOT: &str = "https://api.warframe.market";
 
 /// The CSV column order - the keys of `analyze_item`'s dict, in insertion
 /// order, which is also what `csv_input::CsvRow` reads back.
-const HEADER: [&str; 34] = [
+const HEADER: [&str; 36] = [
     "url_name",
     "name",
     "tags",
@@ -75,6 +75,8 @@ const HEADER: [&str; 34] = [
     "ranked_median_now",
     "ranked_median_90d",
     "subtype_tiers",
+    "thin_median",
+    "ranked_thin_median",
 ];
 
 /// The cells the max-rank tier takes, left blank for an unranked item.
@@ -132,6 +134,8 @@ pub struct AnalyzedRow {
     pub low20_avg: f64,
     /// Mean daily volume over the 28 days before the last two, `0` when unknown.
     pub vol_28d: f64,
+    /// See [`market_domain::math::thin_median`].
+    pub thin_median: f64,
     pub ranked: Option<RankedRow>,
     /// One tier for each of [`CatalogItem::subtypes`] that traded in the
     /// last 90 days.
@@ -154,6 +158,9 @@ pub struct SubtypeRow {
     pub avg_price_48h: f64,
     pub median_now: f64,
     pub median_90d: f64,
+    /// Absent from CSVs written before it was recorded.
+    #[serde(default)]
+    pub thin_median: f64,
 }
 
 /// The max-rank tier of a ranked item, analyzed apart from rank 0: a maxed
@@ -172,6 +179,7 @@ pub struct RankedRow {
     pub avg_price_48h: f64,
     pub median_now: f64,
     pub median_90d: f64,
+    pub thin_median: f64,
 }
 
 /// Parse the `/v2/items` master list into [`CatalogItem`]s. Entries without a
@@ -267,6 +275,10 @@ pub struct StatsStage {
     pub donch_top_90d: f64,
     pub donch_bot_90d: f64,
     pub avg_price_48h: f64,
+    /// Absent on entries cached before it was recorded, which read as no
+    /// cap until their next refresh.
+    #[serde(default)]
+    pub thin_median: f64,
     /// Counted over calendar days. Stored under a new key because entries
     /// cached under the old row-counted rule (key `vol_28d`) overstate thin
     /// items; they read `0` (unknown) until their next scheduled refresh,
@@ -318,6 +330,8 @@ pub struct SubtypeStats {
     pub median_now: f64,
     pub median_90d: f64,
     pub avg_price_48h: f64,
+    #[serde(default)]
+    pub thin_median: f64,
 }
 
 /// Each priced variant's rank-0 statistics, skipping one that never traded
@@ -348,6 +362,7 @@ fn subtype_stats(
                 median_now,
                 median_90d,
                 avg_price_48h: weighted_avg_48h(&recent, median_90d),
+                thin_median: thin_median(&nineties),
             })
         })
         .collect()
@@ -373,6 +388,7 @@ fn subtype_row(stats: &SubtypeStats, buys: &[LiveOrder], sells: &[LiveOrder]) ->
         avg_price_48h: round_dp(stats.avg_price_48h, 1),
         median_now: round_dp(stats.median_now, 1),
         median_90d: round_dp(stats.median_90d, 1),
+        thin_median: round_dp(stats.thin_median, 1),
     }
 }
 
@@ -384,6 +400,8 @@ pub struct RankedStats {
     pub median_now: f64,
     pub median_90d: f64,
     pub avg_price_48h: f64,
+    #[serde(default)]
+    pub thin_median: f64,
 }
 
 /// The max-rank tier's statistics, or `None` for an unranked item or a tier
@@ -407,6 +425,7 @@ fn ranked_stats(
         median_now,
         median_90d,
         avg_price_48h: weighted_avg_48h(&recent, median_90d),
+        thin_median: thin_median(&nineties),
     })
 }
 
@@ -428,6 +447,7 @@ fn ranked_row(stats: &RankedStats, buys: &[LiveOrder], sells: &[LiveOrder]) -> R
         avg_price_48h: round_dp(stats.avg_price_48h, 1),
         median_now: round_dp(stats.median_now, 1),
         median_90d: round_dp(stats.median_90d, 1),
+        thin_median: round_dp(stats.thin_median, 1),
     }
 }
 
@@ -474,6 +494,7 @@ pub fn analyze_stats(
         donch_top_90d,
         donch_bot_90d,
         avg_price_48h,
+        thin_median: thin_median(&nineties),
         vol_28d,
         ranked,
         subtypes,
@@ -547,6 +568,7 @@ pub fn analyze_orders(
             score: round_dp(sc, 1),
             low20_avg: low20,
             vol_28d: stage.vol_28d,
+            thin_median: round_dp(stage.thin_median, 1),
             ranked,
             subtypes,
         },
@@ -646,6 +668,14 @@ impl AnalyzedRow {
         } else {
             serde_json::to_string(&self.subtypes).unwrap_or_default()
         });
+        // Blank unless the series is too thin for a baseline: most rows have one.
+        let thin = |x: f64| if x > 0.0 { fmt_num(x) } else { String::new() };
+        fields.push(thin(self.thin_median));
+        fields.push(
+            self.ranked
+                .as_ref()
+                .map_or_else(String::new, |r| thin(r.thin_median)),
+        );
         fields
     }
 }
@@ -1794,6 +1824,69 @@ mod tests {
     }
 
     #[test]
+    fn a_thin_series_publishes_its_median_as_a_cap_only() {
+        // Day 2 of a new arcane: one day of 15p trades at each tier, and
+        // only aspirational asks.
+        let item = CatalogItem {
+            slug: "arcane_new".into(),
+            name: "Arcane New".into(),
+            tags: vec!["arcane_enhancement".into()],
+            ducats: None,
+            max_rank: Some(5),
+            subtypes: vec![],
+        };
+        let stats = json!({"statistics_closed": {
+            "48hours": [
+                {"median": 15, "volume": 2, "avg_price": 15.0, "mod_rank": 0},
+                {"median": 90, "volume": 1, "avg_price": 90.0, "mod_rank": 5}
+            ],
+            "90days": [
+                {"median": 15, "volume": 2, "avg_price": 15.0, "mod_rank": 0},
+                {"median": 90, "volume": 1, "avg_price": 90.0, "mod_rank": 5}
+            ]
+        }});
+        let ask = |plat: i64, rank: i64| json!({"type": "sell", "platinum": plat, "rank": rank, "visible": true, "user": {"status": "ingame"}});
+        let orders = json!([ask(200, 0), ask(900, 5)]);
+        let row = analyze_item(&item, Some(orders), Some(stats), &mut Coercions::new())
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (row.median_now, row.median_90d, row.thin_median),
+            (0.0, 0.0, 15.0)
+        );
+        let csv = rows_to_csv(std::slice::from_ref(&row)).unwrap();
+        let parsed =
+            crate::pipeline::csv_input::read_csv(std::str::from_utf8(&csv).unwrap()).unwrap();
+        let entry = crate::pipeline::render::render_item(&parsed[0], &Default::default());
+        let priced =
+            |vol: i64, low_sell, thin_median| market_domain::math::sell_priority::PricedEntry {
+                vol: vol as f64,
+                low_sell,
+                thin_median,
+                ..Default::default()
+            };
+        assert_eq!(entry.thin_median, 15.0);
+        assert_eq!(
+            market_domain::math::sell_priority::clearing_price(&priced(
+                entry.vol,
+                entry.low_sell,
+                entry.thin_median
+            )),
+            22.5
+        );
+        let tier = entry.ranked.expect("ranked tier");
+        assert_eq!((tier.median_90d, tier.thin_median), (0.0, 90.0));
+        assert_eq!(
+            market_domain::math::sell_priority::clearing_price(&priced(
+                tier.vol,
+                tier.low_sell,
+                tier.thin_median
+            )),
+            135.0
+        );
+    }
+
+    #[test]
     fn each_fish_size_is_priced_from_its_own_orders_and_statistics() {
         let sizes: Vec<String> = ["small", "medium", "large"].map(String::from).to_vec();
         let item = CatalogItem {
@@ -1928,6 +2021,7 @@ mod tests {
             score: 100.0,
             low20_avg: 44.1,
             vol_28d: 3.5,
+            thin_median: 0.0,
             ranked: None,
             subtypes: vec![],
         };

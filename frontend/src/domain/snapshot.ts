@@ -12,7 +12,7 @@
 //
 // v5: also persist `leveled` (count of owned instances with XP > 0 - copies
 // Warframe has flagged untradeable). Without the bump, a restored v4 snapshot
-// would read `leveled` as undefined on every row, and `sellableQty` would
+// would read `leveled` as undefined on every row, and native holdings would
 // treat genuinely-leveled gear as fully sellable until the next inventory
 // pull - the same silent-danger shape as the v3→v4 kept_lvl bug, but here it
 // risks listing a copy that can't actually be traded. Old v4 snapshots are

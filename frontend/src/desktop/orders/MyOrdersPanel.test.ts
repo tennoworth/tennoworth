@@ -497,3 +497,34 @@ describe('MyOrdersPanel under a price rule of the player\'s own', () => {
     await waitFor(() => expect(transport.updateOrder).toHaveBeenCalledWith('o1', { platinum: 14 }));
   });
 });
+
+// A listing that sells kept copies is fixed by lowering it or by keeping
+// fewer, so the row offers the Keep editor beside Set qty, and alone when
+// the keep rules leave nothing to lower to.
+describe('MyOrdersPanel kept-copies listings', () => {
+  const barrel = { ...ORDERS[1], id: 'b', name: 'Barrel', slug: 'barrel', item_id: 'barrel', quantity: 3 };
+  const stock = { ...ORDERS[1], id: 's', name: 'Stock', slug: 'stock', item_id: 'stock', quantity: 3 };
+  const kept = [{ slug: 'barrel', subtype: null, listed: 3, fits: 0, overlisted: false }, { slug: 'stock', subtype: null, listed: 3, fits: 2, overlisted: false }];
+  const mount = (onkeeprules?: () => void) => {
+    ledger();
+    render(MyOrdersPanel, { props: { transport: makeTransport({ fetchOrders: vi.fn().mockResolvedValue([barrel, stock]) }),
+      scan: scanOf({ 'barrel|': 3, 'stock|': 3 }), market: LEDGER_MARKET, kept, onkeeprules } });
+  };
+
+  it('offers the keep rules on every kept-copies listing, with nothing to lower to as well', async () => {
+    const onkeeprules = vi.fn();
+    mount(onkeeprules);
+    const barrelRules = await screen.findByRole('button', { name: 'Change the keep rules for Barrel' });
+    expect(screen.getByRole('button', { name: 'Change the keep rules for Stock' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Set qty' })).toHaveLength(1);
+    await fireEvent.click(barrelRules);
+    expect(onkeeprules).toHaveBeenCalledOnce();
+  });
+
+  it('offers no keep rules action when they cannot be changed to any effect', async () => {
+    mount();
+    await screen.findByText('Barrel');
+    await screen.findByRole('button', { name: 'Set qty' });
+    expect(screen.queryByRole('button', { name: /Change the keep rules/ })).toBeNull();
+  });
+});

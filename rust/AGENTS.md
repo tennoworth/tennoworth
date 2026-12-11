@@ -39,6 +39,11 @@ build and check commands are in ../CONTRIBUTING.md. Crate-specific rules:
 
 These bind every crate here, including callers:
 
+- **What a row may list has one owner: `market_domain::holdings`.** The
+  protection state, Sell's guidance, Trade Session's counts, the tray, the
+  evening digest and the send check all read it. The desktop gathers its
+  inputs through `MarketData::held_rows` and `protection::holdings_input`;
+  never add a second "free copies" count beside it.
 - **Every WFM HTTP attempt, including retries, goes through
   `wfm-client::transport`**, under the policy in
   [../docs/wfm-access.md](../docs/wfm-access.md); the retry layers are listed

@@ -419,6 +419,27 @@ describe('background market refresh', () => {
     expect(d.market?.updated_at).toBe('2026-07-21T10:00:00Z');
   });
 
+  // A fish's size is a row of its own only while the market prices it, so
+  // a new market keys the scan on screen again, as native does.
+  it('keys the scan again when a new market prices a fish by size', async () => {
+    const record = (subtype: string | null) => ({ slug: 'murkray', name: 'Murkray', type: 'Fish', count: 1, leveled: 0, kept_lvl: null, subtype });
+    const normalizeInventory = vi.fn(async (_data: unknown, _catalogs: unknown, m: Market) => {
+      const sized = !!(m as unknown as { sized?: boolean }).sized;
+      const owned = new Map([[sized ? 'murkray|large' : 'murkray|', record(sized ? 'large' : null)]]);
+      return { owned, unresolved: {}, flatCount: 1 };
+    });
+    const newer = { ...market('2026-07-21T10:00:00Z'), sized: true } as unknown as Market;
+    const c = new InventoryController(store(), {
+      fetchInventory: vi.fn(), loadCachedMarket: vi.fn(),
+      refreshMarket: async () => ({ updated: true, updatedAt: newer.updated_at, etag: null, market: newer }),
+    }, { ...sources, loadCatalogs: async () => ({}) as never, normalizeInventory });
+    c.market = market('2026-07-20T10:00:00Z');
+    await c.handleInventory({ name: 'scan', data: {} as never, snapshotId: 1 });
+    expect([...c.resolved.owned.keys()]).toEqual(['murkray|']);
+    await c.refreshMarketInBackground();
+    expect([...c.resolved.owned.keys()]).toEqual(['murkray|large']);
+  });
+
   it('replaces a snapshot stamped implausibly far in the future', async () => {
     const c = controller('2026-07-20T10:00:00Z');
     c.market = market('2099-01-01T00:00:00Z');
