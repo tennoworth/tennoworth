@@ -487,14 +487,7 @@ pub fn build(
 
     eprintln!("Fetching prime release/vault dates + Resurgence rotations...");
     let mut calendar = ingest::fetch_calendar(http.as_ref(), wfstat_raw.as_ref(), &catalog);
-    let wfstat_paths: std::collections::HashSet<&str> = wfstat_raw
-        .as_ref()
-        .and_then(|raw| raw.as_array())
-        .map(Vec::as_slice)
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|item| item.get("uniqueName").and_then(|u| u.as_str()))
-        .collect();
+    let wfstat_paths = ingest::wfstat_dated_paths(wfstat_raw.as_ref());
     let listed = ingest::date_unlisted_primes(
         &mut calendar,
         &catalog,

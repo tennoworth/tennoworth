@@ -2040,6 +2040,86 @@ fn a_partial_source_keeps_the_calendar_vaults_and_prime_rows() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// warframestat lists an upcoming prime before its release with no usable
+/// `releaseDate`: missing, or empty. Its path must not count as already dated,
+/// or the prime gets neither warframestat's row nor its warframe.market listing
+/// day. A set WFM re-created recently whose path warframestat does date (under
+/// a name the catalogue does not match) is not a launch and gets no row.
+#[test]
+fn a_prime_warframestat_lists_without_a_date_takes_its_listing_day() {
+    const KULLERVO: &str = "/Lotus/Powersuits/PaxDuviricus/KullervoPrime";
+    const SOMA: &str = "/Lotus/Weapons/Tenno/LongGuns/PrimeSoma/PrimeSomaRifle";
+    for undated in [
+        serde_json::json!({"category": "Warframes", "name": "Kullervo Prime", "uniqueName": KULLERVO}),
+        serde_json::json!({
+            "category": "Warframes", "name": "Kullervo Prime", "uniqueName": KULLERVO, "releaseDate": ""
+        }),
+    ] {
+        let dir = stage_fixtures("build");
+        let responses_path = dir.join("fixture_responses.json");
+        let mut responses: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_slice(&std::fs::read(&responses_path).unwrap()).unwrap();
+        responses["https://api.warframestat.us/items/"]
+            .as_array_mut()
+            .unwrap()
+            .extend([
+                serde_json::json!({
+                    "category": "Warframes", "name": "Volt Prime",
+                    "uniqueName": "/Lotus/Powersuits/Volt/VoltPrime", "releaseDate": "2014-10-01"
+                }),
+                serde_json::json!({
+                    "category": "Primary", "name": "Prime Soma Rifle",
+                    "uniqueName": SOMA, "releaseDate": "2013-11-20"
+                }),
+                undated.clone(),
+            ]);
+        responses["https://api.warframe.market/v2/items"]["data"]
+            .as_array_mut()
+            .unwrap()
+            .extend([
+                serde_json::json!({
+                    "id": "6b1981f3093df71c914b3e8f", "slug": "kullervo_prime_set", "gameRef": KULLERVO,
+                    "i18n": {"en": {"name": "Kullervo Prime Set"}}, "tags": ["prime", "set"], "subtypes": []
+                }),
+                serde_json::json!({
+                    "id": "6b1981f6093df71c914b3e91", "slug": "soma_prime_set", "gameRef": SOMA,
+                    "i18n": {"en": {"name": "Soma Prime Set"}}, "tags": ["prime", "set"], "subtypes": []
+                }),
+            ]);
+        std::fs::write(&responses_path, serde_json::to_vec(&responses).unwrap()).unwrap();
+
+        let out = run(
+            &[
+                "build",
+                "--fixtures-dir",
+                dir.to_str().unwrap(),
+                "--now",
+                "2026-12-10T12:00:00Z",
+            ],
+            &dir,
+        );
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let market: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(dir.join("market.json")).unwrap()).unwrap();
+        let primes = &market["calendar"]["primes"];
+        assert_eq!(primes["volt_prime_set"]["released"], "2014-10-01");
+        assert_eq!(
+            primes["kullervo_prime_set"],
+            serde_json::json!({"name": "Kullervo Prime", "released": "2026-12-09", "vaulted": false}),
+            "{undated} -> {primes}"
+        );
+        assert!(
+            primes.get("soma_prime_set").is_none(),
+            "a re-created set warframestat dates is not a launch: {primes}"
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
 /// A key upstream stopped returning, on a surface one of whose sources keeps
 /// failing: the merge carries it with its own stamp through the next build, and
 /// drops it once it is older than the stale window instead of pinning the
