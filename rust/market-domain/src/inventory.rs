@@ -18,6 +18,60 @@ pub const TRADEABLE_CATEGORIES: &[&str] = &[
     "SentinelWeapons",
 ];
 
+/// warframe.market tags of items the game keeps in [`TRADEABLE_CATEGORIES`]
+/// or in `Upgrades`: mods and arcanes, Recipes and MiscItems (parts,
+/// blueprints, relics, fish, gems, lenses, Captura and Simulacrum scenes,
+/// Ayatan stars, Necramech and hound parts) and whole weapons and frames. A
+/// set counts through its parts.
+const SCANNED_TAGS: &[&str] = &[
+    "mod",
+    "arcane_enhancement",
+    "relic",
+    "prime",
+    "component",
+    "blueprint",
+    "set",
+    "warframe",
+    "weapon",
+    "sentinel",
+    "archwing",
+    "necramech",
+    "hound",
+    "fish",
+    "gem",
+    "lens",
+    "scene",
+    "simulacrum",
+    "misc",
+    "ayatan_star",
+    "fusion_core",
+];
+
+/// Tags of items kept in sections the scan never reads, which outweigh a
+/// scanned tag: Ayatan sculptures (`FusionTreasures`), imprints
+/// (`KubrowPetPrints`), keys (`LevelKeys`, `QuestKeys`; a Grendel locator is
+/// tagged a mod) and arcane helmets (`FlavourItems`).
+const UNSCANNED_TAGS: &[&str] = &[
+    "ayatan_sculpture",
+    "imprint",
+    "key",
+    "locator",
+    "arcane_helmet",
+];
+
+/// Whether the scan reads the section an item with these market tags is kept
+/// in, so a complete scan without a count of it means the player has none.
+/// Unknown tags read as unscanned: an item the scan cannot see must never be
+/// called a ghost.
+pub fn scan_reads(tags: &[String]) -> bool {
+    let tags: Vec<String> = tags
+        .iter()
+        .map(|tag| crate::tags::canonical_tag(tag))
+        .collect();
+    let has = |list: &[&str]| tags.iter().any(|tag| list.contains(&tag.as_str()));
+    has(SCANNED_TAGS) && !has(UNSCANNED_TAGS)
+}
+
 /// A row's item type: the catalog category, else the inventory section it was
 /// read from. The `MiscItems` section reads as the catalog's `Misc`, so the
 /// Sell type list offers one Misc rather than two near-synonyms.

@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { assessListings as assessReport, ownedKey, parseHealthPrefs } from './listing-health.js';
 import { DEFAULT_PRICE_RULE } from './price-rule';
 import settingFixture from '../../../tests/fixtures/listing-health-setting.json';
+import scanFixture from '../../../tests/fixtures/listing-health-scan.json';
 
 const NOW = Date.UTC(2026, 11, 9);
 // A fresh, complete scan of what `owned` lists; each order names its count.
@@ -79,7 +80,7 @@ describe('summary / ownedKey', () => {
 });
 
 describe('ownership evidence', () => {
-  const blade = order({ slug: 'nikana_prime_blade', quantity: 1 });
+  const blade = order({ slug: 'nikana_prime_blade', quantity: 1, tags: ['prime', 'component'] });
   const fresh = { owned: { 'primed_flow|': 3 }, takenAt: NOW - 60_000, failed: false, unresolved: 0, traded: [], sets: {} };
   const kinds = (scan) => assessReport([blade], undefined, scan, NOW).issues.map((i) => i.kind);
 
@@ -95,6 +96,11 @@ describe('ownership evidence', () => {
     expect(kinds({ ...fresh, unresolved: 1 })).toEqual([]);
     expect(kinds({ ...fresh, sets: null })).toEqual([]);
     expect(assessReport([blade], undefined, null, NOW).ownedChecked).toBe(false);
+  });
+
+  it.each(scanFixture.cases)('$name', ({ order: over, kinds: expected }) => {
+    const report = assessReport([order({ platinum: 10, ...over })], undefined, scanFixture.scan, scanFixture.now);
+    expect(report.issues.map((i) => i.kind)).toEqual(expected);
   });
 });
 

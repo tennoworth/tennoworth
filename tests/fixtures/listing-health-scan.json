@@ -1,0 +1,99 @@
+{
+  "about": "Ownership verdicts on one sell listing against the last scan: the assess_listings request (orders, scan, now) and the kinds it must report. Read by market_domain::listing and frontend/src/domain/listing-health.test.ts. The scan is complete and was taken an hour before now; the walk margin is five minutes.",
+  "now": 3600000000,
+  "scan": {
+    "owned": { "ayatan_amber_star|": 3, "primed_flow|": 1, "ash_prime_blueprint|": 1 },
+    "takenAt": 3596400000,
+    "failed": false,
+    "unresolved": 0,
+    "traded": [],
+    "sets": {}
+  },
+  "cases": [
+    {
+      "name": "a listed Ayatan sculpture: the scan never reads FusionTreasures",
+      "order": { "slug": "ayatan_anasa_sculpture", "quantity": 1, "tags": ["ayatan_sculpture"], "createdAt": 3592800000 },
+      "kinds": []
+    },
+    {
+      "name": "a listed arcane helmet: skins sit outside the scanned sections",
+      "order": { "slug": "arcane_aurora_helmet", "quantity": 1, "tags": ["arcane_helmet", "skin"], "createdAt": 3592800000 },
+      "kinds": []
+    },
+    {
+      "name": "a listed imprint",
+      "order": { "slug": "smeeta_kavat_imprint", "quantity": 1, "tags": ["kubrow", "pet", "imprint"], "createdAt": 3592800000 },
+      "kinds": []
+    },
+    {
+      "name": "a listed key",
+      "order": { "slug": "baro_void_signal_key", "quantity": 1, "tags": ["key"], "createdAt": 3592800000 },
+      "kinds": []
+    },
+    {
+      "name": "a Grendel locator is tagged a mod but is a key",
+      "order": { "slug": "grendel_systems_locator", "quantity": 1, "tags": ["mod", "locator"], "createdAt": 3592800000 },
+      "kinds": []
+    },
+    {
+      "name": "a set whose parts are skins",
+      "order": { "slug": "hexis_armor_set", "quantity": 1, "tags": ["skin"], "createdAt": 3592800000 },
+      "kinds": []
+    },
+    {
+      "name": "an item the snapshot does not tag",
+      "order": { "slug": "nikana_prime_blade", "quantity": 1, "createdAt": 3592800000 },
+      "kinds": []
+    },
+    {
+      "name": "an order listed after the scan, of an item the scan lacks",
+      "order": { "slug": "nikana_prime_blade", "quantity": 1, "tags": ["prime", "component", "weapon"], "createdAt": 3599400000 },
+      "kinds": []
+    },
+    {
+      "name": "an order created after the scan above the copies it counted",
+      "order": { "slug": "primed_flow", "quantity": 3, "tags": ["mod", "legendary"], "createdAt": 3599400000 },
+      "kinds": []
+    },
+    {
+      "name": "an order created during the scan's walk",
+      "order": { "slug": "nikana_prime_blade", "quantity": 1, "tags": ["prime", "component", "weapon"], "createdAt": 3596280000 },
+      "kinds": []
+    },
+    {
+      "name": "an order created before the scan, of an item a complete scan lacks",
+      "order": { "slug": "nikana_prime_blade", "quantity": 1, "tags": ["prime", "component", "weapon"], "createdAt": 3592800000 },
+      "kinds": ["not-owned"]
+    },
+    {
+      "name": "an order created before the scan and repriced after it, of an item a complete scan lacks",
+      "order": { "slug": "nikana_prime_blade", "quantity": 1, "tags": ["prime", "component", "weapon"], "createdAt": 3592800000, "updatedAt": 3599400000 },
+      "kinds": ["not-owned"]
+    },
+    {
+      "name": "an order created before the scan, above the copies it counted",
+      "order": { "slug": "primed_flow", "quantity": 3, "tags": ["mod", "legendary"], "createdAt": 3592800000 },
+      "kinds": ["excess-qty"]
+    },
+    {
+      "name": "an order created exactly where the walk margin begins",
+      "order": { "slug": "nikana_prime_blade", "quantity": 1, "tags": ["prime", "component", "weapon"], "createdAt": 3596100000 },
+      "kinds": ["not-owned"]
+    },
+    {
+      "name": "copies the scan counted show it reads the item, tagged or not",
+      "order": { "slug": "ash_prime_blueprint", "quantity": 2, "createdAt": 3592800000 },
+      "kinds": ["excess-qty"]
+    },
+    {
+      "name": "an Ayatan star is kept in MiscItems, which the scan reads",
+      "order": { "slug": "ayatan_cyan_star", "quantity": 1, "tags": ["ayatan_star"], "createdAt": 3592800000 },
+      "kinds": ["not-owned"]
+    },
+    {
+      "name": "an order without a creation time keeps today's verdict",
+      "order": { "slug": "nikana_prime_blade", "quantity": 1, "tags": ["prime", "component", "weapon"] },
+      "kinds": ["not-owned"]
+    }
+  ]
+}

@@ -255,7 +255,11 @@ median_hours_to_first_sale: number | null,
  */
 price_ratio: number | null, priced_quantity: number, };
 
-export type OwnOrder = { id: string, item_id: string, slug: string | null, name: string | null, side: OrderSide, platinum: number, quantity: number, per_trade: number | null, visible: boolean | null, rank: number | null, subtype: string | null, };
+export type OwnOrder = { id: string, item_id: string, slug: string | null, name: string | null, side: OrderSide, platinum: number, quantity: number, per_trade: number | null, visible: boolean | null, rank: number | null, subtype: string | null,
+/**
+ * When the order was created, epoch ms.
+ */
+created_at?: number, };
 
 export type OwnSell = { slug: string, subtype: string | null, rank: number | null, quantity: number, };
 

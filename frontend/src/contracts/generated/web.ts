@@ -426,7 +426,19 @@ keptFits?: number,
  * same copies, from native holdings (`KeptListing::fits` of an
  * `overlisted` one); `null` when they do not list more than owned.
  */
-overlistedFits?: number, stats?: HealthStats | null, };
+overlistedFits?: number, stats?: HealthStats | null,
+/**
+ * The item's market tags, which say whether the scan reads the section
+ * the game keeps it in ([`scan_reads`]).
+ */
+tags?: Array<string> | null,
+/**
+ * When the order was created, epoch ms: copies bought in ways no log
+ * records (standing, packs, refinement) and listed after the scan are not
+ * in its counts. Not when it last changed: every reprice moves that, and
+ * would silence a listing that was already wrong.
+ */
+createdAt?: number | null, };
 
 export type HealthIssue = { id: string, slug: string, name: string, kind: HealthKind,
 /**

@@ -778,6 +778,8 @@ mod tests {
                 median: Some(33.4),
                 ..HealthStats::default()
             }),
+            tags: vec![],
+            created_at: None,
         };
         let prefs = HealthPrefs {
             rule: PriceRule::read(&rule),

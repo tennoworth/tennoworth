@@ -9,6 +9,7 @@
 //! (JSON's spelling of `NaN`) or fractional where an integer is expected;
 //! each rule reads them as the page always did.
 
+use crate::inventory::scan_reads;
 use crate::limits::MAX_PER_TRADE;
 use crate::math::sell_priority::{self, PricedEntry, LIQUID_VOL, TROLL_UNDERCUT_RATIO};
 use crate::orders::OrderSide;
@@ -433,6 +434,15 @@ pub struct HealthInput {
     #[ts(optional)]
     pub overlisted_fits: Option<f64>,
     pub stats: Option<HealthStats>,
+    /// The item's market tags, which say whether the scan reads the section
+    /// the game keeps it in ([`scan_reads`]).
+    #[ts(as = "Option<Vec<String>>", optional = nullable)]
+    pub tags: Vec<String>,
+    /// When the order was created, epoch ms: copies bought in ways no log
+    /// records (standing, packs, refinement) and listed after the scan are not
+    /// in its counts. Not when it last changed: every reprice moves that, and
+    /// would silence a listing that was already wrong.
+    pub created_at: Option<f64>,
 }
 
 impl HealthInput {
@@ -453,6 +463,12 @@ impl HealthInput {
             kept_fits: page::number(v, "keptFits"),
             overlisted_fits: page::number(v, "overlistedFits"),
             stats: page::object(v, "stats").map(HealthStats::read),
+            tags: page::list(v, "tags")
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|tag| tag.as_str().map(String::from))
+                .collect(),
+            created_at: page::number(v, "createdAt"),
         }
     }
 }
@@ -650,16 +666,23 @@ impl OwnershipScan {
             })
     }
 
-    /// Items traded after the scan, or during its walk ([`SCAN_WALK_MS`]); a
-    /// trade of unknown time counts.
+    /// Whether `at` (epoch ms) falls after the scan, or during its walk
+    /// ([`SCAN_WALK_MS`]); an unknown time does.
+    fn after_walk_began(&self, at: f64) -> bool {
+        let began = self.taken_at.unwrap_or(f64::NAN) - SCAN_WALK_MS;
+        !matches!(
+            at.partial_cmp(&began),
+            Some(Ordering::Less | Ordering::Equal)
+        )
+    }
+
+    /// Items traded after the scan, or during its walk; a trade of unknown
+    /// time counts.
     fn traded_since(&self) -> impl Iterator<Item = &TradedItem> {
-        let taken = self.taken_at.unwrap_or(f64::NAN) - SCAN_WALK_MS;
-        self.traded.iter().flatten().filter(move |item| {
-            !matches!(
-                item.at.partial_cmp(&taken),
-                Some(Ordering::Less | Ordering::Equal)
-            )
-        })
+        self.traded
+            .iter()
+            .flatten()
+            .filter(|item| self.after_walk_began(item.at))
     }
 
     /// Whether a trade since the scan moved copies of `slug`: its count is
@@ -681,8 +704,10 @@ impl OwnershipScan {
         self.traded_since().any(|item| item.slug.is_none())
     }
 
-    /// Copies of an unranked, unvaried item or a relic refinement.
-    fn copies(&self, slug: &str, subtype: Option<&str>) -> Option<f64> {
+    /// Copies of an unranked, unvaried item or a relic refinement. `readable`
+    /// says the scan reads the item's section, so a complete scan that has no
+    /// count of it found none.
+    fn copies(&self, slug: &str, subtype: Option<&str>, readable: bool) -> Option<f64> {
         if self.traded(slug) || self.unnamed_trade() {
             return None;
         }
@@ -695,15 +720,20 @@ impl OwnershipScan {
         match sets.get(slug) {
             // A scan never reports a set, only its parts: the player owns the
             // sets the parts complete.
-            Some(parts) => match (counted, self.buildable(parts, sets)) {
+            Some(parts) => match (counted, self.buildable(parts, sets, readable)) {
                 (Some(a), Some(b)) => Some(a.max(b)),
                 (a, b) => a.or(b),
             },
-            None => counted.or_else(|| self.complete().then_some(0.0)),
+            None => counted.or_else(|| (readable && self.complete()).then_some(0.0)),
         }
     }
 
-    fn buildable(&self, parts: &[SetPart], sets: &BTreeMap<String, Vec<SetPart>>) -> Option<f64> {
+    fn buildable(
+        &self,
+        parts: &[SetPart],
+        sets: &BTreeMap<String, Vec<SetPart>>,
+        readable: bool,
+    ) -> Option<f64> {
         if parts.is_empty() {
             return None;
         }
@@ -714,7 +744,7 @@ impl OwnershipScan {
             }
             let have = match self.owned.get(&owned_key(&part.slug, None)) {
                 Some(n) => *n,
-                None if self.complete() && !sets.contains_key(&part.slug) => 0.0,
+                None if readable && self.complete() && !sets.contains_key(&part.slug) => 0.0,
                 None => return None,
             };
             Some(least.min((have / need).floor()))
@@ -723,7 +753,9 @@ impl OwnershipScan {
 
     /// Copies the scan says the player owns for listing `o`, `None` when the
     /// scan cannot say: a variant it does not tell apart, an item traded
-    /// since, or one it has no count for and might have missed.
+    /// since, one it has no count for and might have missed, or a listing
+    /// created since the scan's walk began, whose copies may have arrived
+    /// after it.
     ///
     /// A listing with a rank (a mod or arcane) gets no verdict at all. The
     /// scan drops every copy at rank 0 kept in `Upgrades`, and every copy
@@ -738,7 +770,10 @@ impl OwnershipScan {
         if subtype.is_some_and(|s| !SCANNED_SUBTYPES.contains(&s)) {
             return None;
         }
-        self.copies(&o.slug, subtype)
+        if o.created_at.is_some_and(|at| self.after_walk_began(at)) {
+            return None;
+        }
+        self.copies(&o.slug, subtype, scan_reads(&o.tags))
     }
 }
 
@@ -1368,7 +1403,8 @@ mod tests {
     // The listing-health cases are the page's own tests, in its JSON shapes,
     // so they also cover how each field is read off the wire.
     fn listing(over: Value) -> HealthInput {
-        let mut base = json!({ "id": "o1", "slug": "x", "name": "X", "platinum": 20, "quantity": 1, "type": "sell", "live": null, "owned": null });
+        // Tagged as an item the scan reads, so a count it lacks is a verdict.
+        let mut base = json!({ "id": "o1", "slug": "x", "name": "X", "platinum": 20, "quantity": 1, "type": "sell", "live": null, "owned": null, "tags": ["prime", "component"] });
         for (k, v) in over.as_object().unwrap() {
             base[k] = v.clone();
         }
@@ -2006,6 +2042,39 @@ mod tests {
                 Vec::<String>::new()
             );
         }
+    }
+
+    #[test]
+    fn ownership_needs_a_scan_that_reads_the_item_and_predates_the_order() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/listing-health-scan.json"
+        ))
+        .unwrap();
+        let mut wrong = Vec::new();
+        for case in fixture["cases"].as_array().unwrap() {
+            let mut order = json!({ "id": "o", "name": "X", "platinum": 10, "type": "sell" });
+            for (k, v) in case["order"].as_object().unwrap() {
+                order[k] = v.clone();
+            }
+            let request = HealthRequest::read(&json!({
+                "orders": [order], "prefs": {}, "scan": fixture["scan"], "now": fixture["now"]
+            }));
+            let report = assess_against_scan(
+                &request.orders,
+                &request.prefs,
+                request.scan.as_ref(),
+                request.now,
+            );
+            let kinds: Vec<Value> = report
+                .issues
+                .iter()
+                .map(|i| serde_json::to_value(i.kind).unwrap())
+                .collect();
+            if kinds != *case["kinds"].as_array().unwrap() {
+                wrong.push(format!("{}: {kinds:?}", case["name"]));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
     #[test]

@@ -42,6 +42,11 @@ pub struct NormalizedOrder {
     pub visible: Option<bool>,
     pub rank: Option<u64>,
     pub subtype: Option<String>,
+    /// When the market says the order was created, epoch ms; `None` when the
+    /// row carries no readable stamp. Only the stamp's evidence for the
+    /// health check: nothing about the order's identity rests on it.
+    #[serde(default)]
+    pub created_at: Option<i64>,
 }
 
 /// The identity the market enforces uniqueness on: one order per item, side,

@@ -16,7 +16,7 @@ function held(source: HeldInventory['source'], unresolved: Record<string, number
   return { resolved: { owned, unresolved }, source, refreshFailed: false, nativeSnapshotId: 7 };
 }
 
-const listing = (slug: string) => ({ id: slug, slug, name: slug, platinum: 10, quantity: 1, type: 'sell' as const });
+const listing = (slug: string) => ({ id: slug, slug, name: slug, platinum: 10, quantity: 1, type: 'sell' as const, tags: ['prime', 'component'] });
 
 function verdicts(inventory: HeldInventory): string[] {
   const found = ordersScan(inventory);

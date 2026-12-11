@@ -322,10 +322,10 @@ it.each([
 // again on those events and once more when the player acts.
 const ghost: OwnOrder = { ...order, id: 'ghost', slug: 'nikana_prime_blade', name: 'Nikana Prime Blade', item_id: 'ghost', rank: null, quantity: 1 };
 const extra: OwnOrder = { ...order, id: 'extra', slug: 'primed_flow', name: 'Primed Flow', item_id: 'extra', rank: null, quantity: 3 };
-function judged(scanTrades: ReturnType<typeof vi.fn>) {
+function judged(scanTrades: ReturnType<typeof vi.fn>, listed: OwnOrder[] = [ghost, extra]) {
   const handlers = new Map<string, () => void>();
   const transport = {
-    fetchOrders: vi.fn().mockResolvedValue([ghost, extra]),
+    fetchOrders: vi.fn().mockResolvedValue(listed),
     updateOrder: vi.fn().mockResolvedValue({ status: 'ok' }),
     deleteOrder: vi.fn().mockResolvedValue(undefined),
   };
@@ -333,7 +333,7 @@ function judged(scanTrades: ReturnType<typeof vi.fn>) {
   const stop = controllerTestRoot(() => {
     controller = createOrdersController({
       transport: transport as unknown as DesktopCapabilities,
-      market: { catalog: {}, set_to_parts: {} } as unknown as Market,
+      market: { catalog: {}, items: { nikana_prime_blade: { tags: ['prime', 'component', 'weapon'] }, primed_flow: { tags: ['mod', 'legendary'] }, ayatan_anasa_sculpture: { tags: ['ayatan_sculpture'] } }, set_to_parts: {} } as unknown as Market,
       scan: { owned: { 'primed_flow|': 1 }, snapshotId: 1, failed: false, unresolved: 0 },
     }, {
       desktopLiveTopPrices: vi.fn(),
@@ -381,4 +381,14 @@ it('applies a not-owned or excess fix while the scan still holds', async () => {
   await controller.applyFix(controller.health.find((h) => h.kind === 'excess-qty')!);
   expect(transport.deleteOrder).toHaveBeenCalledWith('ghost');
   expect(transport.updateOrder).toHaveBeenCalledWith('extra', { quantity: 1 });
+});
+
+it('judges no listing the scan cannot see or that was created after it', async () => {
+  const sculpture: OwnOrder = { ...ghost, id: 'sculpture', slug: 'ayatan_anasa_sculpture', item_id: 'sculpture' };
+  const listedSince: OwnOrder = { ...ghost, id: 'since', created_at: Date.now() };
+  const repriced: OwnOrder = { ...ghost, id: 'repriced', created_at: Date.now() - 3_600_000 };
+  const { controller } = judged(vi.fn().mockResolvedValue(holds()), [sculpture, listedSince, repriced]);
+  flushSync();
+  await settle();
+  expect(controller.health.map((h) => `${h.id}:${h.kind}`)).toEqual(['repriced:not-owned']);
 });

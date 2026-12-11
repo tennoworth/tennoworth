@@ -246,6 +246,8 @@ pub(crate) fn listing_problems(
             kept_fits: None,
             overlisted_fits: None,
             stats: None,
+            tags: Vec::new(),
+            created_at: None,
         })
         .collect();
     let prefs = HealthPrefs {
