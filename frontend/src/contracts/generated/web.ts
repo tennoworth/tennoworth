@@ -429,7 +429,7 @@ keptFits?: number,
 overlistedFits?: number, stats?: HealthStats | null,
 /**
  * The item's market tags, which say whether the scan reads the section
- * the game keeps it in ([`scan_reads`]).
+ * the game keeps it in ([`absent_means_none`]).
  */
 tags?: Array<string> | null,
 /**

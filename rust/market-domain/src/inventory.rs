@@ -60,16 +60,29 @@ const UNSCANNED_TAGS: &[&str] = &[
 ];
 
 /// Whether the scan reads the section an item with these market tags is kept
-/// in, so a complete scan without a count of it means the player has none.
-/// Unknown tags read as unscanned: an item the scan cannot see must never be
-/// called a ghost.
-pub fn scan_reads(tags: &[String]) -> bool {
+/// in. Unknown tags read as unscanned: an item the scan cannot see must never
+/// be called a ghost.
+fn scan_reads(tags: &[String]) -> bool {
     let tags: Vec<String> = tags
         .iter()
         .map(|tag| crate::tags::canonical_tag(tag))
         .collect();
     let has = |list: &[&str]| tags.iter().any(|tag| list.contains(&tag.as_str()));
     has(SCANNED_TAGS) && !has(UNSCANNED_TAGS)
+}
+
+/// Whether a complete scan without a count of `slug` means the player has
+/// none: the scan reads the section the item is kept in ([`scan_reads`] of
+/// its market `tags`) and can put a count against it, which takes a slug a DE
+/// path maps to (`named`, from the snapshot's `path_to_info`) or a relic, named
+/// by its refinement. A set has no path; it is counted through its parts.
+pub fn absent_means_none(
+    slug: &str,
+    subtype: Option<&str>,
+    tags: &[String],
+    named: impl Fn(&str) -> bool,
+) -> bool {
+    scan_reads(tags) && ((subtype.is_some() && slug.ends_with("_relic")) || named(slug))
 }
 
 /// A row's item type: the catalog category, else the inventory section it was

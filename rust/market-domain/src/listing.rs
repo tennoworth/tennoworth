@@ -9,7 +9,7 @@
 //! (JSON's spelling of `NaN`) or fractional where an integer is expected;
 //! each rule reads them as the page always did.
 
-use crate::inventory::scan_reads;
+use crate::inventory::absent_means_none;
 use crate::limits::MAX_PER_TRADE;
 use crate::math::sell_priority::{self, PricedEntry, LIQUID_VOL, TROLL_UNDERCUT_RATIO};
 use crate::orders::OrderSide;
@@ -435,7 +435,7 @@ pub struct HealthInput {
     pub overlisted_fits: Option<f64>,
     pub stats: Option<HealthStats>,
     /// The item's market tags, which say whether the scan reads the section
-    /// the game keeps it in ([`scan_reads`]).
+    /// the game keeps it in ([`absent_means_none`]).
     #[ts(as = "Option<Vec<String>>", optional = nullable)]
     pub tags: Vec<String>,
     /// When the order was created, epoch ms: copies bought in ways no log
@@ -698,15 +698,17 @@ impl OwnershipScan {
         self.after_walk_began(at + ORDER_CLOCK_SKEW_MS)
     }
 
-    /// Whether the scan could put a count against `slug`: a slug a DE path
-    /// maps to, or a relic, which it names by its refinement. A set has no
-    /// path; it is counted through its parts.
-    fn names(&self, slug: &str, subtype: Option<&str>) -> bool {
-        (subtype.is_some() && slug.ends_with("_relic"))
-            || self
-                .named
-                .as_ref()
-                .is_some_and(|named| named.contains(slug))
+    /// Whether the snapshot names `slug` by a DE path.
+    fn named(&self, slug: &str) -> bool {
+        self.named
+            .as_ref()
+            .is_some_and(|named| named.contains(slug))
+    }
+
+    /// Whether this complete scan without a count of `slug` says the player
+    /// has none; `tags` are the listed item's.
+    fn found_none(&self, slug: &str, subtype: Option<&str>, tags: &[String]) -> bool {
+        self.complete() && absent_means_none(slug, subtype, tags, |slug| self.named(slug))
     }
 
     /// Items traded after the scan, or during its walk; a trade of unknown
@@ -737,10 +739,9 @@ impl OwnershipScan {
         self.traded_since().any(|item| item.slug.is_none())
     }
 
-    /// Copies of an unranked, unvaried item or a relic refinement. `readable`
-    /// says the scan reads the item's section, so a complete scan that has no
-    /// count of an item it can name found none.
-    fn copies(&self, slug: &str, subtype: Option<&str>, readable: bool) -> Option<f64> {
+    /// Copies of an unranked, unvaried item or a relic refinement, whose
+    /// market tags are `tags`.
+    fn copies(&self, slug: &str, subtype: Option<&str>, tags: &[String]) -> Option<f64> {
         if self.traded(slug) || self.unnamed_trade() {
             return None;
         }
@@ -753,13 +754,11 @@ impl OwnershipScan {
         match sets.get(slug) {
             // A scan never reports a set, only its parts: the player owns the
             // sets the parts complete.
-            Some(parts) => match (counted, self.buildable(parts, sets, readable)) {
+            Some(parts) => match (counted, self.buildable(parts, sets, tags)) {
                 (Some(a), Some(b)) => Some(a.max(b)),
                 (a, b) => a.or(b),
             },
-            None => counted.or_else(|| {
-                (readable && self.complete() && self.names(slug, subtype)).then_some(0.0)
-            }),
+            None => counted.or_else(|| self.found_none(slug, subtype, tags).then_some(0.0)),
         }
     }
 
@@ -767,7 +766,7 @@ impl OwnershipScan {
         &self,
         parts: &[SetPart],
         sets: &BTreeMap<String, Vec<SetPart>>,
-        readable: bool,
+        tags: &[String],
     ) -> Option<f64> {
         if parts.is_empty() {
             return None;
@@ -779,10 +778,9 @@ impl OwnershipScan {
             }
             let have = match self.owned.get(&owned_key(&part.slug, None)) {
                 Some(n) => *n,
-                None if readable
-                    && self.complete()
-                    && !sets.contains_key(&part.slug)
-                    && self.names(&part.slug, None) =>
+                // A part is kept where its set's tags say the set is.
+                None if !sets.contains_key(&part.slug)
+                    && self.found_none(&part.slug, None, tags) =>
                 {
                     0.0
                 }
@@ -814,7 +812,7 @@ impl OwnershipScan {
         if o.created_at.is_some_and(|at| self.created_since(at)) {
             return None;
         }
-        self.copies(&o.slug, subtype, scan_reads(&o.tags))
+        self.copies(&o.slug, subtype, &o.tags)
     }
 }
 

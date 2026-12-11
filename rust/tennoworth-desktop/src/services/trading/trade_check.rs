@@ -135,8 +135,10 @@ struct Holding {
 
 impl Holding {
     /// The listing of `order`, or `None` when the scan does not count it the
-    /// way the listing names it: sets, relics and items with variants, and a
-    /// ranked listing when the scan predates ranked copies. A ranked item
+    /// way the listing names it: sets, relics and items with variants, a
+    /// ranked listing when the scan predates ranked copies, and an item the
+    /// scan has no count of when that does not mean it found none
+    /// (`finds_none`). A ranked item
     /// logged without its rank counts against every rank, so the check may
     /// warn but never hides a problem; the warning says it may.
     fn of(
@@ -145,6 +147,7 @@ impl Holding {
         ranked: Option<&BTreeMap<String, BTreeMap<u32, u32>>>,
         sold: &SoldSince,
         tiers: &BTreeMap<String, Tier>,
+        finds_none: &impl Fn(&str) -> bool,
     ) -> Option<Self> {
         if order.slug.ends_with("_set")
             || order.slug.ends_with("_relic")
@@ -161,20 +164,22 @@ impl Holding {
         } else {
             0
         };
+        let scanned = |count: Option<u32>| count.or_else(|| finds_none(&order.slug).then_some(0));
         Some(match order.rank {
             None | Some(0) => Self {
-                scanned: unranked.get(&order.slug).copied().unwrap_or(0),
+                scanned: scanned(unranked.get(&order.slug).copied())?,
                 sold: count(None) + count(Some(0)),
                 unsure,
             },
             Some(rank) => {
                 let at = u32::try_from(rank).ok()?;
                 Self {
-                    scanned: ranked?
-                        .get(&order.slug)
-                        .and_then(|ranks| ranks.get(&at))
-                        .copied()
-                        .unwrap_or(0),
+                    scanned: scanned(
+                        ranked?
+                            .get(&order.slug)
+                            .and_then(|ranks| ranks.get(&at))
+                            .copied(),
+                    )?,
                     sold: count(Some(rank)) + unsure,
                     unsure,
                 }
@@ -190,21 +195,32 @@ impl Holding {
 /// Sell listings that ask for more copies than the player has, as lines for
 /// the player. `unranked` is slug → copies the last scan found; `ranked` is
 /// slug → rank → copies, `None` when the scan predates ranked copies. `sold`
-/// is what left in trades since. The verdict is Listing health's own
+/// is what left in trades since. `finds_none` says whether a scan without a
+/// count of a slug found none of it ([`MarketData::scan_finds_none`]). The verdict is Listing health's own
 /// ([`assess_listings`]), so the kinds the player muted there (`muted`) stay
 /// quiet here too.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each is one independent reading of the scan, the trades or the settings"
+)]
 pub(crate) fn listing_problems(
     orders: &[OwnSellOrder],
     unranked: &BTreeMap<String, u32>,
     ranked: Option<&BTreeMap<String, BTreeMap<u32, u32>>>,
     sold: &SoldSince,
     tiers: &BTreeMap<String, Tier>,
+    finds_none: impl Fn(&str) -> bool,
     muted: &[HealthKind],
     display: impl Fn(&str) -> String,
 ) -> Vec<String> {
     let measured: Vec<(&OwnSellOrder, Holding)> = orders
         .iter()
-        .filter_map(|order| Some((order, Holding::of(order, unranked, ranked, sold, tiers)?)))
+        .filter_map(|order| {
+            Some((
+                order,
+                Holding::of(order, unranked, ranked, sold, tiers, &finds_none)?,
+            ))
+        })
         .collect();
     let inputs: Vec<HealthInput> = measured
         .iter()
@@ -588,6 +604,7 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64, signed_in: &SignedIn) -> Op
         ranked.as_ref(),
         &sold,
         &tiers,
+        market.scan_finds_none(),
         &muted,
         |slug| {
             unlocked
@@ -649,6 +666,7 @@ mod tests {
                 Some(&ranked),
                 &none,
                 &tiers(),
+                |_| true,
                 &[],
                 display
             ),
@@ -659,8 +677,57 @@ mod tests {
         );
         // Without ranked copies in the scan, ranked listings are not judged.
         assert_eq!(
-            listing_problems(&orders, &unranked, None, &none, &tiers(), &[], display),
+            listing_problems(
+                &orders,
+                &unranked,
+                None,
+                &none,
+                &tiers(),
+                |_| true,
+                &[],
+                display
+            ),
             Vec::<String>::new()
+        );
+    }
+
+    /// The trade check names no listing My orders would not judge: an item
+    /// the scan never reads, or one no inventory path names, is not "found
+    /// none" for lacking a count.
+    #[test]
+    fn an_item_the_scan_cannot_read_or_name_is_not_called_missing() {
+        let market: crate::services::market::sellables::MarketData =
+            serde_json::from_value(serde_json::json!({
+                "items": {
+                    "ayatan_anasa_sculpture": {"tags": ["ayatan_sculpture"]},
+                    "nikana_prime_blade": {"tags": ["prime", "component", "weapon"]},
+                    "arbiters_of_hexis_augment_mod": {"tags": ["syndicate", "mod", "rare"]}
+                },
+                "path_to_info": {
+                    "/Lotus/Types/Items/FusionTreasures/OroFusexF":
+                        {"name": "Ayatan Anasa Sculpture", "slug": "ayatan_anasa_sculpture"},
+                    "/Lotus/Types/Recipes/Weapons/WeaponParts/NikanaPrimeBlade":
+                        {"name": "Nikana Prime Blade", "slug": "nikana_prime_blade"}
+                }
+            }))
+            .expect("market");
+        let orders = [
+            order("ayatan_anasa_sculpture", None, 1),
+            order("nikana_prime_blade", None, 1),
+            order("arbiters_of_hexis_augment_mod", None, 1),
+        ];
+        assert_eq!(
+            listing_problems(
+                &orders,
+                &BTreeMap::new(),
+                None,
+                &SoldSince::new(),
+                &tiers(),
+                market.scan_finds_none(),
+                &[],
+                display
+            ),
+            vec!["nikana prime blade is listed, but your last scan found none"]
         );
     }
 
@@ -683,6 +750,7 @@ mod tests {
                 Some(&ranked),
                 &sold,
                 &tiers(),
+                |_| true,
                 &[],
                 display
             ),
@@ -706,7 +774,16 @@ mod tests {
         ];
         let none = SoldSince::new();
         let problems = |muted: &[HealthKind]| {
-            listing_problems(&orders, &unranked, None, &none, &tiers(), muted, display)
+            listing_problems(
+                &orders,
+                &unranked,
+                None,
+                &none,
+                &tiers(),
+                |_| true,
+                muted,
+                display,
+            )
         };
         assert_eq!(
             problems(&[HealthKind::ExcessQty]),
@@ -749,6 +826,7 @@ mod tests {
                 Some(&ranked),
                 &sold,
                 &tiers(),
+                |_| true,
                 &[],
                 display
             ),
@@ -770,6 +848,7 @@ mod tests {
                 Some(&ranked),
                 &elsewhere,
                 &tiers(),
+                |_| true,
                 &[],
                 display
             ),
