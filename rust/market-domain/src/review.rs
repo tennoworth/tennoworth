@@ -823,6 +823,26 @@ mod tests {
     }
 
     #[test]
+    fn use_live_prices_each_listing_price_case() {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/listing-price/cases.json"
+        ))
+        .unwrap();
+        for case in cases["cases"].as_array().unwrap() {
+            // A live ask is whole platinum.
+            let ask = case["ask"].as_f64().unwrap().ceil();
+            let row = json!({ "platinum": 0, "evidence": case["evidence"], "live": { "sells": [ask], "low_sell": ask, "top_buy": null },
+                              "session": case["session"], "bulk": case["bulk"], "quantity": case["quantity"] });
+            assert_eq!(
+                one(row, case["rule"].clone(), 0.0).live_price,
+                case["expect"].as_f64(),
+                "{}",
+                case["name"]
+            );
+        }
+    }
+
+    #[test]
     fn without_a_rule_the_live_ask_is_the_target() {
         let row = |platinum: f64, bid: Option<f64>| json!({ "platinum": platinum, "avg": 20, "live": live(20.0, bid) });
         assert_eq!(
