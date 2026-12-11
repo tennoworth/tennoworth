@@ -279,6 +279,7 @@ describe('MyOrdersPanel order verdicts', () => {
     render(MyOrdersPanel, { props: { transport: makeTransport() } });
     const cell = await screen.findByText('may no longer be in your inventory', { exact: false });
     expect(cell.closest('.issue')?.classList.contains('bad')).toBe(false);
+    expect(screen.getByText('1 not owned').classList.contains('bad')).toBe(false);
     expect(cell.closest('.issue')?.getAttribute('title')).toMatch(/check the listing yourself/);
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
   });

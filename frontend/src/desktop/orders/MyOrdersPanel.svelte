@@ -127,7 +127,7 @@
         {#if controller.healthSummary.underbid}<span class="chip warn">{t('orders.chip.underbid', { count: controller.healthSummary.underbid })}</span>{/if}
         {#if controller.healthSummary.underpriced}<span class="chip warn">{t('orders.chip.underpriced', { count: controller.healthSummary.underpriced })}</span>{/if}
         {#if controller.healthSummary.excessQty}<span class="chip">{t('orders.chip.excess', { count: controller.healthSummary.excessQty })}</span>{/if}
-        {#if controller.healthSummary.notOwned}<span class="chip bad">{t('orders.chip.notOwned', { count: controller.healthSummary.notOwned })}</span>{/if}
+        {#if controller.healthSummary.notOwned}<span class="chip" class:bad={controller.health.some((h) => h.kind === 'not-owned' && !controller.uncertain(h))}>{t('orders.chip.notOwned', { count: controller.healthSummary.notOwned })}</span>{/if}
         {#if controller.healthSummary.keptQty}<span class="chip">{t('orders.chip.kept', { count: controller.healthSummary.keptQty })}</span>{/if}
         {#if controller.healthSummary.overListed}<span class="chip">{t('orders.chip.overListed', { count: controller.healthSummary.overListed })}</span>{/if}
         {#if controller.healthSummary.rankShort}<span class="chip">{t('orders.chip.rankShort', { count: controller.healthSummary.rankShort })}</span>{/if}
