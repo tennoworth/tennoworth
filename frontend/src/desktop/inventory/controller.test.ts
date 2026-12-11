@@ -1,5 +1,5 @@
 const sources = { loadMarket: async () => { throw new Error('offline'); }, loadCatalogs: vi.fn(), normalizeInventory: vi.fn() };
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { InventoryController } from './controller.svelte';
 import { ListingController } from '../selling/controller.svelte';
 import { FilterController } from '../selling/filters.svelte';
@@ -7,6 +7,7 @@ import { DesktopCmdError } from '../../contracts/errors';
 import type { StateStore } from '../../contracts/state-store';
 import type { Snapshot } from '../../adapters/state-store';
 import type { Market, PendingPlan } from '../../contracts/data';
+import type { PresetName } from '../../domain/presets';
 
 
 function store(snapshot: Snapshot | null = null, settings: Record<string, string> = {}): StateStore {
@@ -108,6 +109,9 @@ it('restores filter preferences and preserves reserves when changing presets', a
   expect(c.view).toBe('orders');
   c.applyPreset('default');
   expect(c.reserveCopies).toBe(3);
+  // Every preset lookup reads the active name as a key of PRESETS, so a name
+  // outside the table must not type-check.
+  expectTypeOf(c.activePreset).toEqualTypeOf<PresetName | null>();
   for (const raw of ['-1', '1000001', '2abc', '1.5', '']) expect(await c.setReserveCopies(raw), raw).toEqual({ kind: 'range' });
   expect(save).not.toHaveBeenCalled();
   expect(c.reserveCopies).toBe(3);

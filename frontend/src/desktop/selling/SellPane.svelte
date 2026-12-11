@@ -1,7 +1,7 @@
 <script lang="ts">
   import ResultsTable from './ResultsTable.svelte';
   import Select from '../../ui/Select.svelte';
-  import { HIDE_RANKED_OFF, PRESET_NAMES, isPresetName, type PresetName } from '../../domain/presets';
+  import { HIDE_RANKED_OFF, PRESET_NAMES, type PresetName } from '../../domain/presets';
   import { MAX_PLAN_ITEMS, MAX_PROTECTED } from '../../domain/limits';
   import { selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
 
@@ -43,14 +43,14 @@
     listableRows: SellRow[]; availableTags: Array<[string, number]>; availableTypes: string[];
     visibleColumns: string[] | null; presetSort: TableSort | null;
     columnsCustomized?: boolean; oncolumnschange?: (columns: string[] | null) => void;
-    emptyReason: EmptyReason | null; activePreset: string | null; reserveCopies: number;
+    emptyReason: EmptyReason | null; activePreset: PresetName | null; reserveCopies: number;
     filtersOpen: boolean; sellOnboardingDismissed: boolean;
     keepCopiesNudgeDismissed: boolean;
     /** What this session listed, so a listed pick says so in its own row. */
     receipts?: ListingReceipts;
     onmakevisible?: (receipt: ListingReceipt) => void;
     onopenorders?: () => void;
-    applyPreset(name: string): void; setReserveCopies(value: number | Event): void;
+    applyPreset(name: PresetName): void; setReserveCopies(value: number | Event): void;
     toggleFiltersOpen(event: Event): void;
     dismissSellOnboarding(): void; dismissKeepCopiesNudge(): void;
     openListingFlow(rows?: ListingCandidate | ListingCandidate[]): void;
@@ -157,7 +157,7 @@
     vault: ['sell.preset.vault', 'sell.preset.vault.hint'],
   };
   const presetLabel = (name: PresetName) => t(PRESET_TEXT[name][0]);
-  const presetHint = (name: string) => (isPresetName(name) ? t(PRESET_TEXT[name][1]) : t('sell.customPreset'));
+  const presetHint = (name: PresetName) => t(PRESET_TEXT[name][1]);
 
   function toggleTag(tag: string) {
     const next = new Set(activeTags);

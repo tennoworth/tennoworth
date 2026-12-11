@@ -1,5 +1,5 @@
 import type { SettingsStore } from '../../contracts/state-store';
-import { presetFilterValues } from '../../domain/presets';
+import { presetFilterValues, type PresetName } from '../../domain/presets';
 import { keepCopies } from '../../domain/limits';
 const VALID_VIEWS: ReadonlySet<View> = new Set(['sell', 'session', 'sets', 'relics', 'rivens', 'baro', 'routines', 'calendar', 'meta', 'orders', 'watches', 'ledger', 'notifications', 'install', 'settings']);
 export type View = 'sell' | 'session' | 'sets' | 'relics' | 'rivens' | 'baro' | 'routines' | 'calendar' | 'meta' | 'orders' | 'watches' | 'ledger' | 'notifications' | 'install' | 'settings';
@@ -45,7 +45,7 @@ export class FilterController {
   );
   sellOnboardingDismissed = $state(false);
   keepCopiesNudgeDismissed = $state(false);
-  activePreset = $state<string | null>('default');
+  activePreset = $state<PresetName | null>('default');
   // Columns the user picked, per preset ('custom' when none is active). A
   // preset without an entry shows its own column set.
   columnChoice = $state<Record<string, string[]>>({});
@@ -85,7 +85,7 @@ export class FilterController {
     this.keepCopiesNudgeDismissed = true;
     void this.store.setSetting('keep-copies-nudge-dismissed', '1');
   }
-  applyPreset(name: string): void {
+  applyPreset(name: PresetName): void {
     const values = presetFilterValues(name);
     if (!values) return;
     this.minPrice = values.minPrice;
