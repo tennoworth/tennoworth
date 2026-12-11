@@ -23,7 +23,8 @@ and `windows-rust`: Clippy with `-D warnings` and the unit tests of
 Windows, the only run of their `cfg(windows)` code; its `windows_rust` filter
 lists the crates it compiles and the files their tests read, and it builds
 with line tables only, which a failing test's file:line needs, instead of full
-debug info, to keep its cache small), the weekly
+debug info, which nothing in the job reads; the intent is a smaller cache, an
+effect not yet measured), the weekly
 `republish-rolling` (which re-dispatches `build-web`, `build-usage` and
 `build-reports`), the hourly `refresh-web` (which dispatches `build-web` on
 `main` when the box serves a newer market snapshot than the published pages
@@ -132,12 +133,11 @@ exclude workspace crates. The pinned rust-cache action ignores `key` when
 `shared-key` is set, so compatibility identities are part of `shared-key` itself.
 Windows release and smoke share a release-profile
 group keyed by the native compatibility identity; `windows-rust` has its own
-debug group under the same identity, seeded by `ui-smoke`'s daily cron. Built
-with line tables only, that group's archive measured 989,732,649 B (943.9 MiB)
-when first seeded on 2026-12-11, and 1,129,672,541 B (1.05 GiB) under the next
-vcpkg ABI identity 25 minutes later; the full-debug archive before it was about
-1.1 GB, so the setting trims little and the group still takes about a tenth of
-the 10 GB Actions cache. OCR
+debug group under the same identity, seeded by `ui-smoke`'s daily cron. Its
+line-tables archives on 2026-12-11 were about 0.99 GB and 1.13 GB, under keys
+that differ in both the vcpkg ABI and the dependency hash, and both stay cached
+until evicted. No full-debug archive was measured under the same keys, so the
+size effect of line tables is unknown. OCR
 installers have their own groups. Linux Ubuntu 24.04 release and smoke debug groups
 are separate, with runner image identity included. Preflight and audit jobs
 keep their existing job-specific caches, except `cargo-audit` and
