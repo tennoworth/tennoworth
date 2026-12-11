@@ -17,6 +17,8 @@ export const LISTING = {
   'listing.dayChanged': m('The inventory or allowance day changed. Close review and prepare a new batch.', 'Review dialog warning. The allowance is the daily trade limit.'),
   'listing.orderIncomplete': m('Existing order details are incomplete for {item}.', 'Error.'),
   'listing.orderAmbiguous': m('{item} has more than one existing order, so it is unclear which one to update. Resolve them in My orders first.', 'Error before listing; item is an item name.'),
+  'listing.planUpdated': m('A listing changed - plan updated. Check the batch, then send.', 'Review dialog notice: the trade session batch was planned again because a live listing changed.'),
+  'listing.planRead': m('Orders read - plan updated with your live listings.', 'Review dialog notice: the trade session batch was planned again once the account\'s orders could be read.'),
   'listing.ordersChanged': m('Existing orders changed. Review the updated before/after details, then confirm again. Your edits were kept.', 'Review dialog warning.'),
   'listing.componentsOver': m('These edited quantities reuse components or exceed their available copies. Reduce a set or part quantity.', 'Review dialog warning.'),
   'listing.reviewFirst': m('Review quantities, units per trade, prices, and the remaining allowance before submitting.', 'Review dialog warning.'),

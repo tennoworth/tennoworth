@@ -88,27 +88,45 @@ test('changed existing orders require another confirmation without losing edits'
   expect(items.find((i: any) => i.slug === 'primed_flow').reviewed_order).toMatchObject({ state: 'existing', visible: true, platinum: 27 });
 });
 
-test('a smaller safe quantity blocks sending and retains the entered price', async ({ page }) => {
+// A listing raised on the website after the plan was made: the review plans
+// the batch again from the new listing, keeps what was typed on the other
+// rows, and sends nothing in the click that found it.
+test('a listing changed under the batch plans it again and holds that send', async ({ page }) => {
   await page.goto('/?preview-desktop&sample=session');
   await page.locator('.sidebar').getByRole('button', { name: 'Trade Session', exact: true }).click();
   await page.getByRole('button', { name: 'Review batch', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('Update visible order')).toBeVisible();
+  const flow = dialog.locator('tbody tr').filter({ hasText: 'Primed Flow' });
+  const other = dialog.locator('tbody tr').filter({ hasNotText: 'Primed Flow' }).first();
+  const listedBefore = Number((await flow.innerText()).match(/(\d+) already listed/)?.[1]);
   await page.evaluate(() => {
     const runtime = (window as any).__TAURI__;
     const original = runtime.core.invoke;
+    (window as any).submittedSessionPlans = [];
     runtime.core.invoke = async (cmd: string, args: unknown) => {
+      if (cmd === 'submit_plan') (window as any).submittedSessionPlans.push(args);
       const response = await original(cmd, args);
-      if (cmd === 'trade_session_state') response.quantities.primed_flow = 0;
+      if (cmd === 'fetch_orders') response.find((o: any) => o.id === 'preview-flow').quantity -= 1;
+      if (cmd === 'trade_session_state') {
+        const copies = response.copies.primed_flow;
+        copies.listed -= 1;
+        copies.free += 1;
+      }
       return response;
     };
   });
-  const price = dialog.locator('tbody tr').filter({ hasText: 'Primed Flow' }).locator('input[type=number]').nth(2);
+  const price = other.locator('input[type=number]').nth(2);
   await price.fill('99');
-  await dialog.getByRole('button', { name: 'Refresh existing orders' }).click();
-  await expect(dialog.getByText(/A selected quantity exceeds/)).toBeVisible();
+  await dialog.getByRole('button', { name: /^Send \d+ listings?/ }).click();
+  await expect(dialog.getByText('A listing changed - plan updated. Check the batch, then send.')).toBeVisible();
+  await expect(flow).toContainText(`${listedBefore - 1} already listed`);
   await expect(price).toHaveValue('99');
-  await expect(dialog.getByRole('button', { name: /^Send \d+ listings/ })).toBeDisabled();
+  expect(await page.evaluate(() => (window as any).submittedSessionPlans.length)).toBe(0);
+  await dialog.getByRole('button', { name: /^Send \d+ listings?/ }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).submittedSessionPlans.length)).toBe(1);
+  const items = await page.evaluate(() => (window as any).submittedSessionPlans[0].items);
+  expect(items.find((i: any) => i.slug === 'primed_flow').reviewed_order).toMatchObject({ state: 'existing', quantity: listedBefore - 1 });
 });
 
 test('bulk review separates unit asks from existing and proposed lot totals', async ({ page }) => {
@@ -117,7 +135,7 @@ test('bulk review separates unit asks from existing and proposed lot totals', as
   await page.getByRole('button', { name: 'Review batch', exact: true }).click();
   const dialog = page.getByRole('dialog');
   const arcane = dialog.locator('tbody tr').filter({ hasText: 'Arcane Energize' });
-  await expect(arcane).toContainText('Update hidden order');
+  await expect(arcane).toContainText('Update visible order');
   await expect(arcane).toContainText('8p');
   await expect(arcane).toContainText('48p');
   await arcane.locator('input[type=number]').nth(2).fill('9');
@@ -136,8 +154,34 @@ test('bulk review separates unit asks from existing and proposed lot totals', as
   const items = await page.evaluate(() => (window as any).submittedSessionPlans[0].items);
   expect(items.find((i: any) => i.slug === 'arcane_energize')).toMatchObject({
     platinum: 9, per_trade: 6,
-    reviewed_order: { state: 'existing', platinum: 48, per_trade: 6, visible: false },
+    reviewed_order: { state: 'existing', platinum: 48, per_trade: 6, visible: true },
   });
+});
+
+// A send keeps an order's visibility, so copies added to a hidden listing
+// would spend trades on copies nobody can buy: the item is left out, saying why.
+test('an item listed on a hidden order is left out of the batch with why', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample=session');
+  await page.locator('.sidebar').getByRole('button', { name: 'Trade Session', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Review batch', exact: true })).toBeEnabled();
+  await page.evaluate(() => {
+    const runtime = (window as any).__TAURI__;
+    const original = runtime.core.invoke;
+    runtime.core.invoke = async (cmd: string, args: unknown) => {
+      const response = await original(cmd, args);
+      if (cmd === 'trade_session_state') response.copies.arcane_energize.hidden = true;
+      return response;
+    };
+  });
+  // Coming back on screen rereads the session at once; the bound below is well
+  // under the 10 s poll, so only that reread can pass it.
+  const sidebar = page.locator('.sidebar');
+  await sidebar.getByRole('button', { name: /^Sell/ }).click();
+  await sidebar.getByRole('button', { name: 'Trade Session', exact: true }).click();
+  await page.getByRole('button', { name: /^Max Value/ }).click();
+  const excluded = page.locator('.session-batch details').filter({ hasText: /not included/ });
+  await excluded.locator('summary').click({ timeout: 3_000 });
+  await expect(excluded).toContainText('Arcane Energize: Hidden on warframe.market - show it in My orders.', { timeout: 3_000 });
 });
 
 for (const scenario of ['zero-trades', 'unknown-trades']) {

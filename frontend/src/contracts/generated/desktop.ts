@@ -397,6 +397,42 @@ takenAt: number,
  */
 traded: Array<TradedItem>, };
 
+export type SessionCopies = {
+/**
+ * Copies a send may add to the item's own order; for a set, the whole
+ * sets its parts' free copies make. Null when the orders are unread.
+ */
+free: number | null,
+/**
+ * Owned less what the keep rules hold, listed copies included: all a
+ * plan can go on while the orders are unread.
+ */
+estimated: number,
+/**
+ * Copies on the item's own order. Null when the orders are unread.
+ */
+listed: number | null,
+/**
+ * The copies one trade of that order moves; null when nothing is listed.
+ */
+listed_per_trade: number | null,
+/**
+ * The most the item's own order can list (see
+ * [`SessionCandidate::holds`]). Null when the orders are unread.
+ */
+holds: number | null,
+/**
+ * Whether that order is hidden.
+ */
+hidden: boolean,
+/**
+ * The most copies a Trade Session send may list of the item: its free
+ * copies and the ones its order already lists, or the estimate while
+ * the orders are unread, which is what the planner went on then. The
+ * send check caps with it, and the review caps each row with it.
+ */
+cap: number, };
+
 export type TradedItem = {
 /**
  * `None` when the catalogue does not name the item.

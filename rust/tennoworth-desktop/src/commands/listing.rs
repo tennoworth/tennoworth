@@ -34,6 +34,8 @@ const PLAN_BUSY_MSG: &str = "A listing plan is already running - wait for it to 
 
 /// `orders` is the account's orders body the executor has just read fresh for
 /// the item it is about to send; when absent, the send check reads its own.
+/// A Trade Session batch is capped with the copies the planner counts
+/// (`session_caps`), read with those same orders.
 fn validate_session_plan(
     app: &AppHandle,
     items: &[PlanItem],
@@ -45,6 +47,18 @@ fn validate_session_plan(
             item.inventory_snapshot_id,
         )?;
     }
+    let session = app.state::<Arc<WfmSession>>();
+    let fetched;
+    let orders = match orders {
+        None if items.iter().any(|i| i.session.is_some()) => {
+            let unlocked = session
+                .require_unlocked()
+                .map_err(|_| "Unlock WFM before checking this batch.")?;
+            fetched = list_user_orders(&unlocked).map_err(PlanValidationError::Market)?;
+            Some(&fetched)
+        }
+        orders => orders,
+    };
     validate_send_plan(app, items, orders)?;
     if items.iter().all(|i| i.session.is_none()) {
         return Ok(());
@@ -62,16 +76,23 @@ fn validate_session_plan(
     let market = crate::services::market::sellables::MarketData::load(
         &app.state::<crate::services::market::cache::MarketCache>(),
     );
-    let quantities = market.session_quantities(&db)?;
-    let session = app.state::<Arc<WfmSession>>();
     let unlocked = session
         .require_unlocked()
         .map_err(|_| "Unlock WFM before reviewing this batch.")?;
+    let book = orders
+        .map(|body| crate::services::trading::trades::own_sell_book(body, &unlocked))
+        .transpose()?
+        .filter(|book| book.left_out.is_empty());
+    let caps = market
+        .session_caps(&db, book.as_ref())?
+        .into_iter()
+        .map(|(slug, copies)| (slug, copies.cap))
+        .collect();
     validate_session_contents(
         items,
         context,
         allowance.remaining,
-        &quantities,
+        &caps,
         &unlocked.catalog,
         &market.session_recipes(),
     )
@@ -186,7 +207,7 @@ fn validate_session_contents(
     items: &[PlanItem],
     context: &wfm_trading::orders::plan::SessionConstraint,
     remaining: Option<u32>,
-    quantities: &std::collections::BTreeMap<String, u32>,
+    caps: &std::collections::BTreeMap<String, u32>,
     catalog: &std::collections::BTreeMap<String, wfm_trading::market::catalog::WfmCatalogItem>,
     recipes: &std::collections::BTreeMap<String, std::collections::BTreeMap<String, u32>>,
 ) -> Result<(), String> {
@@ -227,7 +248,7 @@ fn validate_session_contents(
         {
             return Err("Unsupported or ambiguous Trade Session item identity.".into());
         }
-        if item.quantity > quantities.get(&item.slug).copied().unwrap_or(0) {
+        if item.quantity > caps.get(&item.slug).copied().unwrap_or(0) {
             return Err(format!(
                 "{} no longer has the reviewed sellable quantity. Scan and review again.",
                 item.slug
@@ -523,14 +544,21 @@ fn display_order(
 pub async fn fetch_orders(session: State<'_, Arc<WfmSession>>) -> Result<Vec<OwnOrder>, CmdError> {
     let s = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
-        let unlocked = s.require_unlocked()?;
-        let body = wfm_trading::orders::listing::cached_user_orders(&unlocked).map_err(CmdError::wfm)?;
-        let decoded = wfm_trading::orders::listing::decode_user_orders(&unlocked, &body).map_err(CmdError::wfm)?;
+        let signed_in = s.require_signed_in()?;
+        let unlocked = &signed_in.unlocked;
+        let read = signed_in.reads.start_read();
+        let body = wfm_trading::orders::listing::cached_user_orders(unlocked).map_err(CmdError::wfm)?;
+        // A Trade Session review reads the orders here and then the session's
+        // copies, which go on this same read.
+        if let Ok(book) = crate::services::trading::trades::own_sell_book(&body, unlocked) {
+            read.keep(book);
+        }
+        let decoded = wfm_trading::orders::listing::decode_user_orders(unlocked, &body).map_err(CmdError::wfm)?;
         decoded
             .orders
             .into_iter()
             .map(|row| match row {
-                OrderRow::Supported(order) => Ok(display_order(order, &unlocked)),
+                OrderRow::Supported(order) => Ok(display_order(order, unlocked)),
                 OrderRow::Unsupported(_) | OrderRow::Ambiguous(_) => Err(CmdError::of(
                     "wfm",
                     "Current orders contain a row this version cannot display; refresh or resolve it on WFM.",
@@ -1567,6 +1595,110 @@ mod tests {
             }
         }
     }
+    /// The whole-listing sends, which the review's plan also reads: a
+    /// reprice at the listed quantity is no new trade, so it goes with none
+    /// left today; an added copy does not.
+    #[test]
+    fn session_validation_lets_a_reprice_go_with_no_trades_left() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/trade-session/whole-listings.json"
+        ))
+        .unwrap();
+        let context = SessionConstraint {
+            snapshot_id: 1,
+            utc_day: 20_000,
+            budget: 8,
+        };
+        for case in fixture["sends"].as_array().unwrap() {
+            let name = case["name"].as_str().unwrap();
+            let row = &case["row"];
+            let slug = row["slug"].as_str().unwrap().to_owned();
+            let catalog = BTreeMap::from([(
+                slug.clone(),
+                WfmCatalogItem {
+                    item_id: "item".into(),
+                    display_name: "Item".into(),
+                    bulk_tradable: row["bulk"].as_bool().unwrap(),
+                    session_supported: true,
+                    max_rank: None,
+                    subtypes: vec![],
+                },
+            )]);
+            let item: PlanItem = serde_json::from_value(serde_json::json!({
+                "slug": slug, "platinum": row["platinum"], "quantity": row["quantity"],
+                "per_trade": row["per_trade"], "order_type": "sell", "visible": false,
+                "session": context, "reviewed_order": {"state": "existing", "id": "o1",
+                    "platinum": 60, "quantity": row["listed"], "per_trade": row["per_trade"], "visible": true}
+            }))
+            .unwrap();
+            let caps = BTreeMap::from([(slug, 12)]);
+            let checked = validate_session_contents(
+                std::slice::from_ref(&item),
+                &SessionConstraint {
+                    budget: u32::try_from(case["budget"].as_u64().unwrap()).unwrap(),
+                    ..context.clone()
+                },
+                Some(u32::try_from(case["remaining"].as_u64().unwrap()).unwrap()),
+                &caps,
+                &catalog,
+                &BTreeMap::new(),
+            );
+            assert_eq!(
+                checked.is_ok(),
+                case["sendable"].as_bool().unwrap(),
+                "{name}: {checked:?}"
+            );
+        }
+    }
+
+    /// A Trade Session send is capped with the copies its planner counted:
+    /// the estimate while the orders are unread, so a plan made then is not
+    /// refused at Send, and the free copies and the listed ones once read.
+    #[test]
+    fn a_session_send_is_capped_as_its_plan_was_counted() {
+        let db = Db::open_in_memory().unwrap();
+        let market: crate::services::market::sellables::MarketData =
+            serde_json::from_value(serde_json::json!({
+                "items": {"test_part": {"vol": 100, "low_sell": 10, "avg": 10, "median_now": 10}},
+                "path_to_info": {"/Lotus/TestPart": {"name": "Test Part", "slug": "test_part"}}
+            }))
+            .unwrap();
+        db.insert_snapshot(
+            "memory",
+            Some("1970-01-01T00:01:40Z"),
+            None,
+            &[crate::persistence::SnapshotItem {
+                slug: "/Lotus/TestPart".into(),
+                count: 6,
+                leveled: 0,
+            }],
+        )
+        .unwrap();
+        db.set_setting("reserve-copies", "1").unwrap();
+        let unread = market.session_caps(&db, None).unwrap();
+        assert_eq!(unread["test_part"].cap, 5);
+        let book = market_domain::orders::OwnSellBook {
+            orders: vec![market_domain::orders::OwnSellOrder {
+                id: "o1".into(),
+                slug: "test_part".into(),
+                rank: None,
+                subtype: None,
+                quantity: 2,
+                platinum: 10,
+                per_trade: 2,
+                visible: true,
+            }],
+            left_out: vec![],
+        };
+        let read = market.session_caps(&db, Some(&book)).unwrap();
+        let copies = &read["test_part"];
+        assert_eq!(
+            (copies.free, copies.listed, copies.listed_per_trade),
+            (Some(3), Some(2), Some(2))
+        );
+        assert_eq!(copies.cap, 5);
+    }
+
     /// The holdings fixture through the desktop's own gathering: each case's
     /// scan, keep rules, trades and orders go into a database, and the state
     /// and the send check read them back. A stub of the gathering would leave

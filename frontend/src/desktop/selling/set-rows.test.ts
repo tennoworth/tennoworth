@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { withSets } from './set-rows';
 import type { CompleteSet } from '../../contracts/generated/domain';
 import type { MarketItemEntry, OwnedRecord } from '../../contracts/data';
-import { sessionSets, type SessionCandidate } from '../../domain/trade-session';
+import { sessionSetReferences, type SessionCandidate } from '../../domain/trade-session';
 import fixture from '../../../../tests/fixtures/planners/set-allocation.json';
 
 const rec = (slug: string, count: number): OwnedRecord => ({ slug, name: slug, count, type: 'Weapon', subtype: null, kept_lvl: null, leveled: 0 });
@@ -68,13 +68,13 @@ describe('set copies offered by Sell and Trade Session', () => {
       expect(Object.fromEntries([...out.inSets].map(([key, used]) => [key.slice(0, -1), used]))).toEqual(result.in_sets);
     });
     if (!request.sets.every((set) => set.takes_copies)) continue;
-    it(`Trade Session: ${name}`, () => {
+    it(`Trade Session references: ${name}`, () => {
       const parts: SessionCandidate[] = request.parts.map((part) => ({
         key: part.slug, slug: part.slug, name: part.slug, owned: part.owned, sellable: part.available, leveled: 0, type: 'Prime',
         hold: false, bulk: false, market: { low_sell: 'low_sell' in part ? part.low_sell : 0 } as MarketItemEntry,
       }));
-      const offered = sessionSets(parts, Object.fromEntries(request.sets.map((set) => [set.slug, set.parts as Record<string, number>])));
-      expect(offered.map((set) => [set.slug, set.owned, set.copies, set.parts_low_sell])).toEqual(result.sets.map((set) => [set.slug, set.owned, set.copies, set.parts_low_sell]));
+      const offered = sessionSetReferences(parts, Object.fromEntries(request.sets.map((set) => [set.slug, set.parts as Record<string, number>])));
+      expect(offered.map((set) => [set.slug, set.owned, set.parts_low_sell])).toEqual(result.sets.map((set) => [set.slug, set.owned, set.parts_low_sell]));
     });
   }
 });

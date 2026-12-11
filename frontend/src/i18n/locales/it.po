@@ -2818,23 +2818,17 @@ msgctxt "review.lead"
 msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; a row of ranked copies names its rank after the item. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
 msgstr "Controlla ogni riga. Il prezzo predefinito è il prezzo di vendita stimato: l’offerta attiva più bassa, corretta rispetto alla mediana recente così che un’inserzione troll isolata non possa determinarlo (minimo 5p). Rango 0 = senza rango; imposta un rango solo se metti in vendita una copia livellata. Le nuove inserzioni vengono pubblicate <b>nascoste</b>. Gli aggiornamenti sostituiscono la quantità esistente e mantengono la visibilità."
 
-#. Trade session budget line.
+#. After the trade session line: the trades this batch may add.
 #, fuzzy
-msgctxt "review.tradeBudget"
-msgid "{trades} estimated trades / {budget} budget · {remaining} remaining. Quantities must divide evenly by units per trade. Posting does not spend the game allowance."
-msgstr "{trades} scambi stimati / budget {budget} · {remaining} rimasti. Le quantità devono essere divisibili per le unità per scambio. Pubblicare non consuma gli scambi del gioco."
+msgctxt "review.sessionBudget"
+msgid "Budget: {budget} new trades. Quantities must divide evenly by units per trade. Posting does not spend the game allowance."
+msgstr "Budget: {budget} nuovi scambi. Le quantità devono dividersi esattamente per le unità per scambio. Pubblicare non consuma il limite del gioco."
 
 #. In place of the estimated trades when a quantity does not fit.
 #, fuzzy
 msgctxt "review.invalidLot"
 msgid "Invalid quantity / lot"
 msgstr "Quantità / lotto non valido"
-
-#. In place of a remaining count.
-#, fuzzy
-msgctxt "review.unknown"
-msgid "unknown"
-msgstr "ignoto"
 
 #. Warning.
 #, fuzzy
@@ -3086,17 +3080,23 @@ msgctxt "review.owned"
 msgid "{count} owned"
 msgstr "{count} posseduti"
 
+#. Under an item name in a trade session: copies sold from the live listing left it listing more than the account holds.
+#, fuzzy
+msgctxt "review.overListed"
+msgid "Listed {listed}, but only {cap} can be listed now - lower it in My orders. Left out of this batch."
+msgstr "{listed} in vendita, ma ora se ne possono mettere solo {cap} - abbassalo in I miei ordini. Escluso da questo lotto."
+
+#. Under an item name in a trade session: every copy the live listing offered has sold, so the account holds none to list; the order is left open on warframe.market.
+#, fuzzy
+msgctxt "review.listedSold"
+msgid "Every listed copy sold - close the order in My orders. Left out of this batch."
+msgstr "Tutte le copie in vendita sono state vendute - chiudi l'ordine in I miei ordini. Escluso da questo lotto."
+
 #. Under an item name: copies already on the open order, and the quantity it is replaced with.
 #, fuzzy
 msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
 msgstr "{listed} già in vendita · l’inserzione diventa {quantity}"
-
-#. Under an item name in a trade session: the copies already listed left a partial lot, so fewer copies are added than the session planned.
-#, fuzzy
-msgctxt "review.lotTrimmed"
-msgid "{count, plural, one {# planned copy left out} other {# planned copies left out}} to keep whole lots of {lot}"
-msgstr "{count, plural, one {# copia prevista esclusa} other {# copie previste escluse}} per mantenere lotti interi da {lot}"
 
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
 #, fuzzy
@@ -4015,9 +4015,40 @@ msgstr "Controlla prima di pubblicare"
 
 #. Batch summary.
 #, fuzzy
+#| msgid "{listings, plural, one {# listing} other {# listings}} · {trades} estimated trades · {total}p potential"
 msgctxt "session.summary"
-msgid "{listings, plural, one {# listing} other {# listings}} · {trades} estimated trades · {total}p potential"
-msgstr "{listings, plural, one {# inserzione} other {# inserzioni}} · {trades} scambi stimati · {total}p potenziali"
+msgid "{listings, plural, one {# listing} other {# listings}} · {total}p potential"
+msgstr "{listings, plural, one {# inserzione} other {# inserzioni}} · {total}p potenziali"
+
+#. A batch's trades: those its added copies take, those of copies already on its listings, and the trades left today.
+#, fuzzy
+msgctxt "session.tradeLine"
+msgid "{trades, plural, one {# new trade} other {# new trades}} · {listed} for copies already listed · {remaining} left today"
+msgstr "{trades, plural, one {# nuovo scambio} other {# nuovi scambi}} · {listed} per copie già in vendita · {remaining} rimasti oggi"
+
+#. A batch's trades when today's trades left are unknown.
+#, fuzzy
+msgctxt "session.tradeLineUnknown"
+msgid "{trades, plural, one {# new trade} other {# new trades}} · {listed} for copies already listed"
+msgstr "{trades, plural, one {# nuovo scambio} other {# nuovi scambi}} · {listed} per copie già in vendita"
+
+#. Note: live listings outside the batch.
+#, fuzzy
+msgctxt "session.otherListings"
+msgid "{count, plural, one {# other listing may also use trades today.} other {# other listings may also use trades today.}}"
+msgstr "{count, plural, one {# altra inserzione può usare scambi oggi.} other {# altre inserzioni possono usare scambi oggi.}}"
+
+#. Note: the plan went on estimated copies because the account's orders could not be read.
+#, fuzzy
+msgctxt "session.ordersUnread"
+msgid "Orders not read - live listings not included"
+msgstr "Ordini non letti - inserzioni attive non incluse"
+
+#. Under an item name: the batch replaces its live listing, starting from the copies on it.
+#, fuzzy
+msgctxt "session.listedNote"
+msgid "Relists the {listed} already listed"
+msgstr "Ripubblica le {listed} già in vendita"
 
 #. Button while busy.
 #, fuzzy
@@ -4574,6 +4605,18 @@ msgstr "I dettagli dell’ordine esistente per {item} sono incompleti."
 msgctxt "listing.orderAmbiguous"
 msgid "{item} has more than one existing order, so it is unclear which one to update. Resolve them in My orders first."
 msgstr "{item} ha più di un ordine esistente, quindi non è chiaro quale aggiornare. Risolvi prima in I miei ordini."
+
+#. Review dialog notice: the trade session batch was planned again because a live listing changed.
+#, fuzzy
+msgctxt "listing.planUpdated"
+msgid "A listing changed - plan updated. Check the batch, then send."
+msgstr "Un’inserzione è cambiata - piano aggiornato. Controlla il lotto, poi invia."
+
+#. Review dialog notice: the trade session batch was planned again once the account's orders could be read.
+#, fuzzy
+msgctxt "listing.planRead"
+msgid "Orders read - plan updated with your live listings."
+msgstr "Ordini letti - piano aggiornato con le tue inserzioni attive."
 
 #. Review dialog warning.
 #, fuzzy

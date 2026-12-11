@@ -237,6 +237,8 @@ mod tests {
                 subtype: None,
                 quantity: 1,
                 platinum,
+                per_trade: 1,
+                visible: true,
             }],
             left_out: Vec::new(),
         }

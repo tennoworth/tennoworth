@@ -620,7 +620,12 @@ export interface TradeAllowance {
 export interface TradeSessionState {
   set_recipes: Record<string, Record<string, number>>;
   allowance: TradeAllowance;
-  quantities: Record<string, number>;
+  /** Each item's and set's copies, counted natively from holdings. */
+  copies: Record<string, import('./generated/desktop').SessionCopies>;
+  /** Whether the account's orders were read whole; without them a plan goes on the estimates. */
+  orders_read: boolean;
+  /** The account's live sell orders; null when unread. */
+  listings: number | null;
   bulk_slugs: string[];
   supported_slugs?: string[] | null;
 }

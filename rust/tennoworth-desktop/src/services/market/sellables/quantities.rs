@@ -324,23 +324,53 @@ impl MarketData {
         out
     }
 
-    /// A Trade Session's copies of each item: owned less what the keep rules
-    /// hold, listed copies included, since a session send keeps them on its
-    /// order. A set counts the whole sets its parts make.
-    pub fn session_quantities(&self, db: &Db) -> Result<BTreeMap<String, u32>, String> {
-        let held = self.latest_holdings(db, None)?;
-        let mut quantities = Self::holdings_by_slug(&held, |row| row.estimated);
-        for (slug, parts) in self.session_recipes() {
-            let count = parts
-                .iter()
-                .map(|(part, required)| quantities.get(part).copied().unwrap_or(0) / required)
-                .min()
-                .unwrap_or(0);
-            if count > 0 {
-                quantities.insert(slug, count);
-            }
-        }
-        Ok(quantities)
+    /// A Trade Session's copies of each item and of each set its recipes
+    /// name (`market_domain::trade_session::session_copies`), read with
+    /// `orders` when they are known and whole. The planner and the send
+    /// check both cap a send with these, so a plan made while the orders
+    /// were unread is held to the estimate it was made from.
+    pub fn session_caps(
+        &self,
+        db: &Db,
+        orders: Option<&market_domain::orders::OwnSellBook>,
+    ) -> Result<BTreeMap<String, market_domain::trade_session::SessionCopies>, String> {
+        use market_domain::holdings::Scan;
+        let plan = crate::services::trading::protection::ProtectionPlan::load(db)?;
+        let scan = if db.list_snapshots(1).map_err(|e| e.to_string())?.is_empty() {
+            Scan::Missing
+        } else {
+            Scan::Latest
+        };
+        let recipes = self.session_recipes();
+        let slugs: Vec<&str> = recipes.keys().map(String::as_str).collect();
+        let input = crate::services::trading::protection::holdings_input(
+            db,
+            self,
+            &plan,
+            self.held_rows(db)?,
+            orders
+                .ok_or_else(|| "Current orders are unavailable.".to_owned())
+                .and_then(market_domain::orders::OwnSellBook::holdings),
+            scan,
+            &slugs,
+        )?;
+        let lots = orders
+            .iter()
+            .flat_map(|book| &book.orders)
+            .filter(|order| order.rank.unwrap_or(0) == 0 && order.subtype.is_none())
+            .map(|order| {
+                (
+                    order.slug.clone(),
+                    market_domain::trade_session::LiveLot {
+                        per_trade: order.per_trade,
+                        visible: order.visible,
+                    },
+                )
+            })
+            .collect();
+        Ok(market_domain::trade_session::session_copies(
+            &input, &lots, &recipes,
+        ))
     }
 
     /// The display name of each item in the latest scan, by slug.

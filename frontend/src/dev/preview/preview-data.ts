@@ -191,7 +191,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       // An unranked listing of every copy held, which a keep rule then cuts
       // into: a rank-0 listing gets no such verdict, the scan cannot count it.
       ...(scenario.startsWith('protection') ? [{ id: 'preview-ivara', platinum: 15, visible: true, quantity: 4, name: 'Ivara Prime Neuroptics Blueprint', slug: 'ivara_prime_neuroptics_blueprint', item_id: 'ivara_prime_neuroptics_blueprint', side: 'sell' as const, per_trade: null, subtype: null }] : []),
-      ...(sessionSample ? [{ id: 'preview-arcane', platinum: 48, visible: false, quantity: 12, rank: 0, name: 'Arcane Energize', slug: 'arcane_energize', item_id: 'arcane_energize', side: 'sell' as const, per_trade: 6, subtype: null }] : []),
+      ...(sessionSample ? [{ id: 'preview-arcane', platinum: 48, visible: true, quantity: 12, rank: 0, name: 'Arcane Energize', slug: 'arcane_energize', item_id: 'arcane_energize', side: 'sell' as const, per_trade: 6, subtype: null }] : []),
       ...(unownedSample ? [
         { id: 'preview-unowned', platinum: 12, visible: true, quantity: 1, name: 'Ash Prime Blueprint', slug: 'ash_prime_blueprint', item_id: 'ash_prime_blueprint', side: 'sell' as const, per_trade: null, subtype: null },
         { id: 'preview-set', platinum: 200, visible: true, quantity: 1, name: 'Akbolto Prime Set', slug: 'akbolto_prime_set', item_id: 'akbolto_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
@@ -240,7 +240,6 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
         mastery_rank: scenario === 'unknown-trades' ? null : 24, observed_at: now - 120, utc_day: Math.floor(now / 86400), snapshot_id: 1,
         confidence: scenario === 'estimated-trades' ? 'estimated' : scenario === 'unknown-trades' ? 'unknown' : 'scanned',
         reason: null, monitoring: true },
-      quantities: { ...Object.fromEntries([...owned].map(([slug, row]) => [slug, row.count])), ...(scenario === 'session-sets' ? { akbolto_prime_set: 2, pyrana_prime_set: 1 } : {}) },
       bulk_slugs: scenario === 'logged-out' ? [] : ['arcane_energize'],
     },
     riven_comps: [{
@@ -262,6 +261,24 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     }],
     wfm_auth_status: { logged_in: scenario !== 'logged-out', unlocked: scenario !== 'logged-out' },
   };
+  // Counted as the app counts them: the copies each item's own unranked
+  // listing holds, and the rest free. Signed out, the orders are unread.
+  Object.assign(responses.trade_session_state as object, ((): { copies: Record<string, unknown>; orders_read: boolean; listings: number | null } => {
+    const read = scenario !== 'logged-out';
+    const orders = (responses.fetch_orders as Array<{ quantity: number; slug: string; rank?: number; subtype: string | null; side: string; per_trade: number | null; visible: boolean }>)
+      .filter((o) => o.side === 'sell');
+    const listedOn = (slug: string) => read ? orders.find((o) => o.slug === slug && !o.rank && !o.subtype) : undefined;
+    const copies = (slug: string, count: number) => {
+      const order = listedOn(slug);
+      return { estimated: count, free: read ? Math.max(0, count - (order?.quantity ?? 0)) : null, listed: read ? order?.quantity ?? 0 : null,
+        listed_per_trade: order ? order.per_trade ?? 1 : null, holds: read ? count : null, hidden: read && order?.visible === false, cap: count };
+    };
+    return {
+      copies: { ...Object.fromEntries([...owned].map(([slug, row]) => [slug, copies(slug, row.count)])),
+        ...(scenario === 'session-sets' ? { akbolto_prime_set: copies('akbolto_prime_set', 2), pyrana_prime_set: copies('pyrana_prime_set', 1) } : {}) },
+      orders_read: read, listings: read ? orders.filter((o) => o.visible).length : null,
+    };
+  })());
   return async (command: string, args?: Record<string, unknown>): Promise<unknown> => {
     if (command === 'save_protection_plan') {
       if (scenario === 'protection-save-error') throw new Error('Sample protection save failed. Your edits are retained.');

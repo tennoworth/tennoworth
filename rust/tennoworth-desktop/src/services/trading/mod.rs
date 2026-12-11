@@ -1,6 +1,6 @@
 //! The user's trades and listings: the ledger, listing outcomes, order edits and the protection plan.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use market_domain::orders::OwnSellBook;
@@ -20,6 +20,8 @@ pub(crate) mod trades;
 #[derive(Default)]
 pub(crate) struct AccountReads {
     orders: Mutex<KeptOrders>,
+    /// Signalled when a read [`AccountReads::orders_or_read`] started ends.
+    settled: Condvar,
     /// The listing problems the player last heard about; empty once the
     /// listings were fine again.
     heard: Mutex<Vec<String>>,
@@ -39,6 +41,27 @@ struct KeptOrders {
     /// Advanced by every forget, so a read that started before one is not
     /// kept after it.
     generation: u64,
+    /// When the last read [`AccountReads::orders_or_read`] made failed.
+    failed_at: Option<Instant>,
+    /// Whether such a read is in flight; callers wait for it.
+    reading: bool,
+}
+
+/// How long a failed orders read stands: within it the orders are unread
+/// and nothing asks warframe.market again, so a poll that runs every few
+/// seconds costs one request in this time while the market is down or
+/// limiting the app.
+pub(crate) const FAILED_READ: Duration = Duration::from_secs(2 * 60);
+
+/// Marks the read in flight until dropped, so a read that panics still
+/// lets the waiting callers go.
+struct Reading<'a>(&'a AccountReads);
+
+impl Drop for Reading<'_> {
+    fn drop(&mut self) {
+        guard(&self.0.orders).reading = false;
+        self.0.settled.notify_all();
+    }
 }
 
 fn within(kept: Option<&Kept>, max_age: Duration) -> Option<Arc<OwnSellBook>> {
@@ -61,6 +84,7 @@ impl OrdersRead<'_> {
         if orders.generation != self.generation {
             return;
         }
+        orders.failed_at = None;
         let kept = (Instant::now(), Arc::new(book));
         if kept.1.left_out.is_empty() {
             orders.whole = Some(kept.clone());
@@ -93,9 +117,152 @@ impl AccountReads {
     /// for them any more.
     pub(crate) fn forget_orders(&self) {
         let mut orders = guard(&self.orders);
-        *orders = KeptOrders {
-            generation: orders.generation.wrapping_add(1),
-            ..KeptOrders::default()
+        orders.latest = None;
+        orders.whole = None;
+        orders.generation = orders.generation.wrapping_add(1);
+    }
+
+    /// The last read of the orders while younger than `max_age`, or else
+    /// one made with `read`. A read that fails stands for [`FAILED_READ`]:
+    /// until then this answers `None` without reading. Callers that arrive
+    /// while a read is in flight wait for it and share its result.
+    pub(crate) fn orders_or_read(
+        &self,
+        max_age: Duration,
+        read: impl FnOnce() -> Result<OwnSellBook, String>,
+    ) -> Option<Arc<OwnSellBook>> {
+        let mut orders = guard(&self.orders);
+        loop {
+            if let Some(book) = within(orders.latest.as_ref(), max_age) {
+                return Some(book);
+            }
+            if orders
+                .failed_at
+                .is_some_and(|at| at.elapsed() < FAILED_READ)
+            {
+                return None;
+            }
+            if !orders.reading {
+                break;
+            }
+            orders = self
+                .settled
+                .wait(orders)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+        orders.reading = true;
+        let generation = orders.generation;
+        drop(orders);
+        let _reading = Reading(self);
+        let result = read();
+        let mut orders = guard(&self.orders);
+        match result {
+            Ok(book) => {
+                orders.failed_at = None;
+                let book = Arc::new(book);
+                if orders.generation == generation {
+                    let kept = (Instant::now(), Arc::clone(&book));
+                    if book.left_out.is_empty() {
+                        orders.whole = Some(kept.clone());
+                    }
+                    orders.latest = Some(kept);
+                }
+                Some(book)
+            }
+            Err(error) => {
+                eprintln!("tennoworth: the account's orders could not be read: {error}");
+                orders.failed_at = Some(Instant::now());
+                None
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    const ANY_AGE: Duration = Duration::from_secs(3600);
+
+    #[test]
+    fn a_failed_read_stands_for_two_minutes_without_asking_again() {
+        let reads = AccountReads::default();
+        let asked = AtomicU32::new(0);
+        let fail = || {
+            asked.fetch_add(1, Ordering::SeqCst);
+            Err("429".to_owned())
         };
+        let read = || {
+            asked.fetch_add(1, Ordering::SeqCst);
+            Ok(OwnSellBook::default())
+        };
+        assert_eq!(reads.orders_or_read(ANY_AGE, fail), None);
+        assert_eq!(reads.orders_or_read(ANY_AGE, read), None);
+        assert_eq!(asked.load(Ordering::SeqCst), 1);
+        guard(&reads.orders).failed_at = Instant::now().checked_sub(FAILED_READ);
+        assert!(reads.orders_or_read(ANY_AGE, read).is_some());
+        assert!(reads.orders_or_read(ANY_AGE, read).is_some());
+        assert_eq!(asked.load(Ordering::SeqCst), 2);
+        assert!(reads.orders(ANY_AGE).is_some());
+    }
+
+    #[test]
+    fn a_read_kept_elsewhere_ends_a_failed_one() {
+        let reads = AccountReads::default();
+        assert_eq!(
+            reads.orders_or_read(ANY_AGE, || Err("429".to_owned())),
+            None
+        );
+        reads.start_read().keep(OwnSellBook::default());
+        guard(&reads.orders).latest = None;
+        assert!(reads
+            .orders_or_read(ANY_AGE, || Ok(OwnSellBook::default()))
+            .is_some());
+    }
+
+    #[test]
+    fn callers_during_a_read_share_it() {
+        let reads = Arc::new(AccountReads::default());
+        let asked = Arc::new(AtomicU32::new(0));
+        let (started, wait_started) = std::sync::mpsc::channel();
+        let (finish, wait_finish) = std::sync::mpsc::channel::<()>();
+        let first = {
+            let (reads, asked) = (Arc::clone(&reads), Arc::clone(&asked));
+            std::thread::spawn(move || {
+                reads.orders_or_read(ANY_AGE, || {
+                    asked.fetch_add(1, Ordering::SeqCst);
+                    started.send(()).unwrap();
+                    wait_finish.recv().unwrap();
+                    Ok(OwnSellBook::default())
+                })
+            })
+        };
+        wait_started.recv().unwrap();
+        let second = {
+            let (reads, asked) = (Arc::clone(&reads), Arc::clone(&asked));
+            std::thread::spawn(move || {
+                reads.orders_or_read(ANY_AGE, || {
+                    asked.fetch_add(1, Ordering::SeqCst);
+                    Ok(OwnSellBook::default())
+                })
+            })
+        };
+        std::thread::sleep(Duration::from_millis(50));
+        finish.send(()).unwrap();
+        assert!(first.join().unwrap().is_some());
+        assert!(second.join().unwrap().is_some());
+        assert_eq!(asked.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn a_read_from_before_a_forget_is_used_once_but_not_kept() {
+        let reads = AccountReads::default();
+        let book = reads.orders_or_read(ANY_AGE, || {
+            reads.forget_orders();
+            Ok(OwnSellBook::default())
+        });
+        assert!(book.is_some());
+        assert_eq!(reads.orders(ANY_AGE), None);
     }
 }

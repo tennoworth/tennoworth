@@ -121,6 +121,10 @@ pub struct OwnSellOrder {
     pub quantity: u32,
     /// The asking price of one copy.
     pub platinum: u64,
+    /// The copies one trade of it moves: 1 when the market names no lot.
+    pub per_trade: u32,
+    /// Whether buyers can see it; an order that does not say is taken as seen.
+    pub visible: bool,
 }
 
 /// Why a row of the account's orders is missing from an [`OwnSellBook`].
@@ -197,6 +201,12 @@ pub fn own_sell_book(rows: Vec<OrderRow>, slug_of: impl Fn(&str) -> Option<Strin
             subtype: order.subtype,
             quantity,
             platinum: order.platinum,
+            per_trade: order
+                .per_trade
+                .and_then(|lot| u32::try_from(lot).ok())
+                .filter(|lot| *lot > 0)
+                .unwrap_or(1),
+            visible: order.visible.unwrap_or(true),
         });
     }
     book
@@ -286,6 +296,17 @@ mod tests {
                 ("relic", "relic_slug", None, Some("radiant")),
             ]
         );
+    }
+
+    #[test]
+    fn the_book_keeps_each_orders_lot() {
+        let mut bulk = sell("bulk", "part", None, None);
+        if let OrderRow::Supported(order) = &mut bulk {
+            order.per_trade = Some(2);
+        }
+        let book = own_sell_book(vec![bulk, sell("single", "part", None, None)], slug_of);
+        let lots: Vec<_> = book.orders.iter().map(|o| o.per_trade).collect();
+        assert_eq!(lots, [2, 1]);
     }
 
     #[test]

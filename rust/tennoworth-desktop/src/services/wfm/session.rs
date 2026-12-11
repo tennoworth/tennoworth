@@ -1465,6 +1465,8 @@ mod tests {
                 subtype: None,
                 quantity: 1,
                 platinum: 40,
+                per_trade: 1,
+                visible: true,
             }],
             left_out: Vec::new(),
         }

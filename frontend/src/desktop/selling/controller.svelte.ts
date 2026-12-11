@@ -4,6 +4,7 @@ import { DesktopCmdError } from '../../contracts/errors';
 import { type DesktopCapabilities, type DesktopWfmStatus } from '../../contracts/desktop';
 import type { PendingPlan, ItemResult } from '../../contracts/data';
 import type { ListingCandidate } from '../../contracts/listing';
+import type { SessionRequest } from '../../domain/trade-session';
 import { humanError } from '../../contracts/errors';
 type Port = Pick<DesktopCapabilities, 'resumePendingPlan' | 'discardPendingPlan' | 'getPendingPlan'> & { status(): Promise<DesktopWfmStatus>; logout(): Promise<void> };
 
@@ -21,6 +22,8 @@ export class ListingController {
   sessionEpoch = $state(0);
   listingOpen = $state(false);
   reviewRowsOverride = $state<ListingCandidate[] | null>(null);
+  /** The request a Trade Session batch under review was planned from. */
+  reviewSessionRequest = $state<SessionRequest | null>(null);
   /** A send is in flight, so the saved plan is not yet a settled record. */
   submitting = $state(false);
   /** A pending read was asked for while a send was in flight. */
@@ -123,8 +126,9 @@ export class ListingController {
     this.listingOpen = false;
     this.sessionEpoch += 1;
   }
-  async openListingFlow(overrideRow: ListingCandidate | ListingCandidate[] | null = null) {
+  async openListingFlow(overrideRow: ListingCandidate | ListingCandidate[] | null = null, sessionRequest: SessionRequest | null = null) {
     this.reviewRowsOverride = Array.isArray(overrideRow) ? overrideRow : overrideRow ? [overrideRow] : null;
+    this.reviewSessionRequest = sessionRequest;
     try {
       const s = await this.port.status();
       if (s.unlocked) this.listingOpen = true;

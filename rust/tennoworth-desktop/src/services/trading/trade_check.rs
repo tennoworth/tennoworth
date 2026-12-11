@@ -713,6 +713,8 @@ mod tests {
             subtype: None,
             quantity,
             platinum: 50,
+            per_trade: 1,
+            visible: true,
         }
     }
 

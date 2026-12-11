@@ -1897,6 +1897,8 @@ mod tests {
             subtype: None,
             quantity: q,
             platinum: 10,
+            per_trade: 1,
+            visible: true,
         }
     }
     fn ranked_order(id: &str, slug: &str, rank: u64, q: u32) -> OwnSellOrder {
@@ -2081,6 +2083,8 @@ mod tests {
                 subtype: None,
                 quantity: 2,
                 platinum: 10,
+                per_trade: 1,
+                visible: true,
             },
             OwnSellOrder {
                 id: "b".into(),
@@ -2089,6 +2093,8 @@ mod tests {
                 subtype: None,
                 quantity: 1,
                 platinum: 10,
+                per_trade: 1,
+                visible: true,
             },
         ];
         let messages = adjustment_follow_up(

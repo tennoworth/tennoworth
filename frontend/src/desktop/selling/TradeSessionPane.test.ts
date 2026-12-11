@@ -15,14 +15,15 @@ vi.mock('../shell/desktop-context', () => ({ useDesktopServices: () => services 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 type Plan = SessionPlan;
+const copy = (n: number) => ({ free: n, estimated: n, listed: 0, listed_per_trade: null, holds: n, hidden: false, cap: n });
 function plan(name: string): Plan {
   return { rows: [{ key: name, slug: name, name, owned: 2, sellable: 2, leveled: 0, type: 'Mod', hold: false, bulk: false,
     market: { avg: 10, low_sell: 10, vol: 30, top_buy: 0, buys: 0, sells: 0, ratio: 0 },
     component_limits: { [name]: 2 }, quantity: 1, per_trade: 1, platinum: 10, trades: 1, reason: 'Liquid singles; match credible asks.', bid: null }],
-    trades: 1, total: 10, excluded: [], target: null, shortfall: null };
+    trades: 1, listed_trades: 0, other_listings: 0, total: 10, excluded: [], target: null, shortfall: null };
 }
 async function mountPane() {
-  services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, quantities: {}, bulk_slugs: [] });
+  services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, copies: {}, orders_read: true, listings: 0, bulk_slugs: [] });
   services.evaluateTradeSession.mockImplementation(async () => plan('Initial'));
   const onreview = vi.fn();
   const view = render(TradeSessionPane, { props: { owned: new Map(), market: null, advice: new Map(), scanning: false, onscan: async () => {}, onreview } });
@@ -38,13 +39,13 @@ function deferred<T>() {
 
 describe('native Trade Session planning', () => {
   it('does not plan before the session quantities arrive', async () => {
-    const session = deferred<{ allowance: { remaining: number; snapshot_id: string }; quantities: Record<string, number>; bulk_slugs: string[] }>();
+    const session = deferred<{ allowance: { remaining: number; snapshot_id: string }; copies: Record<string, unknown>; orders_read: boolean; listings: number; bulk_slugs: string[] }>();
     services.desktopTradeSessionState.mockReturnValue(session.promise);
     services.evaluateTradeSession.mockImplementation(async () => plan('Initial'));
     render(TradeSessionPane, { props: { owned: new Map(), market: null, advice: new Map(), scanning: false, onscan: async () => {}, onreview: vi.fn() } });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(services.evaluateTradeSession).not.toHaveBeenCalled();
-    session.resolve({ allowance: { remaining: 8, snapshot_id: 'one' }, quantities: {}, bulk_slugs: [] });
+    session.resolve({ allowance: { remaining: 8, snapshot_id: 'one' }, copies: {}, orders_read: true, listings: 0, bulk_slugs: [] });
     await waitFor(() => expect(services.evaluateTradeSession).toHaveBeenCalledTimes(1));
   });
   // The header's "8 remaining" sat beside "Up to 8 estimated trades": one
@@ -56,7 +57,7 @@ describe('native Trade Session planning', () => {
   });
 
   it('names the per-batch cap when it is lower than the daily allowance', async () => {
-    services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 80, snapshot_id: 'one' }, quantities: {}, bulk_slugs: [] });
+    services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 80, snapshot_id: 'one' }, copies: {}, orders_read: true, listings: 0, bulk_slugs: [] });
     services.evaluateTradeSession.mockImplementation(async () => plan('Initial'));
     render(TradeSessionPane, { props: { owned: new Map(), market: null, advice: new Map(), scanning: false, onscan: async () => {}, onreview: vi.fn() } });
     expect(await screen.findByText('Up to 50 estimated trades per batch.')).toBeTruthy();
@@ -77,7 +78,9 @@ describe('native Trade Session planning', () => {
     await Promise.resolve();
     expect(screen.queryByText('Stale')).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Review batch' }));
-    expect(onreview).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ name: 'Current' })]), 8, expect.anything());
+    // The review gets the plan and the request it was made from, to plan again with.
+    expect(onreview).toHaveBeenCalledWith(expect.objectContaining({ rows: [expect.objectContaining({ name: 'Current' })] }),
+      expect.objectContaining({ mode: 'max', budget: 8, remaining: 8, listings: 0 }), expect.anything());
   });
 
   it('retains prior rows but blocks review after rejection and clears the error on a successful retry', async () => {
@@ -131,7 +134,7 @@ it.each([
   { error: null, low_sell: 0, top_buy: 0, note: 'Online competitors checked' },
   { error: 'Unavailable', low_sell: 10, top_buy: 8, note: '1 price check failed; that item retains its previous price' },
 ])('preserves Trade Session live-book semantics ($error)', async expected => {
-  services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, quantities: { Initial: 2 }, bulk_slugs: [] });
+  services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, copies: { Initial: copy(2) }, orders_read: true, listings: 0, bulk_slugs: [] });
   services.evaluateTradeSession.mockImplementation(async () => plan('Initial'));
   services.desktopLiveTopPrices.mockResolvedValue([{ slug: 'Initial', low_sell: null, top_buy: null, sells: [], buys: [], error: expected.error }]);
   const market: Market = { updated_at: '2026-10-02T00:00:00Z', platform: 'pc', item_count: 1, catalog_count: 1, catalog: { initial: 'Initial' }, items: { Initial: { avg: 10, low_sell: 10, top_buy: 8, vol: 30, buys: 1, sells: 1, ratio: 1 } } };
@@ -155,7 +158,7 @@ it.each([
 });
 
 it('drops live prices from the previous session when the account changes', async () => {
-  services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, quantities: { Initial: 2 }, bulk_slugs: [] });
+  services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, copies: { Initial: copy(2) }, orders_read: true, listings: 0, bulk_slugs: [] });
   services.evaluateTradeSession.mockImplementation(async () => plan('Initial'));
   services.desktopLiveTopPrices.mockResolvedValue([{ slug: 'Initial', low_sell: 30, top_buy: 25, sells: [30], buys: [25], own_ask: 20 }]);
   const market: Market = { updated_at: '2026-10-02T00:00:00Z', platform: 'pc', item_count: 1, catalog_count: 1, catalog: { initial: 'Initial' }, items: { Initial: { avg: 10, low_sell: 10, top_buy: 8, vol: 30, buys: 1, sells: 1, ratio: 1 } } };
@@ -180,7 +183,7 @@ it('drops live prices from the previous session when the account changes', async
 // A set offers the copies Sell would (planners::allocate_sets), and its parts
 // reference is what one set's worth of parts asks together.
 it('offers each set the copies its parts make and prices the parts it uses', async () => {
-  services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, quantities: { a: 2, b: 3 }, bulk_slugs: [],
+  services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, copies: { a: copy(2), b: copy(3), x_set: copy(1) }, orders_read: true, listings: 0, bulk_slugs: [],
     set_recipes: { x_set: { a: 1, b: 2 } } });
   const entry = (low_sell: number) => ({ avg: low_sell, low_sell, top_buy: 0, vol: 30, buys: 1, sells: 1, ratio: 1 });
   const market: Market = { updated_at: '2026-10-02T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
@@ -217,7 +220,7 @@ it('keeps a typed budget within the batch cap and holds review while it does not
 // one the pane reports: a failed scoring is not "nothing to sell".
 describe('the session scoring behind the batch', () => {
   async function mountWith(props: Record<string, unknown>) {
-    services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, quantities: {}, bulk_slugs: [] });
+    services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, copies: {}, orders_read: true, listings: 0, bulk_slugs: [] });
     services.evaluateTradeSession.mockImplementation(async () => ({ ...plan('Initial'), rows: [] }));
     const view = render(TradeSessionPane, { props: { owned: new Map(), market: null, advice: new Map(), scanning: false, onscan: async () => {}, onreview: vi.fn(), ...props } });
     await waitFor(() => expect(services.evaluateTradeSession).toHaveBeenCalled());
@@ -238,5 +241,48 @@ describe('the session scoring behind the batch', () => {
     await mountWith({ factsPhase: 'loading' });
     await waitFor(() => expect(screen.getAllByRole('status').some(node => /Calculating/i.test(node.textContent ?? ''))).toBe(true));
     expect(screen.queryByText(/No eligible batch/)).toBeNull();
+  });
+});
+
+// Each row starts from the copies its own listing holds, counted natively,
+// and the pane says which trades are new and which the listings already take.
+describe('whole listings', () => {
+  const market: Market = { updated_at: '2026-10-02T00:00:00Z', platform: 'pc', item_count: 1, catalog_count: 1, catalog: { initial: 'Initial' }, items: { Initial: { avg: 10, low_sell: 10, top_buy: 8, vol: 30, buys: 1, sells: 1, ratio: 1 } } };
+  const owned = new Map<string, OwnedRecord>([['Initial', { slug: 'Initial', name: 'Initial', type: 'Mod', count: 5, kept_lvl: null, leveled: 0, subtype: null }]]);
+  const nativeFacts = new Map<string, ScoredInventoryFact>([['Initial', {
+    key: 'Initial', sellable: 5, clearing_price: 10, sell_score: 20, patience: false,
+    ducats: null, plat_per_100d: null, potential_plat: 20, raw_value: 20,
+    medians_7d: [], median_90d: null, delta_90d_pct: null, timing: 'neutral',
+    demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null },
+  }]]);
+  const mount = (state: Record<string, unknown>, result: Partial<Plan> = {}) => {
+    services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, bulk_slugs: [], ...state });
+    services.evaluateTradeSession.mockImplementation(async () => {
+      const base = plan('Initial');
+      return { ...base, ...result, rows: [{ ...base.rows[0]!, ...(result.rows?.[0] ?? {}) }] };
+    });
+    render(TradeSessionPane, { props: { owned, market, nativeFacts, advice: new Map(), scanning: false, onscan: async () => {}, onreview: vi.fn() } });
+  };
+
+  it('plans each row from its listing and words the new and listed trades', async () => {
+    mount({ copies: { Initial: { free: 2, estimated: 5, listed: 3, listed_per_trade: 1, holds: 5 } }, orders_read: true, listings: 4 },
+      { trades: 1, listed_trades: 3, other_listings: 3, rows: [{ listed: 3, quantity: 4 } as Plan['rows'][number]] });
+    await waitFor(() => expect(services.evaluateTradeSession.mock.calls.at(-1)?.[0]).toMatchObject({
+      remaining: 8, listings: 4, candidates: [expect.objectContaining({ sellable: 2, listed: 3, listed_per_trade: 1, holds: 5 })],
+    }));
+    expect(await screen.findByText('1 new trade · 3 for copies already listed · 8 left today')).toBeTruthy();
+    expect(screen.getByText('3 other listings may also use trades today.')).toBeTruthy();
+    expect(screen.getByText('Relists the 3 already listed')).toBeTruthy();
+    expect(screen.queryByText(/Orders not read/)).toBeNull();
+  });
+
+  it('plans from the estimate and says so while the orders are unread', async () => {
+    mount({ copies: { Initial: { free: null, estimated: 5, listed: null, listed_per_trade: null, holds: null } }, orders_read: false, listings: null },
+      { other_listings: null });
+    await waitFor(() => expect(services.evaluateTradeSession.mock.calls.at(-1)?.[0]).toMatchObject({
+      candidates: [expect.objectContaining({ sellable: 5, listed: 0 })],
+    }));
+    expect(services.evaluateTradeSession.mock.calls.at(-1)?.[0].listings).toBeUndefined();
+    expect(await screen.findByText('Orders not read - live listings not included')).toBeTruthy();
   });
 });

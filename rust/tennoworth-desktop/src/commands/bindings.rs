@@ -26,6 +26,7 @@ fn desktop_bindings_match_rust() {
     types.add::<crate::services::diagnostics::ProblemHistory>();
     types.add::<market_domain::holdings::HoldingsInput>();
     types.add::<market_domain::holdings::Holdings>();
+    types.add::<market_domain::trade_session::SessionCopies>();
     let mut expected = types.finish().expect("unique wire types");
     expected.push_str(&format!(
         "\nexport const WATCH_FIRED_EVENT = {:?} as const;\n",
