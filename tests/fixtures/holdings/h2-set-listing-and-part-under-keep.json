@@ -99,9 +99,6 @@
       "braton_prime_barrel",
       "braton_prime_receiver"
     ],
-    "own_sets": {
-      "braton_prime_set": 0
-    },
     "conflicts": true,
     "unknown": 0,
     "unchecked": 0,

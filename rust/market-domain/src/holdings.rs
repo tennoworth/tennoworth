@@ -260,8 +260,7 @@ pub struct Holdings {
     pub kept_listings: Vec<KeptListing>,
     /// Copies on each own set order, by set slug. A scan holds a set only as
     /// its parts, so no row carries them, but a send for the set replaces
-    /// the order and must keep them. An order that lists kept copies counts
-    /// only the copies that fit (its [`KeptListing::fits`]).
+    /// the order and must keep them.
     pub own_sets: BTreeMap<String, u32>,
 }
 
@@ -610,9 +609,6 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         .filter(|_| !goal_unresolved)
         .map(|listed| kept(input, listed, &items, &unavailable_by_slug))
         .unwrap_or_default();
-    // A set order that lists kept copies keeps only what fits: a send at
-    // its full quantity would be refused, and the review must not open at
-    // a number the check rejects.
     let own_sets = listed
         .as_ref()
         .map(|listed| {
@@ -620,13 +616,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
                 .own
                 .iter()
                 .filter(|(slug, quantity)| is_set(slug) && **quantity > 0)
-                .map(|(slug, quantity)| {
-                    let fits = kept_listings
-                        .iter()
-                        .find(|kept| &kept.slug == slug && kept.subtype.is_none())
-                        .map_or(*quantity, |kept| kept.fits);
-                    (slug.clone(), fits.min(*quantity))
-                })
+                .map(|(slug, quantity)| (slug.clone(), *quantity))
                 .collect()
         })
         .unwrap_or_default();
