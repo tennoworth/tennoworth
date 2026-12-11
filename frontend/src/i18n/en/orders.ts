@@ -27,6 +27,7 @@ export const ORDERS = {
   'orders.noIssuesLive': m('no issues in {count, plural, one {# listing} other {# listings}} · checked against the live top-of-book', 'Panel status.'),
   'orders.at': m(' at {time}', 'Added to the panel status. Keep the leading space.'),
   'orders.noIssuesScan': m('no issues in {count, plural, one {# listing} other {# listings}} · quantities checked against your last scan', 'Panel status.'),
+  'orders.noIssuesScanSome': m('no issues found · quantities checked for {count} of {total} listings against your last scan', 'Panel status when only some listings could be measured against the scan (others were changed since it, or are items the scan cannot count).'),
   'orders.nothingFlagged': m('nothing flagged yet - check live to compare your asks with the online top-of-book', 'Panel status.'),
   'orders.fixAllTitle': m('Reprice every flagged listing: match the lowest other ask, or meet the higher bid. Quantity fixes and deletions stay one click each.', 'Tooltip.'),
   'orders.fixAllTitleRule': m('Reprice every flagged listing: to your price rule ({rule}), or meet the higher bid. Quantity fixes and deletions stay one click each.', 'Tooltip.'),

@@ -661,6 +661,13 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     get fixAllBusy() { return fixAllBusy; },
     get health() { return health; },
     get healthSummary() { return healthSummary; },
+    /** Sell listings the desktop measured against the scan, of all of them:
+     *  a listing touched since the scan, or one the scan cannot count, is
+     *  not, and the panel must not call it checked. */
+    get measured() {
+      const sell = orders.filter((o) => o.side !== 'buy');
+      return { of: sell.length, count: sell.filter((o) => verdicts?.orders[o.id]?.scanned != null).length };
+    },
     /** Whether a listing was measured against a scan that is evidence. */
     get ownedChecked() { return healthReport.ownedChecked; },
     /** Why no listing was measured against the scan, when the app says. */

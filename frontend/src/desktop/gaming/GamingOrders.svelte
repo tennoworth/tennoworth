@@ -43,7 +43,7 @@
   let padDefault = $derived(Math.max(0, controller.health.findIndex((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue))));
   let others = $derived(controller.orders.filter((o) => o.side !== 'buy' && !issueIds.has(o.id)));
   let connected = $derived(!!wfmStatus?.unlocked);
-  export function secondary() { if (controller.health.length && !controller.fixAllBusy) void controller.fixAllPrices(); }
+  export function secondary() { if (controller.healthSummary.overpriced + controller.healthSummary.underbid > 0 && !controller.fixAllBusy) void controller.fixAllPrices(); }
 </script>
 
 <section class="gm-section" aria-labelledby="gm-orders-title">
@@ -51,7 +51,7 @@
     <h2 id="gm-orders-title">{t('gaming.orders')}</h2>
     {#if controller.phase === 'done'}
       <p class="muted" role="status">{t('gaming.ordersCount', { count: controller.orders.length })} · {fixable ? t('gaming.ordersIssues', { count: fixable }) : controller.health.length ? t('gaming.ordersToCheck', { count: controller.health.length }) : t('gaming.ordersFine')}{#if controller.uncheckedText} · {controller.uncheckedText}{/if}</p>
-      {#if controller.health.length}<button type="button" class="gm-action" disabled={controller.fixAllBusy} onclick={secondary}><kbd class="gm-key">X</kbd>{t('gaming.fixAll')}</button>{/if}
+      {#if controller.healthSummary.overpriced + controller.healthSummary.underbid > 0}<button type="button" class="gm-action" disabled={controller.fixAllBusy} onclick={secondary}><kbd class="gm-key">X</kbd>{t('gaming.fixAll')}</button>{/if}
     {/if}
   </header>
   {#if !connected && controller.phase !== 'done'}

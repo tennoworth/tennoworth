@@ -323,6 +323,13 @@ describe('MyOrdersPanel order verdicts', () => {
     await screen.findByText('1 not owned');
   });
 
+  // A listing touched since the scan has no measure: it is not called checked.
+  it('says how many listings were checked when the scan measured only some', async () => {
+    ledger({ o1: {}, o2: { listed: 3, scanned: null } });
+    render(MyOrdersPanel, { props: { transport: makeTransport() } });
+    await screen.findByText(/quantities checked for 1 of 2 listings/);
+  });
+
   it('reports the quantities checked once a watched scan finds nothing wrong', async () => {
     ledger(judged({}));
     render(MyOrdersPanel, { props: { transport: makeTransport() } });

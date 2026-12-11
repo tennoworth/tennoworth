@@ -6411,6 +6411,12 @@ msgctxt "orders.noIssuesScan"
 msgid "no issues in {count, plural, one {# listing} other {# listings}} · quantities checked against your last scan"
 msgstr "bez problemów w {count, plural, one {# ofercie} few {# ofertach} many {# ofertach} other {# oferty}} · ilości sprawdzone z ostatnim skanem"
 
+#. Panel status when only some listings could be measured against the scan (others were changed since it, or are items the scan cannot count).
+#, fuzzy
+msgctxt "orders.noIssuesScanSome"
+msgid "no issues found · quantities checked for {count} of {total} listings against your last scan"
+msgstr "bez problemów · ilości sprawdzone z ostatnim skanem dla {count} z {total} ofert"
+
 #. Panel status.
 #, fuzzy
 msgctxt "orders.nothingFlagged"

@@ -111,6 +111,7 @@
       {:else if controller.phase === 'error'}{t('orders.couldNotLoad')}
       {:else if controller.queue.length > 0}{t('orders.needAttention', { issues: controller.counts.issues, count: controller.orders.length })}{liveAt ? t('orders.livePricesFrom', { time: liveAt }) : ''}
       {:else if controller.liveTop.quotes.size > 0}{t('orders.noIssuesLive', { count: controller.orders.length })}{liveAt ? t('orders.at', { time: liveAt }) : ''}
+      {:else if controller.ownedChecked && controller.measured.count < controller.measured.of}{t('orders.noIssuesScanSome', { count: controller.measured.count, total: controller.measured.of })}
       {:else if controller.ownedChecked}{t('orders.noIssuesScan', { count: controller.orders.length })}
       {:else}{t('orders.nothingFlagged')}
       {/if}{#if controller.uncheckedText} · {controller.uncheckedText}{/if}

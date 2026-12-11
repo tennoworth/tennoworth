@@ -264,9 +264,10 @@ pub fn allocate(
     }
 }
 
+#[cfg(test)]
 impl Allocation {
     /// Kept and listed copies the scan does not hold.
-    pub fn over_owned(&self) -> bool {
+    fn over_owned(&self) -> bool {
         self.protected.saturating_add(self.listed.unwrap_or(0)) > self.owned
     }
 }
