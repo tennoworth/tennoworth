@@ -135,7 +135,7 @@
   .offer {
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
+    gap: var(--s2);
     font-size: var(--text-control);
     font-family: var(--font-body);
   }
@@ -145,7 +145,7 @@
   label {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--s2);
     color: var(--muted);
   }
   input[type='number'] {
@@ -197,11 +197,11 @@
   }
   .caveats {
     margin: 0;
-    padding-left: 1rem;
+    padding-left: var(--s4);
     color: var(--muted);
     font-size: var(--text-caption);
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: 2px;
   }
 </style>

@@ -108,7 +108,7 @@
 
 <style>
   .meta-drift { min-width: 0; }
-  .intro { padding: .75rem 1rem; border-bottom: 1px var(--rule) var(--hairline); line-height: 1.45; }
+  .intro { padding: var(--s3) var(--inset); border-bottom: 1px var(--rule) var(--hairline); line-height: 1.45; }
   .controls { display: flex; flex-wrap: wrap; gap: var(--s3); padding: var(--s3) var(--inset); align-items: end; border-bottom: 1px var(--rule) var(--hairline); }
   input, .controls :global(.ui-select) { font: inherit; font-size: var(--text-control); min-height: var(--ctl-lg); border: 1px solid var(--border); border-radius: var(--radius-ctl); background: var(--panel-2); color: inherit; padding: var(--s1) var(--s2); }
   input { width: 100%; min-width: 0; }
@@ -118,14 +118,14 @@
   table { min-width: 46rem; }
   .only-card table { min-width: 35rem; }
   h4 { margin: 0; padding: var(--s3) var(--inset); font-size: var(--text-control); }
-  .empty { text-align: center; padding: 1rem; color: var(--muted); }
+  .empty { text-align: center; padding: var(--inset); color: var(--muted); }
   @media (max-width: 700px) {
     .wrap.tw.meta-drift > .rail {
       flex-wrap: wrap;
       height: auto;
       min-height: var(--rail);
-      padding-top: .5rem;
-      padding-bottom: .5rem;
+      padding-top: var(--s2);
+      padding-bottom: var(--s2);
     }
     .controls { align-items: stretch; flex-wrap: wrap; }
     .only-grid { grid-template-columns: 1fr; }

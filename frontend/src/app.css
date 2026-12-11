@@ -275,7 +275,7 @@ button {
   background: var(--panel-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-ctl);
-  padding: 6px 12px;
+  padding: var(--s1) var(--s3);
   cursor: pointer;
 }
 button:hover:not(:disabled) { background: var(--hover); }
@@ -292,7 +292,7 @@ input[type="text"], input[type="number"] {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-input);
-  padding: 6px 10px;
+  padding: var(--s1) var(--s2);
 }
 input::placeholder { color: var(--muted); opacity: 1; }
 /* One disclosure glyph: ▸ closed, ▾ open, in the label face. Menus keep a
@@ -366,11 +366,11 @@ dialog.cryptobox::backdrop {
 dialog.cryptobox form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 20px 20px 16px;
+  gap: var(--s3);
+  padding: var(--inset);
   min-width: 0;
 }
-dialog.cryptobox header { display: flex; flex-direction: column; gap: 6px; }
+dialog.cryptobox header { display: flex; flex-direction: column; gap: var(--s1); }
 dialog.cryptobox h3 {
   margin: 0;
   font-size: var(--text-control);
@@ -383,7 +383,7 @@ dialog.cryptobox header p { margin: 0; font-size: var(--text-control); line-heig
 dialog.cryptobox :is(label, .field) {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--s1);
   font-size: var(--text-caption);
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -396,7 +396,7 @@ dialog.cryptobox input[type="email"] {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-input);
-  padding: 8px 10px;
+  padding: var(--s2);
   font-family: var(--font-mono);
   max-width: 100%;
 }
@@ -411,14 +411,14 @@ dialog.cryptobox .err {
   font-size: var(--text-caption);
   background: color-mix(in srgb, var(--bad) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--bad) 40%, var(--border));
-  padding: 8px 10px;
+  padding: var(--s2);
   border-radius: var(--radius-ctl);
 }
 dialog.cryptobox footer {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  padding-top: 4px;
+  gap: var(--s2);
+  padding-top: var(--s1);
   border: none;
 }
 
@@ -440,7 +440,7 @@ dialog.cryptobox footer {
 }
 .warn-banner {
   border-left: 3px solid var(--bad);
-  padding: 10px 14px;
+  padding: var(--s2) var(--s3);
   font-size: var(--text-control);
   color: var(--fg);
   line-height: 1.5;
@@ -701,7 +701,7 @@ table.tw tr.busy td { color: var(--muted); }
    fact, and --bad is reserved for invalid data and blocked calculations. */
 .tag {
   display: inline-block;
-  padding: 0 0.3rem; margin-inline-start: var(--s2);
+  padding: 0 var(--s1); margin-inline-start: var(--s2);
   font: 600 var(--text-caption)/1rem var(--font-ui);
   letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap;
   border: 1px solid currentColor; border-radius: var(--radius-tag);
@@ -982,16 +982,16 @@ html[data-look="yorha"] .picks-head .rail-toggle:hover, html[data-look="yorha"] 
 html[data-look="yorha"] .bar .lbl { font-weight: 500; letter-spacing: 0.14em; }
 html[data-look="yorha"] .bar.raised { border-bottom-color: var(--hairline); }
 html[data-look="yorha"] .card > h3:first-child {
-  margin: -14px -16px 0; padding: 5px 12px;
+  margin: calc(-1 * var(--s3)) calc(-1 * var(--inset)) 0; padding: var(--s1) var(--s3);
   background: var(--rail-bg); color: var(--rail-fg); box-shadow: inset 0 2px 0 var(--rail-edge);
   font: 500 var(--text-caption)/1.6 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase;
 }
 html[data-look="yorha"] .card > h3:first-child .muted { color: var(--rail-muted); text-transform: none; letter-spacing: 0; font-family: var(--font-body); }
-html[data-look="yorha"] .faq > h2 { background: var(--rail-bg); color: var(--rail-fg); box-shadow: inset 0 2px 0 var(--rail-edge); margin: -4px -18px 0; padding: 6px 12px; font: 500 var(--text-caption)/1.6 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; }
+html[data-look="yorha"] .faq > h2 { background: var(--rail-bg); color: var(--rail-fg); box-shadow: inset 0 2px 0 var(--rail-edge); margin: calc(-1 * var(--s1)) calc(-1 * var(--inset)) 0; padding: var(--s1) var(--s3); font: 500 var(--text-caption)/1.6 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; }
 html[data-look="yorha"] .modal > header, html[data-look="yorha"] dialog.cryptobox header { background: var(--rail-bg); color: var(--rail-fg); border-bottom: 0; box-shadow: inset 0 2px 0 var(--rail-edge); }
 html[data-look="yorha"] .modal > header h2, html[data-look="yorha"] dialog.cryptobox h3 { color: inherit; font-family: var(--font-ui); letter-spacing: 0.16em; font-weight: 500; }
 html[data-look="yorha"] .modal > header .x { color: var(--rail-fg); border-color: var(--rail-fg); }
-html[data-look="yorha"] dialog.cryptobox header { padding: 8px 12px; margin: -20px -20px 0; }
+html[data-look="yorha"] dialog.cryptobox header { padding: var(--s2) var(--s3); margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) 0; }
 html[data-look="yorha"] dialog.cryptobox header p { color: var(--rail-muted); }
 /* Focus ring on the rails: the global ring is --accent, which in light IS
    the ink (~1.1:1 on the bar) - paint it in the rail's foreground. */
@@ -1127,7 +1127,7 @@ html[data-look="yorha"][data-mode="dark"] .item-art img { filter: grayscale(1) s
 }
 .key-legend > button:hover { color: var(--fg); background: transparent; text-decoration: underline; }
 .key-legend kbd {
-  margin-right: 0.5em; padding: 0.1em 0.4em;
+  margin-right: var(--s2); padding: 1px var(--s1);
   font: 600 var(--text-caption)/1.2 var(--font-mono); letter-spacing: 0; text-transform: none;
   background: var(--ink-bar); color: var(--on-ink); border: 1px solid var(--ink-bar);
 }
