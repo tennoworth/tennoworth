@@ -15,7 +15,6 @@ interface WebExports {
   web_free(ptr: number, len: number): void;
   web_call(ptr: number, len: number): number;
   web_result_len(): number;
-  web_sellable_qty(count: number, reserve: number, leveled: number): number;
   web_crowded_book(low5: number, low20: number, sells: number): number;
   web_delta_pct(medianNow: number, median90d: number): number;
   web_freshness(clock: number, stampMs: number, nowMs: number): number;

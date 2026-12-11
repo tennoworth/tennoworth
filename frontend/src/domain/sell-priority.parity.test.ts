@@ -3,24 +3,13 @@
 // The score is native; these are the pieces of its rules the views still
 // call synchronously, checked against the fixtures the native side reads.
 import { describe, it, expect } from 'vitest';
-import { selectPicks, sellableQty } from './sell-priority.js';
-import fixture from '../../../tests/fixtures/sell-priority/cases.json';
+import { selectPicks } from './sell-priority.js';
 import pickFloor from '../../../tests/fixtures/sell-priority/pick-floor.json';
 
 describe('sell-priority rules the views share with the native side', () => {
   it('picks the rows the native digest does', () => {
     for (const c of pickFloor.cases) {
       expect(selectPicks([{ sellable: c.sellable, patience: c.patience, timing: c.timing, advice: c.advice, sell_score: c.score }]).length, c.name).toBe(c.pick ? 1 : 0);
-    }
-  });
-
-  it('excludes rows the reserve zeroes out (sellable_qty 0)', () => {
-    const zeroed = fixture.cases
-      .filter((c) => sellableQty(c.count, c.reserve, c.leveled) === 0)
-      .map((c) => c.slug);
-    expect(zeroed).toContain('reserve_zeroes');
-    for (const slug of zeroed) {
-      expect(fixture.expected_order).not.toContain(slug);
     }
   });
 });

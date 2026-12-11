@@ -8,7 +8,6 @@
 
 use market_domain::calendar;
 use market_domain::listing;
-use market_domain::math::sell_priority;
 use market_domain::rivens;
 use market_domain::trade_session;
 use market_domain::web::WebRequest;
@@ -32,12 +31,6 @@ pub fn call_json(request: &str) -> String {
 fn error_json(message: &str) -> String {
     let quoted = serde_json::to_string(message).unwrap_or_else(|_| String::from(r#""""#));
     format!(r#"{{"error":{quoted}}}"#)
-}
-
-/// Copies to sell after the reserve and leveled copies.
-#[no_mangle]
-pub extern "C" fn web_sellable_qty(count: f64, reserve: f64, leveled: f64) -> f64 {
-    sell_priority::sellable(count, reserve, leveled)
 }
 
 /// Whether a book is a queue at one price (`book_depth::crowded_book`); the
@@ -208,7 +201,6 @@ mod tests {
 
     #[test]
     fn the_scalar_exports_are_the_domain_rules() {
-        assert_eq!(web_sellable_qty(5.0, 1.0, 2.0), 3.0);
         assert!(web_crowded_book(69.0, 70.0, 50.0));
         assert!(!web_crowded_book(50.0, 55.5, 40.0));
         assert_eq!(web_delta_pct(60.0, 50.0), 20.0);

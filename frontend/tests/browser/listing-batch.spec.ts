@@ -89,3 +89,52 @@ test('a finished batch reports its counts as one sentence', async ({ page }) => 
   // Empty count blocks once left their whitespace in front of the full stop.
   expect((await lead.textContent())!.replace(/\s+/g, ' ')).not.toMatch(/ \./);
 });
+
+// The batch carries native holdings' share of each row, computed in the
+// preview by the same WebAssembly the desktop runs: a fish under a keep rule
+// keeps one copy of the fish, not one of each size, and a set takes its
+// parts' copies.
+async function sentItems(page: import('@playwright/test').Page) {
+  await expect(page.getByRole('button', { name: 'List on WFM', exact: true })).toBeEnabled();
+  await page.evaluate(() => {
+    const w = window as any;
+    const original = w.__TAURI__.core.invoke;
+    w.sent = [];
+    w.__TAURI__.core.invoke = (command: string, args: any) => {
+      if (command === 'submit_plan') w.sent.push(...args.items);
+      return original(command, args);
+    };
+  });
+  await page.getByRole('button', { name: 'List on WFM', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /^Send \d+ listings?$/ }).click();
+  await expect(dialog.locator('p.lead').first()).toContainText(/created/);
+  return page.evaluate(() => (window as any).sent as Array<{ slug: string; subtype: string | null; quantity: number }>);
+}
+
+test('a fish under a keep rule offers its copies per fish, not per size', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample=sell-sizes');
+  await page.getByRole('button', { name: 'Change what I keep', exact: true }).click();
+  const keep = page.getByLabel('Copies of every item · applies immediately', { exact: true });
+  await keep.fill('1');
+  await keep.press('Tab');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'What I’m keeping', exact: true })).toContainText('1 copy of each item');
+  const sent = await sentItems(page);
+  // Glappid: 6 small and 2 large. The one copy kept is the fish's, taken
+  // from the small ones, so both large copies list; keeping one per size
+  // offered one.
+  expect(sent.find(item => item.slug === 'glappid' && item.subtype === 'large')?.quantity).toBe(2);
+});
+
+test('a set row takes its parts\' copies in the batch', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample=session-sets');
+  await page.locator('.sidebar').getByRole('button', { name: /^Sell/ }).click();
+  const sent = await sentItems(page);
+  const quantity = (slug: string) => sent.find(item => item.slug === slug)?.quantity;
+  // One Pyrana Prime's worth of parts sells as the set; none is left to list alone.
+  expect(quantity('pyrana_prime_set')).toBe(1);
+  expect(quantity('pyrana_prime_barrel')).toBeUndefined();
+  // Akbolto's parts sell for more than its set: each part lists every copy.
+  expect(quantity('akbolto_prime_barrel')).toBe(5);
+});

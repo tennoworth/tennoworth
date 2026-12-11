@@ -12,15 +12,7 @@
  */
 import { t } from '../../i18n/i18n.svelte';
 
-/** The protection view of the items this app can list. */
-export interface ProtectedView {
-  /** Slugs of supported items, i.e. the ones a listing can be built for. */
-  supportedSlugs: readonly string[];
-  /** Slugs the allocation could place a quantity for. Others are unknown. */
-  known: readonly string[];
-}
-
-export interface EligibilityInputs extends ProtectedView {
+export interface EligibilityInputs {
   /** A game scan produced the displayed inventory. */
   hasSnapshot: boolean;
   /** A scan is currently running. */
@@ -40,14 +32,10 @@ export interface EligibilityInputs extends ProtectedView {
   protectionError: string | null;
   /** The account can make listing requests without another unlock. */
   wfmUnlocked: boolean;
-  /** Protected quantities after checking current WFM listings; zero is known. */
-  availableQuantities: Readonly<Record<string, number | null | undefined>>;
-}
-
-/** Items whose protected quantity could not be established. */
-export function unknownSlugs(view: ProtectedView): Set<string> {
-  const known = new Set(view.known);
-  return new Set(view.supportedSlugs.filter((slug) => !known.has(slug)));
+  /** Listable rows whose copies native could not place. */
+  unknown: number;
+  /** Listable rows native placed without current WFM listings. */
+  unchecked: number;
 }
 
 /**
@@ -75,13 +63,13 @@ export function listingBlockReason(inputs: EligibilityInputs): string | null {
   if (inputs.goalUnresolved) {
     return t('listing.block.goalUnresolved');
   }
-  if (inputs.protectionError || unknownSlugs(inputs).size) {
+  if (inputs.protectionError || inputs.unknown) {
     return t('listing.block.someUnknown');
   }
   if (!inputs.wfmUnlocked) {
     return t('listing.block.connect');
   }
-  if (inputs.supportedSlugs.some(slug => inputs.availableQuantities[slug] == null)) {
+  if (inputs.unchecked) {
     return t('listing.block.unchecked');
   }
   return null;
@@ -94,7 +82,7 @@ export function listingAction(inputs: EligibilityInputs): ListingAction {
   if (!inputs.allocationMatches || !inputs.hasProtection) return 'recheck';
   if (inputs.protectionSnapshotId !== inputs.nativeSnapshotId) return 'scan';
   if (inputs.goalUnresolved) return 'keep';
-  return inputs.protectionError || unknownSlugs(inputs).size ? 'recheck' : 'listings';
+  return inputs.protectionError || inputs.unknown ? 'recheck' : 'listings';
 }
 
 const ACTION_LABEL = { scan: 'listing.action.scan', recheck: 'listing.action.recheck', keep: 'listing.action.reviewGoal', listings: 'sell.checkListings' } as const;

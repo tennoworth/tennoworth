@@ -1,18 +1,15 @@
 import { untrack } from 'svelte';
-import { sellableQty } from '../../domain/sell-priority';
 import { listingBlockReason as listingEligibilityBlockReason, listingActionLabel as listingEligibilityActionLabel, listingAction as listingEligibilityAction } from './eligibility';
 import { t } from '../../i18n/i18n.svelte';
 import { advisorInput, relicInput, scoreInput, setInput, type CalcInputs } from './calc-inputs';
 import type { InventoryController } from '../inventory/controller.svelte';
 import type { ProtectionController } from './protection.svelte';
-import { ownListed } from './protection.svelte';
 import type { ListingController } from './controller.svelte';
 import type { FilterController, View } from './filters.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { DesktopServices } from '../../contracts/services';
 import type { SellRow, TableSort } from '../../contracts/selling';
 import { stagedRows, type TableView } from './staging';
-import type { OwnedRecord } from '../../contracts/data';
 import type { CompleteSet, RelicPlanEntry, SetReco, Verdict, ScoredInventoryFact } from '../../contracts/generated/domain';
 import { withSets } from './set-rows';
 import type { History } from '../../domain/history';
@@ -22,22 +19,22 @@ import { computeResults as computeFilteredResults, computeAvailableTags, compute
 import { PRESETS, presetStillMatches } from '../../domain/presets';
 import { baroPhase } from '../../domain/baro-board';
 import { baroLocation } from '../../ui/format';
-import { allocationId, lookup, pricedVariant, shareBySlug } from '../../domain/market';
+import { allocationId, lookup } from '../../domain/market';
 
 export function createSellWorkspace({ inventory, filters, protection, listing, transport, services, getView, getNow }: { inventory: InventoryController; filters: FilterController; protection: ProtectionController; listing: ListingController; transport: DesktopCapabilities; services: Pick<DesktopServices, 'scoreInventoryNative' | 'evaluateAdvisor' | 'setRecos' | 'completeSets' | 'relicPlan' | 'baroValue'>; getView: () => View; getNow: () => number }) {
   const { scoreInventoryNative, evaluateAdvisor, setRecos: loadSetRecos, completeSets: loadCompleteSets, relicPlan: loadRelicPlan } = services;
-  // A ranked row is supported only at the rank the snapshot prices; the ranks
-  // in between have no market figures of their own.
-  let supportedOwned = $derived(new Map([...inventory.resolved.owned].filter(([, row]) => (!row.subtype || pricedVariant(inventory.market?.items[row.slug], row.subtype)) && !row.slug.endsWith('_set') && !row.slug.endsWith('_relic') && inventory.market?.items[row.slug]
-    && (row.rank == null || inventory.market.items[row.slug]?.ranked?.rank === row.rank))));
   let allocationMatches = $derived(protection.matchesInventory(inventory.resolved.owned, inventory.nativeSnapshotId));
-  const allocation = (id: string) => {
-    const [slug, , rank] = id.split('|');
-    return rank === undefined ? protection.state?.items[id] : protection.state?.ranked?.[slug!]?.[rank];
-  };
+  // Native holdings, row by row: which rows can be listed and the copies
+  // each may offer (`market_domain::holdings`). None until they describe
+  // the inventory on screen.
+  let holdings = $derived(allocationMatches ? protection.state?.rows ?? null : null);
+  // Rows native lists; until holdings arrive every row is a candidate whose
+  // copies are not yet known.
+  let listableKeys = $derived([...inventory.resolved.owned.keys()].filter(key => !holdings || holdings[key]?.identity === 'listable'));
+  let unknownKeys = $derived(new Set(listableKeys.filter(key => holdings?.[key]?.estimated == null)));
   // Allocation ids (see allocationId) whose quantity could not be placed.
-  let unknownSlugs = $derived(new Set([...supportedOwned.values()].map(allocationId).filter(id => !allocationMatches || allocation(id)?.estimated == null)));
-  let guidanceUnavailable = $derived(supportedOwned.size > 0 && unknownSlugs.size === supportedOwned.size);
+  let unknownSlugs = $derived(new Set([...unknownKeys].map(key => allocationId(inventory.resolved.owned.get(key)!))));
+  let guidanceUnavailable = $derived(listableKeys.length > 0 && unknownKeys.size === listableKeys.length);
   // The gate's rules live in features/selling/eligibility so they can be tested
   // without mounting this component; the shell only supplies their inputs.
   let eligibilityInputs = $derived({
@@ -50,28 +47,22 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     goalUnresolved: !!protection.state?.goal_unresolved,
     protectionError: protection.error,
     wfmUnlocked: listing.wfmStatus?.unlocked ?? false,
-    availableQuantities: Object.fromEntries([...supportedOwned.values()].map(allocationId).map(id => [id, allocation(id)?.available])),
-    supportedSlugs: [...supportedOwned.values()].map(allocationId),
-    // An allocation computed against a different inventory places nothing, so
-    // every item reads as unknown.
-    known: allocationMatches ? [...supportedOwned.values()].map(allocationId).filter(id => allocation(id)?.estimated != null) : [],
+    unknown: protection.state?.unknown ?? 0,
+    unchecked: protection.state?.unchecked ?? 0,
   });
   let listingBlockReason = $derived(listingEligibilityBlockReason(eligibilityInputs));
   let listingQuantitiesKnown = $derived(!listingBlockReason);
   let estimatedGuidance = $derived(!listingQuantitiesKnown);
   let listingActionLabel = $derived(listingEligibilityActionLabel(eligibilityInputs));
   let listingAction = $derived(listingEligibilityAction(eligibilityInputs));
-  // The allocation counts copies per item, and a fish's sizes are rows of
-  // their own, so the sizes share their item's copies.
-  // Ranked copies keep none back but the ones in use.
-  const wanted = (row: OwnedRecord) => row.rank != null ? sellableQty(row.count, 0, row.in_use ?? row.count) : sellableQty(row.count, filters.reserveCopies, row.leveled ?? 0);
-  let availability = $derived(shareBySlug(inventory.resolved.owned,
-    (row, key) => listingQuantitiesKnown && supportedOwned.has(key) ? wanted(row) : 0,
-    (id) => allocation(id)?.available ?? 0));
-  let guidanceAvailability = $derived(shareBySlug(inventory.resolved.owned,
-    (row, key) => supportedOwned.has(key) && !unknownSlugs.has(allocationId(row)) ? wanted(row) : 0,
-    (id) => (estimatedGuidance ? allocation(id)?.estimated : allocation(id)?.available) ?? 0));
-  let guidanceOwned = $derived(new Map([...inventory.resolved.owned].filter(([, row]) => !unknownSlugs.has(allocationId(row)))));
+  // Each row's copies are native's share of its item's: a fish's sizes share
+  // the fish's, and the keep rules apply once per item.
+  let availability = $derived(new Map([...inventory.resolved.owned.keys()].map(key => [key, listingQuantitiesKnown ? holdings?.[key]?.free ?? 0 : 0])));
+  let guidanceAvailability = $derived(new Map([...inventory.resolved.owned.keys()].map(key => {
+    const row = holdings?.[key];
+    return [key, row?.identity === 'listable' ? (estimatedGuidance ? row.estimated : row.free) ?? 0 : 0];
+  })));
+  let guidanceOwned = $derived(new Map([...inventory.resolved.owned].filter(([key]) => !unknownKeys.has(key))));
   let availableOwned = $derived(new Map([...guidanceOwned].map(([key, row]) => [key, { ...row, count: guidanceAvailability.get(key) ?? 0, leveled: 0 }])));
   // Complete sets are judged on the copies that may be sold. A set that sells
   // better than its parts becomes a row of its own and takes its copies from
@@ -371,7 +362,6 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get showBaroCard() { return showBaroCard; },
     get baroState() { return baroState; },
 
-    get supportedOwned() { return supportedOwned; },
     get allocationMatches() { return allocationMatches; },
     get unknownSlugs() { return unknownSlugs; },
     get guidanceUnavailable() { return guidanceUnavailable; },
@@ -388,9 +378,11 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get guidanceAvailability() { return guidanceAvailability; },
     get guidanceOwned() { return guidanceOwned; },
     get availableOwned() { return availableOwned; },
-    /** Copies on this item's own open order, from the same orders read as its
-     *  available count; 0 when the allocation is not the current inventory's. */
-    listedFor(row: { slug: string; rank?: number | null; variant?: string | null }) { return allocationMatches ? ownListed(protection.state, row) : 0; },
+    /** Copies on the row's own open order, read with its free copies; 0 when
+     *  holdings do not describe the current inventory. */
+    listedFor(row: { key?: string; slug: string; subtype?: string | null; rank?: number | null }) {
+      return holdings?.[row.key ?? `${row.slug}|${row.subtype ?? ''}${row.rank ? `|${row.rank}` : ''}`]?.own_listed ?? 0;
+    },
     get results() { return results; },
     get sort() { return sort; },
     set sort(value: TableSort) { sort = value; },

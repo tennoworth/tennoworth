@@ -32,8 +32,9 @@ describe('stagedRows', () => {
     expect(keys(stagedRows(results, { rows: shown, active: true }))).toEqual(['r0', 'r1', 'r2']);
   });
 
-  it('keeps only the rows a table filter leaves, and leaves out relics and rows with no spare copy', () => {
-    const results = [row('a'), row('relic', { subtype: 'intact' }), row('fish', { subtype: 'large', variant: 'large' }), row('kept', { sellable: 0 }), row('b')];
+  // Native holdings give a relic no copies to offer, so it has none spare.
+  it('keeps only the rows a table filter leaves, and leaves out rows with no spare copy', () => {
+    const results = [row('a'), row('relic', { subtype: 'intact', sellable: 0 }), row('fish', { subtype: 'large', variant: 'large' }), row('kept', { sellable: 0 }), row('b')];
     expect(keys(stagedRows(results, { rows: [], active: false }))).toEqual(['a', 'fish', 'b']);
     expect(keys(stagedRows(results, { rows: [row('b'), row('relic')], active: true }))).toEqual(['b']);
   });

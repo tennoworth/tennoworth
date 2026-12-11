@@ -57,6 +57,9 @@ pub struct ScoreInventoryRequest {
     pub market: ScoringMarket,
     pub reserve_copies: f64,
     pub spares_only: bool,
+    /// Each row's share of the copies native holdings leave free, by key. The
+    /// keep reserve is already in it, applied once per item, so a row given
+    /// one is not held back by `reserve_copies` again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub availability: Option<BTreeMap<String, f64>>,
@@ -325,10 +328,16 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
             median_90d: m.median_90d.unwrap_or(0.0),
         };
         // Ranked copies keep the ones in use instead of the keep-copy reserve,
-        // which protects unranked copies.
-        let own = match owned.rank {
-            Some(_) => (owned.count - owned.in_use.unwrap_or(owned.count)).max(0.0),
-            None => sell_priority::sellable(owned.count, request.reserve_copies, owned.leveled),
+        // which protects unranked copies. Given each row's share of native
+        // holdings, the reserve is already in it, applied once per item: a
+        // fish's sizes are rows of their own, and keeping one copy of the
+        // fish must not keep one of every size.
+        let own = match (owned.rank, &request.availability) {
+            (Some(_), _) => (owned.count - owned.in_use.unwrap_or(owned.count)).max(0.0),
+            (None, Some(_)) => sell_priority::sellable(owned.count, 0.0, owned.leveled),
+            (None, None) => {
+                sell_priority::sellable(owned.count, request.reserve_copies, owned.leveled)
+            }
         };
         let available = own.min(
             request

@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import defaults from '../../../../tests/fixtures/pacing.json';
 import { type AccessStatus, WFM_ACCESS_EVENT } from '../../contracts/generated/desktop';
 
-import { ownListed, ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule } from './protection.svelte';
+import { ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule } from './protection.svelte';
 import type { OwnedRecord } from '../../contracts/data';
 import type { ProtectionState } from '../../contracts/protection';
 
@@ -256,21 +256,3 @@ it('sends ranked copies per rank, apart from the unranked count', async () => {
   ] });
 });
 
-// The Sell view gives an unranked row of a rankable item rank 0
-// (filter-engine buildRow), while native keeps rank 0 orders under the item.
-it('reads a row\'s own listed copies where native keeps them', () => {
-  const copies = (own_listed: number) => ({ owned: 6, protected: 0, estimated: 6, listed: own_listed, available: 6 - own_listed, own_listed });
-  const state: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [], conflicts: false, rows: {}, protectable: [], unknown: 0, unchecked: 0,
-    items: { arcane_energize: copies(2), serration: copies(1), murkray: { ...copies(0), listed: 3, own_listed_variants: { small: 1, medium: 2 } } },
-    ranked: { arcane_energize: { 5: copies(3) } } };
-  expect(ownListed(state, { slug: 'arcane_energize', rank: 0 })).toBe(2);
-  expect(ownListed(state, { slug: 'arcane_energize', rank: 5 })).toBe(3);
-  expect(ownListed(state, { slug: 'serration', rank: null })).toBe(1);
-  expect(ownListed(state, { slug: 'arcane_energize', rank: 3 })).toBe(0);
-  expect(ownListed(null, { slug: 'serration' })).toBe(0);
-  // A fish size reads its own size's order, not the fish's other sizes.
-  expect(ownListed(state, { slug: 'murkray', variant: 'small' })).toBe(1);
-  expect(ownListed(state, { slug: 'murkray', variant: 'medium' })).toBe(2);
-  expect(ownListed(state, { slug: 'murkray', variant: 'large' })).toBe(0);
-  expect(ownListed(state, { slug: 'murkray' })).toBe(0);
-});
