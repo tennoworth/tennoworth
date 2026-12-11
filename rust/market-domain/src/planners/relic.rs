@@ -2,8 +2,8 @@ use super::*;
 
 /// Plat per trace a refinement must clear to be recommended. Traces are farmed
 /// one relic at a time, so it has to be a real bar, not merely positive. The
-/// refinement ladder quotes it; tests/fixtures/relic-refine.json pins both.
-const REFINE_WORTH_IT: f64 = 0.15;
+/// refinement ladder quotes it from the generated web bindings.
+pub const REFINE_WORTH_IT: f64 = 0.15;
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum Refinement {
@@ -279,18 +279,4 @@ pub fn validate_relic_request(r: &PlannerRequest) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn the_refinement_bar_matches_the_shared_fixture() {
-        let fixture: serde_json::Value =
-            serde_json::from_str(include_str!("../../../../tests/fixtures/relic-refine.json"))
-                .unwrap();
-        assert_eq!(
-            Some(super::REFINE_WORTH_IT),
-            fixture["plat_per_trace"].as_f64()
-        );
-    }
 }

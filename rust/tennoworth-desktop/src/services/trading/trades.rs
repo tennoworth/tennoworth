@@ -857,7 +857,6 @@ fn follow_up_trade(app: &AppHandle, id: i64, trade: TradeEvent, scanned: &Scanne
         eprintln!("tennoworth: could not record what a sale adjusted: {e}");
     }
 
-    // Tell the user.
     let title = match trade.kind.as_str() {
         "sale" => format!("Sold for {}p", trade.plat),
         "purchase" => format!("Bought for {}p", trade.plat),

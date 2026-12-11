@@ -1,7 +1,7 @@
 name: refresh-web
 
 # Republish the website when the box serves a newer market snapshot than the
-# one the live pages were prerendered from. The box scrapes every two hours;
+# one the live pages were prerendered from. The box scrapes every three hours;
 # build-web.yml records the snapshot it used on the web-latest release. This
 # workflow only decides and dispatches: build-web.yml stays the one publisher,
 # and it builds main whichever branch this schedule runs from.

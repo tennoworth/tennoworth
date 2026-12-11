@@ -5824,6 +5824,7 @@ version = "0.1.0"
 dependencies = [
  "announcement-feed",
  "anyhow",
+ "atomic-file",
  "axum",
  "base64 0.23.1",
  "jiff 1.0.3",

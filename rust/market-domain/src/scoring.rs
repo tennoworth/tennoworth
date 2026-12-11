@@ -496,15 +496,11 @@ mod tests {
     }
 
     #[test]
-    fn the_thin_book_line_matches_the_typescript_side() {
+    fn the_thin_book_line_sits_where_the_shared_fixture_does() {
         let boundary: serde_json::Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/sell-priority/liquidity-boundary.json"
         ))
         .unwrap();
-        assert_eq!(
-            boundary["liquid_vol"].as_f64(),
-            Some(sell_priority::LIQUID_VOL)
-        );
         for c in boundary["cases"].as_array().unwrap() {
             let f = |k: &str| c[k].as_f64().unwrap();
             let priced = PricedEntry {

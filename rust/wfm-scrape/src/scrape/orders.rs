@@ -9,6 +9,7 @@
 
 use serde_json::Value;
 
+use market_domain::listing;
 use market_domain::math::LiveOrder;
 
 use crate::coerce::{coerce_field, Coercions};
@@ -74,7 +75,9 @@ pub fn parse_orders(
         }
         let path = format!("{url_name}.orders[{i}]");
         let platinum = coerce_field(o, "platinum", &format!("{path}.platinum"), co)?;
-        let Some(platinum) = wfm_client::unit_price(platinum, o.get("perTrade")) else {
+        let Some(platinum) =
+            listing::unit_price(platinum, listing::per_trade_lot(o.get("perTrade")))
+        else {
             continue;
         };
         out.push(ParsedOrder {
