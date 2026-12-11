@@ -1,4 +1,4 @@
-import type { OwnedRecord } from '../../contracts/data';
+import type { Market, OwnedRecord } from '../../contracts/data';
 import type { DesktopServices } from '../../contracts/services';
 import { t } from '../../i18n/i18n.svelte';
 import type { Allocation, ProtectionPlan, ProtectionState, ProtectionInventory } from '../../contracts/protection';
@@ -46,7 +46,23 @@ export interface ProtectionSchedule {
  *  checks every saved rule again; tests/fixtures/holdings pins the two
  *  together. */
 export function keepable(owned: Iterable<{ slug: string; rank?: number | null }>, market: { items: Record<string, unknown> } | null | undefined): string[] {
-  return [...new Set([...owned].filter(row => row.rank == null && !row.slug.endsWith('_set') && !row.slug.endsWith('_relic') && market?.items[row.slug]).map(row => row.slug))].sort();
+  return [...new Set([...owned].filter(row => row.rank == null && sellableItem(row.slug, market)).map(row => row.slug))].sort();
+}
+
+const sellableItem = (slug: string, market: { items: Record<string, unknown> } | null | undefined) =>
+  !slug.endsWith('_set') && !slug.endsWith('_relic') && !!market?.items[slug];
+
+/** Whether native holdings will name this row listable (`identity` in
+ *  `market_domain::holdings`): a market item that is not a set or relic, at a
+ *  variant and rank the snapshot prices. Before holdings answer, only such
+ *  rows count as having unknown copies. tests/fixtures/holdings pins the two
+ *  together. */
+export function listableIdentity(row: { slug: string; subtype?: string | null; rank?: number | null }, market: Pick<Market, 'items'> | null | undefined): boolean {
+  if (!sellableItem(row.slug, market)) return false;
+  const item = market!.items[row.slug];
+  if (row.subtype != null && !item.subtypes?.includes(row.subtype)) return false;
+  const pricedRank = item.ranked?.rank && item.ranked.rank > 0 ? item.ranked.rank : null;
+  return row.rank == null || row.rank === pricedRank;
 }
 
 export class ProtectionController {
