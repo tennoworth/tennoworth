@@ -89,7 +89,7 @@
   .cal {
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
+    gap: var(--s2);
   }
   h3 {
     margin: 0;
@@ -103,9 +103,9 @@
   }
   li {
     display: flex;
-    gap: 0.75rem;
+    gap: var(--s3);
     align-items: baseline;
-    padding: 0.3rem 0;
+    padding: var(--s1) 0;
     border-bottom: 1px solid var(--hairline);
     font-size: var(--text-body);
   }
@@ -125,7 +125,7 @@
     flex: 1 1 auto;
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--s1);
     color: var(--muted);
   }
   .detail,
@@ -146,7 +146,7 @@
     li {
       display: grid;
       grid-template-columns: 4.5rem minmax(0, 1fr);
-      column-gap: 0.5rem;
+      column-gap: var(--s2);
     }
     .what {
       min-width: 0;

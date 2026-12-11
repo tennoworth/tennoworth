@@ -33,7 +33,8 @@
         "slug": "barrel",
         "subtype": null,
         "listed": 3,
-        "fits": 1
+        "fits": 1,
+        "overlisted": false
       }
     ],
     "items": {

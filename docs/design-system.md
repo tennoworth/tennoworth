@@ -109,11 +109,14 @@ The active look is `yorha`; the resolved modes are `light` and `dark`.
   vaulted is market fact, not success, caution, or error.
 - Reuse spacing roles rather than selecting arbitrary gaps. Data cells may be
   denser than panel content, but dense rows must still accommodate wrapped names.
-  Padding, margins and gaps over 2px come from `--s1`-`--s6`, `--inset`,
-  `--stack` or `--cell`; 1-2px nudges beside a border stay literal. A value
-  between two steps takes the lower one, except a panel body, which takes
-  `.ui-panel`'s `--s3 --inset`, and a gap between controls, which takes
-  `.ui-toolbar`'s `--s2`.
+  Padding, margins and gaps over 2px, in px, rem or em, come from
+  `--s1`-`--s6`, `--inset`, `--stack` or `--cell`; 1-2px nudges beside a
+  border stay literal. A value takes the nearest step, and a midpoint takes
+  the lower one, except a panel body, which takes `.ui-panel`'s
+  `--s3 --inset`, and a gap of 6-10px between controls, which takes
+  `.ui-toolbar`'s `--s2`. A negative margin that bleeds a title rail to its
+  panel's edges is the panel's padding negated (`calc(-1 * var(--inset))`),
+  so the two cannot drift apart.
 - Component styles must not introduce independent colors, fonts, or radii.
   Add a semantic token centrally when an existing one cannot express the role.
   Layout-specific dimensions are allowed when justified by the content; they
@@ -399,7 +402,10 @@ border as `.ui-field` does. Its reason, with what would pass ("10p or more
 passes"), is the field's tooltip and its `aria-describedby`; a scan rank past
 the item's top rank, which has no field, turns the rank text `--bad` with its
 reason as the tooltip. The footer repeats the first one with the item
-name in `--bad` beside the disabled Send. The live column's ▲ compares the
+name in `--bad` beside the disabled Send. A batch keeps the rows the Advice
+column says to hold, but starts them unticked with a muted "Advice: hold" line
+under the name, so the player overrules the advice deliberately; a row listed
+on its own starts ticked. The live column's ▲ compares the
 price with what the player's rule takes from the live asks, plus the My orders
 tolerance, so the price "Use live" sets is never marked ▲. Select Listing
 review in the living styleguide's Data state control for a row in each state.
@@ -463,8 +469,8 @@ row's delete, visibility and price controls carry them, because two listings
 of one item can differ by nothing else. Sell and its listing review follow the same rule: unranked copies of a
 ranked item read "· rank 0", and copies the scan found at the top rank the
 snapshot prices are a row of their own ("· rank 5"), priced by that rank and
-listed at it; the listing review's Rank column shows that rank as text, with no
-edit, so a send never names a rank the scan does not hold. Their Own cell says how many are in use ("1 in use": equipped
+listed at it; the listing review shows that rank after the name as text, with
+no edit and no Rank column, so a send never names a rank the scan does not hold. Their Own cell says how many are in use ("1 in use": equipped
 in a loadout, or the scan could not tell), and those are never offered; the
 Keep copies setting applies to unranked copies only. A muted line under the
 name says where they are, so nobody searches the arsenal to trust it: "In use
@@ -1103,11 +1109,14 @@ differences to make a gate green.
 `design-system.spec.ts` exercises the desktop views in both themes, shared
 control targets, column widths, keyboard theme selection and listing review, and
 the isolated browser reward surface. `design-system.test.ts` scans all
-shell, feature, shared UI, and development component style blocks for literal
-colors and nonzero pixel radii, and those blocks plus `shell.css` for any
-numeric text size and any padding, margin or gap over 2px that is not a token.
-A literal kept on purpose is an entry in that test's exception list with its
-reason, and an entry that no longer matches fails the test. Inline styles and
+shell, feature, shared UI, and development component style blocks and
+`shell.css` for literal colors and nonzero pixel radii, and those plus
+`app.css` for any text size that is not a token (a number, a keyword such as
+`smaller`, or a `calc()` in the size slot of `font`) and any padding, margin
+or gap, `grid-gap` included, over 2px that is not a token. A `var()` fallback
+counts as a literal. A literal kept on purpose is an entry in that test's
+exception list, keyed by file, selector and declaration, with its reason, and
+an entry that no longer matches fails the test. Inline styles and
 arbitrary semantic misuse are not covered by that source check. These checks
 run through the existing test/browser CI jobs; no optional manual command is
 needed to include them. They are not a complete accessibility audit. Review

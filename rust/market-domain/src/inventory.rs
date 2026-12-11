@@ -18,6 +18,17 @@ pub const TRADEABLE_CATEGORIES: &[&str] = &[
     "SentinelWeapons",
 ];
 
+/// A row's item type: the catalog category, else the inventory section it was
+/// read from. The `MiscItems` section reads as the catalog's `Misc`, so the
+/// Sell type list offers one Misc rather than two near-synonyms.
+fn row_type(category: Option<String>, section: String) -> String {
+    match category.filter(|c| !c.is_empty()) {
+        Some(category) => category,
+        None if section == "MiscItems" => "Misc".into(),
+        None => section,
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct CatalogItem {
     pub name: String,
@@ -567,7 +578,7 @@ pub fn normalize_inventory(request: InventoryRequest) -> Result<NormalizedInvent
                     count: 0.0,
                     name,
                     slug,
-                    item_type: category.filter(|c| !c.is_empty()).unwrap_or(item.category),
+                    item_type: row_type(category, item.category),
                     subtype,
                     kept_lvl: None,
                     leveled: 0.0,

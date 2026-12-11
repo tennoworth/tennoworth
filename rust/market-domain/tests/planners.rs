@@ -458,3 +458,42 @@ fn set_projection(input: &mut Value, market: &mut serde_json::Map<String, Value>
         .collect();
     input["owned"] = Value::Array(kept);
 }
+
+/// The webview's setRecos sends only sets with a loose part owned, so a
+/// planner that recommends a set the player holds no part of would never be
+/// seen. Pinned on the whole snapshot, whatever order its sets come in: with
+/// only subtyped copies and non-part items owned, there is nothing to
+/// recommend.
+#[test]
+fn set_recos_recommends_nothing_without_a_loose_part() {
+    use market_domain::dispatch::DomainRequest;
+    use serde_json::json;
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../frontend/public/market.json"
+    );
+    let market: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let parts: std::collections::HashSet<&str> = market["set_to_parts"]
+        .as_object()
+        .unwrap()
+        .values()
+        .flat_map(|set| set["parts"].as_array().into_iter().flatten())
+        .filter_map(|part| part["slug"].as_str())
+        .collect();
+    let owned: Vec<Value> = market["items"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(|slug| match parts.contains(slug.as_str()) {
+            true => json!({"slug": slug, "name": slug, "count": 2, "subtype": "small"}),
+            false => json!({"slug": slug, "name": slug, "count": 2}),
+        })
+        .collect();
+    let request: DomainRequest = serde_json::from_value(json!({
+        "operation": "set_recos",
+        "input": {"owned": owned, "limit": 400, "market": market},
+    }))
+    .unwrap();
+    let result = serde_json::to_value(request.execute().unwrap()).unwrap();
+    assert_eq!(result["result"], json!([]), "{result}");
+}

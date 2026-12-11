@@ -1030,6 +1030,55 @@ fn a_prime_part_takes_its_vault_status_through_its_de_path() {
     assert!(!facts.vault_dates.contains_key("akbronco_prime_set"));
 }
 
+/// warframestat catching up to WFCD's nameless components: the part maps are
+/// built from nameless parents, and the WFCD join finds a part whose only
+/// registered path is WFM's `...Blueprint` gameRef.
+#[test]
+fn part_vault_tags_survive_nameless_components() {
+    let (mut http, catalog, _) = wfcd_vault_fixture();
+    let catalog: HashMap<String, String> = catalog
+        .into_iter()
+        .chain([(
+            "lavos prime chassis blueprint".to_string(),
+            "lavos_prime_chassis_blueprint".to_string(),
+        )])
+        .collect();
+    http.responses.insert(
+        "https://api.warframestat.us/warframes/".into(),
+        http.responses[&format!("{WFCD_DATA}/Warframes.json")].clone(),
+    );
+    http.responses.insert(
+        "https://api.warframestat.us/weapons/".into(),
+        serde_json::json!([]),
+    );
+    let (path_to_info, _, complete) =
+        fetch_parent_data(&http, &catalog, Some(&serde_json::json!([])));
+    assert!(complete);
+    let now: jiff::Timestamp = "2026-12-10T00:00:00Z".parse().unwrap();
+    let facts = fetch_vault_status(&http, &catalog, &path_to_info, now);
+    assert_eq!(
+        facts
+            .status
+            .get("lavos_prime_chassis_blueprint")
+            .map(String::as_str),
+        Some("vaulted")
+    );
+
+    // Only WFM's gameRef spelling registered.
+    let game_refs: HashMap<String, serde_json::Value> = serde_json::from_value(serde_json::json!({
+        "/Lotus/Types/Recipes/WarframeRecipes/LavosPrimeChassisBlueprint": {"slug": "lavos_prime_chassis_blueprint"}
+    }))
+    .unwrap();
+    let facts = fetch_vault_status(&http, &catalog, &game_refs, now);
+    assert_eq!(
+        facts
+            .status
+            .get("lavos_prime_chassis_blueprint")
+            .map(String::as_str),
+        Some("vaulted")
+    );
+}
+
 #[test]
 fn the_calendar_takes_the_vault_date_wfcd_records_over_the_estimate() {
     let (http, catalog, path_to_info) = wfcd_vault_fixture();

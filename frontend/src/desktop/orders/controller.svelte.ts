@@ -11,7 +11,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import type { Market, MarketItemEntry } from '../../contracts/data';
   import { orderUnitPrice, orderLotPrice, cachedUnitMarket, marketAtRank } from '../../domain/order-prices';
 
-  import { INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, TRADE_DETECTED_EVENT, type KeptListing, type OwnOrder, type ScanTrades } from '../../contracts/generated/desktop';
+  import { ALLOWANCE_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT, type KeptListing, type OwnOrder, type ScanTrades } from '../../contracts/generated/desktop';
   import type { OrdersScan } from './scan-evidence';
 
 import { untrack } from 'svelte';
@@ -55,8 +55,13 @@ import type { DesktopServices } from '../../contracts/services';
     /** The player's price rule and health filters; absent = built-in verdicts. */
     healthPrefs?: HealthPrefs;
     /** Own orders that sell copies the keep rules hold, from native holdings
-     *  for the latest scan; null when nothing says. */
+     *  for the latest scan; null when nothing says, including while the
+     *  holdings `onchanged` asked for are still being read. */
     kept?: readonly KeptListing[] | null;
+    /** Fired after every fetch of the orders and every change made here, so
+     *  the parent re-reads native holdings: `kept` is only as current as the
+     *  orders it was read with. */
+    onchanged?: () => void;
   }
 
 export function createOrdersController(input: OrdersInput, services: Pick<DesktopServices, 'desktopLiveTopPrices' | 'listenForTauriEvent' | 'desktopScanTrades'>) {
@@ -95,15 +100,16 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   // second overwrites the newer one.
   let loadGen = 0;
 
-  function loadOrders(): void {
+  function loadOrders(): Promise<void> {
     const gen = ++loadGen;
     phase = 'loading';
     error = null;
-    input.transport.fetchOrders()
+    return input.transport.fetchOrders()
       .then((r) => {
         if (gen !== loadGen) return;
         orders = r;
         phase = 'done';
+        input.onchanged?.();
       })
       .catch((e: unknown) => {
         if (gen !== loadGen) return;
@@ -157,6 +163,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     const next = new Set(busyIds);
     if (on) next.add(id); else next.delete(id);
     busyIds = next;
+    // Every edit here ends by clearing its busy mark, whatever WFM answered:
+    // a failed or uncertain edit may still have changed the order.
+    if (!on) input.onchanged?.();
   }
 
   // The desktop command relays WFM rejections as a per-order
@@ -261,6 +270,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       pushToast(t('orders.visibilityFailed', { error: humanError(e) }), 'error');
     } finally {
       bulkBusy = false;
+      input.onchanged?.();
     }
   }
 
@@ -365,7 +375,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     if (snapshotId == null || !(input.active ?? true)) return;
     untrack(() => loadEvidence(snapshotId));
     const reload = () => loadEvidence(snapshotId);
-    const offs = [LEDGER_CHANGED_EVENT, TRADE_DETECTED_EVENT, INVENTORY_SCANNED_EVENT].map((event) => services.listenForTauriEvent(event, reload));
+    // A gap or clear of the trade allowance (an account switch among them)
+    // and a recording pause end the evidence natively, so each asks again.
+    const offs = [LEDGER_CHANGED_EVENT, TRADE_DETECTED_EVENT, INVENTORY_SCANNED_EVENT, ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT].map((event) => services.listenForTauriEvent(event, reload));
     return () => { for (const off of offs) off(); };
   });
   // A scan reports a set's parts, never the set: the native check reads the
@@ -375,6 +387,15 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     const { snapshotId: _, ...counts } = input.scan;
     return { ...counts, sets: input.market?.set_to_parts ?? null, takenAt: evidence?.takenAt ?? null, traded: evidence?.traded ?? null };
   });
+
+  // Native holdings' verdict for an own order. A listing with any rank, 0
+  // included, gets none: the scan misses rank-0 copies kept in Upgrades.
+  function keptFor(o: OwnOrder, slug: string): { keptFits?: number; overlistedFits?: number } {
+    if (o.rank != null) return {};
+    const k = input.kept?.find((entry) => entry.slug === slug && entry.subtype === (o.subtype ?? null));
+    if (!k) return {};
+    return k.overlisted ? { overlistedFits: k.fits } : { keptFits: k.fits };
+  }
 
   // Nothing to assess before a live check or a scan; the tally is still native.
   let healthReport = $derived.by(() => {
@@ -391,7 +412,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
             perTrade: o.per_trade, vol: entry ? marketAtRank(entry, o.rank)?.vol : null,
             live: slug ? liveForOrder(o) : null,
             rank: o.rank, subtype: o.subtype,
-            keptFits: o.rank ? undefined : input.kept?.find((k) => k.slug === slug && k.subtype === (o.subtype ?? null))?.fits,
+            ...keptFor(o, slug),
             stats: entry && rankEvidence(entry, o.rank, (o.per_trade ?? 1) > 1),
           };
         })
@@ -407,21 +428,51 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     input.onsummary?.(phase === 'done' ? { live: orders.length, issues: health.length } : null);
   });
 
+  /** Whether the scan still vouches for a not-owned or over-quantity verdict,
+   *  asked natively at the moment the player acts: the game may have changed
+   *  the inventory (a return to the ship, a fusion) since the panel last
+   *  asked, with no event to say so. The fresh answer replaces the evidence
+   *  on screen, so a verdict it no longer supports clears. */
+  async function stillHolds(issue: HealthIssue): Promise<boolean> {
+    const snapshotId = input.scan?.snapshotId ?? null;
+    const gen = ++evidenceGen;
+    let found: ScanTrades | null = null;
+    if (snapshotId != null) {
+      try { found = await services.desktopScanTrades(snapshotId); } catch { found = null; }
+    }
+    if (gen === evidenceGen) { now = Date.now(); evidence = found; }
+    return !!found && health.some((h) => h.id === issue.id && h.kind === issue.kind && h.suggested === issue.suggested);
+  }
+
   async function applyFix(issue: HealthIssue): Promise<void> {
     const o = orders.find((x) => x.id === issue.id);
     if (!o) return;
     markBusy(issue.id, true);
     try {
+      if ((issue.kind === 'not-owned' || issue.kind === 'excess-qty') && !(await stillHolds(issue))) {
+        healthConfirmId = null;
+        pushToast(t('orders.scanNoLongerHolds', { item: issue.name }), 'error');
+        return;
+      }
       if (issue.kind === 'overpriced' || issue.kind === 'underbid' || issue.kind === 'underpriced') {
         const p = issue.suggestedLot ?? orderLotPrice(Math.max(MIN_PLATINUM, issue.suggested), o.per_trade);
         if (p == null || p > MAX_PLATINUM) throw new Error(t('orders.lotTooHigh'));
         assertOrderOk(await input.transport.updateOrder(issue.id, { platinum: p }));
         o.platinum = p;
         pushToast(t('orders.repriced', { item: issue.name, total: p }));
-      } else if (issue.kind === 'excess-qty' || (issue.kind === 'kept-qty' && issue.suggested > 0)) {
+      } else if (issue.kind === 'excess-qty') {
         assertOrderOk(await input.transport.updateOrder(issue.id, { quantity: issue.suggested }));
         o.quantity = issue.suggested;
         pushToast(t('orders.qtySet', { item: issue.name, count: issue.suggested }));
+      } else if (issue.kind === 'kept-qty' && issue.suggested > 0) {
+        // Native recomputes the quantity against the account's current
+        // orders and may keep more than suggested, so the orders are read
+        // back rather than assumed.
+        assertOrderOk(await input.transport.updateOrder(issue.id, { quantity: issue.suggested }, { kept: true }));
+        await loadOrders();
+        const count = orders.find((x) => x.id === issue.id)?.quantity;
+        pushToast(count == null ? t('orders.qtyChanged', { item: issue.name }) : t('orders.qtySet', { item: issue.name, count }));
+        return;
       } else if (issue.kind === 'not-owned') {
         healthConfirmId = null;
         await input.transport.deleteOrder(issue.id);
@@ -544,13 +595,17 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       case 'not-owned': return t('orders.why.notOwned');
       case 'excess-qty': return t('orders.why.excess', { listed: h.current, owned: h.suggested });
       case 'kept-qty': return t('orders.why.kept', { listed: h.current, free: h.suggested });
+      case 'over-listed': return t('orders.why.overListed', { listed: h.current, free: h.suggested });
     }
   }
   // The queue's destructive fix arms first, matching the table's inline delete.
   // A repricing or quantity fix is reversible, so it stays single-click.
   // A listing that sells only kept copies has no quantity to lower to: the
   // player either keeps fewer or ends the listing, and the reason says so.
+  // Listings that together list more than owned have no single listing to
+  // lower: the player picks which.
   function canFix(h: HealthIssue): boolean {
+    if (h.kind === 'over-listed') return false;
     return h.kind !== 'kept-qty' || h.suggested > 0;
   }
   function armOrFix(h: HealthIssue): void {

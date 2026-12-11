@@ -54,7 +54,7 @@
   .demand {
     display: inline-flex;
     align-items: baseline;
-    gap: 0.3rem;
+    gap: var(--s1);
     white-space: nowrap;
     cursor: help;
   }

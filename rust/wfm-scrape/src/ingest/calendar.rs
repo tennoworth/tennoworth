@@ -188,10 +188,18 @@ pub fn fetch_vault_status(
                 .map(Vec::as_slice)
                 .unwrap_or_default()
             {
+                // WFCD names a warframe part by its `...Component` path, which
+                // only warframestat's parent walk registers; WFM's gameRef is the
+                // `...Blueprint` sibling, so try that too, as the DE joins do.
                 let by_path = comp
                     .get("uniqueName")
                     .and_then(|u| u.as_str())
-                    .and_then(|u| path_to_info.get(u))
+                    .and_then(|u| {
+                        path_to_info.get(u).or_else(|| {
+                            u.strip_suffix("Component")
+                                .and_then(|stem| path_to_info.get(&format!("{stem}Blueprint")))
+                        })
+                    })
                     .and_then(|info| info.get("slug"))
                     .and_then(|s| s.as_str())
                     .filter(|slug| !slug.ends_with("_set"));
@@ -293,6 +301,62 @@ pub fn align_calendar_with_vault_status(
         aligned += 1;
     }
     aligned
+}
+
+/// Keep the vaults an earlier cycle recorded when this cycle's WFCD read was
+/// partial.
+///
+/// [`align_calendar_with_vault_status`] can only vault what this cycle's
+/// status names. When a WFCD file fails, `vault_status` merges over its prior
+/// map and keeps the prime vaulted, while the calendar row falls back to
+/// warframestat's older copy: not vaulted, with a passed estimate. The advisor
+/// then skips the post-vault hold beside a "Vaulted" badge. So a row the
+/// prior calendar had vaulted stays vaulted, with the prior `vault_date` when
+/// the row has none, unless a permanent unvault names it. Returns how many
+/// rows changed.
+pub fn carry_prior_vaults(
+    calendar: &mut HashMap<String, serde_json::Value>,
+    prior: Option<&HashMap<String, serde_json::Value>>,
+    vault: &VaultFacts,
+) -> usize {
+    if vault.complete {
+        return 0;
+    }
+    let Some(prior_primes) = prior
+        .and_then(|p| p.get("primes"))
+        .and_then(|p| p.as_object())
+    else {
+        return 0;
+    };
+    let Some(primes) = calendar.get_mut("primes").and_then(|p| p.as_object_mut()) else {
+        return 0;
+    };
+    let mut carried = 0;
+    for (slug, row) in primes.iter_mut() {
+        if vault.unvaulted.contains_key(slug) {
+            continue;
+        }
+        let Some(before) = prior_primes.get(slug).and_then(|r| r.as_object()) else {
+            continue;
+        };
+        let Some(row) = row.as_object_mut() else {
+            continue;
+        };
+        if before.get("vaulted").and_then(|v| v.as_bool()) != Some(true)
+            || row.get("vaulted").and_then(|v| v.as_bool()) == Some(true)
+        {
+            continue;
+        }
+        row.insert("vaulted".into(), serde_json::Value::Bool(true));
+        if let Some(date) = before
+            .get("vault_date")
+            .filter(|_| !row.contains_key("vault_date"))
+        {
+            row.insert("vault_date".into(), date.clone());
+        }
+        carried += 1;
+    }
+    carried
 }
 
 /// How recent a WFM listing must be to date a prime set warframestat lacks:

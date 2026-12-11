@@ -73,11 +73,13 @@ on:
         required: true
         type: string
       # For a hotfix while the box cannot scrape: the market snapshot's age is
-      # about the box's health, not about the build. Everything else the
-      # live-data check covers still applies, and the run summary and the
-      # release notes say the override was used.
+      # about the box's health, not about the build, and the app fetches live
+      # prices at runtime. Waives both age limits - the live snapshot's and
+      # the committed fallback's - and nothing else. A limit actually waived
+      # is recorded in the run summary and as a warning; the public release
+      # notes do not mention it.
       allow_stale_market:
-        description: 'Release even though the live market snapshot is older than the host check allows (hotfix during a scrape outage)'
+        description: 'Release even though the live or committed market snapshot is older than its release limit (hotfix during a scrape outage)'
         required: false
         type: boolean
         default: false
@@ -107,7 +109,6 @@ jobs:
       sha: ${{ steps.check.outputs.sha }}
       tag: ${{ steps.check.outputs.tag }}
       notes: ${{ steps.notes.outputs.body }}
-      market_override: ${{ steps.live.outputs.override }}
     steps:
       - name: Verify approved release revision
         env:
@@ -153,9 +154,10 @@ jobs:
       # with the checks public-endpoints.yml runs: the size limits the app
       # applies, the prehashed signature format it requires, and the market
       # snapshot's age. It exits 2 when a key or minisign is missing. The age
-      # check alone can be overridden at dispatch; the override is recorded.
+      # check alone can be waived at dispatch; a waiver is recorded only when
+      # the script reports one, so a precautionary tick on a fresh market
+      # leaves no false record.
       - name: Verify signed live data
-        id: live
         env:
           ALLOW_STALE_MARKET: ${{ inputs.allow_stale_market }}
         run: |
@@ -163,19 +165,29 @@ jobs:
           args=(--only market,history --attempts 1)
           if [ "$ALLOW_STALE_MARKET" = "true" ]; then args+=(--allow-stale-market); fi
           bun scripts/check-public-endpoints.ts "${args[@]}" | tee "$RUNNER_TEMP/live-data.log"
-          if [ "$ALLOW_STALE_MARKET" = "true" ]; then
-            market=$(sed -n 's/^ok market: //p' "$RUNNER_TEMP/live-data.log")
-            note="This release was published with the market-data age check overridden; the live market snapshot was from $market."
-            echo "::warning title=Market age check overridden::$note"
-            printf '### Market age check overridden\n\n%s\n' "$note" >> "$GITHUB_STEP_SUMMARY"
-            echo "override=$note" >> "$GITHUB_OUTPUT"
+          if market=$(sed -n 's/^ok market: \(.*allowed by --allow-stale-market\)$/\1/p' "$RUNNER_TEMP/live-data.log") && [ -n "$market" ]; then
+            note="The live market snapshot age check was waived: $market."
+            echo "::warning title=Market age check waived::$note"
+            printf '### Market age check waived\n\n%s\n' "$note" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       # Production refreshes every three hours, while the committed pair is the
       # reproducible desktop fallback. Release preparation copies both under
       # the scraper lock; refuse to ship if that explicit step was skipped.
+      # The same dispatch input waives this age limit, recorded the same way.
       - name: Repository snapshot is release-fresh
-        run: bun scripts/release.ts snapshot-check --release
+        env:
+          ALLOW_STALE_MARKET: ${{ inputs.allow_stale_market }}
+        run: |
+          set -euo pipefail
+          args=(snapshot-check --release)
+          if [ "$ALLOW_STALE_MARKET" = "true" ]; then args+=(--allow-stale-market); fi
+          bun scripts/release.ts "${args[@]}" | tee "$RUNNER_TEMP/snapshot.log"
+          if stale=$(sed -n 's/^stale snapshot: \(.*allowed by --allow-stale-market\)$/\1/p' "$RUNNER_TEMP/snapshot.log") && [ -n "$stale" ]; then
+            note="The committed snapshot age check was waived: $stale."
+            echo "::warning title=Snapshot age check waived::$note"
+            printf '### Snapshot age check waived\n\n%s\n' "$note" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       # The SAME check audit.yml runs when version inputs change (and in its
       # weekly/manual sweeps), given the version this run was asked for. On a PR
@@ -594,14 +606,10 @@ jobs:
       # tag step: an existing draft (from a re-run) is reused, and --clobber
       # makes the upload safe to repeat.
       - name: Create the draft release and upload every asset
-        env:
-          MARKET_OVERRIDE: ${{ needs.preflight.outputs.market_override }}
         run: |
           set -euo pipefail
           notes_file=$(mktemp)
-          printf '%s\n\n' "$NOTES" > "$notes_file"
-          if [ -n "$MARKET_OVERRIDE" ]; then printf '%s\n\n' "$MARKET_OVERRIDE" >> "$notes_file"; fi
-          printf -- '---\n\n' >> "$notes_file"
+          printf '%s\n\n---\n\n' "$NOTES" > "$notes_file"
           cat >> "$notes_file" <<'EOF'
           **Windows** - one artifact: `TennoWorth_<version>_x64-setup.exe`.
           Download it and verify it against `SHA256SUMS`. The in-app updater

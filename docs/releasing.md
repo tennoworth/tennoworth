@@ -148,8 +148,16 @@ used by `run-scrape.sh`) rather than unsetting the variable.
    unsigned data, so the live pair must verify under that key, fit the app's
    size limits, and the market snapshot must be within the host check's age.
    For a hotfix while the box cannot scrape, dispatch with
-   `allow_stale_market` checked: only the age check is waived, and the run
-   summary and the release notes say so. It is off by default.
+   `allow_stale_market` checked. That one input waives both age limits - the
+   live snapshot's and the committed pair's 24 hours - and nothing else: the
+   signatures, size limits, shape and future-timestamp checks still apply. A
+   limit that was actually exceeded is recorded as a warning and in the run
+   summary; with fresh data the input changes nothing and leaves no record.
+   The public release notes never mention it, because the app fetches live
+   prices at runtime and the bundled pair is only its offline fallback. It is
+   off by default. Release preparation takes the same waiver as
+   `--allow-stale-market` on `bun scripts/release.ts snapshot` and
+   `prepare`; both print a `stale snapshot:` line when they use it.
 6. Let the workflow build and sign both packages. Both builds and the signing
    step run the Tauri CLI pinned as `TAURI_CLI` in the workflow, never whatever
    npm serves that day. `bun scripts/release.ts check`, run by preflight and by

@@ -18,7 +18,7 @@ frontend/
                              routines, baro, settings, account (WFM sign-in),
                              notifications, updates, prompts, community,
                              notice (the in-game notice card), gaming (the
-                             controller layout: shell, navigator, pad, spatial)
+                             controller layout and its views)
     site/                    the hosted surface: shell/, pages/ (prerendered
                              public pages), showcase/
     features/                feature UI either surface mounts: market, calendar,
@@ -237,7 +237,8 @@ both component script blocks. Its rules are the folders, with no feature lists:
 - `features/`, `site/` and `ui/` never import `desktop/` or the desktop adapters
 - `features/` and `ui/` never import `site/`
 - `domain/` imports only `domain/` and `contracts/`, plus shared JSON in
-  `tests/fixtures/` that a Rust test reads too
+  `tests/fixtures/` that a Rust test reads too: no package, no other JSON,
+  and no fixture only TypeScript reads
 - only `main.ts`, the two shells and `admin/` import adapters
 - nothing reachable from a hosted root reaches desktop code; the hosted roots
   are what `main.ts` loads from `site/`, plus the prerender entry

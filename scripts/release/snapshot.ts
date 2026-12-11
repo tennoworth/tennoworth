@@ -6,6 +6,9 @@ import { MARKET_SNAPSHOT, WFSTAT_CATALOG, object } from "./files";
 import { ROOT, fail } from "../lib/repo";
 
 const RELEASE_SNAPSHOT_MAX_AGE_HOURS = 24;
+// The same flag check-public-endpoints takes, so one dispatch input waives
+// both release age checks and every waiver says so in the same words.
+const ALLOW_STALE = "--allow-stale-market";
 const MAX_SNAPSHOT_FILE_BYTES = 16 * 1024 * 1024;
 
 const REQUIRED_MARKET_KEYS = [
@@ -30,12 +33,21 @@ export interface SnapshotSummary {
   itemCount: number;
   catalogCount: number;
   resolverCount: number;
+  /** Set only when the age limit was exceeded and waived. */
+  staleAllowed?: string;
+}
+
+interface SnapshotOptions {
+  maxAgeHours?: number;
+  nowMs?: number;
+  /** Waive maxAgeHours, and only that: the shape and future checks stay. */
+  allowStale?: boolean;
 }
 
 export function validateSnapshotValues(
   marketValue: unknown,
   resolverValue: unknown,
-  options: { maxAgeHours?: number; nowMs?: number } = {},
+  options: SnapshotOptions = {},
 ): SnapshotSummary {
   const summary = validateMarketValue(marketValue, options);
   if (!Array.isArray(resolverValue) || resolverValue.length === 0) {
@@ -60,7 +72,7 @@ export function validateSnapshotValues(
 
 function validateMarketValue(
   marketValue: unknown,
-  options: { maxAgeHours?: number; nowMs?: number },
+  options: SnapshotOptions,
 ): Omit<SnapshotSummary, "resolverCount"> {
   const market = object(marketValue, "market.json");
   const missing = REQUIRED_MARKET_KEYS.filter((key) => !(key in market));
@@ -97,14 +109,13 @@ function validateMarketValue(
   if (ageMs < -10 * 60 * 1000) {
     throw new Error(`market.json updated_at is in the future: ${market.updated_at}`);
   }
+  const summary = { updatedAt: market.updated_at, itemCount, catalogCount };
   if (options.maxAgeHours !== undefined && ageMs > options.maxAgeHours * 60 * 60 * 1000) {
-    throw new Error(
-      `market.json is ${(ageMs / 3_600_000).toFixed(1)} h old; release limit is ${options.maxAgeHours} h. ` +
-        "Run `bun scripts/release.ts snapshot` during release preparation.",
-    );
+    const age = `market.json is ${(ageMs / 3_600_000).toFixed(1)} h old; release limit is ${options.maxAgeHours} h`;
+    if (options.allowStale) return { ...summary, staleAllowed: `${age}, allowed by ${ALLOW_STALE}` };
+    throw new Error(`${age}. Run \`bun scripts/release.ts snapshot\` during release preparation.`);
   }
-
-  return { updatedAt: market.updated_at, itemCount, catalogCount };
+  return summary;
 }
 
 export type LiveMarketDecision =
@@ -142,11 +153,11 @@ function parseJson(path: string): unknown {
   }
 }
 
-export function validateSnapshotDirectory(dir: string, release: boolean): SnapshotSummary {
+export function validateSnapshotDirectory(dir: string, release: boolean, allowStale = false): SnapshotSummary {
   return validateSnapshotValues(
     parseJson(join(dir, "market.json")),
     parseJson(join(dir, "wfstat-catalog.json")),
-    release ? { maxAgeHours: RELEASE_SNAPSHOT_MAX_AGE_HOURS } : {},
+    release ? { maxAgeHours: RELEASE_SNAPSHOT_MAX_AGE_HOURS, allowStale } : {},
   );
 }
 
@@ -155,14 +166,18 @@ export function printSnapshotSummary(summary: SnapshotSummary) {
     `snapshot ${summary.updatedAt}: ${summary.itemCount} items, ` +
       `${summary.catalogCount} market names, ${summary.resolverCount} resolver paths`,
   );
+  if (summary.staleAllowed) console.log(`stale snapshot: ${summary.staleAllowed}`);
 }
 
 export function cmdSnapshotCheck(argv: string[]) {
   let release = false;
+  let allowStale = false;
   let dir = join(ROOT, "frontend/public");
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--release") {
       release = true;
+    } else if (argv[i] === ALLOW_STALE) {
+      allowStale = true;
     } else if (argv[i] === "--dir") {
       dir = resolve(ROOT, argv[++i] ?? fail("--dir needs a path"));
     } else {
@@ -170,8 +185,10 @@ export function cmdSnapshotCheck(argv: string[]) {
     }
   }
 
+  if (allowStale && !release) fail(`${ALLOW_STALE} only applies with --release`);
+
   try {
-    printSnapshotSummary(validateSnapshotDirectory(dir, release));
+    printSnapshotSummary(validateSnapshotDirectory(dir, release, allowStale));
   } catch (error) {
     fail((error as Error).message);
   }
@@ -234,9 +251,12 @@ function atomicReplace(path: string, contents: Buffer) {
 
 export function cmdSnapshot(argv: string[]) {
   let host = "wfm";
+  let allowStale = false;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--host") {
       host = argv[++i] ?? fail("--host needs an SSH host or alias");
+    } else if (argv[i] === ALLOW_STALE) {
+      allowStale = true;
     } else {
       fail(`unknown snapshot flag: ${argv[i]}`);
     }
@@ -277,7 +297,7 @@ export function cmdSnapshot(argv: string[]) {
     const summary = validateSnapshotValues(
       JSON.parse(parts.market.toString("utf8")),
       JSON.parse(parts.resolver.toString("utf8")),
-      { maxAgeHours: RELEASE_SNAPSHOT_MAX_AGE_HOURS },
+      { maxAgeHours: RELEASE_SNAPSHOT_MAX_AGE_HOURS, allowStale },
     );
     printSnapshotSummary(summary);
   } catch (error) {

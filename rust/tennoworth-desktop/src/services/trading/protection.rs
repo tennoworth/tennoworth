@@ -120,6 +120,8 @@ pub struct ProtectionState {
     pub unchecked: u32,
     /// Own orders that sell copies the keep rules hold, for My orders.
     pub kept_listings: Vec<KeptListing>,
+    /// Copies on each own set order, which a send for the set keeps.
+    pub own_sets: BTreeMap<String, u32>,
 }
 
 impl ProtectionPlan {
@@ -331,6 +333,7 @@ fn protection_state(
         unknown: holdings.unknown,
         unchecked: holdings.unchecked,
         kept_listings: holdings.kept_listings,
+        own_sets: holdings.own_sets,
     }
 }
 
