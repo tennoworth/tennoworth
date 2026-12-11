@@ -38,7 +38,8 @@ guaranteed uptime monitor), and the on-demand
 switch that points bindgen at one LLVM release), `setup-minisign` (these
 two install through `apt-install`, which retries the update and install
 together up to three times, 15 s then 30 s apart, because `apt-get update`
-exits 0 when an index fails to download), `sign-with-collector-key` (the box's
+exits 0 when an index fails to download, and writes the Ubuntu archive source
+with a warning when a VM boots without one, which no retry can fix), `sign-with-collector-key` (the box's
 collector key, for the collector binaries and the web rollback bundle),
 `publish-rolling-release` and `classify-changes`. The last runs in the `changes` job of `audit`,
 `ui-smoke`, `build-web` and `collector-build`: it reports which path filters apply as one
