@@ -308,8 +308,9 @@ test('the daily audit schedule runs the advisory audits and nothing else', () =>
   }
 });
 
-test('minisign and the Tauri Linux packages are installed only by their setup actions', () => {
-  // Each job used to carry its own apt list, and the copies drifted apart.
+test('minisign, Caddy and the Tauri Linux packages install only through the apt retry loop', () => {
+  // Each job used to carry its own apt list, and the copies drifted apart;
+  // a bare install fails the job on one transient mirror error.
   const dir = new URL('../.github/workflows/', import.meta.url);
   const direct: string[] = [];
   let tauri = 0;
@@ -328,13 +329,14 @@ test('minisign and the Tauri Linux packages are installed only by their setup ac
 
 // A `\`-continued command is one line to the shell, and `apt` installs as well as `apt-get`.
 function installsDirectly(run: string) {
-  return /\bapt(-get)?\b[^\n]*\binstall\b[^\n]*\b(minisign|libwebkit2gtk)/.test(run.replace(/\\\n/g, ' '));
+  return /\bapt(-get)?\b[^\n]*\binstall\b[^\n]*\b(minisign|libwebkit2gtk|caddy)/.test(run.replace(/\\\n/g, ' '));
 }
 
 test('the direct-install check sees continued lines and apt', () => {
   expect(installsDirectly('sudo apt-get install -y \\\n  libwebkit2gtk-4.1-dev')).toBe(true);
   expect(installsDirectly('sudo apt install minisign')).toBe(true);
-  expect(installsDirectly('sudo apt-get install -y caddy')).toBe(false);
+  expect(installsDirectly('sudo apt-get install -y --no-install-recommends caddy')).toBe(true);
+  expect(installsDirectly('sudo apt-get install -y jq')).toBe(false);
 });
 
 const actionsDir = new URL('../.github/actions/', import.meta.url);

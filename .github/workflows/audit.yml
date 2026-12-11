@@ -666,9 +666,9 @@ jobs:
       - name: CSP copies agree
         run: bun scripts/sync-csp.ts --check
       - name: Install Caddy
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends caddy
+        uses: ./.github/actions/apt-install
+        with:
+          packages: caddy
       - name: Caddyfile syntax
         run: |
           caddy validate --config deploy/caddy/Caddyfile --adapter caddyfile

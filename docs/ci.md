@@ -50,8 +50,9 @@ no filter lists, or an empty diff, makes every filter apply, because their
 required gates count skipped jobs as passing; the publishers compare the
 pushed range (`pushed-range: 'true'`) and publish when there is no previous
 tree. A job installs
-minisign or the Tauri packages only through these; `ci-filters.test.ts` fails
-on a direct `apt` or `apt-get install` of either. The host-only scrape pipeline has no workflow: it is
+minisign, Caddy or the Tauri packages only through these (`deploy-validation`
+installs Caddy with `apt-install` itself); `ci-filters.test.ts` fails on a
+direct `apt` or `apt-get install` of any of them. The host-only scrape pipeline has no workflow: it is
 deployed directly by
 [`deploy/install-pipeline.sh`](../deploy/install-pipeline.sh), which is
 its only installer.
@@ -131,7 +132,12 @@ exclude workspace crates. The pinned rust-cache action ignores `key` when
 `shared-key` is set, so compatibility identities are part of `shared-key` itself.
 Windows release and smoke share a release-profile
 group keyed by the native compatibility identity; `windows-rust` has its own
-debug group under the same identity, seeded by `ui-smoke`'s daily cron. OCR
+debug group under the same identity, seeded by `ui-smoke`'s daily cron. Built
+with line tables only, that group's archive measured 989,732,649 B (943.9 MiB)
+when first seeded on 2026-12-11, and 1,129,672,541 B (1.05 GiB) under the next
+vcpkg ABI identity 25 minutes later; the full-debug archive before it was about
+1.1 GB, so the setting trims little and the group still takes about a tenth of
+the 10 GB Actions cache. OCR
 installers have their own groups. Linux Ubuntu 24.04 release and smoke debug groups
 are separate, with runner image identity included. Preflight and audit jobs
 keep their existing job-specific caches, except `cargo-audit` and

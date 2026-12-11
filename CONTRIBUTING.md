@@ -424,7 +424,9 @@ For maintenance/deployment changes, from the root:
 
 ```sh
 bun scripts/sync-csp.ts --check
-bun test scripts/release.test.ts scripts/deploy-layout.test.ts scripts/probe-readiness.test.ts scripts/ci-filters.test.ts scripts/cloudflare-web.test.ts scripts/third-party-notices.test.ts
+bun test scripts/release.test.ts scripts/deploy-layout.test.ts scripts/probe-readiness.test.ts \
+  scripts/ci-filters.test.ts scripts/cloudflare-web.test.ts scripts/third-party-notices.test.ts \
+  scripts/check-public-endpoints.test.ts scripts/check-command-callers.test.ts scripts/gate-lock.test.ts
 bun scripts/check-public-surface.ts
 ```
 
