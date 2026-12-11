@@ -87,6 +87,27 @@ pub fn valid_session_lot(quantity: f64, lot: f64, bulk: bool) -> bool {
         && (1.0..=f64::from(max_lot(bulk))).contains(&lot)
         && quantity % lot == 0.0
 }
+/// What a Trade Session send adds to the order it replaces.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SessionAdded {
+    pub copies: f64,
+    /// The trades the added copies take, `per_trade` to a lot.
+    pub trades: f64,
+}
+
+/// A send replaces its order's quantity, so only the copies past the
+/// `listed` ones are new: they alone count against a Trade Session's trades
+/// and total. `None` when the send would lower the live listing.
+pub fn session_added(quantity: f64, listed: f64, per_trade: f64) -> Option<SessionAdded> {
+    (quantity >= listed).then(|| {
+        let copies = quantity - listed;
+        SessionAdded {
+            copies,
+            trades: (copies / per_trade).ceil(),
+        }
+    })
+}
+
 /// The copies a trade of a bulk-tradable listing outside a Trade Session
 /// moves: the largest divisor of `quantity` up to `MAX_PER_TRADE`, since
 /// warframe.market rejects a `perTrade` that does not divide the quantity

@@ -54,16 +54,14 @@
         "protected": 0,
         "estimated": 3,
         "listed": 2,
-        "available": 1,
-        "own_listed": 1
+        "available": 1
       },
       "receiver": {
         "owned": 2,
         "protected": 0,
         "estimated": 2,
         "listed": 1,
-        "available": 1,
-        "own_listed": 0
+        "available": 1
       }
     },
     "rows": {

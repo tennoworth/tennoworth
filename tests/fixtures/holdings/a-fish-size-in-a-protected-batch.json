@@ -44,16 +44,14 @@
         "protected": 1,
         "estimated": 2,
         "listed": 0,
-        "available": 2,
-        "own_listed": 0
+        "available": 2
       },
       "barrel": {
         "owned": 2,
         "protected": 1,
         "estimated": 1,
         "listed": 0,
-        "available": 1,
-        "own_listed": 0
+        "available": 1
       }
     },
     "rows": {

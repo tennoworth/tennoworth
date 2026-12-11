@@ -50,11 +50,7 @@
         "protected": 0,
         "estimated": 4,
         "listed": 2,
-        "available": 2,
-        "own_listed": 0,
-        "own_listed_variants": {
-          "large": 2
-        }
+        "available": 2
       }
     },
     "rows": {

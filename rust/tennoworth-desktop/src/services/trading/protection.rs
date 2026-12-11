@@ -303,18 +303,6 @@ pub fn holdings_input(
     })
 }
 
-fn issue_text(issue: Issue) -> String {
-    match issue {
-        Issue::Goal { message } | Issue::Orders { message } => message,
-        Issue::NoScan => "Scan inventory before allocating copies.".into(),
-        Issue::OverOwned { slug, rank: None } => format!("{slug}: protected and listed copies exceed the current inventory; review existing orders."),
-        Issue::OverOwned { slug, rank: Some(rank) } => format!("{slug} rank {rank}: copies in use and listed exceed the current inventory; review existing orders."),
-        Issue::MissingProtected { slug, count } => format!(
-            "{slug}: {count} protected copies are not present in the confirmed inventory."
-        ),
-    }
-}
-
 fn protection_state(
     plan: ProtectionPlan,
     snapshot_id: Option<i64>,
@@ -325,7 +313,7 @@ fn protection_state(
         snapshot_id,
         items: holdings.items,
         ranked: holdings.ranked,
-        issues: holdings.issues.into_iter().map(issue_text).collect(),
+        issues: holdings.issues.iter().map(Issue::message).collect(),
         goal_unresolved: holdings.goal_unresolved,
         conflicts: holdings.conflicts,
         rows: holdings.rows,
@@ -513,7 +501,7 @@ mod tests {
             &["receiver"],
             &serde_json::json!({"data":{"sell":[order("plain", 2, None), order("crafted", 3, Some("crafted"))],"buy":[]}}),
         );
-        assert_eq!(held.items["receiver"].own_listed, Some(2));
+        assert_eq!(held.rows["receiver|"].own_listed, Some(2));
         assert_eq!(held.items["receiver"].listed, Some(5));
     }
     #[test]
@@ -549,7 +537,7 @@ mod tests {
         // order rather than replacing the set's.
         assert!(parts
             .keys()
-            .all(|part| held.items[part].own_listed == Some(0)));
+            .all(|part| held.rows[&format!("{part}|")].own_listed == Some(0)));
         assert_eq!(
             parts.values().sum::<u32>(),
             fixture["trade_slots"].as_u64().unwrap() as u32

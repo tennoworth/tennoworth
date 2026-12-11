@@ -186,18 +186,6 @@ pub struct Allocation {
     pub estimated: Option<u32>,
     pub listed: Option<u32>,
     pub available: Option<u32>,
-    /// Copies on the item's own open sell orders, read with `listed` from the
-    /// same orders: set listings stay sets rather than counting toward their
-    /// parts. A listing send replaces that order's quantity, so the review
-    /// starts at these plus `available`.
-    #[serde(default)]
-    pub own_listed: Option<u32>,
-    /// Copies on the item's own open orders for each size priced apart (a
-    /// fish's), which `own_listed` leaves out: a send for a size replaces
-    /// that size's order. Empty when no such order is open or the orders are
-    /// unknown.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub own_listed_variants: BTreeMap<String, u32>,
 }
 
 pub fn allocate(
@@ -214,8 +202,6 @@ pub fn allocate(
         estimated: Some(owned.saturating_sub(protected)),
         listed,
         available: listed.map(|listed| owned.saturating_sub(protected).saturating_sub(listed)),
-        own_listed: None,
-        own_listed_variants: BTreeMap::new(),
     }
 }
 
@@ -256,7 +242,7 @@ pub struct RowHolding {
     pub own_listed: Option<u32>,
 }
 
-/// Something the player should know; the view words it.
+/// Something the player should know. [`Issue::message`] words it.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Issue {
@@ -279,6 +265,20 @@ pub enum Issue {
         slug: String,
         count: u32,
     },
+}
+
+impl Issue {
+    pub fn message(&self) -> String {
+        match self {
+            Self::Goal { message } | Self::Orders { message } => message.clone(),
+            Self::NoScan => "Scan inventory before allocating copies.".into(),
+            Self::OverOwned { slug, rank: None } => format!("{slug}: kept and listed copies exceed the current inventory; review existing orders."),
+            Self::OverOwned { slug, rank: Some(rank) } => format!("{slug} rank {rank}: copies in use and listed exceed the current inventory; review existing orders."),
+            Self::MissingProtected { slug, count } => format!(
+                "{slug}: {count} kept copies are not present in the confirmed inventory."
+            ),
+        }
+    }
 }
 
 /// An own order that lists copies it cannot sell alongside the account's
@@ -574,13 +574,6 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
                 .as_ref()
                 .map(|l| l.items.get(slug).copied().unwrap_or(0)),
         );
-        row.own_listed = listed
-            .as_ref()
-            .map(|l| l.own.get(slug).copied().unwrap_or(0));
-        row.own_listed_variants = listed
-            .as_ref()
-            .and_then(|l| l.own_variants.get(slug).cloned())
-            .unwrap_or_default();
         settle(&mut row);
         if !known(slug) {
             row.estimated = None;
@@ -617,13 +610,6 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
                     available: (!missing && !goal_unresolved)
                         .then_some(())
                         .and(listed.as_ref().map(|_| 0)),
-                    own_listed: listed
-                        .as_ref()
-                        .map(|l| l.own.get(slug).copied().unwrap_or(0)),
-                    own_listed_variants: listed
-                        .as_ref()
-                        .and_then(|l| l.own_variants.get(slug).cloned())
-                        .unwrap_or_default(),
                 },
             );
         }
@@ -647,8 +633,6 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
                 .unwrap_or(0)
         });
         let mut row = allocate(owned, in_use, 0, 0, rank_listed);
-        // A ranked order is never a set's, so every listed copy is its own.
-        row.own_listed = row.listed;
         settle(&mut row);
         if !known(slug) {
             row.estimated = None;
@@ -907,7 +891,7 @@ impl SendRefusal {
             ),
             Self::RankedOver { slug, rank } => format!("{slug} rank {rank}: the batch would list copies in use or already listed. Scan and review again."),
             Self::NoInventory { slug } => format!("{slug}: no confirmed inventory for this listing."),
-            Self::Over { slug } => format!("{slug}: the batch would consume protected or already allocated copies. Scan and review again."),
+            Self::Over { slug } => format!("{slug}: the batch would list kept or already listed copies. Scan and review again."),
             Self::RowOver { slug, subtype } => match subtype {
                 Some(subtype) => format!("{slug} ({subtype}): the batch would list more copies than this size holds. Scan and review again."),
                 None => format!("{slug}: the batch would list more copies than the scan holds. Scan and review again."),

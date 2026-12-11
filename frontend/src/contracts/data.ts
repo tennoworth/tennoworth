@@ -262,7 +262,7 @@ export interface Market {
    *  `fetch_riven_stats` in wfm-scrape). Absent on older snapshots. */
   riven_stats?: RivenStatsSurface | null;
   /** Prime release/vault dates + Resurgence rotations (see `fetch_calendar`
-   *  in wfm-scrape). A new prime set warframestat does not list yet is dated
+   *  in wfm-scrape). A new prime set warframestat does not date yet is dated
    *  by its warframe.market listing day (`date_unlisted_primes`). Absent on
    *  older snapshots. */
   calendar?: CalendarSurface | null;
