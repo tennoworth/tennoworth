@@ -1008,8 +1008,10 @@ mod tests {
 
     #[test]
     fn the_kept_listings_answer_only_for_the_account_that_read_them() {
+        let _held = crate::poison::guard(&crate::services::trading::KEEP_ORDERS);
         let orders = vec![order("arcane_energize", Some(5), 1)];
         remember_orders("kept-listings-a", &orders);
+        assert_eq!(recent_orders("kept-listings-a"), Some(orders));
         assert_eq!(recent_orders("kept-listings-b"), None);
     }
 }

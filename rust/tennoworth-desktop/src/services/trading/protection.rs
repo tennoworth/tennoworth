@@ -1045,8 +1045,12 @@ mod tests {
             id_to_item: std::sync::Arc::default(),
         });
 
-        remember_orders("late-read-a", &one_sell());
+        let _held = crate::poison::guard(&crate::services::trading::KEEP_ORDERS);
 
+        remember_orders("late-read-b", &one_sell());
+        assert_eq!(signed_in_orders(&session), Some(one_sell()));
+
+        remember_orders("late-read-a", &one_sell());
         assert_eq!(signed_in_orders(&session), None);
     }
 }
