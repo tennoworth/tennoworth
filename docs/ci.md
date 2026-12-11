@@ -23,7 +23,8 @@ and `windows-rust`: Clippy with `-D warnings` and the unit tests of
 Windows, the only run of their `cfg(windows)` code; its `windows_rust` filter
 lists the crates it compiles and the files their tests read, and it builds
 with line tables only, which a failing test's file:line needs, instead of full
-debug info, to keep its cache small), the weekly
+debug info, which nothing in the job reads; the intent is a smaller cache, an
+effect not yet measured), the weekly
 `republish-rolling` (which re-dispatches `build-web`, `build-usage` and
 `build-reports`), the hourly `refresh-web` (which dispatches `build-web` on
 `main` when the box serves a newer market snapshot than the published pages
@@ -50,8 +51,9 @@ no filter lists, or an empty diff, makes every filter apply, because their
 required gates count skipped jobs as passing; the publishers compare the
 pushed range (`pushed-range: 'true'`) and publish when there is no previous
 tree. A job installs
-minisign or the Tauri packages only through these; `ci-filters.test.ts` fails
-on a direct `apt` or `apt-get install` of either. The host-only scrape pipeline has no workflow: it is
+minisign, Caddy or the Tauri packages only through these (`deploy-validation`
+installs Caddy with `apt-install` itself); `ci-filters.test.ts` fails on a
+direct `apt` or `apt-get install` of any of them. The host-only scrape pipeline has no workflow: it is
 deployed directly by
 [`deploy/install-pipeline.sh`](../deploy/install-pipeline.sh), which is
 its only installer.
@@ -131,7 +133,9 @@ exclude workspace crates. The pinned rust-cache action ignores `key` when
 `shared-key` is set, so compatibility identities are part of `shared-key` itself.
 Windows release and smoke share a release-profile
 group keyed by the native compatibility identity; `windows-rust` has its own
-debug group under the same identity, seeded by `ui-smoke`'s daily cron. OCR
+debug group under the same identity, seeded by `ui-smoke`'s daily cron. No
+full-debug archive has been measured under the same keys, so the size effect of
+its line tables is unknown. OCR
 installers have their own groups. Linux Ubuntu 24.04 release and smoke debug groups
 are separate, with runner image identity included. Preflight and audit jobs
 keep their existing job-specific caches, except `cargo-audit` and

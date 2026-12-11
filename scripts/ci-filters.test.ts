@@ -159,7 +159,7 @@ test('the Windows Rust job runs for the native code it compiles and not for the 
   const { workflow, filters } = load('ui-smoke.yml');
   expect(workflow.jobs['ui-gate'].needs).toContain('windows-rust');
   expect(workflow.jobs['windows-rust']['runs-on']).toStartWith('windows-');
-  // Full debug info would make its cached target about 1.1 GB.
+  // Line tables are all a failing test's file:line needs; full debug info only grows the cache.
   expect(workflow.jobs['windows-rust'].env).toEqual({ CARGO_PROFILE_DEV_DEBUG: 'line-tables-only', CARGO_PROFILE_TEST_DEBUG: 'line-tables-only' });
   const applies = (path: string) => classify(filters, [path], { unlisted: 'run-all' })!.windows_rust;
   for (const path of [
@@ -308,8 +308,9 @@ test('the daily audit schedule runs the advisory audits and nothing else', () =>
   }
 });
 
-test('minisign and the Tauri Linux packages are installed only by their setup actions', () => {
-  // Each job used to carry its own apt list, and the copies drifted apart.
+test('minisign, Caddy and the Tauri Linux packages install only through the apt retry loop', () => {
+  // Each job used to carry its own apt list, and the copies drifted apart;
+  // a bare install fails the job on one transient mirror error.
   const dir = new URL('../.github/workflows/', import.meta.url);
   const direct: string[] = [];
   let tauri = 0;
@@ -327,14 +328,19 @@ test('minisign and the Tauri Linux packages are installed only by their setup ac
 });
 
 // A `\`-continued command is one line to the shell, and `apt` installs as well as `apt-get`.
+// The match stops at `&&`, `;` and `|`, where a later command may name the package.
 function installsDirectly(run: string) {
-  return /\bapt(-get)?\b[^\n]*\binstall\b[^\n]*\b(minisign|libwebkit2gtk)/.test(run.replace(/\\\n/g, ' '));
+  return /\bapt(-get)?\b[^\n;&|]*\binstall\b[^\n;&|]*\b(minisign|libwebkit2gtk|caddy)/.test(run.replace(/\\\n/g, ' '));
 }
 
 test('the direct-install check sees continued lines and apt', () => {
   expect(installsDirectly('sudo apt-get install -y \\\n  libwebkit2gtk-4.1-dev')).toBe(true);
   expect(installsDirectly('sudo apt install minisign')).toBe(true);
-  expect(installsDirectly('sudo apt-get install -y caddy')).toBe(false);
+  expect(installsDirectly('sudo apt-get install -y --no-install-recommends caddy')).toBe(true);
+  expect(installsDirectly('sudo apt-get install -y jq')).toBe(false);
+  expect(installsDirectly('sudo apt-get install -y jq && caddy validate --config deploy/caddy/Caddyfile')).toBe(false);
+  expect(installsDirectly('apt-get install -y curl; cp deploy/caddy/Caddyfile /tmp')).toBe(false);
+  expect(installsDirectly('sudo apt-get update && sudo apt-get install -y caddy')).toBe(true);
 });
 
 const actionsDir = new URL('../.github/actions/', import.meta.url);
