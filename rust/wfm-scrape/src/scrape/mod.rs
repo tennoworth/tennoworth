@@ -722,6 +722,9 @@ impl Default for ScrapeConfig {
 pub struct StatsCacheConfig {
     pub path: PathBuf,
     pub interval: jiff::SignedDuration,
+    /// Young items refetched a sweep at most (production:
+    /// [`stats_cache::YOUNG_REFETCH_CAP`]); the rest wait for the schedule.
+    pub young_cap: usize,
 }
 
 /// Outcome of a scrape run.
@@ -1098,12 +1101,16 @@ pub fn run_scrape(
         cache
     });
     let due = match (&cache, &cfg.stats_cache) {
-        (Some(cache), Some(policy)) => Some(cache.plan(
-            items.iter().map(|item| item.slug.as_str()),
-            cfg.now,
-            policy.interval,
-            stats_cache::YOUNG_REFETCH_CAP,
-        )),
+        (Some(cache), Some(policy)) => {
+            let (due, deferred) = cache.plan(
+                items.iter().map(|item| item.slug.as_str()),
+                cfg.now,
+                policy.interval,
+                policy.young_cap,
+            );
+            http::metrics().record_young_deferred(deferred as u64);
+            Some(due)
+        }
         _ => None,
     };
     let Swept {
@@ -1943,6 +1950,7 @@ mod tests {
             stats_cache: Some(StatsCacheConfig {
                 path: cache.to_path_buf(),
                 interval: jiff::SignedDuration::from_hours(6),
+                young_cap: stats_cache::YOUNG_REFETCH_CAP,
             }),
             now: jiff::Timestamp::UNIX_EPOCH + jiff::SignedDuration::from_hours(hours),
             ..cfg(out)
@@ -2082,6 +2090,22 @@ mod tests {
             summary.statistics_by_reason,
             BTreeMap::from([(Reason::Young, 1)])
         );
+
+        // With no young refetches allowed, the sweep reuses it until its
+        // schedule: the cap the sweep is configured with is the one it applies.
+        let capped = with_new();
+        let cfg = ScrapeConfig {
+            stats_cache: cached_cfg(&out, &cache, 5)
+                .stats_cache
+                .map(|policy| StatsCacheConfig {
+                    young_cap: 0,
+                    ..policy
+                }),
+            ..cached_cfg(&out, &cache, 5)
+        };
+        let summary = run_scrape(&capped, &NoopSleeper, &cfg).unwrap();
+        assert!(!capped.was_fetched(&new_stats));
+        assert_eq!(summary.statistics_by_reason, BTreeMap::new());
         std::fs::remove_dir_all(&dir).ok();
     }
 

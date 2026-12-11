@@ -11,10 +11,10 @@ pub const WFM_RIVEN_WEAPONS_URL: &str = "https://api.warframe.market/v2/riven/we
 pub const RIVEN_CHANGE_RETENTION_DAYS: i64 = 90;
 
 /// Fetch WFM's riven-weapon manifest and reduce it to
-/// `weapons: {slug: {name, disposition, group, riven_type, req_mr}}`, then
-/// diff dispositions against the prior snapshot's `rivens.weapons` into a
-/// rolling `changes: [{slug, name, from, to, seen_at}]` (newest first,
-/// bounded by [`RIVEN_CHANGE_RETENTION_DAYS`]).
+/// `weapons: {slug: {name, disposition, group, riven_type, req_mr, game_ref}}`.
+/// The caller diffs it against the prior snapshot into the rolling
+/// `changes: [{slug, name, from, to, seen_at}]` log (`riven_change_log`,
+/// newest first, bounded by [`RIVEN_CHANGE_RETENTION_DAYS`]).
 ///
 /// Why: a disposition change moves the price of every riven for that weapon,
 /// in either direction (Update 45 lowered about half of them to 1.20), and

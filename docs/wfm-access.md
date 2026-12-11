@@ -67,7 +67,7 @@ of 2026-09-09, whose scraper restrictions are the compiled defaults above.
 | Sweep wall time | 60-89 minutes that day | `journalctl -u tennoworth-scrape.service` |
 | Floor if nothing else were spent | 54 minutes | 6,438 x 500 ms |
 | Cadence | every 3 hours plus up to 10 minutes of jitter (every 2 hours until 2026-11) | `deploy/systemd/tennoworth-scrape.timer` |
-| Statistics reuse | an item's statistics are reused for up to 24 hours (6 hours until 2026-11) and refetched at the first sweep after that, or sooner when the validated policy triggers; an item first traded, or added to WFM's catalogue, within the week is refetched every sweep until it has a week of trades, at most 300 such items a sweep; books every sweep | `deploy/bin/run-scrape.sh`, `stats_cache.rs` |
+| Statistics reuse | an item's statistics are reused for up to 24 hours (6 hours until 2026-11) and refetched at the first sweep after that, or sooner when the validated policy triggers; an item first traded, or added to WFM's catalogue, within the week is refetched every sweep for its first week, or until it has seven traded days, at most 300 such items a sweep (`young_deferred` on the metrics line counts the rest); books every sweep | `deploy/bin/run-scrape.sh`, `stats_cache.rs` |
 | Mean over a day | ~0.9 request starts per second before statistics reuse; the offline replay of the 2026-09/10 corpus projected about 42% fewer requests with it | derived from the rows above |
 
 Measured on 2026-11-05/06 under the old schedule (twelve sweeps, six-hour

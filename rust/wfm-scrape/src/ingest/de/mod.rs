@@ -88,8 +88,8 @@ pub const DE_WEEKLY_RIVEN_PLATFORMS: &[(&str, &str)] = &[
     ),
 ];
 
-/// Manifest basenames we actually read. The index lists 16; pulling only these
-/// keeps a cold sync to about half of the ~14 MB they total.
+/// Manifest basenames we actually read. The index lists 16; a cold sync pulls
+/// only these.
 pub const WANTED_MANIFESTS: &[&str] = &[
     "ExportRecipes_en.json",
     "ExportRelicArcane_en.json",

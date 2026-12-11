@@ -335,6 +335,7 @@ fn run_scrape_cmd(args: &[String]) -> Result<(), String> {
             (Some(path), Some(interval)) => Some(StatsCacheConfig {
                 path: PathBuf::from(path),
                 interval: wfm_scrape::scrape::stats_cache::parse_interval(&interval)?,
+                young_cap: wfm_scrape::scrape::stats_cache::YOUNG_REFETCH_CAP,
             }),
             (None, None) => None,
             _ => return Err("--stats-cache and --stats-interval go together".into()),

@@ -177,7 +177,7 @@ impl Cache {
         now: Timestamp,
         interval: jiff::SignedDuration,
         young_cap: usize,
-    ) -> BTreeMap<String, Reason> {
+    ) -> (BTreeMap<String, Reason>, usize) {
         let mut due = BTreeMap::new();
         let mut young = Vec::new();
         for slug in slugs {
@@ -197,6 +197,7 @@ impl Cache {
         }
         // `None` (an unreadable stamp) sorts first: it is the stalest of all.
         young.sort();
+        let deferred = young.len().saturating_sub(young_cap);
         for (index, (_, slug)) in young.into_iter().enumerate() {
             let reason = if index < young_cap {
                 Some(Reason::Young)
@@ -207,7 +208,7 @@ impl Cache {
                 due.insert(slug.to_string(), reason);
             }
         }
-        due
+        (due, deferred)
     }
 
     /// The cache a completed sweep saves: this sweep's `entries` for the
@@ -422,7 +423,8 @@ mod tests {
             cache.entries.insert(slug.into(), young(hours));
         }
         let slugs = ["fresh", "stale", "overdue", "new"];
-        let plan = cache.plan(slugs, now, interval, 2);
+        let (plan, deferred) = cache.plan(slugs, now, interval, 2);
+        assert_eq!(deferred, 1, "three young items, two refetched");
         assert_eq!(plan.get("overdue"), Some(&Reason::Young));
         assert_eq!(plan.get("stale"), Some(&Reason::Young));
         assert_eq!(
@@ -436,10 +438,12 @@ mod tests {
             "other reasons are uncapped"
         );
         // Over the cap and past the interval: due on the normal schedule.
-        let plan = cache.plan(slugs, now, interval, 0);
+        let (plan, deferred) = cache.plan(slugs, now, interval, 0);
+        assert_eq!(deferred, 3);
         assert_eq!(plan.get("overdue"), Some(&Reason::Scheduled));
         assert_eq!(plan.get("stale"), None);
-        let plan = cache.plan(slugs, now, interval, YOUNG_REFETCH_CAP);
+        let (plan, deferred) = cache.plan(slugs, now, interval, YOUNG_REFETCH_CAP);
+        assert_eq!(deferred, 0);
         assert_eq!(plan.get("fresh"), Some(&Reason::Young));
     }
 

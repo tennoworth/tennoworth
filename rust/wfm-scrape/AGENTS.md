@@ -166,8 +166,9 @@ make every quiet item young). Never key youth on row count alone: about a
 third of the catalogue has no trades at all. The saved cache keeps an absent
 item's entry for 90 days, so an item missing from one sweep returns as a
 reappearance, not as a new arrival. Young refetches are capped at
-`YOUNG_REFETCH_CAP` (300) a sweep, stalest first; the rest wait for the normal
-schedule. The run's summary and `sweep metrics:` line (`statistics_due[...]`)
+`YOUNG_REFETCH_CAP` (300) a sweep, stalest first (`StatsCacheConfig::young_cap`);
+the rest wait for the normal schedule and are counted as `young_deferred` on the
+metrics line. The run's summary and `sweep metrics:` line (`statistics_due[...]`)
 count statistics fetches by reason. It caches the derived figures (`StatsStage`), not the daily rows,
 writes the file only after a completed sweep, and treats a missing or foreign
 file as a full refresh, never a failure. A figure added to `StatsStage` takes
