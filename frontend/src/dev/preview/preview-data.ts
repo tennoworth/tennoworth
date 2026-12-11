@@ -294,8 +294,8 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     if (command === 'protection_state') {
       if (!native) throw new Error('The preview has no native holdings.');
       const unknown = scenario === 'protection-error' || !(responses.wfm_auth_status as { unlocked: boolean }).unlocked;
-      const orders = (responses.fetch_orders as Array<{ quantity: number; slug: string; rank?: number; subtype: string | null; side: string }>)
-        .filter(row => row.side === 'sell').map(row => ({ slug: row.slug, subtype: row.subtype, rank: row.rank ? row.rank : null, quantity: row.quantity }));
+      const orders = (responses.fetch_orders as Array<{ id: string; quantity: number; slug: string; rank?: number; subtype: string | null; side: string }>)
+        .filter(row => row.side === 'sell').map(row => ({ id: row.id, slug: row.slug, subtype: row.subtype, rank: row.rank ? row.rank : null, quantity: row.quantity, per_trade: 1, created_at: null }));
       const [evaluate, market] = await Promise.all([native.evaluate, marketFor(await native.market())]);
       return previewProtection(evaluate, market, {
         plan: structuredClone(protectionPlan), reserveCopies: Number(settings.get('reserve-copies') ?? 0), snapshotId: empty ? null : 1,

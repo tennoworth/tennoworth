@@ -1,6 +1,6 @@
 import type { Market } from '../../contracts/data';
 import type { DomainRequest, DomainResponse } from '../../contracts/generated/domain';
-import type { Holdings, HoldingsInput, ItemFacts, OwnSell, Recipe } from '../../contracts/generated/desktop';
+import type { Holdings, HoldingsInput, ItemFacts, Listing, Recipe } from '../../contracts/generated/desktop';
 import type { ProtectionInventory, ProtectionPlan, ProtectionState } from '../../contracts/protection';
 
 export type Evaluate = (request: DomainRequest) => DomainResponse;
@@ -12,7 +12,7 @@ export interface PreviewProtection {
   /** The snapshot the preview treats as its latest scan; null for none. */
   snapshotId: number | null;
   /** The account's sell orders, or null with the reason they are unread. */
-  orders: OwnSell[] | null;
+  orders: Listing[] | null;
   ordersError?: string;
 }
 
@@ -43,13 +43,16 @@ export function previewProtection(evaluate: Evaluate, market: Market, account: P
   const items: Record<string, ItemFacts> = {};
   for (const slug of named) {
     const entry = market.items[slug];
-    if (entry) items[slug] = { subtypes: entry.subtypes ?? [], priced_rank: entry.ranked?.rank ?? null };
+    // What the order verdict reads is left unset: the preview judges no order, as the desktop's holdings do not yet.
+    if (entry) items[slug] = { subtypes: entry.subtypes ?? [], priced_rank: entry.ranked?.rank ?? null, ranked: entry.ranked != null, scanned: false, named: false };
   }
   const input: HoldingsInput = {
-    rows, items, recipes, traded: [], scan,
+    rows, items, recipes, scan,
+    window: { given: {}, settling: {}, received: [], unnamed: false },
     keep: { reserve_copies: account.reserveCopies, reserves: account.plan.reserves, goal: account.plan.goal },
     orders: latest ? account.orders : null,
     orders_error: account.ordersError ?? null,
+    book_at_scan: null, started_at: null, evidence: { kind: 'none', gap: 'no_scan' }, unresolved: null,
   };
   // The preview's holdings op words each issue natively (Issue::message).
   const held = evaluate({ operation: 'holdings', input } as unknown as DomainRequest) as unknown as Omit<Holdings, 'issues'> & { issues: string[] };

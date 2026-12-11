@@ -984,7 +984,7 @@ mod tests {
 
     fn one_sell() -> Vec<Listing> {
         vec![Listing {
-            id: "o1".into(),
+            id: "o".into(),
             slug: "arcane_energize".into(),
             subtype: None,
             rank: Some(5),
