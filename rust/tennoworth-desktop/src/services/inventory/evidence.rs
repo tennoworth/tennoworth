@@ -298,6 +298,24 @@ mod tests {
         assert_eq!(traded, [Some("nikana_prime_blade"), Some("primed_flow")]);
     }
 
+    // Scenario: a trade the log saw open at 23:59:59 completes after the
+    // reset. Which day's allowance it spent is unknown, so the allowance stops
+    // following the log and the scan is no longer evidence.
+    #[test]
+    fn a_trade_straddling_the_utc_reset_ends_the_evidence() {
+        let db = Db::open_in_memory().unwrap();
+        let id = snapshot_at(&db, "/Lotus/A", "2026-06-15T23:50:00Z");
+        let (_, taken) = db.latest_snapshot_stamp().unwrap().unwrap();
+        monitored(&db, id, taken);
+        let midnight = (taken.div_euclid(86_400) + 1) * 86_400;
+        trade(&db, midnight + 5, midnight - 1, &["Nikana Prime Blade"]);
+        let after_reset = Watch {
+            now: midnight + 600,
+            ..watching(taken)
+        };
+        assert_eq!(scan_trades(&db, id, &after_reset, known).unwrap(), None);
+    }
+
     // Scenario: the game log is not found (a custom Proton prefix), the
     // player buys a part in game and lists it on the website. With no trade
     // recorded, the scan would call it unowned.
