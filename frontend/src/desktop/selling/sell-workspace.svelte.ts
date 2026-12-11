@@ -70,6 +70,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // about spare copies of items, so sets stay out of it.
   const completeResult = new DomainResult<CompleteSet[]>(() => []);
   let completeSets = $derived(completeResult.value.filter(set => !set.parts.some(part => unknownSlugs.has(part.slug))));
+  // Compared by value, so a recount of the same sets does not ask the advisor again.
+  let completeSetKey = $derived(completeResult.value.map(set => set.set_slug).join(','));
+  let completeSetSlugs = $derived(completeSetKey ? completeSetKey.split(',') : []);
   let showLosingSets = $derived(filters.activePreset === 'sets');
   // Scoring sees only the sets that win, so opening the Sets view (which adds
   // the losing ones, with nothing to sell) does not rescore the inventory.
@@ -136,6 +139,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get available() { return scoredSets.availability; },
     get sparesOnly() { return sparesOnly; },
     get advisorHistory() { return advisorHistory; },
+    get setSlugs() { return completeSetSlugs; },
   };
 
   $effect(() => {
@@ -152,7 +156,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
       untrack(() => advisorResult.clear());
       return;
     }
-    return untrack(() => advisorResult.start(async () => new Map(Object.entries(await evaluateAdvisor({ slugs: run.slugs, market: run.market, history: run.history, now_ms: Date.now() })))));
+    // The last advice stays up while new advice loads, so a rescan does not
+    // briefly offer as picks the rows the advisor says to hold.
+    return untrack(() => advisorResult.start(async () => new Map(Object.entries(await evaluateAdvisor({ slugs: run.slugs, market: run.market, history: run.history, now_ms: Date.now() }))), { keep: true }));
   });
   let adviceMap = $derived(advisorResult.value);
 
@@ -215,7 +221,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   const sessionFacts = new DomainResult<Map<string, ScoredInventoryFact>>(() => new Map());
   $effect(() => {
     void calculationEpoch;
-    const run = getView() === 'session' ? scoreInput(calcInputs, 'default') : null;
+    const run = getView() === 'session' ? scoreInput(calcInputs, 'session') : null;
     if (!run) { untrack(() => sessionFacts.clear()); return; }
     const available = availability;
     return untrack(() => sessionFacts.start(() => scoreInventoryNative(run.owned, run.market, run.reserve, false, available)));
