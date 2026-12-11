@@ -1319,7 +1319,10 @@ reported volume, never a prediction of sale time. The desktop download page
 reuses FeatureRail with an explicit illustrative-data label. Its initial HTML
 loads the shared component CSS before hydration so the no-JavaScript sample
 keeps the same layout. Item history loads on demand, retains exact UTC dates
-and source gaps, and uses the existing 100-row Pager. The public-guide example
+and source gaps, and uses the existing 100-row Pager. It is offered only for
+items the history holds untiered; a page for an item that trades in tiers
+(relic refinements, fish sizes, crafted or blueprint, veiled rivens) says so
+in a line instead of offering a load that always ends unavailable. The public-guide example
 in the living reference includes the production history interaction with
 fictional data.
 

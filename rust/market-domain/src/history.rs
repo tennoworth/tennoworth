@@ -5,7 +5,9 @@
 //! The cases are tests/fixtures/history/cases.json, which both languages read.
 
 use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use ts_rs::TS;
 
 use crate::stamp;
 
@@ -73,9 +75,48 @@ pub fn validated_history_stamp(body: &str) -> Option<String> {
     doc.get("generated_at")?.as_str().map(str::to_string)
 }
 
+/// The fields of a snapshot item that say how WFM tiers it.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, TS)]
+pub struct TierFacts {
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// The variants the snapshot prices apart.
+    #[serde(default)]
+    pub subtypes: Vec<String>,
+}
+
+/// Whether `history.json` holds this item as an untiered series, the only
+/// kind the hosted item page shows beside the snapshot's own price. The
+/// producer narrows an item WFM trades in subtypes to one tier and labels the
+/// series with it: a relic's intact refinement, a fish's commonest size, the
+/// blueprint of an item also sold crafted, an unrevealed riven. The snapshot
+/// names those by the relic or fish tag (a fish that trades in one size lists
+/// no subtypes) or by the variants it prices apart. The cases in
+/// tests/fixtures/history/untiered.json are items of the published files.
+pub fn untiered_history(item: &TierFacts) -> bool {
+    item.subtypes.is_empty() && !item.tags.iter().any(|tag| tag == "relic" || tag == "fish")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn untiered_items_are_the_shared_cases() {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/history/untiered.json"
+        ))
+        .unwrap();
+        for case in cases.as_array().unwrap() {
+            let item: TierFacts = serde_json::from_value(case["item"].clone()).unwrap();
+            assert_eq!(
+                untiered_history(&item),
+                case["untiered"].as_bool().unwrap(),
+                "{}",
+                case["name"]
+            );
+        }
+    }
 
     #[test]
     fn the_contract_is_the_shared_one() {

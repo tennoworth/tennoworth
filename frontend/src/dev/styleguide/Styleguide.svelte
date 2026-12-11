@@ -70,10 +70,10 @@
   const decisionSample = decisionAnswer({
     stamp: '2026-10-23T14:31:54Z', platform: 'pc',
     items: [
-      { slug: 'bo_prime_set', name: 'Bo Prime Set', price: 70, volume: 63, ducats: 90, ducatPart: false, prime: true, baseline: 75, recent: [] },
-      { slug: 'bo_prime_blueprint', name: 'Bo Prime Blueprint', price: 15, volume: 16, ducats: 15, ducatPart: true, prime: true, baseline: 15, recent: [] },
-      { slug: 'bo_prime_handle', name: 'Bo Prime Handle', price: 15, volume: 25, ducats: 45, ducatPart: true, prime: true, baseline: 16.8, recent: [] },
-      { slug: 'bo_prime_ornament', name: 'Bo Prime Ornament', price: 24, volume: 33, ducats: 15, ducatPart: true, prime: true, baseline: 24, recent: [] },
+      { slug: 'bo_prime_set', name: 'Bo Prime Set', price: 70, volume: 63, ducats: 90, ducatPart: false, prime: true, baseline: 75, recent: [], dated: true },
+      { slug: 'bo_prime_blueprint', name: 'Bo Prime Blueprint', price: 15, volume: 16, ducats: 15, ducatPart: true, prime: true, baseline: 15, recent: [], dated: true },
+      { slug: 'bo_prime_handle', name: 'Bo Prime Handle', price: 15, volume: 25, ducats: 45, ducatPart: true, prime: true, baseline: 16.8, recent: [], dated: true },
+      { slug: 'bo_prime_ornament', name: 'Bo Prime Ornament', price: 24, volume: 33, ducats: 15, ducatPart: true, prime: true, baseline: 24, recent: [], dated: true },
     ],
     sets: [{ slug: 'bo_prime_set', name: 'Bo Prime', parts: [
       { slug: 'bo_prime_blueprint', quantity: 1 }, { slug: 'bo_prime_handle', quantity: 1 }, { slug: 'bo_prime_ornament', quantity: 2 },

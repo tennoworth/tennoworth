@@ -68,7 +68,7 @@ export interface PublicMarket {
   platform: string;
   catalog?: Record<string, string> | null;
   set_to_parts?: Record<string, SetEntry> | null;
-  items: Record<string, Pick<MarketItemEntry, 'price_basis' | 'median_now' | 'median_90d' | 'medians_7d' | 'vol' | 'ducats' | 'tags'>>;
+  items: Record<string, Pick<MarketItemEntry, 'price_basis' | 'median_now' | 'median_90d' | 'medians_7d' | 'vol' | 'ducats' | 'tags' | 'subtypes'>>;
 }
 
 /** Component path → display info, baked from warframestat parent walk. */

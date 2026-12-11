@@ -215,6 +215,9 @@ web_operations! {
         planners::allocate_sets(&input)
     ),
     YearViews: YearViewsRequest => Vec<YearView> = |input: YearViewsRequest| Ok::<_, String>(advisor::year_views(&input)),
+    UntieredHistory: Vec<crate::history::TierFacts> => Vec<bool> = |input: Vec<crate::history::TierFacts>| Ok::<_, String>(
+        input.iter().map(crate::history::untiered_history).collect()
+    ),
     #[cfg(feature = "desktop-views")]
     PriceFromRule: PriceRuleRequest => Option<f64> = |input: PriceRuleRequest| Ok::<_, String>(
         listing::price_from_rule(input.rule, &input.evidence)

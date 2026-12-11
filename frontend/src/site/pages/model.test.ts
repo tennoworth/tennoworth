@@ -3,6 +3,7 @@ import { activityCandidates, datedHistory, decisionAnswer, decisionText, ducatPa
 import type { Market, PublicMarket } from '../../contracts/data';
 import bundled from '../../../public/market.json';
 import publicFields from '../../../../tests/fixtures/public-market/fields.json';
+import untiered from '../../../../tests/fixtures/history/untiered.json';
 
 const market = {
   updated_at: '2026-10-20T12:00:00Z', platform: 'pc',
@@ -93,6 +94,15 @@ describe('public discovery lists', () => {
 const dated = { start:'2025-12-30', through:'2026-01-02', days:4, generated_at:'2026-01-03T00:00:00Z',
   missing_days:['2025-12-31'], items:{ bo_prime_set:{ median:[5,6,null,9], volume:[1,2,0,3] } } };
 describe('dated item history', () => {
+  // The site offers the history only where history.json can hold the item's
+  // series; a tiered item always answered "unavailable".
+  it('offers it only for items history.json holds untiered', () => {
+    const m = { updated_at:'2026-10-20T12:00:00Z', platform:'pc', catalog:{},
+      items: Object.fromEntries(untiered.map(c => [c.slug, { price_basis:'unit', median_now:5, vol:1, ...c.item }])) } as unknown as PublicMarket;
+    const dated = Object.fromEntries(publicData(m).items.map(item => [item.slug, item.dated]));
+    expect(dated).toEqual(Object.fromEntries(untiered.map(c => [c.slug, c.untiered])));
+  });
+
   it('aligns exact UTC dates across a year boundary and retains source gaps', () => {
     expect(datedHistory(dated,'bo_prime_set')?.rows).toEqual([
       {date:'2026-01-02',median:9,volume:3}, {date:'2026-01-01',median:null,volume:0},

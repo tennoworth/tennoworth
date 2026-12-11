@@ -8,6 +8,8 @@ import { itemPath, pilotSets } from '../../features/market/pages';
 export interface PublicItem {
   slug: string; name: string; price: number | null; volume: number | null;
   ducats: number | null; ducatPart: boolean; prime: boolean; baseline: number | null; recent: number[];
+  /** Whether history.json can hold this item's dated series (`untiered_history`). */
+  dated: boolean;
 }
 export interface Comparison { slug: string; name: string; parts: { slug: string; quantity: number | null }[] }
 export interface PublicData { stamp: string; platform: string; items: PublicItem[]; sets: Comparison[] }
@@ -20,9 +22,11 @@ export function publicData(market: PublicMarket, slugs?: string[]): PublicData {
   // A part Baro takes for ducats: a prime blueprint or component that is not a set.
   const isDucatPart = (slug: string, tags: string[]) => tags.includes('prime') && !tags.includes('set') && !(slug in sets)
     && (tags.includes('blueprint') || tags.includes('component') || components.has(slug));
+  const entries = Object.entries(market.items).filter(([slug]) => !selected || selected.has(slug));
+  const dated = call({ op: 'untiered_history', input: entries.map(([, item]) => ({ tags: Array.isArray(item.tags) ? item.tags : [], subtypes: Array.isArray(item.subtypes) ? item.subtypes : [] })) });
   return {
     stamp: market.updated_at, platform: market.platform,
-    items: Object.entries(market.items).filter(([slug]) => !selected || selected.has(slug)).map(([slug, item]) => ({
+    items: entries.map(([slug, item], index) => ({
       slug, name: names.nameOf(slug), price: item.price_basis === 'unit' ? positive(item.median_now) : null,
       volume: typeof item.vol === 'number' && Number.isFinite(item.vol) && item.vol >= 0 ? item.vol : null,
       ducats: positive(item.ducats),
@@ -30,6 +34,7 @@ export function publicData(market: PublicMarket, slugs?: string[]): PublicData {
       ducatPart: positive(item.ducats) !== null && Array.isArray(item.tags) && isDucatPart(slug, item.tags),
       baseline: item.price_basis === 'unit' ? positive(item.median_90d) : null,
       recent: item.price_basis === 'unit' ? (item.medians_7d ?? []).filter(n => positive(n) !== null) : [],
+      dated: dated[index] ?? false,
     })),
     sets: pilotSets.flatMap(slug => {
       const set = market.set_to_parts?.[slug];

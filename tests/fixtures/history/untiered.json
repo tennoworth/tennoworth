@@ -1,0 +1,12 @@
+[
+  { "name": "a prime set", "slug": "bo_prime_set", "item": { "tags": ["weapon", "prime", "set", "melee"] }, "untiered": true },
+  { "name": "a ranked mod: history keeps rank 0, untiered", "slug": "serration", "item": { "tags": ["mod", "uncommon", "rifle", "primary"], "max_rank": 10 }, "untiered": true },
+  { "name": "an arcane", "slug": "arcane_energize", "item": { "tags": ["legendary", "arcane_enhancement"], "max_rank": 5 }, "untiered": true },
+  { "name": "a relic: history keeps the intact refinement", "slug": "neo_a2_relic", "item": { "tags": ["relic", "neo"] }, "untiered": false },
+  { "name": "a fish priced by size", "slug": "murkray", "item": { "tags": ["fish"], "subtypes": ["small", "medium", "large"] }, "untiered": false },
+  { "name": "a fish that trades in one size: the snapshot lists no subtypes", "slug": "sharrac", "item": { "tags": ["fish"] }, "untiered": false },
+  { "name": "a set sold crafted or as a blueprint", "slug": "cinta_set", "item": { "tags": ["weapon", "primary", "set"], "subtypes": ["crafted", "blueprint"] }, "untiered": false },
+  { "name": "a component sold crafted or as a blueprint", "slug": "ambassador_receiver", "item": { "tags": ["component", "weapon"], "subtypes": ["blueprint", "crafted"] }, "untiered": false },
+  { "name": "a veiled riven", "slug": "zaw_riven_mod_veiled", "item": { "tags": ["mod", "riven_mod", "common", "veiled_riven"], "subtypes": ["unrevealed", "revealed"] }, "untiered": false },
+  { "name": "an item with no tags", "slug": "odd_item", "item": {}, "untiered": true }
+]
