@@ -731,8 +731,9 @@ msgstr "現在、基準を満たすおすすめはありません。"
 
 #. Card text under "No picks clear the bar right now."
 #, fuzzy
+#| msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
 msgctxt "sell.noPicksBody"
-msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
+msgid "Nothing owned is a pick today - check the table below for the rest."
 msgstr "所持品の中に、十分な取引頻度と優先度を満たすものはありません。その他は下の表を確認してください。"
 
 #. Heading of the best items to sell now.
@@ -767,8 +768,9 @@ msgstr "元に戻す"
 
 #. Line under "Top picks".
 #, fuzzy
+#| msgid "Best sells right now, ranked by priority - patience listings excluded."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now, ranked by priority - patience listings excluded."
+msgid "Best sells right now: sell-now advice first, then by priority."
 msgstr "いま売るべきものを優先度順に表示。気長に待つ出品は除外しています。"
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
@@ -785,8 +787,9 @@ msgstr "週末：平日より購入者が約4分の1多いため、出品が早�
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
+#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgstr "下の表と同じ優先度です（価格 × 売れる見込み × 上限付きの DE 使用率の重み）。1日あたりの期待プラチナではありません。おすすめに入るには、48時間で3回以上の取引と {minScore} 以上の優先度ポイントも必要です。"
 
 #. Tooltip on the trades-left line.
@@ -3490,7 +3493,7 @@ msgstr "保持ルールをこのインベントリに適用できませんでし
 
 #. Error. The set is the crafting goal.
 msgctxt "keep.goalUnresolved"
-msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose the goal again; sale guidance keeps the parts the set still names."
+msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose another goal or none, or until the market data names every part again; sale guidance keeps the parts the set still names."
 msgstr ""
 
 #. Button.
@@ -4477,7 +4480,7 @@ msgstr "表示中のインベントリが最新のゲームスキャンと一致
 
 #. Why listing is blocked. The goal is the set the player keeps parts for.
 msgctxt "listing.block.goalUnresolved"
-msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose the goal again. Sale guidance still shows."
+msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose another goal or none. It clears by itself once the market data names every part again. Sale guidance still shows."
 msgstr ""
 
 #. Why listing is blocked.
@@ -6615,6 +6618,17 @@ msgstr "削除"
 msgctxt "orders.action.setQty"
 msgid "Set qty"
 msgstr "数量を設定"
+
+#. Button: opens the editor for what the player keeps, the other way to fix a listing that sells kept copies.
+#. Max 12 characters.
+msgctxt "orders.action.keepRules"
+msgid "Keep rules"
+msgstr ""
+
+#. Screen reader name of the Keep rules button on a listing.
+msgctxt "orders.keepRulesFor"
+msgid "Change the keep rules for {item}"
+msgstr ""
 
 #. Fix button.
 #. Max 10 characters.

@@ -24,10 +24,14 @@
   // rather than its sizes. Without its answer the editor still works.
   let choices = $derived((controller.state?.protectable ?? keepable(owned.values(), market)).map(slug => ({ slug, name: names.get(slug) ?? slug })).sort((a, b) => a.name.localeCompare(b.name)));
   let filteredChoices = $derived(choices.filter(row => row.name.toLowerCase().includes(search.toLowerCase())));
+  // The saved goal reads as unresolved whenever native says so, even while
+  // the market still lists the set: choosing it again cannot save.
+  let unresolvedGoal = $derived(controller.state?.goal_unresolved ? controller.savedPlan?.goal ?? null : null);
   let goalOptions = $derived([
     { value: '', label: t('keep.noGoal') },
     ...(goal && !market?.set_to_parts?.[goal] ? [{ value: goal, label: t('keep.recipeUnresolved', { goal }) }] : []),
-    ...Object.entries(market?.set_to_parts ?? {}).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([slug, set]) => ({ value: slug, label: set.name })),
+    ...Object.entries(market?.set_to_parts ?? {}).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([slug, set]) => ({ value: slug,
+      label: slug === unresolvedGoal ? t('keep.recipeUnresolved', { goal: set.name }) : set.name })),
   ]);
   let itemOptions = $derived([{ value: '', label: t('keep.chooseItem') }, ...filteredChoices.map(row => ({ value: row.slug, label: row.name }))]);
   let goalName = $derived(controller.savedPlan?.goal ? (market?.set_to_parts?.[controller.savedPlan.goal]?.name ?? controller.savedPlan.goal) : null);
@@ -91,6 +95,8 @@
   </section>
 {:else if goalUnresolved && !controller.loading}
   <p class="ui-notice" data-tone="bad" role="status">{t('keep.goalUnresolved', { set: goalName ?? '' })} <button class="btn" onclick={edit} use:busy={controller.saving}>{t('listing.action.reviewGoal')}</button></p>
+  <!-- A listing conflict is its own problem; the goal notice does not hide it. -->
+  {#if conflicts}<p class="ui-notice" data-tone="warn">{t('keep.conflicts')}</p>{/if}
 {:else if conflicts && !controller.loading}
   <p class="ui-notice" data-tone="warn">{t('keep.conflicts')}</p>
 {:else if unavailableCount && !controller.loading}

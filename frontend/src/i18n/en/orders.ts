@@ -75,6 +75,8 @@ export const ORDERS = {
   'orders.repriceTitle': m('Update this listing to {price}p per unit on warframe.market', 'Tooltip.'),
   'orders.action.delete': m('Delete', 'Fix button.', 10),
   'orders.action.setQty': m('Set qty', 'Fix button.', 10),
+  'orders.action.keepRules': m('Keep rules', 'Button: opens the editor for what the player keeps, the other way to fix a listing that sells kept copies.', 12),
+  'orders.keepRulesFor': m('Change the keep rules for {item}', 'Screen reader name of the Keep rules button on a listing.'),
   'orders.action.reprice': m('Reprice', 'Fix button.', 10),
   'orders.side.sell': m('sell', 'Order type.', 6),
   'orders.side.buy': m('buy', 'Order type.', 6),

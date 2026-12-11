@@ -21,6 +21,7 @@
     get healthPrefs() { return input.healthPrefs; },
     get kept() { return input.kept; },
     get onchanged() { return input.onchanged; },
+    get onkeeprules() { return input.onkeeprules; },
     get active() { return active; },
   }, useDesktopServices()));
 
@@ -39,7 +40,7 @@
 
   let issueIds = $derived(new Set(controller.health.map((issue) => issue.id)));
   // The pad starts on the first fix it can apply, so A does something.
-  let padDefault = $derived(Math.max(0, controller.health.findIndex((issue) => controller.canFix(issue))));
+  let padDefault = $derived(Math.max(0, controller.health.findIndex((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue))));
   let others = $derived(controller.orders.filter((o) => o.side !== 'buy' && !issueIds.has(o.id)));
   let connected = $derived(!!wfmStatus?.unlocked);
   export function secondary() { if (controller.health.length && !controller.fixAllBusy) void controller.fixAllPrices(); }
@@ -74,6 +75,15 @@
                 <span class="gm-sub">{controller.healthWhy(issue)}</span>
               </span>
               <span class="gm-verb">{controller.healthConfirmId === issue.id ? t('orders.confirm') : controller.healthAction(issue)}</span>
+            </button>
+          {:else if controller.keepRulesFor(issue)}
+            <!-- Nothing to lower to: keeping fewer is the fix the pad can reach. -->
+            <button type="button" class="gm-row issue" data-pad-default={index === padDefault ? '' : undefined} onclick={() => controller.keepRulesFor(issue)?.()}>
+              <span class="gm-main">
+                <span class="gm-name">{issue.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
+                <span class="gm-sub">{controller.healthWhy(issue)}</span>
+              </span>
+              <span class="gm-verb">{t('orders.action.keepRules')}</span>
             </button>
           {:else}
             <!-- svelte-ignore a11y_no_noninteractive_tabindex (Nothing to press: the reason says what the player can do, and the row still takes focus so the cursor shows where they are, as a Ledger row does.) -->

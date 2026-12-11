@@ -17,9 +17,10 @@ export class DomainResult<T> {
     this.error = null;
   }
 
-  start(load: () => Promise<T>): () => void {
+  /** `keep` leaves the last value in place until the new one lands. */
+  start(load: () => Promise<T>, { keep = false }: { keep?: boolean } = {}): () => void {
     const generation = ++this.generation;
-    this.value = this.empty();
+    if (!keep) this.value = this.empty();
     this.phase = 'loading';
     this.error = null;
     void Promise.resolve().then(load).then(value => {
