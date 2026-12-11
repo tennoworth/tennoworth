@@ -46,6 +46,21 @@ const PROBE_JS: &str = r#"(function(){
     if (JSON.stringify(Object.keys(actual).sort()) !== JSON.stringify(keys)) return false;
     return keys.every(function(key){ return sameDomainValue(actual[key], expected[key]); });
   }
+  function count(n) { return Number.isInteger(n) && n >= 0; }
+  // Counts the orders fill in are null exactly while the orders are unread.
+  function validSessionState(v) {
+    if (!v || !v.allowance || !v.copies || typeof v.copies !== 'object' || Array.isArray(v.copies)
+        || !Array.isArray(v.bulk_slugs) || typeof v.orders_read !== 'boolean'
+        || ['scanned', 'tracked', 'estimated', 'unknown'].indexOf(v.allowance.confidence) < 0
+        || !(v.allowance.remaining === null || count(v.allowance.remaining))) return false;
+    if (v.orders_read ? !count(v.listings) : v.listings !== null) return false;
+    return Object.keys(v.copies).every(function(slug){
+      var c = v.copies[slug];
+      if (!c || !count(c.estimated) || !count(c.cap) || typeof c.hidden !== 'boolean') return false;
+      if (!(c.listed_per_trade === null || count(c.listed_per_trade))) return false;
+      return ['free', 'listed', 'holds'].every(function(k){ return v.orders_read ? count(c[k]) : c[k] === null; });
+    });
+  }
   function checkDomain() {
     R.domainOperations = [];
     return invk('get_usage_preferences').then(function(status){
@@ -243,11 +258,7 @@ const PROBE_JS: &str = r#"(function(){
       R.announcementDismissal = true;
     }); })
     .then(function(){ return invk('trade_session_state').then(function(v){
-      if (!v || !v.allowance || !v.quantities || !Array.isArray(v.bulk_slugs)
-          || ['scanned', 'tracked', 'estimated', 'unknown'].indexOf(v.allowance.confidence) < 0
-          || !(v.allowance.remaining === null || (Number.isInteger(v.allowance.remaining) && v.allowance.remaining >= 0))) {
-        throw new Error('Trade Session IPC returned an invalid allowance contract');
-      }
+      if (!validSessionState(v)) throw new Error('Trade Session IPC returned an invalid allowance contract');
       R.tradeSessionIpc = { confidence: v.allowance.confidence, remaining: v.allowance.remaining };
     }); })
     // C5 update check, endpoint overridden via TENNOWORTH_UPDATE_URL (offline

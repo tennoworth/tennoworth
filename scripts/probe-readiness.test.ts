@@ -100,6 +100,41 @@ describe('native probe startup readiness', () => {
   });
 });
 
+// The page script's own check, so the shapes below test what the probe runs.
+const validSessionState = runInNewContext(
+  script.slice(script.indexOf('  function count('), script.indexOf('  function checkDomain()')) + '; validSessionState',
+) as (v: unknown) => boolean;
+
+describe('Trade Session state check', () => {
+  const copies = { free: 3, estimated: 5, listed: 2, listed_per_trade: 1, holds: 5, hidden: false, cap: 5 };
+  const read = { allowance: { confidence: 'scanned', remaining: 8 }, copies: { arcane_energize: copies }, orders_read: true, listings: 1, bulk_slugs: [] };
+  const unread = { ...read, orders_read: false, listings: null,
+    copies: { arcane_energize: { ...copies, free: null, listed: null, listed_per_trade: null, holds: null, cap: 5 } } };
+
+  test('accepts the state with its orders read and unread', () => {
+    expect(validSessionState(read)).toBe(true);
+    expect(validSessionState(unread)).toBe(true);
+    expect(validSessionState({ ...unread, copies: {}, allowance: { confidence: 'unknown', remaining: null } })).toBe(true);
+  });
+
+  test('rejects a malformed state', () => {
+    for (const bad of [
+      null,
+      { ...read, copies: undefined, quantities: {} },
+      { ...read, orders_read: undefined },
+      { ...read, listings: null },
+      { ...unread, listings: 0 },
+      { ...read, allowance: { confidence: 'guessed', remaining: 8 } },
+      { ...read, allowance: { confidence: 'scanned', remaining: -1 } },
+      { ...read, bulk_slugs: null },
+      { ...read, copies: { arcane_energize: { ...copies, cap: undefined } } },
+      { ...read, copies: { arcane_energize: { ...copies, free: null } } },
+      { ...read, copies: { arcane_energize: { ...copies, hidden: 'no' } } },
+      { ...unread, copies: { arcane_energize: { ...copies } } },
+    ]) expect(validSessionState(bad)).toBe(false);
+  });
+});
+
 const passingReport = {
   announcementsIpc: true,
   announcementDismissal: true,
