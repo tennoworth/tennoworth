@@ -3,7 +3,7 @@ import { listingBlockReason as listingEligibilityBlockReason, listingActionLabel
 import { t } from '../../i18n/i18n.svelte';
 import { advisorInput, relicInput, scoreInput, setInput, type CalcInputs } from './calc-inputs';
 import type { InventoryController } from '../inventory/controller.svelte';
-import { listableIdentity, type ProtectionController } from './protection.svelte';
+import { pendingListableKeys, type ProtectionController } from './protection.svelte';
 import type { ListingController } from './controller.svelte';
 import type { FilterController, View } from './filters.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
@@ -30,7 +30,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let holdings = $derived(allocationMatches ? protection.state?.rows ?? null : null);
   // Rows native lists; until holdings arrive, the rows native will list are
   // candidates whose copies are not yet known.
-  let listableKeys = $derived([...inventory.resolved.owned].filter(([key, row]) => holdings ? holdings[key]?.identity === 'listable' : listableIdentity(row, inventory.market)).map(([key]) => key));
+  let listableKeys = $derived(holdings ? [...inventory.resolved.owned.keys()].filter(key => holdings![key]?.identity === 'listable') : pendingListableKeys(inventory.resolved.owned, inventory.market));
   let unknownKeys = $derived(new Set(listableKeys.filter(key => holdings?.[key]?.estimated == null)));
   // Allocation ids (see allocationId) whose quantity could not be placed.
   let unknownSlugs = $derived(new Set([...unknownKeys].map(key => allocationId(inventory.resolved.owned.get(key)!))));

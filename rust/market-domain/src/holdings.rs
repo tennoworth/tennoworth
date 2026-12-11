@@ -42,6 +42,70 @@ pub struct ItemFacts {
     pub priced_rank: Option<u32>,
 }
 
+impl ItemFacts {
+    /// From a snapshot item: its variants priced apart and its `ranked` tier.
+    /// That tier's rank is the priced one only above 0; a rank that is not a
+    /// whole number prices nothing apart.
+    pub fn from_snapshot(subtypes: Vec<String>, ranked: Option<&serde_json::Value>) -> Self {
+        Self {
+            subtypes,
+            priced_rank: ranked
+                .and_then(|tier| tier.get("rank"))
+                .and_then(serde_json::Value::as_u64)
+                .and_then(|rank| u32::try_from(rank).ok())
+                .filter(|rank| *rank > 0),
+        }
+    }
+}
+
+/// A snapshot item as the webview holds it, for [`row_identities`].
+#[derive(Debug, Clone, Default, Deserialize, Serialize, TS)]
+pub struct SnapshotTiers {
+    #[serde(default)]
+    pub subtypes: Vec<String>,
+    #[serde(default)]
+    #[ts(type = "unknown")]
+    pub ranked: Option<serde_json::Value>,
+}
+
+/// An owned row, by what decides its identity.
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
+pub struct IdentityRow {
+    pub slug: String,
+    #[serde(default)]
+    pub subtype: Option<String>,
+    #[serde(default)]
+    pub rank: Option<u32>,
+}
+
+/// Rows to name, and the snapshot items they may be; a slug missing from
+/// `items` is off the market.
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
+pub struct IdentityRequest {
+    pub rows: Vec<IdentityRow>,
+    pub items: BTreeMap<String, SnapshotTiers>,
+}
+
+/// Each row's [`Identity`] before holdings have answered: the webview counts
+/// only listable rows as having copies it does not know yet.
+pub fn row_identities(request: &IdentityRequest) -> Vec<Identity> {
+    let items: BTreeMap<String, ItemFacts> = request
+        .items
+        .iter()
+        .map(|(slug, tiers)| {
+            (
+                slug.clone(),
+                ItemFacts::from_snapshot(tiers.subtypes.clone(), tiers.ranked.as_ref()),
+            )
+        })
+        .collect();
+    request
+        .rows
+        .iter()
+        .map(|row| row_identity(&items, &row.slug, row.subtype.as_deref(), row.rank))
+        .collect()
+}
+
 /// A set's recipe. `error` says why it does not resolve whole; `parts` then
 /// holds the parts the market still names.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq, TS)]
@@ -280,21 +344,32 @@ fn priced_variant(items: &BTreeMap<String, ItemFacts>, slug: &str, subtype: &str
 }
 
 fn identity(input: &HoldingsInput, row: &HeldRow) -> Identity {
-    let Some(item) = input.items.get(&row.slug) else {
+    row_identity(&input.items, &row.slug, row.subtype.as_deref(), row.rank)
+}
+
+/// Whether a row of `slug` at `subtype` and `rank` can be listed, and if
+/// not, why.
+pub fn row_identity(
+    items: &BTreeMap<String, ItemFacts>,
+    slug: &str,
+    subtype: Option<&str>,
+    rank: Option<u32>,
+) -> Identity {
+    let Some(item) = items.get(slug) else {
         return Identity::NotInMarket;
     };
-    if is_set(&row.slug) {
+    if is_set(slug) {
         return Identity::Set;
     }
-    if is_relic(&row.slug) {
+    if is_relic(slug) {
         return Identity::Relic;
     }
-    if let Some(subtype) = &row.subtype {
-        if !item.subtypes.contains(subtype) {
+    if let Some(subtype) = subtype {
+        if !item.subtypes.iter().any(|s| s == subtype) {
             return Identity::UnpricedVariant;
         }
     }
-    match row.rank {
+    match rank {
         Some(rank) if item.priced_rank != Some(rank) => Identity::UnpricedRank,
         _ => Identity::Listable,
     }

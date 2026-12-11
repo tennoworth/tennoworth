@@ -1,0 +1,89 @@
+{
+  "name": "a size or rank the snapshot does not price offers nothing",
+  "input": {
+    "recipes": {},
+    "traded": [],
+    "orders": [],
+    "items": {
+      "barrel": {},
+      "sharrac": {},
+      "arcane_test": {}
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 2,
+        "leveled": 0
+      },
+      {
+        "key": "sharrac|small",
+        "slug": "sharrac",
+        "subtype": "small",
+        "count": 3,
+        "leveled": 0
+      },
+      {
+        "key": "arcane_test||3",
+        "slug": "arcane_test",
+        "rank": 3,
+        "count": 1,
+        "in_use": 0
+      }
+    ]
+  },
+  "expect": {
+    "kept_listings": [],
+    "rows": {
+      "barrel|": {
+        "identity": "listable",
+        "free": 2,
+        "own_listed": 0,
+        "estimated": 2
+      },
+      "sharrac|small": {
+        "identity": "unpriced_variant",
+        "free": 0,
+        "own_listed": 0,
+        "estimated": 0
+      },
+      "arcane_test||3": {
+        "identity": "unpriced_rank",
+        "free": 0,
+        "own_listed": 0,
+        "estimated": 0
+      }
+    },
+    "protectable": [
+      "barrel",
+      "sharrac"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "sharrac",
+            "quantity": 1,
+            "subtype": "small"
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "barrel|": 2,
+    "sharrac|small": 0,
+    "arcane_test||3": 0
+  },
+  "note": "a fish whose sizes have no figures of their own lists no subtypes, so a sized row of it is not priced; an item with no priced rank prices no ranked copies"
+}

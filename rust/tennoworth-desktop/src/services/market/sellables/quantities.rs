@@ -268,16 +268,10 @@ impl MarketData {
     /// What holdings needs to know of a market item, `None` off the market.
     pub fn item_facts(&self, slug: &str) -> Option<market_domain::holdings::ItemFacts> {
         let entry = self.items.get(slug)?;
-        Some(market_domain::holdings::ItemFacts {
-            subtypes: entry.subtypes.clone(),
-            priced_rank: entry
-                .ranked
-                .as_ref()
-                .and_then(|tier| tier.get("rank"))
-                .and_then(serde_json::Value::as_u64)
-                .and_then(|rank| u32::try_from(rank).ok())
-                .filter(|rank| *rank > 0),
-        })
+        Some(market_domain::holdings::ItemFacts::from_snapshot(
+            entry.subtypes.clone(),
+            entry.ranked.as_ref(),
+        ))
     }
 
     /// A set's recipe for holdings: whole, or the parts the market still

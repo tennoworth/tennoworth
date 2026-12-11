@@ -1,4 +1,5 @@
 import type { Market, OwnedRecord } from '../../contracts/data';
+import { call } from '../../domain/native';
 import type { DesktopServices } from '../../contracts/services';
 import { t } from '../../i18n/i18n.svelte';
 import type { Allocation, ProtectionPlan, ProtectionState, ProtectionInventory } from '../../contracts/protection';
@@ -52,17 +53,17 @@ export function keepable(owned: Iterable<{ slug: string; rank?: number | null }>
 const sellableItem = (slug: string, market: { items: Record<string, unknown> } | null | undefined) =>
   !slug.endsWith('_set') && !slug.endsWith('_relic') && !!market?.items[slug];
 
-/** Whether native holdings will name this row listable (`identity` in
- *  `market_domain::holdings`): a market item that is not a set or relic, at a
- *  variant and rank the snapshot prices. Before holdings answer, only such
- *  rows count as having unknown copies. tests/fixtures/holdings pins the two
- *  together. */
-export function listableIdentity(row: { slug: string; subtype?: string | null; rank?: number | null }, market: Pick<Market, 'items'> | null | undefined): boolean {
-  if (!sellableItem(row.slug, market)) return false;
-  const item = market!.items[row.slug];
-  if (row.subtype != null && !item.subtypes?.includes(row.subtype)) return false;
-  const pricedRank = item.ranked?.rank && item.ranked.rank > 0 ? item.ranked.rank : null;
-  return row.rank == null || row.rank === pricedRank;
+/** The owned rows native holdings will name listable, by native's own rule
+ *  (`market_domain::holdings::row_identities`). Before holdings answer, only
+ *  these count as rows whose copies are not known yet. */
+export function pendingListableKeys(owned: ReadonlyMap<string, OwnedRecord>, market: Pick<Market, 'items'> | null | undefined): string[] {
+  const rows = [...owned];
+  const items = Object.fromEntries([...new Set(rows.map(([, row]) => row.slug))].flatMap(slug => {
+    const item = market?.items[slug];
+    return item ? [[slug, { subtypes: item.subtypes ?? [], ranked: item.ranked ?? null }]] : [];
+  }));
+  const identities = call({ op: 'row_identities', input: { rows: rows.map(([, row]) => ({ slug: row.slug, subtype: row.subtype ?? null, rank: row.rank ?? null })), items } });
+  return rows.filter((_, index) => identities[index] === 'listable').map(([key]) => key);
 }
 
 export class ProtectionController {
