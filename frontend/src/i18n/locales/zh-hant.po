@@ -731,8 +731,9 @@ msgstr "目前沒有物品達到推薦門檻。"
 
 #. Card text under "No picks clear the bar right now."
 #, fuzzy
+#| msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
 msgctxt "sell.noPicksBody"
-msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
+msgid "Nothing owned is a pick today - check the table below for the rest."
 msgstr "你持有的物品中，沒有成交夠頻繁、排名又夠高的——其餘物品請看下方表格。"
 
 #. Heading of the best items to sell now.
@@ -767,8 +768,9 @@ msgstr "還原"
 
 #. Line under "Top picks".
 #, fuzzy
+#| msgid "Best sells right now, ranked by priority - patience listings excluded."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now, ranked by priority - patience listings excluded."
+msgid "Best sells right now: sell-now advice first, then by priority."
 msgstr "目前最值得賣的物品，依優先度排序——不含需要耐心等待的上架。"
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
@@ -785,8 +787,9 @@ msgstr "週末：買家比平日多約四分之一，上架的物品賣得更快
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
+#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgstr "與下方表格相同的優先度：價格 × 預期售出機率 × 有上限的 DE 使用率權重。這不是預期的每日白金收入。推薦項目還需要 48 小時內至少 3 筆成交，且優先度達 {minScore} 分。"
 
 #. Tooltip on the trades-left line.

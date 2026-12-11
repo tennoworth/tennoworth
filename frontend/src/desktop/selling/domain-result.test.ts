@@ -24,6 +24,19 @@ describe('native calculation lifecycle', () => {
     expect(state.phase).toBe('done');
   });
 
+  it('can keep the last value while the next one loads', async () => {
+    const next = deferred<string[]>();
+    const state = new DomainResult<string[]>(() => []);
+    state.start(async () => ['first']);
+    await settle();
+    state.start(() => next.promise, { keep: true });
+    expect(state.value).toEqual(['first']);
+    expect(state.phase).toBe('loading');
+    next.resolve(['second']);
+    await settle();
+    expect(state.value).toEqual(['second']);
+  });
+
   it('cannot revive cleared inventory after a request completes', async () => {
     const pending = deferred<string[]>();
     const state = new DomainResult<string[]>(() => []);

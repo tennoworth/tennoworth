@@ -731,8 +731,9 @@ msgstr "Nenhuma sugestão atinge o mínimo neste momento."
 
 #. Card text under "No picks clear the bar right now."
 #, fuzzy
+#| msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
 msgctxt "sell.noPicksBody"
-msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
+msgid "Nothing owned is a pick today - check the table below for the rest."
 msgstr "Nada do que tem é trocado com frequência suficiente nem tem prioridade alta o bastante para ser destaque - veja o resto na tabela abaixo."
 
 #. Heading of the best items to sell now.
@@ -767,8 +768,9 @@ msgstr "restaurar"
 
 #. Line under "Top picks".
 #, fuzzy
+#| msgid "Best sells right now, ranked by priority - patience listings excluded."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now, ranked by priority - patience listings excluded."
+msgid "Best sells right now: sell-now advice first, then by priority."
 msgstr "As melhores vendas agora, por prioridade - anúncios de paciência excluídos."
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
@@ -785,8 +787,9 @@ msgstr "Fim de semana: cerca de um quarto mais de compradores do que nos dias ú
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
+#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgstr "A mesma Prioridade da tabela abaixo - preço × probabilidade de venda × um peso limitado de uso da DE. Não é a platina esperada por dia. As sugestões também precisam de pelo menos 3 trocas/48h e {minScore} pontos de prioridade para atingir o mínimo."
 
 #. Tooltip on the trades-left line.

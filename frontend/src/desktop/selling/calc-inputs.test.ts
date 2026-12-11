@@ -28,6 +28,7 @@ function inputs(over: Partial<CalcInputs> = {}): CalcInputs {
     available: new Map([['primed_flow|', 3]]),
     sparesOnly: false,
     advisorHistory: null,
+    setSlugs: [],
     ...over,
   };
 }
@@ -57,11 +58,14 @@ describe('scoreInput', () => {
     expect(scoreInput(inputs({ sparesOnly: true }), 'default')).not.toBeNull();
   });
 
-  it('carries the reserve the user set and the availability it was given', () => {
-    const base = inputs({ reserve: 7 });
+  // Holdings' availability already holds the keep reserve back once per
+  // item, and native ignores the per-row reserve beside it.
+  it('carries the availability it was given, and the reserve only where there is none', () => {
+    const base = inputs({ reserve: 7, previousOwned: owned });
     const run = scoreInput(base, 'default')!;
-    expect(run.reserve).toBe(7);
+    expect(run.reserve).toBe(0);
     expect(run.available).toBe(base.available);
+    expect(scoreInput(base, 'previous')!.reserve).toBe(7);
   });
 });
 
@@ -85,6 +89,10 @@ describe('advisorInput', () => {
       ['b|radiant', { slug: 'b' } as never],
     ]);
     expect(advisorInput(inputs({ owned: two }))!.slugs).toEqual(['a', 'b']);
+  });
+
+  it('asks about the complete sets the parts make as well', () => {
+    expect(advisorInput(inputs({ setSlugs: ['ash_prime_set'] }))!.slugs).toEqual(['primed_flow', 'ash_prime_set']);
   });
 });
 
@@ -139,11 +147,13 @@ describe('what each calculation depends on', () => {
   }
 
   it('reads only the fields its calculation uses', () => {
-    expect(reads(i => scoreInput(i, 'default'))).toEqual(['available', 'market', 'owned', 'reserve']);
+    expect(reads(i => scoreInput(i, 'default'))).toEqual(['available', 'market', 'owned']);
+    // Trade Session passes its own availability, so Sell's set split does not rescore it.
+    expect(reads(i => scoreInput(i, 'session'))).toEqual(['market', 'owned']);
     expect(reads(i => scoreInput(i, 'spare'))).toEqual(['market', 'owned', 'sparesOnly']);
     expect(reads(i => scoreInput(i, 'previous'), { previousOwned: owned }))
       .toEqual(['market', 'previousOwned', 'reserve', 'sparesOnly']);
-    expect(reads(advisorInput)).toEqual(['advisorHistory', 'market', 'owned']);
+    expect(reads(advisorInput)).toEqual(['advisorHistory', 'market', 'owned', 'setSlugs']);
     expect(reads(setInput)).toEqual(['availableOwned', 'market']);
     expect(reads(relicInput)).toEqual(['market', 'owned']);
   });
