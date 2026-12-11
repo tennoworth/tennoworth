@@ -393,7 +393,7 @@ export type ScanTrades = {
  */
 takenAt: number,
 /**
- * Items in the trades logged since, or while its walk may have run.
+ * Items in the trades since the scan ([`Db::trades_since_scan`]).
  */
 traded: Array<TradedItem>, };
 
@@ -439,7 +439,8 @@ export type TradedItem = {
  */
 slug?: string | null,
 /**
- * When the trade happened, epoch ms.
+ * When the trade was recorded, epoch ms; the desktop's window, not
+ * this time, decides whether the trade counts.
  */
 at: number, };
 

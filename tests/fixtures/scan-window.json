@@ -1,0 +1,89 @@
+{
+  "about": "Which recorded trades count as since the latest scan: the one window holdings, Trade Session, the trade check and My orders read (Db::trades_since_scan). The snapshot is stamped `taken`, unix seconds. Every `at` and `startedAt` is in seconds relative to `taken`; `end` is a game-log byte offset. `observation` is the trade allowance row the scan saved: `forLatest` says whether it is the latest snapshot's, `before` is the log position the scan read before its walk, and a null `startedAt` is a row saved before the walk start was kept. `counted` lists the places in `trades` the window returns. Read by tennoworth-desktop's persistence tests; the webview takes the window's trades as they come (tests/fixtures/listing-health-scan.json).",
+  "taken": "2026-06-15T12:00:00Z",
+  "cases": [
+    {
+      "name": "a trade in the scan's log after the position it began at counts, logged before the stamp",
+      "observation": { "forLatest": true, "before": { "session": "s", "end": 5000 }, "startedAt": -120 },
+      "trades": [{ "at": -100, "session": "s", "end": 5100 }],
+      "counted": [0]
+    },
+    {
+      "name": "a trade in the scan's log at or before the position it began at does not count, inside the walk margin",
+      "observation": { "forLatest": true, "before": { "session": "s", "end": 5000 }, "startedAt": -120 },
+      "trades": [
+        { "at": -200, "session": "s", "end": 4900 },
+        { "at": -90, "session": "s", "end": 5000 }
+      ],
+      "counted": []
+    },
+    {
+      "name": "a sale during the walk of a scan an earlier app run took counts by its log position",
+      "observation": { "forLatest": true, "before": { "session": "s", "end": 5000 }, "startedAt": -600 },
+      "trades": [
+        { "at": -590, "session": "s", "end": 5010 },
+        { "at": -700, "session": "s", "end": 4000 }
+      ],
+      "counted": [0]
+    },
+    {
+      "name": "another game log's trades count from when the walk began",
+      "observation": { "forLatest": true, "before": { "session": "s", "end": 5000 }, "startedAt": -120 },
+      "trades": [
+        { "at": 60, "session": "next", "end": 10 },
+        { "at": -120, "session": "next", "end": 20 },
+        { "at": -121, "session": "old", "end": 99999 }
+      ],
+      "counted": [0, 1]
+    },
+    {
+      "name": "without a log position the window opens when the walk began",
+      "observation": { "forLatest": true, "before": null, "startedAt": -400 },
+      "trades": [
+        { "at": -400, "session": "s", "end": 10 },
+        { "at": -401, "session": "s", "end": 20 },
+        { "at": 30, "session": "s", "end": 30 }
+      ],
+      "counted": [0, 2]
+    },
+    {
+      "name": "a row saved before the walk start was kept opens the window the walk margin before the stamp",
+      "observation": { "forLatest": true, "before": null, "startedAt": null },
+      "trades": [
+        { "at": -300, "session": "s", "end": 10 },
+        { "at": -301, "session": "s", "end": 20 }
+      ],
+      "counted": [0]
+    },
+    {
+      "name": "a row saved before the walk start was kept still reads its log position, and other logs from the walk margin",
+      "observation": { "forLatest": true, "before": { "session": "s", "end": 5000 }, "startedAt": null },
+      "trades": [
+        { "at": -200, "session": "s", "end": 4900 },
+        { "at": -400, "session": "s", "end": 5100 },
+        { "at": -300, "session": "next", "end": 10 },
+        { "at": -301, "session": "next", "end": 20 }
+      ],
+      "counted": [1, 2]
+    },
+    {
+      "name": "another snapshot's row says nothing about this scan: the walk margin before the stamp",
+      "observation": { "forLatest": false, "before": { "session": "s", "end": 99999 }, "startedAt": -10 },
+      "trades": [
+        { "at": -200, "session": "s", "end": 4900 },
+        { "at": -301, "session": "s", "end": 5000 }
+      ],
+      "counted": [0]
+    },
+    {
+      "name": "with no row at all the window opens the walk margin before the stamp",
+      "observation": null,
+      "trades": [
+        { "at": -300, "session": "s", "end": 10 },
+        { "at": -301, "session": "s", "end": 20 },
+        { "at": 3600, "session": "s", "end": 30 }
+      ],
+      "counted": [0, 2]
+    }
+  ]
+}

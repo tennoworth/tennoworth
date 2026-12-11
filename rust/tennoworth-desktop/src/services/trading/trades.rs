@@ -291,21 +291,6 @@ fn claim_wait() -> std::time::Duration {
 /// Why a sale or a scan changes no listing: the game is on another account.
 const OTHER_ACCOUNT: &str = "This trade was on a different game account than your warframe.market login, so no listing was changed.";
 
-/// From when the trades since the latest scan count, in unix seconds; `None`
-/// before the first scan or when it cannot be read. A sale while that scan
-/// walked memory may or may not be in its counts, so the window opens when
-/// the walk began, when this run saw it ([`note_scan_started`]): a copy
-/// counted twice only warns, a copy missed hides an oversold listing.
-pub(crate) fn since_latest_scan(db: &Db) -> Option<i64> {
-    counted_from(db, scan_started)
-}
-
-fn counted_from(db: &Db, scan_start: impl Fn(i64) -> Option<i64>) -> Option<i64> {
-    let id = db.latest_snapshot_id().ok()??;
-    let taken_at = db.latest_snapshot_taken_at().ok()??;
-    Some(scan_start(id).map_or(taken_at, |start| start.min(taken_at)))
-}
-
 /// The account's sell orders in a `/v2/orders/user` body, read against this
 /// session's catalogue; `Err` when the body is not an orders response at all.
 pub fn own_sell_book(body: &serde_json::Value, unlocked: &Unlocked) -> Result<OwnSellBook, String> {
@@ -955,27 +940,12 @@ fn apply_adjustments(
     applied
 }
 
-/// When each scan this run began walking memory, by snapshot id. A snapshot
-/// records when it was taken; only the start says which trades the walk may
-/// have caught. A scan from an earlier run is not here, and its window starts
-/// where it was taken, as before.
-static SCAN_STARTS: std::sync::Mutex<BTreeMap<i64, i64>> = std::sync::Mutex::new(BTreeMap::new());
-
-/// Snapshot `id` came from a scan that began at `started_at`; a repeat of the
-/// same inventory moves it.
-pub fn note_scan_started(id: i64, started_at: i64) {
-    crate::poison::guard(&SCAN_STARTS).insert(id, started_at);
-}
-
-pub(crate) fn scan_started(id: i64) -> Option<i64> {
-    crate::poison::guard(&SCAN_STARTS).get(&id).copied()
-}
-
 /// An earlier scan a new one is compared with.
 struct Baseline {
     counts: crate::persistence::RankCounts,
-    /// When that scan began walking memory, or when it was recorded if that is
-    /// unknown: the log's changes from then on may be missing from it.
+    /// When that scan began walking memory, or the walk margin before its
+    /// stamp when that is unknown: the log's changes from then on may be
+    /// missing from it.
     since: i64,
     /// The trades recorded after it, up to the new scan's start.
     rows: Vec<crate::persistence::TradeRow>,
@@ -1023,7 +993,7 @@ fn baseline(
     let counts = db.snapshot_rank_counts(id).ok()??;
     let rows = db.trades_between(counts.taken_at, started_at).ok()?;
     Some(Baseline {
-        since: scan_start(id).unwrap_or(counts.taken_at),
+        since: crate::persistence::walk_began(scan_start(id), counts.taken_at),
         counts,
         rows,
     })
@@ -1220,10 +1190,23 @@ fn settled_by_scan(
 /// line this scan answers for gets its outcome: the rank it settled at, or
 /// needs review when the scan could not tell or the listing could not be
 /// adjusted. `started_at` is when the scan began, so a trade during its walk
-/// waits for the scan after. Blocking.
-pub fn settle_after_scan(app: &AppHandle, snapshot_id: i64, started_at: i64) {
+/// waits for the scan after. `previous` is the scan before it and when that
+/// one's walk began, or the walk margin before its stamp when its trade
+/// allowance row did not keep that. Every other scan counts from the walk
+/// margin. Blocking.
+pub fn settle_after_scan(
+    app: &AppHandle,
+    snapshot_id: i64,
+    started_at: i64,
+    previous: Option<(i64, i64)>,
+) {
     let db = app.state::<Db>();
-    let Some(window) = settle_window(&db, snapshot_id, started_at, scan_started) else {
+    let scan_start = |id: i64| {
+        previous
+            .filter(|(previous, _)| *previous == id)
+            .map(|(_, began)| began)
+    };
+    let Some(window) = settle_window(&db, snapshot_id, started_at, scan_start) else {
         return;
     };
     let waiting = window.waiting();
@@ -3270,6 +3253,25 @@ mod tests {
         }
     }
 
+    // Scenario: the settlement compares with a scan whose walk start no row
+    // kept: the scan two back, or one an older build saved. A fusion during
+    // that walk must still stop a guessed rank.
+    #[test]
+    fn an_earlier_scan_without_a_kept_start_counts_from_the_walk_margin() {
+        let db = Db::open_in_memory().unwrap();
+        let id = db
+            .insert_snapshot("memory", Some("2026-06-15T12:00:00Z"), None, &[])
+            .unwrap();
+        let taken = db.snapshot_taken_at(id).unwrap().unwrap();
+        let unknown = baseline(&db, id, taken + 3600, &|_| None).unwrap();
+        assert_eq!(
+            unknown.since,
+            taken - market_domain::listing::SCAN_WALK_SECS
+        );
+        let kept = baseline(&db, id, taken + 3600, &|_| Some(taken - 40)).unwrap();
+        assert_eq!(kept.since, taken - 40);
+    }
+
     /// A trade is only "adjusted" when WFM said so. The transport answers `Ok` for a
     /// request it managed to send, so reading that as success marks the trade closed
     /// and tells the user their listing changed while it still shows the old quantity.
@@ -3285,21 +3287,5 @@ mod tests {
             "an ambiguous mutation is not an applied adjustment"
         );
         assert!(!mutation_accepted("error"));
-    }
-
-    #[test]
-    fn trades_since_the_latest_scan_count_from_when_its_walk_began() {
-        let db = Db::open_in_memory().unwrap();
-        assert_eq!(counted_from(&db, |_| None), None);
-        db.insert_snapshot("memory", Some("2026-12-05T10:00:00Z"), None, &[])
-            .unwrap();
-        let latest = db
-            .insert_snapshot("memory", Some("2026-12-05T10:31:00Z"), None, &[])
-            .unwrap();
-        let taken_at = 1_796_466_660;
-        assert_eq!(counted_from(&db, |_| None), Some(taken_at));
-        // The walk began a minute before the snapshot was recorded.
-        let walk = |id| (id == latest).then_some(taken_at - 60);
-        assert_eq!(counted_from(&db, walk), Some(taken_at - 60));
     }
 }

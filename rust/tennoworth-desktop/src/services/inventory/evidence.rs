@@ -9,7 +9,7 @@
 //! nobody recorded, a gain outside a trade, or another account's inventory
 //! has made wrong.
 
-use market_domain::listing::{TradedItem, SCAN_WALK_MS};
+use market_domain::listing::TradedItem;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -22,7 +22,7 @@ use crate::services::trading::trades::split_rank;
 pub struct ScanTrades {
     /// When the snapshot was last confirmed, epoch ms.
     pub taken_at: f64,
-    /// Items in the trades logged since, or while its walk may have run.
+    /// Items in the trades since the scan ([`Db::trades_since_scan`]).
     pub traded: Vec<TradedItem>,
 }
 
@@ -40,26 +40,24 @@ pub struct Watch {
     /// inventory loaded, a return to the ship, which also ends a visit to
     /// Baro's relay, or a fusion), unix seconds; 0 when it has not this run.
     pub inventory_changed_at: i64,
-    /// When this run's scan of the snapshot began walking memory, unix
-    /// seconds; `None` when it was not taken this run.
-    pub scan_started_at: Option<i64>,
     /// Unix seconds.
     pub now: i64,
 }
 
-/// Whether the scan of `snapshot_id`, stamped `taken_at`, still says what the
+/// Whether the scan of `snapshot_id` still says what the
 /// player owns. Every trade since it must be in the ledger: the trade
 /// allowance follows the same log region from that scan, and stops
 /// monitoring at a gap, a new game log, a trade overlapping the scan or an
 /// app restart. The game must not have said the inventory changed since the
-/// walk began, and the inventory must be the signed-in account's.
-fn holds(db: &Db, snapshot_id: i64, taken_at: i64, watch: &Watch) -> rusqlite::Result<bool> {
+/// walk began ([`Db::scan_window_start`]), and the inventory must be the
+/// signed-in account's.
+fn holds(db: &Db, snapshot_id: i64, watch: &Watch) -> rusqlite::Result<bool> {
     if !watch.recording || watch.same_account != Some(true) {
         return Ok(false);
     }
-    let walk_from = watch
-        .scan_started_at
-        .unwrap_or(taken_at - (SCAN_WALK_MS / 1000.0) as i64);
+    let Some(walk_from) = db.scan_window_start(snapshot_id)? else {
+        return Ok(false);
+    };
     if watch.inventory_changed_at >= walk_from {
         return Ok(false);
     }
@@ -82,11 +80,10 @@ pub fn scan_trades(
     let Some((latest, taken_at)) = db.latest_snapshot_stamp()? else {
         return Ok(None);
     };
-    if latest != snapshot_id || !holds(db, snapshot_id, taken_at, watch)? {
+    if latest != snapshot_id || !holds(db, snapshot_id, watch)? {
         return Ok(None);
     }
-    let walk_secs = (SCAN_WALK_MS / 1000.0) as i64;
-    let trades = db.trades_between(taken_at - walk_secs - 1, i64::MAX)?;
+    let trades = db.trades_since_scan(snapshot_id)?;
     let traded = trades
         .iter()
         .flat_map(|trade| {
@@ -141,19 +138,26 @@ mod tests {
     }
 
     /// The trade allowance the scan of `id` starts following the log from,
-    /// as a scan with the log found records it.
+    /// as a scan with the log found records it, its walk begun 30 s before
+    /// its stamp.
     fn monitored(db: &Db, id: i64, taken: i64) {
+        monitored_from(db, id, taken, Some(taken - 30));
+    }
+
+    /// [`monitored`], with the walk's start as the row keeps it.
+    fn monitored_from(db: &Db, id: i64, taken: i64, started_at: Option<i64>) {
         let at = position("s", taken, taken, taken);
-        db.save_allowance(Observation::scanned(
+        let mut observation = Observation::scanned(
             "account".into(),
             id,
             &serde_json::json!({"TradesRemaining": 8}),
             Some(at.clone()),
             Some(at),
+            taken - 30,
             taken,
-            taken,
-        ))
-        .unwrap();
+        );
+        observation.started_at = started_at;
+        db.save_allowance(observation).unwrap();
     }
 
     fn trade_in(db: &Db, session: &str, at: i64, observed_after: i64, names: &[&str]) {
@@ -200,7 +204,6 @@ mod tests {
             recording: true,
             same_account: Some(true),
             inventory_changed_at: 0,
-            scan_started_at: Some(taken - 30),
             now: taken,
         }
     }
@@ -218,6 +221,7 @@ mod tests {
         let db = Db::open_in_memory().unwrap();
         let (id, taken) = followed(&db);
         trade(&db, taken - 3600, taken - 3600, &["Nikana Prime Blade"]);
+        // Inside the walk margin, but logged before the scan began reading.
         trade(&db, taken - 60, taken - 60, &["Nikana Prime Blade"]);
         trade(
             &db,
@@ -244,7 +248,6 @@ mod tests {
         assert_eq!(
             traded,
             [
-                (Some("nikana_prime_blade"), (taken - 60) as f64 * 1000.0),
                 (Some("nikana_prime_blade"), (taken + 600) as f64 * 1000.0),
                 (None, (taken + 600) as f64 * 1000.0),
                 (Some("primed_flow"), (taken + 900) as f64 * 1000.0),
@@ -398,12 +401,13 @@ mod tests {
             scan_trades(&db, id, &since(taken + 600), known).unwrap(),
             None
         );
-        // Without this run's walk start, the whole walk allowance counts.
-        let unknown_start = Watch {
-            scan_started_at: None,
-            ..since(taken - 120)
-        };
-        assert_eq!(scan_trades(&db, id, &unknown_start, known).unwrap(), None);
+        // A row an older build saved keeps no walk start, so the whole walk
+        // margin counts.
+        monitored_from(&db, id, taken, None);
+        assert_eq!(
+            scan_trades(&db, id, &since(taken - 120), known).unwrap(),
+            None
+        );
     }
 
     // Scenario: the player switches to an alt account and scans it, as the

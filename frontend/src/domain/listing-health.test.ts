@@ -98,8 +98,9 @@ describe('ownership evidence', () => {
     expect(assessReport([blade], undefined, null, NOW).ownedChecked).toBe(false);
   });
 
-  it.each(scanFixture.cases)('$name', ({ order: over, kinds: expected }) => {
-    const report = assessReport([order({ platinum: 10, ...over })], undefined, scanFixture.scan, scanFixture.now);
+  it.each(scanFixture.cases)('$name', ({ order: over, kinds: expected, ...scanOver }) => {
+    const scan = { ...scanFixture.scan, ...('traded' in scanOver ? { traded: scanOver.traded } : {}) };
+    const report = assessReport([order({ platinum: 10, ...over })], undefined, scan, scanFixture.now);
     expect(report.issues.map((i) => i.kind)).toEqual(expected);
   });
 });

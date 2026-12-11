@@ -102,6 +102,10 @@ fn record_game_scan(
     let observed_at = crate::services::unix_now();
     let db = app.state::<Db>();
     let latest_before = db.latest_snapshot_id().ok().flatten();
+    // Read before this scan's row replaces it: the settlement compares with
+    // the previous scan from when its walk began, or the walk margin before
+    // its stamp when no row kept that.
+    let previous = latest_before.and_then(|id| Some((id, db.scan_window_start(id).ok()??)));
     let recorded = (|| -> Result<i64, String> {
         let id = record_snapshot(&db, "memory", info.build.as_deref(), bytes)?;
         let raw = serde_json::from_slice(bytes).map_err(|e| format!("read scan metadata: {e}"))?;
@@ -123,9 +127,6 @@ fn record_game_scan(
         Ok(id)
     })();
     let snapshot_id = recorded.as_ref().ok().copied();
-    if let Some(id) = snapshot_id {
-        crate::services::trading::trades::note_scan_started(id, started_at);
-    }
     // Only a new snapshot can settle a sale or change what the listings should
     // say: a repeat of the last inventory keeps its id, and its window was
     // settled when it was first recorded. The listing check follows the
@@ -135,7 +136,7 @@ fn record_game_scan(
         let spawned = std::thread::Builder::new()
             .name("settle-sales".into())
             .spawn(move || {
-                crate::services::trading::trades::settle_after_scan(&app, id, started_at);
+                crate::services::trading::trades::settle_after_scan(&app, id, started_at, previous);
                 crate::services::trading::trade_check::after_scan(&app);
             });
         if let Err(e) = spawned {

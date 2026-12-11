@@ -4,6 +4,27 @@ use crate::persistence::Db;
 
 use super::MarketData;
 
+/// The lowercased names of the items given in the trades since the latest
+/// scan ([`Db::trades_since_scan`]), without the rank the game prints after a
+/// mod or arcane.
+fn given_since_scan(db: &Db) -> Result<std::collections::BTreeSet<String>, String> {
+    let Some(id) = db.latest_snapshot_id().map_err(|e| e.to_string())? else {
+        return Ok(Default::default());
+    };
+    Ok(db
+        .trades_since_scan(id)
+        .map_err(|e| e.to_string())?
+        .iter()
+        .flat_map(|trade| &trade.items)
+        .filter(|item| item.direction == "given" && item.qty > 0)
+        .map(|item| {
+            crate::services::trading::trades::split_rank(&item.name)
+                .0
+                .to_lowercase()
+        })
+        .collect())
+}
+
 impl MarketData {
     fn traded_set_parts(
         &self,
@@ -96,7 +117,7 @@ impl MarketData {
         let Some(ranks) = db.latest_snapshot_ranks().map_err(|e| e.to_string())? else {
             return Ok(None);
         };
-        let traded = db.traded_names_since_scan().map_err(|e| e.to_string())?;
+        let traded = given_since_scan(db)?;
         let mut owned = BTreeMap::<String, BTreeMap<u32, (u32, u32)>>::new();
         for row in ranks {
             let Some((name, slug)) = self.resolve(&row.slug) else {
@@ -191,7 +212,7 @@ impl MarketData {
     > {
         use market_domain::holdings::HeldRow;
         use market_domain::inventory::owned_key;
-        let names = db.traded_names_since_scan().map_err(|e| e.to_string())?;
+        let names = given_since_scan(db)?;
         let mut traded = self.traded_set_parts(&names)?;
         let mut rows = BTreeMap::<String, HeldRow>::new();
         let quantity = |value: i64, error: &str| u32::try_from(value).map_err(|_| error.to_owned());

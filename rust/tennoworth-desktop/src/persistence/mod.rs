@@ -15,6 +15,7 @@ pub(crate) use records::{
     SnapshotSummary, TradeRow, Watch,
 };
 use schema::MIGRATIONS;
+pub(crate) use trades::walk_began;
 
 // Canonical desktop state store (SQLite via rusqlite `bundled`). This is the
 // single owner of the schema, the migration runner, and every SQL statement -
@@ -934,6 +935,122 @@ mod tests {
         // After the first time, up to and including the second.
         assert_eq!(stamps(db.trades_between(100, 300).unwrap()), ["2", "3"]);
         assert!(db.trades_between(300, 400).unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_trades_since_the_scan_follow_the_shared_window_cases() {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../tests/fixtures/scan-window.json"))
+                .unwrap();
+        let taken_iso = fixture["taken"].as_str().unwrap();
+        let mut wrong = Vec::new();
+        for case in fixture["cases"].as_array().unwrap() {
+            let db = Db::open_in_memory().unwrap();
+            let earlier = db
+                .insert_snapshot("memory", Some("2026-06-14T12:00:00Z"), None, &[])
+                .unwrap();
+            let latest = db
+                .insert_snapshot("memory", Some(taken_iso), None, &[])
+                .unwrap();
+            let taken = db.snapshot_taken_at(latest).unwrap().unwrap();
+            let seconds = |v: &serde_json::Value| taken + v.as_i64().unwrap();
+            let observation = &case["observation"];
+            if !observation.is_null() {
+                let before = observation["before"].as_object().map(|before| {
+                    let end = before["end"].as_u64().unwrap();
+                    crate::contracts::trading::LogPosition {
+                        session: before["session"].as_str().unwrap().into(),
+                        start: end,
+                        end,
+                        observed_after: taken,
+                    }
+                });
+                let snapshot = if observation["forLatest"].as_bool().unwrap() {
+                    latest
+                } else {
+                    earlier
+                };
+                let mut saved = crate::contracts::trading::Observation::scanned(
+                    "account".into(),
+                    snapshot,
+                    &serde_json::json!({"TradesRemaining": 8}),
+                    before.clone(),
+                    before,
+                    taken,
+                    taken,
+                );
+                saved.started_at = (!observation["startedAt"].is_null())
+                    .then(|| seconds(&observation["startedAt"]));
+                db.save_allowance(saved).unwrap();
+            }
+            let mut ids = Vec::new();
+            for (index, trade) in case["trades"].as_array().unwrap().iter().enumerate() {
+                let at = seconds(&trade["at"]);
+                let end = trade["end"].as_u64().unwrap();
+                let event = crate::contracts::trading::TradeEvent {
+                    partner: "p".into(),
+                    kind: "sale".into(),
+                    plat: 5,
+                    items: vec![],
+                    log_stamp: Some(index.to_string()),
+                };
+                let position = crate::contracts::trading::LogPosition {
+                    session: trade["session"].as_str().unwrap().into(),
+                    start: end - 1,
+                    end,
+                    observed_after: at,
+                };
+                ids.push(
+                    db.insert_trade(&event, at, &position, &[])
+                        .unwrap()
+                        .unwrap(),
+                );
+            }
+            let counted: Vec<usize> = db
+                .trades_since_scan(latest)
+                .unwrap()
+                .iter()
+                .filter_map(|row| ids.iter().position(|id| *id == row.id))
+                .collect();
+            let expected: Vec<usize> = case["counted"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|n| n.as_u64().unwrap() as usize)
+                .collect();
+            if counted != expected {
+                wrong.push(format!("{}: {counted:?}", case["name"]));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    // Scenario: the app updates over an allowance row an older build saved,
+    // which has no walk start; it reads as unknown, not as a broken store.
+    #[test]
+    fn an_allowance_row_without_a_walk_start_still_opens_the_window() {
+        let db = Db::open_in_memory().unwrap();
+        let id = db
+            .insert_snapshot("memory", Some("2026-06-15T12:00:00Z"), None, &[])
+            .unwrap();
+        let taken = db.snapshot_taken_at(id).unwrap().unwrap();
+        let row = serde_json::json!({
+            "account_key": "a", "run_id": "", "remaining": 8, "mastery_rank": null,
+            "observed_at": taken, "utc_day": taken.div_euclid(86_400), "snapshot_id": id,
+            "confidence": "scanned", "reason": null, "before": null, "after": null,
+            "monitoring": false
+        });
+        guard(&db.conn)
+            .execute(
+                "INSERT INTO trade_allowance (id, observation) VALUES (1, ?1)",
+                [row.to_string()],
+            )
+            .unwrap();
+        assert_eq!(db.scan_started_at(id).unwrap(), None);
+        assert_eq!(
+            db.scan_window_start(id).unwrap(),
+            Some(taken - market_domain::listing::SCAN_WALK_SECS)
+        );
     }
 
     #[test]

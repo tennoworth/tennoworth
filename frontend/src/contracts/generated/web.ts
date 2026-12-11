@@ -705,8 +705,9 @@ failed: boolean,
  */
 unresolved: number | null,
 /**
- * Items in the trades the ledger holds; `null` while they are unread
- * or could not be read.
+ * Items in the trades since the scan, as the desktop's one window
+ * counts them (`Db::trades_since_scan`), each counted whatever its
+ * time; `null` while they are unread or could not be read.
  */
 traded?: Array<TradedItem> | null,
 /**
@@ -1460,7 +1461,8 @@ export type TradedItem = {
  */
 slug?: string | null,
 /**
- * When the trade happened, epoch ms.
+ * When the trade was recorded, epoch ms; the desktop's window, not
+ * this time, decides whether the trade counts.
  */
 at: number, };
 

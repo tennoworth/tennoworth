@@ -515,7 +515,7 @@ pub fn trade_starting(app: &AppHandle) {
         let signed_in = signed_in(app);
         let problems = signed_in
             .as_ref()
-            .and_then(|signed_in| listing_lines(app, &db, now, signed_in));
+            .and_then(|signed_in| listing_lines(app, &db, signed_in));
         let told = tell(signed_in.as_ref(), |told, heard| {
             told.before_trade(heard, left, problems, Instant::now())
         });
@@ -534,7 +534,7 @@ pub fn after_scan(app: &AppHandle) {
     let signed_in = signed_in(app);
     let problems = signed_in
         .as_ref()
-        .and_then(|signed_in| listing_lines(app, &db, now, signed_in));
+        .and_then(|signed_in| listing_lines(app, &db, signed_in));
     let Some(lines) = tell(signed_in.as_ref(), |told, heard| {
         told.after_scan(heard, problems, Instant::now())
     }) else {
@@ -643,13 +643,13 @@ fn scan_counts(
 /// The listing problems of `signed_in`'s account, or `None` when they cannot
 /// be judged: before the first scan, or when the listings cannot be read. This
 /// check never asks for anything.
-fn listing_lines(app: &AppHandle, db: &Db, now: i64, signed_in: &SignedIn) -> Option<Vec<String>> {
+fn listing_lines(app: &AppHandle, db: &Db, signed_in: &SignedIn) -> Option<Vec<String>> {
     let unlocked = &signed_in.unlocked;
     // The game's inventory says nothing about another account's listings.
     if crate::services::game_log::reactions::playing_as(unlocked) == Some(false) {
         return None;
     }
-    let since = super::trades::since_latest_scan(db)?;
+    let scan = db.latest_snapshot_id().ok()??;
     let market = crate::services::market::sellables::MarketData::load(
         &app.state::<crate::services::market::cache::MarketCache>(),
     );
@@ -662,7 +662,7 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64, signed_in: &SignedIn) -> Op
             .is_some_and(|scanner| scanner.settings().enabled);
     // Each line counts at the rank recorded with its trade, so the check
     // never contradicts what the sale notice said about its listing.
-    let trades = db.trades_between(since, now).ok()?;
+    let trades = db.trades_since_scan(scan).ok()?;
     let since = since_scan(
         trades.iter().flat_map(crate::persistence::TradeRow::lines),
         &names,
