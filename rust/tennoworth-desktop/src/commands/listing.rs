@@ -944,7 +944,8 @@ mod tests {
         assert!(validate_send_contents(&db, &market, &listed, &[sell(3, 1)]).is_err());
         // Another listing of rank 5 already holds one of the two.
         let both = serde_json::json!({"data":{"sell":[{"id":"r5","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":1,"rank":5}],"buy":[]}});
-        let state = crate::services::trading::protection::state(&db, &market, Ok(both)).unwrap();
+        let state =
+            crate::services::trading::protection::state(&db, &market, Ok(both), None).unwrap();
         let row = &state.ranked["arcane_energize"][&5];
         assert_eq!(
             (row.owned, row.protected, row.listed, row.available),
@@ -961,12 +962,13 @@ mod tests {
         assert!(!state.conflicts);
         // One in use and three listed are more rank 5 copies than the scan holds.
         let over = serde_json::json!({"data":{"sell":[{"id":"r5","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":3,"rank":5}],"buy":[]}});
-        let state = crate::services::trading::protection::state(&db, &market, Ok(over)).unwrap();
+        let state =
+            crate::services::trading::protection::state(&db, &market, Ok(over), None).unwrap();
         assert!(state.conflicts, "a ranked allocation past the copies owned");
         // So are three unranked copies listed under a keep of 2.
         let unranked = serde_json::json!({"data":{"sell":[{"id":"r0","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":3}],"buy":[]}});
         let state =
-            crate::services::trading::protection::state(&db, &market, Ok(unranked)).unwrap();
+            crate::services::trading::protection::state(&db, &market, Ok(unranked), None).unwrap();
         assert!(
             state.conflicts,
             "an unranked allocation past the copies owned"
@@ -1059,7 +1061,8 @@ mod tests {
             {"id":"m","itemId":"murkray","platinum":20,"item":{"slug":"murkray"},"quantity":2,"subtype":"medium"},
             {"id":"r","itemId":"relic","platinum":20,"item":{"slug":"lith_a1_relic"},"quantity":1,"subtype":"radiant"}
         ],"buy":[]}});
-        let state = crate::services::trading::protection::state(&db, &market, Ok(orders)).unwrap();
+        let state =
+            crate::services::trading::protection::state(&db, &market, Ok(orders), None).unwrap();
         assert_eq!(
             (
                 state.rows["murkray|small"].own_listed,
@@ -1745,6 +1748,7 @@ mod tests {
                     &db,
                     &market,
                     Err("not read".into()),
+                    None,
                     crate::services::trading::protection::GuidanceInventory {
                         snapshot_id: None,
                         rows: input.rows.clone(),
@@ -1760,6 +1764,7 @@ mod tests {
                         .as_deref()
                         .map(orders)
                         .ok_or_else(|| "not read".to_string()),
+                    None,
                 )
                 .unwrap()
             };

@@ -477,7 +477,7 @@ fn evaluate(app: &AppHandle) {
         &sellables::rank_sellables(
             &db,
             &market,
-            crate::services::trading::protection::recent_orders(),
+            crate::services::trading::protection::app_orders(app),
         ),
         inventory_at,
         now,

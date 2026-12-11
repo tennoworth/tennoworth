@@ -5,31 +5,50 @@ use serde::{Deserialize, Serialize};
 
 use crate::persistence::Db;
 use crate::services::market::sellables::MarketData;
+use crate::services::wfm::session::WfmSession;
 
 const KEY: &str = "protected-selling-plan-v1";
 
 /// How long the last orders read stands in for the account's orders where
 /// nothing reads them (the tray, the evening digest).
 const RECENT_ORDERS: std::time::Duration = std::time::Duration::from_secs(30 * 60);
-static LAST_ORDERS: std::sync::Mutex<Option<(std::time::Instant, Vec<OwnSell>)>> =
+/// The account name keeps a read that finishes after a sign-in as someone else
+/// from standing in for the new account's orders.
+static LAST_ORDERS: std::sync::Mutex<Option<(std::time::Instant, String, Vec<OwnSell>)>> =
     std::sync::Mutex::new(None);
 
-/// The account's sell orders as the app last read them, while recent: the
-/// tray and the digest offer what Sell offers without a request of their own.
-pub fn recent_orders() -> Option<Vec<OwnSell>> {
+/// `account`'s sell orders as the app last read them, while recent: the tray
+/// and the digest offer what Sell offers without a request of their own.
+pub(crate) fn recent_orders(account: &str) -> Option<Vec<OwnSell>> {
     let last = LAST_ORDERS.lock().ok()?;
-    let (at, orders) = last.as_ref()?;
-    (at.elapsed() <= RECENT_ORDERS).then(|| orders.clone())
+    let (at, whose, orders) = last.as_ref()?;
+    (at.elapsed() <= RECENT_ORDERS && whose == account).then(|| orders.clone())
 }
 
-fn remember_orders(orders: &[OwnSell]) {
+/// [`recent_orders`] of the account signed in to `session`; `None` while
+/// signed out.
+pub fn signed_in_orders(session: &WfmSession) -> Option<Vec<OwnSell>> {
+    recent_orders(&session.require_unlocked().ok()?.username)
+}
+
+/// [`signed_in_orders`] through the app's session.
+pub fn app_orders(app: &tauri::AppHandle) -> Option<Vec<OwnSell>> {
+    use tauri::Manager;
+    let session = app.try_state::<std::sync::Arc<WfmSession>>()?;
+    signed_in_orders(&session)
+}
+
+pub(crate) fn remember_orders(account: &str, orders: &[OwnSell]) {
     if let Ok(mut last) = LAST_ORDERS.lock() {
-        *last = Some((std::time::Instant::now(), orders.to_vec()));
+        *last = Some((
+            std::time::Instant::now(),
+            account.to_owned(),
+            orders.to_vec(),
+        ));
     }
 }
 
-/// Signing out or in as someone else makes the last read another account's.
-pub fn forget_orders() {
+pub(super) fn forget_orders() {
     if let Ok(mut last) = LAST_ORDERS.lock() {
         *last = None;
     }
@@ -333,10 +352,12 @@ fn latest_snapshot(db: &Db) -> Result<Option<i64>, String> {
         .map(|s| s.id))
 }
 
+/// `account` is whose orders `orders` holds, when they were read for one.
 pub fn state(
     db: &Db,
     market: &MarketData,
     orders: Result<serde_json::Value, String>,
+    account: Option<&str>,
 ) -> Result<ProtectionState, String> {
     let plan = ProtectionPlan::load(db)?;
     let snapshot_id = latest_snapshot(db)?;
@@ -347,8 +368,8 @@ pub fn state(
         Scan::Missing
     };
     let orders = orders.and_then(|body| own_sells(&body));
-    if let Ok(orders) = &orders {
-        remember_orders(orders);
+    if let (Ok(orders), Some(account)) = (&orders, account) {
+        remember_orders(account, orders);
     }
     let input = holdings_input(db, market, &plan, held, orders, scan, &[])?;
     let holdings = market_domain::holdings::holdings(&input);
@@ -373,6 +394,7 @@ pub fn guidance_state(
     db: &Db,
     market: &MarketData,
     orders: Result<serde_json::Value, String>,
+    account: Option<&str>,
     inventory: GuidanceInventory,
 ) -> Result<ProtectionState, String> {
     let mut keys = std::collections::BTreeSet::new();
@@ -396,7 +418,7 @@ pub fn guidance_state(
     if snapshot_id.is_some() && validate_snapshot(db, inventory.snapshot_id).is_ok() {
         let (rows, _) = market.held_rows(db)?;
         if compared(&inventory.rows, market) == compared(&rows, market) {
-            return state(db, market, orders);
+            return state(db, market, orders, account);
         }
     }
     let input = holdings_input(
@@ -611,7 +633,7 @@ mod tests {
             } else {
                 Err("Disconnected".into())
             };
-            let result = guidance_state(&db, &market, orders, input).unwrap();
+            let result = guidance_state(&db, &market, orders, None, input).unwrap();
             assert_eq!(
                 result.snapshot_id, case.expected_snapshot_id,
                 "{}",
@@ -656,7 +678,7 @@ mod tests {
                 })
                 .collect(),
         };
-        let result = guidance_state(&db, &market, Err("Disconnected".into()), input).unwrap();
+        let result = guidance_state(&db, &market, Err("Disconnected".into()), None, input).unwrap();
         for slug in slugs {
             assert_eq!(result.items[slug].estimated, Some(2));
             assert_eq!(result.items[slug].available, None);
@@ -699,7 +721,7 @@ mod tests {
                 in_use: 0,
             }],
         };
-        assert!(guidance_state(&db, &market, Err("Disconnected".into()), invalid).is_err());
+        assert!(guidance_state(&db, &market, Err("Disconnected".into()), None, invalid).is_err());
     }
 
     #[test]
@@ -747,6 +769,7 @@ mod tests {
             &db,
             &market,
             Ok(serde_json::json!({"data":{"sell":[],"buy":[]}})),
+            None,
             input.clone(),
         )
         .unwrap();
@@ -757,6 +780,7 @@ mod tests {
             &db,
             &market,
             Ok(serde_json::json!({"data":{"sell":[],"buy":[]}})),
+            None,
             input,
         )
         .unwrap();
@@ -827,7 +851,7 @@ mod tests {
             goal: None,
         };
         plan.save(&db, &market).unwrap();
-        let missing = state(&db, &market, Err("Disconnected".into())).unwrap();
+        let missing = state(&db, &market, Err("Disconnected".into()), None).unwrap();
         assert_eq!(missing.items["test_part"].estimated, None);
         db.insert_snapshot(
             "memory",
@@ -841,18 +865,24 @@ mod tests {
         )
         .unwrap();
         db.set_setting("reserve-copies", "1").unwrap();
-        let offline = state(&db, &market, Err("Disconnected".into())).unwrap();
+        let offline = state(&db, &market, Err("Disconnected".into()), None).unwrap();
         assert_eq!(offline.items["test_part"].estimated, Some(3));
         assert_eq!(offline.items["test_part"].available, None);
         assert_eq!(offline.items["test_part"].listed, None);
         db.set_setting(KEY, r#"{"reserves":{},"goal":"unknown_set"}"#)
             .unwrap();
-        let invalid = state(&db, &market, Ok(serde_json::json!({ "sell_orders": [] }))).unwrap();
+        let invalid = state(
+            &db,
+            &market,
+            Ok(serde_json::json!({ "sell_orders": [] })),
+            None,
+        )
+        .unwrap();
         assert!(invalid.goal_unresolved);
         assert_eq!(invalid.items["test_part"].estimated, Some(5));
         assert_eq!(invalid.items["test_part"].available, None);
         db.set_setting("reserve-copies", "bad").unwrap();
-        assert!(state(&db, &market, Err("Disconnected".into())).is_err());
+        assert!(state(&db, &market, Err("Disconnected".into()), None).is_err());
     }
 
     /// The snapshot dropped one part of the goal's set: guidance keeps the
@@ -892,7 +922,7 @@ mod tests {
         )
         .unwrap();
         let orders = || Ok(serde_json::json!({"data":{"sell":[],"buy":[]}}));
-        let checked = state(&db, &market, orders()).unwrap();
+        let checked = state(&db, &market, orders(), None).unwrap();
         assert!(checked.goal_unresolved);
         assert!(checked
             .issues
@@ -912,6 +942,7 @@ mod tests {
             &db,
             &market,
             orders(),
+            None,
             GuidanceInventory {
                 snapshot_id: None,
                 rows: vec![HeldRow {
@@ -931,7 +962,7 @@ mod tests {
 
         db.set_setting(KEY, r#"{"reserves":{},"goal":null}"#)
             .unwrap();
-        let resolved = state(&db, &market, orders()).unwrap();
+        let resolved = state(&db, &market, orders(), None).unwrap();
         assert!(!resolved.goal_unresolved);
         assert_eq!(resolved.items["barrel"].available, Some(3));
     }
@@ -980,5 +1011,49 @@ mod tests {
         );
         set_reserve_copies(&db, 4).unwrap();
         assert_eq!(reserve_copies(&db), Ok(4));
+    }
+
+    // Each test keeps orders under account names of its own, so a parallel
+    // test's sign-out can only empty the cache, never fill it.
+
+    fn one_sell() -> Vec<OwnSell> {
+        vec![OwnSell {
+            slug: "arcane_energize".into(),
+            subtype: None,
+            rank: Some(5),
+            quantity: 1,
+        }]
+    }
+
+    #[test]
+    fn the_kept_orders_answer_only_for_the_account_that_read_them() {
+        {
+            let _held = crate::poison::guard(&crate::services::trading::KEEP_ORDERS);
+            remember_orders("kept-orders-a", &one_sell());
+        }
+        assert_eq!(recent_orders("kept-orders-b"), None);
+    }
+
+    #[test]
+    fn a_read_finishing_after_a_sign_in_as_someone_else_is_not_kept_for_them() {
+        let path =
+            std::env::temp_dir().join(format!("protection-late-read-{}.enc", std::process::id()));
+        let session = WfmSession::for_test(path);
+        session.debug_set_unlocked(wfm_trading::orders::listing::Unlocked {
+            jwt: "jwt.header.body.sig".into(),
+            username: "late-read-b".into(),
+            ingame_name: None,
+            platform: "pc".into(),
+            catalog: std::sync::Arc::default(),
+            id_to_item: std::sync::Arc::default(),
+        });
+
+        let _held = crate::poison::guard(&crate::services::trading::KEEP_ORDERS);
+
+        remember_orders("late-read-b", &one_sell());
+        assert_eq!(signed_in_orders(&session), Some(one_sell()));
+
+        remember_orders("late-read-a", &one_sell());
+        assert_eq!(signed_in_orders(&session), None);
     }
 }

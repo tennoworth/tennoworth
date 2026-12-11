@@ -62,7 +62,7 @@ fn rank_all(app: &AppHandle) -> Vec<SellableRow> {
     sellables::rank_sellables(
         &db,
         &market,
-        crate::services::trading::protection::recent_orders(),
+        crate::services::trading::protection::app_orders(app),
     )
 }
 
