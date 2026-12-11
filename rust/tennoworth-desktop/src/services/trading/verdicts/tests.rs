@@ -470,7 +470,8 @@ fn a_quantity_fix_is_judged_again_against_the_current_orders() {
         Ok(QuantityFix::SetQuantity(2))
     );
     assert!(
-        fix(&watched, &with_set, "barrel", QuantityKind::Kept, 1).is_err(),
+        fix(&watched, &with_set, "barrel", QuantityKind::Kept, 1)
+            .is_err_and(|e| e.code == "verdict_changed"),
         "never below what the keep rules leave"
     );
     assert!(
@@ -484,13 +485,15 @@ fn a_quantity_fix_is_judged_again_against_the_current_orders() {
             QuantityKind::Kept,
             2
         )
-        .is_err(),
+        .is_err_and(|e| e.code == "verdict_changed"),
         "never on a scan the app cannot vouch for"
     );
     // The set listing deleted since: x3 is legitimate, so nothing is cut.
     let set_deleted = book(vec![order("barrel", "braton_prime_barrel", None, 3)]);
-    assert!(fix(&watched, &set_deleted, "barrel", QuantityKind::Kept, 2).is_err());
-    assert!(fix(&watched, &set_deleted, "gone", QuantityKind::Kept, 2).is_err());
+    assert!(fix(&watched, &set_deleted, "barrel", QuantityKind::Kept, 2)
+        .is_err_and(|e| e.code == "verdict_changed"));
+    assert!(fix(&watched, &set_deleted, "gone", QuantityKind::Kept, 2)
+        .is_err_and(|e| e.code == "verdict_changed"));
 
     // Own 2 receivers, keep 1: the set x1 and a receiver x2 together list
     // more receivers than owned. Flagged, but never cut with one click.
@@ -503,7 +506,10 @@ fn a_quantity_fix_is_judged_again_against_the_current_orders() {
         flagged.orders["receiver"].kind,
         Some(QuantityKind::OverListed)
     );
-    assert!(fix(&watched, &over, "receiver", QuantityKind::OverListed, 0).is_err());
+    assert!(
+        fix(&watched, &over, "receiver", QuantityKind::OverListed, 0)
+            .is_err_and(|e| e.code == "verdict_changed")
+    );
 
     // Murkray small x2 and large x2, keep 1: the first size cut leaves what
     // keep 1 leaves, so the other size is no longer offered a cut.
@@ -525,7 +531,8 @@ fn a_quantity_fix_is_judged_again_against_the_current_orders() {
         order("small", "murkray", Some("small"), 1),
         order("large", "murkray", Some("large"), 2),
     ]);
-    assert!(fix(&watched, &first_done, "large", QuantityKind::Kept, 1).is_err());
+    assert!(fix(&watched, &first_done, "large", QuantityKind::Kept, 1)
+        .is_err_and(|e| e.code == "verdict_changed"));
 
     // A goal that no longer resolves offers no cut until it is reviewed.
     db.set_setting(
@@ -533,7 +540,8 @@ fn a_quantity_fix_is_judged_again_against_the_current_orders() {
         r#"{"reserves":{},"goal":"retired_set"}"#,
     )
     .unwrap();
-    assert!(fix(&watched, &with_set, "barrel", QuantityKind::Kept, 2).is_err());
+    assert!(fix(&watched, &with_set, "barrel", QuantityKind::Kept, 2)
+        .is_err_and(|e| e.code == "verdict_changed"));
 }
 
 #[test]
@@ -593,7 +601,7 @@ fn a_listing_of_nothing_owned_is_deleted_and_one_over_the_scan_lowered() {
         Ok(QuantityFix::Delete)
     );
     assert!(
-        fix("receiver", QuantityKind::Excess, 0).is_err(),
+        fix("receiver", QuantityKind::Excess, 0).is_err_and(|e| e.code == "verdict_changed"),
         "a fix chosen for another verdict"
     );
     let unwatched = Judge {
@@ -610,7 +618,7 @@ fn a_listing_of_nothing_owned_is_deleted_and_one_over_the_scan_lowered() {
             QuantityKind::NotOwned,
             0
         )
-        .is_err(),
+        .is_err_and(|e| e.code == "verdict_changed"),
         "a verdict to check is never fixed in one click"
     );
 }

@@ -1,4 +1,4 @@
-import type { HeldRow, KeptListing, RowHolding } from './generated/desktop';
+import type { HeldRow, RowHolding } from './generated/desktop';
 
 export interface ProtectionPlan {
   reserves: Record<string, number>;
@@ -20,8 +20,12 @@ export interface ProtectionState {
   /** The goal's recipe no longer resolves: `estimated` still keeps the parts
    *  the recipe names, but `available` is null until the goal is reviewed. */
   goal_unresolved?: boolean;
-  /** Whether any allocation keeps and lists more copies than the scan holds. */
+  /** Whether any allocation keeps more copies than the scan holds, or keeps
+   *  and lists more on a scan the app vouches for. */
   conflicts: boolean;
+  /** Whether listings may exceed the copies owned, on a scan the app vouches
+   *  for only in part: one to check, as My orders says. */
+  may_conflict: boolean;
   /** Each owned row's share of its allocation, by the row's key. */
   rows: Record<string, RowHolding>;
   /** Slugs the Keep editor can protect. */
@@ -30,8 +34,6 @@ export interface ProtectionState {
   unknown: number;
   /** Listable rows placed without current orders. */
   unchecked: number;
-  /** Own orders that sell copies the keep rules hold. */
-  kept_listings: KeptListing[];
   /** Copies on each own set order, by set slug: a send for the set keeps them. */
   own_sets: Record<string, number>;
 }

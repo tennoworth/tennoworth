@@ -14,6 +14,7 @@ use market_domain::orders::OwnSellBook;
 use serde::Serialize;
 use ts_rs::TS;
 
+use crate::contracts::command_error::CmdError;
 use crate::persistence::Db;
 use crate::services::market::sellables::MarketData;
 
@@ -159,9 +160,9 @@ pub(crate) enum QuantityFix {
 }
 
 /// The fix for `order_id` the player chose (`kind`, to `suggested` copies),
-/// judged again over `book`, a read made for it: refused unless the order
-/// still has that verdict, the app vouches for it, and it still fits the
-/// same number of copies.
+/// judged again over `book`, a read made for it: refused with
+/// `verdict_changed` unless the order still has that verdict, the app vouches
+/// for it, and it still fits the same number of copies.
 pub(crate) fn quantity_fix(
     db: &Db,
     market: &MarketData,
@@ -170,28 +171,35 @@ pub(crate) fn quantity_fix(
     order_id: &str,
     kind: QuantityKind,
     suggested: u32,
-) -> Result<QuantityFix, String> {
-    const CHANGED: &str =
-        "This listing or your inventory changed since it was checked. Look at My orders again.";
-    let held = holdings(db, market, judge, book.holdings())?;
+) -> Result<QuantityFix, CmdError> {
+    let refused = |message: &str| CmdError::of("verdict_changed", message);
+    let changed = || {
+        refused(
+            "This listing or your inventory changed since it was checked. Look at My orders again.",
+        )
+    };
+    let held = holdings(db, market, judge, book.holdings()).map_err(CmdError::internal)?;
     if held.goal_unresolved && kind == QuantityKind::Kept {
-        return Err("Review the goal in Keep before lowering a listing to what it leaves.".into());
+        return Err(refused(
+            "Review the goal in Keep before lowering a listing to what it leaves.",
+        ));
     }
-    let verdict = held.orders.get(order_id).ok_or(CHANGED)?;
-    let fits = verdict.fits.ok_or(CHANGED)?;
+    let verdict = held.orders.get(order_id).ok_or_else(changed)?;
+    let fits = verdict.fits.ok_or_else(changed)?;
     if verdict.kind != Some(kind) || fits != suggested {
-        return Err(CHANGED.into());
+        return Err(changed());
     }
     if !verdict.certain {
-        return Err(
-            "The app cannot vouch for what your last scan says about this listing. Scan again, or change it yourself."
-                .into(),
-        );
+        return Err(refused(
+            "The app cannot vouch for what your last scan says about this listing. Scan again, or change it yourself.",
+        ));
     }
     match kind {
         QuantityKind::NotOwned => Ok(QuantityFix::Delete),
         QuantityKind::Excess | QuantityKind::Kept if fits > 0 => Ok(QuantityFix::SetQuantity(fits)),
-        _ => Err("This listing has no one-click fix; change it yourself in My orders.".into()),
+        _ => Err(refused(
+            "This listing has no one-click fix; change it yourself in My orders.",
+        )),
     }
 }
 

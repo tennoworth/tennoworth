@@ -1,6 +1,6 @@
 import type { Market } from '../../contracts/data';
 import type { DomainRequest, DomainResponse } from '../../contracts/generated/domain';
-import type { Holdings, HoldingsInput, ItemFacts, Listing, Recipe } from '../../contracts/generated/desktop';
+import type { HeldRow, Holdings, HoldingsInput, ItemFacts, Listing, OrderVerdicts, Recipe } from '../../contracts/generated/desktop';
 import type { ProtectionInventory, ProtectionPlan, ProtectionState } from '../../contracts/protection';
 
 export type Evaluate = (request: DomainRequest) => DomainResponse;
@@ -27,6 +27,42 @@ function recipe(market: Market, set: string): Recipe {
   return { parts, error };
 }
 
+/** Native holdings over the preview's account, judging its orders as the
+ *  desktop does on a scan it watched since. */
+function holdings(evaluate: Evaluate, market: Market, account: PreviewProtection, rows: HeldRow[], scan: 'missing' | 'latest' | 'unverified'): Omit<Holdings, 'issues'> & { issues: string[] } {
+  const latest = scan === 'latest';
+  const sets = [account.plan.goal, ...(account.orders ?? []).map(order => order.slug)].filter((slug): slug is string => !!slug && (slug === account.plan.goal || slug.endsWith('_set')));
+  const recipes = Object.fromEntries(sets.map(set => [set, recipe(market, set)]));
+  const named = new Set([...rows.map(row => row.slug), ...(account.orders ?? []).map(order => order.slug), ...Object.keys(account.plan.reserves),
+    ...Object.values(recipes).flatMap(r => Object.keys(r.parts))]);
+  const pathNamed = new Set(Object.values(market.path_to_info ?? {}).map(info => info.slug));
+  const items: Record<string, ItemFacts> = {};
+  for (const slug of named) {
+    const entry = market.items[slug];
+    // The sample holds only items a game scan reads (parts, sets, relics,
+    // mods and arcanes), so each is one the scan can count.
+    if (entry) items[slug] = { subtypes: entry.subtypes ?? [], priced_rank: entry.ranked?.rank || null, ranked: entry.ranked != null, scanned: true, named: pathNamed.has(slug) };
+  }
+  const input: HoldingsInput = {
+    rows, items, recipes, scan,
+    window: { given: {}, settling: {}, received: [], unnamed: false },
+    keep: { reserve_copies: account.reserveCopies, reserves: account.plan.reserves, goal: account.plan.goal },
+    orders: latest ? account.orders : null,
+    orders_error: account.ordersError ?? null,
+    // The sample's orders were all read before its scan began.
+    book_at_scan: Object.fromEntries((account.orders ?? []).map(order => [order.id, order.quantity])), started_at: null, evidence: latest ? { kind: 'watched' } : { kind: 'none', gap: 'no_scan' }, unresolved: 0,
+  };
+  // The preview's holdings op words each issue natively (Issue::message).
+  return evaluate({ operation: 'holdings', input } as unknown as DomainRequest) as unknown as Omit<Holdings, 'issues'> & { issues: string[] };
+}
+
+/** The desktop's `order_verdicts` for the preview: the sample's own rows as
+ *  its latest scan. */
+export function previewOrderVerdicts(evaluate: Evaluate, market: Market, account: PreviewProtection, rows: HeldRow[]): OrderVerdicts {
+  if (account.snapshotId == null) return { evidence: { kind: 'none', gap: 'no_scan' }, orders: {} };
+  return { evidence: { kind: 'watched' }, orders: holdings(evaluate, market, account, rows, 'latest').orders };
+}
+
 /**
  * The desktop's `protection_state` for the preview: the rows the view sends,
  * read as the latest scan when they name the preview's snapshot, answered by
@@ -35,32 +71,12 @@ function recipe(market: Market, set: string): Recipe {
 export function previewProtection(evaluate: Evaluate, market: Market, account: PreviewProtection, inventory: ProtectionInventory): ProtectionState {
   const latest = account.snapshotId != null && inventory.snapshot_id === account.snapshotId;
   const scan = account.snapshotId == null ? 'missing' : latest ? 'latest' : 'unverified';
-  const rows = scan === 'missing' ? [] : inventory.rows;
-  const sets = [account.plan.goal, ...(account.orders ?? []).map(order => order.slug)].filter((slug): slug is string => !!slug && (slug === account.plan.goal || slug.endsWith('_set')));
-  const recipes = Object.fromEntries(sets.map(set => [set, recipe(market, set)]));
-  const named = new Set([...rows.map(row => row.slug), ...(account.orders ?? []).map(order => order.slug), ...Object.keys(account.plan.reserves),
-    ...Object.values(recipes).flatMap(r => Object.keys(r.parts))]);
-  const items: Record<string, ItemFacts> = {};
-  for (const slug of named) {
-    const entry = market.items[slug];
-    // What the order verdict reads is left unset: the preview judges no order, as the desktop's holdings do not yet.
-    if (entry) items[slug] = { subtypes: entry.subtypes ?? [], priced_rank: entry.ranked?.rank ?? null, ranked: false, scanned: false, named: false };
-  }
-  const input: HoldingsInput = {
-    rows, items, recipes, scan,
-    window: { given: {}, settling: {}, received: [], unnamed: false },
-    keep: { reserve_copies: account.reserveCopies, reserves: account.plan.reserves, goal: account.plan.goal },
-    orders: latest ? account.orders : null,
-    orders_error: account.ordersError ?? null,
-    book_at_scan: null, started_at: null, evidence: { kind: 'none', gap: 'no_scan' }, unresolved: null,
-  };
-  // The preview's holdings op words each issue natively (Issue::message).
-  const held = evaluate({ operation: 'holdings', input } as unknown as DomainRequest) as unknown as Omit<Holdings, 'issues'> & { issues: string[] };
+  const held = holdings(evaluate, market, account, scan === 'missing' ? [] : inventory.rows, scan);
   return {
     plan: account.plan, snapshot_id: latest ? account.snapshotId : null,
     items: held.items, ranked: held.ranked as ProtectionState['ranked'], issues: held.issues,
-    goal_unresolved: held.goal_unresolved, conflicts: held.conflicts,
-    rows: held.rows, protectable: held.protectable, unknown: held.unknown, unchecked: held.unchecked, kept_listings: held.kept_listings,
+    goal_unresolved: held.goal_unresolved, conflicts: held.conflicts, may_conflict: held.may_conflict,
+    rows: held.rows, protectable: held.protectable, unknown: held.unknown, unchecked: held.unchecked,
     own_sets: held.own_sets,
   };
 }

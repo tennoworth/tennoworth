@@ -4,8 +4,7 @@ import { controllerTestRoot, reactiveBox } from '../../dev/testing/controller-te
 import { createOrdersController } from './controller.svelte';
 import { DesktopCmdError } from '../../contracts/errors';
 import type { DesktopCapabilities } from '../../contracts/desktop';
-import { ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT, type OwnOrder, type ScanTrades } from '../../contracts/generated/desktop';
-import type { Market } from '../../contracts/data';
+import { ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT, type OrderQuantity, type OrderVerdicts, type OwnOrder } from '../../contracts/generated/desktop';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -14,6 +13,7 @@ function deferred<T>() {
 }
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 const order: OwnOrder = { id: 'one', item_id: 'one', slug: 'primed_flow', name: 'Primed Flow', platinum: 20, quantity: 1, visible: true, rank: 0, side: 'sell', per_trade: null, subtype: null };
+const unchecked: OrderVerdicts = { evidence: { kind: 'none', gap: 'no_scan' }, orders: {} };
 const cleanups: (() => void)[] = [];
 afterEach(() => { for (const stop of cleanups.splice(0)) stop(); });
 
@@ -21,7 +21,7 @@ function setup(port: Partial<DesktopCapabilities>) {
   let controller!: ReturnType<typeof createOrdersController>;
   const stop = controllerTestRoot(() => {
     controller = createOrdersController({ transport: { fetchOrders: vi.fn().mockResolvedValue([order]), ...port } as DesktopCapabilities }, {
-      desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopScanTrades: vi.fn().mockResolvedValue(null),
+      desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue(unchecked),
     });
   });
   cleanups.push(() => { controller.dispose(); stop(); });
@@ -80,7 +80,7 @@ it('refreshes when the orders view comes back on screen, and only then', async (
   let controller!: ReturnType<typeof createOrdersController>;
   const stop = controllerTestRoot(() => {
     controller = createOrdersController({ transport: { fetchOrders } as unknown as DesktopCapabilities, get active() { return active.value; } }, {
-      desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopScanTrades: vi.fn().mockResolvedValue(null),
+      desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue(unchecked),
     });
   });
   cleanups.push(() => { controller.dispose(); stop(); });
@@ -105,7 +105,7 @@ it('does not ask for sign-in from the hidden orders view after a logout elsewher
   let controller!: ReturnType<typeof createOrdersController>;
   const stop = controllerTestRoot(() => {
     controller = createOrdersController({ transport: { fetchOrders } as unknown as DesktopCapabilities, onauthrequired: auth, get active() { return active.value; }, get sessionEpoch() { return epoch.value; } }, {
-      desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopScanTrades: vi.fn().mockResolvedValue(null),
+      desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue(unchecked),
     });
   });
   cleanups.push(() => { controller.dispose(); stop(); });
@@ -140,7 +140,7 @@ it.each([false, true])('never shows the previous account a live quote after a se
       transport: { fetchOrders: async () => [{ ...order, id: account }] } as unknown as DesktopCapabilities,
       get active() { return active.value; },
       get sessionEpoch() { return epoch.value; },
-    }, { desktopLiveTopPrices, listenForTauriEvent: vi.fn(() => () => {}), desktopScanTrades: vi.fn().mockResolvedValue(null) } as never);
+    }, { desktopLiveTopPrices, listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue(unchecked) } as never);
   });
   cleanups.push(() => { controller.dispose(); stop(); });
   await settle();
@@ -181,7 +181,7 @@ function priced(orders: OwnOrder[], quotes: unknown[], market: unknown, rule = {
       transport: { fetchOrders: vi.fn().mockResolvedValue(orders), updateOrder } as unknown as DesktopCapabilities,
       market: market as never,
       healthPrefs: { rule, tolerance: 0, muted: [] },
-    }, { desktopLiveTopPrices: vi.fn().mockResolvedValue(quotes), listenForTauriEvent: vi.fn(() => () => {}), desktopScanTrades: vi.fn().mockResolvedValue(null) } as never);
+    }, { desktopLiveTopPrices: vi.fn().mockResolvedValue(quotes), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue(unchecked) } as never);
   });
   cleanups.push(() => { controller.dispose(); stop(); });
   flushSync();
@@ -245,150 +245,166 @@ it('leaves raising an underpriced listing out of Fix all prices', async () => {
   expect(updateOrder).toHaveBeenCalledWith('one', { platinum: 25 });
 });
 
-// Own 3, keep 2, listed 3: the scan holds the copies, so nothing says "more
-// than owned", but the listing sells the two kept. Native holdings say how
-// many fit (KeptListing.fits); My orders offers to lower it to that.
-it.each([[1, true], [0, false]])('flags a listing that sells kept copies (fits %s)', async (fits, fixable) => {
-  const barrel: OwnOrder = { ...order, id: 'barrel', slug: 'barrel', name: 'Barrel', item_id: 'barrel', quantity: 3, rank: null };
-  const updateOrder = vi.fn().mockResolvedValue({ status: 'ok' });
-  // Native may keep more than suggested, so the orders are read back.
-  const fetchOrders = vi.fn().mockResolvedValueOnce([barrel]).mockResolvedValue([{ ...barrel, quantity: 2 }]);
-  const onchanged = vi.fn();
-  let controller!: ReturnType<typeof createOrdersController>;
-  const stop = controllerTestRoot(() => {
-    controller = createOrdersController({
-      transport: { fetchOrders, updateOrder } as unknown as DesktopCapabilities,
-      kept: [{ slug: 'barrel', subtype: null, listed: 3, fits, overlisted: false }],
-      onchanged,
-    }, { desktopLiveTopPrices: vi.fn().mockResolvedValue([{ slug: 'barrel', rank: 0, low_sell: 20, top_buy: null, sells: [20], buys: [] }]), listenForTauriEvent: vi.fn(() => () => {}), desktopScanTrades: vi.fn().mockResolvedValue(null) } as never);
-  });
-  cleanups.push(() => { controller.dispose(); stop(); });
-  flushSync();
-  await settle();
-  await controller.checkLive();
-  flushSync();
-  expect(controller.health).toEqual([expect.objectContaining({ kind: 'kept-qty', current: 3, suggested: fits })]);
-  expect(controller.healthSummary.keptQty).toBe(1);
-  expect(controller.healthWhy(controller.health[0]!)).toBe(`Listed ×3, but your keep rules leave ${fits ? '1 copy' : 'no copy'} of it to sell. Lower the listing or keep fewer.`);
-  expect(controller.canFix(controller.health[0]!)).toBe(fixable);
-  expect(onchanged).toHaveBeenCalledTimes(1);
-  controller.armOrFix(controller.health[0]!);
-  await settle();
-  // The fix asks native to recompute against the current orders.
-  expect(updateOrder.mock.calls).toEqual(fixable ? [['barrel', { quantity: 1 }, { kept: true }]] : []);
-  if (fixable) {
-    expect(controller.orders[0]!.quantity).toBe(2);
-    expect(controller.toasts.at(-1)).toEqual(expect.objectContaining({ text: 'Barrel quantity set to 2.' }));
-    // The holdings are asked again after the fix and the read-back.
-    expect(onchanged.mock.calls.length).toBeGreaterThanOrEqual(3);
-  }
-});
-
-// A listing with a rank, 0 included, gets no kept verdict: the scan misses
-// rank-0 copies kept in Upgrades (5 Serration counted as 2, keep 1, x2).
-// Listings that together list more than owned (a set and one of its parts)
-// are flagged with no one-click cut: which to lower is the player's call.
-it.each([
-  ['a rank-0 listing', 0, false, []],
-  ['an over-listed listing', null, true, ['over-listed']],
-] as const)('judges %s by native holdings', async (_, rank, overlisted, kinds) => {
-  const listingOf: OwnOrder = { ...order, id: 'barrel', slug: 'barrel', name: 'Barrel', item_id: 'barrel', quantity: 2, rank };
-  const updateOrder = vi.fn().mockResolvedValue({ status: 'ok' });
-  let controller!: ReturnType<typeof createOrdersController>;
-  const stop = controllerTestRoot(() => {
-    controller = createOrdersController({
-      transport: { fetchOrders: vi.fn().mockResolvedValue([listingOf]), updateOrder } as unknown as DesktopCapabilities,
-      kept: [{ slug: 'barrel', subtype: null, listed: 2, fits: overlisted ? 0 : 1, overlisted }],
-    }, { desktopLiveTopPrices: vi.fn().mockResolvedValue([{ slug: 'barrel', rank: rank ?? 0, low_sell: 20, top_buy: null, sells: [20], buys: [] }]), listenForTauriEvent: vi.fn(() => () => {}), desktopScanTrades: vi.fn().mockResolvedValue(null) } as never);
-  });
-  cleanups.push(() => { controller.dispose(); stop(); });
-  flushSync();
-  await settle();
-  await controller.checkLive();
-  flushSync();
-  expect(controller.health.map((h) => h.kind)).toEqual(kinds);
-  for (const h of controller.health) {
-    expect(controller.canFix(h)).toBe(false);
-    expect(controller.healthWhy(h)).toBe('Listed ×2, but your other listings take the same copies: beside them this one can hold no copy. Lower this listing or the other one, whichever you would rather sell.');
-    controller.armOrFix(h);
-  }
-  await settle();
-  expect(updateOrder).not.toHaveBeenCalled();
-});
-
-// A scan vouches for "not owned" and "more than owned" only while native says
-// it holds. The game can end that with no inventory event (a log gap, an
-// account switch, a recording pause, a return to the ship), so the panel asks
-// again on those events and once more when the player acts.
-const ghost: OwnOrder = { ...order, id: 'ghost', slug: 'nikana_prime_blade', name: 'Nikana Prime Blade', item_id: 'ghost', rank: null, quantity: 1 };
-const extra: OwnOrder = { ...order, id: 'extra', slug: 'primed_flow', name: 'Primed Flow', item_id: 'extra', rank: null, quantity: 3 };
-function judged(scanTrades: ReturnType<typeof vi.fn>, listed: OwnOrder[] = [ghost, extra]) {
+// What each listing holds is native (`order_verdicts`); the panel words it,
+// offers a fix only where native says one click may make it, and asks native
+// to judge again on the current orders before anything changes.
+const barrel: OwnOrder = { ...order, id: 'barrel', slug: 'barrel', name: 'Barrel', item_id: 'barrel', quantity: 3, rank: null };
+const verdict = (v: Partial<OrderQuantity>): OrderQuantity => ({ kind: 'kept', listed: 3, fits: 1, scanned: 3, given: 0, unsure: 0, certain: true, ...v });
+function judged(orders: Record<string, OrderQuantity>, listed: OwnOrder[] = [barrel], port: Record<string, unknown> = {}) {
   const handlers = new Map<string, () => void>();
   const transport = {
     fetchOrders: vi.fn().mockResolvedValue(listed),
     updateOrder: vi.fn().mockResolvedValue({ status: 'ok' }),
     deleteOrder: vi.fn().mockResolvedValue(undefined),
+    applyQuantityFix: vi.fn().mockResolvedValue({ order_id: 'barrel', status: 'ok', message: null }),
+    ...port,
   };
+  const desktopOrderVerdicts = vi.fn().mockResolvedValue({ evidence: { kind: 'watched' }, orders } satisfies OrderVerdicts);
+  const onchanged = vi.fn();
+  const onkeeprules = vi.fn();
   let controller!: ReturnType<typeof createOrdersController>;
   const stop = controllerTestRoot(() => {
-    controller = createOrdersController({
-      transport: transport as unknown as DesktopCapabilities,
-      market: { catalog: {}, items: { nikana_prime_blade: { tags: ['prime', 'component', 'weapon'] }, primed_flow: { tags: ['mod', 'legendary'] }, ayatan_anasa_sculpture: { tags: ['ayatan_sculpture'] } }, set_to_parts: {}, path_to_info: Object.fromEntries(['nikana_prime_blade', 'primed_flow', 'ayatan_anasa_sculpture'].map((slug) => [`/Lotus/${slug}`, { name: slug, slug, category: 'Misc' }])) } as unknown as Market,
-      scan: { owned: { 'primed_flow|': 1 }, snapshotId: 1, failed: false, unresolved: 0 },
-    }, {
+    controller = createOrdersController({ transport: transport as unknown as DesktopCapabilities, onchanged, onkeeprules }, {
       desktopLiveTopPrices: vi.fn(),
       listenForTauriEvent: vi.fn((event: string, fn: () => void) => { handlers.set(event, fn); return () => handlers.delete(event); }),
-      desktopScanTrades: scanTrades,
+      desktopOrderVerdicts,
     } as never);
   });
   cleanups.push(() => { controller.dispose(); stop(); });
-  return { controller, transport, handlers };
-}
-const holds = (): ScanTrades => ({ takenAt: Date.now() - 60_000, traded: [] });
-
-it.each([ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT])('asks again whether the scan holds on %s', async (event) => {
-  const scanTrades = vi.fn().mockResolvedValue(holds());
-  const { controller, handlers } = judged(scanTrades);
   flushSync();
+  return { controller, transport, handlers, desktopOrderVerdicts, onchanged, onkeeprules };
+}
+
+it.each([[1, true], [0, false]])('flags a listing that sells kept copies (fits %s)', async (fits, fixable) => {
+  const { controller, transport, onchanged, onkeeprules } = judged({ barrel: verdict({ fits }) }, [barrel], {
+    // Native may keep a different amount, so the orders are read back.
+    fetchOrders: vi.fn().mockResolvedValueOnce([barrel]).mockResolvedValue([{ ...barrel, quantity: 2 }]),
+  });
   await settle();
-  expect(controller.health.map((h) => h.kind).sort()).toEqual(['excess-qty', 'not-owned']);
-  scanTrades.mockResolvedValue(null);
+  flushSync();
+  const [issue] = controller.health;
+  expect(controller.health).toEqual([expect.objectContaining({ kind: 'kept-qty', current: 3, suggested: fits, certain: true })]);
+  expect(controller.healthSummary.keptQty).toBe(1);
+  expect(controller.healthWhy(issue!)).toBe(`Listed ×3, but your keep rules leave ${fits ? '1 copy' : 'no copy'} of it to sell. Lower the listing or keep fewer.`);
+  expect(controller.canFix(issue!)).toBe(fixable);
+  expect(controller.keepRulesFor(issue!)).toBe(onkeeprules);
+  expect(onchanged).toHaveBeenCalledTimes(1);
+  controller.armOrFix(issue!);
+  await settle();
+  expect(transport.applyQuantityFix.mock.calls).toEqual(fixable ? [['barrel', 'kept', 1]] : []);
+  expect(transport.updateOrder).not.toHaveBeenCalled();
+  if (fixable) {
+    expect(controller.orders[0]!.quantity).toBe(2);
+    expect(controller.toasts.at(-1)).toEqual(expect.objectContaining({ text: 'Barrel quantity set to 1.' }));
+    expect(onchanged.mock.calls.length).toBeGreaterThanOrEqual(2);
+  }
+});
+
+it.each([
+  ['not-owned', 'not_owned', verdict({ kind: 'not_owned', fits: 0, scanned: 0 }), 'Deleted Barrel.'],
+  ['excess-qty', 'excess', verdict({ kind: 'excess', fits: 1, scanned: 1 }), 'Barrel quantity set to 1.'],
+] as const)('asks native to apply a %s fix', async (kind, wire, v, toast) => {
+  const { controller, transport } = judged({ barrel: v });
+  await settle();
+  flushSync();
+  expect(controller.health.map((h) => h.kind)).toEqual([kind]);
+  await controller.applyFix(controller.health[0]!);
+  expect(transport.applyQuantityFix).toHaveBeenCalledWith('barrel', wire, v.fits);
+  expect(transport.deleteOrder).not.toHaveBeenCalled();
+  expect(controller.toasts.at(-1)).toEqual(expect.objectContaining({ text: toast }));
+});
+
+// D1: a scan the app did not watch through, or watched long ago, says what
+// may be off; it never fixes in one click, and the keep rules are no answer.
+it.each(['not_owned', 'excess', 'kept', 'over_listed'] as const)('only advises on a %s verdict the app cannot vouch for', async (kind) => {
+  const { controller, transport } = judged({ barrel: verdict({ kind, fits: kind === 'not_owned' ? 0 : 1, certain: false }) });
+  await settle();
+  flushSync();
+  const [issue] = controller.health;
+  expect(issue).toEqual(expect.objectContaining({ certain: false, fixable: false }));
+  expect(controller.uncertain(issue!)).toBe(true);
+  expect(controller.canFix(issue!)).toBe(false);
+  expect(controller.keepRulesFor(issue!)).toBeNull();
+  expect(controller.healthWhy(issue!)).toContain('check the listing yourself');
+  controller.armOrFix(issue!);
+  await settle();
+  expect(transport.applyQuantityFix).not.toHaveBeenCalled();
+});
+
+// D2: a rank above 0 is checked against that rank's free copies, as advice.
+it('advises on a ranked listing past its rank\'s free copies', async () => {
+  const ranked: OwnOrder = { ...barrel, rank: 3 };
+  const { controller } = judged({ barrel: verdict({ kind: 'rank_short', fits: 1, certain: false }) }, [ranked]);
+  await settle();
+  flushSync();
+  expect(controller.health).toEqual([expect.objectContaining({ kind: 'rank-short', current: 3, suggested: 1 })]);
+  expect(controller.healthSummary.rankShort).toBe(1);
+  expect(controller.canFix(controller.health[0]!)).toBe(false);
+  expect(controller.healthWhy(controller.health[0]!)).toContain('found 1 free copy at it');
+});
+
+it('offers no single cut for listings that share copies', async () => {
+  const { controller, transport } = judged({ barrel: verdict({ kind: 'over_listed', fits: 0 }) });
+  await settle();
+  flushSync();
+  const [issue] = controller.health;
+  expect(issue!.kind).toBe('over-listed');
+  expect(controller.canFix(issue!)).toBe(false);
+  expect(controller.healthWhy(issue!)).toBe('Listed ×3, but your other listings take the same copies: beside them this one can hold no copy. Lower this listing or the other one, whichever you would rather sell.');
+  controller.armOrFix(issue!);
+  await settle();
+  expect(transport.applyQuantityFix).not.toHaveBeenCalled();
+});
+
+it('leaves the listing and reads the verdicts again when native refuses a changed one', async () => {
+  const { controller, transport, desktopOrderVerdicts } = judged({ barrel: verdict({ kind: 'excess', fits: 1, scanned: 1 }) }, [barrel], {
+    applyQuantityFix: vi.fn().mockRejectedValue(new DesktopCmdError('verdict_changed', 'This listing or your inventory changed')),
+  });
+  await settle();
+  flushSync();
+  desktopOrderVerdicts.mockResolvedValue({ evidence: { kind: 'watched' }, orders: {} });
+  await controller.applyFix(controller.health[0]!);
+  await settle();
+  flushSync();
+  expect(transport.applyQuantityFix).toHaveBeenCalledTimes(1);
+  expect(controller.toasts.at(-1)).toEqual(expect.objectContaining({ kind: 'error', text: expect.stringContaining('Left Barrel as it is') }));
+  expect(desktopOrderVerdicts).toHaveBeenCalledTimes(2);
+  expect(controller.health).toEqual([]);
+});
+
+// The game can end what the scan vouches for with no inventory event (a log
+// gap, an account switch, a recording pause), so the panel asks again.
+it.each([ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT])('reads the verdicts again on %s', async (event) => {
+  const { controller, handlers, desktopOrderVerdicts } = judged({ barrel: verdict({ kind: 'excess', fits: 1, scanned: 1 }) });
+  await settle();
+  flushSync();
+  expect(controller.health.map((h) => h.kind)).toEqual(['excess-qty']);
+  desktopOrderVerdicts.mockResolvedValue({ evidence: { kind: 'unwatched' }, orders: { barrel: verdict({ kind: 'excess', fits: 1, scanned: 1, certain: false }) } });
   handlers.get(event)!();
   await settle();
+  flushSync();
+  expect(controller.health).toEqual([expect.objectContaining({ kind: 'excess-qty', certain: false })]);
+});
+
+// An empty verdict map is a listing nobody measured, not one that is fine.
+it.each([
+  ['no verdicts', unchecked, false, 'no_scan'],
+  ['a verdict with no kind', { evidence: { kind: 'watched' }, orders: { barrel: verdict({ kind: null, fits: null }) } } satisfies OrderVerdicts, true, null],
+] as const)('says whether a listing was checked against the scan (%s)', async (_, verdicts, checked, why) => {
+  const { controller, desktopOrderVerdicts } = judged({});
+  desktopOrderVerdicts.mockResolvedValue(verdicts);
+  await settle();
+  flushSync();
   expect(controller.health).toEqual([]);
+  expect(controller.ownedChecked).toBe(checked);
+  expect(controller.uncheckedWhy).toBe(why);
 });
 
-it.each(['not-owned', 'excess-qty'] as const)('refuses a %s fix once native says the scan no longer holds', async (kind) => {
-  const scanTrades = vi.fn().mockResolvedValue(holds());
-  const { controller, transport } = judged(scanTrades);
-  flushSync();
+it('judges no listing when the verdicts cannot be read', async () => {
+  const { controller, desktopOrderVerdicts } = judged({});
+  desktopOrderVerdicts.mockRejectedValue(new Error('offline'));
   await settle();
-  const issue = controller.health.find((h) => h.kind === kind)!;
-  // The inventory changed with no event the panel hears.
-  scanTrades.mockResolvedValue(null);
-  await controller.applyFix(issue);
-  expect(transport.deleteOrder).not.toHaveBeenCalled();
-  expect(transport.updateOrder).not.toHaveBeenCalled();
+  flushSync();
   expect(controller.health).toEqual([]);
-  expect(controller.toasts.at(-1)).toEqual(expect.objectContaining({ kind: 'error' }));
-});
-
-it('applies a not-owned or excess fix while the scan still holds', async () => {
-  const { controller, transport } = judged(vi.fn().mockResolvedValue(holds()));
-  flushSync();
-  await settle();
-  await controller.applyFix(controller.health.find((h) => h.kind === 'not-owned')!);
-  await controller.applyFix(controller.health.find((h) => h.kind === 'excess-qty')!);
-  expect(transport.deleteOrder).toHaveBeenCalledWith('ghost');
-  expect(transport.updateOrder).toHaveBeenCalledWith('extra', { quantity: 1 });
-});
-
-it('judges no listing the scan cannot see or that was created after it', async () => {
-  const sculpture: OwnOrder = { ...ghost, id: 'sculpture', slug: 'ayatan_anasa_sculpture', item_id: 'sculpture' };
-  const listedSince: OwnOrder = { ...ghost, id: 'since', created_at: Date.now() };
-  const repriced: OwnOrder = { ...ghost, id: 'repriced', created_at: Date.now() - 3_600_000 };
-  const { controller } = judged(vi.fn().mockResolvedValue(holds()), [sculpture, listedSince, repriced]);
-  flushSync();
-  await settle();
-  expect(controller.health.map((h) => `${h.id}:${h.kind}`)).toEqual(['repriced:not-owned']);
+  expect(controller.ownedChecked).toBe(false);
 });

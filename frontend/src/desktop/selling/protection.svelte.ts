@@ -3,7 +3,6 @@ import { call } from '../../domain/native';
 import type { DesktopServices } from '../../contracts/services';
 import { t } from '../../i18n/i18n.svelte';
 import type { Allocation, ProtectionPlan, ProtectionState, ProtectionInventory } from '../../contracts/protection';
-import type { KeptListing } from '../../contracts/generated/desktop';
 import { humanError } from '../../contracts/errors';
 import { type AccessStatus, ALLOWANCE_CHANGED_EVENT, TRADE_DETECTED_EVENT, WFM_ACCESS_EVENT } from '../../contracts/generated/desktop';
 
@@ -85,15 +84,6 @@ export class ProtectionController {
 
   requestEdit() {
     this.editRequests++;
-  }
-
-  /** The listings that sell kept copies, for My orders judging the scan
-   *  `snapshotId`. Null unless the state is that scan's, and null while a
-   *  read runs: My orders asks for one after each fetch or change of the
-   *  orders, and a state read before it would judge orders it never saw. */
-  keptListings(snapshotId: number | null): readonly KeptListing[] | null {
-    const state = this.state;
-    return !this.loading && state?.snapshot_id != null && state.snapshot_id === snapshotId ? state.kept_listings : null;
   }
 
   async setInventory(owned: Map<string, OwnedRecord>, snapshotId: number | null) {

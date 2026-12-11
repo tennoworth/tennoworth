@@ -3548,6 +3548,11 @@ msgctxt "keep.conflicts"
 msgid "△ Some keep rules or existing listings exceed the copies you own. Review the quantity details below."
 msgstr "△ Algumas regras de reserva ou anúncios existentes passam das cópias que você tem. Revise os detalhes de quantidade abaixo."
 
+#. Notice. Shown instead of the conflict warning when the scan may be out of date, so the listings may or may not exceed what the player owns.
+msgctxt "keep.mayConflict"
+msgid "△ Some listings may exceed the copies you own: the app can’t vouch for every trade since your last scan. Check them in My orders."
+msgstr ""
+
 #. Warning.
 #, fuzzy
 msgctxt "keep.unavailable"
@@ -3577,6 +3582,11 @@ msgstr "Aguardando quantidades válidas"
 msgctxt "keep.needsReview"
 msgid "Some quantities need review"
 msgstr "Algumas quantidades precisam de revisão"
+
+#. Status, when listings may exceed the copies owned but the app cannot be sure.
+msgctxt "keep.mayNeedCheck"
+msgid "Some listings may need a check"
+msgstr ""
 
 #. Status.
 #, fuzzy
@@ -6453,6 +6463,11 @@ msgctxt "orders.chip.overListed"
 msgid "{count} listed beside another listing"
 msgstr "{count} anunciados junto a outro anúncio"
 
+#. Issue chip: ranked listings that list more copies at their rank than the scan found free. Advice only: the scan may miss ranked copies.
+msgctxt "orders.chip.rankShort"
+msgid "{count} above the rank's free copies"
+msgstr ""
+
 #. Issue chip: listings that sell copies the player chose to keep.
 #, fuzzy
 msgctxt "orders.chip.kept"
@@ -6825,6 +6840,31 @@ msgctxt "orders.health.overListed"
 msgid "shares copies with another listing"
 msgstr "divide cópias com outro anúncio"
 
+#. Health cell: a ranked listing lists more copies at its rank than the scan found free. Advice only.
+msgctxt "orders.health.rankShort"
+msgid "more than this rank’s free copies"
+msgstr ""
+
+#. Health cell: the last scan says the listing is larger than the copies owned, but the app cannot vouch for every trade since. Advice only.
+msgctxt "orders.health.mayExcess"
+msgid "may be more than you own"
+msgstr ""
+
+#. Health cell: the last scan found no copy, but the app cannot vouch for every trade since. Advice only.
+msgctxt "orders.health.mayNotOwned"
+msgid "may no longer be in your inventory"
+msgstr ""
+
+#. Health cell: as "sells copies you keep", but the app cannot vouch for every trade since the scan. Advice only.
+msgctxt "orders.health.mayKept"
+msgid "may sell copies you keep"
+msgstr ""
+
+#. Health cell: as "shares copies with another listing", but the app cannot vouch for every trade since the scan.
+msgctxt "orders.health.mayOverListed"
+msgid "may share copies with another listing"
+msgstr ""
+
 #. Health cell: the listing is larger than the copies left after the keep rules.
 #, fuzzy
 msgctxt "orders.health.kept"
@@ -7007,6 +7047,41 @@ msgstr "Anunciado ×{listed}, mas seus outros anúncios usam as mesmas cópias: 
 msgctxt "orders.why.kept"
 msgid "Listed ×{listed}, but your keep rules leave {free, plural, =0 {no copy} one {# copy} other {# copies}} of it to sell. Lower the listing or keep fewer."
 msgstr "Anunciado ×{listed}, mas suas regras de reserva deixam {free, plural, =0 {nenhuma cópia} one {# cópia} other {# cópias}} para vender. Reduza o anúncio ou reserve menos."
+
+#. Tooltip and Gaming row reason. No fix is offered.
+msgctxt "orders.why.rankShort"
+msgid "Listed ×{listed} at this rank, but your last scan found {free, plural, =0 {no free copy} one {# free copy} other {# free copies}} at it. The scan can miss ranked copies and does not see a rank-up, so check the listing yourself."
+msgstr ""
+
+#. Added after a quantity reason when no one-click fix is offered because the scan may be out of date.
+msgctxt "orders.why.mayCheck"
+msgid "The app can’t vouch for every trade since your last scan, so check the listing yourself, or scan again."
+msgstr ""
+
+#. Panel status line when no listing is checked against the inventory.
+msgctxt "orders.unchecked.no_scan"
+msgid "quantities not checked: no game scan yet"
+msgstr ""
+
+#. Panel status line when no listing is checked against the inventory.
+msgctxt "orders.unchecked.not_latest"
+msgid "quantities not checked: a newer scan is waiting"
+msgstr ""
+
+#. Panel status line when no listing is checked against the inventory.
+msgctxt "orders.unchecked.attempt_failed"
+msgid "quantities not checked: the last scan attempt failed"
+msgstr ""
+
+#. Panel status line when no listing is checked against the inventory.
+msgctxt "orders.unchecked.other_account"
+msgid "quantities not checked: the game is logged in to another account"
+msgstr ""
+
+#. Panel status line when no listing is checked against the inventory.
+msgctxt "orders.unchecked.inventory_changed"
+msgid "quantities not checked: the game says your inventory changed since the last scan"
+msgstr ""
 
 #. Tooltip.
 #, fuzzy
@@ -9143,6 +9218,11 @@ msgstr "Anunciando algo que você não tem mais"
 msgctxt "settings.health.over-listed"
 msgid "Listings sharing the same copies"
 msgstr "Anúncios que dividem as mesmas cópias"
+
+#. Checkbox: a listing problem My orders can point out. Advice only, for mods and arcanes listed at a rank.
+msgctxt "settings.health.rank-short"
+msgid "Listing more of a rank than the scan found free"
+msgstr ""
 
 #. Checkbox: a listing problem My orders can point out.
 #, fuzzy

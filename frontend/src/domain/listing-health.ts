@@ -7,19 +7,19 @@
 // (which stays as the always-available fallback). Live data removes that
 // module's two caveats - the snapshot lags by up to 3 h and cannot tell whose
 // order is whose - so the verdicts can be blunter. Everything is a
-// suggestion; the user clicks. The verdicts, and whether the scan is evidence
-// of what is owned, are native (market_domain::listing::assess_against_scan);
-// this file reads the stored preferences.
+// suggestion; the user clicks. The verdicts are native: what each listing's
+// player owns is the desktop's order verdict (`order_verdicts`), worded here by
+// market_domain::listing; this file reads the stored preferences.
 
-import { MAX_HEALTH_TOLERANCE, type HealthInput, type HealthIssue, type HealthKind, type HealthPrefs, type HealthReport, type OwnershipScan } from '../contracts/generated/web';
+import { MAX_HEALTH_TOLERANCE, type HealthInput, type HealthIssue, type HealthKind, type HealthPrefs, type HealthReport } from '../contracts/generated/web';
 import { call } from './native';
 import { DEFAULT_PRICE_RULE, type PriceRule } from './price-rule';
 
-export type { HealthInput, HealthIssue, HealthKind, HealthPrefs, HealthReport, OwnershipScan };
+export type { HealthInput, HealthIssue, HealthKind, HealthPrefs, HealthReport };
 
 /** The largest tolerance the check accepts (listing::MAX_HEALTH_TOLERANCE). */
 export { MAX_HEALTH_TOLERANCE };
-export const HEALTH_KINDS: readonly HealthKind[] = ['overpriced', 'underbid', 'underpriced', 'excess-qty', 'not-owned', 'kept-qty', 'over-listed'];
+export const HEALTH_KINDS: readonly HealthKind[] = ['overpriced', 'underbid', 'underpriced', 'excess-qty', 'not-owned', 'kept-qty', 'over-listed', 'rank-short'];
 
 /** The verdicts from before preferences existed. */
 const DEFAULT_HEALTH_PREFS: HealthPrefs = { rule: DEFAULT_PRICE_RULE, tolerance: 0, muted: [] };
@@ -40,17 +40,19 @@ export function parseHealthPrefs(raw: string | null, rule: PriceRule): HealthPre
   }
 }
 
-/** Every sell listing's verdicts, in listing order, and their tally. What
- *  each listing's player owns comes from `scan`, and only while it is
- *  evidence: fresh, not followed by a failed attempt, and for an item it has
- *  no count for, complete, judged at `now` (epoch ms). */
-export function assessListings(
-  orders: readonly HealthInput[],
-  prefs: HealthPrefs = DEFAULT_HEALTH_PREFS,
-  scan: OwnershipScan | null = null,
-  now = Number.NaN,
-): HealthReport {
-  return call({ op: 'assess_listings', input: { orders: orders.map(keepPresentStats), prefs, scan, now } });
+/** Every sell listing's verdicts, in listing order, and their tally. A
+ *  listing's quantity verdict is the desktop's (`verdict`); one the page
+ *  cannot read is logged and the listings are judged without any, so a wire
+ *  change never passes as "nothing wrong" without a trace. */
+export function assessListings(orders: readonly HealthInput[], prefs: HealthPrefs = DEFAULT_HEALTH_PREFS): HealthReport {
+  const assess = (orders: readonly HealthInput[]): HealthReport => call({ op: 'assess_listings', input: { orders: orders.map(keepPresentStats), prefs } });
+  try {
+    return assess(orders);
+  } catch (error) {
+    if (!orders.some(o => o.verdict != null)) throw error;
+    console.error('Listing verdicts could not be read; judging without them.', error);
+    return assess(orders.map(o => ({ ...o, verdict: undefined })));
+  }
 }
 
 // JSON drops a key whose value is undefined, but a snapshot average that is
@@ -58,11 +60,4 @@ export function assessListings(
 // it travels as null.
 function keepPresentStats(o: HealthInput): HealthInput {
   return o.stats && 'low5Avg' in o.stats ? { ...o, stats: { ...o.stats, low5Avg: o.stats.low5Avg ?? null } } : o;
-}
-
-/** Key for the owned-quantity map: slug plus relic refinement, matching the
- *  Sell view's `OwnedRecord` keying. Rank isn't part of it - the scan counts
- *  only unranked mods and arcanes. */
-export function ownedKey(slug: string, subtype: string | null | undefined): string {
-  return `${slug}|${subtype ?? ''}`;
 }

@@ -14,12 +14,10 @@
   const controller = untrack(() => createOrdersController({
     get transport() { return input.transport; },
     get market() { return input.market; },
-    get scan() { return input.scan; },
     get sessionEpoch() { return input.sessionEpoch; },
     get onauthrequired() { return input.onauthrequired; },
     get onsummary() { return input.onsummary; },
     get healthPrefs() { return input.healthPrefs; },
-    get kept() { return input.kept; },
     get onchanged() { return input.onchanged; },
     get onkeeprules() { return input.onkeeprules; },
     get active() { return active; },

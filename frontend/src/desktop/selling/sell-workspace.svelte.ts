@@ -14,7 +14,6 @@ import type { CompleteSet, RelicPlanEntry, SetReco, Verdict, ScoredInventoryFact
 import { withSets } from './set-rows';
 import type { History } from '../../domain/history';
 import { DomainResult } from './domain-result.svelte';
-import { ordersScan } from '../orders/scan-evidence';
 import { computeResults as computeFilteredResults, computeAvailableTags, computeEmptyReason, type FilterState } from '../../domain/filter-engine';
 import { PRESETS, presetStillMatches } from '../../domain/presets';
 import { baroPhase } from '../../domain/baro-board';
@@ -104,7 +103,6 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // (vault-only, ducats-only, min-volume, min-median).
   // The latest scan for the My orders panel's "you list ×5 but own 2" / "not
   // owned" checks.
-  let scanForOrders = $derived(ordersScan(inventory));
 
   let sparesOnly = $derived(!!preset?.sparesOnly);
   let filterState = $derived<FilterState>({
@@ -404,7 +402,6 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     set tableView(value: typeof tableView) { tableView = value; },
     get visibleColumns() { return visibleColumns; },
     get presetSort() { return presetSort; },
-    get scanForOrders() { return scanForOrders; },
     get sparesOnly() { return sparesOnly; },
     get filterState() { return filterState; },
     get advisorHistory() { return advisorHistory; },

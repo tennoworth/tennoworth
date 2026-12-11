@@ -1,19 +1,18 @@
 // @ts-nocheck
 import { describe, it, expect } from 'vitest';
-import { assessListings as assessReport, ownedKey, parseHealthPrefs } from './listing-health.js';
+import { afterEach, vi } from 'vitest';
+import { assessListings as assessReport, parseHealthPrefs } from './listing-health.js';
 import { DEFAULT_PRICE_RULE } from './price-rule';
 import settingFixture from '../../../tests/fixtures/listing-health-setting.json';
-import scanFixture from '../../../tests/fixtures/listing-health-scan.json';
 
-const NOW = Date.UTC(2026, 11, 9);
-// A fresh, complete scan of what `owned` lists; each order names its count.
-const scanFor = (orders) => {
-  const counted = orders.filter((o) => o.owned != null);
-  if (!counted.length) return null;
-  return { owned: Object.fromEntries(counted.map((o) => [ownedKey(o.slug, o.subtype), o.owned])), takenAt: NOW - 60_000, failed: false, unresolved: 0, traded: [], sets: {} };
-};
-const assessListings = (orders, prefs) => assessReport(orders, prefs, scanFor(orders), NOW).issues;
+const assessListings = (orders, prefs) => assessReport(orders, prefs).issues;
 const assessListing = (o, prefs) => assessListings([o], prefs);
+// The desktop's verdict on a listing of `quantity` against `owned` scanned
+// copies, as `order_verdicts` sends it on a watched scan.
+const owning = (quantity, owned) => ({
+  quantity,
+  verdict: { kind: owned === 0 ? 'not_owned' : owned < quantity ? 'excess' : null, listed: quantity, fits: owned < quantity ? owned : null, scanned: owned, given: 0, unsure: 0, certain: true },
+});
 
 const live = (over = {}) => ({
   slug: 'x', sells: [], buys: [], low_sell: null, top_buy: null, own_ask: null, own_bid: null, error: null, ...over,
@@ -46,62 +45,49 @@ describe('assessListing', () => {
   });
 
   it('flags quantity above what the scan found, and ghosts when nothing is owned', () => {
-    const [q] = assessListing(order({ quantity: 5, owned: 2 }));
+    const [q] = assessListing(order(owning(5, 2)));
     expect(q.kind).toBe('excess-qty');
     expect(q.suggested).toBe(2);
-    const [g] = assessListing(order({ quantity: 1, owned: 0 }));
+    const [g] = assessListing(order(owning(1, 0)));
     expect(g.kind).toBe('not-owned');
     expect(g.suggested).toBe(0);
-    expect(assessListing(order({ quantity: 1, owned: null }))).toEqual([]);
-    expect(assessListing(order({ quantity: 2, owned: 2 }))).toEqual([]);
+    expect(assessListing(order({ quantity: 1 }))).toEqual([]);
+    expect(assessListing(order(owning(2, 2)))).toEqual([]);
   });
 
   it('a listing can carry a price issue and a quantity issue at once', () => {
-    const issues = assessListing(order({ platinum: 20, quantity: 3, owned: 1, live: live({ low_sell: 15 }) }));
+    const issues = assessListing(order({ platinum: 20, ...owning(3, 1), live: live({ low_sell: 15 }) }));
     expect(issues.map((i) => i.kind).sort()).toEqual(['excess-qty', 'overpriced']);
   });
 });
 
-describe('summary / ownedKey', () => {
+describe('summary', () => {
   it('counts by kind', () => {
     const orders = [
       order({ id: 'a', slug: 'a', platinum: 20, live: live({ low_sell: 15 }) }),
       order({ id: 'b', slug: 'b', platinum: 5, live: live({ low_sell: 9, top_buy: 7 }) }),
-      order({ id: 'c', slug: 'c', quantity: 3, owned: 0 }),
+      order({ id: 'c', slug: 'c', ...owning(3, 0) }),
     ];
-    const { summary } = assessReport(orders, undefined, { ...scanFor(orders), owned: { 'a|': 1, 'b|': 1, 'c|': 0 } }, NOW);
-    expect(summary).toEqual({ overpriced: 1, underbid: 1, underpriced: 0, excessQty: 0, notOwned: 1, keptQty: 0, overListed: 0, total: 3 });
-  });
-  it('keys owned quantities by slug + refinement, not rank', () => {
-    expect(ownedKey('lith_c5_relic', 'intact')).toBe('lith_c5_relic|intact');
-    expect(ownedKey('primed_flow', null)).toBe('primed_flow|');
-    expect(ownedKey('primed_flow', undefined)).toBe('primed_flow|');
+    const { summary } = assessReport(orders);
+    expect(summary).toEqual({ overpriced: 1, underbid: 1, underpriced: 0, excessQty: 0, notOwned: 1, keptQty: 0, overListed: 0, rankShort: 0, total: 3 });
   });
 });
 
-describe('ownership evidence', () => {
-  const blade = order({ slug: 'nikana_prime_blade', quantity: 1, tags: ['prime', 'component'] });
-  const fresh = { owned: { 'primed_flow|': 3 }, takenAt: NOW - 60_000, failed: false, unresolved: 0, traded: [], sets: {}, named: ['primed_flow', 'nikana_prime_blade'] };
-  const kinds = (scan) => assessReport([blade], undefined, scan, NOW).issues.map((i) => i.kind);
+describe('quantity verdicts', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
 
-  it('calls an item a fresh, complete scan does not list not owned', () => {
-    expect(kinds(fresh)).toEqual(['not-owned']);
-    expect(assessReport([blade], undefined, fresh, NOW).ownedChecked).toBe(true);
+  it('says a listing was checked only when the desktop measured it against a scan', () => {
+    expect(assessReport([order(owning(1, 1))]).ownedChecked).toBe(true);
+    expect(assessReport([order({ quantity: 1 })]).ownedChecked).toBe(false);
   });
 
-  it('says nothing without a scan, from a stale or failed one, or for an item a partial one may have missed', () => {
-    expect(kinds(null)).toEqual([]);
-    expect(kinds({ ...fresh, takenAt: NOW - 25 * 3_600_000 })).toEqual([]);
-    expect(kinds({ ...fresh, failed: true })).toEqual([]);
-    expect(kinds({ ...fresh, unresolved: 1 })).toEqual([]);
-    expect(kinds({ ...fresh, sets: null })).toEqual([]);
-    expect(assessReport([blade], undefined, null, NOW).ownedChecked).toBe(false);
-  });
-
-  it.each(scanFixture.cases)('$name', ({ order: over, kinds: expected, ...scanOver }) => {
-    const scan = { ...scanFixture.scan, ...('traded' in scanOver ? { traded: scanOver.traded } : {}) };
-    const report = assessReport([order({ platinum: 10, ...over })], undefined, scan, scanFixture.now);
-    expect(report.issues.map((i) => i.kind)).toEqual(expected);
+  // A verdict the page cannot read must not pass as "nothing wrong" silently,
+  // nor take the price checks down with it.
+  it('logs a verdict it cannot read and judges the prices without it', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken = order({ platinum: 20, live: live({ low_sell: 15 }), quantity: 2, verdict: { kind: 'sideways', listed: 2 } });
+    expect(assessReport([broken]).issues.map((i) => i.kind)).toEqual(['overpriced']);
+    expect(error).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -128,7 +114,7 @@ describe('health preferences', () => {
   });
 
   it('drops muted verdicts and keeps the rest', () => {
-    const o = order({ quantity: 5, owned: 2, platinum: 20, live: live({ low_sell: 15 }) });
+    const o = order({ ...owning(5, 2), platinum: 20, live: live({ low_sell: 15 }) });
     expect(assessListings([o], prefs({ muted: ['overpriced'] })).map(i => i.kind)).toEqual(['excess-qty']);
   });
 

@@ -712,9 +712,7 @@ pub async fn apply_quantity_fix(
         );
         let db = app.state::<Db>();
         let judge = Judge::gather(&app, &db);
-        match quantity_fix(&db, &market, &judge, &book, &order_id, kind, suggested)
-            .map_err(CmdError::internal)?
-        {
+        match quantity_fix(&db, &market, &judge, &book, &order_id, kind, suggested)? {
             QuantityFix::Delete => {
                 core_delete_order(&unlocked, &order_id).map_err(CmdError::wfm)?;
                 Ok(PerOrderResult {

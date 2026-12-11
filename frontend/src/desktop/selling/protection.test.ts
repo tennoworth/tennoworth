@@ -16,7 +16,7 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 const inventory = (count: number) => new Map<string, OwnedRecord>([['part', { slug: 'part', name: 'Part', count, leveled: 0, subtype: null, kept_lvl: null, type: 'MiscItems' }]]);
 const allocation = (count: number): ProtectionState => ({ plan: { reserves: {}, goal: null }, snapshot_id: 1,
-  items: { part: { owned: count, protected: 0, estimated: count, listed: 0, available: count } }, issues: [], conflicts: false, rows: {}, protectable: [], unknown: 0, unchecked: 0, kept_listings: [], own_sets: {} });
+  items: { part: { owned: count, protected: 0, estimated: count, listed: 0, available: count } }, issues: [], conflicts: false, rows: {}, protectable: [], unknown: 0, unchecked: 0, may_conflict: false, own_sets: {} });
 
 it('a replacement inventory cannot reuse an outstanding allocation response', async () => {
   let finish!: (value: ProtectionState) => void;
@@ -34,27 +34,6 @@ it('a replacement inventory cannot reuse an outstanding allocation response', as
   expect(c.matchesInventory(newer, null)).toBe(true);
   expect(c.matchesInventory(old, 1)).toBe(false);
   expect(port.desktopProtectionState).toHaveBeenLastCalledWith({ snapshot_id: null, rows: [{ key: 'part', slug: 'part', subtype: null, rank: null, count: 1, leveled: 0, in_use: 0 }] });
-});
-
-// My orders refreshes holdings after each orders fetch or change. Until that
-// read lands, the kept listings it holds were read against older orders (a
-// set listing since deleted), so none is offered to cut.
-it('offers no kept listing while a holdings read runs', async () => {
-  const kept = [{ slug: 'part', subtype: null, listed: 3, fits: 2 }];
-  let finish!: (value: ProtectionState) => void;
-  const port = { desktopProtectionState: vi.fn().mockResolvedValueOnce({ ...allocation(4), kept_listings: kept })
-    .mockImplementationOnce(() => new Promise<ProtectionState>(resolve => { finish = resolve; })), desktopSaveProtectionPlan: vi.fn() };
-  const c = new ProtectionController(port);
-  await c.setInventory(inventory(4), 1);
-  expect(c.keptListings(1)).toEqual(kept);
-  expect(c.keptListings(2)).toBeNull();
-  const refreshed = c.refresh();
-  expect(c.keptListings(1)).toBeNull();
-  await settle();
-  expect(c.keptListings(1)).toBeNull();
-  finish(allocation(4));
-  await refreshed;
-  expect(c.keptListings(1)).toEqual([]);
 });
 
 it('malformed quantities invalidate a previous valid allocation and retry restores it', async () => {
