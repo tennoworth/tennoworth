@@ -29,6 +29,17 @@ impl MarketData {
         })
     }
 
+    /// The raw snapshot the calendar advisor reads: the app-data cache, else
+    /// the compile-time bundle. `None` when neither has an `items` map, so a
+    /// malformed snapshot is never joined against the inventory.
+    pub fn raw(cache: &MarketCache) -> Option<serde_json::Value> {
+        cache
+            .cached()
+            .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+            .or_else(|| serde_json::from_str(BUNDLED_MARKET).ok())
+            .filter(|raw| raw.get("items").is_some_and(serde_json::Value::is_object))
+    }
+
     /// The slug of an item named as the game prints it: the catalogue's
     /// keys are lowercase display names.
     pub fn slug_for_name(&self, name: &str) -> Option<String> {

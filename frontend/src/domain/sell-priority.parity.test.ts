@@ -12,4 +12,10 @@ describe('sell-priority rules the views share with the native side', () => {
       expect(selectPicks([{ sellable: c.sellable, patience: c.patience, timing: c.timing, advice: c.advice, sell_score: c.score }]).length, c.name).toBe(c.pick ? 1 : 0);
     }
   });
+  it('ranks several rows as the tray and the digest do', () => {
+    for (const list of pickFloor.lists) {
+      const rows = list.rows.map(r => ({ ...r, sell_score: r.score }));
+      expect(selectPicks(rows, { cap: pickFloor.max_picks }).map(r => r.name), list.name).toEqual(list.picks);
+    }
+  });
 });

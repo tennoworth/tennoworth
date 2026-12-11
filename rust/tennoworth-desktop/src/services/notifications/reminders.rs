@@ -376,34 +376,7 @@ pub fn digest(
     {
         return None;
     }
-    // The same picks as Top picks: a slow book, a price near its 90-day low,
-    // a long-tail score or an item the calendar says to hold is not an evening
-    // "sell this" line, and the calendar's sell-now items come first. Sell
-    // shows the calendar's advice by default, so the digest asks for the same.
-    let advice = market_domain::advisor::advise_owned(market_domain::advisor::AdvisorRequest {
-        slugs: rows.iter().map(|r| r.slug.clone()).collect(),
-        market: market.clone(),
-        history: None,
-        now_ms: now as f64 * 1000.0,
-    });
-    let candidates: Vec<_> = rows
-        .iter()
-        .map(|r| {
-            let advice = advice.get(&r.slug).map(|verdict| &verdict.advice);
-            sell_priority::PickCandidate {
-                sellable: r.sellable_qty as f64,
-                patience: r.patience,
-                hold: r.hold,
-                score: r.score,
-                advised_hold: advice == Some(&market_domain::advisor::Advice::Hold),
-                sell_now: advice == Some(&market_domain::advisor::Advice::SellNow),
-            }
-        })
-        .collect();
-    let picks: Vec<_> = sell_priority::select_picks(&candidates, sell_priority::MAX_PICKS)
-        .into_iter()
-        .filter_map(|i| rows.get(i))
-        .collect();
+    let picks = sellables::top_picks(rows, market, now, sell_priority::MAX_PICKS);
     if picks.is_empty() {
         return None;
     }
@@ -431,17 +404,9 @@ pub fn digest(
 fn evaluate(app: &AppHandle) {
     let db = app.state::<Db>();
     let cache = app.state::<MarketCache>();
-    let Some(raw) = cache
-        .cached()
-        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
-        .or_else(|| serde_json::from_str(sellables::BUNDLED_MARKET).ok())
-    else {
+    let Some(raw) = MarketData::raw(&cache) else {
         return;
     };
-    // Refuse a malformed snapshot before joining inventory against a bundled fallback.
-    if !raw.get("items").is_some_and(Value::is_object) {
-        return;
-    }
     let market = MarketData::load(&cache);
     let now = notifications::now();
     let snapshots = db.list_snapshots(1).unwrap_or_default();

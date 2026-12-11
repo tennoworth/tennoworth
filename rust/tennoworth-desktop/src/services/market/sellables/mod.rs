@@ -39,7 +39,9 @@ mod ranking;
 mod resolution;
 mod rewards;
 
-pub use ranking::{build_notification, rank_sellables};
+#[cfg(test)]
+pub(crate) use ranking::tests::pick_lists;
+pub use ranking::{build_notification, rank_sellables, top_picks};
 
 /// Compile-time floors - always present because `frontend/public/*.json` is
 /// committed (unlike the gitignored `dist-desktop`, so `include_str!` never

@@ -1,6 +1,13 @@
 use std::cmp::Ordering;
+use std::collections::BTreeMap;
 
+use market_domain::advisor::{advise_owned, Advice, AdvisorRequest};
 use market_domain::math::sell_priority;
+use market_domain::planners::{
+    allocate_sets, complete_sets, AllocateSetsRequest, PartStock, PlannerOwned, PlannerRequest,
+    SetToAllocate,
+};
+use serde_json::{json, Value};
 
 use crate::persistence::Db;
 
@@ -9,9 +16,11 @@ use super::{MarketData, ScanNotification, SellableRow};
 /// Rank every sellable item in the latest scan, highest prioritization score
 /// first. Each item offers native holdings' free copies, the copies Sell
 /// offers, read against `orders` when the caller has them; without them, the
-/// copies the keep rules leave, as Sell estimates. Rows with no market entry,
-/// nothing to offer or a zero score are dropped. Sorted by score desc, then
-/// slug asc for a deterministic order (ties are irrelevant for a top-N tray).
+/// copies the keep rules leave, as Sell estimates. A complete set that sells
+/// better than its parts is a row of its own and takes its copies from its
+/// parts, as in Sell. Rows with no market entry, nothing to offer or a zero
+/// score are dropped. Sorted by score desc, then slug asc for a deterministic
+/// order.
 pub fn rank_sellables(
     db: &Db,
     market: &MarketData,
@@ -27,7 +36,8 @@ pub fn rank_sellables(
             return vec![];
         }
     };
-    let (copies, names) = inventory;
+    let (copies, mut names) = inventory;
+    let copies = market.fold_sets(copies, &mut names);
     let usage = market.usage_index();
     let mut rows: Vec<SellableRow> = Vec::new();
     for (slug, safe) in copies {
@@ -68,6 +78,139 @@ pub fn rank_sellables(
     rows
 }
 
+impl MarketData {
+    /// Sell's set rows: the complete sets the offered part copies make are
+    /// judged by `complete_sets`, and `allocate_sets` moves the copies of
+    /// every set that sells better than its parts from the parts to the set.
+    fn fold_sets(
+        &self,
+        mut copies: BTreeMap<String, u32>,
+        names: &mut BTreeMap<String, String>,
+    ) -> BTreeMap<String, u32> {
+        let recipes: serde_json::Map<String, Value> = self
+            .set_to_parts
+            .iter()
+            .filter(|(_, set)| set.parts.iter().any(|p| copies.contains_key(&p.slug)))
+            .map(|(slug, set)| {
+                let parts: Vec<Value> = set
+                    .parts
+                    .iter()
+                    .map(|p| json!({"slug": p.slug, "component_name": p.component_name, "quantity": p.quantity}))
+                    .collect();
+                (slug.clone(), json!({"name": set.name, "parts": parts}))
+            })
+            .collect();
+        if recipes.is_empty() {
+            return copies;
+        }
+        let priced: serde_json::Map<String, Value> = recipes
+            .iter()
+            .flat_map(|(slug, set)| {
+                std::iter::once(slug.as_str()).chain(
+                    set["parts"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|p| p["slug"].as_str()),
+                )
+            })
+            .filter_map(|slug| {
+                let entry = self.items.get(slug)?;
+                Some((
+                    slug.to_owned(),
+                    json!({"low_sell": entry.low_sell, "vol": entry.vol}),
+                ))
+            })
+            .collect();
+        let sets = complete_sets(&PlannerRequest {
+            owned: copies
+                .iter()
+                .map(|(slug, count)| PlannerOwned {
+                    slug: slug.clone(),
+                    name: slug.clone(),
+                    count: f64::from(*count),
+                    subtype: None,
+                })
+                .collect(),
+            market: json!({"items": priced, "set_to_parts": recipes}),
+            limit: None,
+        });
+        let allocation = allocate_sets(&AllocateSetsRequest {
+            sets: sets
+                .iter()
+                .map(|set| SetToAllocate {
+                    slug: set.set_slug.clone(),
+                    parts: set
+                        .parts
+                        .iter()
+                        .map(|p| (p.slug.clone(), p.required))
+                        .collect(),
+                    takes_copies: set.set_wins,
+                })
+                .collect(),
+            parts: copies
+                .iter()
+                .map(|(slug, count)| PartStock {
+                    slug: slug.clone(),
+                    owned: f64::from(*count),
+                    available: f64::from(*count),
+                    low_sell: None,
+                })
+                .collect(),
+        });
+        let whole = |n: f64| n.max(0.0).min(f64::from(u32::MAX)) as u32;
+        for (slug, left) in allocation.available {
+            copies.insert(slug, whole(left));
+        }
+        for allocated in allocation.sets.iter().filter(|set| set.copies >= 1.0) {
+            if let Some(set) = sets.iter().find(|set| set.set_slug == allocated.slug) {
+                let name = if set.set_name.to_lowercase().ends_with(" set") {
+                    set.set_name.clone()
+                } else {
+                    format!("{} Set", set.set_name)
+                };
+                names.insert(set.set_slug.clone(), name);
+                let held = copies.entry(set.set_slug.clone()).or_default();
+                *held = held.saturating_add(whole(allocated.copies));
+            }
+        }
+        copies
+    }
+}
+
+/// What Top picks name from `rows`, at most `cap`: the calendar advisor's
+/// sell-now rows first, then best score, leaving out a slow book, a price near
+/// its 90-day low, a long-tail score and a row the advisor says to hold. The
+/// tray and the evening digest both list these, so neither can offer a row
+/// Sell's Top picks leave out. Sell asks the advisor by default, so this does
+/// too; `market` is the raw snapshot the advisor reads its calendar from.
+pub fn top_picks(rows: &[SellableRow], market: &Value, now: i64, cap: usize) -> Vec<SellableRow> {
+    let advice = advise_owned(AdvisorRequest {
+        slugs: rows.iter().map(|r| r.slug.clone()).collect(),
+        market: market.clone(),
+        history: None,
+        now_ms: now as f64 * 1000.0,
+    });
+    let candidates: Vec<_> = rows
+        .iter()
+        .map(|r| {
+            let advice = advice.get(&r.slug).map(|verdict| &verdict.advice);
+            sell_priority::PickCandidate {
+                sellable: r.sellable_qty as f64,
+                patience: r.patience,
+                hold: r.hold,
+                score: r.score,
+                advised_hold: advice == Some(&Advice::Hold),
+                sell_now: advice == Some(&Advice::SellNow),
+            }
+        })
+        .collect();
+    sell_priority::select_picks(&candidates, cap)
+        .into_iter()
+        .filter_map(|i| rows.get(i).cloned())
+        .collect()
+}
+
 /// The notification payload for a completed scan, or `None` when nothing is
 /// sellable (→ the caller fires no notification). Total is the realizable plat
 /// across the WHOLE sellable set, rounded - "N items worth ~Xp to sell".
@@ -83,4 +226,136 @@ pub fn build_notification(sellables: &[SellableRow]) -> Option<ScanNotification>
         count: sellables.len(),
         total_plat: total.round() as i64,
     })
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    /// `pick-floor.json`'s lists as sellable rows, with a calendar that gives
+    /// each row the advice the fixture names, and the moment it applies at.
+    /// A fixture list's name, its rows and the names it picks, in order.
+    pub(crate) type PickList = (String, Vec<SellableRow>, Vec<String>);
+
+    pub(crate) fn pick_lists() -> (Value, i64, Vec<PickList>) {
+        let floor: Value = serde_json::from_str(include_str!(
+            "../../../../../../tests/fixtures/sell-priority/pick-floor.json"
+        ))
+        .unwrap();
+        let now = market_domain::stamp::parse_rfc3339("2026-09-04T13:00:00Z")
+            .unwrap()
+            .as_second();
+        let mut primes = serde_json::Map::new();
+        let mut row = |case: &Value| {
+            let name = case["name"].as_str().unwrap().to_owned();
+            match case["advice"].as_str() {
+                Some("hold") => {
+                    primes.insert(
+                        name.clone(),
+                        json!({"vaulted": false, "est_vault_date": "2026-09-14"}),
+                    );
+                }
+                Some("sell_now") => {
+                    primes.insert(name.clone(), json!({"released": "2026-09-01"}));
+                }
+                _ => {}
+            }
+            SellableRow {
+                name: name.clone(),
+                slug: name,
+                sellable_qty: case["sellable"].as_i64().unwrap(),
+                price: 10.0,
+                score: case["score"].as_f64().unwrap(),
+                patience: case["patience"].as_bool().unwrap(),
+                hold: case["timing"] == "hold",
+            }
+        };
+        let mut lists: Vec<_> = floor["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|case| {
+                let picks = if case["pick"].as_bool().unwrap() {
+                    vec![case["name"].as_str().unwrap().to_owned()]
+                } else {
+                    vec![]
+                };
+                (
+                    case["name"].as_str().unwrap().to_owned(),
+                    vec![row(case)],
+                    picks,
+                )
+            })
+            .collect();
+        for list in floor["lists"].as_array().unwrap() {
+            lists.push((
+                list["name"].as_str().unwrap().to_owned(),
+                list["rows"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(&mut row)
+                    .collect(),
+                list["picks"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|n| n.as_str().unwrap().to_owned())
+                    .collect(),
+            ));
+        }
+        (json!({"calendar": {"primes": primes}}), now, lists)
+    }
+
+    #[test]
+    fn top_picks_name_what_the_pick_fixture_does() {
+        let (market, now, lists) = pick_lists();
+        for (name, rows, picks) in lists {
+            let picked: Vec<_> = top_picks(&rows, &market, now, sell_priority::MAX_PICKS)
+                .into_iter()
+                .map(|r| r.name)
+                .collect();
+            assert_eq!(picked, picks, "{name}");
+        }
+    }
+
+    fn set_market(set_low_sell: f64) -> MarketData {
+        serde_json::from_value(json!({
+            "items": {
+                "x_set": {"low_sell": set_low_sell, "vol": 20},
+                "x_a": {"low_sell": 20, "vol": 20},
+                "x_b": {"low_sell": 20, "vol": 20},
+            },
+            "set_to_parts": {"x_set": {"name": "X", "parts": [
+                {"slug": "x_a", "component_name": "A", "quantity": 1},
+                {"slug": "x_b", "component_name": "B", "quantity": 2},
+            ]}},
+        }))
+        .unwrap()
+    }
+
+    // Sell offers a complete set that beats its parts as a row of its own, so
+    // Top picks can name it; the tray and the digest must be able to as well.
+    #[test]
+    fn a_set_that_beats_its_parts_takes_their_copies() {
+        let copies = BTreeMap::from([("x_a".to_owned(), 3), ("x_b".to_owned(), 4)]);
+        let mut names = BTreeMap::new();
+        let folded = set_market(100.0).fold_sets(copies.clone(), &mut names);
+        assert_eq!(
+            folded,
+            BTreeMap::from([
+                ("x_a".to_owned(), 1),
+                ("x_b".to_owned(), 0),
+                ("x_set".to_owned(), 2)
+            ])
+        );
+        assert_eq!(names.get("x_set").map(String::as_str), Some("X Set"));
+
+        let mut names = BTreeMap::new();
+        assert_eq!(
+            set_market(62.0).fold_sets(copies.clone(), &mut names),
+            copies
+        );
+        assert!(names.is_empty());
+    }
 }

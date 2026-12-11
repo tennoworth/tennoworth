@@ -254,21 +254,36 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(floor["max_picks"].as_u64(), Some(MAX_PICKS as u64));
+        let candidate = |case: &serde_json::Value| PickCandidate {
+            sellable: case["sellable"].as_f64().unwrap(),
+            patience: case["patience"].as_bool().unwrap(),
+            hold: case["timing"] == "hold",
+            score: case["score"].as_f64().unwrap(),
+            advised_hold: case["advice"] == "hold",
+            sell_now: case["advice"] == "sell_now",
+        };
         for case in floor["cases"].as_array().unwrap() {
-            let row = PickCandidate {
-                sellable: case["sellable"].as_f64().unwrap(),
-                patience: case["patience"].as_bool().unwrap(),
-                hold: case["timing"] == "hold",
-                score: case["score"].as_f64().unwrap(),
-                advised_hold: case["advice"] == "hold",
-                sell_now: case["advice"] == "sell_now",
-            };
             assert_eq!(
-                select_picks(&[row], MAX_PICKS).len() == 1,
+                select_picks(&[candidate(case)], MAX_PICKS).len() == 1,
                 case["pick"].as_bool().unwrap(),
                 "{}",
                 case["name"]
             );
+        }
+        for list in floor["lists"].as_array().unwrap() {
+            let rows = list["rows"].as_array().unwrap();
+            let candidates: Vec<_> = rows.iter().map(candidate).collect();
+            let picked: Vec<_> = select_picks(&candidates, MAX_PICKS)
+                .into_iter()
+                .map(|i| rows[i]["name"].as_str().unwrap())
+                .collect();
+            let expected: Vec<_> = list["picks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|n| n.as_str().unwrap())
+                .collect();
+            assert_eq!(picked, expected, "{}", list["name"]);
         }
     }
 
