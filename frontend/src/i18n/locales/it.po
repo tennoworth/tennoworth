@@ -770,7 +770,7 @@ msgstr "ripristina"
 #, fuzzy
 #| msgid "Best sells right now, ranked by priority - patience listings excluded."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now: the calendar’s sell-now items first, then by priority. Holds and patience listings excluded."
+msgid "Best sells right now: sell-now advice first, then by priority."
 msgstr "Le migliori vendite di adesso, ordinate per priorità; escluse le inserzioni da pazienza."
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
@@ -789,7 +789,7 @@ msgstr "Weekend: circa un quarto di acquirenti in più rispetto ai giorni ferial
 #, fuzzy
 #| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar, and leave out anything the Advice column says to hold."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgstr "La stessa Priorità della tabella qui sotto: prezzo × probabilità di vendita × un peso limitato dell’utilizzo secondo DE. Non è il platino previsto al giorno. Per superare la soglia, le scelte richiedono anche almeno 3 scambi/48h e {minScore} punti di priorità."
 
 #. Tooltip on the trades-left line.

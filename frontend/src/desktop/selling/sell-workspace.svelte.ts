@@ -148,6 +148,10 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     return untrack(() => historyResult.start(() => transport.loadHistory()));
   });
   let calculationEpoch = $state(0);
+  // Whether complete sets are known (or will not come): scoring and advice
+  // both wait for them, since a set row needs both and a run before them
+  // would be repeated a moment later.
+  let setsSettled = $derived(completeResult.phase === 'done' || completeResult.phase === 'error' || !!PRESETS[filters.activePreset ?? '']?.sparesOnly || guidanceUnavailable || !setInput(calcInputs));
   const advisorResult = new DomainResult<Map<string, Verdict>>(() => new Map());
   $effect(() => {
     void calculationEpoch;
@@ -156,6 +160,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
       untrack(() => advisorResult.clear());
       return;
     }
+    if (!setsSettled) return;
     // The last advice stays up while new advice loads, so a rescan does not
     // briefly offer as picks the rows the advisor says to hold.
     return untrack(() => advisorResult.start(async () => new Map(Object.entries(await evaluateAdvisor({ slugs: run.slugs, market: run.market, history: run.history, now_ms: Date.now() }))), { keep: true }));
@@ -185,7 +190,6 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     for (const result of [defaultFacts, spareFacts, previousFacts, sessionFacts, advisorResult, setResult, completeResult, setFacts, relicResult]) result.clear();
   }
 
-  let setsSettled = $derived(completeResult.phase === 'done' || completeResult.phase === 'error' || !!PRESETS[filters.activePreset ?? '']?.sparesOnly || guidanceUnavailable || !setInput(calcInputs));
   const defaultFacts = new DomainResult<Map<string, ScoredInventoryFact>>(() => new Map());
   const spareFacts = new DomainResult<Map<string, ScoredInventoryFact>>(() => new Map());
   const previousFacts = new DomainResult<Map<string, ScoredInventoryFact>>(() => new Map());
