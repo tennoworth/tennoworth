@@ -70,7 +70,7 @@ describe('ProtectedPlan choices and details', () => {
 // another goal, and choosing the same set again cannot work, so it says so.
 describe('ProtectedPlan with an unresolved goal', () => {
   const market = { items: {}, set_to_parts: { ash_prime_set: { name: 'Ash Prime', parts: [{ slug: 'ash_prime_blueprint', component_name: 'Blueprint', quantity: 1 }] } } } as never;
-  const state: ProtectionState = { plan: { reserves: {}, goal: 'ash_prime_set' }, snapshot_id: 1, issues: [], conflicts: false, rows: {}, unknown: 0, unchecked: 0, kept_listings: [],
+  const state: ProtectionState = { plan: { reserves: {}, goal: 'ash_prime_set' }, snapshot_id: 1, issues: [], conflicts: false, rows: {}, unknown: 0, unchecked: 0, kept_listings: [], own_sets: {},
     items: {}, ranked: {}, protectable: [], goal_unresolved: true };
   const open = (over: Partial<ProtectionState> = {}) => {
     const next = { ...state, ...over };
