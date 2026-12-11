@@ -414,7 +414,13 @@ rank?: number | null,
 /**
  * The listing's variant, such as a relic's refinement.
  */
-subtype?: string | null, stats?: HealthStats | null, };
+subtype?: string | null,
+/**
+ * The most this listing can hold and leave every kept copy alone, from
+ * native holdings (`KeptListing::fits`); `null` when it lists no kept
+ * copy or nothing says.
+ */
+keptFits?: number, stats?: HealthStats | null, };
 
 export type HealthIssue = { id: string, slug: string, name: string, kind: HealthKind,
 /**
@@ -440,7 +446,7 @@ thin?: boolean,
  */
 ignoredAsk?: number, };
 
-export type HealthKind = "overpriced" | "underbid" | "underpriced" | "excess-qty" | "not-owned";
+export type HealthKind = "overpriced" | "underbid" | "underpriced" | "excess-qty" | "not-owned" | "kept-qty";
 
 export type HealthPrefs = { rule: PriceRule,
 /**
@@ -480,7 +486,7 @@ low5Avg?: number | null, low20Avg?: number | null, avg48h?: number | null, media
  */
 median?: number | null, };
 
-export type HealthSummary = { overpriced: number, underbid: number, underpriced: number, excessQty: number, notOwned: number, total: number, };
+export type HealthSummary = { overpriced: number, underbid: number, underpriced: number, excessQty: number, notOwned: number, keptQty: number, total: number, };
 
 export type InterruptedBatch = { pending: number, uncertain: number, done: number,
 /**

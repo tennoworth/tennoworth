@@ -156,7 +156,11 @@ unknown: number,
 /**
  * Listable rows placed without current orders.
  */
-unchecked: number, };
+unchecked: number,
+/**
+ * Own orders that list kept copies.
+ */
+kept_listings: Array<KeptListing>, };
 
 export type HoldingsInput = { rows: Array<HeldRow>, items: { [key in string]: ItemFacts },
 /**
@@ -221,6 +225,12 @@ reserves: { [key in string]: number },
  * A set whose recipe's parts are kept back.
  */
 goal: string | null, };
+
+export type KeptListing = { slug: string, subtype: string | null, listed: number,
+/**
+ * The most this order can list and leave every kept copy alone.
+ */
+fits: number, };
 
 export type ListingOutcomes = { enabled: boolean, window_days: number, session: OutcomeGroup, manual: OutcomeGroup, };
 

@@ -217,6 +217,18 @@ pub enum Issue {
     },
 }
 
+/// An own order that lists copies the keep rules hold back: it fits the
+/// copies the scan can trade, but not the ones left once kept copies and the
+/// item's other listings are set aside.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, TS)]
+pub struct KeptListing {
+    pub slug: String,
+    pub subtype: Option<String>,
+    pub listed: u32,
+    /// The most this order can list and leave every kept copy alone.
+    pub fits: u32,
+}
+
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq, TS)]
 pub struct Holdings {
     /// Unranked copies by slug, a fish's sizes together.
@@ -238,6 +250,8 @@ pub struct Holdings {
     pub unknown: u32,
     /// Listable rows placed without current orders.
     pub unchecked: u32,
+    /// Own orders that list kept copies.
+    pub kept_listings: Vec<KeptListing>,
 }
 
 fn is_set(slug: &str) -> bool {
@@ -460,6 +474,10 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         slot.0 = slot.0.saturating_add(row.count);
         slot.1 = slot.1.saturating_add(unavailable(input, row));
     }
+    let unavailable_by_slug: BTreeMap<&str, u32> = unranked
+        .iter()
+        .map(|(slug, (_, gone))| (*slug, *gone))
+        .collect();
     for (slug, (owned, unavailable)) in unranked {
         let mut row = allocate(
             owned,
@@ -574,6 +592,10 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         .filter(|row| allocated_unranked(row) && known(&row.slug))
         .map(|row| row.slug.clone())
         .collect();
+    let kept_listings = listed
+        .as_ref()
+        .map(|listed| kept(listed, &items, &unavailable_by_slug))
+        .unwrap_or_default();
     let conflicts = items.values().any(Allocation::over_owned)
         || ranked
             .values()
@@ -589,7 +611,47 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         issues,
         unknown,
         unchecked,
+        kept_listings,
     }
+}
+
+/// Own unranked orders that list copies a keep rule holds. One that lists
+/// more than the scan can trade is not one: My orders already calls it more
+/// than owned.
+fn kept(
+    listed: &Listed,
+    items: &BTreeMap<String, Allocation>,
+    unavailable: &BTreeMap<&str, u32>,
+) -> Vec<KeptListing> {
+    let own = listed
+        .own
+        .iter()
+        .map(|(slug, quantity)| (slug, None, *quantity))
+        .chain(listed.own_variants.iter().flat_map(|(slug, sizes)| {
+            sizes
+                .iter()
+                .map(move |(size, quantity)| (slug, Some(size), *quantity))
+        }));
+    own.filter(|(_, _, quantity)| *quantity > 0)
+        .filter_map(|(slug, subtype, quantity)| {
+            let allocation = items.get(slug)?;
+            let others = allocation.listed?.saturating_sub(quantity);
+            let tradeable = allocation
+                .owned
+                .saturating_sub(unavailable.get(slug.as_str()).copied().unwrap_or(0))
+                .saturating_sub(others);
+            let fits = allocation
+                .owned
+                .saturating_sub(allocation.protected)
+                .saturating_sub(others);
+            (quantity > fits && quantity <= tradeable).then(|| KeptListing {
+                slug: slug.clone(),
+                subtype: subtype.cloned(),
+                listed: quantity,
+                fits,
+            })
+        })
+        .collect()
 }
 
 /// Rows that share an allocation (a fish's sizes) take from it in key order.

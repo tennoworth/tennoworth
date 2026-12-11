@@ -19,6 +19,7 @@
     get onauthrequired() { return input.onauthrequired; },
     get onsummary() { return input.onsummary; },
     get healthPrefs() { return input.healthPrefs; },
+    get kept() { return input.kept; },
     get active() { return active; },
   }, useDesktopServices()));
 
@@ -68,7 +69,7 @@
               <span class="gm-name">{issue.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
               <span class="gm-sub">{controller.healthWhy(issue)}</span>
             </span>
-            <span class="gm-verb">{controller.healthConfirmId === issue.id ? t('orders.confirm') : controller.healthAction(issue)}</span>
+            {#if controller.canFix(issue)}<span class="gm-verb">{controller.healthConfirmId === issue.id ? t('orders.confirm') : controller.healthAction(issue)}</span>{/if}
           </button>
         </li>
       {/each}

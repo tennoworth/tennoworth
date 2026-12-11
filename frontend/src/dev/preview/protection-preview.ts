@@ -68,6 +68,6 @@ export function previewProtection(evaluate: Evaluate, market: Market, account: P
     plan: account.plan, snapshot_id: latest ? account.snapshotId : null,
     items: held.items, ranked: held.ranked as ProtectionState['ranked'], issues: held.issues.map(issueText),
     goal_unresolved: held.goal_unresolved, conflicts: held.conflicts,
-    rows: held.rows, protectable: held.protectable, unknown: held.unknown, unchecked: held.unchecked,
+    rows: held.rows, protectable: held.protectable, unknown: held.unknown, unchecked: held.unchecked, kept_listings: held.kept_listings,
   };
 }

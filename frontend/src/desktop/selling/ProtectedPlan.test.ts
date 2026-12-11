@@ -20,7 +20,7 @@ function mount(state: ProtectionState) {
 // Native decides whether an allocation conflicts (ProtectionState.conflicts,
 // tested in Rust); the status shows that verdict whatever the rows hold.
 describe('ProtectedPlan status', () => {
-  const base: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, items: { barrel: allocation(3, 0, 1) }, ranked: {}, issues: [], conflicts: false, rows: {}, protectable: [], unknown: 0, unchecked: 0 };
+  const base: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, items: { barrel: allocation(3, 0, 1) }, ranked: {}, issues: [], conflicts: false, rows: {}, protectable: [], unknown: 0, unchecked: 0, kept_listings: [] };
 
   it('reports the rules applied when native finds no conflict', () => {
     const view = mount({ ...base, ranked: { arcane_energize: { 5: allocation(3, 1, 3) } } });
@@ -42,7 +42,7 @@ describe('ProtectedPlan choices and details', () => {
     ['murkray|small', row('murkray', 'Murkray', { subtype: 'small' })], ['murkray|large', row('murkray', 'Murkray', { subtype: 'large' })],
     ['barrel|', row('barrel', 'Barrel')], ['arcane_energize||5', row('arcane_energize', 'Arcane Energize', { rank: 5, in_use: 1 })],
   ]);
-  const state: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [], conflicts: false, rows: {}, unknown: 0, unchecked: 0,
+  const state: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [], conflicts: false, rows: {}, unknown: 0, unchecked: 0, kept_listings: [],
     items: { barrel: allocation(2, 0, 0), murkray: allocation(4, 0, 0) }, ranked: { arcane_energize: { 5: allocation(2, 1, 1) } }, protectable: ['barrel', 'murkray'] };
   const open = (props: Record<string, unknown> = {}) => {
     const controller = { state, savedPlan: state.plan, loading: false, saving: false, error: null, editRequests: 0, refresh: async () => {}, save: async () => true } as unknown as ProtectionController;

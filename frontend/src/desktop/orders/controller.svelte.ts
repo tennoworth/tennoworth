@@ -11,7 +11,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import type { Market, MarketItemEntry } from '../../contracts/data';
   import { orderUnitPrice, orderLotPrice, cachedUnitMarket, marketAtRank } from '../../domain/order-prices';
 
-  import { INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, TRADE_DETECTED_EVENT, type OwnOrder, type ScanTrades } from '../../contracts/generated/desktop';
+  import { INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, TRADE_DETECTED_EVENT, type KeptListing, type OwnOrder, type ScanTrades } from '../../contracts/generated/desktop';
   import type { OrdersScan } from './scan-evidence';
 
 import { untrack } from 'svelte';
@@ -54,6 +54,9 @@ import type { DesktopServices } from '../../contracts/services';
     active?: boolean;
     /** The player's price rule and health filters; absent = built-in verdicts. */
     healthPrefs?: HealthPrefs;
+    /** Own orders that sell copies the keep rules hold, from native holdings
+     *  for the latest scan; null when nothing says. */
+    kept?: readonly KeptListing[] | null;
   }
 
 export function createOrdersController(input: OrdersInput, services: Pick<DesktopServices, 'desktopLiveTopPrices' | 'listenForTauriEvent' | 'desktopScanTrades'>) {
@@ -388,6 +391,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
             perTrade: o.per_trade, vol: entry ? marketAtRank(entry, o.rank)?.vol : null,
             live: slug ? liveForOrder(o) : null,
             rank: o.rank, subtype: o.subtype,
+            keptFits: o.rank ? undefined : input.kept?.find((k) => k.slug === slug && k.subtype === (o.subtype ?? null))?.fits,
             stats: entry && rankEvidence(entry, o.rank, (o.per_trade ?? 1) > 1),
           };
         })
@@ -414,7 +418,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
         assertOrderOk(await input.transport.updateOrder(issue.id, { platinum: p }));
         o.platinum = p;
         pushToast(t('orders.repriced', { item: issue.name, total: p }));
-      } else if (issue.kind === 'excess-qty') {
+      } else if (issue.kind === 'excess-qty' || (issue.kind === 'kept-qty' && issue.suggested > 0)) {
         assertOrderOk(await input.transport.updateOrder(issue.id, { quantity: issue.suggested }));
         o.quantity = issue.suggested;
         pushToast(t('orders.qtySet', { item: issue.name, count: issue.suggested }));
@@ -516,7 +520,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     return orders.find((o) => o.id === id);
   }
   function healthAction(h: HealthIssue): string {
-    return t(h.kind === 'not-owned' ? 'orders.action.delete' : h.kind === 'excess-qty' ? 'orders.action.setQty' : 'orders.action.reprice');
+    return t(h.kind === 'not-owned' ? 'orders.action.delete' : h.kind === 'excess-qty' || h.kind === 'kept-qty' ? 'orders.action.setQty' : 'orders.action.reprice');
   }
   // A rule of the player's own is named wherever the default would say
   // "the lowest other ask", which would then be untrue.
@@ -539,11 +543,18 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       }
       case 'not-owned': return t('orders.why.notOwned');
       case 'excess-qty': return t('orders.why.excess', { listed: h.current, owned: h.suggested });
+      case 'kept-qty': return t('orders.why.kept', { listed: h.current, free: h.suggested });
     }
   }
   // The queue's destructive fix arms first, matching the table's inline delete.
   // A repricing or quantity fix is reversible, so it stays single-click.
+  // A listing that sells only kept copies has no quantity to lower to: the
+  // player either keeps fewer or ends the listing, and the reason says so.
+  function canFix(h: HealthIssue): boolean {
+    return h.kind !== 'kept-qty' || h.suggested > 0;
+  }
   function armOrFix(h: HealthIssue): void {
+    if (!canFix(h)) return;
     if (h.kind === 'not-owned') {
       restoreFocusTo = null;
       healthConfirmId = h.id;
@@ -585,6 +596,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     itemLabel,
     orderById,
     healthAction,
+    canFix,
     armOrFix,
     cancelDelete,
     driftWhy,

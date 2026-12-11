@@ -37,6 +37,7 @@
     ]
   },
   "expect": {
+    "kept_listings": [],
     "goal_unresolved": true,
     "items": {
       "barrel": {

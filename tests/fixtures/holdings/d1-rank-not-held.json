@@ -25,6 +25,7 @@
     ]
   },
   "expect": {
+    "kept_listings": [],
     "items": {
       "arcane_energize": {
         "owned": 3,

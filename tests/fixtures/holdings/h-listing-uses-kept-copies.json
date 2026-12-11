@@ -28,6 +28,14 @@
     ]
   },
   "expect": {
+    "kept_listings": [
+      {
+        "slug": "barrel",
+        "subtype": null,
+        "listed": 3,
+        "fits": 1
+      }
+    ],
     "items": {
       "barrel": {
         "owned": 3,

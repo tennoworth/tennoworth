@@ -24,6 +24,7 @@
     ]
   },
   "expect": {
+    "kept_listings": [],
     "items": {
       "barrel": {
         "owned": 2,

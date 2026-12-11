@@ -37,6 +37,7 @@
     ]
   },
   "expect": {
+    "kept_listings": [],
     "items": {
       "murkray": {
         "owned": 2,

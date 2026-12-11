@@ -6380,6 +6380,11 @@ msgctxt "orders.chip.notOwned"
 msgid "{count} not owned"
 msgstr "미보유 {count}"
 
+#. Issue chip: listings that sell copies the player chose to keep.
+msgctxt "orders.chip.kept"
+msgid "{count} selling kept copies"
+msgstr ""
+
 #. Error.
 #, fuzzy
 msgctxt "orders.liveFailed"
@@ -6727,6 +6732,11 @@ msgctxt "orders.health.notOwned"
 msgid "not in your inventory"
 msgstr "소지품에 없음"
 
+#. Health cell: the listing is larger than the copies left after the keep rules.
+msgctxt "orders.health.kept"
+msgid "sells copies you keep"
+msgstr ""
+
 #. Health cell: price above the last market snapshot.
 #, fuzzy
 msgctxt "orders.drift.over"
@@ -6891,6 +6901,11 @@ msgstr "온라인 구매자가 {bid}p에 사려 합니다. 내 판매가 {price}
 msgctxt "orders.why.notOwned"
 msgid "Your last scan found no tradeable copy - the listing can only disappoint a buyer."
 msgstr "마지막 스캔에서 거래 가능한 사본을 찾지 못했습니다. 이 등록은 구매자를 실망시킬 뿐입니다."
+
+#. Tooltip and Gaming row reason.
+msgctxt "orders.why.kept"
+msgid "Listed ×{listed}, but your keep rules leave {free, plural, =0 {no copy} one {# copy} other {# copies}} of it to sell. Lower the listing or keep fewer."
+msgstr ""
 
 #. Tooltip.
 #, fuzzy
@@ -9009,6 +9024,11 @@ msgstr "보유 수량보다 많이 등록됨"
 msgctxt "settings.health.not-owned"
 msgid "Listing something you no longer own"
 msgstr "더 이상 보유하지 않은 물건을 등록함"
+
+#. Checkbox: a listing problem My orders can point out.
+msgctxt "settings.health.kept-qty"
+msgid "Listing copies you keep"
+msgstr ""
 
 #. Price basis option.
 #, fuzzy

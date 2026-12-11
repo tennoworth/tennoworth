@@ -130,3 +130,21 @@ test('keyboard: arming carries focus to the confirmation, and cancelling hands i
   // The listing survived the round trip.
   await expect(queue.getByText('not in your inventory')).toHaveCount(1);
 });
+
+// Keep 2 copies of every item while 5 of 6 Primed Flow are listed: the scan
+// holds them, but the listing sells the kept ones, as native holdings say.
+test('a listing that sells kept copies is flagged with what fits', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample=protection');
+  await page.locator('.sidebar').getByRole('button', { name: /^(Sell|Opportunities)/ }).click();
+  await page.getByRole('button', { name: 'Change what I keep', exact: true }).first().click();
+  const editor = page.locator('dialog[open]');
+  await editor.getByLabel('Copies of every item · applies immediately', { exact: true }).fill('2');
+  await editor.getByLabel('Copies of every item · applies immediately', { exact: true }).press('Tab');
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.locator('.sidebar').getByRole('button', { name: /^My orders/ }).click();
+  const health = page.getByRole('region', { name: 'My WFM listings' });
+  await expect(health.getByText('1 selling kept copies')).toBeVisible();
+  const row = health.locator('tr', { hasText: 'Primed Flow' });
+  await expect(row).toContainText('×5→ ×4 sells copies you keep');
+  await expect(row.getByRole('button', { name: 'Set qty' })).toBeVisible();
+});
