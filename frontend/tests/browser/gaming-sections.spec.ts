@@ -127,3 +127,41 @@ test('gaming layout: a Sell pick opens a review that can send every copy', async
   await expect(dialog.getByRole('spinbutton', { name: /quantity/i }).first()).toHaveValue(quote[1]!);
   await expect(dialog.getByRole('spinbutton', { name: /price/i }).first()).toHaveValue(quote[2]!);
 });
+
+// Without the hold/sell advice the picks include rows it would hold. The
+// desktop layout warns with Retry; the pad layout listed them with no sign.
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} gaming layout: Sell now says when hold/sell advice failed and retries it`, async ({ page }, testInfo) => {
+    await page.addInitScript(() => {
+      const w = globalThis as unknown as Record<string, unknown> & { __refuseAdvice: boolean };
+      w.__refuseAdvice = true;
+      type Invoke = (cmd: string, args?: { request?: { operation?: string } }) => Promise<unknown>;
+      const refusing = (invoke: Invoke): Invoke => (cmd, args) =>
+        w.__refuseAdvice && cmd === 'evaluate_domain' && args?.request?.operation === 'advisor' ? Promise.reject('history unavailable') : invoke(cmd, args);
+      for (const key of ['__TAURI_INTERNALS__', '__TAURI__']) {
+        let value: { invoke?: Invoke; core?: { invoke: Invoke } } | undefined;
+        Object.defineProperty(w, key, {
+          configurable: true,
+          get: () => value,
+          set: (next: typeof value) => {
+            if (next?.invoke) next.invoke = refusing(next.invoke);
+            if (next?.core) next.core.invoke = refusing(next.core.invoke);
+            value = next;
+          },
+        });
+      }
+    });
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/?preview-desktop&gaming&sample');
+    const notice = page.locator('.gm-pane:not([hidden]) .gm-notice').filter({ hasText: 'Hold/sell advice unavailable' });
+    await expect(notice).toContainText('Hold/sell advice unavailable: history unavailable');
+    await expect(page.locator('.gm-row').first()).toBeVisible();
+    const legend = (await page.locator('.gm-legend').boundingBox())!;
+    expect(legend.y + legend.height).toBeLessThanOrEqual(800);
+    await page.screenshot({ path: testInfo.outputPath(`gaming-advice-failed-${theme}.png`) });
+    await page.evaluate(() => { (globalThis as unknown as { __refuseAdvice: boolean }).__refuseAdvice = false; });
+    await notice.getByRole('button', { name: 'Retry calculations' }).click();
+    await expect(notice).toHaveCount(0);
+  });
+}

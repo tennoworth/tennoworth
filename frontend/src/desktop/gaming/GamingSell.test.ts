@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import GamingSell from './GamingSell.svelte';
 import type { SellRow } from '../../contracts/selling';
@@ -22,9 +22,23 @@ const row: SellRow = {
 it('quotes each pick at the price its listing starts at', () => {
   render(GamingSell, { props: {
     results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask', offset: 0 },
-    ready: true, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null,
-    onlist: vi.fn(), oncheck: vi.fn(),
+    ready: true, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null, adviceError: null,
+    onlist: vi.fn(), oncheck: vi.fn(), onretryadvice: vi.fn(),
   } });
   expect(screen.getByText('2 × 5p each')).toBeTruthy();
   expect(screen.getByRole('button', { name: /Cheap Mod/ }).textContent).toContain('10p');
+});
+
+// Without the advisor, picks include rows it would hold. The desktop layout
+// says so with Retry; the pad layout listed them silently.
+it('says when hold/sell advice failed and retries it', async () => {
+  const onretryadvice = vi.fn();
+  render(GamingSell, { props: {
+    results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask', offset: 0 },
+    ready: true, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null, adviceError: 'history unavailable',
+    onlist: vi.fn(), oncheck: vi.fn(), onretryadvice,
+  } });
+  expect(screen.getByRole('status').textContent).toContain('Hold/sell advice unavailable: history unavailable');
+  await fireEvent.click(screen.getByRole('button', { name: 'Retry calculations' }));
+  expect(onretryadvice).toHaveBeenCalledOnce();
 });

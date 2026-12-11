@@ -20,7 +20,7 @@
   /** Sections whose rows name an item, so View opens its details. */
   const WITH_DETAILS: Section[] = ['sell', 'watches', 'ledger'];
 
-  let { ordersIssues, market, priceRule, results, ready, hasInventory, canList, blockReason, actionLabel, oncheck, tradeAllowance, scanning, scanText, wfmStatus, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
+  let { ordersIssues, market, priceRule, results, ready, hasInventory, canList, blockReason, actionLabel, oncheck, adviceError, onretryadvice, tradeAllowance, scanning, scanText, wfmStatus, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
     results: SellRow[];
     ready: boolean;
     hasInventory: boolean;
@@ -32,6 +32,8 @@
     blockReason: string | null;
     actionLabel: string | null;
     oncheck: () => void;
+    adviceError: string | null;
+    onretryadvice: () => void;
     tradeAllowance: TradeAllowance | null;
     scanning: boolean;
     scanText: string;
@@ -131,7 +133,7 @@
   </header>
   <div class="gm-notices"><GamingOffer /></div>
   <main class="gm-body">
-    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {ready} {hasInventory} {canList} {blockReason} {actionLabel} {tradeAllowance} {onlist} {oncheck} /></div>
+    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {ready} {hasInventory} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {onlist} {oncheck} {onretryadvice} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>
     <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} input={ordersInput} active={section === 'orders'} {wfmStatus} onconnect={connect} /></div>
     <div class="gm-pane" hidden={section !== 'watches'}><GamingWatches bind:this={watches} active={section === 'watches'} oncount={(count) => (watchCount = count)} /></div>

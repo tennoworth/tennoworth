@@ -941,6 +941,9 @@ persists (`layout`).
   last hit. A arms Remove and a second A removes; leaving the row disarms it,
   as Orders arms a fix. X checks every watch now. Adding a watch needs the item
   search, so it stays in the desktop layout and a tip says so.
+- When the hold/sell advice fails, Sell now shows the desktop layout's
+  warning and Retry above the picks, as a `.gm-notice`, since the picks then
+  include rows the advice would hold.
 - Ledger shows this week's totals and the newest trades, sets read as sets.
   Its rows have no action but still take focus, so the cursor shows where the
   player is; corrections stay in the desktop layout.

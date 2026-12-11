@@ -7,7 +7,7 @@
   import type { PriceRule } from '../../domain/price-rule';
   import { listingPrice } from '../selling/listing-price';
 
-  let { results, market, priceRule, ready, hasInventory, canList, blockReason, actionLabel, tradeAllowance, onlist, oncheck }: {
+  let { results, market, priceRule, ready, hasInventory, canList, blockReason, actionLabel, tradeAllowance, adviceError, onlist, oncheck, onretryadvice }: {
     results: SellRow[];
     market: Market | null;
     priceRule: PriceRule;
@@ -19,8 +19,12 @@
     blockReason: string | null;
     actionLabel: string | null;
     tradeAllowance: TradeAllowance | null;
+    /** Why the hold/sell advisor failed. Picks then include rows it would
+     *  hold, so the layout says so, as the desktop layout does. */
+    adviceError: string | null;
     onlist: (rows?: SellRow | SellRow[]) => void;
     oncheck: () => void;
+    onretryadvice: () => void;
   } = $props();
 
   let picks = $derived(selectPicks(results));
@@ -48,6 +52,12 @@
     <div class="gm-notice" role="status">
       <p>{blockReason}</p>
       <button type="button" class="gm-action primary" data-pad-default onclick={oncheck}><kbd class="gm-key">X</kbd>{actionLabel ?? t('sell.checkListings')}</button>
+    </div>
+  {/if}
+  {#if hasInventory && adviceError}
+    <div class="gm-notice" role="status">
+      <p>{t('shell.adviceUnavailable', { error: adviceError })}</p>
+      <button type="button" class="gm-action" onclick={onretryadvice}>{t('shell.retryCalculations')}</button>
     </div>
   {/if}
   {#if !hasInventory}
