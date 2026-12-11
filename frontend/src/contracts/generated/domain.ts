@@ -173,7 +173,8 @@ listed_per_trade?: number,
 holds?: number,
 /**
  * Whether that order is hidden. Nobody can buy from a hidden order, so
- * it takes no trades today unless a plan row relists it.
+ * it takes no trades today, and the plan leaves its item out: a send
+ * keeps it hidden.
  */
 listed_hidden?: boolean, };
 
@@ -236,7 +237,8 @@ listed_per_trade?: number,
 holds?: number,
 /**
  * Whether that order is hidden. Nobody can buy from a hidden order, so
- * it takes no trades today unless a plan row relists it.
+ * it takes no trades today, and the plan leaves its item out: a send
+ * keeps it hidden.
  */
 listed_hidden?: boolean, };
 

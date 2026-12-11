@@ -3080,6 +3080,12 @@ msgctxt "review.owned"
 msgid "{count} owned"
 msgstr "{count} possuídos"
 
+#. Under an item name in a trade session: copies sold from the live listing left it listing more than the account holds.
+#, fuzzy
+msgctxt "review.overListed"
+msgid "Listed {listed}, but only {cap} can be listed now - lower it in My orders. Left out of this batch."
+msgstr "{listed} anunciadas, mas agora só {cap} podem ser anunciadas - reduza nas Minhas encomendas. Fora deste lote."
+
 #. Under an item name: copies already on the open order, and the quantity it is replaced with.
 #, fuzzy
 msgctxt "review.listedNote"

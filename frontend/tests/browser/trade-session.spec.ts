@@ -135,7 +135,7 @@ test('bulk review separates unit asks from existing and proposed lot totals', as
   await page.getByRole('button', { name: 'Review batch', exact: true }).click();
   const dialog = page.getByRole('dialog');
   const arcane = dialog.locator('tbody tr').filter({ hasText: 'Arcane Energize' });
-  await expect(arcane).toContainText('Update hidden order');
+  await expect(arcane).toContainText('Update visible order');
   await expect(arcane).toContainText('8p');
   await expect(arcane).toContainText('48p');
   await arcane.locator('input[type=number]').nth(2).fill('9');
@@ -154,8 +154,30 @@ test('bulk review separates unit asks from existing and proposed lot totals', as
   const items = await page.evaluate(() => (window as any).submittedSessionPlans[0].items);
   expect(items.find((i: any) => i.slug === 'arcane_energize')).toMatchObject({
     platinum: 9, per_trade: 6,
-    reviewed_order: { state: 'existing', platinum: 48, per_trade: 6, visible: false },
+    reviewed_order: { state: 'existing', platinum: 48, per_trade: 6, visible: true },
   });
+});
+
+// A send keeps an order's visibility, so copies added to a hidden listing
+// would spend trades on copies nobody can buy: the item is left out, saying why.
+test('an item listed on a hidden order is left out of the batch with why', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample=session');
+  await page.locator('.sidebar').getByRole('button', { name: 'Trade Session', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Review batch', exact: true })).toBeEnabled();
+  await page.evaluate(() => {
+    const runtime = (window as any).__TAURI__;
+    const original = runtime.core.invoke;
+    runtime.core.invoke = async (cmd: string, args: unknown) => {
+      const response = await original(cmd, args);
+      if (cmd === 'trade_session_state') response.copies.arcane_energize.hidden = true;
+      return response;
+    };
+  });
+  await page.getByRole('button', { name: /^Max Value/ }).click();
+  const excluded = page.locator('.session-batch details').filter({ hasText: /not included/ });
+  await expect(excluded).toBeVisible({ timeout: 20_000 });
+  await excluded.locator('summary').click();
+  await expect(excluded).toContainText('Arcane Energize: Hidden on warframe.market - show it in My orders.', { timeout: 20_000 });
 });
 
 for (const scenario of ['zero-trades', 'unknown-trades']) {

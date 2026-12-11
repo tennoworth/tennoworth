@@ -58,6 +58,9 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     session?: SessionConstraint;
     /** The calendar advisor says to hold this item. */
     held: boolean;
+    /** The copies a session send may list now, once they fell below the
+     *  row's own listing: no quantity sends then, so the row is left out. */
+    over_listed: number | null;
     reviewed_order?: ReviewedOrder;
     market?: MarketItemEntry;
   }
@@ -189,6 +192,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         planned: r.proposed_quantity ?? Math.max(1, sellable),
         listed,
         listed_per_trade: r.listed_per_trade ?? 0,
+        over_listed: null,
         per_trade: r.per_trade ?? 1,
         bulk: r.bulk ?? false,
         session: r.session,
@@ -287,7 +291,15 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   function capRows(state: TradeSessionState): void {
     for (const row of plan) {
       const copies = row.session && !row.subtype ? state.copies[row.slug] : undefined;
-      if (copies) row.sellable = copies.cap;
+      if (!copies) continue;
+      row.sellable = copies.cap;
+      // Copies sold from the listing itself leave it listing more than the
+      // account holds. A send may neither lower it nor list over the copies,
+      // so the row is left out with what fixes it, not two refusals at once.
+      if (copies.cap < row.listed) {
+        if (row.over_listed == null) row.include = false;
+        row.over_listed = copies.cap;
+      } else row.over_listed = null;
     }
   }
 

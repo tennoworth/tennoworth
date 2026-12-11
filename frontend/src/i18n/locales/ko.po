@@ -3080,6 +3080,12 @@ msgctxt "review.owned"
 msgid "{count} owned"
 msgstr "{count}개 보유"
 
+#. Under an item name in a trade session: copies sold from the live listing left it listing more than the account holds.
+#, fuzzy
+msgctxt "review.overListed"
+msgid "Listed {listed}, but only {cap} can be listed now - lower it in My orders. Left out of this batch."
+msgstr "{listed}개 등록됨, 지금은 {cap}개만 등록 가능 - 내 주문에서 줄이세요. 이 묶음에서 제외됨."
+
 #. Under an item name: copies already on the open order, and the quantity it is replaced with.
 #, fuzzy
 msgctxt "review.listedNote"

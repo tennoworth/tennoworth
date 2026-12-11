@@ -170,7 +170,8 @@
                       {@const lot = controller.review.lots[i] ?? 1}
                       {#if lot > 1 || (row.bulk && row.listed > 0)}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
                     {/if}
-                    {#if row.listed > 0}<br /><span class="muted">{t('review.listedNote', { listed: row.listed, quantity: row.quantity })}</span>{/if}
+                    {#if row.over_listed != null}<br /><span class="refused">{t('review.overListed', { listed: row.listed, cap: row.over_listed })}</span>
+                    {:else if row.listed > 0}<br /><span class="muted">{t('review.listedNote', { listed: row.listed, quantity: row.quantity })}</span>{/if}
                   </td>
                   <td>
                     <input

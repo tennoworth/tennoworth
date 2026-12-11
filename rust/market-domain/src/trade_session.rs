@@ -55,7 +55,8 @@ pub struct SessionCandidate {
     #[ts(optional)]
     pub holds: Option<f64>,
     /// Whether that order is hidden. Nobody can buy from a hidden order, so
-    /// it takes no trades today unless a plan row relists it.
+    /// it takes no trades today, and the plan leaves its item out: a send
+    /// keeps it hidden.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(optional, as = "Option<bool>")]
     pub listed_hidden: bool,
@@ -535,6 +536,10 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
             Some("This item identity is not supported in Trade Session yet.".to_owned())
         } else if let Some(reason) = listing_exclusion(&candidate, None) {
             Some(reason)
+        } else if candidate.listed_hidden && listed_copies(&candidate) > 0.0 {
+            // A send keeps an order's visibility, so copies added to a
+            // hidden one would spend trades on a listing nobody can buy from.
+            Some("Hidden on warframe.market - show it in My orders.".to_owned())
         } else if !safe(candidate.sellable)
             || candidate.sellable <= 0.0
             || !safe(candidate.owned)
@@ -776,7 +781,7 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
         let on_rows = result
             .rows
             .iter()
-            .filter(|row| listed_copies(&row.candidate) > 0.0 && !row.candidate.listed_hidden)
+            .filter(|row| listed_copies(&row.candidate) > 0.0)
             .count();
         (listings as u32).saturating_sub(u32::try_from(on_rows).unwrap_or(u32::MAX))
     });

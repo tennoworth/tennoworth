@@ -344,3 +344,19 @@ it('marks only the row whose copies were traded mid-review as over its copies', 
   flushSync();
   expect(c.canSubmit).toBe(true);
 });
+
+it('leaves out a row whose own listing sold under it, with one fix, and keeps the rest sendable', async () => {
+  // a is listed x2 and holds 4; two copies sell in game from that listing and
+  // the order stays at 2, so the account can now list only 1 of it.
+  const request: SessionRequest = { candidates: [candidate('a', 4, 2, 2), candidate('b', 3, 3, 0)], mode: 'per-trade', budget: 8, target: null, remaining: 24, listings: 1 };
+  const desktopTradeSessionState = vi.fn().mockResolvedValueOnce(sessionState({ a: copies(2, 2, 4), b: copies(3, 0, 3) }))
+    .mockResolvedValue(sessionState({ a: { ...copies(0, 2, 2), holds: 1, cap: 1 }, b: copies(3, 0, 3) }));
+  const { c } = setup(planned(request), { fetchOrders: vi.fn().mockResolvedValue([order('a', 2)]) }, { desktopTradeSessionState }, request);
+  await settle();
+  expect(await c.refreshSession()).toBe(true);
+  flushSync();
+  const a = c.plan.find((row) => row.key === 'a')!;
+  expect(a).toMatchObject({ include: false, over_listed: 1 });
+  expect(c.review.problems).toEqual([]);
+  expect(c.canSubmit).toBe(true);
+});
