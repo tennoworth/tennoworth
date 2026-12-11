@@ -491,7 +491,7 @@ export interface SlimItemInfo {
 
 /** A resolved owned record. Keyed by composite `${slug}|${subtype ?? ''}`
  *  in the owned Map so each relic refinement is its own row, and ranked
- *  copies by `${slug}||${rank}` (see `ownedKey`). */
+ *  copies by `${slug}||${rank}` (see `market_domain::inventory::owned_key`). */
 export interface OwnedRecord {
   count: number;
   name: string;

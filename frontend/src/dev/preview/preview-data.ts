@@ -6,7 +6,7 @@ import digestNotice from '../../../../tests/fixtures/notifications/digest.json';
 import type { NotificationEntry } from '../../contracts/desktop';
 import type { OwnedRiven } from '../../domain/rivens';
 import { serializeSnapshot } from '../../domain/snapshot';
-import { previewProtection, type Evaluate } from './protection-preview';
+import { previewOrderVerdicts, previewProtection, type Evaluate } from './protection-preview';
 import type { ProtectionInventory, ProtectionPlan } from '../../contracts/protection';
 import type { Market } from '../../contracts/data';
 
@@ -186,12 +186,15 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       { id: 'preview-momentum', platinum: 21, visible: true, quantity: 1, rank: 5, name: 'Arcane Momentum', slug: 'arcane_momentum', item_id: 'arcane_momentum', side: 'sell' as const, per_trade: null, subtype: null },
       { id: 'preview-pyrana', platinum: 45, visible: true, quantity: 1, name: 'Pyrana Prime Set', slug: 'pyrana_prime_set', item_id: 'pyrana_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
     ] : [
-      { id: 'preview-order', platinum: 90, visible: true, quantity: 2, name: 'Pyrana Prime Set', slug: 'pyrana_prime_set', item_id: 'pyrana_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
+      // Priced at the snapshot in `orders-listed-since`, so only the count shows.
+      { id: 'preview-order', platinum: scenario === 'orders-listed-since' ? 60 : 90, visible: true, quantity: 2, name: 'Pyrana Prime Set', slug: 'pyrana_prime_set', item_id: 'pyrana_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
       ...(sessionSample ? [{ id: 'preview-flow', platinum: 26, visible: true, quantity: 5, rank: 0, name: 'Primed Flow', slug: 'primed_flow', item_id: 'primed_flow', side: 'sell' as const, per_trade: null, subtype: null }] : []),
       // An unranked listing of every copy held, which a keep rule then cuts
       // into: a rank-0 listing gets no such verdict, the scan cannot count it.
       ...(scenario.startsWith('protection') ? [{ id: 'preview-ivara', platinum: 15, visible: true, quantity: 4, name: 'Ivara Prime Neuroptics Blueprint', slug: 'ivara_prime_neuroptics_blueprint', item_id: 'ivara_prime_neuroptics_blueprint', side: 'sell' as const, per_trade: null, subtype: null }] : []),
       ...(sessionSample ? [{ id: 'preview-arcane', platinum: 48, visible: true, quantity: 12, rank: 0, name: 'Arcane Energize', slug: 'arcane_energize', item_id: 'arcane_energize', side: 'sell' as const, per_trade: 6, subtype: null }] : []),
+      // A listing made since the scan: nothing measures it until the next one.
+      ...(scenario === 'orders-listed-since' ? [{ id: 'preview-ash', platinum: 9, visible: true, quantity: 1, name: 'Ash Prime Blueprint', slug: 'ash_prime_blueprint', item_id: 'ash_prime_blueprint', side: 'sell' as const, per_trade: null, subtype: null }] : []),
       ...(unownedSample ? [
         { id: 'preview-unowned', platinum: 12, visible: true, quantity: 1, name: 'Ash Prime Blueprint', slug: 'ash_prime_blueprint', item_id: 'ash_prime_blueprint', side: 'sell' as const, per_trade: null, subtype: null },
         { id: 'preview-set', platinum: 200, visible: true, quantity: 1, name: 'Akbolto Prime Set', slug: 'akbolto_prime_set', item_id: 'akbolto_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
@@ -291,17 +294,31 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       const unlocked = (responses.wfm_auth_status as { unlocked: boolean }).unlocked;
       return { ...structuredClone(responses.trade_session_state as object), supported_slugs: unlocked ? [...owned.keys(), 'arcane_energize'] : null };
     }
-    if (command === 'protection_state') {
+    if (command === 'protection_state' || command === 'order_verdicts') {
       if (!native) throw new Error('The preview has no native holdings.');
       const unknown = scenario === 'protection-error' || !(responses.wfm_auth_status as { unlocked: boolean }).unlocked;
       const orders = (responses.fetch_orders as Array<{ id: string; quantity: number; slug: string; rank?: number; subtype: string | null; side: string }>)
         .filter(row => row.side === 'sell').map(row => ({ id: row.id, slug: row.slug, subtype: row.subtype, rank: row.rank ? row.rank : null, quantity: row.quantity, created_at: null }));
       const [evaluate, market] = await Promise.all([native.evaluate, marketFor(await native.market())]);
-      return previewProtection(evaluate, market, {
+      const account = {
         plan: structuredClone(protectionPlan), reserveCopies: Number(settings.get('reserve-copies') ?? 0), snapshotId: empty ? null : 1,
         orders: unknown ? null : orders,
         ordersError: scenario === 'logged-out' ? 'Unlock WFM to account for your current listings.' : 'Current sell orders are unavailable.',
-      }, args?.inventory as ProtectionInventory);
+        listedSince: ['preview-ash'],
+      };
+      const rows = [...owned].map(([key, row]) => ({ key, slug: row.slug, subtype: row.subtype, rank: row.rank ?? null, count: row.count, leveled: row.leveled, in_use: row.in_use ?? 0 }));
+      if (command === 'order_verdicts') {
+        if (unknown) throw { code: 'needs_login', message: 'Sign in to warframe.market to check your listings.' };
+        return previewOrderVerdicts(evaluate, market, account, rows);
+      }
+      return previewProtection(evaluate, market, account, args?.inventory as ProtectionInventory, rows);
+    }
+    // The sample's quantity fixes go through: the verdict is the one on screen.
+    if (command === 'apply_quantity_fix') {
+      const rows = responses.fetch_orders as Array<{ id: string; quantity: number }>;
+      responses.fetch_orders = args?.kind === 'not_owned' ? rows.filter(row => row.id !== args?.orderId)
+        : rows.map(row => row.id === args?.orderId ? { ...row, quantity: Number(args?.suggested) } : row);
+      return { order_id: args?.orderId, status: 'ok', message: null };
     }
     if (command === 'list_notifications') {
       if (scenario === 'loading') await new Promise(resolve => setTimeout(resolve, 1500));
@@ -334,8 +351,6 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       responses.list_trades = (responses.list_trades as Array<{ id: number }>).map(row => row.id === args?.id ? { ...row, reading: args?.reading ?? null } : row);
       return null;
     }
-    // The sample's one snapshot, confirmed a minute ago, with no trade since.
-    if (command === 'scan_trades') return args?.snapshotId === 1 ? { takenAt: (now - 60) * 1000, traded: [] } : null;
     if (command === 'listing_outcomes') return structuredClone(listingOutcomes);
     if (command === 'set_auto_close') { (responses.eelog_status as { auto_close: boolean }).auto_close = Boolean(args?.enabled); return null; }
     if (command === 'set_listing_outcomes') { listingOutcomes = { ...listingOutcomes, enabled: Boolean(args?.enabled), session: noOutcome, manual: noOutcome }; return null; }

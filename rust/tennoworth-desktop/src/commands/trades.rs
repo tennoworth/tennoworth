@@ -21,10 +21,12 @@ pub async fn trade_session_state(app: AppHandle) -> Result<TradeSessionState, Cm
         );
         let session = app.state::<std::sync::Arc<crate::services::wfm::session::WfmSession>>();
         let signed_in = session.require_signed_in().ok();
+        let db = app.state::<Db>();
         session_state(
-            &app.state::<Db>(),
+            &db,
             &market,
             signed_in.as_ref(),
+            &crate::services::trading::verdicts::Judge::gather(&app, &db),
             |unlocked| {
                 wfm_trading::orders::listing::list_user_order_rows(unlocked)
                     .map_err(|e| e.to_string())
@@ -46,6 +48,7 @@ fn session_state(
     db: &Db,
     market: &crate::services::market::sellables::MarketData,
     signed_in: Option<&crate::services::wfm::session::SignedIn>,
+    judge: &crate::services::trading::verdicts::Judge,
     read: impl FnOnce(
         &wfm_trading::orders::listing::Unlocked,
     ) -> Result<market_domain::orders::OwnSellBook, String>,
@@ -57,7 +60,7 @@ fn session_state(
         .and_then(|s| s.reads.orders_or_read(SESSION_ORDERS, || read(&s.unlocked)))
         .filter(|book| book.left_out.is_empty());
     let copies = market
-        .session_caps(db, book.as_deref())
+        .session_caps(db, book.as_deref(), judge)
         .map_err(CmdError::internal)?;
     let unlocked = signed_in.map(|s| &s.unlocked);
     let bulk_slugs = unlocked
@@ -265,7 +268,8 @@ mod tests {
             Err("warframe.market is limiting requests".to_owned())
         };
         for _ in 0..3 {
-            let state = session_state(&db, &market, Some(&signed_in), failing).unwrap();
+            let state = session_state(&db, &market, Some(&signed_in), &Default::default(), failing)
+                .unwrap();
             assert!(state.allowance.remaining.is_some());
             assert!(!state.orders_read);
             assert_eq!(state.listings, None);
@@ -279,7 +283,7 @@ mod tests {
     fn read_orders_count_the_live_listing_and_its_lot() {
         let (db, market) = scanned();
         let signed_in = signed_in("read-orders");
-        let state = session_state(&db, &market, Some(&signed_in), |_| {
+        let state = session_state(&db, &market, Some(&signed_in), &Default::default(), |_| {
             Ok(market_domain::orders::OwnSellBook {
                 orders: vec![market_domain::orders::OwnSellOrder {
                     id: "o1".into(),
@@ -309,7 +313,8 @@ mod tests {
             (Some(1), Some(3), Some(3), Some(4))
         );
         // Signed out: no orders, the allowance all the same.
-        let state = session_state(&db, &market, None, |_| unreachable!()).unwrap();
+        let state =
+            session_state(&db, &market, None, &Default::default(), |_| unreachable!()).unwrap();
         assert!(!state.orders_read && state.allowance.remaining.is_some());
     }
 
@@ -317,7 +322,7 @@ mod tests {
     fn a_hidden_listing_is_not_counted_among_the_listings_using_trades() {
         let (db, market) = scanned();
         let signed_in = signed_in("hidden-order");
-        let state = session_state(&db, &market, Some(&signed_in), |_| {
+        let state = session_state(&db, &market, Some(&signed_in), &Default::default(), |_| {
             Ok(market_domain::orders::OwnSellBook {
                 orders: vec![market_domain::orders::OwnSellOrder {
                     id: "o1".into(),

@@ -61,11 +61,13 @@ export interface OrderCapability {
   resumePendingPlan(): Promise<PlanResponse>;
   discardPendingPlan(): Promise<unknown>;
   fetchOrders(): Promise<import('./generated/desktop').OwnOrder[]>;
-  /** `kept` marks a "sells copies you keep" fix: native recomputes its
-   *  quantity against the account's current orders, never lowers it below
-   *  what the keep rules leave, and refuses when no cut is needed. */
-  updateOrder(orderId: string, patch: OrderPatch, options?: { kept?: boolean }): Promise<unknown>;
+  updateOrder(orderId: string, patch: OrderPatch): Promise<unknown>;
   deleteOrder(orderId: string): Promise<unknown>;
+  /** The one-click fix for a listing's quantity verdict: deletes a listing of
+   *  nothing owned, else lowers it to `suggested`. Native judges the verdict
+   *  again on a fresh read first and rejects with `verdict_changed` when it
+   *  no longer stands. */
+  applyQuantityFix(orderId: string, kind: import('./generated/desktop').QuantityKind, suggested: number): Promise<unknown>;
   bulkVisibility(orderIds: string[], visible: boolean): Promise<{ results: ItemResult[] }>;
 }
 

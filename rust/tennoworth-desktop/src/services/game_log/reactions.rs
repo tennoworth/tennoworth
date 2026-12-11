@@ -29,6 +29,19 @@ static FUSED_AT: AtomicI64 = AtomicI64::new(0);
 /// seconds; 0 when it has not this run.
 static INVENTORY_CHANGED_AT: AtomicI64 = AtomicI64::new(0);
 
+/// When the latest scan this run began its walk, unix seconds; 0 before one.
+static WALK_BEGAN: AtomicI64 = AtomicI64::new(0);
+
+/// A scan began walking memory at `started_at` (unix seconds): the next
+/// inventory change is the one that ends what it vouches for.
+pub fn note_scan_walk(started_at: i64) {
+    WALK_BEGAN.fetch_max(started_at, Ordering::SeqCst);
+}
+
+/// The log said the inventory changed outside a trade, so the latest scan no
+/// longer vouches for what the player holds (no payload).
+pub const EVENT_INVENTORY_CHANGED: &str = "inventory-changed";
+
 /// When the log last said the inventory changed outside a trade: it loaded,
 /// the player returned to the ship (from a mission, where relics crack and
 /// drops land, or from a relay, where Baro sells), or a fusion was
@@ -38,14 +51,19 @@ pub fn inventory_changed_at() -> i64 {
     INVENTORY_CHANGED_AT.load(Ordering::SeqCst)
 }
 
-/// Note when `signal` says the inventory changed outside a trade.
-fn note_inventory_change(signal: &GameSignal<'_>, now: i64) {
-    if matches!(
+/// Note when `signal` says the inventory changed outside a trade. Whether
+/// to announce it: only the first change since the walk that began at
+/// `walk_began` (or this run's first) moves what the scan vouches for, and
+/// each announcement costs a read of the orders.
+fn note_inventory_change(signal: &GameSignal<'_>, now: i64, walk_began: i64) -> bool {
+    if !matches!(
         signal,
         GameSignal::InventorySynced | GameSignal::ReturningToShip | GameSignal::FusionConfirmed
     ) {
-        INVENTORY_CHANGED_AT.fetch_max(now, Ordering::SeqCst);
+        return false;
     }
+    let before = INVENTORY_CHANGED_AT.fetch_max(now, Ordering::SeqCst);
+    before == 0 || before < walk_began
 }
 
 /// A fingerprint of an in-game name: only its letters and digits, lowercased,
@@ -107,7 +125,13 @@ pub fn react(app: &AppHandle, line: &str) {
         return;
     };
     report_first(signal.kind());
-    note_inventory_change(&signal, crate::services::unix_now());
+    if note_inventory_change(
+        &signal,
+        crate::services::unix_now(),
+        WALK_BEGAN.load(Ordering::SeqCst),
+    ) {
+        let _ = tauri::Emitter::emit(app, EVENT_INVENTORY_CHANGED, ());
+    }
     let scanner = app.try_state::<AutoScanState>();
     match signal {
         GameSignal::InventorySynced => {
@@ -332,8 +356,18 @@ mod tests {
         .enumerate()
         {
             let at = base + i as i64;
-            note_inventory_change(signal, at);
+            // A scan walked in the same second as each: its first change is announced.
+            assert!(
+                note_inventory_change(signal, at, at),
+                "{} is announced",
+                signal.kind()
+            );
             assert_eq!(inventory_changed_at(), at, "{}", signal.kind());
+            assert!(
+                !note_inventory_change(signal, at, at),
+                "{} again before the next scan changes nothing",
+                signal.kind()
+            );
         }
         // Nothing moves copies here, and a late note never moves the time back.
         let last = inventory_changed_at();
@@ -342,9 +376,13 @@ mod tests {
             GameSignal::TradeWindow(true),
             GameSignal::GameFocus(true),
         ] {
-            note_inventory_change(&signal, last + 10);
+            assert!(
+                !note_inventory_change(&signal, last + 10, last + 5),
+                "{}",
+                signal.kind()
+            );
         }
-        note_inventory_change(&GameSignal::InventorySynced, last - 10);
+        note_inventory_change(&GameSignal::InventorySynced, last - 10, 0);
         assert_eq!(inventory_changed_at(), last);
     }
 

@@ -3548,6 +3548,12 @@ msgctxt "keep.conflicts"
 msgid "△ Some keep rules or existing listings exceed the copies you own. Review the quantity details below."
 msgstr "△ 일부 보관 규칙이나 기존 등록이 보유 수량을 넘습니다. 아래 수량 상세를 확인하세요."
 
+#. Notice. Shown instead of the conflict warning when the app cannot be sure: the scan may be out of date, or may miss ranked copies.
+#, fuzzy
+msgctxt "keep.mayConflict"
+msgid "△ Some listings may exceed the copies you own. Check them in My orders, which says why for each."
+msgstr "△ 일부 등록이 보유 수량을 넘을 수 있습니다. 내 주문에서 확인하세요. 각 등록의 이유가 표시됩니다."
+
 #. Warning.
 #, fuzzy
 msgctxt "keep.unavailable"
@@ -3577,6 +3583,36 @@ msgstr "유효한 수량을 기다리는 중"
 msgctxt "keep.needsReview"
 msgid "Some quantities need review"
 msgstr "일부 수량 확인 필요"
+
+#. Status, when listings may exceed the copies owned but the app cannot be sure.
+#, fuzzy
+msgctxt "keep.mayNeedCheck"
+msgid "Some listings may need a check"
+msgstr "일부 등록은 확인이 필요할 수 있음"
+
+#. Status, when the keep rules apply but no listing could be measured against the last scan (see My orders for why).
+#, fuzzy
+msgctxt "keep.listingsUnchecked"
+msgid "Applied · your listings could not be checked against the scan"
+msgstr "적용됨 · 등록을 스캔과 비교할 수 없었습니다"
+
+#. Status, when the game says the inventory changed since the last scan, so no listing can be checked against it until the next scan.
+#, fuzzy
+msgctxt "keep.inventoryChanged"
+msgid "Applied · inventory changed since your last scan - scan to check listings"
+msgstr "적용됨 · 마지막 스캔 후 인벤토리가 바뀜 - 스캔해서 등록을 확인하세요"
+
+#. Status, when every listing was listed or raised since the last scan, so none could be checked against it.
+#, fuzzy
+msgctxt "keep.listingsNoneChecked"
+msgid "Applied · your listings changed since your last scan - scan to check them"
+msgstr "적용됨 · 마지막 스캔 후 등록이 바뀜 - 스캔해서 확인하세요"
+
+#. Status, when some listings were listed or raised since the last scan, so only the rest could be checked. My orders says the same.
+#, fuzzy
+msgctxt "keep.listingsSomeChecked"
+msgid "Applied · {count} of {total} listings checked against your last scan; the others changed since it"
+msgstr "적용됨 · 등록 {total}개 중 {count}개를 마지막 스캔과 비교함. 나머지는 그 후 변경됨"
 
 #. Status.
 #, fuzzy
@@ -6393,6 +6429,18 @@ msgctxt "orders.noIssuesScan"
 msgid "no issues in {count, plural, one {# listing} other {# listings}} · quantities checked against your last scan"
 msgstr "{count, plural, other {등록 #개}} 문제 없음 · 마지막 스캔과 수량 비교함"
 
+#. Panel status when only some listings could be measured against the scan: the others were listed or raised since it.
+#, fuzzy
+msgctxt "orders.noIssuesScanSome"
+msgid "no issues found · quantities checked for {count} of {total} listings against your last scan"
+msgstr "문제 없음 · 등록 {total}개 중 {count}개의 수량을 마지막 스캔과 비교함"
+
+#. Appended to a panel status (live prices checked, or listings needing attention) when only some listings could be measured against the last scan. Starts with a separator.
+#, fuzzy
+msgctxt "orders.quantitiesSome"
+msgid " · quantities checked for {count} of {total} listings against your last scan"
+msgstr " · 등록 {total}개 중 {count}개의 수량을 마지막 스캔과 비교함"
+
 #. Panel status.
 #, fuzzy
 msgctxt "orders.nothingFlagged"
@@ -6452,6 +6500,12 @@ msgstr "미보유 {count}"
 msgctxt "orders.chip.overListed"
 msgid "{count} listed beside another listing"
 msgstr "다른 등록과 겹침 {count}"
+
+#. Issue chip: ranked listings that list more copies at their rank than the scan found free. Advice only: the scan may miss ranked copies.
+#, fuzzy
+msgctxt "orders.chip.rankShort"
+msgid "{count} above the rank's free copies"
+msgstr "랭크 여유 수량 초과 {count}"
 
 #. Issue chip: listings that sell copies the player chose to keep.
 #, fuzzy
@@ -6825,6 +6879,36 @@ msgctxt "orders.health.overListed"
 msgid "shares copies with another listing"
 msgstr "다른 등록과 사본을 공유"
 
+#. Health cell: a ranked listing lists more copies at its rank than the scan found free. Advice only.
+#, fuzzy
+msgctxt "orders.health.rankShort"
+msgid "more than this rank’s free copies"
+msgstr "이 랭크의 여유 수량보다 많음"
+
+#. Health cell: the last scan says the listing is larger than the copies owned, but the app cannot vouch for every trade since. Advice only.
+#, fuzzy
+msgctxt "orders.health.mayExcess"
+msgid "may be more than you own"
+msgstr "보유 수량보다 많을 수 있음"
+
+#. Health cell: the last scan found no copy, but the app cannot vouch for every trade since. Advice only.
+#, fuzzy
+msgctxt "orders.health.mayNotOwned"
+msgid "may no longer be in your inventory"
+msgstr "더 이상 인벤토리에 없을 수 있음"
+
+#. Health cell: as "sells copies you keep", but the app cannot vouch for every trade since the scan. Advice only.
+#, fuzzy
+msgctxt "orders.health.mayKept"
+msgid "may sell copies you keep"
+msgstr "보관할 사본을 판매 중일 수 있음"
+
+#. Health cell: as "shares copies with another listing", but the app cannot vouch for every trade since the scan.
+#, fuzzy
+msgctxt "orders.health.mayOverListed"
+msgid "may share copies with another listing"
+msgstr "다른 등록과 사본을 공유할 수 있음"
+
 #. Health cell: the listing is larger than the copies left after the keep rules.
 #, fuzzy
 msgctxt "orders.health.kept"
@@ -7008,6 +7092,55 @@ msgctxt "orders.why.kept"
 msgid "Listed ×{listed}, but your keep rules leave {free, plural, =0 {no copy} one {# copy} other {# copies}} of it to sell. Lower the listing or keep fewer."
 msgstr "×{listed} 등록했지만 보관 규칙상 판매할 수 있는 것은 {free, plural, other {#개}}입니다. 등록 수량을 줄이거나 보관 수를 줄이세요."
 
+#. Tooltip and Gaming row reason. No fix is offered.
+#, fuzzy
+msgctxt "orders.why.rankShort"
+msgid "Listed ×{listed} at this rank, but your last scan found {free, plural, =0 {no free copy} one {# free copy} other {# free copies}} at it. The scan can miss ranked copies and does not see a rank-up, so check the listing yourself."
+msgstr "이 랭크로 ×{listed} 등록했지만 마지막 스캔에서 찾은 여유 수량은 {free, plural, other {#개}}입니다. 스캔은 랭크가 있는 사본을 놓칠 수 있고 랭크업을 보지 못하니 등록을 직접 확인하세요."
+
+#. Added after a quantity reason when no one-click fix is offered because the scan may be out of date.
+#, fuzzy
+msgctxt "orders.why.mayCheck"
+msgid "The app can’t vouch for every trade since your last scan, so check the listing yourself, or scan again."
+msgstr "앱이 마지막 스캔 이후의 모든 거래를 확인하지 못했으니 등록을 직접 확인하거나 다시 스캔하세요."
+
+#. Panel status line when no listing is checked against the inventory: the app could not place every listing (an item it does not know yet, or a failed read).
+#, fuzzy
+msgctxt "orders.unchecked.orders_unread"
+msgid "quantities not checked: some listings could not be read"
+msgstr "수량 미확인: 일부 등록을 읽을 수 없음"
+
+#. Panel status line when no listing is checked against the inventory.
+#, fuzzy
+msgctxt "orders.unchecked.no_scan"
+msgid "quantities not checked: no game scan yet"
+msgstr "수량 미확인: 아직 게임 스캔이 없음"
+
+#. Panel status line when no listing is checked against the inventory.
+#, fuzzy
+msgctxt "orders.unchecked.not_latest"
+msgid "quantities not checked: a newer scan is waiting"
+msgstr "수량 미확인: 더 최신 스캔이 대기 중"
+
+#. Panel status line when no listing is checked against the inventory.
+#, fuzzy
+msgctxt "orders.unchecked.attempt_failed"
+msgid "quantities not checked: the last scan attempt failed"
+msgstr "수량 미확인: 마지막 스캔 시도가 실패함"
+
+#. Panel status line when no listing is checked against the inventory.
+#, fuzzy
+msgctxt "orders.unchecked.other_account"
+msgid "quantities not checked: the game is logged in to another account"
+msgstr "수량 미확인: 게임이 다른 계정으로 로그인됨"
+
+#. Panel status line when no listing is checked against the inventory.
+#, fuzzy
+#| msgid "quantities not checked: the game says your inventory changed since the last scan"
+msgctxt "orders.unchecked.inventory_changed"
+msgid "quantities not checked: inventory changed since your last scan - scan to check listings"
+msgstr "수량 미확인: 마지막 스캔 후 인벤토리가 바뀜 - 스캔해서 등록을 확인하세요"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.why.excess"
@@ -7139,12 +7272,6 @@ msgstr "{item} 가격을 묶음당 {total}p로 수정했습니다."
 msgctxt "orders.qtySet"
 msgid "{item} quantity set to {count}."
 msgstr "{item} 수량을 {count}개로 설정했습니다."
-
-#. Toast, when the new quantity could not be read back.
-#, fuzzy
-msgctxt "orders.qtyChanged"
-msgid "{item} quantity lowered."
-msgstr "{item} 수량을 줄였습니다."
 
 #. Toast. A not-owned or over-quantity fix is refused because the scan no longer vouches for the inventory.
 #, fuzzy
@@ -9143,6 +9270,12 @@ msgstr "더 이상 보유하지 않은 물건을 등록함"
 msgctxt "settings.health.over-listed"
 msgid "Listings sharing the same copies"
 msgstr "같은 사본을 공유하는 등록"
+
+#. Checkbox: a listing problem My orders can point out. Advice only, for mods and arcanes listed at a rank.
+#, fuzzy
+msgctxt "settings.health.rank-short"
+msgid "Listing more of a rank than the scan found free"
+msgstr "스캔에서 찾은 여유 수량보다 많이 랭크 등록"
 
 #. Checkbox: a listing problem My orders can point out.
 #, fuzzy
@@ -15898,6 +16031,12 @@ msgstr ""
 msgctxt "gaming.ordersIssues"
 msgid "{count, plural, one {# needs a fix} other {# need a fix}}"
 msgstr ""
+
+#. Orders heading line, after the listing count, when listings have advice but nothing one press fixes.
+#, fuzzy
+msgctxt "gaming.ordersToCheck"
+msgid "{count, plural, one {# to check} other {# to check}}"
+msgstr "{count, plural, other {확인할 항목 #개}}"
 
 #. Orders heading line, after the listing count, when nothing needs fixing.
 msgctxt "gaming.ordersFine"

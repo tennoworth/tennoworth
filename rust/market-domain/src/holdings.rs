@@ -13,8 +13,8 @@ use ts_rs::TS;
 
 mod verdict;
 pub use verdict::{
-    evidence, Evidence, EvidenceFacts, Gap, OrderQuantity, QuantityKind, TradeWindow, TradedCopies,
-    ORDER_CLOCK_SKEW_MS, SCAN_TRUSTED_MS,
+    evidence, Evidence, EvidenceFacts, Gap, ListingsChecked, OrderQuantity, QuantityKind,
+    TradeWindow, TradedCopies, ORDER_CLOCK_SKEW_MS, SCAN_TRUSTED_MS,
 };
 
 /// One owned row, keyed as the Sell view keys it (`inventory::owned_key`).
@@ -264,11 +264,31 @@ pub fn allocate(
     }
 }
 
+#[cfg(test)]
 impl Allocation {
     /// Kept and listed copies the scan does not hold.
-    pub fn over_owned(&self) -> bool {
+    fn over_owned(&self) -> bool {
         self.protected.saturating_add(self.listed.unwrap_or(0)) > self.owned
     }
+}
+
+/// Whether the holdings conflict for sure, and whether they may. Keeping
+/// more than the scan holds is the keep rules' own conflict; a listing past
+/// what is owned is its order's verdict, so the Keep status says what My
+/// orders and the trade check say: sure where the verdict is certain, one to
+/// check where it has a kind it cannot vouch for, nothing where it has none.
+fn conflicts(
+    items: &BTreeMap<String, Allocation>,
+    ranked: &BTreeMap<String, BTreeMap<u32, Allocation>>,
+    orders: &BTreeMap<String, OrderQuantity>,
+) -> (bool, bool) {
+    let keeps_over = items
+        .values()
+        .chain(ranked.values().flat_map(BTreeMap::values))
+        .any(|row| row.protected > row.owned);
+    let judged = || orders.values().filter(|order| order.kind.is_some());
+    let sure = keeps_over || judged().any(|order| order.certain);
+    (sure, !sure && judged().next().is_some())
 }
 
 /// Whether a row can be offered for listing, and if not, why.
@@ -314,7 +334,8 @@ pub enum Issue {
         message: String,
     },
     NoScan,
-    /// Kept and listed copies of an allocation exceed the copies held.
+    /// Kept copies of an allocation exceed the copies held. A listing past
+    /// them is its order's verdict to report, never an issue here.
     OverOwned {
         slug: String,
         rank: Option<u32>,
@@ -331,11 +352,16 @@ impl Issue {
         match self {
             Self::Goal { message } | Self::Orders { message } => message.clone(),
             Self::NoScan => "Scan inventory before allocating copies.".into(),
-            Self::OverOwned { slug, rank: None } => format!("{slug}: kept and listed copies exceed the current inventory; review existing orders."),
-            Self::OverOwned { slug, rank: Some(rank) } => format!("{slug} rank {rank}: copies in use and listed exceed the current inventory; review existing orders."),
-            Self::MissingProtected { slug, count } => format!(
-                "{slug}: {count} kept copies are not present in the confirmed inventory."
-            ),
+            Self::OverOwned { slug, rank: None } => {
+                format!("{slug}: kept copies exceed the current inventory; review what you keep.")
+            }
+            Self::OverOwned {
+                slug,
+                rank: Some(rank),
+            } => format!("{slug} rank {rank}: copies in use exceed the current inventory."),
+            Self::MissingProtected { slug, count } => {
+                format!("{slug}: {count} kept copies are not present in the confirmed inventory.")
+            }
         }
     }
 }
@@ -369,8 +395,24 @@ pub struct Holdings {
     /// Slugs the Keep editor can protect: unranked market items, a fish by
     /// its item rather than its sizes.
     pub protectable: Vec<String>,
-    /// Whether any allocation keeps and lists more copies than the scan holds.
+    /// Whether any allocation keeps more copies than the scan holds, or an
+    /// order's verdict is certain ([`OrderQuantity::certain`]).
     pub conflicts: bool,
+    /// Whether some order has a verdict the app cannot vouch for: one the
+    /// player may want to check. False whenever `conflicts` is true.
+    pub may_conflict: bool,
+    /// Whether there are listings but no order could be measured against
+    /// the scan (no evidence, or a listing that cannot be placed): the Keep
+    /// status must not read that as "nothing wrong".
+    pub listings_unchecked: bool,
+    /// Why `listings_unchecked`, when the scan's evidence says (the game
+    /// says the inventory changed since it, say); `None` for listings the
+    /// app could not place.
+    pub unchecked_why: Option<Gap>,
+    /// How many listings the scan measured, of those it could: fewer means
+    /// some were made or raised since it, and the Keep status must say so
+    /// rather than call the listings checked.
+    pub listings_checked: ListingsChecked,
     /// The goal's recipe does not resolve whole: estimates keep the parts it
     /// still names, and nothing is available.
     pub goal_unresolved: bool,
@@ -379,7 +421,11 @@ pub struct Holdings {
     pub unknown: u32,
     /// Listable rows placed without current orders.
     pub unchecked: u32,
-    /// Own orders that list kept copies. Empty while the goal is unresolved.
+    /// Own orders that list kept copies, which the order verdicts read.
+    /// Empty while the goal is unresolved. Not sent: [`Holdings::orders`]
+    /// is every reader's answer.
+    #[serde(skip)]
+    #[ts(skip)]
     pub kept_listings: Vec<KeptListing>,
     /// Each own order's quantity against the scan, by order id. Empty while
     /// the orders are unread, and when any listing cannot be placed (a set
@@ -389,7 +435,7 @@ pub struct Holdings {
     /// Copies on each own set order, by set slug. A scan holds a set only as
     /// its parts, so no row carries them, but a send for the set replaces
     /// the order and must keep them. An order that lists kept copies counts
-    /// only the copies that fit (its [`KeptListing::fits`]).
+    /// only the copies that fit beside what is kept.
     pub own_sets: BTreeMap<String, u32>,
 }
 
@@ -643,7 +689,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
             row.estimated = None;
             row.available = None;
         }
-        if row.over_owned() {
+        if row.protected > row.owned {
             issues.push(Issue::OverOwned {
                 slug: slug.to_owned(),
                 rank: None,
@@ -702,7 +748,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
             row.estimated = None;
             row.available = None;
         }
-        if row.over_owned() {
+        if row.protected > row.owned {
             issues.push(Issue::OverOwned {
                 slug: slug.to_owned(),
                 rank: Some(rank),
@@ -757,17 +803,24 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         .as_ref()
         .map(|_| verdict::orders(input, &kept_listings, latest))
         .unwrap_or_default();
-    let conflicts = items.values().any(Allocation::over_owned)
-        || ranked
-            .values()
-            .flat_map(BTreeMap::values)
-            .any(Allocation::over_owned);
+    let (conflicts, may_conflict) = conflicts(&items, &ranked, &orders);
+    let listings_unchecked = input.orders.as_ref().is_some_and(|own| !own.is_empty())
+        && (matches!(input.evidence, Evidence::None(_)) || orders.is_empty());
+    let listings_checked = verdict::checked(input, &orders, latest);
+    let unchecked_why = match input.evidence {
+        Evidence::None(gap) if listings_unchecked => Some(gap),
+        _ => None,
+    };
     Holdings {
         items,
         ranked,
         rows,
         protectable: protectable.into_iter().collect(),
         conflicts,
+        may_conflict,
+        listings_unchecked,
+        unchecked_why,
+        listings_checked,
         goal_unresolved,
         issues,
         unknown,
@@ -1145,7 +1198,9 @@ mod tests {
     fn holdings_match_the_fixture() {
         for case in cases() {
             let held = holdings(&case.input);
-            let actual = serde_json::to_value(&held).unwrap();
+            let mut actual = serde_json::to_value(&held).unwrap();
+            // Not sent, but the order verdicts read it, so the cases pin it.
+            actual["kept_listings"] = serde_json::to_value(&held.kept_listings).unwrap();
             let mut expected = case.expect.clone();
             let sends = expected.as_object_mut().unwrap().remove("sends");
             matches(&case.name, "", &actual, &expected);

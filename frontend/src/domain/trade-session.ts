@@ -3,7 +3,7 @@
 // call shape and the modes the pane offers.
 import type { MarketItemEntry } from '../contracts/data';
 import { call, jsNumber, native } from './native';
-import type { AllocatedSet, SessionBudget, SessionCopies } from '../contracts/generated/web';
+import type { AllocatedSet, OrderQuantity, SessionBudget, SessionCopies } from '../contracts/generated/web';
 
 export type SessionMode = 'fast' | 'per-trade' | 'clear' | 'max';
 export const SESSION_MODES: Array<{ id: SessionMode; name: string; description: string }> = [
@@ -36,6 +36,8 @@ export interface SessionCandidate {
   holds?: number | null;
   /** Whether that order is hidden: off the plan it uses no trades. */
   listed_hidden?: boolean;
+  /** The verdict on that order; a flagged one is left to My orders. */
+  verdict?: OrderQuantity | null;
 }
 
 export interface SessionRow extends SessionCandidate {
@@ -82,7 +84,7 @@ export interface SessionRequest {
 export function selectSession(request: SessionRequest): SessionPlan {
   const result = call({ op: 'select_session', input: {
     ...request,
-    candidates: request.candidates.map((row) => ({ ...row, subtype: row.subtype ?? undefined, holds: row.holds ?? undefined })),
+    candidates: request.candidates.map((row) => ({ ...row, subtype: row.subtype ?? undefined, holds: row.holds ?? undefined, verdict: row.verdict ?? undefined })),
     remaining: request.remaining ?? undefined,
     listings: request.listings ?? undefined,
   } });
@@ -95,7 +97,7 @@ export function selectSession(request: SessionRequest): SessionPlan {
 export function refreshCandidates(candidates: SessionCandidate[], copies: Record<string, SessionCopies>,
   orders: ReadonlyArray<{ slug: string; rank?: number | null; subtype?: string | null; quantity: number; per_trade?: number | null; visible?: boolean | null }>): SessionCandidate[] {
   const refreshed = call({ op: 'refresh_candidates', input: {
-    candidates: candidates.map((row) => ({ ...row, subtype: row.subtype ?? undefined, holds: row.holds ?? undefined })),
+    candidates: candidates.map((row) => ({ ...row, subtype: row.subtype ?? undefined, holds: row.holds ?? undefined, verdict: row.verdict ?? undefined })),
     copies,
     orders: orders.map((o) => ({ slug: o.slug, rank: o.rank ?? null, subtype: o.subtype ?? null, quantity: o.quantity, per_trade: o.per_trade ?? null, visible: o.visible !== false })),
   } });

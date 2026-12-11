@@ -48,6 +48,7 @@ export const GAMING = {
 
   'gaming.ordersCount': m('{count, plural, one {# listing} other {# listings}}', 'Orders heading line.'),
   'gaming.ordersIssues': m('{count, plural, one {# needs a fix} other {# need a fix}}', 'Orders heading line, after the listing count.'),
+  'gaming.ordersToCheck': m('{count, plural, one {# to check} other {# to check}}', 'Orders heading line, after the listing count, when listings have advice but nothing one press fixes.'),
   'gaming.ordersFine': m('all priced well', 'Orders heading line, after the listing count, when nothing needs fixing.'),
   'gaming.fixAll': m('Fix all prices', 'Button and X legend.', 24),
   'gaming.ordersLocked': m('Connect warframe.market to see your listings.', 'Orders when signed out or locked.'),

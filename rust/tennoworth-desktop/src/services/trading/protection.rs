@@ -78,9 +78,7 @@ pub struct ProtectionPlan {
 }
 
 pub use market_domain::holdings::Allocation;
-use market_domain::holdings::{
-    HeldRow, Holdings, HoldingsInput, Issue, KeptListing, Listing, RowHolding, Scan,
-};
+use market_domain::holdings::{HeldRow, Holdings, HoldingsInput, Issue, Listing, RowHolding, Scan};
 
 /// The rows the Sell view shows, for estimates when they are not the latest
 /// scan's, and to confirm that they are.
@@ -104,10 +102,24 @@ pub struct ProtectionState {
     /// still estimates, keeping the parts the recipe still names, but nothing
     /// is available to list until the player reviews the goal.
     pub goal_unresolved: bool,
-    /// Whether any allocation, unranked or ranked, keeps and lists more copies
-    /// than the scan holds. The keep status reads this instead of repeating
-    /// the test, so a new kind of allocation is covered where it is made.
+    /// Whether any allocation, unranked or ranked, keeps more copies than the
+    /// scan holds, or keeps and lists more on a scan the app vouches for
+    /// (`Holdings::conflicts`). The keep status reads this instead of
+    /// repeating the test, so a new kind of allocation is covered where it
+    /// is made.
     pub conflicts: bool,
+    /// Whether listings may exceed the copies owned, on a scan the app
+    /// vouches for only in part: the keep status says to check, as My orders
+    /// does.
+    pub may_conflict: bool,
+    /// Listings no order verdict could measure (`Holdings::listings_unchecked`).
+    pub listings_unchecked: bool,
+    /// Listings the scan measured, of those it could
+    /// (`Holdings::listings_checked`).
+    pub listings_checked: market_domain::holdings::ListingsChecked,
+    /// Why the listings went unchecked, when the scan says
+    /// (`Holdings::unchecked_why`).
+    pub unchecked_why: Option<market_domain::holdings::Gap>,
     /// Each row's share of its allocation, by the row's key.
     pub rows: BTreeMap<String, RowHolding>,
     /// Slugs the Keep editor can protect.
@@ -116,8 +128,6 @@ pub struct ProtectionState {
     pub unknown: u32,
     /// Listable rows placed without current orders.
     pub unchecked: u32,
-    /// Own orders that sell copies the keep rules hold, for My orders.
-    pub kept_listings: Vec<KeptListing>,
     /// Copies on each own set order, which a send for the set keeps.
     pub own_sets: BTreeMap<String, u32>,
 }
@@ -222,18 +232,25 @@ pub fn own_sells(body: &serde_json::Value) -> Result<Vec<Listing>, String> {
     sell_book(body)?.holdings()
 }
 
-/// Everything holdings reads, gathered for the rows and what the trades since
-/// the scan moved (as [`MarketData::held_rows`] reads them). `slugs` are further items
-/// whose market facts a caller needs, such as a batch's.
+/// Everything holdings reads, gathered for the rows, what the trades since
+/// the scan moved and what it could not name (as [`MarketData::held_rows`]
+/// reads them). `slugs` are further items whose market facts a caller needs,
+/// such as a batch's. No order is judged until a caller applies a
+/// [`super::verdicts::Judge`].
 pub fn holdings_input(
     db: &Db,
     market: &MarketData,
     plan: &ProtectionPlan,
-    (rows, window): (Vec<HeldRow>, market_domain::holdings::TradeWindow),
+    held: crate::services::market::sellables::Held,
     orders: Result<Vec<Listing>, String>,
     scan: Scan,
     slugs: &[&str],
 ) -> Result<HoldingsInput, String> {
+    let crate::services::market::sellables::Held {
+        rows,
+        window,
+        unresolved,
+    } = held;
     let (orders, orders_error) = match orders {
         Ok(orders) => (Some(orders), None),
         Err(error) => (None, Some(error)),
@@ -277,12 +294,10 @@ pub fn holdings_input(
         orders,
         orders_error,
         scan,
-        // The verdict's own evidence is gathered where a surface reads it;
-        // until then no order is judged.
         book_at_scan: None,
         started_at: None,
         evidence: market_domain::holdings::Evidence::default(),
-        unresolved: None,
+        unresolved,
     })
 }
 
@@ -299,11 +314,14 @@ fn protection_state(
         issues: holdings.issues.iter().map(Issue::message).collect(),
         goal_unresolved: holdings.goal_unresolved,
         conflicts: holdings.conflicts,
+        may_conflict: holdings.may_conflict,
+        listings_unchecked: holdings.listings_unchecked,
+        listings_checked: holdings.listings_checked,
+        unchecked_why: holdings.unchecked_why,
         rows: holdings.rows,
         protectable: holdings.protectable,
         unknown: holdings.unknown,
         unchecked: holdings.unchecked,
-        kept_listings: holdings.kept_listings,
         own_sets: holdings.own_sets,
     }
 }
@@ -317,12 +335,14 @@ fn latest_snapshot(db: &Db) -> Result<Option<i64>, String> {
 }
 
 /// `read` keeps a whole read of `orders` for the sign-in they were read
-/// with, when they were read for one.
+/// with, when they were read for one; `judge` says how far the conflicts of
+/// listings with the scan are sure.
 pub fn state(
     db: &Db,
     market: &MarketData,
     orders: Result<serde_json::Value, String>,
     read: Option<OrdersRead<'_>>,
+    judge: &super::verdicts::Judge,
 ) -> Result<ProtectionState, String> {
     let plan = ProtectionPlan::load(db)?;
     let snapshot_id = latest_snapshot(db)?;
@@ -340,7 +360,8 @@ pub fn state(
     if let (Ok(_), Ok(book), Some(read)) = (&orders, book, read) {
         read.keep(book);
     }
-    let input = holdings_input(db, market, &plan, held, orders, scan, &[])?;
+    let mut input = holdings_input(db, market, &plan, held, orders, scan, &[])?;
+    judge.apply(&mut input);
     let holdings = market_domain::holdings::holdings(&input);
     Ok(protection_state(plan, snapshot_id, holdings))
 }
@@ -365,6 +386,7 @@ pub fn guidance_state(
     orders: Result<serde_json::Value, String>,
     read: Option<OrdersRead<'_>>,
     inventory: GuidanceInventory,
+    judge: &super::verdicts::Judge,
 ) -> Result<ProtectionState, String> {
     let mut keys = std::collections::BTreeSet::new();
     if inventory.rows.len() > 100_000
@@ -385,16 +407,20 @@ pub fn guidance_state(
     let plan = ProtectionPlan::load(db)?;
     let snapshot_id = latest_snapshot(db)?;
     if snapshot_id.is_some() && validate_snapshot(db, inventory.snapshot_id).is_ok() {
-        let (rows, _) = market.held_rows(db)?;
-        if compared(&inventory.rows, market) == compared(&rows, market) {
-            return state(db, market, orders, read);
+        let held = market.held_rows(db)?;
+        if compared(&inventory.rows, market) == compared(&held.rows, market) {
+            return state(db, market, orders, read, judge);
         }
     }
     let input = holdings_input(
         db,
         market,
         &plan,
-        (inventory.rows, Default::default()),
+        crate::services::market::sellables::Held {
+            rows: inventory.rows,
+            window: Default::default(),
+            unresolved: None,
+        },
         Err(String::new()),
         Scan::Unverified,
         &[],
@@ -443,7 +469,10 @@ mod tests {
             &db,
             market,
             &ProtectionPlan::default(),
-            (rows, Default::default()),
+            crate::services::market::sellables::Held {
+                rows,
+                ..Default::default()
+            },
             own_sells(orders),
             Scan::Latest,
             &[],
@@ -602,7 +631,8 @@ mod tests {
             } else {
                 Err("Disconnected".into())
             };
-            let result = guidance_state(&db, &market, orders, None, input).unwrap();
+            let result =
+                guidance_state(&db, &market, orders, None, input, &Default::default()).unwrap();
             assert_eq!(
                 result.snapshot_id, case.expected_snapshot_id,
                 "{}",
@@ -647,7 +677,15 @@ mod tests {
                 })
                 .collect(),
         };
-        let result = guidance_state(&db, &market, Err("Disconnected".into()), None, input).unwrap();
+        let result = guidance_state(
+            &db,
+            &market,
+            Err("Disconnected".into()),
+            None,
+            input,
+            &Default::default(),
+        )
+        .unwrap();
         for slug in slugs {
             assert_eq!(result.items[slug].estimated, Some(2));
             assert_eq!(result.items[slug].available, None);
@@ -690,7 +728,15 @@ mod tests {
                 in_use: 0,
             }],
         };
-        assert!(guidance_state(&db, &market, Err("Disconnected".into()), None, invalid).is_err());
+        assert!(guidance_state(
+            &db,
+            &market,
+            Err("Disconnected".into()),
+            None,
+            invalid,
+            &Default::default()
+        )
+        .is_err());
     }
 
     #[test]
@@ -740,6 +786,7 @@ mod tests {
             Ok(serde_json::json!({"data":{"sell":[],"buy":[]}})),
             None,
             input.clone(),
+            &Default::default(),
         )
         .unwrap();
         assert_eq!(result.snapshot_id, Some(id));
@@ -751,6 +798,7 @@ mod tests {
             Ok(serde_json::json!({"data":{"sell":[],"buy":[]}})),
             None,
             input,
+            &Default::default(),
         )
         .unwrap();
         assert_eq!(changed.snapshot_id, None);
@@ -820,7 +868,14 @@ mod tests {
             goal: None,
         };
         plan.save(&db, &market).unwrap();
-        let missing = state(&db, &market, Err("Disconnected".into()), None).unwrap();
+        let missing = state(
+            &db,
+            &market,
+            Err("Disconnected".into()),
+            None,
+            &Default::default(),
+        )
+        .unwrap();
         assert_eq!(missing.items["test_part"].estimated, None);
         db.insert_snapshot(
             "memory",
@@ -834,7 +889,14 @@ mod tests {
         )
         .unwrap();
         db.set_setting("reserve-copies", "1").unwrap();
-        let offline = state(&db, &market, Err("Disconnected".into()), None).unwrap();
+        let offline = state(
+            &db,
+            &market,
+            Err("Disconnected".into()),
+            None,
+            &Default::default(),
+        )
+        .unwrap();
         assert_eq!(offline.items["test_part"].estimated, Some(3));
         assert_eq!(offline.items["test_part"].available, None);
         assert_eq!(offline.items["test_part"].listed, None);
@@ -845,13 +907,21 @@ mod tests {
             &market,
             Ok(serde_json::json!({ "sell_orders": [] })),
             None,
+            &Default::default(),
         )
         .unwrap();
         assert!(invalid.goal_unresolved);
         assert_eq!(invalid.items["test_part"].estimated, Some(5));
         assert_eq!(invalid.items["test_part"].available, None);
         db.set_setting("reserve-copies", "bad").unwrap();
-        assert!(state(&db, &market, Err("Disconnected".into()), None).is_err());
+        assert!(state(
+            &db,
+            &market,
+            Err("Disconnected".into()),
+            None,
+            &Default::default()
+        )
+        .is_err());
     }
 
     /// The snapshot dropped one part of the goal's set: guidance keeps the
@@ -891,7 +961,7 @@ mod tests {
         )
         .unwrap();
         let orders = || Ok(serde_json::json!({"data":{"sell":[],"buy":[]}}));
-        let checked = state(&db, &market, orders(), None).unwrap();
+        let checked = state(&db, &market, orders(), None, &Default::default()).unwrap();
         assert!(checked.goal_unresolved);
         assert!(checked
             .issues
@@ -924,6 +994,7 @@ mod tests {
                     in_use: 0,
                 }],
             },
+            &Default::default(),
         )
         .unwrap();
         assert!(guided.goal_unresolved);
@@ -931,7 +1002,7 @@ mod tests {
 
         db.set_setting(KEY, r#"{"reserves":{},"goal":null}"#)
             .unwrap();
-        let resolved = state(&db, &market, orders(), None).unwrap();
+        let resolved = state(&db, &market, orders(), None, &Default::default()).unwrap();
         assert!(!resolved.goal_unresolved);
         assert_eq!(resolved.items["barrel"].available, Some(3));
     }
@@ -1026,17 +1097,38 @@ mod tests {
         let session = session_as("tray-reads-a");
         assert_eq!(signed_in_orders(&session), None);
         let a = session.require_signed_in().unwrap();
-        state(&db, &market, body(), Some(a.reads.start_read())).unwrap();
+        state(
+            &db,
+            &market,
+            body(),
+            Some(a.reads.start_read()),
+            &Default::default(),
+        )
+        .unwrap();
         assert_eq!(signed_in_orders(&session), Some(one_sell()));
 
         session.debug_set_unlocked(unlocked_as("tray-reads-b"));
         assert_eq!(signed_in_orders(&session), None);
         // A's read finishing after the sign-in as B.
-        state(&db, &market, body(), Some(a.reads.start_read())).unwrap();
+        state(
+            &db,
+            &market,
+            body(),
+            Some(a.reads.start_read()),
+            &Default::default(),
+        )
+        .unwrap();
         assert_eq!(signed_in_orders(&session), None);
 
         let b = session.require_signed_in().unwrap();
-        state(&db, &market, body(), Some(b.reads.start_read())).unwrap();
+        state(
+            &db,
+            &market,
+            body(),
+            Some(b.reads.start_read()),
+            &Default::default(),
+        )
+        .unwrap();
         assert_eq!(signed_in_orders(&session), Some(one_sell()));
     }
 

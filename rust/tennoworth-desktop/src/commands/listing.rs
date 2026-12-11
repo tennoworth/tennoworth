@@ -84,7 +84,7 @@ fn validate_session_plan(
         .transpose()?
         .filter(|book| book.left_out.is_empty());
     let caps = market
-        .session_caps(&db, book.as_ref())?
+        .session_caps(&db, book.as_ref(), &Default::default())?
         .into_iter()
         .map(|(slug, copies)| (slug, copies.cap))
         .collect();
@@ -616,116 +616,17 @@ fn check_order_update(
     validate_send_contents(db, market, body, &[item]).map_err(CmdError::internal)
 }
 
-/// The quantity a "sells copies you keep" fix sets, recomputed against the
-/// account's current orders. The webview's suggestion was read with an older
-/// protection state: another order of the item may have changed since (a set
-/// listing deleted, a second fish size already lowered), so the fix never
-/// goes below what the keep rules leave now, and is refused once the order
-/// no longer lists a kept copy.
-fn kept_fix_quantity(
-    db: &Db,
-    market: &crate::services::market::sellables::MarketData,
-    body: &serde_json::Value,
-    order_id: &str,
-    requested: u32,
-) -> Result<u32, CmdError> {
-    use crate::services::trading::protection;
-    const NO_CUT: &str = "This listing no longer sells copies you keep, so its quantity stays.";
-    let data = body.get("data").unwrap_or(body);
-    let rows = data
-        .as_array()
-        .or_else(|| data.get("sell").and_then(|v| v.as_array()))
-        .ok_or_else(|| CmdError::internal("Current orders unavailable."))?;
-    let row = rows
-        .iter()
-        .find(|row| row.get("id").and_then(|v| v.as_str()) == Some(order_id))
-        .ok_or_else(|| CmdError::internal("The order changed; refresh orders."))?;
-    let slug = row
-        .get("item")
-        .and_then(|i| i.get("slug"))
-        .and_then(|v| v.as_str());
-    let subtype = row.get("subtype").and_then(|v| v.as_str());
-    let quantity = row.get("quantity").and_then(serde_json::Value::as_u64);
-    // Rank 0 too: the scan misses rank-0 copies kept in Upgrades, so it
-    // cannot say what a ranked listing may hold.
-    let ranked = row.get("rank").is_some_and(|rank| !rank.is_null());
-    let (Some(slug), Some(quantity), false, false) = (
-        slug,
-        quantity,
-        ranked,
-        row.get("type").and_then(|v| v.as_str()) == Some("buy"),
-    ) else {
-        return Err(CmdError::internal(NO_CUT));
-    };
-    let plan = protection::ProtectionPlan::load(db).map_err(CmdError::internal)?;
-    let scan = if db.list_snapshots(1).map_err(CmdError::internal)?.is_empty() {
-        market_domain::holdings::Scan::Missing
-    } else {
-        market_domain::holdings::Scan::Latest
-    };
-    let held = market.held_rows(db).map_err(CmdError::internal)?;
-    let input = protection::holdings_input(
-        db,
-        market,
-        &plan,
-        held,
-        protection::own_sells(body),
-        scan,
-        &[slug],
-    )
-    .map_err(CmdError::internal)?;
-    let holdings = market_domain::holdings::holdings(&input);
-    if holdings.goal_unresolved {
-        return Err(CmdError::internal(
-            "Review the goal in Keep before lowering a listing to what it leaves.",
-        ));
-    }
-    let kept = holdings
-        .kept_listings
-        .iter()
-        .find(|kept| kept.slug == slug && kept.subtype.as_deref() == subtype)
-        .ok_or_else(|| CmdError::internal(NO_CUT))?;
-    if kept.overlisted {
-        return Err(CmdError::internal(
-            "Your listings of these copies together list more than you own; lower the one you choose.",
-        ));
-    }
-    // `kept` sums the own orders with this slug and subtype; any other one
-    // keeps its copies, and this order takes what is left.
-    let quantity = u32::try_from(quantity).map_err(|_| CmdError::internal(NO_CUT))?;
-    let fits = kept
-        .fits
-        .saturating_sub(kept.listed.saturating_sub(quantity));
-    let target = requested.max(fits);
-    if target >= quantity {
-        return Err(CmdError::internal(NO_CUT));
-    }
-    Ok(target)
-}
-
-/// PATCH one order: price / quantity / visible / rank. `kept` marks a
-/// quantity fix for a listing that sells copies the keep rules hold: native
-/// recomputes it against the current orders (see [`kept_fix_quantity`]).
+/// PATCH one order: price / quantity / visible / rank.
 #[tauri::command]
 pub async fn update_order(
     app: AppHandle,
     session: State<'_, Arc<WfmSession>>,
     order_id: String,
     patch: UpdateRequest,
-    kept: Option<bool>,
 ) -> Result<PerOrderResult, CmdError> {
     // Refused before the unlock check, so an out-of-range edit is not turned
     // into a login prompt; wfm-trading applies the same rules again.
     wfm_trading::orders::listing::validate_update(&order_id, &patch).map_err(CmdError::wfm)?;
-    let kept = kept.unwrap_or(false);
-    if kept
-        && (patch.quantity.is_none()
-            || patch.platinum.is_some()
-            || patch.visible.is_some()
-            || patch.rank.is_some())
-    {
-        return Err(CmdError::internal("A keep fix changes only the quantity."));
-    }
     let s = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
         let mutations =
@@ -736,25 +637,105 @@ pub async fn update_order(
             .map_err(CmdError::internal)?;
         let checked = protection.active(&db).map_err(CmdError::internal)?
             && (patch.quantity.is_some() || patch.rank.is_some());
-        let mut patch = patch;
-        if kept || checked {
+        if checked {
             let market = crate::services::market::sellables::MarketData::load(
                 &app.state::<crate::services::market::cache::MarketCache>(),
             );
             let body = list_user_orders(&unlocked).map_err(CmdError::wfm)?;
-            if let (true, Some(requested)) = (kept, patch.quantity) {
-                patch.quantity = Some(kept_fix_quantity(
-                    &db, &market, &body, &order_id, requested,
-                )?);
-            }
-            if checked {
-                check_order_update(&db, &market, &body, &order_id, &patch)?;
-            }
+            check_order_update(&db, &market, &body, &order_id, &patch)?;
         }
         core_update_order(&unlocked, &order_id, &patch).map_err(CmdError::wfm)
     })
     .await
     .map_err(|e| CmdError::internal(format!("order update task failed to run: {e}")))?
+}
+
+/// How old a read of the account's orders My orders' verdicts may go on: the
+/// read My orders itself just made, so asking costs no request.
+const VERDICT_ORDERS: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Every own order's verdict for the latest scan, for My orders and Gaming
+/// Orders. Read with the orders My orders last fetched, or a read of its own
+/// when that is older; orders that cannot be read leave every listing
+/// unchecked.
+#[tauri::command]
+pub async fn order_verdicts(
+    app: AppHandle,
+    session: State<'_, Arc<WfmSession>>,
+) -> Result<crate::services::trading::verdicts::OrderVerdicts, CmdError> {
+    let s = Arc::clone(&session);
+    tauri::async_runtime::spawn_blocking(move || {
+        let signed_in = s.require_signed_in()?;
+        let book = signed_in.reads.orders_or_read(VERDICT_ORDERS, || {
+            wfm_trading::orders::listing::cached_user_orders(&signed_in.unlocked)
+                .map_err(|e| e.to_string())
+                .and_then(|body| {
+                    crate::services::trading::trades::own_sell_book(&body, &signed_in.unlocked)
+                })
+        });
+        let market = crate::services::market::sellables::MarketData::load(
+            &app.state::<crate::services::market::cache::MarketCache>(),
+        );
+        let db = app.state::<Db>();
+        let judge = crate::services::trading::verdicts::Judge::gather(&app, &db);
+        crate::services::trading::verdicts::order_verdicts(&db, &market, &judge, book.as_deref())
+            .map_err(CmdError::internal)
+    })
+    .await
+    .map_err(|e| CmdError::internal(format!("order verdicts task failed to run: {e}")))?
+}
+
+/// The one-click fix for a listing's quantity verdict: delete a listing of
+/// nothing owned, or lower one to the copies that fit. The verdict is judged
+/// again on a fresh read of the orders and the scan's evidence as they are
+/// now, and the fix is refused when it changed (`verdicts::quantity_fix`).
+#[tauri::command]
+pub async fn apply_quantity_fix(
+    app: AppHandle,
+    session: State<'_, Arc<WfmSession>>,
+    order_id: String,
+    kind: market_domain::holdings::QuantityKind,
+    suggested: u32,
+) -> Result<PerOrderResult, CmdError> {
+    wfm_trading::orders::listing::validate_order_id(&order_id).map_err(CmdError::wfm)?;
+    let s = Arc::clone(&session);
+    tauri::async_runtime::spawn_blocking(move || {
+        use crate::services::trading::verdicts::{quantity_fix, Judge, QuantityFix};
+        let mutations =
+            crate::services::trading::order_mutations::OrderMutations::new(Arc::clone(&s));
+        let (_guard, unlocked) = mutations.begin()?;
+        let body = list_user_orders(&unlocked).map_err(CmdError::wfm)?;
+        let book = crate::services::trading::trades::own_sell_book(&body, &unlocked)
+            .map_err(CmdError::internal)?;
+        let market = crate::services::market::sellables::MarketData::load(
+            &app.state::<crate::services::market::cache::MarketCache>(),
+        );
+        let db = app.state::<Db>();
+        let judge = Judge::gather(&app, &db);
+        match quantity_fix(&db, &market, &judge, &book, &order_id, kind, suggested)? {
+            QuantityFix::Delete => {
+                core_delete_order(&unlocked, &order_id).map_err(CmdError::wfm)?;
+                Ok(PerOrderResult {
+                    order_id,
+                    status: "ok".into(),
+                    message: None,
+                })
+            }
+            QuantityFix::SetQuantity(quantity) => core_update_order(
+                &unlocked,
+                &order_id,
+                &UpdateRequest {
+                    platinum: None,
+                    quantity: Some(quantity),
+                    visible: None,
+                    rank: None,
+                },
+            )
+            .map_err(CmdError::wfm),
+        }
+    })
+    .await
+    .map_err(|e| CmdError::internal(format!("quantity fix task failed to run: {e}")))?
 }
 
 #[tauri::command]
@@ -800,6 +781,14 @@ pub async fn bulk_visibility(
 mod tests {
     use super::*;
     use std::collections::BTreeMap;
+
+    /// A scan the app watched since, so listing conflicts with it are sure.
+    fn watched() -> crate::services::trading::verdicts::Judge {
+        crate::services::trading::verdicts::Judge {
+            evidence: market_domain::holdings::Evidence::Watched,
+            ..Default::default()
+        }
+    }
     use wfm_trading::market::catalog::WfmCatalogItem;
     use wfm_trading::orders::pending::write_pending_atomic;
     use wfm_trading::orders::plan::SessionConstraint;
@@ -942,7 +931,7 @@ mod tests {
     fn protection_counts_ranked_copies_apart_and_keeps_the_ones_in_use() {
         let db = Db::open(std::path::Path::new(":memory:")).unwrap();
         let market = serde_json::from_value(serde_json::json!({
-            "items":{"arcane_energize":{"vol":10,"low_sell":10}},
+            "items":{"arcane_energize":{"vol":10,"low_sell":10,"tags":["mod"]}},
             "path_to_info":{"/Lotus/Arcane":{"name":"Arcane Energize","slug":"arcane_energize"}}
         }))
         .unwrap();
@@ -978,7 +967,8 @@ mod tests {
         // Another listing of rank 5 already holds one of the two.
         let both = serde_json::json!({"data":{"sell":[{"id":"r5","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":1,"rank":5}],"buy":[]}});
         let state =
-            crate::services::trading::protection::state(&db, &market, Ok(both), None).unwrap();
+            crate::services::trading::protection::state(&db, &market, Ok(both), None, &watched())
+                .unwrap();
         let row = &state.ranked["arcane_energize"][&5];
         assert_eq!(
             (row.owned, row.protected, row.listed, row.available),
@@ -995,17 +985,36 @@ mod tests {
         assert!(!state.conflicts);
         // One in use and three listed are more rank 5 copies than the scan holds.
         let over = serde_json::json!({"data":{"sell":[{"id":"r5","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":3,"rank":5}],"buy":[]}});
-        let state =
-            crate::services::trading::protection::state(&db, &market, Ok(over), None).unwrap();
-        assert!(state.conflicts, "a ranked allocation past the copies owned");
-        // So are three unranked copies listed under a keep of 2.
-        let unranked = serde_json::json!({"data":{"sell":[{"id":"r0","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":3}],"buy":[]}});
-        let state =
-            crate::services::trading::protection::state(&db, &market, Ok(unranked), None).unwrap();
+        // Listed at that quantity before the scan, so its verdict stands.
+        let held_then = |id: &str| crate::services::trading::verdicts::Judge {
+            book_at_scan: Some([(id.to_owned(), 3)].into()),
+            ..watched()
+        };
+        let state = crate::services::trading::protection::state(
+            &db,
+            &market,
+            Ok(over),
+            None,
+            &held_then("r5"),
+        )
+        .unwrap();
         assert!(
-            state.conflicts,
-            "an unranked allocation past the copies owned"
+            !state.conflicts && state.may_conflict,
+            "a ranked listing past the copies owned may conflict: the scan may miss ranked copies"
         );
+        // A listing of unranked copies of a ranked item is judged by no
+        // surface, since the scan misses those kept in Upgrades, so the Keep
+        // status claims no conflict for it either.
+        let unranked = serde_json::json!({"data":{"sell":[{"id":"r0","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":3}],"buy":[]}});
+        let state = crate::services::trading::protection::state(
+            &db,
+            &market,
+            Ok(unranked),
+            None,
+            &held_then("r0"),
+        )
+        .unwrap();
+        assert!(!state.conflicts && !state.may_conflict);
     }
 
     #[test]
@@ -1095,7 +1104,8 @@ mod tests {
             {"id":"r","itemId":"relic","platinum":20,"item":{"slug":"lith_a1_relic"},"quantity":1,"subtype":"radiant"}
         ],"buy":[]}});
         let state =
-            crate::services::trading::protection::state(&db, &market, Ok(orders), None).unwrap();
+            crate::services::trading::protection::state(&db, &market, Ok(orders), None, &watched())
+                .unwrap();
         assert_eq!(
             (
                 state.rows["murkray|small"].own_listed,
@@ -1363,110 +1373,6 @@ mod tests {
         assert!(edit("gone", Some(1), None).is_err());
     }
 
-    /// The Set qty fix for "sells copies you keep" is recomputed against the
-    /// orders read under the mutation guard, so a suggestion read before
-    /// another order changed cannot cut a copy the keep rules leave free.
-    #[test]
-    fn a_keep_fix_is_recomputed_against_the_current_orders() {
-        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
-        let market = serde_json::from_value(serde_json::json!({
-            "items":{
-                "murkray":{"vol":10,"low_sell":10,"subtypes":["small","medium","large"]},
-                "braton_prime_barrel":{"vol":10,"low_sell":10},
-                "braton_prime_receiver":{"vol":10,"low_sell":10},
-                "braton_prime_set":{"vol":10,"low_sell":50}
-            },
-            "path_to_info":{
-                "/Lotus/Types/Items/Fish/Solaris/FishAItem":{"name":"Murkray","slug":"murkray"},
-                "/Lotus/BratonBarrel":{"name":"Braton Prime Barrel","slug":"braton_prime_barrel"},
-                "/Lotus/BratonReceiver":{"name":"Braton Prime Receiver","slug":"braton_prime_receiver"}
-            },
-            "set_to_parts":{"braton_prime_set":{"parts":[
-                {"slug":"braton_prime_barrel","quantity":1},
-                {"slug":"braton_prime_receiver","quantity":1}
-            ]}}
-        }))
-        .unwrap();
-        let item = |slug: &str, count: i64| crate::persistence::SnapshotItem {
-            slug: slug.into(),
-            count,
-            leveled: 0,
-        };
-        db.insert_snapshot(
-            "memory",
-            None,
-            None,
-            &[
-                item("/Lotus/Types/Items/Fish/Solaris/FishAItem", 2),
-                item("/Lotus/Types/Items/Fish/Solaris/FishAItemLarge", 2),
-                item("/Lotus/BratonBarrel", 4),
-                item("/Lotus/BratonReceiver", 2),
-            ],
-        )
-        .unwrap();
-        db.set_setting("reserve-copies", "1").unwrap();
-        let order = |id: &str, slug: &str, subtype: Option<&str>, quantity: u32| serde_json::json!({"id":id,"itemId":slug,"type":"sell","platinum":20,"item":{"slug":slug},"quantity":quantity,"subtype":subtype});
-        let book =
-            |sell: Vec<serde_json::Value>| serde_json::json!({"data":{"sell":sell,"buy":[]}});
-        let fix = |body: &serde_json::Value, id: &str, requested: u32| {
-            kept_fix_quantity(&db, &market, body, id, requested).map_err(|e| e.message)
-        };
-
-        // Murkray small x2 and large x2, keep 1: each size alone is offered
-        // x2 -> x1. The first fix leaves 3 listed, exactly what keep 1
-        // leaves, so the second size's fix is refused instead of delisting a
-        // free copy.
-        let both = book(vec![
-            order("small", "murkray", Some("small"), 2),
-            order("large", "murkray", Some("large"), 2),
-        ]);
-        assert_eq!(fix(&both, "small", 1), Ok(1));
-        let first_done = book(vec![
-            order("small", "murkray", Some("small"), 1),
-            order("large", "murkray", Some("large"), 2),
-        ]);
-        assert!(fix(&first_done, "large", 1).is_err());
-
-        // Own 4 barrels, keep 1, a set x1 and the barrel x3: the barrel fits 2.
-        let with_set = book(vec![
-            order("set", "braton_prime_set", None, 1),
-            order("barrel", "braton_prime_barrel", None, 3),
-        ]);
-        assert_eq!(fix(&with_set, "barrel", 2), Ok(2));
-        assert_eq!(
-            fix(&with_set, "barrel", 1),
-            Ok(2),
-            "never below what the keep rules leave"
-        );
-        // The set listing deleted since: x3 is legitimate, so nothing is cut.
-        let set_deleted = book(vec![order("barrel", "braton_prime_barrel", None, 3)]);
-        assert!(fix(&set_deleted, "barrel", 2).is_err());
-        assert!(fix(&set_deleted, "gone", 2).is_err());
-
-        // A rank-0 listing is never cut: the scan misses copies in Upgrades.
-        let rank_zero = book(vec![
-            serde_json::json!({"id":"barrel","itemId":"braton_prime_barrel","type":"sell","platinum":20,"item":{"slug":"braton_prime_barrel"},"quantity":3,"rank":0}),
-            order("set", "braton_prime_set", None, 1),
-        ]);
-        assert!(fix(&rank_zero, "barrel", 2).is_err());
-        // Own 2 receivers, keep 1: the set x1 and a receiver x2 together list
-        // more receivers than owned. Flagged, but never cut with one click.
-        let over = book(vec![
-            order("set", "braton_prime_set", None, 1),
-            order("receiver", "braton_prime_receiver", None, 2),
-        ]);
-        assert!(fix(&over, "receiver", 1).is_err());
-        assert!(fix(&over, "set", 1).is_err());
-
-        // A goal that no longer resolves offers no cut until it is reviewed.
-        db.set_setting(
-            "protected-selling-plan-v1",
-            r#"{"reserves":{},"goal":"retired_set"}"#,
-        )
-        .unwrap();
-        assert!(fix(&with_set, "barrel", 2).is_err());
-    }
-
     #[test]
     fn session_validation_rejects_unsafe_quantities_budgets_and_identities() {
         let context = SessionConstraint {
@@ -1675,7 +1581,7 @@ mod tests {
         )
         .unwrap();
         db.set_setting("reserve-copies", "1").unwrap();
-        let unread = market.session_caps(&db, None).unwrap();
+        let unread = market.session_caps(&db, None, &Default::default()).unwrap();
         assert_eq!(unread["test_part"].cap, 5);
         let book = market_domain::orders::OwnSellBook {
             orders: vec![market_domain::orders::OwnSellOrder {
@@ -1691,7 +1597,9 @@ mod tests {
             }],
             left_out: vec![],
         };
-        let read = market.session_caps(&db, Some(&book)).unwrap();
+        let read = market
+            .session_caps(&db, Some(&book), &Default::default())
+            .unwrap();
         let copies = &read["test_part"];
         assert_eq!(
             (copies.free, copies.listed, copies.listed_per_trade),
@@ -1751,7 +1659,9 @@ mod tests {
             };
             let mut items = serde_json::Map::new();
             for (slug, facts) in &input.items {
-                let mut entry = serde_json::json!({"subtypes": facts.subtypes});
+                // A tag the scan reads, for an item the case says it counts.
+                let tags = if facts.scanned { vec!["prime"] } else { vec![] };
+                let mut entry = serde_json::json!({"subtypes": facts.subtypes, "tags": tags});
                 if let Some(rank) = facts.priced_rank {
                     entry["ranked"] = serde_json::json!({"rank": rank});
                 }
@@ -1875,13 +1785,31 @@ mod tests {
             }
             let orders = |orders: &[market_domain::holdings::Listing]| {
                 serde_json::json!({"data": {"sell": orders.iter().enumerate().map(|(i, o)| serde_json::json!({
-                "id": format!("o{i}"), "itemId": o.slug, "platinum": 10, "item": {"slug": o.slug},
+                "id": if o.id.is_empty() { format!("o{i}") } else { o.id.clone() }, "itemId": o.slug, "platinum": 10, "item": {"slug": o.slug},
                 "quantity": o.quantity, "rank": o.rank, "subtype": o.subtype,
             })).collect::<Vec<_>>(), "buy": []}})
             };
             // An order the decoder refuses stands for orders that cannot be read.
             let unreadable = serde_json::json!({"data": {"sell": [{"id": "odd", "itemId": "x", "platinum": 10}], "buy": []}});
             let body = input.orders.as_deref().map_or(unreadable.clone(), orders);
+            // The fixture's order times are not sent through the WFM shape, so
+            // an order its walk start says came before the scan is one the
+            // book read then already held.
+            let before_walk = input.started_at.map(|_| {
+                input
+                    .orders
+                    .iter()
+                    .flatten()
+                    .filter(|o| o.created_at.is_some())
+                    .map(|o| (o.id.clone(), o.quantity))
+                    .collect()
+            });
+            let judge = crate::services::trading::verdicts::Judge {
+                evidence: input.evidence,
+                book_at_scan: input.book_at_scan.clone().or(before_walk),
+                started_at: input.started_at,
+                scan_settles: false,
+            };
             let state = if input.scan == Scan::Unverified {
                 crate::services::trading::protection::guidance_state(
                     &db,
@@ -1892,6 +1820,7 @@ mod tests {
                         snapshot_id: None,
                         rows: input.rows.clone(),
                     },
+                    &judge,
                 )
                 .unwrap()
             } else {
@@ -1904,10 +1833,11 @@ mod tests {
                         .map(orders)
                         .ok_or_else(|| "not read".to_string()),
                     None,
+                    &judge,
                 )
                 .unwrap()
             };
-            let actual = serde_json::json!({"items": state.items, "ranked": state.ranked, "rows": state.rows, "conflicts": state.conflicts, "goal_unresolved": state.goal_unresolved});
+            let actual = serde_json::json!({"items": state.items, "ranked": state.ranked, "rows": state.rows, "conflicts": state.conflicts, "may_conflict": state.may_conflict, "listings_unchecked": state.listings_unchecked, "listings_checked": state.listings_checked, "unchecked_why": state.unchecked_why, "goal_unresolved": state.goal_unresolved});
             for key in ["items", "ranked"] {
                 for (slug, expected) in case.expect[key].as_object().into_iter().flatten() {
                     if input
@@ -1937,13 +1867,6 @@ mod tests {
                     }
                 }
             }
-            if input.scan == Scan::Latest {
-                assert_eq!(
-                    serde_json::json!(state.kept_listings),
-                    case.expect["kept_listings"],
-                    "{name}: kept listings"
-                );
-            }
             if case.expect["rows"].as_object().is_some_and(|rows| {
                 rows.values()
                     .all(|r| r["identity"] == serde_json::json!(Identity::Listable))
@@ -1952,6 +1875,16 @@ mod tests {
                     actual["conflicts"], case.expect["conflicts"],
                     "{name}: conflicts"
                 );
+                for key in [
+                    "may_conflict",
+                    "listings_unchecked",
+                    "listings_checked",
+                    "unchecked_why",
+                ] {
+                    if let Some(expected) = case.expect.get(key) {
+                        assert_eq!(&actual[key], expected, "{name}: {key}");
+                    }
+                }
             }
             for check in case.expect["sends"].as_array().unwrap() {
                 let items: Vec<PlanItem> = check["send"].as_array().unwrap().iter().map(|send| serde_json::from_value(serde_json::json!({

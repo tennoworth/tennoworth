@@ -43,7 +43,7 @@ export interface DesktopServices extends UpdateNotesServices {
   desktopListWatches(): Promise<Watch[]>;
   desktopEelogStatus(): Promise<EeLogStatus>;
   desktopListTrades(limit?: number): Promise<TradeRow[]>;
-  desktopScanTrades(snapshotId: number): Promise<import('./generated/desktop').ScanTrades | null>;
+  desktopOrderVerdicts(): Promise<import('./generated/desktop').OrderVerdicts>;
   /** Null goes back to the trade as the game logged it. */
   desktopSetTradeReading(id: number, reading: TradeReading | null): Promise<void>;
   desktopListingOutcomes(): Promise<ListingOutcomes>;

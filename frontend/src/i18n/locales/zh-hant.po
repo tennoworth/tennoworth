@@ -3548,6 +3548,12 @@ msgctxt "keep.conflicts"
 msgid "△ Some keep rules or existing listings exceed the copies you own. Review the quantity details below."
 msgstr "△ 部分保留規則或現有上架單超過你持有的副本數。請查看下方的數量詳細資料。"
 
+#. Notice. Shown instead of the conflict warning when the app cannot be sure: the scan may be out of date, or may miss ranked copies.
+#, fuzzy
+msgctxt "keep.mayConflict"
+msgid "△ Some listings may exceed the copies you own. Check them in My orders, which says why for each."
+msgstr "△ 部分上架可能超過你持有的副本數。請到「我的訂單」檢查，那裡會說明每筆上架的原因。"
+
 #. Warning.
 #, fuzzy
 msgctxt "keep.unavailable"
@@ -3577,6 +3583,36 @@ msgstr "等待有效的數量"
 msgctxt "keep.needsReview"
 msgid "Some quantities need review"
 msgstr "部分數量需要確認"
+
+#. Status, when listings may exceed the copies owned but the app cannot be sure.
+#, fuzzy
+msgctxt "keep.mayNeedCheck"
+msgid "Some listings may need a check"
+msgstr "部分上架可能需要檢查"
+
+#. Status, when the keep rules apply but no listing could be measured against the last scan (see My orders for why).
+#, fuzzy
+msgctxt "keep.listingsUnchecked"
+msgid "Applied · your listings could not be checked against the scan"
+msgstr "已套用 · 無法將你的上架與掃描對照"
+
+#. Status, when the game says the inventory changed since the last scan, so no listing can be checked against it until the next scan.
+#, fuzzy
+msgctxt "keep.inventoryChanged"
+msgid "Applied · inventory changed since your last scan - scan to check listings"
+msgstr "已套用 · 上次掃描後庫存有變動 - 掃描以檢查上架"
+
+#. Status, when every listing was listed or raised since the last scan, so none could be checked against it.
+#, fuzzy
+msgctxt "keep.listingsNoneChecked"
+msgid "Applied · your listings changed since your last scan - scan to check them"
+msgstr "已套用 · 上次掃描後你的上架有變動 - 掃描以檢查"
+
+#. Status, when some listings were listed or raised since the last scan, so only the rest could be checked. My orders says the same.
+#, fuzzy
+msgctxt "keep.listingsSomeChecked"
+msgid "Applied · {count} of {total} listings checked against your last scan; the others changed since it"
+msgstr "已套用 · 已依上次掃描檢查 {total} 筆上架中的 {count} 筆；其餘在掃描後有變動"
 
 #. Status.
 #, fuzzy
@@ -6393,6 +6429,18 @@ msgctxt "orders.noIssuesScan"
 msgid "no issues in {count, plural, one {# listing} other {# listings}} · quantities checked against your last scan"
 msgstr "{count, plural, other {# 筆上架單}}都沒有問題 · 已依你上次的掃描檢查數量"
 
+#. Panel status when only some listings could be measured against the scan: the others were listed or raised since it.
+#, fuzzy
+msgctxt "orders.noIssuesScanSome"
+msgid "no issues found · quantities checked for {count} of {total} listings against your last scan"
+msgstr "沒有問題 · 已依上次掃描檢查 {total} 筆上架中 {count} 筆的數量"
+
+#. Appended to a panel status (live prices checked, or listings needing attention) when only some listings could be measured against the last scan. Starts with a separator.
+#, fuzzy
+msgctxt "orders.quantitiesSome"
+msgid " · quantities checked for {count} of {total} listings against your last scan"
+msgstr " · 已依上次掃描檢查 {total} 筆上架中 {count} 筆的數量"
+
 #. Panel status.
 #, fuzzy
 msgctxt "orders.nothingFlagged"
@@ -6452,6 +6500,12 @@ msgstr "{count} 筆未持有"
 msgctxt "orders.chip.overListed"
 msgid "{count} listed beside another listing"
 msgstr "{count} 筆與其他上架重疊"
+
+#. Issue chip: ranked listings that list more copies at their rank than the scan found free. Advice only: the scan may miss ranked copies.
+#, fuzzy
+msgctxt "orders.chip.rankShort"
+msgid "{count} above the rank's free copies"
+msgstr "{count} 筆超過該等級的空閒數量"
 
 #. Issue chip: listings that sell copies the player chose to keep.
 #, fuzzy
@@ -6825,6 +6879,36 @@ msgctxt "orders.health.overListed"
 msgid "shares copies with another listing"
 msgstr "與其他上架共用同一批物品"
 
+#. Health cell: a ranked listing lists more copies at its rank than the scan found free. Advice only.
+#, fuzzy
+msgctxt "orders.health.rankShort"
+msgid "more than this rank’s free copies"
+msgstr "超過該等級的空閒數量"
+
+#. Health cell: the last scan says the listing is larger than the copies owned, but the app cannot vouch for every trade since. Advice only.
+#, fuzzy
+msgctxt "orders.health.mayExcess"
+msgid "may be more than you own"
+msgstr "可能多於你持有的數量"
+
+#. Health cell: the last scan found no copy, but the app cannot vouch for every trade since. Advice only.
+#, fuzzy
+msgctxt "orders.health.mayNotOwned"
+msgid "may no longer be in your inventory"
+msgstr "可能已不在你的庫存中"
+
+#. Health cell: as "sells copies you keep", but the app cannot vouch for every trade since the scan. Advice only.
+#, fuzzy
+msgctxt "orders.health.mayKept"
+msgid "may sell copies you keep"
+msgstr "可能在出售保留的物品"
+
+#. Health cell: as "shares copies with another listing", but the app cannot vouch for every trade since the scan.
+#, fuzzy
+msgctxt "orders.health.mayOverListed"
+msgid "may share copies with another listing"
+msgstr "可能與其他上架共用同一批物品"
+
 #. Health cell: the listing is larger than the copies left after the keep rules.
 #, fuzzy
 msgctxt "orders.health.kept"
@@ -7008,6 +7092,55 @@ msgctxt "orders.why.kept"
 msgid "Listed ×{listed}, but your keep rules leave {free, plural, =0 {no copy} one {# copy} other {# copies}} of it to sell. Lower the listing or keep fewer."
 msgstr "已上架 ×{listed}，但保留規則只留下 {free, plural, other {# 個}} 可出售。請減少上架數量或少保留一些。"
 
+#. Tooltip and Gaming row reason. No fix is offered.
+#, fuzzy
+msgctxt "orders.why.rankShort"
+msgid "Listed ×{listed} at this rank, but your last scan found {free, plural, =0 {no free copy} one {# free copy} other {# free copies}} at it. The scan can miss ranked copies and does not see a rank-up, so check the listing yourself."
+msgstr "該等級已上架 ×{listed}，但上次掃描在該等級只找到 {free, plural, other {# 個空閒}}。掃描可能漏掉有等級的物品，也看不到升級，請自行檢查該上架。"
+
+#. Added after a quantity reason when no one-click fix is offered because the scan may be out of date.
+#, fuzzy
+msgctxt "orders.why.mayCheck"
+msgid "The app can’t vouch for every trade since your last scan, so check the listing yourself, or scan again."
+msgstr "應用程式無法擔保你上次掃描以來的每筆交易，請自行檢查該上架或重新掃描。"
+
+#. Panel status line when no listing is checked against the inventory: the app could not place every listing (an item it does not know yet, or a failed read).
+#, fuzzy
+msgctxt "orders.unchecked.orders_unread"
+msgid "quantities not checked: some listings could not be read"
+msgstr "未檢查數量：部分上架無法讀取"
+
+#. Panel status line when no listing is checked against the inventory.
+#, fuzzy
+msgctxt "orders.unchecked.no_scan"
+msgid "quantities not checked: no game scan yet"
+msgstr "未檢查數量：尚無遊戲掃描"
+
+#. Panel status line when no listing is checked against the inventory.
+#, fuzzy
+msgctxt "orders.unchecked.not_latest"
+msgid "quantities not checked: a newer scan is waiting"
+msgstr "未檢查數量：有較新的掃描在等待"
+
+#. Panel status line when no listing is checked against the inventory.
+#, fuzzy
+msgctxt "orders.unchecked.attempt_failed"
+msgid "quantities not checked: the last scan attempt failed"
+msgstr "未檢查數量：上次掃描嘗試失敗"
+
+#. Panel status line when no listing is checked against the inventory.
+#, fuzzy
+msgctxt "orders.unchecked.other_account"
+msgid "quantities not checked: the game is logged in to another account"
+msgstr "未檢查數量：遊戲登入的是另一個帳號"
+
+#. Panel status line when no listing is checked against the inventory.
+#, fuzzy
+#| msgid "quantities not checked: the game says your inventory changed since the last scan"
+msgctxt "orders.unchecked.inventory_changed"
+msgid "quantities not checked: inventory changed since your last scan - scan to check listings"
+msgstr "未檢查數量：上次掃描後庫存有變動 - 掃描以檢查上架"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.why.excess"
@@ -7139,12 +7272,6 @@ msgstr "{item} 已重新定價為每批 {total}p。"
 msgctxt "orders.qtySet"
 msgid "{item} quantity set to {count}."
 msgstr "{item} 的數量已設為 {count}。"
-
-#. Toast, when the new quantity could not be read back.
-#, fuzzy
-msgctxt "orders.qtyChanged"
-msgid "{item} quantity lowered."
-msgstr "已降低 {item} 的數量。"
 
 #. Toast. A not-owned or over-quantity fix is refused because the scan no longer vouches for the inventory.
 #, fuzzy
@@ -9143,6 +9270,12 @@ msgstr "上架了你已不再持有的物品"
 msgctxt "settings.health.over-listed"
 msgid "Listings sharing the same copies"
 msgstr "共用同一批物品的上架"
+
+#. Checkbox: a listing problem My orders can point out. Advice only, for mods and arcanes listed at a rank.
+#, fuzzy
+msgctxt "settings.health.rank-short"
+msgid "Listing more of a rank than the scan found free"
+msgstr "某等級上架數超過掃描找到的空閒數量"
 
 #. Checkbox: a listing problem My orders can point out.
 #, fuzzy
@@ -15898,6 +16031,12 @@ msgstr ""
 msgctxt "gaming.ordersIssues"
 msgid "{count, plural, one {# needs a fix} other {# need a fix}}"
 msgstr ""
+
+#. Orders heading line, after the listing count, when listings have advice but nothing one press fixes.
+#, fuzzy
+msgctxt "gaming.ordersToCheck"
+msgid "{count, plural, one {# to check} other {# to check}}"
+msgstr "{count, plural, other {# 筆待檢查}}"
 
 #. Orders heading line, after the listing count, when nothing needs fixing.
 msgctxt "gaming.ordersFine"

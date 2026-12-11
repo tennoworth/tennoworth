@@ -44,8 +44,18 @@ These bind every crate here, including callers:
   evening digest and the send check all read it. The desktop gathers its
   inputs through `MarketData::held_rows` and `protection::holdings_input`;
   never add a second "free copies" count beside it.
+- **Whether a listing exceeds what is owned has one owner: the order verdict**
+  (`market_domain::holdings::verdict`, gathered by
+  `services::trading::verdicts::Judge`). My orders, Gaming Orders, the trade
+  check, the listing review, Trade Session and the Keep status all read it,
+  and `apply_quantity_fix` judges it again on fresh orders before it changes
+  one; never judge a quantity beside it. How many listings it measured
+  (`ListingsChecked`) is counted there too. The one exception is Trade
+  Session's planning net (`listing_exclusion`): a listing past what the last
+  scan leaves for it is excluded even when no verdict judges it. The cases are
+  `tests/fixtures/order-verdict/cases.json`.
 - **"Since the scan" has one window: `Db::trades_since_scan`.** Holdings,
-  Trade Session, the trade check and My orders (`scan_trades`) read it; it
+  Trade Session, the trade check and My orders (`order_verdicts`) read it; it
   goes by the scan's log position, then the walk start the trade allowance
   row keeps, never by a clock of the reader's own. Never filter its trades by
   time again downstream; the cases are `tests/fixtures/scan-window.json`.

@@ -162,6 +162,19 @@ fn record_game_scan(
     snapshot_id
 }
 
+/// Keep the signed-in account's order book as read before the walk that
+/// began at `started_at`, for the verdicts on that scan, and note the walk
+/// so the next inventory change is announced.
+fn note_walk(app: &AppHandle, started_at: i64) {
+    crate::services::game_log::reactions::note_scan_walk(started_at);
+    let signed_in = app
+        .try_state::<std::sync::Arc<crate::services::wfm::session::WfmSession>>()
+        .and_then(|session| session.require_signed_in().ok());
+    if let Some(signed_in) = signed_in {
+        signed_in.reads.note_walk(started_at);
+    }
+}
+
 /// Acquire an inventory and record it. Blocking; the caller runs it on a worker.
 ///
 /// Acquisition and its accounting boundary sit under the same single-flight
@@ -188,6 +201,7 @@ pub(crate) fn scan_and_record_unless(
     let _guard = wfm_trading::orders::plan::PlanGuard::acquire(&SCAN_ACTIVE)
         .ok_or("An inventory scan is already running.")?;
     let started_at = crate::services::unix_now();
+    note_walk(app, started_at);
     let before = scan_boundary(app);
     let (bytes, info) = crate::services::inventory::scanner::scanner()
         .scan(None, None)

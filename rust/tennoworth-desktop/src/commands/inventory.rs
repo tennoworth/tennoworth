@@ -2,7 +2,7 @@
 //! snapshot history via [`record_snapshot`], plus an `import_snapshot` command
 //! the probe uses to seed history without a running game.
 
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 use crate::persistence::Db;
 use crate::services::inventory::acquisition::{record_snapshot, scan_and_record, ScannedInventory};
@@ -34,36 +34,4 @@ pub fn import_snapshot(db: State<'_, Db>, inventory_json: String) -> Result<i64,
         return Err("import_snapshot is probe-only".into());
     }
     record_snapshot(&db, "import", None, inventory_json.as_bytes())
-}
-
-/// When the scan on screen (`snapshot_id`) was taken and what was traded
-/// since, for My orders' quantity checks; `None` when a newer scan exists.
-#[tauri::command]
-pub fn scan_trades(
-    app: AppHandle,
-    db: State<'_, Db>,
-    snapshot_id: i64,
-) -> Result<Option<crate::services::inventory::evidence::ScanTrades>, String> {
-    let market = crate::services::market::sellables::MarketData::load(
-        &app.state::<crate::services::market::cache::MarketCache>(),
-    );
-    let log = app.state::<crate::services::game_log::state::EeLogState>();
-    let watch = crate::services::inventory::evidence::Watch {
-        recording: log.path().is_some()
-            && !matches!(
-                log.recording.state(),
-                crate::services::game_log::recording::RecordingState::Paused(_)
-            ),
-        same_account: app
-            .state::<std::sync::Arc<crate::services::wfm::session::WfmSession>>()
-            .require_unlocked()
-            .ok()
-            .and_then(|market| crate::services::game_log::reactions::playing_as(&market)),
-        inventory_changed_at: crate::services::game_log::reactions::inventory_changed_at(),
-        now: crate::services::unix_now(),
-    };
-    crate::services::inventory::evidence::scan_trades(&db, snapshot_id, &watch, |name| {
-        market.slug_for_name(name)
-    })
-    .map_err(|e| e.to_string())
 }

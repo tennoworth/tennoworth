@@ -14,12 +14,10 @@
   const controller = untrack(() => createOrdersController({
     get transport() { return input.transport; },
     get market() { return input.market; },
-    get scan() { return input.scan; },
     get sessionEpoch() { return input.sessionEpoch; },
     get onauthrequired() { return input.onauthrequired; },
     get onsummary() { return input.onsummary; },
     get healthPrefs() { return input.healthPrefs; },
-    get kept() { return input.kept; },
     get onchanged() { return input.onchanged; },
     get onkeeprules() { return input.onkeeprules; },
     get active() { return active; },
@@ -38,20 +36,22 @@
     });
   });
 
+  // Only what one press fixes counts as needing a fix; advice is to check.
+  let fixable = $derived(controller.health.filter((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue)).length);
   let issueIds = $derived(new Set(controller.health.map((issue) => issue.id)));
   // The pad starts on the first fix it can apply, so A does something.
   let padDefault = $derived(Math.max(0, controller.health.findIndex((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue))));
   let others = $derived(controller.orders.filter((o) => o.side !== 'buy' && !issueIds.has(o.id)));
   let connected = $derived(!!wfmStatus?.unlocked);
-  export function secondary() { if (controller.health.length && !controller.fixAllBusy) void controller.fixAllPrices(); }
+  export function secondary() { if (controller.healthSummary.overpriced + controller.healthSummary.underbid > 0 && !controller.fixAllBusy) void controller.fixAllPrices(); }
 </script>
 
 <section class="gm-section" aria-labelledby="gm-orders-title">
   <header class="gm-head">
     <h2 id="gm-orders-title">{t('gaming.orders')}</h2>
     {#if controller.phase === 'done'}
-      <p class="muted" role="status">{t('gaming.ordersCount', { count: controller.orders.length })} · {controller.health.length ? t('gaming.ordersIssues', { count: controller.health.length }) : t('gaming.ordersFine')}</p>
-      {#if controller.health.length}<button type="button" class="gm-action" disabled={controller.fixAllBusy} onclick={secondary}><kbd class="gm-key">X</kbd>{t('gaming.fixAll')}</button>{/if}
+      <p class="muted" role="status">{t('gaming.ordersCount', { count: controller.orders.length })} · {fixable ? t('gaming.ordersIssues', { count: fixable }) : controller.health.length ? t('gaming.ordersToCheck', { count: controller.health.length }) : t('gaming.ordersFine')}{#if controller.uncheckedText} · {controller.uncheckedText}{/if}</p>
+      {#if controller.healthSummary.overpriced + controller.healthSummary.underbid > 0}<button type="button" class="gm-action" disabled={controller.fixAllBusy} onclick={secondary}><kbd class="gm-key">X</kbd>{t('gaming.fixAll')}</button>{/if}
     {/if}
   </header>
   {#if !connected && controller.phase !== 'done'}

@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use market_domain::scoring::UsageIndex;
@@ -8,28 +8,6 @@ use crate::services::market::cache::MarketCache;
 use super::{MarketData, BUNDLED_MARKET};
 
 impl MarketData {
-    /// Whether a complete scan without a count of a slug means the player has
-    /// none ([`market_domain::inventory::absent_means_none`]), for a listing
-    /// without a variant: the rule My orders applies to an item its scan has
-    /// no count of.
-    pub fn scan_finds_none(&self) -> impl Fn(&str) -> bool + '_ {
-        let named: HashSet<&str> = self
-            .path_to_info
-            .values()
-            .map(|info| info.slug.as_str())
-            .collect();
-        move |slug| {
-            let tags = self
-                .items
-                .get(slug)
-                .map(|entry| entry.tags.as_slice())
-                .unwrap_or_default();
-            market_domain::inventory::absent_means_none(slug, None, tags, |slug| {
-                named.contains(slug)
-            })
-        }
-    }
-
     /// Load the freshest market we hold: the app-data cache (last known-good from
     /// tennoworth.app) when it is at least as fresh as the compile-time bundle,
     /// else the bundle.
@@ -59,12 +37,6 @@ impl MarketData {
             .cached_market_value()
             .or_else(|| serde_json::from_str(BUNDLED_MARKET).ok())
             .filter(|raw| raw.get("items").is_some_and(serde_json::Value::is_object))
-    }
-
-    /// The slug of an item named as the game prints it: the catalogue's
-    /// keys are lowercase display names.
-    pub fn slug_for_name(&self, name: &str) -> Option<String> {
-        self.catalog.get(&name.to_lowercase()).cloned()
     }
 
     /// The sets a trade can be read as, the same way the Ledger reads them.

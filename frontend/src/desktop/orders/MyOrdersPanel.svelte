@@ -11,14 +11,17 @@
   import { LIQUID_VOL } from '../../domain/sell-priority';
   import { MAX_PLATINUM } from '../../domain/limits';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
-  let { transport, market = null, sessionEpoch = 0, onauthrequired, scan = null, marketStaleness = null, onsummary, banner, active = true, activity, healthPrefs, kept = null, onchanged, onkeeprules }: OrdersInput & { banner?: Snippet; activity?: ActivityLog } = $props();
+  let { transport, market = null, sessionEpoch = 0, onauthrequired, marketStaleness = null, onsummary, banner, active = true, activity, healthPrefs, onchanged, onkeeprules }: OrdersInput & { banner?: Snippet; activity?: ActivityLog } = $props();
 
-  const controller = createOrdersController({ get transport() { return transport; }, get market() { return market; }, get scan() { return scan; }, get sessionEpoch() { return sessionEpoch; }, get onauthrequired() { return onauthrequired; }, get onsummary() { return onsummary; }, get active() { return active; }, get healthPrefs() { return healthPrefs; }, get kept() { return kept; }, get onchanged() { return onchanged; }, get onkeeprules() { return onkeeprules; } }, useDesktopServices());
+  const controller = createOrdersController({ get transport() { return transport; }, get market() { return market; }, get sessionEpoch() { return sessionEpoch; }, get onauthrequired() { return onauthrequired; }, get onsummary() { return onsummary; }, get active() { return active; }, get healthPrefs() { return healthPrefs; }, get onchanged() { return onchanged; }, get onkeeprules() { return onkeeprules; } }, useDesktopServices());
   // Rows on screen but not freshly confirmed (refreshing, or the refresh
   // failed): they stay readable, and changes wait for a confirmed list.
   let unconfirmed = $derived(controller.phase !== 'done');
   // Retained quotes outlive the moment they describe once the view is left and
   // revisited, so the rail says when they were taken.
+  // Listings listed or raised since the scan: the rest were measured, and
+  // the line says how many whatever else it reports, as the Keep status does.
+  let partlyChecked = $derived(controller.measured.of > 0 && controller.measured.count < controller.measured.of);
   let liveAt = $derived(controller.liveTop.checkedAt == null || controller.liveTop.quotes.size === 0 ? null
     : new Date(controller.liveTop.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
   // Live checks report in the status strip's activity cell too, so a check
@@ -109,11 +112,13 @@
       {#if controller.phase === 'loading' || controller.phase === 'idle'}{t(controller.orders.length > 0 ? 'orders.refreshing' : 'orders.fetching')}
       {:else if controller.phase === 'locked'}{t('orders.unlockRequired')}
       {:else if controller.phase === 'error'}{t('orders.couldNotLoad')}
-      {:else if controller.queue.length > 0}{t('orders.needAttention', { issues: controller.counts.issues, count: controller.orders.length })}{liveAt ? t('orders.livePricesFrom', { time: liveAt }) : ''}
-      {:else if controller.liveTop.quotes.size > 0}{t('orders.noIssuesLive', { count: controller.orders.length })}{liveAt ? t('orders.at', { time: liveAt }) : ''}
-      {:else if controller.ownedChecked}{t('orders.noIssuesScan', { count: controller.orders.length })}
+      {:else if controller.queue.length > 0}{t('orders.needAttention', { issues: controller.counts.issues, count: controller.orders.length })}{liveAt ? t('orders.livePricesFrom', { time: liveAt }) : ''}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
+      {:else if controller.liveTop.quotes.size > 0}{t('orders.noIssuesLive', { count: controller.orders.length })}{liveAt ? t('orders.at', { time: liveAt }) : ''}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
+      {:else if partlyChecked && controller.measured.count === 0}{t('orders.nothingFlagged')}{t('orders.quantitiesSome', { count: 0, total: controller.measured.of })}
+      {:else if partlyChecked}{t('orders.noIssuesScanSome', { count: controller.measured.count, total: controller.measured.of })}
+      {:else if controller.ownedChecked}{t('orders.noIssuesScan', { count: controller.measured.count })}
       {:else}{t('orders.nothingFlagged')}
-      {/if}
+      {/if}{#if controller.uncheckedText} · {controller.uncheckedText}{/if}
     </span>
     <span class="grow"></span>
     {#if controller.healthSummary.overpriced + controller.healthSummary.underbid > 1}
@@ -127,9 +132,10 @@
         {#if controller.healthSummary.underbid}<span class="chip warn">{t('orders.chip.underbid', { count: controller.healthSummary.underbid })}</span>{/if}
         {#if controller.healthSummary.underpriced}<span class="chip warn">{t('orders.chip.underpriced', { count: controller.healthSummary.underpriced })}</span>{/if}
         {#if controller.healthSummary.excessQty}<span class="chip">{t('orders.chip.excess', { count: controller.healthSummary.excessQty })}</span>{/if}
-        {#if controller.healthSummary.notOwned}<span class="chip bad">{t('orders.chip.notOwned', { count: controller.healthSummary.notOwned })}</span>{/if}
+        {#if controller.healthSummary.notOwned}<span class="chip" class:bad={controller.health.some((h) => h.kind === 'not-owned' && !controller.uncertain(h))}>{t('orders.chip.notOwned', { count: controller.healthSummary.notOwned })}</span>{/if}
         {#if controller.healthSummary.keptQty}<span class="chip">{t('orders.chip.kept', { count: controller.healthSummary.keptQty })}</span>{/if}
         {#if controller.healthSummary.overListed}<span class="chip">{t('orders.chip.overListed', { count: controller.healthSummary.overListed })}</span>{/if}
+        {#if controller.healthSummary.rankShort}<span class="chip">{t('orders.chip.rankShort', { count: controller.healthSummary.rankShort })}</span>{/if}
       </span>
     </div>
   {/if}
@@ -234,23 +240,27 @@
               <td class="l health-cell">
                 {#each issues as q (q.key)}
                   {#if q.kind === 'health'}
-                    <span class="issue" class:warn={q.h.kind === 'overpriced' || q.h.kind === 'underbid' || q.h.kind === 'underpriced'} class:bad={q.h.kind === 'not-owned'} title={controller.healthWhy(q.h)}>
+                    {@const may = controller.uncertain(q.h)}
+                    <span class="issue" class:warn={q.h.kind === 'overpriced' || q.h.kind === 'underbid' || q.h.kind === 'underpriced'} class:bad={q.h.kind === 'not-owned' && !may} title={controller.healthWhy(q.h)}>
                       {#if q.h.kind === 'overpriced' || q.h.kind === 'underbid' || q.h.kind === 'underpriced'}
                         <span class="to">{Number(q.h.current.toFixed(2))}p → <b>{Number(q.h.suggested.toFixed(2))}p</b></span>
                         {q.h.kind === 'overpriced' ? controller.overpricedText : q.h.kind === 'underpriced' ? controller.underpricedText : t('orders.health.underbid')}
                         {#if q.h.thin}<span class="tag thin" title={t('orders.thinTitle', { volume: LIQUID_VOL })}>{t('orders.thin')}</span>{/if}
                       {:else if q.h.kind === 'excess-qty'}
                         <span class="to">×{q.h.current} → <b>×{q.h.suggested}</b></span>
-                        {t('orders.health.excess')}
+                        {t(may ? 'orders.health.mayExcess' : 'orders.health.excess')}
                       {:else if q.h.kind === 'kept-qty'}
                         <span class="to">×{q.h.current}{#if q.h.suggested > 0}{' '}→ <b>×{q.h.suggested}</b>{/if}</span>
-                        {t('orders.health.kept')}
+                        {t(may ? 'orders.health.mayKept' : 'orders.health.kept')}
                       {:else if q.h.kind === 'over-listed'}
                         <span class="to">×{q.h.current}</span>
-                        {t('orders.health.overListed')}
+                        {t(may ? 'orders.health.mayOverListed' : 'orders.health.overListed')}
+                      {:else if q.h.kind === 'rank-short'}
+                        <span class="to">×{q.h.current} → <b>×{q.h.suggested}</b></span>
+                        {t('orders.health.rankShort')}
                       {:else}
                         <span class="to">×{q.h.current}</span>
-                        {t('orders.health.notOwned')}
+                        {t(may ? 'orders.health.mayNotOwned' : 'orders.health.notOwned')}
                       {/if}
                     </span>
                   {:else}

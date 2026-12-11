@@ -11,8 +11,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import type { Market, MarketItemEntry } from '../../contracts/data';
   import { orderUnitPrice, orderLotPrice, cachedUnitMarket, marketAtRank } from '../../domain/order-prices';
 
-  import { ALLOWANCE_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT, type KeptListing, type OwnOrder, type ScanTrades } from '../../contracts/generated/desktop';
-  import type { OrdersScan } from './scan-evidence';
+  import { ALLOWANCE_CHANGED_EVENT, INVENTORY_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT, type Gap, type OrderVerdicts, type OwnOrder, type QuantityKind } from '../../contracts/generated/desktop';
 
 import { untrack } from 'svelte';
 import { tierText } from '../../ui/format';
@@ -39,9 +38,6 @@ import type { DesktopServices } from '../../contracts/services';
     /** Desktop lock-state rejection → parent opens the saved sign-in, or the
      *  sign-in dialog when there is none. */
     onauthrequired?: (code: 'needs_login' | 'needs_unlock') => void;
-    /** The latest scan, for the quantity checks; null when there is none.
-     *  The sets come from `market`. */
-    scan?: OrdersScan | null;
     /** Age of `market`, e.g. "3 d ago"; null when unknown. The snapshot can lag
      *  far behind its usual three-hour cadence, so its age is shown, not assumed. */
     marketStaleness?: string | null;
@@ -54,21 +50,18 @@ import type { DesktopServices } from '../../contracts/services';
     active?: boolean;
     /** The player's price rule and health filters; absent = built-in verdicts. */
     healthPrefs?: HealthPrefs;
-    /** Own orders that sell copies the keep rules hold, from native holdings
-     *  for the latest scan; null when nothing says, including while the
-     *  holdings `onchanged` asked for are still being read. */
-    kept?: readonly KeptListing[] | null;
     /** Fired after every fetch of the orders and every change made here, so
-     *  the parent re-reads native holdings: `kept` is only as current as the
-     *  orders it was read with. */
+     *  the parent re-reads native holdings for the Keep status. */
     onchanged?: () => void;
     /** Opens the Keep editor, for a listing that sells kept copies: keeping
      *  fewer is the other way to fix it. Absent while the keep rules cannot
      *  be edited to any effect (a crafting goal that does not resolve). */
     onkeeprules?: () => void;
+    /** The wall clock, epoch ms; tests inject one. */
+    now?: () => number;
   }
 
-export function createOrdersController(input: OrdersInput, services: Pick<DesktopServices, 'desktopLiveTopPrices' | 'listenForTauriEvent' | 'desktopScanTrades'>) {
+export function createOrdersController(input: OrdersInput, services: Pick<DesktopServices, 'desktopLiveTopPrices' | 'listenForTauriEvent' | 'desktopOrderVerdicts'>) {
   const liveTop = new LiveTopController(services);
   type Phase = 'idle' | 'loading' | 'locked' | 'done' | 'error';
   let phase = $state<Phase>('idle');
@@ -113,6 +106,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
         if (gen !== loadGen) return;
         orders = r;
         phase = 'done';
+        loadVerdicts();
         input.onchanged?.();
       })
       .catch((e: unknown) => {
@@ -168,8 +162,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     if (on) next.add(id); else next.delete(id);
     busyIds = next;
     // Every edit here ends by clearing its busy mark, whatever WFM answered:
-    // a failed or uncertain edit may still have changed the order.
-    if (!on) input.onchanged?.();
+    // a failed or uncertain edit may still have changed the order, and a
+    // listing's verdict can rest on the others (a set and its parts).
+    if (!on) { input.onchanged?.(); if (phase === 'done') loadVerdicts(); }
   }
 
   // The desktop command relays WFM rejections as a per-order
@@ -350,65 +345,57 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     await liveTop.check(targets.map((o) => ({ slug: itemSlug(o), rank: o.rank ?? 0, subtype: o.subtype ?? null })));
   }
 
-  // When the scan on screen was taken and what was traded since, from the
-  // desktop: an item that changed hands after it is not judged by its count.
-  // Null while unread, unreadable, or when a newer scan exists (adopted or
-  // held for the player to load): nothing is judged then.
-  let evidence = $state.raw<ScanTrades | null>(null);
-  // The clock verdicts are judged at: a scan ages out of evidence while the
-  // panel stays open, and a fresh stamp is never read against an older now.
-  let now = $state(Date.now());
-  $effect(() => {
-    if (!(input.active ?? true)) return;
-    now = Date.now();
-    const timer = setInterval(() => { now = Date.now(); }, 60_000);
-    return () => clearInterval(timer);
-  });
-  let evidenceGen = 0;
-  function loadEvidence(snapshotId: number): void {
-    const gen = ++evidenceGen;
-    services.desktopScanTrades(snapshotId).then((found) => {
-      if (gen === evidenceGen) { now = Date.now(); evidence = found; }
+  // Each order's verdict against the latest scan, native (`order_verdicts`):
+  // read after every orders load, and again when a trade, a scan, the trade
+  // allowance or the game saying the inventory changed may have changed what
+  // the scan vouches for, and when a watched scan grows too old to. Null until
+  // read, and while it cannot be: no listing is then measured.
+  let verdicts = $state.raw<OrderVerdicts | null>(null);
+  // The last read failed or answered nothing readable, as against not read yet.
+  let verdictsFailed = $state(false);
+  let verdictGen = 0;
+  function loadVerdicts(): void {
+    const gen = ++verdictGen;
+    services.desktopOrderVerdicts().then((found) => {
+      if (gen !== verdictGen) return;
+      // An answer of another shape is no verdict, never "nothing wrong".
+      const readable = !!found?.evidence && typeof found.orders === 'object' && found.orders !== null;
+      if (!readable) console.error('Order verdicts could not be read.', found);
+      verdicts = readable ? found : null;
+      verdictsFailed = !readable;
     }, () => {
-      if (gen === evidenceGen) evidence = null;
+      if (gen !== verdictGen) return;
+      verdicts = null;
+      verdictsFailed = true;
     });
   }
   $effect(() => {
-    const snapshotId = input.scan?.snapshotId ?? null;
-    untrack(() => { ++evidenceGen; evidence = null; });
-    if (snapshotId == null || !(input.active ?? true)) return;
-    untrack(() => loadEvidence(snapshotId));
-    const reload = () => loadEvidence(snapshotId);
-    // A gap or clear of the trade allowance (an account switch among them)
-    // and a recording pause end the evidence natively, so each asks again.
-    const offs = [LEDGER_CHANGED_EVENT, TRADE_DETECTED_EVENT, INVENTORY_SCANNED_EVENT, ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT].map((event) => services.listenForTauriEvent(event, reload));
+    if (!(input.active ?? true)) return;
+    const reload = () => { if (untrack(() => phase) === 'done') loadVerdicts(); };
+    const offs = [LEDGER_CHANGED_EVENT, TRADE_DETECTED_EVENT, INVENTORY_SCANNED_EVENT, INVENTORY_CHANGED_EVENT, ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT].map((event) => services.listenForTauriEvent(event, reload));
     return () => { for (const off of offs) off(); };
   });
-  // A scan reports a set's parts, never the set: the native check reads the
-  // sets the parts complete from the snapshot's recipes, and the slugs a scan
-  // can put a count against from its paths.
-  let named = $derived.by(() => {
-    const paths = input.market?.path_to_info;
-    return paths ? [...new Set(Object.values(paths).map((info) => info.slug))] : null;
-  });
-  let scan = $derived.by(() => {
-    if (!input.scan) return null;
-    const { snapshotId: _, ...counts } = input.scan;
-    return { ...counts, sets: input.market?.set_to_parts ?? null, named, takenAt: evidence?.takenAt ?? null, traded: evidence?.traded ?? null };
+  // Nothing announces the scan turning too old: a second past it, native
+  // gives the verdicts as advice instead.
+  $effect(() => {
+    const until = verdicts?.watched_until;
+    if (until == null || !(input.active ?? true)) return;
+    const reload = () => { if (untrack(() => phase) === 'done') loadVerdicts(); };
+    const timer = setTimeout(reload, Math.max(until - (input.now ?? Date.now)(), 0) + 1000);
+    // A timer does not count time the machine slept, and a window that
+    // stayed focused through it hears no return: the wall clock is asked
+    // every minute too.
+    const onReturn = () => { if (!document.hidden && (input.now ?? Date.now)() > until) reload(); };
+    const watch = setInterval(onReturn, 60_000);
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('focus', onReturn);
+    return () => { clearTimeout(timer); clearInterval(watch); document.removeEventListener('visibilitychange', onReturn); window.removeEventListener('focus', onReturn); };
   });
 
-  // Native holdings' verdict for an own order. A listing with any rank, 0
-  // included, gets none: the scan misses rank-0 copies kept in Upgrades.
-  function keptFor(o: OwnOrder, slug: string): { keptFits?: number; overlistedFits?: number } {
-    if (o.rank != null) return {};
-    const k = input.kept?.find((entry) => entry.slug === slug && entry.subtype === (o.subtype ?? null));
-    if (!k) return {};
-    return k.overlisted ? { overlistedFits: k.fits } : { keptFits: k.fits };
-  }
-
-  // Nothing to assess before a live check or a scan; the tally is still native.
+  // Nothing to assess before a live check or a verdict; the tally is still native.
   let healthReport = $derived.by(() => {
-    const checked = liveTop.quotes.size > 0 || !!scan;
+    const judged = verdicts?.orders ?? {};
+    const checked = liveTop.quotes.size > 0 || Object.keys(judged).length > 0;
     return assessListings(
       (checked ? orders : [])
         .filter((o) => o.side !== 'buy')
@@ -420,15 +407,12 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
             platinum: orderUnitPrice(o.platinum, o.per_trade) ?? NaN, quantity: o.quantity, type: 'sell' as const,
             perTrade: o.per_trade, vol: entry ? marketAtRank(entry, o.rank)?.vol : null,
             live: slug ? liveForOrder(o) : null,
-            rank: o.rank, subtype: o.subtype, tags: entry?.tags, createdAt: o.created_at,
-            ...keptFor(o, slug),
+            verdict: judged[o.id],
             stats: entry && rankEvidence(entry, o.rank, (o.per_trade ?? 1) > 1),
           };
         })
         .filter((r) => r.slug !== '' && Number.isFinite(r.platinum)),
       input.healthPrefs,
-      scan,
-      now,
     );
   });
   let health: HealthIssue[] = $derived(healthReport.issues);
@@ -436,31 +420,48 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   $effect(() => {
     input.onsummary?.(phase === 'done' ? { live: orders.length, issues: health.length } : null);
   });
+  // Why no listing was measured against the scan: the scan's own gap, or
+  // listings the app could not place (an unread or partly read book, or a
+  // verdict the page could not read). Never shown as "nothing wrong".
+  let uncheckedWhy = $derived.by((): Gap | 'orders_unread' | null => {
+    if (phase !== 'done' || !orders.some((o) => o.side !== 'buy')) return null;
+    if (!verdicts) return verdictsFailed ? 'orders_unread' : null;
+    if (verdicts.evidence.kind === 'none') return verdicts.evidence.gap;
+    return Object.keys(verdicts.orders).length === 0 || healthReport.verdictsDropped ? 'orders_unread' : null;
+  });
 
-  /** Whether the scan still vouches for a not-owned or over-quantity verdict,
-   *  asked natively at the moment the player acts: the game may have changed
-   *  the inventory (a return to the ship, a fusion) since the panel last
-   *  asked, with no event to say so. The fresh answer replaces the evidence
-   *  on screen, so a verdict it no longer supports clears. */
-  async function stillHolds(issue: HealthIssue): Promise<boolean> {
-    const snapshotId = input.scan?.snapshotId ?? null;
-    const gen = ++evidenceGen;
-    let found: ScanTrades | null = null;
-    if (snapshotId != null) {
-      try { found = await services.desktopScanTrades(snapshotId); } catch { found = null; }
-    }
-    if (gen === evidenceGen) { now = Date.now(); evidence = found; }
-    return !!found && health.some((h) => h.id === issue.id && h.kind === issue.kind && h.suggested === issue.suggested);
-  }
+  const UNCHECKED: Record<Gap | 'orders_unread', () => string> = {
+    orders_unread: () => t('orders.unchecked.orders_unread'),
+    no_scan: () => t('orders.unchecked.no_scan'),
+    not_latest: () => t('orders.unchecked.not_latest'),
+    attempt_failed: () => t('orders.unchecked.attempt_failed'),
+    other_account: () => t('orders.unchecked.other_account'),
+    inventory_changed: () => t('orders.unchecked.inventory_changed'),
+  };
+  const QUANTITY_FIX: Partial<Record<HealthIssue['kind'], QuantityKind>> = { 'not-owned': 'not_owned', 'excess-qty': 'excess', 'kept-qty': 'kept' };
 
   async function applyFix(issue: HealthIssue): Promise<void> {
     const o = orders.find((x) => x.id === issue.id);
     if (!o) return;
     markBusy(issue.id, true);
     try {
-      if ((issue.kind === 'not-owned' || issue.kind === 'excess-qty') && !(await stillHolds(issue))) {
+      const quantityKind = QUANTITY_FIX[issue.kind];
+      if (quantityKind) {
+        // Native judges the verdict again on a fresh read before it changes
+        // anything, so the orders are read back rather than assumed.
         healthConfirmId = null;
-        pushToast(t('orders.scanNoLongerHolds', { item: issue.name }), 'error');
+        try {
+          assertOrderOk(await input.transport.applyQuantityFix(issue.id, quantityKind, issue.suggested));
+        } catch (e) {
+          if (e instanceof DesktopCmdError && e.code === 'verdict_changed') {
+            pushToast(t('orders.scanNoLongerHolds', { item: issue.name }), 'error');
+            loadVerdicts();
+            return;
+          }
+          throw e;
+        }
+        pushToast(issue.kind === 'not-owned' ? t('orders.deleted', { item: issue.name }) : t('orders.qtySet', { item: issue.name, count: issue.suggested }));
+        await loadOrders();
         return;
       }
       if (issue.kind === 'overpriced' || issue.kind === 'underbid' || issue.kind === 'underpriced') {
@@ -469,25 +470,6 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
         assertOrderOk(await input.transport.updateOrder(issue.id, { platinum: p }));
         o.platinum = p;
         pushToast(t('orders.repriced', { item: issue.name, total: p }));
-      } else if (issue.kind === 'excess-qty') {
-        assertOrderOk(await input.transport.updateOrder(issue.id, { quantity: issue.suggested }));
-        o.quantity = issue.suggested;
-        pushToast(t('orders.qtySet', { item: issue.name, count: issue.suggested }));
-      } else if (issue.kind === 'kept-qty' && issue.suggested > 0) {
-        // Native recomputes the quantity against the account's current
-        // orders and may keep more than suggested, so the orders are read
-        // back rather than assumed.
-        assertOrderOk(await input.transport.updateOrder(issue.id, { quantity: issue.suggested }, { kept: true }));
-        await loadOrders();
-        const count = orders.find((x) => x.id === issue.id)?.quantity;
-        pushToast(count == null ? t('orders.qtyChanged', { item: issue.name }) : t('orders.qtySet', { item: issue.name, count }));
-        return;
-      } else if (issue.kind === 'not-owned') {
-        healthConfirmId = null;
-        await input.transport.deleteOrder(issue.id);
-        orders = orders.filter((x) => x.id !== issue.id);
-        pushToast(t('orders.deleted', { item: issue.name }));
-        return;
       }
       orders = [...orders];
     } catch (e) {
@@ -582,6 +564,11 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   function healthAction(h: HealthIssue): string {
     return t(h.kind === 'not-owned' ? 'orders.action.delete' : h.kind === 'excess-qty' || h.kind === 'kept-qty' ? 'orders.action.setQty' : 'orders.action.reprice');
   }
+  /** A quantity verdict the app cannot vouch for: one to check, never fixed
+   *  in one click. */
+  function uncertain(h: HealthIssue): boolean {
+    return h.certain === false;
+  }
   // A rule of the player's own is named wherever the default would say
   // "the lowest other ask", which would then be untrue.
   let ownRule = $derived(input.healthPrefs && !isDefaultRule(input.healthPrefs.rule) ? ruleText(input.healthPrefs.rule) : null);
@@ -601,25 +588,27 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
           ? t('orders.why.underRule', { rule: ownRule, target, price: plat(h.current), gain })
           : t('orders.why.underpriced', { ask: target, price: plat(h.current), gain });
       }
-      case 'not-owned': return t('orders.why.notOwned');
-      case 'excess-qty': return t('orders.why.excess', { listed: h.current, owned: h.suggested });
-      case 'kept-qty': return t('orders.why.kept', { listed: h.current, free: h.suggested });
-      case 'over-listed': return t('orders.why.overListed', { listed: h.current, free: h.suggested });
+      case 'rank-short': return t('orders.why.rankShort', { listed: h.current, free: h.suggested });
+      default: {
+        const why = h.kind === 'not-owned' ? t('orders.why.notOwned')
+          : h.kind === 'excess-qty' ? t('orders.why.excess', { listed: h.current, owned: h.suggested })
+          : h.kind === 'kept-qty' ? t('orders.why.kept', { listed: h.current, free: h.suggested })
+          : t('orders.why.overListed', { listed: h.current, free: h.suggested });
+        return uncertain(h) ? `${why} ${t('orders.why.mayCheck')}` : why;
+      }
     }
   }
   // The queue's destructive fix arms first, matching the table's inline delete.
   // A repricing or quantity fix is reversible, so it stays single-click.
-  // A listing that sells only kept copies has no quantity to lower to: the
-  // player either keeps fewer or ends the listing, and the reason says so.
-  // Listings that together list more than owned have no single listing to
-  // lower: the player picks which.
+  // A quantity fix is offered only where native says one click may make it
+  // (`fixable`): never on a verdict the app cannot vouch for, a listing that
+  // sells only kept copies, or listings that together list more than owned.
   function canFix(h: HealthIssue): boolean {
-    if (h.kind === 'over-listed') return false;
-    return h.kind !== 'kept-qty' || h.suggested > 0;
+    return h.fixable ?? true;
   }
   /** Whether a listing's fix can also be a change to the keep rules. */
   function keepRulesFor(h: HealthIssue): (() => void) | null {
-    return h.kind === 'kept-qty' ? input.onkeeprules ?? null : null;
+    return h.kind === 'kept-qty' && !uncertain(h) ? input.onkeeprules ?? null : null;
   }
   function armOrFix(h: HealthIssue): void {
     if (!canFix(h)) return;
@@ -670,6 +659,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     cancelDelete,
     driftWhy,
     healthWhy,
+    uncertain,
     get phase() { return phase; },
     get error() { return error; },
     get orders() { return orders; },
@@ -690,8 +680,15 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     get fixAllBusy() { return fixAllBusy; },
     get health() { return health; },
     get healthSummary() { return healthSummary; },
+    /** Listings native measured against the scan, of those it could: the
+     *  Keep status says the same. */
+    get measured() { return verdicts?.checked ?? { count: 0, of: 0 }; },
     /** Whether a listing was measured against a scan that is evidence. */
     get ownedChecked() { return healthReport.ownedChecked; },
+    /** Why no listing was measured against the scan, when the app says. */
+    get uncheckedWhy() { return uncheckedWhy; },
+    /** The panel line for `uncheckedWhy`. */
+    get uncheckedText() { return uncheckedWhy ? UNCHECKED[uncheckedWhy]() : null; },
     get overpricedText() { return t(ownRule ? 'orders.health.overRule' : 'orders.health.overpriced'); },
     get underpricedText() { return t(ownRule ? 'orders.health.underRule' : 'orders.health.underpriced'); },
     get fixAllTitle() { return ownRule ? t('orders.fixAllTitleRule', { rule: ownRule }) : t('orders.fixAllTitle'); },

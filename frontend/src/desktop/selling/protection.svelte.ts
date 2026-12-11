@@ -3,17 +3,17 @@ import { call } from '../../domain/native';
 import type { DesktopServices } from '../../contracts/services';
 import { t } from '../../i18n/i18n.svelte';
 import type { Allocation, ProtectionPlan, ProtectionState, ProtectionInventory } from '../../contracts/protection';
-import type { KeptListing } from '../../contracts/generated/desktop';
 import { humanError } from '../../contracts/errors';
-import { type AccessStatus, ALLOWANCE_CHANGED_EVENT, TRADE_DETECTED_EVENT, WFM_ACCESS_EVENT } from '../../contracts/generated/desktop';
+import { type AccessStatus, ALLOWANCE_CHANGED_EVENT, INVENTORY_CHANGED_EVENT, TRADE_DETECTED_EVENT, WFM_ACCESS_EVENT } from '../../contracts/generated/desktop';
 
 /**
  * Native changes that can move listed or available quantities: the trade
- * allowance, a trade the game confirmed, and market access policy changes. A new
+ * allowance, a trade the game confirmed, the game saying the inventory changed
+ * (the scan then vouches for nothing), and market access policy changes. A new
  * inventory arrives through `setInventory`, and the app's own saves refresh
  * themselves.
  */
-export const PROTECTION_REFRESH_EVENTS = [ALLOWANCE_CHANGED_EVENT, TRADE_DETECTED_EVENT, WFM_ACCESS_EVENT] as const;
+export const PROTECTION_REFRESH_EVENTS = [ALLOWANCE_CHANGED_EVENT, TRADE_DETECTED_EVENT, INVENTORY_CHANGED_EVENT, WFM_ACCESS_EVENT] as const;
 
 /**
  * The backstop for listings changed outside the app, on the website or another
@@ -85,15 +85,6 @@ export class ProtectionController {
 
   requestEdit() {
     this.editRequests++;
-  }
-
-  /** The listings that sell kept copies, for My orders judging the scan
-   *  `snapshotId`. Null unless the state is that scan's, and null while a
-   *  read runs: My orders asks for one after each fetch or change of the
-   *  orders, and a state read before it would judge orders it never saw. */
-  keptListings(snapshotId: number | null): readonly KeptListing[] | null {
-    const state = this.state;
-    return !this.loading && state?.snapshot_id != null && state.snapshot_id === snapshotId ? state.kept_listings : null;
   }
 
   async setInventory(owned: Map<string, OwnedRecord>, snapshotId: number | null) {

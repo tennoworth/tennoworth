@@ -13,11 +13,10 @@ interface Case { name: string; input: { orders?: Order[] | null }; expect: { ord
 describe('order verdicts in the health check', () => {
   it.each((fixture.cases as unknown as Case[]).map(c => [c.name, c] as const))('%s', (_, c) => {
     const orders = (c.input.orders ?? []).filter(o => o.id in c.expect.orders).map((o): HealthInput => ({
-      id: o.id, slug: o.slug, name: o.slug, quantity: o.quantity, type: 'sell', rank: o.rank ?? null, subtype: o.subtype ?? null,
-      verdict: c.expect.orders[o.id],
-    } as HealthInput));
+      id: o.id, slug: o.slug, name: o.slug, platinum: 10, quantity: o.quantity, type: 'sell', verdict: c.expect.orders[o.id],
+    }));
     const prefs = { rule: DEFAULT_PRICE_RULE, tolerance: 0, muted: (c.muted ?? []) as HealthKind[] };
     const { issues } = assessListings(orders, prefs);
-    expect(issues.map(i => ({ id: i.id, kind: i.kind, current: i.current, suggested: i.suggested, fixable: i.fixable }))).toEqual(c.expect.issues);
+    expect(issues.map(i => ({ id: i.id, kind: i.kind, current: i.current, suggested: i.suggested, fixable: i.fixable, certain: i.certain }))).toEqual(c.expect.issues);
   });
 });

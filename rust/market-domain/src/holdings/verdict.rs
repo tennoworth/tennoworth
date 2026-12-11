@@ -73,7 +73,7 @@ impl TradeWindow {
         self.given.contains_key(slug) || self.settling.contains_key(slug)
     }
 
-    fn touches(&self, slug: &str) -> bool {
+    pub(super) fn touches(&self, slug: &str) -> bool {
         self.traded(slug) || self.received.contains(slug)
     }
 }
@@ -214,6 +214,46 @@ pub struct OrderQuantity {
     pub certain: bool,
 }
 
+/// How many own listings were measured against the scan, of the listings it
+/// could measure. A listing made or raised since the scan counts in `of`
+/// only: the next scan measures it. One the scan never counts the way it is
+/// named - a rank-0 listing of a ranked item, a variant it cannot tell apart -
+/// is in neither, since no scan would check it.
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq, TS)]
+pub struct ListingsChecked {
+    pub count: u32,
+    pub of: u32,
+}
+
+/// [`ListingsChecked`] for `orders`, the verdicts [`orders`] gave; none
+/// when nothing was judged.
+pub(super) fn checked(
+    input: &HoldingsInput,
+    orders: &BTreeMap<String, OrderQuantity>,
+    latest: bool,
+) -> ListingsChecked {
+    let mut checked = ListingsChecked::default();
+    if !judged(input, latest) {
+        return checked;
+    }
+    for order in input.orders.iter().flatten() {
+        let Some(verdict) = orders.get(&order.id) else {
+            continue;
+        };
+        let measured = verdict.scanned.is_some();
+        let measurable = measured
+            || (touched(input, order)
+                && input
+                    .items
+                    .get(&order.slug)
+                    .is_some_and(|facts| facts.scanned)
+                && measure(input, order).is_some_and(|m| m.scanned.is_some()));
+        checked.count += u32::from(measured);
+        checked.of += u32::from(measurable);
+    }
+    checked
+}
+
 /// Every own order's verdict, by order id. `kept` are holdings' kept
 /// listings; `latest` whether the rows are the latest scan's.
 pub(super) fn orders(
@@ -221,7 +261,7 @@ pub(super) fn orders(
     kept: &[KeptListing],
     latest: bool,
 ) -> BTreeMap<String, OrderQuantity> {
-    let judged = latest && !matches!(input.evidence, Evidence::None(_));
+    let judged = judged(input, latest);
     input
         .orders
         .iter()
@@ -229,6 +269,10 @@ pub(super) fn orders(
         .filter(|order| !order.id.is_empty())
         .map(|order| (order.id.clone(), quantity(input, kept, order, judged)))
         .collect()
+}
+
+fn judged(input: &HoldingsInput, latest: bool) -> bool {
+    latest && !matches!(input.evidence, Evidence::None(_))
 }
 
 /// Whether `order` may list copies the scan never saw: absent from the book
@@ -454,7 +498,8 @@ mod tests {
     use super::super::{holdings, Keep, Recipe, Scan};
     use super::*;
     use crate::listing::{
-        assess_listing, assess_listings, check_lines, HealthInput, HealthKind, HealthPrefs,
+        assess_listing, assess_listings, check_lines, CheckLine, HealthInput, HealthKind,
+        HealthPrefs,
     };
     use serde_json::{json, Value};
 
@@ -499,7 +544,7 @@ mod tests {
                 "quantity": listing.quantity, "type": "sell", "rank": listing.rank,
                 "subtype": listing.subtype, "verdict": verdict,
             }],
-            "prefs": {}, "scan": null, "now": 0,
+            "prefs": {},
         }))
         .unwrap();
         request.orders.into_iter().next().unwrap()
@@ -530,7 +575,7 @@ mod tests {
             .flat_map(|o| assess_listing(&o, &prefs))
             .map(|issue| {
                 json!({ "id": issue.id, "kind": issue.kind, "current": issue.current,
-                    "suggested": issue.suggested, "fixable": issue.fixable })
+                    "suggested": issue.suggested, "fixable": issue.fixable, "certain": issue.certain })
             })
             .collect()
     }
@@ -599,6 +644,69 @@ mod tests {
                 case["name"]
             );
         }
+    }
+
+    /// Past three listings named, the rest share one line, sure or not; a
+    /// ranked listing short of its rank is never a line.
+    #[test]
+    fn the_trade_check_names_three_listings_and_points_to_my_orders_for_the_rest() {
+        let listing = |id: &str| Listing {
+            id: id.into(),
+            slug: id.into(),
+            subtype: None,
+            rank: None,
+            quantity: 2,
+            created_at: None,
+        };
+        let verdict = |kind, certain| OrderQuantity {
+            kind: Some(kind),
+            listed: 2,
+            fits: Some(1),
+            scanned: Some(1),
+            given: 0,
+            unsure: 0,
+            certain,
+        };
+        let listings: Vec<Listing> = ["a", "b", "c", "d", "e", "f"].map(listing).into();
+        let mut verdicts = BTreeMap::from([
+            ("a".to_owned(), verdict(QuantityKind::Excess, true)),
+            ("b".to_owned(), verdict(QuantityKind::Kept, true)),
+            ("c".to_owned(), verdict(QuantityKind::RankShort, false)),
+            ("d".to_owned(), verdict(QuantityKind::NotOwned, true)),
+            ("e".to_owned(), verdict(QuantityKind::Excess, false)),
+        ]);
+        let item = |id: &str, kind| CheckLine::Item {
+            id: id.into(),
+            kind,
+        };
+        assert_eq!(
+            check_lines(&listings, &verdicts, &[]),
+            [
+                item("a", QuantityKind::Excess),
+                item("b", QuantityKind::Kept),
+                item("d", QuantityKind::NotOwned),
+                CheckLine::MayBeOff { count: 2 },
+            ]
+        );
+        verdicts.insert("f".into(), verdict(QuantityKind::OverListed, true));
+        assert_eq!(
+            check_lines(&listings, &verdicts, &[]),
+            [
+                item("a", QuantityKind::Excess),
+                item("b", QuantityKind::Kept),
+                item("d", QuantityKind::NotOwned),
+                CheckLine::More { count: 3 },
+            ]
+        );
+        assert_eq!(
+            check_lines(&listings, &verdicts, &[HealthKind::KeptQty]),
+            [
+                item("a", QuantityKind::Excess),
+                item("d", QuantityKind::NotOwned),
+                item("f", QuantityKind::OverListed),
+                CheckLine::MayBeOff { count: 2 },
+            ]
+        );
     }
 
     /// One unranked item, every way its scan, keep rule, trades and order
@@ -826,7 +934,8 @@ mod tests {
                 .iter()
                 .flatten()
                 .filter_map(|order| {
-                    let verdict = &held.orders[&order.id];
+                    // No order is judged while one cannot be placed.
+                    let verdict = held.orders.get(&order.id)?;
                     let overlisted = match verdict.kind? {
                         QuantityKind::Kept => false,
                         QuantityKind::OverListed => true,

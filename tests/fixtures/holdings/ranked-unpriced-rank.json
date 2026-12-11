@@ -29,7 +29,10 @@
         "rank": 5,
         "in_use": 0
       }
-    ]
+    ],
+    "evidence": {
+      "kind": "watched"
+    }
   },
   "expect": {
     "kept_listings": [],

@@ -5,9 +5,9 @@
 //! output (`DBG: HudVis`), which an update can drop or reword, so most
 //! consumers treat a missing signal as "nothing happened": the scheduled scan
 //! and the user's own actions still cover it. One consumer depends on them for
-//! safety: the scan-evidence check (`inventory::evidence::holds`) trusts a scan
-//! only while no signal says the inventory changed since it, and My orders
-//! offers "not owned" and quantity fixes on that trust. A pattern that stops
+//! safety: the scan evidence (`inventory::evidence::facts`) vouches for a scan
+//! only while no signal says the inventory changed since it, and the order
+//! verdicts offer "not owned" and quantity fixes on that trust. A pattern that stops
 //! matching there leaves stale evidence in force, so an edit to the
 //! inventory-change patterns (return to ship, inventory sync, fusion) needs
 //! that check's tests run too.

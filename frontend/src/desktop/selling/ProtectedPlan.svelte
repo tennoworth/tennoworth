@@ -37,6 +37,18 @@
   let goalName = $derived(controller.savedPlan?.goal ? (market?.set_to_parts?.[controller.savedPlan.goal]?.name ?? controller.savedPlan.goal) : null);
   let manualCount = $derived(Object.keys(controller.savedPlan?.reserves ?? {}).length);
   let conflicts = $derived(controller.state?.conflicts ?? false);
+  // Listings past the copies owned on a scan the app vouches for only in
+  // part: advice to check in My orders, never a claim that they conflict.
+  let mayConflict = $derived(!conflicts && (controller.state?.may_conflict ?? false));
+  // Listings nothing measured are no proof the rules hold, so the status
+  // stays short of Applied, as My orders says they were not checked.
+  let listingsUnchecked = $derived(controller.state?.listings_unchecked ?? false);
+  // Some listings were listed or raised since the scan: the rest were
+  // checked, and the status says how many, as My orders does.
+  let someChecked = $derived.by(() => {
+    const checked = controller.state?.listings_checked;
+    return checked && checked.count < checked.of ? checked : null;
+  });
   let goalUnresolved = $derived(!!controller.state?.goal_unresolved);
   let keepRules = $derived([
     t('keep.copiesRule', { count: reserveCopies }),
@@ -96,9 +108,11 @@
 {:else if goalUnresolved && !controller.loading}
   <p class="ui-notice" data-tone="bad" role="status">{t('keep.goalUnresolved', { set: goalName ?? '' })} <button class="btn" onclick={edit} use:busy={controller.saving}>{t('listing.action.reviewGoal')}</button></p>
   <!-- A listing conflict is its own problem; the goal notice does not hide it. -->
-  {#if conflicts}<p class="ui-notice" data-tone="warn">{t('keep.conflicts')}</p>{/if}
+  {#if conflicts}<p class="ui-notice" data-tone="warn">{t('keep.conflicts')}</p>{:else if mayConflict}<p class="ui-notice">{t('keep.mayConflict')}</p>{/if}
 {:else if conflicts && !controller.loading}
   <p class="ui-notice" data-tone="warn">{t('keep.conflicts')}</p>
+{:else if mayConflict && !controller.loading}
+  <p class="ui-notice">{t('keep.mayConflict')}</p>
 {:else if unavailableCount && !controller.loading}
   <p class="ui-notice" data-tone="warn">{t('keep.unavailable', { count: unavailableCount })} <button class="btn" onclick={() => controller.refresh()}>{t('keep.recheck')}</button></p>
 {/if}
@@ -108,7 +122,7 @@
   <h3>{t('keep.title')}</h3>
   <p class="keep-rules">{keepRules}</p>
   {#if keepError}<p class="ui-notice" data-tone="bad" role="alert">{keepError}</p>{/if}
-  <p class="keep-status" class:verified={!conflicts && !goalUnresolved && !unavailable && !unavailableCount && !!controller.state && !controller.loading && !controller.error}>{t(controller.loading ? 'keep.checking' : unavailable ? 'keep.waitingValid' : conflicts || goalUnresolved ? 'keep.needsReview' : unavailableCount ? 'keep.appliedKnown' : controller.state ? 'keep.applied' : 'keep.waitingInventory')}</p>
+  <p class="keep-status" class:verified={!conflicts && !mayConflict && !listingsUnchecked && !someChecked && !goalUnresolved && !unavailable && !unavailableCount && !!controller.state && !controller.loading && !controller.error}>{t(controller.loading ? 'keep.checking' : unavailable ? 'keep.waitingValid' : conflicts || goalUnresolved ? 'keep.needsReview' : mayConflict ? 'keep.mayNeedCheck' : listingsUnchecked ? (controller.state?.unchecked_why === 'inventory_changed' ? 'keep.inventoryChanged' : 'keep.listingsUnchecked') : someChecked ? (someChecked.count === 0 ? 'keep.listingsNoneChecked' : 'keep.listingsSomeChecked') : unavailableCount ? 'keep.appliedKnown' : controller.state ? 'keep.applied' : 'keep.waitingInventory', someChecked ? { count: someChecked.count, total: someChecked.of } : undefined)}</p>
   <details>
     <summary>{t('keep.details')}</summary>
     <div class="ui-toolbar"><button class="btn" onclick={() => controller.refresh()} disabled={controller.loading || controller.saving}>{t(controller.loading ? 'keep.checking' : 'keep.recheck')}</button>

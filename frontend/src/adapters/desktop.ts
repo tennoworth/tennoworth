@@ -241,9 +241,16 @@ export class TauriTransport implements DesktopCapabilities {
       rethrowInvoke(e);
     }
   }
-  async updateOrder(orderId: string, patch: OrderPatch, options?: { kept?: boolean }): Promise<unknown> {
+  async updateOrder(orderId: string, patch: OrderPatch): Promise<unknown> {
     try {
-      return await resolveInvoke()<unknown>('update_order', options?.kept ? { orderId, patch, kept: true } : { orderId, patch });
+      return await resolveInvoke()<unknown>('update_order', { orderId, patch });
+    } catch (e) {
+      rethrowInvoke(e);
+    }
+  }
+  async applyQuantityFix(orderId: string, kind: import('../contracts/generated/desktop').QuantityKind, suggested: number): Promise<unknown> {
+    try {
+      return await resolveInvoke()<unknown>('apply_quantity_fix', { orderId, kind, suggested });
     } catch (e) {
       rethrowInvoke(e);
     }
@@ -388,10 +395,10 @@ export async function desktopListTrades(limit = 200): Promise<TradeRow[]> {
   try { return await resolveInvoke()<TradeRow[]>('list_trades', { limit }); } catch (e) { rethrowInvoke(e); }
 }
 
-/** When the scan on screen was taken and what was traded since; null when a
- *  newer scan exists. */
-export async function desktopScanTrades(snapshotId: number): Promise<import('../contracts/generated/desktop').ScanTrades | null> {
-  try { return await resolveInvoke()<import('../contracts/generated/desktop').ScanTrades | null>('scan_trades', { snapshotId }); } catch (e) { rethrowInvoke(e); }
+/** Every own order's verdict for the latest scan, and how far the app
+ *  vouches for that scan. */
+export async function desktopOrderVerdicts(): Promise<import('../contracts/generated/desktop').OrderVerdicts> {
+  try { return await resolveInvoke()<import('../contracts/generated/desktop').OrderVerdicts>('order_verdicts'); } catch (e) { rethrowInvoke(e); }
 }
 
 export async function desktopSetTradeReading(id: number, reading: import('../contracts/generated/web').TradeReading | null): Promise<void> {

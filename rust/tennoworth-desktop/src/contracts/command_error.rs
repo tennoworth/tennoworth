@@ -6,10 +6,12 @@
 ///     and a retry may open it.
 ///   - `no_pending` / `busy` - pending-plan resume edge cases.
 ///   - `pending_plan` - logout refused while a listing batch is still saved.
+///   - `verdict_changed` - a one-click quantity fix the order's verdict, judged
+///     again, no longer supports.
 ///   - `wfm` / `internal` - everything else, message shown verbatim.
 ///
 /// Never carries the JWT, its key, or the WFM password.
-#[derive(Debug, serde::Serialize, ts_rs::TS)]
+#[derive(Debug, PartialEq, serde::Serialize, ts_rs::TS)]
 pub struct CmdError {
     pub code: &'static str,
     pub message: String,

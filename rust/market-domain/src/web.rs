@@ -239,9 +239,7 @@ web_operations! {
         crate::review::review_plan(&input)
     ),
     #[cfg(feature = "desktop-views")]
-    AssessListings: HealthRequest => HealthReport = |input: HealthRequest| Ok::<_, String>(
-        listing::assess_against_scan(&input.orders, &input.prefs, input.scan.as_ref(), input.now)
-    ),
+    AssessListings: HealthRequest => HealthReport = |input: HealthRequest| input.assess(),
     #[cfg(feature = "desktop-views")]
     SelectDrifted: DriftRequest => Vec<DriftRow> = |input: DriftRequest| Ok::<_, String>(
         listing::select_drifted(&input.orders, input.limit.unwrap_or(listing::DRIFT_LIMIT))

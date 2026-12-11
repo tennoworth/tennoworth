@@ -131,9 +131,33 @@ rows: { [key in string]: RowHolding },
  */
 protectable: Array<string>,
 /**
- * Whether any allocation keeps and lists more copies than the scan holds.
+ * Whether any allocation keeps more copies than the scan holds, or an
+ * order's verdict is certain ([`OrderQuantity::certain`]).
  */
 conflicts: boolean,
+/**
+ * Whether some order has a verdict the app cannot vouch for: one the
+ * player may want to check. False whenever `conflicts` is true.
+ */
+may_conflict: boolean,
+/**
+ * Whether there are listings but no order could be measured against
+ * the scan (no evidence, or a listing that cannot be placed): the Keep
+ * status must not read that as "nothing wrong".
+ */
+listings_unchecked: boolean,
+/**
+ * Why `listings_unchecked`, when the scan's evidence says (the game
+ * says the inventory changed since it, say); `None` for listings the
+ * app could not place.
+ */
+unchecked_why: Gap | null,
+/**
+ * How many listings the scan measured, of those it could: fewer means
+ * some were made or raised since it, and the Keep status must say so
+ * rather than call the listings checked.
+ */
+listings_checked: ListingsChecked,
 /**
  * The goal's recipe does not resolve whole: estimates keep the parts it
  * still names, and nothing is available.
@@ -148,10 +172,6 @@ unknown: number,
  */
 unchecked: number,
 /**
- * Own orders that list kept copies. Empty while the goal is unresolved.
- */
-kept_listings: Array<KeptListing>,
-/**
  * Each own order's quantity against the scan, by order id. Empty while
  * the orders are unread, and when any listing cannot be placed (a set
  * whose recipe does not resolve): a reader shows that as unchecked, not
@@ -162,7 +182,7 @@ orders: { [key in string]: OrderQuantity },
  * Copies on each own set order, by set slug. A scan holds a set only as
  * its parts, so no row carries them, but a send for the set replaces
  * the order and must keep them. An order that lists kept copies counts
- * only the copies that fit (its [`KeptListing::fits`]).
+ * only the copies that fit beside what is kept.
  */
 own_sets: { [key in string]: number }, };
 
@@ -269,19 +289,6 @@ reserves: { [key in string]: number },
  */
 goal: string | null, };
 
-export type KeptListing = { slug: string, subtype: string | null, listed: number,
-/**
- * The most this order can list and leave every kept copy and every
- * other listing alone.
- */
-fits: number,
-/**
- * The item's listings together list more copies than the scan can
- * trade, kept copies aside: which listing to lower is the player's call,
- * so nothing offers a one-click cut.
- */
-overlisted: boolean, };
-
 export type Listing = {
 /**
  * The market's order id, which [`Holdings::orders`] keys its verdicts
@@ -300,6 +307,8 @@ rank: number | null, quantity: number,
 created_at: number | null, };
 
 export type ListingOutcomes = { enabled: boolean, window_days: number, session: OutcomeGroup, manual: OutcomeGroup, };
+
+export type ListingsChecked = { count: number, of: number, };
 
 export type NotificationContent = { "kind": "announcement" } & AnnouncementNotification | { "kind": "baro" } & BaroNotification | { "kind": "digest" } & DigestNotification;
 
@@ -335,6 +344,28 @@ unsure: number,
 certain: boolean, };
 
 export type OrderSide = "sell" | "buy";
+
+export type OrderVerdicts = {
+/**
+ * How far the app vouches for the scan the verdicts rest on.
+ */
+evidence: Evidence,
+/**
+ * By order id. Empty when nothing was judged - the orders unread, or a
+ * listing that could not be placed - which a reader shows as unchecked,
+ * never as nothing wrong.
+ */
+orders: { [key in string]: OrderQuantity },
+/**
+ * Listings the scan measured, of those it could: My orders and the Keep
+ * status say the same "M of N".
+ */
+checked: ListingsChecked,
+/**
+ * While the scan is watched, when it grows too old for the app to vouch
+ * for, epoch ms: a reader asks again then, as nothing else announces it.
+ */
+watched_until: number | null, };
 
 export type OutcomeGroup = { listings: number, quantity_listed: number, quantity_sold: number, within_day: WithinDeadline, within_week: WithinDeadline,
 /**
@@ -479,16 +510,6 @@ own_listed: number | null, };
 
 export type Scan = "missing" | "latest" | "unverified";
 
-export type ScanTrades = {
-/**
- * When the snapshot was last confirmed, epoch ms.
- */
-takenAt: number,
-/**
- * Items in the trades since the scan ([`Db::trades_since_scan`]).
- */
-traded: Array<TradedItem>, };
-
 export type SessionCopies = {
 /**
  * Copies a send may add to the item's own order; for a set, the whole
@@ -513,6 +534,11 @@ listed_per_trade: number | null,
  * [`SessionCandidate::holds`]). Null when the orders are unread.
  */
 holds: number | null,
+/**
+ * The verdict on the item's own order when it has a kind (see
+ * [`SessionCandidate::verdict`]).
+ */
+verdict?: OrderQuantity,
 /**
  * Whether that order is hidden.
  */
@@ -545,17 +571,6 @@ copies: number,
  * Copies by the rank recorded with them, rank 0 included.
  */
 ranks: { [key in number]: number }, };
-
-export type TradedItem = {
-/**
- * `None` when the catalogue does not name the item.
- */
-slug?: string | null,
-/**
- * When the trade was recorded, epoch ms; the desktop's window, not
- * this time, decides whether the trade counts.
- */
-at: number, };
 
 export type WatchOffer = { watch_id: number, slug: string, name: string,
 /**
@@ -609,6 +624,8 @@ export const TRADE_DETECTED_EVENT = "trade-detected" as const;
 export const LEDGER_CHANGED_EVENT = "ledger-changed" as const;
 
 export const RECORDING_CHANGED_EVENT = "recording-changed" as const;
+
+export const INVENTORY_CHANGED_EVENT = "inventory-changed" as const;
 
 export const ALLOWANCE_CHANGED_EVENT = "trade-allowance-changed" as const;
 

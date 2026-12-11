@@ -483,6 +483,32 @@ leave no copy to lower to; it opens the Keep editor as Review the goal does.
 Gaming Mode's Orders row does the same with its one action. While the crafting
 goal does not resolve, such a row offers nothing, since no saved rule can
 change it.
+What a listing holds is the desktop's verdict on it against the last scan.
+A verdict the app can vouch for (it watched every trade since the scan) is a
+fix. One it cannot is advice: the health cell says "may" ("may be more than
+you own"), takes no bad tone, its reason ends by asking the player to check
+or scan again, and it offers no one-click fix and no Keep rules; Gaming
+Mode's row is then one to read. A listing above rank 0 that lists more than
+that rank's free copies is always advice ("more than this rank's free
+copies"), since the scan can miss ranked copies. When no listing could be
+measured, the panel line says why ("quantities not checked: …") rather than
+calling the listings fine. When only some were - the others listed or raised
+since the scan - it says "quantities checked for M of N listings", beside
+whatever else the line reports, and the Keep status says the same count; a listing no scan measures (rank 0 of a
+ranked item) counts in neither. The Keep status follows the same split: listings
+past the copies owned on a vouched scan are a warning and "Some quantities
+need review"; on a scan the app cannot vouch for they are a neutral notice
+pointing to My orders and "Some listings may need a check"; while no listing
+could be measured the status stops short of Applied, and when the game says
+the inventory changed since the scan both say so and ask for a scan ("Inventory
+changed since your last scan - scan to check listings"). The trade card before
+a trade adds that reason only when it has something else to say, so a mission
+return brings no card of its own. Trade Session still leaves out an item
+listed past what the last scan leaves for it when no verdict judges it. Gaming Mode's Orders line
+counts only what one press fixes as needing a fix, the rest as to check.
+Muting a listing problem in Settings quiets My orders and the trade check
+only; the Keep status still counts it, since it answers whether the keep
+rules hold.
 A listing's rank and variant follow its name in muted text ("· rank 5",
 "· large"), there and in Gaming Mode's Orders, and the names of the desktop
 row's delete, visibility and price controls carry them, because two listings
