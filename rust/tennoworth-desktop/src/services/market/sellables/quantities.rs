@@ -86,7 +86,7 @@ impl MarketData {
 
     /// Ranked copies in the latest snapshot: slug → rank → (owned, unavailable).
     /// Unavailable are the copies in use, or every copy of an item traded
-    /// since the scan, as for unranked copies. `None` when the snapshot
+    /// since the scan. `None` when the snapshot
     /// predates ranked rows, so its ranked copies are unknown.
     #[allow(clippy::type_complexity, reason = "slug → rank → (owned, unavailable)")]
     pub fn owned_ranked_quantities(
