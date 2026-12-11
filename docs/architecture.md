@@ -77,7 +77,9 @@ rust/
   market-domain/             market heuristics (math), inventory, scoring, advisor, planners,
                              riven rules and the riven roll guide data; `holdings` is the
                              one owner of what each owned row may list, read by Sell, the
-                             Keep editor, Trade Session, the tray and the send check
+                             Keep editor, Trade Session, the tray and the send check, and
+                             its `verdict` judges each live order for My orders and the
+                             trade check
   market-domain-wasm/        market-domain for the browser desktop preview (wasm32)
   market-domain-web/         the view rules every surface loads before rendering (wasm32)
   wfm-client/                shared request policy and transport primitives

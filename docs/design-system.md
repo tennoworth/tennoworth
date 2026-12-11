@@ -483,6 +483,19 @@ leave no copy to lower to; it opens the Keep editor as Review the goal does.
 Gaming Mode's Orders row does the same with its one action. While the crafting
 goal does not resolve, such a row offers nothing, since no saved rule can
 change it.
+What a listing holds is the desktop's verdict on it against the last scan.
+A verdict the app can vouch for (it watched every trade since the scan) is a
+fix. One it cannot is advice: the health cell says "may" ("may be more than
+you own"), takes no bad tone, its reason ends by asking the player to check
+or scan again, and it offers no one-click fix and no Keep rules; Gaming
+Mode's row is then one to read. A listing above rank 0 that lists more than
+that rank's free copies is always advice ("more than this rank's free
+copies"), since the scan can miss ranked copies. When no listing could be
+measured, the panel line says why ("quantities not checked: …") rather than
+calling the listings fine. The Keep status follows the same split: listings
+past the copies owned on a vouched scan are a warning and "Some quantities
+need review"; on a scan the app cannot vouch for they are a neutral notice
+pointing to My orders and "Some listings may need a check".
 A listing's rank and variant follow its name in muted text ("· rank 5",
 "· large"), there and in Gaming Mode's Orders, and the names of the desktop
 row's delete, visibility and price controls carry them, because two listings
