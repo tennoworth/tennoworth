@@ -14,6 +14,7 @@ use std::net::TcpStream;
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
+use market_domain::listing;
 use serde::{Deserialize, Serialize};
 use tungstenite::client::IntoClientRequest;
 use tungstenite::stream::MaybeTlsStream;
@@ -73,7 +74,9 @@ pub fn parse_ws_event(text: &str) -> WsEvent {
             let Some(platinum) = p
                 .get("platinum")
                 .and_then(|x| x.as_f64())
-                .and_then(|price| wfm_client::unit_price(price, p.get("perTrade")))
+                .and_then(|price| {
+                    listing::unit_price(price, listing::per_trade_lot(p.get("perTrade")))
+                })
             else {
                 return WsEvent::Other;
             };

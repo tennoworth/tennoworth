@@ -9,7 +9,6 @@ use rusqlite::{params, Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
 use std::{
     fs,
-    io::Write,
     path::{Path, PathBuf},
 };
 
@@ -545,36 +544,9 @@ impl Store {
         }
         let parent = self.export.parent().ok_or(Error::Unavailable)?;
         fs::create_dir_all(parent).map_err(|_| Error::Unavailable)?;
-        let temp = parent.join(".announcements.tmp");
-        let _ = fs::remove_file(&temp);
-        let result = (|| -> std::io::Result<()> {
-            let mut options = fs::OpenOptions::new();
-            options.write(true).create_new(true);
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::OpenOptionsExt;
-                options.mode(0o644);
-            }
-            let mut file = options.open(&temp)?;
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                // The service's private umask must not hide the public export from Caddy.
-                file.set_permissions(fs::Permissions::from_mode(0o644))?;
-            }
-            file.write_all(raw.as_bytes())?;
-            file.sync_all()?;
-            fs::rename(&temp, &self.export)?;
-            #[cfg(unix)]
-            {
-                fs::File::open(parent)?.sync_all()?;
-            }
-            Ok(())
-        })();
-        if result.is_err() {
-            let _ = fs::remove_file(&temp);
-            return Err(Error::Unavailable);
-        }
+        // Published: the service's private umask must not hide the feed from Caddy.
+        atomic_file::write(&self.export, raw.as_bytes(), atomic_file::Access::Published)
+            .map_err(|_| Error::Unavailable)?;
         self.db.execute(
             "UPDATE state SET exported_revision=?1 WHERE id=1",
             [revision],

@@ -16,6 +16,7 @@ required-features = ["dev-server"]
 
 [dependencies]
 announcement-feed = { path = "../announcement-feed" }
+atomic-file = { path = "../atomic-file" }
 anyhow = { workspace = true }
 axum = { workspace = true }
 jiff = { workspace = true }

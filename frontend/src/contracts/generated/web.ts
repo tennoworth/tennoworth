@@ -1415,6 +1415,12 @@ export const MAX_PRICE_OFFSET = 50 as const;
 
 export const MAX_HEALTH_TOLERANCE = 100 as const;
 
+export const LIQUID_VOL = 5 as const;
+
+export const MIN_PICK_SCORE = 20 as const;
+
+export const REFINE_WORTH_IT = 0.15 as const;
+
 export const DUCAT_DEAL_PLAT_PER_100D = 20.0 as const;
 
 export const TRADEABLE_CATEGORIES = ["MiscItems","Recipes","RawUpgrades","Suits","LongGuns","Pistols","Melee","SpaceGuns","SpaceMelee","Sentinels","SentinelWeapons"] as const;

@@ -109,16 +109,19 @@ mod tests {
     use crate::persistence::SnapshotItem;
     use crate::services::game_log::eelog::LogPosition;
 
+    /// Taken at a fixed midday: the trade allowance rolls over at 00:00 UTC,
+    /// so a stamp from the real clock put these tests' trades across that
+    /// reset whenever they ran in the last quarter hour of a UTC day.
     fn snapshot(db: &Db, slug: &str) -> i64 {
-        db.record_snapshot(
+        db.insert_snapshot(
             "memory",
+            Some("2026-06-15T12:00:00Z"),
             None,
             &[SnapshotItem {
                 slug: slug.into(),
                 count: 1,
                 leveled: 0,
             }],
-            &[],
         )
         .unwrap()
     }
