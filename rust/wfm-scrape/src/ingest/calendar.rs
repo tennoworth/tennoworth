@@ -442,7 +442,17 @@ pub fn date_unlisted_primes(
     count
 }
 
-/// The `uniqueName`s warframestat's bulk catalogue carries with a
+/// A warframestat item's `releaseDate`, only when it reads as a date. The one
+/// test of "dated" that [`fetch_calendar`]'s rows and [`wfstat_dated_paths`]
+/// share: an empty or unreadable date written as `released` gives the
+/// advisor no launch day, and its row blocks the listing-day fill.
+fn wfstat_release_date(item: &serde_json::Value) -> Option<&str> {
+    item.get("releaseDate")
+        .and_then(|d| d.as_str())
+        .filter(|d| clock::parse_isoformat_utc(d).is_some())
+}
+
+/// The `uniqueName`s warframestat's bulk catalogue carries with a readable
 /// `releaseDate`: the paths [`date_unlisted_primes`] may treat as already
 /// dated. warframestat lists an upcoming prime before its release with no
 /// date, and [`fetch_calendar`] gives that entry no row; counting its path as
@@ -453,7 +463,7 @@ pub fn wfstat_dated_paths(wfstat_raw: Option<&serde_json::Value>) -> HashSet<&st
         .map(Vec::as_slice)
         .unwrap_or_default()
         .iter()
-        .filter(|item| item.get("releaseDate").and_then(|d| d.as_str()).is_some())
+        .filter(|item| wfstat_release_date(item).is_some())
         .filter_map(|item| item.get("uniqueName").and_then(|u| u.as_str()))
         .collect()
 }
@@ -503,7 +513,7 @@ pub fn fetch_calendar(
             if !name.ends_with(" Prime") {
                 continue;
             }
-            let Some(released) = it.get("releaseDate").and_then(|d| d.as_str()) else {
+            let Some(released) = wfstat_release_date(it) else {
                 continue;
             };
             let Some(slug) = catalog.get(&format!("{} set", name.to_lowercase())) else {
