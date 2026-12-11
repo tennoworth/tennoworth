@@ -464,9 +464,13 @@ pub struct ReviewPlan {
     /// Each row's share of `total`, in row order, whether or not it is
     /// selected, so a row's subtotal sums to the total.
     pub subtotals: Vec<f64>,
-    /// A Trade Session's trades, or `null` when a lot does not fit (and on
-    /// any other review).
+    /// A Trade Session's new trades, or `null` when a lot does not fit (and
+    /// on any other review).
     pub trades: Option<f64>,
+    /// The rest of a Trade Session's trades: those of the copies its rows
+    /// already list, which today's trades left also count. `null` as
+    /// `trades` is.
+    pub listed_trades: Option<f64>,
     /// Each row's units per trade as sent: the session's lot, or the lot a
     /// bulk listing divides into; one otherwise.
     pub lots: Vec<f64>,
@@ -634,6 +638,7 @@ pub fn review_plan(request: &PlanRequest) -> ReviewPlan {
     let mut problems = Vec::new();
     let mut total = 0.0;
     let mut trades = Some(0.0);
+    let mut listed_trades = Some(0.0);
     let selected: Vec<&PlanRow> = request.rows.iter().filter(|r| r.include).collect();
     for row in &request.rows {
         let platinum = row.platinum.unwrap_or(f64::NAN);
@@ -651,9 +656,13 @@ pub fn review_plan(request: &PlanRequest) -> ReviewPlan {
             continue;
         }
         total += subtotal;
+        let whole = valid_session_lot(quantity, per_trade, row.bulk);
         trades = trades
-            .filter(|_| valid_session_lot(quantity, per_trade, row.bulk))
+            .filter(|_| whole)
             .and_then(|t| Some(t + added?.trades));
+        listed_trades = listed_trades
+            .filter(|_| whole)
+            .and_then(|t| Some(t + quantity / per_trade - added?.trades));
         let found = row_problems(row, platinum, quantity, row_lot, added);
         problems.extend(found.iter().copied());
         each.push(found);
@@ -668,6 +677,7 @@ pub fn review_plan(request: &PlanRequest) -> ReviewPlan {
         problems.push(PlanProblem::ComponentsOver);
     }
     let trades = request.session.as_ref().and(trades);
+    let listed_trades = trades.and(listed_trades);
     if let Some(session) = &request.session {
         match trades {
             // A lot that does not fit is already a row's problem.
@@ -689,6 +699,7 @@ pub fn review_plan(request: &PlanRequest) -> ReviewPlan {
         total,
         subtotals,
         trades,
+        listed_trades,
         lots,
         row_problems: each,
         bounds: row_bounds,
@@ -1152,6 +1163,43 @@ mod tests {
         // A Sell row replaces its order whatever its quantity.
         let sell = row(json!({ "listed": 2, "quantity": 1 }));
         assert_eq!(plan(json!([sell]), Value::Null).problems, []);
+    }
+
+    /// The whole-listing sends, which the desktop's send check also reads:
+    /// only added copies are new trades, so a reprice at the listed quantity
+    /// goes with no trades left.
+    #[test]
+    fn a_session_send_counts_its_listed_trades_apart() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/trade-session/whole-listings.json"
+        ))
+        .unwrap();
+        for case in fixture["sends"].as_array().unwrap() {
+            let name = case["name"].as_str().unwrap();
+            let r = &case["row"];
+            let session = row(
+                json!({ "session": true, "bulk": r["bulk"], "slug": r["slug"],
+                "quantity": r["quantity"], "sellable": r["quantity"], "listed": r["listed"],
+                "per_trade": r["per_trade"], "platinum": r["platinum"],
+                "component_limits": { r["slug"].as_str().unwrap(): r["quantity"] } }),
+            );
+            let review = plan(
+                json!([session]),
+                json!({ "remaining": case["remaining"], "budget": case["budget"] }),
+            );
+            assert_eq!(
+                review.problems.is_empty(),
+                case["sendable"].as_bool().unwrap(),
+                "{name}: {:?}",
+                review.problems
+            );
+            assert_eq!(review.trades, case["trades"].as_f64(), "{name}");
+            assert_eq!(
+                review.listed_trades,
+                case["listed_trades"].as_f64(),
+                "{name}"
+            );
+        }
     }
 
     #[test]

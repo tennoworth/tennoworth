@@ -37,13 +37,41 @@ pub struct SessionCandidate {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub components: Option<BTreeMap<String, f64>>,
+    /// Copies on the item's own live order. A send replaces that order, so
+    /// its row starts from them and `sellable` adds to them. 0 when nothing
+    /// is listed or the orders are unread.
+    #[serde(default)]
+    #[ts(optional, as = "Option<f64>")]
+    pub listed: f64,
+    /// The copies one trade of that order moves; 0 when nothing is listed.
+    #[serde(default)]
+    #[ts(optional, as = "Option<f64>")]
+    pub listed_per_trade: f64,
+    /// The most copies the item's own order can list: the copies the scan
+    /// holds that can trade, or for a set what its parts make once kept
+    /// copies and other listings are set aside. A live order above it is
+    /// over-listed. Null when the orders are unread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub holds: Option<f64>,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, TS, PartialEq)]
 pub struct SessionRequest {
     pub candidates: Vec<SessionCandidate>,
     pub mode: SessionMode,
+    /// The trades this batch may add: new trades only.
     pub budget: f64,
     pub target: Option<f64>,
+    /// Today's trades left, which new trades and the trades of copies
+    /// already listed on the plan's rows share. Null when unknown: the
+    /// budget then caps both.
+    #[serde(default)]
+    #[ts(optional)]
+    pub remaining: Option<f64>,
+    /// The account's live sell orders; null when unread.
+    #[serde(default)]
+    #[ts(optional)]
+    pub listings: Option<f64>,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, TS, PartialEq)]
 pub struct SessionRow {
@@ -65,7 +93,16 @@ pub struct SessionExclusion {
 #[derive(Clone, Debug, Default, Deserialize, Serialize, TS, PartialEq)]
 pub struct SessionPlan {
     pub rows: Vec<SessionRow>,
+    /// New trades: the trades the rows' added copies take.
     pub trades: u32,
+    /// The rest of the rows' trades, for the copies already listed on them.
+    #[serde(default)]
+    pub listed_trades: u32,
+    /// Live listings that are on no row: they reserve nothing, but may also
+    /// use trades today. Null when the orders are unread.
+    #[serde(default)]
+    pub other_listings: Option<u32>,
+    /// What the added copies ask.
     pub total: f64,
     pub excluded: Vec<SessionExclusion>,
     pub target: Option<f64>,
@@ -275,12 +312,131 @@ pub fn clamp_budget(budget: f64, cap: f64) -> f64 {
     }
 }
 
+/// A whole count from a request field: anything else is 0.
+fn count(n: f64) -> f64 {
+    if safe(n) && n > 0.0 {
+        n
+    } else {
+        0.0
+    }
+}
+
+/// The copies a row of `candidate` starts from: those on its live order.
+fn listed_copies(candidate: &SessionCandidate) -> f64 {
+    count(candidate.listed)
+}
+
+/// The lot a row of `listed + free` copies goes out in. The mode's lot over
+/// the whole row, or the live order's own when that is larger, searched down
+/// to the first lot that fits: within the lot limits, reaching the next
+/// multiple of the lot above the listed copies (a send must add a copy), and
+/// in Clear dividing the whole row. A larger lot never takes more trades, so
+/// none that lowers the row's trades is refused, and lot 1 always fits while
+/// a copy is free, so the lot never drops free copies. With nothing listed
+/// this is the mode's lot over the free copies.
+fn whole_row_lot(
+    candidate: &SessionCandidate,
+    mode: SessionMode,
+    set: bool,
+    price: f64,
+) -> Option<f64> {
+    let single = set || mode == SessionMode::Fast || !candidate.bulk;
+    let listed = listed_copies(candidate);
+    let total = listed + count(candidate.sellable);
+    let live = if listed > 0.0 {
+        count(candidate.listed_per_trade).max(1.0)
+    } else {
+        0.0
+    };
+    let maximum = f64::from(MAX_PLATINUM);
+    let mode_lot = if single {
+        1.0
+    } else {
+        f64::from(MAX_PER_TRADE)
+            .min(total)
+            .min((maximum / price).floor())
+    };
+    let limit = f64::from(max_lot(candidate.bulk && !set));
+    let mut lot = mode_lot.max(live).floor();
+    while lot >= 1.0 {
+        if lot <= limit
+            && price * lot <= maximum
+            && ((listed / lot).floor() + 1.0) * lot <= total
+            && (mode != SessionMode::Clear || total % lot == 0.0)
+        {
+            return Some(lot);
+        }
+        lot -= 1.0;
+    }
+    None
+}
+
+/// Why a row of `candidate` cannot take part in the plan because of the
+/// listing it already has, or `None`. `first` is the lot the row would go out
+/// in and the trades today it may use: a row's first add relists every
+/// listed copy, so a listing that already takes those trades leaves no room
+/// for one added copy, and the row would otherwise vanish without a word.
+pub fn listing_exclusion(
+    candidate: &SessionCandidate,
+    first: Option<(f64, TradeCap)>,
+) -> Option<String> {
+    let listed = listed_copies(candidate);
+    if let Some(holds) = candidate.holds.filter(|n| n.is_finite()) {
+        if listed > holds.max(0.0) {
+            return Some(format!(
+                "Listed x{listed}, you hold {} - fix it in My orders.",
+                holds.max(0.0)
+            ));
+        }
+    }
+    let (lot, cap) = first?;
+    let taken = (listed / lot).floor();
+    if listed > 0.0 && count(candidate.sellable) >= 1.0 && taken + 1.0 > f64::from(cap.trades) {
+        return Some(match cap.kind {
+            CapKind::Today => format!(
+                "Your x{listed} listing already takes {taken} of the {} trades left today.",
+                cap.trades
+            ),
+            CapKind::Budget => format!(
+                "Your x{listed} listing already takes {taken} of the {} trades in this batch.",
+                cap.trades
+            ),
+        });
+    }
+    None
+}
+
+/// The trades a plan's rows may use in all, new and listed together.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TradeCap {
+    pub trades: u32,
+    pub kind: CapKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CapKind {
+    /// Today's trades left.
+    Today,
+    /// The budget, when today's trades left are unknown.
+    Budget,
+}
+
 pub fn select_session(request: SessionRequest) -> SessionPlan {
     let maximum = f64::from(MAX_PLATINUM);
     let cap = if safe(request.budget) {
         request.budget.clamp(0.0, MAX_PLAN_ITEMS as f64) as u32
     } else {
         0
+    };
+    let whole = match request.remaining.filter(|n| n.is_finite()) {
+        Some(remaining) => TradeCap {
+            trades: remaining.clamp(0.0, f64::from(u32::MAX)).floor() as u32,
+            kind: CapKind::Today,
+        },
+        None => TradeCap {
+            trades: cap,
+            kind: CapKind::Budget,
+        },
     };
     let goal = request.target.filter(|n| n.is_finite() && *n > 0.0);
     let mut result = SessionPlan {
@@ -312,6 +468,7 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
         })
         .collect();
     let component_limits = available.clone();
+    let listings = request.listings.filter(|n| safe(*n) && *n >= 0.0);
     let mut eligible = Vec::new();
     for candidate in request.candidates {
         let m = &candidate.market;
@@ -333,19 +490,21 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
                     })
                     && parts.values().sum::<f64>() <= f64::from(MAX_PER_TRADE)
             });
-        let reason = if candidate.supported == Some(false)
+        let unsupported = candidate.supported == Some(false)
             || candidate.subtype.as_ref().is_some_and(|s| !s.is_empty())
             || ((candidate.components.is_some() || candidate.slug.ends_with("_set")) && !valid_set)
             || candidate.item_type.to_lowercase().contains("riven")
-            || counts.get(&candidate.slug) != Some(&1)
-        {
-            Some("This item identity is not supported in Trade Session yet.")
+            || counts.get(&candidate.slug) != Some(&1);
+        let reason = if unsupported {
+            Some("This item identity is not supported in Trade Session yet.".to_owned())
+        } else if let Some(reason) = listing_exclusion(&candidate, None) {
+            Some(reason)
         } else if !safe(candidate.sellable)
             || candidate.sellable <= 0.0
             || !safe(candidate.owned)
             || candidate.sellable > candidate.owned
         {
-            Some("No confirmed sellable copies after protection and trade checks.")
+            Some("No confirmed sellable copies after protection and trade checks.".to_owned())
         } else if ![
             priced.low_sell,
             priced.avg,
@@ -358,7 +517,7 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
             || price < f64::from(MIN_PLATINUM)
             || price > maximum
         {
-            Some("No credible price within the listing limits.")
+            Some("No credible price within the listing limits.".to_owned())
         } else if candidate.hold
             && matches!(request.mode, SessionMode::Fast | SessionMode::PerTrade)
         {
@@ -366,33 +525,31 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
             // modes that pick "best sells now" leave it out, as Top Picks
             // does; Clear and Max keep it at the reduced weight below,
             // because emptying the inventory or the plat total accepts that.
-            Some("Near its 90-day low, so this mode waits for a recovery. Clear Inventory and Max Value can still include it.")
+            Some("Near its 90-day low, so this mode waits for a recovery. Clear Inventory and Max Value can still include it.".to_owned())
         } else if matches!(request.mode, SessionMode::Fast | SessionMode::Clear)
             && volume < LIQUID_VOL
         {
-            Some("Not enough reported trading volume for this mode.")
+            Some("Not enough reported trading volume for this mode.".to_owned())
         } else {
             None
         };
-        if let Some(reason) = reason {
+        let lot = if reason.is_none() {
+            whole_row_lot(&candidate, request.mode, valid_set, price)
+        } else {
+            None
+        };
+        let reason = reason.or_else(|| match lot {
+            Some(lot) => listing_exclusion(&candidate, Some((lot, whole))),
+            None => Some("No confirmed sellable copies after protection and trade checks.".into()),
+        });
+        let (Some(lot), None) = (lot, reason.clone()) else {
             result.excluded.push(SessionExclusion {
                 name: candidate.name,
-                reason: reason.into(),
+                reason: reason.unwrap_or_default(),
             });
             continue;
-        }
-        let mut lot = if valid_set || request.mode == SessionMode::Fast || !candidate.bulk {
-            1.0
-        } else {
-            f64::from(MAX_PER_TRADE)
-                .min(candidate.sellable)
-                .min((maximum / price).floor())
         };
-        if request.mode == SessionMode::Clear {
-            while candidate.sellable % lot != 0.0 {
-                lot -= 1.0;
-            }
-        }
+        let total = listed_copies(&candidate) + count(candidate.sellable);
         let bid = Some(number(m, "top_buy")).filter(|n| *n > 0.0);
         let weight = if candidate.hold { 0.6 } else { 1.0 };
         let value = price * lot;
@@ -407,13 +564,13 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
                     * weight,
                 price,
             ],
-            SessionMode::Clear => vec![
-                f64::from(u8::from(candidate.sellable / lot <= f64::from(cap))) * weight,
-                lot * weight,
-                volume,
-            ],
+            SessionMode::Clear => {
+                let clears = ((total - listed_copies(&candidate)) / lot).ceil() <= f64::from(cap)
+                    && total / lot <= f64::from(whole.trades);
+                vec![f64::from(u8::from(clears)) * weight, lot * weight, volume]
+            }
             SessionMode::Max => vec![
-                value * f64::from(cap).min((candidate.sellable / lot).floor()) * weight,
+                value * f64::from(cap).min((total / lot).floor()) * weight,
                 volume,
             ],
             SessionMode::PerTrade => vec![value * weight, volume],
@@ -465,32 +622,59 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
                     .cmp(b.0.candidate.key.encode_utf16())
             })
     });
+    // A row's first add relists its listed copies with the added ones, up to
+    // the next whole lot, and charges the row's trades; later adds step by
+    // the lot. Only added copies are new trades, which the budget caps; the
+    // listed copies' trades count against today's trades left with them.
     let mut add = |row: &mut SessionRow, result: &mut SessionPlan| {
-        if result.trades >= cap
-            || goal.is_some_and(|g| result.total >= g)
-            || row.quantity + row.per_trade > row.candidate.sellable
+        if goal.is_some_and(|g| result.total >= g) {
+            return false;
+        }
+        let listed = listed_copies(&row.candidate);
+        let lot = row.per_trade;
+        let next = if row.quantity == 0.0 {
+            ((listed / lot).floor() + 1.0) * lot
+        } else {
+            row.quantity + lot
+        };
+        if next > listed + count(row.candidate.sellable) {
+            return false;
+        }
+        let Some(after) = session_added(next, listed, lot) else {
+            return false;
+        };
+        let before =
+            session_added(row.quantity.max(listed), listed, lot).map_or(0.0, |added| added.trades);
+        let new_trades = (after.trades - before) as u32;
+        let row_listed = (next / lot) as u32 - after.trades as u32;
+        let listed_trades = row_listed.saturating_sub(row.trades.saturating_sub(before as u32));
+        if result.trades + new_trades > cap
+            || result.trades + result.listed_trades + new_trades + listed_trades > whole.trades
         {
             return false;
         }
+        let fresh = next - row.quantity.max(listed);
         let components = row
             .candidate
             .components
             .clone()
             .unwrap_or_else(|| BTreeMap::from([(row.candidate.slug.clone(), 1.0)]));
-        if components.iter().any(|(slug, count)| {
-            available.get(slug).copied().unwrap_or(0.0) < count * row.per_trade
-        }) {
+        if components
+            .iter()
+            .any(|(slug, count)| available.get(slug).copied().unwrap_or(0.0) < count * fresh)
+        {
             return false;
         }
         for (slug, count) in components {
             if let Some(left) = available.get_mut(&slug) {
-                *left -= count * row.per_trade;
+                *left -= count * fresh;
             }
         }
-        row.quantity += row.per_trade;
-        row.trades += 1;
-        result.trades += 1;
-        result.total += row.platinum * row.per_trade;
+        row.quantity = next;
+        row.trades = (next / lot) as u32;
+        result.trades += new_trades;
+        result.listed_trades += listed_trades;
+        result.total += row.platinum * fresh;
         true
     };
     if matches!(request.mode, SessionMode::PerTrade | SessionMode::Fast) {
@@ -517,7 +701,9 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
             SessionMode::PerTrade => {
                 format!("{}p per suggested exchange.", row.platinum * row.per_trade)
             }
-            SessionMode::Clear if row.quantity == row.candidate.sellable => {
+            SessionMode::Clear
+                if row.quantity == listed_copies(&row.candidate) + row.candidate.sellable =>
+            {
                 "Clears this safe spare stack.".into()
             }
             _ => "Prioritizes listing value within the budget.".into(),
@@ -535,8 +721,144 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
         row.reason = reasons.join(" ");
         result.rows.push(row);
     }
+    result.other_listings = listings.map(|listings| {
+        let on_rows = result
+            .rows
+            .iter()
+            .filter(|row| listed_copies(&row.candidate) > 0.0)
+            .count();
+        (listings as u32).saturating_sub(u32::try_from(on_rows).unwrap_or(u32::MAX))
+    });
     result.shortfall = goal.map(|g| (g - result.total).max(0.0));
     result
+}
+
+/// One item's copies as a Trade Session counts them.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, TS, PartialEq, Eq)]
+pub struct SessionCopies {
+    /// Copies a send may add to the item's own order; for a set, the whole
+    /// sets its parts' free copies make. Null when the orders are unread.
+    pub free: Option<u32>,
+    /// Owned less what the keep rules hold, listed copies included: all a
+    /// plan can go on while the orders are unread.
+    pub estimated: u32,
+    /// Copies on the item's own order. Null when the orders are unread.
+    pub listed: Option<u32>,
+    /// The copies one trade of that order moves; null when nothing is listed.
+    pub listed_per_trade: Option<u32>,
+    /// The most the item's own order can list (see
+    /// [`SessionCandidate::holds`]). Null when the orders are unread.
+    pub holds: Option<u32>,
+}
+
+impl SessionCopies {
+    /// The most copies a Trade Session send may list of the item: its free
+    /// copies and the ones its order already lists, or the estimate while
+    /// the orders are unread, which is what the planner went on then.
+    pub fn cap(&self) -> u32 {
+        match (self.free, self.listed) {
+            (Some(free), Some(listed)) => {
+                free.saturating_add(listed.min(self.holds.unwrap_or(listed)))
+            }
+            _ => self.estimated,
+        }
+    }
+}
+
+/// A Trade Session's copies of each unranked item and each set in `recipes`
+/// (set slug to part slug to copies), from holdings read with the account's
+/// orders when `input` has them. `lots` is each own unranked order's copies
+/// per trade, by slug. A set's free and estimated copies are the whole sets
+/// its parts' make; its live order counts as listed, and it holds what
+/// holdings lets that order keep (`own_sets`), or with no order the sets its
+/// parts' tradeable copies make.
+pub fn session_copies(
+    input: &crate::holdings::HoldingsInput,
+    lots: &BTreeMap<String, u32>,
+    recipes: &BTreeMap<String, BTreeMap<String, u32>>,
+) -> BTreeMap<String, SessionCopies> {
+    use crate::holdings::{holdings, Identity, Issue};
+    let held = holdings(input);
+    let read = input.orders.is_some()
+        && !held
+            .issues
+            .iter()
+            .any(|issue| matches!(issue, Issue::Orders { .. }));
+    let own = |slug: &str| {
+        input
+            .orders
+            .iter()
+            .flatten()
+            .filter(|order| order.slug == slug && order.rank.is_none() && order.subtype.is_none())
+            .fold(0_u32, |sum, order| sum.saturating_add(order.quantity))
+    };
+    let mut out = BTreeMap::<String, SessionCopies>::new();
+    for row in held
+        .rows
+        .values()
+        .filter(|row| row.rank.is_none() && row.identity == Identity::Listable)
+    {
+        let entry = out.entry(row.slug.clone()).or_default();
+        entry.estimated = entry.estimated.saturating_add(row.estimated.unwrap_or(0));
+        if read {
+            entry.free = Some(
+                entry
+                    .free
+                    .unwrap_or(0)
+                    .saturating_add(row.free.unwrap_or(0)),
+            );
+        }
+    }
+    for (slug, entry) in &mut out {
+        if !read {
+            continue;
+        }
+        let listed = own(slug);
+        entry.listed = Some(listed);
+        entry.listed_per_trade = (listed > 0).then(|| lots.get(slug).copied().unwrap_or(1));
+        entry.holds = Some(
+            input
+                .rows
+                .iter()
+                .filter(|row| &row.slug == slug && row.rank.is_none() && row.subtype.is_none())
+                .fold(0_u32, |sum, row| {
+                    sum.saturating_add(row.count.saturating_sub(row.leveled))
+                }),
+        );
+    }
+    out.retain(|_, copies| copies.estimated > 0 || copies.listed.unwrap_or(0) > 0);
+    let parts = out.clone();
+    for (set, recipe) in recipes {
+        let whole = |copies: &dyn Fn(&SessionCopies) -> Option<u32>| {
+            recipe
+                .iter()
+                .map(|(part, required)| {
+                    let have = parts.get(part).and_then(copies).unwrap_or(0);
+                    have.checked_div(*required).unwrap_or(0)
+                })
+                .min()
+                .unwrap_or(0)
+        };
+        let estimated = whole(&|c| Some(c.estimated));
+        let live = if read { own(set) } else { 0 };
+        if recipe.is_empty() || (estimated == 0 && live == 0) {
+            continue;
+        }
+        out.insert(
+            set.clone(),
+            SessionCopies {
+                free: read.then(|| whole(&|c| c.free)),
+                estimated,
+                listed: read.then_some(live),
+                listed_per_trade: (live > 0).then_some(1),
+                holds: read.then(|| match held.own_sets.get(set) {
+                    Some(fits) if live > 0 => *fits,
+                    _ => whole(&|c| c.holds),
+                }),
+            },
+        );
+    }
+    out
 }
 
 /// Reject malformed snapshot numbers instead of changing their legacy coerced price.
@@ -648,6 +970,178 @@ mod tests {
             assert_eq!(actual, expected, "{}", case["name"]);
         }
     }
+    fn whole_listings() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../tests/fixtures/trade-session/whole-listings.json"
+        ))
+        .unwrap()
+    }
+
+    /// A review row for each planned row, as the listing review opens it.
+    fn review_rows(plan: &SessionPlan) -> Value {
+        Value::Array(
+            plan.rows
+                .iter()
+                .map(|row| {
+                    serde_json::json!({
+                        "include": true, "platinum": row.platinum, "quantity": row.quantity,
+                        "sellable": row.candidate.listed + row.candidate.sellable,
+                        "per_trade": row.per_trade, "bulk": row.candidate.bulk, "session": true,
+                        "slug": row.candidate.slug, "components": row.candidate.components,
+                        "component_limits": row.component_limits, "listed": row.candidate.listed,
+                    })
+                })
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn a_row_plans_its_whole_listing() {
+        use crate::review::{review_plan, PlanProblem, PlanRequest};
+        for case in whole_listings()["planner"].as_array().unwrap() {
+            let name = case["name"].as_str().unwrap();
+            let request: SessionRequest = serde_json::from_value(case["request"].clone()).unwrap();
+            validate_session_request(&request).unwrap();
+            let plan = select_session(request.clone());
+            let rows: Vec<Value> = plan
+                .rows
+                .iter()
+                .map(|r| serde_json::json!([r.candidate.key, r.quantity, r.per_trade, r.trades]))
+                .collect();
+            let expected: Vec<Value> = case["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| serde_json::json!([r[0], r[1].as_f64(), r[2].as_f64(), r[3]]))
+                .collect();
+            assert_eq!(rows, expected, "{name}");
+            assert_eq!(Value::from(plan.trades), case["trades"], "{name}");
+            assert_eq!(
+                Value::from(plan.listed_trades),
+                case["listed_trades"],
+                "{name}"
+            );
+            assert_eq!(
+                serde_json::to_value(plan.other_listings).unwrap(),
+                case["other_listings"],
+                "{name}"
+            );
+            let excluded: Vec<Value> = plan
+                .excluded
+                .iter()
+                .map(|e| serde_json::json!([e.name, e.reason]))
+                .collect();
+            assert_eq!(Value::Array(excluded), case["excluded"], "{name}");
+            // The review opens the plan as planned: sendable, with the same
+            // new and listed trades.
+            let review: PlanRequest = serde_json::from_value(serde_json::json!({
+                "rows": review_rows(&plan),
+                "session": { "remaining": request.remaining, "budget": request.budget },
+            }))
+            .unwrap();
+            let review = review_plan(&review);
+            for problem in [
+                PlanProblem::BelowListed,
+                PlanProblem::Lot,
+                PlanProblem::OverSellable,
+                PlanProblem::ComponentsOver,
+            ] {
+                assert!(!review.problems.contains(&problem), "{name}: {problem:?}");
+            }
+            if !plan.rows.is_empty() {
+                assert_eq!(review.trades, Some(f64::from(plan.trades)), "{name}");
+                assert_eq!(
+                    review.listed_trades,
+                    Some(f64::from(plan.listed_trades)),
+                    "{name}"
+                );
+                assert_eq!(review.total, plan.total, "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_planned_row_is_one_the_review_sends_as_planned() {
+        let (_, inventory) = mode_inventory();
+        for listed in 0..=7u32 {
+            for lot in 1..=6u32 {
+                for free in 0..=7u32 {
+                    let candidates: Vec<SessionCandidate> = inventory
+                        .iter()
+                        .cloned()
+                        .map(|mut c| {
+                            c.listed = f64::from(listed);
+                            c.listed_per_trade = f64::from(if listed > 0 { lot } else { 0 });
+                            c.sellable = f64::from(free);
+                            c.owned = f64::from(listed + free);
+                            c
+                        })
+                        .collect();
+                    for mode in [
+                        SessionMode::Fast,
+                        SessionMode::PerTrade,
+                        SessionMode::Clear,
+                        SessionMode::Max,
+                    ] {
+                        let request = SessionRequest {
+                            candidates: candidates.clone(),
+                            mode,
+                            budget: 8.0,
+                            target: None,
+                            remaining: Some(30.0),
+                            listings: None,
+                        };
+                        let plan = select_session(request);
+                        let review: crate::review::PlanRequest =
+                            serde_json::from_value(serde_json::json!({
+                                "rows": review_rows(&plan),
+                                "session": { "remaining": 30, "budget": 8 },
+                            }))
+                            .unwrap();
+                        let review = crate::review::review_plan(&review);
+                        let at = format!("{mode:?} listed {listed} at {lot}, {free} free");
+                        assert!(
+                            review.problems.is_empty() || plan.rows.is_empty(),
+                            "{at}: {:?}",
+                            review.problems
+                        );
+                        assert!(
+                            plan.trades <= 8 && plan.trades + plan.listed_trades <= 30,
+                            "{at}"
+                        );
+                        for row in &plan.rows {
+                            assert!(row.quantity > row.candidate.listed, "{at}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_sessions_copies_are_counted_from_holdings() {
+        for case in whole_listings()["copies"].as_array().unwrap() {
+            let name = case["name"].as_str().unwrap();
+            let input: crate::holdings::HoldingsInput =
+                serde_json::from_value(case["input"].clone()).unwrap();
+            let lots: BTreeMap<String, u32> = serde_json::from_value(case["lots"].clone()).unwrap();
+            let recipes: BTreeMap<String, BTreeMap<String, u32>> =
+                serde_json::from_value(case["recipes"].clone()).unwrap();
+            let copies = session_copies(&input, &lots, &recipes);
+            let actual: BTreeMap<String, Value> = copies
+                .iter()
+                .map(|(slug, c)| {
+                    let mut v = serde_json::to_value(c).unwrap();
+                    v["cap"] = Value::from(c.cap());
+                    (slug.clone(), v)
+                })
+                .collect();
+            let expected: BTreeMap<String, Value> =
+                serde_json::from_value(case["expect"].clone()).unwrap();
+            assert_eq!(actual, expected, "{name}");
+        }
+    }
+
     #[test]
     fn sets_share_the_component_pool() {
         let fixture: Value = serde_json::from_str(include_str!(
@@ -674,6 +1168,8 @@ mod tests {
                 mode,
                 budget: 2.0,
                 target: None,
+                remaining: None,
+                listings: None,
             });
             let mut consumed = BTreeMap::<String, f64>::new();
             for row in &plan.rows {
@@ -712,7 +1208,9 @@ mod tests {
             candidates,
             mode: SessionMode::Max,
             budget: 2.0,
-            target: None
+            target: None,
+            remaining: None,
+            listings: None,
         })
         .rows
         .iter()
@@ -765,6 +1263,8 @@ mod tests {
             mode,
             budget,
             target,
+            remaining: None,
+            listings: None,
         })
     }
     #[test]
@@ -901,6 +1401,8 @@ mod tests {
                 mode: SessionMode::Max,
                 budget,
                 target: Some(f64::NAN),
+                remaining: None,
+                listings: None,
             };
             let plan = select_session(request);
             assert_eq!(plan.trades, 0);

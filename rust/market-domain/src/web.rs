@@ -286,6 +286,10 @@ web_operations! {
         trade_session::split_by_trades(&input)
     ),
     #[cfg(feature = "desktop-views")]
+    SelectSession: trade_session::SessionRequest => trade_session::SessionPlan = |input: trade_session::SessionRequest| Ok::<_, String>(
+        trade_session::select_session(input)
+    ),
+    #[cfg(feature = "desktop-views")]
     SessionBudget: trade_session::SessionBudgetRequest => trade_session::SessionBudget = |input: trade_session::SessionBudgetRequest| Ok::<_, String>(
         trade_session::session_budget(&input)
     ),

@@ -344,6 +344,8 @@
           "trades": 3,
           "reason": "Liquid singles; match credible asks.",
           "bid": null,
+          "listed": 0,
+          "listed_per_trade": 0,
           "component_limits": {
             "liquid": 6
           }
@@ -374,6 +376,8 @@
           "trades": 3,
           "reason": "Liquid singles; match credible asks.",
           "bid": null,
+          "listed": 0,
+          "listed_per_trade": 0,
           "component_limits": {
             "stack": 6
           }
@@ -404,12 +408,16 @@
           "trades": 2,
           "reason": "Liquid singles; match credible asks.",
           "bid": null,
+          "listed": 0,
+          "listed_per_trade": 0,
           "component_limits": {
             "valuable": 12
           }
         }
       ],
       "trades": 8,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 290,
       "excluded": [
         {

@@ -122,7 +122,9 @@
           "bid": null,
           "component_limits": {
             "liquid": 6
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         },
         {
           "key": "stack",
@@ -152,7 +154,9 @@
           "bid": null,
           "component_limits": {
             "stack": 6
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         },
         {
           "key": "valuable",
@@ -182,10 +186,14 @@
           "bid": null,
           "component_limits": {
             "valuable": 12
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         }
       ],
       "trades": 8,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 290,
       "excluded": [
         {
@@ -320,7 +328,9 @@
           "bid": null,
           "component_limits": {
             "valuable": 12
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         },
         {
           "key": "thin",
@@ -350,7 +360,9 @@
           "bid": null,
           "component_limits": {
             "thin": 2
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         },
         {
           "key": "stack",
@@ -380,7 +392,9 @@
           "bid": null,
           "component_limits": {
             "stack": 6
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         },
         {
           "key": "liquid",
@@ -410,10 +424,14 @@
           "bid": null,
           "component_limits": {
             "liquid": 6
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         }
       ],
       "trades": 8,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 1750,
       "excluded": [],
       "target": null,
@@ -543,7 +561,9 @@
           "bid": null,
           "component_limits": {
             "stack": 6
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         },
         {
           "key": "valuable",
@@ -573,7 +593,9 @@
           "bid": null,
           "component_limits": {
             "valuable": 12
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         },
         {
           "key": "liquid",
@@ -603,10 +625,14 @@
           "bid": null,
           "component_limits": {
             "liquid": 6
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         }
       ],
       "trades": 8,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 1370,
       "excluded": [
         {
@@ -741,7 +767,9 @@
           "bid": null,
           "component_limits": {
             "valuable": 12
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         },
         {
           "key": "thin",
@@ -771,7 +799,9 @@
           "bid": null,
           "component_limits": {
             "thin": 2
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         },
         {
           "key": "stack",
@@ -801,7 +831,9 @@
           "bid": null,
           "component_limits": {
             "stack": 6
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         },
         {
           "key": "liquid",
@@ -831,10 +863,14 @@
           "bid": null,
           "component_limits": {
             "liquid": 6
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         }
       ],
       "trades": 8,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 1750,
       "excluded": [],
       "target": null,
@@ -937,6 +973,8 @@
     "expected": {
       "rows": [],
       "trades": 0,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 0,
       "excluded": [],
       "target": null,
@@ -1039,6 +1077,8 @@
     "expected": {
       "rows": [],
       "trades": 0,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 0,
       "excluded": [],
       "target": null,
@@ -1141,6 +1181,8 @@
     "expected": {
       "rows": [],
       "trades": 0,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 0,
       "excluded": [],
       "target": null,
@@ -1270,7 +1312,9 @@
           "bid": null,
           "component_limits": {
             "valuable": 12
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         },
         {
           "key": "thin",
@@ -1300,7 +1344,9 @@
           "bid": null,
           "component_limits": {
             "thin": 2
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         },
         {
           "key": "stack",
@@ -1330,7 +1376,9 @@
           "bid": null,
           "component_limits": {
             "stack": 6
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         },
         {
           "key": "liquid",
@@ -1360,10 +1408,14 @@
           "bid": null,
           "component_limits": {
             "liquid": 6
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         }
       ],
       "trades": 11,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 1780,
       "excluded": [],
       "target": null,
@@ -1493,10 +1545,14 @@
           "bid": null,
           "component_limits": {
             "valuable": 12
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         }
       ],
       "trades": 1,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 600,
       "excluded": [],
       "target": 500,
@@ -1626,10 +1682,14 @@
           "bid": null,
           "component_limits": {
             "valuable": 12
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         }
       ],
       "trades": 1,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 600,
       "excluded": [],
       "target": 1000,
@@ -1759,10 +1819,14 @@
           "bid": null,
           "component_limits": {
             "valuable": 12
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         }
       ],
       "trades": 1,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 600,
       "excluded": [],
       "target": null,
@@ -1892,10 +1956,14 @@
           "bid": null,
           "component_limits": {
             "valuable": 12
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         }
       ],
       "trades": 1,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 600,
       "excluded": [],
       "target": null,
@@ -2047,10 +2115,14 @@
           "bid": null,
           "component_limits": {
             "valuable": 3
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         }
       ],
       "trades": 1,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 300,
       "excluded": [
         {
@@ -2162,6 +2234,8 @@
     "expected": {
       "rows": [],
       "trades": 0,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 0,
       "excluded": [
         {
@@ -2245,10 +2319,14 @@
           "bid": null,
           "component_limits": {
             "thin": 2
-          }
+          },
+          "listed": 0,
+          "listed_per_trade": 0
         }
       ],
       "trades": 1,
+      "listed_trades": 0,
+      "other_listings": null,
       "total": 30,
       "excluded": [],
       "target": null,

@@ -153,17 +153,82 @@ export type ScrapCandidate = { slug: string, name: string, spare: number, ducats
  */
 ducatsPerPlat: number | null, totalDucats: number, totalPlat: number, };
 
-export type SessionCandidate = { key: string, slug: string, name: string, owned: number, sellable: number, leveled: number, subtype?: string, type: string, hold: boolean, bulk: boolean, supported?: boolean, market: unknown, components?: { [key in string]: number }, };
+export type SessionCandidate = { key: string, slug: string, name: string, owned: number, sellable: number, leveled: number, subtype?: string, type: string, hold: boolean, bulk: boolean, supported?: boolean, market: unknown, components?: { [key in string]: number },
+/**
+ * Copies on the item's own live order. A send replaces that order, so
+ * its row starts from them and `sellable` adds to them. 0 when nothing
+ * is listed or the orders are unread.
+ */
+listed?: number,
+/**
+ * The copies one trade of that order moves; 0 when nothing is listed.
+ */
+listed_per_trade?: number,
+/**
+ * The most copies the item's own order can list: the copies the scan
+ * holds that can trade, or for a set what its parts make once kept
+ * copies and other listings are set aside. A live order above it is
+ * over-listed. Null when the orders are unread.
+ */
+holds?: number, };
 
 export type SessionExclusion = { name: string, reason: string, };
 
 export type SessionMode = "fast" | "per-trade" | "clear" | "max";
 
-export type SessionPlan = { rows: Array<SessionRow>, trades: number, total: number, excluded: Array<SessionExclusion>, target: number | null, shortfall: number | null, };
+export type SessionPlan = { rows: Array<SessionRow>,
+/**
+ * New trades: the trades the rows' added copies take.
+ */
+trades: number,
+/**
+ * The rest of the rows' trades, for the copies already listed on them.
+ */
+listed_trades: number,
+/**
+ * Live listings that are on no row: they reserve nothing, but may also
+ * use trades today. Null when the orders are unread.
+ */
+other_listings: number | null,
+/**
+ * What the added copies ask.
+ */
+total: number, excluded: Array<SessionExclusion>, target: number | null, shortfall: number | null, };
 
-export type SessionRequest = { candidates: Array<SessionCandidate>, mode: SessionMode, budget: number, target: number | null, };
+export type SessionRequest = { candidates: Array<SessionCandidate>, mode: SessionMode,
+/**
+ * The trades this batch may add: new trades only.
+ */
+budget: number, target: number | null,
+/**
+ * Today's trades left, which new trades and the trades of copies
+ * already listed on the plan's rows share. Null when unknown: the
+ * budget then caps both.
+ */
+remaining?: number,
+/**
+ * The account's live sell orders; null when unread.
+ */
+listings?: number, };
 
-export type SessionRow = { component_limits: { [key in string]: number }, quantity: number, per_trade: number, platinum: number, trades: number, reason: string, bid: number | null, key: string, slug: string, name: string, owned: number, sellable: number, leveled: number, subtype?: string, type: string, hold: boolean, bulk: boolean, supported?: boolean, market: unknown, components?: { [key in string]: number }, };
+export type SessionRow = { component_limits: { [key in string]: number }, quantity: number, per_trade: number, platinum: number, trades: number, reason: string, bid: number | null, key: string, slug: string, name: string, owned: number, sellable: number, leveled: number, subtype?: string, type: string, hold: boolean, bulk: boolean, supported?: boolean, market: unknown, components?: { [key in string]: number },
+/**
+ * Copies on the item's own live order. A send replaces that order, so
+ * its row starts from them and `sellable` adds to them. 0 when nothing
+ * is listed or the orders are unread.
+ */
+listed?: number,
+/**
+ * The copies one trade of that order moves; 0 when nothing is listed.
+ */
+listed_per_trade?: number,
+/**
+ * The most copies the item's own order can list: the copies the scan
+ * holds that can trade, or for a set what its parts make once kept
+ * copies and other listings are set aside. A live order above it is
+ * over-listed. Null when the orders are unread.
+ */
+holds?: number, };
 
 export type SetPart = { slug: string, component_name: string, };
 

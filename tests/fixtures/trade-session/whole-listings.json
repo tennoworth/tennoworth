@@ -1,0 +1,942 @@
+{
+  "_comment": "Trade Session plans whole listings (market_domain::trade_session). A row starts from the copies on its live order (listed) and adds free copies: its lot is chosen over listed + free, its first add relists to the next whole lot above the listed copies, the budget caps new trades only, and today's trades left (remaining) cap new and listed trades together; with remaining null the budget caps both. 'planner' rows are [key, quantity, per_trade, trades]; 'sends' are what review_plan and the desktop's send check accept; 'copies' are session_copies over a holdings input. Read by market-domain, the desktop's send check, and through the web module by the frontend.",
+  "planner": [
+    {
+      "name": "x2 at 1 a trade and 1 free, Plat per Trade: one lot of 3, 1 new trade",
+      "request": {
+        "mode": "per-trade",
+        "budget": 8,
+        "target": null,
+        "remaining": 24,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "a",
+            "slug": "a",
+            "name": "a",
+            "owned": 3,
+            "sellable": 1,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": true,
+            "market": {
+              "avg": 20,
+              "low_sell": 20,
+              "median_now": 20,
+              "median_90d": 20,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 2,
+            "listed_per_trade": 1
+          }
+        ]
+      },
+      "rows": [
+        [
+          "a",
+          3,
+          3,
+          1
+        ]
+      ],
+      "trades": 1,
+      "listed_trades": 0,
+      "other_listings": 0,
+      "excluded": []
+    },
+    {
+      "name": "x6 at 6 a trade and 3 free, Plat per Trade: lot 4, x8, 1 new and 1 listed, 1 copy left over",
+      "request": {
+        "mode": "per-trade",
+        "budget": 8,
+        "target": null,
+        "remaining": 24,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "a",
+            "slug": "a",
+            "name": "a",
+            "owned": 9,
+            "sellable": 3,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": true,
+            "market": {
+              "avg": 20,
+              "low_sell": 20,
+              "median_now": 20,
+              "median_90d": 20,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 6,
+            "listed_per_trade": 6
+          }
+        ]
+      },
+      "rows": [
+        [
+          "a",
+          8,
+          4,
+          2
+        ]
+      ],
+      "trades": 1,
+      "listed_trades": 1,
+      "other_listings": 0,
+      "excluded": []
+    },
+    {
+      "name": "the same in Clear Inventory: lot 3, x9, 1 new and 2 listed",
+      "request": {
+        "mode": "clear",
+        "budget": 8,
+        "target": null,
+        "remaining": 24,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "a",
+            "slug": "a",
+            "name": "a",
+            "owned": 9,
+            "sellable": 3,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": true,
+            "market": {
+              "avg": 20,
+              "low_sell": 20,
+              "median_now": 20,
+              "median_90d": 20,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 6,
+            "listed_per_trade": 6
+          }
+        ]
+      },
+      "rows": [
+        [
+          "a",
+          9,
+          3,
+          3
+        ]
+      ],
+      "trades": 1,
+      "listed_trades": 2,
+      "other_listings": 0,
+      "excluded": []
+    },
+    {
+      "name": "x6 at 6 a trade and 6 free, Fast Cash: the live lot 6, x12, 1 new and 1 listed",
+      "request": {
+        "mode": "fast",
+        "budget": 8,
+        "target": null,
+        "remaining": 24,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "a",
+            "slug": "a",
+            "name": "a",
+            "owned": 12,
+            "sellable": 6,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": true,
+            "market": {
+              "avg": 20,
+              "low_sell": 20,
+              "median_now": 20,
+              "median_90d": 20,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 6,
+            "listed_per_trade": 6
+          }
+        ]
+      },
+      "rows": [
+        [
+          "a",
+          12,
+          6,
+          2
+        ]
+      ],
+      "trades": 1,
+      "listed_trades": 1,
+      "other_listings": 0,
+      "excluded": []
+    },
+    {
+      "name": "a listing that already takes the trades left today is excluded with why",
+      "request": {
+        "mode": "per-trade",
+        "budget": 8,
+        "target": null,
+        "remaining": 8,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "a",
+            "slug": "a",
+            "name": "a",
+            "owned": 9,
+            "sellable": 1,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 20,
+              "low_sell": 20,
+              "median_now": 20,
+              "median_90d": 20,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 8,
+            "listed_per_trade": 1
+          }
+        ]
+      },
+      "rows": [],
+      "trades": 0,
+      "listed_trades": 0,
+      "other_listings": 1,
+      "excluded": [
+        [
+          "a",
+          "Your x8 listing already takes 8 of the 8 trades left today."
+        ]
+      ]
+    },
+    {
+      "name": "the same with 20 trades left is planned: 1 new and 8 listed",
+      "request": {
+        "mode": "per-trade",
+        "budget": 8,
+        "target": null,
+        "remaining": 20,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "a",
+            "slug": "a",
+            "name": "a",
+            "owned": 9,
+            "sellable": 1,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 20,
+              "low_sell": 20,
+              "median_now": 20,
+              "median_90d": 20,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 8,
+            "listed_per_trade": 1
+          }
+        ]
+      },
+      "rows": [
+        [
+          "a",
+          9,
+          1,
+          9
+        ]
+      ],
+      "trades": 1,
+      "listed_trades": 8,
+      "other_listings": 0,
+      "excluded": []
+    },
+    {
+      "name": "the budget caps new trades only",
+      "request": {
+        "mode": "per-trade",
+        "budget": 3,
+        "target": null,
+        "remaining": 10,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "x",
+            "slug": "x",
+            "name": "x",
+            "owned": 7,
+            "sellable": 3,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 50,
+              "low_sell": 50,
+              "median_now": 50,
+              "median_90d": 50,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 4,
+            "listed_per_trade": 1
+          },
+          {
+            "key": "y",
+            "slug": "y",
+            "name": "y",
+            "owned": 5,
+            "sellable": 5,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 40,
+              "low_sell": 40,
+              "median_now": 40,
+              "median_90d": 40,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 0,
+            "listed_per_trade": 0
+          }
+        ]
+      },
+      "rows": [
+        [
+          "x",
+          6,
+          1,
+          6
+        ],
+        [
+          "y",
+          1,
+          1,
+          1
+        ]
+      ],
+      "trades": 3,
+      "listed_trades": 4,
+      "other_listings": 0,
+      "excluded": []
+    },
+    {
+      "name": "today's trades left cap new and listed trades together",
+      "request": {
+        "mode": "per-trade",
+        "budget": 3,
+        "target": null,
+        "remaining": 6,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "x",
+            "slug": "x",
+            "name": "x",
+            "owned": 7,
+            "sellable": 3,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 50,
+              "low_sell": 50,
+              "median_now": 50,
+              "median_90d": 50,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 4,
+            "listed_per_trade": 1
+          },
+          {
+            "key": "y",
+            "slug": "y",
+            "name": "y",
+            "owned": 5,
+            "sellable": 5,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 40,
+              "low_sell": 40,
+              "median_now": 40,
+              "median_90d": 40,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 0,
+            "listed_per_trade": 0
+          }
+        ]
+      },
+      "rows": [
+        [
+          "x",
+          5,
+          1,
+          5
+        ],
+        [
+          "y",
+          1,
+          1,
+          1
+        ]
+      ],
+      "trades": 2,
+      "listed_trades": 4,
+      "other_listings": 0,
+      "excluded": []
+    },
+    {
+      "name": "unknown trades left: the budget caps both",
+      "request": {
+        "mode": "per-trade",
+        "budget": 6,
+        "target": null,
+        "remaining": null,
+        "listings": null,
+        "candidates": [
+          {
+            "key": "x",
+            "slug": "x",
+            "name": "x",
+            "owned": 7,
+            "sellable": 3,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 50,
+              "low_sell": 50,
+              "median_now": 50,
+              "median_90d": 50,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 4,
+            "listed_per_trade": 1
+          },
+          {
+            "key": "y",
+            "slug": "y",
+            "name": "y",
+            "owned": 5,
+            "sellable": 5,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 40,
+              "low_sell": 40,
+              "median_now": 40,
+              "median_90d": 40,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 0,
+            "listed_per_trade": 0
+          }
+        ]
+      },
+      "rows": [
+        [
+          "x",
+          5,
+          1,
+          5
+        ],
+        [
+          "y",
+          1,
+          1,
+          1
+        ]
+      ],
+      "trades": 2,
+      "listed_trades": 4,
+      "other_listings": null,
+      "excluded": []
+    },
+    {
+      "name": "a live listing on no row reserves nothing and is counted for the info line",
+      "request": {
+        "mode": "per-trade",
+        "budget": 3,
+        "target": null,
+        "remaining": 3,
+        "listings": 2,
+        "candidates": [
+          {
+            "key": "x",
+            "slug": "x",
+            "name": "x",
+            "owned": 3,
+            "sellable": 3,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 50,
+              "low_sell": 50,
+              "median_now": 50,
+              "median_90d": 50,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 0,
+            "listed_per_trade": 0
+          },
+          {
+            "key": "z",
+            "slug": "z",
+            "name": "z",
+            "owned": 5,
+            "sellable": 0,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 30,
+              "low_sell": 30,
+              "median_now": 30,
+              "median_90d": 30,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 5,
+            "listed_per_trade": 1,
+            "holds": 5
+          }
+        ]
+      },
+      "rows": [
+        [
+          "x",
+          3,
+          1,
+          3
+        ]
+      ],
+      "trades": 3,
+      "listed_trades": 0,
+      "other_listings": 2,
+      "excluded": [
+        [
+          "z",
+          "No confirmed sellable copies after protection and trade checks."
+        ]
+      ]
+    },
+    {
+      "name": "an over-listed part order says so",
+      "request": {
+        "mode": "per-trade",
+        "budget": 8,
+        "target": null,
+        "remaining": 24,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "p",
+            "slug": "p",
+            "name": "p",
+            "owned": 1,
+            "sellable": 0,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": true,
+            "market": {
+              "avg": 20,
+              "low_sell": 20,
+              "median_now": 20,
+              "median_90d": 20,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 3,
+            "listed_per_trade": 1,
+            "holds": 1
+          }
+        ]
+      },
+      "rows": [],
+      "trades": 0,
+      "listed_trades": 0,
+      "other_listings": 1,
+      "excluded": [
+        [
+          "p",
+          "Listed x3, you hold 1 - fix it in My orders."
+        ]
+      ]
+    },
+    {
+      "name": "an over-listed set order says so",
+      "request": {
+        "mode": "max",
+        "budget": 8,
+        "target": null,
+        "remaining": 24,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "example_prime_set",
+            "slug": "example_prime_set",
+            "name": "Example Prime Set",
+            "owned": 1,
+            "sellable": 0,
+            "leveled": 0,
+            "type": "Set",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 100,
+              "low_sell": 100,
+              "median_now": 100,
+              "median_90d": 100,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 2,
+            "listed_per_trade": 1,
+            "holds": 1,
+            "components": {
+              "example_prime_barrel": 1,
+              "example_prime_receiver": 1
+            }
+          }
+        ]
+      },
+      "rows": [],
+      "trades": 0,
+      "listed_trades": 0,
+      "other_listings": 1,
+      "excluded": [
+        [
+          "Example Prime Set",
+          "Listed x2, you hold 1 - fix it in My orders."
+        ]
+      ]
+    },
+    {
+      "name": "a set listing gains the set its parts make",
+      "request": {
+        "mode": "max",
+        "budget": 4,
+        "target": null,
+        "remaining": 10,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "example_prime_set",
+            "slug": "example_prime_set",
+            "name": "Example Prime Set",
+            "owned": 2,
+            "sellable": 1,
+            "leveled": 0,
+            "type": "Set",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 100,
+              "low_sell": 100,
+              "median_now": 100,
+              "median_90d": 100,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 1,
+            "listed_per_trade": 1,
+            "holds": 1,
+            "components": {
+              "example_prime_barrel": 1,
+              "example_prime_receiver": 1
+            }
+          },
+          {
+            "key": "example_prime_barrel",
+            "slug": "example_prime_barrel",
+            "name": "example_prime_barrel",
+            "owned": 1,
+            "sellable": 1,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 20,
+              "low_sell": 20,
+              "median_now": 20,
+              "median_90d": 20,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 0,
+            "listed_per_trade": 0,
+            "holds": 1
+          },
+          {
+            "key": "example_prime_receiver",
+            "slug": "example_prime_receiver",
+            "name": "example_prime_receiver",
+            "owned": 1,
+            "sellable": 1,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 20,
+              "low_sell": 20,
+              "median_now": 20,
+              "median_90d": 20,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 0,
+            "listed_per_trade": 0,
+            "holds": 1
+          }
+        ]
+      },
+      "rows": [
+        [
+          "example_prime_set",
+          2,
+          1,
+          2
+        ]
+      ],
+      "trades": 1,
+      "listed_trades": 1,
+      "other_listings": 0,
+      "excluded": []
+    }
+  ],
+  "sends": [
+    {
+      "name": "no trades left, a live x3 repriced at its quantity: sendable",
+      "row": {
+        "slug": "a",
+        "quantity": 3,
+        "listed": 3,
+        "per_trade": 3,
+        "bulk": true,
+        "platinum": 20
+      },
+      "budget": 8,
+      "remaining": 0,
+      "sendable": true,
+      "trades": 0,
+      "listed_trades": 1
+    },
+    {
+      "name": "no trades left, a copy added to a live x3: refused",
+      "row": {
+        "slug": "a",
+        "quantity": 6,
+        "listed": 3,
+        "per_trade": 3,
+        "bulk": true,
+        "platinum": 20
+      },
+      "budget": 8,
+      "remaining": 0,
+      "sendable": false,
+      "trades": 1,
+      "listed_trades": 1
+    }
+  ],
+  "copies": [
+    {
+      "name": "orders unread: the estimate is the cap",
+      "input": {
+        "rows": [
+          {
+            "key": "braton_prime_barrel|",
+            "slug": "braton_prime_barrel",
+            "count": 4,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "braton_prime_barrel": {}
+        },
+        "recipes": {},
+        "keep": {
+          "reserve_copies": 1,
+          "reserves": {},
+          "goal": null
+        },
+        "traded": [],
+        "orders": null,
+        "scan": "latest"
+      },
+      "lots": {},
+      "recipes": {},
+      "expect": {
+        "braton_prime_barrel": {
+          "free": null,
+          "estimated": 3,
+          "listed": null,
+          "listed_per_trade": null,
+          "holds": null,
+          "cap": 3
+        }
+      }
+    },
+    {
+      "name": "orders read: the free copies and the listed ones are the cap",
+      "input": {
+        "rows": [
+          {
+            "key": "braton_prime_barrel|",
+            "slug": "braton_prime_barrel",
+            "count": 4,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "braton_prime_barrel": {}
+        },
+        "recipes": {},
+        "keep": {
+          "reserve_copies": 1,
+          "reserves": {},
+          "goal": null
+        },
+        "traded": [],
+        "orders": [
+          {
+            "slug": "braton_prime_barrel",
+            "quantity": 2
+          }
+        ],
+        "scan": "latest"
+      },
+      "lots": {
+        "braton_prime_barrel": 2
+      },
+      "recipes": {},
+      "expect": {
+        "braton_prime_barrel": {
+          "free": 1,
+          "estimated": 3,
+          "listed": 2,
+          "listed_per_trade": 2,
+          "holds": 4,
+          "cap": 3
+        }
+      }
+    },
+    {
+      "name": "a set order lists whole and holds only what fits its kept parts",
+      "input": {
+        "rows": [
+          {
+            "key": "braton_prime_barrel|",
+            "slug": "braton_prime_barrel",
+            "count": 4,
+            "leveled": 0
+          },
+          {
+            "key": "braton_prime_receiver|",
+            "slug": "braton_prime_receiver",
+            "count": 2,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "braton_prime_barrel": {},
+          "braton_prime_receiver": {},
+          "braton_prime_set": {}
+        },
+        "recipes": {
+          "braton_prime_set": {
+            "parts": {
+              "braton_prime_barrel": 1,
+              "braton_prime_receiver": 1
+            }
+          }
+        },
+        "keep": {
+          "reserve_copies": 1,
+          "reserves": {},
+          "goal": null
+        },
+        "traded": [],
+        "orders": [
+          {
+            "slug": "braton_prime_set",
+            "quantity": 2
+          }
+        ],
+        "scan": "latest"
+      },
+      "lots": {},
+      "recipes": {
+        "braton_prime_set": {
+          "braton_prime_barrel": 1,
+          "braton_prime_receiver": 1
+        }
+      },
+      "expect": {
+        "braton_prime_barrel": {
+          "free": 1,
+          "estimated": 3,
+          "listed": 0,
+          "listed_per_trade": null,
+          "holds": 4,
+          "cap": 1
+        },
+        "braton_prime_receiver": {
+          "free": 0,
+          "estimated": 1,
+          "listed": 0,
+          "listed_per_trade": null,
+          "holds": 2,
+          "cap": 0
+        },
+        "braton_prime_set": {
+          "free": 0,
+          "estimated": 1,
+          "listed": 2,
+          "listed_per_trade": 1,
+          "holds": 1,
+          "cap": 1
+        }
+      }
+    }
+  ]
+}
