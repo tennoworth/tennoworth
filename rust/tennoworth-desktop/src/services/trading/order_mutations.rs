@@ -94,13 +94,30 @@ impl OrderMutations {
             .session
             .begin_plan()
             .ok_or_else(|| CmdError::of("busy", "Another order change is already running."))?;
-        Ok(AccountGuard { _guard: guard })
+        Ok(AccountGuard {
+            session: &self.session,
+            _guard: guard,
+        })
     }
 }
 
 /// The account is held until this is dropped.
 pub(crate) struct AccountGuard<'a> {
+    session: &'a WfmSession,
     _guard: PlanGuard<'a>,
+}
+
+/// Every change to the account's orders holds this guard, so releasing it is
+/// where the orders kept for the sign-in stop standing for the account. Kept,
+/// a read from before an edit would price the in-game check against the old
+/// listing. A refused or failed change forgets them too: its outcome on the
+/// market can be unknown, and a fresh read costs one request.
+impl Drop for AccountGuard<'_> {
+    fn drop(&mut self) {
+        if let Ok(signed_in) = self.session.require_signed_in() {
+            signed_in.reads.forget_orders();
+        }
+    }
 }
 
 #[cfg(test)]
@@ -196,6 +213,72 @@ mod tests {
         assert_eq!(refused.code, "busy");
         assert!(automatic.begin_only_waiting(Duration::from_secs(5)).is_ok());
         holder.join().unwrap();
+    }
+
+    fn signed_in_session(tag: &str) -> Arc<WfmSession> {
+        let session = Arc::new(WfmSession::for_test(tmp_path(tag)));
+        session.debug_set_unlocked(wfm_trading::orders::listing::Unlocked {
+            jwt: "jwt.header.body.sig".into(),
+            username: format!("ordermut-{tag}"),
+            ingame_name: None,
+            platform: "pc".into(),
+            catalog: Arc::default(),
+            id_to_item: Arc::default(),
+        });
+        session
+    }
+
+    fn listed_at(platinum: u64) -> market_domain::orders::OwnSellBook {
+        market_domain::orders::OwnSellBook {
+            orders: vec![market_domain::orders::OwnSellOrder {
+                id: "order".into(),
+                slug: "arcane_energize".into(),
+                rank: Some(5),
+                subtype: None,
+                quantity: 1,
+                platinum,
+            }],
+            left_out: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_change_to_the_orders_ends_the_reads_kept_before_it() {
+        let session = signed_in_session("forget");
+        let reads = Arc::clone(&session.require_signed_in().unwrap().reads);
+        reads.start_read().keep(listed_at(30));
+        let mutations = OrderMutations::new(Arc::clone(&session));
+
+        let (guard, _unlocked) = mutations.begin().unwrap();
+        assert!(reads.orders(Duration::MAX).is_some(), "kept while it runs");
+        drop(guard);
+
+        assert!(reads.orders(Duration::MAX).is_none());
+        assert!(reads.whole_orders(Duration::MAX).is_none());
+    }
+
+    #[test]
+    fn a_read_in_flight_across_a_change_to_the_orders_is_not_kept() {
+        let session = signed_in_session("in-flight");
+        let reads = Arc::clone(&session.require_signed_in().unwrap().reads);
+        let mutations = OrderMutations::new(Arc::clone(&session));
+
+        let read = reads.start_read();
+        drop(mutations.begin().unwrap());
+        read.keep(listed_at(30));
+        assert!(reads.orders(Duration::MAX).is_none());
+        assert!(reads.whole_orders(Duration::MAX).is_none());
+
+        reads.start_read().keep(listed_at(60));
+        assert_eq!(
+            reads.orders(Duration::MAX).as_deref(),
+            Some(&listed_at(60)),
+            "a read started after the change is kept"
+        );
+        assert_eq!(
+            reads.whole_orders(Duration::MAX).as_deref(),
+            Some(&listed_at(60))
+        );
     }
 
     /// Authorizing without a session is a typed refusal, not a panic - the
