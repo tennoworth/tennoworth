@@ -31,7 +31,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   import type { ScoredInventoryFact } from '../../contracts/generated/domain';
   import type { Verdict } from '../../contracts/generated/domain';
 
-  let { owned, market, advice, scanning, onscan, onreview, nativeFacts = new Map(), availability, listingBlockReason = null, onrecheck, listingActionLabel, keep, active = true, sessionEpoch = 0 }: {
+  let { owned, market, advice, scanning, onscan, onreview, nativeFacts = new Map(), factsPhase = 'done', factsError = null, onretryFacts, availability, listingBlockReason = null, onrecheck, listingActionLabel, keep, active = true, sessionEpoch = 0 }: {
     keep?: Snippet;
     /** Bumped when the WFM session changes; live prices belong to one account. */
     sessionEpoch?: number;
@@ -39,6 +39,12 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     active?: boolean;
     owned: Map<string, OwnedRecord>; market: Market | null;
     nativeFacts?: Map<string, ScoredInventoryFact>;
+    /** Where the scoring behind `nativeFacts` stands: a batch planned from
+     *  facts still loading, or from a failed scoring, would read as "nothing
+     *  to sell" when the truth is "not calculated". */
+    factsPhase?: 'idle' | 'loading' | 'done' | 'error';
+    factsError?: string | null;
+    onretryFacts?: () => void;
     advice: Map<string, Verdict>; scanning: boolean; onscan: () => Promise<void>;
     onreview: (rows: SessionRow[], budget: number, state: TradeSessionState) => void;
     availability?: ReadonlyMap<string, number>;
@@ -252,6 +258,8 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   <section class="wrap tw session-batch" aria-label={t('session.batch')}>
     <div class="rail"><h3>{t('session.batch')}</h3><span class="exp">{t('session.reviewFirst')}</span></div>
     <div class="ui-stack session-body">
+    {#if factsError}<p class="ui-notice" data-tone="bad" role="alert">{t('shell.salesUnavailable', { error: factsError })} {#if onretryFacts}<button class="btn" onclick={onretryFacts}>{t('shell.retryCalculations')}</button>{/if}</p>
+    {:else if factsPhase === 'loading'}<p class="ui-notice" role="status">{t('shell.calculating')}</p>{/if}
     {#if listingBlockReason}<p class="ui-notice" data-tone="warn" role="status">{listingBlockReason} {#if onrecheck}<button class="btn" onclick={onrecheck}>{listingActionLabel ?? t('sell.checkListings')}</button>{/if}</p>{/if}
     <div class="ui-toolbar">
       <h3>{t('session.summary', { listings: display.rows.length, trades: display.trades, total: display.total.toLocaleString(formatLocale()) })}</h3>
@@ -294,7 +302,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
         </table></div>
       </div>
       <p class="muted">{t('session.tradesNote')}</p>
-    {:else if !loading && !planning && !planningError}
+    {:else if !loading && !planning && !planningError && factsPhase !== 'loading' && !factsError}
       <p>{t('session.noBatch')}</p>
     {/if}
     {#if plan.excluded.length}
