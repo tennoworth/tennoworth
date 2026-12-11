@@ -18,7 +18,7 @@ use wfm_trading::orders::listing::{
 };
 use wfm_trading::orders::pending::{
     clear_finished_pending, clear_pending, journal_state, load_pending, JournalState, PendingPlan,
-    STATUS_UNCERTAIN,
+    STATUS_PENDING, STATUS_UNCERTAIN,
 };
 use wfm_trading::orders::plan::{
     execute_plan as core_execute_plan, run_pending, ItemResult, PlanItem, PlanRequest,
@@ -89,7 +89,7 @@ fn validate_protected_plan(
     let session = app.state::<Arc<WfmSession>>();
     let unlocked = session
         .require_unlocked()
-        .map_err(|_| "Unlock WFM before validating protected quantities.")?;
+        .map_err(|_| "Unlock WFM before checking this batch.")?;
     check_sends(
         &app.state::<Db>(),
         &market,
@@ -436,6 +436,7 @@ pub async fn resume_pending_plan(
         let mutations =
             crate::services::trading::order_mutations::OrderMutations::new(Arc::clone(&s));
         let reviewed: Vec<PlanItem> = pending.items.iter().map(PlanItem::from).collect();
+        let to_send = still_to_send(&pending);
         if pending.is_finished() {
             let _guard = mutations.begin_only()?;
             let mut response = finished_plan_response(&pending);
@@ -446,7 +447,7 @@ pub async fn resume_pending_plan(
         let (_guard, unlocked) = mutations.begin()?;
         let mut response = wfm_client::governor::with_context(request.context(), || {
             run_pending(s.pending_path(), &unlocked, &mut pending, |orders| {
-                validate_session_plan(&app, &reviewed, orders)
+                validate_session_plan(&app, &to_send, orders)
             })
         });
         finish_plan(s.pending_path(), &mut response);
@@ -457,6 +458,19 @@ pub async fn resume_pending_plan(
     .map_err(|e| CmdError::internal(format!("resume task failed to run: {e}")))??;
 
     Ok(response)
+}
+
+/// The items a resumed batch still sends, which are all its checks judge.
+/// The confirmed ones are on the account's orders already, so they still count
+/// as listed; judged again as sends, a copy traded since would refuse every
+/// unrelated item left to send.
+fn still_to_send(pending: &PendingPlan) -> Vec<PlanItem> {
+    pending
+        .items
+        .iter()
+        .filter(|item| item.status == STATUS_PENDING)
+        .map(PlanItem::from)
+        .collect()
 }
 
 /// A decoded account order with the catalogue metadata needed by the webview.
@@ -1058,6 +1072,68 @@ mod tests {
         player.scan(3, 1, 2);
         assert!(player.send(0, 3).is_err(), "a copy being leveled");
         assert!(player.send(5, 3).is_err(), "two rank 5 copies");
+    }
+
+    // A confirmed item whose copies were sold since is no reason to refuse
+    // the items still to send: the resume judges only those.
+    #[test]
+    fn a_resumed_batch_judges_only_the_items_still_to_send() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let market = serde_json::from_value(serde_json::json!({
+            "items":{"barrel":{"vol":10,"low_sell":10},"receiver":{"vol":10,"low_sell":10}},
+            "path_to_info":{"/Lotus/Barrel":{"name":"Barrel","slug":"barrel"},"/Lotus/Receiver":{"name":"Receiver","slug":"receiver"}}
+        }))
+        .unwrap();
+        // The barrel listing went out at 3; one barrel has sold since.
+        db.insert_snapshot(
+            "memory",
+            None,
+            None,
+            &[
+                crate::persistence::SnapshotItem {
+                    slug: "/Lotus/Barrel".into(),
+                    count: 2,
+                    leveled: 0,
+                },
+                crate::persistence::SnapshotItem {
+                    slug: "/Lotus/Receiver".into(),
+                    count: 2,
+                    leveled: 0,
+                },
+            ],
+        )
+        .unwrap();
+        let item = |slug: &str, quantity: u32, status: &str| serde_json::json!({"slug":slug,"platinum":10,"quantity":quantity,"order_type":"sell","visible":false,"rank":null,"status":status});
+        let pending: PendingPlan = serde_json::from_value(serde_json::json!({
+            "plan_id":"p","started_at":"2026-12-01T00:00:00Z",
+            "items":[item("barrel", 3, "ok"), item("receiver", 2, STATUS_PENDING)]
+        }))
+        .unwrap();
+        let orders = serde_json::json!({"data":{"sell":[{"id":"b","itemId":"barrel","type":"sell","platinum":10,"item":{"slug":"barrel"},"quantity":3}],"buy":[]}});
+        let every: Vec<PlanItem> = pending.items.iter().map(PlanItem::from).collect();
+        assert!(validate_protected_contents(&db, &market, &orders, &every).is_err());
+        let to_send = still_to_send(&pending);
+        assert_eq!(to_send.len(), 1);
+        assert_eq!(
+            validate_protected_contents(&db, &market, &orders, &to_send),
+            Ok(())
+        );
+    }
+
+    // A batch with no sells needs no scan: nothing it sends takes a copy.
+    #[test]
+    fn a_batch_of_buys_needs_no_scan() {
+        let player = NoKeepRule::new();
+        let buy: PlanItem = serde_json::from_value(serde_json::json!({"slug":"arcane_energize","quantity":1,"platinum":10,"order_type":"buy","visible":false})).unwrap();
+        assert!(check_sends(
+            &player.db,
+            &player.market,
+            &player.catalog,
+            &[buy],
+            None,
+            || Err(PlanValidationError::Invalid("orders unavailable".into())),
+        )
+        .is_ok());
     }
 
     #[test]
