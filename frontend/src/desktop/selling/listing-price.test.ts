@@ -17,7 +17,7 @@ describe('listingPrice', () => {
       const e = c.evidence as { low5Avg?: number; low20Avg?: number; avg48h?: number; median90d?: number };
       const own = { price_basis: 'unit', low5_avg: e.low5Avg ?? 0, low20_avg: e.low20Avg ?? 0, avg: e.avg48h ?? 0, median_90d: e.median90d ?? 0 } as unknown as MarketItemEntry;
       const candidate = row({ clearing_price: c.ask, low_sell: c.ask, session: c.session ? session : undefined, market: own });
-      expect(listingPrice(candidate, { quantity: c.quantity, bulk: c.bulk }, c.rule as PriceRule | null, null), c.name).toBe(c.expect);
+      expect(listingPrice(candidate, { quantity: c.quantity as number, bulk: c.bulk }, c.rule as PriceRule | null, null), c.name).toBe(c.expect);
     }
   });
   it("applies the player's price rule to the row's snapshot entry", () => {

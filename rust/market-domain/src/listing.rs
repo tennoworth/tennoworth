@@ -257,8 +257,8 @@ pub struct ListingPriceRequest {
     /// Bulk-tradable: the copies go in lots sized by their price.
     #[ts(optional, as = "Option<bool>")]
     pub bulk: bool,
-    /// The copies the listing holds, which decide a bulk lot.
-    #[ts(type = "number")]
+    /// The copies the listing holds, which decide a bulk lot; without them
+    /// one copy a trade.
     pub quantity: Option<f64>,
 }
 
@@ -1388,7 +1388,9 @@ mod tests {
             if request.session || price == f64::from(MIN_PLATINUM) {
                 continue;
             }
-            let quantity = request.quantity.unwrap();
+            let Some(quantity) = request.quantity else {
+                continue;
+            };
             let lot = if request.bulk {
                 bulk_lot(quantity, price)
             } else {

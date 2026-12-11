@@ -613,9 +613,10 @@ session?: boolean,
  */
 bulk?: boolean,
 /**
- * The copies the listing holds, which decide a bulk lot.
+ * The copies the listing holds, which decide a bulk lot; without them
+ * one copy a trade.
  */
-quantity: number, };
+quantity?: number | null, };
 
 export type LiveAskRead = {
 /**

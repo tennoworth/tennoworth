@@ -36,6 +36,16 @@ it('quotes each pick at the price its listing starts at', () => {
   expect(screen.getByRole('button', { name: /Cheap Mod/ }).textContent).toContain('10p');
 });
 
+// A pick's listing replaces its live order, so it is priced for the copies
+// the review sends: 1 free + 2 listed go in a 101p lot of 3 at a 33.4p
+// target, 33p a copy, where the free copy alone would quote 34p.
+it('quotes a pick with listed copies at the price its review starts at', () => {
+  const arcane = { ...row, slug: 'arcane', name: 'Arcane', sellable: 1, owned: 3, clearing_price: 30 };
+  const market = { items: { arcane: { price_basis: 'unit', median_90d: 33.4, vol: 40 } } } as unknown as Market;
+  render(GamingSell, { props: { ...props, results: [arcane], market, priceRule: { basis: 'median-90d' as const, offset: 0 }, bulkSlugs: new Set(['arcane']), liveListed: () => 2 } });
+  expect(screen.getByText('1 × 33p each')).toBeTruthy();
+});
+
 // Without the advisor, picks include rows it would hold. The desktop layout
 // says so with Retry; the pad layout listed them silently.
 it('says when hold/sell advice failed and retries it', async () => {

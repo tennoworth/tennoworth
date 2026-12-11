@@ -112,6 +112,26 @@
       "expect": 601
     },
     {
+      "name": "bulk at the 500p edge: priced in lots of 3 (501p), 500p a copy then goes six a trade within the lot of 6",
+      "ask": 490,
+      "rule": { "basis": "median-90d", "offset": 0 },
+      "evidence": { "median90d": 500.4 },
+      "session": false,
+      "bulk": true,
+      "quantity": 6,
+      "expect": 500
+    },
+    {
+      "name": "bulk with no quantity: one copy a trade",
+      "ask": 30,
+      "rule": { "basis": "median-90d", "offset": 0 },
+      "evidence": { "median90d": 33.4 },
+      "session": false,
+      "bulk": true,
+      "quantity": null,
+      "expect": 34
+    },
+    {
       "name": "Trade Session row: its planned price, whatever the rule",
       "ask": 12,
       "rule": { "basis": "median-90d", "offset": 1 },
