@@ -10,7 +10,7 @@ pub(crate) mod transport;
 pub use baro::{carry_baro_inventory, fetch_baro};
 pub use calendar::{
     align_calendar_with_vault_status, carry_prior_vaults, date_unlisted_primes, fetch_calendar,
-    fetch_vault_status, frames_in_pack_name, resurgence_rotations, VaultFacts,
+    fetch_vault_status, frames_in_pack_name, resurgence_rotations, wfstat_dated_paths, VaultFacts,
     WFSTAT_VAULT_TRADER_URL,
 };
 pub use catalog::{

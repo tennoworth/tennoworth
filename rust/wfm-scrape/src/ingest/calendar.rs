@@ -1,7 +1,7 @@
 use super::Http;
 use crate::clock;
 use jiff::Timestamp;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// An estimated vault within this many days marks a prime `vaulting-soon`. The
 /// advisor's pre-vault hold uses the same horizon; `tests/fixtures/vault-soon.json`
@@ -363,7 +363,7 @@ pub fn carry_prior_vaults(
 /// the launch window the advisor's new-prime rule reads, with room to spare.
 const LISTED_FILL_DAYS: i64 = 60;
 
-/// Date the prime sets warframestat's catalogue does not know yet by the day
+/// Date the prime sets warframestat's catalogue does not date yet by the day
 /// warframe.market listed them.
 ///
 /// warframestat lags each content update by days, and the advisor's launch
@@ -378,10 +378,11 @@ const LISTED_FILL_DAYS: i64 = 60;
 /// primes at all (its bulk fetch failed), nothing is added: every old prime
 /// would otherwise read as an unvaulted one and replace the prior calendar.
 /// A set listed more than [`LISTED_FILL_DAYS`] ago is not new, and one whose
-/// `gameRef` warframestat already knows (`known_path`) is a naming mismatch
-/// or a re-created WFM item, not a launch: neither is dated by its listing.
-/// Runs before [`align_calendar_with_vault_status`], so the vault status can
-/// still correct a row it adds.
+/// `gameRef` warframestat already dates (`known_path`, see
+/// [`wfstat_dated_paths`]) is a naming mismatch or a re-created WFM item, not
+/// a launch: neither is dated by its listing. Runs before
+/// [`align_calendar_with_vault_status`], so the vault status can still
+/// correct a row it adds.
 pub fn date_unlisted_primes(
     calendar: &mut HashMap<String, serde_json::Value>,
     catalog: &HashMap<String, String>,
@@ -441,6 +442,22 @@ pub fn date_unlisted_primes(
     count
 }
 
+/// The `uniqueName`s warframestat's bulk catalogue carries with a
+/// `releaseDate`: the paths [`date_unlisted_primes`] may treat as already
+/// dated. warframestat lists an upcoming prime before its release with no
+/// date, and [`fetch_calendar`] gives that entry no row; counting its path as
+/// known would leave the prime with no launch row at all in its launch week.
+pub fn wfstat_dated_paths(wfstat_raw: Option<&serde_json::Value>) -> HashSet<&str> {
+    wfstat_raw
+        .and_then(|raw| raw.as_array())
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .filter(|item| item.get("releaseDate").and_then(|d| d.as_str()).is_some())
+        .filter_map(|item| item.get("uniqueName").and_then(|u| u.as_str()))
+        .collect()
+}
+
 pub const WFSTAT_VAULT_TRADER_URL: &str = "https://api.warframestat.us/pc/vaultTrader/";
 
 /// The price-shock calendar the hold/sell advisor reasons over, as one
@@ -451,7 +468,7 @@ pub const WFSTAT_VAULT_TRADER_URL: &str = "https://api.warframestat.us/pc/vaultT
 ///   (WFCD warframe-items carries `releaseDate` / `vaultDate` /
 ///   `estimatedVaultDate` / `vaulted`; the same payload the build already
 ///   downloads for the resolver, so no extra request). A prime set
-///   warframestat does not list yet gains a row afterwards from its
+///   warframestat does not date yet gains a row afterwards from its
 ///   warframe.market listing day ([`date_unlisted_primes`]).
 /// - `resurgence: [{from, to, frames: [set_slug]}]` - every Prime Resurgence
 ///   rotation warframestat knows (its `vaultTrader.schedule` is the full
