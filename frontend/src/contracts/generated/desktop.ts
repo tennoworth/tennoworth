@@ -164,7 +164,8 @@ kept_listings: Array<KeptListing>,
 /**
  * Copies on each own set order, by set slug. A scan holds a set only as
  * its parts, so no row carries them, but a send for the set replaces
- * the order and must keep them.
+ * the order and must keep them. An order that lists kept copies counts
+ * only the copies that fit (its [`KeptListing::fits`]).
  */
 own_sets: { [key in string]: number }, };
 
