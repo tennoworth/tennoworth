@@ -463,8 +463,8 @@ row's delete, visibility and price controls carry them, because two listings
 of one item can differ by nothing else. Sell and its listing review follow the same rule: unranked copies of a
 ranked item read "· rank 0", and copies the scan found at the top rank the
 snapshot prices are a row of their own ("· rank 5"), priced by that rank and
-listed at it; the listing review's Rank column shows that rank as text, with no
-edit, so a send never names a rank the scan does not hold. Their Own cell says how many are in use ("1 in use": equipped
+listed at it; the listing review shows that rank after the name as text, with
+no edit and no Rank column, so a send never names a rank the scan does not hold. Their Own cell says how many are in use ("1 in use": equipped
 in a loadout, or the scan could not tell), and those are never offered; the
 Keep copies setting applies to unranked copies only. A muted line under the
 name says where they are, so nobody searches the arsenal to trust it: "In use

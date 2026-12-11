@@ -147,7 +147,6 @@
                 <th data-group data-key>{t('review.col.price')}</th>
                 <th>{t('review.col.avg')}</th>
                 <th title={t('review.col.liveTitle')}>{t('review.col.live')}</th>
-                <th data-group title={t('review.col.rankTitle')}>{t('review.col.rank')}</th>
                 <th data-group>{t('review.col.subtotal')}</th>
               </tr>
             </thead>
@@ -159,10 +158,12 @@
                 {@const off = controller.priceOffText(i)}
                 {@const byRule = !!controller.ownRule && !row.session}
                 {@const why = controller.refusals[i] ?? {}}
-                {@const label = [row.name, tierText(null, row.variant)].filter(Boolean).join(' · ')}
+                <!-- A ranked item's rank follows its name, so two rows of one item at different ranks name their controls apart. -->
+                {@const rank = row.max_rank != null || why.rank ? tierText(row.rank, null) : ''}
+                {@const label = [row.name, rank, tierText(null, row.variant)].filter(Boolean).join(' · ')}
                 <tr class:dim={!row.include}>
                   <td><input type="checkbox" aria-label={t('review.includeItem', { item: label })} bind:checked={controller.plan[i].include} /></td>
-                  <td>{row.name}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}
+                  <td>{row.name}{#if rank}<span class={why.rank ? 'refused' : 'muted'} title={why.rank}>{' · '}{rank}{#if why.rank}<span class="visually-hidden">{' '}{why.rank}</span>{/if}</span>{/if}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}
                     {#if !controller.hasSession}
                       {@const lot = controller.review.lots[i] ?? 1}
                       {#if lot > 1 || (row.bulk && row.listed > 0)}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
@@ -248,8 +249,6 @@
                       {#if v === 'below-bid'}<span class="verdict" title={t('review.belowBid')}>▼<span class="visually-hidden">{t('review.belowBidSr')}</span></span>{/if}
                     {/if}
                   </td>
-                  <!-- The rank is the scan row's: a row lists the copies the scan found at it. -->
-                  <td class={why.rank ? 'refused' : 'muted'} title={why.rank}>{row.rank}{#if why.rank}<span class="visually-hidden">{' '}{why.rank}</span>{/if}</td>
                   <td class="right">{plat(controller.subtotal(i))}</td>
                 </tr>
               {/each}
@@ -490,7 +489,7 @@
   }
   .totals :global(b) { color: var(--fg); font-weight: 600; }
   .totals .refusal { color: var(--bad); }
-  td.refused { color: var(--bad); }
+  .refused { color: var(--bad); }
   .actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
   td.ok { color: var(--good); font-weight: 600; }
   td.bad { color: var(--bad); font-weight: 600; }
