@@ -509,6 +509,14 @@ pub fn build(
     if aligned > 0 {
         eprintln!("  {aligned} primes vaulted or re-dated from the fresher vault status");
     }
+    let carried = ingest::carry_prior_vaults(&mut calendar, calendar_old.as_ref(), &vault);
+    if carried > 0 {
+        eprintln!("  {carried} primes kept vaulted from the prior calendar (partial WFCD read)");
+    }
+    // Prime rows come from the bulk item payload and Resurgence from its own
+    // endpoint. With only the latter, the calendar is partial: merge it over
+    // the prior one rather than replace every prime row with none.
+    let calendar_complete = calendar.contains_key("primes");
     let ingest::VaultFacts {
         status: vault_status,
         complete: vault_complete,
@@ -624,7 +632,7 @@ pub fn build(
     );
     let r_calendar = reconcile(
         "calendar",
-        observation(calendar, true),
+        observation(calendar, calendar_complete),
         calendar_old.as_ref(),
         prior_stamps.get("calendar").map(|s| s.as_str()),
         now,
