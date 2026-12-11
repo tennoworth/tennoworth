@@ -20,6 +20,8 @@ use crate::services::wfm::presence::{self, PresenceChoice, PresenceState};
 /// How many sellables the tray menu shows.
 const TRAY_LIMIT: usize = 5;
 const EMPTY_SELLABLES: &str = "No sellables yet - scan your inventory";
+/// Shown when something is sellable but nothing is a Top pick.
+const NO_PICKS: &str = "Nothing to sell right now";
 
 /// Emitted to the webview when the user closes the window while the tray still
 /// exists, so the SPA can show its once-ever "still running in the tray" toast.
@@ -53,17 +55,26 @@ enum PresenceItems {
 }
 
 /// Rank the full latest-snapshot × market sell list (reads the Db + MarketCache
-/// managed state off the handle). Shared by the tray rebuild and the
-/// notification so they never disagree.
-fn rank_all(app: &AppHandle) -> Vec<SellableRow> {
+/// managed state off the handle), with the Top picks the menu lists from it.
+/// Shared by the tray rebuild and the notification so they never disagree.
+fn rank_all(app: &AppHandle) -> (Vec<SellableRow>, Vec<SellableRow>) {
     let db = app.state::<Db>();
     let cache = app.state::<MarketCache>();
     let market = MarketData::load(&cache);
-    sellables::rank_sellables(
+    let rows = sellables::rank_sellables(
         &db,
         &market,
         crate::services::trading::protection::app_orders(app),
-    )
+    );
+    let raw = MarketData::raw(&cache).unwrap_or(serde_json::Value::Null);
+    let top = tray_picks(&rows, &raw, crate::services::notifications::now());
+    (rows, top)
+}
+
+/// The tray's sell list: Sell's Top picks, the same ones the evening digest
+/// names, not the best scores, which can be rows Top picks say to wait on.
+fn tray_picks(rows: &[SellableRow], market: &serde_json::Value, now: i64) -> Vec<SellableRow> {
+    sellables::top_picks(rows, market, now, TRAY_LIMIT)
 }
 
 /// Build the tray menu from the top sellables: one enabled item per sellable
@@ -77,8 +88,9 @@ fn build_tray_menu(
     let mut mb = MenuBuilder::new(app);
     let mut sellable_items: Vec<MenuItem<Wry>> = Vec::new();
     if top.is_empty() {
-        let hint = MenuItem::with_id(app, "noop", EMPTY_SELLABLES, false, None::<&str>)?;
-        sellable_items.push(hint);
+        for label in labels {
+            sellable_items.push(MenuItem::with_id(app, "noop", label, false, None::<&str>)?);
+        }
     } else {
         for (r, label) in top.iter().zip(labels) {
             let item =
@@ -216,9 +228,15 @@ fn tray_follow(app: &AppHandle) {
 }
 
 /// The human labels a menu built from `top` shows (for evidence / the probe).
-fn sellable_labels(top: &[SellableRow]) -> Vec<String> {
+/// An empty `top` says whether anything is sellable at all.
+fn sellable_labels(rows: &[SellableRow], top: &[SellableRow]) -> Vec<String> {
     if top.is_empty() {
-        return vec![EMPTY_SELLABLES.to_string()];
+        let hint = if rows.is_empty() {
+            EMPTY_SELLABLES
+        } else {
+            NO_PICKS
+        };
+        return vec![hint.to_string()];
     }
     top.iter()
         .map(|r| format!("{} - {}p", r.name, r.price.round() as i64))
@@ -231,9 +249,8 @@ fn sellable_labels(top: &[SellableRow]) -> Vec<String> {
 /// at startup, after each scan, and after a market refresh. Returns the full
 /// ranked list so a caller (the scan path) can reuse it for the post-scan payload.
 pub fn rebuild_tray(app: &AppHandle) -> Vec<SellableRow> {
-    let rows = rank_all(app);
-    let top: Vec<SellableRow> = rows.iter().take(TRAY_LIMIT).cloned().collect();
-    let labels = sellable_labels(&top);
+    let (rows, top) = rank_all(app);
+    let labels = sellable_labels(&rows, &top);
     *guard(&app.state::<TrayState>().labels) = labels.clone();
     match build_tray_menu(app, &top, &labels) {
         Ok(menu) => match app.tray_by_id("main") {
@@ -291,9 +308,8 @@ fn tray_rescan(app: &AppHandle) {
 /// which the caller logs and swallows so startup never dies on a tray problem - the Linux baseline is window +
 /// notifications, tray is a bonus.
 pub fn init_tray(app: &AppHandle) -> tauri::Result<()> {
-    let rows = rank_all(app);
-    let top: Vec<SellableRow> = rows.iter().take(TRAY_LIMIT).cloned().collect();
-    let labels = sellable_labels(&top);
+    let (rows, top) = rank_all(app);
+    let labels = sellable_labels(&rows, &top);
     *guard(&app.state::<TrayState>().labels) = labels.clone();
     let menu = build_tray_menu(app, &top, &labels)?;
     let colour = crate::shell::app_icon::stored(&app.state::<Db>());
@@ -326,4 +342,34 @@ pub fn init_tray(app: &AppHandle) -> tauri::Result<()> {
         })
         .build(app)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The tray is a one-click sell list: it must name what Sell's Top picks
+    // and the evening digest name, not whatever scores best.
+    #[test]
+    fn the_tray_lists_top_picks_not_the_best_scores() {
+        let (market, now, lists) = sellables::pick_lists();
+        for (name, rows, picks) in lists {
+            let listed: Vec<_> = tray_picks(&rows, &market, now)
+                .into_iter()
+                .map(|r| r.name)
+                .collect();
+            assert_eq!(listed, picks, "{name}");
+        }
+    }
+
+    #[test]
+    fn an_empty_tray_says_whether_anything_is_sellable() {
+        let (_, _, lists) = sellables::pick_lists();
+        let (_, rows, _) = lists
+            .into_iter()
+            .find(|(name, _, _)| name == "a book that barely moves")
+            .unwrap();
+        assert_eq!(sellable_labels(&rows, &[]), vec![NO_PICKS.to_string()]);
+        assert_eq!(sellable_labels(&[], &[]), vec![EMPTY_SELLABLES.to_string()]);
+    }
 }

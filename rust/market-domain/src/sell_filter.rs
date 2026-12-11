@@ -25,6 +25,11 @@ use ts_rs::TS;
 /// 10, so every kept level sits under it. The Sell filter's input tops out here.
 pub const HIDE_RANKED_OFF: u32 = 11;
 
+/// The default preset's `min_price`: Sell's table, and so its Top picks, leave
+/// out a row whose average price is under it. The tray and the evening digest
+/// apply it too, so they cannot name a row Top picks never show.
+pub const DEFAULT_MIN_PRICE: u32 = 5;
+
 #[derive(Debug, Clone, Deserialize, TS)]
 pub struct SellFilters {
     pub min_price: JsNumber,
