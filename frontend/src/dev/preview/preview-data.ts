@@ -186,12 +186,15 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       { id: 'preview-momentum', platinum: 21, visible: true, quantity: 1, rank: 5, name: 'Arcane Momentum', slug: 'arcane_momentum', item_id: 'arcane_momentum', side: 'sell' as const, per_trade: null, subtype: null },
       { id: 'preview-pyrana', platinum: 45, visible: true, quantity: 1, name: 'Pyrana Prime Set', slug: 'pyrana_prime_set', item_id: 'pyrana_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
     ] : [
-      { id: 'preview-order', platinum: 90, visible: true, quantity: 2, name: 'Pyrana Prime Set', slug: 'pyrana_prime_set', item_id: 'pyrana_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
+      // Priced at the snapshot in `orders-listed-since`, so only the count shows.
+      { id: 'preview-order', platinum: scenario === 'orders-listed-since' ? 60 : 90, visible: true, quantity: 2, name: 'Pyrana Prime Set', slug: 'pyrana_prime_set', item_id: 'pyrana_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
       ...(sessionSample ? [{ id: 'preview-flow', platinum: 26, visible: true, quantity: 5, rank: 0, name: 'Primed Flow', slug: 'primed_flow', item_id: 'primed_flow', side: 'sell' as const, per_trade: null, subtype: null }] : []),
       // An unranked listing of every copy held, which a keep rule then cuts
       // into: a rank-0 listing gets no such verdict, the scan cannot count it.
       ...(scenario.startsWith('protection') ? [{ id: 'preview-ivara', platinum: 15, visible: true, quantity: 4, name: 'Ivara Prime Neuroptics Blueprint', slug: 'ivara_prime_neuroptics_blueprint', item_id: 'ivara_prime_neuroptics_blueprint', side: 'sell' as const, per_trade: null, subtype: null }] : []),
       ...(sessionSample ? [{ id: 'preview-arcane', platinum: 48, visible: true, quantity: 12, rank: 0, name: 'Arcane Energize', slug: 'arcane_energize', item_id: 'arcane_energize', side: 'sell' as const, per_trade: 6, subtype: null }] : []),
+      // A listing made since the scan: nothing measures it until the next one.
+      ...(scenario === 'orders-listed-since' ? [{ id: 'preview-ash', platinum: 9, visible: true, quantity: 1, name: 'Ash Prime Blueprint', slug: 'ash_prime_blueprint', item_id: 'ash_prime_blueprint', side: 'sell' as const, per_trade: null, subtype: null }] : []),
       ...(unownedSample ? [
         { id: 'preview-unowned', platinum: 12, visible: true, quantity: 1, name: 'Ash Prime Blueprint', slug: 'ash_prime_blueprint', item_id: 'ash_prime_blueprint', side: 'sell' as const, per_trade: null, subtype: null },
         { id: 'preview-set', platinum: 200, visible: true, quantity: 1, name: 'Akbolto Prime Set', slug: 'akbolto_prime_set', item_id: 'akbolto_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
@@ -301,13 +304,14 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
         plan: structuredClone(protectionPlan), reserveCopies: Number(settings.get('reserve-copies') ?? 0), snapshotId: empty ? null : 1,
         orders: unknown ? null : orders,
         ordersError: scenario === 'logged-out' ? 'Unlock WFM to account for your current listings.' : 'Current sell orders are unavailable.',
+        listedSince: ['preview-ash'],
       };
+      const rows = [...owned].map(([key, row]) => ({ key, slug: row.slug, subtype: row.subtype, rank: row.rank ?? null, count: row.count, leveled: row.leveled, in_use: row.in_use ?? 0 }));
       if (command === 'order_verdicts') {
         if (unknown) throw { code: 'needs_login', message: 'Sign in to warframe.market to check your listings.' };
-        const rows = [...owned].map(([key, row]) => ({ key, slug: row.slug, subtype: row.subtype, rank: row.rank ?? null, count: row.count, leveled: row.leveled, in_use: row.in_use ?? 0 }));
         return previewOrderVerdicts(evaluate, market, account, rows);
       }
-      return previewProtection(evaluate, market, account, args?.inventory as ProtectionInventory);
+      return previewProtection(evaluate, market, account, args?.inventory as ProtectionInventory, rows);
     }
     // The sample's quantity fixes go through: the verdict is the one on screen.
     if (command === 'apply_quantity_fix') {

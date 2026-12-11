@@ -3596,6 +3596,12 @@ msgctxt "keep.listingsUnchecked"
 msgid "Applied · your listings could not be checked against the scan"
 msgstr "적용됨 · 등록을 스캔과 비교할 수 없었습니다"
 
+#. Status, when some listings were listed or raised since the last scan, so only the rest could be checked. My orders says the same.
+#, fuzzy
+msgctxt "keep.listingsSomeChecked"
+msgid "Applied · {count} of {total} listings checked against your last scan; the others changed since it"
+msgstr "적용됨 · 등록 {total}개 중 {count}개를 마지막 스캔과 비교함. 나머지는 그 후 변경됨"
+
 #. Status.
 #, fuzzy
 msgctxt "keep.appliedKnown"

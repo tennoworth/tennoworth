@@ -129,3 +129,28 @@ test('a listing that sells kept copies is flagged with what fits', async ({ page
   await expect(row.getByRole('button', { name: 'Set qty' })).toBeVisible();
   await expect(health.locator('tr', { hasText: 'Primed Flow' })).not.toContainText('sells copies you keep');
 });
+
+// The `orders-listed-since` sample adds a listing made after its scan: the
+// scan measures the other one only, and My orders and the Keep status give
+// the same count rather than calling every listing checked.
+for (const theme of ['light', 'dark'] as const) {
+  for (const { width, height } of VIEWPORTS) {
+    test(`${theme} ${width}x${height}: a listing made since the scan is counted as not checked yet`, async ({ page }, testInfo) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height });
+      await page.goto('/?preview-desktop&sample=orders-listed-since');
+      const keep = page.locator('.keep-status').first();
+      await expect(keep).toHaveText('Applied · 1 of 2 listings checked against your last scan; the others changed since it');
+      await expect(keep).not.toHaveClass(/verified/);
+      await keep.scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath(`listed-since-keep-${theme}-${width}x${height}.png`) });
+
+      await page.locator('.sidebar').getByRole('button', { name: /^My orders/ }).click();
+      const health = page.getByRole('region', { name: 'My WFM listings' });
+      await expect(health.getByText('no issues found · quantities checked for 1 of 2 listings against your last scan')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath(`listed-since-orders-${theme}-${width}x${height}.png`) });
+    });
+  }
+}

@@ -387,6 +387,22 @@ fn unread_or_partly_read_orders_leave_every_listing_unchecked() {
         Evidence::Watched,
         "the evidence is still said"
     );
+    let (_, taken_at) = db.latest_snapshot_stamp().unwrap().unwrap();
+    assert_eq!(
+        unread.watched_until,
+        Some(taken_at * 1000 + market_domain::holdings::SCAN_TRUSTED_MS),
+        "a watched scan says when it stops being vouched for"
+    );
+    let unwatched = Judge {
+        evidence: Evidence::Unwatched,
+        ..Judge::default()
+    };
+    assert_eq!(
+        order_verdicts(&db, &market, &unwatched, None)
+            .unwrap()
+            .watched_until,
+        None
+    );
 }
 
 /// The one-click fix is judged again against the orders read for it, so a
@@ -620,5 +636,97 @@ fn a_listing_of_nothing_owned_is_deleted_and_one_over_the_scan_lowered() {
         )
         .is_err_and(|e| e.code == "verdict_changed"),
         "a verdict to check is never fixed in one click"
+    );
+}
+
+#[test]
+fn gather_reads_the_scan_the_book_before_its_walk_and_the_scanner_from_the_app() {
+    use crate::services::inventory::auto_scan::{AutoScanSettings, AutoScanState};
+    use crate::services::wfm::session::WfmSession;
+    use std::sync::Arc;
+    use tauri::Manager;
+
+    let app = tauri::test::mock_builder()
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .unwrap();
+    let db = Db::open_in_memory().unwrap();
+    assert_eq!(
+        Judge::gather(app.handle(), &db),
+        Judge::default(),
+        "nothing scanned judges nothing"
+    );
+
+    let id = db
+        .record_snapshot(
+            "memory",
+            None,
+            &[SnapshotItem {
+                slug: "/Lotus/Test/a".into(),
+                count: 2,
+                leveled: 0,
+            }],
+            &[],
+        )
+        .unwrap();
+    let started = crate::services::unix_now() - 30;
+    db.save_allowance(crate::services::game_log::allowance::Observation::scanned(
+        "account".into(),
+        id,
+        &json!({"TradesRemaining": 8}),
+        None,
+        None,
+        started,
+        started + 20,
+    ))
+    .unwrap();
+    let path = std::env::temp_dir().join(format!("verdicts-gather-{}.jwt", std::process::id()));
+    let session = Arc::new(WfmSession::for_test(path));
+    // The name another test may leave the game log playing as, so the
+    // evidence does not hang on which test ran first.
+    session.debug_set_unlocked(wfm_trading::orders::listing::Unlocked {
+        jwt: "jwt.header.body.sig".into(),
+        username: "Tenno-One".into(),
+        ingame_name: None,
+        platform: "pc".into(),
+        catalog: Arc::default(),
+        id_to_item: Arc::default(),
+    });
+    let reads = Arc::clone(&session.require_signed_in().unwrap().reads);
+    reads.start_read().keep(OwnSellBook {
+        orders: vec![OwnSellOrder {
+            id: "order".into(),
+            slug: "a".into(),
+            rank: None,
+            subtype: None,
+            quantity: 2,
+            platinum: 10,
+            per_trade: 1,
+            visible: true,
+            created_at: None,
+        }],
+        left_out: Vec::new(),
+    });
+    reads.note_walk(started);
+    app.manage(session);
+    app.manage(AutoScanState::new(AutoScanSettings {
+        enabled: true,
+        ..AutoScanSettings::default()
+    }));
+
+    assert_eq!(
+        Judge::gather(app.handle(), &db),
+        Judge {
+            evidence: Evidence::Unwatched,
+            book_at_scan: Some(BTreeMap::from([("order".to_owned(), 2)])),
+            started_at: Some(started * 1000),
+            scan_settles: true,
+        },
+        "a game scan the log did not follow, with the book read before its walk"
+    );
+    db.set_setting(crate::services::trading::trades::SETTING_AUTO_CLOSE, "off")
+        .unwrap();
+    assert!(
+        !Judge::gather(app.handle(), &db).scan_settles,
+        "no sale waits for a scan with the follow-up off"
     );
 }

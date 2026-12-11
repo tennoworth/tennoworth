@@ -114,6 +114,9 @@ pub struct ProtectionState {
     pub may_conflict: bool,
     /// Listings no order verdict could measure (`Holdings::listings_unchecked`).
     pub listings_unchecked: bool,
+    /// Listings the scan measured, of those it could
+    /// (`Holdings::listings_checked`).
+    pub listings_checked: market_domain::holdings::ListingsChecked,
     /// Each row's share of its allocation, by the row's key.
     pub rows: BTreeMap<String, RowHolding>,
     /// Slugs the Keep editor can protect.
@@ -310,6 +313,7 @@ fn protection_state(
         conflicts: holdings.conflicts,
         may_conflict: holdings.may_conflict,
         listings_unchecked: holdings.listings_unchecked,
+        listings_checked: holdings.listings_checked,
         rows: holdings.rows,
         protectable: holdings.protectable,
         unknown: holdings.unknown,

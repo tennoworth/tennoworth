@@ -4,7 +4,7 @@ import { controllerTestRoot, reactiveBox } from '../../dev/testing/controller-te
 import { createOrdersController } from './controller.svelte';
 import { DesktopCmdError } from '../../contracts/errors';
 import type { DesktopCapabilities } from '../../contracts/desktop';
-import { ALLOWANCE_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, RECORDING_CHANGED_EVENT, type OrderQuantity, type OrderVerdicts, type OwnOrder } from '../../contracts/generated/desktop';
+import { ALLOWANCE_CHANGED_EVENT, INVENTORY_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, RECORDING_CHANGED_EVENT, type OrderQuantity, type OrderVerdicts, type OwnOrder } from '../../contracts/generated/desktop';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -13,7 +13,7 @@ function deferred<T>() {
 }
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 const order: OwnOrder = { id: 'one', item_id: 'one', slug: 'primed_flow', name: 'Primed Flow', platinum: 20, quantity: 1, visible: true, rank: 0, side: 'sell', per_trade: null, subtype: null };
-const unchecked: OrderVerdicts = { evidence: { kind: 'none', gap: 'no_scan' }, orders: {} };
+const unchecked: OrderVerdicts = { evidence: { kind: 'none', gap: 'no_scan' }, orders: {}, checked: { count: 0, of: 0 }, watched_until: null };
 const cleanups: (() => void)[] = [];
 afterEach(() => { for (const stop of cleanups.splice(0)) stop(); });
 
@@ -250,7 +250,7 @@ it('leaves raising an underpriced listing out of Fix all prices', async () => {
 // to judge again on the current orders before anything changes.
 const barrel: OwnOrder = { ...order, id: 'barrel', slug: 'barrel', name: 'Barrel', item_id: 'barrel', quantity: 3, rank: null };
 const verdict = (v: Partial<OrderQuantity>): OrderQuantity => ({ kind: 'kept', listed: 3, fits: 1, scanned: 3, given: 0, unsure: 0, certain: true, ...v });
-function judged(orders: Record<string, OrderQuantity>, listed: OwnOrder[] = [barrel], port: Record<string, unknown> = {}) {
+function judged(orders: Record<string, OrderQuantity>, listed: OwnOrder[] = [barrel], port: Record<string, unknown> = {}, clock?: () => number) {
   const handlers = new Map<string, () => void>();
   const transport = {
     fetchOrders: vi.fn().mockResolvedValue(listed),
@@ -259,12 +259,12 @@ function judged(orders: Record<string, OrderQuantity>, listed: OwnOrder[] = [bar
     applyQuantityFix: vi.fn().mockResolvedValue({ order_id: 'barrel', status: 'ok', message: null }),
     ...port,
   };
-  const desktopOrderVerdicts = vi.fn().mockResolvedValue({ evidence: { kind: 'watched' }, orders } satisfies OrderVerdicts);
+  const desktopOrderVerdicts = vi.fn().mockResolvedValue({ evidence: { kind: 'watched' }, orders, checked: { count: 0, of: 0 }, watched_until: null } satisfies OrderVerdicts);
   const onchanged = vi.fn();
   const onkeeprules = vi.fn();
   let controller!: ReturnType<typeof createOrdersController>;
   const stop = controllerTestRoot(() => {
-    controller = createOrdersController({ transport: transport as unknown as DesktopCapabilities, onchanged, onkeeprules }, {
+    controller = createOrdersController({ transport: transport as unknown as DesktopCapabilities, onchanged, onkeeprules, now: clock }, {
       desktopLiveTopPrices: vi.fn(),
       listenForTauriEvent: vi.fn((event: string, fn: () => void) => { handlers.set(event, fn); return () => handlers.delete(event); }),
       desktopOrderVerdicts,
@@ -374,7 +374,7 @@ it('leaves the listing and reads the verdicts again when native refuses a change
 
 // The game can end what the scan vouches for with no inventory event (a log
 // gap, an account switch, a recording pause), so the panel asks again.
-it.each([ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT])('reads the verdicts again on %s', async (event) => {
+it.each([ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT, INVENTORY_CHANGED_EVENT])('reads the verdicts again on %s', async (event) => {
   const { controller, handlers, desktopOrderVerdicts } = judged({ barrel: verdict({ kind: 'excess', fits: 1, scanned: 1 }) });
   await settle();
   flushSync();
@@ -386,11 +386,36 @@ it.each([ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT])('reads the verdicts 
   expect(controller.health).toEqual([expect.objectContaining({ kind: 'excess-qty', certain: false })]);
 });
 
+// Nothing announces a watched scan turning too old, so the controller asks
+// again once it has: the certain verdicts become advice then.
+it('reads the verdicts again a second after a watched scan grows too old to vouch for', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    const now = 5_000_000;
+    const { desktopOrderVerdicts } = judged({}, [barrel], {}, () => now);
+    const excess = { barrel: verdict({ kind: 'excess', fits: 1, scanned: 1 }) };
+    desktopOrderVerdicts.mockResolvedValue({ evidence: { kind: 'watched' }, orders: excess, checked: { count: 1, of: 1 }, watched_until: now + 60_000 });
+    await vi.advanceTimersByTimeAsync(0);
+    flushSync();
+    expect(desktopOrderVerdicts).toHaveBeenCalledTimes(1);
+    desktopOrderVerdicts.mockResolvedValue({ evidence: { kind: 'watched_old' }, orders: excess, checked: { count: 1, of: 1 }, watched_until: null });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(desktopOrderVerdicts, 'native still vouches for it until the second after').toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    flushSync();
+    expect(desktopOrderVerdicts).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(10 * 86_400_000);
+    expect(desktopOrderVerdicts, 'an old scan has no such moment').toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 // An empty verdict map is a listing nobody measured, not one that is fine.
 it.each([
   ['no verdicts', unchecked, false, 'no_scan'],
-  ['an orders book the app could not place', { evidence: { kind: 'watched' }, orders: {} } satisfies OrderVerdicts, false, 'orders_unread'],
-  ['a verdict with no kind', { evidence: { kind: 'watched' }, orders: { barrel: verdict({ kind: null, fits: null }) } } satisfies OrderVerdicts, true, null],
+  ['an orders book the app could not place', { evidence: { kind: 'watched' }, orders: {}, checked: { count: 0, of: 0 }, watched_until: null } satisfies OrderVerdicts, false, 'orders_unread'],
+  ['a verdict with no kind', { evidence: { kind: 'watched' }, orders: { barrel: verdict({ kind: null, fits: null }) }, checked: { count: 1, of: 1 }, watched_until: null } satisfies OrderVerdicts, true, null],
 ] as const)('says whether a listing was checked against the scan (%s)', async (_, verdicts, checked, why) => {
   const { controller, desktopOrderVerdicts } = judged({});
   desktopOrderVerdicts.mockResolvedValue(verdicts);

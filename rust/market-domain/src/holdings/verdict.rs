@@ -214,6 +214,46 @@ pub struct OrderQuantity {
     pub certain: bool,
 }
 
+/// How many own listings were measured against the scan, of the listings it
+/// could measure. A listing made or raised since the scan counts in `of`
+/// only: the next scan measures it. One the scan never counts the way it is
+/// named - a rank-0 listing of a ranked item, a variant it cannot tell apart -
+/// is in neither, since no scan would check it.
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq, TS)]
+pub struct ListingsChecked {
+    pub count: u32,
+    pub of: u32,
+}
+
+/// [`ListingsChecked`] for `orders`, the verdicts [`orders`] gave; none
+/// when nothing was judged.
+pub(super) fn checked(
+    input: &HoldingsInput,
+    orders: &BTreeMap<String, OrderQuantity>,
+    latest: bool,
+) -> ListingsChecked {
+    let mut checked = ListingsChecked::default();
+    if !judged(input, latest) {
+        return checked;
+    }
+    for order in input.orders.iter().flatten() {
+        let Some(verdict) = orders.get(&order.id) else {
+            continue;
+        };
+        let measured = verdict.scanned.is_some();
+        let measurable = measured
+            || (touched(input, order)
+                && input
+                    .items
+                    .get(&order.slug)
+                    .is_some_and(|facts| facts.scanned)
+                && measure(input, order).is_some_and(|m| m.scanned.is_some()));
+        checked.count += u32::from(measured);
+        checked.of += u32::from(measurable);
+    }
+    checked
+}
+
 /// Every own order's verdict, by order id. `kept` are holdings' kept
 /// listings; `latest` whether the rows are the latest scan's.
 pub(super) fn orders(
@@ -221,7 +261,7 @@ pub(super) fn orders(
     kept: &[KeptListing],
     latest: bool,
 ) -> BTreeMap<String, OrderQuantity> {
-    let judged = latest && !matches!(input.evidence, Evidence::None(_));
+    let judged = judged(input, latest);
     input
         .orders
         .iter()
@@ -229,6 +269,10 @@ pub(super) fn orders(
         .filter(|order| !order.id.is_empty())
         .map(|order| (order.id.clone(), quantity(input, kept, order, judged)))
         .collect()
+}
+
+fn judged(input: &HoldingsInput, latest: bool) -> bool {
+    latest && !matches!(input.evidence, Evidence::None(_))
 }
 
 /// Whether `order` may list copies the scan never saw: absent from the book

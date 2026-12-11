@@ -11,7 +11,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import type { Market, MarketItemEntry } from '../../contracts/data';
   import { orderUnitPrice, orderLotPrice, cachedUnitMarket, marketAtRank } from '../../domain/order-prices';
 
-  import { ALLOWANCE_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT, type Gap, type OrderVerdicts, type OwnOrder, type QuantityKind } from '../../contracts/generated/desktop';
+  import { ALLOWANCE_CHANGED_EVENT, INVENTORY_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT, type Gap, type OrderVerdicts, type OwnOrder, type QuantityKind } from '../../contracts/generated/desktop';
 
 import { untrack } from 'svelte';
 import { tierText } from '../../ui/format';
@@ -57,6 +57,8 @@ import type { DesktopServices } from '../../contracts/services';
      *  fewer is the other way to fix it. Absent while the keep rules cannot
      *  be edited to any effect (a crafting goal that does not resolve). */
     onkeeprules?: () => void;
+    /** The wall clock, epoch ms; tests inject one. */
+    now?: () => number;
   }
 
 export function createOrdersController(input: OrdersInput, services: Pick<DesktopServices, 'desktopLiveTopPrices' | 'listenForTauriEvent' | 'desktopOrderVerdicts'>) {
@@ -344,8 +346,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   }
 
   // Each order's verdict against the latest scan, native (`order_verdicts`):
-  // read after every orders load, and again when a trade, a scan or the
-  // trade allowance may have changed what the scan vouches for. Null until
+  // read after every orders load, and again when a trade, a scan, the trade
+  // allowance or the game saying the inventory changed may have changed what
+  // the scan vouches for, and when a watched scan grows too old to. Null until
   // read, and while it cannot be: no listing is then measured.
   let verdicts = $state.raw<OrderVerdicts | null>(null);
   // The last read failed or answered nothing readable, as against not read yet.
@@ -369,8 +372,16 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   $effect(() => {
     if (!(input.active ?? true)) return;
     const reload = () => { if (untrack(() => phase) === 'done') loadVerdicts(); };
-    const offs = [LEDGER_CHANGED_EVENT, TRADE_DETECTED_EVENT, INVENTORY_SCANNED_EVENT, ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT].map((event) => services.listenForTauriEvent(event, reload));
+    const offs = [LEDGER_CHANGED_EVENT, TRADE_DETECTED_EVENT, INVENTORY_SCANNED_EVENT, INVENTORY_CHANGED_EVENT, ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT].map((event) => services.listenForTauriEvent(event, reload));
     return () => { for (const off of offs) off(); };
+  });
+  // Nothing announces the scan turning too old: a second past it, native
+  // gives the verdicts as advice instead.
+  $effect(() => {
+    const until = verdicts?.watched_until;
+    if (until == null || !(input.active ?? true)) return;
+    const timer = setTimeout(() => { if (untrack(() => phase) === 'done') loadVerdicts(); }, Math.max(until - (input.now ?? Date.now)(), 0) + 1000);
+    return () => clearTimeout(timer);
   });
 
   // Nothing to assess before a live check or a verdict; the tally is still native.
@@ -661,13 +672,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     get fixAllBusy() { return fixAllBusy; },
     get health() { return health; },
     get healthSummary() { return healthSummary; },
-    /** Sell listings the desktop measured against the scan, of all of them:
-     *  a listing touched since the scan, or one the scan cannot count, is
-     *  not, and the panel must not call it checked. */
-    get measured() {
-      const sell = orders.filter((o) => o.side !== 'buy');
-      return { of: sell.length, count: sell.filter((o) => verdicts?.orders[o.id]?.scanned != null).length };
-    },
+    /** Listings native measured against the scan, of those it could: the
+     *  Keep status says the same. */
+    get measured() { return verdicts?.checked ?? { count: 0, of: 0 }; },
     /** Whether a listing was measured against a scan that is evidence. */
     get ownedChecked() { return healthReport.ownedChecked; },
     /** Why no listing was measured against the scan, when the app says. */

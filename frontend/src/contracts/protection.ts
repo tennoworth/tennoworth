@@ -1,4 +1,4 @@
-import type { HeldRow, RowHolding } from './generated/desktop';
+import type { HeldRow, ListingsChecked, RowHolding } from './generated/desktop';
 
 export interface ProtectionPlan {
   reserves: Record<string, number>;
@@ -28,6 +28,9 @@ export interface ProtectionState {
   may_conflict: boolean;
   /** Whether there are listings no order verdict could measure. */
   listings_unchecked: boolean;
+  /** Listings the scan measured, of those it could; fewer when some were
+   *  listed or raised since it. */
+  listings_checked: ListingsChecked;
   /** Each owned row's share of its allocation, by the row's key. */
   rows: Record<string, RowHolding>;
   /** Slugs the Keep editor can protect. */

@@ -65,6 +65,10 @@
     "conflicts": false,
     "may_conflict": false,
     "listings_unchecked": false,
+    "listings_checked": {
+      "count": 0,
+      "of": 1
+    },
     "orders": {
       "barrel-0": {
         "kind": null,

@@ -26,9 +26,12 @@ function verdictsInvoke(verdicts: Verdicts = {}) {
   return async (cmd: string) => {
     if (cmd !== 'order_verdicts') return [];
     if (verdicts === 'unreadable') throw new Error('no ledger');
-    if ('gap' in verdicts && typeof verdicts.gap === 'string') return { evidence: { kind: 'none', gap: verdicts.gap }, orders: {} };
-    return { evidence: { kind: 'watched' }, orders: Object.fromEntries(Object.entries(verdicts as Record<string, Partial<OrderQuantity>>).map(([id, v]) => [id,
-      { kind: null, listed: 1, fits: null, scanned: 1, given: 0, unsure: 0, certain: true, ...v }])) };
+    if ('gap' in verdicts && typeof verdicts.gap === 'string') return { evidence: { kind: 'none', gap: verdicts.gap }, orders: {}, checked: { count: 0, of: 0 }, watched_until: null };
+    const orders = Object.fromEntries(Object.entries(verdicts as Record<string, Partial<OrderQuantity>>).map(([id, v]) => [id,
+      { kind: null, listed: 1, fits: null, scanned: 1, given: 0, unsure: 0, certain: true, ...v }]));
+    // As native counts them when every listing is one the scan could measure.
+    const count = Object.values(orders).filter((v) => v.scanned != null).length;
+    return { evidence: { kind: 'watched' }, orders, checked: { count, of: Object.keys(orders).length }, watched_until: null };
   };
 }
 

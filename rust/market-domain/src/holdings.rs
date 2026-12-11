@@ -13,8 +13,8 @@ use ts_rs::TS;
 
 mod verdict;
 pub use verdict::{
-    evidence, Evidence, EvidenceFacts, Gap, OrderQuantity, QuantityKind, TradeWindow, TradedCopies,
-    ORDER_CLOCK_SKEW_MS, SCAN_TRUSTED_MS,
+    evidence, Evidence, EvidenceFacts, Gap, ListingsChecked, OrderQuantity, QuantityKind,
+    TradeWindow, TradedCopies, ORDER_CLOCK_SKEW_MS, SCAN_TRUSTED_MS,
 };
 
 /// One owned row, keyed as the Sell view keys it (`inventory::owned_key`).
@@ -405,6 +405,10 @@ pub struct Holdings {
     /// the scan (no evidence, or a listing that cannot be placed): the Keep
     /// status must not read that as "nothing wrong".
     pub listings_unchecked: bool,
+    /// How many listings the scan measured, of those it could: fewer means
+    /// some were made or raised since it, and the Keep status must say so
+    /// rather than call the listings checked.
+    pub listings_checked: ListingsChecked,
     /// The goal's recipe does not resolve whole: estimates keep the parts it
     /// still names, and nothing is available.
     pub goal_unresolved: bool,
@@ -798,6 +802,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
     let (conflicts, may_conflict) = conflicts(&items, &ranked, &orders);
     let listings_unchecked = input.orders.as_ref().is_some_and(|own| !own.is_empty())
         && (matches!(input.evidence, Evidence::None(_)) || orders.is_empty());
+    let listings_checked = verdict::checked(input, &orders, latest);
     Holdings {
         items,
         ranked,
@@ -806,6 +811,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         conflicts,
         may_conflict,
         listings_unchecked,
+        listings_checked,
         goal_unresolved,
         issues,
         unknown,

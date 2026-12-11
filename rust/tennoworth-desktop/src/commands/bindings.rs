@@ -56,6 +56,10 @@ fn desktop_bindings_match_rust() {
             crate::services::trading::trades::EVENT_RECORDING_CHANGED,
         ),
         (
+            "INVENTORY_CHANGED_EVENT",
+            crate::services::game_log::reactions::EVENT_INVENTORY_CHANGED,
+        ),
+        (
             "ALLOWANCE_CHANGED_EVENT",
             crate::services::game_log::allowance::EVENT_ALLOWANCE_CHANGED,
         ),

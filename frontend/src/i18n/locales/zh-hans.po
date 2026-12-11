@@ -3596,6 +3596,12 @@ msgctxt "keep.listingsUnchecked"
 msgid "Applied · your listings could not be checked against the scan"
 msgstr "已应用 · 无法将你的挂单与扫描对照"
 
+#. Status, when some listings were listed or raised since the last scan, so only the rest could be checked. My orders says the same.
+#, fuzzy
+msgctxt "keep.listingsSomeChecked"
+msgid "Applied · {count} of {total} listings checked against your last scan; the others changed since it"
+msgstr "已应用 · 已对照上次扫描检查 {total} 个挂单中的 {count} 个；其余在扫描后有变动"
+
 #. Status.
 #, fuzzy
 msgctxt "keep.appliedKnown"

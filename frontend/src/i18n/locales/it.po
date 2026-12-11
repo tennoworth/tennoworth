@@ -3596,6 +3596,12 @@ msgctxt "keep.listingsUnchecked"
 msgid "Applied · your listings could not be checked against the scan"
 msgstr "Applicato · non è stato possibile confrontare le inserzioni con la scansione"
 
+#. Status, when some listings were listed or raised since the last scan, so only the rest could be checked. My orders says the same.
+#, fuzzy
+msgctxt "keep.listingsSomeChecked"
+msgid "Applied · {count} of {total} listings checked against your last scan; the others changed since it"
+msgstr "Applicato · {count} inserzioni su {total} confrontate con l’ultima scansione; le altre sono cambiate da allora"
+
 #. Status.
 #, fuzzy
 msgctxt "keep.appliedKnown"

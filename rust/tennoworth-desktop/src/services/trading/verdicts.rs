@@ -8,7 +8,8 @@
 use std::collections::BTreeMap;
 
 use market_domain::holdings::{
-    Evidence, Holdings, HoldingsInput, Listing, OrderQuantity, QuantityKind, Scan, TradedCopies,
+    Evidence, Holdings, HoldingsInput, Listing, ListingsChecked, OrderQuantity, QuantityKind, Scan,
+    TradedCopies, SCAN_TRUSTED_MS,
 };
 use market_domain::orders::OwnSellBook;
 use serde::Serialize;
@@ -34,7 +35,7 @@ pub(crate) struct Judge {
 
 impl Judge {
     /// What `app` knows now about the latest scan in `db`.
-    pub(crate) fn gather(app: &tauri::AppHandle, db: &Db) -> Self {
+    pub(crate) fn gather<R: tauri::Runtime>(app: &tauri::AppHandle<R>, db: &Db) -> Self {
         use tauri::Manager;
         let watch = crate::services::inventory::evidence::Watch::of(app);
         let evidence = match crate::services::inventory::evidence::facts(db, &watch) {
@@ -129,6 +130,12 @@ pub struct OrderVerdicts {
     /// listing that could not be placed - which a reader shows as unchecked,
     /// never as nothing wrong.
     pub orders: BTreeMap<String, OrderQuantity>,
+    /// Listings the scan measured, of those it could: My orders and the Keep
+    /// status say the same "M of N".
+    pub checked: ListingsChecked,
+    /// While the scan is watched, when it grows too old for the app to vouch
+    /// for, epoch ms: a reader asks again then, as nothing else announces it.
+    pub watched_until: Option<i64>,
 }
 
 /// [`OrderVerdicts`] for `book`, the account's orders as last read; `None`
@@ -142,13 +149,30 @@ pub(crate) fn order_verdicts(
     let orders = book
         .ok_or_else(|| "Current orders are unavailable.".to_owned())
         .and_then(OwnSellBook::holdings);
-    let orders = match orders {
-        Ok(orders) => holdings(db, market, judge, Ok(orders))?.orders,
-        Err(_) => BTreeMap::new(),
+    let (orders, checked) = match orders {
+        Ok(orders) => {
+            let held = holdings(db, market, judge, Ok(orders))?;
+            (held.orders, held.listings_checked)
+        }
+        Err(_) => (BTreeMap::new(), ListingsChecked::default()),
+    };
+    let watched_until = match judge.evidence {
+        Evidence::Watched => {
+            db.latest_snapshot_stamp()
+                .map_err(|e| e.to_string())?
+                .map(|(_, taken_at)| {
+                    taken_at
+                        .saturating_mul(1000)
+                        .saturating_add(SCAN_TRUSTED_MS)
+                })
+        }
+        _ => None,
     };
     Ok(OrderVerdicts {
         evidence: judge.evidence,
         orders,
+        checked,
+        watched_until,
     })
 }
 

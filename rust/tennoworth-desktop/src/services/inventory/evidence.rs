@@ -35,7 +35,7 @@ pub struct Watch {
 
 impl Watch {
     /// What `app` has watched this run.
-    pub fn of(app: &tauri::AppHandle) -> Self {
+    pub fn of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Self {
         use tauri::Manager;
         let recording = app
             .try_state::<crate::services::game_log::state::EeLogState>()

@@ -43,6 +43,12 @@
   // Listings nothing measured are no proof the rules hold, so the status
   // stays short of Applied, as My orders says they were not checked.
   let listingsUnchecked = $derived(controller.state?.listings_unchecked ?? false);
+  // Some listings were listed or raised since the scan: the rest were
+  // checked, and the status says how many, as My orders does.
+  let someChecked = $derived.by(() => {
+    const checked = controller.state?.listings_checked;
+    return checked && checked.count < checked.of ? checked : null;
+  });
   let goalUnresolved = $derived(!!controller.state?.goal_unresolved);
   let keepRules = $derived([
     t('keep.copiesRule', { count: reserveCopies }),
@@ -116,7 +122,7 @@
   <h3>{t('keep.title')}</h3>
   <p class="keep-rules">{keepRules}</p>
   {#if keepError}<p class="ui-notice" data-tone="bad" role="alert">{keepError}</p>{/if}
-  <p class="keep-status" class:verified={!conflicts && !mayConflict && !listingsUnchecked && !goalUnresolved && !unavailable && !unavailableCount && !!controller.state && !controller.loading && !controller.error}>{t(controller.loading ? 'keep.checking' : unavailable ? 'keep.waitingValid' : conflicts || goalUnresolved ? 'keep.needsReview' : mayConflict ? 'keep.mayNeedCheck' : listingsUnchecked ? 'keep.listingsUnchecked' : unavailableCount ? 'keep.appliedKnown' : controller.state ? 'keep.applied' : 'keep.waitingInventory')}</p>
+  <p class="keep-status" class:verified={!conflicts && !mayConflict && !listingsUnchecked && !someChecked && !goalUnresolved && !unavailable && !unavailableCount && !!controller.state && !controller.loading && !controller.error}>{t(controller.loading ? 'keep.checking' : unavailable ? 'keep.waitingValid' : conflicts || goalUnresolved ? 'keep.needsReview' : mayConflict ? 'keep.mayNeedCheck' : listingsUnchecked ? 'keep.listingsUnchecked' : someChecked ? 'keep.listingsSomeChecked' : unavailableCount ? 'keep.appliedKnown' : controller.state ? 'keep.applied' : 'keep.waitingInventory', someChecked ? { count: someChecked.count, total: someChecked.of } : undefined)}</p>
   <details>
     <summary>{t('keep.details')}</summary>
     <div class="ui-toolbar"><button class="btn" onclick={() => controller.refresh()} disabled={controller.loading || controller.saving}>{t(controller.loading ? 'keep.checking' : 'keep.recheck')}</button>

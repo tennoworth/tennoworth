@@ -181,7 +181,7 @@ export async function installPreview() {
       return Promise.all([domain, previewMarket()]).then(([evaluate, market]) => previewProtection(evaluate, market, {
         plan: protectionPlan, reserveCopies: Number(localStorage.getItem('reserve-copies') ?? 0), snapshotId: snapshot.owned.length ? 1 : null,
         orders: protectionPlan.goal ? null : [], ordersError: 'Open the protected-plan sample to preview a pinned goal.',
-      }, args?.inventory as ProtectionInventory));
+      }, args?.inventory as ProtectionInventory, (args?.inventory as ProtectionInventory).rows));
     }
     if (cmd === 'get_price_report_preferences') return Promise.resolve({ ...priceReports });
     if (cmd === 'include_riven_sales') {

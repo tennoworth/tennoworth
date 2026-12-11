@@ -147,6 +147,12 @@ may_conflict: boolean,
  */
 listings_unchecked: boolean,
 /**
+ * How many listings the scan measured, of those it could: fewer means
+ * some were made or raised since it, and the Keep status must say so
+ * rather than call the listings checked.
+ */
+listings_checked: ListingsChecked,
+/**
  * The goal's recipe does not resolve whole: estimates keep the parts it
  * still names, and nothing is available.
  */
@@ -296,6 +302,8 @@ created_at: number | null, };
 
 export type ListingOutcomes = { enabled: boolean, window_days: number, session: OutcomeGroup, manual: OutcomeGroup, };
 
+export type ListingsChecked = { count: number, of: number, };
+
 export type NotificationContent = { "kind": "announcement" } & AnnouncementNotification | { "kind": "baro" } & BaroNotification | { "kind": "digest" } & DigestNotification;
 
 export type OfficialEvent = { id: string, kind: string, title: string, starts_at: string,
@@ -341,7 +349,17 @@ evidence: Evidence,
  * listing that could not be placed - which a reader shows as unchecked,
  * never as nothing wrong.
  */
-orders: { [key in string]: OrderQuantity }, };
+orders: { [key in string]: OrderQuantity },
+/**
+ * Listings the scan measured, of those it could: My orders and the Keep
+ * status say the same "M of N".
+ */
+checked: ListingsChecked,
+/**
+ * While the scan is watched, when it grows too old for the app to vouch
+ * for, epoch ms: a reader asks again then, as nothing else announces it.
+ */
+watched_until: number | null, };
 
 export type OutcomeGroup = { listings: number, quantity_listed: number, quantity_sold: number, within_day: WithinDeadline, within_week: WithinDeadline,
 /**
@@ -602,6 +620,8 @@ export const TRADE_DETECTED_EVENT = "trade-detected" as const;
 export const LEDGER_CHANGED_EVENT = "ledger-changed" as const;
 
 export const RECORDING_CHANGED_EVENT = "recording-changed" as const;
+
+export const INVENTORY_CHANGED_EVENT = "inventory-changed" as const;
 
 export const ALLOWANCE_CHANGED_EVENT = "trade-allowance-changed" as const;
 

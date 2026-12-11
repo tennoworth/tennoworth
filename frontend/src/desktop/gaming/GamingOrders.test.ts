@@ -12,7 +12,7 @@ afterEach(() => { cleanup(); removeTauri(); });
 const verdict = (kind: QuantityKind, fits: number): OrderQuantity => ({ kind, listed: 3, fits, scanned: 3, given: 0, unsure: 0, certain: true });
 /** The desktop answers the order verdicts, and live prices when given. */
 function desktop(orders: Record<string, OrderQuantity>, live: unknown = null) {
-  installTauri(vi.fn(async (cmd: string) => cmd === 'order_verdicts' ? { evidence: { kind: 'watched' }, orders } : cmd === 'live_top_prices' ? live : null), undefined);
+  installTauri(vi.fn(async (cmd: string) => cmd === 'order_verdicts' ? { evidence: { kind: 'watched' }, orders, checked: { count: 0, of: 0 }, watched_until: null } : cmd === 'live_top_prices' ? live : null), undefined);
 }
 const listing = (id: string, name: string): OwnOrder => ({ id, item_id: id, slug: id, name, platinum: 20, quantity: 3, visible: true, rank: null, side: 'sell', per_trade: null, subtype: null });
 

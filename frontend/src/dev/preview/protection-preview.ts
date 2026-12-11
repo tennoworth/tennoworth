@@ -14,6 +14,8 @@ export interface PreviewProtection {
   /** The account's sell orders, or null with the reason they are unread. */
   orders: Listing[] | null;
   ordersError?: string;
+  /** Orders listed since the scan, so missing from the book read before it. */
+  listedSince?: string[];
 }
 
 function recipe(market: Market, set: string): Recipe {
@@ -49,19 +51,17 @@ function holdings(evaluate: Evaluate, market: Market, account: PreviewProtection
     keep: { reserve_copies: account.reserveCopies, reserves: account.plan.reserves, goal: account.plan.goal },
     orders: latest ? account.orders : null,
     orders_error: account.ordersError ?? null,
-    // The sample's orders were all read before its scan began.
-    book_at_scan: Object.fromEntries((account.orders ?? []).map(order => [order.id, order.quantity])), started_at: null, evidence: latest ? { kind: 'watched' } : { kind: 'none', gap: 'no_scan' }, unresolved: 0,
+    // The sample's orders were read before its scan began, but for those it
+    // says were listed since.
+    book_at_scan: Object.fromEntries((account.orders ?? []).filter(order => !account.listedSince?.includes(order.id)).map(order => [order.id, order.quantity])), started_at: null, evidence: latest ? { kind: 'watched' } : { kind: 'none', gap: 'no_scan' }, unresolved: 0,
   };
   // The preview's holdings op words each issue natively (Issue::message).
   return evaluate({ operation: 'holdings', input } as unknown as DomainRequest) as unknown as Omit<Holdings, 'issues'> & { issues: string[] };
 }
 
-/** The desktop's `order_verdicts` for the preview: the sample's own rows as
- *  its latest scan. */
-export function previewOrderVerdicts(evaluate: Evaluate, market: Market, account: PreviewProtection, rows: HeldRow[]): OrderVerdicts {
-  if (account.snapshotId == null) return { evidence: { kind: 'none', gap: 'no_scan' }, orders: {} };
-  // A game scan never holds an assembled set, only its parts; the sample
-  // counts some sets whole, so they stand in as the parts that make them.
+/** A game scan never holds an assembled set, only its parts; the sample
+ *  counts some sets whole, so they stand in as the parts that make them. */
+function asScanned(market: Market, rows: HeldRow[]): HeldRow[] {
   const parts = new Map<string, HeldRow>();
   for (const row of rows) {
     const made = row.subtype == null && row.rank == null ? recipe(market, row.slug) : null;
@@ -71,7 +71,15 @@ export function previewOrderVerdicts(evaluate: Evaluate, market: Market, account
       parts.set(part.key, held ? { ...held, count: held.count + part.count } : part);
     }
   }
-  return { evidence: { kind: 'watched' }, orders: holdings(evaluate, market, account, [...parts.values()], 'latest').orders };
+  return [...parts.values()];
+}
+
+/** The desktop's `order_verdicts` for the preview: the sample's own rows as
+ *  its latest scan. */
+export function previewOrderVerdicts(evaluate: Evaluate, market: Market, account: PreviewProtection, rows: HeldRow[]): OrderVerdicts {
+  if (account.snapshotId == null) return { evidence: { kind: 'none', gap: 'no_scan' }, orders: {}, checked: { count: 0, of: 0 }, watched_until: null };
+  const held = holdings(evaluate, market, account, asScanned(market, rows), 'latest');
+  return { evidence: { kind: 'watched' }, orders: held.orders, checked: held.listings_checked, watched_until: Date.now() + 24 * 60 * 60 * 1000 };
 }
 
 /**
@@ -79,14 +87,18 @@ export function previewOrderVerdicts(evaluate: Evaluate, market: Market, account
  * read as the latest scan when they name the preview's snapshot, answered by
  * native holdings compiled to WebAssembly.
  */
-export function previewProtection(evaluate: Evaluate, market: Market, account: PreviewProtection, inventory: ProtectionInventory): ProtectionState {
+export function previewProtection(evaluate: Evaluate, market: Market, account: PreviewProtection, inventory: ProtectionInventory, scanned: HeldRow[]): ProtectionState {
   const latest = account.snapshotId != null && inventory.snapshot_id === account.snapshotId;
   const scan = account.snapshotId == null ? 'missing' : latest ? 'latest' : 'unverified';
   const held = holdings(evaluate, market, account, scan === 'missing' ? [] : inventory.rows, scan);
+  // What the listings hold is `order_verdicts`' answer, over the sample's
+  // whole scan (`scanned`) as a game scan holds it; the allocation keeps the
+  // rows the view sends.
+  const listings = scan === 'latest' ? holdings(evaluate, market, account, asScanned(market, scanned), scan) : held;
   return {
     plan: account.plan, snapshot_id: latest ? account.snapshotId : null,
     items: held.items, ranked: held.ranked as ProtectionState['ranked'], issues: held.issues,
-    goal_unresolved: held.goal_unresolved, conflicts: held.conflicts, may_conflict: held.may_conflict, listings_unchecked: held.listings_unchecked,
+    goal_unresolved: held.goal_unresolved, conflicts: listings.conflicts, may_conflict: listings.may_conflict, listings_unchecked: listings.listings_unchecked, listings_checked: listings.listings_checked,
     rows: held.rows, protectable: held.protectable, unknown: held.unknown, unchecked: held.unchecked,
     own_sets: held.own_sets,
   };

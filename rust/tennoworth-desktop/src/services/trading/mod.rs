@@ -36,6 +36,9 @@ type Kept = (Instant, Arc<OwnSellBook>);
 #[derive(Default)]
 struct KeptOrders {
     latest: Option<Kept>,
+    /// When `latest` was read, unix seconds: the clock a walk's start is on,
+    /// and one that runs while the machine sleeps.
+    latest_read_at: Option<i64>,
     /// The last read with no row left out. A read with one left out must not
     /// take its place: a reader that needs every order would go without, and
     /// fall back to counting listed copies as free.
@@ -52,7 +55,8 @@ struct KeptOrders {
     at_walk: Option<(i64, BTreeMap<String, u32>)>,
 }
 
-/// The oldest read that stands for the orders as a walk began. An order
+/// The oldest read, by the wall clock, that stands for the orders as a walk
+/// began. An order
 /// missing from the book is taken for one listed since the walk, so an old
 /// read would hide every listing made after it: past this the verdicts go by
 /// each order's creation time instead.
@@ -91,6 +95,10 @@ pub(crate) struct OrdersRead<'a> {
 
 impl OrdersRead<'_> {
     pub(crate) fn keep(self, book: OwnSellBook) {
+        self.keep_read_at(book, crate::services::unix_now());
+    }
+
+    fn keep_read_at(self, book: OwnSellBook, read_at: i64) {
         let mut orders = guard(&self.reads.orders);
         if orders.generation != self.generation {
             return;
@@ -101,6 +109,7 @@ impl OrdersRead<'_> {
             orders.whole = Some(kept.clone());
         }
         orders.latest = Some(kept);
+        orders.latest_read_at = Some(read_at);
     }
 }
 
@@ -127,25 +136,22 @@ impl AccountReads {
     /// A scan's walk began at `started_at` (unix seconds): keep each order's
     /// quantity as the last read before it says, so a later verdict can tell
     /// an order the scan saw from one created or raised since. Nothing is
-    /// kept when no read is, or only one older than [`BOOK_AT_WALK`].
+    /// kept when no read is, or only one made more than [`BOOK_AT_WALK`]
+    /// before the walk began.
     pub(crate) fn note_walk(&self, started_at: i64) {
-        self.note_walk_at(started_at, Instant::now());
-    }
-
-    fn note_walk_at(&self, started_at: i64, now: Instant) {
         let mut orders = guard(&self.orders);
-        orders.at_walk = orders
-            .latest
-            .as_ref()
-            .filter(|(read, _)| now.saturating_duration_since(*read) <= BOOK_AT_WALK)
-            .map(|(_, book)| {
-                let quantities = book
-                    .orders
-                    .iter()
-                    .map(|order| (order.id.clone(), order.quantity))
-                    .collect();
-                (started_at, quantities)
-            });
+        let recent = orders.latest_read_at.is_some_and(|read_at| {
+            u64::try_from(started_at.saturating_sub(read_at))
+                .map_or(true, |age| age <= BOOK_AT_WALK.as_secs())
+        });
+        orders.at_walk = orders.latest.as_ref().filter(|_| recent).map(|(_, book)| {
+            let quantities = book
+                .orders
+                .iter()
+                .map(|order| (order.id.clone(), order.quantity))
+                .collect();
+            (started_at, quantities)
+        });
     }
 
     /// Each order's quantity in the last read before the walk that began at
@@ -163,6 +169,7 @@ impl AccountReads {
     pub(crate) fn forget_orders(&self) {
         let mut orders = guard(&self.orders);
         orders.latest = None;
+        orders.latest_read_at = None;
         orders.whole = None;
         orders.generation = orders.generation.wrapping_add(1);
     }
@@ -211,6 +218,7 @@ impl AccountReads {
                         orders.whole = Some(kept.clone());
                     }
                     orders.latest = Some(kept);
+                    orders.latest_read_at = Some(crate::services::unix_now());
                 }
                 Some(book)
             }
@@ -246,30 +254,37 @@ mod tests {
             visible: true,
             created_at: None,
         };
-        reads.start_read().keep(OwnSellBook {
-            orders: vec![order("a", 2)],
+        let book = |orders| OwnSellBook {
+            orders,
             left_out: Vec::new(),
-        });
+        };
+        reads
+            .start_read()
+            .keep_read_at(book(vec![order("a", 2)]), 150);
         reads.note_walk(200);
-        reads.start_read().keep(OwnSellBook {
-            orders: vec![order("a", 5), order("b", 1)],
-            left_out: Vec::new(),
-        });
+        reads
+            .start_read()
+            .keep_read_at(book(vec![order("a", 5), order("b", 1)]), 250);
         assert_eq!(
             reads.book_at_walk(200),
             Some(BTreeMap::from([("a".to_owned(), 2)])),
             "a read kept after the walk began is not the book before it"
         );
         assert_eq!(reads.book_at_walk(100), None, "another walk's book");
-        let read = Instant::now();
-        reads.note_walk_at(300, read + BOOK_AT_WALK + Duration::from_secs(1));
+        // On the wall clock, so a read before the machine slept is as old as
+        // the time it slept.
+        let at_walk = BOOK_AT_WALK.as_secs() as i64;
+        reads
+            .start_read()
+            .keep_read_at(book(vec![order("a", 2)]), 1_000);
+        reads.note_walk(1_000 + at_walk + 1);
         assert_eq!(
-            reads.book_at_walk(300),
+            reads.book_at_walk(1_000 + at_walk + 1),
             None,
             "a read long before the walk would hide orders listed since it"
         );
-        reads.note_walk_at(400, read);
-        assert!(reads.book_at_walk(400).is_some());
+        reads.note_walk(1_000 + at_walk);
+        assert!(reads.book_at_walk(1_000 + at_walk).is_some());
     }
 
     #[test]
