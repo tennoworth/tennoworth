@@ -9,6 +9,7 @@
 //! (JSON's spelling of `NaN`) or fractional where an integer is expected;
 //! each rule reads them as the page always did.
 
+use crate::holdings::{Listing, OrderQuantity, QuantityKind};
 use crate::inventory::absent_means_none;
 use crate::limits::{MAX_PER_TRADE, MIN_PLATINUM};
 use crate::math::sell_priority::{self, PricedEntry, LIQUID_VOL, TROLL_UNDERCUT_RATIO};
@@ -387,6 +388,21 @@ pub enum HealthKind {
     /// some: together they list more than the player owns. Which to lower is
     /// the player's call, so no fix is offered.
     OverListed,
+    /// A ranked listing above the copies at its rank not in use. The scan may
+    /// miss ranked copies, so no fix is offered.
+    RankShort,
+}
+
+impl From<QuantityKind> for HealthKind {
+    fn from(kind: QuantityKind) -> Self {
+        match kind {
+            QuantityKind::NotOwned => Self::NotOwned,
+            QuantityKind::Excess => Self::ExcessQty,
+            QuantityKind::Kept => Self::KeptQty,
+            QuantityKind::OverListed => Self::OverListed,
+            QuantityKind::RankShort => Self::RankShort,
+        }
+    }
 }
 
 impl HealthKind {
@@ -399,6 +415,7 @@ impl HealthKind {
             "not-owned" => Self::NotOwned,
             "kept-qty" => Self::KeptQty,
             "over-listed" => Self::OverListed,
+            "rank-short" => Self::RankShort,
             _ => return None,
         })
     }
@@ -521,6 +538,11 @@ pub struct HealthInput {
     /// in its counts. Not when it last changed: every reprice moves that, and
     /// would silence a listing that was already wrong.
     pub created_at: Option<f64>,
+    /// The native per-order verdict (`holdings::Holdings::orders`). When set,
+    /// it alone decides the quantity kinds, and `owned`, `kept_fits` and
+    /// `overlisted_fits` are not read.
+    #[ts(optional)]
+    pub verdict: Option<OrderQuantity>,
 }
 
 impl HealthInput {
@@ -547,6 +569,10 @@ impl HealthInput {
                 .filter_map(|tag| tag.as_str().map(String::from))
                 .collect(),
             created_at: page::number(v, "createdAt"),
+            verdict: v
+                .get("verdict")
+                .filter(|verdict| !verdict.is_null())
+                .and_then(|verdict| serde_json::from_value(verdict.clone()).ok()),
         }
     }
 }
@@ -603,6 +629,12 @@ pub struct HealthIssue {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub ignored_ask: Option<f64>,
+    /// Quantity kinds from a native verdict only: whether a fix may be
+    /// offered in one click. A verdict the app cannot vouch for, a
+    /// `rank-short` and an `over-listed` are advice only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub fixable: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, TS)]
@@ -615,6 +647,7 @@ pub struct HealthSummary {
     pub not_owned: usize,
     pub kept_qty: usize,
     pub over_listed: usize,
+    pub rank_short: usize,
     pub total: usize,
 }
 
@@ -648,10 +681,8 @@ pub const SCAN_WALK_SECS: i64 = 5 * 60;
 /// [`SCAN_WALK_SECS`] against the epoch-ms stamps a request carries.
 const SCAN_WALK_MS: f64 = (SCAN_WALK_SECS * 1000) as f64;
 
-/// How far the local clock that stamps a scan may run ahead of the market's,
-/// which stamps an order's creation: without it, an order listed just after
-/// the scan on a fast PC clock reads as older than the scan.
-const ORDER_CLOCK_SKEW_MS: f64 = 5.0 * 60_000.0;
+/// [`crate::holdings::ORDER_CLOCK_SKEW_MS`] as the page's numbers carry it.
+const ORDER_CLOCK_SKEW_MS: f64 = crate::holdings::ORDER_CLOCK_SKEW_MS as f64;
 
 /// An item that changed hands in a trade the ledger recorded.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -939,6 +970,7 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
         suggested_lot: None,
         thin: None,
         ignored_ask: None,
+        fixable: None,
     };
 
     if let Some(t) = o
@@ -1008,6 +1040,22 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
         }
     }
 
+    if let Some(verdict) = &o.verdict {
+        if let Some(kind) = verdict.kind {
+            let fits = verdict.fits.unwrap_or(0);
+            let one_click = match kind {
+                QuantityKind::NotOwned | QuantityKind::Excess => true,
+                QuantityKind::Kept => fits > 0,
+                QuantityKind::OverListed | QuantityKind::RankShort => false,
+            };
+            out.push(HealthIssue {
+                fixable: Some(verdict.certain && one_click),
+                ..issue(kind.into(), f64::from(verdict.listed), f64::from(fits))
+            });
+        }
+        out.retain(|i| !prefs.muted.contains(&i.kind));
+        return out;
+    }
     if let Some(owned) = o.owned {
         let quantity = o.quantity.unwrap_or(f64::NAN);
         if owned <= 0.0 {
@@ -1052,6 +1100,7 @@ pub fn summarize(issues: &[HealthIssue]) -> HealthSummary {
             HealthKind::NotOwned => &mut s.not_owned,
             HealthKind::KeptQty => &mut s.kept_qty,
             HealthKind::OverListed => &mut s.over_listed,
+            HealthKind::RankShort => &mut s.rank_short,
         };
         *count += 1;
     }
@@ -1067,6 +1116,51 @@ pub fn muted_in_setting(raw: Option<&str>) -> Vec<HealthKind> {
         .unwrap_or_default()
 }
 
+/// One line of the trade check's listing problems.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(tag = "line", rename_all = "snake_case")]
+pub enum CheckLine {
+    /// A verdict the app can vouch for, named on a line of its own.
+    Item { id: String, kind: HealthKind },
+    /// Every verdict the player may want to check, together: one line, so a
+    /// scan the app cannot vouch for never floods the check.
+    MayBeOff { count: u32 },
+}
+
+/// The trade check's lines for `listings` judged by `verdicts` (by order id),
+/// in listing order, the kinds the player muted left out.
+pub fn check_lines(
+    listings: &[Listing],
+    verdicts: &BTreeMap<String, OrderQuantity>,
+    muted: &[HealthKind],
+) -> Vec<CheckLine> {
+    let mut lines = Vec::new();
+    let mut may = 0_u32;
+    for listing in listings {
+        let Some((verdict, kind)) = verdicts
+            .get(&listing.id)
+            .and_then(|v| Some((v, HealthKind::from(v.kind?))))
+        else {
+            continue;
+        };
+        if muted.contains(&kind) {
+            continue;
+        }
+        if verdict.certain {
+            lines.push(CheckLine::Item {
+                id: listing.id.clone(),
+                kind,
+            });
+        } else {
+            may = may.saturating_add(1);
+        }
+    }
+    if may > 0 {
+        lines.push(CheckLine::MayBeOff { count: may });
+    }
+    lines
+}
+
 /// Every listing's verdicts, in listing order, and their tally.
 pub fn assess_listings(orders: &[HealthInput], prefs: &HealthPrefs) -> HealthReport {
     let issues: Vec<HealthIssue> = orders
@@ -1076,9 +1170,10 @@ pub fn assess_listings(orders: &[HealthInput], prefs: &HealthPrefs) -> HealthRep
     HealthReport {
         summary: summarize(&issues),
         issues,
-        owned_checked: orders
-            .iter()
-            .any(|o| o.side == Some(OrderSide::Sell) && o.owned.is_some()),
+        owned_checked: orders.iter().any(|o| {
+            o.side == Some(OrderSide::Sell)
+                && (o.owned.is_some() || o.verdict.as_ref().is_some_and(|v| v.scanned.is_some()))
+        }),
     }
 }
 
@@ -2266,7 +2361,7 @@ mod tests {
         let report = assess_listings(&orders, &prefs(json!({})));
         assert_eq!(
             serde_json::to_value(report.summary).unwrap(),
-            json!({ "overpriced": 1, "underbid": 1, "underpriced": 0, "excessQty": 0, "notOwned": 1, "keptQty": 0, "overListed": 0, "total": 3 })
+            json!({ "overpriced": 1, "underbid": 1, "underpriced": 0, "excessQty": 0, "notOwned": 1, "keptQty": 0, "overListed": 0, "rankShort": 0, "total": 3 })
         );
     }
 

@@ -1,0 +1,1642 @@
+{
+  "base": {
+    "rows": [],
+    "items": {},
+    "recipes": {},
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "window": {},
+    "orders": [],
+    "orders_error": null,
+    "scan": "latest",
+    "book_at_scan": null,
+    "started_at": 10000000,
+    "evidence": {
+      "kind": "watched"
+    },
+    "unresolved": 0
+  },
+  "cases": [
+    {
+      "name": "a leveled copy is not a tradeable one (N1)",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 3,
+            "leveled": 1
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 3,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": "excess",
+            "listed": 3,
+            "fits": 2,
+            "scanned": 2,
+            "given": 0,
+            "unsure": 0,
+            "certain": true
+          }
+        },
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "excess-qty",
+            "current": 3,
+            "suggested": 2,
+            "fixable": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "a set counts the whole sets its parts make",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 2,
+            "leveled": 0
+          },
+          {
+            "key": "receiver|",
+            "slug": "receiver",
+            "count": 1,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          },
+          "receiver": {
+            "scanned": true,
+            "named": true
+          },
+          "test_set": {
+            "scanned": true,
+            "named": false
+          }
+        },
+        "recipes": {
+          "test_set": {
+            "parts": {
+              "barrel": 1,
+              "receiver": 1
+            }
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "test_set",
+            "quantity": 2,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": "excess",
+            "listed": 2,
+            "fits": 1,
+            "scanned": 1,
+            "given": 0,
+            "unsure": 0,
+            "certain": true
+          }
+        },
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "excess-qty",
+            "current": 2,
+            "suggested": 1,
+            "fixable": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "a set listed beside one of its parts is over-listed, with no fix",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 1,
+            "leveled": 0
+          },
+          {
+            "key": "receiver|",
+            "slug": "receiver",
+            "count": 1,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          },
+          "receiver": {
+            "scanned": true,
+            "named": true
+          },
+          "test_set": {
+            "scanned": true,
+            "named": false
+          }
+        },
+        "recipes": {
+          "test_set": {
+            "parts": {
+              "barrel": 1,
+              "receiver": 1
+            }
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "test_set",
+            "quantity": 1,
+            "created_at": 1000000
+          },
+          {
+            "id": "o2",
+            "slug": "barrel",
+            "quantity": 1,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": "over_listed",
+            "listed": 1,
+            "fits": 0,
+            "scanned": 1,
+            "given": 0,
+            "unsure": 0,
+            "certain": true
+          },
+          "o2": {
+            "kind": "over_listed",
+            "listed": 1,
+            "fits": 0,
+            "scanned": 1,
+            "given": 0,
+            "unsure": 0,
+            "certain": true
+          }
+        },
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "over-listed",
+            "current": 1,
+            "suggested": 0,
+            "fixable": false
+          },
+          {
+            "id": "o2",
+            "kind": "over-listed",
+            "current": 1,
+            "suggested": 0,
+            "fixable": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a relic refinement counts its own row",
+      "input": {
+        "rows": [
+          {
+            "key": "lith_a1_relic|radiant",
+            "slug": "lith_a1_relic",
+            "count": 2,
+            "subtype": "radiant",
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "lith_a1_relic": {
+            "scanned": true,
+            "named": false
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "lith_a1_relic",
+            "quantity": 1,
+            "created_at": 1000000,
+            "subtype": "radiant"
+          },
+          {
+            "id": "o2",
+            "slug": "lith_a1_relic",
+            "quantity": 1,
+            "created_at": 1000000,
+            "subtype": "intact"
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 1,
+            "fits": null,
+            "scanned": 2,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          },
+          "o2": {
+            "kind": "not_owned",
+            "listed": 1,
+            "fits": 0,
+            "scanned": 0,
+            "given": 0,
+            "unsure": 0,
+            "certain": true
+          }
+        },
+        "issues": [
+          {
+            "id": "o2",
+            "kind": "not-owned",
+            "current": 1,
+            "suggested": 0,
+            "fixable": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "a mod listed at rank 0 is never judged (D2)",
+      "input": {
+        "items": {
+          "primed_flow": {
+            "scanned": true,
+            "named": true,
+            "ranked": true,
+            "priced_rank": 10
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "primed_flow",
+            "quantity": 2,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 2,
+            "fits": null,
+            "scanned": null,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "a ranked listing above its rank's copies not in use is advice (D2)",
+      "input": {
+        "rows": [
+          {
+            "key": "arcane_energize||5",
+            "slug": "arcane_energize",
+            "count": 2,
+            "rank": 5,
+            "in_use": 1
+          }
+        ],
+        "items": {
+          "arcane_energize": {
+            "scanned": true,
+            "named": true,
+            "ranked": true,
+            "priced_rank": 5
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "arcane_energize",
+            "quantity": 2,
+            "created_at": 1000000,
+            "rank": 5
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": "rank_short",
+            "listed": 2,
+            "fits": 1,
+            "scanned": 1,
+            "given": 0,
+            "unsure": 0,
+            "certain": true
+          }
+        },
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "rank-short",
+            "current": 2,
+            "suggested": 1,
+            "fixable": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a fish's size counts that size's row",
+      "input": {
+        "rows": [
+          {
+            "key": "murkray|large",
+            "slug": "murkray",
+            "count": 1,
+            "subtype": "large",
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "murkray": {
+            "scanned": true,
+            "named": true,
+            "subtypes": [
+              "small",
+              "medium",
+              "large"
+            ]
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "murkray",
+            "quantity": 2,
+            "created_at": 1000000,
+            "subtype": "large"
+          },
+          {
+            "id": "o2",
+            "slug": "murkray",
+            "quantity": 1,
+            "created_at": 1000000,
+            "subtype": "medium"
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": "excess",
+            "listed": 2,
+            "fits": 1,
+            "scanned": 1,
+            "given": 0,
+            "unsure": 0,
+            "certain": true
+          },
+          "o2": {
+            "kind": "not_owned",
+            "listed": 1,
+            "fits": 0,
+            "scanned": 0,
+            "given": 0,
+            "unsure": 0,
+            "certain": true
+          }
+        },
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "excess-qty",
+            "current": 2,
+            "suggested": 1,
+            "fixable": true
+          },
+          {
+            "id": "o2",
+            "kind": "not-owned",
+            "current": 1,
+            "suggested": 0,
+            "fixable": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "an item the scan cannot read is never judged",
+      "input": {
+        "items": {
+          "ayatan_anasa_sculpture": {
+            "scanned": false,
+            "named": true
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "ayatan_anasa_sculpture",
+            "quantity": 1,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 1,
+            "fits": null,
+            "scanned": null,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "a sale during the previous run's walk counts against the listing, not for sure",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 2,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "window": {
+          "given": {
+            "barrel": {
+              "copies": 1
+            }
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 2,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": "excess",
+            "listed": 2,
+            "fits": 1,
+            "scanned": 2,
+            "given": 1,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "excess-qty",
+            "current": 2,
+            "suggested": 1,
+            "fixable": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "an item received since the scan is never called missing",
+      "input": {
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "window": {
+          "received": [
+            "barrel"
+          ]
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 1,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 1,
+            "fits": null,
+            "scanned": 0,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "a trade of an item nothing names leaves absent items unknown and the rest unsure",
+      "input": {
+        "rows": [
+          {
+            "key": "receiver|",
+            "slug": "receiver",
+            "count": 1,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          },
+          "receiver": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "window": {
+          "unnamed": true
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 1,
+            "created_at": 1000000
+          },
+          {
+            "id": "o2",
+            "slug": "receiver",
+            "quantity": 2,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 1,
+            "fits": null,
+            "scanned": null,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          },
+          "o2": {
+            "kind": "excess",
+            "listed": 2,
+            "fits": 1,
+            "scanned": 1,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": [
+          {
+            "id": "o2",
+            "kind": "excess-qty",
+            "current": 2,
+            "suggested": 1,
+            "fixable": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a sale the next scan settles is not held against its listing",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 2,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "window": {
+          "settling": {
+            "barrel": {
+              "copies": 1
+            }
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 2,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 2,
+            "fits": null,
+            "scanned": 2,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "a sale the next scan settles still leaves a listing over the scan unsure",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 2,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "window": {
+          "settling": {
+            "barrel": {
+              "copies": 1
+            }
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 3,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": "excess",
+            "listed": 3,
+            "fits": 2,
+            "scanned": 2,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "excess-qty",
+            "current": 3,
+            "suggested": 2,
+            "fixable": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "another account's inventory says nothing",
+      "input": {
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "evidence": {
+          "kind": "none",
+          "gap": "other_account"
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 1,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 1,
+            "fits": null,
+            "scanned": 0,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "entries the scan could not name leave absent items unknown",
+      "input": {
+        "rows": [
+          {
+            "key": "receiver|",
+            "slug": "receiver",
+            "count": 2,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          },
+          "receiver": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "unresolved": 3,
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 1,
+            "created_at": 1000000
+          },
+          {
+            "id": "o2",
+            "slug": "receiver",
+            "quantity": 3,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 1,
+            "fits": null,
+            "scanned": null,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          },
+          "o2": {
+            "kind": "excess",
+            "listed": 3,
+            "fits": 2,
+            "scanned": 2,
+            "given": 0,
+            "unsure": 0,
+            "certain": true
+          }
+        },
+        "issues": [
+          {
+            "id": "o2",
+            "kind": "excess-qty",
+            "current": 3,
+            "suggested": 2,
+            "fixable": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "a scan restored without its count of unnamed entries leaves absent items unknown",
+      "input": {
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "unresolved": null,
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 1,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 1,
+            "fits": null,
+            "scanned": null,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "unread orders have no verdicts",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 1,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "orders": null,
+        "orders_error": "Current orders are unavailable."
+      },
+      "expect": {
+        "orders": {},
+        "issues": []
+      }
+    },
+    {
+      "name": "an unresolved goal cuts no listing to its estimate",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 2,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          },
+          "receiver": {
+            "scanned": true,
+            "named": true
+          },
+          "test_set": {
+            "scanned": true,
+            "named": false
+          }
+        },
+        "recipes": {
+          "test_set": {
+            "parts": {
+              "barrel": 1
+            },
+            "error": "Recipe identity for test_set is unresolved."
+          }
+        },
+        "keep": {
+          "reserve_copies": 0,
+          "reserves": {},
+          "goal": "test_set"
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 2,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 2,
+            "fits": null,
+            "scanned": 2,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "keeping 2 of 3 leaves a x3 listing room for 1",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 3,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "keep": {
+          "reserve_copies": 0,
+          "reserves": {
+            "barrel": 2
+          },
+          "goal": null
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 3,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": "kept",
+            "listed": 3,
+            "fits": 1,
+            "scanned": 3,
+            "given": 0,
+            "unsure": 0,
+            "certain": true
+          }
+        },
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "kept-qty",
+            "current": 3,
+            "suggested": 1,
+            "fixable": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "monitoring lost since the scan makes a verdict one to check",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 3,
+            "leveled": 1
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "evidence": {
+          "kind": "unwatched"
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 3,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": "excess",
+            "listed": 3,
+            "fits": 2,
+            "scanned": 2,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "excess-qty",
+            "current": 3,
+            "suggested": 2,
+            "fixable": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a watched scan older than a day makes a verdict one to check",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 3,
+            "leveled": 1
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "evidence": {
+          "kind": "watched_old"
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 3,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": "excess",
+            "listed": 3,
+            "fits": 2,
+            "scanned": 2,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "excess-qty",
+            "current": 3,
+            "suggested": 2,
+            "fixable": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "an order created after the walk began, with no book from before it, is not judged",
+      "input": {
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 1,
+            "created_at": 9940000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 1,
+            "fits": null,
+            "scanned": 0,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "an order of unknown age, with no book from before the walk, is not judged",
+      "input": {
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 1,
+            "created_at": null
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 1,
+            "fits": null,
+            "scanned": 0,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "an order raised since the book read before the walk is not judged",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 1,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "book_at_scan": {
+          "o1": 1
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 3,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 3,
+            "fits": null,
+            "scanned": 1,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "an order missing from the book read before the walk is not judged",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 1,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "book_at_scan": {},
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 3,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 3,
+            "fits": null,
+            "scanned": 1,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "an order repriced since the scan at the same quantity keeps its verdict",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 1,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "book_at_scan": {
+          "o1": 3
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 3,
+            "created_at": null
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": "excess",
+            "listed": 3,
+            "fits": 1,
+            "scanned": 1,
+            "given": 0,
+            "unsure": 0,
+            "certain": true
+          }
+        },
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "excess-qty",
+            "current": 3,
+            "suggested": 1,
+            "fixable": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "the trade check names a certain problem and counts the unsure ones on one line (D3)",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 1,
+            "leveled": 0
+          },
+          {
+            "key": "receiver|",
+            "slug": "receiver",
+            "count": 1,
+            "leveled": 0
+          },
+          {
+            "key": "arcane_energize||5",
+            "slug": "arcane_energize",
+            "count": 1,
+            "rank": 5,
+            "in_use": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          },
+          "receiver": {
+            "scanned": true,
+            "named": true
+          },
+          "arcane_energize": {
+            "scanned": true,
+            "named": true,
+            "ranked": true,
+            "priced_rank": 5
+          }
+        },
+        "window": {
+          "given": {
+            "receiver": {
+              "copies": 0,
+              "ranks": {
+                "0": 1
+              }
+            },
+            "arcane_energize": {
+              "copies": 1
+            }
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 2,
+            "created_at": 1000000
+          },
+          {
+            "id": "o2",
+            "slug": "receiver",
+            "quantity": 1,
+            "created_at": 1000000
+          },
+          {
+            "id": "o3",
+            "slug": "arcane_energize",
+            "quantity": 1,
+            "created_at": 1000000,
+            "rank": 5
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": "excess",
+            "listed": 2,
+            "fits": 1,
+            "scanned": 1,
+            "given": 0,
+            "unsure": 0,
+            "certain": true
+          },
+          "o2": {
+            "kind": "not_owned",
+            "listed": 1,
+            "fits": 0,
+            "scanned": 1,
+            "given": 1,
+            "unsure": 0,
+            "certain": false
+          },
+          "o3": {
+            "kind": "rank_short",
+            "listed": 1,
+            "fits": 0,
+            "scanned": 1,
+            "given": 1,
+            "unsure": 1,
+            "certain": false
+          }
+        },
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "excess-qty",
+            "current": 2,
+            "suggested": 1,
+            "fixable": true
+          },
+          {
+            "id": "o2",
+            "kind": "not-owned",
+            "current": 1,
+            "suggested": 0,
+            "fixable": false
+          },
+          {
+            "id": "o3",
+            "kind": "rank-short",
+            "current": 1,
+            "suggested": 0,
+            "fixable": false
+          }
+        ],
+        "lines": [
+          {
+            "line": "item",
+            "id": "o1",
+            "kind": "excess-qty"
+          },
+          {
+            "line": "may_be_off",
+            "count": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "what the player muted stays out of the trade check",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 1,
+            "leveled": 0
+          },
+          {
+            "key": "receiver|",
+            "slug": "receiver",
+            "count": 1,
+            "leveled": 0
+          },
+          {
+            "key": "arcane_energize||5",
+            "slug": "arcane_energize",
+            "count": 1,
+            "rank": 5,
+            "in_use": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          },
+          "receiver": {
+            "scanned": true,
+            "named": true
+          },
+          "arcane_energize": {
+            "scanned": true,
+            "named": true,
+            "ranked": true,
+            "priced_rank": 5
+          }
+        },
+        "window": {
+          "given": {
+            "receiver": {
+              "copies": 0,
+              "ranks": {
+                "0": 1
+              }
+            },
+            "arcane_energize": {
+              "copies": 1
+            }
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 2,
+            "created_at": 1000000
+          },
+          {
+            "id": "o2",
+            "slug": "receiver",
+            "quantity": 1,
+            "created_at": 1000000
+          },
+          {
+            "id": "o3",
+            "slug": "arcane_energize",
+            "quantity": 1,
+            "created_at": 1000000,
+            "rank": 5
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": "excess",
+            "listed": 2,
+            "fits": 1,
+            "scanned": 1,
+            "given": 0,
+            "unsure": 0,
+            "certain": true
+          },
+          "o2": {
+            "kind": "not_owned",
+            "listed": 1,
+            "fits": 0,
+            "scanned": 1,
+            "given": 1,
+            "unsure": 0,
+            "certain": false
+          },
+          "o3": {
+            "kind": "rank_short",
+            "listed": 1,
+            "fits": 0,
+            "scanned": 1,
+            "given": 1,
+            "unsure": 1,
+            "certain": false
+          }
+        },
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "excess-qty",
+            "current": 2,
+            "suggested": 1,
+            "fixable": true
+          },
+          {
+            "id": "o2",
+            "kind": "not-owned",
+            "current": 1,
+            "suggested": 0,
+            "fixable": false
+          }
+        ],
+        "lines": [
+          {
+            "line": "item",
+            "id": "o1",
+            "kind": "excess-qty"
+          },
+          {
+            "line": "may_be_off",
+            "count": 1
+          }
+        ]
+      },
+      "muted": [
+        "rank-short"
+      ]
+    }
+  ]
+}

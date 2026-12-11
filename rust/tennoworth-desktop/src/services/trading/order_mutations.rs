@@ -239,6 +239,7 @@ mod tests {
                 platinum,
                 per_trade: 1,
                 visible: true,
+                created_at: None,
             }],
             left_out: Vec::new(),
         }

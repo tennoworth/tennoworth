@@ -25,7 +25,7 @@ use super::{MarketData, ScanNotification, SellableRow};
 pub fn rank_sellables(
     db: &Db,
     market: &MarketData,
-    orders: Option<Vec<market_domain::holdings::OwnSell>>,
+    orders: Option<Vec<market_domain::holdings::Listing>>,
 ) -> Vec<SellableRow> {
     let inventory = match market.latest_holdings(db, orders).and_then(|held| {
         let copies = MarketData::holdings_by_slug(&held, |row| row.free.or(row.estimated));

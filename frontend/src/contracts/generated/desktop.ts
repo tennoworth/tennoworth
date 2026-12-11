@@ -78,6 +78,8 @@ export type DigestNotification = { opportunities: Array<DigestOpportunity>, inve
 
 export type DigestOpportunity = { name: string, quantity: number, price: number, };
 
+export type Evidence = { "kind": "none", "gap": Gap } | { "kind": "unwatched" } | { "kind": "watched_old" } | { "kind": "watched" };
+
 export type FrontendFailure = "startup_failed" | "render_failed" | "unhandled_error" | "unhandled_rejection";
 
 export type GameNotice = { id: string,
@@ -93,6 +95,8 @@ detail: string,
  * What to do next, e.g. "Whisper copied - press Ctrl+V in chat".
  */
 hint: string | null, };
+
+export type Gap = "no_scan" | "not_latest" | "attempt_failed" | "other_account" | "inventory_changed";
 
 export type HeldRow = { key: string, slug: string, subtype: string | null,
 /**
@@ -148,6 +152,11 @@ unchecked: number,
  */
 kept_listings: Array<KeptListing>,
 /**
+ * Each own order's quantity against the scan, by order id. Empty while
+ * the orders are unread.
+ */
+orders: { [key in string]: OrderQuantity },
+/**
  * Copies on each own set order, by set slug. A scan holds a set only as
  * its parts, so no row carries them, but a send for the set replaces
  * the order and must keep them. An order that lists kept copies counts
@@ -161,14 +170,32 @@ export type HoldingsInput = { rows: Array<HeldRow>, items: { [key in string]: It
  */
 recipes: { [key in string]: Recipe }, keep: Keep,
 /**
- * Slugs traded since the scan, with a traded set's parts: their copies
- * may be gone.
+ * What the trades since the scan moved (`Db::trades_since_scan`).
  */
-traded: Array<string>,
+window: TradeWindow,
 /**
  * `None` when the orders could not be read; `orders_error` says why.
  */
-orders: Array<OwnSell> | null, orders_error: string | null, scan: Scan, };
+orders: Array<Listing> | null, orders_error: string | null, scan: Scan,
+/**
+ * Each order's quantity in the account's order book as last read before
+ * the scan's walk began, by order id; `None` when no such read is kept.
+ */
+book_at_scan: { [key in string]: number } | null,
+/**
+ * When the scan's walk began, epoch ms: with no `book_at_scan`, an order
+ * created after it may list copies the scan never saw.
+ */
+started_at: number | null,
+/**
+ * Whether the scan still says what the player owns.
+ */
+evidence: Evidence,
+/**
+ * Inventory entries the scan saw but could not name; `None` when that is
+ * unknown, as for a scan restored from disk.
+ */
+unresolved: number | null, };
 
 export type Identity = "listable" | "set" | "relic" | "not_in_market" | "unpriced_rank" | "unpriced_variant";
 
@@ -182,7 +209,23 @@ subtypes: Array<string>,
 /**
  * The one rank above 0 the snapshot prices.
  */
-priced_rank: number | null, };
+priced_rank: number | null,
+/**
+ * A mod or arcane: the scan misses its rank-0 copies kept in `Upgrades`,
+ * so a listing at rank 0 is never judged against it.
+ */
+ranked: boolean,
+/**
+ * The scan reads the section the game keeps it in
+ * (`inventory::scan_reads`): false for Ayatan sculptures and every other
+ * item its market tags place outside, whose listings are never judged.
+ */
+scanned: boolean,
+/**
+ * A DE path names it, so the scan can put a count against it: a complete
+ * scan without one found none (`inventory::absent_means_none`).
+ */
+named: boolean, };
 
 export type ItemText = {
 /**
@@ -232,6 +275,27 @@ fits: number,
  */
 overlisted: boolean, };
 
+export type Listing = {
+/**
+ * The market's order id, which [`Holdings::orders`] keys its verdicts
+ * by. A listing without one (a batch's projected send) gets none.
+ */
+id: string, slug: string, subtype: string | null,
+/**
+ * Above 0 only: holdings keeps rank-0 copies with the unranked ones, as
+ * the scan does.
+ */
+rank: number | null, quantity: number,
+/**
+ * The copies one trade moves.
+ */
+per_trade: number,
+/**
+ * When the market says the order was created, epoch ms. Never when it
+ * last changed: every reprice moves that.
+ */
+created_at: number | null, };
+
 export type ListingOutcomes = { enabled: boolean, window_days: number, session: OutcomeGroup, manual: OutcomeGroup, };
 
 export type NotificationContent = { "kind": "announcement" } & AnnouncementNotification | { "kind": "baro" } & BaroNotification | { "kind": "digest" } & DigestNotification;
@@ -241,6 +305,31 @@ export type OfficialEvent = { id: string, kind: string, title: string, starts_at
  * Absent for a single moment such as a stream start.
  */
 ends_at?: string, source_url: string, note?: string, };
+
+export type OrderQuantity = { kind: QuantityKind | null, listed: number,
+/**
+ * The most the order can list, set with a kind: 0 for `not_owned`.
+ */
+fits: number | null,
+/**
+ * Tradeable copies the scan found for it (whole sets for a set); `None`
+ * when the scan cannot say.
+ */
+scanned: number | null,
+/**
+ * Copies given since the scan that count against it.
+ */
+given: number,
+/**
+ * Of `given`, copies the log did not place at its rank or variant.
+ */
+unsure: number,
+/**
+ * A kind the app can vouch for: the scan is watched and no trade since
+ * moved this item, so a fix may be offered in one click. A kind without
+ * it is one the player may want to check.
+ */
+certain: boolean, };
 
 export type OrderSide = "sell" | "buy";
 
@@ -260,8 +349,6 @@ export type OwnOrder = { id: string, item_id: string, slug: string | null, name:
  * When the order was created, epoch ms.
  */
 created_at?: number, };
-
-export type OwnSell = { slug: string, subtype: string | null, rank: number | null, quantity: number, };
 
 export type PresenceChoice = "online" | "ingame" | "invisible";
 
@@ -361,6 +448,8 @@ saved: boolean,
  */
 entries: Array<ProblemEntry>, };
 
+export type QuantityKind = "not_owned" | "excess" | "kept" | "over_listed" | "rank_short";
+
 export type Recipe = { parts: { [key in string]: number }, error: string | null, };
 
 export type Restrictions = { spacing_ms: number, concurrency: number, contract_spacing_ms: number, watch_interval_ms: number, pause_all: boolean, pause_background: boolean, pause_contracts: boolean, pause_mutations: boolean, pause_websockets: boolean, };
@@ -432,6 +521,27 @@ hidden: boolean,
  * send check caps with it, and the review caps each row with it.
  */
 cap: number, };
+
+export type TradeWindow = { given: { [key in string]: TradedCopies },
+/**
+ * Copies given in sales whose listing the next scan settles: the app
+ * adjusts that listing itself, so they are not held against it.
+ */
+settling: { [key in string]: TradedCopies }, received: Array<string>,
+/**
+ * A trade moved an item no catalogue names: it may be any item.
+ */
+unnamed: boolean, };
+
+export type TradedCopies = {
+/**
+ * Copies the log named without a rank: any rank of an item with ranks.
+ */
+copies: number,
+/**
+ * Copies by the rank recorded with them, rank 0 included.
+ */
+ranks: { [key in number]: number }, };
 
 export type TradedItem = {
 /**

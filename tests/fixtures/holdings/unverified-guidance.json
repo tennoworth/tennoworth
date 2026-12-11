@@ -2,7 +2,6 @@
   "name": "rows that are not the latest scan's are estimates only",
   "input": {
     "recipes": {},
-    "traded": [],
     "orders": null,
     "items": {
       "barrel": {}

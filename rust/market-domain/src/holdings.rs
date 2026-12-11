@@ -11,6 +11,12 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use ts_rs::TS;
 
+mod verdict;
+pub use verdict::{
+    evidence, Evidence, EvidenceFacts, Gap, OrderQuantity, QuantityKind, TradeWindow, TradedCopies,
+    ORDER_CLOCK_SKEW_MS, SCAN_TRUSTED_MS,
+};
+
 /// One owned row, keyed as the Sell view keys it (`inventory::owned_key`).
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, TS)]
 pub struct HeldRow {
@@ -40,6 +46,19 @@ pub struct ItemFacts {
     /// The one rank above 0 the snapshot prices.
     #[serde(default)]
     pub priced_rank: Option<u32>,
+    /// A mod or arcane: the scan misses its rank-0 copies kept in `Upgrades`,
+    /// so a listing at rank 0 is never judged against it.
+    #[serde(default)]
+    pub ranked: bool,
+    /// The scan reads the section the game keeps it in
+    /// (`inventory::scan_reads`): false for Ayatan sculptures and every other
+    /// item its market tags place outside, whose listings are never judged.
+    #[serde(default)]
+    pub scanned: bool,
+    /// A DE path names it, so the scan can put a count against it: a complete
+    /// scan without one found none (`inventory::absent_means_none`).
+    #[serde(default)]
+    pub named: bool,
 }
 
 impl ItemFacts {
@@ -49,6 +68,9 @@ impl ItemFacts {
     pub fn from_snapshot(subtypes: Vec<String>, ranked: Option<&serde_json::Value>) -> Self {
         Self {
             subtypes,
+            ranked: ranked.is_some_and(|tier| !tier.is_null()),
+            scanned: false,
+            named: false,
             priced_rank: ranked
                 .and_then(|tier| tier.get("rank"))
                 .and_then(serde_json::Value::as_u64)
@@ -131,7 +153,36 @@ pub struct Keep {
 
 /// One of the account's open sell orders.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, TS)]
-pub struct OwnSell {
+pub struct Listing {
+    /// The market's order id, which [`Holdings::orders`] keys its verdicts
+    /// by. A listing without one (a batch's projected send) gets none.
+    #[serde(default)]
+    pub id: String,
+    pub slug: String,
+    #[serde(default)]
+    pub subtype: Option<String>,
+    /// Above 0 only: holdings keeps rank-0 copies with the unranked ones, as
+    /// the scan does.
+    #[serde(default)]
+    pub rank: Option<u32>,
+    pub quantity: u32,
+    /// The copies one trade moves.
+    #[serde(default = "one")]
+    pub per_trade: u32,
+    /// When the market says the order was created, epoch ms. Never when it
+    /// last changed: every reprice moves that.
+    #[serde(default)]
+    pub created_at: Option<i64>,
+}
+
+fn one() -> u32 {
+    1
+}
+
+/// A listing a batch would send. Each replaces the account's own order with
+/// the same slug, subtype and rank.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, TS)]
+pub struct Send {
     pub slug: String,
     #[serde(default)]
     pub subtype: Option<String>,
@@ -139,10 +190,6 @@ pub struct OwnSell {
     pub rank: Option<u32>,
     pub quantity: u32,
 }
-
-/// A listing a batch would send. Each replaces the account's own order with
-/// the same slug, subtype and rank.
-pub type Send = OwnSell;
 
 /// Whose rows these are.
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, TS)]
@@ -165,16 +212,30 @@ pub struct HoldingsInput {
     pub recipes: BTreeMap<String, Recipe>,
     #[serde(default)]
     pub keep: Keep,
-    /// Slugs traded since the scan, with a traded set's parts: their copies
-    /// may be gone.
+    /// What the trades since the scan moved (`Db::trades_since_scan`).
     #[serde(default)]
-    pub traded: BTreeSet<String>,
+    pub window: TradeWindow,
     /// `None` when the orders could not be read; `orders_error` says why.
     #[serde(default)]
-    pub orders: Option<Vec<OwnSell>>,
+    pub orders: Option<Vec<Listing>>,
     #[serde(default)]
     pub orders_error: Option<String>,
     pub scan: Scan,
+    /// Each order's quantity in the account's order book as last read before
+    /// the scan's walk began, by order id; `None` when no such read is kept.
+    #[serde(default)]
+    pub book_at_scan: Option<BTreeMap<String, u32>>,
+    /// When the scan's walk began, epoch ms: with no `book_at_scan`, an order
+    /// created after it may list copies the scan never saw.
+    #[serde(default)]
+    pub started_at: Option<i64>,
+    /// Whether the scan still says what the player owns.
+    #[serde(default)]
+    pub evidence: Evidence,
+    /// Inventory entries the scan saw but could not name; `None` when that is
+    /// unknown, as for a scan restored from disk.
+    #[serde(default)]
+    pub unresolved: Option<u32>,
 }
 
 /// The copies of one item (or one rank of it) and where they go.
@@ -322,6 +383,9 @@ pub struct Holdings {
     pub unchecked: u32,
     /// Own orders that list kept copies. Empty while the goal is unresolved.
     pub kept_listings: Vec<KeptListing>,
+    /// Each own order's quantity against the scan, by order id. Empty while
+    /// the orders are unread.
+    pub orders: BTreeMap<String, OrderQuantity>,
     /// Copies on each own set order, by set slug. A scan holds a set only as
     /// its parts, so no row carries them, but a send for the set replaces
     /// the order and must keep them. An order that lists kept copies counts
@@ -378,7 +442,7 @@ pub fn row_identity(
 /// Copies of a row that cannot be traded: leveled or in use, or every copy of
 /// an item traded since the scan.
 fn unavailable(input: &HoldingsInput, row: &HeldRow) -> u32 {
-    if input.traded.contains(&row.slug) {
+    if input.window.traded(&row.slug) {
         row.count
     } else if row.rank.is_some() {
         row.in_use.min(row.count)
@@ -424,7 +488,7 @@ fn recipe<'a>(input: &'a HoldingsInput, set: &str) -> Result<&'a BTreeMap<String
     }
 }
 
-fn listed(input: &HoldingsInput, orders: &[OwnSell]) -> Result<Listed, String> {
+fn listed(input: &HoldingsInput, orders: &[Listing]) -> Result<Listed, String> {
     let mut listed = Listed::default();
     for order in orders {
         if let Some(rank) = order.rank.filter(|rank| *rank > 0) {
@@ -689,6 +753,10 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
                 .collect()
         })
         .unwrap_or_default();
+    let orders = listed
+        .as_ref()
+        .map(|_| verdict::orders(input, &kept_listings, latest))
+        .unwrap_or_default();
     let conflicts = items.values().any(Allocation::over_owned)
         || ranked
             .values()
@@ -705,6 +773,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         unknown,
         unchecked,
         kept_listings,
+        orders,
         own_sets,
     }
 }
@@ -933,19 +1002,24 @@ pub fn check_send(input: &HoldingsInput, sends: &[Send]) -> Result<(), SendRefus
                 .unwrap_or_else(|| "Current orders are unavailable.".into()),
         ));
     };
-    let same = |order: &OwnSell, send: &Send| {
+    let same = |order: &Listing, send: &Send| {
         order.slug == send.slug
             && rank_of(order.rank) == rank_of(send.rank)
             && order.subtype == send.subtype
     };
-    let mut projected: Vec<OwnSell> = orders
+    let mut projected: Vec<Listing> = orders
         .iter()
         .filter(|order| !sends.iter().any(|send| same(order, send)))
         .cloned()
         .collect();
-    projected.extend(sends.iter().map(|send| OwnSell {
+    projected.extend(sends.iter().map(|send| Listing {
+        id: String::new(),
+        slug: send.slug.clone(),
+        subtype: send.subtype.clone(),
         rank: rank_of(send.rank),
-        ..send.clone()
+        quantity: send.quantity,
+        per_trade: 1,
+        created_at: None,
     }));
     let projected_input = HoldingsInput {
         orders: Some(projected),

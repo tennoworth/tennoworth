@@ -614,8 +614,8 @@ mod tests {
             taken,
         ))
         .unwrap();
-        let (_, traded) = market.held_rows(&db).unwrap();
-        assert!(traded.is_empty());
+        let (_, window) = market.held_rows(&db).unwrap();
+        assert_eq!(window, market_domain::holdings::TradeWindow::default());
         db.insert_trade(
             &crate::services::game_log::eelog::TradeEvent {
                 partner: "Buyer".into(),
@@ -638,11 +638,13 @@ mod tests {
             &[],
         )
         .unwrap();
-        let (_, traded) = market.held_rows(&db).unwrap();
+        let (_, window) = market.held_rows(&db).unwrap();
         assert_eq!(
-            traded,
-            std::collections::BTreeSet::from(["primed_flow".to_string()])
+            window.given.keys().collect::<Vec<_>>(),
+            ["primed_flow"],
+            "the copy given counts at the rank the log printed: {window:?}"
         );
+        assert_eq!(window.given["primed_flow"].ranks.get(&0), Some(&1));
     }
 
     /// A unique empty dir per test, so a parallel run never shares a cache.

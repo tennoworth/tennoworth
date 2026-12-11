@@ -1089,7 +1089,6 @@
           "reserves": {},
           "goal": null
         },
-        "traded": [],
         "orders": null,
         "scan": "latest"
       },
@@ -1127,7 +1126,6 @@
           "reserves": {},
           "goal": null
         },
-        "traded": [],
         "orders": [
           {
             "slug": "braton_prime_barrel",
@@ -1190,7 +1188,6 @@
           "reserves": {},
           "goal": null
         },
-        "traded": [],
         "orders": [
           {
             "slug": "braton_prime_set",

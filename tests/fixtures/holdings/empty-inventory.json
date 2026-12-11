@@ -2,7 +2,6 @@
   "name": "an empty inventory lists nothing",
   "input": {
     "recipes": {},
-    "traded": [],
     "orders": [],
     "items": {
       "barrel": {}

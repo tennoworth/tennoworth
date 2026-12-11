@@ -2,9 +2,13 @@
   "name": "a part traded since the scan offers nothing",
   "input": {
     "recipes": {},
-    "traded": [
-      "barrel"
-    ],
+    "window": {
+      "given": {
+        "barrel": {
+          "copies": 1
+        }
+      }
+    },
     "orders": [],
     "items": {
       "barrel": {},

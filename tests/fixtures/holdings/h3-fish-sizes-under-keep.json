@@ -2,7 +2,6 @@
   "name": "two fish-size orders under keep 1 each assume the other stays (H)",
   "input": {
     "recipes": {},
-    "traded": [],
     "orders": [
       {
         "slug": "murkray",

@@ -2,7 +2,6 @@
   "name": "ranked copies at a rank the market does not price are not listed",
   "input": {
     "recipes": {},
-    "traded": [],
     "orders": [],
     "items": {
       "arcane_energize": {

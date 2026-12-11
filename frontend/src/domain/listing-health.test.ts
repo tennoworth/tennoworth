@@ -70,7 +70,7 @@ describe('summary / ownedKey', () => {
       order({ id: 'c', slug: 'c', quantity: 3, owned: 0 }),
     ];
     const { summary } = assessReport(orders, undefined, { ...scanFor(orders), owned: { 'a|': 1, 'b|': 1, 'c|': 0 } }, NOW);
-    expect(summary).toEqual({ overpriced: 1, underbid: 1, underpriced: 0, excessQty: 0, notOwned: 1, keptQty: 0, overListed: 0, total: 3 });
+    expect(summary).toEqual({ overpriced: 1, underbid: 1, underpriced: 0, excessQty: 0, notOwned: 1, keptQty: 0, overListed: 0, rankShort: 0, total: 3 });
   });
   it('keys owned quantities by slug + refinement, not rank', () => {
     expect(ownedKey('lith_c5_relic', 'intact')).toBe('lith_c5_relic|intact');

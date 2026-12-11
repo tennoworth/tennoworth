@@ -62,13 +62,25 @@ const UNSCANNED_TAGS: &[&str] = &[
 /// Whether the scan reads the section an item with these market tags is kept
 /// in. Unknown tags read as unscanned: an item the scan cannot see must never
 /// be called a ghost.
-fn scan_reads(tags: &[String]) -> bool {
+pub fn scan_reads(tags: &[String]) -> bool {
     let tags: Vec<String> = tags
         .iter()
         .map(|tag| crate::tags::canonical_tag(tag))
         .collect();
     let has = |list: &[&str]| tags.iter().any(|tag| list.contains(&tag.as_str()));
     has(SCANNED_TAGS) && !has(UNSCANNED_TAGS)
+}
+
+/// Whether market `tags` name a mod or an arcane: an item listed by rank,
+/// whose rank-0 copies the scan cannot count (it misses those kept in
+/// `Upgrades`).
+pub fn ranked_tags(tags: &[String]) -> bool {
+    tags.iter().any(|tag| {
+        matches!(
+            crate::tags::canonical_tag(tag).as_str(),
+            "mod" | "arcane_enhancement"
+        )
+    })
 }
 
 /// Whether a complete scan without a count of `slug` means the player has

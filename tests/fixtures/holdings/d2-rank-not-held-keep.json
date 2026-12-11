@@ -2,7 +2,6 @@
   "name": "a rank the scan does not hold is refused under a keep rule (D2)",
   "input": {
     "recipes": {},
-    "traded": [],
     "orders": [],
     "items": {
       "arcane_energize": {

@@ -438,7 +438,13 @@ tags?: Array<string> | null,
  * in its counts. Not when it last changed: every reprice moves that, and
  * would silence a listing that was already wrong.
  */
-createdAt?: number | null, };
+createdAt?: number | null,
+/**
+ * The native per-order verdict (`holdings::Holdings::orders`). When set,
+ * it alone decides the quantity kinds, and `owned`, `kept_fits` and
+ * `overlisted_fits` are not read.
+ */
+verdict?: OrderQuantity, };
 
 export type HealthIssue = { id: string, slug: string, name: string, kind: HealthKind,
 /**
@@ -462,9 +468,15 @@ thin?: boolean,
 /**
  * `overpriced` only: the cheapest live ask, skipped as an outlier.
  */
-ignoredAsk?: number, };
+ignoredAsk?: number,
+/**
+ * Quantity kinds from a native verdict only: whether a fix may be
+ * offered in one click. A verdict the app cannot vouch for, a
+ * `rank-short` and an `over-listed` are advice only.
+ */
+fixable?: boolean, };
 
-export type HealthKind = "overpriced" | "underbid" | "underpriced" | "excess-qty" | "not-owned" | "kept-qty" | "over-listed";
+export type HealthKind = "overpriced" | "underbid" | "underpriced" | "excess-qty" | "not-owned" | "kept-qty" | "over-listed" | "rank-short";
 
 export type HealthPrefs = { rule: PriceRule,
 /**
@@ -504,7 +516,7 @@ low5Avg?: number | null, low20Avg?: number | null, avg48h?: number | null, media
  */
 median?: number | null, };
 
-export type HealthSummary = { overpriced: number, underbid: number, underpriced: number, excessQty: number, notOwned: number, keptQty: number, overListed: number, total: number, };
+export type HealthSummary = { overpriced: number, underbid: number, underpriced: number, excessQty: number, notOwned: number, keptQty: number, overListed: number, rankShort: number, total: number, };
 
 export type Identity = "listable" | "set" | "relic" | "not_in_market" | "unpriced_rank" | "unpriced_variant";
 
@@ -679,6 +691,31 @@ min_price?: number,
 limit?: number, };
 
 export type OnlyShare = { slug: string, name: string, category: string, year: number, share: number, };
+
+export type OrderQuantity = { kind: QuantityKind | null, listed: number,
+/**
+ * The most the order can list, set with a kind: 0 for `not_owned`.
+ */
+fits: number | null,
+/**
+ * Tradeable copies the scan found for it (whole sets for a set); `None`
+ * when the scan cannot say.
+ */
+scanned: number | null,
+/**
+ * Copies given since the scan that count against it.
+ */
+given: number,
+/**
+ * Of `given`, copies the log did not place at its rank or variant.
+ */
+unsure: number,
+/**
+ * A kind the app can vouch for: the scan is watched and no trade since
+ * moved this item, so a fix may be offered in one click. A kind without
+ * it is one the player may want to check.
+ */
+certain: boolean, };
 
 export type OrderSide = "sell" | "buy";
 
@@ -864,6 +901,8 @@ basis: PriceBasis, offset: number, };
 export type PriceRuleRequest = { rule: PriceRule, evidence: PriceEvidence, };
 
 export type PriceVerdict = "below" | "fair" | "above" | "outlier";
+
+export type QuantityKind = "not_owned" | "excess" | "kept" | "over_listed" | "rank_short";
 
 export type RankedStock = {
 /**
