@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apply, recoverFocus, type NavigatorHandlers } from './navigator';
+import { apply, focusSectionDefault, recoverFocus, type NavigatorHandlers } from './navigator';
 
 function handlers(): NavigatorHandlers {
   return { back: vi.fn(), prev: vi.fn(), next: vi.fn(), menu: vi.fn(), scan: vi.fn(), secondary: vi.fn(), details: vi.fn() };
@@ -72,5 +72,41 @@ describe('pad actions', () => {
     expect(input.value).toBe('6');
     apply(main, 'left', handlers());
     expect(input.value).toBe('5');
+  });
+});
+
+// A shown section's default control (the top pick) takes the first focus even
+// when it arrives after a notice's button took it, and never once the player
+// has acted.
+describe('section default focus', () => {
+  const pane = () => {
+    document.body.innerHTML = '<main><div class="gm-notice"><button id="retry">Retry</button></div><ul></ul></main>';
+    return document.querySelector('main')!;
+  };
+  const addPick = (root: HTMLElement) => { root.querySelector('ul')!.innerHTML = '<li><button id="pick" data-pad-default>Pick</button></li>'; };
+
+  it('moves to the default control when it arrives', async () => {
+    const root = pane();
+    focusSectionDefault(root);
+    expect(document.activeElement?.id).toBe('retry');
+    addPick(root);
+    await Promise.resolve();
+    expect(document.activeElement?.id).toBe('pick');
+  });
+
+  it('leaves the focus alone once the player has acted', async () => {
+    const root = pane();
+    const settle = focusSectionDefault(root);
+    settle();
+    addPick(root);
+    await Promise.resolve();
+    expect(document.activeElement?.id).toBe('retry');
+  });
+
+  it('takes a default that is already there', () => {
+    const root = pane();
+    addPick(root);
+    focusSectionDefault(root);
+    expect(document.activeElement?.id).toBe('pick');
   });
 });

@@ -7,11 +7,14 @@
   import type { PriceRule } from '../../domain/price-rule';
   import { listingPrice } from '../selling/listing-price';
 
-  let { results, market, priceRule, ready, hasInventory, canList, blockReason, actionLabel, tradeAllowance, adviceError, calculationError, onlist, oncheck, onretry }: {
+  let { results, market, priceRule, ready, pending, hasInventory, canList, blockReason, actionLabel, tradeAllowance, adviceError, calculationError, onlist, oncheck, onretry }: {
     results: SellRow[];
     market: Market | null;
     priceRule: PriceRule;
     ready: boolean;
+    /** Calculations are under way. Not ready and not pending (quantities
+     *  unknown, so nothing will be worked out) leaves only the block notice. */
+    pending: boolean;
     hasInventory: boolean;
     canList: boolean;
     /** Why listing waits (no scan, signed out, quantities unchecked), and the
@@ -39,26 +42,13 @@
   let value = $derived(picks.reduce((sum, p) => sum + price(p) * p.sellable, 0));
   let tradesLeft = $derived(tradeAllowance?.remaining ?? null);
 
-  // A arms the top pick, not Retry above it: when the picks arrive after the
-  // advice notice, focus that landed on Retry moves to the first pick. Retry
-  // stays one move up.
-  let section = $state<HTMLElement>();
-  let retry = $state<HTMLButtonElement>();
-  let showsPicks = $derived(ready && picks.length > 0 && canList);
-  $effect(() => {
-    if (!showsPicks || !section) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && active !== retry) return;
-    section.querySelector<HTMLElement>('.gm-row[data-pad-default]')?.focus({ preventScroll: true });
-  });
-
   export function secondary() {
     if (!canList) oncheck();
     else if (ready && picks.length) onlist(picks);
   }
 </script>
 
-<section class="gm-section" aria-labelledby="gm-sell-title" bind:this={section}>
+<section class="gm-section" aria-labelledby="gm-sell-title">
   <header class="gm-head">
     <h2 id="gm-sell-title">{t('gaming.sell')}</h2>
     {#if ready && picks.length}
@@ -75,7 +65,7 @@
   {#if hasInventory && adviceError}
     <div class="gm-notice" role="status">
       <p>{t('shell.adviceUnavailable', { error: adviceError })}</p>
-      <button type="button" class="gm-action" bind:this={retry} onclick={onretry}>{t('shell.retryCalculations')}</button>
+      <button type="button" class="gm-action" onclick={onretry}>{t('shell.retryCalculations')}</button>
     </div>
   {/if}
   {#if !hasInventory}
@@ -86,7 +76,7 @@
       <button type="button" class="gm-action" onclick={onretry}>{t('sell.retryCalculations')}</button>
     </div>
   {:else if !ready}
-    <div class="gm-empty"><p>{t('gaming.calculating')}</p></div>
+    {#if pending}<div class="gm-empty"><p>{t('gaming.calculating')}</p></div>{/if}
   {:else if picks.length === 0}
     <div class="gm-empty"><strong>{t('gaming.noPicksTitle')}</strong><p>{t('gaming.noPicksBody')}</p></div>
   {:else}

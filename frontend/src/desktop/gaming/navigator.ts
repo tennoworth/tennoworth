@@ -64,6 +64,31 @@ export function moveFocus(root: HTMLElement, direction: Direction): boolean {
 }
 
 /**
+ * A section's first focus: its default control (the top pick), else its first
+ * control. A default that arrives later (picks still calculating, behind a
+ * notice whose button took the focus) takes it when it appears, until the
+ * player acts: call the returned function then, so focus the player placed is
+ * never moved.
+ */
+export function focusSectionDefault(pane: HTMLElement): () => void {
+  const target = () => pane.querySelector<HTMLElement>('[data-pad-default]:not([disabled])');
+  const found = target();
+  if (found) {
+    found.focus({ preventScroll: true });
+    return () => {};
+  }
+  pane.querySelector<HTMLElement>('button:not([disabled]), [tabindex="0"]')?.focus({ preventScroll: true });
+  const observer = new MutationObserver(() => {
+    const late = target();
+    if (!late) return;
+    observer.disconnect();
+    late.focus({ preventScroll: true });
+  });
+  observer.observe(pane, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-pad-default', 'disabled'] });
+  return () => observer.disconnect();
+}
+
+/**
  * Puts focus back when it has fallen to the page: the focused control was
  * disabled (Scan while scanning), re-rendered (a toggled setting) or arrived
  * late (picks still calculating). Otherwise the next press acts from nowhere

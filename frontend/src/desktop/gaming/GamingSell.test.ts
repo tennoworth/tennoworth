@@ -20,7 +20,7 @@ const row: SellRow = {
 
 const props = {
   results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask' as const, offset: 0 },
-  ready: true, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null, adviceError: null as string | null, calculationError: null as string | null,
+  ready: true, pending: false, hasInventory: true, canList: true, blockReason: null as string | null, actionLabel: null, tradeAllowance: null, adviceError: null as string | null, calculationError: null as string | null,
   onlist: vi.fn(), oncheck: vi.fn(), onretry: vi.fn(),
 };
 
@@ -29,7 +29,7 @@ const props = {
 it('quotes each pick at the price its listing starts at', () => {
   render(GamingSell, { props: {
     results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask', offset: 0 },
-    ready: true, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null, adviceError: null, calculationError: null,
+    ready: true, pending: false, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null, adviceError: null, calculationError: null,
     onlist: vi.fn(), oncheck: vi.fn(), onretry: vi.fn(),
   } });
   expect(screen.getByText('2 × 5p each')).toBeTruthy();
@@ -59,14 +59,30 @@ it('shows a failed calculation instead of a wait that never ends', async () => {
   expect(onretry).toHaveBeenCalledOnce();
 });
 
-// A opens the top pick. Retry, shown before the picks arrive, can hold the
-// focus by then; the picks take it back, and Retry stays one move up.
-it('gives the first pick the focus when the picks arrive under the advice notice', async () => {
-  const { rerender } = render(GamingSell, { props: { ...props, ready: false, adviceError: 'history unavailable' } });
-  const retry = screen.getByRole('button', { name: 'Retry calculations' });
-  retry.focus();
-  await rerender({ ...props, ready: true, adviceError: 'history unavailable' });
+// With every quantity unknown nothing is being worked out: the block notice
+// and its button are the whole pane, not over a wait that never ends.
+it('leaves only the block notice when quantities are unknown and nothing is pending', async () => {
+  const { rerender } = render(GamingSell, { props: { ...props, ready: false, pending: true } });
+  expect(screen.getByText('Working out what sells…')).toBeTruthy();
+  await rerender({ ...props, ready: false, pending: false, canList: false, blockReason: 'Check your listings first.', actionLabel: 'Check listings' });
+  expect(screen.queryByText('Working out what sells…')).toBeNull();
+  expect(screen.getByText('Check your listings first.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Check listings/ })).toBeTruthy();
+});
+
+// The section's first focus goes to the top pick (focusSectionDefault); after
+// that the player's focus is theirs. A second A on Retry after a retry that
+// failed again must retry, not open the pick the notice warns about.
+it('leaves the focus on Retry when a retry fails again and the picks return', async () => {
+  const onretry = vi.fn();
+  const { rerender } = render(GamingSell, { props: { ...props, adviceError: 'history unavailable', onretry } });
+  const retry = () => screen.getByRole('button', { name: 'Retry calculations' });
+  retry().focus();
+  await fireEvent.click(retry());
+  expect(onretry).toHaveBeenCalledOnce();
+  await rerender({ ...props, ready: false, adviceError: 'history unavailable', onretry });
+  retry().focus();
+  await rerender({ ...props, ready: true, adviceError: 'history unavailable', onretry });
   await tick();
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: /Cheap Mod/ }));
-  expect(screen.getByRole('button', { name: 'Retry calculations' })).toBeTruthy();
+  expect(document.activeElement).toBe(retry());
 });

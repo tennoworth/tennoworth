@@ -37,6 +37,28 @@ describe('native calculation lifecycle', () => {
     expect(state.value).toEqual(['second']);
   });
 
+  it('keeps the last error while a kept retry loads, and drops it when the retry succeeds', async () => {
+    const retry = deferred<string[]>();
+    const state = new DomainResult<string[]>(() => []);
+    state.start(async () => { throw new Error('history unavailable'); }, { keep: true });
+    await settle();
+    state.start(() => retry.promise, { keep: true });
+    expect(state.phase).toBe('loading');
+    expect(state.error).toBe('history unavailable');
+    retry.resolve(['ok']);
+    await settle();
+    expect(state.phase).toBe('done');
+    expect(state.error).toBeNull();
+  });
+
+  it('drops the last error when a fresh calculation starts', async () => {
+    const state = new DomainResult<string[]>(() => []);
+    state.start(async () => { throw new Error('history unavailable'); });
+    await settle();
+    state.start(() => new Promise<string[]>(() => {}));
+    expect(state.error).toBeNull();
+  });
+
   it('cannot revive cleared inventory after a request completes', async () => {
     const pending = deferred<string[]>();
     const state = new DomainResult<string[]>(() => []);

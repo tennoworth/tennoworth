@@ -132,11 +132,17 @@ test('gaming layout: a Sell pick opens a review that can send every copy', async
 // desktop layout warns with Retry; the pad layout listed them with no sign.
 async function refuseAdvice(page: Page) {
   await page.addInitScript(() => {
-    const w = globalThis as unknown as Record<string, unknown> & { __refuseAdvice: boolean };
+    const w = globalThis as unknown as Record<string, unknown> & { __refuseAdvice: boolean; __refused: number };
     w.__refuseAdvice = true;
+    w.__refused = 0;
     type Invoke = (cmd: string, args?: { request?: { operation?: string } }) => Promise<unknown>;
-    const refusing = (invoke: Invoke): Invoke => (cmd, args) =>
-      w.__refuseAdvice && cmd === 'evaluate_domain' && args?.request?.operation === 'advisor' ? Promise.reject('history unavailable') : invoke(cmd, args);
+    const refuses = (cmd: string, args?: { request?: { operation?: string } }) =>
+      w.__refuseAdvice && cmd === 'evaluate_domain' && args?.request?.operation === 'advisor';
+    const refusing = (invoke: Invoke): Invoke => (cmd, args) => {
+      if (!refuses(cmd, args)) return invoke(cmd, args);
+      w.__refused += 1;
+      return Promise.reject('history unavailable');
+    };
     for (const key of ['__TAURI_INTERNALS__', '__TAURI__']) {
       let value: { invoke?: Invoke; core?: { invoke: Invoke } } | undefined;
       Object.defineProperty(w, key, {
@@ -168,6 +174,15 @@ for (const theme of ['light', 'dark'] as const) {
     const legend = (await page.locator('.gm-legend').boundingBox())!;
     expect(legend.y + legend.height).toBeLessThanOrEqual(800);
     await page.screenshot({ path: testInfo.outputPath(`gaming-advice-failed-${theme}.png`) });
+    // A retry that fails again keeps the notice, and the focus on Retry: the
+    // notice no longer drops out while the retry runs and hands focus to a pick.
+    const refused = () => page.evaluate(() => (globalThis as unknown as { __refused: number }).__refused);
+    const before = await refused();
+    const retry = await notice.getByRole('button', { name: 'Retry calculations' }).elementHandle();
+    await page.keyboard.press('Enter');
+    await expect.poll(refused).toBeGreaterThan(before);
+    await expect.poll(() => page.evaluate(() => document.querySelector('.gm-pane:not([hidden]) .gm-row') !== null)).toBe(true);
+    expect(await retry!.evaluate((button) => button.isConnected && document.activeElement === button)).toBe(true);
     await page.evaluate(() => { (globalThis as unknown as { __refuseAdvice: boolean }).__refuseAdvice = false; });
     await notice.getByRole('button', { name: 'Retry calculations' }).click();
     await expect(notice).toHaveCount(0);

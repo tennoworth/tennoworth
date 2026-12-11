@@ -215,6 +215,7 @@ web_operations! {
         planners::allocate_sets(&input)
     ),
     YearViews: YearViewsRequest => Vec<YearView> = |input: YearViewsRequest| Ok::<_, String>(advisor::year_views(&input)),
+    #[cfg(feature = "desktop-views")]
     RowIdentities: crate::holdings::IdentityRequest => Vec<crate::holdings::Identity> = |input: crate::holdings::IdentityRequest| Ok::<_, String>(
         crate::holdings::row_identities(&input)
     ),
@@ -457,6 +458,7 @@ mod tests {
 
     // The webview names rows from the snapshot items it holds. A `ranked`
     // tier at rank 0 prices no ranked copies, as the desktop reads it.
+    #[cfg(feature = "desktop-views")]
     #[test]
     fn row_identities_read_the_snapshot_tiers() {
         let items = json!({

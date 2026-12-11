@@ -943,11 +943,14 @@ persists (`layout`).
   search, so it stays in the desktop layout and a tip says so.
 - When the hold/sell advice fails, Sell now shows the desktop layout's
   warning and Retry above the picks, as a `.gm-notice`, since the picks then
-  include rows the advice would hold. The first pick keeps the focus, so A
-  still opens it; Retry is one move up. Under the Hold/sell preset the advice
-  is the calculation itself, so the warning gives way, as on the desktop, and
-  the failed calculation replaces "Working out what sells" in a bad-toned
-  `.gm-notice` (`data-tone="bad"`, a `--bad` edge) with Retry.
+  include rows the advice would hold. A section's first focus is its default
+  control, the first pick, even when the picks arrive after the notice; Retry
+  is one move up. Once the player presses anything, focus stays where they put
+  it. Under the Hold/sell preset the advice is the calculation itself, so the
+  warning gives way, as on the desktop, and the failed calculation replaces
+  "Working out what sells" in a bad-toned `.gm-notice` (`data-tone="bad"`, a
+  `--bad` edge) with Retry. When no quantity is known nothing is worked out,
+  so the block notice stands alone, without a wait under it.
 - Ledger shows this week's totals and the newest trades, sets read as sets.
   Its rows have no action but still take focus, so the cursor shows where the
   player is; corrections stay in the desktop layout.
