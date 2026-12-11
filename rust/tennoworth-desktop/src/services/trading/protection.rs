@@ -303,18 +303,6 @@ pub fn holdings_input(
     })
 }
 
-fn issue_text(issue: Issue) -> String {
-    match issue {
-        Issue::Goal { message } | Issue::Orders { message } => message,
-        Issue::NoScan => "Scan inventory before allocating copies.".into(),
-        Issue::OverOwned { slug, rank: None } => format!("{slug}: protected and listed copies exceed the current inventory; review existing orders."),
-        Issue::OverOwned { slug, rank: Some(rank) } => format!("{slug} rank {rank}: copies in use and listed exceed the current inventory; review existing orders."),
-        Issue::MissingProtected { slug, count } => format!(
-            "{slug}: {count} protected copies are not present in the confirmed inventory."
-        ),
-    }
-}
-
 fn protection_state(
     plan: ProtectionPlan,
     snapshot_id: Option<i64>,
@@ -325,7 +313,7 @@ fn protection_state(
         snapshot_id,
         items: holdings.items,
         ranked: holdings.ranked,
-        issues: holdings.issues.into_iter().map(issue_text).collect(),
+        issues: holdings.issues.iter().map(Issue::message).collect(),
         goal_unresolved: holdings.goal_unresolved,
         conflicts: holdings.conflicts,
         rows: holdings.rows,

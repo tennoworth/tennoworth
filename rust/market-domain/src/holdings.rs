@@ -192,7 +192,7 @@ pub struct RowHolding {
     pub own_listed: Option<u32>,
 }
 
-/// Something the player should know; the view words it.
+/// Something the player should know. [`Issue::message`] words it.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Issue {
@@ -215,6 +215,20 @@ pub enum Issue {
         slug: String,
         count: u32,
     },
+}
+
+impl Issue {
+    pub fn message(&self) -> String {
+        match self {
+            Self::Goal { message } | Self::Orders { message } => message.clone(),
+            Self::NoScan => "Scan inventory before allocating copies.".into(),
+            Self::OverOwned { slug, rank: None } => format!("{slug}: protected and listed copies exceed the current inventory; review existing orders."),
+            Self::OverOwned { slug, rank: Some(rank) } => format!("{slug} rank {rank}: copies in use and listed exceed the current inventory; review existing orders."),
+            Self::MissingProtected { slug, count } => format!(
+                "{slug}: {count} protected copies are not present in the confirmed inventory."
+            ),
+        }
+    }
 }
 
 /// An own order that lists copies it cannot sell alongside the account's
