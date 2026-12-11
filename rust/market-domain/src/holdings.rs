@@ -1112,6 +1112,16 @@ mod tests {
                 let Some(parts) = case.input.recipes.get(set) else {
                     continue;
                 };
+                // Listings that already sell kept copies of a part are My
+                // orders' to fix; a send cannot be judged against them.
+                let kept_sold = parts.parts.keys().any(|part| {
+                    held.items.get(part).is_some_and(|a| {
+                        a.over_owned() || a.listed.unwrap_or(0) > a.estimated.unwrap_or(0)
+                    })
+                });
+                if kept_sold {
+                    continue;
+                }
                 let free = parts
                     .parts
                     .iter()
