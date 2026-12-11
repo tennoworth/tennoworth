@@ -23,7 +23,7 @@ export function variantEntry(m: MarketItemEntry | null | undefined, subtype: str
   if (!m || !pricedVariant(m, subtype)) return m ?? null;
   const tier = m.by_subtype?.[subtype];
   if (!tier) return null;
-  return { ...m, ...tier, medians_7d: [], donch_top_90d: 0, donch_bot_90d: 0, vol_28d: 0, ranked: undefined };
+  return { ...m, ...tier, thin_median: tier.thin_median, medians_7d: [], donch_top_90d: 0, donch_bot_90d: 0, vol_28d: 0, ranked: undefined };
 }
 
 /** The allocation a row draws its copies from: its item's, or for ranked

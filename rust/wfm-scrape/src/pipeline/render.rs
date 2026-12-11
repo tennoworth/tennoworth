@@ -55,6 +55,11 @@ pub struct ItemEntry {
     pub ducats: Option<i64>,
     pub median_now: f64,
     pub median_90d: f64,
+    /// The median of a series too short for a baseline
+    /// (`market_domain::math::thin_median`), when the medians above are 0.
+    /// Readers may cap an ask with it, never raise one.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub thin_median: f64,
     pub medians_7d: Vec<f64>,
     pub donch_top_90d: i64,
     pub donch_bot_90d: i64,
@@ -96,6 +101,8 @@ pub struct SubtypeEntry {
     pub sells: i64,
     pub median_now: f64,
     pub median_90d: f64,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub thin_median: f64,
 }
 
 /// The variant tiers of a row. A blank or unreadable cell reads as none: a
@@ -123,6 +130,7 @@ fn render_subtypes(row: &csv_input::CsvRow) -> BTreeMap<String, SubtypeEntry> {
                 sells: t.live_sells,
                 median_now: t.median_now,
                 median_90d: t.median_90d,
+                thin_median: t.thin_median,
             };
             (t.subtype, entry)
         })
@@ -143,6 +151,8 @@ pub struct RankedEntry {
     pub sells: i64,
     pub median_now: f64,
     pub median_90d: f64,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub thin_median: f64,
 }
 
 /// The ranked tier of a row, or `None` for an unranked item or a CSV that
@@ -167,7 +177,12 @@ fn render_ranked(row: &csv_input::CsvRow) -> Option<RankedEntry> {
         sells: parse_i64_or(&row.ranked_live_sells, 0),
         median_now: parse_f64_or(&row.ranked_median_now, 0.0),
         median_90d: med90,
+        thin_median: parse_f64_or(&row.ranked_thin_median, 0.0).max(0.0),
     })
+}
+
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
 }
 
 /// Render a single CSV row into an [`ItemEntry`].
@@ -202,6 +217,7 @@ pub fn render_item(row: &csv_input::CsvRow, meta: &CatalogItemMeta) -> ItemEntry
             parse_f64_or(val, 0.0)
         },
         median_90d: med90,
+        thin_median: parse_f64_or(&row.thin_median, 0.0).max(0.0),
         medians_7d: csv_input::parse_medians_7d(&row.medians_7d),
         donch_top_90d: parse_i64_or(&row.donch_top_90d, 0),
         donch_bot_90d: parse_i64_or(&row.donch_bot_90d, 0),
@@ -528,6 +544,7 @@ mod tests {
             avg_price_48h: 6.0,
             median_now: 6.0,
             median_90d: 6.0,
+            thin_median: 0.0,
         };
         let fish_row = CsvRow {
             subtype_tiers: serde_json::to_string(&[tier("small"), tier("large")]).unwrap(),
@@ -545,11 +562,21 @@ mod tests {
             ..test_row()
         };
         let ranked = serde_json::to_value(render_item(&ranked_row, &test_meta())).unwrap();
+        // Only an item without a baseline writes its thin median.
+        let thin_row = CsvRow {
+            median_now: "0".into(),
+            median_90d: "0".into(),
+            thin_median: "15".into(),
+            ..test_row()
+        };
+        let thin = serde_json::to_value(render_item(&thin_row, &test_meta())).unwrap();
+        assert!(item.get("thin_median").is_none());
         for field in names("item") {
             assert!(
                 item.get(&field)
                     .or_else(|| fish.get(&field))
                     .or_else(|| ranked.get(&field))
+                    .or_else(|| thin.get(&field))
                     .is_some(),
                 "items no longer carry `{field}`"
             );

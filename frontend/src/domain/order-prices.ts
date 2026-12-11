@@ -28,7 +28,7 @@ export function marketAtRank(m: MarketItemEntry, rank?: number | null): MarketIt
   return {
     price_basis: m.price_basis, tags: m.tags, ducats: m.ducats,
     avg: tier.avg, low_sell: tier.low_sell, low5_avg: tier.low5_avg, low20_avg: tier.low20_avg, top_buy: tier.top_buy,
-    vol: tier.vol, ratio: 0, buys: tier.buys, sells: tier.sells, median_now: tier.median_now, median_90d: tier.median_90d,
+    vol: tier.vol, ratio: 0, buys: tier.buys, sells: tier.sells, median_now: tier.median_now, median_90d: tier.median_90d, thin_median: tier.thin_median,
   };
 }
 

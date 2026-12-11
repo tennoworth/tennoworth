@@ -289,6 +289,24 @@ pub fn series_stats(nineties: &[StatsDay]) -> (f64, f64, Vec<f64>, f64, f64) {
     (median_now, median_90d, medians_7d, top, bot)
 }
 
+/// The median of a series too short for a baseline: the median of its one or
+/// two priced days' medians, and 0 for an empty series or one that has a
+/// baseline ([`series_stats`]). It is evidence only against a higher ask -
+/// [`sell_priority::clearing_price`] lets it cap an aspirational ask on a thin
+/// book and never raise a price - because one of those days may be a
+/// launch-day outlier.
+pub fn thin_median(nineties: &[StatsDay]) -> f64 {
+    let priced: Vec<f64> = nineties
+        .iter()
+        .map(|d| d.median)
+        .filter(|&m| m > 0.0)
+        .collect();
+    if priced.is_empty() || priced.len() >= MIN_BASELINE_DAYS {
+        return 0.0;
+    }
+    stat_median(&priced)
+}
+
 /// Strip wash-trade / cap-pinned daily rows from a closed-stats list.
 ///
 /// When the cap filter removes EVERYTHING, the item's only activity is
@@ -372,7 +390,10 @@ pub const MIN_SELF_BASELINE_TRADES: f64 = 3.0;
 
 /// The volume-weighted median of the rows' prices; on an exact half split,
 /// the midpoint of the two prices either side, so neither half wins by its
-/// sort position. 0 when no row has both a price and a volume.
+/// sort position. A split whose two sides are more than 3x apart has no
+/// majority: 2 trades at 10p and 2 at 100p have a 55p midpoint, whose 3x
+/// filter would keep the 100p half alone. 0 then, as when no row has both a
+/// price and a volume, and the window is averaged unfiltered.
 fn weighted_median_price(rows: &[StatsDay]) -> f64 {
     let mut priced: Vec<(f64, f64)> = rows
         .iter()
@@ -391,9 +412,11 @@ fn weighted_median_price(rows: &[StatsDay]) -> f64 {
         if seen > half {
             return price;
         }
-        return rows
-            .peek()
-            .map_or(price, |&&(next, _)| (price + next) / 2.0);
+        return match rows.peek() {
+            Some(&&(next, _)) if next > price * 3.0 => 0.0,
+            Some(&&(next, _)) => (price + next) / 2.0,
+            None => price,
+        };
     }
     0.0
 }
@@ -847,6 +870,25 @@ mod tests {
     }
 
     #[test]
+    fn weighted_avg_without_a_baseline_keeps_both_halves_of_a_wide_split() {
+        // 2 trades at 10p and 2 at 100p: a 55p midpoint would filter out the
+        // 10p half and publish 100 for an item asked at 12.
+        let recent = [
+            StatsDay {
+                avg_price: 100.0,
+                volume: 2.0,
+                ..Default::default()
+            },
+            StatsDay {
+                avg_price: 10.0,
+                volume: 2.0,
+                ..Default::default()
+            },
+        ];
+        assert_eq!(weighted_avg_48h(&recent, 0.0), 55.0);
+    }
+
+    #[test]
     fn weighted_avg_without_a_baseline_does_not_filter_a_thin_window() {
         // One 300p sale and one 1p transfer: two trades are no majority, so
         // both stand and clamp_avg bounds the result by the live ask.
@@ -932,7 +974,40 @@ mod tests {
             avg: clamp_avg(avg, median_90d, low_sell),
             median_now,
             median_90d,
+            thin_median: thin_median(nineties),
         }
+    }
+
+    #[test]
+    fn a_thin_series_still_caps_an_aspirational_ask() {
+        // Day 2 of a new item: launch day traded at 15p, two trades in the
+        // window, and the only ask is an aspirational 200p.
+        let nineties = [StatsDay {
+            median: 15.0,
+            avg_price: 15.0,
+            max_price: 15.0,
+            volume: 2.0,
+            ..Default::default()
+        }];
+        let recent = [StatsDay {
+            avg_price: 15.0,
+            volume: 2.0,
+            ..Default::default()
+        }];
+        let (_, median_90d, _, _, _) = series_stats(&nineties);
+        let avg = weighted_avg_48h(&recent, median_90d);
+        let entry = priced(2.0, 200.0, avg, &nineties);
+        assert_eq!((entry.median_now, entry.median_90d), (0.0, 0.0));
+        assert_eq!(entry.thin_median, 15.0);
+        assert_eq!(sell_priority::clearing_price(&entry), 22.5);
+    }
+
+    #[test]
+    fn thin_median_is_only_for_a_series_without_a_baseline() {
+        assert_eq!(thin_median(&[]), 0.0);
+        assert_eq!(thin_median(&[day(0.0), day(20_000.0)]), 20_000.0);
+        assert_eq!(thin_median(&[day(20.0), day(0.0), day(10.0)]), 15.0);
+        assert_eq!(thin_median(&[day(20.0), day(10.0), day(12.0)]), 0.0);
     }
 
     #[test]
@@ -959,8 +1034,13 @@ mod tests {
         assert_eq!(avg, 10.0);
         let entry = priced(5.0, 10.0, avg, &nineties);
         assert_eq!(
-            (entry.avg, entry.median_now, entry.median_90d),
-            (10.0, 0.0, 0.0)
+            (
+                entry.avg,
+                entry.median_now,
+                entry.median_90d,
+                entry.thin_median
+            ),
+            (10.0, 0.0, 0.0, 20_000.0)
         );
         assert_eq!(sell_priority::clearing_price(&entry), 10.0);
 
