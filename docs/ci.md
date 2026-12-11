@@ -21,7 +21,9 @@ reaches a pull request), `ui-smoke` (the Windows and Linux desktop probes,
 and `windows-rust`: Clippy with `-D warnings` and the unit tests of
 `atomic-file`, `game-acquisition`, `wfm-trading` and `tennoworth-desktop` on
 Windows, the only run of their `cfg(windows)` code; its `windows_rust` filter
-lists the crates it compiles and the files their tests read), the weekly
+lists the crates it compiles and the files their tests read, and it builds
+with line tables only, which a failing test's file:line needs, instead of full
+debug info, to keep its cache small), the weekly
 `republish-rolling` (which re-dispatches `build-web`, `build-usage` and
 `build-reports`), the hourly `refresh-web` (which dispatches `build-web` on
 `main` when the box serves a newer market snapshot than the published pages
@@ -140,7 +142,11 @@ beyond its own merge ref, so it must be seeded by a non-PR run. Two triggers do
 that: the daily smoke and weekly audit crons, and a `push` trigger on `develop` filtered to
 the files that rotate a cached key (Cargo manifests and lockfiles,
 `frontend/bun.lock`, and the setup actions themselves). The weekly cron alone
-proved insufficient - see "Cache scope fix" below. A cache a pull request writes
+proved insufficient - see "Cache scope fix" below. Because that push trigger
+leaves out crate source, a develop push that changes only Rust code runs
+neither `probe-smoke` nor `windows-rust`: two pull requests that each passed
+on Windows can combine into a Windows failure that only the next daily run
+reports. A cache a pull request writes
 goes to its merge ref and cannot seed anything else, which is also why pull
 requests are now restore-only. Feature-branch benchmarks prove restoration
 within that branch; after integration, confirm a scheduled, pushed or manually
