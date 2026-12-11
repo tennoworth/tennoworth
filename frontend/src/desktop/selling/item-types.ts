@@ -21,7 +21,8 @@ export const CATALOG_CATEGORIES = [
 type CatalogCategory = (typeof CATALOG_CATEGORIES)[number];
 
 const TYPE_LABELS: Record<InventoryCategory | CatalogCategory, MessageKey> = {
-  MiscItems: 'sell.type.MiscItems',
+  // Read natively as Misc; kept so the section is still named.
+  MiscItems: 'sell.type.Misc',
   Recipes: 'sell.type.Recipes',
   RawUpgrades: 'sell.type.RawUpgrades',
   Suits: 'sell.type.Suits',
