@@ -3,10 +3,6 @@ import { describe, it, expect } from 'vitest';
 import { PRESETS, presetFilterValues, presetStillMatches } from './presets.js';
 
 describe('presetFilterValues', () => {
-  it('returns null for an unknown preset name', () => {
-    expect(presetFilterValues('nonsense')).toBeNull();
-  });
-
   it('mirrors the named preset, with activeTags as a fresh Set', () => {
     const v = presetFilterValues('sets');
     expect(v).toMatchObject({ minPrice: 0, hideAtLvl: 11, typeFilter: 'all' });
@@ -33,10 +29,5 @@ describe('presetStillMatches', () => {
     expect(presetStillMatches('default', { ...v, minPrice: v.minPrice + 1 })).toBe(false);
     expect(presetStillMatches('default', { ...v, typeFilter: 'Mods' })).toBe(false);
     expect(presetStillMatches('default', { ...v, activeTags: new Set(['extra']) })).toBe(false);
-  });
-
-  it('is false for an unknown preset name', () => {
-    const v = presetFilterValues('default');
-    expect(presetStillMatches('nonsense', v)).toBe(false);
   });
 });

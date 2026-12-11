@@ -87,7 +87,6 @@ export class FilterController {
   }
   applyPreset(name: PresetName): void {
     const values = presetFilterValues(name);
-    if (!values) return;
     this.minPrice = values.minPrice;
     this.hideAtLvl = values.hideAtLvl;
     this.typeFilter = values.typeFilter;
