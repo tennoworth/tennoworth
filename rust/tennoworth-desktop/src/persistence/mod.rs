@@ -1343,7 +1343,10 @@ mod tests {
         assert_eq!(rank(listed(1))[0].sellable_qty, 2);
         assert!(rank(listed(3)).is_empty());
         // A session send keeps its order's copies, so the session counts them.
-        assert_eq!(market.session_quantities(&db).unwrap()["test_part"], 3);
+        assert_eq!(
+            market.session_caps(&db, None).unwrap()["test_part"].cap(),
+            3
+        );
     }
 
     // A goal whose set the market data no longer resolves keeps guidance:
@@ -1356,7 +1359,10 @@ mod tests {
         let plan = serde_json::json!({"reserves": {}, "goal": "test_set"});
         db.set_setting("protected-selling-plan-v1", &plan.to_string())
             .unwrap();
-        assert_eq!(market.session_quantities(&db).unwrap()["test_part"], 2);
+        assert_eq!(
+            market.session_caps(&db, None).unwrap()["test_part"].cap(),
+            2
+        );
         assert_eq!(
             crate::services::market::sellables::rank_sellables(&db, &market, None)[0].sellable_qty,
             2
@@ -1404,7 +1410,10 @@ mod tests {
         set_plan_reserve(&db, "test_part", 2);
         let rows = crate::services::market::sellables::rank_sellables(&db, &market, None);
         assert_eq!(rows[0].sellable_qty, 3);
-        assert_eq!(market.session_quantities(&db).unwrap()["test_part"], 3);
+        assert_eq!(
+            market.session_caps(&db, None).unwrap()["test_part"].cap(),
+            3
+        );
         let prices = serde_json::json!({"updated_at":stamp});
         assert!(crate::services::notifications::reminders::digest(
             &prices,
@@ -1447,7 +1456,7 @@ mod tests {
         let rows = crate::services::market::sellables::rank_sellables(&db, &market, None);
         assert!(rows.is_empty());
         assert!(!market
-            .session_quantities(&db)
+            .session_caps(&db, None)
             .unwrap()
             .contains_key("test_part"));
         assert!(crate::services::notifications::reminders::digest(
@@ -1491,7 +1500,10 @@ mod tests {
             crate::services::market::sellables::rank_sellables(&db, &market, None)[0].sellable_qty,
             2
         );
-        assert_eq!(market.session_quantities(&db).unwrap()["test_part"], 2);
+        assert_eq!(
+            market.session_caps(&db, None).unwrap()["test_part"].cap(),
+            2
+        );
     }
 
     fn allowance_scan(db: &Db, account: &str, remaining: u32) {

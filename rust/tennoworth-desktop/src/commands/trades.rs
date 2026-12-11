@@ -1,4 +1,8 @@
 //! Ledger + EE.log status commands.
+#![allow(
+    clippy::unreachable,
+    reason = "tauri::command injects unreachable code into async wrappers"
+)]
 
 use tauri::{AppHandle, Manager, State};
 
@@ -6,22 +10,57 @@ use crate::contracts::command_error::CmdError;
 use crate::persistence::{Db, TradeRow};
 use crate::services::game_log::state::EeLogState;
 
+/// How old a read of the account's orders a Trade Session plans from.
+const SESSION_ORDERS: std::time::Duration = std::time::Duration::from_secs(2 * 60);
+
 #[tauri::command]
-pub fn trade_session_state(
-    app: AppHandle,
-    db: State<'_, Db>,
+pub async fn trade_session_state(app: AppHandle) -> Result<TradeSessionState, CmdError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let market = crate::services::market::sellables::MarketData::load(
+            &app.state::<crate::services::market::cache::MarketCache>(),
+        );
+        let session = app.state::<std::sync::Arc<crate::services::wfm::session::WfmSession>>();
+        let signed_in = session.require_signed_in().ok();
+        session_state(
+            &app.state::<Db>(),
+            &market,
+            signed_in.as_ref(),
+            |unlocked| {
+                wfm_trading::orders::listing::list_user_order_rows(unlocked)
+                    .map_err(|e| e.to_string())
+                    .and_then(|body| {
+                        crate::services::trading::trades::own_sell_book(&body, unlocked)
+                    })
+            },
+        )
+    })
+    .await
+    .map_err(|e| CmdError::internal(format!("trade session task failed to run: {e}")))?
+}
+
+/// Today's allowance first, from the database alone, then the account's
+/// orders through the sign-in's shared reads (`read` makes one when none is
+/// recent): a failed or missing orders read leaves the copies estimated
+/// and never fails the allowance.
+fn session_state(
+    db: &Db,
+    market: &crate::services::market::sellables::MarketData,
+    signed_in: Option<&crate::services::wfm::session::SignedIn>,
+    read: impl FnOnce(
+        &wfm_trading::orders::listing::Unlocked,
+    ) -> Result<market_domain::orders::OwnSellBook, String>,
 ) -> Result<TradeSessionState, CmdError> {
-    let market = crate::services::market::sellables::MarketData::load(
-        &app.state::<crate::services::market::cache::MarketCache>(),
-    );
     let allowance = db
         .trade_allowance(crate::services::unix_now())
         .map_err(|e| CmdError::internal(e.to_string()))?;
-    let quantities = market.session_quantities(&db).map_err(CmdError::internal)?;
-    let session = app.state::<std::sync::Arc<crate::services::wfm::session::WfmSession>>();
-    let unlocked = session.require_unlocked().ok();
+    let book = signed_in
+        .and_then(|s| s.reads.orders_or_read(SESSION_ORDERS, || read(&s.unlocked)))
+        .filter(|book| book.left_out.is_empty());
+    let copies = market
+        .session_caps(db, book.as_deref())
+        .map_err(CmdError::internal)?;
+    let unlocked = signed_in.map(|s| &s.unlocked);
     let bulk_slugs = unlocked
-        .as_ref()
         .map(|s| {
             s.catalog
                 .iter()
@@ -36,12 +75,9 @@ pub fn trade_session_state(
         .session_recipes()
         .into_iter()
         .filter(|(slug, _)| {
-            unlocked
-                .as_ref()
-                .and_then(|s| s.catalog.get(slug))
-                .is_some_and(|c| {
-                    c.session_supported && c.max_rank.is_none() && c.subtypes.is_empty()
-                })
+            unlocked.and_then(|s| s.catalog.get(slug)).is_some_and(|c| {
+                c.session_supported && c.max_rank.is_none() && c.subtypes.is_empty()
+            })
         })
         .collect();
     let supported_slugs = unlocked.map(|s| {
@@ -53,7 +89,11 @@ pub fn trade_session_state(
     });
     Ok(TradeSessionState {
         allowance,
-        quantities,
+        listings: book
+            .as_ref()
+            .map(|book| u32::try_from(book.orders.len()).unwrap_or(u32::MAX)),
+        orders_read: book.is_some(),
+        copies,
         bulk_slugs,
         supported_slugs,
         set_recipes,
@@ -64,7 +104,13 @@ pub fn trade_session_state(
 pub struct TradeSessionState {
     pub set_recipes: std::collections::BTreeMap<String, std::collections::BTreeMap<String, u32>>,
     pub allowance: crate::services::game_log::allowance::AllowanceView,
-    pub quantities: std::collections::BTreeMap<String, u32>,
+    /// Each item's and set's copies, by slug.
+    pub copies: std::collections::BTreeMap<String, market_domain::trade_session::SessionCopies>,
+    /// Whether the account's orders were read whole: without them nothing
+    /// is known to be listed and a plan goes on the estimates.
+    pub orders_read: bool,
+    /// The account's live sell orders; null when unread.
+    pub listings: Option<u32>,
     pub bulk_slugs: Vec<String>,
     pub supported_slugs: Option<Vec<String>>,
 }
@@ -152,5 +198,114 @@ pub fn eelog_status(db: State<'_, Db>, ee: State<'_, EeLogState>) -> EeLogStatus
             .path()
             .or_else(crate::services::game_log::eelog::locate_log)
             .and_then(|log| crate::overlay::language::game_language(&log)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    fn signed_in(tag: &str) -> crate::services::wfm::session::SignedIn {
+        let path =
+            std::env::temp_dir().join(format!("session-state-{tag}-{}.enc", std::process::id()));
+        let session = crate::services::wfm::session::WfmSession::for_test(path);
+        session.debug_set_unlocked(wfm_trading::orders::listing::Unlocked {
+            jwt: "jwt.header.body.sig".into(),
+            username: tag.into(),
+            ingame_name: None,
+            platform: "pc".into(),
+            catalog: std::sync::Arc::default(),
+            id_to_item: std::sync::Arc::default(),
+        });
+        session.require_signed_in().unwrap()
+    }
+
+    fn scanned() -> (Db, crate::services::market::sellables::MarketData) {
+        let db = Db::open_in_memory().unwrap();
+        let market = serde_json::from_value(serde_json::json!({
+            "items": {"test_part": {"vol": 100, "low_sell": 10, "avg": 10, "median_now": 10}},
+            "path_to_info": {"/Lotus/TestPart": {"name": "Test Part", "slug": "test_part"}}
+        }))
+        .unwrap();
+        let id = db
+            .insert_snapshot(
+                "memory",
+                Some("1970-01-01T00:01:40Z"),
+                None,
+                &[crate::persistence::SnapshotItem {
+                    slug: "/Lotus/TestPart".into(),
+                    count: 4,
+                    leveled: 0,
+                }],
+            )
+            .unwrap();
+        db.save_allowance(crate::services::game_log::allowance::Observation::scanned(
+            "account".into(),
+            id,
+            &serde_json::json!({"TradesRemaining": 8}),
+            None,
+            None,
+            crate::services::unix_now(),
+            crate::services::unix_now(),
+        ))
+        .unwrap();
+        (db, market)
+    }
+
+    #[test]
+    fn a_failed_orders_read_is_not_retried_while_the_allowance_still_answers() {
+        let (db, market) = scanned();
+        let signed_in = signed_in("failed-read");
+        let asked = AtomicU32::new(0);
+        let failing = |_: &wfm_trading::orders::listing::Unlocked| {
+            asked.fetch_add(1, Ordering::SeqCst);
+            Err("warframe.market is limiting requests".to_owned())
+        };
+        for _ in 0..3 {
+            let state = session_state(&db, &market, Some(&signed_in), failing).unwrap();
+            assert!(state.allowance.remaining.is_some());
+            assert!(!state.orders_read);
+            assert_eq!(state.listings, None);
+            assert_eq!(state.copies["test_part"].listed, None);
+            assert_eq!(state.copies["test_part"].cap(), 4);
+        }
+        assert_eq!(asked.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn read_orders_count_the_live_listing_and_its_lot() {
+        let (db, market) = scanned();
+        let signed_in = signed_in("read-orders");
+        let state = session_state(&db, &market, Some(&signed_in), |_| {
+            Ok(market_domain::orders::OwnSellBook {
+                orders: vec![market_domain::orders::OwnSellOrder {
+                    id: "o1".into(),
+                    slug: "test_part".into(),
+                    rank: None,
+                    subtype: None,
+                    quantity: 3,
+                    platinum: 10,
+                    per_trade: 3,
+                }],
+                left_out: vec![],
+            })
+        })
+        .unwrap();
+        assert!(state.orders_read);
+        assert_eq!(state.listings, Some(1));
+        let copies = &state.copies["test_part"];
+        assert_eq!(
+            (
+                copies.free,
+                copies.listed,
+                copies.listed_per_trade,
+                copies.holds
+            ),
+            (Some(1), Some(3), Some(3), Some(4))
+        );
+        // Signed out: no orders, the allowance all the same.
+        let state = session_state(&db, &market, None, |_| unreachable!()).unwrap();
+        assert!(!state.orders_read && state.allowance.remaining.is_some());
     }
 }

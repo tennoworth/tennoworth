@@ -986,7 +986,7 @@ mod tests {
         db.set_setting(crate::services::trading::protection::RESERVE_COPIES, "2abc")
             .unwrap();
         assert!(rank_sellables(&db, &market, None).is_empty());
-        assert!(market.session_quantities(&db).is_err());
+        assert!(market.session_caps(&db, None).is_err());
     }
 
     #[test]
