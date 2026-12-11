@@ -39,7 +39,9 @@ mod ranking;
 mod resolution;
 mod rewards;
 
-pub use ranking::{build_notification, rank_sellables};
+#[cfg(test)]
+pub(crate) use ranking::tests::pick_lists;
+pub use ranking::{build_notification, rank_sellables, top_picks};
 
 /// Compile-time floors - always present because `frontend/public/*.json` is
 /// committed (unlike the gitignored `dist-desktop`, so `include_str!` never
@@ -63,6 +65,8 @@ pub struct SellableRow {
     pub patience: bool,
     /// Priced near its 90-day low; see `MarketEntry::hold`.
     pub hold: bool,
+    /// The snapshot's average price, which Sell's default price floor reads.
+    pub avg: f64,
 }
 
 /// The post-scan summary payload: how many items are worth listing and
@@ -1049,6 +1053,7 @@ mod tests {
             score,
             patience: false,
             hold: false,
+            avg: price,
         }
     }
 

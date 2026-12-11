@@ -32,8 +32,8 @@ export interface PickCandidate {
 
 /** The Top picks of `rows`: the advisor's sell-now rows first, then best
  *  score, whatever order the rows come in (the Sell table's are in the
- *  player's column sort). A row the advisor says to hold is no pick. The
- *  evening digest applies the same rule, without the advice it does not have. */
+ *  player's column sort). A row the advisor says to hold is no pick. The tray
+ *  and the evening digest apply the same rule (sellables::top_picks). */
 export function selectPicks<T extends PickCandidate>(rows: T[], { cap }: { cap?: number } = {}): T[] {
   if (rows.length === 0) return [];
   const picked = call({ op: 'select_picks', input: {

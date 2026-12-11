@@ -104,3 +104,267 @@ pub trait ItemConstraints {
     /// list.
     fn accepts(&self, item_id: &str, rank: Option<u64>, subtype: Option<&str>) -> bool;
 }
+
+/// One of the account's own sell orders, the single reading every surface
+/// projects from. Rank and subtype are kept as the market states them: a
+/// reader that buckets ranks differently says so in its projection
+/// ([`OwnSellOrder::holding`]) instead of decoding the response again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwnSellOrder {
+    pub id: String,
+    pub slug: String,
+    /// `Some(0)` is a ranked item listed at rank 0, apart from `None`, an item
+    /// without ranks: the game log names a rank-0 sale with its rank, and the
+    /// trade checks match it against this listing.
+    pub rank: Option<u64>,
+    pub subtype: Option<String>,
+    pub quantity: u32,
+    /// The asking price of one copy.
+    pub platinum: u64,
+}
+
+/// Why a row of the account's orders is missing from an [`OwnSellBook`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LeftOut {
+    /// The decoder could not read the row; its reason.
+    Undecodable(String),
+    /// A sell order of an item the catalogue does not know.
+    UnknownItem,
+    /// A sell order listing more copies than any count here holds.
+    Quantity,
+}
+
+impl LeftOut {
+    /// For a log line naming the row that was skipped.
+    pub fn reason(&self) -> &str {
+        match self {
+            Self::Undecodable(reason) => reason,
+            Self::UnknownItem => "sell order with unresolved item identity",
+            Self::Quantity => "sell order with quantity outside supported limits",
+        }
+    }
+
+    /// Why a reader that needs every order cannot use the book, for the player.
+    fn message(&self) -> String {
+        match self {
+            Self::Undecodable(reason) => {
+                format!("An existing order could not be decoded ({reason}).")
+            }
+            Self::UnknownItem => "An existing order has no resolved item identity.".into(),
+            Self::Quantity => "An existing order has an invalid quantity.".into(),
+        }
+    }
+}
+
+/// The account's sell orders read from one response, and the rows left out of
+/// them. A row left out may be a buy: the decoder could not tell its side.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OwnSellBook {
+    pub orders: Vec<OwnSellOrder>,
+    pub left_out: Vec<LeftOut>,
+}
+
+/// Read the account's sell orders from decoded `rows`; `slug_of` names the
+/// item an item id refers to. Buys are skipped. A row that cannot be read is
+/// left out with the reason, and the rest are still read: the trade checks act
+/// on the orders they can identify and leave the others alone, while holdings
+/// refuses a book with anything left out ([`OwnSellBook::holdings`]).
+pub fn own_sell_book(rows: Vec<OrderRow>, slug_of: impl Fn(&str) -> Option<String>) -> OwnSellBook {
+    let mut book = OwnSellBook::default();
+    for row in rows {
+        let order = match row {
+            OrderRow::Supported(order) => order,
+            OrderRow::Unsupported(row) | OrderRow::Ambiguous(row) => {
+                book.left_out.push(LeftOut::Undecodable(row.reason));
+                continue;
+            }
+        };
+        if order.side != OrderSide::Sell {
+            continue;
+        }
+        let Some(slug) = slug_of(&order.item_id) else {
+            book.left_out.push(LeftOut::UnknownItem);
+            continue;
+        };
+        let Ok(quantity) = u32::try_from(order.quantity) else {
+            book.left_out.push(LeftOut::Quantity);
+            continue;
+        };
+        book.orders.push(OwnSellOrder {
+            id: order.id,
+            slug,
+            rank: order.rank,
+            subtype: order.subtype,
+            quantity,
+            platinum: order.platinum,
+        });
+    }
+    book
+}
+
+impl OwnSellBook {
+    /// Every order as holdings counts it, or why the book cannot stand for the
+    /// whole account: a book with a row left out would under-count what is
+    /// listed, and holdings would offer copies that are already for sale.
+    pub fn holdings(&self) -> Result<Vec<crate::holdings::OwnSell>, String> {
+        if let Some(left_out) = self.left_out.first() {
+            return Err(left_out.message());
+        }
+        self.orders.iter().map(OwnSellOrder::holding).collect()
+    }
+}
+
+impl OwnSellOrder {
+    /// This order as holdings counts it. Holdings keeps rank-0 copies with the
+    /// unranked ones, as the scan does (it cannot tell a rank-0 copy from one
+    /// of an item without ranks), so rank 0 becomes `None` here. This is the
+    /// only place a read of the account's orders maps it. Other inputs map it on
+    /// their own: the listings sent, holdings' own filters, the trade checks'
+    /// buckets.
+    pub fn holding(&self) -> Result<crate::holdings::OwnSell, String> {
+        let rank = self
+            .rank
+            .filter(|rank| *rank > 0)
+            .map(u32::try_from)
+            .transpose()
+            .map_err(|_| "An existing order has an invalid rank.")?;
+        Ok(crate::holdings::OwnSell {
+            slug: self.slug.clone(),
+            subtype: self.subtype.clone(),
+            rank,
+            quantity: self.quantity,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sell(id: &str, item_id: &str, rank: Option<u64>, subtype: Option<&str>) -> OrderRow {
+        OrderRow::Supported(NormalizedOrder {
+            id: id.into(),
+            item_id: item_id.into(),
+            side: OrderSide::Sell,
+            platinum: 30,
+            quantity: 2,
+            per_trade: None,
+            visible: Some(true),
+            rank,
+            subtype: subtype.map(Into::into),
+            created_at: None,
+        })
+    }
+
+    fn slug_of(item_id: &str) -> Option<String> {
+        (item_id != "unknown").then(|| format!("{item_id}_slug"))
+    }
+
+    #[test]
+    fn the_book_keeps_rank_and_subtype_as_listed() {
+        let book = own_sell_book(
+            vec![
+                sell("unranked", "part", None, None),
+                sell("rank0", "mod", Some(0), None),
+                sell("rank5", "mod", Some(5), None),
+                sell("relic", "relic", None, Some("radiant")),
+            ],
+            slug_of,
+        );
+        assert!(book.left_out.is_empty());
+        let read: Vec<_> = book
+            .orders
+            .iter()
+            .map(|o| (o.id.as_str(), o.slug.as_str(), o.rank, o.subtype.as_deref()))
+            .collect();
+        assert_eq!(
+            read,
+            [
+                ("unranked", "part_slug", None, None),
+                ("rank0", "mod_slug", Some(0), None),
+                ("rank5", "mod_slug", Some(5), None),
+                ("relic", "relic_slug", None, Some("radiant")),
+            ]
+        );
+    }
+
+    #[test]
+    fn holdings_counts_rank_zero_with_the_unranked_copies() {
+        let book = own_sell_book(
+            vec![
+                sell("rank0", "mod", Some(0), None),
+                sell("rank5", "mod", Some(5), None),
+                sell("relic", "relic", None, Some("radiant")),
+            ],
+            slug_of,
+        );
+        let ranks: Vec<_> = book
+            .holdings()
+            .unwrap()
+            .into_iter()
+            .map(|o| (o.rank, o.subtype))
+            .collect();
+        assert_eq!(
+            ranks,
+            [
+                (None, None),
+                (Some(5), None),
+                (None, Some("radiant".into()))
+            ]
+        );
+        let huge = OwnSellOrder {
+            rank: Some(u64::from(u32::MAX) + 1),
+            ..book.orders[1].clone()
+        };
+        assert!(huge.holding().is_err());
+    }
+
+    #[test]
+    fn rows_left_out_spare_their_siblings_but_not_holdings() {
+        let mut big = sell("big", "part", None, None);
+        if let OrderRow::Supported(order) = &mut big {
+            order.quantity = u64::from(u32::MAX) + 1;
+        }
+        let mut buy = sell("buy", "unknown", None, None);
+        if let OrderRow::Supported(order) = &mut buy {
+            order.side = OrderSide::Buy;
+        }
+        let book = own_sell_book(
+            vec![
+                sell("ok", "part", None, None),
+                OrderRow::Unsupported(RefusedRow {
+                    evidence: serde_json::Value::Null,
+                    reason: "row has no positive platinum or quantity".into(),
+                }),
+                sell("lost", "unknown", None, None),
+                big,
+                buy,
+            ],
+            slug_of,
+        );
+        assert_eq!(
+            book.orders
+                .iter()
+                .map(|o| o.id.as_str())
+                .collect::<Vec<_>>(),
+            ["ok"]
+        );
+        assert_eq!(
+            book.left_out,
+            [
+                LeftOut::Undecodable("row has no positive platinum or quantity".into()),
+                LeftOut::UnknownItem,
+                LeftOut::Quantity,
+            ]
+        );
+        assert!(book
+            .holdings()
+            .unwrap_err()
+            .contains("could not be decoded"));
+        let whole = OwnSellBook {
+            left_out: Vec::new(),
+            ..book
+        };
+        assert_eq!(whole.holdings().unwrap().len(), 1);
+    }
+}

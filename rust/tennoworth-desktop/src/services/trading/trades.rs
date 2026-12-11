@@ -35,6 +35,7 @@ use wfm_trading::orders::listing::{
 };
 
 use market_domain::ledger::{trade_lines, ItemDirection, LedgerItem, LedgerLine, LedgerSet};
+use market_domain::orders::{OwnSellBook, OwnSellOrder};
 
 use crate::game_events::{GameEvent, GameEvents};
 use crate::persistence::{Db, LineOutcome};
@@ -305,66 +306,45 @@ fn counted_from(db: &Db, scan_start: impl Fn(i64) -> Option<i64>) -> Option<i64>
     Some(scan_start(id).map_or(taken_at, |start| start.min(taken_at)))
 }
 
-/// One of the user's sell orders, as much of it as the adjustment needs.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OwnSellOrder {
-    pub id: String,
-    pub slug: String,
-    pub rank: Option<u64>,
-    pub quantity: i64,
-    /// The asking price of one copy.
-    pub platinum: u64,
+/// The account's sell orders in a `/v2/orders/user` body, read against this
+/// session's catalogue; `Err` when the body is not an orders response at all.
+pub fn own_sell_book(body: &serde_json::Value, unlocked: &Unlocked) -> Result<OwnSellBook, String> {
+    let rows = wfm_trading::orders::listing::decode_user_order_rows(unlocked, body)
+        .map_err(|error| error.to_string())?;
+    Ok(market_domain::orders::own_sell_book(rows, |item_id| {
+        unlocked
+            .id_to_item
+            .get(item_id)
+            .map(|meta| meta.slug.clone())
+    }))
 }
 
 /// Refused rows stay untouched while independently decoded orders can be adjusted.
 pub fn own_sell_orders(body: &serde_json::Value, unlocked: &Unlocked) -> Vec<OwnSellOrder> {
-    own_sell_orders_with_log(body, unlocked, |reason| {
-        eprintln!("auto-close: skipping {reason}")
-    })
+    orders_to_adjust(own_sell_book(body, unlocked))
 }
 
-fn own_sell_orders_with_log(
-    body: &serde_json::Value,
-    unlocked: &Unlocked,
+/// The orders of `book` the trade checks act on, logging each row left out.
+pub(crate) fn orders_to_adjust(book: Result<OwnSellBook, String>) -> Vec<OwnSellOrder> {
+    orders_with_log(book, |reason| eprintln!("auto-close: skipping {reason}"))
+}
+
+fn orders_with_log(
+    book: Result<OwnSellBook, String>,
     mut refused: impl FnMut(&str),
 ) -> Vec<OwnSellOrder> {
-    use market_domain::orders::{OrderRow, OrderSide};
-    let rows = match wfm_trading::orders::listing::decode_user_order_rows(unlocked, body) {
-        Ok(rows) => rows,
-        Err(error) => {
-            refused(&error.to_string());
-            return Vec::new();
-        }
-    };
-    rows.into_iter()
-        .filter_map(|row| {
-            let order = match row {
-                OrderRow::Supported(order) => order,
-                OrderRow::Unsupported(row) | OrderRow::Ambiguous(row) => {
-                    refused(&row.reason);
-                    return None;
-                }
-            };
-            if order.side != OrderSide::Sell {
-                return None;
+    match book {
+        Ok(book) => {
+            for left_out in &book.left_out {
+                refused(left_out.reason());
             }
-            let Some(meta) = unlocked.id_to_item.get(&order.item_id) else {
-                refused("sell order with unresolved item identity");
-                return None;
-            };
-            let Ok(quantity) = i64::try_from(order.quantity) else {
-                refused("sell order with quantity outside supported limits");
-                return None;
-            };
-            Some(OwnSellOrder {
-                id: order.id,
-                slug: meta.slug.clone(),
-                rank: order.rank,
-                quantity,
-                platinum: order.platinum,
-            })
-        })
-        .collect()
+            book.orders
+        }
+        Err(error) => {
+            refused(&error);
+            Vec::new()
+        }
+    }
 }
 
 /// One side of a trade with each complete set in `sets` read as one line.
@@ -476,7 +456,7 @@ pub fn plan_adjustments(
                 .get(&(slug.as_str(), rank))
                 .copied()
                 .flatten()?;
-            Some((order.clone(), (order.quantity - sold).max(0)))
+            Some((order.clone(), (i64::from(order.quantity) - sold).max(0)))
         })
         .collect()
 }
@@ -1909,16 +1889,17 @@ mod tests {
     fn untiered() -> BTreeMap<String, Tier> {
         BTreeMap::new()
     }
-    fn order(id: &str, slug: &str, q: i64) -> OwnSellOrder {
+    fn order(id: &str, slug: &str, q: u32) -> OwnSellOrder {
         OwnSellOrder {
             id: id.into(),
             slug: slug.into(),
             rank: None,
+            subtype: None,
             quantity: q,
             platinum: 10,
         }
     }
-    fn ranked_order(id: &str, slug: &str, rank: u64, q: i64) -> OwnSellOrder {
+    fn ranked_order(id: &str, slug: &str, rank: u64, q: u32) -> OwnSellOrder {
         OwnSellOrder {
             rank: Some(rank),
             ..order(id, slug, q)
@@ -2097,6 +2078,7 @@ mod tests {
                 id: "a".into(),
                 slug: "part".into(),
                 rank: None,
+                subtype: None,
                 quantity: 2,
                 platinum: 10,
             },
@@ -2104,6 +2086,7 @@ mod tests {
                 id: "b".into(),
                 slug: "part".into(),
                 rank: None,
+                subtype: None,
                 quantity: 1,
                 platinum: 10,
             },
@@ -3269,8 +3252,9 @@ mod tests {
             ]}),
         ] {
             let mut logs = Vec::new();
-            let orders =
-                own_sell_orders_with_log(&body, &unlocked, |reason| logs.push(reason.to_owned()));
+            let orders = orders_with_log(own_sell_book(&body, &unlocked), |reason| {
+                logs.push(reason.to_owned())
+            });
             assert_eq!(orders, vec![order("a", "part", 2)]);
             assert_eq!(logs.len(), 2);
             assert!(

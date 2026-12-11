@@ -1,5 +1,5 @@
 import type { SettingsStore } from '../../contracts/state-store';
-import { presetFilterValues, type PresetName } from '../../domain/presets';
+import { PRESETS, presetFilterValues, type PresetName } from '../../domain/presets';
 import { keepCopies } from '../../domain/limits';
 const VALID_VIEWS: ReadonlySet<View> = new Set(['sell', 'session', 'sets', 'relics', 'rivens', 'baro', 'routines', 'calendar', 'meta', 'orders', 'watches', 'ledger', 'notifications', 'install', 'settings']);
 export type View = 'sell' | 'session' | 'sets' | 'relics' | 'rivens' | 'baro' | 'routines' | 'calendar' | 'meta' | 'orders' | 'watches' | 'ledger' | 'notifications' | 'install' | 'settings';
@@ -31,7 +31,7 @@ export class FilterController {
     this.keepCopiesNudgeDismissed = (() => this.store.getSetting('keep-copies-nudge-dismissed') === '1')();
     this.columnChoice = parseColumnChoice(this.store.getSetting('sell-columns'));
   }
-  minPrice = $state(5);
+  minPrice = $state(PRESETS.default.minPrice);
   minOwned = $state(1);
   reserveCopies = $state(
     0
