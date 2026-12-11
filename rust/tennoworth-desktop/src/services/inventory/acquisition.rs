@@ -163,8 +163,10 @@ fn record_game_scan(
 }
 
 /// Keep the signed-in account's order book as read before the walk that
-/// began at `started_at`, for the verdicts on that scan.
+/// began at `started_at`, for the verdicts on that scan, and note the walk
+/// so the next inventory change is announced.
 fn note_walk(app: &AppHandle, started_at: i64) {
+    crate::services::game_log::reactions::note_scan_walk(started_at);
     let signed_in = app
         .try_state::<std::sync::Arc<crate::services::wfm::session::WfmSession>>()
         .and_then(|session| session.require_signed_in().ok());

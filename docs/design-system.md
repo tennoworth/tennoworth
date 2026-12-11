@@ -493,8 +493,8 @@ that rank's free copies is always advice ("more than this rank's free
 copies"), since the scan can miss ranked copies. When no listing could be
 measured, the panel line says why ("quantities not checked: …") rather than
 calling the listings fine. When only some were - the others listed or raised
-since the scan - it says "quantities checked for M of N listings", and the
-Keep status says the same count; a listing no scan measures (rank 0 of a
+since the scan - it says "quantities checked for M of N listings", beside
+whatever else the line reports, and the Keep status says the same count; a listing no scan measures (rank 0 of a
 ranked item) counts in neither. The Keep status follows the same split: listings
 past the copies owned on a vouched scan are a warning and "Some quantities
 need review"; on a scan the app cannot vouch for they are a neutral notice

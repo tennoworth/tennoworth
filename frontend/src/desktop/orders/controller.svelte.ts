@@ -380,8 +380,13 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   $effect(() => {
     const until = verdicts?.watched_until;
     if (until == null || !(input.active ?? true)) return;
-    const timer = setTimeout(() => { if (untrack(() => phase) === 'done') loadVerdicts(); }, Math.max(until - (input.now ?? Date.now)(), 0) + 1000);
-    return () => clearTimeout(timer);
+    const reload = () => { if (untrack(() => phase) === 'done') loadVerdicts(); };
+    const timer = setTimeout(reload, Math.max(until - (input.now ?? Date.now)(), 0) + 1000);
+    // A timer does not count time the machine slept; a return does.
+    const onReturn = () => { if (!document.hidden && (input.now ?? Date.now)() > until) reload(); };
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('focus', onReturn);
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onReturn); window.removeEventListener('focus', onReturn); };
   });
 
   // Nothing to assess before a live check or a verdict; the tally is still native.

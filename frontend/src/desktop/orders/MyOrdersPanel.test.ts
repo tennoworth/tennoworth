@@ -333,10 +333,28 @@ describe('MyOrdersPanel order verdicts', () => {
     await screen.findByText(/quantities checked for 1 of 2 listings/);
   });
 
+  // Every listing made since the scan: none checked, and the line says so
+  // rather than nothing, as the Keep status does.
+  it('says none were checked when every listing changed since the scan', async () => {
+    ledger({ o1: { scanned: null }, o2: { listed: 3, scanned: null } });
+    render(MyOrdersPanel, { props: { transport: makeTransport() } });
+    await screen.findByText(/quantities checked for 0 of 2 listings/);
+  });
+
   it('reports the quantities checked once a watched scan finds nothing wrong', async () => {
     ledger(judged({}));
     render(MyOrdersPanel, { props: { transport: makeTransport() } });
     await screen.findByText(/checked against your last scan/);
+  });
+
+  // A listing no scan measures (rank 0 of a ranked item) is not one checked.
+  it('counts only the listings the scan measured as checked', async () => {
+    const quantity = (scanned: number | null) => ({ kind: null, listed: 1, fits: null, scanned, given: 0, unsure: 0, certain: true });
+    installTauri(vi.fn(async (cmd: string) => cmd === 'order_verdicts'
+      ? { evidence: { kind: 'watched' }, orders: { o1: quantity(1), o2: quantity(null) }, checked: { count: 1, of: 1 }, watched_until: null }
+      : []), undefined);
+    render(MyOrdersPanel, { props: { transport: makeTransport() } });
+    await screen.findByText('no issues in 1 listing · quantities checked against your last scan');
   });
 });
 

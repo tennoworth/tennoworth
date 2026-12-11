@@ -692,20 +692,23 @@ fn gather_reads_the_scan_the_book_before_its_walk_and_the_scanner_from_the_app()
         id_to_item: Arc::default(),
     });
     let reads = Arc::clone(&session.require_signed_in().unwrap().reads);
-    reads.start_read().keep(OwnSellBook {
-        orders: vec![OwnSellOrder {
-            id: "order".into(),
-            slug: "a".into(),
-            rank: None,
-            subtype: None,
-            quantity: 2,
-            platinum: 10,
-            per_trade: 1,
-            visible: true,
-            created_at: None,
-        }],
-        left_out: Vec::new(),
-    });
+    reads.start_read().keep_read_at(
+        OwnSellBook {
+            orders: vec![OwnSellOrder {
+                id: "order".into(),
+                slug: "a".into(),
+                rank: None,
+                subtype: None,
+                quantity: 2,
+                platinum: 10,
+                per_trade: 1,
+                visible: true,
+                created_at: None,
+            }],
+            left_out: Vec::new(),
+        },
+        started - 5,
+    );
     reads.note_walk(started);
     app.manage(session);
     app.manage(AutoScanState::new(AutoScanSettings {

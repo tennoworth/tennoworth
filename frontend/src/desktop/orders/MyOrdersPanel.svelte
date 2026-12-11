@@ -19,6 +19,9 @@
   let unconfirmed = $derived(controller.phase !== 'done');
   // Retained quotes outlive the moment they describe once the view is left and
   // revisited, so the rail says when they were taken.
+  // Listings listed or raised since the scan: the rest were measured, and
+  // the line says how many whatever else it reports, as the Keep status does.
+  let partlyChecked = $derived(controller.measured.of > 0 && controller.measured.count < controller.measured.of);
   let liveAt = $derived(controller.liveTop.checkedAt == null || controller.liveTop.quotes.size === 0 ? null
     : new Date(controller.liveTop.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
   // Live checks report in the status strip's activity cell too, so a check
@@ -109,10 +112,10 @@
       {#if controller.phase === 'loading' || controller.phase === 'idle'}{t(controller.orders.length > 0 ? 'orders.refreshing' : 'orders.fetching')}
       {:else if controller.phase === 'locked'}{t('orders.unlockRequired')}
       {:else if controller.phase === 'error'}{t('orders.couldNotLoad')}
-      {:else if controller.queue.length > 0}{t('orders.needAttention', { issues: controller.counts.issues, count: controller.orders.length })}{liveAt ? t('orders.livePricesFrom', { time: liveAt }) : ''}
-      {:else if controller.liveTop.quotes.size > 0}{t('orders.noIssuesLive', { count: controller.orders.length })}{liveAt ? t('orders.at', { time: liveAt }) : ''}
-      {:else if controller.ownedChecked && controller.measured.count < controller.measured.of}{t('orders.noIssuesScanSome', { count: controller.measured.count, total: controller.measured.of })}
-      {:else if controller.ownedChecked}{t('orders.noIssuesScan', { count: controller.orders.length })}
+      {:else if controller.queue.length > 0}{t('orders.needAttention', { issues: controller.counts.issues, count: controller.orders.length })}{liveAt ? t('orders.livePricesFrom', { time: liveAt }) : ''}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
+      {:else if controller.liveTop.quotes.size > 0}{t('orders.noIssuesLive', { count: controller.orders.length })}{liveAt ? t('orders.at', { time: liveAt }) : ''}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
+      {:else if partlyChecked}{t('orders.noIssuesScanSome', { count: controller.measured.count, total: controller.measured.of })}
+      {:else if controller.ownedChecked}{t('orders.noIssuesScan', { count: controller.measured.count })}
       {:else}{t('orders.nothingFlagged')}
       {/if}{#if controller.uncheckedText} · {controller.uncheckedText}{/if}
     </span>

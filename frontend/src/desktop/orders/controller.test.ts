@@ -391,8 +391,8 @@ it.each([ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT, INVENTORY_CHANGED_EVE
 it('reads the verdicts again a second after a watched scan grows too old to vouch for', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   try {
-    const now = 5_000_000;
-    const { desktopOrderVerdicts } = judged({}, [barrel], {}, () => now);
+    let now = 5_000_000;
+    const { desktopOrderVerdicts, handlers } = judged({}, [barrel], {}, () => now);
     const excess = { barrel: verdict({ kind: 'excess', fits: 1, scanned: 1 }) };
     desktopOrderVerdicts.mockResolvedValue({ evidence: { kind: 'watched' }, orders: excess, checked: { count: 1, of: 1 }, watched_until: now + 60_000 });
     await vi.advanceTimersByTimeAsync(0);
@@ -406,6 +406,19 @@ it('reads the verdicts again a second after a watched scan grows too old to vouc
     expect(desktopOrderVerdicts).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(10 * 86_400_000);
     expect(desktopOrderVerdicts, 'an old scan has no such moment').toHaveBeenCalledTimes(2);
+    // A machine that slept past the moment: the timer has not fired, a return asks.
+    desktopOrderVerdicts.mockResolvedValue({ evidence: { kind: 'watched' }, orders: excess, checked: { count: 1, of: 1 }, watched_until: now + 60_000 });
+    handlers.get(ALLOWANCE_CHANGED_EVENT)!();
+    await vi.advanceTimersByTimeAsync(0);
+    flushSync();
+    expect(desktopOrderVerdicts).toHaveBeenCalledTimes(3);
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(desktopOrderVerdicts, 'not before it').toHaveBeenCalledTimes(3);
+    now += 61_000;
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(desktopOrderVerdicts).toHaveBeenCalledTimes(4);
   } finally {
     vi.useRealTimers();
   }

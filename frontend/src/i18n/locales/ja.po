@@ -6417,11 +6417,17 @@ msgctxt "orders.noIssuesScan"
 msgid "no issues in {count, plural, one {# listing} other {# listings}} · quantities checked against your last scan"
 msgstr "{count, plural, other {# 件の出品}}に問題なし · 数量は前回のスキャンと照合済み"
 
-#. Panel status when only some listings could be measured against the scan (others were changed since it, or are items the scan cannot count).
+#. Panel status when only some listings could be measured against the scan: the others were listed or raised since it.
 #, fuzzy
 msgctxt "orders.noIssuesScanSome"
 msgid "no issues found · quantities checked for {count} of {total} listings against your last scan"
 msgstr "問題なし · {total} 件中 {count} 件の出品の数量を前回のスキャンと照合済み"
+
+#. Appended to a panel status (live prices checked, or listings needing attention) when only some listings could be measured against the last scan. Starts with a separator.
+#, fuzzy
+msgctxt "orders.quantitiesSome"
+msgid " · quantities checked for {count} of {total} listings against your last scan"
+msgstr " · {total} 件中 {count} 件の出品の数量を前回のスキャンと照合済み"
 
 #. Panel status.
 #, fuzzy
