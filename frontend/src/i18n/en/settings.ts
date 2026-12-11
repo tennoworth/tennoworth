@@ -117,6 +117,7 @@ export const SETTINGS = {
   'settings.health.underpriced': m('Priced well below the market', 'Checkbox: a listing problem My orders can point out.'),
   'settings.health.excess-qty': m('Listing more copies than you own', 'Checkbox: a listing problem My orders can point out.'),
   'settings.health.not-owned': m('Listing something you no longer own', 'Checkbox: a listing problem My orders can point out.'),
+  'settings.health.over-listed': m('Listings sharing the same copies', 'Checkbox: a listing problem My orders can point out (a set and one of its parts listed together beyond what is owned).'),
   'settings.health.kept-qty': m('Listing copies you keep', 'Checkbox: a listing problem My orders can point out.'),
   'settings.basis.lowest-ask': m('Lowest ask', 'Price basis option.'),
   'settings.basis.low5-avg': m('Average of the 5 lowest asks', 'Price basis option.'),

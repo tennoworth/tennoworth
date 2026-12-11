@@ -168,7 +168,6 @@ export const SELL = {
   'sell.emptySetsBody': m('The Sets preset only shows prime parts and assembled sets.', 'Empty state.'),
   'sell.emptyTagTitle': m('{count, plural, one {Nothing matches the active badge filter ({tags}).} other {Nothing matches the active badge filters ({tags}).}}', 'Empty state heading; tags is a list of tag names.'),
   'sell.emptyTagBody': m('Clear the badge chips (or switch preset) to see the rest.', 'Empty state.'),
-  'sell.type.MiscItems': m('Parts & misc', 'Item type.'),
   'sell.type.Recipes': m('Blueprints', 'Item type.'),
   'sell.type.RawUpgrades': m('Mods (unranked stacks)', 'Item type.'),
   'sell.type.Suits': m('Warframes', 'Item type.'),

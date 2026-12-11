@@ -602,7 +602,7 @@
   .acts { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s1); }
   .copy-data :global(.copybtn) { min-height: var(--ctl-xs); }
   /* The verdict tag leads its cell, level with the weapon name. */
-  .roll .tag { margin: 0.25rem 0 0; }
+  .roll .tag { margin: var(--s1) 0 0; }
   .why { margin: var(--s1) 0 0; color: var(--fg); font: var(--text-caption)/1.25rem var(--font-body); }
   .wants { margin-top: 2px; color: var(--muted); font: var(--text-caption)/1.25rem var(--font-body); }
   .wants p { margin: 2px 0 0; }

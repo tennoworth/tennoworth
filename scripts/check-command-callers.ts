@@ -37,12 +37,21 @@ export function webviewSources(dir: string): string {
   return out;
 }
 
-/** A call passes the name as an argument - `invoke('name')`, or through a
- *  helper as `tracked('restart', 'name')` - so a bare mention in a comment
- *  does not count. */
+/** Comments that start a line: `//` lines (Rust's `///` too) and block
+ *  comments. A comment after code on the same line is left alone, because a
+ *  string such as a glob or URL can hold `/*` or `//`; the callable rule in
+ *  `uncalled` keeps prose there from counting. */
+export function stripComments(source: string): string {
+  return source.replace(/^[ \t]*\/\*[\s\S]*?\*\//gm, '').replace(/^[ \t]*\/\/.*$/gm, '');
+}
+
+/** A call passes the name as the first argument of something callable -
+ *  `invoke('name')`, `resolveInvoke()<T>('name')` - or as the second after one
+ *  string, `tracked('restart', 'name')`. A mention in prose, `see (`name`)`,
+ *  or an entry in an array does not count. */
 export function uncalled(commands: string[], callers: string): string[] {
-  return commands.filter(command =>
-    !['(', ', '].some(open => ["'", '"', '`'].some(q => callers.includes(`${open}${q}${command}${q}`))));
+  const code = stripComments(callers);
+  return commands.filter(command => !new RegExp(String.raw`[\w$)\]>]\(\s*(?:['"\`][\w-]*['"\`]\s*,\s*)?['"\`]${command}['"\`]`).test(code));
 }
 
 if (import.meta.main) {

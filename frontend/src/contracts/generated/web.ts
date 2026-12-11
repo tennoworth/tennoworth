@@ -420,7 +420,13 @@ subtype?: string | null,
  * native holdings (`KeptListing::fits`); `null` when it lists no kept
  * copy or nothing says.
  */
-keptFits?: number, stats?: HealthStats | null, };
+keptFits?: number,
+/**
+ * What this listing can hold beside the account's other listings of the
+ * same copies, from native holdings (`KeptListing::fits` of an
+ * `overlisted` one); `null` when they do not list more than owned.
+ */
+overlistedFits?: number, stats?: HealthStats | null, };
 
 export type HealthIssue = { id: string, slug: string, name: string, kind: HealthKind,
 /**
@@ -446,7 +452,7 @@ thin?: boolean,
  */
 ignoredAsk?: number, };
 
-export type HealthKind = "overpriced" | "underbid" | "underpriced" | "excess-qty" | "not-owned" | "kept-qty";
+export type HealthKind = "overpriced" | "underbid" | "underpriced" | "excess-qty" | "not-owned" | "kept-qty" | "over-listed";
 
 export type HealthPrefs = { rule: PriceRule,
 /**
@@ -486,7 +492,7 @@ low5Avg?: number | null, low20Avg?: number | null, avg48h?: number | null, media
  */
 median?: number | null, };
 
-export type HealthSummary = { overpriced: number, underbid: number, underpriced: number, excessQty: number, notOwned: number, keptQty: number, total: number, };
+export type HealthSummary = { overpriced: number, underbid: number, underpriced: number, excessQty: number, notOwned: number, keptQty: number, overListed: number, total: number, };
 
 export type InterruptedBatch = { pending: number, uncertain: number, done: number,
 /**
