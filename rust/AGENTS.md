@@ -49,10 +49,10 @@ These bind every crate here, including callers:
   `services::trading::verdicts::Judge`). My orders, Gaming Orders, the trade
   check, the listing review, Trade Session and the Keep status all read it,
   and `apply_quantity_fix` judges it again on fresh orders before it changes
-  one; never judge a quantity beside it. The one exception is Trade
+  one; never judge a quantity beside it. How many listings it measured
+  (`ListingsChecked`) is counted there too. The one exception is Trade
   Session's planning net (`listing_exclusion`): a listing past what the last
-  scan holds is excluded even when no verdict judges it. How many listings it measured
-  (`ListingsChecked`) is counted there too. The cases are
+  scan leaves for it is excluded even when no verdict judges it. The cases are
   `tests/fixtures/order-verdict/cases.json`.
 - **"Since the scan" has one window: `Db::trades_since_scan`.** Holdings,
   Trade Session, the trade check and My orders (`order_verdicts`) read it; it

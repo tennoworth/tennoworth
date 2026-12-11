@@ -382,11 +382,14 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     if (until == null || !(input.active ?? true)) return;
     const reload = () => { if (untrack(() => phase) === 'done') loadVerdicts(); };
     const timer = setTimeout(reload, Math.max(until - (input.now ?? Date.now)(), 0) + 1000);
-    // A timer does not count time the machine slept; a return does.
+    // A timer does not count time the machine slept, and a window that
+    // stayed focused through it hears no return: the wall clock is asked
+    // every minute too.
     const onReturn = () => { if (!document.hidden && (input.now ?? Date.now)() > until) reload(); };
+    const watch = setInterval(onReturn, 60_000);
     document.addEventListener('visibilitychange', onReturn);
     window.addEventListener('focus', onReturn);
-    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onReturn); window.removeEventListener('focus', onReturn); };
+    return () => { clearTimeout(timer); clearInterval(watch); document.removeEventListener('visibilitychange', onReturn); window.removeEventListener('focus', onReturn); };
   });
 
   // Nothing to assess before a live check or a verdict; the tally is still native.

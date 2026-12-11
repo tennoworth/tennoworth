@@ -28,6 +28,7 @@ export const KEEP = {
   'keep.mayNeedCheck': m('Some listings may need a check', 'Status, when listings may exceed the copies owned but the app cannot be sure.'),
   'keep.listingsUnchecked': m('Applied · your listings could not be checked against the scan', 'Status, when the keep rules apply but no listing could be measured against the last scan (see My orders for why).'),
   'keep.inventoryChanged': m('Applied · inventory changed since your last scan - scan to check listings', 'Status, when the game says the inventory changed since the last scan, so no listing can be checked against it until the next scan.'),
+  'keep.listingsNoneChecked': m('Applied · your listings changed since your last scan - scan to check them', 'Status, when every listing was listed or raised since the last scan, so none could be checked against it.'),
   'keep.listingsSomeChecked': m('Applied · {count} of {total} listings checked against your last scan; the others changed since it', 'Status, when some listings were listed or raised since the last scan, so only the rest could be checked. My orders says the same.'),
   'keep.appliedKnown': m('Applied to items with known quantities', 'Status.'),
   'keep.applied': m('✓ Applied', 'Status.'),

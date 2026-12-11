@@ -389,7 +389,7 @@ it.each([ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT, INVENTORY_CHANGED_EVE
 // Nothing announces a watched scan turning too old, so the controller asks
 // again once it has: the certain verdicts become advice then.
 it('reads the verdicts again a second after a watched scan grows too old to vouch for', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
   try {
     let now = 5_000_000;
     const { desktopOrderVerdicts, handlers } = judged({}, [barrel], {}, () => now);
@@ -419,6 +419,14 @@ it('reads the verdicts again a second after a watched scan grows too old to vouc
     window.dispatchEvent(new Event('focus'));
     await vi.advanceTimersByTimeAsync(0);
     expect(desktopOrderVerdicts).toHaveBeenCalledTimes(4);
+    // Slept while focused: no return to hear, the minute check asks.
+    handlers.get(ALLOWANCE_CHANGED_EVENT)!();
+    await vi.advanceTimersByTimeAsync(0);
+    flushSync();
+    expect(desktopOrderVerdicts).toHaveBeenCalledTimes(5);
+    now += 120_000;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(desktopOrderVerdicts).toHaveBeenCalledTimes(6);
   } finally {
     vi.useRealTimers();
   }

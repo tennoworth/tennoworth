@@ -3602,6 +3602,12 @@ msgctxt "keep.inventoryChanged"
 msgid "Applied · inventory changed since your last scan - scan to check listings"
 msgstr "ใช้แล้ว · คลังของเปลี่ยนไปหลังการสแกนล่าสุด - สแกนเพื่อตรวจรายการขาย"
 
+#. Status, when every listing was listed or raised since the last scan, so none could be checked against it.
+#, fuzzy
+msgctxt "keep.listingsNoneChecked"
+msgid "Applied · your listings changed since your last scan - scan to check them"
+msgstr "ใช้แล้ว · รายการขายของคุณเปลี่ยนไปหลังการสแกนล่าสุด - สแกนเพื่อตรวจ"
+
 #. Status, when some listings were listed or raised since the last scan, so only the rest could be checked. My orders says the same.
 #, fuzzy
 msgctxt "keep.listingsSomeChecked"

@@ -63,6 +63,9 @@ describe('ProtectedPlan status', () => {
     expect(view.container.querySelector('.keep-status')?.textContent).toBe('Applied · 2 of 3 listings checked against your last scan; the others changed since it');
     expect(view.container.querySelector('.keep-status.verified')).toBeNull();
     view.unmount();
+    const none = mount({ ...base, listings_checked: { count: 0, of: 3 } });
+    expect(none.container.querySelector('.keep-status')?.textContent).toBe('Applied · your listings changed since your last scan - scan to check them');
+    none.unmount();
     const every = mount({ ...base, listings_checked: { count: 3, of: 3 } });
     expect(every.container.querySelector('.keep-status.verified')?.textContent).toBe('✓ Applied');
   });

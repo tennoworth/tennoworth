@@ -345,6 +345,8 @@ describe('MyOrdersPanel order verdicts', () => {
     ledger({ o1: { scanned: null }, o2: { listed: 3, scanned: null } });
     render(MyOrdersPanel, { props: { transport: makeTransport() } });
     await screen.findByText(/quantities checked for 0 of 2 listings/);
+    expect(document.querySelector('.orders .rail .exp')?.textContent, 'nothing was checked, so nothing is called fine').not.toMatch(/no issues/);
+    expect(document.querySelector('.orders .rail .exp')?.textContent).toMatch(/check live/);
   });
 
   it('reports the quantities checked once a watched scan finds nothing wrong', async () => {
