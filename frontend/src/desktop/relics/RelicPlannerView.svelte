@@ -6,7 +6,7 @@ import { plat, wfmItemUrl } from '../../ui/format';
 import { formatLocale, t } from '../../i18n/i18n.svelte';
 import type { MessageKey } from '../../i18n/en';
 import ItemArt from '../../ui/ItemArt.svelte';
-import { REFINE_WORTH_IT } from '../../domain/relic-ev';
+import { REFINE_WORTH_IT } from '../../contracts/generated/web';
 import type { RelicDecision } from '../../contracts/generated/domain';
 import type { CrackAnyway } from './crack-anyway.svelte';
   let { relicShowAll = $bindable(false), relicResult, relicSurfaceAge, relicPlan, onretry, crackAnyway }: {

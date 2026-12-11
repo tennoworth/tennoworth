@@ -21,7 +21,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 18px;
+    padding: var(--s3) var(--inset);
     border-bottom: 1px solid var(--border);
     /* No-op outside a flex parent; keeps the header from being squished when
        one is (modal dialogs are flex columns). */

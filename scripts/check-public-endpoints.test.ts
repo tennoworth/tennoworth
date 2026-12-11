@@ -209,9 +209,9 @@ test('the limits are the ones the host check and the desktop use', () => {
   }).toEqual(MAX_BYTES);
 });
 
-// CI's deploy job has no minisign. public-endpoints.yml installs it and runs
-// this before it checks anything.
-test.skipIf(!Bun.which('minisign'))('minisign accepts the shared fixture and refuses changes to it', () => {
+// Both CI jobs that run this file, audit's deploy-validation and
+// public-endpoints.yml, install minisign, so there a missing binary fails.
+test.skipIf(!process.env.CI && !Bun.which('minisign'))('minisign accepts the shared fixture and refuses changes to it', () => {
   const fixture = JSON.parse(read('tests/fixtures/artifact-signature/cases.json'));
   const body = Buffer.from(fixture.body);
   const signed: string = fixture.signatures.market_json;

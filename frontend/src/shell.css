@@ -107,7 +107,7 @@
   }
   .statusbar .brand h1[data-shell] {
     margin: 0;
-    font-size: 0.9375rem;
+    font-size: var(--text-body);
     font-weight: 700;
     letter-spacing: 0.01em;
     line-height: 1.25rem;
@@ -398,7 +398,7 @@
   /* Rail: icons only. Labels stay in the accessibility tree; group labels
      become the rules that already separate the groups. */
   .shell[data-sidebar="rail"] .statusbar.shell-strip .brand h1[data-shell] { font-size: 0; }
-  .shell[data-sidebar="rail"] .statusbar.shell-strip .brand h1[data-shell]::before { content: 'TW'; font-size: 0.9375rem; }
+  .shell[data-sidebar="rail"] .statusbar.shell-strip .brand h1[data-shell]::before { content: 'TW'; font-size: var(--text-body); }
   .shell[data-sidebar="rail"] .statusbar.shell-strip .brand[data-shell] { justify-content: center; padding-left: 0; padding-right: 0; }
   .shell[data-sidebar="rail"] .nav-label[data-shell] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .shell[data-sidebar="rail"] .nav-group[data-shell] { padding: var(--s1) 0; }
@@ -409,7 +409,7 @@
      ran over the icon's strokes. "Here" and the countdown shrink to a mark. */
   .shell[data-sidebar="rail"] .nav-item[data-shell]:has(.badge:not(.when, .here)) { flex-direction: column; gap: 1px; }
   .shell[data-sidebar="rail"] .nav-item .badge[data-shell] {
-    padding: 0 2px; line-height: 1.1; font-size: 0.6875rem; font-variant-numeric: tabular-nums;
+    padding: 0 2px; line-height: 1.1; font-size: var(--text-caption); font-variant-numeric: tabular-nums;
   }
   .shell[data-sidebar="rail"] .nav-item .badge.when[data-shell] { display: none; }
   .shell[data-sidebar="rail"] .nav-item .badge.here[data-shell] { font-size: 0; width: 7px; height: 7px; padding: 0; top: 6px; right: 10px; background: var(--ducat); }
@@ -540,7 +540,7 @@
   .refresh-pop .rp-lede[data-shell] { margin: 0; font-size: var(--text-caption); color: var(--fg); line-height: 1.45; }
   .refresh-pop .rp-primary[data-shell] {
     font-size: var(--text-caption);
-    padding: 7px 10px;
+    padding: var(--s2);
     color: var(--on-accent);
     background: var(--accent);
     border: 1px solid var(--accent);
@@ -596,7 +596,7 @@
       height: auto;
       border-right: none;
       border-bottom: 1px solid var(--border);
-      padding: 12px 0 0;
+      padding: var(--s3) 0 0;
       width: 100%;
       min-width: 0;
       max-width: 100vw;
@@ -605,7 +605,7 @@
       flex-direction: row;
       overflow-x: auto;
       overflow-y: hidden;
-      padding: 4px 12px;
+      padding: var(--s1) var(--s3);
       width: 100%;
       min-width: 0;
       max-width: 100vw;
@@ -614,10 +614,10 @@
       flex: 0 0 auto;
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: var(--s1);
       border-bottom: none;
       border-right: 1px var(--rule) var(--hairline);
-      padding: 0 8px;
+      padding: 0 var(--s2);
     }
     .nav-group:last-child[data-shell] { border-right: none; }
     .nav-label[data-shell] { display: none; }
@@ -625,7 +625,7 @@
       width: auto;
       border-left: none;
       border-bottom: 2px solid transparent;
-      padding: 6px 10px;
+      padding: var(--s1) var(--s2);
     }
     .nav-item.active[data-shell] {
       border-left: none;
@@ -653,7 +653,7 @@
     .statusbar.shell-strip > .grow[data-shell] { display: none; }
     .sfoot[data-shell] { grid-column: auto; border-right: none; border-top: 1px solid var(--border); padding: var(--s1) var(--s3); flex-direction: row; flex-wrap: wrap; align-items: center; }
     .sfoot .project-links[data-shell] { flex-direction: row; align-self: flex-start; flex: 0 0 auto; gap: var(--s3); }
-    main.workspace[data-shell] { grid-row: auto; padding: 16px 16px 32px; overflow: visible; }
+    main.workspace[data-shell] { grid-row: auto; padding: var(--s4) var(--s4) var(--s6); overflow: visible; }
   }
   @media (max-width: 560px), (max-height: 480px) {
     .statusbar.shell-strip[data-shell] { position: static; }
@@ -707,9 +707,9 @@
   .landing-head .statement strong[data-shell] { font-weight: 600; }
   .landing-head .lede[data-shell] { min-width: 0; margin: 0; font-size: var(--text-control); line-height: 1.375rem; color: var(--muted); }
   .landing-head .lede em[data-shell] { color: var(--fg); font-style: normal; font-weight: 600; }
-  h2[data-shell] { margin: 0 0 4px 0; font-size: var(--text-body); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
-  h3[data-shell] { margin: 0 0 4px 0; font-size: var(--text-body); font-weight: 600; }
-  .sub[data-shell] { color: var(--muted); margin: 6px 0 0 0; max-width: 64ch; font-size: var(--text-control); }
+  h2[data-shell] { margin: 0 0 var(--s1) 0; font-size: var(--text-body); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  h3[data-shell] { margin: 0 0 var(--s1) 0; font-size: var(--text-body); font-weight: 600; }
+  .sub[data-shell] { color: var(--muted); margin: var(--s1) 0 0 0; max-width: 64ch; font-size: var(--text-control); }
   .ver[data-shell] {
     color: var(--muted);
     font-size: var(--text-caption);
@@ -721,17 +721,17 @@
      pitch below. A hairline + top padding, no box. */
   .upsell-lead[data-shell] {
     border-top: 1px var(--rule) var(--hairline);
-    padding-top: 18px;
-    margin-top: 4px;
+    padding-top: var(--s4);
+    margin-top: var(--s1);
   }
   .upsell-lead h2[data-shell] { margin: 0; }
-  .upsell-lead .sub[data-shell] { margin-top: 4px; }
+  .upsell-lead .sub[data-shell] { margin-top: var(--s1); }
   .desktop-scan-row[data-shell] {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--s3);
     flex-wrap: wrap;
-    margin-top: 12px;
+    margin-top: var(--s3);
   }
   /* First run: the pitch on the left, the scan action on the right with the
      privacy line directly under it. Stacks when narrow. */
@@ -801,11 +801,11 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: var(--s4);
     flex-wrap: wrap;
   }
-  .row.gap-sm[data-shell] { gap: 10px; }
-  .src[data-shell] { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--text-control); }
+  .row.gap-sm[data-shell] { gap: var(--s2); }
+  .src[data-shell] { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; font-size: var(--text-control); }
   .src strong[data-shell] { font-weight: 600; }
 
   /* Action-verb prefix on rec cards. Casual users said the cards were
@@ -816,10 +816,10 @@
     border: 1px solid var(--border);
     color: var(--muted);
     font-size: var(--text-caption);
-    padding: 4px 10px;
+    padding: var(--s1) var(--s2);
   }
   button.ghost:hover[data-shell] { background: var(--panel-2); color: var(--fg); }
-  code[data-shell] { background: var(--panel-2); padding: 1px 6px; border-radius: var(--radius-input); font-family: var(--font-mono); font-size: 1em; }
+  code[data-shell] { background: var(--panel-2); padding: 1px var(--s1); border-radius: var(--radius-input); font-family: var(--font-mono); font-size: inherit; }
 
   /* Set-completion card - recommendation rows. Three reco kinds
      distinguished by a small uppercase pill so the user can scan and
@@ -845,7 +845,7 @@
     color: var(--muted);
     border: 1px solid var(--border);
     border-radius: var(--radius-tag);
-    padding: 1px 6px;
+    padding: 1px var(--s1);
     font-family: var(--font-mono);
   }
   .kind-near-complete[data-shell]       { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
@@ -855,7 +855,7 @@
     font-size: var(--text-caption);
     letter-spacing: 0.04em;
     border-radius: var(--radius-tag);
-    padding: 1px 6px;
+    padding: 1px var(--s1);
     font-family: var(--font-mono);
   }
   .set-liq.moving[data-shell] { color: var(--muted); }
@@ -872,7 +872,7 @@
      border when Baro is actively visiting so the user can't miss the
      window. Sibling-card pattern, same shape as set-recos / relic-planner. */
   .baro-card[data-shell] {
-    padding: 14px 16px;
+    padding: var(--s3) var(--inset);
   }
   /* The edge marks the visit window only; the countdown state stays quiet. */
   .baro-card.here[data-shell] {
@@ -884,7 +884,7 @@
     font-size: var(--text-metric-lg);
     line-height: 1;
   }
-  .baro-body[data-shell] { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .baro-body[data-shell] { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
   .baro-detail[data-shell] { font-size: var(--text-control); margin: 0; line-height: 1.5; }
   .baro-detail strong[data-shell] { color: var(--fg); font-weight: 600; }
   .baro-detail .unit[data-shell] { color: var(--muted); font-size: var(--text-caption); margin-left: 1px; }
@@ -913,10 +913,10 @@
   .relic-table td.lad.pick[data-shell], table.tw.relic-table tbody tr:hover td.lad.pick[data-shell] { background-color: var(--ink-bar); color: var(--on-ink); font-weight: 600; }
   .relic-table td.lad.pick .lbar[data-shell] { background: color-mix(in srgb, var(--on-ink) 30%, transparent); }
   .relic-table td.lad.pick .lbar i[data-shell] { background: var(--on-ink); }
-  .build-vs-buy[data-shell] { margin-top: 8px; }
-  .build-vs-buy > summary[data-shell] { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
-  .build-vs-buy[open] > summary[data-shell] { margin-bottom: 8px; }
-  .relic-more[data-shell] { margin-top: 12px; text-align: center; }
+  .build-vs-buy[data-shell] { margin-top: var(--s2); }
+  .build-vs-buy > summary[data-shell] { cursor: pointer; color: var(--muted); font-size: var(--text-control); }
+  .build-vs-buy[open] > summary[data-shell] { margin-bottom: var(--s2); }
+  .relic-more[data-shell] { margin-top: var(--s3); text-align: center; }
   .small[data-shell] { font-size: var(--text-caption); }
   .relic-rewards[data-shell] { font-size: var(--text-caption); }
   .relic-rewards summary[data-shell] {
@@ -928,11 +928,11 @@
     user-select: none;
   }
   .relic-rewards[open] summary[data-shell] { color: var(--accent); }
-  .relic-rewards ul[data-shell] { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+  .relic-rewards ul[data-shell] { list-style: none; margin: var(--s1) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--s1); }
   .relic-rewards li[data-shell] {
     display: grid;
     grid-template-columns: 14px 1fr auto auto;
-    gap: 6px;
+    gap: var(--s1);
     align-items: baseline;
     font-family: var(--font-mono);
     font-size: var(--text-caption);
@@ -948,7 +948,7 @@
      user doesn't miss that an interrupted batch is recoverable. */
   .card.pending-banner[data-shell] {
     border-left: 3px solid var(--warn);
-    padding-left: 13px;
+    padding-left: calc(var(--inset) - 3px);
   }
   .ok-text[data-shell] { color: var(--good); }
   .bad[data-shell] { color: var(--bad); }
@@ -959,10 +959,10 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: var(--s4);
   }
   .card.empty strong[data-shell] { font-weight: 600; }
-  .card.empty p[data-shell] { margin: 4px 0 0 0; }
+  .card.empty p[data-shell] { margin: var(--s1) 0 0 0; }
 
   /* FAQ - native <details>, minimal chrome, custom marker. */
   .faq[data-shell] {
@@ -972,10 +972,10 @@
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
-    padding: 4px 18px;
-    margin-top: 8px;
+    padding: var(--s1) var(--inset);
+    margin-top: var(--s2);
   }
-  .faq h2[data-shell] { padding: 14px 0 8px; margin: 0; }
+  .faq h2[data-shell] { padding: var(--s3) 0 var(--s2); margin: 0; }
   /* Landing: two columns of questions under the one head. Row heights follow
      the tallest open answer in that row - acceptable for a FAQ. */
   main.landing .faq[data-shell] { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s5); margin-top: calc(var(--s5) - var(--stack)); }
@@ -987,7 +987,7 @@
   main.workspace .faq .qcol > h3[data-shell] { margin-inline: var(--inset); }
   .faq details[data-shell] {
     border-top: 1px var(--rule) var(--hairline);
-    padding: 12px 0;
+    padding: var(--s3) 0;
   }
   .faq details > summary[data-shell] {
     cursor: pointer;
@@ -997,19 +997,19 @@
     color: var(--fg);
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--s2);
     user-select: none;
     transition: color 120ms ease;
   }
   .faq details > summary:hover[data-shell] { color: var(--accent); }
   .faq details > p[data-shell] {
-    margin: 10px 0 0 0;
+    margin: var(--s2) 0 0 0;
     font-size: var(--text-control);
     color: var(--muted);
     line-height: 1.6;
     max-width: 72ch;
   }
-  .faq details > p + p[data-shell] { margin-top: 8px; }
+  .faq details > p + p[data-shell] { margin-top: var(--s2); }
   .faq details > p code[data-shell],
   .faq details > p strong[data-shell] { color: var(--fg); }
   /* Translated answers render their emphasis through Rich, without the shell marker. */
@@ -1017,8 +1017,8 @@
 
   .trust[data-shell] { scroll-margin-top: 16px; }
   .trust-lede[data-shell] {
-    margin: 12px 0 4px;
-    padding-bottom: 4px;
+    margin: var(--s3) 0 var(--s1);
+    padding-bottom: var(--s1);
     font-size: var(--text-control);
     color: var(--fg);
     line-height: 1.6;

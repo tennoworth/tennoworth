@@ -159,7 +159,7 @@ fn export_failure_keeps_the_previous_file_and_recovers_the_latest_revision() {
         )
         .unwrap();
     // A directory at the temporary filename prevents a replacement without changing the old feed.
-    fs::create_dir(export.parent().unwrap().join(".announcements.tmp")).unwrap();
+    fs::create_dir(atomic_file::partial_path(&export).unwrap()).unwrap();
     let queued = store
         .apply(
             &change(
@@ -186,7 +186,7 @@ fn export_failure_keeps_the_previous_file_and_recovers_the_latest_revision() {
             NOW,
         )
         .unwrap();
-    fs::remove_dir(export.parent().unwrap().join(".announcements.tmp")).unwrap();
+    fs::remove_dir(atomic_file::partial_path(&export).unwrap()).unwrap();
     drop(store);
     let store = Store::open(&db, export.clone(), SEED).unwrap();
     assert!(

@@ -131,8 +131,9 @@ These bind every crate here, including callers:
   sibling, flush, rename, flush the directory); a secret, the sign-in or
   pending-plan state passes `Access::Private` (0600 from the first byte).
   `write_restricted()` is left for a file another writer fills, such as the
-  backup's `VACUUM INTO` target. The publisher's feed export keeps its own
-  writer: it forces 0644 past the service's private umask so Caddy can read
-  it, which `Access::Default` would not.
+  backup's `VACUUM INTO` target, which `atomic_file::rename` then moves into
+  place. The publisher's feed export passes `Access::Published`: it forces
+  0644 past the service's private umask so Caddy can read it, which
+  `Access::Default` would not.
 - Use focused crate tests while editing, then the applicable native checks.
   Live endpoint tests stay opt-in.

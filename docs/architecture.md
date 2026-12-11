@@ -16,7 +16,9 @@ frontend/
                              status strip, desktop context), inventory, selling,
                              orders, watches, ledger, presence, relics, rivens,
                              routines, baro, settings, account (WFM sign-in),
-                             notifications, updates, prompts, community
+                             notifications, updates, prompts, community,
+                             notice (the in-game notice card), gaming (the
+                             controller layout: shell, navigator, pad, spatial)
     site/                    the hosted surface: shell/, pages/ (prerendered
                              public pages), showcase/
     features/                feature UI either surface mounts: market, calendar,
@@ -71,6 +73,7 @@ rust/
     ingest/                  upstream transport and source adapters; de/ is the DE ingest
     scrape/                  the WFM sweep: transport and retry, orders, statistics, stats cache
     pipeline/                build: CSV input, render, reconcile, history, publication
+    art.rs                   item pictures fetched from the wiki and served from the host
   market-domain/             market heuristics (math), inventory, scoring, advisor, planners,
                              riven rules and the riven roll guide data
   market-domain-wasm/        market-domain for the browser desktop preview (wasm32)
@@ -213,6 +216,7 @@ flowchart TD
   Scrape --> Atomic
   Publisher[tennoworth-publisher] --> Feed
   Publisher --> Market
+  Publisher --> Atomic
 ```
 
 Shells choose implementations and provide desktop services through Svelte
@@ -230,7 +234,8 @@ document styles are surface-scoped so they cannot disable hosted-page scrolling.
 both component script blocks. Its rules are the folders, with no feature lists:
 - `features/`, `site/` and `ui/` never import `desktop/` or the desktop adapters
 - `features/` and `ui/` never import `site/`
-- `domain/` imports only `domain/` and `contracts/`
+- `domain/` imports only `domain/` and `contracts/`, plus shared JSON in
+  `tests/fixtures/` that a Rust test reads too
 - only `main.ts`, the two shells and `admin/` import adapters
 - nothing reachable from a hosted root reaches desktop code; the hosted roots
   are what `main.ts` loads from `site/`, plus the prerender entry

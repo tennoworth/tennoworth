@@ -124,7 +124,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   // Selected + primed (scalar settings loaded into cache) in main.ts and passed
   // in, so the scalar-setting `$state` initializers below can read it
   // synchronously with no first-paint flash. Snapshot methods are async.
-  // `theme` is the boot-time ThemeController (src/lib/theme.ts) that the mode
+  // `theme` is the boot-time ThemeController (ui/theme.ts) that the mode
   // control in Settings → Appearance (and its footer twin) drives.
   let { store, theme, keepCopies }: { store: StateStore; theme: ThemeController; keepCopies: number } = $props();
   const updates = untrack(() => new UpdateController(notesServices, store));

@@ -54,6 +54,12 @@ for release preparation.
   desktop's source, so change them there.
 - `check-public-surface.ts` - the publication gate stated in ../AGENTS.md. It
   reads the git index only, so it needs no install and runs on docs-only changes.
+- `check-command-callers.ts` - fails when a command the desktop registers in
+  `generate_handler!` has no caller in `frontend/src` (outside the dev preview
+  and tests) or the probe. Its test runs in `instruction-check`, on every
+  change, because a frontend-only diff never starts the Rust jobs. The
+  handler, `tennoworth-desktop/build.rs` and capability lists stay in
+  `tennoworth-desktop/tests/command_acl.rs`.
 - `check-attribution.ts` - refuses tool co-author trailers, generated-with
   lines and assistant links in a pull request's commit messages and body
   (`attribution-check` in audit.yml). Locally:
