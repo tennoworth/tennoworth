@@ -537,7 +537,7 @@
     font-size: var(--text-caption);
     border: 1px solid var(--border);
     border-radius: var(--radius-tag);
-    padding: 0 4px;
+    padding: 0 var(--s1);
     color: var(--fg);
   }
   .lookup .exp.note { flex-shrink: 0; }

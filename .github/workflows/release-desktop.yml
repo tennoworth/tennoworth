@@ -171,7 +171,7 @@ jobs:
             echo "override=$note" >> "$GITHUB_OUTPUT"
           fi
 
-      # Production refreshes every two hours, while the committed pair is the
+      # Production refreshes every three hours, while the committed pair is the
       # reproducible desktop fallback. Release preparation copies both under
       # the scraper lock; refuse to ship if that explicit step was skipped.
       - name: Repository snapshot is release-fresh

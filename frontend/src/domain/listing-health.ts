@@ -5,7 +5,7 @@
 //
 // This is deliberately not the snapshot-based drift check in `order-drift.ts`
 // (which stays as the always-available fallback). Live data removes that
-// module's two caveats - the snapshot lags by up to 2 h and cannot tell whose
+// module's two caveats - the snapshot lags by up to 3 h and cannot tell whose
 // order is whose - so the verdicts can be blunter. Everything is a
 // suggestion; the user clicks. The verdicts, and whether the scan is evidence
 // of what is owned, are native (market_domain::listing::assess_against_scan);

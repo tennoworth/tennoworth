@@ -17,7 +17,11 @@ immutable `desktop-v*` tag during publication), `build-web`,
 `build-usage` and `build-reports` (thin callers of the shared
 `collector-build`), the manual `build-publisher`, `audit` (which also runs only `cargo-audit` and
 `bun-audit` on a daily schedule, so a new advisory shows on `develop` before it
-reaches a pull request), `ui-smoke`, the weekly
+reaches a pull request), `ui-smoke` (the Windows and Linux desktop probes,
+and `windows-rust`: Clippy with `-D warnings` and the unit tests of
+`atomic-file`, `game-acquisition`, `wfm-trading` and `tennoworth-desktop` on
+Windows, the only run of their `cfg(windows)` code; its `windows_rust` filter
+lists the crates it compiles and the files their tests read), the weekly
 `republish-rolling` (which re-dispatches `build-web`, `build-usage` and
 `build-reports`), the hourly `refresh-web` (which dispatches `build-web` on
 `main` when the box serves a newer market snapshot than the published pages
@@ -123,8 +127,9 @@ Rust caches retain compiler, manifest, lockfile and environment hashing and
 exclude workspace crates. The pinned rust-cache action ignores `key` when
 `shared-key` is set, so compatibility identities are part of `shared-key` itself.
 Windows release and smoke share a release-profile
-group keyed by the native compatibility identity. OCR installers have their
-own groups. Linux Ubuntu 24.04 release and smoke debug groups
+group keyed by the native compatibility identity; `windows-rust` has its own
+debug group under the same identity, seeded by `ui-smoke`'s daily cron. OCR
+installers have their own groups. Linux Ubuntu 24.04 release and smoke debug groups
 are separate, with runner image identity included. Preflight and audit jobs
 keep their existing job-specific caches, except `cargo-audit` and
 `cargo-shear`, which install checksum-verified prebuilt binaries through a

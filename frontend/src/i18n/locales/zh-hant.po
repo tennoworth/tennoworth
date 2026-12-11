@@ -1627,6 +1627,90 @@ msgctxt "sell.type.SentinelWeapons"
 msgid "Sentinel weapons"
 msgstr "守護武器"
 
+#. Item type: companion sentinels.
+#, fuzzy
+msgctxt "sell.type.Sentinels"
+msgid "Sentinels"
+msgstr "守護"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Mods"
+msgid "Mods"
+msgstr "MOD"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Arcanes"
+msgid "Arcanes"
+msgstr "賦能"
+
+#. Item type: Void relics.
+#, fuzzy
+msgctxt "sell.type.Relics"
+msgid "Relics"
+msgstr "遺物"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Weapons"
+msgid "Weapons"
+msgstr "武器"
+
+#. Item type: Archwing suits and their parts.
+#, fuzzy
+msgctxt "sell.type.Archwing"
+msgid "Archwing"
+msgstr "Archwing"
+
+#. Item type: Kubrows, Kavats and other companions.
+#, fuzzy
+msgctxt "sell.type.Pets"
+msgid "Pets"
+msgstr "寵物"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Fish"
+msgid "Fish"
+msgstr "魚類"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Resources"
+msgid "Resources"
+msgstr "資源"
+
+#. Item type: anything without a more specific type.
+#, fuzzy
+msgctxt "sell.type.Misc"
+msgid "Misc"
+msgstr "雜項"
+
+#. Item type: consumable gear items.
+#, fuzzy
+msgctxt "sell.type.Gear"
+msgid "Gear"
+msgstr "裝備"
+
+#. Item type: skins and other cosmetics.
+#, fuzzy
+msgctxt "sell.type.Skins"
+msgid "Cosmetics"
+msgstr "外觀"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Quests"
+msgid "Quest items"
+msgstr "任務物品"
+
+#. Item type: items whose type is not known.
+#, fuzzy
+msgctxt "sell.type.Unknown"
+msgid "Other"
+msgstr "其他"
+
 #. Preset button.
 #. Max 12 characters.
 #, fuzzy
@@ -1941,9 +2025,10 @@ msgstr "可出售副本數 × 約 5 個最便宜的線上賣價平均（標示�
 
 #. Column guide: how to read Raw value.
 #, fuzzy
+#| msgid "falls back to Sellable × Avg until the next scrape adds ask-depth data"
 msgctxt "table.help.raw_value.dir"
-msgid "falls back to Sellable × Avg until the next scrape adds ask-depth data"
-msgstr "在下次抓取加入賣單深度資料前，改用 可出售 × 均價"
+msgid "uses Sellable × Avg when no live asks are listed"
+msgstr "沒有在售賣單時，改用 可出售 × 均價"
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
@@ -1969,11 +2054,12 @@ msgctxt "table.help.ducats.dir"
 msgid "only prime parts have a non-zero value"
 msgstr "只有 Prime 部件的價值不為零"
 
-#. Column guide: p/100d.
+#. Column guide: p/100d. limit is a number of platinum.
 #, fuzzy
+#| msgid "Plat cost per 100 ducats of value. “Deal” badge fires below 20."
 msgctxt "table.help.plat_per_100d"
-msgid "Plat cost per 100 ducats of value. “Deal” badge fires below 20."
-msgstr "每 100 杜卡德金幣價值所需的白金。低於 20 時會出現「划算」徽章。"
+msgid "Plat cost per 100 ducats of value. The “Deal” badge shows at or under {limit}."
+msgstr "每 100 杜卡德金幣價值所需的白金。不高於 {limit} 時會出現「划算」徽章。"
 
 #. Column guide: how to read p/100d.
 #, fuzzy
@@ -4464,6 +4550,12 @@ msgstr "倉庫或交易次數的日期已變更。請關閉確認視窗並準備
 msgctxt "listing.orderIncomplete"
 msgid "Existing order details are incomplete for {item}."
 msgstr "{item} 的現有訂單資料不完整。"
+
+#. Error before listing; item is an item name.
+#, fuzzy
+msgctxt "listing.orderAmbiguous"
+msgid "{item} has more than one existing order, so it is unclear which one to update. Resolve them in My orders first."
+msgstr "{item} 有多筆現有訂單，無法確定要更新哪一筆。請先在「我的訂單」中處理。"
 
 #. Review dialog warning.
 #, fuzzy
@@ -8213,9 +8305,10 @@ msgstr "仍為 {price}p · {seller}"
 
 #. Note under the table.
 #, fuzzy
+#| msgid "From the market snapshot, refreshed every two hours: a bid over the cheapest ask (flip), or one ask far under a book that agrees on the usual price (cheap). Items with under 10 trades in 48 hours are left out, and so are bids far over the usual price."
 msgctxt "bargains.foot"
-msgid "From the market snapshot, refreshed every two hours: a bid over the cheapest ask (flip), or one ask far under a book that agrees on the usual price (cheap). Items with under 10 trades in 48 hours are left out, and so are bids far over the usual price."
-msgstr "來自每兩小時更新的市場快照：買價高於最低賣價（倒賣），或有一筆賣價遠低於其餘賣單所認同的平常價（低價）。48 小時內成交少於 10 筆的物品不會列入，買價遠高於平常價的也不會列入。"
+msgid "From the market snapshot, refreshed every three hours: a bid over the cheapest ask (flip), or one ask far under a book that agrees on the usual price (cheap). Items with under 10 trades in 48 hours are left out, and so are bids far over the usual price."
+msgstr "來自每三小時更新的市場快照：買價高於最低賣價（倒賣），或有一筆賣價遠低於其餘賣單所認同的平常價（低價）。48 小時內成交少於 10 筆的物品不會列入，買價遠高於平常價的也不會列入。"
 
 #. Button.
 #, fuzzy

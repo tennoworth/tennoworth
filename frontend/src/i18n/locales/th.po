@@ -1627,6 +1627,90 @@ msgctxt "sell.type.SentinelWeapons"
 msgid "Sentinel weapons"
 msgstr "อาวุธ Sentinel"
 
+#. Item type: companion sentinels.
+#, fuzzy
+msgctxt "sell.type.Sentinels"
+msgid "Sentinels"
+msgstr "Sentinel"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Mods"
+msgid "Mods"
+msgstr "ม็อด"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Arcanes"
+msgid "Arcanes"
+msgstr "Arcane"
+
+#. Item type: Void relics.
+#, fuzzy
+msgctxt "sell.type.Relics"
+msgid "Relics"
+msgstr "เรลิก"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Weapons"
+msgid "Weapons"
+msgstr "อาวุธ"
+
+#. Item type: Archwing suits and their parts.
+#, fuzzy
+msgctxt "sell.type.Archwing"
+msgid "Archwing"
+msgstr "Archwing"
+
+#. Item type: Kubrows, Kavats and other companions.
+#, fuzzy
+msgctxt "sell.type.Pets"
+msgid "Pets"
+msgstr "สัตว์เลี้ยง"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Fish"
+msgid "Fish"
+msgstr "ปลา"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Resources"
+msgid "Resources"
+msgstr "ทรัพยากร"
+
+#. Item type: anything without a more specific type.
+#, fuzzy
+msgctxt "sell.type.Misc"
+msgid "Misc"
+msgstr "เบ็ดเตล็ด"
+
+#. Item type: consumable gear items.
+#, fuzzy
+msgctxt "sell.type.Gear"
+msgid "Gear"
+msgstr "อุปกรณ์"
+
+#. Item type: skins and other cosmetics.
+#, fuzzy
+msgctxt "sell.type.Skins"
+msgid "Cosmetics"
+msgstr "ของตกแต่ง"
+
+#. Item type.
+#, fuzzy
+msgctxt "sell.type.Quests"
+msgid "Quest items"
+msgstr "ไอเทมเควสต์"
+
+#. Item type: items whose type is not known.
+#, fuzzy
+msgctxt "sell.type.Unknown"
+msgid "Other"
+msgstr "อื่น ๆ"
+
 #. Preset button.
 #. Max 12 characters.
 #, fuzzy
@@ -1941,9 +2025,10 @@ msgstr "จำนวนชิ้นที่ขายได้ × ค่าเ�
 
 #. Column guide: how to read Raw value.
 #, fuzzy
+#| msgid "falls back to Sellable × Avg until the next scrape adds ask-depth data"
 msgctxt "table.help.raw_value.dir"
-msgid "falls back to Sellable × Avg until the next scrape adds ask-depth data"
-msgstr "ใช้ ขายได้ × เฉลี่ย แทน จนกว่าการดึงข้อมูลครั้งถัดไปจะเพิ่มข้อมูลความลึกของราคาขาย"
+msgid "uses Sellable × Avg when no live asks are listed"
+msgstr "ใช้ ขายได้ × เฉลี่ย แทน เมื่อไม่มีราคาขายที่ลงไว้อยู่"
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
@@ -1969,11 +2054,12 @@ msgctxt "table.help.ducats.dir"
 msgid "only prime parts have a non-zero value"
 msgstr "มีเฉพาะชิ้นส่วน Prime ที่มีค่ามากกว่าศูนย์"
 
-#. Column guide: p/100d.
+#. Column guide: p/100d. limit is a number of platinum.
 #, fuzzy
+#| msgid "Plat cost per 100 ducats of value. “Deal” badge fires below 20."
 msgctxt "table.help.plat_per_100d"
-msgid "Plat cost per 100 ducats of value. “Deal” badge fires below 20."
-msgstr "ราคาแพลทินัมต่อมูลค่า 100 Ducat แบดจ์ “คุ้ม” จะขึ้นเมื่อต่ำกว่า 20"
+msgid "Plat cost per 100 ducats of value. The “Deal” badge shows at or under {limit}."
+msgstr "ราคาแพลทินัมต่อมูลค่า 100 Ducat แบดจ์ “คุ้ม” จะขึ้นเมื่อไม่เกิน {limit}"
 
 #. Column guide: how to read p/100d.
 #, fuzzy
@@ -4464,6 +4550,12 @@ msgstr "คลังหรือวันของโควตาเปลี่
 msgctxt "listing.orderIncomplete"
 msgid "Existing order details are incomplete for {item}."
 msgstr "รายละเอียดออเดอร์เดิมของ {item} ไม่ครบ"
+
+#. Error before listing; item is an item name.
+#, fuzzy
+msgctxt "listing.orderAmbiguous"
+msgid "{item} has more than one existing order, so it is unclear which one to update. Resolve them in My orders first."
+msgstr "{item} มีคำสั่งที่มีอยู่มากกว่าหนึ่งรายการ จึงไม่ชัดเจนว่าจะอัปเดตรายการใด โปรดจัดการในคำสั่งของฉันก่อน"
 
 #. Review dialog warning.
 #, fuzzy
@@ -8213,9 +8305,10 @@ msgstr "ยัง {price}p · {seller}"
 
 #. Note under the table.
 #, fuzzy
+#| msgid "From the market snapshot, refreshed every two hours: a bid over the cheapest ask (flip), or one ask far under a book that agrees on the usual price (cheap). Items with under 10 trades in 48 hours are left out, and so are bids far over the usual price."
 msgctxt "bargains.foot"
-msgid "From the market snapshot, refreshed every two hours: a bid over the cheapest ask (flip), or one ask far under a book that agrees on the usual price (cheap). Items with under 10 trades in 48 hours are left out, and so are bids far over the usual price."
-msgstr "จากสแนปช็อตตลาดที่รีเฟรชทุกสองชั่วโมง: ราคารับซื้อที่สูงกว่าราคาขายต่ำสุด (พลิกกำไร) หรือรายการขายเดียวที่ต่ำกว่าราคาปกติมากขณะที่รายการอื่นสอดคล้องกัน (ถูกผิดปกติ) ไอเทมที่มีเทรดน้อยกว่า 10 ครั้งใน 48 ชั่วโมงจะถูกตัดออก รวมถึงราคารับซื้อที่สูงกว่าราคาปกติมาก"
+msgid "From the market snapshot, refreshed every three hours: a bid over the cheapest ask (flip), or one ask far under a book that agrees on the usual price (cheap). Items with under 10 trades in 48 hours are left out, and so are bids far over the usual price."
+msgstr "จากสแนปช็อตตลาดที่รีเฟรชทุกสามชั่วโมง: ราคารับซื้อที่สูงกว่าราคาขายต่ำสุด (พลิกกำไร) หรือรายการขายเดียวที่ต่ำกว่าราคาปกติมากขณะที่รายการอื่นสอดคล้องกัน (ถูกผิดปกติ) ไอเทมที่มีเทรดน้อยกว่า 10 ครั้งใน 48 ชั่วโมงจะถูกตัดออก รวมถึงราคารับซื้อที่สูงกว่าราคาปกติมาก"
 
 #. Button.
 #, fuzzy

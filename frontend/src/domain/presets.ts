@@ -14,8 +14,6 @@ export interface Preset {
   hideAtLvl: number;
   typeFilter: string;
   activeTags: string[];
-  label: string;
-  hint: string;
   columns?: string[];
   vaultOnly?: boolean;
   ducatsOnly?: boolean;
@@ -33,10 +31,10 @@ export interface Preset {
   defaultSort?: TableSort;
 }
 
-export const PRESETS: Record<string, Preset> = {
+// Names and hints are catalog text (sell.preset.<name>), worded in the view.
+const PRESET_TABLE = {
   default: {
     minPrice: 5, hideAtLvl: 5, typeFilter: 'all', activeTags: [],
-    label: 'Default', hint: 'averaging 5p or more, best first · items you keep are dimmed',
     // What decides a sale right now. Avg, top buy, demand, played, ducats and
     // the value columns live in the presets that use them, or the Columns menu.
     columns: ['name', 'owned', 'delta', 'sell_score', 'low_sell', 'medians_7d', 'delta_90d_pct', 'volume_48h', 'advice', 'potential_plat'],
@@ -44,7 +42,6 @@ export const PRESETS: Record<string, Preset> = {
   },
   spares: {
     minPrice: 3, hideAtLvl: HIDE_RANKED_OFF, typeFilter: 'all', activeTags: [],
-    label: 'Spares', hint: 'duplicate mods & arcanes worth ≥ 3p - sell these instead of dissolving them (keeps one unless you own a ranked copy)',
     columns: ['name', 'owned', 'low_sell', 'volume_48h', 'sell_score', 'potential_plat'],
     typesAny: ['Mods', 'Arcanes'],
     sparesOnly: true,
@@ -52,7 +49,6 @@ export const PRESETS: Record<string, Preset> = {
   },
   ducats: {
     minPrice: 0, hideAtLvl: HIDE_RANKED_OFF, typeFilter: 'all', activeTags: [],
-    label: 'Ducats', hint: 'prime parts worth feeding to Baro (ducats = his currency)',
     columns: ['name', 'owned', 'sell_score', 'low_sell', 'volume_48h', 'ducats', 'plat_per_100d'],
     // Rank by plat-per-100-ducats ASCENDING: lowest plat value per ducat =
     // worth more fed to Baro than sold on WFM. (Nulls - non-ducat rows - sink.)
@@ -61,7 +57,6 @@ export const PRESETS: Record<string, Preset> = {
   },
   trending: {
     minPrice: 5, hideAtLvl: 5, typeFilter: 'all', activeTags: [],
-    label: 'Trending', hint: 'movers vs 90d median · vol ≥ 10 · baseline ≥ 5p',
     columns: ['name', 'owned', 'sell_score', 'low_sell', 'medians_7d', 'delta_90d_pct', 'volume_48h', 'ratio'],
     defaultSort: { key: 'delta_90d_pct', dir: -1 },
     minVol: 10,
@@ -69,25 +64,30 @@ export const PRESETS: Record<string, Preset> = {
   },
   sets: {
     minPrice: 0, hideAtLvl: HIDE_RANKED_OFF, typeFilter: 'all', activeTags: ['set'],
-    label: 'Sets', hint: 'only set-tagged rows',
     columns: ['name', 'owned', 'sell_score', 'low_sell', 'top_buy', 'advice', 'potential_plat'],
     defaultSort: { key: 'sell_score', dir: -1 },
   },
   holdsell: {
     minPrice: 0, hideAtLvl: HIDE_RANKED_OFF, typeFilter: 'all', activeTags: [],
-    label: 'Hold / Sell', hint: 'calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers',
     columns: ['name', 'owned', 'advice', 'low_sell', 'medians_7d', 'volume_48h', 'potential_plat'],
     adviceOnly: true,
     defaultSort: { key: 'advice', dir: -1 },
   },
   vault: {
     minPrice: 0, hideAtLvl: HIDE_RANKED_OFF, typeFilter: 'all', activeTags: [],
-    label: 'Vaulted', hint: 'vaulted + vaulting-soon prime parts (prices usually climb once relics stop dropping)',
     columns: ['name', 'owned', 'sell_score', 'low_sell', 'top_buy', 'volume_48h', 'potential_plat'],
     vaultOnly: true,
     defaultSort: { key: 'sell_score', dir: -1 },
   },
-};
+} satisfies Record<string, Preset>;
+
+export type PresetName = keyof typeof PRESET_TABLE;
+export const PRESET_NAMES = Object.keys(PRESET_TABLE) as PresetName[];
+export const PRESETS: Record<string, Preset> = PRESET_TABLE;
+
+export function isPresetName(name: string): name is PresetName {
+  return Object.hasOwn(PRESET_TABLE, name);
+}
 
 export interface PresetFilterValues {
   minPrice: number;

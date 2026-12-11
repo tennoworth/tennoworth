@@ -224,7 +224,7 @@ import { DesktopCmdError } from '../../contracts/errors';
 <style>
   /* The dialog.cryptobox shell lives in app.css, shared with
      ExportImportDialogs. */
-  .forgot-row { display: flex; align-items: baseline; gap: 4px; margin: 0; }
+  .forgot-row { display: flex; align-items: baseline; gap: var(--s1); margin: 0; }
   .forgot {
     background: none;
     border: none;

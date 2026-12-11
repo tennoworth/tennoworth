@@ -142,6 +142,10 @@ bun run build:domain-wasm
 bun run test:responsive:all
 ```
 
+A change that removes a desktop command's last `invoke` from `frontend/src`,
+or registers a command, also runs `bun scripts/check-command-callers.ts` from
+the root; CI runs it on every change.
+
 `bun run test` runs Vitest under Node, not Bun. CI uses the version in
 `.node-version` (26); Vitest supports Node 22.12+, 24, or 26+. Node 20 and 25
 are not supported.
@@ -366,6 +370,11 @@ cargo clippy --workspace --all-targets
 cargo shear
 cargo audit --deny warnings
 ```
+
+CI also runs Clippy with `-D warnings` and the unit tests of `atomic-file`,
+`game-acquisition`, `wfm-trading` and `tennoworth-desktop` on Windows
+(`windows-rust` in [ui-smoke.yml](.github/workflows/ui-smoke.yml)); a change
+to `cfg(windows)` code is checked nowhere else.
 
 As an alternative to `cargo test --workspace`, run both
 `cargo nextest run --workspace` and `cargo test --workspace --doc`; nextest

@@ -609,7 +609,7 @@
   /* One stat per line, signs in their own gutter so the names align. */
   .stats { list-style: none; margin: 0; padding: 0; line-height: 1.5rem; font-family: var(--font-body); color: var(--fg); }
   .stat { white-space: nowrap; }
-  .sign { display: inline-block; width: 1ch; margin-right: var(--s1); font: 600 1em var(--font-mono); color: var(--good); }
+  .sign { display: inline-block; width: 1ch; margin-right: var(--s1); font-weight: 600; font-family: var(--font-mono); line-height: normal; color: var(--good); }
   .stat.neg, .stat.neg .sign, .stat.unknown { color: var(--muted); }
   .spliced { margin-left: var(--s1); color: var(--muted); font: var(--text-caption)/1 var(--font-ui); }
   .splices { margin: var(--s1) 0 0; color: var(--muted); font: var(--text-caption)/1.25rem var(--font-body); }
@@ -637,17 +637,17 @@
   .muted { color: var(--muted); }
   .bad { color: var(--bad); }
   .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .similarity { color: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius-ctl); padding: 1px 5px; font: 600 var(--text-caption) var(--font-mono); white-space: nowrap; }
+  .similarity { color: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius-ctl); padding: 1px var(--s1); font: 600 var(--text-caption) var(--font-mono); white-space: nowrap; }
   /* Comps and the offer check open as an inset drawer under the row, on the panel-2 ground. */
   .drawer-row td { background-color: var(--panel-2); height: auto; text-align: left; font-family: var(--font-body); white-space: normal; }
   .comps { display: flex; flex-direction: column; gap: var(--s1); max-height: 320px; overflow: auto; padding: var(--s1) 0; }
   .comps-sample { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }
-  .comp { border: 1px solid var(--border); border-radius: var(--radius-ctl); padding: var(--s2); display: flex; flex-direction: column; gap: 4px; background: var(--panel); }
+  .comp { border: 1px solid var(--border); border-radius: var(--radius-ctl); padding: var(--s2); display: flex; flex-direction: column; gap: var(--s1); background: var(--panel); }
   .comp-head { display: flex; align-items: baseline; gap: var(--s2); }
   .comp .price { font-weight: 600; font-size: var(--text-body); }
   .comp-owner { margin-left: auto; white-space: nowrap; font-family: var(--font-mono); }
   .comp-detail { display: flex; gap: var(--s2); flex-wrap: wrap; }
-  .comp-stats { display: flex; flex-wrap: wrap; gap: 2px 12px; font-family: var(--font-body); color: var(--fg); }
+  .comp-stats { display: flex; flex-wrap: wrap; gap: 2px var(--s3); font-family: var(--font-body); color: var(--fg); }
   .comp-stats .stat { white-space: nowrap; }
   .riven-name { font-style: italic; }
 </style>

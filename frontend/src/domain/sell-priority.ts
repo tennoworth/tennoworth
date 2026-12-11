@@ -5,15 +5,13 @@
 // and from the pipeline's handoff_sample on the homepage.
 
 import { call } from './native';
+import { LIQUID_VOL, MIN_PICK_SCORE } from '../contracts/generated/web';
+
+/** The thin-book line the tags print and the Top-picks floor the picks
+ *  tooltip prints, generated from market_domain::math::sell_priority. */
+export { LIQUID_VOL, MIN_PICK_SCORE };
 
 const num = (v: unknown) => Number(v) || 0;
-
-/** Below this many closed trades / 48 h the book is too thin to trust its
- *  ask; the thin-book tags print it. liquidity-boundary.json pins it. */
-export const LIQUID_VOL = 5;
-
-/** The Top-picks floor, printed in the picks tooltip; pick-floor.json pins it. */
-export const MIN_PICK_SCORE = 20;
 
 // Where today's median sits in its 90-day channel: native scoring::timing
 // decides it (tests/fixtures/sell-priority/timing.json). "hold" is a dip near

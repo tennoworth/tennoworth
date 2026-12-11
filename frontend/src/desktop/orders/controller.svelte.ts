@@ -43,7 +43,7 @@ import type { DesktopServices } from '../../contracts/services';
      *  The sets come from `market`. */
     scan?: OrdersScan | null;
     /** Age of `market`, e.g. "3 d ago"; null when unknown. The snapshot can lag
-     *  far behind its usual two-hour cadence, so its age is shown, not assumed. */
+     *  far behind its usual three-hour cadence, so its age is shown, not assumed. */
     marketStaleness?: string | null;
     /** Live-orders summary for the shell strip / Sell summary cells: fired
      *  once orders are loaded (and whenever the count or the health issues

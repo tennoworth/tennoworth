@@ -205,7 +205,7 @@
     text-align: left; cursor: pointer;
   }
   /* The row cursor's square: hover, focus and the chosen language. */
-  .grid button::before { content: ''; position: absolute; left: var(--s2); top: 50%; width: 6px; height: 6px; margin-top: -3px; background: currentColor; opacity: 0; }
+  .grid button::before { content: ''; position: absolute; left: var(--s2); top: 50%; width: 6px; height: 6px; translate: 0 -50%; background: currentColor; opacity: 0; }
   .grid button:hover::before, .grid button:focus-visible::before, .grid button.on::before { opacity: 1; }
   .grid button:hover:not(.on) { background: var(--hover); }
   .grid button:focus-visible { outline: 2px solid var(--fg); outline-offset: -4px; }

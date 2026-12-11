@@ -136,7 +136,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
-    font-size: 0.85rem;
+    font-size: var(--text-control);
     font-family: var(--font-body);
   }
   .axis {

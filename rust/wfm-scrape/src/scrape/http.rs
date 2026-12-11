@@ -22,7 +22,7 @@ pub const RETRIES: u32 = 3;
 
 /// Longest single cooldown the sweep waits out instead of abandoning the run. A
 /// `Retry-After` at or below this is WFM saying when to come back; waiting keeps
-/// a two-hour tick from being lost to a momentary throttle.
+/// a three-hour tick from being lost to a momentary throttle.
 const MAX_COOLDOWN_WAIT_MS: u64 = 5_000;
 /// Total patience per sweep, and how many separate waits it may be spent on. A
 /// client that keeps getting throttled wants to send less, not to wait longer.

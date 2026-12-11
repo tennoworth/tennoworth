@@ -1024,7 +1024,13 @@ function runScrapeFixture(scrape: string, env: Record<string, string> = {}) {
   return { app, publish, run };
 }
 
-const hasMinisign = spawnSync('minisign', ['-v']).status === 0;
+// Every CI job that runs this file installs minisign (audit's deploy-validation),
+// so there a missing binary fails these tests instead of skipping them.
+const skipWithoutMinisign = !process.env.CI && spawnSync('minisign', ['-v']).status !== 0;
+
+test.if(!!process.env.CI)('CI has minisign for the signing tests', () => {
+  expect(spawnSync('minisign', ['-v']).status).toBe(0);
+});
 
 describe('sign-with-collector-key', () => {
   const action = Bun.YAML.parse(readFileSync(new URL('../.github/actions/sign-with-collector-key/action.yml', import.meta.url), 'utf8')) as any;
@@ -1048,7 +1054,7 @@ describe('sign-with-collector-key', () => {
     expect(existsSync(join(dir, 'dist.tgz.minisig'))).toBe(false);
   });
 
-  test.skipIf(!hasMinisign)('signs with the trusted comment it was given and leaves no key behind', () => {
+  test.skipIf(skipWithoutMinisign)('signs with the trusted comment it was given and leaves no key behind', () => {
     const keys = mkdtempSync(join(tmpdir(), 'collector-key-'));
     directories.push(keys);
     execFileSync('minisign', ['-G', '-W', '-p', join(keys, 'k.pub'), '-s', join(keys, 'k.key')], { stdio: 'ignore' });
@@ -1070,7 +1076,7 @@ describe('run-scrape signing', () => {
     expect(existsSync(join(app, 'scraped')), 'no hour of scraping toward an unsignable snapshot').toBe(false);
   });
 
-  test.skipIf(!hasMinisign)('signs market.json with the comment the desktop requires', () => {
+  test.skipIf(skipWithoutMinisign)('signs market.json with the comment the desktop requires', () => {
     const keys = mkdtempSync(join(tmpdir(), 'artifact-key-'));
     directories.push(keys);
     execFileSync('minisign', ['-G', '-W', '-p', join(keys, 'k.pub'), '-s', join(keys, 'k.key')], { stdio: 'ignore' });
@@ -1151,7 +1157,7 @@ describe.skipIf(process.platform === 'win32')('web bundle pull', () => {
     });
   }
 
-  test.skipIf(!hasMinisign)('verifies with real minisign: the right key installs, a tampered bundle or another key does not', () => {
+  test.skipIf(skipWithoutMinisign)('verifies with real minisign: the right key installs, a tampered bundle or another key does not', () => {
     const keys = mkdtempSync(join(tmpdir(), 'web-key-')); directories.push(keys);
     for (const name of ['ci', 'other']) {
       execFileSync('minisign', ['-G', '-W', '-p', join(keys, `${name}.pub`), '-s', join(keys, `${name}.key`)], { stdio: 'ignore' });

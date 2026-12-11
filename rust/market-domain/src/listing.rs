@@ -109,6 +109,15 @@ fn lot_ok(lot: f64) -> bool {
     is_safe_integer(lot) && lot >= 1.0 && lot <= f64::from(MAX_PER_TRADE)
 }
 
+/// The lot a WFM order's `perTrade` field names: absent or null is one, and
+/// anything but a number is no lot, which [`unit_price`] refuses.
+pub fn per_trade_lot(per_trade: Option<&Value>) -> f64 {
+    match per_trade {
+        None | Some(Value::Null) => 1.0,
+        Some(value) => value.as_f64().unwrap_or(f64::NAN),
+    }
+}
+
 /// The per-unit price of a listing whose `platinum` buys one lot of `lot`.
 pub fn unit_price(platinum: f64, lot: f64) -> Option<f64> {
     (platinum.is_finite() && platinum > 0.0 && lot_ok(lot)).then(|| platinum / lot)
@@ -1167,11 +1176,7 @@ mod tests {
         ))
         .unwrap();
         for case in cases {
-            // The page reads an absent lot as one, and anything but a number as no lot.
-            let lot = match &case["per_trade"] {
-                Value::Null => 1.0,
-                v => v.as_f64().unwrap_or(f64::NAN),
-            };
+            let lot = per_trade_lot(case.get("per_trade"));
             let platinum = case["platinum"].as_f64().unwrap();
             assert_eq!(unit_price(platinum, lot), case["unit"].as_f64(), "{case}");
             if let Some(unit) = case["unit"].as_f64() {
@@ -1181,6 +1186,8 @@ mod tests {
         assert_eq!(lot_price(6.5, 6.0), Some(39.0));
         assert_eq!(lot_price(f64::NAN, 1.0), None);
         assert_eq!(unit_price(f64::INFINITY, 1.0), None);
+        assert_eq!(per_trade_lot(None), 1.0);
+        assert_eq!(per_trade_lot(Some(&json!(3.0))), 3.0);
     }
 
     #[test]
