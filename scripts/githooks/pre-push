@@ -28,7 +28,9 @@ done
 
 touches() { $everything || grep -q "^$1/" <<<"$changed"; }
 
-if touches rust; then
+if touches rust && ! command -v cargo >/dev/null; then
+  echo "pre-push: skipped rustfmt (cargo not installed)" >&2
+elif touches rust; then
   echo "pre-push: cargo fmt --all --check" >&2
   (cd "$root/rust" && cargo fmt --all --check) || {
     echo "pre-push: run 'cargo fmt --all' in rust/ (or push with --no-verify)" >&2

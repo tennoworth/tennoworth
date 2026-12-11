@@ -83,7 +83,7 @@ for release preparation.
   installed only through the composite actions ../docs/ci.md lists. A new
   workflow step that needs either uses those actions instead of `apt-get`. It
   also holds that every check `develop` requires runs on the merge queue, and
-  that no pull-request or queue run saves a cache.
+  that no pull-request or queue run saves a build cache.
 
 ## Maintaining the instruction files
 

@@ -44,7 +44,7 @@ holdings PRs merged eight minutes apart did, #687 and #696). The queue tests
 each group of up to five PRs on the current tip with the same two gates, so
 strict checks stay off and an open PR is never re-run just because another
 merged. `audit` and `ui-smoke` run on `merge_group` for this, and save no
-caches there (`ci-filters.test.ts` holds both). The export carries the rule
+build caches there (`ci-filters.test.ts` holds both). The export carries the rule
 from the PR that added those triggers; it is applied live, and read back here,
 once that PR is on `develop`, because a queue whose required checks never
 report merges nothing.

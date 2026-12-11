@@ -61,9 +61,10 @@ its only installer.
 `audit` and `ui-smoke` also run on `merge_group`, the `develop` merge queue's
 test of a group of pull requests on the current tip
 ([github-rulesets/](github-rulesets/README.md)). There the pinned paths-filter
-diffs the group's base and head itself, so the same filters apply, and no cache
-is saved: like a pull request's, a queue run's caches are scoped to a
-temporary ref no other run can read.
+diffs the group's base and head itself, so the same filters apply, and no
+build cache (Rust, vcpkg, Playwright) is saved: like a pull request's, a queue
+run's caches are scoped to a temporary ref no other run can read. setup-bun's
+own small binary cache still saves on a miss in any event.
 
 A job that compiles anything holds a read-only token. Workflows that publish
 build in a `contents: read` job, pass the result on as an artifact, and

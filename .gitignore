@@ -27,11 +27,12 @@ inventory.json
 # the maintainer, not documentation for people checking the project.
 # /.planning/ is the maintainer home: plans, knowledge and skills in a
 # separate local repository that must never enter this one - everything in it
-# stays ignored by this rule, no per-file entries needed.
+# stays ignored by this rule, no per-file entries needed. No trailing slash:
+# a worktree may link it as a symlink, which a directory-only rule misses.
 /.mockups/
 /docs/mockups/
 /.research/
-/.planning/
+/.planning
 /rust/tennoworth-desktop/resources/tessdata/eng.traineddata
 /rust/tennoworth-desktop/resources/licenses/THIRD-PARTY-NOTICES.txt
 /.loop-journal.md

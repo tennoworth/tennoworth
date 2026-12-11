@@ -114,7 +114,8 @@ carrying one unlisted file beside otherwise-matched changes still runs the full
 set. If you add a file type with its own checks, give it a filter rather than
 relying on that fallback. `audit` and `ui-smoke` also run on pushes to `develop`
 for the files that rotate a CI cache key, which is what keeps pull-request
-builds warm; see
+builds warm, and on the `develop` merge queue, which runs the same gates on the
+current tip before a pull request merges; see
 [ci.md](docs/ci.md).
 
 Read [architecture.md](docs/architecture.md) before crossing module boundaries
@@ -439,7 +440,8 @@ Edit CSP directives in `scripts/sync-csp.ts`, then run `bun run csp` from
 Enable the pre-push hook once per clone with
 `git config core.hooksPath scripts/githooks`. It runs `cargo fmt --all --check`
 when a push touches `rust/` and `bun run check` when it touches `frontend/`
-(skipped where the frontend is not installed and built), the two failures CI
+(each skipped where its toolchain, or the installed and built frontend, is
+missing), the two failures CI
 most often reported for checks nobody ran locally. `git push --no-verify`
 skips it once.
 

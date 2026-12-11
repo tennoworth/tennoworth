@@ -35,9 +35,8 @@ of detail in a tracked file.
 Maintainer material - knowledge, procedures, plans - lives in the **maintainer
 home**: the `.planning/` directory of the main checkout, a local Git repository
 of its own that this repository ignores. Its path is `.planning/` under the
-first entry of `git worktree list`; worktrees the maintainer's tooling creates
-also link it as `.planning` at their root. Read `knowledge/INDEX.md` there
-before maintainer work. Procedures are
+first entry of `git worktree list`. Read `knowledge/INDEX.md` there before
+maintainer work. Procedures are
 `skills/<task>/SKILL.md`; if a requested skill is missing, say so rather than
 substituting another. A contributor checkout has no maintainer home, and
 nothing here depends on it.
@@ -88,8 +87,9 @@ not verification: confirm divergence with
 `git rev-list --left-right --count develop...github/develop`. Pull requests
 enter `develop` through its merge queue (`gh pr merge <n>`, never `--admin`), so
 each lands only after its gates pass on the current tip: two PRs that were each
-green have broken `develop` together. A red `develop` stops the line - its fix
-merges before anything else. Live ruleset IDs
+green have broken `develop` together. A red `develop` stops the line: the maintainer
+moves its fix to the front of the queue (or removes the entries ahead of it),
+since every group behind a red tip fails. Live ruleset IDs
 are in [docs/github-rulesets/](docs/github-rulesets/); check live settings when
 a task depends on them.
 
@@ -108,20 +108,18 @@ These exist because each has already gone wrong once:
   for its one branch. A worktree shared by several branches once switched
   branch under a running review and committed a test to the wrong branch.
 - **One session owns a run.** Before working a plan, check that no other
-  session, local or remote, is already on it, and record the owner in the
-  maintainer home's `tasks/<run>/owner`: two orchestrators once built the same
-  wave as six duplicate pull requests.
+  session, local or remote, is already on it, and record that you are: two
+  orchestrators once built the same wave as six duplicate pull requests.
 - **A run must survive an agent dying.** Agents commit and push work in
-  progress early, at most eight run at once (larger bursts hit usage limits
-  and the whole wave died with nothing delivered), and a long run resumes
-  from what finished instead of starting again.
+  progress early, concurrency stays bounded, and a long run resumes from what
+  finished instead of starting again.
 - **Hand agents absolute paths, not commands that compute them.** Isolated
   sessions refuse compound commands such as `$(git rev-parse …)`.
+- **Never merge into `develop` locally**; it changes only through the merge
+  queue. Bringing `develop` into a feature branch, or `main` back into
+  `develop` after a hotfix (as a PR), happens in that branch's own worktree.
 - **Never background a git merge/push that assumes HEAD.** Guard with
-  `[ "$(git branch --show-current)" = "develop" ] && …` or use explicit refs.
-- **Merging into develop from a checkout you don't control:** use a throwaway
-  `git worktree add <tmp-path> develop`, merge there, verify
-  (`git diff <feature-tip> <merge-commit>` is empty), then remove it.
+  `[ "$(git branch --show-current)" = "<branch>" ] && …` or use explicit refs.
 - **`git branch -d` checks ancestry against HEAD, not `develop`.** Confirm with
   `git merge-base --is-ancestor <branch> develop` first.
 - **Clean up as you go**, following CONTRIBUTING's integration cleanup:

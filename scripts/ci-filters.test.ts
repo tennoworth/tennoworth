@@ -511,7 +511,7 @@ test('every check develop requires also runs on the merge queue', () => {
   expect(found.sort()).toEqual([...required].sort());
 });
 
-test('caches are saved only by runs whose caches a pull request can read', () => {
+test('build caches are saved only by runs whose caches a pull request can read', () => {
   // pull_request and merge_group runs are scoped to a temporary ref; what they
   // save is unreadable elsewhere and evicts the default-branch entries
   // (setup-rust explains the 2026-09-13 measurement).
