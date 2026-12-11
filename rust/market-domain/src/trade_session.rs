@@ -88,7 +88,7 @@ pub fn valid_session_lot(quantity: f64, lot: f64, bulk: bool) -> bool {
         && quantity % lot == 0.0
 }
 /// What a Trade Session send adds to the order it replaces.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SessionAdded {
     pub copies: f64,
     /// The trades the added copies take, `per_trade` to a lot.

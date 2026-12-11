@@ -528,7 +528,13 @@ fn bounds(row: &PlanRow, lot: f64) -> RowBounds {
     }
 }
 
-fn row_problems(row: &PlanRow, platinum: f64, quantity: f64, lot: f64) -> Vec<PlanProblem> {
+fn row_problems(
+    row: &PlanRow,
+    platinum: f64,
+    quantity: f64,
+    lot: f64,
+    added: Option<SessionAdded>,
+) -> Vec<PlanProblem> {
     let mut out = Vec::new();
     if !safe(platinum) || platinum < f64::from(MIN_PLATINUM) || platinum > f64::from(MAX_PLATINUM) {
         out.push(PlanProblem::Price);
@@ -546,7 +552,7 @@ fn row_problems(row: &PlanRow, platinum: f64, quantity: f64, lot: f64) -> Vec<Pl
         out.push(PlanProblem::Quantity);
     } else if !at_most(quantity, row.sellable.unwrap_or(f64::NAN)) {
         out.push(PlanProblem::OverSellable);
-    } else if row.session && quantity < listed(row) {
+    } else if added.is_none() {
         out.push(PlanProblem::BelowListed);
     }
     if row.session && !valid_session_lot(quantity, lot, row.bulk) {
@@ -607,15 +613,15 @@ fn listed(row: &PlanRow) -> f64 {
 /// The copies a row sends that are not on its order already, and their
 /// trades: a Trade Session counts only these against its trades and total.
 /// A Sell row replaces its order whatever its quantity, so all its copies
-/// count.
-fn added(row: &PlanRow, quantity: f64, per_trade: f64) -> SessionAdded {
+/// count. `None` when a Trade Session send would lower the live listing.
+fn added(row: &PlanRow, quantity: f64, per_trade: f64) -> Option<SessionAdded> {
     if row.session {
-        session_added(quantity, listed(row), per_trade).unwrap_or_default()
+        session_added(quantity, listed(row), per_trade)
     } else {
-        SessionAdded {
+        Some(SessionAdded {
             copies: quantity,
             trades: (quantity / per_trade).ceil(),
-        }
+        })
     }
 }
 
@@ -637,7 +643,8 @@ pub fn review_plan(request: &PlanRequest) -> ReviewPlan {
         row_bounds.push(bounds(row, row_lot));
         let per_trade = row.per_trade.unwrap_or(f64::NAN);
         let added = added(row, quantity, per_trade);
-        let subtotal = platinum * added.copies;
+        // A send refused for lowering its listing sends nothing.
+        let subtotal = platinum * added.map_or(0.0, |a| a.copies);
         subtotals.push(subtotal);
         if !row.include {
             each.push(Vec::new());
@@ -646,8 +653,8 @@ pub fn review_plan(request: &PlanRequest) -> ReviewPlan {
         total += subtotal;
         trades = trades
             .filter(|_| valid_session_lot(quantity, per_trade, row.bulk))
-            .map(|t| t + added.trades);
-        let found = row_problems(row, platinum, quantity, row_lot);
+            .and_then(|t| Some(t + added?.trades));
+        let found = row_problems(row, platinum, quantity, row_lot, added);
         problems.extend(found.iter().copied());
         each.push(found);
     }

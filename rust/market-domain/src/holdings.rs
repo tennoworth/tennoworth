@@ -208,10 +208,10 @@ impl Issue {
         match self {
             Self::Goal { message } | Self::Orders { message } => message.clone(),
             Self::NoScan => "Scan inventory before allocating copies.".into(),
-            Self::OverOwned { slug, rank: None } => format!("{slug}: protected and listed copies exceed the current inventory; review existing orders."),
+            Self::OverOwned { slug, rank: None } => format!("{slug}: kept and listed copies exceed the current inventory; review existing orders."),
             Self::OverOwned { slug, rank: Some(rank) } => format!("{slug} rank {rank}: copies in use and listed exceed the current inventory; review existing orders."),
             Self::MissingProtected { slug, count } => format!(
-                "{slug}: {count} protected copies are not present in the confirmed inventory."
+                "{slug}: {count} kept copies are not present in the confirmed inventory."
             ),
         }
     }
