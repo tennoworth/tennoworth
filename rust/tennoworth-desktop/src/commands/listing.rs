@@ -948,7 +948,10 @@ mod tests {
         );
         assert_eq!(state.items["arcane_energize"].listed, Some(0));
         assert_eq!(
-            (row.own_listed, state.items["arcane_energize"].own_listed),
+            (
+                state.rows["arcane_energize||5"].own_listed,
+                state.rows["arcane_energize|"].own_listed
+            ),
             (Some(1), Some(0))
         );
         assert!(!state.conflicts);
@@ -1053,13 +1056,14 @@ mod tests {
             {"id":"r","itemId":"relic","platinum":20,"item":{"slug":"lith_a1_relic"},"quantity":1,"subtype":"radiant"}
         ],"buy":[]}});
         let state = crate::services::trading::protection::state(&db, &market, Ok(orders)).unwrap();
-        let fish = &state.items["murkray"];
-        assert_eq!(fish.own_listed, Some(0));
         assert_eq!(
-            fish.own_listed_variants,
-            std::collections::BTreeMap::from([("medium".into(), 2), ("small".into(), 1)])
+            (
+                state.rows["murkray|small"].own_listed,
+                state.rows["murkray|medium"].own_listed
+            ),
+            (Some(1), Some(2))
         );
-        assert_eq!(fish.listed, Some(3));
+        assert_eq!(state.items["murkray"].listed, Some(3));
     }
 
     /// A player with no keep rule: no keep-copies count and no Keep plan.

@@ -153,14 +153,15 @@ it('starts the rows the advisor says to hold left out of a batch, but not one li
 });
 
 it('prepares every row for the review with its snapshot, bulk status and own listed copies', () => {
-  const context = { snapshotId: 7, bulkSlugs: new Set(['arcane_energize']), listedFor: (row: ListingCandidate) => row.slug === 'arcane_energize' ? 2 : 0 };
+  const sizes: Record<string, number> = { small: 4 };
+  const context = { snapshotId: 7, bulkSlugs: new Set(['arcane_energize']), listedFor: (row: ListingCandidate) => row.slug !== 'arcane_energize' ? 0 : row.subtype ? sizes[row.subtype] ?? 0 : 2 };
   const base = { name: 'X', owned: 5, sellable: 3, low_sell: 10, avg_price: 10, clearing_price: 10 };
   expect(reviewRow({ ...base, slug: 'arcane_energize' }, context)).toMatchObject({ inventory_snapshot_id: 7, bulk: true, listed: 2 });
   expect(reviewRow({ ...base, slug: 'serration' }, context)).toMatchObject({ bulk: false, listed: 0 });
   // A fish size gets its own size's order back (native holdings report it
   // per row), and a set row's copies are its parts'. A Trade Session row does
   // not come through here: its review adds the copies of the order it reads.
-  expect(reviewRow({ ...base, slug: 'arcane_energize', subtype: 'small', variant: 'small' }, context).listed).toBe(2);
+  expect(reviewRow({ ...base, slug: 'arcane_energize', subtype: 'small', variant: 'small' }, context).listed).toBe(4);
   expect(reviewRow({ ...base, slug: 'arcane_energize', components: { part: 1 } }, context).listed).toBe(0);
   // Unknown bulk status and snapshot stay unknown rather than guessed.
   expect(reviewRow({ ...base, slug: 'arcane_energize' }, { ...context, snapshotId: null, bulkSlugs: null })).toMatchObject({ inventory_snapshot_id: undefined, bulk: false });

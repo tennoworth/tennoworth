@@ -501,7 +501,7 @@ mod tests {
             &["receiver"],
             &serde_json::json!({"data":{"sell":[order("plain", 2, None), order("crafted", 3, Some("crafted"))],"buy":[]}}),
         );
-        assert_eq!(held.items["receiver"].own_listed, Some(2));
+        assert_eq!(held.rows["receiver|"].own_listed, Some(2));
         assert_eq!(held.items["receiver"].listed, Some(5));
     }
     #[test]
@@ -537,7 +537,7 @@ mod tests {
         // order rather than replacing the set's.
         assert!(parts
             .keys()
-            .all(|part| held.items[part].own_listed == Some(0)));
+            .all(|part| held.rows[&format!("{part}|")].own_listed == Some(0)));
         assert_eq!(
             parts.values().sum::<u32>(),
             fixture["trade_slots"].as_u64().unwrap() as u32

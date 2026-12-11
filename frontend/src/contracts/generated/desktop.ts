@@ -12,21 +12,7 @@ export type Allocation = { owned: number, protected: number,
 /**
  * Local protection only; never authorizes posting without current orders.
  */
-estimated: number | null, listed: number | null, available: number | null,
-/**
- * Copies on the item's own open sell orders, read with `listed` from the
- * same orders: set listings stay sets rather than counting toward their
- * parts. A listing send replaces that order's quantity, so the review
- * starts at these plus `available`.
- */
-own_listed: number | null,
-/**
- * Copies on the item's own open orders for each size priced apart (a
- * fish's), which `own_listed` leaves out: a send for a size replaces
- * that size's order. Empty when no such order is open or the orders are
- * unknown.
- */
-own_listed_variants?: { [key in string]: number }, };
+estimated: number | null, listed: number | null, available: number | null, };
 
 export type Announcement = { id: string, starts_at: string, ends_at: string, title: string, body: string, source_url: string, };
 

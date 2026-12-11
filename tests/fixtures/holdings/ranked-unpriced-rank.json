@@ -41,16 +41,14 @@
           "protected": 0,
           "estimated": 2,
           "listed": 0,
-          "available": 2,
-          "own_listed": 0
+          "available": 2
         },
         "5": {
           "owned": 1,
           "protected": 0,
           "estimated": 1,
           "listed": 0,
-          "available": 1,
-          "own_listed": 0
+          "available": 1
         }
       }
     },

@@ -122,18 +122,6 @@ pub struct Allocation {
     pub estimated: Option<u32>,
     pub listed: Option<u32>,
     pub available: Option<u32>,
-    /// Copies on the item's own open sell orders, read with `listed` from the
-    /// same orders: set listings stay sets rather than counting toward their
-    /// parts. A listing send replaces that order's quantity, so the review
-    /// starts at these plus `available`.
-    #[serde(default)]
-    pub own_listed: Option<u32>,
-    /// Copies on the item's own open orders for each size priced apart (a
-    /// fish's), which `own_listed` leaves out: a send for a size replaces
-    /// that size's order. Empty when no such order is open or the orders are
-    /// unknown.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub own_listed_variants: BTreeMap<String, u32>,
 }
 
 pub fn allocate(
@@ -150,8 +138,6 @@ pub fn allocate(
         estimated: Some(owned.saturating_sub(protected)),
         listed,
         available: listed.map(|listed| owned.saturating_sub(protected).saturating_sub(listed)),
-        own_listed: None,
-        own_listed_variants: BTreeMap::new(),
     }
 }
 
@@ -513,13 +499,6 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
                 .as_ref()
                 .map(|l| l.items.get(slug).copied().unwrap_or(0)),
         );
-        row.own_listed = listed
-            .as_ref()
-            .map(|l| l.own.get(slug).copied().unwrap_or(0));
-        row.own_listed_variants = listed
-            .as_ref()
-            .and_then(|l| l.own_variants.get(slug).cloned())
-            .unwrap_or_default();
         settle(&mut row);
         if !known(slug) {
             row.estimated = None;
@@ -556,13 +535,6 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
                     available: (!missing && !goal_unresolved)
                         .then_some(())
                         .and(listed.as_ref().map(|_| 0)),
-                    own_listed: listed
-                        .as_ref()
-                        .map(|l| l.own.get(slug).copied().unwrap_or(0)),
-                    own_listed_variants: listed
-                        .as_ref()
-                        .and_then(|l| l.own_variants.get(slug).cloned())
-                        .unwrap_or_default(),
                 },
             );
         }
@@ -586,8 +558,6 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
                 .unwrap_or(0)
         });
         let mut row = allocate(owned, in_use, 0, 0, rank_listed);
-        // A ranked order is never a set's, so every listed copy is its own.
-        row.own_listed = row.listed;
         settle(&mut row);
         if !known(slug) {
             row.estimated = None;
