@@ -216,6 +216,13 @@ web_operations! {
     ),
     YearViews: YearViewsRequest => Vec<YearView> = |input: YearViewsRequest| Ok::<_, String>(advisor::year_views(&input)),
     #[cfg(feature = "desktop-views")]
+    RowIdentities: crate::holdings::IdentityRequest => Vec<crate::holdings::Identity> = |input: crate::holdings::IdentityRequest| Ok::<_, String>(
+        crate::holdings::row_identities(&input)
+    ),
+    UntieredHistory: Vec<crate::history::TierFacts> => Vec<bool> = |input: Vec<crate::history::TierFacts>| Ok::<_, String>(
+        input.iter().map(crate::history::untiered_history).collect()
+    ),
+    #[cfg(feature = "desktop-views")]
     PriceFromRule: PriceRuleRequest => Option<f64> = |input: PriceRuleRequest| Ok::<_, String>(
         listing::price_from_rule(input.rule, &input.evidence)
     ),
@@ -446,6 +453,34 @@ mod tests {
         assert_eq!(
             call(json!({ "op": "select_picks", "input": { "rows": by_name, "cap": 2 } })),
             json!({ "op": "select_picks", "result": [7, 5] })
+        );
+    }
+
+    // The webview names rows from the snapshot items it holds. A `ranked`
+    // tier at rank 0 prices no ranked copies, as the desktop reads it.
+    #[cfg(feature = "desktop-views")]
+    #[test]
+    fn row_identities_read_the_snapshot_tiers() {
+        let items = json!({
+            "fish": { "subtypes": ["small", "large"] },
+            "plain": { "ranked": { "rank": 0 } },
+            "arcane": { "ranked": { "rank": 5 } },
+            "lith_a1_relic": {},
+        });
+        let rows = json!([
+            { "slug": "fish", "subtype": "small" },
+            { "slug": "fish", "subtype": "medium" },
+            { "slug": "plain", "rank": 0 },
+            { "slug": "arcane", "rank": 5 },
+            { "slug": "arcane", "rank": 3 },
+            { "slug": "lith_a1_relic", "subtype": "intact" },
+            { "slug": "gone" },
+        ]);
+        assert_eq!(
+            call(json!({ "op": "row_identities", "input": { "rows": rows, "items": items } })),
+            json!({ "op": "row_identities", "result": [
+                "listable", "unpriced_variant", "unpriced_rank", "listable", "unpriced_rank", "relic", "not_in_market"
+            ] })
         );
     }
 

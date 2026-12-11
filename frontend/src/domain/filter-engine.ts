@@ -10,6 +10,7 @@ import type { ScoredInventoryFact, Verdict } from '../contracts/generated/domain
 import type { SellFilterRow, EmptyReason as NativeEmptyReason } from '../contracts/generated/web';
 import { lookup, pricedVariant, variantEntry } from './market';
 import { marketAtRank } from './order-prices';
+import type { PresetName } from './presets';
 import { crowdedBook } from './book-depth';
 import { call, jsNumber, native } from './native';
 import { rememberTagGroups } from './tag-groups';
@@ -35,7 +36,7 @@ export interface FilterState {
   adviceOnly: boolean;
 }
 
-export type EmptyReason = NativeEmptyReason & { preset?: string | null };
+export type EmptyReason = NativeEmptyReason & { preset?: PresetName | null };
 
 interface Joined { key: string; rec: OwnedRecord; m: MarketItemEntry }
 
@@ -241,7 +242,7 @@ export function computeEmptyReason(
   market: Market | null | undefined,
   filters: FilterState,
   resultsLength: number,
-  activePreset: string | null,
+  activePreset: PresetName | null,
   advice?: Map<string, Verdict>,
 ): EmptyReason | null {
   if (resultsLength > 0 || !owned.size) return null;

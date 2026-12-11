@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, screen } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import { cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import GamingSell from './GamingSell.svelte';
 import type { SellRow } from '../../contracts/selling';
@@ -17,14 +18,113 @@ const row: SellRow = {
   vault_status: 'available',
 };
 
+const props = {
+  results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask' as const, offset: 0 },
+  ready: true, pending: false, hasInventory: true, canList: true, blockReason: null as string | null, actionLabel: null, tradeAllowance: null, adviceError: null as string | null, adviceRetrying: false, calculationError: null as string | null, marketLoadError: null as string | null, marketReloading: false, onreloadmarket: vi.fn(),
+  onlist: vi.fn(), oncheck: vi.fn(), onretry: vi.fn(),
+};
+
 // The pad view quoted the rounded clearing price while the review it opens
 // lists at the platinum floor, after the player's rule: 3p shown, 5p listed.
 it('quotes each pick at the price its listing starts at', () => {
   render(GamingSell, { props: {
     results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask', offset: 0 },
-    ready: true, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null,
-    onlist: vi.fn(), oncheck: vi.fn(),
+    ready: true, pending: false, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null, adviceError: null, adviceRetrying: false, calculationError: null, marketLoadError: null, marketReloading: false, onreloadmarket: vi.fn(),
+    onlist: vi.fn(), oncheck: vi.fn(), onretry: vi.fn(),
   } });
   expect(screen.getByText('2 × 5p each')).toBeTruthy();
   expect(screen.getByRole('button', { name: /Cheap Mod/ }).textContent).toContain('10p');
+});
+
+// Without the advisor, picks include rows it would hold. The desktop layout
+// says so with Retry; the pad layout listed them silently.
+it('says when hold/sell advice failed and retries it', async () => {
+  const onretry = vi.fn();
+  render(GamingSell, { props: { ...props, adviceError: 'history unavailable', onretry } });
+  expect(screen.getByRole('status').textContent).toContain('Hold/sell advice unavailable: history unavailable');
+  await fireEvent.click(screen.getByRole('button', { name: 'Retry calculations' }));
+  expect(onretry).toHaveBeenCalledOnce();
+});
+
+// With the Hold/sell preset the advice failure is the calculation's own
+// error: there are no picks to warn about, and "Working out what sells" would
+// never end. The error takes its place, with Retry.
+it('shows a failed calculation instead of a wait that never ends', async () => {
+  const onretry = vi.fn();
+  render(GamingSell, { props: { ...props, ready: false, adviceError: null, calculationError: 'history unavailable', onretry } });
+  expect(screen.queryByText('Working out what sells…')).toBeNull();
+  expect(screen.queryByText(/Hold\/sell advice unavailable/)).toBeNull();
+  expect(screen.getByRole('alert').textContent).toContain('Sale calculations unavailable: history unavailable');
+  await fireEvent.click(screen.getByRole('button', { name: 'Retry calculations' }));
+  expect(onretry).toHaveBeenCalledOnce();
+});
+
+// With every quantity unknown nothing is being worked out: the block notice
+// and its button are the whole pane, not over a wait that never ends.
+it('leaves only the block notice when quantities are unknown and nothing is pending', async () => {
+  const { rerender } = render(GamingSell, { props: { ...props, ready: false, pending: true } });
+  expect(screen.getByText('Working out what sells…')).toBeTruthy();
+  await rerender({ ...props, ready: false, pending: false, canList: false, blockReason: 'Check your listings first.', actionLabel: 'Check listings' });
+  expect(screen.queryByText('Working out what sells…')).toBeNull();
+  expect(screen.getByText('Check your listings first.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Check listings/ })).toBeTruthy();
+});
+
+// The section's first focus goes to the top pick (focusSectionDefault); after
+// that the player's focus is theirs. A second A on Retry after a retry that
+// failed again must retry, not open the pick the notice warns about.
+it('leaves the focus on Retry when a retry fails again and the picks return', async () => {
+  const onretry = vi.fn();
+  const { rerender } = render(GamingSell, { props: { ...props, adviceError: 'history unavailable', onretry } });
+  const retry = () => screen.getByRole('button', { name: 'Retry calculations' });
+  retry().focus();
+  await fireEvent.click(retry());
+  expect(onretry).toHaveBeenCalledOnce();
+  await rerender({ ...props, ready: false, adviceError: 'history unavailable', onretry });
+  retry().focus();
+  await rerender({ ...props, ready: true, adviceError: 'history unavailable', onretry });
+  await tick();
+  expect(document.activeElement).toBe(retry());
+});
+
+// Retry while its own retry runs: a second press would bump the calculation
+// epoch and restart the run in flight. Retry says it is retrying, ignores the
+// press and keeps the focus (aria-disabled, not disabled).
+it('ignores Retry while the advice is being retried, and keeps the focus on it', async () => {
+  const onretry = vi.fn();
+  render(GamingSell, { props: { ...props, adviceError: 'history unavailable', adviceRetrying: true, onretry } });
+  const retry = screen.getByRole('button', { name: 'Retrying…' });
+  retry.focus();
+  await fireEvent.click(retry);
+  expect(onretry).not.toHaveBeenCalled();
+  expect(retry.getAttribute('aria-disabled')).toBe('true');
+  expect(document.activeElement).toBe(retry);
+});
+
+it('ignores the failed calculation\'s Retry while the calculation runs again', async () => {
+  const onretry = vi.fn();
+  render(GamingSell, { props: { ...props, ready: false, pending: true, calculationError: 'history unavailable', onretry } });
+  await fireEvent.click(screen.getByRole('button', { name: 'Retrying…' }));
+  expect(onretry).not.toHaveBeenCalled();
+});
+
+// Without the market snapshot nothing can be worked out; the pane said
+// nothing at all. It names the failure, as the desktop layout does.
+it('says why when the market snapshot did not load', () => {
+  render(GamingSell, { props: { ...props, ready: false, pending: false, marketLoadError: 'Market data unavailable' } });
+  expect(screen.getByRole('alert').textContent).toContain('Market data unavailable');
+  expect(screen.queryByText('Working out what sells…')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+});
+
+it('reloads the market from its notice, and ignores a press while the reload runs', async () => {
+  const onreloadmarket = vi.fn();
+  const { rerender } = render(GamingSell, { props: { ...props, ready: false, marketLoadError: 'Market data unavailable', onreloadmarket } });
+  await fireEvent.click(screen.getByRole('button', { name: 'Reload market' }));
+  expect(onreloadmarket).toHaveBeenCalledOnce();
+  await rerender({ ...props, ready: false, marketLoadError: 'Market data unavailable', marketReloading: true, onreloadmarket });
+  const busy = screen.getByRole('button', { name: 'Reloading…' });
+  expect(busy.getAttribute('aria-disabled')).toBe('true');
+  await fireEvent.click(busy);
+  expect(onreloadmarket).toHaveBeenCalledOnce();
 });

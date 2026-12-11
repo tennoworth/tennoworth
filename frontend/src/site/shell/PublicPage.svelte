@@ -146,7 +146,7 @@
         <h2>Recent daily median observations</h2>
         <p>Available observations in source order, oldest first. The snapshot does not provide an exact date for each entry; these are not a continuous dated history.</p>
         <ol>{#each item?.recent ?? [] as value}<li>{price(value)}</li>{:else}<li>Recent observations unavailable.</li>{/each}</ol>
-        <ItemHistory {slug} load={() => transport.loadHistory()} />
+        {#if item?.dated}<ItemHistory {slug} load={() => transport.loadHistory()} />{:else if item}<p>Dated price history is not available for items that trade in tiers, such as relic refinements, fish sizes, crafted or blueprint copies and veiled rivens. The snapshot values above are unchanged.</p>{/if}
         <p><a href="https://warframe.market/items/{slug}" rel="noopener noreferrer">Check current {heading} orders on warframe.market</a></p>
         <p><a href="/guides/sell-prime-sets-or-parts/">How to compare sets and parts</a> · <a href="/tools/ducats-vs-platinum/">Compare ducat opportunity cost</a></p>
       {/if}

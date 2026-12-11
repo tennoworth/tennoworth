@@ -2,7 +2,7 @@
   import { SECTIONS, type Section } from './sections';
   import { onMount } from 'svelte';
   import { t } from '../../i18n/i18n.svelte';
-  import { startNavigator } from './navigator';
+  import { focusSectionDefault, startNavigator } from './navigator';
   import GamingSell from './GamingSell.svelte';
   import GamingRewards from './GamingRewards.svelte';
   import GamingOrders from './GamingOrders.svelte';
@@ -20,9 +20,10 @@
   /** Sections whose rows name an item, so View opens its details. */
   const WITH_DETAILS: Section[] = ['sell', 'watches', 'ledger'];
 
-  let { ordersIssues, market, priceRule, results, ready, hasInventory, canList, blockReason, actionLabel, oncheck, tradeAllowance, scanning, scanText, wfmStatus, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
+  let { ordersIssues, market, priceRule, results, ready, pending, hasInventory, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
     results: SellRow[];
     ready: boolean;
+    pending: boolean;
     hasInventory: boolean;
     canList: boolean;
     /** Listings that need a fix; X offers "Fix all prices" only when some do. */
@@ -32,6 +33,13 @@
     blockReason: string | null;
     actionLabel: string | null;
     oncheck: () => void;
+    adviceError: string | null;
+    adviceRetrying: boolean;
+    calculationError: string | null;
+    marketLoadError: string | null;
+    marketReloading: boolean;
+    onreloadmarket: () => void;
+    onretry: () => void;
     tradeAllowance: TradeAllowance | null;
     scanning: boolean;
     scanText: string;
@@ -74,14 +82,19 @@
   }
   const connect = () => onauth(wfmStatus?.logged_in ? 'needs_unlock' : 'needs_login');
 
+  // Waits for the shown section's default control; any input from the player
+  // ends the wait.
+  let settleFocus = () => {};
   function show(next: Section) {
     section = next;
     void refreshOverlay();
-    // The new section's first control takes focus, so A works at once.
+    settleFocus();
+    // The new section's default control takes focus, so A works at once. Two
+    // shows in one pad frame queue two of these; each ends the wait before it.
     queueMicrotask(() => {
+      settleFocus();
       const pane = root?.querySelector<HTMLElement>('.gm-pane:not([hidden])');
-      const first = pane?.querySelector<HTMLElement>('[data-pad-default]:not([disabled])') ?? pane?.querySelector<HTMLElement>('button:not([disabled]), [tabindex="0"]');
-      first?.focus({ preventScroll: true });
+      settleFocus = pane ? focusSectionDefault(pane) : () => {};
     });
   }
   /** The focused row's item in the shared picture viewer, with its copy buttons. */
@@ -99,6 +112,11 @@
     void refreshOverlay();
     const refresh = () => void refreshOverlay();
     window.addEventListener('focus', refresh);
+    // Captured before the navigator acts on the same input, so a section it
+    // opens starts a wait of its own.
+    const acted = () => settleFocus();
+    window.addEventListener('keydown', acted, true);
+    root!.addEventListener('pointerdown', acted, true);
     const stop = startNavigator(root!, {
       back: () => { if (section !== 'sell') show('sell'); },
       prev: () => step(-1),
@@ -107,9 +125,9 @@
       scan: () => { if (!scanning) onscan(); },
       secondary: () => ({ sell, rewards, orders, watches, ledger: undefined, setup: undefined })[section]?.secondary(),
       details: () => { if (WITH_DETAILS.includes(section)) details(); },
-    });
+    }, acted);
     show('sell');
-    return () => { stop(); window.removeEventListener('focus', refresh); };
+    return () => { stop(); settleFocus(); window.removeEventListener('focus', refresh); window.removeEventListener('keydown', acted, true); root?.removeEventListener('pointerdown', acted, true); };
   });
 
   let secondaryLabel = $derived(({ sell: !hasInventory ? '' : canList ? t('gaming.listAll') : (actionLabel ?? t('sell.checkListings')), rewards: t('gaming.refresh'), orders: ordersIssues ? t('gaming.fixAll') : '', watches: watchCount ? t('watches.checkNow') : '', ledger: '', setup: '' })[section]);
@@ -131,7 +149,7 @@
   </header>
   <div class="gm-notices"><GamingOffer /></div>
   <main class="gm-body">
-    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {ready} {hasInventory} {canList} {blockReason} {actionLabel} {tradeAllowance} {onlist} {oncheck} /></div>
+    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {ready} {pending} {hasInventory} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {adviceRetrying} {calculationError} {marketLoadError} {marketReloading} {onreloadmarket} {onlist} {oncheck} {onretry} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>
     <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} input={ordersInput} active={section === 'orders'} {wfmStatus} onconnect={connect} /></div>
     <div class="gm-pane" hidden={section !== 'watches'}><GamingWatches bind:this={watches} active={section === 'watches'} oncount={(count) => (watchCount = count)} /></div>
@@ -219,6 +237,7 @@
   .gaming :global(.gm-section) { display: flex; flex-direction: column; gap: var(--s3); height: 100%; min-height: 0; }
   .gaming :global(.gm-section > .gm-list) { flex: 1; min-height: 0; }
   .gaming :global(.gm-notice) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--border); box-shadow: inset 3px 0 0 var(--warn); background: var(--panel); }
+  .gaming :global(.gm-notice[data-tone='bad']) { box-shadow: inset 3px 0 0 var(--bad); }
   .gaming :global(.gm-notice p) { margin: 0; flex: 1 1 20rem; }
   .gaming :global(.gm-head) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
   .gaming :global(.gm-head h2) { margin: 0; font-family: var(--font-ui); font-size: var(--text-heading); }

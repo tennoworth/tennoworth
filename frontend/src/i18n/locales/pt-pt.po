@@ -711,6 +711,18 @@ msgctxt "sell.retryCalculations"
 msgid "Retry calculations"
 msgstr "Repetir cálculos"
 
+#. Button after the price snapshot failed to load.
+#, fuzzy
+msgctxt "sell.reloadMarket"
+msgid "Reload market"
+msgstr "Recarregar mercado"
+
+#. The Reload market button while the reload runs.
+#, fuzzy
+msgctxt "sell.reloadingMarket"
+msgid "Reloading…"
+msgstr "A recarregar…"
+
 #. Warning banner; age is like "3 d ago".
 #, fuzzy
 msgctxt "sell.stalePrices"
@@ -5533,6 +5545,12 @@ msgstr "Conselhos de manter/vender indisponíveis: {error}"
 msgctxt "shell.retryCalculations"
 msgid "Retry calculations"
 msgstr "Repetir cálculos"
+
+#. The Retry calculations button while the retry runs.
+#, fuzzy
+msgctxt "shell.retryingCalculations"
+msgid "Retrying…"
+msgstr "A tentar novamente…"
 
 #. View heading.
 #, fuzzy

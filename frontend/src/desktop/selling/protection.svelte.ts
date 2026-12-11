@@ -1,4 +1,5 @@
-import type { OwnedRecord } from '../../contracts/data';
+import type { Market, OwnedRecord } from '../../contracts/data';
+import { call } from '../../domain/native';
 import type { DesktopServices } from '../../contracts/services';
 import { t } from '../../i18n/i18n.svelte';
 import type { Allocation, ProtectionPlan, ProtectionState, ProtectionInventory } from '../../contracts/protection';
@@ -46,7 +47,23 @@ export interface ProtectionSchedule {
  *  checks every saved rule again; tests/fixtures/holdings pins the two
  *  together. */
 export function keepable(owned: Iterable<{ slug: string; rank?: number | null }>, market: { items: Record<string, unknown> } | null | undefined): string[] {
-  return [...new Set([...owned].filter(row => row.rank == null && !row.slug.endsWith('_set') && !row.slug.endsWith('_relic') && market?.items[row.slug]).map(row => row.slug))].sort();
+  return [...new Set([...owned].filter(row => row.rank == null && sellableItem(row.slug, market)).map(row => row.slug))].sort();
+}
+
+const sellableItem = (slug: string, market: { items: Record<string, unknown> } | null | undefined) =>
+  !slug.endsWith('_set') && !slug.endsWith('_relic') && !!market?.items[slug];
+
+/** The owned rows native holdings will name listable, by native's own rule
+ *  (`market_domain::holdings::row_identities`). Before holdings answer, only
+ *  these count as rows whose copies are not known yet. */
+export function pendingListableKeys(owned: ReadonlyMap<string, OwnedRecord>, market: Pick<Market, 'items'> | null | undefined): string[] {
+  const rows = [...owned];
+  const items = Object.fromEntries([...new Set(rows.map(([, row]) => row.slug))].flatMap(slug => {
+    const item = market?.items[slug];
+    return item ? [[slug, { subtypes: item.subtypes ?? [], ranked: item.ranked ?? null }]] : [];
+  }));
+  const identities = call({ op: 'row_identities', input: { rows: rows.map(([, row]) => ({ slug: row.slug, subtype: row.subtype ?? null, rank: row.rank ?? null })), items } });
+  return rows.filter((_, index) => identities[index] === 'listable').map(([key]) => key);
 }
 
 export class ProtectionController {

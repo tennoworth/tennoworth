@@ -50,6 +50,20 @@ function renderPane(props: Partial<ComponentProps<typeof SellPane>> = {}) {
 afterEach(cleanup);
 
 describe('SellPane', () => {
+  // A failed price snapshot offers Reload market, busy while the reload runs.
+  it('reloads a market that failed to load, and ignores a press while the reload runs', async () => {
+    const onreloadmarket = vi.fn();
+    const { rerender } = renderPane({ marketLoadError: 'Prices offline', onreloadmarket });
+    expect(screen.getByRole('alert').textContent).toContain('Prices offline');
+    await fireEvent.click(screen.getByRole('button', { name: 'Reload market' }));
+    expect(onreloadmarket).toHaveBeenCalledOnce();
+    await rerender({ marketLoadError: 'Prices offline', onreloadmarket, marketReloading: true });
+    const busy = screen.getByRole('button', { name: 'Reloading…' });
+    expect(busy.getAttribute('aria-disabled')).toBe('true');
+    await fireEvent.click(busy);
+    expect(onreloadmarket).toHaveBeenCalledOnce();
+  });
+
   it('labels the bulk listing action without a batch size and states the staged count in its title', () => {
     renderPane();
     expect(screen.getByRole('heading', { name: 'Sell' })).toBeTruthy();

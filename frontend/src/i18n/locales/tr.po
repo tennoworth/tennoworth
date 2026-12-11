@@ -711,6 +711,18 @@ msgctxt "sell.retryCalculations"
 msgid "Retry calculations"
 msgstr "Hesaplamaları yeniden dene"
 
+#. Button after the price snapshot failed to load.
+#, fuzzy
+msgctxt "sell.reloadMarket"
+msgid "Reload market"
+msgstr "Pazarı yeniden yükle"
+
+#. The Reload market button while the reload runs.
+#, fuzzy
+msgctxt "sell.reloadingMarket"
+msgid "Reloading…"
+msgstr "Yeniden yükleniyor…"
+
 #. Warning banner; age is like "3 d ago".
 #, fuzzy
 msgctxt "sell.stalePrices"
@@ -5533,6 +5545,12 @@ msgstr "Tut/sat önerisi kullanılamıyor: {error}"
 msgctxt "shell.retryCalculations"
 msgid "Retry calculations"
 msgstr "Hesaplamaları yeniden dene"
+
+#. The Retry calculations button while the retry runs.
+#, fuzzy
+msgctxt "shell.retryingCalculations"
+msgid "Retrying…"
+msgstr "Yeniden deneniyor…"
 
 #. View heading.
 #, fuzzy

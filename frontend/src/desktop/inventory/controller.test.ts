@@ -1,5 +1,5 @@
 const sources = { loadMarket: async () => { throw new Error('offline'); }, loadCatalogs: vi.fn(), normalizeInventory: vi.fn() };
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { InventoryController } from './controller.svelte';
 import { ListingController } from '../selling/controller.svelte';
 import { FilterController } from '../selling/filters.svelte';
@@ -7,6 +7,7 @@ import { DesktopCmdError } from '../../contracts/errors';
 import type { StateStore } from '../../contracts/state-store';
 import type { Snapshot } from '../../adapters/state-store';
 import type { Market, PendingPlan } from '../../contracts/data';
+import type { PresetName } from '../../domain/presets';
 
 
 function store(snapshot: Snapshot | null = null, settings: Record<string, string> = {}): StateStore {
@@ -51,6 +52,43 @@ describe('inventory lifecycle', () => {
       expect(c.phase).toBe('done');
       expect(c.resolved.owned.get('item')).toEqual(snapshot.owned.get('item'));
       expect(c.marketLoadError).toContain('saved inventory');
+    } finally { log.mockRestore(); }
+  });
+
+  // The failed snapshot offers Reload market. A press loads it once, the way
+  // startup does; a second press while it runs is ignored, and the error
+  // stays until the snapshot lands.
+  it('reloads a market that failed to load, once per press, keeping the error until it lands', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      let answer!: (market: Market) => void;
+      const loadMarket = vi.fn(async (): Promise<Market> => { throw new Error('offline'); });
+      const c = new InventoryController(store(snapshot), {
+        loadCachedMarket: async () => null, refreshMarket: async () => ({ updated: false, updatedAt: null, etag: null }),
+        fetchInventory: vi.fn(),
+      }, { ...sources, loadMarket });
+      await c.restore();
+      expect(c.marketLoadError).not.toBeNull();
+      loadMarket.mockClear();
+      loadMarket.mockImplementationOnce(() => { throw new Error('still offline'); });
+      await c.reloadMarket();
+      expect(loadMarket).toHaveBeenCalledOnce();
+      expect(c.marketLoadError).not.toBeNull();
+      expect(c.marketReloading).toBe(false);
+      loadMarket.mockClear();
+      loadMarket.mockImplementationOnce(() => new Promise<Market>((done) => { answer = done; }));
+      const first = c.reloadMarket();
+      const second = c.reloadMarket();
+      expect(c.marketReloading).toBe(true);
+      expect(c.marketLoadError).not.toBeNull();
+      const market = { items: {}, updated_at: '2026-12-11T00:00:00Z' } as unknown as Market;
+      await vi.waitFor(() => expect(loadMarket).toHaveBeenCalled());
+      answer(market);
+      await Promise.all([first, second]);
+      expect(loadMarket).toHaveBeenCalledOnce();
+      expect(c.market).toBe(market);
+      expect(c.marketLoadError).toBeNull();
+      expect(c.marketReloading).toBe(false);
     } finally { log.mockRestore(); }
   });
 
@@ -108,6 +146,9 @@ it('restores filter preferences and preserves reserves when changing presets', a
   expect(c.view).toBe('orders');
   c.applyPreset('default');
   expect(c.reserveCopies).toBe(3);
+  // Every preset lookup reads the active name as a key of PRESETS, so a name
+  // outside the table must not type-check.
+  expectTypeOf(c.activePreset).toEqualTypeOf<PresetName | null>();
   for (const raw of ['-1', '1000001', '2abc', '1.5', '']) expect(await c.setReserveCopies(raw), raw).toEqual({ kind: 'range' });
   expect(save).not.toHaveBeenCalled();
   expect(c.reserveCopies).toBe(3);

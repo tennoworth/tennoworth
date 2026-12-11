@@ -3,7 +3,7 @@ import { listingBlockReason as listingEligibilityBlockReason, listingActionLabel
 import { t } from '../../i18n/i18n.svelte';
 import { advisorInput, relicInput, scoreInput, setInput, type CalcInputs } from './calc-inputs';
 import type { InventoryController } from '../inventory/controller.svelte';
-import type { ProtectionController } from './protection.svelte';
+import { pendingListableKeys, type ProtectionController } from './protection.svelte';
 import type { ListingController } from './controller.svelte';
 import type { FilterController, View } from './filters.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
@@ -28,9 +28,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // each may offer (`market_domain::holdings`). None until they describe
   // the inventory on screen.
   let holdings = $derived(allocationMatches ? protection.state?.rows ?? null : null);
-  // Rows native lists; until holdings arrive every row is a candidate whose
-  // copies are not yet known.
-  let listableKeys = $derived([...inventory.resolved.owned.keys()].filter(key => !holdings || holdings[key]?.identity === 'listable'));
+  // Rows native lists; until holdings arrive, the rows native will list are
+  // candidates whose copies are not yet known.
+  let listableKeys = $derived(holdings ? [...inventory.resolved.owned.keys()].filter(key => holdings![key]?.identity === 'listable') : pendingListableKeys(inventory.resolved.owned, inventory.market));
   let unknownKeys = $derived(new Set(listableKeys.filter(key => holdings?.[key]?.estimated == null)));
   // Allocation ids (see allocationId) whose quantity could not be placed.
   let unknownSlugs = $derived(new Set([...unknownKeys].map(key => allocationId(inventory.resolved.owned.get(key)!))));
@@ -74,10 +74,11 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let completeSetKey = $derived(completeResult.value.map(set => set.set_slug).join(','));
   let completeSetSlugs = $derived(completeSetKey ? completeSetKey.split(',') : []);
   let showLosingSets = $derived(filters.activePreset === 'sets');
+  let preset = $derived(filters.activePreset ? PRESETS[filters.activePreset] : null);
   // Scoring sees only the sets that win, so opening the Sets view (which adds
   // the losing ones, with nothing to sell) does not rescore the inventory.
-  let scoredSets = $derived(withSets(PRESETS[filters.activePreset ?? '']?.sparesOnly ? [] : completeSets, availableOwned, guidanceAvailability, false));
-  let guidedSets = $derived(withSets(PRESETS[filters.activePreset ?? '']?.sparesOnly ? [] : completeSets, availableOwned, guidanceAvailability, showLosingSets));
+  let scoredSets = $derived(withSets(preset?.sparesOnly ? [] : completeSets, availableOwned, guidanceAvailability, false));
+  let guidedSets = $derived(withSets(preset?.sparesOnly ? [] : completeSets, availableOwned, guidanceAvailability, showLosingSets));
   let sellOwned = $derived(new Map([...guidanceOwned, ...guidedSets.sets]));
 
   let results = $state<SellRow[]>([]);
@@ -89,13 +90,13 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // unfiltered preset results.
   let tableView = $state<TableView>({ rows: [], active: false });
 
-  let visibleColumns = $derived<string[] | null>(filters.columnChoice[filters.columnKey] ?? (filters.activePreset ? PRESETS[filters.activePreset]?.columns ?? null : null));
+  let visibleColumns = $derived<string[] | null>(filters.columnChoice[filters.columnKey] ?? preset?.columns ?? null);
   // A preset's optional default sort, handed to ResultsTable. Stable object
   // identity per preset → switching presets re-applies it; header clicks don't.
   // Spread a fresh object so the derived's identity changes whenever it
   // recomputes - re-selecting a preset then re-applies its sort.
   let presetSort = $derived.by(() => {
-    const sort = filters.activePreset ? PRESETS[filters.activePreset]?.defaultSort : null;
+    const sort = preset?.defaultSort;
     return sort ? { ...sort } : null;
   });
   // The filter cascade's inputs, bundled for domain/filter-engine.ts - the
@@ -105,16 +106,16 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // owned" checks.
   let scanForOrders = $derived(ordersScan(inventory));
 
-  let sparesOnly = $derived(!!PRESETS[filters.activePreset ?? '']?.sparesOnly);
+  let sparesOnly = $derived(!!preset?.sparesOnly);
   let filterState = $derived<FilterState>({
     minPrice: filters.minPrice, minOwned: filters.minOwned, typeFilter: filters.typeFilter, hideAtLvl: filters.hideAtLvl, activeTags: filters.activeTags,
-    vaultOnly: !!PRESETS[filters.activePreset ?? '']?.vaultOnly,
-    ducatsOnly: !!PRESETS[filters.activePreset ?? '']?.ducatsOnly,
-    minVol: PRESETS[filters.activePreset ?? '']?.minVol ?? 0,
-    minMedian: PRESETS[filters.activePreset ?? '']?.minMedian ?? 0,
-    typesAny: PRESETS[filters.activePreset ?? '']?.typesAny ?? [],
+    vaultOnly: !!preset?.vaultOnly,
+    ducatsOnly: !!preset?.ducatsOnly,
+    minVol: preset?.minVol ?? 0,
+    minMedian: preset?.minMedian ?? 0,
+    typesAny: preset?.typesAny ?? [],
     sparesOnly,
-    adviceOnly: !!PRESETS[filters.activePreset ?? '']?.adviceOnly,
+    adviceOnly: !!preset?.adviceOnly,
   });
 
   // ---- Hold-or-sell advisor inputs ----
@@ -151,7 +152,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // Whether complete sets are known (or will not come): scoring and advice
   // both wait for them, since a set row needs both and a run before them
   // would be repeated a moment later.
-  let setsSettled = $derived(completeResult.phase === 'done' || completeResult.phase === 'error' || !!PRESETS[filters.activePreset ?? '']?.sparesOnly || guidanceUnavailable || !setInput(calcInputs));
+  let setsSettled = $derived(completeResult.phase === 'done' || completeResult.phase === 'error' || !!preset?.sparesOnly || guidanceUnavailable || !setInput(calcInputs));
   const advisorResult = new DomainResult<Map<string, Verdict>>(() => new Map());
   $effect(() => {
     void calculationEpoch;

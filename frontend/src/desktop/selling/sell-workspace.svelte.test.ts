@@ -4,6 +4,7 @@ import { createSellWorkspace } from './sell-workspace.svelte';
 import { reviewRow } from './listing-review.svelte';
 import type { CompleteSet, ScoredInventoryFact } from '../../contracts/generated/domain';
 import type { Market, OwnedRecord } from '../../contracts/data';
+import { allocationId } from '../../domain/market';
 
 const record = (slug: string): OwnedRecord => ({ slug, name: slug, count: 1, type: 'Warframe', subtype: null, kept_lvl: null, leveled: 0 });
 const allocation = { owned: 1, protected: 0, estimated: 1, listed: 0, available: 1 };
@@ -165,7 +166,8 @@ describe('sell workspace over native holdings', () => {
     key, sellable, clearing_price: 10, sell_score: 20 + sellable, patience: false, ducats: null, plat_per_100d: null, potential_plat: 10 * sellable, raw_value: 10 * sellable,
     medians_7d: [], median_90d: null, delta_90d_pct: null, timing: 'neutral', demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null },
   });
-  it.each(Object.values(cases).map(c => [c.name, c] as const))('%s', async (_, c) => {
+  type Case = (typeof cases)[string];
+  function holdingsWorkspace(c: Case, state: Record<string, unknown> | null) {
     const owned = new Map<string, OwnedRecord>(c.input.rows.map(row => [row.key, { slug: row.slug, name: row.slug, type: 'Misc', count: row.count, subtype: row.subtype ?? null,
       kept_lvl: null, leveled: row.leveled ?? 0, ...(row.rank != null ? { rank: row.rank, in_use: row.in_use ?? 0 } : {}) }]));
     const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 1, catalog_count: 0, catalog: {},
@@ -173,9 +175,6 @@ describe('sell workspace over native holdings', () => {
         ...(facts.subtypes?.length ? { subtypes: facts.subtypes, by_subtype: Object.fromEntries(facts.subtypes.map(size => [size, { low_sell: 10, avg: 10, vol: 30, median_90d: 10 }])) } : {}),
         ...(facts.priced_rank ? { ranked: { rank: facts.priced_rank, low_sell: 50, avg: 50, vol: 30, median_90d: 50 } } : {}) }])),
       set_to_parts: {} } as unknown as Market;
-    const latest = c.input.scan === 'latest';
-    const state = { plan: { reserves: {}, goal: null }, snapshot_id: latest ? 1 : null, items: c.expect.items ?? {}, ranked: c.expect.ranked ?? {},
-      issues: [], conflicts: false, goal_unresolved: !!c.expect.goal_unresolved, rows: c.expect.rows, protectable: [], unknown: c.expect.unknown, unchecked: c.expect.unchecked };
     const services = {
       // Native scoring caps each row at the availability it is handed.
       scoreInventoryNative: vi.fn(async (rows: Map<string, OwnedRecord>, _m: unknown, _r: unknown, _s: unknown, available?: Map<string, number>) =>
@@ -196,6 +195,13 @@ describe('sell workspace over native holdings', () => {
         getNow: () => Date.parse('2026-12-01T00:00:00Z'),
       });
     });
+    return { ws, owned };
+  }
+  it.each(Object.values(cases).map(c => [c.name, c] as const))('%s', async (_, c) => {
+    const latest = c.input.scan === 'latest';
+    const state = { plan: { reserves: {}, goal: null }, snapshot_id: latest ? 1 : null, items: c.expect.items ?? {}, ranked: c.expect.ranked ?? {},
+      issues: [], conflicts: false, goal_unresolved: !!c.expect.goal_unresolved, rows: c.expect.rows, protectable: [], unknown: c.expect.unknown, unchecked: c.expect.unchecked };
+    const { ws, owned } = holdingsWorkspace(c, state);
     const open = latest && !c.expect.goal_unresolved && !c.expect.unknown && !c.expect.unchecked;
     if (owned.size && c.input.scan !== 'missing') await vi.waitFor(() => { flushSync(); expect(ws.calculationsReady).toBe(true); });
     flushSync();
@@ -207,5 +213,14 @@ describe('sell workspace over native holdings', () => {
     const listable = Object.entries(c.expect.rows).filter(([, row]) => open && row.identity === 'listable' && (row.free ?? 0) > 0).map(([key]) => key);
     expect(ws.listableRows.map(row => row.key).sort()).toEqual(listable.sort());
     for (const row of ws.listableRows) expect(row.sellable, row.key).toBe(c.expect.rows[row.key!]!.free);
+  });
+  // Before holdings answer, Baro and Sell count the rows whose copies are not
+  // yet known. Sets, relics, items off the market and unpriced ranks never
+  // have copies to know, so counting them inflated "quantities unknown".
+  it.each(Object.values(cases).filter(c => c.input.rows.length).map(c => [c.name, c] as const))('counts only rows native will list while holdings are pending: %s', (_, c) => {
+    const { ws } = holdingsWorkspace(c, null);
+    flushSync();
+    const listable = c.input.rows.filter(row => c.expect.rows[row.key]?.identity === 'listable');
+    expect([...ws.unknownSlugs].sort()).toEqual([...new Set(listable.map(row => allocationId(row)))].sort());
   });
 });

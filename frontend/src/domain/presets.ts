@@ -83,11 +83,7 @@ const PRESET_TABLE = {
 
 export type PresetName = keyof typeof PRESET_TABLE;
 export const PRESET_NAMES = Object.keys(PRESET_TABLE) as PresetName[];
-export const PRESETS: Record<string, Preset> = PRESET_TABLE;
-
-export function isPresetName(name: string): name is PresetName {
-  return Object.hasOwn(PRESET_TABLE, name);
-}
+export const PRESETS: Record<PresetName, Preset> = PRESET_TABLE;
 
 export interface PresetFilterValues {
   minPrice: number;
@@ -97,10 +93,9 @@ export interface PresetFilterValues {
 }
 
 /** What the raw filter `$state` should be set to when the user clicks
- * preset `name` - `null` for an unknown name. */
-export function presetFilterValues(name: string): PresetFilterValues | null {
+ * preset `name`. */
+export function presetFilterValues(name: PresetName): PresetFilterValues {
   const p = PRESETS[name];
-  if (!p) return null;
   return {
     minPrice: p.minPrice,
     hideAtLvl: p.hideAtLvl,
@@ -112,9 +107,8 @@ export function presetFilterValues(name: string): PresetFilterValues | null {
 /** Whether the current hand-set filters still match preset `name` - used to
  * null out the active-preset selection the moment the user diverges from it
  * by editing a slider/dropdown/chip directly. */
-export function presetStillMatches(name: string, current: PresetFilterValues): boolean {
+export function presetStillMatches(name: PresetName, current: PresetFilterValues): boolean {
   const p = PRESETS[name];
-  if (!p) return false;
   return (
     current.minPrice === p.minPrice &&
     current.hideAtLvl === p.hideAtLvl &&

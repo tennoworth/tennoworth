@@ -381,6 +381,13 @@ Retained inventory displays its original absolute timestamp alongside a live
 relative age. Identify saved and imported snapshots explicitly. A failed refresh
 keeps a textual status beside that timestamp even after error details are
 dismissed; only a successful replacement or clearing inventory resets it.
+A market snapshot that fails to load is a bad-toned notice on Sell, in both
+layouts, with Reload market. Reload runs the snapshot load startup uses, the
+button is `use:busy` while it runs, and the notice stays until a snapshot
+lands. The hold/sell advice warning's Retry, and Gaming Mode's Retry on a
+failed calculation, are busy the same way while the retry runs, with the error
+kept in place, so a second press cannot restart the run and focus stays on the
+button.
 A scan with no tradeable items explains that saved inventory remains visible,
 in an informational notice, separately from an acquisition or processing
 failure. Its heading must not claim that the refresh failed. The living styleguide’s
@@ -941,6 +948,17 @@ persists (`layout`).
   last hit. A arms Remove and a second A removes; leaving the row disarms it,
   as Orders arms a fix. X checks every watch now. Adding a watch needs the item
   search, so it stays in the desktop layout and a tip says so.
+- When the hold/sell advice fails, Sell now shows the desktop layout's
+  warning and Retry above the picks, as a `.gm-notice`, since the picks then
+  include rows the advice would hold. A section's first focus is its default
+  control, the first pick, even when the picks arrive after the notice; Retry
+  is one move up. Once the player presses anything, focus stays where they put
+  it. Under the Hold/sell preset the advice is the calculation itself, so the
+  warning gives way, as on the desktop, and the failed calculation replaces
+  "Working out what sells" in a bad-toned `.gm-notice` (`data-tone="bad"`, a
+  `--bad` edge) with Retry. When no quantity is known nothing is worked out,
+  so the block notice stands alone, without a wait under it. A failed market
+  load is a bad-toned `.gm-notice` with Reload market, as on the desktop.
 - Ledger shows this week's totals and the newest trades, sets read as sets.
   Its rows have no action but still take focus, so the cursor shows where the
   player is; corrections stay in the desktop layout.
@@ -1316,7 +1334,10 @@ reported volume, never a prediction of sale time. The desktop download page
 reuses FeatureRail with an explicit illustrative-data label. Its initial HTML
 loads the shared component CSS before hydration so the no-JavaScript sample
 keeps the same layout. Item history loads on demand, retains exact UTC dates
-and source gaps, and uses the existing 100-row Pager. The public-guide example
+and source gaps, and uses the existing 100-row Pager. It is offered only for
+items the history holds untiered; a page for an item that trades in tiers
+(relic refinements, fish sizes, crafted or blueprint, veiled rivens) says so
+in a line instead of offering a load that always ends unavailable. The public-guide example
 in the living reference includes the production history interaction with
 fictional data.
 
