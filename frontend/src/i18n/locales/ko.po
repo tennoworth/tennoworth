@@ -4600,6 +4600,12 @@ msgctxt "listing.planUpdated"
 msgid "A listing changed - plan updated. Check the batch, then send."
 msgstr "등록이 바뀌어 계획을 갱신했습니다. 묶음을 확인한 뒤 보내세요."
 
+#. Review dialog notice: the trade session batch was planned again once the account's orders could be read.
+#, fuzzy
+msgctxt "listing.planRead"
+msgid "Orders read - plan updated with your live listings."
+msgstr "주문을 읽었습니다 - 활성 등록으로 계획을 갱신했습니다."
+
 #. Review dialog warning.
 #, fuzzy
 msgctxt "listing.ordersChanged"

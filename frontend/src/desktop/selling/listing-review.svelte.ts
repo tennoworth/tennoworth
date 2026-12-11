@@ -9,7 +9,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
 import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop';
   
   import type { ItemResult, SessionConstraint, ReviewedOrder, MarketItemEntry, Market, TradeSessionState } from '../../contracts/data';
-  import { selectSession, type SessionRequest, type SessionRow } from '../../domain/trade-session';
+  import { refreshCandidates, selectSession, type SessionRequest, type SessionRow } from '../../domain/trade-session';
   import { rankEvidence, type PriceRule } from '../../domain/price-rule';
   import { listingPrice } from './listing-price';
   import { reviewPlan, reviewVerdicts, type PlanProblem, type RowBounds, type RowVerdict } from '../../domain/listing-plan';
@@ -273,11 +273,22 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       sessionState = state;
       sessionRemaining = state.allowance.remaining;
       for (const row of plan) row.bulk = state.bulk_slugs.includes(row.slug);
+      capRows(state);
       sessionProblem = context && state.allowance.snapshot_id === context.snapshot_id && state.allowance.utc_day === context.utc_day
         ? null : t('listing.dayChanged');
       await tick();
       return sessionProblem == null;
     } catch (e) { if (input.open && epoch === reviewEpoch) sessionProblem = humanError(e); return false; }
+  }
+
+  /** Caps each session row at the copies its send may list now, counted
+   *  natively (`SessionCopies::cap`): a copy traded mid-review marks only
+   *  its own row over its copies, not the whole batch at Send. */
+  function capRows(state: TradeSessionState): void {
+    for (const row of plan) {
+      const copies = row.session && !row.subtype ? state.copies[row.slug] : undefined;
+      if (copies) row.sellable = copies.cap;
+    }
   }
 
   /** The order a send for `row` replaces, from `orders`. */
@@ -304,33 +315,22 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   }
 
   /** Plans the batch again with the pane's request, the orders just read
-   *  and the copies counted with them (trade_session::select_session through
-   *  the page's module). The listings are the orders' own, since a send
-   *  replaces those; were the copies counted without them, the free ones are
-   *  the estimate less those listings. Rows whose listing did not change keep
-   *  what the player typed on them. Whether the rows changed. */
+   *  and the copies counted with them (trade_session::refresh_candidates and
+   *  select_session through the page's module). Every row keeps whether the
+   *  player chose to send it; rows whose listing did not change keep what
+   *  was typed on them too. Whether the rows changed. */
   function replan(state: TradeSessionState, orders: OwnOrder[], unchanged: ReadonlySet<string>): boolean {
     const request = input.sessionRequest;
     const context = plan[0]?.session;
     if (!request || !context) return false;
-    const candidates = request.candidates.map((c) => {
-      const copies = c.subtype ? undefined : state.copies[c.slug];
-      if (!copies) return { ...c, listed: 0, listed_per_trade: 0, holds: null, sellable: 0 };
-      const live = orders.find((o) => o.side === 'sell' && o.slug === c.slug && !o.rank && o.subtype == null);
-      const listed = live?.quantity ?? 0;
-      return {
-        ...c,
-        sellable: Math.min(copies.free ?? Math.max(0, copies.estimated - listed), c.sellable + (c.listed ?? 0)),
-        listed,
-        listed_per_trade: live ? live.per_trade ?? 1 : 0,
-        holds: copies.holds ?? null,
-      };
-    });
+    const candidates = refreshCandidates(request.candidates, state.copies,
+      orders.flatMap((o) => o.side === 'sell' && o.slug != null ? [{ ...o, slug: o.slug }] : []));
     const next = selectSession({ ...request, candidates, remaining: state.allowance.remaining ?? null, listings: state.listings ?? null });
     const before = new Map(plan.map((row) => [row.key, row]));
     const rows = initialPlanFor(sessionReviewRows(next.rows, { snapshotId: plan[0]?.inventory_snapshot_id ?? null, session: context })).map((row) => {
       const prior = before.get(row.key);
-      if (!prior || !unchanged.has(row.key)) return row;
+      if (!prior) return row;
+      if (!unchanged.has(row.key)) return { ...row, include: prior.include };
       return {
         ...row, include: prior.include,
         platinum: prior.platinum === prior.prefill ? row.platinum : prior.platinum,
@@ -340,6 +340,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     const shape = (list: PlanRow[]) => JSON.stringify(list.map((r) => [r.key, r.quantity, r.per_trade, r.listed]));
     const changed = shape(rows) !== shape(plan);
     plan = rows;
+    capRows(state);
     return changed;
   }
 
@@ -370,7 +371,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // A send replaces the listing, so a row never starts below it, planned again or not.
         row.listed = row.reviewed_order.state === 'existing' ? row.reviewed_order.quantity : 0;
       }
-      if (replanned) planNote = t('listing.planUpdated');
+      // A plan made without the orders changed for reading them, not for a
+      // listing that moved.
+      if (replanned) planNote = t(planned ? 'listing.planUpdated' : 'listing.planRead');
       ordersReady = true;
       if (confirm && replanned) return false;
       if (confirm && changed) {

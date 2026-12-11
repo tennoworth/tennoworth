@@ -3,7 +3,7 @@
 // call shape and the modes the pane offers.
 import type { MarketItemEntry } from '../contracts/data';
 import { call, jsNumber, native } from './native';
-import type { AllocatedSet, SessionBudget } from '../contracts/generated/web';
+import type { AllocatedSet, SessionBudget, SessionCopies } from '../contracts/generated/web';
 
 export type SessionMode = 'fast' | 'per-trade' | 'clear' | 'max';
 export const SESSION_MODES: Array<{ id: SessionMode; name: string; description: string }> = [
@@ -34,6 +34,8 @@ export interface SessionCandidate {
   listed_per_trade?: number;
   /** The most that order can list; above it the order is over-listed. */
   holds?: number | null;
+  /** Whether that order is hidden: off the plan it uses no trades. */
+  listed_hidden?: boolean;
 }
 
 export interface SessionRow extends SessionCandidate {
@@ -86,6 +88,18 @@ export function selectSession(request: SessionRequest): SessionPlan {
   } });
   const candidates = new Map(request.candidates.map((row) => [row.key, row]));
   return { ...result, rows: result.rows.map((row) => ({ ...candidates.get(row.key)!, ...row, market: candidates.get(row.key)!.market })) } as SessionPlan;
+}
+
+/** A plan's candidates with the listings the review just read and the
+ *  copies counted with them (trade_session::refresh_candidates). */
+export function refreshCandidates(candidates: SessionCandidate[], copies: Record<string, SessionCopies>,
+  orders: ReadonlyArray<{ slug: string; rank?: number | null; subtype?: string | null; quantity: number; per_trade?: number | null; visible?: boolean | null }>): SessionCandidate[] {
+  const refreshed = call({ op: 'refresh_candidates', input: {
+    candidates: candidates.map((row) => ({ ...row, subtype: row.subtype ?? undefined, holds: row.holds ?? undefined })),
+    copies,
+    orders: orders.map((o) => ({ slug: o.slug, rank: o.rank ?? null, subtype: o.subtype ?? null, quantity: o.quantity, per_trade: o.per_trade ?? null, visible: o.visible !== false })),
+  } });
+  return refreshed.map((row, i) => ({ ...row, market: candidates[i].market } as SessionCandidate));
 }
 
 /** The trades one listing of `quantity` copies at `unitPrice` each takes, in

@@ -4600,6 +4600,12 @@ msgctxt "listing.planUpdated"
 msgid "A listing changed - plan updated. Check the batch, then send."
 msgstr "รายการขายเปลี่ยน - อัปเดตแผนแล้ว ตรวจชุดก่อนส่ง"
 
+#. Review dialog notice: the trade session batch was planned again once the account's orders could be read.
+#, fuzzy
+msgctxt "listing.planRead"
+msgid "Orders read - plan updated with your live listings."
+msgstr "อ่านคำสั่งซื้อขายแล้ว - อัปเดตแผนตามรายการที่ลงขายอยู่"
+
 #. Review dialog warning.
 #, fuzzy
 msgctxt "listing.ordersChanged"

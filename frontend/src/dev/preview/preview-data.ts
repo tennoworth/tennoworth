@@ -265,18 +265,18 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   // listing holds, and the rest free. Signed out, the orders are unread.
   Object.assign(responses.trade_session_state as object, ((): { copies: Record<string, unknown>; orders_read: boolean; listings: number | null } => {
     const read = scenario !== 'logged-out';
-    const orders = (responses.fetch_orders as Array<{ quantity: number; slug: string; rank?: number; subtype: string | null; side: string; per_trade: number | null }>)
+    const orders = (responses.fetch_orders as Array<{ quantity: number; slug: string; rank?: number; subtype: string | null; side: string; per_trade: number | null; visible: boolean }>)
       .filter((o) => o.side === 'sell');
     const listedOn = (slug: string) => read ? orders.find((o) => o.slug === slug && !o.rank && !o.subtype) : undefined;
     const copies = (slug: string, count: number) => {
       const order = listedOn(slug);
       return { estimated: count, free: read ? Math.max(0, count - (order?.quantity ?? 0)) : null, listed: read ? order?.quantity ?? 0 : null,
-        listed_per_trade: order ? order.per_trade ?? 1 : null, holds: read ? count : null };
+        listed_per_trade: order ? order.per_trade ?? 1 : null, holds: read ? count : null, hidden: read && order?.visible === false, cap: count };
     };
     return {
       copies: { ...Object.fromEntries([...owned].map(([slug, row]) => [slug, copies(slug, row.count)])),
         ...(scenario === 'session-sets' ? { akbolto_prime_set: copies('akbolto_prime_set', 2), pyrana_prime_set: copies('pyrana_prime_set', 1) } : {}) },
-      orders_read: read, listings: read ? orders.length : null,
+      orders_read: read, listings: read ? orders.filter((o) => o.visible).length : null,
     };
   })());
   return async (command: string, args?: Record<string, unknown>): Promise<unknown> => {

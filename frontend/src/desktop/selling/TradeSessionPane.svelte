@@ -103,9 +103,9 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     const copies = sessionData?.copies[slug];
     return copies ? copies.free ?? copies.estimated : 0;
   }
-  function listedOn(slug: string): Pick<SessionCandidate, 'listed' | 'listed_per_trade' | 'holds'> {
+  function listedOn(slug: string): Pick<SessionCandidate, 'listed' | 'listed_per_trade' | 'holds' | 'listed_hidden'> {
     const copies = sessionData?.copies[slug];
-    return { listed: copies?.listed ?? 0, listed_per_trade: copies?.listed_per_trade ?? 0, holds: copies?.holds ?? null };
+    return { listed: copies?.listed ?? 0, listed_per_trade: copies?.listed_per_trade ?? 0, holds: copies?.holds ?? null, listed_hidden: copies?.hidden ?? false };
   }
   // The sets the market prices, with each one's parts reference; their
   // copies are counted natively with the parts'.
@@ -115,7 +115,8 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     if (!includeSets || !market) return parts;
     const sets: SessionCandidate[] = Object.entries(setRecipes).filter(([slug]) => copiesFree(slug) > 0).map(([slug, components]) => ({
       key: slug, slug, name: `${market.set_to_parts?.[slug]?.name ?? slug} Set`,
-      owned: Math.max(setReferences.find(set => set.slug === slug)?.owned ?? 0, copiesFree(slug) + (listedOn(slug).listed ?? 0)),
+      // The parts back a set's listing too, so the sets they make count it.
+      owned: setReferences.find(set => set.slug === slug)?.owned ?? 0,
       sellable: copiesFree(slug), ...listedOn(slug), leveled: 0, subtype: null, type: 'Set', hold: advice.get(slug)?.advice === 'hold',
       bulk: false, supported: true, components, market: { ...market.items[slug], ...livePrices[slug] } }));
     return [...parts, ...sets];

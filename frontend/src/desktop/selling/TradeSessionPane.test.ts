@@ -15,7 +15,7 @@ vi.mock('../shell/desktop-context', () => ({ useDesktopServices: () => services 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 type Plan = SessionPlan;
-const copy = (n: number) => ({ free: n, estimated: n, listed: 0, listed_per_trade: null, holds: n });
+const copy = (n: number) => ({ free: n, estimated: n, listed: 0, listed_per_trade: null, holds: n, hidden: false, cap: n });
 function plan(name: string): Plan {
   return { rows: [{ key: name, slug: name, name, owned: 2, sellable: 2, leveled: 0, type: 'Mod', hold: false, bulk: false,
     market: { avg: 10, low_sell: 10, vol: 30, top_buy: 0, buys: 0, sells: 0, ratio: 0 },

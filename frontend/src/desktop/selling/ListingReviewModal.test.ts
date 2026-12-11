@@ -371,7 +371,7 @@ describe('ListingReviewModal in a Trade Session', () => {
   const live = (quantity: number) => ({ id: 'o1', item_id: 'i1', slug: 'arcane_energize', name: 'Arcane Energize', side: 'sell', platinum: 20, quantity, per_trade: 1, visible: true, rank: null, subtype: null });
   function openPlanned(fetchOrders: DesktopCapabilities['fetchOrders']) {
     installTauri(vi.fn(async (cmd: string) => cmd === 'trade_session_state'
-      ? { allowance: { remaining: 8, snapshot_id: 1, utc_day: 20774 }, copies: { arcane_energize: { free: 3, estimated: 5, listed: 2, listed_per_trade: 1, holds: 5 } },
+      ? { allowance: { remaining: 8, snapshot_id: 1, utc_day: 20774 }, copies: { arcane_energize: { free: 3, estimated: 5, listed: 2, listed_per_trade: 1, holds: 5, hidden: false, cap: 5 } },
         orders_read: true, listings: 1, bulk_slugs: ['arcane_energize'] }
       : null), undefined);
     openModal({ transport: makeTransport({ fetchOrders }), rows: [{ slug: 'arcane_energize', name: 'Arcane Energize', owned: 5, sellable: 3, low_sell: 20, avg_price: 20, clearing_price: 20,

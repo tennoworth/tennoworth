@@ -182,7 +182,8 @@ const order = (slug: string, quantity: number, per_trade = 1): OwnOrder => ({ id
 const offer = (slug: string, quantity: number, limits: Record<string, number>, extra: Partial<ListingCandidate> = {}): ListingCandidate => ({
   slug, name: slug, owned: quantity, sellable: quantity, low_sell: 20, clearing_price: 20, avg_price: 20, inventory_snapshot_id: 1, proposed_quantity: quantity, per_trade: 1, session, component_limits: limits, ...extra,
 });
-const copies = (free: number | null, listed: number | null, estimated: number) => ({ free, listed, estimated, listed_per_trade: listed ? 1 : null, holds: listed == null ? null : estimated });
+const copies = (free: number | null, listed: number | null, estimated: number) => ({ free, listed, estimated, listed_per_trade: listed ? 1 : null,
+  holds: listed == null ? null : estimated, hidden: false, cap: free == null || listed == null ? estimated : free + listed });
 const sessionState = (items: Record<string, ReturnType<typeof copies>>, extra: Partial<TradeSessionState> = {}) =>
   ({ ...state, allowance: { ...state.allowance, remaining: 24 }, copies: items, listings: 1, ...extra }) as TradeSessionState;
 
@@ -289,7 +290,8 @@ it('plans a batch made while the orders were unread again once they are read', a
     { desktopTradeSessionState: vi.fn().mockResolvedValue(sessionState({ a: copies(1, 2, 3) })) }, request);
   await settle();
   expect(c.plan[0]).toMatchObject({ listed: 2, quantity: 3, sellable: 3 });
-  expect(c.planNote).not.toBeNull();
+  // Nothing moved: the plan went on estimates until the orders were read.
+  expect(c.planNote).toBe('Orders read - plan updated with your live listings.');
   expect(c.estimatedTrades).toBe(1);
   expect(c.review.listed_trades).toBe(2);
   expect(c.canSubmit).toBe(true);
@@ -305,4 +307,40 @@ it('plans again from the orders the review read when the copies were still count
   await settle();
   expect(c.plan[0]).toMatchObject({ listed: 2, quantity: 3, sellable: 3 });
   expect(c.review.problems).toEqual([]);
+});
+
+it('keeps a row the player left out unchecked when its listing changes and the batch is planned again', async () => {
+  const request: SessionRequest = { candidates: [candidate('a', 4, 2, 2), candidate('b', 3, 3, 0)], mode: 'per-trade', budget: 8, target: null, remaining: 24, listings: 1 };
+  const fetchOrders = vi.fn().mockResolvedValueOnce([order('a', 2)]).mockResolvedValue([order('a', 1)]);
+  const desktopTradeSessionState = vi.fn().mockResolvedValueOnce(sessionState({ a: copies(2, 2, 4), b: copies(3, 0, 3) }))
+    .mockResolvedValue(sessionState({ a: copies(2, 1, 4), b: copies(3, 0, 3) }));
+  const { c, transport } = setup(planned(request), { fetchOrders }, { desktopTradeSessionState }, request);
+  await settle();
+  c.plan.find((row) => row.key === 'a')!.include = false;
+  flushSync();
+  await c.send();
+  expect(transport.submitPlan).not.toHaveBeenCalled();
+  expect(c.planNote).toBe('A listing changed - plan updated. Check the batch, then send.');
+  expect(c.plan.find((row) => row.key === 'a')).toMatchObject({ listed: 1, include: false });
+  await c.send();
+  expect(transport.submitPlan).toHaveBeenCalledWith([expect.objectContaining({ slug: 'b' })]);
+});
+
+it('marks only the row whose copies were traded mid-review as over its copies', async () => {
+  const request: SessionRequest = { candidates: [candidate('a', 4, 2, 2), candidate('b', 3, 3, 0)], mode: 'per-trade', budget: 8, target: null, remaining: 24, listings: 1 };
+  const desktopTradeSessionState = vi.fn().mockResolvedValueOnce(sessionState({ a: copies(2, 2, 4), b: copies(3, 0, 3) }))
+    .mockResolvedValue(sessionState({ a: copies(2, 2, 4), b: copies(1, 0, 1) }));
+  const { c } = setup(planned(request), { fetchOrders: vi.fn().mockResolvedValue([order('a', 2)]) }, { desktopTradeSessionState }, request);
+  await settle();
+  expect(c.canSubmit).toBe(true);
+  const b = c.plan.findIndex((row) => row.key === 'b');
+  // Two copies of b sell in game; the allowance changes and the review reads the session again.
+  expect(await c.refreshSession()).toBe(true);
+  flushSync();
+  expect(c.plan[b].sellable).toBe(1);
+  expect(c.review.row_problems[b]).toContain('over-sellable');
+  expect(c.review.row_problems.filter((_, i) => i !== b).flat()).toEqual([]);
+  c.plan[b].quantity = 1;
+  flushSync();
+  expect(c.canSubmit).toBe(true);
 });
