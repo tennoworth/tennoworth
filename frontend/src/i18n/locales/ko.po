@@ -731,8 +731,9 @@ msgstr "지금은 기준을 넘는 추천이 없습니다."
 
 #. Card text under "No picks clear the bar right now."
 #, fuzzy
+#| msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
 msgctxt "sell.noPicksBody"
-msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
+msgid "Nothing owned is a pick today - check the table below for the rest."
 msgstr "보유한 아이템 중 거래가 충분히 잦고 순위가 높은 것이 없습니다. 나머지는 아래 표를 확인하세요."
 
 #. Heading of the best items to sell now.
@@ -767,8 +768,9 @@ msgstr "복원"
 
 #. Line under "Top picks".
 #, fuzzy
+#| msgid "Best sells right now, ranked by priority - patience listings excluded."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now, ranked by priority - patience listings excluded."
+msgid "Best sells right now: the calendar’s sell-now items first, then by priority. Holds and patience listings excluded."
 msgstr "지금 팔기 좋은 아이템을 우선순위대로 보여 줍니다. 오래 기다려야 하는 등록은 제외합니다."
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
@@ -785,8 +787,9 @@ msgstr "주말: 평일보다 구매자가 약 4분의 1 더 많아 등록한 물
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
+#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar, and leave out anything the Advice column says to hold."
 msgstr "아래 표와 같은 우선순위입니다. 가격 × 판매 가능성 × 제한된 DE 사용량 가중치로 계산하며, 하루 예상 플래티넘이 아닙니다. 추천에 오르려면 48시간 동안 거래 3회 이상, 우선순위 {minScore}점 이상이 필요합니다."
 
 #. Tooltip on the trades-left line.

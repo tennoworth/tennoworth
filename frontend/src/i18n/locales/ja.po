@@ -731,8 +731,9 @@ msgstr "現在、基準を満たすおすすめはありません。"
 
 #. Card text under "No picks clear the bar right now."
 #, fuzzy
+#| msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
 msgctxt "sell.noPicksBody"
-msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
+msgid "Nothing owned is a pick today - check the table below for the rest."
 msgstr "所持品の中に、十分な取引頻度と優先度を満たすものはありません。その他は下の表を確認してください。"
 
 #. Heading of the best items to sell now.
@@ -767,8 +768,9 @@ msgstr "元に戻す"
 
 #. Line under "Top picks".
 #, fuzzy
+#| msgid "Best sells right now, ranked by priority - patience listings excluded."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now, ranked by priority - patience listings excluded."
+msgid "Best sells right now: the calendar’s sell-now items first, then by priority. Holds and patience listings excluded."
 msgstr "いま売るべきものを優先度順に表示。気長に待つ出品は除外しています。"
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
@@ -785,8 +787,9 @@ msgstr "週末：平日より購入者が約4分の1多いため、出品が早�
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
+#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar, and leave out anything the Advice column says to hold."
 msgstr "下の表と同じ優先度です（価格 × 売れる見込み × 上限付きの DE 使用率の重み）。1日あたりの期待プラチナではありません。おすすめに入るには、48時間で3回以上の取引と {minScore} 以上の優先度ポイントも必要です。"
 
 #. Tooltip on the trades-left line.
