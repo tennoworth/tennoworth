@@ -539,9 +539,18 @@ mod tests {
             ..Default::default()
         };
         let fish = serde_json::to_value(render_item(&fish_row, &fish_meta)).unwrap();
+        // Only a ranked item writes its priced rank.
+        let ranked_row = CsvRow {
+            max_rank: "5".into(),
+            ..test_row()
+        };
+        let ranked = serde_json::to_value(render_item(&ranked_row, &test_meta())).unwrap();
         for field in names("item") {
             assert!(
-                item.get(&field).or_else(|| fish.get(&field)).is_some(),
+                item.get(&field)
+                    .or_else(|| fish.get(&field))
+                    .or_else(|| ranked.get(&field))
+                    .is_some(),
                 "items no longer carry `{field}`"
             );
         }

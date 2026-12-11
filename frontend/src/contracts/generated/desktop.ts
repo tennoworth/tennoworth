@@ -8,6 +8,26 @@ export type AccessStatus = { revision: number, reason: string, cooldown_until_ms
  */
 mutations_paused: boolean, requests: number, throttles: number, cache_hits: number, cache_misses: number, queue_rejections: number, };
 
+export type Allocation = { owned: number, protected: number,
+/**
+ * Local protection only; never authorizes posting without current orders.
+ */
+estimated: number | null, listed: number | null, available: number | null,
+/**
+ * Copies on the item's own open sell orders, read with `listed` from the
+ * same orders: set listings stay sets rather than counting toward their
+ * parts. A listing send replaces that order's quantity, so the review
+ * starts at these plus `available`.
+ */
+own_listed: number | null,
+/**
+ * Copies on the item's own open orders for each size priced apart (a
+ * fish's), which `own_listed` leaves out: a send for a size replaces
+ * that size's order. Empty when no such order is open or the orders are
+ * unknown.
+ */
+own_listed_variants?: { [key in string]: number }, };
+
 export type Announcement = { id: string, starts_at: string, ends_at: string, title: string, body: string, source_url: string, };
 
 export type AnnouncementFeed = { version: number, updated_at: string, messages: Array<Announcement>,
@@ -88,6 +108,85 @@ detail: string,
  */
 hint: string | null, };
 
+export type HeldRow = { key: string, slug: string, subtype: string | null,
+/**
+ * Set on ranked copies above rank 0.
+ */
+rank: number | null, count: number,
+/**
+ * Unranked copies that carry progress and cannot be traded.
+ */
+leveled: number,
+/**
+ * Ranked copies a loadout equips, or whose use the scan could not rule out.
+ */
+in_use: number, };
+
+export type Holdings = {
+/**
+ * Unranked copies by slug, a fish's sizes together.
+ */
+items: { [key in string]: Allocation },
+/**
+ * Ranked copies by slug and rank.
+ */
+ranked: { [key in string]: { [key in number]: Allocation } },
+/**
+ * Each row by its key.
+ */
+rows: { [key in string]: RowHolding },
+/**
+ * Slugs the Keep editor can protect: unranked market items, a fish by
+ * its item rather than its sizes.
+ */
+protectable: Array<string>,
+/**
+ * Whether any allocation keeps and lists more copies than the scan holds.
+ */
+conflicts: boolean,
+/**
+ * The goal's recipe does not resolve whole: estimates keep the parts it
+ * still names, and nothing is available.
+ */
+goal_unresolved: boolean, issues: Array<Issue>,
+/**
+ * Listable rows whose copies could not be placed.
+ */
+unknown: number,
+/**
+ * Listable rows placed without current orders.
+ */
+unchecked: number, };
+
+export type HoldingsInput = { rows: Array<HeldRow>, items: { [key in string]: ItemFacts },
+/**
+ * Every set the goal or an open order names.
+ */
+recipes: { [key in string]: Recipe }, keep: Keep,
+/**
+ * Slugs traded since the scan, with a traded set's parts: their copies
+ * may be gone.
+ */
+traded: Array<string>,
+/**
+ * `None` when the orders could not be read; `orders_error` says why.
+ */
+orders: Array<OwnSell> | null, orders_error: string | null, scan: Scan, };
+
+export type Identity = "listable" | "set" | "relic" | "not_in_market" | "unpriced_rank" | "unpriced_variant";
+
+export type Issue = { "kind": "goal", message: string, } | { "kind": "orders", message: string, } | { "kind": "no_scan" } | { "kind": "over_owned", slug: string, rank: number | null, } | { "kind": "missing_protected", slug: string, count: number, };
+
+export type ItemFacts = {
+/**
+ * The variants priced apart (a fish's sizes).
+ */
+subtypes: Array<string>,
+/**
+ * The one rank above 0 the snapshot prices.
+ */
+priced_rank: number | null, };
+
 export type ItemText = {
 /**
  * The in-game description, plain text; paragraphs are separated by a
@@ -108,6 +207,20 @@ ranks: Array<Array<string>>,
  * for auras and stances, which add capacity instead, `|drain| + r` of it.
  */
 drain: number | null, };
+
+export type Keep = {
+/**
+ * Copies of every unranked item kept back.
+ */
+reserve_copies: number,
+/**
+ * Copies of a named item kept back on top of the leveled ones.
+ */
+reserves: { [key in string]: number },
+/**
+ * A set whose recipe's parts are kept back.
+ */
+goal: string | null, };
 
 export type ListingOutcomes = { enabled: boolean, window_days: number, session: OutcomeGroup, manual: OutcomeGroup, };
 
@@ -133,6 +246,8 @@ median_hours_to_first_sale: number | null,
 price_ratio: number | null, priced_quantity: number, };
 
 export type OwnOrder = { id: string, item_id: string, slug: string | null, name: string | null, side: OrderSide, platinum: number, quantity: number, per_trade: number | null, visible: boolean | null, rank: number | null, subtype: string | null, };
+
+export type OwnSell = { slug: string, subtype: string | null, rank: number | null, quantity: number, };
 
 export type PresenceChoice = "online" | "ingame" | "invisible";
 
@@ -232,7 +347,31 @@ saved: boolean,
  */
 entries: Array<ProblemEntry>, };
 
+export type Recipe = { parts: { [key in string]: number }, error: string | null, };
+
 export type Restrictions = { spacing_ms: number, concurrency: number, contract_spacing_ms: number, watch_interval_ms: number, pause_all: boolean, pause_background: boolean, pause_contracts: boolean, pause_mutations: boolean, pause_websockets: boolean, };
+
+export type RowHolding = { slug: string,
+/**
+ * Set on ranked copies: the allocation is that rank's.
+ */
+rank: number | null, identity: Identity,
+/**
+ * This row's share of the allocation's `estimated`, for guidance.
+ */
+estimated: number | null,
+/**
+ * This row's share of the allocation's `available`: the copies a send
+ * may add to the row's own order. `None` when that is unknown.
+ */
+free: number | null,
+/**
+ * Copies on this row's own order, which a send replaces. `None` when the
+ * orders are unread.
+ */
+own_listed: number | null, };
+
+export type Scan = "missing" | "latest" | "unverified";
 
 export type ScanTrades = {
 /**

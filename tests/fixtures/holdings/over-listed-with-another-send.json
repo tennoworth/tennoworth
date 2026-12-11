@@ -1,0 +1,115 @@
+{
+  "name": "an over-listed item does not block a send of another",
+  "input": {
+    "recipes": {},
+    "traded": [],
+    "orders": [
+      {
+        "slug": "barrel",
+        "quantity": 3
+      }
+    ],
+    "items": {
+      "barrel": {},
+      "receiver": {}
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 1,
+        "leveled": 0
+      },
+      {
+        "key": "receiver|",
+        "slug": "receiver",
+        "count": 2,
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "items": {
+      "barrel": {
+        "owned": 1,
+        "protected": 0,
+        "estimated": 1,
+        "listed": 3,
+        "available": 0,
+        "own_listed": 3
+      },
+      "receiver": {
+        "owned": 2,
+        "protected": 0,
+        "estimated": 2,
+        "listed": 0,
+        "available": 2,
+        "own_listed": 0
+      }
+    },
+    "rows": {
+      "barrel|": {
+        "identity": "listable",
+        "free": 0,
+        "own_listed": 3,
+        "estimated": 1
+      },
+      "receiver|": {
+        "identity": "listable",
+        "free": 2,
+        "own_listed": 0,
+        "estimated": 2
+      }
+    },
+    "protectable": [
+      "barrel",
+      "receiver"
+    ],
+    "conflicts": true,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "receiver",
+            "quantity": 2
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "barrel",
+            "quantity": 1
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "receiver",
+            "quantity": 2
+          },
+          {
+            "slug": "barrel",
+            "quantity": 3
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "barrel|": 3,
+    "receiver|": 2
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "name": "a part traded since the scan offers nothing",
+  "input": {
+    "recipes": {},
+    "traded": [
+      "barrel"
+    ],
+    "orders": [],
+    "items": {
+      "barrel": {},
+      "receiver": {}
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 3,
+        "leveled": 0
+      },
+      {
+        "key": "receiver|",
+        "slug": "receiver",
+        "count": 2,
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "items": {
+      "barrel": {
+        "owned": 3,
+        "protected": 3,
+        "estimated": 0,
+        "listed": 0,
+        "available": 0,
+        "own_listed": 0
+      },
+      "receiver": {
+        "owned": 2,
+        "protected": 0,
+        "estimated": 2,
+        "listed": 0,
+        "available": 2,
+        "own_listed": 0
+      }
+    },
+    "rows": {
+      "barrel|": {
+        "identity": "listable",
+        "free": 0,
+        "own_listed": 0,
+        "estimated": 0
+      },
+      "receiver|": {
+        "identity": "listable",
+        "free": 2,
+        "own_listed": 0,
+        "estimated": 2
+      }
+    },
+    "protectable": [
+      "barrel",
+      "receiver"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "barrel",
+            "quantity": 1
+          }
+        ],
+        "ok": false
+      },
+      {
+        "send": [
+          {
+            "slug": "receiver",
+            "quantity": 2
+          }
+        ],
+        "ok": true
+      }
+    ]
+  },
+  "today_start": {
+    "barrel|": 0,
+    "receiver|": 2
+  }
+}

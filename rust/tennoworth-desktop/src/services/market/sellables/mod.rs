@@ -102,6 +102,10 @@ struct MarketEntry {
     /// refinements are not among them.
     #[serde(default, deserialize_with = "null_default")]
     subtypes: Vec<String>,
+    /// The max-rank tier priced apart. Kept as JSON and read leniently: an
+    /// odd tier must not discard the whole snapshot for the bundled one.
+    #[serde(default)]
+    ranked: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -276,6 +280,7 @@ mod tests {
             ducats,
             tags,
             subtypes,
+            ranked,
         } = serde_json::from_value(item).unwrap();
         for (field, value) in [
             ("vol", vol),
@@ -294,9 +299,10 @@ mod tests {
         assert_eq!(ducats, Some(7), "MarketEntry does not read `ducats`");
         assert_eq!(tags, ["x"], "MarketEntry does not read `tags`");
         assert_eq!(subtypes, ["x"], "MarketEntry does not read `subtypes`");
+        assert!(ranked.is_some(), "MarketEntry does not read `ranked`");
         assert_eq!(
             names("item").len(),
-            13,
+            14,
             "the contract names an item field MarketEntry does not read"
         );
 

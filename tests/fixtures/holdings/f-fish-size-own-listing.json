@@ -1,0 +1,92 @@
+{
+  "name": "a fish size gets its own listing back (F)",
+  "input": {
+    "recipes": {},
+    "traded": [],
+    "orders": [
+      {
+        "slug": "murkray",
+        "quantity": 3,
+        "subtype": "large"
+      }
+    ],
+    "items": {
+      "murkray": {
+        "subtypes": [
+          "small",
+          "medium",
+          "large"
+        ]
+      }
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "murkray|large",
+        "slug": "murkray",
+        "count": 5,
+        "subtype": "large",
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "items": {
+      "murkray": {
+        "owned": 5,
+        "protected": 0,
+        "estimated": 5,
+        "listed": 3,
+        "available": 2,
+        "own_listed": 0,
+        "own_listed_variants": {
+          "large": 3
+        }
+      }
+    },
+    "rows": {
+      "murkray|large": {
+        "identity": "listable",
+        "free": 2,
+        "own_listed": 3,
+        "estimated": 5
+      }
+    },
+    "protectable": [
+      "murkray"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "murkray",
+            "quantity": 5,
+            "subtype": "large"
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "murkray",
+            "quantity": 6,
+            "subtype": "large"
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "murkray|large": 5
+  }
+}

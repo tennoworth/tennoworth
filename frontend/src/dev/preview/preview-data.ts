@@ -6,11 +6,12 @@ import digestNotice from '../../../../tests/fixtures/notifications/digest.json';
 import type { NotificationEntry } from '../../contracts/desktop';
 import type { OwnedRiven } from '../../domain/rivens';
 import { serializeSnapshot } from '../../domain/snapshot';
-import { sampleAllocation, sampleGuidance } from './protection-preview';
+import { previewProtection, type Evaluate } from './protection-preview';
 import type { ProtectionInventory, ProtectionPlan } from '../../contracts/protection';
+import type { Market } from '../../contracts/data';
 
 // This module is dynamically imported only by the development preview.
-export function createPreview(scenario: string, announcementFeed: AnnouncementFeed | null = null, largeSlugs: string[] = []) {
+export function createPreview(scenario: string, announcementFeed: AnnouncementFeed | null = null, largeSlugs: string[] = [], native?: { evaluate: Promise<Evaluate>; market: () => Promise<Market> }) {
   const now = Math.floor(Date.now() / 1000);
   const owned = new Map<string, { count: number; name: string; type: string; slug: string; subtype: string | null; kept_lvl: number | null; leveled: number; rank?: number; in_use?: number; used_by?: UsedBy }>([
     ['pyrana_prime_set', { count: 30, name: 'Pyrana Prime Set', type: 'Secondary', slug: 'pyrana_prime_set', subtype: null, kept_lvl: null, leveled: 0 }],
@@ -34,6 +35,12 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   }
   // `sell-sizes`: one fish in two sizes, each priced by its own tier.
   const sizesSample = scenario === 'sell-sizes';
+  /** The market the sample serves: with `sell-sizes`, the fish priced by size. */
+  const marketFor = (market: Market): Market => {
+    if (!sizesSample) return market;
+    const tier = (low: number) => ({ avg: low, low_sell: low, low5_avg: low, low20_avg: low, top_buy: low - 1, vol: 12, ratio: 1, buys: 2, sells: 6, median_now: low, median_90d: low });
+    return { ...market, items: { ...market.items, glappid: { ...market.items.glappid!, subtypes: ['small', 'medium', 'large'], by_subtype: { small: tier(2), large: tier(14) } } } };
+  };
   if (sizesSample) {
     owned.set('glappid|small', { count: 6, name: 'Glappid', type: 'Fish', slug: 'glappid', subtype: 'small', kept_lvl: null, leveled: 0 });
     owned.set('glappid|large', { count: 2, name: 'Glappid', type: 'Fish', slug: 'glappid', subtype: 'large', kept_lvl: null, leveled: 0 });
@@ -265,26 +272,16 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       return { ...structuredClone(responses.trade_session_state as object), supported_slugs: unlocked ? [...owned.keys(), 'arcane_energize'] : null };
     }
     if (command === 'protection_state') {
+      if (!native) throw new Error('The preview has no native holdings.');
       const unknown = scenario === 'protection-error' || !(responses.wfm_auth_status as { unlocked: boolean }).unlocked;
-      const listed = new Map((responses.fetch_orders as Array<{quantity:number,slug:string}>).map(row => [row.slug, row.quantity]));
-      if (protectionPlan.goal === retiredGoal) {
-        const state = sampleGuidance({ plan: structuredClone(protectionPlan), snapshot_id: empty ? null : 1,
-          items: Object.fromEntries([...owned.values()].filter(row => row.rank == null && !row.subtype && !row.slug.endsWith('_set')).map(row => [row.slug,
-            { ...sampleAllocation(row.count, row.leveled, Number(settings.get('reserve-copies') ?? 0), protectionPlan.reserves[row.slug] ?? 0, listed.get(row.slug) ?? 0), available: null }])),
-          ranked: {}, issues: [`Recipe for ${retiredGoal} is unresolved; keep its protection until reviewed.`] }, args?.inventory as ProtectionInventory, Number(settings.get('reserve-copies') ?? 0), {});
-        return { ...state, goal_unresolved: true };
-      }
-      return sampleGuidance({ plan: structuredClone(protectionPlan), snapshot_id: empty ? null : 1,
-        // Counted per item, as the app's allocation is: a fish's sizes add up.
-        items: Object.fromEntries([...[...owned.values()].filter(row => row.rank == null).reduce((items, row) => items.set(row.slug, { ...row, count: (items.get(row.slug)?.count ?? 0) + row.count }), new Map<string, typeof owned extends Map<string, infer R> ? R : never>()).values()]
-          .filter(row => (!row.subtype || row.type === 'Fish') && !row.slug.endsWith('_set')).map(row => [row.slug,
-          sampleAllocation(row.count, row.leveled, Number(settings.get('reserve-copies') ?? 0),
-            (protectionPlan.reserves[row.slug] ?? 0) + (protectionPlan.goal === 'akbolto_prime_set' ? sampleRecipe[row.slug as keyof typeof sampleRecipe] ?? 0 : 0),
-            unknown ? null : listed.get(row.slug) ?? 0)])),
-        ranked: Object.fromEntries([...owned.values()].filter(row => row.rank != null).map(row => [row.slug,
-          { [row.rank!]: sampleAllocation(row.count, row.in_use ?? row.count, 0, 0, unknown ? null : 0) }])),
-        issues: scenario === 'logged-out' ? ['Unlock WFM to account for your current listings.']
-          : unknown ? ['Current sell orders are unavailable.'] : [] }, args?.inventory as ProtectionInventory, Number(settings.get('reserve-copies') ?? 0), protectionPlan.goal === 'akbolto_prime_set' ? sampleRecipe : {});
+      const orders = (responses.fetch_orders as Array<{ quantity: number; slug: string; rank?: number; subtype: string | null; side: string }>)
+        .filter(row => row.side === 'sell').map(row => ({ slug: row.slug, subtype: row.subtype, rank: row.rank ? row.rank : null, quantity: row.quantity }));
+      const [evaluate, market] = await Promise.all([native.evaluate, marketFor(await native.market())]);
+      return previewProtection(evaluate, market, {
+        plan: structuredClone(protectionPlan), reserveCopies: Number(settings.get('reserve-copies') ?? 0), snapshotId: empty ? null : 1,
+        orders: unknown ? null : orders,
+        ordersError: scenario === 'logged-out' ? 'Unlock WFM to account for your current listings.' : 'Current sell orders are unavailable.',
+      }, args?.inventory as ProtectionInventory);
     }
     if (command === 'list_notifications') {
       if (scenario === 'loading') await new Promise(resolve => setTimeout(resolve, 1500));
@@ -333,12 +330,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       }
       return structuredClone(responses[command]);
     }
-    if (command === 'cached_market' && sizesSample) {
-      const market = await (await fetch('/market.json')).json();
-      const tier = (low: number) => ({ avg: low, low_sell: low, low5_avg: low, low20_avg: low, top_buy: low - 1, vol: 12, ratio: 1, buys: 2, sells: 6, median_now: low, median_90d: low });
-      market.items.glappid = { ...market.items.glappid, subtypes: ['small', 'medium', 'large'], by_subtype: { small: tier(2), large: tier(14) } };
-      return JSON.stringify(market);
-    }
+    if (command === 'cached_market' && sizesSample) return JSON.stringify(marketFor(await (await fetch('/market.json')).json()));
     if (command === 'live_top_prices') {
       if (pricingSample) {
         const books: Record<string, number[]> = { primed_flow: [24, 25, 26, 27, 28], arcane_momentum: [20, 22, 24], pyrana_prime_set: [60, 64, 66, 68, 70] };

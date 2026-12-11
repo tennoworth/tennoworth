@@ -1,3 +1,5 @@
+import type { HeldRow, RowHolding } from './generated/desktop';
+
 export interface ProtectionPlan {
   reserves: Record<string, number>;
   goal: string | null;
@@ -26,10 +28,19 @@ export interface ProtectionState {
   goal_unresolved?: boolean;
   /** Whether any allocation keeps and lists more copies than the scan holds. */
   conflicts: boolean;
+  /** Each owned row's share of its allocation, by the row's key. */
+  rows: Record<string, RowHolding>;
+  /** Slugs the Keep editor can protect. */
+  protectable: string[];
+  /** Listable rows whose copies could not be placed. */
+  unknown: number;
+  /** Listable rows placed without current orders. */
+  unchecked: number;
 }
 
+/** The rows the Sell view shows: native confirms they are its latest scan's,
+ *  or estimates from them when they are not. */
 export interface ProtectionInventory {
   snapshot_id: number | null;
-  items: Record<string, { count: number; leveled: number }>;
-  ranked: Record<string, Record<string, { count: number; in_use: number }>>;
+  rows: HeldRow[];
 }

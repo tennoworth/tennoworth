@@ -1,0 +1,126 @@
+{
+  "name": "relics, sets and items off the market offer nothing",
+  "input": {
+    "recipes": {},
+    "traded": [],
+    "orders": [],
+    "items": {
+      "barrel": {},
+      "lith_a1_relic": {},
+      "test_set": {}
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 2,
+        "leveled": 0
+      },
+      {
+        "key": "lith_a1_relic|radiant",
+        "slug": "lith_a1_relic",
+        "count": 4,
+        "subtype": "radiant",
+        "leveled": 0
+      },
+      {
+        "key": "odd_item|",
+        "slug": "odd_item",
+        "count": 5,
+        "leveled": 0
+      },
+      {
+        "key": "test_set|",
+        "slug": "test_set",
+        "count": 1,
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "items": {
+      "barrel": {
+        "owned": 2,
+        "protected": 0,
+        "estimated": 2,
+        "listed": 0,
+        "available": 2,
+        "own_listed": 0
+      },
+      "odd_item": {
+        "owned": 5,
+        "protected": 0,
+        "estimated": null,
+        "listed": 0,
+        "available": null,
+        "own_listed": 0
+      }
+    },
+    "rows": {
+      "barrel|": {
+        "identity": "listable",
+        "free": 2,
+        "own_listed": 0,
+        "estimated": 2
+      },
+      "lith_a1_relic|radiant": {
+        "identity": "relic",
+        "free": 0,
+        "own_listed": 0,
+        "estimated": 0
+      },
+      "odd_item|": {
+        "identity": "not_in_market",
+        "free": 0,
+        "own_listed": 0,
+        "estimated": 0
+      },
+      "test_set|": {
+        "identity": "set",
+        "free": 0,
+        "own_listed": 0,
+        "estimated": 0
+      }
+    },
+    "protectable": [
+      "barrel"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "lith_a1_relic",
+            "quantity": 1,
+            "subtype": "radiant"
+          }
+        ],
+        "ok": false
+      },
+      {
+        "send": [
+          {
+            "slug": "odd_item",
+            "quantity": 1
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "barrel|": 2,
+    "lith_a1_relic|radiant": 0,
+    "odd_item|": 0,
+    "test_set|": 0
+  },
+  "note": "the desktop scan never holds the relic refinement or the off-market row; it checks the rest"
+}

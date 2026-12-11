@@ -20,7 +20,7 @@ function mount(state: ProtectionState) {
 // Native decides whether an allocation conflicts (ProtectionState.conflicts,
 // tested in Rust); the status shows that verdict whatever the rows hold.
 describe('ProtectedPlan status', () => {
-  const base: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, items: { barrel: allocation(3, 0, 1) }, ranked: {}, issues: [], conflicts: false };
+  const base: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, items: { barrel: allocation(3, 0, 1) }, ranked: {}, issues: [], conflicts: false, rows: {}, protectable: [], unknown: 0, unchecked: 0 };
 
   it('reports the rules applied when native finds no conflict', () => {
     const view = mount({ ...base, ranked: { arcane_energize: { 5: allocation(3, 1, 3) } } });

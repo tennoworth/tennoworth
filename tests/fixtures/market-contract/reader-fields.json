@@ -1,7 +1,7 @@
 {
   "_comment": "The market.json names the desktop's tray reader (tennoworth-desktop services/market/sellables) takes. Every reader field defaults, so a renamed field would read as zero or empty without an error. wfm-scrape's render tests assert the writer still produces each name; the desktop's sellables tests assert the reader reads exactly these.",
   "top": ["updated_at", "items", "catalog", "path_to_info", "usage", "set_to_parts", "relic_rewards", "reward_names", "rivens"],
-  "item": ["vol", "low_sell", "avg", "median_now", "median_90d", "low5_avg", "top_buy", "donch_top_90d", "donch_bot_90d", "vol_28d", "ducats", "tags", "subtypes"],
+  "item": ["vol", "low_sell", "avg", "median_now", "median_90d", "low5_avg", "top_buy", "donch_top_90d", "donch_bot_90d", "vol_28d", "ducats", "tags", "subtypes", "ranked"],
   "path_to_info": ["name", "slug"],
   "set": ["name", "parts"],
   "set_part": ["slug", "component_name", "quantity"],

@@ -1073,7 +1073,9 @@ test('Baro inventory valuation retries when its view is reopened', async ({ page
   });
   await page.locator('.sidebar').getByRole('button', { name: /^Baro/ }).click();
   await expect(page.locator('.baro-detail')).toContainText('Reopen Baro to retry');
-  await page.locator('.sidebar').getByRole('button', { name: /^Sell/ }).click();
+  // The fixture's market names no Pyrana Prime parts, so the sample's set
+  // listing leaves listing unchecked and the view reads as estimates.
+  await page.locator('.sidebar').getByRole('button', { name: /^(Sell|Opportunities)/ }).click();
   await page.locator('.sidebar').getByRole('button', { name: /^Baro/ }).click();
   await expect(page.locator('.baro-detail')).toContainText('180d');
 });

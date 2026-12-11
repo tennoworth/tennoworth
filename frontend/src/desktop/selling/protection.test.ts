@@ -16,7 +16,7 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 const inventory = (count: number) => new Map<string, OwnedRecord>([['part', { slug: 'part', name: 'Part', count, leveled: 0, subtype: null, kept_lvl: null, type: 'MiscItems' }]]);
 const allocation = (count: number): ProtectionState => ({ plan: { reserves: {}, goal: null }, snapshot_id: 1,
-  items: { part: { owned: count, protected: 0, estimated: count, listed: 0, available: count } }, issues: [], conflicts: false });
+  items: { part: { owned: count, protected: 0, estimated: count, listed: 0, available: count } }, issues: [], conflicts: false, rows: {}, protectable: [], unknown: 0, unchecked: 0 });
 
 it('a replacement inventory cannot reuse an outstanding allocation response', async () => {
   let finish!: (value: ProtectionState) => void;
@@ -33,7 +33,7 @@ it('a replacement inventory cannot reuse an outstanding allocation response', as
   expect(c.state?.items.part.estimated).toBe(1);
   expect(c.matchesInventory(newer, null)).toBe(true);
   expect(c.matchesInventory(old, 1)).toBe(false);
-  expect(port.desktopProtectionState).toHaveBeenLastCalledWith({ snapshot_id: null, items: { part: { count: 1, leveled: 0 } }, ranked: {} });
+  expect(port.desktopProtectionState).toHaveBeenLastCalledWith({ snapshot_id: null, rows: [{ key: 'part', slug: 'part', subtype: null, rank: null, count: 1, leveled: 0, in_use: 0 }] });
 });
 
 it('malformed quantities invalidate a previous valid allocation and retry restores it', async () => {
@@ -228,7 +228,7 @@ it('coalesces synchronous refresh events and bounds an in-flight burst to one fo
   expect(c.loading).toBe(false);
 });
 
-it('counts a fish\'s sizes as the one item the native allocation counts', async () => {
+it('sends each size of a fish as its own row, and no relics or sets', async () => {
   const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopSaveProtectionPlan: vi.fn() };
   const c = new ProtectionController(port);
   const row = (slug: string, subtype: string | null, count: number, leveled = 0): OwnedRecord => ({ slug, name: slug, count, leveled, subtype, kept_lvl: null, type: 'Fish' });
@@ -236,7 +236,11 @@ it('counts a fish\'s sizes as the one item the native allocation counts', async 
     ['glappid|small', row('glappid', 'small', 6)], ['glappid|large', row('glappid', 'large', 2, 1)],
     ['part|', row('part', null, 3)], ['axi_k2_relic|radiant', row('axi_k2_relic', 'radiant', 4)], ['loki_prime_set|', row('loki_prime_set', null, 1)],
   ]), 1);
-  expect(port.desktopProtectionState).toHaveBeenLastCalledWith({ snapshot_id: 1, items: { glappid: { count: 8, leveled: 1 }, part: { count: 3, leveled: 0 } }, ranked: {} });
+  expect(port.desktopProtectionState).toHaveBeenLastCalledWith({ snapshot_id: 1, rows: [
+    { key: 'glappid|small', slug: 'glappid', subtype: 'small', rank: null, count: 6, leveled: 0, in_use: 0 },
+    { key: 'glappid|large', slug: 'glappid', subtype: 'large', rank: null, count: 2, leveled: 1, in_use: 0 },
+    { key: 'part|', slug: 'part', subtype: null, rank: null, count: 3, leveled: 0, in_use: 0 },
+  ] });
 });
 
 it('sends ranked copies per rank, apart from the unranked count', async () => {
@@ -245,15 +249,18 @@ it('sends ranked copies per rank, apart from the unranked count', async () => {
   const row = (count: number, rank?: number, in_use?: number): OwnedRecord => ({ slug: 'arcane', name: 'Arcane', count, leveled: 0, subtype: null, kept_lvl: null, type: 'Arcanes', rank, in_use });
   await c.setInventory(new Map([['arcane|', row(4)], ['arcane||5', row(3, 5, 1)], ['arcane||2', row(1, 2)]]), 1);
   // A rank row without an in-use count is all in use: the scan could not say.
-  expect(port.desktopProtectionState).toHaveBeenLastCalledWith({ snapshot_id: 1, items: { arcane: { count: 4, leveled: 0 } },
-    ranked: { arcane: { 5: { count: 3, in_use: 1 }, 2: { count: 1, in_use: 1 } } } });
+  expect(port.desktopProtectionState).toHaveBeenLastCalledWith({ snapshot_id: 1, rows: [
+    { key: 'arcane|', slug: 'arcane', subtype: null, rank: null, count: 4, leveled: 0, in_use: 0 },
+    { key: 'arcane||5', slug: 'arcane', subtype: null, rank: 5, count: 3, leveled: 0, in_use: 1 },
+    { key: 'arcane||2', slug: 'arcane', subtype: null, rank: 2, count: 1, leveled: 0, in_use: 1 },
+  ] });
 });
 
 // The Sell view gives an unranked row of a rankable item rank 0
 // (filter-engine buildRow), while native keeps rank 0 orders under the item.
 it('reads a row\'s own listed copies where native keeps them', () => {
   const copies = (own_listed: number) => ({ owned: 6, protected: 0, estimated: 6, listed: own_listed, available: 6 - own_listed, own_listed });
-  const state: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [], conflicts: false,
+  const state: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [], conflicts: false, rows: {}, protectable: [], unknown: 0, unchecked: 0,
     items: { arcane_energize: copies(2), serration: copies(1), murkray: { ...copies(0), listed: 3, own_listed_variants: { small: 1, medium: 2 } } },
     ranked: { arcane_energize: { 5: copies(3) } } };
   expect(ownListed(state, { slug: 'arcane_energize', rank: 0 })).toBe(2);

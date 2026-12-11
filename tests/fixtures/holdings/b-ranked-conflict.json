@@ -1,0 +1,75 @@
+{
+  "name": "ranked copies in use and listed are a conflict (B)",
+  "input": {
+    "recipes": {},
+    "traded": [],
+    "orders": [
+      {
+        "slug": "arcane_energize",
+        "quantity": 1,
+        "rank": 5
+      }
+    ],
+    "items": {
+      "arcane_energize": {
+        "priced_rank": 5
+      }
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "arcane_energize||5",
+        "slug": "arcane_energize",
+        "count": 2,
+        "rank": 5,
+        "in_use": 2
+      }
+    ]
+  },
+  "expect": {
+    "ranked": {
+      "arcane_energize": {
+        "5": {
+          "owned": 2,
+          "protected": 2,
+          "estimated": 0,
+          "listed": 1,
+          "available": 0,
+          "own_listed": 1
+        }
+      }
+    },
+    "rows": {
+      "arcane_energize||5": {
+        "identity": "listable",
+        "free": 0,
+        "own_listed": 1,
+        "estimated": 0
+      }
+    },
+    "protectable": [],
+    "conflicts": true,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "arcane_energize",
+            "quantity": 1,
+            "rank": 5
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "arcane_energize||5": 1
+  }
+}

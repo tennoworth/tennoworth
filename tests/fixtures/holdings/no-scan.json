@@ -1,0 +1,49 @@
+{
+  "name": "without a scan nothing is placed",
+  "input": {
+    "recipes": {},
+    "traded": [],
+    "orders": [],
+    "items": {
+      "barrel": {}
+    },
+    "scan": "missing",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {
+        "barrel": 1
+      },
+      "goal": null
+    },
+    "rows": []
+  },
+  "expect": {
+    "items": {
+      "barrel": {
+        "owned": 0,
+        "protected": 1,
+        "estimated": null,
+        "listed": 0,
+        "available": null,
+        "own_listed": 0
+      }
+    },
+    "rows": {},
+    "protectable": [],
+    "conflicts": true,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "barrel",
+            "quantity": 1
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {}
+}

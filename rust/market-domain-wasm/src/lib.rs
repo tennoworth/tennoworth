@@ -17,6 +17,25 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 /// Evaluate one request. The answer is `{"ok": <response>}` or
 /// `{"error": "<message>"}` - what the desktop command resolves or rejects with.
 pub fn evaluate_json(request: &str) -> String {
+    // The preview's `protection_state` stands in for a desktop command, not a
+    // calculation, so its holdings are answered here rather than added to
+    // the operations every desktop build carries.
+    if let Ok(mut value) = serde_json::from_str::<serde_json::Value>(request) {
+        if value.get("operation").and_then(serde_json::Value::as_str) == Some("holdings") {
+            let envelope = match serde_json::from_value::<market_domain::holdings::HoldingsInput>(
+                value
+                    .get_mut("input")
+                    .map(serde_json::Value::take)
+                    .unwrap_or_default(),
+            ) {
+                Ok(input) => serde_json::json!({ "ok": market_domain::holdings::holdings(&input) }),
+                Err(error) => {
+                    serde_json::json!({ "error": format!("Invalid holdings request: {error}") })
+                }
+            };
+            return envelope.to_string();
+        }
+    }
     let outcome = serde_json::from_str::<DomainRequest>(request)
         .map_err(|e| format!("Invalid calculation request: {e}"))
         .and_then(DomainRequest::execute)
@@ -169,6 +188,31 @@ mod tests {
             ));
         }
         assert!(answered > 0, "every planner case was rejected");
+    }
+
+    /// The preview's protection state answers each holdings case as the
+    /// desktop's does.
+    #[test]
+    fn the_preview_answers_holdings_natively() {
+        let dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/holdings");
+        let mut answered = 0;
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let case: Value =
+                serde_json::from_str(&std::fs::read_to_string(entry.unwrap().path()).unwrap())
+                    .unwrap();
+            let request = json!({ "operation": "holdings", "input": case["input"] }).to_string();
+            let answer: Value = serde_json::from_str(&evaluate_json(&request)).unwrap();
+            let input = serde_json::from_value(case["input"].clone()).unwrap();
+            assert_eq!(
+                answer,
+                json!({ "ok": market_domain::holdings::holdings(&input) }),
+                "{}",
+                case["name"]
+            );
+            answered += 1;
+        }
+        assert!(answered > 0);
     }
 
     #[test]
