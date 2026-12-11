@@ -159,12 +159,15 @@ test('the Windows Rust job runs for the native code it compiles and not for the 
   const { workflow, filters } = load('ui-smoke.yml');
   expect(workflow.jobs['ui-gate'].needs).toContain('windows-rust');
   expect(workflow.jobs['windows-rust']['runs-on']).toStartWith('windows-');
+  // Full debug info would make its cached target about 1.1 GB.
+  expect(workflow.jobs['windows-rust'].env).toEqual({ CARGO_PROFILE_DEV_DEBUG: 'line-tables-only', CARGO_PROFILE_TEST_DEBUG: 'line-tables-only' });
   const applies = (path: string) => classify(filters, [path], { unlisted: 'run-all' })!.windows_rust;
   for (const path of [
     'rust/game-acquisition/src/scan.rs',
     'rust/tennoworth-desktop/src/vision/capture/windows.rs',
     'rust/atomic-file/src/lib.rs',
     'rust/wfm-client/src/policy.rs',
+    'rust/wfm-trading/src/platform.rs',
     'rust/Cargo.lock',
     'rust/clippy.toml',
     'tests/fixtures/reports.json',
@@ -173,6 +176,33 @@ test('the Windows Rust job runs for the native code it compiles and not for the 
   // Paths the desktop filter lists; an unlisted one runs everything.
   for (const path of ['frontend/src/App.svelte', 'frontend/src/lib/i18n/en.ts', 'scripts/probe-smoke-linux.sh'])
     expect({ path, applies: applies(path) }).toEqual({ path, applies: false });
+});
+
+test("the Windows Rust filter covers every crate the job builds and the crates' path dependencies", () => {
+  const { workflow, filters } = load('ui-smoke.yml');
+  // The roots are the crates the job lints; the closure follows each
+  // Cargo.toml's `path = "../crate"` dependencies, so a dependency added to
+  // a crate's manifest must reach the filter too.
+  const clippy = workflow.jobs['windows-rust'].steps.find((step: any) => step.name === 'cargo clippy');
+  const roots = [...String(clippy.run).matchAll(/-p (\S+)/g)].map(match => match[1]);
+  expect(roots).toContain('tennoworth-desktop');
+  const crates = new Set<string>();
+  const visit = (crate: string) => {
+    if (crates.has(crate)) return;
+    crates.add(crate);
+    const manifest = readFileSync(new URL(`../rust/${crate}/Cargo.toml`, import.meta.url), 'utf8');
+    for (const [, dep] of manifest.matchAll(/\bpath\s*=\s*"\.\.\/([\w-]+)"/g)) visit(dep);
+  };
+  roots.forEach(visit);
+  expect(crates.size).toBeGreaterThan(roots.length);
+  for (const crate of crates) {
+    const src = fileURLToPath(new URL(`../rust/${crate}/src/`, import.meta.url));
+    const file = readdirSync(src).find(name => name.endsWith('.rs'))!;
+    const path = `rust/${crate}/src/${file}`;
+    // The filter itself, not classify: the desktop filter lists most of these
+    // too, so a path dropped from windows_rust would not fall to run-all.
+    expect({ path, listed: matches(filters.windows_rust, path) }).toEqual({ path, listed: true });
+  }
 });
 
 test('a README-only diff runs instruction and public-surface checks', () => {
