@@ -7,6 +7,33 @@ use crate::persistence::Db;
 use crate::services::market::sellables::MarketData;
 
 const KEY: &str = "protected-selling-plan-v1";
+
+/// How long the last orders read stands in for the account's orders where
+/// nothing reads them (the tray, the evening digest).
+const RECENT_ORDERS: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+static LAST_ORDERS: std::sync::Mutex<Option<(std::time::Instant, Vec<OwnSell>)>> =
+    std::sync::Mutex::new(None);
+
+/// The account's sell orders as the app last read them, while recent: the
+/// tray and the digest offer what Sell offers without a request of their own.
+pub fn recent_orders() -> Option<Vec<OwnSell>> {
+    let last = LAST_ORDERS.lock().ok()?;
+    let (at, orders) = last.as_ref()?;
+    (at.elapsed() <= RECENT_ORDERS).then(|| orders.clone())
+}
+
+fn remember_orders(orders: &[OwnSell]) {
+    if let Ok(mut last) = LAST_ORDERS.lock() {
+        *last = Some((std::time::Instant::now(), orders.to_vec()));
+    }
+}
+
+/// Signing out or in as someone else makes the last read another account's.
+pub fn forget_orders() {
+    if let Ok(mut last) = LAST_ORDERS.lock() {
+        *last = None;
+    }
+}
 /// The global "keep N copies" row. Only [`reserve_copies`] reads it and only
 /// [`set_reserve_copies`] writes it; the generic settings commands refuse it.
 pub(crate) const RESERVE_COPIES: &str = "reserve-copies";
@@ -329,6 +356,9 @@ pub fn state(
         Scan::Missing
     };
     let orders = orders.and_then(|body| own_sells(&body));
+    if let Ok(orders) = &orders {
+        remember_orders(orders);
+    }
     let input = holdings_input(db, market, &plan, held, orders, scan, &[])?;
     let holdings = market_domain::holdings::holdings(&input);
     Ok(protection_state(plan, snapshot_id, holdings))

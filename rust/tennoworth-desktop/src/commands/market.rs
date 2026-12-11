@@ -103,7 +103,11 @@ pub fn top_sellables(
     limit: usize,
 ) -> Vec<SellableRow> {
     let market = sellables::MarketData::load(&cache);
-    let mut rows = sellables::rank_sellables(&db, &market);
+    let mut rows = sellables::rank_sellables(
+        &db,
+        &market,
+        crate::services::trading::protection::recent_orders(),
+    );
     rows.truncate(limit);
     rows
 }

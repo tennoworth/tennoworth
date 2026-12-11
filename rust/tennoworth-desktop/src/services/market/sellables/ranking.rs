@@ -6,22 +6,32 @@ use crate::persistence::Db;
 
 use super::{MarketData, ScanNotification, SellableRow};
 
-/// Rank every sellable item in the latest snapshot, highest prioritization score first.
-/// Items resolving to the same slug (rare) are aggregated. Rows with no market
-/// entry, nothing left after the reserve, or a zero score are dropped. Sorted
-/// by score desc, then slug asc for a deterministic order (the SPA uses
-/// insertion order on ties; ties are irrelevant for a top-N tray).
-pub fn rank_sellables(db: &Db, market: &MarketData) -> Vec<SellableRow> {
-    let inventory = match market.sellable_inventory(db) {
+/// Rank every sellable item in the latest scan, highest prioritization score
+/// first. Each item offers native holdings' free copies, the copies Sell
+/// offers, read against `orders` when the caller has them; without them, the
+/// copies the keep rules leave, as Sell estimates. Rows with no market entry,
+/// nothing to offer or a zero score are dropped. Sorted by score desc, then
+/// slug asc for a deterministic order (ties are irrelevant for a top-N tray).
+pub fn rank_sellables(
+    db: &Db,
+    market: &MarketData,
+    orders: Option<Vec<market_domain::holdings::OwnSell>>,
+) -> Vec<SellableRow> {
+    let inventory = match market.latest_holdings(db, orders).and_then(|held| {
+        let copies = MarketData::holdings_by_slug(&held, |row| row.free.or(row.estimated));
+        Ok((copies, market.scanned_names(db)?))
+    }) {
         Ok(rows) => rows,
         Err(error) => {
             eprintln!("tennoworth: sellable quantities unavailable: {error}");
             return vec![];
         }
     };
+    let (copies, names) = inventory;
     let usage = market.usage_index();
     let mut rows: Vec<SellableRow> = Vec::new();
-    for (slug, (name, safe)) in inventory {
+    for (slug, safe) in copies {
+        let name = names.get(&slug).cloned().unwrap_or_else(|| slug.clone());
         let Some(entry) = market.items.get(&slug) else {
             continue;
         };

@@ -450,7 +450,11 @@ fn evaluate(app: &AppHandle) {
     let local = jiff::ZonedDateTime::now();
     if let Some(candidate) = digest(
         &raw,
-        &sellables::rank_sellables(&db, &market),
+        &sellables::rank_sellables(
+            &db,
+            &market,
+            crate::services::trading::protection::recent_orders(),
+        ),
         inventory_at,
         now,
         &local.date().to_string(),

@@ -536,7 +536,7 @@ mod tests {
         )
         .unwrap();
 
-        let ranked = rank_sellables(&db, &market);
+        let ranked = rank_sellables(&db, &market, None);
         assert_eq!(
             ranked
                 .iter()
@@ -961,7 +961,7 @@ mod tests {
         }];
         db.insert_snapshot("memory", Some("1970-01-01T00:01:40Z"), None, &snapshot)
             .unwrap();
-        let ranked = rank_sellables(&db, &market);
+        let ranked = rank_sellables(&db, &market, None);
         assert!(
             ranked.iter().any(|row| row.slug == "accelerated_blast"),
             "the catalog's suffix fallback must reach the tray: {:?}",
@@ -972,7 +972,7 @@ mod tests {
         // rather than every copy.
         db.set_setting(crate::services::trading::protection::RESERVE_COPIES, "2abc")
             .unwrap();
-        assert!(rank_sellables(&db, &market).is_empty());
+        assert!(rank_sellables(&db, &market, None).is_empty());
         assert!(market.session_quantities(&db).is_err());
     }
 
