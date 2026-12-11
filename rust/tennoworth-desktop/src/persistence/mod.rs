@@ -951,7 +951,7 @@ mod tests {
             let latest = db
                 .insert_snapshot("memory", Some(taken_iso), None, &[])
                 .unwrap();
-            let taken = db.latest_snapshot_taken_at().unwrap().unwrap();
+            let taken = db.snapshot_taken_at(latest).unwrap().unwrap();
             let seconds = |v: &serde_json::Value| taken + v.as_i64().unwrap();
             let observation = &case["observation"];
             if !observation.is_null() {
@@ -1032,7 +1032,7 @@ mod tests {
         let id = db
             .insert_snapshot("memory", Some("2026-06-15T12:00:00Z"), None, &[])
             .unwrap();
-        let taken = db.latest_snapshot_taken_at().unwrap().unwrap();
+        let taken = db.snapshot_taken_at(id).unwrap().unwrap();
         let row = serde_json::json!({
             "account_key": "a", "run_id": "", "remaining": 8, "mastery_rank": null,
             "observed_at": taken, "utc_day": taken.div_euclid(86_400), "snapshot_id": id,

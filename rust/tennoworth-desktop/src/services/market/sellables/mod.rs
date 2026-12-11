@@ -568,6 +568,83 @@ mod tests {
         );
     }
 
+    // Scenario: the player sells a Primed Flow while an automatic scan walks
+    // memory, then restarts the app. The log names the mod with its rank, and
+    // the trade is logged before the scan's stamp.
+    #[test]
+    fn holdings_count_a_mod_given_during_the_scan_walk_as_traded() {
+        let market: MarketData = serde_json::from_value(serde_json::json!({
+            "items": { "primed_flow": { "avg": 50, "low_sell": 50, "vol": 10 } },
+            "path_to_info": {
+                "/Lotus/Upgrades/Mods/Warframe/Expert/AvatarPowerMaxModExpert":
+                    { "name": "Primed Flow", "slug": "primed_flow" }
+            }
+        }))
+        .unwrap();
+        let db = Db::open_in_memory().unwrap();
+        let id = db
+            .insert_snapshot(
+                "memory",
+                Some("2026-06-15T12:00:00Z"),
+                None,
+                &[crate::persistence::SnapshotItem {
+                    slug: "/Lotus/Upgrades/Mods/Warframe/Expert/AvatarPowerMaxModExpert".into(),
+                    count: 2,
+                    leveled: 0,
+                }],
+            )
+            .unwrap();
+        let taken = db.snapshot_taken_at(id).unwrap().unwrap();
+        let before = crate::services::game_log::eelog::LogPosition {
+            session: "s".into(),
+            start: 1000,
+            end: 1000,
+            observed_after: taken - 120,
+        };
+        db.save_allowance(crate::services::game_log::allowance::Observation::scanned(
+            "account".into(),
+            id,
+            &serde_json::json!({"TradesRemaining": 8}),
+            Some(before.clone()),
+            Some(crate::services::game_log::eelog::LogPosition {
+                end: 2000,
+                ..before.clone()
+            }),
+            taken - 120,
+            taken,
+        ))
+        .unwrap();
+        let (_, traded) = market.held_rows(&db).unwrap();
+        assert!(traded.is_empty());
+        db.insert_trade(
+            &crate::services::game_log::eelog::TradeEvent {
+                partner: "Buyer".into(),
+                kind: "sale".into(),
+                plat: 50,
+                log_stamp: Some("1".into()),
+                items: vec![crate::services::game_log::eelog::TradeItem {
+                    name: "Primed Flow (LEGENDARY RANK 0)".into(),
+                    qty: 1,
+                    direction: "given".into(),
+                }],
+            },
+            taken - 100,
+            &crate::services::game_log::eelog::LogPosition {
+                start: 1001,
+                end: 1100,
+                observed_after: taken - 100,
+                ..before
+            },
+            &[],
+        )
+        .unwrap();
+        let (_, traded) = market.held_rows(&db).unwrap();
+        assert_eq!(
+            traded,
+            std::collections::BTreeSet::from(["primed_flow".to_string()])
+        );
+    }
+
     /// A unique empty dir per test, so a parallel run never shares a cache.
     fn temp_dir(tag: &str) -> std::path::PathBuf {
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);

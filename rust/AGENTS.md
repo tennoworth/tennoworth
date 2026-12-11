@@ -44,6 +44,11 @@ These bind every crate here, including callers:
   evening digest and the send check all read it. The desktop gathers its
   inputs through `MarketData::held_rows` and `protection::holdings_input`;
   never add a second "free copies" count beside it.
+- **"Since the scan" has one window: `Db::trades_since_scan`.** Holdings,
+  Trade Session, the trade check and My orders (`scan_trades`) read it; it
+  goes by the scan's log position, then the walk start the trade allowance
+  row keeps, never by a clock of the reader's own. Never filter its trades by
+  time again downstream; the cases are `tests/fixtures/scan-window.json`.
 - **Every WFM HTTP attempt, including retries, goes through
   `wfm-client::transport`**, under the policy in
   [../docs/wfm-access.md](../docs/wfm-access.md); the retry layers are listed
