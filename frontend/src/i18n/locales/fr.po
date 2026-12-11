@@ -3493,7 +3493,7 @@ msgstr "Les règles de conservation n’ont pas pu être appliquées à cet Inve
 
 #. Error. The set is the crafting goal.
 msgctxt "keep.goalUnresolved"
-msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose the goal again; sale guidance keeps the parts the set still names."
+msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose another goal or none, or until the market data names every part again; sale guidance keeps the parts the set still names."
 msgstr ""
 
 #. Button.
@@ -4480,7 +4480,7 @@ msgstr "L’Inventaire affiché ne correspond pas au dernier scan du jeu. Scanne
 
 #. Why listing is blocked. The goal is the set the player keeps parts for.
 msgctxt "listing.block.goalUnresolved"
-msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose the goal again. Sale guidance still shows."
+msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose another goal or none. It clears by itself once the market data names every part again. Sale guidance still shows."
 msgstr ""
 
 #. Why listing is blocked.
@@ -6618,6 +6618,17 @@ msgstr "Supprimer"
 msgctxt "orders.action.setQty"
 msgid "Set qty"
 msgstr "Fixer qté"
+
+#. Button: opens the editor for what the player keeps, the other way to fix a listing that sells kept copies.
+#. Max 12 characters.
+msgctxt "orders.action.keepRules"
+msgid "Keep rules"
+msgstr ""
+
+#. Screen reader name of the Keep rules button on a listing.
+msgctxt "orders.keepRulesFor"
+msgid "Change the keep rules for {item}"
+msgstr ""
 
 #. Fix button.
 #. Max 10 characters.

@@ -52,3 +52,24 @@ it('lists every issue of one listing as its own row', async () => {
   await screen.findByRole('button', { name: /Barrel/ });
   expect(screen.getAllByText('Barrel')).toHaveLength(2);
 });
+
+// With nothing to lower to, keeping fewer is the fix the pad can reach.
+it('offers the keep rules on a kept-copies listing with nothing to lower to', async () => {
+  installTauri(vi.fn(async () => null), undefined);
+  const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel')]), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
+  const onkeeprules = vi.fn();
+  render(GamingOrders, { props: {
+    input: {
+      transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market,
+      scan: { owned: { 'barrel|': 3 }, snapshotId: 1, failed: false, unresolved: 0 },
+      kept: [{ slug: 'barrel', subtype: null, listed: 3, fits: 0, overlisted: false }], onkeeprules,
+    },
+    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(),
+  } });
+  const row = await screen.findByRole('button', { name: /Barrel/ });
+  expect(row.textContent).toContain('Keep rules');
+  expect(row.hasAttribute('data-pad-default')).toBe(true);
+  row.click();
+  expect(onkeeprules).toHaveBeenCalledOnce();
+  expect(transport.updateOrder).not.toHaveBeenCalled();
+});
