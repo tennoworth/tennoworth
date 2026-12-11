@@ -19,10 +19,10 @@
 //   rust/Cargo.lock                      derived, machine-written
 //
 // Usage:
-//   bun scripts/release.ts snapshot [--host wfm]
-//   bun scripts/release.ts snapshot-check [--release] [--dir <path>]
+//   bun scripts/release.ts snapshot [--host wfm] [--allow-stale-market]
+//   bun scripts/release.ts snapshot-check [--release [--allow-stale-market]] [--dir <path>]
 //   bun scripts/release.ts snapshot-live [--url <https url>]
-//   bun scripts/release.ts prepare <major|minor|patch|X.Y.Z>
+//   bun scripts/release.ts prepare <major|minor|patch|X.Y.Z> [--allow-stale-market]
 //   bun scripts/release.ts check [--release X.Y.Z]
 //   bun scripts/release.ts notes [--release] [X.Y.Z]
 import { execFileSync } from "node:child_process";
@@ -176,10 +176,11 @@ function cmdCheck(argv: string[]) {
 // prepare
 
 function cmdPrepare(argv: string[]) {
-  const bump = argv[0] ?? fail("prepare needs <major|minor|patch|X.Y.Z>");
+  const allowStale = argv.includes("--allow-stale-market");
+  const bump = argv.find((arg) => arg !== "--allow-stale-market") ?? fail("prepare needs <major|minor|patch|X.Y.Z>");
   try {
     printSnapshotSummary(
-      validateSnapshotDirectory(join(ROOT, "frontend/public"), true),
+      validateSnapshotDirectory(join(ROOT, "frontend/public"), true, allowStale),
     );
   } catch (error) {
     fail((error as Error).message);
@@ -306,10 +307,10 @@ if (import.meta.main) {
     default:
       console.error(
         "usage:\n" +
-          "  bun scripts/release.ts snapshot [--host wfm]\n" +
-          "  bun scripts/release.ts snapshot-check [--release] [--dir <path>]\n" +
+          "  bun scripts/release.ts snapshot [--host wfm] [--allow-stale-market]\n" +
+          "  bun scripts/release.ts snapshot-check [--release [--allow-stale-market]] [--dir <path>]\n" +
           "  bun scripts/release.ts snapshot-live [--url <https url>]\n" +
-          "  bun scripts/release.ts prepare <major|minor|patch|X.Y.Z>\n" +
+          "  bun scripts/release.ts prepare <major|minor|patch|X.Y.Z> [--allow-stale-market]\n" +
           "  bun scripts/release.ts check [--release X.Y.Z]\n" +
           "  bun scripts/release.ts notes [--release] [X.Y.Z]\n" +
           "  bun scripts/release.ts app-notes [--check]",
