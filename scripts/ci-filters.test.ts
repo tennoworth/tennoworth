@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -351,12 +351,18 @@ test('both setup actions install through the one apt retry loop', () => {
 
 describe('apt-install.sh', () => {
   const script = fileURLToPath(new URL('apt-install/apt-install.sh', actionsDir));
-  // sudo, apt-get and sleep are stubbed on PATH; apt-get fails its install
-  // until the attempt named by SUCCEED_ON, and every call is logged.
-  const run = (succeedOn: number) => {
+  // sudo, apt-get, apt-cache and sleep are stubbed on PATH; apt-get fails its
+  // install until the attempt named by succeedOn, and every call is logged.
+  // apt-cache reports the Ubuntu archive when the VM booted with it
+  // (`archive`) or once the script has written ubuntu.sources.
+  const run = (succeedOn: number, { archive = true } = {}) => {
     const bin = mkdtempSync(join(tmpdir(), 'apt-install-'));
     try {
       const log = join(bin, 'log');
+      const sources = join(bin, 'sources.list.d');
+      mkdirSync(sources);
+      const osRelease = join(bin, 'os-release');
+      writeFileSync(osRelease, 'NAME="Ubuntu"\nVERSION_CODENAME=resolute\n');
       const stub = (name: string, body: string) => {
         writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
         chmodSync(join(bin, name), 0o755);
@@ -369,27 +375,47 @@ describe('apt-install.sh', () => {
         `n=$(grep -c ' install ' '${log}')`,
         `[ "$n" -ge ${succeedOn} ]`,
       ].join('\n'));
-      const result = spawnSync('bash', [script, 'minisign', 'xvfb'], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8' });
-      return { status: result.status, stderr: result.stderr, log: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [] };
+      stub('apt-cache', [
+        `echo "apt-cache $*" >> '${log}'`,
+        "echo ' 500 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main amd64 Packages'",
+        "echo '     release o=microsoft-ubuntu-resolute-prod resolute,a=resolute,c=main,b=amd64'",
+        `if [ ${archive ? 1 : 0} = 1 ] || [ -f '${sources}/ubuntu.sources' ]; then`,
+        "  echo '     release v=26.04,o=Ubuntu,a=resolute,n=resolute,l=Ubuntu,c=main,b=amd64'",
+        'fi',
+      ].join('\n'));
+      const result = spawnSync('bash', [script, 'minisign', 'xvfb'], {
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, APT_SOURCES_DIR: sources, OS_RELEASE_FILE: osRelease },
+        encoding: 'utf8',
+      });
+      const written = join(sources, 'ubuntu.sources');
+      return {
+        status: result.status,
+        stdout: result.stdout,
+        stderr: result.stderr,
+        log: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [],
+        sources: existsSync(written) ? readFileSync(written, 'utf8') : null,
+      };
     } finally {
       rmSync(bin, { recursive: true, force: true });
     }
   };
 
   test('one attempt when the install succeeds', () => {
-    const { status, log } = run(1);
+    const { status, log, sources } = run(1);
     expect(status).toBe(0);
     expect(log).toEqual([
-      'apt-get -o Acquire::Retries=5 update -qq',
+      'apt-get -o Acquire::Retries=5 update',
+      'apt-cache policy',
       'apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends minisign xvfb',
     ]);
+    expect(sources).toBeNull();
   });
 
   test('updates again before each retry, 15 s then 30 s apart', () => {
     const { status, log } = run(3);
     expect(status).toBe(0);
     expect(log.filter(line => line.startsWith('sleep'))).toEqual(['sleep 15', 'sleep 30']);
-    expect(log.filter(line => line.includes(' update '))).toHaveLength(3);
+    expect(log.filter(line => line.includes(' update'))).toHaveLength(3);
   });
 
   test('fails after the third attempt', () => {
@@ -397,6 +423,25 @@ describe('apt-install.sh', () => {
     expect(status).toBe(1);
     expect(stderr).toContain('after 3 attempts');
     expect(log.filter(line => line.includes(' install '))).toHaveLength(3);
+  });
+
+  test('a VM without the Ubuntu archive gets it written and installs on the first attempt', () => {
+    const { status, stdout, log, sources } = run(1, { archive: false });
+    expect(status).toBe(0);
+    expect(sources).toBe([
+      'Types: deb',
+      'URIs: http://archive.ubuntu.com/ubuntu/',
+      'Suites: resolute resolute-updates resolute-security',
+      'Components: main universe',
+      'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg',
+      '',
+    ].join('\n'));
+    // The warning carries the policy and the directory listing on one line.
+    const warning = stdout.split('\n').find(line => line.startsWith('::warning::No Ubuntu archive'));
+    expect(warning).toContain('packages.microsoft.com');
+    expect(warning).toContain('sources.list.d:');
+    expect(log.filter(line => line.includes(' update'))).toHaveLength(2);
+    expect(log.filter(line => line.startsWith('sleep'))).toEqual([]);
   });
 });
 
