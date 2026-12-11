@@ -497,6 +497,9 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   /** Open the Keep editor from anywhere: Gaming Mode has none, so it shows
    *  the desktop layout for now without saving that as the player's choice,
    *  and a view without the keep strip gives way to Sell. */
+  // A listing that sells kept copies can also be fixed by keeping fewer,
+  // except while the goal does not resolve: no saved rule changes that.
+  let keepRulesAction = $derived(protection.state?.goal_unresolved ? undefined : () => void openKeepEditor());
   async function openKeepEditor() {
     if (gamingLayout) layoutChoice = 'desktop';
     if (!KEEP_VIEWS.has(effectiveView)) filters.setView('sell');
@@ -596,7 +599,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {results} ready={calculationsReady && !calculationError} {hasInventory} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} {tradeAllowance}
   scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? t('gaming.scannedAgo', { age: inventoryFreshness }) : t('gaming.notScanned')}
   wfmStatus={listing.wfmStatus} {autoScan} overlayPort={transport}
-  ordersInput={{ get transport() { return transport; }, get market() { return inventory.market; }, get scan() { return scanForOrders; }, get sessionEpoch() { return listing.sessionEpoch; }, onauthrequired: (code) => wfmAuthDialogsRef?.open(code), onsummary: (s) => (listing.ordersSummary = s), get healthPrefs() { return pricing.healthPrefs; }, get kept() { return keptListings; }, onchanged: refreshHoldings }}
+  ordersInput={{ get transport() { return transport; }, get market() { return inventory.market; }, get scan() { return scanForOrders; }, get sessionEpoch() { return listing.sessionEpoch; }, onauthrequired: (code) => wfmAuthDialogsRef?.open(code), onsummary: (s) => (listing.ordersSummary = s), get healthPrefs() { return pricing.healthPrefs; }, get kept() { return keptListings; }, onchanged: refreshHoldings, get onkeeprules() { return keepRulesAction; } }}
   onlist={(rows) => void listing.openListingFlow(rows ? (Array.isArray(rows) ? rows : [rows]).map(forReview) : null)}
   onscan={() => void inventory.pullInventory()}
   onauth={(code) => wfmAuthDialogsRef?.open(code)}
@@ -848,6 +851,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         healthPrefs={pricing.healthPrefs}
         kept={keptListings}
         onchanged={refreshHoldings}
+        onkeeprules={keepRulesAction}
       />
     </div>
     {/if}

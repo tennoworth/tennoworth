@@ -6619,6 +6619,17 @@ msgctxt "orders.action.setQty"
 msgid "Set qty"
 msgstr "Imposta q."
 
+#. Button: opens the editor for what the player keeps, the other way to fix a listing that sells kept copies.
+#. Max 12 characters.
+msgctxt "orders.action.keepRules"
+msgid "Keep rules"
+msgstr ""
+
+#. Screen reader name of the Keep rules button on a listing.
+msgctxt "orders.keepRulesFor"
+msgid "Change the keep rules for {item}"
+msgstr ""
+
 #. Fix button.
 #. Max 10 characters.
 #, fuzzy

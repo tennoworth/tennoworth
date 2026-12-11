@@ -462,7 +462,13 @@ count the crack, Why keeps the original advice, and the same button turns into "
 (or "Fine, refine") so focus never moves. The choice is kept per relic on this
 device. My orders is one listings table: listing health is a
 column and a row state with each fix beside the item, and Live ask and bid are
-always reserved so a live check fills cells rather than moving controls.
+always reserved so a live check fills cells rather than moving controls. A
+listing that sells copies the keep rules hold offers Keep rules beside Set
+qty, since keeping fewer is the other fix, and Keep rules alone when the rules
+leave no copy to lower to; it opens the Keep editor as Review the goal does.
+Gaming Mode's Orders row does the same with its one action. While the crafting
+goal does not resolve, such a row offers nothing, since no saved rule can
+change it.
 A listing's rank and variant follow its name in muted text ("· rank 5",
 "· large"), there and in Gaming Mode's Orders, and the names of the desktop
 row's delete, visibility and price controls carry them, because two listings
