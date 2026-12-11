@@ -943,8 +943,9 @@ fn apply_adjustments(
 /// An earlier scan a new one is compared with.
 struct Baseline {
     counts: crate::persistence::RankCounts,
-    /// When that scan began walking memory, or when it was recorded if that is
-    /// unknown: the log's changes from then on may be missing from it.
+    /// When that scan began walking memory, or the walk margin before its
+    /// stamp when that is unknown: the log's changes from then on may be
+    /// missing from it.
     since: i64,
     /// The trades recorded after it, up to the new scan's start.
     rows: Vec<crate::persistence::TradeRow>,
@@ -992,7 +993,7 @@ fn baseline(
     let counts = db.snapshot_rank_counts(id).ok()??;
     let rows = db.trades_between(counts.taken_at, started_at).ok()?;
     Some(Baseline {
-        since: scan_start(id).unwrap_or(counts.taken_at - market_domain::listing::SCAN_WALK_SECS),
+        since: crate::persistence::walk_began(scan_start(id), counts.taken_at),
         counts,
         rows,
     })
@@ -1190,7 +1191,9 @@ fn settled_by_scan(
 /// needs review when the scan could not tell or the listing could not be
 /// adjusted. `started_at` is when the scan began, so a trade during its walk
 /// waits for the scan after. `previous` is the scan before it and when that
-/// one's walk began, when its trade allowance row kept it. Blocking.
+/// one's walk began, or the walk margin before its stamp when its trade
+/// allowance row did not keep that. Every other scan counts from the walk
+/// margin. Blocking.
 pub fn settle_after_scan(
     app: &AppHandle,
     snapshot_id: i64,

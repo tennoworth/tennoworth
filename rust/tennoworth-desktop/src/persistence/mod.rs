@@ -15,6 +15,7 @@ pub(crate) use records::{
     SnapshotSummary, TradeRow, Watch,
 };
 use schema::MIGRATIONS;
+pub(crate) use trades::walk_began;
 
 // Canonical desktop state store (SQLite via rusqlite `bundled`). This is the
 // single owner of the schema, the migration runner, and every SQL statement -

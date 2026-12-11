@@ -2,6 +2,13 @@ use market_domain::listing::SCAN_WALK_SECS;
 
 use super::{guard, read_allowance, write_allowance, Db, LineOutcome, TradeRow};
 
+/// When a scan stamped `taken_at` began walking memory, unix seconds: the
+/// kept `started_at`, else [`SCAN_WALK_SECS`] before the stamp, the earliest
+/// the walk can have begun.
+pub(crate) fn walk_began(started_at: Option<i64>, taken_at: i64) -> i64 {
+    started_at.unwrap_or(taken_at - SCAN_WALK_SECS)
+}
+
 impl Db {
     /// Ledger, replay protection and allowance progress commit together, with
     /// what became of each line's listing so far (`lines`, by place in
@@ -156,10 +163,7 @@ impl Db {
         let Some(taken_at) = self.snapshot_taken_at(id)? else {
             return Ok(None);
         };
-        Ok(Some(
-            self.scan_started_at(id)?
-                .unwrap_or(taken_at - SCAN_WALK_SECS),
-        ))
+        Ok(Some(walk_began(self.scan_started_at(id)?, taken_at)))
     }
 
     /// The trades since snapshot `id` was scanned, oldest first: the one
@@ -176,10 +180,12 @@ impl Db {
             return Ok(Vec::new());
         };
         let observation = self.scan_observation(id)?;
-        let start = observation
-            .as_ref()
-            .and_then(|observation| observation.started_at)
-            .unwrap_or(taken_at - SCAN_WALK_SECS);
+        let start = walk_began(
+            observation
+                .as_ref()
+                .and_then(|observation| observation.started_at),
+            taken_at,
+        );
         let Some(before) = observation.and_then(|observation| observation.before) else {
             return self.trades_between(start - 1, i64::MAX);
         };
