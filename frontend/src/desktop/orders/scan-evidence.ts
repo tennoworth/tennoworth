@@ -13,8 +13,9 @@ export interface HeldInventory {
 }
 
 /** The scan without what the desktop supplies for it: its stamp and the
- *  trades since (`scan_trades`, by `snapshotId`) and the sets (the snapshot). */
-export type OrdersScan = Omit<OwnershipScan, 'sets' | 'traded' | 'takenAt'> & {
+ *  trades since (`scan_trades`, by `snapshotId`), and the sets and the slugs
+ *  it can name (the snapshot). */
+export type OrdersScan = Omit<OwnershipScan, 'sets' | 'named' | 'traded' | 'takenAt'> & {
   /** The native snapshot shown; null for an imported backup, which has none
    *  and so is never evidence. */
   snapshotId: number | null;

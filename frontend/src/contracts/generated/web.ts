@@ -426,7 +426,19 @@ keptFits?: number,
  * same copies, from native holdings (`KeptListing::fits` of an
  * `overlisted` one); `null` when they do not list more than owned.
  */
-overlistedFits?: number, stats?: HealthStats | null, };
+overlistedFits?: number, stats?: HealthStats | null,
+/**
+ * The item's market tags, which say whether the scan reads the section
+ * the game keeps it in ([`absent_means_none`]).
+ */
+tags?: Array<string> | null,
+/**
+ * When the order was created, epoch ms: copies bought in ways no log
+ * records (standing, packs, refinement) and listed after the scan are not
+ * in its counts. Not when it last changed: every reprice moves that, and
+ * would silence a listing that was already wrong.
+ */
+createdAt?: number | null, };
 
 export type HealthIssue = { id: string, slug: string, name: string, kind: HealthKind,
 /**
@@ -700,7 +712,12 @@ traded?: Array<TradedItem> | null,
 /**
  * The snapshot's `set_to_parts`; `null` until the snapshot loads.
  */
-sets?: { [key in string]: SetParts } | null, };
+sets?: { [key in string]: SetParts } | null,
+/**
+ * The slugs the snapshot's `path_to_info` names: what the scan can put
+ * a count against. `null` until the snapshot loads, when it names none.
+ */
+named?: Array<string> | null, };
 
 export type PartStock = { slug: string, owned: number,
 /**

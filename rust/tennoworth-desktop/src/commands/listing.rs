@@ -491,6 +491,10 @@ pub struct OwnOrder {
     pub visible: Option<bool>,
     pub rank: Option<u64>,
     pub subtype: Option<String>,
+    /// When the order was created, epoch ms.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(type = "number", optional)]
+    pub created_at: Option<i64>,
 }
 
 fn display_order(
@@ -510,6 +514,7 @@ fn display_order(
         visible: order.visible,
         rank: order.rank,
         subtype: order.subtype,
+        created_at: order.created_at,
     }
 }
 

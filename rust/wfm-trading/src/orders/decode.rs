@@ -195,6 +195,9 @@ fn decode_row(
         visible: row.get("visible").and_then(|value| value.as_bool()),
         rank,
         subtype,
+        created_at: non_empty_str(row, "createdAt")
+            .and_then(market_domain::stamp::parse_rfc3339)
+            .map(|at| at.as_millisecond()),
     })
 }
 
@@ -286,6 +289,24 @@ mod tests {
         ]});
         let decoded = decode_orders(&float_lot, &NoCatalogue).unwrap();
         assert_eq!(row(&decoded, 0).per_trade, Some(3));
+    }
+
+    /// The health check withholds a verdict from a listing created after the
+    /// scan, so the creation stamp is kept; the update stamp is not, because
+    /// every reprice moves it.
+    #[test]
+    fn a_row_keeps_when_it_was_created() {
+        let body = serde_json::json!({"data": [
+            {"id": "a", "itemId": "item", "type": "sell", "platinum": 9, "quantity": 1,
+             "createdAt": "2026-08-20T01:46:14Z", "updatedAt": "2026-08-21T00:00:00Z"},
+            {"id": "b", "itemId": "item", "type": "sell", "platinum": 9, "quantity": 1,
+             "createdAt": "yesterday"},
+            {"id": "c", "itemId": "item", "type": "sell", "platinum": 9, "quantity": 1}
+        ]});
+        let decoded = decode_orders(&body, &NoCatalogue).unwrap();
+        assert_eq!(row(&decoded, 0).created_at, Some(1_787_190_374_000));
+        assert_eq!(row(&decoded, 1).created_at, None);
+        assert_eq!(row(&decoded, 2).created_at, None);
     }
 
     /// A row may take its side from its bucket or state it explicitly, but the

@@ -385,11 +385,16 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     return () => { for (const off of offs) off(); };
   });
   // A scan reports a set's parts, never the set: the native check reads the
-  // sets the parts complete from the snapshot's recipes.
+  // sets the parts complete from the snapshot's recipes, and the slugs a scan
+  // can put a count against from its paths.
+  let named = $derived.by(() => {
+    const paths = input.market?.path_to_info;
+    return paths ? [...new Set(Object.values(paths).map((info) => info.slug))] : null;
+  });
   let scan = $derived.by(() => {
     if (!input.scan) return null;
     const { snapshotId: _, ...counts } = input.scan;
-    return { ...counts, sets: input.market?.set_to_parts ?? null, takenAt: evidence?.takenAt ?? null, traded: evidence?.traded ?? null };
+    return { ...counts, sets: input.market?.set_to_parts ?? null, named, takenAt: evidence?.takenAt ?? null, traded: evidence?.traded ?? null };
   });
 
   // Native holdings' verdict for an own order. A listing with any rank, 0
@@ -415,7 +420,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
             platinum: orderUnitPrice(o.platinum, o.per_trade) ?? NaN, quantity: o.quantity, type: 'sell' as const,
             perTrade: o.per_trade, vol: entry ? marketAtRank(entry, o.rank)?.vol : null,
             live: slug ? liveForOrder(o) : null,
-            rank: o.rank, subtype: o.subtype,
+            rank: o.rank, subtype: o.subtype, tags: entry?.tags, createdAt: o.created_at,
             ...keptFor(o, slug),
             stats: entry && rankEvidence(entry, o.rank, (o.per_trade ?? 1) > 1),
           };
