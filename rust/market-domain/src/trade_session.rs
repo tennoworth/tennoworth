@@ -446,12 +446,12 @@ pub fn listing_exclusion(
     }
     // No verdict judges it - the scan vouches for nothing, or the listing
     // changed since - yet a plan never builds on a listing past what the
-    // last scan holds. A verdict says it in My orders' words instead.
+    // last scan leaves for it. Without a verdict the cause is unknown (kept
+    // copies, a trade since), so it is advice, as an unsure verdict is.
     if let Some(holds) = candidate.holds.filter(|n| n.is_finite()) {
         if listed > holds.max(0.0) {
             return Some(format!(
-                "Listed x{listed}, you hold {} - fix it in My orders.",
-                holds.max(0.0)
+                "Listed x{listed} may be more than you can sell - check it in My orders."
             ));
         }
     }

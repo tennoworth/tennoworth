@@ -650,7 +650,55 @@
       "excluded": [
         [
           "p",
-          "Listed x3, you hold 1 - fix it in My orders."
+          "Listed x3 may be more than you can sell - check it in My orders."
+        ]
+      ]
+    },
+    {
+      "name": "a set listing past what a keep rule leaves its parts is excluded as advice when no verdict judges it (4 barrels, 2 receivers, keep 1, a x2 set order)",
+      "request": {
+        "mode": "max",
+        "budget": 8,
+        "target": null,
+        "remaining": 24,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "example_prime_set",
+            "slug": "example_prime_set",
+            "name": "Example Prime Set",
+            "owned": 2,
+            "sellable": 0,
+            "leveled": 0,
+            "type": "Set",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 100,
+              "low_sell": 100,
+              "median_now": 100,
+              "median_90d": 100,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 2,
+            "listed_per_trade": 1,
+            "holds": 1,
+            "components": {
+              "example_prime_barrel": 1,
+              "example_prime_receiver": 1
+            }
+          }
+        ]
+      },
+      "rows": [],
+      "trades": 0,
+      "listed_trades": 0,
+      "other_listings": 1,
+      "excluded": [
+        [
+          "Example Prime Set",
+          "Listed x2 may be more than you can sell - check it in My orders."
         ]
       ]
     },
