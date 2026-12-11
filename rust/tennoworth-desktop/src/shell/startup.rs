@@ -604,7 +604,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             }
 
             // Price-watch checker: a background pass every CHECK_INTERVAL
-            // over the user's watches (see watch.rs). Not in probe runs -
+            // over the user's watches (see watches/poll.rs). Not in probe runs -
             // the probe must not make WFM calls on a timer.
             if !probe {
                 crate::services::watches::poll::start_checker(app.handle().clone());
@@ -612,7 +612,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
                     crate::shell::tray::rebuild_tray(app);
                 });
                 // Fast path beside the poll: WFM's live order stream fires a
-                // matching watch in seconds (see ws_watch.rs).
+                // matching watch in seconds (see watches/stream.rs).
                 crate::services::watches::stream::start_stream(app.handle().clone());
                 // Automatic scanning is off by default; the loop only idles
                 // until the user turns it on (see auto_scan.rs). Not in probe

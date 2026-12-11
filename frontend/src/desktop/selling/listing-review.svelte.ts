@@ -18,7 +18,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import { humanError } from '../../contracts/errors';
   import { variantEntry } from '../../domain/market';
 
-  /** Row shape passed in from ResultsTable / App.svelte. */
+  /** Row shape the selling controller passes in (see openListingFlow). */
   import type { ListingCandidate as InputRow } from '../../contracts/listing';
 
   interface PlanRow {

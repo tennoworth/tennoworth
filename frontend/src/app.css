@@ -3,7 +3,7 @@
      html[data-look="yorha"]                   (always; the only look)
      html[data-mode="light" | "dark"]          (always the RESOLVED mode)
    Stamped before first paint by public/theme-boot.js, kept current by
-   src/lib/theme.ts. Every colour in the app comes from the token names below;
+   src/ui/theme.ts. Every colour in the app comes from the token names below;
    the look = one light token block + one dark token block + a set of
    structural rules scoped by the attribute. Yorha's light is "paper & ink";
    its dark is "Oil & Rag", a warm brown-black workshop palette.
