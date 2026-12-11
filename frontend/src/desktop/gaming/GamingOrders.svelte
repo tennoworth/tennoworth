@@ -63,7 +63,7 @@
     <div class="gm-empty"><p>{t('gaming.noOrders')}</p></div>
   {:else}
     <ul class="gm-list" data-pad-scroll>
-      {#each controller.health as issue, index (issue.id)}
+      {#each controller.health as issue, index (`${issue.id}:${issue.kind}`)}
         {@const listed = controller.orderById(issue.id)}
         {@const tier = listed ? controller.itemTier(listed) : ''}
         <li>

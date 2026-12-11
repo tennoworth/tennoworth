@@ -33,3 +33,22 @@ it('shows an unfixable kept-copies listing as a row with nothing to press', asyn
   expect(row.hasAttribute('data-pad-default')).toBe(false);
   expect(row.querySelector('.gm-verb')).toBeNull();
 });
+
+// One listing can need two fixes at once (here a lower price, and a share of
+// copies another listing takes): each is its own row, never a duplicate key.
+it('lists every issue of one listing as its own row', async () => {
+  installTauri(vi.fn(async (cmd: string) => cmd === 'live_top_prices'
+    ? [{ slug: 'barrel', rank: 0, subtype: null, low_sell: 10, top_buy: null, sells: [10, 11, 12], buys: [] }]
+    : null), undefined);
+  const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel')]), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
+  render(GamingOrders, { props: {
+    input: {
+      transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market,
+      kept: [{ slug: 'barrel', subtype: null, listed: 3, fits: 1, overlisted: true }],
+    },
+    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(),
+  } });
+  await screen.findByText(/other listings take the same copies/);
+  await screen.findByRole('button', { name: /Barrel/ });
+  expect(screen.getAllByText('Barrel')).toHaveLength(2);
+});
