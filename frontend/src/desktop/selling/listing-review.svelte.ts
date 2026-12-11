@@ -165,7 +165,6 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       // overrule it, but does not send them unless the player does. A row
       // listed on its own was chosen, so it starts ticked.
       const held = r.advice === 'hold';
-      const platinum = listingPrice(r, input.priceRule, input.market);
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Copies on the row's own open order count
@@ -173,6 +172,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       // Session row's are the ones its plan started from.
       const listed = r.listed ?? 0;
       const sellable = r.sellable + listed;
+      const quantity = r.proposed_quantity ?? Math.max(1, sellable);
+      const platinum = listingPrice(r, { quantity, bulk: r.bulk ?? false }, input.priceRule, input.market);
       return {
         inventory_snapshot_id: r.inventory_snapshot_id,
         key: r.key ?? r.slug,
@@ -188,8 +189,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         prefill: platinum,
         // Every copy the player can sell, so the review totals what the pick
         // quoted; a Trade Session row brings its own quantity and lot.
-        quantity: r.proposed_quantity ?? Math.max(1, sellable),
-        planned: r.proposed_quantity ?? Math.max(1, sellable),
+        quantity,
+        planned: quantity,
         listed,
         listed_per_trade: r.listed_per_trade ?? 0,
         over_listed: null,

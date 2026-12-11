@@ -227,6 +227,10 @@ web_operations! {
         listing::price_from_rule(input.rule, &input.evidence)
     ),
     #[cfg(feature = "desktop-views")]
+    ListingPrice: listing::ListingPriceRequest => f64 = |input: listing::ListingPriceRequest| Ok::<_, String>(
+        listing::listing_price(&input)
+    ),
+    #[cfg(feature = "desktop-views")]
     ReviewVerdicts: crate::review::VerdictRequest => Vec<crate::review::RowVerdict> = |input: crate::review::VerdictRequest| Ok::<_, String>(
         crate::review::review_verdicts(&input)
     ),

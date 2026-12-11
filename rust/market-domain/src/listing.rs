@@ -10,11 +10,12 @@
 //! each rule reads them as the page always did.
 
 use crate::inventory::absent_means_none;
-use crate::limits::MAX_PER_TRADE;
+use crate::limits::{MAX_PER_TRADE, MIN_PLATINUM};
 use crate::math::sell_priority::{self, PricedEntry, LIQUID_VOL, TROLL_UNDERCUT_RATIO};
 use crate::orders::OrderSide;
 use crate::page::{self, deserialize_by_reading};
 use crate::stamp::{freshness, Clock, Freshness};
+use crate::trade_session::listing_trades;
 use serde::Serialize;
 use serde_json::Value;
 use std::cmp::Ordering;
@@ -236,6 +237,83 @@ pub fn price_from_rule(rule: PriceRule, evidence: &PriceEvidence) -> Option<f64>
         PriceBasis::Median90d => evidence.median_90d,
     })?;
     Some(js_max(js_min(base, 1.0), base + rule.offset))
+}
+
+/// What a listing's per-copy price is worked out from.
+#[derive(Debug, Clone, Default, TS)]
+#[ts(optional_fields = nullable)]
+pub struct ListingPriceRequest {
+    /// The ask the price starts from: the clearing price for a new listing,
+    /// the live ask when it is priced from the book.
+    #[ts(type = "number")]
+    pub ask: f64,
+    /// The player's price rule; `null` matches the ask.
+    pub rule: Option<PriceRule>,
+    /// The rule's other bases, for the row's rank.
+    pub evidence: Option<PriceEvidence>,
+    /// A Trade Session row: its plan priced it, so the rule does not move it.
+    #[ts(optional, as = "Option<bool>")]
+    pub session: bool,
+    /// Bulk-tradable: the copies go in lots sized by their price.
+    #[ts(optional, as = "Option<bool>")]
+    pub bulk: bool,
+    /// The copies the listing holds, which decide a bulk lot; without them
+    /// one copy a trade.
+    pub quantity: Option<f64>,
+}
+
+impl ListingPriceRequest {
+    fn read(v: &Value) -> Self {
+        Self {
+            ask: page::number(v, "ask").unwrap_or(f64::NAN),
+            rule: page::object(v, "rule").map(PriceRule::read),
+            evidence: page::object(v, "evidence").map(PriceEvidence::read),
+            session: page::flag(v, "session").unwrap_or(false),
+            bulk: page::flag(v, "bulk").unwrap_or(false),
+            quantity: page::number(v, "quantity"),
+        }
+    }
+}
+
+/// The copies one trade of a bulk-tradable listing moves at `platinum` a
+/// copy; one when the quantity is not a whole number of copies.
+pub(crate) fn bulk_lot(quantity: f64, platinum: f64) -> f64 {
+    let trades = listing_trades(quantity, true, platinum);
+    if trades > 0.0 {
+        quantity / trades
+    } else {
+        1.0
+    }
+}
+
+/// The whole per-copy price a listing goes out at, which the listing review
+/// prefills, "Use live" sets and the Sell views quote. The ask is whole
+/// platinum, as an order's is. A rule prices a lot as the health check does,
+/// the whole platinum nearest the target for the lot, and a send prices each
+/// copy, so a rule row takes the highest whole per-copy price whose lot stays
+/// within it: listed at that, it is not flagged the moment it lands. The lot
+/// is the one the copies go in at the target price, not at the row's current
+/// one: past 500p a copy, six go three a trade instead of six. Never under
+/// `MIN_PLATINUM`; the cases are `tests/fixtures/listing-price/cases.json`.
+pub fn listing_price(request: &ListingPriceRequest) -> f64 {
+    let ask = request.ask.ceil();
+    let price = match request.rule.filter(|_| !request.session) {
+        None => ask,
+        Some(rule) => {
+            let evidence = PriceEvidence {
+                lowest_ask: Some(ask),
+                ..request.evidence.clone().unwrap_or_default()
+            };
+            let target = price_from_rule(rule, &evidence).unwrap_or(ask);
+            let lot = if request.bulk {
+                bulk_lot(request.quantity.unwrap_or(f64::NAN), target.ceil())
+            } else {
+                1.0
+            };
+            (whole_lot(target, lot) / lot).floor()
+        }
+    };
+    price.max(f64::from(MIN_PLATINUM))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
@@ -1267,12 +1345,76 @@ impl BatchRequest {
     }
 }
 
-deserialize_by_reading!(PriceRuleRequest, HealthRequest, DriftRequest, BatchRequest);
+deserialize_by_reading!(
+    PriceRuleRequest,
+    ListingPriceRequest,
+    HealthRequest,
+    DriftRequest,
+    BatchRequest
+);
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::{json, Value};
+
+    fn listing_price_cases() -> Vec<Value> {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/listing-price/cases.json"
+        ))
+        .unwrap();
+        cases["cases"].as_array().unwrap().clone()
+    }
+
+    #[test]
+    fn listing_price_shared_contract() {
+        for case in listing_price_cases() {
+            assert_eq!(
+                listing_price(&ListingPriceRequest::read(&case)),
+                case["expect"].as_f64().unwrap(),
+                "{}",
+                case["name"]
+            );
+        }
+    }
+
+    #[test]
+    fn a_listing_sent_at_its_listing_price_is_not_flagged_when_it_lands() {
+        for case in listing_price_cases() {
+            let request = ListingPriceRequest::read(&case);
+            let price = listing_price(&request);
+            // The planner prices a Trade Session row, and the floor can lift a
+            // price over any target.
+            if request.session || price == f64::from(MIN_PLATINUM) {
+                continue;
+            }
+            let Some(quantity) = request.quantity else {
+                continue;
+            };
+            let lot = if request.bulk {
+                bulk_lot(quantity, price)
+            } else {
+                1.0
+            };
+            let ask = request.ask.ceil();
+            let evidence = &case["evidence"];
+            let listing = HealthInput::read(&json!({
+                "id": "o", "slug": "x", "name": "X", "type": "sell",
+                "platinum": price, "quantity": quantity, "perTrade": lot,
+                "live": { "sells": [ask], "low_sell": ask, "top_buy": null },
+                "stats": { "low5Avg": evidence["low5Avg"], "low20Avg": evidence["low20Avg"],
+                           "avg48h": evidence["avg48h"], "median90d": evidence["median90d"] },
+            }));
+            // With no rule of its own a listing matches the ask, the default rule.
+            let rule = if case["rule"].is_null() {
+                json!({ "basis": "lowest-ask", "offset": 0 })
+            } else {
+                case["rule"].clone()
+            };
+            let prefs = HealthPrefs::read(&json!({ "rule": rule, "tolerance": 0 }));
+            assert_eq!(assess_listing(&listing, &prefs), vec![], "{}", case["name"]);
+        }
+    }
 
     #[test]
     fn unit_and_lot_prices_match_the_shared_fixture() {

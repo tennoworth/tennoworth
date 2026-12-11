@@ -1,0 +1,155 @@
+{
+  "_comment": "The per-copy price a listing goes out at (market_domain::listing::listing_price). 'ask' is the starting ask: the clearing price for a new listing, the live ask for 'Use live'; it is rounded up to whole platinum first. A Trade Session row, or a row with no rule, lists at that. A rule row lists at the highest whole per-copy price whose lot stays within the rule's whole-lot target, the lot being the one 'quantity' copies go in at the rounded-up target (one copy when not bulk), so the health check never flags it the moment it lands; never under MIN_PLATINUM. 'evidence' holds the rule's other bases (PriceEvidence, without lowestAsk). Read by market-domain and, through the web module, by the frontend.",
+  "cases": [
+    {
+      "name": "no rule: the ask rounded up",
+      "ask": 9.2,
+      "rule": null,
+      "evidence": {},
+      "session": false,
+      "bulk": false,
+      "quantity": 1,
+      "expect": 10
+    },
+    {
+      "name": "no rule: never under the platinum floor",
+      "ask": 3,
+      "rule": null,
+      "evidence": {},
+      "session": false,
+      "bulk": false,
+      "quantity": 1,
+      "expect": 5
+    },
+    {
+      "name": "no rule, bulk lot of 3: the rounded ask",
+      "ask": 9.4,
+      "rule": null,
+      "evidence": {},
+      "session": false,
+      "bulk": true,
+      "quantity": 3,
+      "expect": 10
+    },
+    {
+      "name": "rule, lot 1: the target plus its offset",
+      "ask": 12,
+      "rule": { "basis": "median-90d", "offset": 1 },
+      "evidence": { "median90d": 20 },
+      "session": false,
+      "bulk": false,
+      "quantity": 1,
+      "expect": 21
+    },
+    {
+      "name": "rule, lot 1: a fractional target rounds up",
+      "ask": 30,
+      "rule": { "basis": "median-90d", "offset": 0 },
+      "evidence": { "median90d": 33.4 },
+      "session": false,
+      "bulk": false,
+      "quantity": 3,
+      "expect": 34
+    },
+    {
+      "name": "rule, lot 3: 34p x3 is 102p over the 101p lot, so 33p",
+      "ask": 30,
+      "rule": { "basis": "median-90d", "offset": 0 },
+      "evidence": { "median90d": 33.4 },
+      "session": false,
+      "bulk": true,
+      "quantity": 3,
+      "expect": 33
+    },
+    {
+      "name": "rule, lot 3: a 9.4p target allows a 29p lot, so 9p",
+      "ask": 8,
+      "rule": { "basis": "low5-avg", "offset": 0 },
+      "evidence": { "low5Avg": 9.4 },
+      "session": false,
+      "bulk": true,
+      "quantity": 9,
+      "expect": 9
+    },
+    {
+      "name": "default rule, lot 3: the rounded ask is already whole",
+      "ask": 9.4,
+      "rule": { "basis": "lowest-ask", "offset": 0 },
+      "evidence": {},
+      "session": false,
+      "bulk": true,
+      "quantity": 3,
+      "expect": 10
+    },
+    {
+      "name": "rule whose basis the item lacks: the ask",
+      "ask": 14,
+      "rule": { "basis": "median-90d", "offset": 2 },
+      "evidence": {},
+      "session": false,
+      "bulk": false,
+      "quantity": 1,
+      "expect": 14
+    },
+    {
+      "name": "rule under the floor: the floor",
+      "ask": 3,
+      "rule": { "basis": "median-90d", "offset": 0 },
+      "evidence": { "median90d": 3.2 },
+      "session": false,
+      "bulk": false,
+      "quantity": 1,
+      "expect": 5
+    },
+    {
+      "name": "bulk past 500p a copy: six go three a trade, a 1803p lot allows 601p",
+      "ask": 590,
+      "rule": { "basis": "median-90d", "offset": 0 },
+      "evidence": { "median90d": 600.75 },
+      "session": false,
+      "bulk": true,
+      "quantity": 6,
+      "expect": 601
+    },
+    {
+      "name": "bulk at the 500p edge: priced in lots of 3 (501p), 500p a copy then goes six a trade within the lot of 6",
+      "ask": 490,
+      "rule": { "basis": "median-90d", "offset": 0 },
+      "evidence": { "median90d": 500.4 },
+      "session": false,
+      "bulk": true,
+      "quantity": 6,
+      "expect": 500
+    },
+    {
+      "name": "bulk with no quantity: one copy a trade",
+      "ask": 30,
+      "rule": { "basis": "median-90d", "offset": 0 },
+      "evidence": { "median90d": 33.4 },
+      "session": false,
+      "bulk": true,
+      "quantity": null,
+      "expect": 34
+    },
+    {
+      "name": "Trade Session row: its planned price, whatever the rule",
+      "ask": 12,
+      "rule": { "basis": "median-90d", "offset": 1 },
+      "evidence": { "median90d": 20 },
+      "session": true,
+      "bulk": false,
+      "quantity": 1,
+      "expect": 12
+    },
+    {
+      "name": "Trade Session row, lot 3: its clearing price rounded up per copy",
+      "ask": 30.45,
+      "rule": null,
+      "evidence": {},
+      "session": true,
+      "bulk": true,
+      "quantity": 3,
+      "expect": 31
+    }
+  ]
+}

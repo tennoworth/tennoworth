@@ -73,6 +73,9 @@
     /** Items warframe.market trades in bulk (up to six per trade); null while
      *  unknown (warframe.market locked), so trade counts are ranges. */
     bulkSlugs?: ReadonlySet<string> | null;
+    /** Copies on each row's own open order, which its listing replaces, so
+     *  a pick is priced for the copies the review sends. */
+    liveListed?: (row: SellRow) => number;
     /** For quoting a pick at the price its listing starts at. */
     priceRule?: PriceRule | null;
     market?: Market | null;
@@ -99,7 +102,7 @@
     dismissSellOnboarding, dismissKeepCopiesNudge,
     openListingFlow, receipts, onmakevisible, onopenorders,
     pendingBanner, keep, estimatedGuidance = false, canList = true, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, calculationError = null, onretryCalculation, calculationErrorShown = false,
-  tradeAllowance = null, bulkSlugs = null, priceRule = null, market = null,
+  tradeAllowance = null, bulkSlugs = null, liveListed = () => 0, priceRule = null, market = null,
   }: Props = $props();
 
   // Was inline in the template, so it re-filtered the whole results array on
@@ -246,8 +249,12 @@
   // range cannot place the divider, so there is none.
   // Counted in the lots the listing will actually go out in, not the fewest
   // trades the copies could fit: 9 arcanes list 3 a trade, so 3 trades.
-  const pickTrades = (p: SellRow) => listingTrades(p.sellable, bulkSlugs?.has(p.slug) ?? false, listingPrice(p, priceRule, market));
-  const pickTradeRange = (p: SellRow): [number, number] => bulkSlugs ? [pickTrades(p), pickTrades(p)] : [listingTrades(p.sellable, true, listingPrice(p, priceRule, market)), p.sellable];
+  // A pick's listing replaces its live order, so it is priced and counted for
+  // the free and listed copies together, as its review sends them.
+  const pickCopies = (p: SellRow) => p.sellable + liveListed(p);
+  const pickPrice = (p: SellRow, bulk = bulkSlugs?.has(p.slug) ?? false) => listingPrice(p, { quantity: pickCopies(p), bulk }, priceRule, market);
+  const pickTrades = (p: SellRow) => listingTrades(pickCopies(p), bulkSlugs?.has(p.slug) ?? false, pickPrice(p));
+  const pickTradeRange = (p: SellRow): [number, number] => bulkSlugs ? [pickTrades(p), pickTrades(p)] : [listingTrades(pickCopies(p), true, pickPrice(p, true)), pickCopies(p)];
   let tradesLeft = $derived(tradeAllowance?.remaining ?? null);
   let tradeSplit = $derived(splitByTrades(picks.filter((p) => !isSnoozed(p)), pickTrades, bulkSlugs ? tradesLeft : null));
   let picksCut = $derived(tradeSplit.later.length ? picks.indexOf(tradeSplit.later[0]) : null);
@@ -456,7 +463,7 @@
     <span class="t">
       {pickReason(p)}
       {#if lo > 0 && lo === hi}
-        <span class="pick-trade-count" title={t(bulkSlugs?.has(p.slug) ? 'sell.bulkTrade' : 'sell.oneCopyPerTrade')}>{t('sell.tradeCount', { count: lo })}{#if lo > 1}{' · '}{t('sell.perTrade', { price: Math.round(listingPrice(p, priceRule, market) * p.sellable / lo) })}{/if}</span>
+        <span class="pick-trade-count" title={t(bulkSlugs?.has(p.slug) ? 'sell.bulkTrade' : 'sell.oneCopyPerTrade')}>{t('sell.tradeCount', { count: lo })}{#if lo > 1}{' · '}{t('sell.perTrade', { price: Math.round(pickPrice(p) * pickCopies(p) / lo) })}{/if}</span>
       {:else if lo > 0}
         <span class="pick-trade-count" title={t('sell.tradeRangeTitle')}>{t('sell.tradeRange', { lo, hi })}</span>
       {/if}
