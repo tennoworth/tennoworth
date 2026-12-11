@@ -33,7 +33,7 @@ use crate::services::wfm::session::WfmSession;
 const PLAN_BUSY_MSG: &str = "A listing plan is already running - wait for it to finish.";
 
 /// `orders` is the account's orders body the executor has just read fresh for
-/// the item it is about to send; when absent, the protection check reads its own.
+/// the item it is about to send; when absent, the send check reads its own.
 fn validate_session_plan(
     app: &AppHandle,
     items: &[PlanItem],
@@ -45,7 +45,7 @@ fn validate_session_plan(
             item.inventory_snapshot_id,
         )?;
     }
-    validate_protected_plan(app, items, orders)?;
+    validate_send_plan(app, items, orders)?;
     if items.iter().all(|i| i.session.is_none()) {
         return Ok(());
     }
@@ -78,7 +78,7 @@ fn validate_session_plan(
     .map_err(PlanValidationError::from)
 }
 
-fn validate_protected_plan(
+fn validate_send_plan(
     app: &AppHandle,
     items: &[PlanItem],
     orders: Option<&serde_json::Value>,
@@ -131,10 +131,10 @@ fn check_sends(
             &fetched
         }
     };
-    validate_protected_contents(db, market, body, items).map_err(PlanValidationError::from)
+    validate_send_contents(db, market, body, items).map_err(PlanValidationError::from)
 }
 
-fn validate_protected_contents(
+fn validate_send_contents(
     db: &Db,
     market: &crate::services::market::sellables::MarketData,
     body: &serde_json::Value,
@@ -576,7 +576,7 @@ fn check_order_update(
         "subtype":row.get("subtype"), "platinum":patch.platinum.unwrap_or(MIN_PLATINUM), "visible":false, "order_type":"sell"
     }))
     .map_err(|e| CmdError::internal(e.to_string()))?;
-    validate_protected_contents(db, market, body, &[item]).map_err(CmdError::internal)
+    validate_send_contents(db, market, body, &[item]).map_err(CmdError::internal)
 }
 
 /// The quantity a "sells copies you keep" fix sets, recomputed against the
@@ -875,16 +875,13 @@ mod tests {
         plan.save(&db, &market).unwrap();
         let orders = serde_json::json!({"data":{"sell":[{"id":"set-order","itemId":"set","platinum":10,"item":{"slug":"test_set"},"quantity":1}],"buy":[]}});
         let item: PlanItem = serde_json::from_value(serde_json::json!({"slug":"barrel","quantity":1,"platinum":10,"order_type":"sell","visible":false})).unwrap();
-        assert!(
-            validate_protected_contents(&db, &market, &orders, std::slice::from_ref(&item)).is_ok()
-        );
+        assert!(validate_send_contents(&db, &market, &orders, std::slice::from_ref(&item)).is_ok());
         let mut too_many = item.clone();
         too_many.quantity = 2;
-        assert!(validate_protected_contents(&db, &market, &orders, &[too_many]).is_err());
+        assert!(validate_send_contents(&db, &market, &orders, &[too_many]).is_err());
         let same_order = serde_json::json!({"data":{"sell":[{"id":"part-order","itemId":"part","platinum":10,"item":{"slug":"barrel"},"quantity":3}],"buy":[]}});
         assert!(
-            validate_protected_contents(&db, &market, &same_order, std::slice::from_ref(&item))
-                .is_ok(),
+            validate_send_contents(&db, &market, &same_order, std::slice::from_ref(&item)).is_ok(),
             "replacement quantities do not add to the old quantity"
         );
         db.insert_snapshot(
@@ -899,7 +896,7 @@ mod tests {
         )
         .unwrap();
         assert!(
-            validate_protected_contents(&db, &market, &same_order, &[item]).is_err(),
+            validate_send_contents(&db, &market, &same_order, &[item]).is_err(),
             "a later scan cannot leak protected copies"
         );
     }
@@ -934,13 +931,13 @@ mod tests {
         };
         let listed = serde_json::json!({"data":{"sell":[{"id":"r5","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":5,"rank":5}],"buy":[]}});
         // A rank 5 listing does not use up the one unranked copy left after the keep of 2.
-        assert!(validate_protected_contents(&db, &market, &listed, &[sell(0, 1)]).is_ok());
-        assert!(validate_protected_contents(&db, &market, &listed, &[sell(0, 2)]).is_err());
+        assert!(validate_send_contents(&db, &market, &listed, &[sell(0, 1)]).is_ok());
+        assert!(validate_send_contents(&db, &market, &listed, &[sell(0, 2)]).is_err());
         // Three rank 5 copies, one in use: two can be listed, replacing the old listing.
-        assert!(validate_protected_contents(&db, &market, &listed, &[sell(5, 2)]).is_ok());
-        assert!(validate_protected_contents(&db, &market, &listed, &[sell(5, 3)]).is_err());
+        assert!(validate_send_contents(&db, &market, &listed, &[sell(5, 2)]).is_ok());
+        assert!(validate_send_contents(&db, &market, &listed, &[sell(5, 3)]).is_err());
         // A rank the scan found no copies of.
-        assert!(validate_protected_contents(&db, &market, &listed, &[sell(3, 1)]).is_err());
+        assert!(validate_send_contents(&db, &market, &listed, &[sell(3, 1)]).is_err());
         // Another listing of rank 5 already holds one of the two.
         let both = serde_json::json!({"data":{"sell":[{"id":"r5","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":1,"rank":5}],"buy":[]}});
         let state = crate::services::trading::protection::state(&db, &market, Ok(both)).unwrap();
@@ -1008,7 +1005,7 @@ mod tests {
         let listed = |subtype: &str| serde_json::json!({"data":{"sell":[{"id":"fish","itemId":"murkray","platinum":20,"item":{"slug":"murkray"},"quantity":1,"subtype":subtype}],"buy":[]}});
         let small = listed("small");
         let check = |orders: &serde_json::Value, items: &[PlanItem]| {
-            validate_protected_contents(&db, &market, orders, items)
+            validate_send_contents(&db, &market, orders, items)
         };
         let relic = [sell("lith_a1_relic", Some("radiant"), 1)];
 
@@ -1216,11 +1213,11 @@ mod tests {
         .unwrap();
         let orders = serde_json::json!({"data":{"sell":[{"id":"b","itemId":"barrel","type":"sell","platinum":10,"item":{"slug":"barrel"},"quantity":3}],"buy":[]}});
         let every: Vec<PlanItem> = pending.items.iter().map(PlanItem::from).collect();
-        assert!(validate_protected_contents(&db, &market, &orders, &every).is_err());
+        assert!(validate_send_contents(&db, &market, &orders, &every).is_err());
         let to_send = still_to_send(&pending);
         assert_eq!(to_send.len(), 1);
         assert_eq!(
-            validate_protected_contents(&db, &market, &orders, &to_send),
+            validate_send_contents(&db, &market, &orders, &to_send),
             Ok(())
         );
     }
@@ -1289,7 +1286,7 @@ mod tests {
         // Own 3, keep 1, listed 5: the fix that sets 3 still leaves the keep
         // short, which the send check refuses, yet it lists fewer copies.
         let lowered: PlanItem = serde_json::from_value(serde_json::json!({"slug":"barrel","quantity":3,"platinum":10,"order_type":"sell","visible":false})).unwrap();
-        assert!(validate_protected_contents(
+        assert!(validate_send_contents(
             &db,
             &market,
             &serde_json::json!({"data":{"sell":[order.clone()],"buy":[]}}),
@@ -1800,7 +1797,7 @@ mod tests {
                     "slug": send["slug"], "subtype": send.get("subtype"), "rank": send.get("rank"), "quantity": send["quantity"],
                     "platinum": 10, "order_type": "sell", "visible": false,
                 })).unwrap()).collect();
-                let result = validate_protected_contents(&db, &market, &body, &items);
+                let result = validate_send_contents(&db, &market, &body, &items);
                 assert_eq!(
                     result.is_ok(),
                     check["ok"].as_bool().unwrap(),

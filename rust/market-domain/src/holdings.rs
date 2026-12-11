@@ -832,7 +832,7 @@ impl SendRefusal {
             ),
             Self::RankedOver { slug, rank } => format!("{slug} rank {rank}: the batch would list copies in use or already listed. Scan and review again."),
             Self::NoInventory { slug } => format!("{slug}: no confirmed inventory for this listing."),
-            Self::Over { slug } => format!("{slug}: the batch would consume protected or already allocated copies. Scan and review again."),
+            Self::Over { slug } => format!("{slug}: the batch would list kept or already listed copies. Scan and review again."),
             Self::RowOver { slug, subtype } => match subtype {
                 Some(subtype) => format!("{slug} ({subtype}): the batch would list more copies than this size holds. Scan and review again."),
                 None => format!("{slug}: the batch would list more copies than the scan holds. Scan and review again."),
