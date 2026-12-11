@@ -18,7 +18,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import { humanError } from '../../contracts/errors';
   import { variantEntry } from '../../domain/market';
 
-  /** Row shape passed in from ResultsTable / App.svelte. */
+  /** Row shape the selling controller passes in (see openListingFlow). */
   import type { ListingCandidate as InputRow } from '../../contracts/listing';
 
   interface PlanRow {
@@ -274,7 +274,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       let changed = false;
       for (const row of plan) {
         const matches = orders.filter(o => o.side === 'sell' && o.slug === row.slug && (o.rank ?? 0) === row.rank && (o.subtype ?? null) === row.subtype);
-        if (matches.length > 1) throw new Error(`${row.name} has ambiguous existing orders. Resolve them in My orders first.`);
+        if (matches.length > 1) throw new Error(t('listing.orderAmbiguous', { item: row.name }));
         const prior = matches[0];
         if (prior && (typeof prior.id !== 'string' || typeof prior.visible !== 'boolean' || !Number.isSafeInteger(prior.platinum) || !Number.isSafeInteger(prior.quantity)
           || (prior.per_trade != null && (!Number.isSafeInteger(prior.per_trade) || prior.per_trade < 1 || prior.per_trade > MAX_PER_TRADE)))) {
@@ -328,7 +328,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   });
 
   // ---- Live prices (desktop only) ----
-  // The prefill comes from the 2-hourly snapshot. One click asks WFM for the
+  // The prefill comes from the 3-hourly snapshot. One click asks WFM for the
   // ≤5 best ONLINE asks/bids for each selected row's exact tier (rank /
   // relic refinement) - the price you'd actually be competing with right
   // now. A shared request budget makes batch progress useful.

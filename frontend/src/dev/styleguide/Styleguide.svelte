@@ -332,7 +332,7 @@
   .styleguide { max-width: 76rem; margin: 0 auto; padding: var(--s5) var(--gutter); gap: var(--s5); }
   .styleguide > * { flex-shrink: 0; }
   .edition { flex: 1 1 20rem; font: 600 var(--text-caption)/var(--leading-body) var(--font-ui); letter-spacing: .12em; text-transform: uppercase; }
-  h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.25rem); line-height: 1.2; font-weight: 600; }
+  h1 { margin: 0; font-size: var(--text-dialog-title); line-height: 1.2; font-weight: 600; }
   h2 { margin: 0; font-size: var(--text-heading); font-weight: 600; }
   p { margin: 0; }
   .intro { max-width: 76ch; color: var(--muted); }

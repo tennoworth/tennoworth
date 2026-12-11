@@ -14,9 +14,9 @@ import type { Market } from '../../contracts/data';
 export function createPreview(scenario: string, announcementFeed: AnnouncementFeed | null = null, largeSlugs: string[] = [], native?: { evaluate: Promise<Evaluate>; market: () => Promise<Market> }) {
   const now = Math.floor(Date.now() / 1000);
   const owned = new Map<string, { count: number; name: string; type: string; slug: string; subtype: string | null; kept_lvl: number | null; leveled: number; rank?: number; in_use?: number; used_by?: UsedBy }>([
-    ['pyrana_prime_set', { count: 30, name: 'Pyrana Prime Set', type: 'Weapon', slug: 'pyrana_prime_set', subtype: null, kept_lvl: null, leveled: 0 }],
-    ['ivara_prime_neuroptics_blueprint', { count: 4, name: 'Ivara Prime Neuroptics Blueprint', type: 'Warframe', slug: 'ivara_prime_neuroptics_blueprint', subtype: null, kept_lvl: null, leveled: 0 }],
-    ['neo_n8_relic', { count: 7, name: 'Neo N8 Relic', type: 'Relic', slug: 'neo_n8_relic', subtype: 'intact', kept_lvl: null, leveled: 0 }],
+    ['pyrana_prime_set', { count: 30, name: 'Pyrana Prime Set', type: 'Secondary', slug: 'pyrana_prime_set', subtype: null, kept_lvl: null, leveled: 0 }],
+    ['ivara_prime_neuroptics_blueprint', { count: 4, name: 'Ivara Prime Neuroptics Blueprint', type: 'Warframes', slug: 'ivara_prime_neuroptics_blueprint', subtype: null, kept_lvl: null, leveled: 0 }],
+    ['neo_n8_relic', { count: 7, name: 'Neo N8 Relic', type: 'Relics', slug: 'neo_n8_relic', subtype: 'intact', kept_lvl: null, leveled: 0 }],
   ]);
   const sessionSample = scenario === 'session' || scenario.endsWith('-trades') || scenario.startsWith('protection') || scenario === 'session-sets' || scenario.startsWith('buyers');
   if (scenario !== 'session-sets') {
@@ -83,7 +83,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     // parts, beside Akbolto, whose parts sell for more than the set.
     for (const part of ['Barrel', 'Blueprint', 'Receiver']) {
       const slug = `pyrana_prime_${part.toLowerCase()}`;
-      owned.set(slug, { count: 1, name: `Pyrana Prime ${part}`, type: 'Weapon', slug, subtype: null, kept_lvl: null, leveled: 0 });
+      owned.set(slug, { count: 1, name: `Pyrana Prime ${part}`, type: 'Secondary', slug, subtype: null, kept_lvl: null, leveled: 0 });
     }
   }
   const sampleRivens: OwnedRiven[] = [{

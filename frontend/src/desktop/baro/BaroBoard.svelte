@@ -241,7 +241,7 @@
   .sub,
   .gap {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--text-control);
     color: var(--muted);
   }
   .gap :global(b),
@@ -273,12 +273,12 @@
     padding: 0.35rem 0.6rem;
     text-align: left;
     border-bottom: 1px solid var(--hairline);
-    font-size: 0.9rem;
+    font-size: var(--text-body);
   }
   thead th {
     background: var(--panel-2);
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--text-caption);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     white-space: nowrap;
@@ -330,7 +330,7 @@
   .scrap > summary {
     cursor: pointer;
     color: var(--muted);
-    font-size: 0.9rem;
+    font-size: var(--text-control);
   }
   .scrap[open] > summary {
     margin-bottom: 0.5rem;
@@ -347,7 +347,7 @@
     display: flex;
     gap: 0.5rem;
     align-items: baseline;
-    font-size: 0.88rem;
+    font-size: var(--text-control);
   }
   .pick-n {
     font-variant-numeric: tabular-nums;

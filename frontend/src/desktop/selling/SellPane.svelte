@@ -1,7 +1,7 @@
 <script lang="ts">
   import ResultsTable from './ResultsTable.svelte';
   import Select from '../../ui/Select.svelte';
-  import { HIDE_RANKED_OFF, PRESETS } from '../../domain/presets';
+  import { HIDE_RANKED_OFF, PRESET_NAMES, isPresetName, type PresetName } from '../../domain/presets';
   import { MAX_PLAN_ITEMS, MAX_PROTECTED } from '../../domain/limits';
   import { selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
 
@@ -26,6 +26,7 @@
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { weekendNudge } from '../../domain/weekend';
   import type { MessageKey } from '../../i18n/en';
+  import { typeLabelKey } from './item-types';
   interface Props {
     minPrice: number; minOwned: number; typeFilter: string; hideAtLvl: number;
     activeTags: Set<string>; tableView: { rows: SellRow[]; active: boolean }; sort: TableSort;
@@ -106,7 +107,7 @@
   let sellableCount = $derived(results.filter((r) => r.sellable > 0).length);
 
   // Since-last-scan deltas for the summary cells. prevSummary is the previous
-  // snapshot pushed through the same filter cascade (App.svelte), so each Δ is
+  // snapshot pushed through the same filter cascade (sell-workspace.svelte.ts), so each Δ is
   // in the cell's own units. Null (no previous scan this session) hides them.
   let ownedDelta = $derived(prevSummary ? resolved.owned.size - prevSummary.owned : null);
   let sellableDelta = $derived(prevSummary ? sellableCount - prevSummary.sellable : null);
@@ -132,26 +133,14 @@
   let stagedCount = $derived(Math.min(listableRows.length, MAX_PLAN_ITEMS));
   let listTitle = $derived(t(tableView.active ? 'sell.listTitleView' : 'sell.listTitleTop', { count: stagedCount }));
 
-  // Auto-derived options for the type dropdown label map. The Type filter
-  // mixes warframestat catalog categories (Mods, Arcanes, Relics…) with raw
-  // inventory.json keys used as fallback (MiscItems, RawUpgrades…). The
-  // internal names leak as-is without this map.
-  const TYPE_LABELS: Record<string, MessageKey> = {
-    MiscItems: 'sell.type.MiscItems',
-    Recipes: 'sell.type.Recipes',
-    RawUpgrades: 'sell.type.RawUpgrades',
-    Suits: 'sell.type.Suits',
-    LongGuns: 'sell.type.LongGuns',
-    Pistols: 'sell.type.Pistols',
-    Melee: 'sell.type.Melee',
-    SpaceGuns: 'sell.type.SpaceGuns',
-    SpaceMelee: 'sell.type.SpaceMelee',
-    SentinelWeapons: 'sell.type.SentinelWeapons',
+  // The type dropdown's names (item-types.ts); a category without one shows as is.
+  const typeLabel = (type: string) => {
+    const key = typeLabelKey(type);
+    return key ? t(key) : type;
   };
-  const typeLabel = (type: string) => (TYPE_LABELS[type] ? t(TYPE_LABELS[type]) : type);
-  // Preset names and hints come from the catalog by preset name; domain/ keeps
-  // its English labels for itself.
-  const PRESET_TEXT: Record<string, [MessageKey, MessageKey]> = {
+  // Preset names and hints come from the catalog by preset name; a preset
+  // without catalog text fails the type check.
+  const PRESET_TEXT: Record<PresetName, [MessageKey, MessageKey]> = {
     default: ['sell.preset.default', 'sell.preset.default.hint'],
     spares: ['sell.preset.spares', 'sell.preset.spares.hint'],
     ducats: ['sell.preset.ducats', 'sell.preset.ducats.hint'],
@@ -160,8 +149,8 @@
     holdsell: ['sell.preset.holdsell', 'sell.preset.holdsell.hint'],
     vault: ['sell.preset.vault', 'sell.preset.vault.hint'],
   };
-  const presetLabel = (name: string) => (PRESET_TEXT[name] ? t(PRESET_TEXT[name][0]) : PRESETS[name].label);
-  const presetHint = (name: string) => (PRESET_TEXT[name] ? t(PRESET_TEXT[name][1]) : PRESETS[name].hint);
+  const presetLabel = (name: PresetName) => t(PRESET_TEXT[name][0]);
+  const presetHint = (name: string) => (isPresetName(name) ? t(PRESET_TEXT[name][1]) : t('sell.customPreset'));
 
   function toggleTag(tag: string) {
     const next = new Set(activeTags);
@@ -201,13 +190,11 @@
   // `results` rather than `tableView.rows`: the table's own local name-search
   // box and pill-filter chips only narrow `tableView.rows`, so picks stay
   // "global" with respect to those. They are NOT independent of the filter
-  // rail / active preset, though - App.svelte's computeResults() reads
-  // minPrice/minOwned/typeFilter/hideAtLvl/activeTags and the active
-  // preset's own floors (vaultOnly/ducatsOnly/minVol/minMedian) directly
-  // rather than taking them as parameters, so `results` (and therefore
-  // picks) narrows along with whatever preset the user has selected. True
-  // preset-independence would need computeResults to accept filter
-  // overrides - out of scope here.
+  // rail / active preset, though - sell-workspace.svelte.ts filters
+  // `results` by minPrice/minOwned/typeFilter/hideAtLvl/activeTags and the
+  // active preset's own floors (vaultOnly/ducatsOnly/minVol/minMedian), so
+  // `results` (and therefore picks) narrows along with whatever preset the
+  // user has selected.
   let allPicks = $derived.by(() => selectPicks(results));
   // Snooze is session-only, no persistence and no new localStorage key - a
   // dismissed pick reappearing on reload is the honest, cheap behaviour; it
@@ -500,7 +487,7 @@
      and this Filters popover at the bar's end. -->
 {#snippet scopeRow()}
   <div class="ui-segmented presets-row" role="group" aria-label={t('sell.scopePreset')} use:roving>
-    {#each Object.keys(PRESETS) as name}
+    {#each PRESET_NAMES as name}
       <button
         type="button"
         aria-pressed={activePreset === name}
@@ -781,29 +768,28 @@
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
-    padding: 14px 16px;
+    padding: var(--s3) var(--inset);
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--s3);
   }
   .card.empty {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: var(--s4);
   }
   .card.empty strong { font-weight: 600; }
-  .card.empty p { margin: 4px 0 0 0; }
+  .card.empty p { margin: var(--s1) 0 0 0; }
   .card.empty button { flex-shrink: 0; }
-  .card :global(code) { background: var(--panel-2); padding: 1px 6px; border-radius: var(--radius-input); font-family: var(--font-mono); font-size: 1em; }
+  .card :global(code) { background: var(--panel-2); padding: 1px var(--s1); border-radius: var(--radius-input); font-family: var(--font-mono); font-size: inherit; }
 
-  /* Below this point: sell-view-exclusive, moved (not duplicated) from
-     App.svelte - nothing else in the app used these selectors. */
+  /* Below this point: selectors only the sell view uses. */
 
 
   /* Controls inside the table border (rendered through ResultsTable's SCOPE /
      NARROW snippets). Groups wrap; heights are 28 (presets, chips). */
-  .toolbar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .toolbar-group { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
   .toolbar-divider { width: 1px; height: 1rem; background: var(--hairline); flex: 0 0 auto; margin: 0 var(--s1); }
   .link { font: inherit; color: var(--accent); background: transparent; border: none; padding: 0 var(--s1); cursor: pointer; }
   .link:hover { text-decoration: underline; background: transparent; }
@@ -820,11 +806,11 @@
     list-style: none;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--s1);
     font-size: var(--text-caption);
     color: var(--muted);
     height: var(--ctl);
-    padding: 0 10px;
+    padding: 0 var(--s2);
     border: 1px solid var(--border);
     border-radius: var(--radius-ctl);
     user-select: none;
@@ -855,7 +841,7 @@
     color: var(--accent);
     border: 1px solid currentColor;
     border-radius: var(--radius-tag);
-    padding: 0 4px;
+    padding: 0 var(--s1);
     line-height: 14px;
   }
   /* Viewport anchoring keeps the panel reachable when the toolbar rewraps. */
@@ -871,14 +857,14 @@
     background: var(--panel-2);
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
-    padding: 12px;
+    padding: var(--s3);
     box-shadow: var(--shadow-pop);
   }
-  .filters { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .filters { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
   .filters :is(label, .field) {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--s2);
     font-size: var(--text-caption);
     letter-spacing: 0.02em;
     color: var(--muted);
@@ -893,12 +879,12 @@
     flex-direction: row;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--s3);
   }
   .sell-onboarding .so-body { min-width: 0; }
   .sell-onboarding strong { color: var(--fg); font-weight: 600; font-size: var(--text-control); }
   .sell-onboarding p :global(b) { color: var(--fg); font-weight: 600; font-size: var(--text-control); }
-  .sell-onboarding p { margin: 4px 0 0; font-size: var(--text-control); line-height: 1.5; }
+  .sell-onboarding p { margin: var(--s1) 0 0; font-size: var(--text-control); line-height: 1.5; }
   .sell-onboarding .dismiss {
     background: transparent;
     border: none;
@@ -906,7 +892,7 @@
     font-size: var(--text-section);
     line-height: 1;
     cursor: pointer;
-    padding: 3px;
+    padding: var(--s1);
     flex-shrink: 0;
   }
   .sell-onboarding .dismiss:hover { color: var(--fg); }
@@ -918,13 +904,13 @@
     flex-direction: row;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--s3);
     border-left: 3px solid var(--warn);
   }
   .keep-nudge .kn-body { min-width: 0; }
   .keep-nudge strong { color: var(--fg); font-weight: 600; font-size: var(--text-control); }
   .keep-nudge .muted { font-size: var(--text-control); line-height: 1.5; }
-  .keep-nudge :global(code) { font-family: var(--font-mono); font-size: 1em; }
+  .keep-nudge :global(code) { font-family: var(--font-mono); font-size: inherit; }
   .keep-nudge .dismiss {
     background: transparent;
     border: none;
@@ -932,7 +918,7 @@
     font-size: var(--text-section);
     line-height: 1;
     cursor: pointer;
-    padding: 3px;
+    padding: var(--s1);
     flex-shrink: 0;
   }
   .keep-nudge .dismiss:hover { color: var(--fg); }
@@ -1007,7 +993,7 @@
     color: var(--muted);
     font-size: var(--text-caption);
     cursor: pointer;
-    padding: 3px 8px;
+    padding: var(--s1) var(--s2);
   }
   .chip-clear:hover { color: var(--bad); }
 
@@ -1048,8 +1034,8 @@
   .rs.peak .t { color: var(--good); }
   /* Only the number is data; the unit reads as prose. */
   .rs > .tag { flex-shrink: 0; margin-inline-start: 0; }
-  .pick-actions { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
-  .pick-list { font-size: var(--text-caption); height: var(--ctl-xs); padding: 0 10px; }
+  .pick-actions { display: inline-flex; align-items: center; gap: var(--s1); flex-shrink: 0; }
+  .pick-list { font-size: var(--text-caption); height: var(--ctl-xs); padding: 0 var(--s2); }
   .pick-snooze {
     background: transparent;
     border: none;
@@ -1057,7 +1043,7 @@
     font-size: var(--text-section);
     line-height: 1;
     cursor: pointer;
-    padding: 0 6px;
+    padding: 0 var(--s1);
     height: var(--ctl-xs);
     min-width: 24px;
   }

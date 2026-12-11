@@ -72,7 +72,7 @@ impl ArtifactSpec {
     }
 }
 
-/// The 2-hourly market snapshot - the app's price source.
+/// The 3-hourly market snapshot - the app's price source.
 pub const MARKET: ArtifactSpec = ArtifactSpec {
     cache_file: "market.json",
     etag_file: "market.etag",

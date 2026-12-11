@@ -4,7 +4,7 @@
 //! Detection and the memory read stay in game-acquisition (`find_wf_pid` /
 //! `scan_session`), so this module adds a schedule, not a second scan path.
 //! The timing decision is pure ([`decide`]) and tested; the loop around it is
-//! the same thin shell as `services/watch.rs`.
+//! the same thin shell as `services/watches/poll.rs`.
 //!
 //! Two rules are deliberately NOT user options:
 //!

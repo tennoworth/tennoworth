@@ -205,6 +205,8 @@ jobs:
               - 'AGENTS.local.md.example'
               - 'scripts/check-agent-instructions.ts'
               - 'scripts/check-public-surface.ts'
+              - 'scripts/check-command-callers.ts'
+              - 'scripts/check-command-callers.test.ts'
               - 'scripts/lib/**'
               - 'scripts/gate-lock.ts'
               - 'scripts/gate-lock.test.ts'
@@ -449,9 +451,12 @@ jobs:
             exit 1
           fi
 
+  # Any code change, not only a manifest one: removing the last use of a crate
+  # leaves the dependency behind without touching Cargo.toml.
   cargo-shear:
     needs: changes
     if: >-
+      needs.changes.outputs.rust_code == 'true' ||
       needs.changes.outputs.rust_deps == 'true' ||
       needs.changes.outputs.ci == 'true' ||
       github.event.schedule == '17 4 * * 1' || github.event_name == 'workflow_dispatch'
@@ -621,6 +626,9 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+      # The signing tests in deploy-layout.test.ts and check-public-endpoints.test.ts
+      # run real minisign, and fail under CI without it.
+      - uses: ./.github/actions/setup-minisign
       - name: Deployment layout regression tests
         run: bun test scripts/deploy-layout.test.ts
       - name: Cloudflare site matches the box
@@ -688,6 +696,11 @@ jobs:
         run: bun scripts/check-agent-instructions.ts
       - name: public surface
         run: bun scripts/check-public-surface.ts
+      # Here because this job runs on every change: the callers live in
+      # frontend/src and the commands in rust/, and a diff to either side alone
+      # can leave a registered command with no caller.
+      - name: every desktop command has a caller
+        run: bun test scripts/check-command-callers.test.ts
 
   # Runs on every pull request regardless of paths: attribution can arrive in a
   # commit that touches nothing else.

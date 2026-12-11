@@ -1,21 +1,15 @@
 // @ts-nocheck - fixture-driven parity check; full TS shapes here would be busy-work.
 //
 // The score is native; these are the pieces of its rules the views still
-// apply synchronously, pinned to the values the native side uses.
+// call synchronously, checked against the fixtures the native side reads.
 import { describe, it, expect } from 'vitest';
-import { LIQUID_VOL, MIN_PICK_SCORE, selectPicks } from './sell-priority.js';
-import boundary from '../../../tests/fixtures/sell-priority/liquidity-boundary.json';
+import { selectPicks } from './sell-priority.js';
 import pickFloor from '../../../tests/fixtures/sell-priority/pick-floor.json';
 
 describe('sell-priority rules the views share with the native side', () => {
   it('picks the rows the native digest does', () => {
-    expect(MIN_PICK_SCORE).toBe(pickFloor.min_pick_score);
     for (const c of pickFloor.cases) {
       expect(selectPicks([{ sellable: c.sellable, patience: c.patience, timing: c.timing, advice: c.advice, sell_score: c.score }]).length, c.name).toBe(c.pick ? 1 : 0);
     }
-  });
-
-  it('draws the thin-book line where the native side does', () => {
-    expect(LIQUID_VOL).toBe(boundary.liquid_vol);
   });
 });

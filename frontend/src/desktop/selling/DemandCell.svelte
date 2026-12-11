@@ -65,7 +65,7 @@
      gets a label rather than being purely decorative. */
   .inh {
     color: var(--muted);
-    font-size: 0.75em;
+    font-size: var(--text-caption);
   }
   .muted {
     color: var(--muted);

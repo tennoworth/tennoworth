@@ -85,7 +85,7 @@ The product crosses the following trust boundaries:
    of a `main` commit.
 
    GitHub does not scrape market data on a schedule. The production box owns
-   the two-hour cadence. Before a desktop release, the maintainer copies its
+   the three-hour cadence. Before a desktop release, the maintainer copies its
    idle, locked `market.json` + `wfstat-catalog.json` pair into the release
    preparation commit; CI validates the shape and refuses a stale release.
 
@@ -120,7 +120,7 @@ The product crosses the following trust boundaries:
      tunnel or CDN cannot feed the app prices. Release CI refuses to ship a
      build carrying the key while the live pair does not verify under it.
      These files are not signed away from the box, because they are made
-     there every two hours, so a compromised box can sign whatever it likes.
+     there every three hours, so a compromised box can sign whatever it likes.
      Their prices drive the app's price suggestions and the reference price
      the listing plan checks a slug against, so a compromised box can mislead
      both; it cannot list anything, which happens only from a plan the user

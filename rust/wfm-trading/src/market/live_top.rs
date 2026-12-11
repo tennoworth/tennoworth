@@ -12,6 +12,7 @@
 //! The caller reports progress because validation and queued work add latency.
 
 use market_domain::limits::MAX_PER_TRADE;
+use market_domain::listing;
 use wfm_client::governor::Kind;
 
 use anyhow::{bail, Result};
@@ -240,11 +241,9 @@ pub fn parse_top(q: &LiveTopQuery, body: &serde_json::Value, me: Option<&str>) -
                 .into_iter()
                 .flatten()
             {
-                let Some(p) = o
-                    .get("platinum")
-                    .and_then(|p| p.as_f64())
-                    .and_then(|p| wfm_client::unit_price(p, o.get("perTrade")))
-                else {
+                let Some(p) = o.get("platinum").and_then(|p| p.as_f64()).and_then(|p| {
+                    listing::unit_price(p, listing::per_trade_lot(o.get("perTrade")))
+                }) else {
                     continue;
                 };
                 if is_own_order(o, me) {

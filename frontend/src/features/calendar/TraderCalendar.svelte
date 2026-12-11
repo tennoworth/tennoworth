@@ -107,7 +107,7 @@
     align-items: baseline;
     padding: 0.3rem 0;
     border-bottom: 1px solid var(--hairline);
-    font-size: 0.9rem;
+    font-size: var(--text-body);
   }
   li:last-child {
     border-bottom: 0;
@@ -131,7 +131,7 @@
   .detail,
   .hits {
     color: var(--muted);
-    font-size: 0.85em;
+    font-size: var(--text-caption);
   }
   li.hot .hits {
     color: var(--warn);
