@@ -80,9 +80,12 @@ pub struct VerdictRow {
     /// A Trade Session row's snapshot figures: its plan priced it from the
     /// clearing price, so a live ask re-prices it the same way.
     pub session_market: Option<SessionMarket>,
-    /// The copies one trade of the row moves; `null` reads as one.
+    /// The copies the row would list.
     #[ts(type = "number")]
-    pub lot: Option<f64>,
+    pub quantity: Option<f64>,
+    /// Bulk-tradable: the copies go in lots sized by their price.
+    #[ts(optional, as = "Option<bool>")]
+    pub bulk: bool,
 }
 
 impl VerdictRow {
@@ -96,7 +99,8 @@ impl VerdictRow {
             live: page::object(v, "live").map(LiveBook::read),
             session: page::flag(v, "session").unwrap_or(false),
             session_market: page::object(v, "session_market").map(SessionMarket::read),
-            lot: page::number(v, "lot"),
+            quantity: page::number(v, "quantity"),
+            bulk: page::flag(v, "bulk").unwrap_or(false),
         }
     }
 }
@@ -257,8 +261,14 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
                 // A rule's lot is priced as My orders' health check prices it:
                 // the whole platinum nearest the target for the lot. The send
                 // prices each copy, so take the highest whole per-copy price
-                // whose lot stays within it.
-                let lot = row.lot.filter(|n| safe(*n) && *n >= 1.0).unwrap_or(1.0);
+                // whose lot stays within it. The lot is the one the copies go
+                // in at that price, not at the row's current one: past 500p a
+                // copy, six go three a trade instead of six.
+                let lot = if row.bulk {
+                    bulk_lot(row.quantity.unwrap_or(f64::NAN), target.ceil())
+                } else {
+                    1.0
+                };
                 (whole_lot(target, lot) / lot).floor()
             }
             (None, None) => ask.ceil(),
@@ -479,13 +489,18 @@ fn at_most(value: f64, cap: f64) -> bool {
 
 fn lot(row: &PlanRow, platinum: f64, quantity: f64) -> f64 {
     if row.session {
-        return row.per_trade.unwrap_or(f64::NAN);
-    }
-    let trades = if row.bulk {
-        listing_trades(quantity, true, platinum)
+        row.per_trade.unwrap_or(f64::NAN)
+    } else if row.bulk {
+        bulk_lot(quantity, platinum)
     } else {
-        0.0
-    };
+        1.0
+    }
+}
+
+/// The copies one trade of a bulk-tradable listing moves at `platinum` a
+/// copy; one when the quantity is not a whole number of copies.
+fn bulk_lot(quantity: f64, platinum: f64) -> f64 {
+    let trades = listing_trades(quantity, true, platinum);
     if trades > 0.0 {
         quantity / trades
     } else {
@@ -710,23 +725,26 @@ mod tests {
         // a 101p lot, and 34p a copy (102p) would be flagged the moment it
         // lands. 33p a copy (99p) is the highest whole price within it.
         let rule = json!({ "basis": "median-90d", "offset": 0 });
-        let row = |platinum: f64, lot: f64| {
+        let row = |platinum: f64, bulk: bool| {
             json!({ "platinum": platinum, "evidence": { "median90d": 33.4 }, "median": 33.4,
-                    "live": live(30.0, None), "lot": lot })
+                    "live": live(30.0, None), "quantity": 9, "bulk": bulk })
         };
-        let set = one(row(0.0, 3.0), rule.clone(), 0.0).live_price.unwrap();
+        let set = one(row(0.0, true), rule.clone(), 0.0).live_price.unwrap();
         assert_eq!(set, 33.0);
         // The review's own verdict agrees with the health check's.
         assert_eq!(
-            one(row(33.0, 3.0), rule.clone(), 0.0).live,
+            one(row(33.0, true), rule.clone(), 0.0).live,
             Some(LiveVerdict::Ok)
         );
         assert_eq!(
-            one(row(34.0, 3.0), rule.clone(), 0.0).live,
+            one(row(34.0, true), rule.clone(), 0.0).live,
             Some(LiveVerdict::Above)
         );
         // One copy a trade rounds up, as the health check does.
-        assert_eq!(one(row(0.0, 1.0), rule.clone(), 0.0).live_price, Some(34.0));
+        assert_eq!(
+            one(row(0.0, false), rule.clone(), 0.0).live_price,
+            Some(34.0)
+        );
         let listing = |platinum: f64| HealthInput {
             id: "o1".into(),
             slug: "x".into(),
@@ -762,6 +780,20 @@ mod tests {
         assert!(flagged(set + 1.0));
         // Nor is the lot under the target called underpriced.
         assert!(assess_listing(&listing(set), &prefs).is_empty());
+    }
+
+    #[test]
+    fn a_bulk_row_is_judged_in_the_lot_its_target_price_sends() {
+        // Six copies at 400p go six a trade, but at the rule's 600.75p a lot
+        // of six would pass 3000p, so they go three a trade. A 1803p lot of
+        // three allows 601p a copy; a 3605p lot of six would allow only 600p.
+        let rule = json!({ "basis": "median-90d", "offset": 0 });
+        let row = |platinum: f64| {
+            json!({ "platinum": platinum, "evidence": { "median90d": 600.75 }, "median": 600.75,
+                    "live": live(590.0, None), "quantity": 6, "bulk": true })
+        };
+        assert_eq!(one(row(400.0), rule.clone(), 0.0).live_price, Some(601.0));
+        assert_eq!(one(row(601.0), rule, 0.0).live, Some(LiveVerdict::Ok));
     }
 
     #[test]
@@ -824,7 +856,7 @@ mod tests {
         // A thin market (vol 2) clears at 1.5 x the 20.3p median, 30.45p, and
         // the planner sends 31p a copy in lots of 3. Unchanged live, the
         // review must agree with it rather than flag it against a per-lot floor.
-        let row = json!({ "platinum": 31, "avg": 20.3, "median": 20.3, "lot": 3,
+        let row = json!({ "platinum": 31, "avg": 20.3, "median": 20.3, "quantity": 3, "bulk": true,
                           "live": live(40.0, None), "session": true,
                           "session_market": { "vol": 2, "avg": 20.3, "median_now": 20.3, "median_90d": 20.3 } });
         let verdict = one(row, Value::Null, 0.0);
