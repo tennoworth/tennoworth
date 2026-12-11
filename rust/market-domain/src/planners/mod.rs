@@ -60,6 +60,7 @@ fn price(market: &Value, slug: &str) -> Option<f64> {
         median_90d: field(m, "median_90d"),
         avg: field(m, "avg"),
         vol: field(m, "vol"),
+        thin_median: field(m, "thin_median"),
     };
     [p.low_sell, p.median_now, p.median_90d, p.avg]
         .iter()

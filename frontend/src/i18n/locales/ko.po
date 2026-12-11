@@ -731,8 +731,9 @@ msgstr "지금은 기준을 넘는 추천이 없습니다."
 
 #. Card text under "No picks clear the bar right now."
 #, fuzzy
+#| msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
 msgctxt "sell.noPicksBody"
-msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
+msgid "Nothing owned is a pick today - check the table below for the rest."
 msgstr "보유한 아이템 중 거래가 충분히 잦고 순위가 높은 것이 없습니다. 나머지는 아래 표를 확인하세요."
 
 #. Heading of the best items to sell now.
@@ -767,8 +768,9 @@ msgstr "복원"
 
 #. Line under "Top picks".
 #, fuzzy
+#| msgid "Best sells right now, ranked by priority - patience listings excluded."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now, ranked by priority - patience listings excluded."
+msgid "Best sells right now: sell-now advice first, then by priority."
 msgstr "지금 팔기 좋은 아이템을 우선순위대로 보여 줍니다. 오래 기다려야 하는 등록은 제외합니다."
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
@@ -785,8 +787,9 @@ msgstr "주말: 평일보다 구매자가 약 4분의 1 더 많아 등록한 물
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
+#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgstr "아래 표와 같은 우선순위입니다. 가격 × 판매 가능성 × 제한된 DE 사용량 가중치로 계산하며, 하루 예상 플래티넘이 아닙니다. 추천에 오르려면 48시간 동안 거래 3회 이상, 우선순위 {minScore}점 이상이 필요합니다."
 
 #. Tooltip on the trades-left line.
@@ -3490,7 +3493,7 @@ msgstr "이 소지품에 보관 규칙을 적용하지 못했습니다. 수량�
 
 #. Error. The set is the crafting goal.
 msgctxt "keep.goalUnresolved"
-msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose the goal again; sale guidance keeps the parts the set still names."
+msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose another goal or none, or until the market data names every part again; sale guidance keeps the parts the set still names."
 msgstr ""
 
 #. Button.
@@ -4477,7 +4480,7 @@ msgstr "표시된 소지품이 최신 게임 스캔과 다릅니다. 등록하�
 
 #. Why listing is blocked. The goal is the set the player keeps parts for.
 msgctxt "listing.block.goalUnresolved"
-msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose the goal again. Sale guidance still shows."
+msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose another goal or none. It clears by itself once the market data names every part again. Sale guidance still shows."
 msgstr ""
 
 #. Why listing is blocked.
@@ -6615,6 +6618,17 @@ msgstr "삭제"
 msgctxt "orders.action.setQty"
 msgid "Set qty"
 msgstr "수량 설정"
+
+#. Button: opens the editor for what the player keeps, the other way to fix a listing that sells kept copies.
+#. Max 12 characters.
+msgctxt "orders.action.keepRules"
+msgid "Keep rules"
+msgstr ""
+
+#. Screen reader name of the Keep rules button on a listing.
+msgctxt "orders.keepRulesFor"
+msgid "Change the keep rules for {item}"
+msgstr ""
 
 #. Fix button.
 #. Max 10 characters.

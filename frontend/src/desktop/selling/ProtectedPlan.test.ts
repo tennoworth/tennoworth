@@ -65,3 +65,33 @@ describe('ProtectedPlan choices and details', () => {
     expect(cells).toEqual(['Arcane Energize · rank 5', 'Barrel', 'Murkray']);
   });
 });
+
+// A goal whose set the market data no longer resolves: the notice asks for
+// another goal, and choosing the same set again cannot work, so it says so.
+describe('ProtectedPlan with an unresolved goal', () => {
+  const market = { items: {}, set_to_parts: { ash_prime_set: { name: 'Ash Prime', parts: [{ slug: 'ash_prime_blueprint', component_name: 'Blueprint', quantity: 1 }] } } } as never;
+  const state: ProtectionState = { plan: { reserves: {}, goal: 'ash_prime_set' }, snapshot_id: 1, issues: [], conflicts: false, rows: {}, unknown: 0, unchecked: 0, kept_listings: [], own_sets: {},
+    items: {}, ranked: {}, protectable: [], goal_unresolved: true };
+  const open = (over: Partial<ProtectionState> = {}) => {
+    const next = { ...state, ...over };
+    const controller = { state: next, savedPlan: next.plan, loading: false, saving: false, error: null, editRequests: 0, refresh: async () => {}, save: async () => true } as unknown as ProtectionController;
+    return render(ProtectedPlan, { props: { controller, owned: new Map(), market, onconnect() {}, reserveCopies: 0, keepError: null, onsetKeep: async () => {}, unavailableCount: 0, unavailable: false, onscan() {} } });
+  };
+
+  it('labels the saved goal unresolved even while the market still lists its set', async () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+    const view = open();
+    (view.getByRole('button', { name: 'Change what I keep' }) as HTMLButtonElement).click();
+    const picker = await view.findByRole('combobox', { name: 'Keep parts for a set' });
+    picker.click();
+    const options = (await view.findAllByRole('option')).map(option => option.textContent?.trim());
+    expect(options).toContain('Ash Prime · recipe unresolved');
+    expect(options).not.toContain('Ash Prime');
+  });
+
+  it('still shows a listing conflict under the goal notice', () => {
+    const view = open({ conflicts: true });
+    expect(view.container.querySelector('.ui-notice[data-tone="bad"]')?.textContent).toContain('choose another goal or none');
+    expect(view.container.querySelector('.ui-notice[data-tone="warn"]')).not.toBeNull();
+  });
+});

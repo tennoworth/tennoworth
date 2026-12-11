@@ -21,6 +21,10 @@ export interface MarketItemEntry {
   vol_28d?: number; // mean daily volume of the 28 days before `vol`'s two; 0/absent when unknown
   median_now?: number; // latest daily median ("today"); falls back to median_90d on pre-split snapshots
   median_90d?: number; // median OF the 90-day daily medians (the baseline, not "today")
+  /** With fewer than three traded days the medians above are 0; this is the
+   *  median of those one or two days. It may cap an ask, never raise one.
+   *  Absent when there is a baseline, and on older snapshots. */
+  thin_median?: number;
   medians_7d?: number[];
   donch_top_90d?: number;
   donch_bot_90d?: number;
@@ -54,6 +58,7 @@ export interface RankedMarketEntry {
   sells: number;
   median_now: number;
   median_90d: number;
+  thin_median?: number;
 }
 
 /** `market-public.json`: the fields the site's prerendered pages read, listed

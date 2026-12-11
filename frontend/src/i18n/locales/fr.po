@@ -731,8 +731,9 @@ msgstr "Aucun choix n’atteint le seuil pour l’instant."
 
 #. Card text under "No picks clear the bar right now."
 #, fuzzy
+#| msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
 msgctxt "sell.noPicksBody"
-msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
+msgid "Nothing owned is a pick today - check the table below for the rest."
 msgstr "Rien de ce que vous possédez ne s’échange assez souvent ni ne se classe assez haut pour être mis en avant - consultez le tableau ci-dessous pour le reste."
 
 #. Heading of the best items to sell now.
@@ -767,8 +768,9 @@ msgstr "rétablir"
 
 #. Line under "Top picks".
 #, fuzzy
+#| msgid "Best sells right now, ranked by priority - patience listings excluded."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now, ranked by priority - patience listings excluded."
+msgid "Best sells right now: sell-now advice first, then by priority."
 msgstr "Les meilleures ventes du moment, classées par priorité - annonces de patience exclues."
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
@@ -785,8 +787,9 @@ msgstr "Week-end : environ un quart d’acheteurs de plus qu’en semaine, donc 
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
+#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgstr "Même Priorité que le tableau ci-dessous - prix × probabilité d’écoulement × un poids d’usage DE plafonné. Ce n’est pas de la platine attendue par jour. Un choix doit aussi compter au moins 3 échanges/48 h et {minScore} points de priorité pour atteindre le seuil."
 
 #. Tooltip on the trades-left line.
@@ -3490,7 +3493,7 @@ msgstr "Les règles de conservation n’ont pas pu être appliquées à cet Inve
 
 #. Error. The set is the crafting goal.
 msgctxt "keep.goalUnresolved"
-msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose the goal again; sale guidance keeps the parts the set still names."
+msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose another goal or none, or until the market data names every part again; sale guidance keeps the parts the set still names."
 msgstr ""
 
 #. Button.
@@ -4477,7 +4480,7 @@ msgstr "L’Inventaire affiché ne correspond pas au dernier scan du jeu. Scanne
 
 #. Why listing is blocked. The goal is the set the player keeps parts for.
 msgctxt "listing.block.goalUnresolved"
-msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose the goal again. Sale guidance still shows."
+msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose another goal or none. It clears by itself once the market data names every part again. Sale guidance still shows."
 msgstr ""
 
 #. Why listing is blocked.
@@ -6615,6 +6618,17 @@ msgstr "Supprimer"
 msgctxt "orders.action.setQty"
 msgid "Set qty"
 msgstr "Fixer qté"
+
+#. Button: opens the editor for what the player keeps, the other way to fix a listing that sells kept copies.
+#. Max 12 characters.
+msgctxt "orders.action.keepRules"
+msgid "Keep rules"
+msgstr ""
+
+#. Screen reader name of the Keep rules button on a listing.
+msgctxt "orders.keepRulesFor"
+msgid "Change the keep rules for {item}"
+msgstr ""
 
 #. Fix button.
 #. Max 10 characters.

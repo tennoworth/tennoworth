@@ -62,6 +62,10 @@ import type { DesktopServices } from '../../contracts/services';
      *  the parent re-reads native holdings: `kept` is only as current as the
      *  orders it was read with. */
     onchanged?: () => void;
+    /** Opens the Keep editor, for a listing that sells kept copies: keeping
+     *  fewer is the other way to fix it. Absent while the keep rules cannot
+     *  be edited to any effect (a crafting goal that does not resolve). */
+    onkeeprules?: () => void;
   }
 
 export function createOrdersController(input: OrdersInput, services: Pick<DesktopServices, 'desktopLiveTopPrices' | 'listenForTauriEvent' | 'desktopScanTrades'>) {
@@ -608,6 +612,10 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     if (h.kind === 'over-listed') return false;
     return h.kind !== 'kept-qty' || h.suggested > 0;
   }
+  /** Whether a listing's fix can also be a change to the keep rules. */
+  function keepRulesFor(h: HealthIssue): (() => void) | null {
+    return h.kind === 'kept-qty' ? input.onkeeprules ?? null : null;
+  }
   function armOrFix(h: HealthIssue): void {
     if (!canFix(h)) return;
     if (h.kind === 'not-owned') {
@@ -645,6 +653,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     liveForOrder,
     checkLive,
     applyFix,
+    keepRulesFor,
     fixAllPrices,
     itemName,
     itemTier,

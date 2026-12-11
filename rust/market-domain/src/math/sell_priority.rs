@@ -114,8 +114,8 @@ pub fn liquidity_weight(usage_share: Option<f64>) -> f64 {
 
 /// The market fields the score reads - the Rust counterpart of TS's
 /// `Pick<MarketItemEntry, 'vol' | 'low_sell' | 'avg' | 'median_now' |
-/// 'median_90d'>`. A missing field in JS reads as `0`, so `Default` (all
-/// zeroes) is the "no data" entry.
+/// 'median_90d' | 'thin_median'>`. A missing field in JS reads as `0`, so
+/// `Default` (all zeroes) is the "no data" entry.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PricedEntry {
     pub vol: f64,
@@ -123,6 +123,9 @@ pub struct PricedEntry {
     pub avg: f64,
     pub median_now: f64,
     pub median_90d: f64,
+    /// The median of a series too short for a baseline
+    /// ([`super::thin_median`]); 0 when the medians above are set.
+    pub thin_median: f64,
 }
 
 /// Output of [`score_row`]: the sell prioritization score plus the `patience`
@@ -182,6 +185,11 @@ pub fn spare_qty(count: f64, kept_lvl: Option<f64>, leveled: f64) -> f64 {
 ///  - a thin book (vol < LIQUID_VOL) with an aspirational ask (> 1.5× median)
 ///    → 1.5× median. A vol-2 scene with one 100p ask over a 10p median once
 ///    ranked #7; on a thin book the closed trades are the evidence;
+///  - with no baseline, the thin-book cap alone, against `thin_median`: a
+///    day-old item that traded at 15p with one 200p ask clears at 22.5, not
+///    200. That median is one or two days, so it may lower an ask but never
+///    raise one: a launch-day 20,000p trade must not turn real 10p asks into
+///    troll undercuts;
 ///  - otherwise the live ask (on a liquid book the ask is real information).
 pub fn clearing_price(m: &PricedEntry) -> f64 {
     let low_sell = truthy(m.low_sell);
@@ -207,6 +215,11 @@ pub fn clearing_price(m: &PricedEntry) -> f64 {
         if vol < LIQUID_VOL && low_sell > median * 1.5 {
             return median * 1.5;
         }
+        return low_sell;
+    }
+    let thin = truthy(m.thin_median);
+    if thin > 0.0 && vol < LIQUID_VOL && low_sell > thin * 1.5 {
+        return thin * 1.5;
     }
     low_sell
 }
@@ -266,6 +279,16 @@ mod tests {
             avg,
             median_now,
             median_90d,
+            thin_median: 0.0,
+        }
+    }
+
+    fn thin(vol: f64, low_sell: f64, thin_median: f64) -> PricedEntry {
+        PricedEntry {
+            vol,
+            low_sell,
+            thin_median,
+            ..PricedEntry::default()
         }
     }
 
@@ -373,6 +396,27 @@ mod tests {
         assert_eq!(clearing_price(&m(5.0, 0.0, 50.0, 42.0, 0.0)), 42.0);
         assert_eq!(clearing_price(&m(5.0, 0.0, 50.0, 0.0, 0.0)), 50.0);
         assert_eq!(clearing_price(&m(5.0, 0.0, 0.0, 0.0, 0.0)), 1.0);
+    }
+
+    #[test]
+    fn a_thin_series_caps_an_aspirational_ask() {
+        assert_eq!(clearing_price(&thin(2.0, 200.0, 15.0)), 22.5);
+        assert_eq!(clearing_price(&thin(2.0, 20.0, 15.0)), 20.0);
+        // A liquid book's ask is information, as with a baseline.
+        assert_eq!(clearing_price(&thin(5.0, 200.0, 15.0)), 200.0);
+    }
+
+    #[test]
+    fn a_thin_series_never_raises_an_ask() {
+        // arcane_transposition: a launch-day 20,000p median, 10p asks.
+        assert_eq!(clearing_price(&thin(2.0, 10.0, 20_000.0)), 10.0);
+        assert_eq!(clearing_price(&thin(2.0, 1.0, 40.0)), 1.0);
+        // A baseline outranks it.
+        let both = PricedEntry {
+            thin_median: 1.0,
+            ..m(2.0, 14.0, 11.0, 10.0, 0.0)
+        };
+        assert_eq!(clearing_price(&both), 14.0);
     }
 
     #[test]

@@ -118,6 +118,7 @@ pub fn sample(snapshot: &Snapshot) -> Vec<HandoffPick> {
                 avg: entry.avg,
                 median_now: entry.median_now,
                 median_90d: entry.median_90d,
+                thin_median: entry.thin_median,
             };
             let share = index.resolve(slug).0.map(|u| u.share);
             let score = score_row_weighted(f64::from(owned), &priced, share).sell_score;
@@ -234,6 +235,7 @@ mod tests {
             avg: 100.0,
             median_now: 100.0,
             median_90d: 100.0,
+            thin_median: 0.0,
         };
         let expected = score_row_weighted(3.0, &priced, Some(1.2))
             .sell_score
