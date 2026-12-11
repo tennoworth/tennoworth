@@ -51,16 +51,14 @@
         "protected": 0,
         "estimated": 2,
         "listed": 0,
-        "available": 2,
-        "own_listed": 0
+        "available": 2
       },
       "odd_item": {
         "owned": 5,
         "protected": 0,
         "estimated": null,
         "listed": 0,
-        "available": null,
-        "own_listed": 0
+        "available": null
       }
     },
     "rows": {

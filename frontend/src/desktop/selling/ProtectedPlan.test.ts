@@ -7,7 +7,7 @@ import type { Allocation, ProtectionState } from '../../contracts/protection';
 afterEach(cleanup);
 
 const allocation = (owned: number, inUse: number, listed: number): Allocation =>
-  ({ owned, protected: inUse, estimated: owned - inUse, listed, available: Math.max(0, owned - inUse - listed), own_listed: listed });
+  ({ owned, protected: inUse, estimated: owned - inUse, listed, available: Math.max(0, owned - inUse - listed) });
 
 function mount(state: ProtectionState) {
   const controller = { state, savedPlan: state.plan, loading: false, saving: false, error: null, refresh: async () => {}, save: async () => true } as unknown as ProtectionController;

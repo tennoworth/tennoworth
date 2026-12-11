@@ -1,0 +1,10 @@
+{
+  "_comment": "What a Trade Session send adds to the order it replaces (market_domain::trade_session::session_added). A send replaces the order's quantity, so only the copies past those already listed count against the session's trades and total; a send below them would lower the live listing and is refused (`added` and `trades` null). market_domain::review's review_plan and the desktop's validate_session_contents both read these cases.",
+  "cases": [
+    {"name": "a new order adds every copy", "quantity": 12, "listed": 0, "per_trade": 3, "added": 12, "trades": 4},
+    {"name": "copies already listed are not new trades", "quantity": 12, "listed": 6, "per_trade": 3, "added": 6, "trades": 2},
+    {"name": "repricing at the listed quantity adds nothing", "quantity": 6, "listed": 6, "per_trade": 3, "added": 0, "trades": 0},
+    {"name": "a part lot the listed copies leave over is a whole trade", "quantity": 4, "listed": 1, "per_trade": 2, "added": 3, "trades": 2},
+    {"name": "fewer copies than listed would lower the listing", "quantity": 3, "listed": 6, "per_trade": 3, "added": null, "trades": null}
+  ]
+}

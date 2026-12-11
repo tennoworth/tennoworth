@@ -1357,9 +1357,13 @@ session?: boolean,
  */
 session_market?: SessionMarket | null,
 /**
- * The copies one trade of the row moves; `null` reads as one.
+ * The copies the row would list.
  */
-lot: number, };
+quantity: number,
+/**
+ * Bulk-tradable: the copies go in lots sized by their price.
+ */
+bulk?: boolean, };
 
 export type VisitPhase = "here" | "incoming" | "unknown";
 

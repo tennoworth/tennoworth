@@ -45,16 +45,14 @@
         "protected": 1,
         "estimated": 2,
         "listed": 0,
-        "available": null,
-        "own_listed": 0
+        "available": null
       },
       "spare": {
         "owned": 2,
         "protected": 0,
         "estimated": 2,
         "listed": 0,
-        "available": null,
-        "own_listed": 0
+        "available": null
       }
     },
     "rows": {

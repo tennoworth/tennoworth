@@ -1,6 +1,6 @@
 import type { Market } from '../../contracts/data';
 import type { DomainRequest, DomainResponse } from '../../contracts/generated/domain';
-import type { Holdings, HoldingsInput, Issue, ItemFacts, OwnSell, Recipe } from '../../contracts/generated/desktop';
+import type { Holdings, HoldingsInput, ItemFacts, OwnSell, Recipe } from '../../contracts/generated/desktop';
 import type { ProtectionInventory, ProtectionPlan, ProtectionState } from '../../contracts/protection';
 
 export type Evaluate = (request: DomainRequest) => DomainResponse;
@@ -16,24 +16,12 @@ export interface PreviewProtection {
   ordersError?: string;
 }
 
-// The native wording of each issue (`issue_text` in the desktop's
-// protection module), so the preview reads as the app does.
-function issueText(issue: Issue): string {
-  switch (issue.kind) {
-    case 'goal': case 'orders': return issue.message;
-    case 'no_scan': return 'Scan inventory before allocating copies.';
-    case 'over_owned': return issue.rank == null
-      ? `${issue.slug}: protected and listed copies exceed the current inventory; review existing orders.`
-      : `${issue.slug} rank ${issue.rank}: copies in use and listed exceed the current inventory; review existing orders.`;
-    case 'missing_protected': return `${issue.slug}: ${issue.count} protected copies are not present in the confirmed inventory.`;
-  }
-}
-
 function recipe(market: Market, set: string): Recipe {
   const parts: Record<string, number> = {};
   let error: string | null = market.set_to_parts?.[set]?.parts?.length ? null : `Recipe for ${set} is unresolved; keep its protection until reviewed.`;
   for (const part of market.set_to_parts?.[set]?.parts ?? []) {
-    if (!market.items[part.slug] || !part.quantity) { error ??= `Recipe identity for ${set} is unresolved.`; continue; }
+    if (!part.quantity) { error ??= `Recipe quantities for ${set} are unresolved.`; continue; }
+    if (!market.items[part.slug] || part.slug.endsWith('_set')) { error ??= `Recipe identity for ${set} is unresolved.`; continue; }
     parts[part.slug] = (parts[part.slug] ?? 0) + part.quantity;
   }
   return { parts, error };
@@ -63,10 +51,11 @@ export function previewProtection(evaluate: Evaluate, market: Market, account: P
     orders: latest ? account.orders : null,
     orders_error: account.ordersError ?? null,
   };
-  const held = evaluate({ operation: 'holdings', input } as unknown as DomainRequest) as unknown as Holdings;
+  // The preview's holdings op words each issue natively (Issue::message).
+  const held = evaluate({ operation: 'holdings', input } as unknown as DomainRequest) as unknown as Omit<Holdings, 'issues'> & { issues: string[] };
   return {
     plan: account.plan, snapshot_id: latest ? account.snapshotId : null,
-    items: held.items, ranked: held.ranked as ProtectionState['ranked'], issues: held.issues.map(issueText),
+    items: held.items, ranked: held.ranked as ProtectionState['ranked'], issues: held.issues,
     goal_unresolved: held.goal_unresolved, conflicts: held.conflicts,
     rows: held.rows, protectable: held.protectable, unknown: held.unknown, unchecked: held.unchecked, kept_listings: held.kept_listings,
     own_sets: held.own_sets,

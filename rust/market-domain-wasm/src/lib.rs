@@ -19,7 +19,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 pub fn evaluate_json(request: &str) -> String {
     // The preview's `protection_state` stands in for a desktop command, not a
     // calculation, so its holdings are answered here rather than added to
-    // the operations every desktop build carries.
+    // the operations every desktop build carries. Issues come back worded, as
+    // the desktop command words them.
     if let Ok(mut value) = serde_json::from_str::<serde_json::Value>(request) {
         if value.get("operation").and_then(serde_json::Value::as_str) == Some("holdings") {
             let envelope = match serde_json::from_value::<market_domain::holdings::HoldingsInput>(
@@ -28,7 +29,10 @@ pub fn evaluate_json(request: &str) -> String {
                     .map(serde_json::Value::take)
                     .unwrap_or_default(),
             ) {
-                Ok(input) => serde_json::json!({ "ok": market_domain::holdings::holdings(&input) }),
+                Ok(input) => match worded_holdings(&input) {
+                    Ok(held) => serde_json::json!({ "ok": held }),
+                    Err(error) => serde_json::json!({ "error": error.to_string() }),
+                },
                 Err(error) => {
                     serde_json::json!({ "error": format!("Invalid holdings request: {error}") })
                 }
@@ -45,6 +49,22 @@ pub fn evaluate_json(request: &str) -> String {
         Err(error) => serde_json::json!({ "error": error }),
     };
     envelope.to_string()
+}
+
+fn worded_holdings(
+    input: &market_domain::holdings::HoldingsInput,
+) -> serde_json::Result<serde_json::Value> {
+    let held = market_domain::holdings::holdings(input);
+    let issues: Vec<String> = held
+        .issues
+        .iter()
+        .map(market_domain::holdings::Issue::message)
+        .collect();
+    let mut value = serde_json::to_value(held)?;
+    if let Some(object) = value.as_object_mut() {
+        object.insert("issues".into(), issues.into());
+    }
+    Ok(value)
 }
 
 static RESULT_LEN: AtomicUsize = AtomicUsize::new(0);
@@ -194,6 +214,7 @@ mod tests {
     /// desktop's does.
     #[test]
     fn the_preview_answers_holdings_natively() {
+        let mut worded = 0;
         let dir =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/holdings");
         let mut answered = 0;
@@ -204,15 +225,19 @@ mod tests {
             let request = json!({ "operation": "holdings", "input": case["input"] }).to_string();
             let answer: Value = serde_json::from_str(&evaluate_json(&request)).unwrap();
             let input = serde_json::from_value(case["input"].clone()).unwrap();
-            assert_eq!(
-                answer,
-                json!({ "ok": market_domain::holdings::holdings(&input) }),
-                "{}",
-                case["name"]
-            );
+            let held = market_domain::holdings::holdings(&input);
+            let mut expected = serde_json::to_value(&held).unwrap();
+            expected["issues"] = held
+                .issues
+                .iter()
+                .map(market_domain::holdings::Issue::message)
+                .collect();
+            assert_eq!(answer, json!({ "ok": expected }), "{}", case["name"]);
+            worded += held.issues.len();
             answered += 1;
         }
         assert!(answered > 0);
+        assert!(worded > 0, "no case raised an issue to word");
     }
 
     #[test]
