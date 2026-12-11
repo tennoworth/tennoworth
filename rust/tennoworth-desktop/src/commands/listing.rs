@@ -544,14 +544,21 @@ fn display_order(
 pub async fn fetch_orders(session: State<'_, Arc<WfmSession>>) -> Result<Vec<OwnOrder>, CmdError> {
     let s = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
-        let unlocked = s.require_unlocked()?;
-        let body = wfm_trading::orders::listing::cached_user_orders(&unlocked).map_err(CmdError::wfm)?;
-        let decoded = wfm_trading::orders::listing::decode_user_orders(&unlocked, &body).map_err(CmdError::wfm)?;
+        let signed_in = s.require_signed_in()?;
+        let unlocked = &signed_in.unlocked;
+        let read = signed_in.reads.start_read();
+        let body = wfm_trading::orders::listing::cached_user_orders(unlocked).map_err(CmdError::wfm)?;
+        // A Trade Session review reads the orders here and then the session's
+        // copies, which go on this same read.
+        if let Ok(book) = crate::services::trading::trades::own_sell_book(&body, unlocked) {
+            read.keep(book);
+        }
+        let decoded = wfm_trading::orders::listing::decode_user_orders(unlocked, &body).map_err(CmdError::wfm)?;
         decoded
             .orders
             .into_iter()
             .map(|row| match row {
-                OrderRow::Supported(order) => Ok(display_order(order, &unlocked)),
+                OrderRow::Supported(order) => Ok(display_order(order, unlocked)),
                 OrderRow::Unsupported(_) | OrderRow::Ambiguous(_) => Err(CmdError::of(
                     "wfm",
                     "Current orders contain a row this version cannot display; refresh or resolve it on WFM.",

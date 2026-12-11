@@ -84,6 +84,7 @@ impl OrdersRead<'_> {
         if orders.generation != self.generation {
             return;
         }
+        orders.failed_at = None;
         let kept = (Instant::now(), Arc::new(book));
         if kept.1.left_out.is_empty() {
             orders.whole = Some(kept.clone());
@@ -204,6 +205,20 @@ mod tests {
         assert!(reads.orders_or_read(ANY_AGE, read).is_some());
         assert_eq!(asked.load(Ordering::SeqCst), 2);
         assert!(reads.orders(ANY_AGE).is_some());
+    }
+
+    #[test]
+    fn a_read_kept_elsewhere_ends_a_failed_one() {
+        let reads = AccountReads::default();
+        assert_eq!(
+            reads.orders_or_read(ANY_AGE, || Err("429".to_owned())),
+            None
+        );
+        reads.start_read().keep(OwnSellBook::default());
+        guard(&reads.orders).latest = None;
+        assert!(reads
+            .orders_or_read(ANY_AGE, || Ok(OwnSellBook::default()))
+            .is_some());
     }
 
     #[test]
