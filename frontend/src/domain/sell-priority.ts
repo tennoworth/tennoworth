@@ -4,7 +4,7 @@
 // views print in tooltips. The score comes from score_inventory on the desktop
 // and from the pipeline's handoff_sample on the homepage.
 
-import { call, native } from './native';
+import { call } from './native';
 
 const num = (v: unknown) => Number(v) || 0;
 
@@ -14,11 +14,6 @@ export const LIQUID_VOL = 5;
 
 /** The Top-picks floor, printed in the picks tooltip; pick-floor.json pins it. */
 export const MIN_PICK_SCORE = 20;
-
-/** Copies listable after the "Keep copies" reserve and leveled copies. */
-export function sellableQty(count: number, reserve: number, leveled = 0): number {
-  return native().web_sellable_qty(count, reserve, leveled);
-}
 
 // Where today's median sits in its 90-day channel: native scoring::timing
 // decides it (tests/fixtures/sell-priority/timing.json). "hold" is a dip near

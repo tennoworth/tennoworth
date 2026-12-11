@@ -118,11 +118,16 @@ test('protection failures hide estimates and successful listing checks enable re
       if (command === 'protection_state') {
         if (w.allocationMode === 'failure') throw new Error('Protection storage could not be read');
         const state = await original(command, args);
+        const listable = Object.values(state.rows).filter((row: any) => row.identity === 'listable') as any[];
         if (w.allocationMode === 'invalid') {
           for (const row of Object.values(state.items) as any[]) row.estimated = null;
+          for (const row of listable) row.estimated = null;
+          state.unknown = listable.length;
         }
         if (w.allocationMode === 'checked') {
           for (const row of Object.values(state.items) as any[]) { row.available = row.estimated; row.listed = 0; }
+          for (const row of listable) { row.free = row.estimated; row.own_listed = 0; }
+          state.unchecked = 0;
           state.issues = [];
         }
         return state;
@@ -198,6 +203,10 @@ test('missing allocation keeps known estimates while unavailable sets and scrap 
     w.__TAURI__.core.invoke = async (command: string, args: any) => {
       const result = await original(command, args);
       if (command === 'protection_state') {
+        // Native could not place these rows' copies.
+        const unplaced = Object.entries(result.rows).filter(([, row]: [string, any]) => row.identity === 'listable' && (w.missingAll || row.slug === 'primed_flow'));
+        for (const [, row] of unplaced as [string, any][]) { row.estimated = null; row.free = null; }
+        result.unknown = unplaced.length;
         if (w.missingAll) result.items = {};
         else delete result.items.primed_flow;
       }
@@ -241,7 +250,11 @@ test('a changed native scan blocks an open review and retains its edits after re
       const result = await original(command, args);
       if (command === 'protection_state') {
         result.snapshot_id = w.rescanned ? 2 : null;
-        if (w.rescanned) for (const row of Object.values(result.items) as any[]) { row.available = row.estimated; row.listed = 0; }
+        if (w.rescanned) {
+          for (const row of Object.values(result.items) as any[]) { row.available = row.estimated; row.listed = 0; }
+          for (const row of Object.values(result.rows) as any[]) if (row.identity === 'listable') { row.free = row.estimated; row.own_listed = 0; }
+          result.unchecked = 0;
+        }
       }
       return result;
     };
@@ -272,7 +285,11 @@ test('logout blocks Trade Session review until current listings are rechecked', 
     w.__TAURI__.core.invoke = async (command: string, args: any) => {
       if (command === 'wfm_auth_status') return { logged_in: true, unlocked: true };
       const result = await original(command, args);
-      if (command === 'protection_state') for (const row of Object.values(result.items) as any[]) { row.listed = 0; row.available = row.estimated; }
+      if (command === 'protection_state') {
+        for (const row of Object.values(result.items) as any[]) { row.listed = 0; row.available = row.estimated; }
+        for (const row of Object.values(result.rows) as any[]) if (row.identity === 'listable') { row.free = row.estimated; row.own_listed = 0; }
+        result.unchecked = 0;
+      }
       return result;
     };
   });

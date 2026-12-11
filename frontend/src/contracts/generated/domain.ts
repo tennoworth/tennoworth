@@ -133,7 +133,13 @@ export type RelicPlanReward = { slug: string, name: string, rarity: string, chan
 
 export type RelicVerdict = "crack" | "refine" | "sell-intact" | "thin" | "unknown";
 
-export type ScoreInventoryRequest = { owned: Array<[string, OwnedItem]>, market: ScoringMarket, reserve_copies: number, spares_only: boolean, availability?: { [key in string]: number }, };
+export type ScoreInventoryRequest = { owned: Array<[string, OwnedItem]>, market: ScoringMarket, reserve_copies: number, spares_only: boolean,
+/**
+ * Each row's share of the copies native holdings leave free, by key. The
+ * keep reserve is already in it, applied once per item, so a row given
+ * one is not held back by `reserve_copies` again.
+ */
+availability?: { [key in string]: number }, };
 
 export type ScoredInventoryFact = { key: string, sellable: number, clearing_price: number, sell_score: number, patience: boolean, ducats: number | null, plat_per_100d: number | null, potential_plat: number, raw_value: number, medians_7d: Array<number>, median_90d: number | null, delta_90d_pct: number | null, timing: Timing, demand: DemandRead, };
 

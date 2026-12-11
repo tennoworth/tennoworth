@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { createSellWorkspace } from './sell-workspace.svelte';
-import type { CompleteSet } from '../../contracts/generated/domain';
+import type { CompleteSet, ScoredInventoryFact } from '../../contracts/generated/domain';
 import type { Market, OwnedRecord } from '../../contracts/data';
 
 const record = (slug: string): OwnedRecord => ({ slug, name: slug, count: 1, type: 'Warframe', subtype: null, kept_lvl: null, leveled: 0 });
 const allocation = { owned: 1, protected: 0, estimated: 1, listed: 0, available: 1 };
+const holding = (free: number | null) => ({ slug: '', rank: null, identity: 'listable', estimated: 1, free, own_listed: free == null ? null : 0 });
 // A set that sells better than its parts: Sell lists the set and takes its
 // parts' copies for it.
 const winner: CompleteSet = {
@@ -13,7 +14,8 @@ const winner: CompleteSet = {
   parts: [{ slug: 'ash_prime_blueprint', name: 'Blueprint', count: 1, required: 1, low_sell: 20 }, { slug: 'ash_prime_chassis', name: 'Chassis', count: 1, required: 1, low_sell: 20 }],
 };
 
-function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id: 1, items: Object.fromEntries(winner.parts.map((part) => [part.slug, allocation])) }) {
+function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id: 1, items: Object.fromEntries(winner.parts.map((part) => [part.slug, allocation])),
+  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0 }) {
   const owned = new Map(winner.parts.map((part) => [`${part.slug}|`, record(part.slug)]));
   const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
     items: { ash_prime_blueprint: { low_sell: 20, vol: 30 }, ash_prime_chassis: { low_sell: 20, vol: 30 }, ash_prime_set: { low_sell: 60, vol: 40 } },
@@ -84,7 +86,8 @@ describe('sell workspace', () => {
   it('keeps guidance when the goal no longer resolves, and blocks only listing', () => {
     const estimated = { ...allocation, available: null };
     const { ws, stop } = workspace('sell', { snapshot_id: 1, goal_unresolved: true, issues: ['Recipe for gone_set is unresolved.'],
-      items: Object.fromEntries(winner.parts.map((part) => [part.slug, estimated])) });
+      items: Object.fromEntries(winner.parts.map((part) => [part.slug, estimated])),
+      rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(null)])), unknown: 0, unchecked: 2 });
     cleanup = stop;
     flushSync();
     expect(ws().guidanceUnavailable).toBe(false);
@@ -103,5 +106,64 @@ describe('sell workspace', () => {
     flushSync();
     await Promise.resolve();
     expect(ws().sessionFacts.phase).toBe('idle');
+  });
+});
+
+// tests/fixtures/holdings, the cases native holdings answer: Sell offers each
+// row exactly native's share, stages only rows native lists, adds a row's own
+// listing back, and gates the send as native's counts say.
+const cases = import.meta.glob('../../../../tests/fixtures/holdings/*.json', { eager: true, import: 'default' }) as Record<string, {
+  name: string;
+  input: { rows: Array<{ key: string; slug: string; subtype?: string | null; rank?: number | null; count: number; leveled?: number; in_use?: number }>; items: Record<string, { subtypes?: string[]; priced_rank?: number | null }>; scan: string; keep: { reserve_copies: number } };
+  expect: { items?: Record<string, unknown>; ranked?: Record<string, unknown>; rows: Record<string, { identity: string; free: number | null; own_listed: number | null; estimated?: number | null }>; unknown: number; unchecked: number; goal_unresolved?: boolean };
+}>;
+
+describe('sell workspace over native holdings', () => {
+  const fact = (key: string, sellable: number): ScoredInventoryFact => ({
+    key, sellable, clearing_price: 10, sell_score: 20 + sellable, patience: false, ducats: null, plat_per_100d: null, potential_plat: 10 * sellable, raw_value: 10 * sellable,
+    medians_7d: [], median_90d: null, delta_90d_pct: null, timing: 'neutral', demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null },
+  });
+  it.each(Object.values(cases).map(c => [c.name, c] as const))('%s', async (_, c) => {
+    const owned = new Map<string, OwnedRecord>(c.input.rows.map(row => [row.key, { slug: row.slug, name: row.slug, type: 'Misc', count: row.count, subtype: row.subtype ?? null,
+      kept_lvl: null, leveled: row.leveled ?? 0, ...(row.rank != null ? { rank: row.rank, in_use: row.in_use ?? 0 } : {}) }]));
+    const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 1, catalog_count: 0, catalog: {},
+      items: Object.fromEntries(Object.entries(c.input.items).map(([slug, facts]) => [slug, { low_sell: 10, avg: 10, vol: 30, median_90d: 10,
+        ...(facts.subtypes?.length ? { subtypes: facts.subtypes, by_subtype: Object.fromEntries(facts.subtypes.map(size => [size, { low_sell: 10, avg: 10, vol: 30, median_90d: 10 }])) } : {}),
+        ...(facts.priced_rank ? { ranked: { rank: facts.priced_rank, low_sell: 50, avg: 50, vol: 30, median_90d: 50 } } : {}) }])),
+      set_to_parts: {} } as unknown as Market;
+    const latest = c.input.scan === 'latest';
+    const state = { plan: { reserves: {}, goal: null }, snapshot_id: latest ? 1 : null, items: c.expect.items ?? {}, ranked: c.expect.ranked ?? {},
+      issues: [], conflicts: false, goal_unresolved: !!c.expect.goal_unresolved, rows: c.expect.rows, protectable: [], unknown: c.expect.unknown, unchecked: c.expect.unchecked };
+    const services = {
+      // Native scoring caps each row at the availability it is handed.
+      scoreInventoryNative: vi.fn(async (rows: Map<string, OwnedRecord>, _m: unknown, _r: unknown, _s: unknown, available?: Map<string, number>) =>
+        new Map([...rows.keys()].map(key => [key, fact(key, available?.get(key) ?? 0)]))),
+      evaluateAdvisor: vi.fn(async () => ({})), setRecos: vi.fn(async () => []), completeSets: vi.fn(async () => []),
+      relicPlan: vi.fn(async () => []), baroValue: vi.fn(async () => ({})),
+    };
+    let ws!: ReturnType<typeof createSellWorkspace>;
+    cleanup = $effect.root(() => {
+      ws = createSellWorkspace({
+        inventory: { resolved: { owned }, market, nativeSnapshotId: c.input.scan === 'missing' ? null : 1, pullingInventory: false, previousOwned: null } as never,
+        filters: { activePreset: null, reserveCopies: c.input.keep.reserve_copies, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
+        protection: { state, error: null, matchesInventory: () => true } as never,
+        listing: { wfmStatus: { unlocked: true } } as never,
+        transport: { loadHistory: async () => null } as never,
+        services: services as never,
+        getView: () => 'sell' as never,
+        getNow: () => Date.parse('2026-12-01T00:00:00Z'),
+      });
+    });
+    const open = latest && !c.expect.goal_unresolved && !c.expect.unknown && !c.expect.unchecked;
+    if (owned.size && c.input.scan !== 'missing') await vi.waitFor(() => { flushSync(); expect(ws.calculationsReady).toBe(true); });
+    flushSync();
+    expect(ws.listingBlockReason === null).toBe(open);
+    for (const [key, row] of Object.entries(c.expect.rows)) {
+      expect(ws.availability.get(key), key).toBe(open ? row.free ?? 0 : 0);
+      expect(ws.listedFor({ key, slug: '' }), key).toBe(row.own_listed ?? 0);
+    }
+    const listable = Object.entries(c.expect.rows).filter(([, row]) => open && row.identity === 'listable' && (row.free ?? 0) > 0).map(([key]) => key);
+    expect(ws.listableRows.map(row => row.key).sort()).toEqual(listable.sort());
+    for (const row of ws.listableRows) expect(row.sellable, row.key).toBe(c.expect.rows[row.key!]!.free);
   });
 });

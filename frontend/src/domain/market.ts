@@ -32,26 +32,6 @@ export function allocationId(row: { slug: string; rank?: number | null }): strin
   return row.rank != null ? `${row.slug}||${row.rank}` : row.slug;
 }
 
-/** Each row's copies once an allocation is shared among its rows: a fish's
- *  sizes are rows of their own, but what may be sold is counted per item.
- *  Rows take theirs in order. */
-export function shareBySlug<T extends { slug: string; rank?: number | null }>(
-  rows: Iterable<readonly [string, T]>,
-  wanted: (row: T, key: string) => number,
-  allowance: (id: string) => number,
-): Map<string, number> {
-  const left = new Map<string, number>();
-  const shared = new Map<string, number>();
-  for (const [key, row] of rows) {
-    const id = allocationId(row);
-    const remaining = left.get(id) ?? allowance(id);
-    const take = Math.max(0, Math.min(wanted(row, key), remaining));
-    left.set(id, remaining - take);
-    shared.set(key, take);
-  }
-  return shared;
-}
-
 const unranked = new WeakMap<ReadonlyMap<string, unknown>, Map<string, unknown>>();
 /** The owned rows without the ranked ones. Only Sell and its listing checks
  *  price ranked copies; planners, the calendar and Trade Session count the
