@@ -109,6 +109,11 @@ The active look is `yorha`; the resolved modes are `light` and `dark`.
   vaulted is market fact, not success, caution, or error.
 - Reuse spacing roles rather than selecting arbitrary gaps. Data cells may be
   denser than panel content, but dense rows must still accommodate wrapped names.
+  Padding, margins and gaps over 2px come from `--s1`-`--s6`, `--inset`,
+  `--stack` or `--cell`; 1-2px nudges beside a border stay literal. A value
+  between two steps takes the lower one, except a panel body, which takes
+  `.ui-panel`'s `--s3 --inset`, and a gap between controls, which takes
+  `.ui-toolbar`'s `--s2`.
 - Component styles must not introduce independent colors, fonts, or radii.
   Add a semantic token centrally when an existing one cannot express the role.
   Layout-specific dimensions are allowed when justified by the content; they
@@ -1099,7 +1104,10 @@ differences to make a gate green.
 control targets, column widths, keyboard theme selection and listing review, and
 the isolated browser reward surface. `design-system.test.ts` scans all
 shell, feature, shared UI, and development component style blocks for literal
-colors, pixel-based text sizes, and nonzero pixel radii. Inline styles and
+colors and nonzero pixel radii, and those blocks plus `shell.css` for any
+numeric text size and any padding, margin or gap over 2px that is not a token.
+A literal kept on purpose is an entry in that test's exception list with its
+reason, and an entry that no longer matches fails the test. Inline styles and
 arbitrary semantic misuse are not covered by that source check. These checks
 run through the existing test/browser CI jobs; no optional manual command is
 needed to include them. They are not a complete accessibility audit. Review

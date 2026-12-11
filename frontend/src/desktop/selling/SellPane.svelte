@@ -781,21 +781,21 @@
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
-    padding: 14px 16px;
+    padding: var(--s3) var(--inset);
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--s3);
   }
   .card.empty {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: var(--s4);
   }
   .card.empty strong { font-weight: 600; }
-  .card.empty p { margin: 4px 0 0 0; }
+  .card.empty p { margin: var(--s1) 0 0 0; }
   .card.empty button { flex-shrink: 0; }
-  .card :global(code) { background: var(--panel-2); padding: 1px 6px; border-radius: var(--radius-input); font-family: var(--font-mono); font-size: 1em; }
+  .card :global(code) { background: var(--panel-2); padding: 1px var(--s1); border-radius: var(--radius-input); font-family: var(--font-mono); font-size: inherit; }
 
   /* Below this point: sell-view-exclusive, moved (not duplicated) from
      App.svelte - nothing else in the app used these selectors. */
@@ -803,7 +803,7 @@
 
   /* Controls inside the table border (rendered through ResultsTable's SCOPE /
      NARROW snippets). Groups wrap; heights are 28 (presets, chips). */
-  .toolbar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .toolbar-group { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
   .toolbar-divider { width: 1px; height: 1rem; background: var(--hairline); flex: 0 0 auto; margin: 0 var(--s1); }
   .link { font: inherit; color: var(--accent); background: transparent; border: none; padding: 0 var(--s1); cursor: pointer; }
   .link:hover { text-decoration: underline; background: transparent; }
@@ -820,11 +820,11 @@
     list-style: none;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--s1);
     font-size: var(--text-caption);
     color: var(--muted);
     height: var(--ctl);
-    padding: 0 10px;
+    padding: 0 var(--s2);
     border: 1px solid var(--border);
     border-radius: var(--radius-ctl);
     user-select: none;
@@ -855,7 +855,7 @@
     color: var(--accent);
     border: 1px solid currentColor;
     border-radius: var(--radius-tag);
-    padding: 0 4px;
+    padding: 0 var(--s1);
     line-height: 14px;
   }
   /* Viewport anchoring keeps the panel reachable when the toolbar rewraps. */
@@ -871,14 +871,14 @@
     background: var(--panel-2);
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
-    padding: 12px;
+    padding: var(--s3);
     box-shadow: var(--shadow-pop);
   }
-  .filters { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .filters { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
   .filters :is(label, .field) {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--s2);
     font-size: var(--text-caption);
     letter-spacing: 0.02em;
     color: var(--muted);
@@ -893,12 +893,12 @@
     flex-direction: row;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--s3);
   }
   .sell-onboarding .so-body { min-width: 0; }
   .sell-onboarding strong { color: var(--fg); font-weight: 600; font-size: var(--text-control); }
   .sell-onboarding p :global(b) { color: var(--fg); font-weight: 600; font-size: var(--text-control); }
-  .sell-onboarding p { margin: 4px 0 0; font-size: var(--text-control); line-height: 1.5; }
+  .sell-onboarding p { margin: var(--s1) 0 0; font-size: var(--text-control); line-height: 1.5; }
   .sell-onboarding .dismiss {
     background: transparent;
     border: none;
@@ -906,7 +906,7 @@
     font-size: var(--text-section);
     line-height: 1;
     cursor: pointer;
-    padding: 3px;
+    padding: var(--s1);
     flex-shrink: 0;
   }
   .sell-onboarding .dismiss:hover { color: var(--fg); }
@@ -918,13 +918,13 @@
     flex-direction: row;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--s3);
     border-left: 3px solid var(--warn);
   }
   .keep-nudge .kn-body { min-width: 0; }
   .keep-nudge strong { color: var(--fg); font-weight: 600; font-size: var(--text-control); }
   .keep-nudge .muted { font-size: var(--text-control); line-height: 1.5; }
-  .keep-nudge :global(code) { font-family: var(--font-mono); font-size: 1em; }
+  .keep-nudge :global(code) { font-family: var(--font-mono); font-size: inherit; }
   .keep-nudge .dismiss {
     background: transparent;
     border: none;
@@ -932,7 +932,7 @@
     font-size: var(--text-section);
     line-height: 1;
     cursor: pointer;
-    padding: 3px;
+    padding: var(--s1);
     flex-shrink: 0;
   }
   .keep-nudge .dismiss:hover { color: var(--fg); }
@@ -1007,7 +1007,7 @@
     color: var(--muted);
     font-size: var(--text-caption);
     cursor: pointer;
-    padding: 3px 8px;
+    padding: var(--s1) var(--s2);
   }
   .chip-clear:hover { color: var(--bad); }
 
@@ -1048,8 +1048,8 @@
   .rs.peak .t { color: var(--good); }
   /* Only the number is data; the unit reads as prose. */
   .rs > .tag { flex-shrink: 0; margin-inline-start: 0; }
-  .pick-actions { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
-  .pick-list { font-size: var(--text-caption); height: var(--ctl-xs); padding: 0 10px; }
+  .pick-actions { display: inline-flex; align-items: center; gap: var(--s1); flex-shrink: 0; }
+  .pick-list { font-size: var(--text-caption); height: var(--ctl-xs); padding: 0 var(--s2); }
   .pick-snooze {
     background: transparent;
     border: none;
@@ -1057,7 +1057,7 @@
     font-size: var(--text-section);
     line-height: 1;
     cursor: pointer;
-    padding: 0 6px;
+    padding: 0 var(--s1);
     height: var(--ctl-xs);
     min-width: 24px;
   }

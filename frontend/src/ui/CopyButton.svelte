@@ -26,7 +26,7 @@
     border-radius: var(--radius-ctl);
     color: var(--muted);
     font-size: var(--text-caption);
-    padding: 0 10px;
+    padding: 0 var(--s2);
     cursor: pointer;
     white-space: nowrap;
     transition: color 120ms ease, background 120ms ease;
