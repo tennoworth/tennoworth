@@ -250,7 +250,7 @@ pub struct Holdings {
     pub unknown: u32,
     /// Listable rows placed without current orders.
     pub unchecked: u32,
-    /// Own orders that list kept copies.
+    /// Own orders that list kept copies. Empty while the goal is unresolved.
     pub kept_listings: Vec<KeptListing>,
 }
 
@@ -592,8 +592,11 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         .filter(|row| allocated_unranked(row) && known(&row.slug))
         .map(|row| row.slug.clone())
         .collect();
+    // An unresolved goal keeps the parts its recipe still names only until
+    // the player reviews it, so no listing is cut to that estimate.
     let kept_listings = listed
         .as_ref()
+        .filter(|_| !goal_unresolved)
         .map(|listed| kept(listed, &items, &unavailable_by_slug))
         .unwrap_or_default();
     let conflicts = items.values().any(Allocation::over_owned)
@@ -617,7 +620,10 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
 
 /// Own unranked orders that list copies a keep rule holds. One that lists
 /// more than the scan can trade is not one: My orders already calls it more
-/// than owned.
+/// than owned. Each order's `fits` assumes the item's other orders stay as
+/// listed, so two orders of one item (a fish's sizes) each answer as if the
+/// other were not cut: the desktop recomputes against fresh orders before
+/// every cut.
 fn kept(
     listed: &Listed,
     items: &BTreeMap<String, Allocation>,

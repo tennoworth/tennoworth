@@ -20,6 +20,7 @@
     get onsummary() { return input.onsummary; },
     get healthPrefs() { return input.healthPrefs; },
     get kept() { return input.kept; },
+    get onchanged() { return input.onchanged; },
     get active() { return active; },
   }, useDesktopServices()));
 
@@ -37,6 +38,8 @@
   });
 
   let issueIds = $derived(new Set(controller.health.map((issue) => issue.id)));
+  // The pad starts on the first fix it can apply, so A does something.
+  let padDefault = $derived(Math.max(0, controller.health.findIndex((issue) => controller.canFix(issue))));
   let others = $derived(controller.orders.filter((o) => o.side !== 'buy' && !issueIds.has(o.id)));
   let connected = $derived(!!wfmStatus?.unlocked);
   export function secondary() { if (controller.health.length && !controller.fixAllBusy) void controller.fixAllPrices(); }
@@ -64,13 +67,23 @@
         {@const listed = controller.orderById(issue.id)}
         {@const tier = listed ? controller.itemTier(listed) : ''}
         <li>
-          <button type="button" class="gm-row issue" data-pad-default={index === 0 ? '' : undefined} disabled={controller.busyIds.has(issue.id)} onclick={() => { if (controller.healthConfirmId === issue.id) { controller.healthConfirmId = null; void controller.applyFix(issue); } else controller.armOrFix(issue); }}>
-            <span class="gm-main">
-              <span class="gm-name">{issue.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
-              <span class="gm-sub">{controller.healthWhy(issue)}</span>
-            </span>
-            {#if controller.canFix(issue)}<span class="gm-verb">{controller.healthConfirmId === issue.id ? t('orders.confirm') : controller.healthAction(issue)}</span>{/if}
-          </button>
+          {#if controller.canFix(issue)}
+            <button type="button" class="gm-row issue" data-pad-default={index === padDefault ? '' : undefined} disabled={controller.busyIds.has(issue.id)} onclick={() => { if (controller.healthConfirmId === issue.id) { controller.healthConfirmId = null; void controller.applyFix(issue); } else controller.armOrFix(issue); }}>
+              <span class="gm-main">
+                <span class="gm-name">{issue.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
+                <span class="gm-sub">{controller.healthWhy(issue)}</span>
+              </span>
+              <span class="gm-verb">{controller.healthConfirmId === issue.id ? t('orders.confirm') : controller.healthAction(issue)}</span>
+            </button>
+          {:else}
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex (Nothing to press: the reason says what the player can do, and the row still takes focus so the cursor shows where they are, as a Ledger row does.) -->
+            <div class="gm-row issue static" tabindex="0" data-pad-default={index === padDefault ? '' : undefined}>
+              <span class="gm-main">
+                <span class="gm-name">{issue.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
+                <span class="gm-sub">{controller.healthWhy(issue)}</span>
+              </span>
+            </div>
+          {/if}
         </li>
       {/each}
       {#each others as order (order.id)}

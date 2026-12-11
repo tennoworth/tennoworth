@@ -7039,6 +7039,16 @@ msgctxt "orders.qtySet"
 msgid "{item} quantity set to {count}."
 msgstr "{item} miktarı {count} olarak ayarlandı."
 
+#. Toast, when the new quantity could not be read back.
+msgctxt "orders.qtyChanged"
+msgid "{item} quantity lowered."
+msgstr ""
+
+#. Toast. A not-owned or over-quantity fix is refused because the scan no longer vouches for the inventory.
+msgctxt "orders.scanNoLongerHolds"
+msgid "Left {item} as it is: the inventory may have changed since the last scan. Scan again to check it."
+msgstr ""
+
 #. Toast.
 #, fuzzy
 msgctxt "orders.fixFailed"

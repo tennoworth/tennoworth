@@ -11,9 +11,9 @@
   import { LIQUID_VOL } from '../../domain/sell-priority';
   import { MAX_PLATINUM } from '../../domain/limits';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
-  let { transport, market = null, sessionEpoch = 0, onauthrequired, scan = null, marketStaleness = null, onsummary, banner, active = true, activity, healthPrefs, kept = null }: OrdersInput & { banner?: Snippet; activity?: ActivityLog } = $props();
+  let { transport, market = null, sessionEpoch = 0, onauthrequired, scan = null, marketStaleness = null, onsummary, banner, active = true, activity, healthPrefs, kept = null, onchanged }: OrdersInput & { banner?: Snippet; activity?: ActivityLog } = $props();
 
-  const controller = createOrdersController({ get transport() { return transport; }, get market() { return market; }, get scan() { return scan; }, get sessionEpoch() { return sessionEpoch; }, get onauthrequired() { return onauthrequired; }, get onsummary() { return onsummary; }, get active() { return active; }, get healthPrefs() { return healthPrefs; }, get kept() { return kept; } }, useDesktopServices());
+  const controller = createOrdersController({ get transport() { return transport; }, get market() { return market; }, get scan() { return scan; }, get sessionEpoch() { return sessionEpoch; }, get onauthrequired() { return onauthrequired; }, get onsummary() { return onsummary; }, get active() { return active; }, get healthPrefs() { return healthPrefs; }, get kept() { return kept; }, get onchanged() { return onchanged; } }, useDesktopServices());
   // Rows on screen but not freshly confirmed (refreshing, or the refresh
   // failed): they stay readable, and changes wait for a confirmed list.
   let unconfirmed = $derived(controller.phase !== 'done');
@@ -240,7 +240,7 @@
                         <span class="to">×{q.h.current} → <b>×{q.h.suggested}</b></span>
                         {t('orders.health.excess')}
                       {:else if q.h.kind === 'kept-qty'}
-                        <span class="to">×{q.h.current}{#if q.h.suggested > 0} → <b>×{q.h.suggested}</b>{/if}</span>
+                        <span class="to">×{q.h.current}{#if q.h.suggested > 0}{' '}→ <b>×{q.h.suggested}</b>{/if}</span>
                         {t('orders.health.kept')}
                       {:else}
                         <span class="to">×{q.h.current}</span>

@@ -61,7 +61,10 @@ export interface OrderCapability {
   resumePendingPlan(): Promise<PlanResponse>;
   discardPendingPlan(): Promise<unknown>;
   fetchOrders(): Promise<import('./generated/desktop').OwnOrder[]>;
-  updateOrder(orderId: string, patch: OrderPatch): Promise<unknown>;
+  /** `kept` marks a "sells copies you keep" fix: native recomputes its
+   *  quantity against the account's current orders, never lowers it below
+   *  what the keep rules leave, and refuses when no cut is needed. */
+  updateOrder(orderId: string, patch: OrderPatch, options?: { kept?: boolean }): Promise<unknown>;
   deleteOrder(orderId: string): Promise<unknown>;
   bulkVisibility(orderIds: string[], visible: boolean): Promise<{ results: ItemResult[] }>;
 }

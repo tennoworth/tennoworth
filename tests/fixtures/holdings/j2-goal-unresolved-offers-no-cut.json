@@ -1,0 +1,79 @@
+{
+  "name": "an unresolved goal offers no kept-listing cut",
+  "input": {
+    "recipes": {
+      "test_set": {
+        "parts": {
+          "barrel": 2
+        },
+        "error": "Recipe identity for test_set is unresolved."
+      }
+    },
+    "traded": [],
+    "orders": [
+      {
+        "slug": "barrel",
+        "quantity": 3
+      }
+    ],
+    "items": {
+      "barrel": {}
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": "test_set"
+    },
+    "rows": [
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 4,
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "kept_listings": [],
+    "goal_unresolved": true,
+    "items": {
+      "barrel": {
+        "owned": 4,
+        "protected": 2,
+        "estimated": 2,
+        "listed": 3,
+        "available": null,
+        "own_listed": 3
+      }
+    },
+    "rows": {
+      "barrel|": {
+        "identity": "listable",
+        "free": null,
+        "own_listed": 3,
+        "estimated": 2
+      }
+    },
+    "protectable": [
+      "barrel"
+    ],
+    "conflicts": true,
+    "unknown": 0,
+    "unchecked": 1,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "barrel",
+            "quantity": 1
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "barrel|": 3
+  }
+}

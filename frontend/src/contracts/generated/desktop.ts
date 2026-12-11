@@ -158,7 +158,7 @@ unknown: number,
  */
 unchecked: number,
 /**
- * Own orders that list kept copies.
+ * Own orders that list kept copies. Empty while the goal is unresolved.
  */
 kept_listings: Array<KeptListing>, };
 

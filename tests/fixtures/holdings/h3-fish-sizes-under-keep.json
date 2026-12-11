@@ -1,0 +1,126 @@
+{
+  "name": "two fish-size orders under keep 1 each assume the other stays (H)",
+  "input": {
+    "recipes": {},
+    "traded": [],
+    "orders": [
+      {
+        "slug": "murkray",
+        "subtype": "small",
+        "quantity": 2
+      },
+      {
+        "slug": "murkray",
+        "subtype": "large",
+        "quantity": 2
+      }
+    ],
+    "items": {
+      "murkray": {
+        "subtypes": [
+          "small",
+          "medium",
+          "large"
+        ]
+      }
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 1,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "murkray|small",
+        "slug": "murkray",
+        "subtype": "small",
+        "count": 2,
+        "leveled": 0
+      },
+      {
+        "key": "murkray|large",
+        "slug": "murkray",
+        "subtype": "large",
+        "count": 2,
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "kept_listings": [
+      {
+        "slug": "murkray",
+        "subtype": "large",
+        "listed": 2,
+        "fits": 1
+      },
+      {
+        "slug": "murkray",
+        "subtype": "small",
+        "listed": 2,
+        "fits": 1
+      }
+    ],
+    "items": {
+      "murkray": {
+        "owned": 4,
+        "protected": 1,
+        "estimated": 3,
+        "listed": 4,
+        "available": 0,
+        "own_listed": 0,
+        "own_listed_variants": {
+          "large": 2,
+          "small": 2
+        }
+      }
+    },
+    "rows": {
+      "murkray|large": {
+        "identity": "listable",
+        "free": 0,
+        "own_listed": 2,
+        "estimated": 2
+      },
+      "murkray|small": {
+        "identity": "listable",
+        "free": 0,
+        "own_listed": 2,
+        "estimated": 1
+      }
+    },
+    "protectable": [
+      "murkray"
+    ],
+    "conflicts": true,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "murkray",
+            "subtype": "small",
+            "quantity": 1
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "murkray",
+            "subtype": "small",
+            "quantity": 2
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "murkray|large": 2,
+    "murkray|small": 2
+  }
+}

@@ -1,0 +1,35 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { cleanup, screen } from '@testing-library/svelte';
+import { renderDesktop as render } from '../../dev/preview/render-desktop';
+import GamingOrders from './GamingOrders.svelte';
+import type { DesktopCapabilities } from '../../contracts/desktop';
+import type { Market } from '../../contracts/data';
+import type { OwnOrder } from '../../contracts/generated/desktop';
+import { installTauri, removeTauri } from '../../dev/testing/test-utils';
+
+afterEach(() => { cleanup(); removeTauri(); });
+
+const listing = (id: string, name: string): OwnOrder => ({ id, item_id: id, slug: id, name, platinum: 20, quantity: 3, visible: true, rank: null, side: 'sell', per_trade: null, subtype: null });
+
+// A listing that sells only kept copies has no quantity to lower to. On the
+// pad it is a row to read, not a button that does nothing on A, and the pad
+// starts on a fix it can apply.
+it('shows an unfixable kept-copies listing as a row with nothing to press', async () => {
+  installTauri(vi.fn(async () => null), undefined);
+  const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel'), listing('stock', 'Stock')]), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
+  render(GamingOrders, { props: {
+    input: {
+      transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market,
+      scan: { owned: { 'barrel|': 3, 'stock|': 3 }, snapshotId: 1, failed: false, unresolved: 0 },
+      kept: [{ slug: 'barrel', subtype: null, listed: 3, fits: 0 }, { slug: 'stock', subtype: null, listed: 3, fits: 2 }],
+    },
+    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(),
+  } });
+  const fix = await screen.findByRole('button', { name: /Stock/ });
+  expect(fix.hasAttribute('data-pad-default')).toBe(true);
+  expect(screen.queryByRole('button', { name: /Barrel/ })).toBeNull();
+  const row = screen.getByText('Barrel').closest('.gm-row') as HTMLElement;
+  expect(row.tabIndex).toBe(0);
+  expect(row.hasAttribute('data-pad-default')).toBe(false);
+  expect(row.querySelector('.gm-verb')).toBeNull();
+});

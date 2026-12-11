@@ -145,6 +145,6 @@ test('a listing that sells kept copies is flagged with what fits', async ({ page
   const health = page.getByRole('region', { name: 'My WFM listings' });
   await expect(health.getByText('1 selling kept copies')).toBeVisible();
   const row = health.locator('tr', { hasText: 'Primed Flow' });
-  await expect(row).toContainText('×5→ ×4 sells copies you keep');
+  await expect(row).toContainText('×5 → ×4 sells copies you keep');
   await expect(row.getByRole('button', { name: 'Set qty' })).toBeVisible();
 });

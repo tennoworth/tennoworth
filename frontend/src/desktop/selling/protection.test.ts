@@ -36,6 +36,27 @@ it('a replacement inventory cannot reuse an outstanding allocation response', as
   expect(port.desktopProtectionState).toHaveBeenLastCalledWith({ snapshot_id: null, rows: [{ key: 'part', slug: 'part', subtype: null, rank: null, count: 1, leveled: 0, in_use: 0 }] });
 });
 
+// My orders refreshes holdings after each orders fetch or change. Until that
+// read lands, the kept listings it holds were read against older orders (a
+// set listing since deleted), so none is offered to cut.
+it('offers no kept listing while a holdings read runs', async () => {
+  const kept = [{ slug: 'part', subtype: null, listed: 3, fits: 2 }];
+  let finish!: (value: ProtectionState) => void;
+  const port = { desktopProtectionState: vi.fn().mockResolvedValueOnce({ ...allocation(4), kept_listings: kept })
+    .mockImplementationOnce(() => new Promise<ProtectionState>(resolve => { finish = resolve; })), desktopSaveProtectionPlan: vi.fn() };
+  const c = new ProtectionController(port);
+  await c.setInventory(inventory(4), 1);
+  expect(c.keptListings(1)).toEqual(kept);
+  expect(c.keptListings(2)).toBeNull();
+  const refreshed = c.refresh();
+  expect(c.keptListings(1)).toBeNull();
+  await settle();
+  expect(c.keptListings(1)).toBeNull();
+  finish(allocation(4));
+  await refreshed;
+  expect(c.keptListings(1)).toEqual([]);
+});
+
 it('malformed quantities invalidate a previous valid allocation and retry restores it', async () => {
   const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(2)), desktopSaveProtectionPlan: vi.fn() };
   const c = new ProtectionController(port);
