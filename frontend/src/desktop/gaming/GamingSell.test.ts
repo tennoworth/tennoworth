@@ -20,7 +20,7 @@ const row: SellRow = {
 
 const props = {
   results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask' as const, offset: 0 },
-  ready: true, pending: false, hasInventory: true, canList: true, blockReason: null as string | null, actionLabel: null, tradeAllowance: null, adviceError: null as string | null, calculationError: null as string | null,
+  ready: true, pending: false, hasInventory: true, canList: true, blockReason: null as string | null, actionLabel: null, tradeAllowance: null, adviceError: null as string | null, adviceRetrying: false, calculationError: null as string | null, marketLoadError: null as string | null, marketReloading: false, onreloadmarket: vi.fn(),
   onlist: vi.fn(), oncheck: vi.fn(), onretry: vi.fn(),
 };
 
@@ -29,7 +29,7 @@ const props = {
 it('quotes each pick at the price its listing starts at', () => {
   render(GamingSell, { props: {
     results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask', offset: 0 },
-    ready: true, pending: false, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null, adviceError: null, calculationError: null,
+    ready: true, pending: false, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null, adviceError: null, adviceRetrying: false, calculationError: null, marketLoadError: null, marketReloading: false, onreloadmarket: vi.fn(),
     onlist: vi.fn(), oncheck: vi.fn(), onretry: vi.fn(),
   } });
   expect(screen.getByText('2 × 5p each')).toBeTruthy();
@@ -85,4 +85,46 @@ it('leaves the focus on Retry when a retry fails again and the picks return', as
   await rerender({ ...props, ready: true, adviceError: 'history unavailable', onretry });
   await tick();
   expect(document.activeElement).toBe(retry());
+});
+
+// Retry while its own retry runs: a second press would bump the calculation
+// epoch and restart the run in flight. Retry says it is retrying, ignores the
+// press and keeps the focus (aria-disabled, not disabled).
+it('ignores Retry while the advice is being retried, and keeps the focus on it', async () => {
+  const onretry = vi.fn();
+  render(GamingSell, { props: { ...props, adviceError: 'history unavailable', adviceRetrying: true, onretry } });
+  const retry = screen.getByRole('button', { name: 'Retrying…' });
+  retry.focus();
+  await fireEvent.click(retry);
+  expect(onretry).not.toHaveBeenCalled();
+  expect(retry.getAttribute('aria-disabled')).toBe('true');
+  expect(document.activeElement).toBe(retry);
+});
+
+it('ignores the failed calculation\'s Retry while the calculation runs again', async () => {
+  const onretry = vi.fn();
+  render(GamingSell, { props: { ...props, ready: false, pending: true, calculationError: 'history unavailable', onretry } });
+  await fireEvent.click(screen.getByRole('button', { name: 'Retrying…' }));
+  expect(onretry).not.toHaveBeenCalled();
+});
+
+// Without the market snapshot nothing can be worked out; the pane said
+// nothing at all. It names the failure, as the desktop layout does.
+it('says why when the market snapshot did not load', () => {
+  render(GamingSell, { props: { ...props, ready: false, pending: false, marketLoadError: 'Market data unavailable' } });
+  expect(screen.getByRole('alert').textContent).toContain('Market data unavailable');
+  expect(screen.queryByText('Working out what sells…')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+});
+
+it('reloads the market from its notice, and ignores a press while the reload runs', async () => {
+  const onreloadmarket = vi.fn();
+  const { rerender } = render(GamingSell, { props: { ...props, ready: false, marketLoadError: 'Market data unavailable', onreloadmarket } });
+  await fireEvent.click(screen.getByRole('button', { name: 'Reload market' }));
+  expect(onreloadmarket).toHaveBeenCalledOnce();
+  await rerender({ ...props, ready: false, marketLoadError: 'Market data unavailable', marketReloading: true, onreloadmarket });
+  const busy = screen.getByRole('button', { name: 'Reloading…' });
+  expect(busy.getAttribute('aria-disabled')).toBe('true');
+  await fireEvent.click(busy);
+  expect(onreloadmarket).toHaveBeenCalledOnce();
 });

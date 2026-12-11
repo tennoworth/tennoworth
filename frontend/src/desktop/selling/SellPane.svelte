@@ -18,7 +18,7 @@
   import { pickReason } from './pick-reason';
   import type { ListingReceipt, ListingReceipts } from './receipts.svelte';
   import { untrack } from 'svelte';
-  import { focusLater, roving } from '../../ui/keyboard-actions';
+  import { busy, focusLater, roving } from '../../ui/keyboard-actions';
   import { TAG_GROUPS, tagGroup, topTags, type TagGroup } from '../../domain/tag-groups';
   import { tagLabel, tagMatches } from './tag-labels';
   import Rich from '../../ui/Rich.svelte';
@@ -40,6 +40,8 @@
     ordersSummary?: { live: number; issues: number } | null;
     marketFreshness: 'unknown' | 'fresh' | 'aging' | 'stale';
     marketStaleness: string | null; marketLoadError: string | null;
+    /** Loads the price snapshot again after it failed; busy while it runs. */
+    onreloadmarket?: () => void; marketReloading?: boolean;
     listableRows: SellRow[]; availableTags: Array<[string, number]>; availableTypes: string[];
     visibleColumns: string[] | null; presetSort: TableSort | null;
     columnsCustomized?: boolean; oncolumnschange?: (columns: string[] | null) => void;
@@ -87,7 +89,7 @@
 
     resolved, results, deltas, totalPotential, allSellable = null, allocation = null,
     prevSummary = null, sinceScan = null, ordersSummary = null,
-    marketFreshness, marketStaleness, marketLoadError,
+    marketFreshness, marketStaleness, marketLoadError, onreloadmarket, marketReloading = false,
     listableRows, availableTags, availableTypes,
     visibleColumns, presetSort, emptyReason, columnsCustomized = false, oncolumnschange,
     activePreset, reserveCopies, filtersOpen,
@@ -382,7 +384,10 @@
 {/if}
 
 {#if marketLoadError}
-  <div class="card warn-banner">⚠ {marketLoadError}</div>
+  <div class="ui-notice" data-tone="bad" role="alert">
+    {marketLoadError}
+    {#if onreloadmarket}<button class="btn" use:busy={marketReloading} onclick={onreloadmarket}>{marketReloading ? t('sell.reloadingMarket') : t('sell.reloadMarket')}</button>{/if}
+  </div>
 {:else if marketFreshness === 'stale'}
   <p class="ui-notice" data-tone="warn">
     {marketStaleness ? t('sell.stalePrices', { age: marketStaleness }) : t('sell.stalePricesUnknown')}

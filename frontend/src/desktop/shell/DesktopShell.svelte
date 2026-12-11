@@ -39,6 +39,7 @@ import type { PlanResponse, TradeAllowance } from '../../contracts/data';
   import { humanError, DesktopCmdError } from '../../contracts/errors';
   import { humanWindow } from '../../ui/format';
   import { decodeChange } from '../../ui/decode';
+  import { busy } from '../../ui/keyboard-actions';
   
   import { onMount, tick, untrack } from 'svelte';
   import Faq from '../../features/faq/Faq.svelte';
@@ -596,7 +597,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
 {#if gamingLayout}
 <GamingShell
-  ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {results} ready={calculationsReady && !calculationError} pending={!guidanceUnavailable && (calculationPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} calculationError={guidanceUnavailable ? null : calculationError} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
+  ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {results} ready={calculationsReady && !calculationError} pending={!guidanceUnavailable && (calculationPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} adviceRetrying={advisorResult.phase === 'loading'} calculationError={guidanceUnavailable ? null : calculationError} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
   scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? t('gaming.scannedAgo', { age: inventoryFreshness }) : t('gaming.notScanned')}
   wfmStatus={listing.wfmStatus} {autoScan} overlayPort={transport}
   ordersInput={{ get transport() { return transport; }, get market() { return inventory.market; }, get scan() { return scanForOrders; }, get sessionEpoch() { return listing.sessionEpoch; }, onauthrequired: (code) => wfmAuthDialogsRef?.open(code), onsummary: (s) => (listing.ordersSummary = s), get healthPrefs() { return pricing.healthPrefs; }, get kept() { return keptListings; }, onchanged: refreshHoldings, get onkeeprules() { return keepRulesAction; } }}
@@ -750,7 +751,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {:else}
     {@render marketAnnouncement()}
     {#if advisorResult.error && !filterState.adviceOnly && ['sell', 'sets', 'session'].includes(effectiveView)}
-      <div class="ui-notice" data-tone="warn" role="status">{t('shell.adviceUnavailable', { error: advisorResult.error })} <button class="btn" onclick={() => workspace.calculationEpoch += 1}>{t('shell.retryCalculations')}</button></div>
+      <div class="ui-notice" data-tone="warn" role="status">{t('shell.adviceUnavailable', { error: advisorResult.error })} <button class="btn" use:busy={advisorResult.phase === 'loading'} onclick={() => workspace.calculationEpoch += 1}>{advisorResult.phase === 'loading' ? t('shell.retryingCalculations') : t('shell.retryCalculations')}</button></div>
     {/if}
 
     <!-- Each view stays mounted once visited and is hidden while another is
@@ -776,7 +777,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         bind:tableView={workspace.tableView} bind:sort={workspace.sort}
         resolved={inventory.resolved} allocation={allocationMatches ? protection.state : null} {results} deltas={inventory.deltas} {totalPotential}
         prevSummary={listingsUnknown ? null : prevSummary} {sinceScan} ordersSummary={listingsUnknown ? null : listing.ordersSummary}
-        {marketFreshness} {marketStaleness} marketLoadError={inventory.marketLoadError}
+        {marketFreshness} {marketStaleness} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()}
         {listableRows} {availableTags} {availableTypes}
         {visibleColumns} {presetSort} {emptyReason}
         columnsCustomized={filters.columnKey in filters.columnChoice} oncolumnschange={(columns) => filters.setColumns(columns)}

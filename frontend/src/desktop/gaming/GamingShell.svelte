@@ -20,7 +20,7 @@
   /** Sections whose rows name an item, so View opens its details. */
   const WITH_DETAILS: Section[] = ['sell', 'watches', 'ledger'];
 
-  let { ordersIssues, market, priceRule, results, ready, pending, hasInventory, canList, blockReason, actionLabel, oncheck, adviceError, calculationError, onretry, tradeAllowance, scanning, scanText, wfmStatus, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
+  let { ordersIssues, market, priceRule, results, ready, pending, hasInventory, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
     results: SellRow[];
     ready: boolean;
     pending: boolean;
@@ -34,7 +34,11 @@
     actionLabel: string | null;
     oncheck: () => void;
     adviceError: string | null;
+    adviceRetrying: boolean;
     calculationError: string | null;
+    marketLoadError: string | null;
+    marketReloading: boolean;
+    onreloadmarket: () => void;
     onretry: () => void;
     tradeAllowance: TradeAllowance | null;
     scanning: boolean;
@@ -85,8 +89,10 @@
     section = next;
     void refreshOverlay();
     settleFocus();
-    // The new section's default control takes focus, so A works at once.
+    // The new section's default control takes focus, so A works at once. Two
+    // shows in one pad frame queue two of these; each ends the wait before it.
     queueMicrotask(() => {
+      settleFocus();
       const pane = root?.querySelector<HTMLElement>('.gm-pane:not([hidden])');
       settleFocus = pane ? focusSectionDefault(pane) : () => {};
     });
@@ -143,7 +149,7 @@
   </header>
   <div class="gm-notices"><GamingOffer /></div>
   <main class="gm-body">
-    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {ready} {pending} {hasInventory} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {calculationError} {onlist} {oncheck} {onretry} /></div>
+    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {ready} {pending} {hasInventory} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {adviceRetrying} {calculationError} {marketLoadError} {marketReloading} {onreloadmarket} {onlist} {oncheck} {onretry} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>
     <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} input={ordersInput} active={section === 'orders'} {wfmStatus} onconnect={connect} /></div>
     <div class="gm-pane" hidden={section !== 'watches'}><GamingWatches bind:this={watches} active={section === 'watches'} oncount={(count) => (watchCount = count)} /></div>

@@ -21,6 +21,7 @@ export class InventoryController {
   source = $state<'scan' | 'saved' | 'import' | null>(null);
   error = $state<string | null>(null);
   marketLoadError = $state<string | null>(null);
+  marketReloading = $state(false);
   inventoryName = $state<string | null>(null);
   nativeSnapshotId = $state<number | null>(null);
   lastUpdated = $state<number | null>(null);
@@ -85,6 +86,26 @@ export class InventoryController {
   async loadBestMarket(): Promise<Market> {
     const cached = await this.transport.loadCachedMarket();
     return cached ?? (await this.sources.loadMarket());
+  }
+
+  /** Loads the price snapshot again after it failed, the way startup loads
+   *  it. The error stays until a snapshot lands, so its notice and button do
+   *  not drop out while the reload runs; a press during one is ignored. */
+  async reloadMarket(): Promise<void> {
+    if (this.marketReloading) return;
+    this.marketReloading = true;
+    const generation = this.generation;
+    try {
+      const market = await this.loadBestMarket();
+      if (generation !== this.generation) return;
+      if (!this.market) this.market = market;
+      this.marketLoadError = null;
+      await this.rekeyScan(this.market);
+    } catch (e) {
+      console.error('market reload failed', e);
+    } finally {
+      this.marketReloading = false;
+    }
   }
 
   async refreshMarketInBackground(): Promise<void> {

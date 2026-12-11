@@ -381,6 +381,13 @@ Retained inventory displays its original absolute timestamp alongside a live
 relative age. Identify saved and imported snapshots explicitly. A failed refresh
 keeps a textual status beside that timestamp even after error details are
 dismissed; only a successful replacement or clearing inventory resets it.
+A market snapshot that fails to load is a bad-toned notice on Sell, in both
+layouts, with Reload market. Reload runs the snapshot load startup uses, the
+button is `use:busy` while it runs, and the notice stays until a snapshot
+lands. The hold/sell advice warning's Retry, and Gaming Mode's Retry on a
+failed calculation, are busy the same way while the retry runs, with the error
+kept in place, so a second press cannot restart the run and focus stays on the
+button.
 A scan with no tradeable items explains that saved inventory remains visible,
 in an informational notice, separately from an acquisition or processing
 failure. Its heading must not claim that the refresh failed. The living styleguide’s
@@ -950,7 +957,8 @@ persists (`layout`).
   warning gives way, as on the desktop, and the failed calculation replaces
   "Working out what sells" in a bad-toned `.gm-notice` (`data-tone="bad"`, a
   `--bad` edge) with Retry. When no quantity is known nothing is worked out,
-  so the block notice stands alone, without a wait under it.
+  so the block notice stands alone, without a wait under it. A failed market
+  load is a bad-toned `.gm-notice` with Reload market, as on the desktop.
 - Ledger shows this week's totals and the newest trades, sets read as sets.
   Its rows have no action but still take focus, so the cursor shows where the
   player is; corrections stay in the desktop layout.

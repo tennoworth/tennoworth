@@ -55,6 +55,43 @@ describe('inventory lifecycle', () => {
     } finally { log.mockRestore(); }
   });
 
+  // The failed snapshot offers Reload market. A press loads it once, the way
+  // startup does; a second press while it runs is ignored, and the error
+  // stays until the snapshot lands.
+  it('reloads a market that failed to load, once per press, keeping the error until it lands', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      let answer!: (market: Market) => void;
+      const loadMarket = vi.fn(async (): Promise<Market> => { throw new Error('offline'); });
+      const c = new InventoryController(store(snapshot), {
+        loadCachedMarket: async () => null, refreshMarket: async () => ({ updated: false, updatedAt: null, etag: null }),
+        fetchInventory: vi.fn(),
+      }, { ...sources, loadMarket });
+      await c.restore();
+      expect(c.marketLoadError).not.toBeNull();
+      loadMarket.mockClear();
+      loadMarket.mockImplementationOnce(() => { throw new Error('still offline'); });
+      await c.reloadMarket();
+      expect(loadMarket).toHaveBeenCalledOnce();
+      expect(c.marketLoadError).not.toBeNull();
+      expect(c.marketReloading).toBe(false);
+      loadMarket.mockClear();
+      loadMarket.mockImplementationOnce(() => new Promise<Market>((done) => { answer = done; }));
+      const first = c.reloadMarket();
+      const second = c.reloadMarket();
+      expect(c.marketReloading).toBe(true);
+      expect(c.marketLoadError).not.toBeNull();
+      const market = { items: {}, updated_at: '2026-12-11T00:00:00Z' } as unknown as Market;
+      await vi.waitFor(() => expect(loadMarket).toHaveBeenCalled());
+      answer(market);
+      await Promise.all([first, second]);
+      expect(loadMarket).toHaveBeenCalledOnce();
+      expect(c.market).toBe(market);
+      expect(c.marketLoadError).toBeNull();
+      expect(c.marketReloading).toBe(false);
+    } finally { log.mockRestore(); }
+  });
+
   it('rejects overlapping scans and keeps an actionable failure for retry', async () => {
     let fail!: (error: Error) => void;
     const fetchInventory = vi.fn(() => new Promise<{ data: import('../../contracts/data').Inventory; snapshotId: number | null }>((_, reject) => { fail = reject; }));

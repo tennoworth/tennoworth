@@ -711,6 +711,18 @@ msgctxt "sell.retryCalculations"
 msgid "Retry calculations"
 msgstr "계산 다시 시도"
 
+#. Button after the price snapshot failed to load.
+#, fuzzy
+msgctxt "sell.reloadMarket"
+msgid "Reload market"
+msgstr "시장 다시 불러오기"
+
+#. The Reload market button while the reload runs.
+#, fuzzy
+msgctxt "sell.reloadingMarket"
+msgid "Reloading…"
+msgstr "다시 불러오는 중…"
+
 #. Warning banner; age is like "3 d ago".
 #, fuzzy
 msgctxt "sell.stalePrices"
@@ -5533,6 +5545,12 @@ msgstr "보유/판매 조언을 사용할 수 없음: {error}"
 msgctxt "shell.retryCalculations"
 msgid "Retry calculations"
 msgstr "계산 다시 시도"
+
+#. The Retry calculations button while the retry runs.
+#, fuzzy
+msgctxt "shell.retryingCalculations"
+msgid "Retrying…"
+msgstr "다시 시도 중…"
 
 #. View heading.
 #, fuzzy

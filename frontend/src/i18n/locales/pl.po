@@ -711,6 +711,18 @@ msgctxt "sell.retryCalculations"
 msgid "Retry calculations"
 msgstr "Ponów obliczenia"
 
+#. Button after the price snapshot failed to load.
+#, fuzzy
+msgctxt "sell.reloadMarket"
+msgid "Reload market"
+msgstr "Wczytaj rynek ponownie"
+
+#. The Reload market button while the reload runs.
+#, fuzzy
+msgctxt "sell.reloadingMarket"
+msgid "Reloading…"
+msgstr "Wczytywanie…"
+
 #. Warning banner; age is like "3 d ago".
 #, fuzzy
 msgctxt "sell.stalePrices"
@@ -5533,6 +5545,12 @@ msgstr "Porady „trzymaj/sprzedaj” niedostępne: {error}"
 msgctxt "shell.retryCalculations"
 msgid "Retry calculations"
 msgstr "Ponów obliczenia"
+
+#. The Retry calculations button while the retry runs.
+#, fuzzy
+msgctxt "shell.retryingCalculations"
+msgid "Retrying…"
+msgstr "Ponawianie…"
 
 #. View heading.
 #, fuzzy

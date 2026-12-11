@@ -132,15 +132,20 @@ test('gaming layout: a Sell pick opens a review that can send every copy', async
 // desktop layout warns with Retry; the pad layout listed them with no sign.
 async function refuseAdvice(page: Page) {
   await page.addInitScript(() => {
-    const w = globalThis as unknown as Record<string, unknown> & { __refuseAdvice: boolean; __refused: number };
+    const w = globalThis as unknown as Record<string, unknown> & { __refuseAdvice: boolean; __refused: number; __holdAdvice: boolean; __release: () => void };
     w.__refuseAdvice = true;
     w.__refused = 0;
+    // Held refusals wait for __release(), so a test can act while one runs.
+    w.__holdAdvice = false;
+    const held: (() => void)[] = [];
+    w.__release = () => { for (const fail of held.splice(0)) fail(); };
     type Invoke = (cmd: string, args?: { request?: { operation?: string } }) => Promise<unknown>;
     const refuses = (cmd: string, args?: { request?: { operation?: string } }) =>
       w.__refuseAdvice && cmd === 'evaluate_domain' && args?.request?.operation === 'advisor';
     const refusing = (invoke: Invoke): Invoke => (cmd, args) => {
       if (!refuses(cmd, args)) return invoke(cmd, args);
       w.__refused += 1;
+      if (w.__holdAdvice) return new Promise((_, fail) => held.push(() => fail('history unavailable')));
       return Promise.reject('history unavailable');
     };
     for (const key of ['__TAURI_INTERNALS__', '__TAURI__']) {
@@ -186,6 +191,38 @@ for (const theme of ['light', 'dark'] as const) {
     await page.evaluate(() => { (globalThis as unknown as { __refuseAdvice: boolean }).__refuseAdvice = false; });
     await notice.getByRole('button', { name: 'Retry calculations' }).click();
     await expect(notice).toHaveCount(0);
+  });
+}
+
+// A second press on Retry while its retry runs would bump the calculation
+// epoch and restart the run in flight. Both layouts' Retry says it is
+// retrying, keeps the focus and starts no second advice run.
+type Held = { __refused: number; __holdAdvice: boolean; __release: () => void };
+for (const layout of ['gaming', 'desktop'] as const) {
+  test(`${layout} layout: Retry ignores a second press while its retry runs`, async ({ page }) => {
+    await refuseAdvice(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(layout === 'gaming' ? '/?preview-desktop&gaming&sample' : '/?preview-desktop&sample');
+    const notice = page.locator(layout === 'gaming' ? '.gm-pane:not([hidden]) .gm-notice' : '.ui-notice').filter({ hasText: 'Hold/sell advice unavailable' });
+    const retry = notice.getByRole('button', { name: 'Retry calculations' });
+    await expect(retry).toBeVisible();
+    await retry.focus();
+    await page.evaluate(() => { (globalThis as unknown as Held).__holdAdvice = true; });
+    const refused = () => page.evaluate(() => (globalThis as unknown as Held).__refused);
+    const before = await refused();
+    await page.keyboard.press('Enter');
+    const busy = notice.getByRole('button', { name: 'Retrying…' });
+    await expect(busy).toHaveAttribute('aria-disabled', 'true');
+    await expect(busy).toBeFocused();
+    await expect.poll(refused).toBeGreaterThan(before);
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 200)));
+    const once = await refused();
+    await page.keyboard.press('Enter');
+    await busy.click({ force: true });
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 200)));
+    expect(await refused()).toBe(once);
+    await page.evaluate(() => { const w = globalThis as unknown as Held; w.__holdAdvice = false; w.__release(); });
+    await expect(retry).toBeFocused();
   });
 }
 

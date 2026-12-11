@@ -65,6 +65,7 @@ export const SHELL = {
   'shell.colourMode': m('Colour mode', 'Theme switcher label.'),
   'shell.adviceUnavailable': m('Hold/sell advice unavailable: {error}', 'Warning; error is technical.'),
   'shell.retryCalculations': m('Retry calculations', 'Button.'),
+  'shell.retryingCalculations': m('Retrying…', 'The Retry calculations button while the retry runs.'),
   'shell.sellTitle': m('Sell', 'View heading.'),
   'shell.loadingScan': m('Loading your saved scan…', 'Status.'),
   'shell.calculating': m('Calculating safe quantities and sale values…', 'Status.'),

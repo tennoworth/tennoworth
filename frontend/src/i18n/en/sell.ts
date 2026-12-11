@@ -29,6 +29,8 @@ export const SELL = {
   'sell.keepNudgeBody': m("Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters.", 'Suggestion card. "Keep copies" and "Filters" are control names.'),
   'sell.calculationError': m('Sale calculations unavailable: {error}', 'Error banner; error is a technical message.'),
   'sell.retryCalculations': m('Retry calculations', 'Button.'),
+  'sell.reloadMarket': m('Reload market', 'Button after the price snapshot failed to load.'),
+  'sell.reloadingMarket': m('Reloading…', 'The Reload market button while the reload runs.'),
   'sell.stalePrices': m('⚠ Prices may be outdated - this market snapshot was updated {age}. Rankings below use stale data.', 'Warning banner; age is like "3 d ago".'),
   'sell.stalePricesUnknown': m('⚠ Prices may be outdated - this market snapshot was updated at an unknown time. Rankings below use stale data.', 'Warning banner when the snapshot age is unknown.'),
   'sell.noPicksTitle': m('No picks clear the bar right now.', 'Card heading when nothing qualifies as a top pick.'),

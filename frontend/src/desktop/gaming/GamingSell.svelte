@@ -6,8 +6,9 @@
   import type { Market, TradeAllowance } from '../../contracts/data';
   import type { PriceRule } from '../../domain/price-rule';
   import { listingPrice } from '../selling/listing-price';
+  import { busy } from '../../ui/keyboard-actions';
 
-  let { results, market, priceRule, ready, pending, hasInventory, canList, blockReason, actionLabel, tradeAllowance, adviceError, calculationError, onlist, oncheck, onretry }: {
+  let { results, market, priceRule, ready, pending, hasInventory, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry }: {
     results: SellRow[];
     market: Market | null;
     priceRule: PriceRule;
@@ -26,6 +27,15 @@
      *  then include rows it would hold, so the layout says so, as the desktop
      *  layout does. */
     adviceError: string | null;
+    /** The advice is being worked out again: Retry says so and ignores a
+     *  second press, which would restart the run in flight. */
+    adviceRetrying: boolean;
+    /** Why the market snapshot did not load; nothing can be worked out
+     *  without it. */
+    marketLoadError: string | null;
+    marketReloading: boolean;
+    /** Loads the price snapshot again. */
+    onreloadmarket: () => void;
     /** Why the picks cannot be worked out (the Hold/sell preset without its
      *  advice, for one), shown instead of a wait that would never end. */
     calculationError: string | null;
@@ -65,7 +75,13 @@
   {#if hasInventory && adviceError}
     <div class="gm-notice" role="status">
       <p>{t('shell.adviceUnavailable', { error: adviceError })}</p>
-      <button type="button" class="gm-action" onclick={onretry}>{t('shell.retryCalculations')}</button>
+      <button type="button" class="gm-action" use:busy={adviceRetrying} onclick={onretry}>{adviceRetrying ? t('shell.retryingCalculations') : t('shell.retryCalculations')}</button>
+    </div>
+  {/if}
+  {#if hasInventory && marketLoadError}
+    <div class="gm-notice" data-tone="bad" role="alert">
+      <p>{marketLoadError}</p>
+      <button type="button" class="gm-action" use:busy={marketReloading} onclick={onreloadmarket}>{marketReloading ? t('sell.reloadingMarket') : t('sell.reloadMarket')}</button>
     </div>
   {/if}
   {#if !hasInventory}
@@ -73,7 +89,7 @@
   {:else if !ready && calculationError}
     <div class="gm-notice" data-tone="bad" role="alert">
       <p>{t('sell.calculationError', { error: calculationError })}</p>
-      <button type="button" class="gm-action" onclick={onretry}>{t('sell.retryCalculations')}</button>
+      <button type="button" class="gm-action" use:busy={pending} onclick={onretry}>{pending ? t('shell.retryingCalculations') : t('sell.retryCalculations')}</button>
     </div>
   {:else if !ready}
     {#if pending}<div class="gm-empty"><p>{t('gaming.calculating')}</p></div>{/if}
