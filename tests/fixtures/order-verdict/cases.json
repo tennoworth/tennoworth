@@ -374,7 +374,7 @@
             "scanned": 1,
             "given": 0,
             "unsure": 0,
-            "certain": true
+            "certain": false
           }
         },
         "issues": []
@@ -560,6 +560,56 @@
         "window": {
           "received": [
             "barrel"
+          ]
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 1,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 1,
+            "fits": null,
+            "scanned": 0,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "a set received since the scan counts for its parts' listings too",
+      "input": {
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          },
+          "test_set": {
+            "scanned": true,
+            "named": false
+          }
+        },
+        "recipes": {
+          "test_set": {
+            "parts": {
+              "barrel": 1
+            }
+          }
+        },
+        "window": {
+          "received": [
+            "barrel",
+            "test_set"
           ]
         },
         "orders": [
@@ -1481,7 +1531,7 @@
           },
           {
             "line": "may_be_off",
-            "count": 2
+            "count": 1
           }
         ]
       }
@@ -1605,10 +1655,6 @@
             "line": "item",
             "id": "o1",
             "kind": "excess"
-          },
-          {
-            "line": "may_be_off",
-            "count": 1
           }
         ]
       },

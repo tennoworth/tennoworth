@@ -628,8 +628,8 @@ pub struct HealthIssue {
     #[ts(optional)]
     pub ignored_ask: Option<f64>,
     /// Quantity kinds from a native verdict only: whether a fix may be
-    /// offered in one click. A verdict the app cannot vouch for and an
-    /// `over-listed` are advice only.
+    /// offered in one click. A verdict the app cannot vouch for, an
+    /// `over-listed`, and a `kept-qty` that leaves no copy are advice only.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub fixable: Option<bool>,
@@ -1127,7 +1127,7 @@ pub enum CheckLine {
 }
 
 /// The trade check's lines for `listings` judged by `verdicts` (by order id),
-/// in listing order, the kinds the player muted left out.
+/// in listing order, one per listing, the kinds the player muted left out.
 pub fn check_lines(
     listings: &[Listing],
     verdicts: &BTreeMap<String, OrderQuantity>,
@@ -1136,11 +1136,15 @@ pub fn check_lines(
     let mut lines = Vec::new();
     let mut may = 0_u32;
     for listing in listings {
-        let Some((verdict, kind)) = verdicts.get(&listing.id).and_then(|v| Some((v, v.kind?)))
+        // A kind the health check does not show stays out of the trade
+        // check too, so both count the same listings.
+        let Some((verdict, kind, health)) = verdicts
+            .get(&listing.id)
+            .and_then(|v| Some((v, v.kind?, HealthKind::of_quantity(v.kind?)?)))
         else {
             continue;
         };
-        if HealthKind::of_quantity(kind).is_some_and(|kind| muted.contains(&kind)) {
+        if muted.contains(&health) {
             continue;
         }
         if verdict.certain {

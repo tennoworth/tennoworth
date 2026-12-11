@@ -83,11 +83,18 @@ impl MarketData {
             }
             let (base, logged) = crate::services::trading::trades::split_rank(&item.name);
             let Some(slug) = self.traded_slug(rows, base) else {
-                window.unnamed = true;
+                // An item given that nothing names cannot add copies to any
+                // listing; one received may be any item.
+                window.unnamed |= item.direction == "received";
                 continue;
             };
             match item.direction.as_str() {
                 "received" => {
+                    if self.set_to_parts.contains_key(&slug) {
+                        window
+                            .received
+                            .extend(self.known_recipe_parts(&slug).into_keys());
+                    }
                     window.received.insert(slug);
                 }
                 "given" => {

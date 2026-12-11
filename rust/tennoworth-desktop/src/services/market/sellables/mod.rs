@@ -569,8 +569,10 @@ mod tests {
     }
 
     // Scenario: since a scan the player sold a set (its listing waits for
-    // the next scan), sold a part on its own, and was handed something the
-    // catalogue does not name. A refined relic sits in the inventory.
+    // the next scan), sold a part on its own and once more under a name the
+    // log gives it apart from the scan's, gave a riven nothing names, and
+    // received a set; later they are handed something nothing names. A
+    // refined relic sits in the inventory.
     #[test]
     fn the_trade_window_names_what_moved_since_the_scan() {
         use crate::persistence::LineOutcome;
@@ -584,7 +586,7 @@ mod tests {
                 "test_mod": { "tags": ["mod"] },
                 "test_sculpture": { "tags": ["ayatan_sculpture"] }
             },
-            "catalog": { "lith a1 relic": "lith_a1_relic" },
+            "catalog": { "lith a1 relic": "lith_a1_relic", "old barrel name": "test_barrel" },
             "path_to_info": {
                 "/Lotus/TestBarrel": { "name": "Test Barrel", "slug": "test_barrel" },
                 "/Lotus/TestReceiver": { "name": "Test Receiver", "slug": "test_receiver" }
@@ -628,7 +630,9 @@ mod tests {
                 items: vec![
                     line("Test Set", "given"),
                     line("Test Barrel", "given"),
-                    line("Something Unnamed", "received"),
+                    line("Old Barrel Name", "given"),
+                    line("Riven Mod", "given"),
+                    line("Test Set", "received"),
                 ],
             },
             taken + 10,
@@ -638,7 +642,7 @@ mod tests {
                 end: 20,
                 observed_after: taken,
             },
-            &[Some(LineOutcome::AwaitsScan), None, None],
+            &[Some(LineOutcome::AwaitsScan), None, None, None, None],
         )
         .unwrap();
 
@@ -656,19 +660,21 @@ mod tests {
             ranks: Default::default(),
         };
         // Without a scan to settle it, the set's sale counts as given, its
-        // parts with it.
+        // parts with it; the set received counts for its parts too.
         assert_eq!(
             window,
             TradeWindow {
                 given: [
-                    ("test_barrel".to_owned(), copies(2)),
+                    ("test_barrel".to_owned(), copies(3)),
                     ("test_receiver".to_owned(), copies(2)),
                     ("test_set".to_owned(), copies(1)),
                 ]
                 .into(),
                 settling: Default::default(),
-                received: Default::default(),
-                unnamed: true,
+                received: ["test_barrel", "test_receiver", "test_set"]
+                    .map(str::to_owned)
+                    .into(),
+                unnamed: false,
             }
         );
         let names = [("test barrel".to_owned(), "test_barrel".to_owned())].into();
@@ -676,7 +682,7 @@ mod tests {
         assert_eq!(
             (settled.given, settled.settling),
             (
-                [("test_barrel".to_owned(), copies(1))].into(),
+                [("test_barrel".to_owned(), copies(2))].into(),
                 [
                     ("test_barrel".to_owned(), copies(1)),
                     ("test_receiver".to_owned(), copies(2)),
@@ -685,6 +691,26 @@ mod tests {
                 .into()
             )
         );
+
+        db.insert_trade(
+            &crate::services::game_log::eelog::TradeEvent {
+                partner: "Seller".into(),
+                kind: "purchase".into(),
+                plat: 5,
+                log_stamp: Some("2".into()),
+                items: vec![line("Something Unnamed", "received")],
+            },
+            taken + 20,
+            &crate::services::game_log::eelog::LogPosition {
+                session: "s".into(),
+                start: 30,
+                end: 40,
+                observed_after: taken,
+            },
+            &[None],
+        )
+        .unwrap();
+        assert!(market.held_rows(&db).unwrap().1.unnamed);
 
         let facts = market.item_facts([
             "test_barrel",

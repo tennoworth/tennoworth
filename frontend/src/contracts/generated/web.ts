@@ -471,8 +471,8 @@ thin?: boolean,
 ignoredAsk?: number,
 /**
  * Quantity kinds from a native verdict only: whether a fix may be
- * offered in one click. A verdict the app cannot vouch for and an
- * `over-listed` are advice only.
+ * offered in one click. A verdict the app cannot vouch for, an
+ * `over-listed`, and a `kept-qty` that leaves no copy are advice only.
  */
 fixable?: boolean, };
 

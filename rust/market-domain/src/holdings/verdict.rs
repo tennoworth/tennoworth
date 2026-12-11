@@ -61,7 +61,7 @@ pub struct TradeWindow {
     pub settling: BTreeMap<String, TradedCopies>,
     #[serde(default)]
     pub received: BTreeSet<String>,
-    /// A trade moved an item no catalogue names: it may be any item.
+    /// A trade brought in an item no catalogue names: it may be any item.
     #[serde(default)]
     pub unnamed: bool,
 }
@@ -429,7 +429,10 @@ fn quantity(
             verdict.fits = Some(listing.fits);
         }
     }
-    verdict.certain = verdict.kind.is_some()
+    // The scan may miss ranked copies, and a rank-up is no trade.
+    verdict.certain = verdict
+        .kind
+        .is_some_and(|kind| kind != QuantityKind::RankShort)
         && input.evidence == Evidence::Watched
         && !window.unnamed
         && !measured.slugs.iter().any(|slug| window.touches(slug));
@@ -705,11 +708,13 @@ mod tests {
                     "{case}"
                 );
             }
+            if matches!(
+                watched.kind,
+                Some(QuantityKind::Kept | QuantityKind::OverListed)
+            ) {
+                assert!(watched.fits < Some(watched.listed), "kept fits: {case}");
+            }
             if watched.certain {
-                assert!(
-                    watched.kind.is_some() || !window.touches("barrel"),
-                    "{case}"
-                );
                 assert!(!window.touches("barrel"), "certain while traded: {case}");
             }
             for evidence in [Evidence::Unwatched, Evidence::WatchedOld] {
