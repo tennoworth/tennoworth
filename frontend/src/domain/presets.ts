@@ -4,7 +4,7 @@
 // workflow's signal isn't drowned in unrelated numbers.
 
 import type { TableSort } from '../contracts/selling';
-import { HIDE_RANKED_OFF } from '../contracts/generated/web';
+import { DEFAULT_MIN_PRICE, HIDE_RANKED_OFF } from '../contracts/generated/web';
 
 /** The "hide ranked copies at" value that hides none (sell_filter::HIDE_RANKED_OFF). */
 export { HIDE_RANKED_OFF };
@@ -34,7 +34,7 @@ export interface Preset {
 // Names and hints are catalog text (sell.preset.<name>), worded in the view.
 const PRESET_TABLE = {
   default: {
-    minPrice: 5, hideAtLvl: 5, typeFilter: 'all', activeTags: [],
+    minPrice: DEFAULT_MIN_PRICE, hideAtLvl: 5, typeFilter: 'all', activeTags: [],
     // What decides a sale right now. Avg, top buy, demand, played, ducats and
     // the value columns live in the presets that use them, or the Columns menu.
     columns: ['name', 'owned', 'delta', 'sell_score', 'low_sell', 'medians_7d', 'delta_90d_pct', 'volume_48h', 'advice', 'potential_plat'],
