@@ -170,7 +170,12 @@ listed_per_trade?: number,
  * copies and other listings are set aside. A live order above it is
  * over-listed. Null when the orders are unread.
  */
-holds?: number, };
+holds?: number,
+/**
+ * Whether that order is hidden. Nobody can buy from a hidden order, so
+ * it takes no trades today unless a plan row relists it.
+ */
+listed_hidden?: boolean, };
 
 export type SessionExclusion = { name: string, reason: string, };
 
@@ -228,7 +233,12 @@ listed_per_trade?: number,
  * copies and other listings are set aside. A live order above it is
  * over-listed. Null when the orders are unread.
  */
-holds?: number, };
+holds?: number,
+/**
+ * Whether that order is hidden. Nobody can buy from a hidden order, so
+ * it takes no trades today unless a plan row relists it.
+ */
+listed_hidden?: boolean, };
 
 export type SetPart = { slug: string, component_name: string, };
 

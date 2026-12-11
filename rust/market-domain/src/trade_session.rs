@@ -54,6 +54,11 @@ pub struct SessionCandidate {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub holds: Option<f64>,
+    /// Whether that order is hidden. Nobody can buy from a hidden order, so
+    /// it takes no trades today unless a plan row relists it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub listed_hidden: bool,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, TS, PartialEq)]
 pub struct SessionRequest {
@@ -329,11 +334,11 @@ fn listed_copies(candidate: &SessionCandidate) -> f64 {
 /// The lot a row of `listed + free` copies goes out in. The mode's lot over
 /// the whole row, or the live order's own when that is larger, searched down
 /// to the first lot that fits: within the lot limits, reaching the next
-/// multiple of the lot above the listed copies (a send must add a copy), and
-/// in Clear dividing the whole row. A larger lot never takes more trades, so
-/// none that lowers the row's trades is refused, and lot 1 always fits while
-/// a copy is free, so the lot never drops free copies. With nothing listed
-/// this is the mode's lot over the free copies.
+/// multiple of the lot above the listed copies (a send must add a copy), in
+/// Clear dividing the whole row, and never costing more than one trade per
+/// copy it adds over what the live order already takes: one free copy must
+/// not turn x12 at 6 a trade into 13 trades. `None` when no lot fits. With
+/// nothing listed this is the mode's lot over the free copies.
 fn whole_row_lot(
     candidate: &SessionCandidate,
     mode: SessionMode,
@@ -362,6 +367,7 @@ fn whole_row_lot(
         if lot <= limit
             && price * lot <= maximum
             && ((listed / lot).floor() + 1.0) * lot <= total
+            && relist_trades(listed, live, lot)
             && (mode != SessionMode::Clear || total % lot == 0.0)
         {
             return Some(lot);
@@ -369,6 +375,36 @@ fn whole_row_lot(
         lot -= 1.0;
     }
     None
+}
+
+/// Whether a first add at `lot` costs no more than one trade per copy it
+/// adds over the trades the live order (`listed` at `live` a trade) takes.
+fn relist_trades(listed: f64, live: f64, lot: f64) -> bool {
+    if listed <= 0.0 {
+        return true;
+    }
+    let next = ((listed / lot).floor() + 1.0) * lot;
+    next / lot <= (listed / live).ceil() + (next - listed)
+}
+
+/// The copies a row's first add carries, and those every later add within
+/// `budget` new trades carries, over its free copies: what the batch adds of
+/// it, which is all it earns from it.
+fn added_within(candidate: &SessionCandidate, lot: f64, budget: u32) -> (f64, f64) {
+    let listed = listed_copies(candidate);
+    let total = listed + count(candidate.sellable);
+    let next = ((listed / lot).floor() + 1.0) * lot;
+    let Some(first) = session_added(next, listed, lot).filter(|_| next <= total) else {
+        return (0.0, 0.0);
+    };
+    if first.trades > f64::from(budget) {
+        return (first.copies, 0.0);
+    }
+    let later = ((total - next) / lot)
+        .floor()
+        .min(f64::from(budget) - first.trades)
+        .max(0.0);
+    (first.copies, first.copies + later * lot)
 }
 
 /// Why a row of `candidate` cannot take part in the plan because of the
@@ -540,6 +576,18 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
         };
         let reason = reason.or_else(|| match lot {
             Some(lot) => listing_exclusion(&candidate, Some((lot, whole))),
+            None if listed_copies(&candidate) > 0.0 => {
+                let free = count(candidate.sellable);
+                Some(format!(
+                    "Listed in lots of {} - {free} free {} for a whole lot.",
+                    count(candidate.listed_per_trade).max(1.0),
+                    if free == 1.0 {
+                        "copy waits"
+                    } else {
+                        "copies wait"
+                    }
+                ))
+            }
             None => Some("No confirmed sellable copies after protection and trade checks.".into()),
         });
         let (Some(lot), None) = (lot, reason.clone()) else {
@@ -552,7 +600,9 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
         let total = listed_copies(&candidate) + count(candidate.sellable);
         let bid = Some(number(m, "top_buy")).filter(|n| *n > 0.0);
         let weight = if candidate.hold { 0.6 } else { 1.0 };
-        let value = price * lot;
+        // Max and Per Trade weigh what the batch adds: a listed copy is
+        // relisted, not sold again.
+        let (first_added, added) = added_within(&candidate, lot, cap);
         let score = match request.mode {
             SessionMode::Fast => vec![
                 volume
@@ -569,11 +619,8 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
                     && total / lot <= f64::from(whole.trades);
                 vec![f64::from(u8::from(clears)) * weight, lot * weight, volume]
             }
-            SessionMode::Max => vec![
-                value * f64::from(cap).min((total / lot).floor()) * weight,
-                volume,
-            ],
-            SessionMode::PerTrade => vec![value * weight, volume],
+            SessionMode::Max => vec![price * added * weight, volume],
+            SessionMode::PerTrade => vec![price * first_added * weight, volume],
         };
         eligible.push((
             SessionRow {
@@ -697,6 +744,10 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
             continue;
         }
         let mut reasons = vec![match request.mode {
+            SessionMode::Fast if row.per_trade > 1.0 => format!(
+                "Relists in its live lots of {}; match credible asks.",
+                row.per_trade
+            ),
             SessionMode::Fast => "Liquid singles; match credible asks.".into(),
             SessionMode::PerTrade => {
                 format!("{}p per suggested exchange.", row.platinum * row.per_trade)
@@ -725,7 +776,7 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
         let on_rows = result
             .rows
             .iter()
-            .filter(|row| listed_copies(&row.candidate) > 0.0)
+            .filter(|row| listed_copies(&row.candidate) > 0.0 && !row.candidate.listed_hidden)
             .count();
         (listings as u32).saturating_sub(u32::try_from(on_rows).unwrap_or(u32::MAX))
     });
@@ -749,32 +800,47 @@ pub struct SessionCopies {
     /// The most the item's own order can list (see
     /// [`SessionCandidate::holds`]). Null when the orders are unread.
     pub holds: Option<u32>,
+    /// Whether that order is hidden.
+    #[serde(default)]
+    pub hidden: bool,
+    /// The most copies a Trade Session send may list of the item: its free
+    /// copies and the ones its order already lists, or the estimate while
+    /// the orders are unread, which is what the planner went on then. The
+    /// send check caps with it, and the review caps each row with it.
+    #[serde(default)]
+    pub cap: u32,
 }
 
 impl SessionCopies {
-    /// The most copies a Trade Session send may list of the item: its free
-    /// copies and the ones its order already lists, or the estimate while
-    /// the orders are unread, which is what the planner went on then.
-    pub fn cap(&self) -> u32 {
-        match (self.free, self.listed) {
+    fn with_cap(mut self) -> Self {
+        self.cap = match (self.free, self.listed) {
             (Some(free), Some(listed)) => {
                 free.saturating_add(listed.min(self.holds.unwrap_or(listed)))
             }
             _ => self.estimated,
-        }
+        };
+        self
     }
+}
+
+/// An own live order as a Trade Session reads it: its lot and whether
+/// buyers can see it.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, TS, PartialEq, Eq)]
+pub struct LiveLot {
+    pub per_trade: u32,
+    pub visible: bool,
 }
 
 /// A Trade Session's copies of each unranked item and each set in `recipes`
 /// (set slug to part slug to copies), from holdings read with the account's
-/// orders when `input` has them. `lots` is each own unranked order's copies
-/// per trade, by slug. A set's free and estimated copies are the whole sets
+/// orders when `input` has them. `lots` is each own unranked order's lot and
+/// visibility, by slug. A set's free and estimated copies are the whole sets
 /// its parts' make; its live order counts as listed, and it holds what
 /// holdings lets that order keep (`own_sets`), or with no order the sets its
 /// parts' tradeable copies make.
 pub fn session_copies(
     input: &crate::holdings::HoldingsInput,
-    lots: &BTreeMap<String, u32>,
+    lots: &BTreeMap<String, LiveLot>,
     recipes: &BTreeMap<String, BTreeMap<String, u32>>,
 ) -> BTreeMap<String, SessionCopies> {
     use crate::holdings::{holdings, Identity, Issue};
@@ -815,7 +881,9 @@ pub fn session_copies(
         }
         let listed = own(slug);
         entry.listed = Some(listed);
-        entry.listed_per_trade = (listed > 0).then(|| lots.get(slug).copied().unwrap_or(1));
+        entry.listed_per_trade =
+            (listed > 0).then(|| lots.get(slug).map_or(1, |lot| lot.per_trade));
+        entry.hidden = listed > 0 && lots.get(slug).is_some_and(|lot| !lot.visible);
         entry.holds = Some(
             input
                 .rows
@@ -855,10 +923,83 @@ pub fn session_copies(
                     Some(fits) if live > 0 => *fits,
                     _ => whole(&|c| c.holds),
                 }),
+                hidden: live > 0 && lots.get(set).is_some_and(|lot| !lot.visible),
+                cap: 0,
             },
         );
     }
-    out
+    out.into_iter()
+        .map(|(slug, copies)| (slug, copies.with_cap()))
+        .collect()
+}
+
+/// What the review plans a batch again from (see [`refresh_candidates`]).
+#[derive(Clone, Debug, Deserialize, Serialize, TS, PartialEq)]
+pub struct RefreshRequest {
+    pub candidates: Vec<SessionCandidate>,
+    /// The session's copies, by slug, as `trade_session_state` counted them.
+    pub copies: BTreeMap<String, SessionCopies>,
+    /// The account's sell orders the review just read.
+    pub orders: Vec<ReadOrder>,
+}
+
+/// One of the account's sell orders as the review read it.
+#[derive(Clone, Debug, Deserialize, Serialize, TS, PartialEq)]
+pub struct ReadOrder {
+    pub slug: String,
+    #[serde(default)]
+    pub rank: Option<u64>,
+    #[serde(default)]
+    pub subtype: Option<String>,
+    pub quantity: u32,
+    #[serde(default)]
+    pub per_trade: Option<u32>,
+    pub visible: bool,
+}
+
+/// A plan's candidates again, with the listings the review just read and
+/// the copies counted with them. A listing is the order's own, since a send
+/// replaces that order; when the copies were counted without the orders,
+/// the free ones are the estimate less that listing. A row never offers
+/// more than it did, listed copies included.
+pub fn refresh_candidates(request: RefreshRequest) -> Vec<SessionCandidate> {
+    request
+        .candidates
+        .into_iter()
+        .map(|mut candidate| {
+            let copies = candidate
+                .subtype
+                .as_ref()
+                .is_none_or(|s| s.is_empty())
+                .then(|| request.copies.get(&candidate.slug))
+                .flatten();
+            let Some(copies) = copies else {
+                candidate.listed = 0.0;
+                candidate.listed_per_trade = 0.0;
+                candidate.holds = None;
+                candidate.listed_hidden = false;
+                candidate.sellable = 0.0;
+                return candidate;
+            };
+            let live = request.orders.iter().find(|order| {
+                order.slug == candidate.slug
+                    && order.rank.unwrap_or(0) == 0
+                    && order.subtype.as_ref().is_none_or(|s| s.is_empty())
+            });
+            let listed = live.map_or(0, |order| order.quantity);
+            let free = copies
+                .free
+                .unwrap_or_else(|| copies.estimated.saturating_sub(listed));
+            candidate.sellable =
+                f64::from(free).min(count(candidate.sellable) + listed_copies(&candidate));
+            candidate.listed = f64::from(listed);
+            candidate.listed_per_trade =
+                live.map_or(0.0, |order| f64::from(order.per_trade.unwrap_or(1).max(1)));
+            candidate.listed_hidden = live.is_some_and(|order| !order.visible);
+            candidate.holds = copies.holds.map(f64::from);
+            candidate
+        })
+        .collect()
 }
 
 /// Reject malformed snapshot numbers instead of changing their legacy coerced price.
@@ -1111,6 +1252,17 @@ mod tests {
                         );
                         for row in &plan.rows {
                             assert!(row.quantity > row.candidate.listed, "{at}");
+                            // A relist never costs more than one trade per copy it adds.
+                            if listed > 0 {
+                                assert!(
+                                    f64::from(row.trades)
+                                        <= (f64::from(listed) / f64::from(lot)).ceil()
+                                            + (row.quantity - f64::from(listed)),
+                                    "{at}: {} trades for x{}",
+                                    row.trades,
+                                    row.quantity
+                                );
+                            }
                         }
                     }
                 }
@@ -1124,22 +1276,81 @@ mod tests {
             let name = case["name"].as_str().unwrap();
             let input: crate::holdings::HoldingsInput =
                 serde_json::from_value(case["input"].clone()).unwrap();
-            let lots: BTreeMap<String, u32> = serde_json::from_value(case["lots"].clone()).unwrap();
+            let lots: BTreeMap<String, LiveLot> =
+                serde_json::from_value(case["lots"].clone()).unwrap();
             let recipes: BTreeMap<String, BTreeMap<String, u32>> =
                 serde_json::from_value(case["recipes"].clone()).unwrap();
             let copies = session_copies(&input, &lots, &recipes);
             let actual: BTreeMap<String, Value> = copies
                 .iter()
-                .map(|(slug, c)| {
-                    let mut v = serde_json::to_value(c).unwrap();
-                    v["cap"] = Value::from(c.cap());
-                    (slug.clone(), v)
-                })
+                .map(|(slug, c)| (slug.clone(), serde_json::to_value(c).unwrap()))
                 .collect();
             let expected: BTreeMap<String, Value> =
                 serde_json::from_value(case["expect"].clone()).unwrap();
             assert_eq!(actual, expected, "{name}");
         }
+    }
+
+    #[test]
+    fn a_review_refreshes_its_candidates_with_the_orders_it_read() {
+        for case in whole_listings()["refresh"].as_array().unwrap() {
+            let name = case["name"].as_str().unwrap();
+            let request: RefreshRequest = serde_json::from_value(case["request"].clone()).unwrap();
+            let actual: Vec<Value> = refresh_candidates(request)
+                .iter()
+                .map(|c| {
+                    serde_json::json!([
+                        c.key,
+                        c.sellable,
+                        c.listed,
+                        c.listed_per_trade,
+                        c.listed_hidden,
+                        c.holds
+                    ])
+                })
+                .collect();
+            let expected: Vec<Value> = case["expect"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| {
+                    serde_json::json!([
+                        r[0],
+                        r[1].as_f64(),
+                        r[2].as_f64(),
+                        r[3].as_f64(),
+                        r[4],
+                        r[5].as_f64()
+                    ])
+                })
+                .collect();
+            assert_eq!(actual, expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_fast_row_that_keeps_its_live_lot_says_so() {
+        let case = whole_listings()["planner"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| {
+                c["name"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("x6 at 6 a trade and 6 free, Fast")
+            })
+            .cloned()
+            .unwrap();
+        let plan = select_session(serde_json::from_value(case["request"].clone()).unwrap());
+        assert_eq!(plan.rows[0].per_trade, 6.0);
+        assert!(
+            plan.rows[0]
+                .reason
+                .starts_with("Relists in its live lots of 6;"),
+            "{}",
+            plan.rows[0].reason
+        );
     }
 
     #[test]

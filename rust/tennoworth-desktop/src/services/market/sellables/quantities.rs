@@ -358,7 +358,15 @@ impl MarketData {
             .iter()
             .flat_map(|book| &book.orders)
             .filter(|order| order.rank.unwrap_or(0) == 0 && order.subtype.is_none())
-            .map(|order| (order.slug.clone(), order.per_trade))
+            .map(|order| {
+                (
+                    order.slug.clone(),
+                    market_domain::trade_session::LiveLot {
+                        per_trade: order.per_trade,
+                        visible: order.visible,
+                    },
+                )
+            })
             .collect();
         Ok(market_domain::trade_session::session_copies(
             &input, &lots, &recipes,

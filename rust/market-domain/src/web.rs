@@ -290,6 +290,10 @@ web_operations! {
         trade_session::select_session(input)
     ),
     #[cfg(feature = "desktop-views")]
+    RefreshCandidates: trade_session::RefreshRequest => Vec<trade_session::SessionCandidate> = |input: trade_session::RefreshRequest| Ok::<_, String>(
+        trade_session::refresh_candidates(input)
+    ),
+    #[cfg(feature = "desktop-views")]
     SessionBudget: trade_session::SessionBudgetRequest => trade_session::SessionBudget = |input: trade_session::SessionBudgetRequest| Ok::<_, String>(
         trade_session::session_budget(&input)
     ),

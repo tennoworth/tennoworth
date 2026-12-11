@@ -420,7 +420,18 @@ listed_per_trade: number | null,
  * The most the item's own order can list (see
  * [`SessionCandidate::holds`]). Null when the orders are unread.
  */
-holds: number | null, };
+holds: number | null,
+/**
+ * Whether that order is hidden.
+ */
+hidden: boolean,
+/**
+ * The most copies a Trade Session send may list of the item: its free
+ * copies and the ones its order already lists, or the estimate while
+ * the orders are unread, which is what the planner went on then. The
+ * send check caps with it, and the review caps each row with it.
+ */
+cap: number, };
 
 export type TradedItem = {
 /**

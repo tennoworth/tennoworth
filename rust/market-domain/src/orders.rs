@@ -123,6 +123,8 @@ pub struct OwnSellOrder {
     pub platinum: u64,
     /// The copies one trade of it moves: 1 when the market names no lot.
     pub per_trade: u32,
+    /// Whether buyers can see it; an order that does not say is taken as seen.
+    pub visible: bool,
 }
 
 /// Why a row of the account's orders is missing from an [`OwnSellBook`].
@@ -204,6 +206,7 @@ pub fn own_sell_book(rows: Vec<OrderRow>, slug_of: impl Fn(&str) -> Option<Strin
                 .and_then(|lot| u32::try_from(lot).ok())
                 .filter(|lot| *lot > 0)
                 .unwrap_or(1),
+            visible: order.visible.unwrap_or(true),
         });
     }
     book

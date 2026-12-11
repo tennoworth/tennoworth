@@ -714,6 +714,7 @@ mod tests {
             quantity,
             platinum: 50,
             per_trade: 1,
+            visible: true,
         }
     }
 

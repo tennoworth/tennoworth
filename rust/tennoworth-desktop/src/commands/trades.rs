@@ -89,9 +89,11 @@ fn session_state(
     });
     Ok(TradeSessionState {
         allowance,
-        listings: book
-            .as_ref()
-            .map(|book| u32::try_from(book.orders.len()).unwrap_or(u32::MAX)),
+        listings: book.as_ref().map(|book| {
+            // A hidden order cannot be bought from, so it uses no trades.
+            let seen = book.orders.iter().filter(|order| order.visible).count();
+            u32::try_from(seen).unwrap_or(u32::MAX)
+        }),
         orders_read: book.is_some(),
         copies,
         bulk_slugs,
@@ -109,7 +111,7 @@ pub struct TradeSessionState {
     /// Whether the account's orders were read whole: without them nothing
     /// is known to be listed and a plan goes on the estimates.
     pub orders_read: bool,
-    /// The account's live sell orders; null when unread.
+    /// The account's visible sell orders; null when unread.
     pub listings: Option<u32>,
     pub bulk_slugs: Vec<String>,
     pub supported_slugs: Option<Vec<String>>,
@@ -268,7 +270,7 @@ mod tests {
             assert!(!state.orders_read);
             assert_eq!(state.listings, None);
             assert_eq!(state.copies["test_part"].listed, None);
-            assert_eq!(state.copies["test_part"].cap(), 4);
+            assert_eq!(state.copies["test_part"].cap, 4);
         }
         assert_eq!(asked.load(Ordering::SeqCst), 1);
     }
@@ -287,6 +289,7 @@ mod tests {
                     quantity: 3,
                     platinum: 10,
                     per_trade: 3,
+                    visible: true,
                 }],
                 left_out: vec![],
             })
@@ -307,5 +310,30 @@ mod tests {
         // Signed out: no orders, the allowance all the same.
         let state = session_state(&db, &market, None, |_| unreachable!()).unwrap();
         assert!(!state.orders_read && state.allowance.remaining.is_some());
+    }
+
+    #[test]
+    fn a_hidden_listing_is_not_counted_among_the_listings_using_trades() {
+        let (db, market) = scanned();
+        let signed_in = signed_in("hidden-order");
+        let state = session_state(&db, &market, Some(&signed_in), |_| {
+            Ok(market_domain::orders::OwnSellBook {
+                orders: vec![market_domain::orders::OwnSellOrder {
+                    id: "o1".into(),
+                    slug: "test_part".into(),
+                    rank: None,
+                    subtype: None,
+                    quantity: 2,
+                    platinum: 10,
+                    per_trade: 1,
+                    visible: false,
+                }],
+                left_out: vec![],
+            })
+        })
+        .unwrap();
+        assert_eq!(state.listings, Some(0));
+        assert!(state.copies["test_part"].hidden);
+        assert_eq!(state.copies["test_part"].cap, 4);
     }
 }

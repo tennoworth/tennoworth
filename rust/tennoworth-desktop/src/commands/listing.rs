@@ -86,7 +86,7 @@ fn validate_session_plan(
     let caps = market
         .session_caps(&db, book.as_ref())?
         .into_iter()
-        .map(|(slug, copies)| (slug, copies.cap()))
+        .map(|(slug, copies)| (slug, copies.cap))
         .collect();
     validate_session_contents(
         items,
@@ -1676,7 +1676,7 @@ mod tests {
         .unwrap();
         db.set_setting("reserve-copies", "1").unwrap();
         let unread = market.session_caps(&db, None).unwrap();
-        assert_eq!(unread["test_part"].cap(), 5);
+        assert_eq!(unread["test_part"].cap, 5);
         let book = market_domain::orders::OwnSellBook {
             orders: vec![market_domain::orders::OwnSellOrder {
                 id: "o1".into(),
@@ -1686,6 +1686,7 @@ mod tests {
                 quantity: 2,
                 platinum: 10,
                 per_trade: 2,
+                visible: true,
             }],
             left_out: vec![],
         };
@@ -1695,7 +1696,7 @@ mod tests {
             (copies.free, copies.listed, copies.listed_per_trade),
             (Some(3), Some(2), Some(2))
         );
-        assert_eq!(copies.cap(), 5);
+        assert_eq!(copies.cap, 5);
     }
 
     /// The holdings fixture through the desktop's own gathering: each case's
