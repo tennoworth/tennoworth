@@ -118,6 +118,17 @@ pub fn per_trade_lot(per_trade: Option<&Value>) -> f64 {
     }
 }
 
+/// `lot` as a whole lot size WFM accepts (1..=MAX_PER_TRADE), so every
+/// reader of `perTrade` takes the same values: `3.0` is 3, `2.5` is none.
+pub fn per_trade_size(lot: f64) -> Option<u32> {
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "lot_ok admits only a whole number in 1..=MAX_PER_TRADE"
+    )]
+    lot_ok(lot).then_some(lot as u32)
+}
+
 /// The per-unit price of a listing whose `platinum` buys one lot of `lot`.
 pub fn unit_price(platinum: f64, lot: f64) -> Option<f64> {
     (platinum.is_finite() && platinum > 0.0 && lot_ok(lot)).then(|| platinum / lot)
