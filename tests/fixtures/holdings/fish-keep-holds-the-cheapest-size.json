@@ -1,0 +1,105 @@
+{
+  "name": "a keep rule holds back a fish's cheapest size, under either size naming",
+  "input": {
+    "recipes": {},
+    "traded": [],
+    "orders": [],
+    "items": {
+      "tromyzon": {
+        "subtypes": [
+          "basic",
+          "adorned",
+          "magnificent"
+        ]
+      }
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 1,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "tromyzon|basic",
+        "slug": "tromyzon",
+        "count": 1,
+        "subtype": "basic",
+        "leveled": 0
+      },
+      {
+        "key": "tromyzon|magnificent",
+        "slug": "tromyzon",
+        "count": 1,
+        "subtype": "magnificent",
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "kept_listings": [],
+    "items": {
+      "tromyzon": {
+        "owned": 2,
+        "protected": 1,
+        "estimated": 1,
+        "listed": 0,
+        "available": 1,
+        "own_listed": 0
+      }
+    },
+    "rows": {
+      "tromyzon|basic": {
+        "identity": "listable",
+        "free": 0,
+        "own_listed": 0,
+        "estimated": 0
+      },
+      "tromyzon|magnificent": {
+        "identity": "listable",
+        "free": 1,
+        "own_listed": 0,
+        "estimated": 1
+      }
+    },
+    "protectable": [
+      "tromyzon"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "tromyzon",
+            "quantity": 1,
+            "subtype": "magnificent"
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "tromyzon",
+            "quantity": 1,
+            "subtype": "basic"
+          },
+          {
+            "slug": "tromyzon",
+            "quantity": 1,
+            "subtype": "magnificent"
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "tromyzon|basic": 1
+  },
+  "intended": [
+    "tromyzon|basic"
+  ]
+}

@@ -369,18 +369,42 @@ pub fn digest(
     local_day: &str,
     local_hour: u32,
 ) -> Option<Candidate> {
-    // The same rule as Top picks: a slow book, a price near its 90-day low or a
-    // long-tail score is not an evening "sell this" line.
-    let picks: Vec<_> = rows
-        .iter()
-        .filter(|r| sell_priority::is_pick(r.sellable_qty as f64, r.patience, r.hold, r.score))
-        .take(sell_priority::MAX_PICKS)
-        .collect();
     if local_hour < 18
-        || picks.is_empty()
+        || rows.is_empty()
         || !fresh(string(market, "updated_at"), now)
         || !fresh(inventory_at, now)
     {
+        return None;
+    }
+    // The same picks as Top picks: a slow book, a price near its 90-day low,
+    // a long-tail score or an item the calendar says to hold is not an evening
+    // "sell this" line, and the calendar's sell-now items come first. Sell
+    // shows the calendar's advice by default, so the digest asks for the same.
+    let advice = market_domain::advisor::advise_owned(market_domain::advisor::AdvisorRequest {
+        slugs: rows.iter().map(|r| r.slug.clone()).collect(),
+        market: market.clone(),
+        history: None,
+        now_ms: now as f64 * 1000.0,
+    });
+    let candidates: Vec<_> = rows
+        .iter()
+        .map(|r| {
+            let advice = advice.get(&r.slug).map(|verdict| &verdict.advice);
+            sell_priority::PickCandidate {
+                sellable: r.sellable_qty as f64,
+                patience: r.patience,
+                hold: r.hold,
+                score: r.score,
+                advised_hold: advice == Some(&market_domain::advisor::Advice::Hold),
+                sell_now: advice == Some(&market_domain::advisor::Advice::SellNow),
+            }
+        })
+        .collect();
+    let picks: Vec<_> = sell_priority::select_picks(&candidates, sell_priority::MAX_PICKS)
+        .into_iter()
+        .filter_map(|i| rows.get(i))
+        .collect();
+    if picks.is_empty() {
         return None;
     }
     let opportunities: Vec<_> = picks
@@ -450,7 +474,11 @@ fn evaluate(app: &AppHandle) {
     let local = jiff::ZonedDateTime::now();
     if let Some(candidate) = digest(
         &raw,
-        &sellables::rank_sellables(&db, &market),
+        &sellables::rank_sellables(
+            &db,
+            &market,
+            crate::services::trading::protection::recent_orders(),
+        ),
         inventory_at,
         now,
         &local.date().to_string(),
@@ -788,6 +816,36 @@ mod tests {
         let c = digest(&m, &rows, START, now, "2026-09-04", 18).unwrap();
         assert_eq!(c.body.split(". ").next(), Some("Pick ×1: ~10p each"));
         assert!(digest(&m, &rows[..2], START, now, "2026-09-04", 18).is_none());
+    }
+    // Top picks leave out what the calendar says to hold and lead with what
+    // it says to sell now; the digest names the same items in that order.
+    #[test]
+    fn digest_follows_the_calendar_advice_as_top_picks_do() {
+        let now = stamp(START).unwrap();
+        let m = json!({"updated_at": START, "calendar": {"primes": {
+            "held_set": {"vaulted": false, "est_vault_date": "2026-09-14"},
+            "new_set": {"released": "2026-09-01"},
+        }}});
+        let row = |slug: &str, score: f64| sellables::SellableRow {
+            name: slug.into(),
+            slug: slug.into(),
+            sellable_qty: 1,
+            price: 10.0,
+            score,
+            patience: false,
+            hold: false,
+        };
+        let rows = vec![
+            row("held_set", 90.0),
+            row("plain", 60.0),
+            row("new_set", 30.0),
+        ];
+        let c = digest(&m, &rows, START, now, "2026-09-04", 18).unwrap();
+        assert_eq!(
+            c.body.split(". ").next(),
+            Some("new_set ×1: ~10p each · plain ×1: ~10p each")
+        );
+        assert!(digest(&m, &rows[..1], START, now, "2026-09-04", 18).is_none());
     }
     #[test]
     fn event_relevance_matches_the_frontend_fixture() {

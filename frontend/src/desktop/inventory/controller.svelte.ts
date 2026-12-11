@@ -40,6 +40,10 @@ export class InventoryController {
 
   private generation = 0;
   private persistence = Promise.resolve();
+  /** The scan on screen as the game gave it, while this session has it: a
+   *  row's key depends on the market (a fish's size is a row of its own only
+   *  while the market prices it), so a new market keys the scan again. */
+  private lastScan: Inventory | null = null;
 
   cancelPending(): void {
     this.generation += 1;
@@ -66,6 +70,7 @@ export class InventoryController {
     this.lastUpdated = null;
     this.nativeSnapshotId = null;
     this.resolved = { owned: new Map(), unresolved: {} };
+    this.lastScan = null;
     this.ownedRivens = [];
     this.deltas = new Map();
     this.previousOwned = null;
@@ -92,10 +97,24 @@ export class InventoryController {
       if (replacesMarket(this.market?.updated_at, res.market.updated_at, Date.now())) {
         this.market = res.market;
         this.marketLoadError = null;
+        await this.rekeyScan(res.market);
       }
     } catch (e) {
       console.error('market refresh failed', e);
     }
+  }
+
+  /** Key the scan on screen against `market`, as native keys it, so the
+   *  rows still match native holdings after a market swap. */
+  private async rekeyScan(market: Market): Promise<void> {
+    const scan = this.lastScan;
+    if (!scan || !this.catalogs) return;
+    const generation = this.generation;
+    const { owned, unresolved } = await this.sources.normalizeInventory(scan, this.catalogs, market);
+    if (generation !== this.generation || this.market !== market || this.lastScan !== scan || owned.size === 0) return;
+    const before = [...this.resolved.owned.keys()].sort().join('\n');
+    if ([...owned.keys()].sort().join('\n') === before) return;
+    this.resolved = { owned, unresolved };
   }
 
   async handleInventory({ name, data, snapshotId = null }: { name: string; data: Inventory; snapshotId?: number | null }) {
@@ -132,6 +151,7 @@ export class InventoryController {
       this.nativeSnapshotId = snapshotId;
       this.inventoryName = name;
       this.resolved = { owned, unresolved };
+      this.lastScan = data;
       this.ownedRivens = rivens;
       this.lastUpdated = Date.now();
       this.refreshFailed = false;
@@ -168,6 +188,7 @@ export class InventoryController {
       this.deltas = diffOwned(previous?.owned, ownedMap);
       this.previousOwned = previous?.owned ?? null;
       this.resolved = { owned: ownedMap, unresolved: {} };
+      this.lastScan = null;
       // The backup's rivens replace the previous scan's, even when it has none:
       // they must not stay on screen beside the imported inventory.
       this.ownedRivens = rivens;

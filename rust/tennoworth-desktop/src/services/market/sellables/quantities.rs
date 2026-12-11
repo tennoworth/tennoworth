@@ -1,7 +1,5 @@
 use std::collections::BTreeMap;
 
-use market_domain::math::sell_priority;
-
 use crate::persistence::Db;
 
 use super::MarketData;
@@ -294,56 +292,77 @@ impl MarketData {
         }
     }
 
-    pub fn session_quantities(&self, db: &Db) -> Result<BTreeMap<String, u32>, String> {
-        self.sellable_inventory(db).map(|rows| {
-            let mut quantities: BTreeMap<String, u32> = rows
-                .into_iter()
-                .map(|(slug, (_, count))| (slug, count))
-                .collect();
-            for (slug, parts) in self.session_recipes() {
-                let count = parts
-                    .iter()
-                    .map(|(part, required)| quantities.get(part).copied().unwrap_or(0) / required)
-                    .min()
-                    .unwrap_or(0);
-                quantities.insert(slug, count);
-            }
-            quantities
-        })
-    }
-
-    pub(super) fn sellable_inventory(
+    /// Native holdings for the latest scan, read with `orders` when the caller
+    /// has them. A crafting goal that no longer resolves keeps the parts it
+    /// still names, as Sell's guidance does, rather than failing.
+    pub fn latest_holdings(
         &self,
         db: &Db,
-    ) -> Result<BTreeMap<String, (String, u32)>, String> {
-        let protected =
-            crate::services::trading::protection::ProtectionPlan::load(db)?.requirements(self)?;
-        let reserve = i64::from(crate::services::trading::protection::reserve_copies(db)?);
-        let traded = db.traded_names_since_scan().map_err(|e| e.to_string())?;
-        let traded_parts = self.traded_set_parts(&traded)?;
-        let mut owned = BTreeMap::<String, (String, i64, i64)>::new();
-        for item in db.latest_snapshot_items().map_err(|e| e.to_string())? {
-            let Some((name, slug)) = self.resolve(&item.slug) else {
-                continue;
-            };
-            // The log has no rank identity. Require another scan for an item
-            // given away since this snapshot instead of guessing which tier left.
-            if traded.contains(&name.to_lowercase()) || traded_parts.contains(&slug) {
-                continue;
-            }
-            let row = owned.entry(slug).or_insert((name, 0, 0));
-            row.1 = row.1.saturating_add(item.count.max(0));
-            row.2 = row.2.saturating_add(item.leveled.max(0));
+        orders: Option<Vec<market_domain::holdings::OwnSell>>,
+    ) -> Result<market_domain::holdings::Holdings, String> {
+        use market_domain::holdings::Scan;
+        let plan = crate::services::trading::protection::ProtectionPlan::load(db)?;
+        let scan = if db.list_snapshots(1).map_err(|e| e.to_string())?.is_empty() {
+            Scan::Missing
+        } else {
+            Scan::Latest
+        };
+        let input = crate::services::trading::protection::holdings_input(
+            db,
+            self,
+            &plan,
+            self.held_rows(db)?,
+            orders.ok_or_else(|| "Current orders are unavailable.".to_owned()),
+            scan,
+            &[],
+        )?;
+        Ok(market_domain::holdings::holdings(&input))
+    }
+
+    /// Each unranked item's copies by native holdings, a fish's sizes
+    /// together: `copies` picks a row's figure.
+    pub(super) fn holdings_by_slug(
+        held: &market_domain::holdings::Holdings,
+        copies: impl Fn(&market_domain::holdings::RowHolding) -> Option<u32>,
+    ) -> BTreeMap<String, u32> {
+        let mut out = BTreeMap::<String, u32>::new();
+        for row in held.rows.values().filter(|row| {
+            row.rank.is_none() && row.identity == market_domain::holdings::Identity::Listable
+        }) {
+            let count = out.entry(row.slug.clone()).or_default();
+            *count = count.saturating_add(copies(row).unwrap_or(0));
         }
-        Ok(owned
+        out.retain(|_, count| *count > 0);
+        out
+    }
+
+    /// A Trade Session's copies of each item: owned less what the keep rules
+    /// hold, listed copies included, since a session send keeps them on its
+    /// order. A set counts the whole sets its parts make.
+    pub fn session_quantities(&self, db: &Db) -> Result<BTreeMap<String, u32>, String> {
+        let held = self.latest_holdings(db, None)?;
+        let mut quantities = Self::holdings_by_slug(&held, |row| row.estimated);
+        for (slug, parts) in self.session_recipes() {
+            let count = parts
+                .iter()
+                .map(|(part, required)| quantities.get(part).copied().unwrap_or(0) / required)
+                .min()
+                .unwrap_or(0);
+            if count > 0 {
+                quantities.insert(slug, count);
+            }
+        }
+        Ok(quantities)
+    }
+
+    /// The display name of each item in the latest scan, by slug.
+    pub(super) fn scanned_names(&self, db: &Db) -> Result<BTreeMap<String, String>, String> {
+        Ok(db
+            .latest_snapshot_items()
+            .map_err(|e| e.to_string())?
             .into_iter()
-            .map(|(slug, (name, count, leveled))| {
-                let keep = reserve.max(
-                    leveled.saturating_add(i64::from(protected.get(&slug).copied().unwrap_or(0))),
-                );
-                let safe = sell_priority::sellable_qty(count, keep, leveled);
-                (slug, (name, u32::try_from(safe).unwrap_or(0)))
-            })
+            .filter_map(|item| self.resolve(&item.slug))
+            .map(|(name, slug)| (slug, name))
             .collect())
     }
 }

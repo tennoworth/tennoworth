@@ -59,7 +59,11 @@ fn rank_all(app: &AppHandle) -> Vec<SellableRow> {
     let db = app.state::<Db>();
     let cache = app.state::<MarketCache>();
     let market = MarketData::load(&cache);
-    sellables::rank_sellables(&db, &market)
+    sellables::rank_sellables(
+        &db,
+        &market,
+        crate::services::trading::protection::recent_orders(),
+    )
 }
 
 /// Build the tray menu from the top sellables: one enabled item per sellable

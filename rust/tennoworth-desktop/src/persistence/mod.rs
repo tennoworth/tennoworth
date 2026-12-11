@@ -1293,6 +1293,76 @@ mod tests {
         assert!(!columns.iter().any(|c| c == "wfm_closed"), "{columns:?}");
     }
 
+    fn held_market() -> crate::services::market::sellables::MarketData {
+        serde_json::from_value(serde_json::json!({
+            "items":{
+                "test_part":{"vol":1000,"low_sell":10,"avg":10,"median_now":10,"median_90d":10,"low5_avg":10},
+                "gone_part":{"vol":1000,"low_sell":10,"avg":10,"median_now":10,"median_90d":10,"low5_avg":10}
+            },
+            "set_to_parts":{"test_set":{"name":"Test","parts":[
+                {"slug":"test_part","component_name":"Part","quantity":1},
+                {"slug":"missing_part","component_name":"Missing","quantity":1}
+            ]}},
+            "path_to_info":{"/Lotus/TestPart":{"name":"Test Part","slug":"test_part"}}
+        }))
+        .unwrap()
+    }
+
+    fn scan_parts(db: &Db, count: i64) {
+        db.insert_snapshot(
+            "memory",
+            Some("1970-01-01T00:01:40Z"),
+            None,
+            &[SnapshotItem {
+                slug: "/Lotus/TestPart".into(),
+                count,
+                leveled: 0,
+            }],
+        )
+        .unwrap();
+    }
+
+    // The tray and the digest offer what Sell offers: copies already on an
+    // order are not offered again.
+    #[test]
+    fn the_tray_leaves_out_copies_already_listed() {
+        let db = Db::open_in_memory().unwrap();
+        let market = held_market();
+        scan_parts(&db, 3);
+        let listed = |quantity| {
+            Some(vec![market_domain::holdings::OwnSell {
+                slug: "test_part".into(),
+                subtype: None,
+                rank: None,
+                quantity,
+            }])
+        };
+        let rank =
+            |orders| crate::services::market::sellables::rank_sellables(&db, &market, orders);
+        assert_eq!(rank(None)[0].sellable_qty, 3);
+        assert_eq!(rank(listed(1))[0].sellable_qty, 2);
+        assert!(rank(listed(3)).is_empty());
+        // A session send keeps its order's copies, so the session counts them.
+        assert_eq!(market.session_quantities(&db).unwrap()["test_part"], 3);
+    }
+
+    // A goal whose set the market data no longer resolves keeps guidance:
+    // Trade Session, the tray and the digest keep the parts it still names.
+    #[test]
+    fn an_unresolved_goal_keeps_the_parts_it_names_and_the_rest_of_the_guidance() {
+        let db = Db::open_in_memory().unwrap();
+        let market = held_market();
+        scan_parts(&db, 3);
+        let plan = serde_json::json!({"reserves": {}, "goal": "test_set"});
+        db.set_setting("protected-selling-plan-v1", &plan.to_string())
+            .unwrap();
+        assert_eq!(market.session_quantities(&db).unwrap()["test_part"], 2);
+        assert_eq!(
+            crate::services::market::sellables::rank_sellables(&db, &market, None)[0].sellable_qty,
+            2
+        );
+    }
+
     #[test]
     fn digests_and_sessions_share_reserves_and_post_trade_exclusions() {
         let db = Db::open_in_memory().unwrap();
@@ -1332,7 +1402,7 @@ mod tests {
         db.set_setting("reserve-copies", "1").unwrap();
         // One leveled copy plus two protected: three of six held back.
         set_plan_reserve(&db, "test_part", 2);
-        let rows = crate::services::market::sellables::rank_sellables(&db, &market);
+        let rows = crate::services::market::sellables::rank_sellables(&db, &market, None);
         assert_eq!(rows[0].sellable_qty, 3);
         assert_eq!(market.session_quantities(&db).unwrap()["test_part"], 3);
         let prices = serde_json::json!({"updated_at":stamp});
@@ -1349,11 +1419,11 @@ mod tests {
         .contains("Test Part ×3"));
         db.set_setting("reserve-copies", "4").unwrap();
         assert_eq!(
-            crate::services::market::sellables::rank_sellables(&db, &market)[0].sellable_qty,
+            crate::services::market::sellables::rank_sellables(&db, &market, None)[0].sellable_qty,
             2
         );
         set_plan_reserve(&db, "test_part", 6);
-        assert!(crate::services::market::sellables::rank_sellables(&db, &market).is_empty());
+        assert!(crate::services::market::sellables::rank_sellables(&db, &market, None).is_empty());
         db.set_setting("reserve-copies", "1").unwrap();
         set_plan_reserve(&db, "test_part", 2);
         let trade = crate::services::game_log::eelog::TradeEvent {
@@ -1374,7 +1444,7 @@ mod tests {
             ..boundary
         };
         db.insert_trade(&trade, 110, &position, &[]).unwrap();
-        let rows = crate::services::market::sellables::rank_sellables(&db, &market);
+        let rows = crate::services::market::sellables::rank_sellables(&db, &market, None);
         assert!(rows.is_empty());
         assert!(!market
             .session_quantities(&db)
@@ -1418,7 +1488,7 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(
-            crate::services::market::sellables::rank_sellables(&db, &market)[0].sellable_qty,
+            crate::services::market::sellables::rank_sellables(&db, &market, None)[0].sellable_qty,
             2
         );
         assert_eq!(market.session_quantities(&db).unwrap()["test_part"], 2);

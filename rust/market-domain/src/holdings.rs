@@ -722,8 +722,22 @@ fn share(
     items: &BTreeMap<String, Allocation>,
     ranked: &BTreeMap<String, BTreeMap<u32, Allocation>>,
 ) -> BTreeMap<String, RowHolding> {
+    // Rows that share an allocation take from it in turn, so the order decides
+    // who gets the free copies. A fish's largest size, its most valuable, goes
+    // first, and a keep rule holds back the cheapest. Key order put the large
+    // size first under one fish naming and last under the other.
+    let size = |row: &HeldRow| {
+        row.subtype
+            .as_deref()
+            .and_then(crate::inventory::fish_size_index)
+    };
     let mut sorted: Vec<&HeldRow> = input.rows.iter().collect();
-    sorted.sort_by(|a, b| a.key.cmp(&b.key));
+    sorted.sort_by(|a, b| {
+        (a.slug.as_str(), a.rank)
+            .cmp(&(b.slug.as_str(), b.rank))
+            .then(size(b).cmp(&size(a)))
+            .then(a.key.cmp(&b.key))
+    });
     // What is left of each allocation's (available, estimated).
     let mut left = BTreeMap::<(&str, Option<u32>), (Option<u32>, Option<u32>)>::new();
     let mut out = BTreeMap::new();
