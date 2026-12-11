@@ -1569,12 +1569,6 @@ msgstr "Azzera le etichette (o cambia preimpostazione) per vedere il resto."
 
 #. Item type.
 #, fuzzy
-msgctxt "sell.type.MiscItems"
-msgid "Parts & misc"
-msgstr "Parti e varie"
-
-#. Item type.
-#, fuzzy
 msgctxt "sell.type.Recipes"
 msgid "Blueprints"
 msgstr "Schemi"

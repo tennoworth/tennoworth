@@ -138,6 +138,13 @@
     const key = typeLabelKey(type);
     return key ? t(key) : type;
   };
+  // Alphabetical by the name shown, in the player's language; All stays first.
+  let typeOptions = $derived([
+    { value: 'all', label: t('sell.allTypes') },
+    ...availableTypes
+      .map((type) => ({ value: type, label: typeLabel(type) }))
+      .sort((a, b) => a.label.localeCompare(b.label, formatLocale())),
+  ]);
   // Preset names and hints come from the catalog by preset name; a preset
   // without catalog text fails the type check.
   const PRESET_TEXT: Record<PresetName, [MessageKey, MessageKey]> = {
@@ -526,7 +533,7 @@
         </label>
         <span class="field">
           {t('sell.type')}
-          <Select label={t('sell.type')} value={typeFilter} options={[{ value: 'all', label: t('sell.allTypes') }, ...availableTypes.map((type) => ({ value: type, label: typeLabel(type) }))]} onchange={(next) => (typeFilter = next)} />
+          <Select label={t('sell.type')} value={typeFilter} options={typeOptions} onchange={(next) => (typeFilter = next)} />
         </span>
         <label title={t('sell.hideRankedTitle')}>
           {t('sell.hideRanked')}

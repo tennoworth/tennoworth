@@ -1569,12 +1569,6 @@ msgstr "Limpe os chips de selo (ou troque a predefinição) para ver o resto."
 
 #. Item type.
 #, fuzzy
-msgctxt "sell.type.MiscItems"
-msgid "Parts & misc"
-msgstr "Partes e diversos"
-
-#. Item type.
-#, fuzzy
 msgctxt "sell.type.Recipes"
 msgid "Blueprints"
 msgstr "Diagramas"
@@ -2059,7 +2053,7 @@ msgstr "só partes Prime têm valor acima de zero"
 #| msgid "Plat cost per 100 ducats of value. “Deal” badge fires below 20."
 msgctxt "table.help.plat_per_100d"
 msgid "Plat cost per 100 ducats of value. The “Deal” badge shows at or under {limit}."
-msgstr "Custo em platina por 100 Ducats de valor. O selo “Pechincha” aparece com {limit} ou menos."
+msgstr "Custo em platina por 100 Ducats de valor. O selo “Oferta” aparece com {limit} ou menos."
 
 #. Column guide: how to read p/100d.
 #, fuzzy
@@ -2524,7 +2518,7 @@ msgstr "neutro"
 #, fuzzy
 msgctxt "table.deal"
 msgid "deal"
-msgstr "pechin"
+msgstr "oferta"
 
 #. Tooltip of the deal badge.
 #, fuzzy
