@@ -33,3 +33,35 @@ describe('ProtectedPlan status', () => {
     expect(view.container.querySelector('.ui-notice[data-tone="warn"]')).not.toBeNull();
   });
 });
+
+// Native says which items can be kept (ProtectionState.protectable): a fish
+// held only in sizes is kept as the fish, and a ranked row is not offered.
+describe('ProtectedPlan choices and details', () => {
+  const row = (slug: string, name: string, extra = {}) => ({ slug, name, count: 2, type: 'Misc', subtype: null, kept_lvl: null, leveled: 0, ...extra });
+  const owned = new Map([
+    ['murkray|small', row('murkray', 'Murkray', { subtype: 'small' })], ['murkray|large', row('murkray', 'Murkray', { subtype: 'large' })],
+    ['barrel|', row('barrel', 'Barrel')], ['arcane_energize||5', row('arcane_energize', 'Arcane Energize', { rank: 5, in_use: 1 })],
+  ]);
+  const state: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [], conflicts: false, rows: {}, unknown: 0, unchecked: 0,
+    items: { barrel: allocation(2, 0, 0), murkray: allocation(4, 0, 0) }, ranked: { arcane_energize: { 5: allocation(2, 1, 1) } }, protectable: ['barrel', 'murkray'] };
+  const open = (props: Record<string, unknown> = {}) => {
+    const controller = { state, savedPlan: state.plan, loading: false, saving: false, error: null, editRequests: 0, refresh: async () => {}, save: async () => true } as unknown as ProtectionController;
+    return render(ProtectedPlan, { props: { controller, owned, market: null, onconnect() {}, reserveCopies: 0, keepError: null, onsetKeep: async () => {}, unavailableCount: 0, unavailable: false, onscan() {}, ...props } });
+  };
+
+  it('offers the items native can keep, a fish by its name', async () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+    const view = open();
+    (view.getByRole('button', { name: 'Change what I keep' }) as HTMLButtonElement).click();
+    const picker = await view.findByRole('combobox', { name: 'Item to keep' });
+    picker.click();
+    const options = (await view.findAllByRole('option')).map(option => option.textContent?.trim());
+    expect(options).toEqual(['Choose an owned item', 'Barrel', 'Murkray']);
+  });
+
+  it('lists ranked copies in the quantity details', () => {
+    const view = open();
+    const cells = [...view.container.querySelectorAll('tbody tr td:first-child')].map(cell => cell.textContent);
+    expect(cells).toEqual(['Arcane Energize · rank 5', 'Barrel', 'Murkray']);
+  });
+});
