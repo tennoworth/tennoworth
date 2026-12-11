@@ -9,8 +9,9 @@ mod rivens;
 pub(crate) mod transport;
 pub use baro::{carry_baro_inventory, fetch_baro};
 pub use calendar::{
-    align_calendar_with_vault_status, date_unlisted_primes, fetch_calendar, fetch_vault_status,
-    frames_in_pack_name, resurgence_rotations, VaultFacts, WFSTAT_VAULT_TRADER_URL,
+    align_calendar_with_vault_status, carry_prior_vaults, date_unlisted_primes, fetch_calendar,
+    fetch_vault_status, frames_in_pack_name, resurgence_rotations, VaultFacts,
+    WFSTAT_VAULT_TRADER_URL,
 };
 pub use catalog::{
     add_game_ref_paths, fetch_catalog_wfm, fetch_parent_data, fetch_wfstat_raw, slim_wfstat_items,
