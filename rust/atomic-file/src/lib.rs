@@ -252,15 +252,21 @@ mod tests {
         const CHILD: &str = "ATOMIC_FILE_PUBLISHED_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let exe = std::env::current_exe().unwrap();
-            let status = std::process::Command::new("sh")
+            let out = std::process::Command::new("sh")
                 .arg("-c")
                 .arg("umask 077 && exec \"$0\" --exact \"$1\" --nocapture")
                 .arg(exe)
                 .arg("tests::a_published_file_is_readable_by_others_under_a_private_umask")
                 .env(CHILD, "1")
-                .status()
+                .output()
                 .unwrap();
-            assert!(status.success());
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            assert!(out.status.success(), "{stdout}");
+            // A filter that matches nothing also exits 0.
+            assert!(
+                stdout.contains("1 passed"),
+                "the child ran no test: {stdout}"
+            );
             return;
         }
         let dir = Dir::new("published");
