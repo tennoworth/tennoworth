@@ -388,19 +388,18 @@ pub enum HealthKind {
     /// some: together they list more than the player owns. Which to lower is
     /// the player's call, so no fix is offered.
     OverListed,
-    /// A ranked listing above the copies at its rank not in use. The scan may
-    /// miss ranked copies, so no fix is offered.
-    RankShort,
 }
 
-impl From<QuantityKind> for HealthKind {
-    fn from(kind: QuantityKind) -> Self {
+impl HealthKind {
+    /// How the health check names a native quantity verdict; `None` for a
+    /// kind it does not show yet (a ranked listing short of its rank).
+    pub fn of_quantity(kind: QuantityKind) -> Option<Self> {
         match kind {
-            QuantityKind::NotOwned => Self::NotOwned,
-            QuantityKind::Excess => Self::ExcessQty,
-            QuantityKind::Kept => Self::KeptQty,
-            QuantityKind::OverListed => Self::OverListed,
-            QuantityKind::RankShort => Self::RankShort,
+            QuantityKind::NotOwned => Some(Self::NotOwned),
+            QuantityKind::Excess => Some(Self::ExcessQty),
+            QuantityKind::Kept => Some(Self::KeptQty),
+            QuantityKind::OverListed => Some(Self::OverListed),
+            QuantityKind::RankShort => None,
         }
     }
 }
@@ -415,7 +414,6 @@ impl HealthKind {
             "not-owned" => Self::NotOwned,
             "kept-qty" => Self::KeptQty,
             "over-listed" => Self::OverListed,
-            "rank-short" => Self::RankShort,
             _ => return None,
         })
     }
@@ -630,8 +628,8 @@ pub struct HealthIssue {
     #[ts(optional)]
     pub ignored_ask: Option<f64>,
     /// Quantity kinds from a native verdict only: whether a fix may be
-    /// offered in one click. A verdict the app cannot vouch for, a
-    /// `rank-short` and an `over-listed` are advice only.
+    /// offered in one click. A verdict the app cannot vouch for and an
+    /// `over-listed` are advice only.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub fixable: Option<bool>,
@@ -647,7 +645,6 @@ pub struct HealthSummary {
     pub not_owned: usize,
     pub kept_qty: usize,
     pub over_listed: usize,
-    pub rank_short: usize,
     pub total: usize,
 }
 
@@ -1041,7 +1038,10 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
     }
 
     if let Some(verdict) = &o.verdict {
-        if let Some(kind) = verdict.kind {
+        if let Some((kind, health)) = verdict
+            .kind
+            .and_then(|kind| Some((kind, HealthKind::of_quantity(kind)?)))
+        {
             let fits = verdict.fits.unwrap_or(0);
             let one_click = match kind {
                 QuantityKind::NotOwned | QuantityKind::Excess => true,
@@ -1050,7 +1050,7 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
             };
             out.push(HealthIssue {
                 fixable: Some(verdict.certain && one_click),
-                ..issue(kind.into(), f64::from(verdict.listed), f64::from(fits))
+                ..issue(health, f64::from(verdict.listed), f64::from(fits))
             });
         }
         out.retain(|i| !prefs.muted.contains(&i.kind));
@@ -1100,7 +1100,6 @@ pub fn summarize(issues: &[HealthIssue]) -> HealthSummary {
             HealthKind::NotOwned => &mut s.not_owned,
             HealthKind::KeptQty => &mut s.kept_qty,
             HealthKind::OverListed => &mut s.over_listed,
-            HealthKind::RankShort => &mut s.rank_short,
         };
         *count += 1;
     }
@@ -1121,7 +1120,7 @@ pub fn muted_in_setting(raw: Option<&str>) -> Vec<HealthKind> {
 #[serde(tag = "line", rename_all = "snake_case")]
 pub enum CheckLine {
     /// A verdict the app can vouch for, named on a line of its own.
-    Item { id: String, kind: HealthKind },
+    Item { id: String, kind: QuantityKind },
     /// Every verdict the player may want to check, together: one line, so a
     /// scan the app cannot vouch for never floods the check.
     MayBeOff { count: u32 },
@@ -1137,13 +1136,11 @@ pub fn check_lines(
     let mut lines = Vec::new();
     let mut may = 0_u32;
     for listing in listings {
-        let Some((verdict, kind)) = verdicts
-            .get(&listing.id)
-            .and_then(|v| Some((v, HealthKind::from(v.kind?))))
+        let Some((verdict, kind)) = verdicts.get(&listing.id).and_then(|v| Some((v, v.kind?)))
         else {
             continue;
         };
-        if muted.contains(&kind) {
+        if HealthKind::of_quantity(kind).is_some_and(|kind| muted.contains(&kind)) {
             continue;
         }
         if verdict.certain {
@@ -2361,7 +2358,7 @@ mod tests {
         let report = assess_listings(&orders, &prefs(json!({})));
         assert_eq!(
             serde_json::to_value(report.summary).unwrap(),
-            json!({ "overpriced": 1, "underbid": 1, "underpriced": 0, "excessQty": 0, "notOwned": 1, "keptQty": 0, "overListed": 0, "rankShort": 0, "total": 3 })
+            json!({ "overpriced": 1, "underbid": 1, "underpriced": 0, "excessQty": 0, "notOwned": 1, "keptQty": 0, "overListed": 0, "total": 3 })
         );
     }
 

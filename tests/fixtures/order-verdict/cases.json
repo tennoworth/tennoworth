@@ -336,7 +336,7 @@
       }
     },
     {
-      "name": "a ranked listing above its rank's copies not in use is advice (D2)",
+      "name": "a ranked listing above its rank's copies not in use is advice the health check does not show yet (D2)",
       "input": {
         "rows": [
           {
@@ -377,15 +377,7 @@
             "certain": true
           }
         },
-        "issues": [
-          {
-            "id": "o1",
-            "kind": "rank-short",
-            "current": 2,
-            "suggested": 1,
-            "fixable": false
-          }
-        ]
+        "issues": []
       }
     },
     {
@@ -1479,20 +1471,13 @@
             "current": 1,
             "suggested": 0,
             "fixable": false
-          },
-          {
-            "id": "o3",
-            "kind": "rank-short",
-            "current": 1,
-            "suggested": 0,
-            "fixable": false
           }
         ],
         "lines": [
           {
             "line": "item",
             "id": "o1",
-            "kind": "excess-qty"
+            "kind": "excess"
           },
           {
             "line": "may_be_off",
@@ -1613,20 +1598,13 @@
             "current": 2,
             "suggested": 1,
             "fixable": true
-          },
-          {
-            "id": "o2",
-            "kind": "not-owned",
-            "current": 1,
-            "suggested": 0,
-            "fixable": false
           }
         ],
         "lines": [
           {
             "line": "item",
             "id": "o1",
-            "kind": "excess-qty"
+            "kind": "excess"
           },
           {
             "line": "may_be_off",
@@ -1635,7 +1613,7 @@
         ]
       },
       "muted": [
-        "rank-short"
+        "not-owned"
       ]
     }
   ]

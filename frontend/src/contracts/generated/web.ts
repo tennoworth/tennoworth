@@ -471,12 +471,12 @@ thin?: boolean,
 ignoredAsk?: number,
 /**
  * Quantity kinds from a native verdict only: whether a fix may be
- * offered in one click. A verdict the app cannot vouch for, a
- * `rank-short` and an `over-listed` are advice only.
+ * offered in one click. A verdict the app cannot vouch for and an
+ * `over-listed` are advice only.
  */
 fixable?: boolean, };
 
-export type HealthKind = "overpriced" | "underbid" | "underpriced" | "excess-qty" | "not-owned" | "kept-qty" | "over-listed" | "rank-short";
+export type HealthKind = "overpriced" | "underbid" | "underpriced" | "excess-qty" | "not-owned" | "kept-qty" | "over-listed";
 
 export type HealthPrefs = { rule: PriceRule,
 /**
@@ -516,7 +516,7 @@ low5Avg?: number | null, low20Avg?: number | null, avg48h?: number | null, media
  */
 median?: number | null, };
 
-export type HealthSummary = { overpriced: number, underbid: number, underpriced: number, excessQty: number, notOwned: number, keptQty: number, overListed: number, rankShort: number, total: number, };
+export type HealthSummary = { overpriced: number, underbid: number, underpriced: number, excessQty: number, notOwned: number, keptQty: number, overListed: number, total: number, };
 
 export type Identity = "listable" | "set" | "relic" | "not_in_market" | "unpriced_rank" | "unpriced_variant";
 
