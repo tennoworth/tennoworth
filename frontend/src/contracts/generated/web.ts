@@ -405,44 +405,10 @@ vol?: number | null,
 /**
  * Live top-of-book for this listing's tier; `null` = not checked.
  */
-live?: LiveBook | null,
+live?: LiveBook | null, stats?: HealthStats | null,
 /**
- * The listing's rank, set for a mod or arcane; a scan cannot count every
- * copy of one, so its quantity gets no verdict.
- */
-rank?: number | null,
-/**
- * The listing's variant, such as a relic's refinement.
- */
-subtype?: string | null,
-/**
- * The most this listing can hold and leave every kept copy alone, from
- * native holdings (`KeptListing::fits`); `null` when it lists no kept
- * copy or nothing says.
- */
-keptFits?: number,
-/**
- * What this listing can hold beside the account's other listings of the
- * same copies, from native holdings (`KeptListing::fits` of an
- * `overlisted` one); `null` when they do not list more than owned.
- */
-overlistedFits?: number, stats?: HealthStats | null,
-/**
- * The item's market tags, which say whether the scan reads the section
- * the game keeps it in ([`absent_means_none`]).
- */
-tags?: Array<string> | null,
-/**
- * When the order was created, epoch ms: copies bought in ways no log
- * records (standing, packs, refinement) and listed after the scan are not
- * in its counts. Not when it last changed: every reprice moves that, and
- * would silence a listing that was already wrong.
- */
-createdAt?: number | null,
-/**
- * The native per-order verdict (`holdings::Holdings::orders`). When set,
- * it alone decides the quantity kinds, and `owned`, `kept_fits` and
- * `overlisted_fits` are not read.
+ * The native per-order verdict (`holdings::Holdings::orders`), the only
+ * source of the quantity kinds; `null` when the listing was not judged.
  */
 verdict?: OrderQuantity, };
 
@@ -470,13 +436,18 @@ thin?: boolean,
  */
 ignoredAsk?: number,
 /**
- * Quantity kinds from a native verdict only: whether a fix may be
- * offered in one click. A verdict the app cannot vouch for, an
- * `over-listed`, and a `kept-qty` that leaves no copy are advice only.
+ * Quantity kinds only: whether a fix may be offered in one click. A
+ * verdict the app cannot vouch for, an `over-listed`, a `rank-short`
+ * and a `kept-qty` that leaves no copy are advice only.
  */
-fixable?: boolean, };
+fixable?: boolean,
+/**
+ * Quantity kinds only: whether the app can vouch for the verdict. One
+ * it cannot is worded as one the player may want to check.
+ */
+certain?: boolean, };
 
-export type HealthKind = "overpriced" | "underbid" | "underpriced" | "excess-qty" | "not-owned" | "kept-qty" | "over-listed";
+export type HealthKind = "overpriced" | "underbid" | "underpriced" | "excess-qty" | "not-owned" | "kept-qty" | "over-listed" | "rank-short";
 
 export type HealthPrefs = { rule: PriceRule,
 /**
@@ -494,15 +465,7 @@ export type HealthReport = { issues: Array<HealthIssue>, summary: HealthSummary,
  */
 ownedChecked: boolean, };
 
-export type HealthRequest = { orders: Array<HealthInput>, prefs: HealthPrefs,
-/**
- * The player's last scan; absent before any.
- */
-scan?: OwnershipScan | null,
-/**
- * Epoch ms the scan's age is judged at.
- */
-now: number, };
+export type HealthRequest = { orders: Array<HealthInput>, prefs: HealthPrefs, };
 
 export type HealthStats = {
 /**
@@ -516,7 +479,7 @@ low5Avg?: number | null, low20Avg?: number | null, avg48h?: number | null, media
  */
 median?: number | null, };
 
-export type HealthSummary = { overpriced: number, underbid: number, underpriced: number, excessQty: number, notOwned: number, keptQty: number, overListed: number, total: number, };
+export type HealthSummary = { overpriced: number, underbid: number, underpriced: number, excessQty: number, notOwned: number, keptQty: number, overListed: number, rankShort: number, total: number, };
 
 export type Identity = "listable" | "set" | "relic" | "not_in_market" | "unpriced_rank" | "unpriced_variant";
 
@@ -749,41 +712,6 @@ veiled: boolean,
  * before it was kept.
  */
 raw?: string, };
-
-export type OwnershipScan = {
-/**
- * Tradeable unranked copies by `slug|refinement`, as `ownedKey` builds it.
- */
-owned: { [key in string]: number },
-/**
- * When the scan was taken, epoch ms.
- */
-takenAt?: number | null,
-/**
- * The latest scan attempt failed, so the player may hold something this
- * scan never saw.
- */
-failed: boolean,
-/**
- * Inventory entries the scan saw but could not name; `null` when that
- * is unknown, as for a scan restored from disk, which keeps no count.
- */
-unresolved: number | null,
-/**
- * Items in the trades since the scan, as the desktop's one window
- * counts them (`Db::trades_since_scan`), each counted whatever its
- * time; `null` while they are unread or could not be read.
- */
-traded?: Array<TradedItem> | null,
-/**
- * The snapshot's `set_to_parts`; `null` until the snapshot loads.
- */
-sets?: { [key in string]: SetParts } | null,
-/**
- * The slugs the snapshot's `path_to_info` names: what the scan can put
- * a count against. `null` until the snapshot loads, when it names none.
- */
-named?: Array<string> | null, };
 
 export type PartStock = { slug: string, owned: number,
 /**
@@ -1217,10 +1145,16 @@ listed_per_trade?: number,
 /**
  * The most copies the item's own order can list: the copies the scan
  * holds that can trade, or for a set what its parts make once kept
- * copies and other listings are set aside. A live order above it is
- * over-listed. Null when the orders are unread.
+ * copies and other listings are set aside. Null when the orders are
+ * unread.
  */
 holds?: number,
+/**
+ * The verdict on the item's own live order (`holdings::Holdings::orders`)
+ * when it has a kind: an order My orders flags, sure or not, is left
+ * for the player to fix there.
+ */
+verdict?: OrderQuantity,
 /**
  * Whether that order is hidden. Nobody can buy from a hidden order, so
  * it takes no trades today, and the plan leaves its item out: a send
@@ -1252,6 +1186,11 @@ listed_per_trade: number | null,
  * [`SessionCandidate::holds`]). Null when the orders are unread.
  */
 holds: number | null,
+/**
+ * The verdict on the item's own order when it has a kind (see
+ * [`SessionCandidate::verdict`]).
+ */
+verdict?: OrderQuantity,
 /**
  * Whether that order is hidden.
  */
@@ -1329,10 +1268,16 @@ listed_per_trade?: number,
 /**
  * The most copies the item's own order can list: the copies the scan
  * holds that can trade, or for a set what its parts make once kept
- * copies and other listings are set aside. A live order above it is
- * over-listed. Null when the orders are unread.
+ * copies and other listings are set aside. Null when the orders are
+ * unread.
  */
 holds?: number,
+/**
+ * The verdict on the item's own live order (`holdings::Holdings::orders`)
+ * when it has a kind: an order My orders flags, sure or not, is left
+ * for the player to fix there.
+ */
+verdict?: OrderQuantity,
 /**
  * Whether that order is hidden. Nobody can buy from a hidden order, so
  * it takes no trades today, and the plan leaves its item out: a send
@@ -1355,14 +1300,6 @@ available: { [key in string]: number },
 in_sets: { [key in string]: number }, };
 
 export type SetLinePart = { component: string, qty: number, };
-
-export type SetPart = { slug: string,
-/**
- * Absent means one.
- */
-quantity?: number | null, };
-
-export type SetParts = { parts: Array<SetPart>, };
 
 export type SetRecipe = { name: string, parts: Array<SetRecipePart>, };
 
@@ -1521,17 +1458,6 @@ trades: Array<JsNumber>,
  * Trades left today; `null` (or not finite) is unknown.
  */
 remaining: JsNumber | null, };
-
-export type TradedItem = {
-/**
- * `None` when the catalogue does not name the item.
- */
-slug?: string | null,
-/**
- * When the trade was recorded, epoch ms; the desktop's window, not
- * this time, decides whether the trade counts.
- */
-at: number, };
 
 export type Unavailable = "no-data";
 

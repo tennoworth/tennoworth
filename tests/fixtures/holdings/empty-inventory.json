@@ -12,7 +12,10 @@
       "reserves": {},
       "goal": null
     },
-    "rows": []
+    "rows": [],
+    "evidence": {
+      "kind": "watched"
+    }
   },
   "expect": {
     "kept_listings": [],

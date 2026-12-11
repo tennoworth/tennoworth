@@ -96,6 +96,31 @@ export type MissingSetPart = { slug: string, name: string, quantity: number, low
 
 export type NormalizedInventory = { owned: Array<[string, OwnedItem]>, unresolved: Record<string, number>, flat_count: number, };
 
+export type OrderQuantity = { kind: QuantityKind | null, listed: number,
+/**
+ * The most the order can list, set with a kind: 0 for `not_owned`.
+ */
+fits: number | null,
+/**
+ * Tradeable copies the scan found for it (whole sets for a set); `None`
+ * when the scan cannot say.
+ */
+scanned: number | null,
+/**
+ * Copies given since the scan that count against it.
+ */
+given: number,
+/**
+ * Of `given`, copies the log did not place at its rank or variant.
+ */
+unsure: number,
+/**
+ * A kind the app can vouch for: the scan is watched and no trade since
+ * moved this item, so a fix may be offered in one click. A kind without
+ * it is one the player may want to check.
+ */
+certain: boolean, };
+
 export type OwnedItem = { count: number, name: string, type: string, slug: string, subtype: string | null, kept_lvl: number | null, leveled: number,
 /**
  * The rank of a row of ranked copies (a mod or arcane above rank 0).
@@ -116,6 +141,8 @@ used_by?: UsedBy, };
 export type PlannerOwned = { slug: string, name: string, count: number, subtype: string | null, };
 
 export type PlannerRequest = { owned: Array<PlannerOwned>, market: unknown, limit: number | null, };
+
+export type QuantityKind = "not_owned" | "excess" | "kept" | "over_listed" | "rank_short";
 
 export type RecipeEntry = { build_price?: number, build_time?: number, rush_price?: number, ingredients?: Array<RecipeIngredient>, };
 
@@ -167,10 +194,16 @@ listed_per_trade?: number,
 /**
  * The most copies the item's own order can list: the copies the scan
  * holds that can trade, or for a set what its parts make once kept
- * copies and other listings are set aside. A live order above it is
- * over-listed. Null when the orders are unread.
+ * copies and other listings are set aside. Null when the orders are
+ * unread.
  */
 holds?: number,
+/**
+ * The verdict on the item's own live order (`holdings::Holdings::orders`)
+ * when it has a kind: an order My orders flags, sure or not, is left
+ * for the player to fix there.
+ */
+verdict?: OrderQuantity,
 /**
  * Whether that order is hidden. Nobody can buy from a hidden order, so
  * it takes no trades today, and the plan leaves its item out: a send
@@ -231,10 +264,16 @@ listed_per_trade?: number,
 /**
  * The most copies the item's own order can list: the copies the scan
  * holds that can trade, or for a set what its parts make once kept
- * copies and other listings are set aside. A live order above it is
- * over-listed. Null when the orders are unread.
+ * copies and other listings are set aside. Null when the orders are
+ * unread.
  */
 holds?: number,
+/**
+ * The verdict on the item's own live order (`holdings::Holdings::orders`)
+ * when it has a kind: an order My orders flags, sure or not, is left
+ * for the player to fix there.
+ */
+verdict?: OrderQuantity,
 /**
  * Whether that order is hidden. Nobody can buy from a hidden order, so
  * it takes no trades today, and the plan leaves its item out: a send

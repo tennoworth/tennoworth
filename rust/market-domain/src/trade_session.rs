@@ -49,11 +49,17 @@ pub struct SessionCandidate {
     pub listed_per_trade: f64,
     /// The most copies the item's own order can list: the copies the scan
     /// holds that can trade, or for a set what its parts make once kept
-    /// copies and other listings are set aside. A live order above it is
-    /// over-listed. Null when the orders are unread.
+    /// copies and other listings are set aside. Null when the orders are
+    /// unread.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub holds: Option<f64>,
+    /// The verdict on the item's own live order (`holdings::Holdings::orders`)
+    /// when it has a kind: an order My orders flags, sure or not, is left
+    /// for the player to fix there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub verdict: Option<crate::holdings::OrderQuantity>,
     /// Whether that order is hidden. Nobody can buy from a hidden order, so
     /// it takes no trades today, and the plan leaves its item out: a send
     /// keeps it hidden.
@@ -418,13 +424,25 @@ pub fn listing_exclusion(
     first: Option<(f64, TradeCap)>,
 ) -> Option<String> {
     let listed = listed_copies(candidate);
-    if let Some(holds) = candidate.holds.filter(|n| n.is_finite()) {
-        if listed > holds.max(0.0) {
-            return Some(format!(
-                "Listed x{listed}, you hold {} - fix it in My orders.",
-                holds.max(0.0)
-            ));
-        }
+    if let Some((verdict, kind)) = candidate
+        .verdict
+        .as_ref()
+        .and_then(|verdict| Some((verdict, verdict.kind?)))
+    {
+        use crate::holdings::QuantityKind;
+        let fits = verdict.fits.unwrap_or(0);
+        return Some(match (kind, verdict.certain) {
+            (QuantityKind::NotOwned | QuantityKind::Excess, true) => {
+                format!("Listed x{listed}, you hold {fits} - fix it in My orders.")
+            }
+            (QuantityKind::Kept, true) => {
+                format!("Listed x{listed} sells copies you keep - fix it in My orders.")
+            }
+            (QuantityKind::OverListed, true) => format!(
+                "Listed x{listed}, and your other listings share its copies - fix it in My orders."
+            ),
+            _ => format!("Listed x{listed} may be more than you can sell - check it in My orders."),
+        });
     }
     let (lot, cap) = first?;
     let taken = (listed / lot).floor();
@@ -805,6 +823,11 @@ pub struct SessionCopies {
     /// The most the item's own order can list (see
     /// [`SessionCandidate::holds`]). Null when the orders are unread.
     pub holds: Option<u32>,
+    /// The verdict on the item's own order when it has a kind (see
+    /// [`SessionCandidate::verdict`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub verdict: Option<crate::holdings::OrderQuantity>,
     /// Whether that order is hidden.
     #[serde(default)]
     pub hidden: bool,
@@ -863,6 +886,16 @@ pub fn session_copies(
             .filter(|order| order.slug == slug && order.rank.is_none() && order.subtype.is_none())
             .fold(0_u32, |sum, order| sum.saturating_add(order.quantity))
     };
+    let verdict = |slug: &str| {
+        input
+            .orders
+            .iter()
+            .flatten()
+            .filter(|order| order.slug == slug && order.rank.is_none() && order.subtype.is_none())
+            .find_map(|order| held.orders.get(&order.id))
+            .filter(|verdict| verdict.kind.is_some())
+            .cloned()
+    };
     let mut out = BTreeMap::<String, SessionCopies>::new();
     for row in held
         .rows
@@ -889,6 +922,7 @@ pub fn session_copies(
         entry.listed_per_trade =
             (listed > 0).then(|| lots.get(slug).map_or(1, |lot| lot.per_trade));
         entry.hidden = listed > 0 && lots.get(slug).is_some_and(|lot| !lot.visible);
+        entry.verdict = verdict(slug);
         entry.holds = Some(
             input
                 .rows
@@ -929,6 +963,7 @@ pub fn session_copies(
                     _ => whole(&|c| c.holds),
                 }),
                 hidden: live > 0 && lots.get(set).is_some_and(|lot| !lot.visible),
+                verdict: if read { verdict(set) } else { None },
                 cap: 0,
             },
         );
@@ -982,6 +1017,7 @@ pub fn refresh_candidates(request: RefreshRequest) -> Vec<SessionCandidate> {
                 candidate.listed = 0.0;
                 candidate.listed_per_trade = 0.0;
                 candidate.holds = None;
+                candidate.verdict = None;
                 candidate.listed_hidden = false;
                 candidate.sellable = 0.0;
                 return candidate;
@@ -1002,6 +1038,7 @@ pub fn refresh_candidates(request: RefreshRequest) -> Vec<SessionCandidate> {
                 live.map_or(0.0, |order| f64::from(order.per_trade.unwrap_or(1).max(1)));
             candidate.listed_hidden = live.is_some_and(|order| !order.visible);
             candidate.holds = copies.holds.map(f64::from);
+            candidate.verdict.clone_from(&copies.verdict);
             candidate
         })
         .collect()

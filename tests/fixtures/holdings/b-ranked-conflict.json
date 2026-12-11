@@ -1,5 +1,5 @@
 {
-  "name": "ranked copies in use and listed are a conflict (B)",
+  "name": "ranked copies in use and listed may conflict: the scan may miss ranked copies (B)",
   "input": {
     "recipes": {},
     "orders": [
@@ -28,7 +28,10 @@
         "rank": 5,
         "in_use": 2
       }
-    ]
+    ],
+    "evidence": {
+      "kind": "watched"
+    }
   },
   "expect": {
     "kept_listings": [],
@@ -52,7 +55,7 @@
       }
     },
     "protectable": [],
-    "conflicts": true,
+    "conflicts": false,
     "unknown": 0,
     "unchecked": 0,
     "sends": [
@@ -66,7 +69,8 @@
         ],
         "ok": false
       }
-    ]
+    ],
+    "may_conflict": true
   },
   "today_start": {
     "arcane_energize||5": 1

@@ -64,7 +64,8 @@
             "kind": "excess-qty",
             "current": 3,
             "suggested": 2,
-            "fixable": true
+            "fixable": true,
+            "certain": true
           }
         ]
       }
@@ -135,7 +136,8 @@
             "kind": "excess-qty",
             "current": 2,
             "suggested": 1,
-            "fixable": true
+            "fixable": true,
+            "certain": true
           }
         ]
       }
@@ -221,14 +223,16 @@
             "kind": "over-listed",
             "current": 1,
             "suggested": 0,
-            "fixable": false
+            "fixable": false,
+            "certain": true
           },
           {
             "id": "o2",
             "kind": "over-listed",
             "current": 1,
             "suggested": 0,
-            "fixable": false
+            "fixable": false,
+            "certain": true
           }
         ]
       }
@@ -295,7 +299,8 @@
             "kind": "not-owned",
             "current": 1,
             "suggested": 0,
-            "fixable": true
+            "fixable": true,
+            "certain": true
           }
         ]
       }
@@ -336,7 +341,7 @@
       }
     },
     {
-      "name": "a ranked listing above its rank's copies not in use is advice the health check does not show yet",
+      "name": "a ranked listing above its rank's copies not in use is advice only",
       "input": {
         "rows": [
           {
@@ -377,7 +382,16 @@
             "certain": false
           }
         },
-        "issues": []
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "rank-short",
+            "current": 2,
+            "suggested": 1,
+            "fixable": false,
+            "certain": false
+          }
+        ]
       }
     },
     {
@@ -447,14 +461,16 @@
             "kind": "excess-qty",
             "current": 2,
             "suggested": 1,
-            "fixable": true
+            "fixable": true,
+            "certain": true
           },
           {
             "id": "o2",
             "kind": "not-owned",
             "current": 1,
             "suggested": 0,
-            "fixable": true
+            "fixable": true,
+            "certain": true
           }
         ],
         "owned_checked": true
@@ -606,7 +622,8 @@
             "kind": "excess-qty",
             "current": 2,
             "suggested": 1,
-            "fixable": false
+            "fixable": false,
+            "certain": false
           }
         ]
       }
@@ -715,7 +732,8 @@
             "kind": "excess-qty",
             "current": 2,
             "suggested": 1,
-            "fixable": false
+            "fixable": false,
+            "certain": false
           }
         ]
       }
@@ -819,7 +837,8 @@
             "kind": "excess-qty",
             "current": 3,
             "suggested": 2,
-            "fixable": false
+            "fixable": false,
+            "certain": false
           }
         ]
       }
@@ -926,7 +945,8 @@
             "kind": "excess-qty",
             "current": 3,
             "suggested": 2,
-            "fixable": true
+            "fixable": true,
+            "certain": true
           }
         ]
       }
@@ -1103,7 +1123,8 @@
             "kind": "kept-qty",
             "current": 3,
             "suggested": 1,
-            "fixable": true
+            "fixable": true,
+            "certain": true
           }
         ]
       }
@@ -1159,7 +1180,8 @@
             "kind": "kept-qty",
             "current": 1,
             "suggested": 0,
-            "fixable": false
+            "fixable": false,
+            "certain": true
           }
         ]
       }
@@ -1211,7 +1233,8 @@
             "kind": "excess-qty",
             "current": 3,
             "suggested": 2,
-            "fixable": false
+            "fixable": false,
+            "certain": false
           }
         ]
       }
@@ -1263,7 +1286,8 @@
             "kind": "excess-qty",
             "current": 3,
             "suggested": 2,
-            "fixable": false
+            "fixable": false,
+            "certain": false
           }
         ]
       }
@@ -1467,7 +1491,8 @@
             "kind": "excess-qty",
             "current": 3,
             "suggested": 1,
-            "fixable": true
+            "fixable": true,
+            "certain": true
           }
         ]
       }
@@ -1583,14 +1608,24 @@
             "kind": "excess-qty",
             "current": 2,
             "suggested": 1,
-            "fixable": true
+            "fixable": true,
+            "certain": true
           },
           {
             "id": "o2",
             "kind": "not-owned",
             "current": 1,
             "suggested": 0,
-            "fixable": false
+            "fixable": false,
+            "certain": false
+          },
+          {
+            "id": "o3",
+            "kind": "rank-short",
+            "current": 1,
+            "suggested": 0,
+            "fixable": false,
+            "certain": false
           }
         ],
         "lines": [
@@ -1717,7 +1752,16 @@
             "kind": "excess-qty",
             "current": 2,
             "suggested": 1,
-            "fixable": true
+            "fixable": true,
+            "certain": true
+          },
+          {
+            "id": "o3",
+            "kind": "rank-short",
+            "current": 1,
+            "suggested": 0,
+            "fixable": false,
+            "certain": false
           }
         ],
         "lines": [

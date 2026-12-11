@@ -586,7 +586,16 @@
             },
             "listed": 3,
             "listed_per_trade": 1,
-            "holds": 1
+            "holds": 1,
+            "verdict": {
+              "kind": "excess",
+              "listed": 3,
+              "fits": 1,
+              "scanned": 1,
+              "given": 0,
+              "unsure": 0,
+              "certain": true
+            }
           }
         ]
       },
@@ -634,6 +643,15 @@
             "components": {
               "example_prime_barrel": 1,
               "example_prime_receiver": 1
+            },
+            "verdict": {
+              "kind": "excess",
+              "listed": 2,
+              "fits": 1,
+              "scanned": 1,
+              "given": 0,
+              "unsure": 0,
+              "certain": true
             }
           }
         ]
@@ -1032,6 +1050,156 @@
       "listed_trades": 0,
       "other_listings": 1,
       "excluded": []
+    },
+    {
+      "name": "an order My orders may flag says it may",
+      "request": {
+        "mode": "per-trade",
+        "budget": 8,
+        "target": null,
+        "remaining": 24,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "p",
+            "slug": "p",
+            "name": "p",
+            "owned": 1,
+            "sellable": 0,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": true,
+            "market": {
+              "avg": 20,
+              "low_sell": 20,
+              "median_now": 20,
+              "median_90d": 20,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 3,
+            "listed_per_trade": 1,
+            "holds": 1,
+            "verdict": {
+              "kind": "excess",
+              "listed": 3,
+              "fits": 1,
+              "scanned": 1,
+              "given": 0,
+              "unsure": 0,
+              "certain": false
+            }
+          }
+        ]
+      },
+      "rows": [],
+      "trades": 0,
+      "listed_trades": 0,
+      "other_listings": 1,
+      "excluded": [
+        [
+          "p",
+          "Listed x3 may be more than you can sell - check it in My orders."
+        ]
+      ]
+    },
+    {
+      "name": "an order selling kept copies says so",
+      "request": {
+        "mode": "per-trade",
+        "budget": 8,
+        "target": null,
+        "remaining": 24,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "p",
+            "slug": "p",
+            "name": "p",
+            "owned": 1,
+            "sellable": 0,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": true,
+            "market": {
+              "avg": 20,
+              "low_sell": 20,
+              "median_now": 20,
+              "median_90d": 20,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 3,
+            "listed_per_trade": 1,
+            "holds": 1,
+            "verdict": {
+              "kind": "kept",
+              "listed": 3,
+              "fits": 1,
+              "scanned": 3,
+              "given": 0,
+              "unsure": 0,
+              "certain": true
+            }
+          }
+        ]
+      },
+      "rows": [],
+      "trades": 0,
+      "listed_trades": 0,
+      "other_listings": 1,
+      "excluded": [
+        [
+          "p",
+          "Listed x3 sells copies you keep - fix it in My orders."
+        ]
+      ]
+    },
+    {
+      "name": "an order My orders does not flag is not called over-listed",
+      "request": {
+        "mode": "per-trade",
+        "budget": 8,
+        "target": null,
+        "remaining": 24,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "p",
+            "slug": "p",
+            "name": "p",
+            "owned": 1,
+            "sellable": 0,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": true,
+            "market": {
+              "avg": 20,
+              "low_sell": 20,
+              "median_now": 20,
+              "median_90d": 20,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 3,
+            "listed_per_trade": 1,
+            "holds": 1
+          }
+        ]
+      },
+      "rows": [],
+      "trades": 0,
+      "listed_trades": 0,
+      "other_listings": 1,
+      "excluded": [
+        [
+          "p",
+          "No confirmed sellable copies after protection and trade checks."
+        ]
+      ]
     }
   ],
   "sends": [

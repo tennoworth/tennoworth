@@ -39,7 +39,10 @@
         "count": 2,
         "leveled": 0
       }
-    ]
+    ],
+    "evidence": {
+      "kind": "watched"
+    }
   },
   "expect": {
     "kept_listings": [

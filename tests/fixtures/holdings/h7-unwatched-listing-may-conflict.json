@@ -1,0 +1,82 @@
+{
+  "name": "a listing past the tradeable copies, with monitoring lost since the scan, may conflict",
+  "input": {
+    "recipes": {},
+    "orders": [
+      {
+        "slug": "barrel",
+        "quantity": 3
+      }
+    ],
+    "items": {
+      "barrel": {}
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 1,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 3,
+        "leveled": 1
+      }
+    ],
+    "evidence": {
+      "kind": "unwatched"
+    }
+  },
+  "expect": {
+    "kept_listings": [],
+    "items": {
+      "barrel": {
+        "owned": 3,
+        "protected": 1,
+        "estimated": 2,
+        "listed": 3,
+        "available": 0
+      }
+    },
+    "rows": {
+      "barrel|": {
+        "identity": "listable",
+        "free": 0,
+        "own_listed": 3,
+        "estimated": 2
+      }
+    },
+    "protectable": [
+      "barrel"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "barrel",
+            "quantity": 2
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "barrel",
+            "quantity": 1
+          }
+        ],
+        "ok": true
+      }
+    ],
+    "may_conflict": true
+  },
+  "today_start": {
+    "barrel|": 3
+  }
+}

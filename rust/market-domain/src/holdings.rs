@@ -271,6 +271,39 @@ impl Allocation {
     }
 }
 
+/// Whether the allocations conflict for sure, and whether they may. Keeping
+/// more than the scan holds is the keep rules' own conflict. Listing past it
+/// is the same verdict as an order's: silent on a scan the app cannot vouch
+/// for at all, one to check when it vouches only in part or a trade since
+/// moved the item, and for sure otherwise. A ranked allocation's listing
+/// conflict is only ever one to check, as a ranked order's is.
+fn conflicts(
+    input: &HoldingsInput,
+    items: &BTreeMap<String, Allocation>,
+    ranked: &BTreeMap<String, BTreeMap<u32, Allocation>>,
+) -> (bool, bool) {
+    let window = &input.window;
+    let unranked = items.iter().map(|(slug, row)| (slug, row, false));
+    let ranks = ranked
+        .iter()
+        .flat_map(|(slug, ranks)| ranks.values().map(move |row| (slug, row, true)));
+    let (mut sure, mut may) = (false, false);
+    for (slug, row, ranked) in unranked.chain(ranks) {
+        if row.protected > row.owned {
+            sure = true;
+        } else if row.over_owned() {
+            match input.evidence {
+                Evidence::None(_) => {}
+                Evidence::Watched if !ranked && !window.unnamed && !window.touches(slug) => {
+                    sure = true;
+                }
+                _ => may = true,
+            }
+        }
+    }
+    (sure, may && !sure)
+}
+
 /// Whether a row can be offered for listing, and if not, why.
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "snake_case")]
@@ -369,8 +402,14 @@ pub struct Holdings {
     /// Slugs the Keep editor can protect: unranked market items, a fish by
     /// its item rather than its sizes.
     pub protectable: Vec<String>,
-    /// Whether any allocation keeps and lists more copies than the scan holds.
+    /// Whether any allocation keeps more copies than the scan holds, or keeps
+    /// and lists more on a scan the app vouches for, as an order's verdict
+    /// would ([`OrderQuantity::certain`]).
     pub conflicts: bool,
+    /// Whether some allocation keeps and lists more copies than the scan
+    /// holds on a scan the app cannot fully vouch for: one the player may
+    /// want to check. False whenever `conflicts` is true.
+    pub may_conflict: bool,
     /// The goal's recipe does not resolve whole: estimates keep the parts it
     /// still names, and nothing is available.
     pub goal_unresolved: bool,
@@ -757,17 +796,14 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         .as_ref()
         .map(|_| verdict::orders(input, &kept_listings, latest))
         .unwrap_or_default();
-    let conflicts = items.values().any(Allocation::over_owned)
-        || ranked
-            .values()
-            .flat_map(BTreeMap::values)
-            .any(Allocation::over_owned);
+    let (conflicts, may_conflict) = conflicts(input, &items, &ranked);
     Holdings {
         items,
         ranked,
         rows,
         protectable: protectable.into_iter().collect(),
         conflicts,
+        may_conflict,
         goal_unresolved,
         issues,
         unknown,

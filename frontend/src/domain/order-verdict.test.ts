@@ -18,6 +18,6 @@ describe('order verdicts in the health check', () => {
     } as HealthInput));
     const prefs = { rule: DEFAULT_PRICE_RULE, tolerance: 0, muted: (c.muted ?? []) as HealthKind[] };
     const { issues } = assessListings(orders, prefs);
-    expect(issues.map(i => ({ id: i.id, kind: i.kind, current: i.current, suggested: i.suggested, fixable: i.fixable }))).toEqual(c.expect.issues);
+    expect(issues.map(i => ({ id: i.id, kind: i.kind, current: i.current, suggested: i.suggested, fixable: i.fixable, certain: i.certain }))).toEqual(c.expect.issues);
   });
 });
