@@ -783,6 +783,13 @@ mod tests {
                     issue.fixable == Some(false) || watched.certain,
                     "fixable unsure: {case}"
                 );
+                // Only a listing of nothing owned is fixed by deleting it.
+                assert!(
+                    issue.fixable == Some(false)
+                        || issue.suggested > 0.0
+                        || watched.kind == Some(QuantityKind::NotOwned),
+                    "fixable to nothing: {case}"
+                );
             }
         }
     }

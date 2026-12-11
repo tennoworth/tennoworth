@@ -44,7 +44,7 @@ export function previewProtection(evaluate: Evaluate, market: Market, account: P
   for (const slug of named) {
     const entry = market.items[slug];
     // What the order verdict reads is left unset: the preview judges no order, as the desktop's holdings do not yet.
-    if (entry) items[slug] = { subtypes: entry.subtypes ?? [], priced_rank: entry.ranked?.rank ?? null, ranked: entry.ranked != null, scanned: false, named: false };
+    if (entry) items[slug] = { subtypes: entry.subtypes ?? [], priced_rank: entry.ranked?.rank ?? null, ranked: false, scanned: false, named: false };
   }
   const input: HoldingsInput = {
     rows, items, recipes, scan,

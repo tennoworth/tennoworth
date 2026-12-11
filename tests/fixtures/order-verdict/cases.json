@@ -1109,6 +1109,62 @@
       }
     },
     {
+      "name": "keeping every copy leaves a listing advice only, never a fix that deletes it",
+      "input": {
+        "rows": [
+          {
+            "key": "barrel|",
+            "slug": "barrel",
+            "count": 3,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "barrel": {
+            "scanned": true,
+            "named": true
+          }
+        },
+        "keep": {
+          "reserve_copies": 0,
+          "reserves": {
+            "barrel": 3
+          },
+          "goal": null
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "barrel",
+            "quantity": 1,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": "kept",
+            "listed": 1,
+            "fits": 0,
+            "scanned": 3,
+            "given": 0,
+            "unsure": 0,
+            "certain": true
+          }
+        },
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "kept-qty",
+            "current": 1,
+            "suggested": 0,
+            "fixable": false
+          }
+        ]
+      }
+    },
+    {
       "name": "monitoring lost since the scan makes a verdict one to check",
       "input": {
         "rows": [

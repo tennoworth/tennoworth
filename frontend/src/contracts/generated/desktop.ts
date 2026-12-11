@@ -153,7 +153,9 @@ unchecked: number,
 kept_listings: Array<KeptListing>,
 /**
  * Each own order's quantity against the scan, by order id. Empty while
- * the orders are unread.
+ * the orders are unread, and when any listing cannot be placed (a set
+ * whose recipe does not resolve): a reader shows that as unchecked, not
+ * as nothing wrong.
  */
 orders: { [key in string]: OrderQuantity },
 /**
@@ -192,8 +194,11 @@ started_at: number | null,
  */
 evidence: Evidence,
 /**
- * Inventory entries the scan saw but could not name; `None` when that is
- * unknown, as for a scan restored from disk.
+ * Inventory entries the scan saw that resolve to no slug, such as a relic
+ * newer than the bundled catalogue; `None` when that is unknown, as for a
+ * scan restored from disk. An entry that resolves to an item off the
+ * market is named and does not count. Any count leaves absent items
+ * unknown, which is all a relic's absence rests on.
  */
 unresolved: number | null, };
 
@@ -212,7 +217,9 @@ subtypes: Array<string>,
 priced_rank: number | null,
 /**
  * A mod or arcane: the scan misses its rank-0 copies kept in `Upgrades`,
- * so a listing at rank 0 is never judged against it.
+ * so a listing at rank 0 is never judged against it. Unlike the facts
+ * below, false is the side that judges, so a producer that cannot tell
+ * must also leave `scanned` false.
  */
 ranked: boolean,
 /**

@@ -47,7 +47,9 @@ pub struct ItemFacts {
     #[serde(default)]
     pub priced_rank: Option<u32>,
     /// A mod or arcane: the scan misses its rank-0 copies kept in `Upgrades`,
-    /// so a listing at rank 0 is never judged against it.
+    /// so a listing at rank 0 is never judged against it. Unlike the facts
+    /// below, false is the side that judges, so a producer that cannot tell
+    /// must also leave `scanned` false.
     #[serde(default)]
     pub ranked: bool,
     /// The scan reads the section the game keeps it in
@@ -225,8 +227,11 @@ pub struct HoldingsInput {
     /// Whether the scan still says what the player owns.
     #[serde(default)]
     pub evidence: Evidence,
-    /// Inventory entries the scan saw but could not name; `None` when that is
-    /// unknown, as for a scan restored from disk.
+    /// Inventory entries the scan saw that resolve to no slug, such as a relic
+    /// newer than the bundled catalogue; `None` when that is unknown, as for a
+    /// scan restored from disk. An entry that resolves to an item off the
+    /// market is named and does not count. Any count leaves absent items
+    /// unknown, which is all a relic's absence rests on.
     #[serde(default)]
     pub unresolved: Option<u32>,
 }
@@ -377,7 +382,9 @@ pub struct Holdings {
     /// Own orders that list kept copies. Empty while the goal is unresolved.
     pub kept_listings: Vec<KeptListing>,
     /// Each own order's quantity against the scan, by order id. Empty while
-    /// the orders are unread.
+    /// the orders are unread, and when any listing cannot be placed (a set
+    /// whose recipe does not resolve): a reader shows that as unchecked, not
+    /// as nothing wrong.
     pub orders: BTreeMap<String, OrderQuantity>,
     /// Copies on each own set order, by set slug. A scan holds a set only as
     /// its parts, so no row carries them, but a send for the set replaces
