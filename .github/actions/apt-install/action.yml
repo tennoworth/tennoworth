@@ -1,7 +1,8 @@
 name: Install apt packages
 description: >
   The one apt update-and-install every setup action goes through: up to three
-  attempts, 15 s then 30 s apart, ending when the install succeeds.
+  attempts, 15 s then 30 s apart, ending when the install succeeds. A VM that
+  booted without the Ubuntu archive source gets one written, with a warning.
 inputs:
   packages:
     description: Package names, space-separated.

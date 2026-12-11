@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { registered, uncalled, webviewSources } from './check-command-callers.ts';
 
 test('reads the handler list by the last path segment', () => {
@@ -23,6 +24,22 @@ test('a call counts and a mention in a comment does not', () => {
   expect(uncalled(commands, callers)).toEqual(['mentioned']);
 });
 
+test('only something callable before the parenthesis makes a call', () => {
+  const called = (callers: string) => uncalled(['x'], callers).length === 0;
+  expect(called('/** see (`x`) */')).toBe(false);
+  expect(called(' *  trades since (`x`, by `snapshotId`) and the sets')).toBe(false);
+  expect(called("['a','x']")).toBe(false);
+  expect(called("const list = ['a', 'x'];")).toBe(false);
+  expect(called('// invoke(\'x\')')).toBe(false);
+  expect(called("/**\n * invoke('x')\n */")).toBe(false);
+  expect(called("resolveInvoke()<T>('x')")).toBe(true);
+  expect(called("}>('x')")).toBe(true);
+  expect(called("resolveInvoke()<{\n  a: string;\n}>('x')")).toBe(true);
+  expect(called("this.runPlan('x')")).toBe(true);
+  expect(called("trackedUpdate('check', 'x', () => {})")).toBe(true);
+  expect(called("invoke(\n  'x',\n)")).toBe(true);
+});
+
 test("the dev preview's mocks and test files are not callers", () => {
   const dir = mkdtempSync(join(tmpdir(), 'command-callers-'));
   try {
@@ -40,7 +57,8 @@ test("the dev preview's mocks and test files are not callers", () => {
 });
 
 test('every command the desktop registers has a caller', () => {
-  const run = spawnSync('bun', ['scripts/check-command-callers.ts'], { encoding: 'utf8' });
+  const script = fileURLToPath(new URL('./check-command-callers.ts', import.meta.url));
+  const run = spawnSync(process.execPath, [script], { encoding: 'utf8' });
   expect(run.stderr).toBe('');
   expect(run.status).toBe(0);
 });
