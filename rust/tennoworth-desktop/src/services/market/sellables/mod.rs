@@ -677,21 +677,6 @@ mod tests {
                 unnamed: false,
             }
         );
-        let names = [("test barrel".to_owned(), "test_barrel".to_owned())].into();
-        let settled = market.trade_window(&db, &names, true).unwrap();
-        assert_eq!(
-            (settled.given, settled.settling),
-            (
-                [("test_barrel".to_owned(), copies(2))].into(),
-                [
-                    ("test_barrel".to_owned(), copies(1)),
-                    ("test_receiver".to_owned(), copies(2)),
-                    ("test_set".to_owned(), copies(1)),
-                ]
-                .into()
-            )
-        );
-
         db.insert_trade(
             &crate::services::game_log::eelog::TradeEvent {
                 partner: "Seller".into(),

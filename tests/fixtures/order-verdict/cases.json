@@ -21,7 +21,7 @@
   },
   "cases": [
     {
-      "name": "a leveled copy is not a tradeable one (N1)",
+      "name": "a leveled copy is not a tradeable one",
       "input": {
         "rows": [
           {
@@ -301,7 +301,7 @@
       }
     },
     {
-      "name": "a mod listed at rank 0 is never judged (D2)",
+      "name": "a mod listed at rank 0 is never judged",
       "input": {
         "items": {
           "primed_flow": {
@@ -336,7 +336,7 @@
       }
     },
     {
-      "name": "a ranked listing above its rank's copies not in use is advice the health check does not show yet (D2)",
+      "name": "a ranked listing above its rank's copies not in use is advice the health check does not show yet",
       "input": {
         "rows": [
           {
@@ -456,7 +456,70 @@
             "suggested": 0,
             "fixable": true
           }
+        ],
+        "owned_checked": true
+      }
+    },
+    {
+      "name": "a priced blueprint is never judged, since the scan names no blueprint",
+      "input": {
+        "rows": [
+          {
+            "key": "receiver|",
+            "slug": "receiver",
+            "count": 1,
+            "leveled": 0
+          }
+        ],
+        "items": {
+          "receiver": {
+            "scanned": true,
+            "named": true,
+            "subtypes": [
+              "blueprint",
+              "crafted"
+            ]
+          }
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "receiver",
+            "quantity": 1,
+            "created_at": 1000000,
+            "subtype": "blueprint"
+          },
+          {
+            "id": "o2",
+            "slug": "receiver",
+            "quantity": 2,
+            "created_at": 1000000,
+            "subtype": "crafted"
+          }
         ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": null,
+            "listed": 1,
+            "fits": null,
+            "scanned": null,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          },
+          "o2": {
+            "kind": null,
+            "listed": 2,
+            "fits": null,
+            "scanned": null,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": []
       }
     },
     {
@@ -560,56 +623,6 @@
         "window": {
           "received": [
             "barrel"
-          ]
-        },
-        "orders": [
-          {
-            "id": "o1",
-            "slug": "barrel",
-            "quantity": 1,
-            "created_at": 1000000
-          }
-        ]
-      },
-      "expect": {
-        "orders": {
-          "o1": {
-            "kind": null,
-            "listed": 1,
-            "fits": null,
-            "scanned": 0,
-            "given": 0,
-            "unsure": 0,
-            "certain": false
-          }
-        },
-        "issues": []
-      }
-    },
-    {
-      "name": "a set received since the scan counts for its parts' listings too",
-      "input": {
-        "items": {
-          "barrel": {
-            "scanned": true,
-            "named": true
-          },
-          "test_set": {
-            "scanned": true,
-            "named": false
-          }
-        },
-        "recipes": {
-          "test_set": {
-            "parts": {
-              "barrel": 1
-            }
-          }
-        },
-        "window": {
-          "received": [
-            "barrel",
-            "test_set"
           ]
         },
         "orders": [
@@ -839,13 +852,14 @@
             "kind": null,
             "listed": 1,
             "fits": null,
-            "scanned": 0,
+            "scanned": null,
             "given": 0,
             "unsure": 0,
             "certain": false
           }
         },
-        "issues": []
+        "issues": [],
+        "owned_checked": false
       }
     },
     {
@@ -1222,7 +1236,7 @@
             "kind": null,
             "listed": 1,
             "fits": null,
-            "scanned": 0,
+            "scanned": null,
             "given": 0,
             "unsure": 0,
             "certain": false
@@ -1255,7 +1269,7 @@
             "kind": null,
             "listed": 1,
             "fits": null,
-            "scanned": 0,
+            "scanned": null,
             "given": 0,
             "unsure": 0,
             "certain": false
@@ -1299,7 +1313,7 @@
             "kind": null,
             "listed": 3,
             "fits": null,
-            "scanned": 1,
+            "scanned": null,
             "given": 0,
             "unsure": 0,
             "certain": false
@@ -1341,7 +1355,7 @@
             "kind": null,
             "listed": 3,
             "fits": null,
-            "scanned": 1,
+            "scanned": null,
             "given": 0,
             "unsure": 0,
             "certain": false
@@ -1403,7 +1417,7 @@
       }
     },
     {
-      "name": "the trade check names a certain problem and counts the unsure ones on one line (D3)",
+      "name": "the trade check names a certain problem and counts the unsure ones on one line",
       "input": {
         "rows": [
           {

@@ -402,9 +402,7 @@ impl HealthKind {
             QuantityKind::RankShort => None,
         }
     }
-}
 
-impl HealthKind {
     fn parse(name: &str) -> Option<Self> {
         Some(match name {
             "overpriced" => Self::Overpriced,

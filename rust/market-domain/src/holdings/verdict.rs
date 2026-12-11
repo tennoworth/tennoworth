@@ -310,7 +310,7 @@ fn measure(input: &HoldingsInput, order: &Listing) -> Option<Measure> {
             given.copies,
         ));
     }
-    // The scan misses rank-0 copies kept in Upgrades (D2).
+    // The scan misses rank-0 copies kept in Upgrades.
     if facts.ranked {
         return None;
     }
@@ -355,7 +355,12 @@ fn measure(input: &HoldingsInput, order: &Listing) -> Option<Measure> {
             .or_else(|| absent_is_none(input, facts, true).then_some(0));
             Some(single(scanned, total, total))
         }
-        Some(size) if priced_variant(&input.items, slug, size) => {
+        // Of the other priced variants, the scan names only fish sizes: a
+        // blueprint and its crafted item read as one subtype-less row.
+        Some(size)
+            if crate::inventory::fish_size_index(size).is_some()
+                && priced_variant(&input.items, slug, size) =>
+        {
             let scanned = tradeable(&input.rows, |row| {
                 unranked(row) && row.subtype.as_deref() == Some(size)
             })
@@ -378,23 +383,28 @@ fn quantity(
     order: &Listing,
     judged: bool,
 ) -> OrderQuantity {
-    let measured = input
-        .items
-        .get(&order.slug)
-        .filter(|facts| facts.scanned)
-        .and_then(|_| measure(input, order));
     let mut verdict = OrderQuantity {
         kind: None,
         listed: order.quantity,
         fits: None,
-        scanned: measured.as_ref().and_then(|m| m.scanned),
-        given: measured.as_ref().map_or(0, |m| m.given),
-        unsure: measured.as_ref().map_or(0, |m| m.unsure),
+        scanned: None,
+        given: 0,
+        unsure: 0,
         certain: false,
     };
-    let Some(measured) = measured.filter(|_| judged && !touched(input, order)) else {
+    // Without evidence the scan's counts describe no listing, so none is
+    // reported: a reader would take them as checked.
+    let Some(measured) = input
+        .items
+        .get(&order.slug)
+        .filter(|facts| facts.scanned && judged && !touched(input, order))
+        .and_then(|_| measure(input, order))
+    else {
         return verdict;
     };
+    verdict.scanned = measured.scanned;
+    verdict.given = measured.given;
+    verdict.unsure = measured.unsure;
     let window = &input.window;
     let received = measured
         .slugs
@@ -443,7 +453,9 @@ fn quantity(
 mod tests {
     use super::super::{holdings, Keep, Recipe, Scan};
     use super::*;
-    use crate::listing::{assess_listing, check_lines, HealthInput, HealthKind, HealthPrefs};
+    use crate::listing::{
+        assess_listing, assess_listings, check_lines, HealthInput, HealthKind, HealthPrefs,
+    };
     use serde_json::{json, Value};
 
     fn fixture(name: &str) -> Value {
@@ -493,19 +505,23 @@ mod tests {
         request.orders.into_iter().next().unwrap()
     }
 
-    fn issues(
-        input: &HoldingsInput,
-        verdicts: &BTreeMap<String, OrderQuantity>,
-        muted: &[HealthKind],
-    ) -> Vec<Value> {
-        let prefs = HealthPrefs {
+    fn prefs(muted: &[HealthKind]) -> HealthPrefs {
+        HealthPrefs {
             rule: crate::listing::PriceRule {
                 basis: None,
                 offset: 0.0,
             },
             tolerance: 0.0,
             muted: muted.to_vec(),
-        };
+        }
+    }
+
+    fn issues(
+        input: &HoldingsInput,
+        verdicts: &BTreeMap<String, OrderQuantity>,
+        muted: &[HealthKind],
+    ) -> Vec<Value> {
+        let prefs = prefs(muted);
         input
             .orders
             .iter()
@@ -542,6 +558,21 @@ mod tests {
                 as_f64(expect["issues"].clone()),
                 "{name}: health issues"
             );
+            if let Some(checked) = expect.get("owned_checked") {
+                let orders: Vec<_> = input
+                    .orders
+                    .iter()
+                    .flatten()
+                    .filter_map(|listing| {
+                        Some(health_input(listing, held.orders.get(&listing.id)?))
+                    })
+                    .collect();
+                assert_eq!(
+                    Value::from(assess_listings(&orders, &prefs(&muted)).owned_checked),
+                    *checked,
+                    "{name}: owned checked"
+                );
+            }
             if let Some(lines) = expect.get("lines") {
                 let actual = check_lines(
                     input.orders.as_deref().unwrap_or_default(),
@@ -661,7 +692,6 @@ mod tests {
                 subtype: None,
                 rank: None,
                 quantity: listed,
-                per_trade: 1,
                 created_at: None,
             }]),
             orders_error: None,

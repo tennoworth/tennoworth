@@ -247,7 +247,6 @@ impl OwnSellOrder {
             subtype: self.subtype.clone(),
             rank,
             quantity: self.quantity,
-            per_trade: self.per_trade,
             created_at: self.created_at,
         })
     }

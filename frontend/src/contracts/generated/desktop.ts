@@ -287,10 +287,6 @@ id: string, slug: string, subtype: string | null,
  */
 rank: number | null, quantity: number,
 /**
- * The copies one trade moves.
- */
-per_trade: number,
-/**
  * When the market says the order was created, epoch ms. Never when it
  * last changed: every reprice moves that.
  */
@@ -529,7 +525,7 @@ export type TradeWindow = { given: { [key in string]: TradedCopies },
  */
 settling: { [key in string]: TradedCopies }, received: Array<string>,
 /**
- * A trade moved an item no catalogue names: it may be any item.
+ * A trade brought in an item no catalogue names: it may be any item.
  */
 unnamed: boolean, };
 

@@ -1453,7 +1453,6 @@ mod tests {
                 subtype: None,
                 rank: None,
                 quantity,
-                per_trade: 1,
                 created_at: None,
             }])
         };

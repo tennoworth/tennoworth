@@ -166,17 +166,10 @@ pub struct Listing {
     #[serde(default)]
     pub rank: Option<u32>,
     pub quantity: u32,
-    /// The copies one trade moves.
-    #[serde(default = "one")]
-    pub per_trade: u32,
     /// When the market says the order was created, epoch ms. Never when it
     /// last changed: every reprice moves that.
     #[serde(default)]
     pub created_at: Option<i64>,
-}
-
-fn one() -> u32 {
-    1
 }
 
 /// A listing a batch would send. Each replaces the account's own order with
@@ -1018,7 +1011,6 @@ pub fn check_send(input: &HoldingsInput, sends: &[Send]) -> Result<(), SendRefus
         subtype: send.subtype.clone(),
         rank: rank_of(send.rank),
         quantity: send.quantity,
-        per_trade: 1,
         created_at: None,
     }));
     let projected_input = HoldingsInput {

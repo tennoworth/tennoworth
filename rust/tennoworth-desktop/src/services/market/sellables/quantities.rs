@@ -62,14 +62,12 @@ impl MarketData {
 
     /// What the trades since the latest scan moved (`Db::trades_since_scan`),
     /// as holdings reads them. `rows` names each scanned row's slug by its
-    /// lowercased display name. A line waiting for the scan goes to
-    /// `settling` only when `scan_settles`: the next scan is coming and will
-    /// adjust its listing.
+    /// lowercased display name. A line waiting for the scan counts as given
+    /// like any other.
     pub(crate) fn trade_window(
         &self,
         db: &Db,
         rows: &BTreeMap<String, String>,
-        scan_settles: bool,
     ) -> Result<market_domain::holdings::TradeWindow, String> {
         use crate::persistence::LineOutcome;
         let mut window = market_domain::holdings::TradeWindow::default();
@@ -99,11 +97,7 @@ impl MarketData {
                 }
                 "given" => {
                     let copies = u32::try_from(item.qty).unwrap_or(u32::MAX);
-                    let moved = if scan_settles && outcome == Some(LineOutcome::AwaitsScan) {
-                        &mut window.settling
-                    } else {
-                        &mut window.given
-                    };
+                    let moved = &mut window.given;
                     add_copies(
                         moved,
                         &slug,
@@ -356,7 +350,7 @@ impl MarketData {
                 .ok_or("Inventory quantity exceeds supported limits.")?;
             row.in_use = row.in_use.saturating_add(in_use.min(count));
         }
-        let window = self.trade_window(db, &names, false)?;
+        let window = self.trade_window(db, &names)?;
         Ok((rows.into_values().collect(), window))
     }
 
