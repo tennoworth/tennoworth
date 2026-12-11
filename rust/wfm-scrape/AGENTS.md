@@ -74,6 +74,14 @@ cycle, with the descriptive UA, and never from a visitor's browser.
   and a key carried past the stale window, or of unknown age, is dropped with
   the stale warning. One surface stamp pinned to the prior run let rotating
   endpoint failures hold a surface at its oldest age indefinitely.
+- **Shape changes and partial reads must not shrink a surface published as
+  fresh.** WFCD names no component any more, and warframestat will follow:
+  a nameless component is named from its path (`path_guess_candidates`), and
+  a component of a listed set that nothing names marks the parent maps
+  partial. The calendar's prime rows come from the bulk item payload, so a
+  cycle with Resurgence alone merges over the prior calendar; and while the
+  WFCD read is partial, a prime the prior calendar had vaulted stays vaulted
+  (`carry_prior_vaults`), as it does in `vault_status`.
 - **Annual usage has two contracts.** `usage_history` stores compact immutable
   year maps; current `usage` stores the newest rich MR curve used by scoring.
   Validate them separately. A valid compact latest year must still be

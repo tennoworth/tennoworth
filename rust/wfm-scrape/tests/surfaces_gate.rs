@@ -1961,6 +1961,85 @@ fn a_failed_parent_fetch_merges_vault_status_instead_of_dropping_part_tags() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// The calendar a vaulted prime's advice reads must not drop the vault when a
+/// source fails: a failed WFCD file keeps the prior row's vault, and a cycle
+/// with Resurgence but no bulk item payload keeps every prior prime row.
+#[test]
+fn a_partial_source_keeps_the_calendar_vaults_and_prime_rows() {
+    let dir = stage_fixtures("build");
+    let responses_path = dir.join("fixture_responses.json");
+    let build = |now: &str| {
+        let out = run(
+            &[
+                "build",
+                "--fixtures-dir",
+                dir.to_str().unwrap(),
+                "--now",
+                now,
+            ],
+            &dir,
+        );
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        std::fs::copy(dir.join("market.json"), dir.join("prior-market.json")).unwrap();
+        serde_json::from_slice::<serde_json::Value>(
+            &std::fs::read(dir.join("market.json")).unwrap(),
+        )
+        .unwrap()
+    };
+    let read = || -> serde_json::Map<String, serde_json::Value> {
+        serde_json::from_slice(&std::fs::read(&responses_path).unwrap()).unwrap()
+    };
+    let write = |responses: &serde_json::Map<String, serde_json::Value>| {
+        std::fs::write(&responses_path, serde_json::to_vec(responses).unwrap()).unwrap();
+    };
+    const BULK: &str = "https://api.warframestat.us/items/";
+    const WARFRAMES: &str =
+        "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Warframes.json";
+
+    // warframestat's older copy: Volt Prime not vaulted, its estimate passed.
+    // WFCD: vaulted on 2026-06-20.
+    let mut responses = read();
+    responses[BULK].as_array_mut().unwrap().push(serde_json::json!({
+        "category": "Warframes", "name": "Volt Prime", "uniqueName": "/Lotus/Powersuits/Volt/VoltPrime",
+        "releaseDate": "2014-10-01", "vaulted": false, "estimatedVaultDate": "2026-06-01"
+    }));
+    responses[WARFRAMES][0]["vaultDate"] = "2026-06-20".into();
+    responses.insert(
+        "https://api.warframestat.us/pc/vaultTrader/".into(),
+        serde_json::json!({
+            "initialStart": "2026-06-01T00:00:00.000Z",
+            "schedule": [{"expiry": "2026-07-15T00:00:00.000Z", "item": "M P V Volt Prime Single Pack"}]
+        }),
+    );
+    write(&responses);
+    let volt = |market: &serde_json::Value| market["calendar"]["primes"]["volt_prime_set"].clone();
+    let first = build("2026-07-01T12:00:00Z");
+    assert_eq!(volt(&first)["vaulted"], true);
+    assert_eq!(volt(&first)["vault_date"], "2026-06-20");
+
+    responses.remove(WARFRAMES);
+    write(&responses);
+    let second = build("2026-07-01T15:00:00Z");
+    assert_eq!(second["vault_status"]["volt_prime_set"], "vaulted");
+    assert_eq!(volt(&second)["vaulted"], true, "{}", volt(&second));
+    assert_eq!(volt(&second)["vault_date"], "2026-06-20");
+
+    responses.remove(BULK);
+    write(&responses);
+    let third = build("2026-07-01T18:00:00Z");
+    assert!(third["calendar"]["resurgence"].is_array());
+    assert_eq!(volt(&third)["vaulted"], true, "{}", third["calendar"]);
+    assert_eq!(
+        third["surface_provenance"]["calendar"]["disposition"],
+        "merged_partial"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// A key upstream stopped returning, on a surface one of whose sources keeps
 /// failing: the merge carries it with its own stamp through the next build, and
 /// drops it once it is older than the stale window instead of pinning the

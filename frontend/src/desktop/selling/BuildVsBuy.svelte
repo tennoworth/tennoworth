@@ -149,13 +149,13 @@
   .bvb {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: var(--s2);
   }
   h4 {
     margin: 0;
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--s2);
   }
   .sub,
   .note,
@@ -179,7 +179,7 @@
   }
   th,
   td {
-    padding: 0.3rem 0.6rem;
+    padding: var(--s1) var(--s2);
     text-align: left;
     border-bottom: 1px solid var(--hairline);
     font-size: var(--text-body);
