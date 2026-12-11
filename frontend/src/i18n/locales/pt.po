@@ -2803,7 +2803,7 @@ msgstr "Anúncios novos começam <b>ocultos</b>. Anúncios existentes mantêm a 
 #, fuzzy
 #| msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; set a rank only if you're listing a leveled copy. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
 msgctxt "review.lead"
-msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; a row of ranked copies comes with its rank. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
+msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; a row of ranked copies names its rank after the item. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
 msgstr "Revise cada linha. O preço padrão é o preço de venda estimado - o menor anúncio ativo, ajustado pela mediana recente para que um anúncio troll isolado não o defina (mínimo de 5p). Rank 0 = sem rank; defina um rank só se estiver anunciando uma cópia com nível. Anúncios novos são publicados <b>ocultos</b>. Atualizações substituem a quantidade existente e preservam a visibilidade."
 
 #. Trade session budget line.
@@ -2984,25 +2984,16 @@ msgid "Live lowest online ask / highest online bid for this exact rank or refine
 msgstr "Menor oferta de venda online / maior oferta de compra online para este rank ou refinamento exato (após “Verificar preços ao vivo”). Clique num valor para usá-lo."
 
 #. Column header.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "review.col.rank"
-msgid "Rank"
-msgstr "Rank"
-
-#. Tooltip of the Rank header.
-#, fuzzy
-#| msgid "Mod/arcane rank of the copies you're listing. 0 = unranked (dupe stacks). Ignored for items WFM doesn't rank."
-msgctxt "review.col.rankTitle"
-msgid "Mod/arcane rank of the copies you're listing, from your last scan. 0 = unranked (dupe stacks). Ignored for items WFM doesn't rank."
-msgstr "Rank de mod/arcano das cópias que você está anunciando. 0 = sem rank (pilhas duplicadas). Ignorado para itens sem rank no WFM."
-
-#. Column header.
 #. Max 10 characters.
 #, fuzzy
 msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "Subtotal"
+
+#. Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.
+msgctxt "review.adviceHold"
+msgid "Advice: hold. Left out unless you tick it."
+msgstr ""
 
 #. Screen reader name of a row checkbox.
 #, fuzzy
@@ -3146,7 +3137,7 @@ msgstr ""
 
 #. Why Send is off, on the rank of a row.
 msgctxt "review.refuse.rank"
-msgid "Rank {rank} is past this item's top rank on warframe.market ({max}). Leave this row out and scan again."
+msgid "Rank {rank} is past this item's top rank on warframe.market ({max}). Leave this row out: its market data changed since it was priced."
 msgstr ""
 
 #. Why Send is off.

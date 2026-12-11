@@ -55,6 +55,12 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
      *  and quantity that left them out: the note holds only while both do. */
     trimmed: { count: number; lot: number; quantity: number } | null;
     session?: SessionConstraint;
+    /** The calendar advisor says to hold this item. */
+    held: boolean;
+    /** What the planner offered, before any orders read: the session caps
+     *  are recomputed from it on each read, so a listing raised and then put
+     *  back gives its copies back. */
+    base: { sellable: number; limits?: Record<string, number> };
     reviewed_order?: ReviewedOrder;
     market?: MarketItemEntry;
   }
@@ -134,6 +140,10 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
 
   function initialPlanFor(rows: InputRow[]): PlanRow[] {
     return rows.map((r) => {
+      // A batch keeps the rows the advisor says to hold, so the player can
+      // overrule it, but does not send them unless the player does. A row
+      // listed on its own was chosen, so it starts ticked.
+      const held = r.advice === 'hold';
       const platinum = listingPrice(r, input.priceRule, input.market);
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
@@ -151,7 +161,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         subtype: r.subtype ?? null,
         variant: r.variant ?? null,
         name: r.name,
-        include: true,
+        include: !held || rows.length === 1,
+        held,
         platinum,
         prefill: platinum,
         // Every copy the player can sell, so the review totals what the pick
@@ -166,6 +177,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         market: r.market,
         owned: r.owned,
         sellable,
+        base: { sellable, limits: r.component_limits ? { ...r.component_limits } : undefined },
         leveled: r.leveled ?? 0,
         // The scan row's rank: 0 for unranked copies, or the rank of a ranked
         // row's copies. The review never changes it, so the price it opened
@@ -228,16 +240,28 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
 
   /** The session's copies of each item, listed ones included, from its last read. */
   let sessionQuantities: Record<string, number> = {};
-  /** A component's free copies can be no more than the session's copies less
-   *  every listed copy the review has read. The planner's limits counted the
-   *  listings it saw; one raised since then takes its copies out of the pool. */
-  function clampLimits(): void {
+  let sessionSupported: string[] | null = null;
+  /** A session row's caps from the planner's offer, the session's last read
+   *  and the listings the review last read. The listed copies are the
+   *  session's own, so they come back on top of the offer, up to the session
+   *  count. A component's free copies can be no more than the session's
+   *  copies less every listed copy read: a listing raised since the planner
+   *  ran takes its copies out of the pool, and one put back returns them. */
+  function sessionSellable(row: PlanRow): number {
+    if (sessionSupported && !sessionSupported.includes(row.slug)) return 0;
+    return Math.min(row.base.sellable + row.listed, sessionQuantities[row.slug] ?? 0);
+  }
+  function applySessionCaps(): void {
     const listed = new Map<string, number>();
     for (const row of plan) for (const [slug, count] of Object.entries(row.components ?? { [row.slug]: 1 })) {
       listed.set(slug, (listed.get(slug) ?? 0) + count * row.listed);
     }
-    for (const row of plan) if (row.component_limits) for (const slug of Object.keys(row.component_limits)) {
-      row.component_limits[slug] = Math.max(0, Math.min(row.component_limits[slug], (sessionQuantities[slug] ?? 0) - (listed.get(slug) ?? 0)));
+    for (const row of plan) {
+      if (!row.session) continue;
+      row.sellable = sessionSellable(row);
+      const limits = row.base.limits;
+      if (limits) row.component_limits = Object.fromEntries(Object.entries(limits).map(([slug, limit]) =>
+        [slug, Math.max(0, Math.min(limit, (sessionQuantities[slug] ?? 0) - (listed.get(slug) ?? 0)))]));
     }
   }
 
@@ -250,12 +274,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       const context = plan[0]?.session;
       sessionRemaining = state.allowance.remaining;
       sessionQuantities = state.quantities;
-      for (const row of plan) {
-        row.sellable = Math.min(row.sellable, state.quantities[row.slug] ?? 0);
-        if (state.supported_slugs && !state.supported_slugs.includes(row.slug)) row.sellable = 0;
-        row.bulk = state.bulk_slugs.includes(row.slug);
-      }
-      clampLimits();
+      sessionSupported = state.supported_slugs ?? null;
+      for (const row of plan) row.bulk = state.bulk_slugs.includes(row.slug);
+      applySessionCaps();
       sessionProblem = context && state.allowance.snapshot_id === context.snapshot_id && state.allowance.utc_day === context.utc_day
         ? null : t('listing.dayChanged');
       await tick();
@@ -288,24 +309,25 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         // A send replaces this order's quantity, and the session's offer left
         // its copies out: keep them, and the session's copies on top.
         const kept = next.state === 'existing' ? next.quantity : 0;
-        // The session's count already holds the listed copies: a listing
-        // raised since the planner ran adds none, so clamp after the shift.
-        const shift = kept - row.listed;
-        row.quantity += shift;
-        row.sellable = Math.min(row.sellable + shift, sessionQuantities[row.slug] ?? 0);
+        row.quantity += kept - row.listed;
         row.listed = kept;
+        // The session's count already holds the listed copies: a listing
+        // raised since the planner ran adds none.
+        row.sellable = sessionSellable(row);
         // The planner sized the lot for the offered copies alone. Drop a part
         // lot the kept copies leave over, so the review starts sendable with
         // the planned trades. Only on the first read and only the planner's
         // own quantity: a value the player typed, before or after a read, is
         // never rounded, and an uneven lot then shows for them to fix.
         const whole = row.quantity - row.quantity % row.per_trade;
-        if (untouched && whole !== row.quantity && whole >= Math.max(1, kept)) {
+        // A trim that still leaves the row over its copies fits nothing, so
+        // it would only name copies left out of a row the send refuses.
+        if (untouched && whole !== row.quantity && whole >= Math.max(1, kept) && whole <= row.sellable) {
           row.trimmed = { count: row.quantity - whole, lot: row.per_trade, quantity: whole };
           row.quantity = whole;
         }
       }
-      clampLimits();
+      applySessionCaps();
       ordersReady = true;
       if (confirm && changed) {
         networkError = t('listing.ordersChanged');

@@ -237,6 +237,8 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
     };
     let live_price = read.ask.map(|ask| {
         let price = match (&row.session_market, rule) {
+            // The Trade Session planner rounds its clearing price up per copy,
+            // so the review must too, or it flags the planner's own price.
             (Some(m), _) => clearing_price(&PricedEntry {
                 vol: m.vol.unwrap_or(0.0),
                 low_sell: live.low_sell.unwrap_or(ask),
@@ -244,23 +246,24 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
                 median_now: m.median_now.unwrap_or(0.0),
                 median_90d: m.median_90d.unwrap_or(0.0),
                 thin_median: m.thin_median.unwrap_or(0.0),
-            }),
+            })
+            .ceil(),
             (None, Some(rule)) => {
                 let evidence = PriceEvidence {
                     lowest_ask: Some(ask),
                     ..row.evidence.clone().unwrap_or_default()
                 };
-                price_from_rule(*rule, &evidence).unwrap_or(ask)
+                let target = price_from_rule(*rule, &evidence).unwrap_or(ask);
+                // A rule's lot is priced as My orders' health check prices it:
+                // the whole platinum nearest the target for the lot. The send
+                // prices each copy, so take the highest whole per-copy price
+                // whose lot stays within it.
+                let lot = row.lot.filter(|n| safe(*n) && *n >= 1.0).unwrap_or(1.0);
+                (whole_lot(target, lot) / lot).floor()
             }
-            (None, None) => ask,
+            (None, None) => ask.ceil(),
         };
-        // A lot is priced as My orders' health check prices it: the whole
-        // platinum nearest the target for the lot. The send prices each copy,
-        // so take the highest whole per-copy price whose lot stays within it.
-        let lot = row.lot.filter(|n| safe(*n) && *n >= 1.0).unwrap_or(1.0);
-        (whole_lot(price, lot) / lot)
-            .floor()
-            .max(f64::from(MIN_PLATINUM))
+        price.max(f64::from(MIN_PLATINUM))
     });
     let verdict = match (live_price, live.top_buy) {
         (Some(target), _) if platinum > target + tolerance => LiveVerdict::Above,
@@ -814,6 +817,19 @@ mod tests {
             one(bare, json!({ "basis": "lowest-ask", "offset": 10 }), 0.0).live_price,
             Some(30.0)
         );
+    }
+
+    #[test]
+    fn a_session_lot_is_judged_by_the_price_its_planner_set() {
+        // A thin market (vol 2) clears at 1.5 x the 20.3p median, 30.45p, and
+        // the planner sends 31p a copy in lots of 3. Unchanged live, the
+        // review must agree with it rather than flag it against a per-lot floor.
+        let row = json!({ "platinum": 31, "avg": 20.3, "median": 20.3, "lot": 3,
+                          "live": live(40.0, None), "session": true,
+                          "session_market": { "vol": 2, "avg": 20.3, "median_now": 20.3, "median_90d": 20.3 } });
+        let verdict = one(row, Value::Null, 0.0);
+        assert_eq!(verdict.live_price, Some(31.0));
+        assert_eq!(verdict.live, Some(LiveVerdict::Ok));
     }
 
     #[test]
