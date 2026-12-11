@@ -143,6 +143,15 @@ it('drops live prices when the WFM session changes during a review', async () =>
   expect(c.plan[0].platinum).toBe(20);
 });
 
+it('starts the rows the advisor says to hold left out of a batch, but not one listed alone', () => {
+  const held = { ...rows[0], slug: 'ash_prime_set', key: 'ash_prime_set', name: 'Ash Prime Set', advice: 'hold' as const };
+  const { c } = setup([rows[0], held]);
+  expect(c.plan.map(r => [r.slug, r.include, r.held])).toEqual([['primed_flow', true, false], ['ash_prime_set', false, true]]);
+  expect(c.selectedCount).toBe(1);
+  const alone = setup([held]).c;
+  expect(alone.plan[0]).toMatchObject({ include: true, held: true });
+});
+
 it('prepares every row for the review with its snapshot, bulk status and own listed copies', () => {
   const context = { snapshotId: 7, bulkSlugs: new Set(['arcane_energize']), listedFor: (row: ListingCandidate) => row.slug === 'arcane_energize' ? 2 : 0 };
   const base = { name: 'X', owned: 5, sellable: 3, low_sell: 10, avg_price: 10, clearing_price: 10 };
@@ -278,6 +287,35 @@ it('does not count the copies of a listing raised after the planner ran twice', 
   expect(c.canSubmit).toBe(false);
   await c.send();
   expect(transport.submitPlan).not.toHaveBeenCalled();
+});
+
+it('gives the copies back when a raised listing is put back', async () => {
+  // Owns 3, 2 listed, the session offers 1. The listing goes to 3 on the
+  // website, then back to 2: the planned 3 copies can go out again.
+  const fetchOrders = vi.fn().mockResolvedValueOnce([order('primed_flow', 2)])
+    .mockResolvedValueOnce([order('primed_flow', 3)]).mockResolvedValue([order('primed_flow', 2)]);
+  const { c } = setup([offer('primed_flow', 1, { primed_flow: 1 })], { fetchOrders });
+  await settle();
+  expect(await c.refreshReviewOrders(false)).toBe(true);
+  flushSync();
+  expect(c.canSubmit).toBe(false);
+  expect(await c.refreshReviewOrders(false)).toBe(true);
+  flushSync();
+  expect(c.plan[0]).toMatchObject({ quantity: 3, sellable: 3, listed: 2 });
+  expect(c.plan[0].component_limits).toEqual({ primed_flow: 1 });
+  expect(c.allocationProblem).toBeNull();
+  expect(c.canSubmit).toBe(true);
+});
+
+it('names no left-out copies for a trim that still leaves the row over its copies', async () => {
+  // Lots of 3, 5 copies in the session, 3 offered over 2 listed; the listing
+  // is now 4. The 7 copies trimmed to 6 are still over 5, so nothing is trimmed.
+  const { c } = setup([offer('arcane_energize', 3, { arcane_energize: 3 }, { per_trade: 3, bulk: true })],
+    { fetchOrders: vi.fn().mockResolvedValue([order('arcane_energize', 4)]) },
+    { desktopTradeSessionState: sessionState({ arcane_energize: 5 }, ['arcane_energize']) });
+  await settle();
+  expect(c.plan[0]).toMatchObject({ quantity: 7, sellable: 5, listed: 4, trimmed: null });
+  expect(c.canSubmit).toBe(false);
 });
 
 it('does not count the copies of a listing raised before the first orders read twice', async () => {

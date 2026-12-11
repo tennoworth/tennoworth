@@ -236,7 +236,7 @@
   .board {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: var(--s3);
   }
   .sub,
   .gap {
@@ -270,7 +270,7 @@
   }
   th,
   td {
-    padding: 0.35rem 0.6rem;
+    padding: var(--cell) var(--s2);
     text-align: left;
     border-bottom: 1px solid var(--hairline);
     font-size: var(--text-body);
@@ -302,7 +302,7 @@
   .name-in {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--s2);
   }
   /* Digits line up in a column so a scan down the ducat cost is readable. */
   .num {
@@ -333,19 +333,19 @@
     font-size: var(--text-control);
   }
   .scrap[open] > summary {
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--s2);
   }
   .picks {
-    margin: 0.4rem 0;
+    margin: var(--s2) 0;
     padding: 0;
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: 2px;
   }
   .picks li {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s2);
     align-items: baseline;
     font-size: var(--text-control);
   }

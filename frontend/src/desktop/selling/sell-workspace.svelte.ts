@@ -379,9 +379,12 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get guidanceOwned() { return guidanceOwned; },
     get availableOwned() { return availableOwned; },
     /** Copies on the row's own open order, read with its free copies; 0 when
-     *  holdings do not describe the current inventory. */
-    listedFor(row: { key?: string; slug: string; subtype?: string | null; rank?: number | null }) {
-      return holdings?.[row.key ?? `${row.slug}|${row.subtype ?? ''}${row.rank ? `|${row.rank}` : ''}`]?.own_listed ?? 0;
+     *  holdings do not describe the current inventory. A set row is no scan
+     *  row: its order's copies come from holdings' own set orders. */
+    listedFor(row: { key?: string; slug: string; subtype?: string | null; rank?: number | null; set?: unknown }) {
+      if (!holdings) return 0;
+      if (row.set) return protection.state?.own_sets?.[row.slug] ?? 0;
+      return holdings[row.key ?? `${row.slug}|${row.subtype ?? ''}${row.rank ? `|${row.rank}` : ''}`]?.own_listed ?? 0;
     },
     get results() { return results; },
     get sort() { return sort; },

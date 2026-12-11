@@ -596,23 +596,17 @@ pub fn backup_file(path: &Path, destination: &Path) -> anyhow::Result<()> {
         options.mode(0o600);
     }
     drop(options.open(&partial)?);
+    // SQLite does not flush a VACUUM INTO target; atomic_file::rename flushes
+    // it, moves it into place and flushes the directory.
     let result = db
         .execute("VACUUM INTO ?1", [partial.to_string_lossy().as_ref()])
         .map_err(anyhow::Error::from)
-        .and_then(|_| {
-            fs::File::open(&partial)?.sync_all()?;
-            verify_backup(&partial)
-        });
-    if let Err(error) = result {
+        .and_then(|_| verify_backup(&partial))
+        .and_then(|()| atomic_file::rename(&partial, destination).map_err(anyhow::Error::from));
+    if result.is_err() {
         let _ = fs::remove_file(&partial);
-        return Err(error);
     }
-    fs::rename(&partial, destination)?;
-    #[cfg(unix)]
-    if let Some(parent) = destination.parent() {
-        fs::File::open(parent)?.sync_all()?;
-    }
-    Ok(())
+    result
 }
 
 fn partial_path(destination: &Path) -> PathBuf {

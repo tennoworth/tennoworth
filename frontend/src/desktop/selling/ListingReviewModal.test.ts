@@ -135,9 +135,10 @@ describe('ListingReviewModal', () => {
   // so the send names copies the scan holds at the rank the price is for.
   it('shows the scan row\'s rank without an edit and sends it unchanged', async () => {
     const transport = makeTransport();
-    const { container } = openModal({ rows: [{ ...rows[0], rank: 5, market: { avg: 20, vol: 5, max_rank: 5 } }], transport });
+    openModal({ rows: [{ ...rows[0], rank: 5, market: { avg: 20, vol: 5, max_rank: 5 } }], transport });
     expect(screen.queryByRole('spinbutton', { name: /Rank/ })).toBeNull();
-    expect(container.querySelectorAll('tbody tr td')[7]?.textContent).toBe('5');
+    expect(screen.queryByRole('columnheader', { name: /Rank/ })).toBeNull();
+    expect(screen.getByRole('spinbutton', { name: 'Price for Accelerated Blast · rank 5, platinum' })).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: /Send 1 listing/ }));
     await waitFor(() => expect(transport.submitPlan).toHaveBeenCalledWith([
       expect.objectContaining({ slug: 'accelerated_blast', rank: 5 }),
@@ -147,7 +148,22 @@ describe('ListingReviewModal', () => {
   it('does not offer Send for a scan rank past the item\'s top rank', () => {
     openModal({ rows: [{ ...rows[0], rank: 6, market: { avg: 20, vol: 5, max_rank: 5 } }] });
     expect((screen.getByRole('button', { name: /Send 1 listing/ }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("Accelerated Blast: Rank 6 is past this item's top rank on warframe.market (5). Leave this row out and scan again.")).toBeTruthy();
+    expect(screen.getByText("Accelerated Blast: Rank 6 is past this item's top rank on warframe.market (5). Leave this row out: its market data changed since it was priced.")).toBeTruthy();
+    // The refusal sits on the rank after the name, as its tooltip.
+    const rank = screen.getByTitle(/Rank 6 is past/);
+    expect(rank.classList.contains('refused')).toBe(true);
+    expect(rank.textContent).toContain('rank 6');
+  });
+
+  it('names two rows of one item apart by their ranks, and no rank for an unranked item', () => {
+    openModal({ rows: [
+      { ...rows[0], key: 'accelerated_blast', rank: 0, market: { avg: 20, vol: 5, max_rank: 5 } },
+      { ...rows[0], key: 'accelerated_blast|5', rank: 5, market: { avg: 20, vol: 5, max_rank: 5 } },
+      { ...rows[1] },
+    ] });
+    expect(screen.getByRole('checkbox', { name: 'Include Accelerated Blast · rank 0' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Include Accelerated Blast · rank 5' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: `Include ${rows[1].name}` })).toBeTruthy();
   });
 
   it('names the batch cap when more rows are selected than one batch takes', () => {
