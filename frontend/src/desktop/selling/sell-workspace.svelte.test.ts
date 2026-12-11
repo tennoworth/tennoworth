@@ -20,6 +20,7 @@ function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id
   const owned = new Map(winner.parts.map((part) => [`${part.slug}|`, record(part.slug)]));
   const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
     items: { ash_prime_blueprint: { low_sell: 20, vol: 30 }, ash_prime_chassis: { low_sell: 20, vol: 30 }, ash_prime_set: { low_sell: 60, vol: 40 } },
+    calendar: { primes: [] },
     set_to_parts: { ash_prime_set: { name: 'Ash Prime', parts: winner.parts.map((part) => ({ slug: part.slug, component_name: part.name, quantity: 1 })) } } } as unknown as Market;
   const services = {
     scoreInventoryNative: vi.fn(async () => new Map()),
@@ -77,7 +78,8 @@ describe('sell workspace', () => {
       expect(services.scoreInventoryNative.mock.calls.some((call) => ((call as unknown[])[0] as Map<string, unknown>).has('ash_prime_set|'))).toBe(true);
       expect(ws().sessionFacts.phase).toBe('done');
     });
-    const session = services.scoreInventoryNative.mock.calls.filter((call) => !((call as unknown[])[0] as Map<string, unknown>).has('ash_prime_set|')).at(-1) as unknown[];
+    // The session run is handed the workspace's own availability map.
+    const session = services.scoreInventoryNative.mock.calls.find((call) => (call as unknown[])[4] === ws().availability) as unknown[];
     expect((session[4] as Map<string, number>).get('ash_prime_blueprint|')).toBe(1);
     expect((session[4] as Map<string, number>).get('ash_prime_chassis|')).toBe(1);
   });
@@ -99,6 +101,31 @@ describe('sell workspace', () => {
     expect(ws().listingAction).toBe('keep');
     expect(ws().listingActionLabel).toBe('Review the goal');
     expect(ws().listableRows).toEqual([]);
+  });
+
+  // A set row is offered like any item, so the advisor is asked about it:
+  // a set it says to hold must not head the picks.
+  it('asks the advisor about the complete sets the parts make', async () => {
+    const { services, stop } = workspace();
+    cleanup = stop;
+    await vi.waitFor(() => {
+      flushSync();
+      const asked = services.evaluateAdvisor.mock.calls.map((call) => ((call as unknown[])[0] as { slugs: string[] }).slugs);
+      expect(asked.at(-1)).toEqual(['ash_prime_blueprint', 'ash_prime_chassis', 'ash_prime_set']);
+    });
+  });
+
+  // Sell's set split changes only Sell's copies, so it must not restart the
+  // session's scoring and blank its batch.
+  it('does not score Trade Session again when Sell splits off a set', async () => {
+    const { ws, services, stop } = workspace('session');
+    cleanup = stop;
+    await vi.waitFor(() => {
+      flushSync();
+      expect(services.scoreInventoryNative.mock.calls.some((call) => ((call as unknown[])[0] as Map<string, unknown>).has('ash_prime_set|'))).toBe(true);
+      expect(ws().sessionFacts.phase).toBe('done');
+    });
+    expect(services.scoreInventoryNative.mock.calls.filter((call) => (call as unknown[])[4] === ws().availability)).toHaveLength(1);
   });
 
   // A scan holds a set only as its parts, so the set's own order is not on
