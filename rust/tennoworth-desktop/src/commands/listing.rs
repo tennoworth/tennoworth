@@ -1430,10 +1430,7 @@ mod tests {
             )
             .unwrap();
             let size = |subtype: &str| {
-                ["", "Medium", "Large"][["small", "medium", "large"]
-                    .iter()
-                    .position(|s| *s == subtype)
-                    .unwrap()]
+                ["", "Medium", "Large"][market_domain::inventory::fish_size_index(subtype).unwrap()]
             };
             let scanned: Vec<_> = input
                 .rows
