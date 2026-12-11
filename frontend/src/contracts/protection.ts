@@ -1,4 +1,4 @@
-import type { HeldRow, ListingsChecked, RowHolding } from './generated/desktop';
+import type { Gap, HeldRow, ListingsChecked, RowHolding } from './generated/desktop';
 
 export interface ProtectionPlan {
   reserves: Record<string, number>;
@@ -31,6 +31,8 @@ export interface ProtectionState {
   /** Listings the scan measured, of those it could; fewer when some were
    *  listed or raised since it. */
   listings_checked: ListingsChecked;
+  /** Why the listings went unchecked, when the scan says; null otherwise. */
+  unchecked_why: Gap | null;
   /** Each owned row's share of its allocation, by the row's key. */
   rows: Record<string, RowHolding>;
   /** Slugs the Keep editor can protect. */

@@ -405,6 +405,10 @@ pub struct Holdings {
     /// the scan (no evidence, or a listing that cannot be placed): the Keep
     /// status must not read that as "nothing wrong".
     pub listings_unchecked: bool,
+    /// Why `listings_unchecked`, when the scan's evidence says (the game
+    /// says the inventory changed since it, say); `None` for listings the
+    /// app could not place.
+    pub unchecked_why: Option<Gap>,
     /// How many listings the scan measured, of those it could: fewer means
     /// some were made or raised since it, and the Keep status must say so
     /// rather than call the listings checked.
@@ -803,6 +807,10 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
     let listings_unchecked = input.orders.as_ref().is_some_and(|own| !own.is_empty())
         && (matches!(input.evidence, Evidence::None(_)) || orders.is_empty());
     let listings_checked = verdict::checked(input, &orders, latest);
+    let unchecked_why = match input.evidence {
+        Evidence::None(gap) if listings_unchecked => Some(gap),
+        _ => None,
+    };
     Holdings {
         items,
         ranked,
@@ -811,6 +819,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         conflicts,
         may_conflict,
         listings_unchecked,
+        unchecked_why,
         listings_checked,
         goal_unresolved,
         issues,

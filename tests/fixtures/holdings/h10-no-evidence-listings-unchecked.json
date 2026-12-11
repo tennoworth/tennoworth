@@ -65,6 +65,7 @@
     "conflicts": false,
     "may_conflict": false,
     "listings_unchecked": true,
+    "unchecked_why": "inventory_changed",
     "sends": [],
     "kept_listings": []
   },

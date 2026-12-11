@@ -81,6 +81,7 @@
     "conflicts": false,
     "may_conflict": false,
     "listings_unchecked": true,
+    "unchecked_why": null,
     "orders": {},
     "sends": [],
     "kept_listings": []

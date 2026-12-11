@@ -1837,7 +1837,7 @@ mod tests {
                 )
                 .unwrap()
             };
-            let actual = serde_json::json!({"items": state.items, "ranked": state.ranked, "rows": state.rows, "conflicts": state.conflicts, "may_conflict": state.may_conflict, "listings_unchecked": state.listings_unchecked, "listings_checked": state.listings_checked, "goal_unresolved": state.goal_unresolved});
+            let actual = serde_json::json!({"items": state.items, "ranked": state.ranked, "rows": state.rows, "conflicts": state.conflicts, "may_conflict": state.may_conflict, "listings_unchecked": state.listings_unchecked, "listings_checked": state.listings_checked, "unchecked_why": state.unchecked_why, "goal_unresolved": state.goal_unresolved});
             for key in ["items", "ranked"] {
                 for (slug, expected) in case.expect[key].as_object().into_iter().flatten() {
                     if input
@@ -1875,7 +1875,12 @@ mod tests {
                     actual["conflicts"], case.expect["conflicts"],
                     "{name}: conflicts"
                 );
-                for key in ["may_conflict", "listings_unchecked", "listings_checked"] {
+                for key in [
+                    "may_conflict",
+                    "listings_unchecked",
+                    "listings_checked",
+                    "unchecked_why",
+                ] {
                     if let Some(expected) = case.expect.get(key) {
                         assert_eq!(&actual[key], expected, "{name}: {key}");
                     }

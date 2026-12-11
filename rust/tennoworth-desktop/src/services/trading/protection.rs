@@ -117,6 +117,9 @@ pub struct ProtectionState {
     /// Listings the scan measured, of those it could
     /// (`Holdings::listings_checked`).
     pub listings_checked: market_domain::holdings::ListingsChecked,
+    /// Why the listings went unchecked, when the scan says
+    /// (`Holdings::unchecked_why`).
+    pub unchecked_why: Option<market_domain::holdings::Gap>,
     /// Each row's share of its allocation, by the row's key.
     pub rows: BTreeMap<String, RowHolding>,
     /// Slugs the Keep editor can protect.
@@ -314,6 +317,7 @@ fn protection_state(
         may_conflict: holdings.may_conflict,
         listings_unchecked: holdings.listings_unchecked,
         listings_checked: holdings.listings_checked,
+        unchecked_why: holdings.unchecked_why,
         rows: holdings.rows,
         protectable: holdings.protectable,
         unknown: holdings.unknown,

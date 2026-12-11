@@ -26,7 +26,7 @@ export async function callDomain<K extends Operation>(operation: K, input: Input
 }
 
 export async function evaluateTradeSession(request: Omit<SessionRequest, 'candidates'> & { candidates: SessionCandidate[] }): Promise<SessionPlan> {
-  const result = await callDomain('trade_session', { ...request, candidates: request.candidates.map(row => ({ ...row, subtype: row.subtype ?? undefined, verdict: row.verdict ?? undefined })) });
+  const result = await callDomain('trade_session', { ...request, candidates: request.candidates.map(row => ({ ...row, subtype: row.subtype ?? undefined, holds: row.holds ?? undefined, verdict: row.verdict ?? undefined })) });
   const candidates = new Map(request.candidates.map(row => [row.key, row]));
   const rows = result.rows.map(row => {
     const source = candidates.get(row.key);

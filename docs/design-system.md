@@ -499,7 +499,12 @@ ranked item) counts in neither. The Keep status follows the same split: listings
 past the copies owned on a vouched scan are a warning and "Some quantities
 need review"; on a scan the app cannot vouch for they are a neutral notice
 pointing to My orders and "Some listings may need a check"; while no listing
-could be measured the status stops short of Applied. Gaming Mode's Orders line
+could be measured the status stops short of Applied, and when the game says
+the inventory changed since the scan both say so and ask for a scan ("Inventory
+changed since your last scan - scan to check listings"). The trade card before
+a trade adds that reason only when it has something else to say, so a mission
+return brings no card of its own. Trade Session still leaves out an item
+listed past what the last scan holds when no verdict judges it. Gaming Mode's Orders line
 counts only what one press fixes as needing a fix, the rest as to check.
 Muting a listing problem in Settings quiets My orders and the trade check
 only; the Keep status still counts it, since it answers whether the keep

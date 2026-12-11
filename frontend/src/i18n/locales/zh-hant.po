@@ -3596,6 +3596,12 @@ msgctxt "keep.listingsUnchecked"
 msgid "Applied · your listings could not be checked against the scan"
 msgstr "已套用 · 無法將你的上架與掃描對照"
 
+#. Status, when the game says the inventory changed since the last scan, so no listing can be checked against it until the next scan.
+#, fuzzy
+msgctxt "keep.inventoryChanged"
+msgid "Applied · inventory changed since your last scan - scan to check listings"
+msgstr "已套用 · 上次掃描後庫存有變動 - 掃描以檢查上架"
+
 #. Status, when some listings were listed or raised since the last scan, so only the rest could be checked. My orders says the same.
 #, fuzzy
 msgctxt "keep.listingsSomeChecked"
@@ -7124,9 +7130,10 @@ msgstr "未檢查數量：遊戲登入的是另一個帳號"
 
 #. Panel status line when no listing is checked against the inventory.
 #, fuzzy
+#| msgid "quantities not checked: the game says your inventory changed since the last scan"
 msgctxt "orders.unchecked.inventory_changed"
-msgid "quantities not checked: the game says your inventory changed since the last scan"
-msgstr "未檢查數量：遊戲表示上次掃描後你的庫存有變動"
+msgid "quantities not checked: inventory changed since your last scan - scan to check listings"
+msgstr "未檢查數量：上次掃描後庫存有變動 - 掃描以檢查上架"
 
 #. Tooltip.
 #, fuzzy

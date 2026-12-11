@@ -3596,6 +3596,12 @@ msgctxt "keep.listingsUnchecked"
 msgid "Applied · your listings could not be checked against the scan"
 msgstr "Aplicado · tus publicaciones no se pudieron comparar con el escaneo"
 
+#. Status, when the game says the inventory changed since the last scan, so no listing can be checked against it until the next scan.
+#, fuzzy
+msgctxt "keep.inventoryChanged"
+msgid "Applied · inventory changed since your last scan - scan to check listings"
+msgstr "Aplicado · el inventario cambió desde tu último escaneo; escanea para revisar las publicaciones"
+
 #. Status, when some listings were listed or raised since the last scan, so only the rest could be checked. My orders says the same.
 #, fuzzy
 msgctxt "keep.listingsSomeChecked"
@@ -7124,9 +7130,10 @@ msgstr "cantidades sin comprobar: el juego tiene abierta otra cuenta"
 
 #. Panel status line when no listing is checked against the inventory.
 #, fuzzy
+#| msgid "quantities not checked: the game says your inventory changed since the last scan"
 msgctxt "orders.unchecked.inventory_changed"
-msgid "quantities not checked: the game says your inventory changed since the last scan"
-msgstr "cantidades sin comprobar: el juego indica que tu inventario cambió desde el último escaneo"
+msgid "quantities not checked: inventory changed since your last scan - scan to check listings"
+msgstr "cantidades sin revisar: el inventario cambió desde tu último escaneo; escanea para revisar las publicaciones"
 
 #. Tooltip.
 #, fuzzy

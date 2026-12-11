@@ -147,6 +147,12 @@ may_conflict: boolean,
  */
 listings_unchecked: boolean,
 /**
+ * Why `listings_unchecked`, when the scan's evidence says (the game
+ * says the inventory changed since it, say); `None` for listings the
+ * app could not place.
+ */
+unchecked_why: Gap | null,
+/**
  * How many listings the scan measured, of those it could: fewer means
  * some were made or raised since it, and the Keep status must say so
  * rather than call the listings checked.
@@ -524,10 +530,8 @@ listed: number | null,
  */
 listed_per_trade: number | null,
 /**
- * The most copies the item's own order can list: the copies the scan
- * holds that can trade, or for a set what its parts make once kept
- * copies and other listings are set aside. Null when the orders are
- * unread.
+ * The most the item's own order can list (see
+ * [`SessionCandidate::holds`]). Null when the orders are unread.
  */
 holds: number | null,
 /**

@@ -103,9 +103,9 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     const copies = sessionData?.copies[slug];
     return copies ? copies.free ?? copies.estimated : 0;
   }
-  function listedOn(slug: string): Pick<SessionCandidate, 'listed' | 'listed_per_trade' | 'listed_hidden' | 'verdict'> {
+  function listedOn(slug: string): Pick<SessionCandidate, 'listed' | 'listed_per_trade' | 'holds' | 'listed_hidden' | 'verdict'> {
     const copies = sessionData?.copies[slug];
-    return { listed: copies?.listed ?? 0, listed_per_trade: copies?.listed_per_trade ?? 0, listed_hidden: copies?.hidden ?? false, verdict: copies?.verdict };
+    return { listed: copies?.listed ?? 0, listed_per_trade: copies?.listed_per_trade ?? 0, holds: copies?.holds ?? null, listed_hidden: copies?.hidden ?? false, verdict: copies?.verdict };
   }
   // The sets the market prices, with each one's parts reference; their
   // copies are counted natively with the parts'.

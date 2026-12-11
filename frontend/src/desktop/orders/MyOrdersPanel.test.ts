@@ -303,6 +303,12 @@ describe('MyOrdersPanel order verdicts', () => {
     expect(document.querySelector('.orders .rail .exp')?.textContent).not.toMatch(/checked against your last scan/);
   });
 
+  it('says to scan when the inventory changed since the last one', async () => {
+    ledger({ gap: 'inventory_changed' });
+    render(MyOrdersPanel, { props: { transport: makeTransport() } });
+    await waitFor(() => expect(document.querySelector('.orders .rail .exp')?.textContent).toMatch(/quantities not checked: inventory changed since your last scan - scan to check listings/));
+  });
+
   it('judges nothing while the verdicts cannot be read', async () => {
     ledger('unreadable');
     render(MyOrdersPanel, { props: { transport: makeTransport() } });

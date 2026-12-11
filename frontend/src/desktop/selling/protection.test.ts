@@ -16,7 +16,7 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 const inventory = (count: number) => new Map<string, OwnedRecord>([['part', { slug: 'part', name: 'Part', count, leveled: 0, subtype: null, kept_lvl: null, type: 'MiscItems' }]]);
 const allocation = (count: number): ProtectionState => ({ plan: { reserves: {}, goal: null }, snapshot_id: 1,
-  items: { part: { owned: count, protected: 0, estimated: count, listed: 0, available: count } }, issues: [], conflicts: false, rows: {}, protectable: [], unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false, listings_checked: { count: 0, of: 0 }, own_sets: {} });
+  items: { part: { owned: count, protected: 0, estimated: count, listed: 0, available: count } }, issues: [], conflicts: false, rows: {}, protectable: [], unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false, listings_checked: { count: 0, of: 0 }, unchecked_why: null, own_sets: {} });
 
 it('a replacement inventory cannot reuse an outstanding allocation response', async () => {
   let finish!: (value: ProtectionState) => void;

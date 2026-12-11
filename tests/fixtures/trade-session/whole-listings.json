@@ -1,5 +1,5 @@
 {
-  "_comment": "Trade Session plans whole listings (market_domain::trade_session). A row starts from the copies on its live order (listed) and adds free copies: its lot is chosen over listed + free, its first add relists to the next whole lot above the listed copies, the budget caps new trades only, and today's trades left (remaining) cap new and listed trades together; with remaining null the budget caps both. 'planner' rows are [key, quantity, per_trade, trades]; 'sends' are what review_plan and the desktop's send check accept; 'copies' are session_copies over a holdings input; 'refresh' rows are refresh_candidates' [key, sellable, listed, listed_per_trade, listed_hidden]. A first add never costs more than one trade per copy it adds over what the live order takes; Max and Plat per Trade weigh only added copies; an item on a hidden order is left out and not counted for the info line. Read by market-domain, the desktop's send check, and through the web module by the frontend.",
+  "_comment": "Trade Session plans whole listings (market_domain::trade_session). A row starts from the copies on its live order (listed) and adds free copies: its lot is chosen over listed + free, its first add relists to the next whole lot above the listed copies, the budget caps new trades only, and today's trades left (remaining) cap new and listed trades together; with remaining null the budget caps both. 'planner' rows are [key, quantity, per_trade, trades]; 'sends' are what review_plan and the desktop's send check accept; 'copies' are session_copies over a holdings input; 'refresh' rows are refresh_candidates' [key, sellable, listed, listed_per_trade, listed_hidden, holds]. A first add never costs more than one trade per copy it adds over what the live order takes; Max and Plat per Trade weigh only added copies; an item on a hidden order is left out and not counted for the info line. Read by market-domain, the desktop's send check, and through the web module by the frontend.",
   "planner": [
     {
       "name": "x2 at 1 a trade and 1 free, Plat per Trade: one lot of 3, 1 new trade",
@@ -534,7 +534,8 @@
               "top_buy": 0
             },
             "listed": 5,
-            "listed_per_trade": 1
+            "listed_per_trade": 1,
+            "holds": 5
           }
         ]
       },
@@ -585,6 +586,7 @@
             },
             "listed": 3,
             "listed_per_trade": 1,
+            "holds": 1,
             "verdict": {
               "kind": "excess",
               "listed": 3,
@@ -594,6 +596,50 @@
               "unsure": 0,
               "certain": true
             }
+          }
+        ]
+      },
+      "rows": [],
+      "trades": 0,
+      "listed_trades": 0,
+      "other_listings": 1,
+      "excluded": [
+        [
+          "p",
+          "Listed x3, you hold 1 - fix it in My orders."
+        ]
+      ]
+    },
+    {
+      "name": "an order listed past what the scan holds is excluded when no verdict judges it (the scan vouches for nothing)",
+      "request": {
+        "mode": "per-trade",
+        "budget": 8,
+        "target": null,
+        "remaining": 24,
+        "listings": 1,
+        "candidates": [
+          {
+            "key": "p",
+            "slug": "p",
+            "name": "p",
+            "owned": 1,
+            "sellable": 0,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": true,
+            "market": {
+              "avg": 20,
+              "low_sell": 20,
+              "median_now": 20,
+              "median_90d": 20,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 3,
+            "listed_per_trade": 1,
+            "holds": 1
           }
         ]
       },
@@ -637,6 +683,7 @@
             },
             "listed": 2,
             "listed_per_trade": 1,
+            "holds": 1,
             "components": {
               "example_prime_barrel": 1,
               "example_prime_receiver": 1
@@ -693,6 +740,7 @@
             },
             "listed": 1,
             "listed_per_trade": 1,
+            "holds": 1,
             "components": {
               "example_prime_barrel": 1,
               "example_prime_receiver": 1
@@ -717,7 +765,8 @@
               "top_buy": 0
             },
             "listed": 0,
-            "listed_per_trade": 0
+            "listed_per_trade": 0,
+            "holds": 1
           },
           {
             "key": "example_prime_receiver",
@@ -738,7 +787,8 @@
               "top_buy": 0
             },
             "listed": 0,
-            "listed_per_trade": 0
+            "listed_per_trade": 0,
+            "holds": 1
           }
         ]
       },
@@ -1074,6 +1124,7 @@
             },
             "listed": 3,
             "listed_per_trade": 1,
+            "holds": 1,
             "verdict": {
               "kind": "excess",
               "listed": 3,
@@ -1126,6 +1177,7 @@
             },
             "listed": 3,
             "listed_per_trade": 1,
+            "holds": 1,
             "verdict": {
               "kind": "kept",
               "listed": 3,
@@ -1146,49 +1198,6 @@
         [
           "p",
           "Listed x3 sells copies you keep - fix it in My orders."
-        ]
-      ]
-    },
-    {
-      "name": "an order My orders does not flag is not called over-listed",
-      "request": {
-        "mode": "per-trade",
-        "budget": 8,
-        "target": null,
-        "remaining": 24,
-        "listings": 1,
-        "candidates": [
-          {
-            "key": "p",
-            "slug": "p",
-            "name": "p",
-            "owned": 1,
-            "sellable": 0,
-            "leveled": 0,
-            "type": "Mod",
-            "hold": false,
-            "bulk": true,
-            "market": {
-              "avg": 20,
-              "low_sell": 20,
-              "median_now": 20,
-              "median_90d": 20,
-              "vol": 300,
-              "top_buy": 0
-            },
-            "listed": 3,
-            "listed_per_trade": 1
-          }
-        ]
-      },
-      "rows": [],
-      "trades": 0,
-      "listed_trades": 0,
-      "other_listings": 1,
-      "excluded": [
-        [
-          "p",
-          "No confirmed sellable copies after protection and trade checks."
         ]
       ]
     }
@@ -1448,7 +1457,8 @@
           1,
           3,
           1,
-          true
+          true,
+          4
         ]
       ]
     },
@@ -1506,7 +1516,8 @@
           1,
           2,
           2,
-          false
+          false,
+          null
         ]
       ]
     }

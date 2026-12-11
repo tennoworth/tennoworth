@@ -118,6 +118,24 @@ impl Told {
     }
 }
 
+/// Said on the card before a trade while the game says the inventory changed
+/// since the last scan: the listings go unchecked until the next one.
+const INVENTORY_CHANGED_LINE: &str =
+    "Inventory changed since your last scan - scan to check listings";
+
+/// The card's lines about the trades left, and why the listings go
+/// unchecked when the inventory changed since the scan. The reason rides
+/// only on a card that has something else to say, so a return from every
+/// mission does not bring a card of its own.
+fn with_scan_aside(mut left: Vec<String>, evidence: Evidence) -> Vec<String> {
+    if !left.is_empty()
+        && evidence == Evidence::None(market_domain::holdings::Gap::InventoryChanged)
+    {
+        left.push(INVENTORY_CHANGED_LINE.to_string());
+    }
+    left
+}
+
 /// What a sale on offer pays against what the listings ask for the items it
 /// gives, when it pays less than [`PRICE_FLOOR_PERCENT`] of that. An item
 /// without a listing counts for nothing, and one logged without its rank at
@@ -214,10 +232,12 @@ pub fn trade_starting(app: &AppHandle) {
                 });
             }
         }
+        let judge = Judge::gather(app, &db);
+        let left = with_scan_aside(left, judge.evidence);
         let signed_in = signed_in(app);
         let problems = signed_in
             .as_ref()
-            .and_then(|signed_in| listing_lines(app, &db, signed_in));
+            .and_then(|signed_in| listing_lines(app, &db, signed_in, &judge));
         let told = tell(signed_in.as_ref(), |told, heard| {
             told.before_trade(heard, left, problems, Instant::now())
         });
@@ -233,10 +253,11 @@ pub fn trade_starting(app: &AppHandle) {
 pub fn after_scan(app: &AppHandle) {
     let db = app.state::<Db>();
     let now = crate::services::unix_now();
+    let judge = Judge::gather(app, &db);
     let signed_in = signed_in(app);
     let problems = signed_in
         .as_ref()
-        .and_then(|signed_in| listing_lines(app, &db, signed_in));
+        .and_then(|signed_in| listing_lines(app, &db, signed_in, &judge));
     let Some(lines) = tell(signed_in.as_ref(), |told, heard| {
         told.after_scan(heard, problems, Instant::now())
     }) else {
@@ -310,8 +331,12 @@ fn read_listings(
 /// The listing problems of `signed_in`'s account, or `None` when they cannot
 /// be judged: no scan says what the player owns, or the listings cannot be
 /// read. This check never asks for anything.
-fn listing_lines(app: &AppHandle, db: &Db, signed_in: &SignedIn) -> Option<Vec<String>> {
-    let judge = Judge::gather(app, db);
+fn listing_lines(
+    app: &AppHandle,
+    db: &Db,
+    signed_in: &SignedIn,
+    judge: &Judge,
+) -> Option<Vec<String>> {
     // The scan says nothing: none, another account's, or out of date.
     if matches!(judge.evidence, Evidence::None(_)) {
         return None;
@@ -341,7 +366,7 @@ fn listing_lines(app: &AppHandle, db: &Db, signed_in: &SignedIn) -> Option<Vec<S
             .flatten()
             .as_deref(),
     );
-    judged_lines(db, &market, &judge, &book, &muted, |slug| {
+    judged_lines(db, &market, judge, &book, &muted, |slug| {
         unlocked
             .catalog
             .get(slug)
@@ -670,6 +695,24 @@ mod tests {
             told.after_scan(&mut heard, Some(one()), next_visit(4)),
             Some(one())
         );
+    }
+
+    #[test]
+    fn the_card_says_why_listings_go_unchecked_only_when_it_says_something_else() {
+        use market_domain::holdings::Gap;
+        let changed = Evidence::None(Gap::InventoryChanged);
+        assert_eq!(
+            with_scan_aside(Vec::new(), changed),
+            Vec::<String>::new(),
+            "a return from a mission brings no card of its own"
+        );
+        let left = || vec!["You have 1 trade left today".to_string()];
+        assert_eq!(
+            with_scan_aside(left(), changed),
+            [left()[0].clone(), INVENTORY_CHANGED_LINE.to_string()]
+        );
+        assert_eq!(with_scan_aside(left(), Evidence::Watched), left());
+        assert_eq!(with_scan_aside(left(), Evidence::None(Gap::NoScan)), left());
     }
 
     #[test]

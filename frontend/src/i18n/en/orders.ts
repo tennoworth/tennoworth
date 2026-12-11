@@ -140,7 +140,7 @@ export const ORDERS = {
   'orders.unchecked.not_latest': m('quantities not checked: a newer scan is waiting', 'Panel status line when no listing is checked against the inventory.'),
   'orders.unchecked.attempt_failed': m('quantities not checked: the last scan attempt failed', 'Panel status line when no listing is checked against the inventory.'),
   'orders.unchecked.other_account': m('quantities not checked: the game is logged in to another account', 'Panel status line when no listing is checked against the inventory.'),
-  'orders.unchecked.inventory_changed': m('quantities not checked: the game says your inventory changed since the last scan', 'Panel status line when no listing is checked against the inventory.'),
+  'orders.unchecked.inventory_changed': m('quantities not checked: inventory changed since your last scan - scan to check listings', 'Panel status line when no listing is checked against the inventory.'),
   'orders.why.excess': m('Listed ×{listed} but your last scan found {owned} tradeable.', 'Tooltip.'),
   'orders.drift.whyOver': m("Matching the last snapshot's clearing price ({price}p) cuts your ask by {pct}% - a starting point, not a quote.", 'Tooltip.'),
   'orders.drift.whyOverThin': m("Matching the last snapshot's clearing price ({price}p) cuts your ask by {pct}% - a starting point, not a quote (thin book).", 'Tooltip.'),
