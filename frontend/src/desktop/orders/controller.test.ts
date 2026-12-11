@@ -258,7 +258,7 @@ it.each([[1, true], [0, false]])('flags a listing that sells kept copies (fits %
   const stop = controllerTestRoot(() => {
     controller = createOrdersController({
       transport: { fetchOrders, updateOrder } as unknown as DesktopCapabilities,
-      kept: [{ slug: 'barrel', subtype: null, listed: 3, fits }],
+      kept: [{ slug: 'barrel', subtype: null, listed: 3, fits, overlisted: false }],
       onchanged,
     }, { desktopLiveTopPrices: vi.fn().mockResolvedValue([{ slug: 'barrel', rank: 0, low_sell: 20, top_buy: null, sells: [20], buys: [] }]), listenForTauriEvent: vi.fn(() => () => {}), desktopScanTrades: vi.fn().mockResolvedValue(null) } as never);
   });
@@ -282,6 +282,38 @@ it.each([[1, true], [0, false]])('flags a listing that sells kept copies (fits %
     // The holdings are asked again after the fix and the read-back.
     expect(onchanged.mock.calls.length).toBeGreaterThanOrEqual(3);
   }
+});
+
+// A listing with a rank, 0 included, gets no kept verdict: the scan misses
+// rank-0 copies kept in Upgrades (5 Serration counted as 2, keep 1, x2).
+// Listings that together list more than owned (a set and one of its parts)
+// are flagged with no one-click cut: which to lower is the player's call.
+it.each([
+  ['a rank-0 listing', 0, false, []],
+  ['an over-listed listing', null, true, ['over-listed']],
+] as const)('judges %s by native holdings', async (_, rank, overlisted, kinds) => {
+  const listingOf: OwnOrder = { ...order, id: 'barrel', slug: 'barrel', name: 'Barrel', item_id: 'barrel', quantity: 2, rank };
+  const updateOrder = vi.fn().mockResolvedValue({ status: 'ok' });
+  let controller!: ReturnType<typeof createOrdersController>;
+  const stop = controllerTestRoot(() => {
+    controller = createOrdersController({
+      transport: { fetchOrders: vi.fn().mockResolvedValue([listingOf]), updateOrder } as unknown as DesktopCapabilities,
+      kept: [{ slug: 'barrel', subtype: null, listed: 2, fits: overlisted ? 0 : 1, overlisted }],
+    }, { desktopLiveTopPrices: vi.fn().mockResolvedValue([{ slug: 'barrel', rank: rank ?? 0, low_sell: 20, top_buy: null, sells: [20], buys: [] }]), listenForTauriEvent: vi.fn(() => () => {}), desktopScanTrades: vi.fn().mockResolvedValue(null) } as never);
+  });
+  cleanups.push(() => { controller.dispose(); stop(); });
+  flushSync();
+  await settle();
+  await controller.checkLive();
+  flushSync();
+  expect(controller.health.map((h) => h.kind)).toEqual(kinds);
+  for (const h of controller.health) {
+    expect(controller.canFix(h)).toBe(false);
+    expect(controller.healthWhy(h)).toBe('Listed ×2, but your other listings take the same copies: beside them this one can hold no copy. Lower this listing or the other one, whichever you would rather sell.');
+    controller.armOrFix(h);
+  }
+  await settle();
+  expect(updateOrder).not.toHaveBeenCalled();
 });
 
 // A scan vouches for "not owned" and "more than owned" only while native says

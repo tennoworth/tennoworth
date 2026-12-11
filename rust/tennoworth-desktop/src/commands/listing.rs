@@ -595,11 +595,9 @@ fn kept_fix_quantity(
         .and_then(|v| v.as_str());
     let subtype = row.get("subtype").and_then(|v| v.as_str());
     let quantity = row.get("quantity").and_then(serde_json::Value::as_u64);
-    let ranked = row
-        .get("rank")
-        .and_then(serde_json::Value::as_u64)
-        .unwrap_or(0)
-        > 0;
+    // Rank 0 too: the scan misses rank-0 copies kept in Upgrades, so it
+    // cannot say what a ranked listing may hold.
+    let ranked = row.get("rank").is_some_and(|rank| !rank.is_null());
     let (Some(slug), Some(quantity), false, false) = (
         slug,
         quantity,
@@ -636,6 +634,11 @@ fn kept_fix_quantity(
         .iter()
         .find(|kept| kept.slug == slug && kept.subtype.as_deref() == subtype)
         .ok_or_else(|| CmdError::internal(NO_CUT))?;
+    if kept.overlisted {
+        return Err(CmdError::internal(
+            "Your listings of these copies together list more than you own; lower the one you choose.",
+        ));
+    }
     // `kept` sums the own orders with this slug and subtype; any other one
     // keeps its copies, and this order takes what is left.
     let quantity = u32::try_from(quantity).map_err(|_| CmdError::internal(NO_CUT))?;
@@ -1322,6 +1325,21 @@ mod tests {
         let set_deleted = book(vec![order("barrel", "braton_prime_barrel", None, 3)]);
         assert!(fix(&set_deleted, "barrel", 2).is_err());
         assert!(fix(&set_deleted, "gone", 2).is_err());
+
+        // A rank-0 listing is never cut: the scan misses copies in Upgrades.
+        let rank_zero = book(vec![
+            serde_json::json!({"id":"barrel","itemId":"braton_prime_barrel","type":"sell","platinum":20,"item":{"slug":"braton_prime_barrel"},"quantity":3,"rank":0}),
+            order("set", "braton_prime_set", None, 1),
+        ]);
+        assert!(fix(&rank_zero, "barrel", 2).is_err());
+        // Own 2 receivers, keep 1: the set x1 and a receiver x2 together list
+        // more receivers than owned. Flagged, but never cut with one click.
+        let over = book(vec![
+            order("set", "braton_prime_set", None, 1),
+            order("receiver", "braton_prime_receiver", None, 2),
+        ]);
+        assert!(fix(&over, "receiver", 1).is_err());
+        assert!(fix(&over, "set", 1).is_err());
 
         // A goal that no longer resolves offers no cut until it is reviewed.
         db.set_setting(

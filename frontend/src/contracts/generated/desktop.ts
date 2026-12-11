@@ -228,9 +228,16 @@ goal: string | null, };
 
 export type KeptListing = { slug: string, subtype: string | null, listed: number,
 /**
- * The most this order can list and leave every kept copy alone.
+ * The most this order can list and leave every kept copy and every
+ * other listing alone.
  */
-fits: number, };
+fits: number,
+/**
+ * The item's listings together list more copies than the scan can
+ * trade, kept copies aside: which listing to lower is the player's call,
+ * so nothing offers a one-click cut.
+ */
+overlisted: boolean, };
 
 export type ListingOutcomes = { enabled: boolean, window_days: number, session: OutcomeGroup, manual: OutcomeGroup, };
 

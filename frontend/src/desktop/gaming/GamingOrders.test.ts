@@ -21,7 +21,7 @@ it('shows an unfixable kept-copies listing as a row with nothing to press', asyn
     input: {
       transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market,
       scan: { owned: { 'barrel|': 3, 'stock|': 3 }, snapshotId: 1, failed: false, unresolved: 0 },
-      kept: [{ slug: 'barrel', subtype: null, listed: 3, fits: 0 }, { slug: 'stock', subtype: null, listed: 3, fits: 2 }],
+      kept: [{ slug: 'barrel', subtype: null, listed: 3, fits: 0, overlisted: false }, { slug: 'stock', subtype: null, listed: 3, fits: 2, overlisted: false }],
     },
     active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(),
   } });

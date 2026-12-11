@@ -217,16 +217,22 @@ pub enum Issue {
     },
 }
 
-/// An own order that lists copies the keep rules hold back: it fits the
-/// copies the scan can trade, but not the ones left once kept copies and the
-/// item's other listings are set aside.
+/// An own order that lists copies it cannot sell alongside the account's
+/// other orders: on its own it fits the copies the scan can trade, but not
+/// the ones left once kept copies and the item's other listings (a set
+/// listing's parts among them) are set aside.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, TS)]
 pub struct KeptListing {
     pub slug: String,
     pub subtype: Option<String>,
     pub listed: u32,
-    /// The most this order can list and leave every kept copy alone.
+    /// The most this order can list and leave every kept copy and every
+    /// other listing alone.
     pub fits: u32,
+    /// The item's listings together list more copies than the scan can
+    /// trade, kept copies aside: which listing to lower is the player's call,
+    /// so nothing offers a one-click cut.
+    pub overlisted: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq, TS)]
@@ -597,7 +603,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
     let kept_listings = listed
         .as_ref()
         .filter(|_| !goal_unresolved)
-        .map(|listed| kept(listed, &items, &unavailable_by_slug))
+        .map(|listed| kept(input, listed, &items, &unavailable_by_slug))
         .unwrap_or_default();
     let conflicts = items.values().any(Allocation::over_owned)
         || ranked
@@ -618,13 +624,15 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
     }
 }
 
-/// Own unranked orders that list copies a keep rule holds. One that lists
-/// more than the scan can trade is not one: My orders already calls it more
-/// than owned. Each order's `fits` assumes the item's other orders stay as
-/// listed, so two orders of one item (a fish's sizes) each answer as if the
-/// other were not cut: the desktop recomputes against fresh orders before
+/// Own unranked orders, sets included, that list copies a keep rule holds
+/// or another of the account's listings already takes. One that lists more
+/// than the scan can trade on its own is not one: My orders already calls it
+/// more than owned. Each order's `fits` assumes the item's other orders stay
+/// as listed, so two orders of one item (a fish's sizes) each answer as if
+/// the other were not cut: the desktop recomputes against fresh orders before
 /// every cut.
 fn kept(
+    input: &HoldingsInput,
     listed: &Listed,
     items: &BTreeMap<String, Allocation>,
     unavailable: &BTreeMap<&str, u32>,
@@ -640,21 +648,40 @@ fn kept(
         }));
     own.filter(|(_, _, quantity)| *quantity > 0)
         .filter_map(|(slug, subtype, quantity)| {
-            let allocation = items.get(slug)?;
-            let others = allocation.listed?.saturating_sub(quantity);
-            let tradeable = allocation
-                .owned
-                .saturating_sub(unavailable.get(slug.as_str()).copied().unwrap_or(0))
-                .saturating_sub(others);
-            let fits = allocation
-                .owned
-                .saturating_sub(allocation.protected)
-                .saturating_sub(others);
-            (quantity > fits && quantity <= tradeable).then(|| KeptListing {
+            // The copies one listed copy takes: a set's parts, or the item.
+            let single = BTreeMap::from([(slug.clone(), 1)]);
+            let parts = if is_set(slug) {
+                recipe(input, slug).ok()?
+            } else {
+                &single
+            };
+            let (mut fits, mut room, mut alone) = (u32::MAX, u32::MAX, u32::MAX);
+            for (part, count) in parts {
+                let count = (*count).max(1);
+                let allocation = items.get(part)?;
+                let others = allocation
+                    .listed?
+                    .saturating_sub(quantity.checked_mul(count)?);
+                let tradeable = allocation
+                    .owned
+                    .saturating_sub(unavailable.get(part.as_str()).copied().unwrap_or(0));
+                fits = fits.min(
+                    allocation
+                        .owned
+                        .saturating_sub(allocation.protected)
+                        .saturating_sub(others)
+                        / count,
+                );
+                room = room.min(tradeable.saturating_sub(others) / count);
+                alone = alone.min(tradeable / count);
+            }
+            let overlisted = quantity > room;
+            (quantity > fits && quantity <= alone).then(|| KeptListing {
                 slug: slug.clone(),
                 subtype: subtype.cloned(),
                 listed: quantity,
-                fits,
+                fits: fits.min(room),
+                overlisted,
             })
         })
         .collect()

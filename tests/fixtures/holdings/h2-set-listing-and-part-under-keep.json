@@ -52,7 +52,15 @@
         "slug": "braton_prime_barrel",
         "subtype": null,
         "listed": 3,
-        "fits": 2
+        "fits": 2,
+        "overlisted": false
+      },
+      {
+        "slug": "braton_prime_set",
+        "subtype": null,
+        "listed": 1,
+        "fits": 0,
+        "overlisted": false
       }
     ],
     "items": {

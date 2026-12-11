@@ -53,13 +53,15 @@
         "slug": "murkray",
         "subtype": "large",
         "listed": 2,
-        "fits": 1
+        "fits": 1,
+        "overlisted": false
       },
       {
         "slug": "murkray",
         "subtype": "small",
         "listed": 2,
-        "fits": 1
+        "fits": 1,
+        "overlisted": false
       }
     ],
     "items": {

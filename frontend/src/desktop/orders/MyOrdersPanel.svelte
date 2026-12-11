@@ -129,6 +129,7 @@
         {#if controller.healthSummary.excessQty}<span class="chip">{t('orders.chip.excess', { count: controller.healthSummary.excessQty })}</span>{/if}
         {#if controller.healthSummary.notOwned}<span class="chip bad">{t('orders.chip.notOwned', { count: controller.healthSummary.notOwned })}</span>{/if}
         {#if controller.healthSummary.keptQty}<span class="chip">{t('orders.chip.kept', { count: controller.healthSummary.keptQty })}</span>{/if}
+        {#if controller.healthSummary.overListed}<span class="chip">{t('orders.chip.overListed', { count: controller.healthSummary.overListed })}</span>{/if}
       </span>
     </div>
   {/if}
@@ -242,6 +243,9 @@
                       {:else if q.h.kind === 'kept-qty'}
                         <span class="to">×{q.h.current}{#if q.h.suggested > 0}{' '}→ <b>×{q.h.suggested}</b>{/if}</span>
                         {t('orders.health.kept')}
+                      {:else if q.h.kind === 'over-listed'}
+                        <span class="to">×{q.h.current}</span>
+                        {t('orders.health.overListed')}
                       {:else}
                         <span class="to">×{q.h.current}</span>
                         {t('orders.health.notOwned')}

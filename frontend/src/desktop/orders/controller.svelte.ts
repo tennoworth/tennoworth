@@ -388,6 +388,15 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     return { ...counts, sets: input.market?.set_to_parts ?? null, takenAt: evidence?.takenAt ?? null, traded: evidence?.traded ?? null };
   });
 
+  // Native holdings' verdict for an own order. A listing with any rank, 0
+  // included, gets none: the scan misses rank-0 copies kept in Upgrades.
+  function keptFor(o: OwnOrder, slug: string): { keptFits?: number; overlistedFits?: number } {
+    if (o.rank != null) return {};
+    const k = input.kept?.find((entry) => entry.slug === slug && entry.subtype === (o.subtype ?? null));
+    if (!k) return {};
+    return k.overlisted ? { overlistedFits: k.fits } : { keptFits: k.fits };
+  }
+
   // Nothing to assess before a live check or a scan; the tally is still native.
   let healthReport = $derived.by(() => {
     const checked = liveTop.quotes.size > 0 || !!scan;
@@ -403,7 +412,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
             perTrade: o.per_trade, vol: entry ? marketAtRank(entry, o.rank)?.vol : null,
             live: slug ? liveForOrder(o) : null,
             rank: o.rank, subtype: o.subtype,
-            keptFits: o.rank ? undefined : input.kept?.find((k) => k.slug === slug && k.subtype === (o.subtype ?? null))?.fits,
+            ...keptFor(o, slug),
             stats: entry && rankEvidence(entry, o.rank, (o.per_trade ?? 1) > 1),
           };
         })
@@ -586,13 +595,17 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       case 'not-owned': return t('orders.why.notOwned');
       case 'excess-qty': return t('orders.why.excess', { listed: h.current, owned: h.suggested });
       case 'kept-qty': return t('orders.why.kept', { listed: h.current, free: h.suggested });
+      case 'over-listed': return t('orders.why.overListed', { listed: h.current, free: h.suggested });
     }
   }
   // The queue's destructive fix arms first, matching the table's inline delete.
   // A repricing or quantity fix is reversible, so it stays single-click.
   // A listing that sells only kept copies has no quantity to lower to: the
   // player either keeps fewer or ends the listing, and the reason says so.
+  // Listings that together list more than owned have no single listing to
+  // lower: the player picks which.
   function canFix(h: HealthIssue): boolean {
+    if (h.kind === 'over-listed') return false;
     return h.kind !== 'kept-qty' || h.suggested > 0;
   }
   function armOrFix(h: HealthIssue): void {
