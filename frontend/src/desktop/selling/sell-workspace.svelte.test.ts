@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { createSellWorkspace } from './sell-workspace.svelte';
+import { reviewRow } from './listing-review.svelte';
 import type { CompleteSet, ScoredInventoryFact } from '../../contracts/generated/domain';
 import type { Market, OwnedRecord } from '../../contracts/data';
 
@@ -98,6 +99,20 @@ describe('sell workspace', () => {
     expect(ws().listingAction).toBe('keep');
     expect(ws().listingActionLabel).toBe('Review the goal');
     expect(ws().listableRows).toEqual([]);
+  });
+
+  // A scan holds a set only as its parts, so the set's own order is not on
+  // any row; a send for the set replaces that order and must keep its copies.
+  it('starts a set row\'s review at its free copies plus its own order', () => {
+    const { ws, stop } = workspace('sell', { snapshot_id: 1, items: Object.fromEntries(winner.parts.map((part) => [part.slug, allocation])),
+      rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, kept_listings: [], own_sets: { ash_prime_set: 2 } });
+    cleanup = stop;
+    flushSync();
+    const set = { slug: 'ash_prime_set', key: 'ash_prime_set|', name: 'Ash Prime Set', owned: 1, sellable: 1, low_sell: 60, avg_price: 60, clearing_price: 60,
+      set: { parts: [] } } as never;
+    const row = reviewRow(set, { snapshotId: 1, bulkSlugs: null, listedFor: (r) => ws().listedFor(r) });
+    expect(row.listed).toBe(2);
+    expect(row.sellable + (row.listed ?? 0)).toBe(3);
   });
 
   it('does not score for Trade Session while it is closed', async () => {

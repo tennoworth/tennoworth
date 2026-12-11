@@ -252,6 +252,10 @@ pub struct Holdings {
     pub unchecked: u32,
     /// Own orders that list kept copies.
     pub kept_listings: Vec<KeptListing>,
+    /// Copies on each own set order, by set slug. A scan holds a set only as
+    /// its parts, so no row carries them, but a send for the set replaces
+    /// the order and must keep them.
+    pub own_sets: BTreeMap<String, u32>,
 }
 
 fn is_set(slug: &str) -> bool {
@@ -596,6 +600,17 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         .as_ref()
         .map(|listed| kept(listed, &items, &unavailable_by_slug))
         .unwrap_or_default();
+    let own_sets = listed
+        .as_ref()
+        .map(|listed| {
+            listed
+                .own
+                .iter()
+                .filter(|(slug, quantity)| is_set(slug) && **quantity > 0)
+                .map(|(slug, quantity)| (slug.clone(), *quantity))
+                .collect()
+        })
+        .unwrap_or_default();
     let conflicts = items.values().any(Allocation::over_owned)
         || ranked
             .values()
@@ -612,6 +627,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         unknown,
         unchecked,
         kept_listings,
+        own_sets,
     }
 }
 
@@ -1055,6 +1071,41 @@ mod tests {
                         row.key
                     );
                 }
+            }
+            // 6. A set offered at the copies its parts have free, plus those
+            // on its own order, is a send the check accepts: the send replaces
+            // the order, so starting at the free copies alone would lower it.
+            for (set, own) in &held.own_sets {
+                let Some(parts) = case.input.recipes.get(set) else {
+                    continue;
+                };
+                let free = parts
+                    .parts
+                    .iter()
+                    .map(|(part, count)| {
+                        let free = case
+                            .input
+                            .rows
+                            .iter()
+                            .filter(|row| &row.slug == part)
+                            .filter_map(|row| held.rows[&row.key].free)
+                            .sum::<u32>();
+                        free / count
+                    })
+                    .min()
+                    .unwrap_or(0);
+                let send = Send {
+                    slug: set.clone(),
+                    subtype: None,
+                    rank: None,
+                    quantity: free + own,
+                };
+                assert_eq!(
+                    check_send(&case.input, &[send]),
+                    Ok(()),
+                    "{}: {set} at {free} free and {own} listed",
+                    case.name
+                );
             }
         }
     }
