@@ -731,10 +731,9 @@ msgstr "Aucun choix n’atteint le seuil pour l’instant."
 
 #. Card text under "No picks clear the bar right now."
 #, fuzzy
-#| msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
 msgctxt "sell.noPicksBody"
 msgid "Nothing owned is a pick today - check the table below for the rest."
-msgstr "Rien de ce que vous possédez ne s’échange assez souvent ni ne se classe assez haut pour être mis en avant - consultez le tableau ci-dessous pour le reste."
+msgstr "Rien de ce que vous possédez n’est un choix aujourd’hui - consultez le tableau ci-dessous pour le reste."
 
 #. Heading of the best items to sell now.
 #, fuzzy
@@ -768,10 +767,9 @@ msgstr "rétablir"
 
 #. Line under "Top picks".
 #, fuzzy
-#| msgid "Best sells right now, ranked by priority - patience listings excluded."
 msgctxt "sell.picksExplain"
 msgid "Best sells right now: sell-now advice first, then by priority."
-msgstr "Les meilleures ventes du moment, classées par priorité - annonces de patience exclues."
+msgstr "Les meilleures ventes du moment : d’abord le conseil « vendre », puis par priorité."
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
 #, fuzzy
@@ -787,10 +785,9 @@ msgstr "Week-end : environ un quart d’acheteurs de plus qu’en semaine, donc 
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
-#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
 msgctxt "sell.picksExplainTitle"
 msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
-msgstr "Même Priorité que le tableau ci-dessous - prix × probabilité d’écoulement × un poids d’usage DE plafonné. Ce n’est pas de la platine attendue par jour. Un choix doit aussi compter au moins 3 échanges/48 h et {minScore} points de priorité pour atteindre le seuil."
+msgstr "Même Priorité que le tableau ci-dessous - prix × probabilité d’écoulement × un poids d’usage DE plafonné. Ce n’est pas de la platine attendue par jour. Un choix doit aussi compter au moins 3 échanges/48 h et {minScore} points de priorité pour atteindre le seuil. Ce que la colonne Conseil dit de garder et les annonces de patience sont exclus."
 
 #. Tooltip on the trades-left line.
 #, fuzzy
@@ -2994,9 +2991,10 @@ msgid "Subtotal"
 msgstr "Sous-total"
 
 #. Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.
+#, fuzzy
 msgctxt "review.adviceHold"
 msgid "Advice: hold. Left out unless you tick it."
-msgstr ""
+msgstr "Conseil : garder. Exclu sauf si vous le cochez."
 
 #. Screen reader name of a row checkbox.
 #, fuzzy
@@ -3077,19 +3075,22 @@ msgid "{count} owned"
 msgstr "{count} possédés"
 
 #. Under an item name: copies already on the open order, and the quantity it is replaced with.
+#, fuzzy
 msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
-msgstr ""
+msgstr "{listed} déjà en vente · l’annonce passe à {quantity}"
 
 #. Under an item name in a trade session: the copies already listed left a partial lot, so fewer copies are added than the session planned.
+#, fuzzy
 msgctxt "review.lotTrimmed"
 msgid "{count, plural, one {# planned copy left out} other {# planned copies left out}} to keep whole lots of {lot}"
-msgstr ""
+msgstr "{count, plural, one {# exemplaire prévu exclu} other {# exemplaires prévus exclus}} pour garder des lots complets de {lot}"
 
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
+#, fuzzy
 msgctxt "review.lotNote"
 msgid "{units} a trade · {lot}p a lot"
-msgstr ""
+msgstr "{units} par échange · {lot}p le lot"
 
 #. Tooltip on a price that looks wrong.
 #, fuzzy
@@ -3099,69 +3100,82 @@ msgid "More than {pct}% off the 48h average ({avg}p) - double-check before sendi
 msgstr "Écart de plus de {pct} % avec la moyenne sur 48 h ({avg}p) - vérifiez avant l’envoi"
 
 #. Tooltip on a price far from the one the review suggested, often a typo.
+#, fuzzy
 msgctxt "review.priceOffSuggested"
 msgid "More than {pct}% off the suggested price ({price}p) - double-check before sending"
-msgstr ""
+msgstr "Plus de {pct} % d’écart avec le prix suggéré ({price}p) - vérifiez avant d’envoyer"
 
 #. Why Send is off, on the price field.
+#, fuzzy
 msgctxt "review.refuse.price"
 msgid "A price must be a whole number from {min}p to {max}p."
-msgstr ""
+msgstr "Un prix doit être un nombre entier de {min}p à {max}p."
 
 #. Why Send is off, on the price field.
+#, fuzzy
 msgctxt "review.refuse.underReference"
 msgid "Far under the snapshot's lowest ask ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes."
-msgstr ""
+msgstr "Bien en dessous du prix demandé le plus bas de l’instantané ({ask}p) : l’envoi le refuse comme un objet probablement erroné. {min}p ou plus passe."
 
 #. Why Send is off, on the price field; {lot} is units per trade.
+#, fuzzy
 msgctxt "review.refuse.lotTotal"
 msgid "{lot} a trade at this price passes the {cap}p lot cap: {max}p or less each passes."
-msgstr ""
+msgstr "{lot} par échange à ce prix dépassent le plafond de lot de {cap}p : {max}p ou moins l’unité passe."
 
 #. Why Send is off, on the quantity field.
+#, fuzzy
 msgctxt "review.refuse.quantity"
 msgid "A quantity must be a whole number, 1 or more."
-msgstr ""
+msgstr "Une quantité doit être un nombre entier, 1 ou plus."
 
 #. Why Send is off, on the quantity field.
+#, fuzzy
 msgctxt "review.refuse.overSellable"
 msgid "More than the {max} you can list."
-msgstr ""
+msgstr "Plus que les {max} que vous pouvez mettre en vente."
 
 #. Why Send is off, on a trade session quantity: sending fewer would lower a live listing.
+#, fuzzy
 msgctxt "review.refuse.belowListed"
 msgid "{listed, plural, one {# copy is} other {# copies are}} already on this listing: {listed} or more passes."
-msgstr ""
+msgstr "{listed, plural, one {# exemplaire est} other {# exemplaires sont}} déjà dans cette annonce : {listed} ou plus passe."
 
 #. Why Send is off, on the units per trade field.
+#, fuzzy
 msgctxt "review.refuse.lot"
 msgid "Units per trade must be from 1 to {max} and divide the quantity."
-msgstr ""
+msgstr "Les unités par échange doivent aller de 1 à {max} et diviser la quantité."
 
 #. Why Send is off, on the rank of a row.
+#, fuzzy
 msgctxt "review.refuse.rank"
 msgid "Rank {rank} is past this item's top rank on warframe.market ({max}). Leave this row out: its market data changed since it was priced."
-msgstr ""
+msgstr "Le rang {rank} dépasse le rang maximal de cet objet sur warframe.market ({max}). Excluez cette ligne : ses données de marché ont changé depuis son estimation."
 
 #. Why Send is off.
+#, fuzzy
 msgctxt "review.refuse.overBudget"
 msgid "{trades, plural, one {# trade is} other {# trades are}} more than the {budget} the session planned."
-msgstr ""
+msgstr "{trades, plural, one {# échange, c’est} other {# échanges, c’est}} plus que les {budget} prévus par la session."
 
 #. Why Send is off.
+#, fuzzy
 msgctxt "review.refuse.overAllowance"
 msgid "{trades, plural, one {# trade is} other {# trades are}} more than the {remaining} left today."
-msgstr ""
+msgstr "{trades, plural, one {# échange, c’est} other {# échanges, c’est}} plus que les {remaining} restants aujourd’hui."
 
 #. Why Send is off.
+#, fuzzy
 msgctxt "review.refuse.allowanceUnknown"
 msgid "Today's trade allowance is not known yet."
-msgstr ""
+msgstr "Le quota d’échanges du jour n’est pas encore connu."
 
 #. Why Send is off, in the footer: the item, then one of the reasons above.
+#, fuzzy
 msgctxt "review.refuse.onRow"
 msgid "{item}: {reason}"
-msgstr ""
+msgstr "{item} : {reason}"
 
 #. Live cell: the check failed.
 #. Max 4 characters.
@@ -3171,9 +3185,10 @@ msgid "n/a"
 msgstr "n/d"
 
 #. Tooltip sentence after the online asks, when the live price is too far under the snapshot.
+#, fuzzy
 msgctxt "review.liveUnderReference"
 msgid "The send refuses that price: it is under a third of the snapshot's lowest ask ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes."
-msgstr ""
+msgstr "L’envoi refuse ce prix : il est sous le tiers du prix demandé le plus bas de l’instantané ({ask}p), ce qui ressemble à un mauvais objet. Vérifiez l’objet ou excluez la ligne. {min}p ou plus passe."
 
 #. Tooltip.
 #, fuzzy
@@ -3492,9 +3507,10 @@ msgid "Keep rules could not be applied to this inventory. Quantities and sale to
 msgstr "Les règles de conservation n’ont pas pu être appliquées à cet Inventaire. Les quantités et les totaux de vente sont indisponibles."
 
 #. Error. The set is the crafting goal.
+#, fuzzy
 msgctxt "keep.goalUnresolved"
 msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose another goal or none, or until the market data names every part again; sale guidance keeps the parts the set still names."
-msgstr ""
+msgstr "Impossible de déterminer les pièces de {set} à partir des données de marché actuelles. La mise en vente est suspendue jusqu’à ce que vous choisissiez un autre objectif ou aucun, ou que les données de marché nomment de nouveau chaque pièce ; les conseils de vente gardent les pièces que l’ensemble nomme encore."
 
 #. Button.
 #, fuzzy
@@ -4479,9 +4495,10 @@ msgid "The displayed inventory does not match the latest game scan. Scan again b
 msgstr "L’Inventaire affiché ne correspond pas au dernier scan du jeu. Scannez à nouveau avant de publier."
 
 #. Why listing is blocked. The goal is the set the player keeps parts for.
+#, fuzzy
 msgctxt "listing.block.goalUnresolved"
 msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose another goal or none. It clears by itself once the market data names every part again. Sale guidance still shows."
-msgstr ""
+msgstr "L’ensemble de votre objectif de fabrication ne correspond plus aux données de marché : rien ne peut être mis en vente tant que vous n’avez pas choisi un autre objectif ou aucun. Le blocage se lève de lui-même dès que les données de marché nomment de nouveau chaque pièce. Les conseils de vente restent affichés."
 
 #. Why listing is blocked.
 #, fuzzy
@@ -4510,9 +4527,10 @@ msgstr "Scanner le jeu"
 
 #. Button that opens the keep editor to choose the crafting goal again.
 #. Max 22 characters.
+#, fuzzy
 msgctxt "listing.action.reviewGoal"
 msgid "Review the goal"
-msgstr ""
+msgstr "Revoir l’objectif"
 
 #. Button that clears the block.
 #. Max 22 characters.
@@ -6369,14 +6387,16 @@ msgid "{count} not owned"
 msgstr "{count} non possédés"
 
 #. Issue chip: listings that, together with the player's other listings of the same copies (a set listing and one of its parts), list more than the player owns.
+#, fuzzy
 msgctxt "orders.chip.overListed"
 msgid "{count} listed beside another listing"
-msgstr ""
+msgstr "{count} en vente à côté d’une autre annonce"
 
 #. Issue chip: listings that sell copies the player chose to keep.
+#, fuzzy
 msgctxt "orders.chip.kept"
 msgid "{count} selling kept copies"
-msgstr ""
+msgstr "{count} vendent des exemplaires gardés"
 
 #. Error.
 #, fuzzy
@@ -6621,14 +6641,16 @@ msgstr "Fixer qté"
 
 #. Button: opens the editor for what the player keeps, the other way to fix a listing that sells kept copies.
 #. Max 12 characters.
+#, fuzzy
 msgctxt "orders.action.keepRules"
 msgid "Keep rules"
-msgstr ""
+msgstr "Conservation"
 
 #. Screen reader name of the Keep rules button on a listing.
+#, fuzzy
 msgctxt "orders.keepRulesFor"
 msgid "Change the keep rules for {item}"
-msgstr ""
+msgstr "Modifier les règles de conservation de {item}"
 
 #. Fix button.
 #. Max 10 characters.
@@ -6737,14 +6759,16 @@ msgid "not in your inventory"
 msgstr "absent de votre Inventaire"
 
 #. Health cell: with the player's other listings of the same copies, the listing lists more than they own. No fix is offered.
+#, fuzzy
 msgctxt "orders.health.overListed"
 msgid "shares copies with another listing"
-msgstr ""
+msgstr "partage des exemplaires avec une autre annonce"
 
 #. Health cell: the listing is larger than the copies left after the keep rules.
+#, fuzzy
 msgctxt "orders.health.kept"
 msgid "sells copies you keep"
-msgstr ""
+msgstr "vend des exemplaires que vous gardez"
 
 #. Health cell: price above the last market snapshot.
 #, fuzzy
@@ -6912,14 +6936,16 @@ msgid "Your last scan found no tradeable copy - the listing can only disappoint 
 msgstr "Votre dernier scan n’a trouvé aucun exemplaire échangeable - l’annonce ne peut que décevoir un acheteur."
 
 #. Tooltip and Gaming row reason. "Other listings" are, for example, a set listing that uses this part, or a part listing that the set uses.
+#, fuzzy
 msgctxt "orders.why.overListed"
 msgid "Listed ×{listed}, but your other listings take the same copies: beside them this one can hold {free, plural, =0 {no copy} one {# copy} other {# copies}}. Lower this listing or the other one, whichever you would rather sell."
-msgstr ""
+msgstr "En vente ×{listed}, mais vos autres annonces utilisent les mêmes exemplaires : à côté d’elles, il reste pour celle-ci {free, plural, =0 {aucun exemplaire} one {# exemplaire} other {# exemplaires}}. Réduisez cette annonce ou l’autre, selon celle que vous préférez vendre."
 
 #. Tooltip and Gaming row reason.
+#, fuzzy
 msgctxt "orders.why.kept"
 msgid "Listed ×{listed}, but your keep rules leave {free, plural, =0 {no copy} one {# copy} other {# copies}} of it to sell. Lower the listing or keep fewer."
-msgstr ""
+msgstr "En vente ×{listed}, mais vos règles de conservation laissent {free, plural, =0 {aucun exemplaire} one {# exemplaire} other {# exemplaires}} à vendre. Réduisez l’annonce ou gardez-en moins."
 
 #. Tooltip.
 #, fuzzy
@@ -7054,14 +7080,16 @@ msgid "{item} quantity set to {count}."
 msgstr "Quantité de {item} fixée à {count}."
 
 #. Toast, when the new quantity could not be read back.
+#, fuzzy
 msgctxt "orders.qtyChanged"
 msgid "{item} quantity lowered."
-msgstr ""
+msgstr "Quantité de {item} réduite."
 
 #. Toast. A not-owned or over-quantity fix is refused because the scan no longer vouches for the inventory.
+#, fuzzy
 msgctxt "orders.scanNoLongerHolds"
 msgid "Left {item} as it is: the inventory may have changed since the last scan. Scan again to check it."
-msgstr ""
+msgstr "{item} laissé tel quel : l’Inventaire a peut-être changé depuis le dernier scan. Scannez de nouveau pour le vérifier."
 
 #. Toast.
 #, fuzzy
@@ -9050,14 +9078,16 @@ msgid "Listing something you no longer own"
 msgstr "Objet publié que vous ne possédez plus"
 
 #. Checkbox: a listing problem My orders can point out (a set and one of its parts listed together beyond what is owned).
+#, fuzzy
 msgctxt "settings.health.over-listed"
 msgid "Listings sharing the same copies"
-msgstr ""
+msgstr "Annonces partageant les mêmes exemplaires"
 
 #. Checkbox: a listing problem My orders can point out.
+#, fuzzy
 msgctxt "settings.health.kept-qty"
 msgid "Listing copies you keep"
-msgstr ""
+msgstr "Mise en vente d’exemplaires gardés"
 
 #. Price basis option.
 #, fuzzy
@@ -12623,14 +12653,16 @@ msgid "p/ducat"
 msgstr "p/Ducat"
 
 #. Tooltip on the Now column header.
+#, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
-msgstr ""
+msgstr "La moyenne d’au plus cinq des prix demandés les plus bas."
 
 #. Tooltip on the p/ducat column header.
+#, fuzzy
 msgctxt "baro.col.perDucatHint"
 msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr ""
+msgstr "Platine obtenu à la vente par Ducat dépensé. La liste est triée selon cette valeur."
 
 #. Column header.
 #. Max 12 characters.

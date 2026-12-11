@@ -731,10 +731,9 @@ msgstr "目前没有推荐达到门槛。"
 
 #. Card text under "No picks clear the bar right now."
 #, fuzzy
-#| msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
 msgctxt "sell.noPicksBody"
 msgid "Nothing owned is a pick today - check the table below for the rest."
-msgstr "你拥有的物品中没有交易足够频繁、排名足够靠前的——其余物品请查看下方表格。"
+msgstr "今天你拥有的物品中没有推荐项——其余物品请查看下方表格。"
 
 #. Heading of the best items to sell now.
 #, fuzzy
@@ -768,10 +767,9 @@ msgstr "恢复"
 
 #. Line under "Top picks".
 #, fuzzy
-#| msgid "Best sells right now, ranked by priority - patience listings excluded."
 msgctxt "sell.picksExplain"
 msgid "Best sells right now: sell-now advice first, then by priority."
-msgstr "当前最好卖的物品，按优先级排序——不含需要耐心等待的挂单。"
+msgstr "当前最好卖的物品：先列建议“立即出售”的，再按优先级排序。"
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
 #, fuzzy
@@ -787,10 +785,9 @@ msgstr "周末：买家比工作日多约四分之一，挂单卖得更快，价
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
-#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
 msgctxt "sell.picksExplainTitle"
 msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
-msgstr "与下方表格的优先级相同——价格 × 预计成交率 × 有限度的 DE 用量权重。它不是预计的每日白金收入。推荐还需在 48 小时内至少有 3 笔交易，并达到 {minScore} 优先级分数才能入选。"
+msgstr "与下方表格的优先级相同——价格 × 预计成交率 × 有限度的 DE 用量权重。它不是预计的每日白金收入。推荐还需在 48 小时内至少有 3 笔交易，并达到 {minScore} 优先级分数才能入选。建议栏为“持有”的物品和需要耐心等待的挂单不计入。"
 
 #. Tooltip on the trades-left line.
 #, fuzzy
@@ -2994,9 +2991,10 @@ msgid "Subtotal"
 msgstr "小计"
 
 #. Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.
+#, fuzzy
 msgctxt "review.adviceHold"
 msgid "Advice: hold. Left out unless you tick it."
-msgstr ""
+msgstr "建议：持有。除非勾选，否则不包含。"
 
 #. Screen reader name of a row checkbox.
 #, fuzzy
@@ -3077,19 +3075,22 @@ msgid "{count} owned"
 msgstr "拥有 {count}"
 
 #. Under an item name: copies already on the open order, and the quantity it is replaced with.
+#, fuzzy
 msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
-msgstr ""
+msgstr "已上架 {listed} · 挂单将变为 {quantity}"
 
 #. Under an item name in a trade session: the copies already listed left a partial lot, so fewer copies are added than the session planned.
+#, fuzzy
 msgctxt "review.lotTrimmed"
 msgid "{count, plural, one {# planned copy left out} other {# planned copies left out}} to keep whole lots of {lot}"
-msgstr ""
+msgstr "为保持每批 {lot} 份的完整批次，已去掉计划中的 {count, plural, other {# 份}}"
 
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
+#, fuzzy
 msgctxt "review.lotNote"
 msgid "{units} a trade · {lot}p a lot"
-msgstr ""
+msgstr "每笔交易 {units} 份 · 每批 {lot}p"
 
 #. Tooltip on a price that looks wrong.
 #, fuzzy
@@ -3099,69 +3100,82 @@ msgid "More than {pct}% off the 48h average ({avg}p) - double-check before sendi
 msgstr "与 48 小时均价（{avg}p）相差超过 {pct}%——发送前请再次确认"
 
 #. Tooltip on a price far from the one the review suggested, often a typo.
+#, fuzzy
 msgctxt "review.priceOffSuggested"
 msgid "More than {pct}% off the suggested price ({price}p) - double-check before sending"
-msgstr ""
+msgstr "与建议价格（{price}p）相差超过 {pct}%——发送前请再确认"
 
 #. Why Send is off, on the price field.
+#, fuzzy
 msgctxt "review.refuse.price"
 msgid "A price must be a whole number from {min}p to {max}p."
-msgstr ""
+msgstr "价格必须是 {min}p 到 {max}p 之间的整数。"
 
 #. Why Send is off, on the price field.
+#, fuzzy
 msgctxt "review.refuse.underReference"
 msgid "Far under the snapshot's lowest ask ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes."
-msgstr ""
+msgstr "远低于快照最低卖价（{ask}p），发送会将其视为可能选错的物品而拒绝。{min}p 或以上即可通过。"
 
 #. Why Send is off, on the price field; {lot} is units per trade.
+#, fuzzy
 msgctxt "review.refuse.lotTotal"
 msgid "{lot} a trade at this price passes the {cap}p lot cap: {max}p or less each passes."
-msgstr ""
+msgstr "以此价格每笔交易 {lot} 份会超过 {cap}p 的批次上限：每份 {max}p 或以下即可通过。"
 
 #. Why Send is off, on the quantity field.
+#, fuzzy
 msgctxt "review.refuse.quantity"
 msgid "A quantity must be a whole number, 1 or more."
-msgstr ""
+msgstr "数量必须是 1 或以上的整数。"
 
 #. Why Send is off, on the quantity field.
+#, fuzzy
 msgctxt "review.refuse.overSellable"
 msgid "More than the {max} you can list."
-msgstr ""
+msgstr "超过了你可上架的 {max} 份。"
 
 #. Why Send is off, on a trade session quantity: sending fewer would lower a live listing.
+#, fuzzy
 msgctxt "review.refuse.belowListed"
 msgid "{listed, plural, one {# copy is} other {# copies are}} already on this listing: {listed} or more passes."
-msgstr ""
+msgstr "此挂单中已有 {listed, plural, other {# 份}}：{listed} 或以上即可通过。"
 
 #. Why Send is off, on the units per trade field.
+#, fuzzy
 msgctxt "review.refuse.lot"
 msgid "Units per trade must be from 1 to {max} and divide the quantity."
-msgstr ""
+msgstr "每笔交易份数须在 1 到 {max} 之间，且能整除数量。"
 
 #. Why Send is off, on the rank of a row.
+#, fuzzy
 msgctxt "review.refuse.rank"
 msgid "Rank {rank} is past this item's top rank on warframe.market ({max}). Leave this row out: its market data changed since it was priced."
-msgstr ""
+msgstr "等级 {rank} 超过了该物品在 warframe.market 上的最高等级（{max}）。请不要包含此行：定价后其市场数据已变更。"
 
 #. Why Send is off.
+#, fuzzy
 msgctxt "review.refuse.overBudget"
 msgid "{trades, plural, one {# trade is} other {# trades are}} more than the {budget} the session planned."
-msgstr ""
+msgstr "{trades, plural, other {# 笔交易}}超过了会话计划的 {budget} 笔。"
 
 #. Why Send is off.
+#, fuzzy
 msgctxt "review.refuse.overAllowance"
 msgid "{trades, plural, one {# trade is} other {# trades are}} more than the {remaining} left today."
-msgstr ""
+msgstr "{trades, plural, other {# 笔交易}}超过了今天剩余的 {remaining} 笔。"
 
 #. Why Send is off.
+#, fuzzy
 msgctxt "review.refuse.allowanceUnknown"
 msgid "Today's trade allowance is not known yet."
-msgstr ""
+msgstr "尚不知道今天的交易次数上限。"
 
 #. Why Send is off, in the footer: the item, then one of the reasons above.
+#, fuzzy
 msgctxt "review.refuse.onRow"
 msgid "{item}: {reason}"
-msgstr ""
+msgstr "{item}：{reason}"
 
 #. Live cell: the check failed.
 #. Max 4 characters.
@@ -3171,9 +3185,10 @@ msgid "n/a"
 msgstr "无"
 
 #. Tooltip sentence after the online asks, when the live price is too far under the snapshot.
+#, fuzzy
 msgctxt "review.liveUnderReference"
 msgid "The send refuses that price: it is under a third of the snapshot's lowest ask ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes."
-msgstr ""
+msgstr "发送会拒绝该价格：它低于快照最低卖价（{ask}p）的三分之一，这通常意味着物品选错了。请检查物品，或不包含此行。{min}p 或以上即可通过。"
 
 #. Tooltip.
 #, fuzzy
@@ -3492,9 +3507,10 @@ msgid "Keep rules could not be applied to this inventory. Quantities and sale to
 msgstr "保留规则无法应用到此仓库。数量和出售总额不可用。"
 
 #. Error. The set is the crafting goal.
+#, fuzzy
 msgctxt "keep.goalUnresolved"
 msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose another goal or none, or until the market data names every part again; sale guidance keeps the parts the set still names."
-msgstr ""
+msgstr "无法根据当前市场数据确定 {set} 的部件。在你选择其他目标或不设目标，或市场数据重新列出所有部件之前，上架将暂停；出售建议会保留该套装仍列出的部件。"
 
 #. Button.
 #, fuzzy
@@ -4479,9 +4495,10 @@ msgid "The displayed inventory does not match the latest game scan. Scan again b
 msgstr "显示的仓库与最新的游戏扫描不一致。上架前请重新扫描。"
 
 #. Why listing is blocked. The goal is the set the player keeps parts for.
+#, fuzzy
 msgctxt "listing.block.goalUnresolved"
 msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose another goal or none. It clears by itself once the market data names every part again. Sale guidance still shows."
-msgstr ""
+msgstr "你的制作目标套装已与市场数据不符，因此在你选择其他目标或不设目标之前无法上架任何物品。市场数据重新列出所有部件后会自动解除。出售建议仍会显示。"
 
 #. Why listing is blocked.
 #, fuzzy
@@ -4510,9 +4527,10 @@ msgstr "扫描游戏"
 
 #. Button that opens the keep editor to choose the crafting goal again.
 #. Max 22 characters.
+#, fuzzy
 msgctxt "listing.action.reviewGoal"
 msgid "Review the goal"
-msgstr ""
+msgstr "检查目标"
 
 #. Button that clears the block.
 #. Max 22 characters.
@@ -6369,14 +6387,16 @@ msgid "{count} not owned"
 msgstr "{count} 个未拥有"
 
 #. Issue chip: listings that, together with the player's other listings of the same copies (a set listing and one of its parts), list more than the player owns.
+#, fuzzy
 msgctxt "orders.chip.overListed"
 msgid "{count} listed beside another listing"
-msgstr ""
+msgstr "{count} 个与其他挂单重叠"
 
 #. Issue chip: listings that sell copies the player chose to keep.
+#, fuzzy
 msgctxt "orders.chip.kept"
 msgid "{count} selling kept copies"
-msgstr ""
+msgstr "{count} 个在出售保留的物品"
 
 #. Error.
 #, fuzzy
@@ -6621,14 +6641,16 @@ msgstr "设置数量"
 
 #. Button: opens the editor for what the player keeps, the other way to fix a listing that sells kept copies.
 #. Max 12 characters.
+#, fuzzy
 msgctxt "orders.action.keepRules"
 msgid "Keep rules"
-msgstr ""
+msgstr "保留规则"
 
 #. Screen reader name of the Keep rules button on a listing.
+#, fuzzy
 msgctxt "orders.keepRulesFor"
 msgid "Change the keep rules for {item}"
-msgstr ""
+msgstr "更改 {item} 的保留规则"
 
 #. Fix button.
 #. Max 10 characters.
@@ -6737,14 +6759,16 @@ msgid "not in your inventory"
 msgstr "不在你的仓库中"
 
 #. Health cell: with the player's other listings of the same copies, the listing lists more than they own. No fix is offered.
+#, fuzzy
 msgctxt "orders.health.overListed"
 msgid "shares copies with another listing"
-msgstr ""
+msgstr "与其他挂单共用同一批物品"
 
 #. Health cell: the listing is larger than the copies left after the keep rules.
+#, fuzzy
 msgctxt "orders.health.kept"
 msgid "sells copies you keep"
-msgstr ""
+msgstr "在出售你保留的物品"
 
 #. Health cell: price above the last market snapshot.
 #, fuzzy
@@ -6912,14 +6936,16 @@ msgid "Your last scan found no tradeable copy - the listing can only disappoint 
 msgstr "你上次的扫描没有找到可交易的副本——此挂单只会让买家失望。"
 
 #. Tooltip and Gaming row reason. "Other listings" are, for example, a set listing that uses this part, or a part listing that the set uses.
+#, fuzzy
 msgctxt "orders.why.overListed"
 msgid "Listed ×{listed}, but your other listings take the same copies: beside them this one can hold {free, plural, =0 {no copy} one {# copy} other {# copies}}. Lower this listing or the other one, whichever you would rather sell."
-msgstr ""
+msgstr "已上架 ×{listed}，但你的其他挂单占用了同一批物品：算上它们，此挂单最多只能有 {free, plural, other {# 个}}。请减少此挂单或另一个挂单，看你更想卖哪个。"
 
 #. Tooltip and Gaming row reason.
+#, fuzzy
 msgctxt "orders.why.kept"
 msgid "Listed ×{listed}, but your keep rules leave {free, plural, =0 {no copy} one {# copy} other {# copies}} of it to sell. Lower the listing or keep fewer."
-msgstr ""
+msgstr "已上架 ×{listed}，但保留规则只留下 {free, plural, other {# 个}} 可出售。请减少上架数量或少保留一些。"
 
 #. Tooltip.
 #, fuzzy
@@ -7054,14 +7080,16 @@ msgid "{item} quantity set to {count}."
 msgstr "{item} 的数量已设为 {count}。"
 
 #. Toast, when the new quantity could not be read back.
+#, fuzzy
 msgctxt "orders.qtyChanged"
 msgid "{item} quantity lowered."
-msgstr ""
+msgstr "已降低 {item} 的数量。"
 
 #. Toast. A not-owned or over-quantity fix is refused because the scan no longer vouches for the inventory.
+#, fuzzy
 msgctxt "orders.scanNoLongerHolds"
 msgid "Left {item} as it is: the inventory may have changed since the last scan. Scan again to check it."
-msgstr ""
+msgstr "已保持 {item} 不变：自上次扫描后仓库可能已有变化。请重新扫描以确认。"
 
 #. Toast.
 #, fuzzy
@@ -9050,14 +9078,16 @@ msgid "Listing something you no longer own"
 msgstr "挂出了你已不再拥有的物品"
 
 #. Checkbox: a listing problem My orders can point out (a set and one of its parts listed together beyond what is owned).
+#, fuzzy
 msgctxt "settings.health.over-listed"
 msgid "Listings sharing the same copies"
-msgstr ""
+msgstr "共用同一批物品的挂单"
 
 #. Checkbox: a listing problem My orders can point out.
+#, fuzzy
 msgctxt "settings.health.kept-qty"
 msgid "Listing copies you keep"
-msgstr ""
+msgstr "上架了你保留的物品"
 
 #. Price basis option.
 #, fuzzy
@@ -12623,14 +12653,16 @@ msgid "p/ducat"
 msgstr "p/杜卡德"
 
 #. Tooltip on the Now column header.
+#, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
-msgstr ""
+msgstr "最低的至多五个卖价的平均值。"
 
 #. Tooltip on the p/ducat column header.
+#, fuzzy
 msgctxt "baro.col.perDucatHint"
 msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr ""
+msgstr "每花费一枚杜卡德金币可卖得的白金。列表按此排序。"
 
 #. Column header.
 #. Max 12 characters.

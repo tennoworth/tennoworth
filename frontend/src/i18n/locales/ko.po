@@ -731,10 +731,9 @@ msgstr "지금은 기준을 넘는 추천이 없습니다."
 
 #. Card text under "No picks clear the bar right now."
 #, fuzzy
-#| msgid "Nothing owned trades often enough and ranks high enough to headline - check the table below for the rest."
 msgctxt "sell.noPicksBody"
 msgid "Nothing owned is a pick today - check the table below for the rest."
-msgstr "보유한 아이템 중 거래가 충분히 잦고 순위가 높은 것이 없습니다. 나머지는 아래 표를 확인하세요."
+msgstr "오늘은 보유한 아이템 중 추천할 것이 없습니다. 나머지는 아래 표를 확인하세요."
 
 #. Heading of the best items to sell now.
 #, fuzzy
@@ -768,10 +767,9 @@ msgstr "복원"
 
 #. Line under "Top picks".
 #, fuzzy
-#| msgid "Best sells right now, ranked by priority - patience listings excluded."
 msgctxt "sell.picksExplain"
 msgid "Best sells right now: sell-now advice first, then by priority."
-msgstr "지금 팔기 좋은 아이템을 우선순위대로 보여 줍니다. 오래 기다려야 하는 등록은 제외합니다."
+msgstr "지금 팔기 좋은 아이템: ‘지금 판매’ 조언을 먼저, 그다음 우선순위순."
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
 #, fuzzy
@@ -787,10 +785,9 @@ msgstr "주말: 평일보다 구매자가 약 4분의 1 더 많아 등록한 물
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
-#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar."
 msgctxt "sell.picksExplainTitle"
 msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
-msgstr "아래 표와 같은 우선순위입니다. 가격 × 판매 가능성 × 제한된 DE 사용량 가중치로 계산하며, 하루 예상 플래티넘이 아닙니다. 추천에 오르려면 48시간 동안 거래 3회 이상, 우선순위 {minScore}점 이상이 필요합니다."
+msgstr "아래 표와 같은 우선순위입니다. 가격 × 판매 가능성 × 제한된 DE 사용량 가중치로 계산하며, 하루 예상 플래티넘이 아닙니다. 추천에 오르려면 48시간 동안 거래 3회 이상, 우선순위 {minScore}점 이상이 필요합니다. 조언 열이 보유라고 한 아이템과 오래 기다려야 하는 등록은 제외됩니다."
 
 #. Tooltip on the trades-left line.
 #, fuzzy
@@ -2994,9 +2991,10 @@ msgid "Subtotal"
 msgstr "소계"
 
 #. Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.
+#, fuzzy
 msgctxt "review.adviceHold"
 msgid "Advice: hold. Left out unless you tick it."
-msgstr ""
+msgstr "조언: 보유. 체크하지 않으면 제외됩니다."
 
 #. Screen reader name of a row checkbox.
 #, fuzzy
@@ -3077,19 +3075,22 @@ msgid "{count} owned"
 msgstr "{count}개 보유"
 
 #. Under an item name: copies already on the open order, and the quantity it is replaced with.
+#, fuzzy
 msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
-msgstr ""
+msgstr "이미 {listed}개 등록됨 · 등록이 {quantity}개가 됩니다"
 
 #. Under an item name in a trade session: the copies already listed left a partial lot, so fewer copies are added than the session planned.
+#, fuzzy
 msgctxt "review.lotTrimmed"
 msgid "{count, plural, one {# planned copy left out} other {# planned copies left out}} to keep whole lots of {lot}"
-msgstr ""
+msgstr "{lot}개 단위 묶음을 유지하려고 계획한 사본 {count, plural, other {#개}}를 제외했습니다"
 
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
+#, fuzzy
 msgctxt "review.lotNote"
 msgid "{units} a trade · {lot}p a lot"
-msgstr ""
+msgstr "거래당 {units}개 · 묶음당 {lot}p"
 
 #. Tooltip on a price that looks wrong.
 #, fuzzy
@@ -3099,69 +3100,82 @@ msgid "More than {pct}% off the 48h average ({avg}p) - double-check before sendi
 msgstr "48시간 평균({avg}p)과 {pct}% 넘게 차이 납니다. 보내기 전에 다시 확인하세요"
 
 #. Tooltip on a price far from the one the review suggested, often a typo.
+#, fuzzy
 msgctxt "review.priceOffSuggested"
 msgid "More than {pct}% off the suggested price ({price}p) - double-check before sending"
-msgstr ""
+msgstr "권장 가격({price}p)과 {pct}% 넘게 차이 납니다. 보내기 전에 다시 확인하세요"
 
 #. Why Send is off, on the price field.
+#, fuzzy
 msgctxt "review.refuse.price"
 msgid "A price must be a whole number from {min}p to {max}p."
-msgstr ""
+msgstr "가격은 {min}p~{max}p 사이의 정수여야 합니다."
 
 #. Why Send is off, on the price field.
+#, fuzzy
 msgctxt "review.refuse.underReference"
 msgid "Far under the snapshot's lowest ask ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes."
-msgstr ""
+msgstr "스냅샷 최저 판매가({ask}p)보다 훨씬 낮아, 잘못된 아이템일 가능성이 높다고 보고 전송이 거부합니다. {min}p 이상이면 통과합니다."
 
 #. Why Send is off, on the price field; {lot} is units per trade.
+#, fuzzy
 msgctxt "review.refuse.lotTotal"
 msgid "{lot} a trade at this price passes the {cap}p lot cap: {max}p or less each passes."
-msgstr ""
+msgstr "이 가격으로 거래당 {lot}개면 묶음 상한 {cap}p를 넘습니다. 개당 {max}p 이하면 통과합니다."
 
 #. Why Send is off, on the quantity field.
+#, fuzzy
 msgctxt "review.refuse.quantity"
 msgid "A quantity must be a whole number, 1 or more."
-msgstr ""
+msgstr "수량은 1 이상의 정수여야 합니다."
 
 #. Why Send is off, on the quantity field.
+#, fuzzy
 msgctxt "review.refuse.overSellable"
 msgid "More than the {max} you can list."
-msgstr ""
+msgstr "등록할 수 있는 {max}개보다 많습니다."
 
 #. Why Send is off, on a trade session quantity: sending fewer would lower a live listing.
+#, fuzzy
 msgctxt "review.refuse.belowListed"
 msgid "{listed, plural, one {# copy is} other {# copies are}} already on this listing: {listed} or more passes."
-msgstr ""
+msgstr "이 등록에 이미 {listed, plural, other {#개}}가 있습니다. {listed} 이상이면 통과합니다."
 
 #. Why Send is off, on the units per trade field.
+#, fuzzy
 msgctxt "review.refuse.lot"
 msgid "Units per trade must be from 1 to {max} and divide the quantity."
-msgstr ""
+msgstr "거래당 개수는 1~{max} 사이이고 수량을 나누어떨어지게 해야 합니다."
 
 #. Why Send is off, on the rank of a row.
+#, fuzzy
 msgctxt "review.refuse.rank"
 msgid "Rank {rank} is past this item's top rank on warframe.market ({max}). Leave this row out: its market data changed since it was priced."
-msgstr ""
+msgstr "랭크 {rank}은(는) warframe.market에서 이 아이템의 최고 랭크({max})를 넘습니다. 이 행을 제외하세요. 가격을 정한 뒤 시장 데이터가 바뀌었습니다."
 
 #. Why Send is off.
+#, fuzzy
 msgctxt "review.refuse.overBudget"
 msgid "{trades, plural, one {# trade is} other {# trades are}} more than the {budget} the session planned."
-msgstr ""
+msgstr "{trades, plural, other {거래 #회}}는 세션에서 계획한 {budget}회보다 많습니다."
 
 #. Why Send is off.
+#, fuzzy
 msgctxt "review.refuse.overAllowance"
 msgid "{trades, plural, one {# trade is} other {# trades are}} more than the {remaining} left today."
-msgstr ""
+msgstr "{trades, plural, other {거래 #회}}는 오늘 남은 {remaining}회보다 많습니다."
 
 #. Why Send is off.
+#, fuzzy
 msgctxt "review.refuse.allowanceUnknown"
 msgid "Today's trade allowance is not known yet."
-msgstr ""
+msgstr "오늘의 거래 한도를 아직 알 수 없습니다."
 
 #. Why Send is off, in the footer: the item, then one of the reasons above.
+#, fuzzy
 msgctxt "review.refuse.onRow"
 msgid "{item}: {reason}"
-msgstr ""
+msgstr "{item}: {reason}"
 
 #. Live cell: the check failed.
 #. Max 4 characters.
@@ -3171,9 +3185,10 @@ msgid "n/a"
 msgstr "없음"
 
 #. Tooltip sentence after the online asks, when the live price is too far under the snapshot.
+#, fuzzy
 msgctxt "review.liveUnderReference"
 msgid "The send refuses that price: it is under a third of the snapshot's lowest ask ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes."
-msgstr ""
+msgstr "전송 시 이 가격은 거부됩니다. 스냅샷 최저 판매가({ask}p)의 3분의 1 미만으로, 잘못된 아이템일 때 나타나는 모습입니다. 아이템을 확인하거나 이 행을 제외하세요. {min}p 이상이면 통과합니다."
 
 #. Tooltip.
 #, fuzzy
@@ -3492,9 +3507,10 @@ msgid "Keep rules could not be applied to this inventory. Quantities and sale to
 msgstr "이 소지품에 보관 규칙을 적용하지 못했습니다. 수량과 판매 합계를 표시할 수 없습니다."
 
 #. Error. The set is the crafting goal.
+#, fuzzy
 msgctxt "keep.goalUnresolved"
 msgid "Parts for {set} can’t be worked out from the current market data. Listing is paused until you choose another goal or none, or until the market data names every part again; sale guidance keeps the parts the set still names."
-msgstr ""
+msgstr "현재 시장 데이터로는 {set} 부품을 확인할 수 없습니다. 다른 목표를 고르거나 목표를 없애거나, 시장 데이터가 모든 부품을 다시 알려 줄 때까지 등록이 일시 중지됩니다. 판매 조언은 세트에 아직 남아 있는 부품을 보관합니다."
 
 #. Button.
 #, fuzzy
@@ -4479,9 +4495,10 @@ msgid "The displayed inventory does not match the latest game scan. Scan again b
 msgstr "표시된 소지품이 최신 게임 스캔과 다릅니다. 등록하기 전에 다시 스캔하세요."
 
 #. Why listing is blocked. The goal is the set the player keeps parts for.
+#, fuzzy
 msgctxt "listing.block.goalUnresolved"
 msgid "Your crafting goal’s set no longer matches the market data, so nothing can be listed until you choose another goal or none. It clears by itself once the market data names every part again. Sale guidance still shows."
-msgstr ""
+msgstr "제작 목표의 세트가 더 이상 시장 데이터와 맞지 않아, 다른 목표를 고르거나 목표를 없앨 때까지 아무것도 등록할 수 없습니다. 시장 데이터가 모든 부품을 다시 알려 주면 저절로 풀립니다. 판매 조언은 계속 표시됩니다."
 
 #. Why listing is blocked.
 #, fuzzy
@@ -4510,9 +4527,10 @@ msgstr "게임 스캔"
 
 #. Button that opens the keep editor to choose the crafting goal again.
 #. Max 22 characters.
+#, fuzzy
 msgctxt "listing.action.reviewGoal"
 msgid "Review the goal"
-msgstr ""
+msgstr "목표 검토"
 
 #. Button that clears the block.
 #. Max 22 characters.
@@ -6369,14 +6387,16 @@ msgid "{count} not owned"
 msgstr "미보유 {count}"
 
 #. Issue chip: listings that, together with the player's other listings of the same copies (a set listing and one of its parts), list more than the player owns.
+#, fuzzy
 msgctxt "orders.chip.overListed"
 msgid "{count} listed beside another listing"
-msgstr ""
+msgstr "다른 등록과 겹침 {count}"
 
 #. Issue chip: listings that sell copies the player chose to keep.
+#, fuzzy
 msgctxt "orders.chip.kept"
 msgid "{count} selling kept copies"
-msgstr ""
+msgstr "보관할 사본 판매 중 {count}"
 
 #. Error.
 #, fuzzy
@@ -6621,14 +6641,16 @@ msgstr "수량 설정"
 
 #. Button: opens the editor for what the player keeps, the other way to fix a listing that sells kept copies.
 #. Max 12 characters.
+#, fuzzy
 msgctxt "orders.action.keepRules"
 msgid "Keep rules"
-msgstr ""
+msgstr "보관 규칙"
 
 #. Screen reader name of the Keep rules button on a listing.
+#, fuzzy
 msgctxt "orders.keepRulesFor"
 msgid "Change the keep rules for {item}"
-msgstr ""
+msgstr "{item} 보관 규칙 변경"
 
 #. Fix button.
 #. Max 10 characters.
@@ -6737,14 +6759,16 @@ msgid "not in your inventory"
 msgstr "소지품에 없음"
 
 #. Health cell: with the player's other listings of the same copies, the listing lists more than they own. No fix is offered.
+#, fuzzy
 msgctxt "orders.health.overListed"
 msgid "shares copies with another listing"
-msgstr ""
+msgstr "다른 등록과 사본을 공유"
 
 #. Health cell: the listing is larger than the copies left after the keep rules.
+#, fuzzy
 msgctxt "orders.health.kept"
 msgid "sells copies you keep"
-msgstr ""
+msgstr "보관할 사본을 판매 중"
 
 #. Health cell: price above the last market snapshot.
 #, fuzzy
@@ -6912,14 +6936,16 @@ msgid "Your last scan found no tradeable copy - the listing can only disappoint 
 msgstr "마지막 스캔에서 거래 가능한 사본을 찾지 못했습니다. 이 등록은 구매자를 실망시킬 뿐입니다."
 
 #. Tooltip and Gaming row reason. "Other listings" are, for example, a set listing that uses this part, or a part listing that the set uses.
+#, fuzzy
 msgctxt "orders.why.overListed"
 msgid "Listed ×{listed}, but your other listings take the same copies: beside them this one can hold {free, plural, =0 {no copy} one {# copy} other {# copies}}. Lower this listing or the other one, whichever you would rather sell."
-msgstr ""
+msgstr "×{listed} 등록했지만 다른 등록이 같은 사본을 사용합니다. 그 등록들과 함께라면 이 등록에 쓸 수 있는 것은 {free, plural, other {#개}}입니다. 더 팔고 싶은 쪽에 맞춰 이 등록이나 다른 등록을 줄이세요."
 
 #. Tooltip and Gaming row reason.
+#, fuzzy
 msgctxt "orders.why.kept"
 msgid "Listed ×{listed}, but your keep rules leave {free, plural, =0 {no copy} one {# copy} other {# copies}} of it to sell. Lower the listing or keep fewer."
-msgstr ""
+msgstr "×{listed} 등록했지만 보관 규칙상 판매할 수 있는 것은 {free, plural, other {#개}}입니다. 등록 수량을 줄이거나 보관 수를 줄이세요."
 
 #. Tooltip.
 #, fuzzy
@@ -7054,14 +7080,16 @@ msgid "{item} quantity set to {count}."
 msgstr "{item} 수량을 {count}개로 설정했습니다."
 
 #. Toast, when the new quantity could not be read back.
+#, fuzzy
 msgctxt "orders.qtyChanged"
 msgid "{item} quantity lowered."
-msgstr ""
+msgstr "{item} 수량을 줄였습니다."
 
 #. Toast. A not-owned or over-quantity fix is refused because the scan no longer vouches for the inventory.
+#, fuzzy
 msgctxt "orders.scanNoLongerHolds"
 msgid "Left {item} as it is: the inventory may have changed since the last scan. Scan again to check it."
-msgstr ""
+msgstr "{item}은(는) 그대로 두었습니다. 마지막 스캔 이후 소지품이 바뀌었을 수 있습니다. 다시 스캔해 확인하세요."
 
 #. Toast.
 #, fuzzy
@@ -9050,14 +9078,16 @@ msgid "Listing something you no longer own"
 msgstr "더 이상 보유하지 않은 물건을 등록함"
 
 #. Checkbox: a listing problem My orders can point out (a set and one of its parts listed together beyond what is owned).
+#, fuzzy
 msgctxt "settings.health.over-listed"
 msgid "Listings sharing the same copies"
-msgstr ""
+msgstr "같은 사본을 공유하는 등록"
 
 #. Checkbox: a listing problem My orders can point out.
+#, fuzzy
 msgctxt "settings.health.kept-qty"
 msgid "Listing copies you keep"
-msgstr ""
+msgstr "보관할 사본 등록"
 
 #. Price basis option.
 #, fuzzy
@@ -12623,14 +12653,16 @@ msgid "p/ducat"
 msgstr "p/두캇"
 
 #. Tooltip on the Now column header.
+#, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
-msgstr ""
+msgstr "가장 싼 판매가 최대 5개의 평균입니다."
 
 #. Tooltip on the p/ducat column header.
+#, fuzzy
 msgctxt "baro.col.perDucatHint"
 msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr ""
+msgstr "비용 두캇 1개당 판매 플래티넘입니다. 목록은 이 값으로 정렬됩니다."
 
 #. Column header.
 #. Max 12 characters.
