@@ -118,6 +118,17 @@ describe("release snapshot validation", () => {
       validateSnapshotValues(stale, validResolver, { maxAgeHours: 24, nowMs: NOW }),
     ).toThrow("release limit is 24 h");
 
+    const waived = validateSnapshotValues(stale, validResolver, { maxAgeHours: 24, nowMs: NOW, allowStale: true });
+    expect(waived.staleAllowed).toBe("market.json is 50.0 h old; release limit is 24 h, allowed by --allow-stale-market");
+    // The waiver covers age only: shape and future checks still apply.
+    const staleDrifted = { ...stale, item_count: 2 };
+    expect(() =>
+      validateSnapshotValues(staleDrifted, validResolver, { maxAgeHours: 24, nowMs: NOW, allowStale: true }),
+    ).toThrow("items contains 1");
+    expect(
+      validateSnapshotValues(validMarket(), validResolver, { maxAgeHours: 24, nowMs: NOW, allowStale: true }),
+    ).not.toHaveProperty("staleAllowed");
+
     const invalid = validMarket();
     invalid.updated_at = "not-a-date";
     expect(() => validateSnapshotValues(invalid, validResolver)).toThrow(
@@ -127,6 +138,9 @@ describe("release snapshot validation", () => {
     const future = validMarket();
     future.updated_at = "2026-09-02T12:11:00Z";
     expect(() => validateSnapshotValues(future, validResolver, { nowMs: NOW })).toThrow(
+      "updated_at is in the future",
+    );
+    expect(() => validateSnapshotValues(future, validResolver, { maxAgeHours: 24, nowMs: NOW, allowStale: true })).toThrow(
       "updated_at is in the future",
     );
   });
@@ -352,6 +366,70 @@ test("snapshot CLI resolves its checkout from paths containing spaces and URL ch
   }
 });
 
+
+describe("the release age override on the snapshot commands", () => {
+  // A scratch checkout with a 60 h old committed pair, and an `ssh` stub that
+  // serves an equally old production pair in the box's frame format.
+  const scratch = () => {
+    const root = mkdtempSync(join(tmpdir(), "release-stale-"));
+    const publicDir = join(root, "frontend", "public");
+    const bin = join(root, "bin");
+    mkdirSync(join(root, "scripts"), { recursive: true });
+    mkdirSync(publicDir, { recursive: true });
+    mkdirSync(bin);
+    copyFileSync(fileURLToPath(new URL("./release.ts", import.meta.url)), join(root, "scripts", "release.ts"));
+    cpSync(fileURLToPath(new URL("./release", import.meta.url)), join(root, "scripts", "release"), { recursive: true });
+    cpSync(fileURLToPath(new URL("./lib", import.meta.url)), join(root, "scripts", "lib"), { recursive: true });
+    const old = new Date(Date.now() - 60 * 3_600_000).toISOString();
+    const committed = JSON.stringify({ ...validMarket(), updated_at: new Date(Date.now() - 61 * 3_600_000).toISOString() });
+    writeFileSync(join(publicDir, "market.json"), committed);
+    writeFileSync(join(publicDir, "wfstat-catalog.json"), JSON.stringify(validResolver));
+    const market = JSON.stringify({ ...validMarket(), updated_at: old });
+    const resolver = JSON.stringify(validResolver);
+    writeFileSync(join(root, "frame"), `${Buffer.byteLength(market)}\n${Buffer.byteLength(resolver)}\n${market}${resolver}`);
+    writeFileSync(join(bin, "ssh"), `#!/bin/sh\ncat > /dev/null\ncat '${join(root, "frame")}'\n`);
+    chmodSync(join(bin, "ssh"), 0o755);
+    for (const args of [["init", "-q"], ["add", "frontend/public"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "pair"]]) {
+      execFileSync("git", args, { cwd: root });
+    }
+    const run = (...args: string[]) => spawnSync(process.execPath, [join(root, "scripts", "release.ts"), ...args], {
+      cwd: root, encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    });
+    return { root, run, publicDir };
+  };
+
+  test("snapshot-check --release refuses a stale pair unless the override is given", () => {
+    const { root, run } = scratch();
+    try {
+      const refused = run("snapshot-check", "--release");
+      expect(refused.status).not.toBe(0);
+      expect(refused.stderr).toContain("release limit is 24 h");
+      const waived = run("snapshot-check", "--release", "--allow-stale-market");
+      expect(waived.status, waived.stderr).toBe(0);
+      expect(waived.stdout).toMatch(/^stale snapshot: market\.json is 61\.0 h old; release limit is 24 h, allowed by --allow-stale-market$/m);
+      expect(run("snapshot-check", "--allow-stale-market").status).not.toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("snapshot copies a stale production pair only with the override", () => {
+    const { root, run, publicDir } = scratch();
+    try {
+      const before = readFileSync(join(publicDir, "market.json"), "utf8");
+      const refused = run("snapshot");
+      expect(refused.status).not.toBe(0);
+      expect(refused.stderr).toContain("production snapshot rejected: market.json is 60.0 h old");
+      expect(readFileSync(join(publicDir, "market.json"), "utf8")).toBe(before);
+      const copied = run("snapshot", "--allow-stale-market");
+      expect(copied.status, copied.stderr).toBe(0);
+      expect(copied.stdout).toContain("stale snapshot: market.json is 60.0 h old; release limit is 24 h, allowed by --allow-stale-market");
+      expect(readFileSync(join(publicDir, "market.json"), "utf8")).not.toBe(before);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("three-digit release patch", () => {
   for (const [current, bump, next] of [
@@ -654,51 +732,64 @@ describe('release signing isolation', () => {
     expect(JSON.stringify(steps)).not.toContain('gh release');
   });
 
-  test('the market-age override is off unless asked for, and recorded when used', () => {
+  test('one market-age override waives both preflight age checks, recorded only when something was waived', () => {
     const input = release.on.workflow_dispatch.inputs.allow_stale_market;
     expect(input).toMatchObject({ type: 'boolean', default: false, required: false });
-    const live = (jobs.preflight.steps ?? []).find(step => step.name === 'Verify signed live data')!;
-    expect(live.env).toEqual({ ALLOW_STALE_MARKET: '${{ inputs.allow_stale_market }}' });
+    const steps = jobs.preflight.steps ?? [];
+    const live = steps.find(step => step.name === 'Verify signed live data')!;
+    const committed = steps.find(step => step.name === 'Repository snapshot is release-fresh')!;
+    for (const step of [live, committed]) expect(step.env).toEqual({ ALLOW_STALE_MARKET: '${{ inputs.allow_stale_market }}' });
+    // The stubbed bun prints what the real scripts print; WAIVED says whether
+    // the age was over the limit.
     const bun = [
       'echo "$*" >> "$RUNNER_TEMP/calls"',
-      'echo "ok market: 2026-12-01T03:59:00Z, older than 8 h, allowed by --allow-stale-market"',
+      'if [ "$WAIVED" = 1 ]; then',
+      '  echo "ok market: 2026-12-01T03:59:00Z, older than 8 h, allowed by --allow-stale-market"',
+      '  echo "snapshot 2026-12-01T03:59:00Z: 1 items, 1 market names, 1 resolver paths"',
+      '  echo "stale snapshot: market.json is 60.0 h old; release limit is 24 h, allowed by --allow-stale-market"',
+      'else',
+      '  echo "ok market: 2026-12-03T15:00:00Z"',
+      '  echo "snapshot 2026-12-03T15:00:00Z: 1 items, 1 market names, 1 resolver paths"',
+      'fi',
       'echo "ok history: 2026-12-01T03:00:00Z"',
       'exit "${BUN_STATUS:-0}"',
     ].join('\n');
+    const both = (env: Record<string, string>) => [live, committed].map(step => runStep(step.run!, env, { bun }));
 
-    const off = runStep(live.run!, { ALLOW_STALE_MARKET: 'false' }, { bun });
-    expect(off.status).toBe(0);
-    expect(off.files.calls).toBe('scripts/check-public-endpoints.ts --only market,history --attempts 1\n');
-    expect({ summary: off.summary, output: off.output }).toEqual({ summary: '', output: '' });
+    const [offLive, offCommitted] = both({ ALLOW_STALE_MARKET: 'false', WAIVED: '0' });
+    expect(offLive.files.calls).toBe('scripts/check-public-endpoints.ts --only market,history --attempts 1\n');
+    expect(offCommitted.files.calls).toBe('scripts/release.ts snapshot-check --release\n');
+    for (const run of [offLive, offCommitted]) {
+      expect(run.status).toBe(0);
+      expect({ summary: run.summary, output: run.output }).toEqual({ summary: '', output: '' });
+    }
     // A failed check fails the step, through the tee.
-    expect(runStep(live.run!, { ALLOW_STALE_MARKET: 'false', BUN_STATUS: '1' }, { bun }).status).not.toBe(0);
-    expect(runStep(live.run!, { ALLOW_STALE_MARKET: 'true', BUN_STATUS: '1' }, { bun }).status).not.toBe(0);
+    for (const allow of ['false', 'true'])
+      for (const run of both({ ALLOW_STALE_MARKET: allow, WAIVED: '1', BUN_STATUS: '1' })) expect(run.status).not.toBe(0);
 
-    const on = runStep(live.run!, { ALLOW_STALE_MARKET: 'true' }, { bun });
-    expect(on.status).toBe(0);
-    expect(on.files.calls).toBe('scripts/check-public-endpoints.ts --only market,history --attempts 1 --allow-stale-market\n');
-    const note = 'This release was published with the market-data age check overridden; the live market snapshot was from 2026-12-01T03:59:00Z, older than 8 h, allowed by --allow-stale-market.';
-    expect(on.summary).toBe(`### Market age check overridden\n\n${note}\n`);
-    expect(on.output).toBe(`override=${note}\n`);
-    expect(on.stdout).toContain(`::warning title=Market age check overridden::${note}`);
+    const [onLive, onCommitted] = both({ ALLOW_STALE_MARKET: 'true', WAIVED: '1' });
+    expect(onLive.files.calls).toBe('scripts/check-public-endpoints.ts --only market,history --attempts 1 --allow-stale-market\n');
+    expect(onCommitted.files.calls).toBe('scripts/release.ts snapshot-check --release --allow-stale-market\n');
+    const liveNote = 'The live market snapshot age check was waived: 2026-12-01T03:59:00Z, older than 8 h, allowed by --allow-stale-market.';
+    expect(onLive.status).toBe(0);
+    expect(onLive.summary).toBe(`### Market age check waived\n\n${liveNote}\n`);
+    expect(onLive.stdout).toContain(`::warning title=Market age check waived::${liveNote}`);
+    const committedNote = 'The committed snapshot age check was waived: market.json is 60.0 h old; release limit is 24 h, allowed by --allow-stale-market.';
+    expect(onCommitted.status).toBe(0);
+    expect(onCommitted.summary).toBe(`### Snapshot age check waived\n\n${committedNote}\n`);
+    expect(onCommitted.stdout).toContain(`::warning title=Snapshot age check waived::${committedNote}`);
 
-    // From preflight into the draft's notes, ahead of the fixed footer.
-    expect((jobs.preflight as any).outputs.market_override).toBe('${{ steps.live.outputs.override }}');
+    // Ticked on fresh data: nothing was waived, so nothing is recorded.
+    for (const run of both({ ALLOW_STALE_MARKET: 'true', WAIVED: '0' })) {
+      expect(run.status).toBe(0);
+      expect(run.summary).toBe('');
+      expect(run.stdout).not.toContain('::warning');
+    }
+
+    // The public release notes never carry it.
+    expect((jobs.preflight as any).outputs).not.toHaveProperty('market_override');
     const draft = (jobs.publish.steps ?? []).find(step => step.name === 'Create the draft release and upload every asset')!;
-    expect(draft.env).toEqual({ MARKET_OVERRIDE: '${{ needs.preflight.outputs.market_override }}' });
-    const gh = [
-      'case "$1 $2" in',
-      '  "release view") case "$*" in *--json*) exit 0 ;; *) exit 1 ;; esac ;;',
-      '  "release create") while [ $# -gt 0 ]; do [ "$1" = --notes-file ] && cp "$2" "$RUNNER_TEMP/notes"; shift; done ;;',
-      'esac',
-    ].join('\n');
-    const env = { NOTES: 'Release notes.', TAG: 'desktop-v1.2.300', SHA: 'a'.repeat(40) };
-    const plain = runStep(draft.run!, { ...env, MARKET_OVERRIDE: '' }, { gh });
-    expect(plain.status, plain.stderr).toBe(0);
-    expect(plain.files.notes).toStartWith('Release notes.\n\n---\n\n**Windows**');
-    const overridden = runStep(draft.run!, { ...env, MARKET_OVERRIDE: note }, { gh });
-    expect(overridden.status, overridden.stderr).toBe(0);
-    expect(overridden.files.notes).toStartWith(`Release notes.\n\n${note}\n\n---\n\n**Windows**`);
+    expect(JSON.stringify(draft)).not.toMatch(/override|stale/i);
   });
 
   test('every release AppImage boots its bundled OCR after the repack', () => {

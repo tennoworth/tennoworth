@@ -11,7 +11,6 @@
 //! Requests share the process-wide governor with listings, watches and login.
 //! The caller reports progress because validation and queued work add latency.
 
-use market_domain::limits::MAX_PER_TRADE;
 use market_domain::listing;
 use wfm_client::governor::Kind;
 
@@ -153,11 +152,8 @@ fn buyer_orders(q: &LiveTopQuery, data: &serde_json::Value, me: Option<&str>) ->
                 return None;
             }
             let quantity = positive("quantity")?;
-            let per_trade = match row.get("perTrade").filter(|v| !v.is_null()) {
-                Some(_) => positive("perTrade")?,
-                None => 1,
-            };
-            if per_trade > MAX_PER_TRADE || quantity % per_trade != 0 {
+            let per_trade = listing::per_trade_size(listing::per_trade_lot(row.get("perTrade")))?;
+            if quantity % per_trade != 0 {
                 return None;
             }
             Some(BuyerOrder {
@@ -439,7 +435,7 @@ mod tests {
     #[test]
     fn buyer_depth_keeps_identity_and_lots_and_rejects_incompatible_rows() {
         let order = json!({"id":"order-a", "type":"buy", "visible":true,
-            "rank":0, "platinum":24, "quantity":6, "perTrade":2,
+            "rank":0, "platinum":24, "quantity":6, "perTrade":2.0,
             "user":{"id":"buyer-a", "slug":"buyer_a", "ingameName":"BuyerA",
                 "status":"ingame", "platform":"pc", "crossplay":true}});
         let mut invalid = Vec::new();
@@ -448,6 +444,8 @@ mod tests {
             ("quantity", json!(5)),
             ("quantity", json!(0)),
             ("perTrade", json!(7)),
+            ("perTrade", json!(1.5)),
+            ("perTrade", json!("2")),
             ("platinum", json!(-1)),
             ("visible", json!(false)),
             ("type", json!("sell")),

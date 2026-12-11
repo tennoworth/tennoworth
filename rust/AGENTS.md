@@ -61,9 +61,10 @@ These bind every crate here, including callers:
   `tests/fixtures/market-contract`: an RFC 3339 `updated_at` and non-empty
   `items`. The local clock never rejects a snapshot; it only stops a stamp far
   in the future from blocking a newer one. `history.json` has its own reader
-  contract in `tests/fixtures/history`, which the webview's `isHistory` and
-  the tests of `wfm-scrape/src/pipeline/history.rs` both read; the desktop
-  does not check it before caching.
+  contract in `tests/fixtures/history`, which `market_domain::history` (the
+  desktop cache's gate, also run over the producer's output in
+  `wfm-scrape/src/pipeline/history.rs`) and the webview's `historyProblem`
+  both read, so the desktop never caches a body the webview would refuse.
 - **The app never prints secrets.** `accountId` and `nonce` are session secrets
   while a play session is live; the JWT is a multi-month bearer credential.
   Audit every new log line.

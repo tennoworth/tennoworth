@@ -1,10 +1,10 @@
 // Runs synchronously in <head> BEFORE the stylesheet paints, so a returning
 // user never sees the default mode flash before their own. This is the
 // ONE sanctioned raw localStorage read in the app: the state-store seam
-// (src/lib/state-store.ts) is an ES module and can't execute this early, and
+// (src/adapters/state-store.ts) is an ES module and can't execute this early, and
 // the CSP's `script-src 'self'` forbids an inline script - hence a classic
 // same-origin file, not a hash/nonce. Keys and the resolution rules mirror
-// src/lib/theme.ts + LOCAL_SETTING_KEYS; change both together. On the desktop
+// src/ui/theme.ts + LOCAL_SETTING_KEYS; change both together. On the desktop
 // build settings live in SQLite, so this finds nothing and main.ts applies the
 // theme after hydrate() - before mount, so at worst the bare ground colour
 // changes once.

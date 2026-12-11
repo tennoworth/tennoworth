@@ -19,7 +19,7 @@ export type { HealthInput, HealthIssue, HealthKind, HealthPrefs, HealthReport, O
 
 /** The largest tolerance the check accepts (listing::MAX_HEALTH_TOLERANCE). */
 export { MAX_HEALTH_TOLERANCE };
-export const HEALTH_KINDS: readonly HealthKind[] = ['overpriced', 'underbid', 'underpriced', 'excess-qty', 'not-owned', 'kept-qty'];
+export const HEALTH_KINDS: readonly HealthKind[] = ['overpriced', 'underbid', 'underpriced', 'excess-qty', 'not-owned', 'kept-qty', 'over-listed'];
 
 /** The verdicts from before preferences existed. */
 const DEFAULT_HEALTH_PREFS: HealthPrefs = { rule: DEFAULT_PRICE_RULE, tolerance: 0, muted: [] };

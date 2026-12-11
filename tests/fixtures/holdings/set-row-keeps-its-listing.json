@@ -1,0 +1,114 @@
+{
+  "name": "a set row keeps the copies on its own order",
+  "input": {
+    "recipes": {
+      "test_set": {
+        "parts": {
+          "barrel": 1,
+          "receiver": 1
+        }
+      }
+    },
+    "traded": [],
+    "orders": [
+      {
+        "slug": "test_set",
+        "quantity": 2
+      }
+    ],
+    "items": {
+      "barrel": {},
+      "receiver": {},
+      "test_set": {}
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 3,
+        "leveled": 0
+      },
+      {
+        "key": "receiver|",
+        "slug": "receiver",
+        "count": 3,
+        "leveled": 0
+      }
+    ]
+  },
+  "expect": {
+    "kept_listings": [],
+    "items": {
+      "barrel": {
+        "owned": 3,
+        "protected": 0,
+        "estimated": 3,
+        "listed": 2,
+        "available": 1,
+        "own_listed": 0
+      },
+      "receiver": {
+        "owned": 3,
+        "protected": 0,
+        "estimated": 3,
+        "listed": 2,
+        "available": 1,
+        "own_listed": 0
+      }
+    },
+    "rows": {
+      "barrel|": {
+        "identity": "listable",
+        "free": 1,
+        "own_listed": 0,
+        "estimated": 3
+      },
+      "receiver|": {
+        "identity": "listable",
+        "free": 1,
+        "own_listed": 0,
+        "estimated": 3
+      }
+    },
+    "protectable": [
+      "barrel",
+      "receiver"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "test_set",
+            "quantity": 3
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "test_set",
+            "quantity": 4
+          }
+        ],
+        "ok": false
+      }
+    ],
+    "own_sets": {
+      "test_set": 2
+    }
+  },
+  "today_start": {
+    "barrel|": 1,
+    "receiver|": 1
+  }
+}

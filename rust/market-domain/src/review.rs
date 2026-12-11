@@ -738,6 +738,7 @@ mod tests {
             subtype: None,
             owned: None,
             kept_fits: None,
+            overlisted_fits: None,
             stats: Some(HealthStats {
                 median_90d: Some(33.4),
                 median: Some(33.4),

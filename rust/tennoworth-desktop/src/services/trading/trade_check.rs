@@ -223,6 +223,7 @@ pub(crate) fn listing_problems(
             subtype: None,
             owned: Some(f64::from(holding.owned())),
             kept_fits: None,
+            overlisted_fits: None,
             stats: None,
         })
         .collect();

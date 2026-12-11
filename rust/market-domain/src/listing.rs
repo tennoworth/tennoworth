@@ -118,6 +118,17 @@ pub fn per_trade_lot(per_trade: Option<&Value>) -> f64 {
     }
 }
 
+/// `lot` as a whole lot size WFM accepts (1..=MAX_PER_TRADE), so every
+/// reader of `perTrade` takes the same values: `3.0` is 3, `2.5` is none.
+pub fn per_trade_size(lot: f64) -> Option<u32> {
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "lot_ok admits only a whole number in 1..=MAX_PER_TRADE"
+    )]
+    lot_ok(lot).then_some(lot as u32)
+}
+
 /// The per-unit price of a listing whose `platinum` buys one lot of `lot`.
 pub fn unit_price(platinum: f64, lot: f64) -> Option<f64> {
     (platinum.is_finite() && platinum > 0.0 && lot_ok(lot)).then(|| platinum / lot)
@@ -292,6 +303,11 @@ pub enum HealthKind {
     /// The listing fits the copies the scan can trade, but not the ones the
     /// keep rules leave: selling it sells copies the player keeps.
     KeptQty,
+    /// The listing fits the copies the scan can trade on its own, but the
+    /// item's other listings (a set listing's parts among them) already take
+    /// some: together they list more than the player owns. Which to lower is
+    /// the player's call, so no fix is offered.
+    OverListed,
 }
 
 impl HealthKind {
@@ -303,6 +319,7 @@ impl HealthKind {
             "excess-qty" => Self::ExcessQty,
             "not-owned" => Self::NotOwned,
             "kept-qty" => Self::KeptQty,
+            "over-listed" => Self::OverListed,
             _ => return None,
         })
     }
@@ -410,6 +427,11 @@ pub struct HealthInput {
     /// copy or nothing says.
     #[ts(optional)]
     pub kept_fits: Option<f64>,
+    /// What this listing can hold beside the account's other listings of the
+    /// same copies, from native holdings (`KeptListing::fits` of an
+    /// `overlisted` one); `null` when they do not list more than owned.
+    #[ts(optional)]
+    pub overlisted_fits: Option<f64>,
     pub stats: Option<HealthStats>,
 }
 
@@ -429,6 +451,7 @@ impl HealthInput {
             subtype: page::text(v, "subtype"),
             owned: None,
             kept_fits: page::number(v, "keptFits"),
+            overlisted_fits: page::number(v, "overlistedFits"),
             stats: page::object(v, "stats").map(HealthStats::read),
         }
     }
@@ -497,6 +520,7 @@ pub struct HealthSummary {
     pub excess_qty: usize,
     pub not_owned: usize,
     pub kept_qty: usize,
+    pub over_listed: usize,
     pub total: usize,
 }
 
@@ -846,13 +870,22 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
             out.push(issue(HealthKind::ExcessQty, quantity, owned));
         }
     }
-    if let Some(fits) = o.kept_fits {
+    // Holdings count a rank-0 listing's copies from the scan too, and the
+    // scan misses rank-0 copies kept in Upgrades: a listing with a rank gets
+    // no quantity verdict at all, as in `owned_for`.
+    if o.rank.is_none() {
         let quantity = o.quantity.unwrap_or(f64::NAN);
         let counted = out
             .iter()
             .any(|i| matches!(i.kind, HealthKind::ExcessQty | HealthKind::NotOwned));
-        if !counted && quantity > fits {
-            out.push(issue(HealthKind::KeptQty, quantity, fits));
+        if let (false, Some(fits)) = (counted, o.overlisted_fits) {
+            if quantity > fits {
+                out.push(issue(HealthKind::OverListed, quantity, fits));
+            }
+        } else if let (false, Some(fits)) = (counted, o.kept_fits) {
+            if quantity > fits {
+                out.push(issue(HealthKind::KeptQty, quantity, fits));
+            }
         }
     }
     out.retain(|i| !prefs.muted.contains(&i.kind));
@@ -872,6 +905,7 @@ pub fn summarize(issues: &[HealthIssue]) -> HealthSummary {
             HealthKind::ExcessQty => &mut s.excess_qty,
             HealthKind::NotOwned => &mut s.not_owned,
             HealthKind::KeptQty => &mut s.kept_qty,
+            HealthKind::OverListed => &mut s.over_listed,
         };
         *count += 1;
     }
@@ -1446,6 +1480,58 @@ mod tests {
         assert_eq!(kinds(&both), ["overpriced", "excess-qty"]);
     }
 
+    /// A rank-0 listing gets no kept verdict: the scan misses rank-0 copies
+    /// kept in Upgrades, so 5 Serration the scan counts as 2, keep 1, listed
+    /// x2 must not be cut to x1.
+    #[test]
+    fn health_gives_a_ranked_listing_no_kept_or_overlisted_verdict() {
+        assert_eq!(
+            assess(json!({ "quantity": 2, "rank": 0, "keptFits": 1 })),
+            json!([])
+        );
+        assert_eq!(
+            assess(json!({ "quantity": 2, "rank": 0, "overlistedFits": 0 })),
+            json!([])
+        );
+        assert_eq!(
+            kinds(&assess(json!({ "quantity": 2, "keptFits": 1 }))),
+            ["kept-qty"]
+        );
+    }
+
+    /// Own 1 barrel and 1 receiver, the set x1 and the barrel x1 listed:
+    /// each fits alone, together they list a barrel too many. Flagged, with
+    /// what fits beside the other listing, and said once.
+    #[test]
+    fn health_flags_listings_that_together_list_more_than_owned() {
+        let over = assess(json!({ "quantity": 1, "owned": 1, "overlistedFits": 0, "keptFits": 0 }));
+        assert_eq!(
+            (
+                over[0]["kind"].as_str(),
+                over[0]["current"].as_f64(),
+                over[0]["suggested"].as_f64()
+            ),
+            (Some("over-listed"), Some(1.0), Some(0.0))
+        );
+        assert_eq!(over.as_array().unwrap().len(), 1);
+        assert_eq!(
+            kinds(&assess(
+                json!({ "quantity": 3, "owned": 1, "overlistedFits": 0 })
+            )),
+            ["excess-qty"]
+        );
+        let report = assess_listings(
+            &[listing(json!({ "quantity": 1, "overlistedFits": 0 }))],
+            &prefs(json!({})),
+        );
+        assert_eq!(report.summary.over_listed, 1);
+        let muted = assess_listings(
+            &[listing(json!({ "quantity": 1, "overlistedFits": 0 }))],
+            &prefs(json!({ "muted": ["over-listed"] })),
+        );
+        assert!(muted.issues.is_empty());
+    }
+
     /// Own 3, keep 2, listed 3: the scan holds the copies, but selling all
     /// three sells the two kept. Native holdings say one fits.
     #[test]
@@ -1950,7 +2036,7 @@ mod tests {
         let report = assess_listings(&orders, &prefs(json!({})));
         assert_eq!(
             serde_json::to_value(report.summary).unwrap(),
-            json!({ "overpriced": 1, "underbid": 1, "underpriced": 0, "excessQty": 0, "notOwned": 1, "keptQty": 0, "total": 3 })
+            json!({ "overpriced": 1, "underbid": 1, "underpriced": 0, "excessQty": 0, "notOwned": 1, "keptQty": 0, "overListed": 0, "total": 3 })
         );
     }
 

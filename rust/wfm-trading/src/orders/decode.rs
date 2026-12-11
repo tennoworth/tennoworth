@@ -10,7 +10,7 @@
 //! supported, or not understood at all.
 
 use anyhow::{bail, Context, Result};
-use market_domain::limits::MAX_PER_TRADE;
+use market_domain::listing;
 use market_domain::orders::{ItemConstraints, NormalizedOrder, OrderRow, OrderSide, RefusedRow};
 
 /// How many characters of the raw row an unsupported or ambiguous row keeps as
@@ -179,10 +179,8 @@ fn decode_row(
     let per_trade = match row.get("perTrade") {
         None => None,
         Some(value) if value.is_null() => None,
-        Some(value) => match value.as_u64() {
-            Some(lot) if (1..=u64::from(MAX_PER_TRADE)).contains(&lot) && quantity % lot == 0 => {
-                Some(lot)
-            }
+        Some(value) => match listing::per_trade_size(listing::per_trade_lot(Some(value))) {
+            Some(lot) if quantity % u64::from(lot) == 0 => Some(u64::from(lot)),
             _ => return unfilled(row, "row carries an invalid trade lot"),
         },
     };
@@ -281,6 +279,13 @@ mod tests {
         assert_eq!(order.per_trade, Some(1));
         assert_eq!(order.visible, Some(true));
         assert_eq!(order.subtype.as_deref(), Some("radiant"));
+
+        // The lot reads as every other perTrade reader reads it: 3.0 is 3.
+        let float_lot = serde_json::json!({"data": [
+            {"id": "f", "itemId": "item", "type": "sell", "platinum": 9, "quantity": 6, "perTrade": 3.0}
+        ]});
+        let decoded = decode_orders(&float_lot, &NoCatalogue).unwrap();
+        assert_eq!(row(&decoded, 0).per_trade, Some(3));
     }
 
     /// A row may take its side from its bucket or state it explicitly, but the
@@ -337,6 +342,10 @@ mod tests {
             ),
             (
                 serde_json::json!({"id": "o", "itemId": "i", "type": "sell", "platinum": 1, "quantity": 12, "perTrade": 12}),
+                "trade lot",
+            ),
+            (
+                serde_json::json!({"id": "o", "itemId": "i", "type": "sell", "platinum": 1, "quantity": 5, "perTrade": 2.5}),
                 "trade lot",
             ),
         ] {
