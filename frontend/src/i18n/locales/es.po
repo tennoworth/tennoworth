@@ -1569,12 +1569,6 @@ msgstr "Quita las etiquetas (o cambia de preajuste) para ver el resto."
 
 #. Item type.
 #, fuzzy
-msgctxt "sell.type.MiscItems"
-msgid "Parts & misc"
-msgstr "Partes y varios"
-
-#. Item type.
-#, fuzzy
 msgctxt "sell.type.Recipes"
 msgid "Blueprints"
 msgstr "Planos"

@@ -1569,12 +1569,6 @@ msgstr "清除徽章標籤（或切換預設）即可看到其餘物品。"
 
 #. Item type.
 #, fuzzy
-msgctxt "sell.type.MiscItems"
-msgid "Parts & misc"
-msgstr "部件與雜項"
-
-#. Item type.
-#, fuzzy
 msgctxt "sell.type.Recipes"
 msgid "Blueprints"
 msgstr "藍圖"

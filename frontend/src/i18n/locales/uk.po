@@ -1569,12 +1569,6 @@ msgstr "Зніміть мітки (або змініть набір фільтр
 
 #. Item type.
 #, fuzzy
-msgctxt "sell.type.MiscItems"
-msgid "Parts & misc"
-msgstr "Частини й інше"
-
-#. Item type.
-#, fuzzy
 msgctxt "sell.type.Recipes"
 msgid "Blueprints"
 msgstr "Кресленики"
@@ -2059,7 +2053,7 @@ msgstr "ненульову вартість мають лише Prime-части
 #| msgid "Plat cost per 100 ducats of value. “Deal” badge fires below 20."
 msgctxt "table.help.plat_per_100d"
 msgid "Plat cost per 100 ducats of value. The “Deal” badge shows at or under {limit}."
-msgstr "Ціна в платині за 100 дукатів вартості. Мітка «Вигідно» з’являється при {limit} і нижче."
+msgstr "Ціна в платині за 100 дукатів вартості. Мітка «Вигода» з’являється при {limit} і нижче."
 
 #. Column guide: how to read p/100d.
 #, fuzzy

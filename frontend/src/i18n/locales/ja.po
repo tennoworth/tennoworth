@@ -1569,12 +1569,6 @@ msgstr "残りを表示するには、バッジのチップを解除するかプ
 
 #. Item type.
 #, fuzzy
-msgctxt "sell.type.MiscItems"
-msgid "Parts & misc"
-msgstr "パーツ・その他"
-
-#. Item type.
-#, fuzzy
 msgctxt "sell.type.Recipes"
 msgid "Blueprints"
 msgstr "設計図"

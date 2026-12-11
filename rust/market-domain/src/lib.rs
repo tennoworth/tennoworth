@@ -2,6 +2,7 @@
 
 pub mod advisor;
 pub mod bindings;
+pub mod history;
 pub mod holdings;
 pub mod inventory;
 pub mod limits;

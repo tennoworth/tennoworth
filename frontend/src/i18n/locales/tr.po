@@ -1569,12 +1569,6 @@ msgstr "Geri kalanı görmek için rozet çiplerini temizle (veya ön ayarı de�
 
 #. Item type.
 #, fuzzy
-msgctxt "sell.type.MiscItems"
-msgid "Parts & misc"
-msgstr "Parçalar ve diğer"
-
-#. Item type.
-#, fuzzy
 msgctxt "sell.type.Recipes"
 msgid "Blueprints"
 msgstr "Kalıplar"

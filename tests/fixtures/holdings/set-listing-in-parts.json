@@ -119,7 +119,10 @@
         ],
         "ok": false
       }
-    ]
+    ],
+    "own_sets": {
+      "test_set": 1
+    }
   },
   "today_start": {
     "barrel|": 2,

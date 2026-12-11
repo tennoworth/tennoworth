@@ -1569,12 +1569,6 @@ msgstr "清除徽章筛选（或切换预设）即可看到其余物品。"
 
 #. Item type.
 #, fuzzy
-msgctxt "sell.type.MiscItems"
-msgid "Parts & misc"
-msgstr "部件和杂项"
-
-#. Item type.
-#, fuzzy
 msgctxt "sell.type.Recipes"
 msgid "Blueprints"
 msgstr "蓝图"
