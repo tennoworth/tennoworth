@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 // A prime set is assembled from parts, so a scan of individual items can never
 // report the set itself. Reading that absence from the owned map as "you own
@@ -7,27 +7,8 @@ import { expect, test, type Page } from '@playwright/test';
 // The `orders-unowned` sample lists one item the inventory really does not own
 // (Ash Prime Blueprint) beside one composed set it cannot report (Akbolto Prime Set), so
 // both the surviving true positive and the silenced false one are on the real
-// styled surface.
-// Only a scan taken in this session knows what it could not name, so a saved
-// scan calls nothing unowned. Scan once, as a player would after launching.
-// The preview has no game to read, so the scan answers with the sample's own
-// items as snapshot 1, the one the preview's `scan_trades` knows.
-async function scanThisSession(page: Page) {
-  await page.evaluate(async () => {
-    const w = window as any;
-    const original = w.__TAURI__.core.invoke;
-    const stored = JSON.parse(await original('get_setting', { key: 'last-owned-v2' }));
-    w.__TAURI__.core.invoke = async (command: string, args: any) => {
-      if (command === 'scan_inventory') return { inventory: '{}', snapshot_id: 1 };
-      if (command === 'evaluate_domain' && args.request.operation === 'normalize_inventory') return { operation: 'normalize_inventory', result: { owned: stored.owned, flat_count: stored.owned.length, unresolved: {} } };
-      return original(command, args);
-    };
-  });
-  await page.locator('[aria-controls="refresh-pop"]').click();
-  await page.getByTestId('desktop-scan').click();
-  await expect(page.getByTestId('desktop-scan')).toHaveCount(0);
-}
-
+// styled surface. The verdicts are native (`order_verdicts`), answered in the
+// preview by the same holdings rules compiled to WebAssembly.
 const VIEWPORTS = [
   { width: 1200, height: 700 },
   { width: 320, height: 700 },
@@ -42,7 +23,6 @@ for (const theme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width, height });
       await page.goto('/?preview-desktop&sample=orders-unowned');
       await expect(page.locator('.shell')).toBeVisible();
-      await scanThisSession(page);
       await page.locator('.sidebar').getByRole('button', { name: /^My orders/ }).click();
 
       const health = page.getByRole('region', { name: 'My WFM listings' });
@@ -92,7 +72,6 @@ test('a set listing is not called unowned while the market is still loading', as
   await page.route('**/market.json', async route => { await held; await route.continue(); });
   await page.goto('/?preview-desktop&sample=orders-unowned');
   await expect(page.locator('.shell')).toBeVisible();
-  await scanThisSession(page);
   await page.locator('.sidebar').getByRole('button', { name: /^My orders/ }).click();
 
   const health = page.getByRole('region', { name: 'My WFM listings' });
@@ -112,7 +91,6 @@ test('a set listing is not called unowned while the market is still loading', as
 test('keyboard: arming carries focus to the confirmation, and cancelling hands it back', async ({ page }) => {
   await page.goto('/?preview-desktop&sample=orders-unowned');
   await expect(page.locator('.shell')).toBeVisible();
-  await scanThisSession(page);
   await page.locator('.sidebar').getByRole('button', { name: /^My orders/ }).click();
 
   const queue = page.getByRole('region', { name: 'My WFM listings' }).locator('table');

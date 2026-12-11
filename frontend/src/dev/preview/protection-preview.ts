@@ -60,7 +60,18 @@ function holdings(evaluate: Evaluate, market: Market, account: PreviewProtection
  *  its latest scan. */
 export function previewOrderVerdicts(evaluate: Evaluate, market: Market, account: PreviewProtection, rows: HeldRow[]): OrderVerdicts {
   if (account.snapshotId == null) return { evidence: { kind: 'none', gap: 'no_scan' }, orders: {} };
-  return { evidence: { kind: 'watched' }, orders: holdings(evaluate, market, account, rows, 'latest').orders };
+  // A game scan never holds an assembled set, only its parts; the sample
+  // counts some sets whole, so they stand in as the parts that make them.
+  const parts = new Map<string, HeldRow>();
+  for (const row of rows) {
+    const made = row.subtype == null && row.rank == null ? recipe(market, row.slug) : null;
+    const each = made && !made.error ? Object.entries(made.parts).map(([slug, quantity]) => ({ ...row, key: slug, slug, count: row.count * quantity, leveled: 0, in_use: 0 })) : [row];
+    for (const part of each) {
+      const held = parts.get(part.key);
+      parts.set(part.key, held ? { ...held, count: held.count + part.count } : part);
+    }
+  }
+  return { evidence: { kind: 'watched' }, orders: holdings(evaluate, market, account, [...parts.values()], 'latest').orders };
 }
 
 /**

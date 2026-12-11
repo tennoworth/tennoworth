@@ -4,7 +4,7 @@ import { controllerTestRoot, reactiveBox } from '../../dev/testing/controller-te
 import { createOrdersController } from './controller.svelte';
 import { DesktopCmdError } from '../../contracts/errors';
 import type { DesktopCapabilities } from '../../contracts/desktop';
-import { ALLOWANCE_CHANGED_EVENT, RECORDING_CHANGED_EVENT, type OrderQuantity, type OrderVerdicts, type OwnOrder } from '../../contracts/generated/desktop';
+import { ALLOWANCE_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, RECORDING_CHANGED_EVENT, type OrderQuantity, type OrderVerdicts, type OwnOrder } from '../../contracts/generated/desktop';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -400,9 +400,13 @@ it.each([
   expect(controller.uncheckedWhy).toBe(why);
 });
 
-it('judges no listing when the verdicts cannot be read', async () => {
-  const { controller, desktopOrderVerdicts } = judged({});
+it('judges no listing when the verdicts cannot be read, dropping the last ones read', async () => {
+  const { controller, handlers, desktopOrderVerdicts } = judged({ barrel: verdict({ kind: 'excess', fits: 1, scanned: 1 }) });
+  await settle();
+  flushSync();
+  expect(controller.health.map((h) => h.kind)).toEqual(['excess-qty']);
   desktopOrderVerdicts.mockRejectedValue(new Error('offline'));
+  handlers.get(INVENTORY_SCANNED_EVENT)!();
   await settle();
   flushSync();
   expect(controller.health).toEqual([]);
