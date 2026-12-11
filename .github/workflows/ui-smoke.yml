@@ -19,6 +19,8 @@ name: ui-smoke
 
 on:
   pull_request:
+  # Required ui-gate, reported on the develop merge queue's groups as well.
+  merge_group:
   push:
     branches: [develop]
     paths:

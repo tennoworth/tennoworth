@@ -436,6 +436,13 @@ Edit CSP directives in `scripts/sync-csp.ts`, then run `bun run csp` from
 
 ## Submit a pull request
 
+Enable the pre-push hook once per clone with
+`git config core.hooksPath scripts/githooks`. It runs `cargo fmt --all --check`
+when a push touches `rust/` and `bun run check` when it touches `frontend/`
+(skipped where the frontend is not installed and built), the two failures CI
+most often reported for checks nobody ran locally. `git push --no-verify`
+skips it once.
+
 Open the PR against `develop`. Describe the user-visible problem, resulting
 behavior, checks run, and any verification still pending. For visual changes,
 include both themes and relevant sizes: from `frontend/`,

@@ -34,9 +34,10 @@ of detail in a tracked file.
 
 Maintainer material - knowledge, procedures, plans - lives in the **maintainer
 home**: the `.planning/` directory of the main checkout, a local Git repository
-of its own that this repository ignores. Locate it from any worktree with
-`"$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.planning"`
-and read `knowledge/INDEX.md` there before maintainer work. Procedures are
+of its own that this repository ignores. Its path is `.planning/` under the
+first entry of `git worktree list`; worktrees the maintainer's tooling creates
+also link it as `.planning` at their root. Read `knowledge/INDEX.md` there
+before maintainer work. Procedures are
 `skills/<task>/SKILL.md`; if a requested skill is missing, say so rather than
 substituting another. A contributor checkout has no maintainer home, and
 nothing here depends on it.
@@ -84,7 +85,11 @@ production and auto-deploys: promotion requires explicit authorization and the
 path in [docs/releasing.md](docs/releasing.md). Hotfixes branch from `main`,
 merge to `main`, then `main` merges back into `develop` immediately. Fetching is
 not verification: confirm divergence with
-`git rev-list --left-right --count develop...github/develop`. Live ruleset IDs
+`git rev-list --left-right --count develop...github/develop`. Pull requests
+enter `develop` through its merge queue (`gh pr merge <n>`, never `--admin`), so
+each lands only after its gates pass on the current tip: two PRs that were each
+green have broken `develop` together. A red `develop` stops the line - its fix
+merges before anything else. Live ruleset IDs
 are in [docs/github-rulesets/](docs/github-rulesets/); check live settings when
 a task depends on them.
 
@@ -97,6 +102,21 @@ These exist because each has already gone wrong once:
   the dead one can silently drop it into the primary checkout. Verify
   `git rev-parse --show-toplevel` before the first git write. Scratch (analysis
   output, CI logs, helper binaries, tool caches) belongs in the worktree too.
+- **One branch per worktree, and the orchestrator stays out of them.** The
+  session coordinating a multi-agent run works from the main checkout and
+  changes nothing there; each agent that changes code gets its own worktree
+  for its one branch. A worktree shared by several branches once switched
+  branch under a running review and committed a test to the wrong branch.
+- **One session owns a run.** Before working a plan, check that no other
+  session, local or remote, is already on it, and record the owner in the
+  maintainer home's `tasks/<run>/owner`: two orchestrators once built the same
+  wave as six duplicate pull requests.
+- **A run must survive an agent dying.** Agents commit and push work in
+  progress early, at most eight run at once (larger bursts hit usage limits
+  and the whole wave died with nothing delivered), and a long run resumes
+  from what finished instead of starting again.
+- **Hand agents absolute paths, not commands that compute them.** Isolated
+  sessions refuse compound commands such as `$(git rev-parse …)`.
 - **Never background a git merge/push that assumes HEAD.** Guard with
   `[ "$(git branch --show-current)" = "develop" ] && …` or use explicit refs.
 - **Merging into develop from a checkout you don't control:** use a throwaway
@@ -140,6 +160,8 @@ These exist because each has already gone wrong once:
 - **Ask what a value's gate can actually SEE.** A constant inside the stubbed
   part of a test is unguarded however thorough the suite looks; the
   `pacing.json` fixture exists because both sides stubbed the sleeper.
+- **Tests take time from an injected clock.** A test that reads the wall
+  clock passes until a run crosses midnight UTC, which turned `develop` red.
 - **A test you have never watched fail is not a gate.** Remove the behaviour it
   protects and confirm it fails, then restore.
 - **Walk the failure paths**: empty input, network error, malformed JSON,
