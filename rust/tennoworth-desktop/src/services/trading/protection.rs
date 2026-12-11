@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
 
 use market_domain::limits::MAX_PROTECTED;
+use market_domain::orders::OwnSellBook;
 use serde::{Deserialize, Serialize};
 
+use super::AccountReads;
 use crate::persistence::Db;
 use crate::services::market::sellables::MarketData;
 use crate::services::wfm::session::WfmSession;
@@ -12,23 +14,14 @@ const KEY: &str = "protected-selling-plan-v1";
 /// How long the last orders read stands in for the account's orders where
 /// nothing reads them (the tray, the evening digest).
 const RECENT_ORDERS: std::time::Duration = std::time::Duration::from_secs(30 * 60);
-/// The account name keeps a read that finishes after a sign-in as someone else
-/// from standing in for the new account's orders.
-static LAST_ORDERS: std::sync::Mutex<Option<(std::time::Instant, String, Vec<OwnSell>)>> =
-    std::sync::Mutex::new(None);
 
-/// `account`'s sell orders as the app last read them, while recent: the tray
-/// and the digest offer what Sell offers without a request of their own.
-pub(crate) fn recent_orders(account: &str) -> Option<Vec<OwnSell>> {
-    let last = LAST_ORDERS.lock().ok()?;
-    let (at, whose, orders) = last.as_ref()?;
-    (at.elapsed() <= RECENT_ORDERS && whose == account).then(|| orders.clone())
-}
-
-/// [`recent_orders`] of the account signed in to `session`; `None` while
-/// signed out.
+/// The sell orders of the account signed in to `session`, as the app last read
+/// them, while recent and whole: the tray and the digest offer what Sell
+/// offers without a request of their own. `None` while signed out.
 pub fn signed_in_orders(session: &WfmSession) -> Option<Vec<OwnSell>> {
-    recent_orders(&session.require_unlocked().ok()?.username)
+    let signed_in = session.require_signed_in().ok()?;
+    let book = signed_in.reads.orders(RECENT_ORDERS)?;
+    book.holdings().ok()
 }
 
 /// [`signed_in_orders`] through the app's session.
@@ -38,21 +31,6 @@ pub fn app_orders(app: &tauri::AppHandle) -> Option<Vec<OwnSell>> {
     signed_in_orders(&session)
 }
 
-pub(crate) fn remember_orders(account: &str, orders: &[OwnSell]) {
-    if let Ok(mut last) = LAST_ORDERS.lock() {
-        *last = Some((
-            std::time::Instant::now(),
-            account.to_owned(),
-            orders.to_vec(),
-        ));
-    }
-}
-
-pub(super) fn forget_orders() {
-    if let Ok(mut last) = LAST_ORDERS.lock() {
-        *last = None;
-    }
-}
 /// The global "keep N copies" row. Only [`reserve_copies`] reads it and only
 /// [`set_reserve_copies`] writes it; the generic settings commands refuse it.
 pub(crate) const RESERVE_COPIES: &str = "reserve-copies";
@@ -204,61 +182,43 @@ fn valid_slug(slug: &str) -> bool {
     !slug.is_empty() && slug.len() <= 512 && !slug.chars().any(char::is_control)
 }
 
-/// The account's open sell orders, as holdings reads them. Any order that
-/// cannot be decoded fails the whole read: a partial book would under-count
-/// what is listed.
-pub fn own_sells(body: &serde_json::Value) -> Result<Vec<OwnSell>, String> {
+/// The account's sell orders in a body the session already read whole and
+/// labelled with its catalogue's slugs (`list_user_orders`,
+/// `cached_user_orders`, the plan executor's read), so the slug is the one the
+/// row carries.
+pub fn sell_book(body: &serde_json::Value) -> Result<OwnSellBook, String> {
     struct Unconstrained;
     impl market_domain::orders::ItemConstraints for Unconstrained {
         fn accepts(&self, _: &str, _: Option<u64>, _: Option<&str>) -> bool {
             true
         }
     }
-    let decoded = wfm_trading::orders::decode::decode_orders(body, &Unconstrained)
+    let rows = wfm_trading::orders::decode::decode_order_rows(body, &Unconstrained)
         .map_err(|error| error.to_string())?;
-    // The decoder proves each row's shape; the slug the catalogue attached is
-    // read from the same rows by order id.
     let slugs: BTreeMap<&str, &str> = body
         .get("data")
         .and_then(|data| {
             data.as_array()
                 .or_else(|| data.get("sell").and_then(|rows| rows.as_array()))
         })
-        .ok_or("Current sell orders are unavailable.")?
-        .iter()
+        .into_iter()
+        .flatten()
         .filter_map(|row| {
-            let id = row.get("id")?.as_str()?;
+            let item_id = row.get("itemId")?.as_str()?;
             let slug = row.get("item")?.get("slug")?.as_str()?;
-            (!slug.is_empty()).then_some((id, slug))
+            (!slug.is_empty()).then_some((item_id, slug))
         })
         .collect();
-    let mut sells = Vec::new();
-    for row in decoded.orders {
-        let market_domain::orders::OrderRow::Supported(order) = row else {
-            return Err("An existing order could not be decoded.".into());
-        };
-        if order.side != market_domain::orders::OrderSide::Sell {
-            continue;
-        }
-        let slug = *slugs
-            .get(order.id.as_str())
-            .ok_or("An existing order has no resolved item identity.")?;
-        let quantity = u32::try_from(order.quantity)
-            .map_err(|_| "An existing order has an invalid quantity.")?;
-        let rank = order
-            .rank
-            .filter(|rank| *rank > 0)
-            .map(u32::try_from)
-            .transpose()
-            .map_err(|_| "An existing order has an invalid rank.")?;
-        sells.push(OwnSell {
-            slug: slug.to_owned(),
-            subtype: order.subtype,
-            rank,
-            quantity,
-        });
-    }
-    Ok(sells)
+    Ok(market_domain::orders::own_sell_book(rows, |item_id| {
+        slugs.get(item_id).map(|slug| (*slug).to_owned())
+    }))
+}
+
+/// The account's open sell orders, as holdings reads them. Any order that
+/// cannot be read fails the whole read: a partial book would under-count what
+/// is listed.
+pub fn own_sells(body: &serde_json::Value) -> Result<Vec<OwnSell>, String> {
+    sell_book(body)?.holdings()
 }
 
 /// Everything holdings reads, gathered for the rows and the slugs traded
@@ -352,12 +312,13 @@ fn latest_snapshot(db: &Db) -> Result<Option<i64>, String> {
         .map(|s| s.id))
 }
 
-/// `account` is whose orders `orders` holds, when they were read for one.
+/// `reads` keeps a whole read of `orders` for the sign-in they were read
+/// with, when they were read for one.
 pub fn state(
     db: &Db,
     market: &MarketData,
     orders: Result<serde_json::Value, String>,
-    account: Option<&str>,
+    reads: Option<&AccountReads>,
 ) -> Result<ProtectionState, String> {
     let plan = ProtectionPlan::load(db)?;
     let snapshot_id = latest_snapshot(db)?;
@@ -367,9 +328,13 @@ pub fn state(
     } else {
         Scan::Missing
     };
-    let orders = orders.and_then(|body| own_sells(&body));
-    if let (Ok(orders), Some(account)) = (&orders, account) {
-        remember_orders(account, orders);
+    let book = orders.and_then(|body| sell_book(&body));
+    let orders = book
+        .as_ref()
+        .map_err(Clone::clone)
+        .and_then(OwnSellBook::holdings);
+    if let (Ok(_), Ok(book), Some(reads)) = (&orders, book, reads) {
+        reads.keep_orders(book);
     }
     let input = holdings_input(db, market, &plan, held, orders, scan, &[])?;
     let holdings = market_domain::holdings::holdings(&input);
@@ -394,7 +359,7 @@ pub fn guidance_state(
     db: &Db,
     market: &MarketData,
     orders: Result<serde_json::Value, String>,
-    account: Option<&str>,
+    reads: Option<&AccountReads>,
     inventory: GuidanceInventory,
 ) -> Result<ProtectionState, String> {
     let mut keys = std::collections::BTreeSet::new();
@@ -418,7 +383,7 @@ pub fn guidance_state(
     if snapshot_id.is_some() && validate_snapshot(db, inventory.snapshot_id).is_ok() {
         let (rows, _) = market.held_rows(db)?;
         if compared(&inventory.rows, market) == compared(&rows, market) {
-            return state(db, market, orders, account);
+            return state(db, market, orders, reads);
         }
     }
     let input = holdings_input(
@@ -1013,9 +978,6 @@ mod tests {
         assert_eq!(reserve_copies(&db), Ok(4));
     }
 
-    // Each test keeps orders under account names of its own, so a parallel
-    // test's sign-out can only empty the cache, never fill it.
-
     fn one_sell() -> Vec<OwnSell> {
         vec![OwnSell {
             slug: "arcane_energize".into(),
@@ -1025,35 +987,68 @@ mod tests {
         }]
     }
 
-    #[test]
-    fn the_kept_orders_answer_only_for_the_account_that_read_them() {
-        {
-            let _held = crate::poison::guard(&crate::services::trading::KEEP_ORDERS);
-            remember_orders("kept-orders-a", &one_sell());
-        }
-        assert_eq!(recent_orders("kept-orders-b"), None);
-    }
-
-    #[test]
-    fn a_read_finishing_after_a_sign_in_as_someone_else_is_not_kept_for_them() {
-        let path =
-            std::env::temp_dir().join(format!("protection-late-read-{}.enc", std::process::id()));
-        let session = WfmSession::for_test(path);
-        session.debug_set_unlocked(wfm_trading::orders::listing::Unlocked {
+    fn unlocked_as(username: &str) -> wfm_trading::orders::listing::Unlocked {
+        wfm_trading::orders::listing::Unlocked {
             jwt: "jwt.header.body.sig".into(),
-            username: "late-read-b".into(),
+            username: username.into(),
             ingame_name: None,
             platform: "pc".into(),
             catalog: std::sync::Arc::default(),
             id_to_item: std::sync::Arc::default(),
-        });
+        }
+    }
 
-        let _held = crate::poison::guard(&crate::services::trading::KEEP_ORDERS);
+    fn session_as(username: &str) -> WfmSession {
+        let path =
+            std::env::temp_dir().join(format!("protection-{username}-{}.enc", std::process::id()));
+        let session = WfmSession::for_test(path);
+        session.debug_set_unlocked(unlocked_as(username));
+        session
+    }
 
-        remember_orders("late-read-b", &one_sell());
+    #[test]
+    fn the_tray_reads_only_the_orders_read_for_the_current_sign_in() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let market: MarketData =
+            serde_json::from_value(serde_json::json!({"items":{"arcane_energize":{}}})).unwrap();
+        let body = || {
+            Ok(
+                serde_json::json!({"data":[{"id":"o","itemId":"arcane","type":"sell","platinum":40,
+                "quantity":1,"rank":5,"item":{"slug":"arcane_energize"}}]}),
+            )
+        };
+        let session = session_as("tray-reads-a");
+        assert_eq!(signed_in_orders(&session), None);
+        let a = session.require_signed_in().unwrap();
+        state(&db, &market, body(), Some(&a.reads)).unwrap();
         assert_eq!(signed_in_orders(&session), Some(one_sell()));
 
-        remember_orders("late-read-a", &one_sell());
+        session.debug_set_unlocked(unlocked_as("tray-reads-b"));
         assert_eq!(signed_in_orders(&session), None);
+        // A's read finishing after the sign-in as B.
+        state(&db, &market, body(), Some(&a.reads)).unwrap();
+        assert_eq!(signed_in_orders(&session), None);
+
+        let b = session.require_signed_in().unwrap();
+        state(&db, &market, body(), Some(&b.reads)).unwrap();
+        assert_eq!(signed_in_orders(&session), Some(one_sell()));
+    }
+
+    #[test]
+    fn the_tray_takes_no_read_with_an_order_left_out() {
+        let session = session_as("tray-partial");
+        let reads = &session.require_signed_in().unwrap().reads;
+        let mut book = sell_book(&serde_json::json!({"data":[
+            {"id":"o","itemId":"arcane","type":"sell","platinum":40,"quantity":1,"rank":5,
+                "item":{"slug":"arcane_energize"}},
+            {"id":"lost","itemId":"unknown","type":"sell","platinum":40,"quantity":1}
+        ]}))
+        .unwrap();
+        assert_eq!(book.left_out.len(), 1);
+        reads.keep_orders(book.clone());
+        assert_eq!(signed_in_orders(&session), None);
+        book.left_out.clear();
+        reads.keep_orders(book);
+        assert_eq!(signed_in_orders(&session), Some(one_sell()));
     }
 }

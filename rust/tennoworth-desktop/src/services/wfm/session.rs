@@ -39,15 +39,33 @@ pub fn sign_in_state() -> ComponentState {
     SIGN_IN.state().or_worse(KEYRING.state())
 }
 
-/// The session slot: the unlocked credentials plus the generation of the slot
-/// they belong to. `generation` advances on every logout, so an installer that
+/// The session slot: the signed-in session plus the generation of the slot
+/// it belongs to. `generation` advances on every logout, so an installer that
 /// began before the logout can recognise its own result as stale. It lives inside
 /// the same mutex as the session on purpose - a separate atomic could be read
 /// outside the lock, which is exactly the check/publication split this prevents.
 #[derive(Default)]
 struct SessionState {
     generation: u64,
-    unlocked: Option<Arc<Unlocked>>,
+    signed_in: Option<SignedIn>,
+}
+
+/// One sign-in: its credentials and what the app has read of the account
+/// since. Both go with the slot, so a sign-out or another sign-in ends the
+/// reads with the credentials.
+#[derive(Clone)]
+pub(crate) struct SignedIn {
+    pub(crate) unlocked: Arc<Unlocked>,
+    pub(crate) reads: Arc<crate::services::trading::AccountReads>,
+}
+
+impl SignedIn {
+    fn new(unlocked: Unlocked) -> Self {
+        Self {
+            unlocked: Arc::new(unlocked),
+            reads: Arc::default(),
+        }
+    }
 }
 
 /// Test-only stand-in for the catalog warm. The fixture performs the slow work
@@ -223,7 +241,7 @@ impl WfmSession {
     }
 
     pub fn is_unlocked(&self) -> bool {
-        guard(&self.inner).unlocked.is_some()
+        guard(&self.inner).signed_in.is_some()
     }
 
     /// The generation any installer must capture before it starts reading
@@ -246,9 +264,7 @@ impl WfmSession {
                 "The session changed while signing in. Sign in again.",
             ));
         }
-        state.unlocked = Some(Arc::new(unlocked));
-        drop(state);
-        crate::services::trading::forget_account_orders();
+        state.signed_in = Some(SignedIn::new(unlocked));
         Ok(())
     }
 
@@ -407,11 +423,10 @@ impl WfmSession {
             state.generation = state.generation.checked_add(1).ok_or_else(|| {
                 CmdError::internal("Session generation exhausted; restart the application.")
             })?;
-            (state.unlocked.take(), state.generation)
+            (state.signed_in.take(), state.generation)
         };
         drop(credential);
-        crate::services::trading::forget_account_orders();
-        if let Some(arc) = taken {
+        if let Some(SignedIn { unlocked: arc, .. }) = taken {
             if let Ok(mut unlocked) = Arc::try_unwrap(arc) {
                 unlocked.jwt.zeroize();
             }
@@ -428,8 +443,14 @@ impl WfmSession {
     /// `needs_login` vs `needs_unlock` is decided by whether a sign-in file
     /// exists.
     pub fn require_unlocked(&self) -> Result<Arc<Unlocked>, CmdError> {
-        if let Some(u) = guard(&self.inner).unlocked.as_ref() {
-            return Ok(Arc::clone(u));
+        self.require_signed_in()
+            .map(|signed_in| Arc::clone(&signed_in.unlocked))
+    }
+
+    /// [`Self::require_unlocked`] with the reads kept for this sign-in.
+    pub(crate) fn require_signed_in(&self) -> Result<SignedIn, CmdError> {
+        if let Some(signed_in) = guard(&self.inner).signed_in.as_ref() {
+            return Ok(signed_in.clone());
         }
         if self.jwt_path.exists() {
             Err(CmdError::needs_unlock())
@@ -693,8 +714,7 @@ impl WfmSession {
         wfm_client::transport::invalidate_reads();
         // Seeds a fixture through the same slot a real install uses; a logout
         // still takes it away again, so the probe cannot pin a session past one.
-        guard(&self.inner).unlocked = Some(Arc::new(unlocked));
-        crate::services::trading::forget_account_orders();
+        guard(&self.inner).signed_in = Some(SignedIn::new(unlocked));
     }
 
     /// Probe-only companion to `debug_set_unlocked`: write a real encrypted
@@ -1432,62 +1452,84 @@ mod tests {
         assert_eq!(session.auth_status(), (false, false));
     }
 
-    // --- the account's order reads ------------------------------------------
-    //
-    // Each test reads the trade check's cache under an account name of its own,
-    // so a parallel test's sign-out can only empty it, never fill it.
+    // --- the reads kept for a sign-in -------------------------------------
 
     fn ignore_keyring(_intent: KeyringIntent<'_>, _permitted: bool) {}
 
-    fn one_listing() -> Vec<crate::services::trading::trades::OwnSellOrder> {
-        vec![crate::services::trading::trades::OwnSellOrder {
-            id: "order".into(),
-            slug: "arcane_energize".into(),
-            rank: Some(5),
-            quantity: 1,
-            platinum: 40,
-        }]
+    fn one_listing() -> market_domain::orders::OwnSellBook {
+        market_domain::orders::OwnSellBook {
+            orders: vec![market_domain::orders::OwnSellOrder {
+                id: "order".into(),
+                slug: "arcane_energize".into(),
+                rank: Some(5),
+                subtype: None,
+                quantity: 1,
+                platinum: 40,
+            }],
+            left_out: Vec::new(),
+        }
+    }
+
+    const ANY_AGE: std::time::Duration = std::time::Duration::from_secs(3600);
+
+    fn kept(s: &WfmSession) -> Option<Arc<market_domain::orders::OwnSellBook>> {
+        s.require_signed_in().ok()?.reads.orders(ANY_AGE)
     }
 
     #[test]
-    fn signing_out_drops_the_listings_the_trade_check_kept() {
-        use crate::services::trading::trade_check;
+    fn signing_out_and_in_again_ends_the_reads_kept_for_the_session() {
         let path = tmp_path("logout-orders");
         fs::write(&path, b"encrypted login placeholder").unwrap();
         let mut s = session_with(path);
         s.keyring_hook = Some(ignore_keyring);
-        s.debug_set_unlocked(Unlocked {
-            username: "orders-logout-a".into(),
-            ..dummy_unlocked()
-        });
-        {
-            let _held = crate::poison::guard(&crate::services::trading::KEEP_ORDERS);
-            trade_check::remember_orders("orders-logout-a", &one_listing());
-        }
+        s.warm_hook = Some(successful_warm);
+        s.debug_set_unlocked(dummy_unlocked());
+        let before = s.require_signed_in().expect("signed in");
+        before.reads.keep_orders(one_listing());
+        assert_eq!(kept(&s).as_deref(), Some(&one_listing()));
 
         let s = Arc::new(s);
         tauri::async_runtime::block_on(crate::commands::auth::logout_off_thread(Arc::clone(&s)))
             .expect("logout");
+        assert!(kept(&s).is_none());
 
-        assert_eq!(trade_check::recent_orders("orders-logout-a"), None);
+        s.login(s.session_generation(), "jwt.new.sig".into(), "pc")
+            .expect("sign-in publishes");
+        assert_eq!(s.require_unlocked().unwrap().username, "tester");
+        assert!(kept(&s).is_none(), "the same account, but a new sign-in");
+
+        // A read that started before the sign-out finishes now.
+        before.reads.keep_orders(one_listing());
+        assert!(kept(&s).is_none());
+
+        let after = s.require_signed_in().expect("signed in");
+        after.reads.keep_orders(one_listing());
+        assert_eq!(kept(&s).as_deref(), Some(&one_listing()));
         cleanup(&s);
     }
 
     #[test]
-    fn signing_in_drops_the_listings_the_trade_check_kept() {
-        use crate::services::trading::trade_check;
+    fn signing_in_over_a_session_ends_the_reads_kept_for_it() {
         let mut s = session_with(tmp_path("login-orders"));
         s.keyring_hook = Some(ignore_keyring);
         s.warm_hook = Some(successful_warm);
-        {
-            let _held = crate::poison::guard(&crate::services::trading::KEEP_ORDERS);
-            trade_check::remember_orders("orders-login-a", &one_listing());
-        }
+        s.debug_set_unlocked(Unlocked {
+            username: "orders-login-a".into(),
+            ..dummy_unlocked()
+        });
+        let before = s.require_signed_in().expect("signed in");
+        before.reads.keep_orders(one_listing());
 
         s.login(s.session_generation(), "jwt.new.sig".into(), "pc")
             .expect("sign-in publishes");
 
-        assert_eq!(trade_check::recent_orders("orders-login-a"), None);
+        assert!(kept(&s).is_none());
+        before.reads.keep_orders(one_listing());
+        assert!(kept(&s).is_none(), "a late read for the replaced session");
+        assert_eq!(
+            before.reads.orders(ANY_AGE).as_deref(),
+            Some(&one_listing())
+        );
         cleanup(&s);
     }
 }

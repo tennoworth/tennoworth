@@ -18,16 +18,17 @@
 //! player's own listings ask for the items given, before they press OK.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use market_domain::listing::{assess_listings, HealthInput, HealthKind, HealthPrefs, PriceRule};
-use market_domain::orders::OrderSide;
+use market_domain::orders::{OrderSide, OwnSellOrder};
 use tauri::{AppHandle, Manager};
 
-use super::trades::{OwnSellOrder, Tier};
+use super::trades::Tier;
 use crate::persistence::{Db, LineOutcome};
 use crate::services::game_log::eelog::TradeEvent;
+use crate::services::wfm::session::{SignedIn, WfmSession};
 
 /// Remaining trades at or below this are worth a word before trading.
 const FEW_TRADES_LEFT: u32 = 2;
@@ -50,47 +51,20 @@ pub(crate) type SoldSince = BTreeMap<String, BTreeMap<Option<u64>, u32>>;
 /// a mistyped price, or a buyer who swapped in a lower one.
 const PRICE_FLOOR_PERCENT: u64 = 70;
 
-/// The listings the last check read, when, and whose: the price check at the
-/// trade dialog reuses them, since the player may confirm within a second. The
-/// account name keeps a read that finishes after a sign-in as someone else from
-/// standing in for the new account's listings.
-static LAST_ORDERS: Mutex<Option<(Instant, String, Vec<OwnSellOrder>)>> = Mutex::new(None);
-
-pub(crate) fn remember_orders(account: &str, orders: &[OwnSellOrder]) {
-    *crate::poison::guard(&LAST_ORDERS) =
-        Some((Instant::now(), account.to_owned(), orders.to_vec()));
-}
-
-pub(crate) fn recent_orders(account: &str) -> Option<Vec<OwnSellOrder>> {
-    crate::poison::guard(&LAST_ORDERS)
-        .as_ref()
-        .filter(|(at, whose, _)| at.elapsed() < ONE_VISIT && whose == account)
-        .map(|(_, _, orders)| orders.clone())
-}
-
-/// The listings and listing problems held here belong to the account that was
-/// signed in when they were read.
-pub(super) fn forget_account() {
-    *crate::poison::guard(&LAST_ORDERS) = None;
-    crate::poison::guard(&TOLD).problems.clear();
-}
-
 /// What the checks last told the player. One record for both, so the notice
 /// after a scan and the card before a trade never repeat each other within a
 /// visit: arriving at a hub brings a scan seconds before the trading post
 /// opens.
+///
+/// The listing problems the player last heard about belong to the account
+/// whose listings they are, so they are kept with its sign-in
+/// ([`super::AccountReads`]) and handed to each check as `heard`.
 struct Told {
     /// The last notice's lines, and when it was sent.
     last: Option<(Instant, Vec<String>)>,
-    /// The listing problems the player last heard about; empty once the
-    /// listings were fine again.
-    problems: Vec<String>,
 }
 
-static TOLD: Mutex<Told> = Mutex::new(Told {
-    last: None,
-    problems: Vec::new(),
-});
+static TOLD: Mutex<Told> = Mutex::new(Told { last: None });
 
 impl Told {
     /// Whether every one of `lines` was said within this visit.
@@ -112,6 +86,7 @@ impl Told {
     /// forgets nothing heard before.
     fn before_trade(
         &mut self,
+        heard: &mut Vec<String>,
         left: Vec<String>,
         problems: Option<Vec<String>>,
         now: Instant,
@@ -119,7 +94,7 @@ impl Told {
         let mut lines = left;
         if let Some(problems) = problems {
             lines.extend(problems.iter().cloned());
-            self.problems = problems;
+            *heard = problems;
         }
         if lines.is_empty() || self.said_lately(&lines, now) {
             return None;
@@ -132,11 +107,15 @@ impl Told {
     /// about, and this visit has not just said them. A problem fixed and then
     /// back is news again; `None`, listings that could not be judged, is
     /// neither.
-    fn after_scan(&mut self, problems: Option<Vec<String>>, now: Instant) -> Option<Vec<String>> {
+    fn after_scan(
+        &mut self,
+        heard: &mut Vec<String>,
+        problems: Option<Vec<String>>,
+        now: Instant,
+    ) -> Option<Vec<String>> {
         let problems = problems?;
-        let news =
-            !problems.is_empty() && problems != self.problems && !self.said_lately(&problems, now);
-        self.problems = problems.clone();
+        let news = !problems.is_empty() && problems != *heard && !self.said_lately(&problems, now);
+        heard.clone_from(&problems);
         if !news {
             return None;
         }
@@ -235,7 +214,7 @@ pub(crate) fn listing_problems(
             slug: order.slug.clone(),
             name: display(&order.slug),
             platinum: None,
-            quantity: Some(order.quantity as f64),
+            quantity: Some(f64::from(order.quantity)),
             side: Some(OrderSide::Sell),
             per_trade: None,
             vol: None,
@@ -287,7 +266,7 @@ fn problem_line(
     };
     // Short on the scan alone, before any copy of unknown rank: a fact, so
     // the scan is what the line names.
-    let scan_short = i64::from(holding.scanned) < order.quantity;
+    let scan_short = holding.scanned < order.quantity;
     if holding.sold == 0 || (holding.sold == holding.unsure && scan_short) {
         return match holding.scanned {
             0 => format!("{name} is listed, but your last scan found none"),
@@ -398,24 +377,24 @@ pub fn trade_offered(app: &AppHandle, offer: TradeEvent) {
         return;
     }
     spawn(app, "price-check", move |app| {
-        let session = app.state::<Arc<crate::services::wfm::session::WfmSession>>();
-        let Ok(unlocked) = session.require_unlocked() else {
+        let Some(signed_in) = signed_in(app) else {
             return;
         };
-        if crate::services::game_log::reactions::playing_as(&unlocked) == Some(false) {
+        let unlocked = &signed_in.unlocked;
+        if crate::services::game_log::reactions::playing_as(unlocked) == Some(false) {
             return;
         }
-        let orders = match recent_orders(&unlocked.username) {
-            Some(orders) => orders,
-            None => match wfm_trading::orders::listing::list_user_order_rows(&unlocked) {
-                Ok(body) => super::trades::own_sell_orders(&body, &unlocked),
+        let orders = match signed_in.reads.orders(ONE_VISIT) {
+            Some(book) => book.orders.clone(),
+            None => match wfm_trading::orders::listing::list_user_order_rows(unlocked) {
+                Ok(body) => super::trades::own_sell_orders(&body, unlocked),
                 Err(e) => {
                     eprintln!("tennoworth: the price check could not read listings: {e}");
                     return;
                 }
             },
         };
-        let names = super::trades::name_to_slug(&unlocked);
+        let names = super::trades::name_to_slug(unlocked);
         if let Some(line) = price_warning(&offer, &orders, &names) {
             let now = crate::services::unix_now();
             notify(
@@ -445,8 +424,13 @@ pub fn trade_starting(app: &AppHandle) {
                 });
             }
         }
-        let problems = listing_lines(app, &db, now);
-        let told = crate::poison::guard(&TOLD).before_trade(left, problems, Instant::now());
+        let signed_in = signed_in(app);
+        let problems = signed_in
+            .as_ref()
+            .and_then(|signed_in| listing_lines(app, &db, now, signed_in));
+        let told = tell(signed_in.as_ref(), |told, heard| {
+            told.before_trade(heard, left, problems, Instant::now())
+        });
         if let Some(lines) = told {
             notify(app, "trade-check", "Before you trade", &lines, now);
         }
@@ -459,8 +443,13 @@ pub fn trade_starting(app: &AppHandle) {
 pub fn after_scan(app: &AppHandle) {
     let db = app.state::<Db>();
     let now = crate::services::unix_now();
-    let problems = listing_lines(app, &db, now);
-    let Some(lines) = crate::poison::guard(&TOLD).after_scan(problems, Instant::now()) else {
+    let signed_in = signed_in(app);
+    let problems = signed_in
+        .as_ref()
+        .and_then(|signed_in| listing_lines(app, &db, now, signed_in));
+    let Some(lines) = tell(signed_in.as_ref(), |told, heard| {
+        told.after_scan(heard, problems, Instant::now())
+    }) else {
         return;
     };
     let title = if lines.len() == 1 {
@@ -469,6 +458,24 @@ pub fn after_scan(app: &AppHandle) {
         "Listings need attention"
     };
     notify(app, "listing-check", title, &lines, now);
+}
+
+fn signed_in(app: &AppHandle) -> Option<SignedIn> {
+    app.try_state::<std::sync::Arc<WfmSession>>()?
+        .require_signed_in()
+        .ok()
+}
+
+/// Run one check's telling with what `signed_in`'s player last heard about.
+/// Signed out there are no problems to hear about, only the trades left.
+fn tell<R>(
+    signed_in: Option<&SignedIn>,
+    check: impl FnOnce(&mut Told, &mut Vec<String>) -> R,
+) -> R {
+    let mut nobody = Vec::new();
+    let mut heard = signed_in.map(|signed_in| crate::poison::guard(&signed_in.reads.heard));
+    let heard = heard.as_deref_mut().unwrap_or(&mut nobody);
+    check(&mut crate::poison::guard(&TOLD), heard)
 }
 
 fn spawn(app: &AppHandle, name: &str, work: impl FnOnce(&AppHandle) + Send + 'static) {
@@ -495,14 +502,13 @@ fn notify(app: &AppHandle, key: &str, title: &str, lines: &[String], now: i64) {
     );
 }
 
-/// The listing problems, or `None` when they cannot be judged: before the
-/// first scan, while the market login is locked, or when the listings cannot
-/// be read. This check never asks for anything.
-fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Option<Vec<String>> {
-    let session = app.state::<Arc<crate::services::wfm::session::WfmSession>>();
-    let unlocked = session.require_unlocked().ok()?;
+/// The listing problems of `signed_in`'s account, or `None` when they cannot
+/// be judged: before the first scan, or when the listings cannot be read. This
+/// check never asks for anything.
+fn listing_lines(app: &AppHandle, db: &Db, now: i64, signed_in: &SignedIn) -> Option<Vec<String>> {
+    let unlocked = &signed_in.unlocked;
     // The game's inventory says nothing about another account's listings.
-    if crate::services::game_log::reactions::playing_as(&unlocked) == Some(false) {
+    if crate::services::game_log::reactions::playing_as(unlocked) == Some(false) {
         return None;
     }
     let since = super::trades::since_latest_scan(db)?;
@@ -530,8 +536,8 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Option<Vec<String>> {
                 })
                 .collect::<BTreeMap<_, BTreeMap<_, _>>>()
         });
-    let names = super::trades::name_to_slug(&unlocked);
-    let tiers = super::trades::tiered_slugs(&unlocked);
+    let names = super::trades::name_to_slug(unlocked);
+    let tiers = super::trades::tiered_slugs(unlocked);
     let scan_settles = super::trades::auto_close_on(db)
         && app
             .try_state::<crate::services::inventory::auto_scan::AutoScanState>()
@@ -544,15 +550,18 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Option<Vec<String>> {
         &names,
         scan_settles,
     );
-    let body = match wfm_trading::orders::listing::list_user_order_rows(&unlocked) {
+    let body = match wfm_trading::orders::listing::list_user_order_rows(unlocked) {
         Ok(body) => body,
         Err(e) => {
             eprintln!("tennoworth: the listing check could not read listings: {e}");
             return None;
         }
     };
-    let orders = super::trades::own_sell_orders(&body, &unlocked);
-    remember_orders(&unlocked.username, &orders);
+    let book = super::trades::own_sell_book(&body, unlocked);
+    if let Ok(book) = &book {
+        signed_in.reads.keep_orders(book.clone());
+    }
+    let orders = super::trades::orders_to_adjust(book);
     let muted = market_domain::listing::muted_in_setting(
         db.get_setting(SETTING_LISTING_HEALTH)
             .ok()
@@ -580,11 +589,12 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64) -> Option<Vec<String>> {
 mod tests {
     use super::*;
 
-    fn order(slug: &str, rank: Option<u64>, quantity: i64) -> OwnSellOrder {
+    fn order(slug: &str, rank: Option<u64>, quantity: u32) -> OwnSellOrder {
         OwnSellOrder {
             id: slug.into(),
             slug: slug.into(),
             rank,
+            subtype: None,
             quantity,
             platinum: 50,
         }
@@ -846,11 +856,8 @@ mod tests {
         assert_eq!(given(true), counted(1));
     }
 
-    fn told() -> Told {
-        Told {
-            last: None,
-            problems: Vec::new(),
-        }
+    fn told() -> (Told, Vec<String>) {
+        (Told { last: None }, Vec::new())
     }
 
     #[test]
@@ -926,44 +933,65 @@ mod tests {
 
     #[test]
     fn one_visit_says_the_same_thing_once() {
-        let mut told = told();
+        let (mut told, mut heard) = told();
         let now = Instant::now();
         let problem = || vec!["x is listed, but your last scan found none".to_string()];
         let left = || vec!["You have 1 trade left today".to_string()];
-        assert_eq!(told.before_trade(Vec::new(), Some(Vec::new()), now), None);
         assert_eq!(
-            told.before_trade(Vec::new(), Some(problem()), now),
+            told.before_trade(&mut heard, Vec::new(), Some(Vec::new()), now),
+            None
+        );
+        assert_eq!(
+            told.before_trade(&mut heard, Vec::new(), Some(problem()), now),
             Some(problem())
         );
         // The trade window seconds after the trading post.
         let later = now + Duration::from_secs(4);
-        assert_eq!(told.before_trade(Vec::new(), Some(problem()), later), None);
+        assert_eq!(
+            told.before_trade(&mut heard, Vec::new(), Some(problem()), later),
+            None
+        );
         // Something changed mid-visit, such as a sale.
         let later = now + Duration::from_secs(30);
         let both = [left(), problem()].concat();
         assert_eq!(
-            told.before_trade(left(), Some(problem()), later),
+            told.before_trade(&mut heard, left(), Some(problem()), later),
             Some(both.clone())
         );
         // The next visit.
         assert_eq!(
-            told.before_trade(left(), Some(problem()), later + ONE_VISIT),
+            told.before_trade(&mut heard, left(), Some(problem()), later + ONE_VISIT),
             Some(both)
         );
     }
 
     #[test]
     fn a_scan_warns_only_about_new_problems() {
-        let mut told = told();
+        let (mut told, mut heard) = told();
         let now = Instant::now();
         let next_visit = |visits: u32| now + ONE_VISIT * visits;
         let one = || vec!["x is listed, but your last scan found none".to_string()];
-        assert_eq!(told.after_scan(Some(Vec::new()), next_visit(0)), None);
-        assert_eq!(told.after_scan(Some(one()), next_visit(1)), Some(one()));
-        assert_eq!(told.after_scan(Some(one()), next_visit(2)), None);
+        assert_eq!(
+            told.after_scan(&mut heard, Some(Vec::new()), next_visit(0)),
+            None
+        );
+        assert_eq!(
+            told.after_scan(&mut heard, Some(one()), next_visit(1)),
+            Some(one())
+        );
+        assert_eq!(
+            told.after_scan(&mut heard, Some(one()), next_visit(2)),
+            None
+        );
         // Fixed, then broken again.
-        assert_eq!(told.after_scan(Some(Vec::new()), next_visit(3)), None);
-        assert_eq!(told.after_scan(Some(one()), next_visit(4)), Some(one()));
+        assert_eq!(
+            told.after_scan(&mut heard, Some(Vec::new()), next_visit(3)),
+            None
+        );
+        assert_eq!(
+            told.after_scan(&mut heard, Some(one()), next_visit(4)),
+            Some(one())
+        );
     }
 
     #[test]
@@ -971,13 +999,22 @@ mod tests {
         let now = Instant::now();
         let next_visit = |visits: u32| now + ONE_VISIT * visits;
         let one = || vec!["x is listed, but your last scan found none".to_string()];
-        let mut told = told();
-        assert_eq!(told.after_scan(Some(one()), next_visit(0)), Some(one()));
+        let (mut told, mut heard) = told();
+        assert_eq!(
+            told.after_scan(&mut heard, Some(one()), next_visit(0)),
+            Some(one())
+        );
         // The market login locked, or the listings unreadable.
-        assert_eq!(told.after_scan(None, next_visit(1)), None);
-        assert_eq!(told.before_trade(Vec::new(), None, next_visit(2)), None);
+        assert_eq!(told.after_scan(&mut heard, None, next_visit(1)), None);
+        assert_eq!(
+            told.before_trade(&mut heard, Vec::new(), None, next_visit(2)),
+            None
+        );
         // Still the problem already heard about.
-        assert_eq!(told.after_scan(Some(one()), next_visit(3)), None);
+        assert_eq!(
+            told.after_scan(&mut heard, Some(one()), next_visit(3)),
+            None
+        );
     }
 
     #[test]
@@ -985,33 +1022,77 @@ mod tests {
         let now = Instant::now();
         let one = || vec!["x is listed, but your last scan found none".to_string()];
         // Arriving at a hub: a scan, then the trading post half a minute on.
-        let mut told = told();
-        assert_eq!(told.after_scan(Some(one()), now), Some(one()));
+        let (mut told, mut heard) = told();
+        assert_eq!(told.after_scan(&mut heard, Some(one()), now), Some(one()));
         let post = now + Duration::from_secs(25);
-        assert_eq!(told.before_trade(Vec::new(), Some(one()), post), None);
+        assert_eq!(
+            told.before_trade(&mut heard, Vec::new(), Some(one()), post),
+            None
+        );
         // Trades left is news the scan did not carry.
         let left = vec!["You have no trades left today".to_string()];
-        assert!(told.before_trade(left, Some(one()), post).is_some());
+        assert!(told
+            .before_trade(&mut heard, left, Some(one()), post)
+            .is_some());
 
         // The other way round: a card, then a scan finding the same.
-        let mut told = self::told();
-        assert_eq!(told.before_trade(Vec::new(), Some(one()), now), Some(one()));
+        let (mut told, mut heard) = self::told();
         assert_eq!(
-            told.after_scan(Some(one()), now + Duration::from_secs(30)),
+            told.before_trade(&mut heard, Vec::new(), Some(one()), now),
+            Some(one())
+        );
+        assert_eq!(
+            told.after_scan(&mut heard, Some(one()), now + Duration::from_secs(30)),
             None
         );
         // Already heard about, so a later scan stays quiet as well.
-        let mut told = self::told();
-        assert_eq!(told.before_trade(Vec::new(), Some(one()), now), Some(one()));
-        assert_eq!(told.after_scan(Some(one()), now + ONE_VISIT * 3), None);
+        let (mut told, mut heard) = self::told();
+        assert_eq!(
+            told.before_trade(&mut heard, Vec::new(), Some(one()), now),
+            Some(one())
+        );
+        assert_eq!(
+            told.after_scan(&mut heard, Some(one()), now + ONE_VISIT * 3),
+            None
+        );
     }
 
     #[test]
-    fn the_kept_listings_answer_only_for_the_account_that_read_them() {
-        let _held = crate::poison::guard(&crate::services::trading::KEEP_ORDERS);
-        let orders = vec![order("arcane_energize", Some(5), 1)];
-        remember_orders("kept-listings-a", &orders);
-        assert_eq!(recent_orders("kept-listings-a"), Some(orders));
-        assert_eq!(recent_orders("kept-listings-b"), None);
+    fn the_problems_heard_are_kept_with_the_sign_in() {
+        let path =
+            std::env::temp_dir().join(format!("trade-check-heard-{}.enc", std::process::id()));
+        let session = WfmSession::for_test(path);
+        let unlocked = |username: &str| wfm_trading::orders::listing::Unlocked {
+            jwt: "jwt.header.body.sig".into(),
+            username: username.into(),
+            ingame_name: None,
+            platform: "pc".into(),
+            catalog: std::sync::Arc::default(),
+            id_to_item: std::sync::Arc::default(),
+        };
+        let one = vec!["x is listed, but your last scan found none".to_string()];
+        session.debug_set_unlocked(unlocked("heard-a"));
+        let a = session.require_signed_in().unwrap();
+        tell(Some(&a), |told, heard| {
+            told.after_scan(heard, Some(one.clone()), Instant::now())
+        });
+        assert_eq!(*crate::poison::guard(&a.reads.heard), one);
+
+        session.debug_set_unlocked(unlocked("heard-b"));
+        let b = session.require_signed_in().unwrap();
+        assert!(crate::poison::guard(&b.reads.heard).is_empty());
+        tell(Some(&b), |told, heard| {
+            told.after_scan(heard, Some(one.clone()), Instant::now())
+        });
+        // A check for A finishing after the sign-in as B, with A's listings fine.
+        tell(Some(&a), |told, heard| {
+            told.before_trade(heard, Vec::new(), Some(Vec::new()), Instant::now())
+        });
+        assert_eq!(*crate::poison::guard(&b.reads.heard), one);
+        // Signed out, a check hears about no listings at all.
+        tell(None, |told, heard| {
+            told.before_trade(heard, Vec::new(), None, Instant::now())
+        });
+        assert_eq!(*crate::poison::guard(&b.reads.heard), one);
     }
 }
