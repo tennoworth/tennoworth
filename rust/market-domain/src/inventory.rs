@@ -391,6 +391,12 @@ const FISH_SIZES: [[&str; 2]; 3] = [
     ["large", "magnificent"],
 ];
 
+/// A fish size's place among its fish's sizes, smallest first, under either
+/// naming: `None` for a subtype that is no fish size.
+pub fn fish_size_index(subtype: &str) -> Option<usize> {
+    FISH_SIZES.iter().position(|names| names.contains(&subtype))
+}
+
 /// The small size's path and the size index of a fish path. The game keeps
 /// a path per size: the small fish's own, and that path with `Medium` or
 /// `Large` before or after its closing `Item` (`…FishAItemLarge`,

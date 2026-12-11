@@ -75,7 +75,9 @@ rust/
     pipeline/                build: CSV input, render, reconcile, history, publication
     art.rs                   item pictures fetched from the wiki and served from the host
   market-domain/             market heuristics (math), inventory, scoring, advisor, planners,
-                             riven rules and the riven roll guide data
+                             riven rules and the riven roll guide data; `holdings` is the
+                             one owner of what each owned row may list, read by Sell, the
+                             Keep editor, Trade Session, the tray and the send check
   market-domain-wasm/        market-domain for the browser desktop preview (wasm32)
   market-domain-web/         the view rules every surface loads before rendering (wasm32)
   wfm-client/                shared request policy and transport primitives
@@ -441,7 +443,7 @@ Rules the views apply synchronously, per row inside `$derived`, run from
 any surface mounts. `main.ts` fetches the module beside each surface's own
 startup work; the prerender and the unit suite pass its bytes to
 `installNative` in `frontend/src/domain/native.ts`, the page side. Rules over
-plain numbers are wasm functions of numbers (`clearingPrice`, `sellableQty`);
+plain numbers are wasm functions of numbers (`web_crowded_book`, `web_delta_pct`);
 rules over objects take one JSON request in wasm memory, typed by
 `WebRequest` in `rust/market-domain/src/web.rs` and its generated
 `contracts/generated/web.ts` (`selectPicks`). A list is one request over
