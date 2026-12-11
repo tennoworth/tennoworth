@@ -1,30 +1,17 @@
-//! What My orders needs to judge a listing against the scan the webview
-//! shows: when that scan was taken, and the items traded since. Read from the
-//! snapshot history and the ledger, so the webview neither keeps its own
-//! clock for the scan nor pages through the ledger.
+//! What the app knows about whether its latest scan still says what the
+//! player owns: the facts `market_domain::holdings::evidence` weighs into the
+//! evidence every order verdict rests on. Read from the snapshot history, the
+//! trade allowance row and what the running app watched, so no surface keeps
+//! a clock or a rule of its own for it.
 //!
-//! A scan is evidence only while the app can vouch that it still describes
-//! the inventory (see [`Watch`]). Otherwise "not owned" or "over quantity"
-//! would offer to delete or shrink a live listing on a count that a trade
-//! nobody recorded, a gain outside a trade, or another account's inventory
-//! has made wrong.
+//! An order verdict can offer to delete or shrink a live listing, so a scan
+//! counts fully only while the app can vouch that every trade since it was
+//! recorded: a trade nobody recorded, a gain outside a trade, or another
+//! account's inventory would make its counts wrong.
 
-use market_domain::listing::TradedItem;
-use serde::Serialize;
-use ts_rs::TS;
+use market_domain::holdings::EvidenceFacts;
 
 use crate::persistence::Db;
-use crate::services::trading::trades::split_rank;
-
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(rename_all = "camelCase")]
-pub struct ScanTrades {
-    /// When the snapshot was last confirmed, epoch ms.
-    pub taken_at: f64,
-    /// Items in the trades since the scan ([`Db::trades_since_scan`]).
-    pub traded: Vec<TradedItem>,
-}
 
 /// What the running app knows that a scan does not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,63 +27,75 @@ pub struct Watch {
     /// inventory loaded, a return to the ship, which also ends a visit to
     /// Baro's relay, or a fusion), unix seconds; 0 when it has not this run.
     pub inventory_changed_at: i64,
+    /// The latest scan attempt failed: the player may hold what it never saw.
+    pub attempt_failed: bool,
     /// Unix seconds.
     pub now: i64,
 }
 
-/// Whether the scan of `snapshot_id` still says what the
-/// player owns. Every trade since it must be in the ledger: the trade
-/// allowance follows the same log region from that scan, and stops
-/// monitoring at a gap, a new game log, a trade overlapping the scan or an
-/// app restart. The game must not have said the inventory changed since the
-/// walk began ([`Db::scan_window_start`]), and the inventory must be the
-/// signed-in account's.
-fn holds(db: &Db, snapshot_id: i64, watch: &Watch) -> rusqlite::Result<bool> {
-    if !watch.recording || watch.same_account != Some(true) {
-        return Ok(false);
+impl Watch {
+    /// What `app` has watched this run.
+    pub fn of(app: &tauri::AppHandle) -> Self {
+        use tauri::Manager;
+        let recording = app
+            .try_state::<crate::services::game_log::state::EeLogState>()
+            .is_some_and(|log| {
+                log.path().is_some()
+                    && !matches!(
+                        log.recording.state(),
+                        crate::services::game_log::recording::RecordingState::Paused(_)
+                    )
+            });
+        let same_account = app
+            .try_state::<std::sync::Arc<crate::services::wfm::session::WfmSession>>()
+            .and_then(|session| session.require_unlocked().ok())
+            .and_then(|market| crate::services::game_log::reactions::playing_as(&market));
+        Self {
+            recording,
+            same_account,
+            inventory_changed_at: crate::services::game_log::reactions::inventory_changed_at(),
+            attempt_failed: matches!(
+                super::acquisition::scan_state(),
+                crate::services::diagnostics::ComponentState::Failing { .. }
+            ),
+            now: crate::services::unix_now(),
+        }
     }
-    let Some(walk_from) = db.scan_window_start(snapshot_id)? else {
-        return Ok(false);
-    };
-    if watch.inventory_changed_at >= walk_from {
-        return Ok(false);
-    }
-    let allowance = db.trade_allowance(watch.now)?;
-    Ok(allowance.monitoring && allowance.snapshot_id == Some(snapshot_id))
 }
 
-/// The stamp of `snapshot_id` and the items traded since, `None` unless it is
-/// the newest snapshot and still holds ([`Watch`]): a newer one, adopted or
-/// held for the player to load, means the inventory changed after the one on
-/// screen. `slug_for` names an item by its display name, without the
-/// "(RARE RANK 0)" tag the game prints after a mod or arcane; `None` keeps the
-/// line unnamed.
-pub fn scan_trades(
-    db: &Db,
-    snapshot_id: i64,
-    watch: &Watch,
-    slug_for: impl Fn(&str) -> Option<String>,
-) -> rusqlite::Result<Option<ScanTrades>> {
-    let Some((latest, taken_at)) = db.latest_snapshot_stamp()? else {
-        return Ok(None);
+/// The facts about the latest scan. Only a game scan counts: an imported
+/// backup has no walk to follow trades from. Monitoring holds while the trade
+/// allowance still follows the log from that scan, which it stops at a gap,
+/// a new game log, a trade overlapping the scan or an app restart. The game
+/// must not have said the inventory changed since the walk began
+/// ([`Db::scan_window_start`]).
+pub fn facts(db: &Db, watch: &Watch) -> rusqlite::Result<EvidenceFacts> {
+    let now = watch.now.saturating_mul(1000);
+    let game_scan = db
+        .list_snapshots(1)?
+        .first()
+        .is_some_and(|snapshot| snapshot.source == "memory");
+    let Some((id, taken_at)) = db.latest_snapshot_stamp()?.filter(|_| game_scan) else {
+        return Ok(EvidenceFacts {
+            now,
+            ..EvidenceFacts::default()
+        });
     };
-    if latest != snapshot_id || !holds(db, snapshot_id, watch)? {
-        return Ok(None);
-    }
-    let trades = db.trades_since_scan(snapshot_id)?;
-    let traded = trades
-        .iter()
-        .flat_map(|trade| {
-            trade.items.iter().map(|item| TradedItem {
-                slug: slug_for(split_rank(&item.name).0),
-                at: trade.at as f64 * 1000.0,
-            })
-        })
-        .collect();
-    Ok(Some(ScanTrades {
-        taken_at: taken_at as f64 * 1000.0,
-        traded,
-    }))
+    let inventory_changed = match db.scan_window_start(id)? {
+        Some(walk_from) => watch.inventory_changed_at >= walk_from,
+        None => true,
+    };
+    let allowance = db.trade_allowance(watch.now)?;
+    Ok(EvidenceFacts {
+        scan: true,
+        latest: true,
+        attempt_failed: watch.attempt_failed,
+        same_account: watch.same_account,
+        inventory_changed,
+        monitoring: watch.recording && allowance.monitoring && allowance.snapshot_id == Some(id),
+        taken_at: Some(taken_at.saturating_mul(1000)),
+        now,
+    })
 }
 
 #[cfg(test)]
@@ -105,6 +104,7 @@ mod tests {
     use crate::contracts::trading::{Observation, TradeEvent, TradeItem};
     use crate::persistence::SnapshotItem;
     use crate::services::game_log::eelog::LogPosition;
+    use market_domain::holdings::{evidence, Evidence, Gap};
 
     /// Taken at a fixed midday: the trade allowance rolls over at 00:00 UTC,
     /// so a stamp from the real clock put these tests' trades across that
@@ -188,15 +188,6 @@ mod tests {
         trade_in(db, "s", at, observed_after, names);
     }
 
-    fn known(name: &str) -> Option<String> {
-        match name {
-            "Nikana Prime Blade" => Some("nikana_prime_blade".into()),
-            "Primed Flow" => Some("primed_flow".into()),
-            "Infernum" => Some("infernum".into()),
-            _ => None,
-        }
-    }
-
     /// Everything that lets the scan stand: recording, the right account,
     /// nothing changed since its walk began.
     fn watching(taken: i64) -> Watch {
@@ -204,6 +195,7 @@ mod tests {
             recording: true,
             same_account: Some(true),
             inventory_changed_at: 0,
+            attempt_failed: false,
             now: taken,
         }
     }
@@ -216,61 +208,45 @@ mod tests {
         (id, taken)
     }
 
-    #[test]
-    fn the_scan_on_screen_gets_its_stamp_and_the_trades_since() {
-        let db = Db::open_in_memory().unwrap();
-        let (id, taken) = followed(&db);
-        trade(&db, taken - 3600, taken - 3600, &["Nikana Prime Blade"]);
-        // Inside the walk margin, but logged before the scan began reading.
-        trade(&db, taken - 60, taken - 60, &["Nikana Prime Blade"]);
-        trade(
-            &db,
-            taken + 600,
-            taken,
-            &["Nikana Prime Blade", "Something New"],
-        );
-        // Mods and arcanes as EE.log prints them.
-        trade(
-            &db,
-            taken + 900,
-            taken,
-            &["Primed Flow (LEGENDARY RANK 0)", "Infernum (RARE RANK 3)"],
-        );
-        let evidence = scan_trades(&db, id, &watching(taken), known)
-            .unwrap()
-            .unwrap();
-        assert_eq!(evidence.taken_at, taken as f64 * 1000.0);
-        let traded: Vec<_> = evidence
-            .traded
-            .iter()
-            .map(|t| (t.slug.as_deref(), t.at))
-            .collect();
-        assert_eq!(
-            traded,
-            [
-                (Some("nikana_prime_blade"), (taken + 600) as f64 * 1000.0),
-                (None, (taken + 600) as f64 * 1000.0),
-                (Some("primed_flow"), (taken + 900) as f64 * 1000.0),
-                (Some("infernum"), (taken + 900) as f64 * 1000.0),
-            ]
-        );
+    fn judged(db: &Db, watch: &Watch) -> Evidence {
+        evidence(&facts(db, watch).unwrap())
     }
 
     #[test]
-    fn a_scan_with_a_newer_one_behind_it_or_none_at_all_is_no_evidence() {
+    fn a_followed_scan_is_watched_until_a_day_old() {
         let db = Db::open_in_memory().unwrap();
-        assert_eq!(scan_trades(&db, 1, &watching(0), known).unwrap(), None);
-        let shown = snapshot(&db, "/Lotus/A");
-        let held = snapshot(&db, "/Lotus/B");
-        let (_, taken) = db.latest_snapshot_stamp().unwrap().unwrap();
-        monitored(&db, held, taken);
-        assert_eq!(
-            scan_trades(&db, shown, &watching(taken), known).unwrap(),
-            None
-        );
-        assert!(scan_trades(&db, held, &watching(taken), known)
-            .unwrap()
-            .is_some());
+        let (_, taken) = followed(&db);
+        assert_eq!(judged(&db, &watching(taken)), Evidence::Watched);
+        let later = |seconds: i64| Watch {
+            now: taken + seconds,
+            ..watching(taken)
+        };
+        assert_eq!(judged(&db, &later(24 * 3600)), Evidence::Watched);
+        assert_eq!(judged(&db, &later(24 * 3600 + 1)), Evidence::WatchedOld);
+    }
+
+    #[test]
+    fn no_game_scan_or_a_failed_attempt_says_nothing() {
+        let db = Db::open_in_memory().unwrap();
+        assert_eq!(judged(&db, &watching(0)), Evidence::None(Gap::NoScan));
+        db.insert_snapshot(
+            "import",
+            Some("2026-06-15T12:00:00Z"),
+            None,
+            &[SnapshotItem {
+                slug: "/Lotus/A".into(),
+                count: 1,
+                leveled: 0,
+            }],
+        )
+        .unwrap();
+        assert_eq!(judged(&db, &watching(0)), Evidence::None(Gap::NoScan));
+        let (_, taken) = followed(&db);
+        let failed = Watch {
+            attempt_failed: true,
+            ..watching(taken)
+        };
+        assert_eq!(judged(&db, &failed), Evidence::None(Gap::AttemptFailed));
     }
 
     // Scenario: the player scans late in the UTC day, trades either side of
@@ -283,29 +259,19 @@ mod tests {
         let (_, taken) = db.latest_snapshot_stamp().unwrap().unwrap();
         monitored(&db, id, taken);
         trade(&db, taken + 300, taken + 300, &["Nikana Prime Blade"]);
-        trade(
-            &db,
-            taken + 900,
-            taken + 900,
-            &["Primed Flow (LEGENDARY RANK 0)"],
-        );
         let after_reset = Watch {
             now: taken + 1800,
             ..watching(taken)
         };
         assert_ne!(after_reset.now.div_euclid(86_400), taken.div_euclid(86_400));
-        let evidence = scan_trades(&db, id, &after_reset, known)
-            .unwrap()
-            .expect("a consistent trade across the reset keeps the scan");
-        let traded: Vec<_> = evidence.traded.iter().map(|t| t.slug.as_deref()).collect();
-        assert_eq!(traded, [Some("nikana_prime_blade"), Some("primed_flow")]);
+        assert_eq!(judged(&db, &after_reset), Evidence::Watched);
     }
 
     // Scenario: a trade the log saw open at 23:59:59 completes after the
     // reset. Which day's allowance it spent is unknown, so the allowance stops
-    // following the log and the scan is no longer evidence.
+    // following the log: the scan's verdicts are ones to check.
     #[test]
-    fn a_trade_straddling_the_utc_reset_ends_the_evidence() {
+    fn a_trade_straddling_the_utc_reset_ends_the_watch() {
         let db = Db::open_in_memory().unwrap();
         let id = snapshot_at(&db, "/Lotus/A", "2026-06-15T23:50:00Z");
         let (_, taken) = db.latest_snapshot_stamp().unwrap().unwrap();
@@ -316,14 +282,15 @@ mod tests {
             now: midnight + 600,
             ..watching(taken)
         };
-        assert_eq!(scan_trades(&db, id, &after_reset, known).unwrap(), None);
+        assert_eq!(judged(&db, &after_reset), Evidence::Unwatched);
     }
 
     // Scenario: the game log is not found (a custom Proton prefix), the
     // player buys a part in game and lists it on the website. With no trade
-    // recorded, the scan would call it unowned.
+    // recorded, the scan may call it unowned: a verdict to check, never a
+    // one-click fix.
     #[test]
-    fn a_scan_is_no_evidence_unless_every_trade_since_it_was_recorded() {
+    fn a_scan_is_unwatched_unless_every_trade_since_it_was_recorded() {
         let db = Db::open_in_memory().unwrap();
         let id = snapshot(&db, "/Lotus/A");
         let (_, taken) = db.latest_snapshot_stamp().unwrap().unwrap();
@@ -338,90 +305,85 @@ mod tests {
             taken,
         ))
         .unwrap();
-        assert_eq!(scan_trades(&db, id, &watching(taken), known).unwrap(), None);
+        assert_eq!(judged(&db, &watching(taken)), Evidence::Unwatched);
 
         // Followed, then recording stops: a trade may be held or unread.
         monitored(&db, id, taken);
-        assert!(scan_trades(&db, id, &watching(taken), known)
-            .unwrap()
-            .is_some());
+        assert_eq!(judged(&db, &watching(taken)), Evidence::Watched);
         let paused = Watch {
             recording: false,
             ..watching(taken)
         };
-        assert_eq!(scan_trades(&db, id, &paused, known).unwrap(), None);
+        assert_eq!(judged(&db, &paused), Evidence::Unwatched);
 
         // A gap in the log, or a new game run's log, ends the following.
         db.allowance_gap("the game log could not be read").unwrap();
-        assert_eq!(scan_trades(&db, id, &watching(taken), known).unwrap(), None);
+        assert_eq!(judged(&db, &watching(taken)), Evidence::Unwatched);
         monitored(&db, id, taken);
         trade_in(&db, "next-game", taken + 60, taken, &["Nikana Prime Blade"]);
-        assert_eq!(scan_trades(&db, id, &watching(taken), known).unwrap(), None);
+        assert_eq!(judged(&db, &watching(taken)), Evidence::Unwatched);
 
         // The allowance follows a different scan.
         monitored(&db, id + 1, taken);
-        assert_eq!(scan_trades(&db, id, &watching(taken), known).unwrap(), None);
+        assert_eq!(judged(&db, &watching(taken)), Evidence::Unwatched);
     }
 
     // Scenario: the app restarts, and the restored scan is followed by a
     // log nobody watched while the app was closed.
     #[test]
-    fn a_scan_followed_by_another_app_run_is_no_evidence() {
+    fn a_scan_followed_by_another_app_run_is_unwatched() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("db.sqlite");
-        let (id, taken) = {
+        let taken = {
             let db = Db::open(&path).unwrap();
-            followed(&db)
+            followed(&db).1
         };
         let db = Db::open(&path).unwrap();
-        assert_eq!(scan_trades(&db, id, &watching(taken), known).unwrap(), None);
+        assert_eq!(judged(&db, &watching(taken)), Evidence::Unwatched);
+        let a_day_on = Watch {
+            now: taken + 2 * 24 * 3600,
+            ..watching(taken)
+        };
+        assert_eq!(judged(&db, &a_day_on), Evidence::Unwatched);
     }
 
     // Scenario: Baro week. The player scans, buys two Primed Flow from Baro
     // and returns to the ship, then raises the listing on the website. No
     // trade says so; the log's return to the ship does.
     #[test]
-    fn a_scan_is_no_evidence_once_the_game_says_the_inventory_changed() {
+    fn a_scan_says_nothing_once_the_game_says_the_inventory_changed() {
         let db = Db::open_in_memory().unwrap();
         let (id, taken) = followed(&db);
         let since = |changed: i64| Watch {
             inventory_changed_at: changed,
             ..watching(taken)
         };
+        let changed = Evidence::None(Gap::InventoryChanged);
         // Before the walk began: the scan saw it.
-        assert!(scan_trades(&db, id, &since(taken - 31), known)
-            .unwrap()
-            .is_some());
+        assert_eq!(judged(&db, &since(taken - 31)), Evidence::Watched);
         // During the walk or after it.
-        assert_eq!(
-            scan_trades(&db, id, &since(taken - 30), known).unwrap(),
-            None
-        );
-        assert_eq!(
-            scan_trades(&db, id, &since(taken + 600), known).unwrap(),
-            None
-        );
+        assert_eq!(judged(&db, &since(taken - 30)), changed);
+        assert_eq!(judged(&db, &since(taken + 600)), changed);
         // A row an older build saved keeps no walk start, so the whole walk
         // margin counts.
         monitored_from(&db, id, taken, None);
-        assert_eq!(
-            scan_trades(&db, id, &since(taken - 120), known).unwrap(),
-            None
-        );
+        assert_eq!(judged(&db, &since(taken - 120)), changed);
     }
 
     // Scenario: the player switches to an alt account and scans it, as the
     // account-switch notice asks; the listings are the main account's.
     #[test]
-    fn a_scan_of_another_account_or_an_unknown_one_is_no_evidence() {
+    fn another_accounts_scan_says_nothing_and_an_unknown_ones_is_unwatched() {
         let db = Db::open_in_memory().unwrap();
-        let (id, taken) = followed(&db);
-        for same_account in [Some(false), None] {
-            let other = Watch {
-                same_account,
-                ..watching(taken)
-            };
-            assert_eq!(scan_trades(&db, id, &other, known).unwrap(), None);
-        }
+        let (_, taken) = followed(&db);
+        let playing = |same_account| Watch {
+            same_account,
+            ..watching(taken)
+        };
+        assert_eq!(
+            judged(&db, &playing(Some(false))),
+            Evidence::None(Gap::OtherAccount)
+        );
+        assert_eq!(judged(&db, &playing(None)), Evidence::Unwatched);
     }
 }

@@ -131,9 +131,17 @@ rows: { [key in string]: RowHolding },
  */
 protectable: Array<string>,
 /**
- * Whether any allocation keeps and lists more copies than the scan holds.
+ * Whether any allocation keeps more copies than the scan holds, or keeps
+ * and lists more on a scan the app vouches for, as an order's verdict
+ * would ([`OrderQuantity::certain`]).
  */
 conflicts: boolean,
+/**
+ * Whether some allocation keeps and lists more copies than the scan
+ * holds on a scan the app cannot fully vouch for: one the player may
+ * want to check. False whenever `conflicts` is true.
+ */
+may_conflict: boolean,
 /**
  * The goal's recipe does not resolve whole: estimates keep the parts it
  * still names, and nothing is available.
@@ -336,6 +344,18 @@ certain: boolean, };
 
 export type OrderSide = "sell" | "buy";
 
+export type OrderVerdicts = {
+/**
+ * How far the app vouches for the scan the verdicts rest on.
+ */
+evidence: Evidence,
+/**
+ * By order id. Empty when nothing was judged - the orders unread, or a
+ * listing that could not be placed - which a reader shows as unchecked,
+ * never as nothing wrong.
+ */
+orders: { [key in string]: OrderQuantity }, };
+
 export type OutcomeGroup = { listings: number, quantity_listed: number, quantity_sold: number, within_day: WithinDeadline, within_week: WithinDeadline,
 /**
  * Over listings with a sale. Absent when none sold.
@@ -479,16 +499,6 @@ own_listed: number | null, };
 
 export type Scan = "missing" | "latest" | "unverified";
 
-export type ScanTrades = {
-/**
- * When the snapshot was last confirmed, epoch ms.
- */
-takenAt: number,
-/**
- * Items in the trades since the scan ([`Db::trades_since_scan`]).
- */
-traded: Array<TradedItem>, };
-
 export type SessionCopies = {
 /**
  * Copies a send may add to the item's own order; for a set, the whole
@@ -513,6 +523,11 @@ listed_per_trade: number | null,
  * [`SessionCandidate::holds`]). Null when the orders are unread.
  */
 holds: number | null,
+/**
+ * The verdict on the item's own order when it has a kind (see
+ * [`SessionCandidate::verdict`]).
+ */
+verdict?: OrderQuantity,
 /**
  * Whether that order is hidden.
  */
@@ -545,17 +560,6 @@ copies: number,
  * Copies by the rank recorded with them, rank 0 included.
  */
 ranks: { [key in number]: number }, };
-
-export type TradedItem = {
-/**
- * `None` when the catalogue does not name the item.
- */
-slug?: string | null,
-/**
- * When the trade was recorded, epoch ms; the desktop's window, not
- * this time, decides whether the trade counts.
- */
-at: number, };
 
 export type WatchOffer = { watch_id: number, slug: string, name: string,
 /**

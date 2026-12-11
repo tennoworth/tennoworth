@@ -43,12 +43,14 @@ pub async fn protection_state(
                 wfm_trading::orders::listing::list_user_orders(&signed_in.unlocked)
                     .map_err(|e| e.to_string())
             });
+        let db = app.state::<Db>();
         crate::services::trading::protection::guidance_state(
-            &app.state::<Db>(),
+            &db,
             &market,
             orders,
             read,
             inventory,
+            &crate::services::trading::verdicts::Judge::gather(&app, &db),
         )
         .map_err(CmdError::internal)
     })

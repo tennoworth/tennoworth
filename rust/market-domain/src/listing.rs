@@ -527,12 +527,15 @@ impl HealthInput {
             vol: page::number(v, "vol"),
             live: page::object(v, "live").map(LiveBook::read),
             stats: page::object(v, "stats").map(HealthStats::read),
-            verdict: v.get("verdict").filter(|verdict| !verdict.is_null()).map(|verdict| {
-                serde_json::from_value(verdict.clone()).map_err(|e| e.to_string())
-            }).transpose().unwrap_or_else(|error| {
-                unreadable.push(error);
-                None
-            }),
+            verdict: v
+                .get("verdict")
+                .filter(|verdict| !verdict.is_null())
+                .map(|verdict| serde_json::from_value(verdict.clone()).map_err(|e| e.to_string()))
+                .transpose()
+                .unwrap_or_else(|error| {
+                    unreadable.push(error);
+                    None
+                }),
         }
     }
 }
@@ -1185,13 +1188,16 @@ mod tests {
             };
             let ask = request.ask.ceil();
             let evidence = &case["evidence"];
-            let listing = HealthInput::read(&json!({
-                "id": "o", "slug": "x", "name": "X", "type": "sell",
-                "platinum": price, "quantity": quantity, "perTrade": lot,
-                "live": { "sells": [ask], "low_sell": ask, "top_buy": null },
-                "stats": { "low5Avg": evidence["low5Avg"], "low20Avg": evidence["low20Avg"],
-                           "avg48h": evidence["avg48h"], "median90d": evidence["median90d"] },
-            }), &mut Vec::new());
+            let listing = HealthInput::read(
+                &json!({
+                    "id": "o", "slug": "x", "name": "X", "type": "sell",
+                    "platinum": price, "quantity": quantity, "perTrade": lot,
+                    "live": { "sells": [ask], "low_sell": ask, "top_buy": null },
+                    "stats": { "low5Avg": evidence["low5Avg"], "low20Avg": evidence["low20Avg"],
+                               "avg48h": evidence["avg48h"], "median90d": evidence["median90d"] },
+                }),
+                &mut Vec::new(),
+            );
             // With no rule of its own a listing matches the ask, the default rule.
             let rule = if case["rule"].is_null() {
                 json!({ "basis": "lowest-ask", "offset": 0 })

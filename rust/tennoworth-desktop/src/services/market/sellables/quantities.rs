@@ -4,25 +4,17 @@ use crate::persistence::Db;
 
 use super::MarketData;
 
-/// The lowercased names of the items given in the trades since the latest
-/// scan ([`Db::trades_since_scan`]), without the rank the game prints after a
-/// mod or arcane.
-fn given_since_scan(db: &Db) -> Result<std::collections::BTreeSet<String>, String> {
-    let Some(id) = db.latest_snapshot_id().map_err(|e| e.to_string())? else {
-        return Ok(Default::default());
-    };
-    Ok(db
-        .trades_since_scan(id)
-        .map_err(|e| e.to_string())?
-        .iter()
-        .flat_map(|trade| &trade.items)
-        .filter(|item| item.direction == "given" && item.qty > 0)
-        .map(|item| {
-            crate::services::trading::trades::split_rank(&item.name)
-                .0
-                .to_lowercase()
-        })
-        .collect())
+/// The latest scan's rows as holdings reads them ([`MarketData::held_rows`]).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Held {
+    pub rows: Vec<market_domain::holdings::HeldRow>,
+    /// What the trades since the scan moved. A sale whose listing waits for
+    /// the next scan is `settling`; whether that scan is coming is the
+    /// caller's to say (`verdicts::Judge`).
+    pub window: market_domain::holdings::TradeWindow,
+    /// Inventory entries the scan saw that resolve to nothing a catalogue
+    /// names; `None` when the rows did not come from a recorded scan.
+    pub unresolved: Option<u32>,
 }
 
 /// The copies one trade line moved, added at `rank`, or among the copies
@@ -61,21 +53,40 @@ impl MarketData {
     }
 
     /// What the trades since the latest scan moved (`Db::trades_since_scan`),
-    /// as holdings reads them. `rows` names each scanned row's slug by its
-    /// lowercased display name. A line waiting for the scan counts as given
-    /// like any other.
+    /// as holdings reads them ([`Self::window_of`]).
     pub(crate) fn trade_window(
         &self,
         db: &Db,
         rows: &BTreeMap<String, String>,
     ) -> Result<market_domain::holdings::TradeWindow, String> {
-        use crate::persistence::LineOutcome;
-        let mut window = market_domain::holdings::TradeWindow::default();
         let Some(id) = db.latest_snapshot_id().map_err(|e| e.to_string())? else {
-            return Ok(window);
+            return Ok(market_domain::holdings::TradeWindow::default());
         };
         let trades = db.trades_since_scan(id).map_err(|e| e.to_string())?;
-        for (item, outcome) in trades.iter().flat_map(crate::persistence::TradeRow::lines) {
+        self.window_of(
+            trades.iter().flat_map(crate::persistence::TradeRow::lines),
+            rows,
+        )
+    }
+
+    /// What trade `lines` (item, what became of its listing) moved. `rows`
+    /// names each scanned row's slug by its lowercased display name. A copy
+    /// given counts at the rank recorded with its line, else the one the log
+    /// printed; a line that waits for the next scan to settle its listing is
+    /// `settling`, a set's parts with it.
+    pub(crate) fn window_of<'a>(
+        &self,
+        lines: impl IntoIterator<
+            Item = (
+                &'a crate::contracts::trading::TradeItem,
+                Option<crate::persistence::LineOutcome>,
+            ),
+        >,
+        rows: &BTreeMap<String, String>,
+    ) -> Result<market_domain::holdings::TradeWindow, String> {
+        use crate::persistence::LineOutcome;
+        let mut window = market_domain::holdings::TradeWindow::default();
+        for (item, outcome) in lines {
             if item.qty <= 0 {
                 continue;
             }
@@ -97,7 +108,11 @@ impl MarketData {
                 }
                 "given" => {
                     let copies = u32::try_from(item.qty).unwrap_or(u32::MAX);
-                    let moved = &mut window.given;
+                    let moved = if outcome == Some(LineOutcome::AwaitsScan) {
+                        &mut window.settling
+                    } else {
+                        &mut window.given
+                    };
                     add_copies(
                         moved,
                         &slug,
@@ -115,6 +130,7 @@ impl MarketData {
         }
         Ok(window)
     }
+
     pub fn session_recipes(&self) -> BTreeMap<String, BTreeMap<String, u32>> {
         self.set_to_parts
             .keys()
@@ -177,48 +193,6 @@ impl MarketData {
         parts
     }
 
-    /// Ranked copies in the latest snapshot: slug → rank → (owned, unavailable).
-    /// Unavailable are the copies in use, or every copy of an item traded
-    /// since the scan. `None` when the snapshot
-    /// predates ranked rows, so its ranked copies are unknown.
-    #[allow(clippy::type_complexity, reason = "slug → rank → (owned, unavailable)")]
-    pub fn owned_ranked_quantities(
-        &self,
-        db: &Db,
-    ) -> Result<Option<BTreeMap<String, BTreeMap<u32, (u32, u32)>>>, String> {
-        let Some(ranks) = db.latest_snapshot_ranks().map_err(|e| e.to_string())? else {
-            return Ok(None);
-        };
-        let traded = given_since_scan(db)?;
-        let mut owned = BTreeMap::<String, BTreeMap<u32, (u32, u32)>>::new();
-        for row in ranks {
-            let Some((name, slug)) = self.resolve(&row.slug) else {
-                continue;
-            };
-            if !self.has_item(&slug) {
-                continue;
-            }
-            let rank = u32::try_from(row.rank).map_err(|_| "Inventory rank is invalid.")?;
-            let count = u32::try_from(row.count).map_err(|_| "Inventory quantity is invalid.")?;
-            let in_use = u32::try_from(row.in_use).map_err(|_| "Inventory quantity is invalid.")?;
-            let unavailable = if traded.contains(&name.to_lowercase()) {
-                count
-            } else {
-                in_use.min(count)
-            };
-            let slot = owned.entry(slug).or_default().entry(rank).or_default();
-            slot.0 = slot
-                .0
-                .checked_add(count)
-                .ok_or("Inventory quantity exceeds supported limits.")?;
-            slot.1 = slot
-                .1
-                .checked_add(unavailable)
-                .ok_or("Inventory quantity exceeds supported limits.")?;
-        }
-        Ok(Some(owned))
-    }
-
     /// A snapshot's copies by rank, keyed by market slug instead of DE path.
     /// Paths the market does not list are left out; paths that share a slug
     /// are added together.
@@ -245,53 +219,26 @@ impl MarketData {
         out
     }
 
-    /// Unranked copies in the latest snapshot: slug → (owned, leveled).
-    /// Leveled copies carry XP and cannot be traded; trades since the scan
-    /// are left to the caller.
-    pub fn owned_quantities(&self, db: &Db) -> Result<BTreeMap<String, (u32, u32)>, String> {
-        let mut owned = BTreeMap::<String, (u32, u32)>::new();
-        for item in db.latest_snapshot_items().map_err(|e| e.to_string())? {
-            let Some((_, slug)) = self.resolve(&item.slug) else {
-                continue;
-            };
-            if !self.has_item(&slug) || slug.ends_with("_set") || slug.ends_with("_relic") {
-                continue;
-            }
-            let row = owned.entry(slug).or_default();
-            let count = u32::try_from(item.count).map_err(|_| "Inventory quantity is invalid.")?;
-            let leveled =
-                u32::try_from(item.leveled).map_err(|_| "Untradeable quantity is invalid.")?;
-            row.0 = row
-                .0
-                .checked_add(count)
-                .ok_or("Inventory quantity exceeds supported limits.")?;
-            row.1 = row.1.saturating_add(leveled.min(count));
-        }
-        Ok(owned)
-    }
     /// The latest snapshot's market rows, keyed as the webview keys them
-    /// (`owned_key`), with what the trades since the scan moved. A fish's
-    /// sizes and a relic's refinements are rows of their own; ranked copies
-    /// are rows by rank.
-    pub fn held_rows(
-        &self,
-        db: &Db,
-    ) -> Result<
-        (
-            Vec<market_domain::holdings::HeldRow>,
-            market_domain::holdings::TradeWindow,
-        ),
-        String,
-    > {
+    /// (`owned_key`), with what the trades since the scan moved and what the
+    /// scan could not name. A fish's sizes and a relic's refinements are rows
+    /// of their own; ranked copies are rows by rank.
+    pub fn held_rows(&self, db: &Db) -> Result<Held, String> {
         use market_domain::holdings::HeldRow;
         use market_domain::inventory::owned_key;
         let mut names = BTreeMap::<String, String>::new();
         let mut rows = BTreeMap::<String, HeldRow>::new();
+        let mut unresolved = 0_u32;
         let quantity = |value: i64, error: &str| u32::try_from(value).map_err(|_| error.to_owned());
         for item in db.latest_snapshot_items().map_err(|e| e.to_string())? {
+            let resolved = market_domain::inventory::resolve_path(&item.slug, self)
+                .filter(|resolved| !resolved.slug.is_empty());
+            if resolved.is_none() {
+                unresolved = unresolved.saturating_add(1);
+            }
             // A relic's refinement is its own row, never listable from it but
             // counted for the verdict on a listing of that refinement.
-            let relic = market_domain::inventory::resolve_path(&item.slug, self)
+            let relic = resolved
                 .filter(|resolved| resolved.slug.ends_with("_relic") && resolved.subtype.is_some())
                 .map(|resolved| (resolved.name, resolved.slug, resolved.subtype));
             let Some((name, slug, subtype)) = relic.or_else(|| self.resolve_row(&item.slug)) else {
@@ -351,7 +298,11 @@ impl MarketData {
             row.in_use = row.in_use.saturating_add(in_use.min(count));
         }
         let window = self.trade_window(db, &names)?;
-        Ok((rows.into_values().collect(), window))
+        Ok(Held {
+            rows: rows.into_values().collect(),
+            window,
+            unresolved: Some(unresolved),
+        })
     }
 
     /// What holdings needs to know of each of `slugs` on the market; a slug
@@ -401,23 +352,12 @@ impl MarketData {
         db: &Db,
         orders: Option<Vec<market_domain::holdings::Listing>>,
     ) -> Result<market_domain::holdings::Holdings, String> {
-        use market_domain::holdings::Scan;
-        let plan = crate::services::trading::protection::ProtectionPlan::load(db)?;
-        let scan = if db.list_snapshots(1).map_err(|e| e.to_string())?.is_empty() {
-            Scan::Missing
-        } else {
-            Scan::Latest
-        };
-        let input = crate::services::trading::protection::holdings_input(
+        crate::services::trading::verdicts::holdings(
             db,
             self,
-            &plan,
-            self.held_rows(db)?,
+            &crate::services::trading::verdicts::Judge::default(),
             orders.ok_or_else(|| "Current orders are unavailable.".to_owned()),
-            scan,
-            &[],
-        )?;
-        Ok(market_domain::holdings::holdings(&input))
+        )
     }
 
     /// Each unranked item's copies by native holdings, a fish's sizes
@@ -441,11 +381,13 @@ impl MarketData {
     /// name (`market_domain::trade_session::session_copies`), read with
     /// `orders` when they are known and whole. The planner and the send
     /// check both cap a send with these, so a plan made while the orders
-    /// were unread is held to the estimate it was made from.
+    /// were unread is held to the estimate it was made from. `judge` gives
+    /// each listing its verdict, which the planner leaves to My orders.
     pub fn session_caps(
         &self,
         db: &Db,
         orders: Option<&market_domain::orders::OwnSellBook>,
+        judge: &crate::services::trading::verdicts::Judge,
     ) -> Result<BTreeMap<String, market_domain::trade_session::SessionCopies>, String> {
         use market_domain::holdings::Scan;
         let plan = crate::services::trading::protection::ProtectionPlan::load(db)?;
@@ -456,7 +398,7 @@ impl MarketData {
         };
         let recipes = self.session_recipes();
         let slugs: Vec<&str> = recipes.keys().map(String::as_str).collect();
-        let input = crate::services::trading::protection::holdings_input(
+        let mut input = crate::services::trading::protection::holdings_input(
             db,
             self,
             &plan,
@@ -467,6 +409,7 @@ impl MarketData {
             scan,
             &slugs,
         )?;
+        judge.apply(&mut input);
         let lots = orders
             .iter()
             .flat_map(|book| &book.orders)

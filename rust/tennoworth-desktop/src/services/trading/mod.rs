@@ -1,5 +1,6 @@
 //! The user's trades and listings: the ledger, listing outcomes, order edits and the protection plan.
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -12,6 +13,7 @@ pub(crate) mod outcomes;
 pub(crate) mod protection;
 pub(crate) mod trade_check;
 pub(crate) mod trades;
+pub(crate) mod verdicts;
 
 /// What the app read of a signed-in account and keeps between requests. The
 /// session holds one per sign-in, so a new session starts with nothing kept,
@@ -45,6 +47,9 @@ struct KeptOrders {
     failed_at: Option<Instant>,
     /// Whether such a read is in flight; callers wait for it.
     reading: bool,
+    /// When the latest scan's walk began, unix seconds, and each order's
+    /// quantity in the last read kept before it, by order id.
+    at_walk: Option<(i64, BTreeMap<String, u32>)>,
 }
 
 /// How long a failed orders read stands: within it the orders are unread
@@ -111,6 +116,32 @@ impl AccountReads {
     /// The last read with every order in it, unless it is older than `max_age`.
     pub(crate) fn whole_orders(&self, max_age: Duration) -> Option<Arc<OwnSellBook>> {
         within(guard(&self.orders).whole.as_ref(), max_age)
+    }
+
+    /// A scan's walk began at `started_at` (unix seconds): keep each order's
+    /// quantity as the last read before it says, so a later verdict can tell
+    /// an order the scan saw from one created or raised since. Nothing is
+    /// kept when no read is.
+    pub(crate) fn note_walk(&self, started_at: i64) {
+        let mut orders = guard(&self.orders);
+        orders.at_walk = orders.latest.as_ref().map(|(_, book)| {
+            let quantities = book
+                .orders
+                .iter()
+                .map(|order| (order.id.clone(), order.quantity))
+                .collect();
+            (started_at, quantities)
+        });
+    }
+
+    /// Each order's quantity in the last read before the walk that began at
+    /// `started_at`, or `None` when no read was kept before that walk.
+    pub(crate) fn book_at_walk(&self, started_at: i64) -> Option<BTreeMap<String, u32>> {
+        guard(&self.orders)
+            .at_walk
+            .as_ref()
+            .filter(|(at, _)| *at == started_at)
+            .map(|(_, book)| book.clone())
     }
 
     /// The app changed the account's orders, so no read made before stands
@@ -184,6 +215,39 @@ mod tests {
     use std::sync::atomic::{AtomicU32, Ordering};
 
     const ANY_AGE: Duration = Duration::from_secs(3600);
+
+    #[test]
+    fn a_walk_keeps_the_book_read_before_it_and_only_for_that_walk() {
+        let reads = AccountReads::default();
+        reads.note_walk(100);
+        assert_eq!(reads.book_at_walk(100), None, "no read before the walk");
+        let order = |id: &str, quantity| market_domain::orders::OwnSellOrder {
+            id: id.into(),
+            slug: id.into(),
+            rank: None,
+            subtype: None,
+            quantity,
+            platinum: 10,
+            per_trade: 1,
+            visible: true,
+            created_at: None,
+        };
+        reads.start_read().keep(OwnSellBook {
+            orders: vec![order("a", 2)],
+            left_out: Vec::new(),
+        });
+        reads.note_walk(200);
+        reads.start_read().keep(OwnSellBook {
+            orders: vec![order("a", 5), order("b", 1)],
+            left_out: Vec::new(),
+        });
+        assert_eq!(
+            reads.book_at_walk(200),
+            Some(BTreeMap::from([("a".to_owned(), 2)])),
+            "a read kept after the walk began is not the book before it"
+        );
+        assert_eq!(reads.book_at_walk(100), None, "another walk's book");
+    }
 
     #[test]
     fn a_failed_read_stands_for_two_minutes_without_asking_again() {

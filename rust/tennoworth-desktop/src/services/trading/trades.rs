@@ -1891,6 +1891,28 @@ mod tests {
             ..order(id, slug, q)
         }
     }
+    /// What trade `rows` moved as the verdicts read them, items named by
+    /// `names` (lowercased name to slug).
+    fn moved(
+        rows: &[crate::persistence::TradeRow],
+        names: &BTreeMap<String, String>,
+    ) -> market_domain::holdings::TradeWindow {
+        let market: crate::services::market::sellables::MarketData =
+            serde_json::from_value(serde_json::json!({ "catalog": names })).unwrap();
+        market
+            .window_of(
+                rows.iter().flat_map(crate::persistence::TradeRow::lines),
+                &BTreeMap::new(),
+            )
+            .unwrap()
+    }
+    fn copies_at(ranks: &[(u32, u32)], copies: u32) -> market_domain::holdings::TradedCopies {
+        market_domain::holdings::TradedCopies {
+            copies,
+            ranks: ranks.iter().copied().collect(),
+        }
+    }
+
     fn tiers(entries: &[(&str, Tier)]) -> BTreeMap<String, Tier> {
         entries
             .iter()
@@ -2635,13 +2657,6 @@ mod tests {
                 .sold
                 .is_empty()
         };
-        let given = |rows: &[TradeRow]| {
-            crate::services::trading::trade_check::given_away(
-                rows.iter().flat_map(TradeRow::lines),
-                &names,
-                true,
-            )
-        };
 
         let db = Db::open_in_memory().unwrap();
         let offered = offer_trade(
@@ -2658,11 +2673,14 @@ mod tests {
         assert!(!replayed.iter().any(waits_for_scan));
         assert!(!settles(&replayed));
         assert!(!replayed[0].listing_updated());
-        // The trade check counts its copy, whether or not a scan is coming.
+        // The verdicts count its copy as given, whether or not a scan is
+        // coming.
+        let replayed_moved = moved(&replayed, &names);
         assert_eq!(
-            given(&replayed),
-            BTreeMap::from([("primed_flow".to_string(), BTreeMap::from([(None, 1)]))])
+            replayed_moved.given,
+            BTreeMap::from([("primed_flow".to_string(), copies_at(&[], 1))])
         );
+        assert!(replayed_moved.settling.is_empty());
 
         // The same sale recorded as it happened waits for the scan, which
         // settles it at R10, and the check leaves it to that scan.
@@ -2673,7 +2691,12 @@ mod tests {
         let recorded = live.trades_between(0, 200).unwrap();
         assert!(recorded.iter().any(waits_for_scan));
         assert!(settles(&recorded));
-        assert!(given(&recorded).is_empty());
+        let recorded_moved = moved(&recorded, &names);
+        assert!(recorded_moved.given.is_empty());
+        assert_eq!(
+            recorded_moved.settling,
+            BTreeMap::from([("primed_flow".to_string(), copies_at(&[], 1))])
+        );
         // Beside it, the replayed copy still counts against the scan's
         // change: two copies given, one rank down by one, nothing settles.
         assert!(!settles(&[replayed, recorded].concat()));
@@ -3070,17 +3093,9 @@ mod tests {
         )
         .unwrap();
         let rows = db.trades_between(0, i64::MAX).unwrap();
-        let given = crate::services::trading::trade_check::given_away(
-            rows.iter().flat_map(crate::persistence::TradeRow::lines),
-            &names,
-            false,
-        );
         assert_eq!(
-            given,
-            BTreeMap::from([(
-                "longbow_sharpshot".to_string(),
-                BTreeMap::from([(Some(0), 1)])
-            )])
+            moved(&rows, &names).given,
+            BTreeMap::from([("longbow_sharpshot".to_string(), copies_at(&[(0, 1)], 0))])
         );
     }
 

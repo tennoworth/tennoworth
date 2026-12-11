@@ -15,7 +15,7 @@ fn desktop_bindings_match_rust() {
     types.add::<crate::services::wfm::presence::PresenceProblem>();
     types.add::<crate::services::wfm::presence::PresenceStatus>();
     types.add::<super::listing::OwnOrder>();
-    types.add::<crate::services::inventory::evidence::ScanTrades>();
+    types.add::<crate::services::trading::verdicts::OrderVerdicts>();
     types.add::<crate::services::trading::outcomes::ListingOutcomes>();
     types.add::<crate::contracts::notification::NotificationContent>();
     types.add::<crate::services::announcements::AnnouncementFeed>();

@@ -39,6 +39,7 @@ mod ranking;
 mod resolution;
 mod rewards;
 
+pub use quantities::Held;
 #[cfg(test)]
 pub(crate) use ranking::tests::pick_lists;
 pub use ranking::{build_notification, rank_sellables, top_picks};
@@ -646,7 +647,12 @@ mod tests {
         )
         .unwrap();
 
-        let (rows, window) = market.held_rows(&db).unwrap();
+        let crate::services::market::sellables::Held {
+            rows,
+            window,
+            unresolved,
+        } = market.held_rows(&db).unwrap();
+        assert_eq!(unresolved, Some(0), "every entry names an item");
         let relic = rows
             .iter()
             .find(|row| row.slug == "lith_a1_relic")
@@ -659,18 +665,18 @@ mod tests {
             copies,
             ranks: Default::default(),
         };
-        // Without a scan to settle it, the set's sale counts as given, its
+        // The set's sale waits for the next scan to settle its listing, its
         // parts with it; the set received counts for its parts too.
         assert_eq!(
             window,
             TradeWindow {
-                given: [
-                    ("test_barrel".to_owned(), copies(3)),
+                given: [("test_barrel".to_owned(), copies(2))].into(),
+                settling: [
+                    ("test_barrel".to_owned(), copies(1)),
                     ("test_receiver".to_owned(), copies(2)),
                     ("test_set".to_owned(), copies(1)),
                 ]
                 .into(),
-                settling: Default::default(),
                 received: ["test_barrel", "test_receiver", "test_set"]
                     .map(str::to_owned)
                     .into(),
@@ -695,7 +701,7 @@ mod tests {
             &[None],
         )
         .unwrap();
-        assert!(market.held_rows(&db).unwrap().1.unnamed);
+        assert!(market.held_rows(&db).unwrap().window.unnamed);
 
         let facts = market.item_facts([
             "test_barrel",
@@ -761,7 +767,7 @@ mod tests {
             taken,
         ))
         .unwrap();
-        let (_, window) = market.held_rows(&db).unwrap();
+        let window = market.held_rows(&db).unwrap().window;
         assert_eq!(window, market_domain::holdings::TradeWindow::default());
         db.insert_trade(
             &crate::services::game_log::eelog::TradeEvent {
@@ -785,13 +791,43 @@ mod tests {
             &[],
         )
         .unwrap();
-        let (_, window) = market.held_rows(&db).unwrap();
+        let window = market.held_rows(&db).unwrap().window;
         assert_eq!(
             window.given.keys().collect::<Vec<_>>(),
             ["primed_flow"],
             "the copy given counts at the rank the log printed: {window:?}"
         );
         assert_eq!(window.given["primed_flow"].ranks.get(&0), Some(&1));
+    }
+
+    #[test]
+    fn entries_no_catalogue_names_are_counted_as_unresolved() {
+        let market: MarketData = serde_json::from_value(serde_json::json!({
+            "items": { "test_barrel": { "tags": ["prime", "component"] } },
+            "path_to_info": {
+                "/Lotus/TestBarrel": { "name": "Test Barrel", "slug": "test_barrel" }
+            }
+        }))
+        .unwrap();
+        let db = Db::open_in_memory().unwrap();
+        assert_eq!(market.held_rows(&db).unwrap().unresolved, Some(0));
+        let item = |slug: &str| crate::persistence::SnapshotItem {
+            slug: slug.into(),
+            count: 1,
+            leveled: 0,
+        };
+        db.insert_snapshot(
+            "memory",
+            None,
+            None,
+            &[
+                item("/Lotus/TestBarrel"),
+                item("/Lotus/Unknown/First"),
+                item("/Lotus/Unknown/Second"),
+            ],
+        )
+        .unwrap();
+        assert_eq!(market.held_rows(&db).unwrap().unresolved, Some(2));
     }
 
     /// A unique empty dir per test, so a parallel run never shares a cache.
@@ -1212,7 +1248,7 @@ mod tests {
         db.set_setting(crate::services::trading::protection::RESERVE_COPIES, "2abc")
             .unwrap();
         assert!(rank_sellables(&db, &market, None).is_empty());
-        assert!(market.session_caps(&db, None).is_err());
+        assert!(market.session_caps(&db, None, &Default::default()).is_err());
     }
 
     #[test]
