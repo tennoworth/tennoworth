@@ -88,7 +88,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   const APP_COMMIT = __APP_COMMIT__;
   import type { StateStore } from '../../contracts/state-store';
   import type { ListingCandidate } from '../../contracts/listing';
-  import { reviewRow } from '../selling/listing-review.svelte';
+  import { reviewRow, sessionReviewRows } from '../selling/listing-review.svelte';
   import { PricingController } from '../settings/pricing.svelte';
   import { MAX_PLAN_ITEMS } from '../../domain/limits';
   import type { SettingsTarget } from '../settings/sections.svelte';
@@ -795,10 +795,9 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {#if visited.has('session')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'session')}>
       <TradeSessionPane active={effectiveView === 'session'} sessionEpoch={listing.sessionEpoch} keep={keepSection} {listingBlockReason} onrecheck={checkListingRequirements} {listingActionLabel} owned={inventory.resolved.owned} market={inventory.market} advice={adviceMap} nativeFacts={workspace.sessionFacts.value} factsPhase={workspace.sessionFacts.phase} factsError={workspace.sessionFacts.error} onretryFacts={() => workspace.calculationEpoch += 1} {availability}
-        scanning={inventory.pullingInventory} onscan={async () => { await inventory.pullInventory(); await protection.refresh(); }} onreview={(rows, budget, state) => { if (!listingQuantitiesKnown) return; listing.openListingFlow(rows.map(r => ({
-          ...r, inventory_snapshot_id: inventory.nativeSnapshotId ?? undefined, proposed_quantity: r.quantity, clearing_price: r.platinum, low_sell: r.platinum,
-          avg_price: r.market.avg, session: { snapshot_id: state.allowance.snapshot_id!, utc_day: state.allowance.utc_day, budget },
-        }))); }} />
+        scanning={inventory.pullingInventory} onscan={async () => { await inventory.pullInventory(); await protection.refresh(); }} onreview={(plan, request, state) => { if (!listingQuantitiesKnown) return; listing.openListingFlow(sessionReviewRows(plan.rows, {
+          snapshotId: inventory.nativeSnapshotId, session: { snapshot_id: state.allowance.snapshot_id!, utc_day: state.allowance.utc_day, budget: request.budget },
+        }), request); }} />
     </div>
     {/if}
     {#if visited.has('sets')}
@@ -1037,12 +1036,13 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   priceTolerance={pricing.healthPrefs.tolerance}
   market={inventory.market}
   rows={listing.reviewRowsOverride ?? listableRows.slice(0, MAX_PLAN_ITEMS).map(forReview)}
+  sessionRequest={listing.reviewSessionRequest}
   {transport}
   onauthrequired={(code) => wfmAuthDialogsRef?.open(code, 'list')}
   sendThrough={(send) => activity.track(t('shell.sendingListings'), () => listing.trackSend(send), (response) => sendSummary(response as PlanResponse), () => t('shell.listingFailed'))}
   onsent={(sent, results) => receipts.record(sent, results)}
   onvisible={(results) => { receipts.markVisible(results); const shown = results.filter((r) => r.status === 'ok').length; if (shown) activity.finish(activity.begin(''), t('shell.visibleCount', { count: shown })); }}
-  onclose={() => { listing.reviewRowsOverride = null; void protection.refresh(); void listing.refreshPendingPlan(); }}
+  onclose={() => { listing.reviewRowsOverride = null; listing.reviewSessionRequest = null; void protection.refresh(); void listing.refreshPendingPlan(); }}
 />
 
   <WfmAuthDialogs bind:this={wfmAuthDialogsRef} onunlocked={(next) => { listing.handleWfmUnlocked(next); void protection.refresh(); }} onautherror={(error) => (wfmAuthFailure = error)} onreport={openFeedback} />

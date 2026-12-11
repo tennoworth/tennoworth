@@ -10,9 +10,9 @@
   import { busy, focusLater, focusView } from '../../ui/keyboard-actions';
   import Rich from '../../ui/Rich.svelte';
   import { t } from '../../i18n/i18n.svelte';
-  let { open = $bindable(false), rows, transport, onauthrequired, onclose, onsent, onvisible, sendThrough = (send) => send(), listingBlockReason = null, onrecheck, listingActionLabel, currentSnapshotId, sessionEpoch = 0, priceRule, priceTolerance = 0, market = null }: Omit<ListingReviewInput, 'open' | 'sendThrough'> & { open?: boolean; sendThrough?: ListingReviewInput['sendThrough'] } = $props();
+  let { open = $bindable(false), rows, transport, onauthrequired, onclose, onsent, onvisible, sendThrough = (send) => send(), listingBlockReason = null, onrecheck, listingActionLabel, currentSnapshotId, sessionEpoch = 0, priceRule, priceTolerance = 0, market = null, sessionRequest = null }: Omit<ListingReviewInput, 'open' | 'sendThrough'> & { open?: boolean; sendThrough?: ListingReviewInput['sendThrough'] } = $props();
 
-  const controller = createListingReview({ get transport() { return transport; }, get open() { return open; }, set open(value) { open = value; }, get rows() { return rows; }, get listingBlockReason() { return listingBlockReason; }, get currentSnapshotId() { return currentSnapshotId; }, get sessionEpoch() { return sessionEpoch; }, get priceRule() { return priceRule; }, get priceTolerance() { return priceTolerance; }, get market() { return market; }, get onauthrequired() { return onauthrequired; }, get onclose() { return onclose; }, get onsent() { return onsent; }, get onvisible() { return onvisible; }, get sendThrough() { return sendThrough; } }, useDesktopServices());
+  const controller = createListingReview({ get transport() { return transport; }, get open() { return open; }, set open(value) { open = value; }, get rows() { return rows; }, get listingBlockReason() { return listingBlockReason; }, get currentSnapshotId() { return currentSnapshotId; }, get sessionEpoch() { return sessionEpoch; }, get priceRule() { return priceRule; }, get priceTolerance() { return priceTolerance; }, get market() { return market; }, get sessionRequest() { return sessionRequest; }, get onauthrequired() { return onauthrequired; }, get onclose() { return onclose; }, get onsent() { return onsent; }, get onvisible() { return onvisible; }, get sendThrough() { return sendThrough; } }, useDesktopServices());
   onMount(() => controller.start());
   // Escape after editing asks first: many people press it to leave one field,
   // and it used to throw every price and quantity away.
@@ -96,8 +96,9 @@
         {#if controller.hasSession}
           {#if controller.allocationProblem}<p class="ui-notice" data-tone="warn" role="alert">{controller.allocationProblem}</p>{/if}
           <p class="ui-notice" data-tone={controller.canSubmit ? 'good' : 'warn'}>
-            {t('review.tradeBudget', { trades: controller.estimatedTrades ?? t('review.invalidLot'), budget: controller.plan[0]?.session?.budget ?? '', remaining: controller.sessionRemaining ?? t('review.unknown') })}
+            {controller.tradeLine}. {t('review.sessionBudget', { budget: controller.plan[0]?.session?.budget ?? '' })}
           </p>
+          {#if controller.planNote}<p class="ui-notice" role="status">{controller.planNote}</p>{/if}
           {#if controller.sessionProblem}<p class="ui-notice" data-tone="warn">{controller.sessionProblem}</p>{/if}
           {#if controller.review.problems.includes('over-sellable')}
             <p class="ui-notice" data-tone="warn">{t('review.overSellable')}</p>
@@ -168,9 +169,8 @@
                     {#if !controller.hasSession}
                       {@const lot = controller.review.lots[i] ?? 1}
                       {#if lot > 1 || (row.bulk && row.listed > 0)}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
-                      {#if row.listed > 0}<br /><span class="muted">{t('review.listedNote', { listed: row.listed, quantity: row.quantity })}</span>{/if}
-                    {:else if row.trimmed && row.trimmed.lot === row.per_trade && row.trimmed.quantity === row.quantity}<br /><span class="muted">{t('review.lotTrimmed', { count: row.trimmed.count, lot: row.trimmed.lot })}</span>
                     {/if}
+                    {#if row.listed > 0}<br /><span class="muted">{t('review.listedNote', { listed: row.listed, quantity: row.quantity })}</span>{/if}
                   </td>
                   <td>
                     <input

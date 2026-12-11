@@ -1,14 +1,26 @@
 import { describe, it, expect } from 'vitest';
-import { listingTrades, splitByTrades } from './trade-session';
+import { listingTrades, selectSession, splitByTrades, type SessionRequest } from './trade-session';
 import { MAX_PER_TRADE, MAX_PLATINUM, MIN_PLATINUM } from './limits';
 import { ALLOWANCE_CHANGED_EVENT } from '../contracts/events';
 import events from '../../../tests/fixtures/trade-session/events.json';
+import wholeListings from '../../../tests/fixtures/trade-session/whole-listings.json';
 
 // Selection itself is native (market_domain::trade_session, which reads the
 // modes/sets/selector/lots fixtures), and so is the review's lot check
 // (market_domain::review).
 describe('Trade Session', () => {
   it('pins the Rust event name', () => expect(ALLOWANCE_CHANGED_EVENT).toBe(events.allowance_changed));
+
+  // The review plans a batch again in the page, so the page's module must
+  // plan whole listings as the native planner does.
+  it.each(wholeListings.planner.map((c) => [c.name, c] as const))('plans whole listings in the page: %s', (_, c) => {
+    const plan = selectSession(c.request as unknown as SessionRequest);
+    expect(plan.rows.map((r) => [r.key, r.quantity, r.per_trade, r.trades])).toEqual(c.rows);
+    expect([plan.trades, plan.listed_trades, plan.other_listings]).toEqual([c.trades, c.listed_trades, c.other_listings]);
+    expect(plan.excluded.map((e) => [e.name, e.reason])).toEqual(c.excluded);
+    // Each row keeps its candidate's market, which the review prices from.
+    for (const row of plan.rows) expect(row.market).toEqual(c.request.candidates.find((x) => x.key === row.key)!.market);
+  });
 
   it('counts a listing\'s trades in the lot it is sent in', () => {
     expect(listingTrades(9, true, 20)).toBe(3);

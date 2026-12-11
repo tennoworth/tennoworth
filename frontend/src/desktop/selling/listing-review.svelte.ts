@@ -8,7 +8,8 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
 
 import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop';
   
-  import type { ItemResult, SessionConstraint, ReviewedOrder, MarketItemEntry, Market } from '../../contracts/data';
+  import type { ItemResult, SessionConstraint, ReviewedOrder, MarketItemEntry, Market, TradeSessionState } from '../../contracts/data';
+  import { selectSession, type SessionRequest, type SessionRow } from '../../domain/trade-session';
   import { rankEvidence, type PriceRule } from '../../domain/price-rule';
   import { listingPrice } from './listing-price';
   import { reviewPlan, reviewVerdicts, type PlanProblem, type RowBounds, type RowVerdict } from '../../domain/listing-plan';
@@ -47,20 +48,16 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     avg: number;
     per_trade: number;
     bulk: boolean;
-    /** Copies on the open order a send replaces; its rank stays fixed. */
+    /** Copies on the open order a send replaces; its rank stays fixed. A
+     *  Trade Session row's are the ones its plan started from. */
     listed: number;
-    /** The quantity the row opened with, before any edit or orders read. */
+    /** The copies one trade of that order moves, as the plan read it. */
+    listed_per_trade: number;
+    /** The quantity the row opened with, before any edit. */
     planned: number;
-    /** Planned session copies left out so the lot stays whole, with the lot
-     *  and quantity that left them out: the note holds only while both do. */
-    trimmed: { count: number; lot: number; quantity: number } | null;
     session?: SessionConstraint;
     /** The calendar advisor says to hold this item. */
     held: boolean;
-    /** What the planner offered, before any orders read: the session caps
-     *  are recomputed from it on each read, so a listing raised and then put
-     *  back gives its copies back. */
-    base: { sellable: number; limits?: Record<string, number> };
     reviewed_order?: ReviewedOrder;
     market?: MarketItemEntry;
   }
@@ -101,6 +98,9 @@ import { t } from '../../i18n/i18n.svelte';
     priceTolerance?: number;
     /** The snapshot, for the rule's bases on rows that do not carry their entry. */
     market?: Market | null;
+    /** What a Trade Session batch was planned from, to plan it again when a
+     *  listing changes under it. */
+    sessionRequest?: SessionRequest | null;
   }
 
 /** A row on its way into the review, from any of the ways in. The snapshot
@@ -113,8 +113,26 @@ export function reviewRow(row: InputRow, context: { snapshotId: number | null; b
     ...row,
     inventory_snapshot_id: context.snapshotId ?? undefined,
     bulk: row.bulk ?? context.bulkSlugs?.has(row.slug) ?? false,
-    listed: row.components || row.session ? 0 : context.listedFor(row),
+    listed: row.components ? 0 : context.listedFor(row),
   };
+}
+
+/** A Trade Session plan's rows on their way into the review: each keeps the
+ *  copies its own listing already holds, which the plan started from. */
+export function sessionReviewRows(rows: readonly SessionRow[], context: { snapshotId: number | null; session: SessionConstraint }): InputRow[] {
+  return rows.map((r) => ({
+    ...r, inventory_snapshot_id: context.snapshotId ?? undefined, proposed_quantity: r.quantity, clearing_price: r.platinum,
+    low_sell: r.platinum, avg_price: r.market.avg, listed: r.listed ?? 0, session: context.session,
+  }));
+}
+
+/** A Trade Session's trades as the pane and the review both word them: the
+ *  new ones, the ones of copies already listed, and today's left. */
+export function sessionTradeLine(trades: number | null, listed: number | null, remaining: number | null): string {
+  if (trades == null || listed == null) return t('review.invalidLot');
+  return remaining == null
+    ? t('session.tradeLineUnknown', { trades, listed })
+    : t('session.tradeLine', { trades, listed, remaining });
 }
 
 export function createListingReview(input: ListingReviewInput, services: Pick<DesktopServices, 'desktopAccessStatus' | 'desktopLiveTopPrices' | 'desktopTradeSessionState' | 'listenForTauriEvent'>) {
@@ -148,9 +166,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Copies on the row's own open order count
-      // again, read with sellable from one orders read (own_listed). A Trade
-      // Session row's are added once its reviewed order is read.
-      const listed = r.session ? 0 : r.listed ?? 0;
+      // again, read with sellable from one orders read (own_listed); a Trade
+      // Session row's are the ones its plan started from.
+      const listed = r.listed ?? 0;
       const sellable = r.sellable + listed;
       return {
         inventory_snapshot_id: r.inventory_snapshot_id,
@@ -170,14 +188,13 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         quantity: r.proposed_quantity ?? Math.max(1, sellable),
         planned: r.proposed_quantity ?? Math.max(1, sellable),
         listed,
-        trimmed: null,
+        listed_per_trade: r.listed_per_trade ?? 0,
         per_trade: r.per_trade ?? 1,
         bulk: r.bulk ?? false,
         session: r.session,
         market: r.market,
         owned: r.owned,
         sellable,
-        base: { sellable, limits: r.component_limits ? { ...r.component_limits } : undefined },
         leveled: r.leveled ?? 0,
         // The scan row's rank: 0 for unranked copies, or the rank of a ranked
         // row's copies. The review never changes it, so the price it opened
@@ -212,6 +229,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       ordersReady = false;
       sessionRemaining = null;
       sessionProblem = null;
+      planNote = null;
+      replannedWithOrders = false;
       untrack(() => {
         // The modal stays mounted between reviews; quotes from an earlier batch
         // (or a check still running for it) describe a moment that has passed.
@@ -238,32 +257,11 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let sessionRemaining = $state<number | null>(null);
   let sessionProblem = $state<string | null>(null);
 
-  /** The session's copies of each item, listed ones included, from its last read. */
-  let sessionQuantities: Record<string, number> = {};
-  let sessionSupported: string[] | null = null;
-  /** A session row's caps from the planner's offer, the session's last read
-   *  and the listings the review last read. The listed copies are the
-   *  session's own, so they come back on top of the offer, up to the session
-   *  count. A component's free copies can be no more than the session's
-   *  copies less every listed copy read: a listing raised since the planner
-   *  ran takes its copies out of the pool, and one put back returns them. */
-  function sessionSellable(row: PlanRow): number {
-    if (sessionSupported && !sessionSupported.includes(row.slug)) return 0;
-    return Math.min(row.base.sellable + row.listed, sessionQuantities[row.slug] ?? 0);
-  }
-  function applySessionCaps(): void {
-    const listed = new Map<string, number>();
-    for (const row of plan) for (const [slug, count] of Object.entries(row.components ?? { [row.slug]: 1 })) {
-      listed.set(slug, (listed.get(slug) ?? 0) + count * row.listed);
-    }
-    for (const row of plan) {
-      if (!row.session) continue;
-      row.sellable = sessionSellable(row);
-      const limits = row.base.limits;
-      if (limits) row.component_limits = Object.fromEntries(Object.entries(limits).map(([slug, limit]) =>
-        [slug, Math.max(0, Math.min(limit, (sessionQuantities[slug] ?? 0) - (listed.get(slug) ?? 0)))]));
-    }
-  }
+  /** Said once a listing changed under the batch and the plan was made again. */
+  let planNote = $state<string | null>(null);
+  let sessionState: TradeSessionState | null = null;
+  /** Whether the batch has been planned with orders read since it opened. */
+  let replannedWithOrders = false;
 
   async function refreshSession(): Promise<boolean> {
     if (!hasSession) return true;
@@ -272,11 +270,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       const state = await desktopTradeSessionState();
       if (!input.open || epoch !== reviewEpoch) return false;
       const context = plan[0]?.session;
+      sessionState = state;
       sessionRemaining = state.allowance.remaining;
-      sessionQuantities = state.quantities;
-      sessionSupported = state.supported_slugs ?? null;
       for (const row of plan) row.bulk = state.bulk_slugs.includes(row.slug);
-      applySessionCaps();
       sessionProblem = context && state.allowance.snapshot_id === context.snapshot_id && state.allowance.utc_day === context.utc_day
         ? null : t('listing.dayChanged');
       await tick();
@@ -284,51 +280,99 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     } catch (e) { if (input.open && epoch === reviewEpoch) sessionProblem = humanError(e); return false; }
   }
 
+  /** The order a send for `row` replaces, from `orders`. */
+  function orderFor(row: PlanRow, orders: OwnOrder[]): ReviewedOrder {
+    const matches = orders.filter(o => o.side === 'sell' && o.slug === row.slug && (o.rank ?? 0) === row.rank && (o.subtype ?? null) === row.subtype);
+    if (matches.length > 1) throw new Error(t('listing.orderAmbiguous', { item: row.name }));
+    const prior = matches[0];
+    if (prior && (typeof prior.id !== 'string' || typeof prior.visible !== 'boolean' || !Number.isSafeInteger(prior.platinum) || !Number.isSafeInteger(prior.quantity)
+      || (prior.per_trade != null && (!Number.isSafeInteger(prior.per_trade) || prior.per_trade < 1 || prior.per_trade > MAX_PER_TRADE)))) {
+      throw new Error(t('listing.orderIncomplete', { item: row.name }));
+    }
+    return prior ? { state: 'existing', id: prior.id, platinum: prior.platinum,
+      quantity: prior.quantity, per_trade: prior.per_trade, visible: prior.visible as boolean } : { state: 'new' };
+  }
+
+  /** Whether the listing under `row` is the one its plan, or the review's
+   *  last read, went on: the same order with the same copies and lot. */
+  function sameListing(row: PlanRow, next: ReviewedOrder): boolean {
+    const quantity = next.state === 'existing' ? next.quantity : 0;
+    const lot = next.state === 'existing' ? next.per_trade ?? 1 : 0;
+    const seen = row.reviewed_order;
+    if (seen) return seen.state === next.state && (seen.state === 'new' || (next.state === 'existing' && seen.id === next.id && seen.quantity === next.quantity));
+    return quantity === row.listed && (quantity === 0 || lot === row.listed_per_trade);
+  }
+
+  /** Plans the batch again with the pane's request, the orders just read
+   *  and the copies counted with them (trade_session::select_session through
+   *  the page's module). The listings are the orders' own, since a send
+   *  replaces those; were the copies counted without them, the free ones are
+   *  the estimate less those listings. Rows whose listing did not change keep
+   *  what the player typed on them. Whether the rows changed. */
+  function replan(state: TradeSessionState, orders: OwnOrder[], unchanged: ReadonlySet<string>): boolean {
+    const request = input.sessionRequest;
+    const context = plan[0]?.session;
+    if (!request || !context) return false;
+    const candidates = request.candidates.map((c) => {
+      const copies = c.subtype ? undefined : state.copies[c.slug];
+      if (!copies) return { ...c, listed: 0, listed_per_trade: 0, holds: null, sellable: 0 };
+      const live = orders.find((o) => o.side === 'sell' && o.slug === c.slug && !o.rank && o.subtype == null);
+      const listed = live?.quantity ?? 0;
+      return {
+        ...c,
+        sellable: Math.min(copies.free ?? Math.max(0, copies.estimated - listed), c.sellable + (c.listed ?? 0)),
+        listed,
+        listed_per_trade: live ? live.per_trade ?? 1 : 0,
+        holds: copies.holds ?? null,
+      };
+    });
+    const next = selectSession({ ...request, candidates, remaining: state.allowance.remaining ?? null, listings: state.listings ?? null });
+    const before = new Map(plan.map((row) => [row.key, row]));
+    const rows = initialPlanFor(sessionReviewRows(next.rows, { snapshotId: plan[0]?.inventory_snapshot_id ?? null, session: context })).map((row) => {
+      const prior = before.get(row.key);
+      if (!prior || !unchanged.has(row.key)) return row;
+      return {
+        ...row, include: prior.include,
+        platinum: prior.platinum === prior.prefill ? row.platinum : prior.platinum,
+        quantity: prior.quantity === prior.planned ? row.quantity : prior.quantity,
+      };
+    });
+    const shape = (list: PlanRow[]) => JSON.stringify(list.map((r) => [r.key, r.quantity, r.per_trade, r.listed]));
+    const changed = shape(rows) !== shape(plan);
+    plan = rows;
+    return changed;
+  }
+
   async function refreshReviewOrders(confirm: boolean): Promise<boolean> {
     if (!hasSession) return true;
     const epoch = reviewEpoch;
     ordersBusy = true;
     try {
-      if (!await refreshSession()) return false;
+      // The orders first: the session's copies are counted on this same read.
       const orders: OwnOrder[] = await input.transport.fetchOrders();
       if (!input.open || epoch !== reviewEpoch) return false;
+      if (!await refreshSession() || !sessionState) return false;
       let changed = false;
+      const unchanged = new Set<string>();
       for (const row of plan) {
-        const matches = orders.filter(o => o.side === 'sell' && o.slug === row.slug && (o.rank ?? 0) === row.rank && (o.subtype ?? null) === row.subtype);
-        if (matches.length > 1) throw new Error(t('listing.orderAmbiguous', { item: row.name }));
-        const prior = matches[0];
-        if (prior && (typeof prior.id !== 'string' || typeof prior.visible !== 'boolean' || !Number.isSafeInteger(prior.platinum) || !Number.isSafeInteger(prior.quantity)
-          || (prior.per_trade != null && (!Number.isSafeInteger(prior.per_trade) || prior.per_trade < 1 || prior.per_trade > MAX_PER_TRADE)))) {
-          throw new Error(t('listing.orderIncomplete', { item: row.name }));
-        }
-        const next: ReviewedOrder = prior ? { state: 'existing', id: prior.id, platinum: prior.platinum,
-          quantity: prior.quantity, per_trade: prior.per_trade, visible: prior.visible as boolean } : { state: 'new' };
-        const untouched = row.reviewed_order === undefined && row.quantity - row.listed === row.planned;
-        if (JSON.stringify(row.reviewed_order) !== JSON.stringify(next)) changed = true;
-        row.reviewed_order = next;
-        // A send replaces this order's quantity, and the session's offer left
-        // its copies out: keep them, and the session's copies on top.
-        const kept = next.state === 'existing' ? next.quantity : 0;
-        row.quantity += kept - row.listed;
-        row.listed = kept;
-        // The session's count already holds the listed copies: a listing
-        // raised since the planner ran adds none.
-        row.sellable = sessionSellable(row);
-        // The planner sized the lot for the offered copies alone. Drop a part
-        // lot the kept copies leave over, so the review starts sendable with
-        // the planned trades. Only on the first read and only the planner's
-        // own quantity: a value the player typed, before or after a read, is
-        // never rounded, and an uneven lot then shows for them to fix.
-        const whole = row.quantity - row.quantity % row.per_trade;
-        // A trim that still leaves the row over its copies fits nothing, so
-        // it would only name copies left out of a row the send refuses.
-        if (untouched && whole !== row.quantity && whole >= Math.max(1, kept) && whole <= row.sellable) {
-          row.trimmed = { count: row.quantity - whole, lot: row.per_trade, quantity: whole };
-          row.quantity = whole;
-        }
+        const next = orderFor(row, orders);
+        if (sameListing(row, next)) unchanged.add(row.key);
+        if (row.reviewed_order && JSON.stringify(row.reviewed_order) !== JSON.stringify(next)) changed = true;
       }
-      applySessionCaps();
+      // A plan made while the orders were unread, or one a listing moved
+      // under, is made again; never sent in the click that found it.
+      const planned = input.sessionRequest?.listings != null || replannedWithOrders;
+      const attempt = unchanged.size < plan.length || !planned;
+      const replanned = attempt && replan(sessionState, orders, unchanged);
+      if (attempt) replannedWithOrders = true;
+      for (const row of plan) {
+        row.reviewed_order = orderFor(row, orders);
+        // A send replaces the listing, so a row never starts below it, planned again or not.
+        row.listed = row.reviewed_order.state === 'existing' ? row.reviewed_order.quantity : 0;
+      }
+      if (replanned) planNote = t('listing.planUpdated');
       ordersReady = true;
+      if (confirm && replanned) return false;
       if (confirm && changed) {
         networkError = t('listing.ordersChanged');
         return false;
@@ -619,6 +663,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     get ordersBusy() { return ordersBusy; },
     get sessionRemaining() { return sessionRemaining; },
     get sessionProblem() { return sessionProblem; },
+    get planNote() { return planNote; },
+    /** The batch's trades, worded as the pane words its plan's. */
+    get tradeLine() { return sessionTradeLine(review.trades ?? null, review.listed_trades ?? null, sessionRemaining); },
     get estimatedTrades() { return estimatedTrades; },
     get totalPlat() { return totalPlat; },
     get allocationProblem() { return allocationProblem; },

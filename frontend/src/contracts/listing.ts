@@ -27,6 +27,8 @@ export interface ListingCandidate {
   /** Copies on the open order a send for this row replaces. `sellable`
    *  leaves them out, so the review starts at both together. */
   listed?: number;
+  /** The copies one trade of that order moves, as a Trade Session plan read it. */
+  listed_per_trade?: number;
   per_trade?: number;
   bulk?: boolean;
   session?: SessionConstraint;

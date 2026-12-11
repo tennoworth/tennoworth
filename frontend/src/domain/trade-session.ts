@@ -27,6 +27,13 @@ export interface SessionCandidate {
   supported?: boolean;
   market: MarketItemEntry;
   components?: Record<string, number>;
+  /** Copies on the item's own live order, which a send replaces: the row
+   *  starts from them. */
+  listed?: number;
+  /** The copies one trade of that order moves. */
+  listed_per_trade?: number;
+  /** The most that order can list; above it the order is over-listed. */
+  holds?: number | null;
 }
 
 export interface SessionRow extends SessionCandidate {
@@ -42,11 +49,43 @@ export interface SessionRow extends SessionCandidate {
 /** What the native Trade Session selection returns (market_domain::trade_session), with each row's market restored from its candidate. */
 export interface SessionPlan {
   rows: SessionRow[];
+  /** New trades: the trades of the copies the rows add. */
   trades: number;
+  /** The rest of the rows' trades, for the copies already listed on them. */
+  listed_trades: number;
+  /** Live listings on no row, which may also use trades today; null when the orders are unread. */
+  other_listings: number | null;
   total: number;
   excluded: Array<{ name: string; reason: string }>;
   target: number | null;
   shortfall: number | null;
+}
+
+/** What the pane plans a batch from, and the review plans it again from
+ *  when a listing changed (trade_session::SessionRequest). */
+export interface SessionRequest {
+  candidates: SessionCandidate[];
+  mode: SessionMode;
+  budget: number;
+  target: number | null;
+  /** Today's trades left; null when unknown. */
+  remaining: number | null;
+  /** The account's live sell orders; null when unread. */
+  listings: number | null;
+}
+
+/** The native Trade Session selection (trade_session::select_session), run
+ *  in the page: the review plans a batch again with it when a listing
+ *  changed under it. Each row keeps its candidate's market. */
+export function selectSession(request: SessionRequest): SessionPlan {
+  const result = call({ op: 'select_session', input: {
+    ...request,
+    candidates: request.candidates.map((row) => ({ ...row, subtype: row.subtype ?? undefined, holds: row.holds ?? undefined })),
+    remaining: request.remaining ?? undefined,
+    listings: request.listings ?? undefined,
+  } });
+  const candidates = new Map(request.candidates.map((row) => [row.key, row]));
+  return { ...result, rows: result.rows.map((row) => ({ ...candidates.get(row.key)!, ...row, market: candidates.get(row.key)!.market })) } as SessionPlan;
 }
 
 /** The trades one listing of `quantity` copies at `unitPrice` each takes, in
@@ -69,12 +108,11 @@ export function splitByTrades<T>(rows: T[], trades: (row: T) => number, remainin
   return { today: rows.slice(0, cut), later: rows.slice(cut), used, laterTrades };
 }
 
-/** The sets the session's parts make, each with the copies it may offer, by
- *  the rule Sell counts its sets with (planners::allocate_sets). The parts'
- *  copies are the ones before any set takes them, and every set takes copies
- *  here, because a set sells in one trade where its parts take several; the
- *  selection then shares each part between its set and itself. */
-export function sessionSets(parts: readonly SessionCandidate[], recipes: Record<string, Record<string, number>>): AllocatedSet[] {
+/** Each set's owned count and parts reference (what one set's worth of its
+ *  parts asks), by the rule Sell prices its sets with (planners::allocate_sets).
+ *  The copies a set may offer are counted natively with the session's state
+ *  (trade_session::session_copies), not here. */
+export function sessionSetReferences(parts: readonly SessionCandidate[], recipes: Record<string, Record<string, number>>): AllocatedSet[] {
   return call({ op: 'allocate_sets', input: {
     sets: Object.entries(recipes).map(([slug, components]) => ({ slug, parts: components, takes_copies: true })),
     parts: parts.filter((part) => !part.subtype).map((part) => ({ slug: part.slug, owned: part.owned, available: part.sellable, low_sell: part.market.low_sell })),

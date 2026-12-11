@@ -235,7 +235,14 @@ and complete-set choice live in an in-place disclosure. Allowance uncertainty,
 scan/retry actions and failures remain visible outside that disclosure. A titled
 batch panel groups totals with live-price and review actions, followed by the
 fixed analytical table. All quantity, per-trade, price-source and buyer-comparison
-details stay available. Its expanded listing review scrolls as a whole in short windows
+details stay available. A row plans its whole listing: it starts from the copies
+the item's live order holds, says so under the name, and its lot covers them.
+The batch and its review word trades in one line, "N new trades · M for copies
+already listed · K left today", and the batch adds a muted count of live
+listings outside it. With the orders unread the batch goes on the estimates
+under a warn notice; when a listing changes under an open review, the review
+plans the batch again, says so in one status line, keeps what was typed on
+unchanged rows, and sends nothing in that click. Its expanded listing review scrolls as a whole in short windows
 while keeping a usable table region; before/after order details must not collapse
 the editable rows. The keyboard boundary also handles focus moving to the document
 when a focused refresh button temporarily disables itself.

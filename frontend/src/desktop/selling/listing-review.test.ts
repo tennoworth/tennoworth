@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { controllerTestRoot } from '../../dev/testing/controller-test-root.svelte';
-import { createListingReview, reviewRow } from './listing-review.svelte';
+import { createListingReview, reviewRow, sessionReviewRows, sessionTradeLine } from './listing-review.svelte';
+import { selectSession, type SessionCandidate, type SessionRequest } from '../../domain/trade-session';
 import { ListingController } from './controller.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { DesktopServices } from '../../contracts/services';
@@ -16,20 +17,22 @@ function deferred<T>() {
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 const rows: ListingCandidate[] = [{ slug: 'primed_flow', name: 'Primed Flow', owned: 3, sellable: 3, low_sell: 20, avg_price: 20, clearing_price: 20, inventory_snapshot_id: 1 }];
 const sessionRows: ListingCandidate[] = rows.map(row => ({ ...row, session: { snapshot_id: 1, utc_day: 20728, budget: 3 } }));
-const state: TradeSessionState = { allowance: { remaining: 3, snapshot_id: 1, utc_day: 20728 }, quantities: { primed_flow: 3 }, bulk_slugs: [] } as unknown as TradeSessionState;
+const state: TradeSessionState = { allowance: { remaining: 3, snapshot_id: 1, utc_day: 20728 }, copies: {}, orders_read: true, listings: 0, bulk_slugs: [] } as unknown as TradeSessionState;
 const cleanups: (() => void)[] = [];
 afterEach(() => { for (const stop of cleanups.splice(0)) stop(); });
 
-function setup(candidates: ListingCandidate[], port: Partial<DesktopCapabilities> = {}, services: Partial<DesktopServices> = {}) {
+function setup(candidates: ListingCandidate[], port: Partial<DesktopCapabilities> = {}, services: Partial<DesktopServices> = {}, sessionRequest: SessionRequest | null = null) {
   const listing = new ListingController({ getPendingPlan: vi.fn(), resumePendingPlan: vi.fn(), discardPendingPlan: vi.fn(), status: vi.fn(), logout: vi.fn() }, () => {});
   listing.listingOpen = true;
   listing.reviewRowsOverride = candidates;
+  listing.reviewSessionRequest = sessionRequest;
   const transport = { fetchOrders: vi.fn().mockResolvedValue([]), submitPlan: vi.fn().mockResolvedValue({ results: [] }), ...port } as DesktopCapabilities;
   let controller!: ReturnType<typeof createListingReview>;
   const stop = controllerTestRoot(() => {
     controller = createListingReview({
       transport, get open() { return listing.listingOpen; }, set open(value) { listing.listingOpen = value; },
       get rows() { return listing.reviewRowsOverride ?? []; }, get sessionEpoch() { return listing.sessionEpoch; }, sendThrough: send => send(),
+      get sessionRequest() { return listing.reviewSessionRequest; },
     }, { desktopAccessStatus: vi.fn(), desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopTradeSessionState: vi.fn().mockResolvedValue(state), ...services });
   });
   cleanups.push(() => { controller.dispose(); stop(); });
@@ -41,13 +44,16 @@ it('ignores session evidence from a review that was closed and reopened', async 
   const old = deferred<TradeSessionState>();
   const desktopTradeSessionState = vi.fn().mockReturnValueOnce(old.promise).mockResolvedValue(state);
   const { c, listing } = setup(sessionRows, {}, { desktopTradeSessionState });
+  // The first review reads its orders, then waits on the session.
+  await settle();
+  expect(desktopTradeSessionState).toHaveBeenCalledTimes(1);
   listing.listingOpen = false;
   flushSync();
   listing.listingOpen = true;
   flushSync();
   await settle();
   expect(c.ordersReady).toBe(true);
-  old.resolve({ ...state, quantities: { primed_flow: 0 }, allowance: { ...state.allowance, remaining: 0 } });
+  old.resolve({ ...state, allowance: { ...state.allowance, remaining: 0 } });
   await settle();
   expect(c.sessionRemaining).toBe(3);
   expect(c.plan[0].sellable).toBe(3);
@@ -167,26 +173,29 @@ it('prepares every row for the review with its snapshot, bulk status and own lis
   expect(reviewRow({ ...base, slug: 'arcane_energize' }, { ...context, snapshotId: null, bulkSlugs: null })).toMatchObject({ inventory_snapshot_id: undefined, bulk: false });
 });
 
-// The session offers copies the live orders leave over, and a send replaces an
-// order's quantity: sending the offer alone would shrink the listing. Rows are
-// shaped as the planner makes them, with limits that already leave out every
-// listed copy.
+// A send replaces an order's quantity, so the planner starts each row from the
+// copies its own listing holds and adds free ones on top. Rows are shaped as
+// it makes them: `listed` is that listing, `sellable` the free copies, and the
+// limits each part's free copies.
 const session = { snapshot_id: 1, utc_day: 20728, budget: 3 };
 const order = (slug: string, quantity: number, per_trade = 1): OwnOrder => ({ id: `o-${slug}`, item_id: slug, slug, name: slug, side: 'sell', platinum: 25 * per_trade, quantity, per_trade, visible: true, rank: null, subtype: null });
 const offer = (slug: string, quantity: number, limits: Record<string, number>, extra: Partial<ListingCandidate> = {}): ListingCandidate => ({
   slug, name: slug, owned: quantity, sellable: quantity, low_sell: 20, clearing_price: 20, avg_price: 20, inventory_snapshot_id: 1, proposed_quantity: quantity, per_trade: 1, session, component_limits: limits, ...extra,
 });
-const sessionState = (quantities: Record<string, number>, bulk: string[] = []) => vi.fn().mockResolvedValue({ ...state, quantities, bulk_slugs: bulk });
+const copies = (free: number | null, listed: number | null, estimated: number) => ({ free, listed, estimated, listed_per_trade: listed ? 1 : null, holds: listed == null ? null : estimated });
+const sessionState = (items: Record<string, ReturnType<typeof copies>>, extra: Partial<TradeSessionState> = {}) =>
+  ({ ...state, allowance: { ...state.allowance, remaining: 24 }, copies: items, listings: 1, ...extra }) as TradeSessionState;
 
 it('sends a Trade Session row with the copies already on its order', async () => {
-  // Owns 3, 2 listed: the session offers the 1 left.
-  const { c, transport } = setup([offer('primed_flow', 1, { primed_flow: 1 })], { fetchOrders: vi.fn().mockResolvedValue([order('primed_flow', 2)]) });
+  // Owns 3, 2 listed: the plan relists the 2 and adds the 1 left.
+  const { c, transport } = setup([offer('primed_flow', 3, { primed_flow: 1 }, { sellable: 1, listed: 2, listed_per_trade: 1 })], { fetchOrders: vi.fn().mockResolvedValue([order('primed_flow', 2)]) });
   await settle();
   expect(c.ordersReady).toBe(true);
   expect(c.plan[0]).toMatchObject({ quantity: 3, sellable: 3, listed: 2 });
   expect(c.allocationProblem).toBeNull();
-  // Only the copy the session adds spends the trade budget and counts in the total.
+  // Only the copy the session adds is a new trade and counts in the total.
   expect(c.estimatedTrades).toBe(1);
+  expect(c.review.listed_trades).toBe(2);
   expect(c.totalPlat).toBe(c.plan[0].platinum);
   expect(c.canSubmit).toBe(true);
   c.plan[0].quantity = 1;
@@ -200,20 +209,20 @@ it('sends a Trade Session row with the copies already on its order', async () =>
   })]);
 });
 
-it('returns the copies of a live set order and a live part order to the shared part pool', async () => {
+it('pools the copies of a live set order and a live part order with the free parts', async () => {
   // The set takes 2 of part a. 8 of a and 2 of b; one set listed (2 a, 1 b)
-  // and 2 of a listed on their own leave a 4 and b 1. The session offers a
-  // set and 2 spare a.
+  // and 2 of a listed on their own leave a 4 and b 1 free. The plan adds a
+  // set and 2 a to the listings.
   const rows = [
-    offer('x_set', 1, { a: 4, b: 1 }, { components: { a: 2, b: 1 } }),
-    offer('a', 2, { a: 4 }),
+    offer('x_set', 2, { a: 4, b: 1 }, { components: { a: 2, b: 1 }, sellable: 1, listed: 1, listed_per_trade: 1 }),
+    offer('a', 4, { a: 4 }, { sellable: 2, listed: 2, listed_per_trade: 1 }),
   ];
-  const { c, transport } = setup(rows, { fetchOrders: vi.fn().mockResolvedValue([order('x_set', 1), order('a', 2)]) }, { desktopTradeSessionState: sessionState({ x_set: 2, a: 8, b: 2 }) });
+  const { c, transport } = setup(rows, { fetchOrders: vi.fn().mockResolvedValue([order('x_set', 1), order('a', 2)]) });
   await settle();
   expect(c.plan.map(row => [row.quantity, row.listed])).toEqual([[2, 1], [4, 2]]);
   expect(c.allocationProblem).toBeNull();
   expect(c.estimatedTrades).toBe(3);
-  // One more set would take a b the set order does not hold.
+  // One more set would take a b nothing holds.
   c.plan[0].quantity = 3;
   flushSync();
   expect(c.allocationProblem).not.toBeNull();
@@ -226,108 +235,74 @@ it('returns the copies of a live set order and a live part order to the shared p
   ]);
 });
 
-it('keeps a lot the planner chose whole when the order\'s copies are added', async () => {
-  // 2 listed one a trade; the session offers 3 more in one lot of 3. 5 does
-  // not divide into lots of 3, so the review starts at 3: one lot, the order kept.
-  const { c } = setup([offer('arcane_energize', 3, { arcane_energize: 3 }, { per_trade: 3, bulk: true })],
-    { fetchOrders: vi.fn().mockResolvedValue([order('arcane_energize', 2)]) },
-    { desktopTradeSessionState: sessionState({ arcane_energize: 5 }, ['arcane_energize']) });
+// Two items the native planner plans, one with a live listing of 2.
+const market = { avg: 20, low_sell: 20, median_now: 20, median_90d: 20, vol: 300, top_buy: 0 } as SessionCandidate['market'];
+const candidate = (slug: string, owned: number, sellable: number, listed: number): SessionCandidate => ({
+  key: slug, slug, name: slug, owned, sellable, leveled: 0, type: 'Mod', hold: false, bulk: false, supported: true, market, listed, listed_per_trade: listed ? 1 : 0, holds: owned,
+});
+const planned = (request: SessionRequest) => sessionReviewRows(selectSession(request).rows, { snapshotId: 1, session: { ...session, budget: request.budget } });
+
+it('words the batch\'s trades as the pane words its plan', async () => {
+  const request: SessionRequest = { candidates: [candidate('a', 4, 2, 2), candidate('b', 3, 3, 0)], mode: 'per-trade', budget: 8, target: null, remaining: 24, listings: 1 };
+  const plan = selectSession(request);
+  expect(plan.listed_trades).toBeGreaterThan(0);
+  const { c } = setup(planned(request), { fetchOrders: vi.fn().mockResolvedValue([order('a', 2)]) },
+    { desktopTradeSessionState: vi.fn().mockResolvedValue(sessionState({ a: copies(2, 2, 4), b: copies(3, 0, 3) })) }, request);
   await settle();
-  expect(c.plan[0]).toMatchObject({ quantity: 3, listed: 2, per_trade: 3, trimmed: { count: 2, lot: 3, quantity: 3 } });
+  expect(c.planNote).toBeNull();
+  expect(c.tradeLine).toBe(sessionTradeLine(plan.trades, plan.listed_trades, 24));
+  expect(c.tradeLine).toBe(`${plan.trades} new trades · ${plan.listed_trades} for copies already listed · 24 left today`);
+});
+
+it('plans again when a listing changed under the batch, keeps what was typed on the rest, and sends only on the next click', async () => {
+  const request: SessionRequest = { candidates: [candidate('a', 4, 2, 2), candidate('b', 3, 3, 0)], mode: 'per-trade', budget: 8, target: null, remaining: 24, listings: 1 };
+  // The listing goes from 2 to 3 on the website before Send.
+  const fetchOrders = vi.fn().mockResolvedValueOnce([order('a', 2)]).mockResolvedValue([order('a', 3)]);
+  const desktopTradeSessionState = vi.fn().mockResolvedValueOnce(sessionState({ a: copies(2, 2, 4), b: copies(3, 0, 3) }))
+    .mockResolvedValue(sessionState({ a: copies(1, 3, 4), b: copies(3, 0, 3) }));
+  const { c, transport } = setup(planned(request), { fetchOrders }, { desktopTradeSessionState }, request);
+  await settle();
+  const b = () => c.plan.find((row) => row.key === 'b')!;
+  const a = () => c.plan.find((row) => row.key === 'a')!;
+  expect(a()).toMatchObject({ listed: 2 });
+  b().platinum = 33;
+  flushSync();
+  await c.send();
+  expect(transport.submitPlan).not.toHaveBeenCalled();
+  expect(c.planNote).toBe('A listing changed - plan updated. Check the batch, then send.');
+  expect(a()).toMatchObject({ listed: 3, sellable: 4 });
+  expect(a().quantity).toBeGreaterThan(3);
+  expect(b().platinum).toBe(33);
+  expect(c.canSubmit).toBe(true);
+  await c.send();
+  expect(transport.submitPlan).toHaveBeenCalledWith(expect.arrayContaining([
+    expect.objectContaining({ slug: 'a', quantity: a().quantity, reviewed_order: expect.objectContaining({ quantity: 3 }) }),
+    expect.objectContaining({ slug: 'b', platinum: 33 }),
+  ]));
+});
+
+it('plans a batch made while the orders were unread again once they are read', async () => {
+  // Unread, the pane planned all 3 estimated copies with nothing listed; 2
+  // turn out to be on a live listing, which the row then starts from.
+  const request: SessionRequest = { candidates: [candidate('a', 3, 3, 0)], mode: 'per-trade', budget: 8, target: null, remaining: 24, listings: null };
+  const { c } = setup(planned(request), { fetchOrders: vi.fn().mockResolvedValue([order('a', 2)]) },
+    { desktopTradeSessionState: vi.fn().mockResolvedValue(sessionState({ a: copies(1, 2, 3) })) }, request);
+  await settle();
+  expect(c.plan[0]).toMatchObject({ listed: 2, quantity: 3, sellable: 3 });
+  expect(c.planNote).not.toBeNull();
   expect(c.estimatedTrades).toBe(1);
+  expect(c.review.listed_trades).toBe(2);
   expect(c.canSubmit).toBe(true);
 });
 
-it('never rounds a quantity the player typed when a later read finds the order changed', async () => {
-  // 3 listed, lot 3: the player adds one lot (6). A copy sells before Send,
-  // so the order holds 2 and the same 3 added make 5, which is no whole lot.
-  const fetchOrders = vi.fn().mockResolvedValueOnce([order('arcane_energize', 3)]).mockResolvedValue([order('arcane_energize', 2)]);
-  const { c, transport } = setup([offer('arcane_energize', 3, { arcane_energize: 3 }, { per_trade: 3, bulk: true })],
-    { fetchOrders }, { desktopTradeSessionState: sessionState({ arcane_energize: 6 }, ['arcane_energize']) });
+it('plans again from the orders the review read when the copies were still counted without them', async () => {
+  // The session's copies are still the estimate, but the review read a live
+  // listing of 2: the row starts from it, never below it, and adds the one
+  // new trade the budget allows.
+  const request: SessionRequest = { candidates: [candidate('a', 3, 3, 0)], mode: 'per-trade', budget: 1, target: null, remaining: 24, listings: null };
+  const { c } = setup(planned(request), { fetchOrders: vi.fn().mockResolvedValue([order('a', 2)]) },
+    { desktopTradeSessionState: vi.fn().mockResolvedValue(sessionState({ a: copies(null, null, 3) }, { orders_read: false, listings: null })) }, request);
   await settle();
-  expect(c.plan[0]).toMatchObject({ quantity: 6, listed: 3, trimmed: null });
-  c.plan[0].quantity = 6;
-  flushSync();
-  await c.send();
-  expect(c.plan[0]).toMatchObject({ quantity: 5, listed: 2 });
-  expect(c.networkError).toContain('Your edits were kept');
-  expect(c.estimatedTrades).toBeNull();
-  expect(c.canSubmit).toBe(false);
-  expect(transport.submitPlan).not.toHaveBeenCalled();
-});
-
-it('never rounds a quantity the player typed before the first orders read succeeded', async () => {
-  // The read on open fails; the player asks for two lots of 3 (6 of the 6
-  // left over). Refresh then finds 2 listed: 8 is no whole lot, and it stays 8.
-  const fetchOrders = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue([order('arcane_energize', 2)]);
-  const { c } = setup([offer('arcane_energize', 3, { arcane_energize: 6 }, { per_trade: 3, bulk: true, sellable: 6 })],
-    { fetchOrders }, { desktopTradeSessionState: sessionState({ arcane_energize: 8 }, ['arcane_energize']) });
-  await settle();
-  expect(c.ordersReady).toBe(false);
-  c.plan[0].quantity = 6;
-  flushSync();
-  expect(await c.refreshReviewOrders(false)).toBe(true);
-  flushSync();
-  expect(c.plan[0]).toMatchObject({ quantity: 8, listed: 2, trimmed: null });
-  expect(c.estimatedTrades).toBeNull();
-  expect(c.canSubmit).toBe(false);
-});
-
-it('does not count the copies of a listing raised after the planner ran twice', async () => {
-  // Owns 3, 2 listed: the session offers the 1 left. The player then raises the
-  // listing to 3 on the website, so nothing is left to add.
-  const fetchOrders = vi.fn().mockResolvedValueOnce([order('primed_flow', 2)]).mockResolvedValue([order('primed_flow', 3)]);
-  const { c, transport } = setup([offer('primed_flow', 1, { primed_flow: 1 })], { fetchOrders });
-  await settle();
-  expect(c.plan[0]).toMatchObject({ quantity: 3, sellable: 3, listed: 2 });
-  expect(c.canSubmit).toBe(true);
-  expect(await c.refreshReviewOrders(false)).toBe(true);
-  flushSync();
-  expect(c.plan[0]).toMatchObject({ quantity: 4, sellable: 3, listed: 3 });
-  expect(c.allocationProblem).not.toBeNull();
-  expect(c.canSubmit).toBe(false);
-  await c.send();
-  expect(transport.submitPlan).not.toHaveBeenCalled();
-});
-
-it('gives the copies back when a raised listing is put back', async () => {
-  // Owns 3, 2 listed, the session offers 1. The listing goes to 3 on the
-  // website, then back to 2: the planned 3 copies can go out again.
-  const fetchOrders = vi.fn().mockResolvedValueOnce([order('primed_flow', 2)])
-    .mockResolvedValueOnce([order('primed_flow', 3)]).mockResolvedValue([order('primed_flow', 2)]);
-  const { c } = setup([offer('primed_flow', 1, { primed_flow: 1 })], { fetchOrders });
-  await settle();
-  expect(await c.refreshReviewOrders(false)).toBe(true);
-  flushSync();
-  expect(c.canSubmit).toBe(false);
-  expect(await c.refreshReviewOrders(false)).toBe(true);
-  flushSync();
-  expect(c.plan[0]).toMatchObject({ quantity: 3, sellable: 3, listed: 2 });
-  expect(c.plan[0].component_limits).toEqual({ primed_flow: 1 });
-  expect(c.allocationProblem).toBeNull();
-  expect(c.canSubmit).toBe(true);
-});
-
-it('names no left-out copies for a trim that still leaves the row over its copies', async () => {
-  // Lots of 3, 5 copies in the session, 3 offered over 2 listed; the listing
-  // is now 4. The 7 copies trimmed to 6 are still over 5, so nothing is trimmed.
-  const { c } = setup([offer('arcane_energize', 3, { arcane_energize: 3 }, { per_trade: 3, bulk: true })],
-    { fetchOrders: vi.fn().mockResolvedValue([order('arcane_energize', 4)]) },
-    { desktopTradeSessionState: sessionState({ arcane_energize: 5 }, ['arcane_energize']) });
-  await settle();
-  expect(c.plan[0]).toMatchObject({ quantity: 7, sellable: 5, listed: 4, trimmed: null });
-  expect(c.canSubmit).toBe(false);
-});
-
-it('does not count the copies of a listing raised before the first orders read twice', async () => {
-  const { c } = setup([offer('primed_flow', 1, { primed_flow: 1 })], { fetchOrders: vi.fn().mockResolvedValue([order('primed_flow', 3)]) });
-  await settle();
-  expect(c.plan[0]).toMatchObject({ quantity: 4, sellable: 3, listed: 3 });
-  expect(c.plan[0].component_limits).toEqual({ primed_flow: 0 });
-  expect(c.allocationProblem).not.toBeNull();
-  expect(c.canSubmit).toBe(false);
-  // Repricing the listing at its own quantity still goes out.
-  c.plan[0].quantity = 3;
-  flushSync();
-  expect(c.canSubmit).toBe(true);
+  expect(c.plan[0]).toMatchObject({ listed: 2, quantity: 3, sellable: 3 });
+  expect(c.review.problems).toEqual([]);
 });

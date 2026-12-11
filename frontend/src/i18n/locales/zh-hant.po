@@ -2818,23 +2818,17 @@ msgctxt "review.lead"
 msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; a row of ranked copies names its rank after the item. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
 msgstr "請逐列確認。預設價格為預估成交價——即最低線上賣價，並參照近期中位數做合理性修正，避免單一惡意低價單左右價格（最低 5p）。等級 0 = 未升級；只有在上架已升級的副本時才需設定等級。新上架的訂單會以<b>隱藏</b>狀態送出。更新會取代現有數量，並保留可見狀態。"
 
-#. Trade session budget line.
+#. After the trade session line: the trades this batch may add.
 #, fuzzy
-msgctxt "review.tradeBudget"
-msgid "{trades} estimated trades / {budget} budget · {remaining} remaining. Quantities must divide evenly by units per trade. Posting does not spend the game allowance."
-msgstr "預估 {trades} 次交易／預算 {budget} 次 · 剩餘 {remaining} 次。數量必須能被每次交易的數量整除。送出上架單不會消耗遊戲的交易次數。"
+msgctxt "review.sessionBudget"
+msgid "Budget: {budget} new trades. Quantities must divide evenly by units per trade. Posting does not spend the game allowance."
+msgstr "預算：{budget} 次新交易。數量必須能被每次交易的單位數整除。上架不會消耗遊戲內交易次數。"
 
 #. In place of the estimated trades when a quantity does not fit.
 #, fuzzy
 msgctxt "review.invalidLot"
 msgid "Invalid quantity / lot"
 msgstr "數量／批次無效"
-
-#. In place of a remaining count.
-#, fuzzy
-msgctxt "review.unknown"
-msgid "unknown"
-msgstr "未知"
 
 #. Warning.
 #, fuzzy
@@ -3091,12 +3085,6 @@ msgstr "持有 {count}"
 msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
 msgstr "已上架 {listed} · 上架將變為 {quantity}"
-
-#. Under an item name in a trade session: the copies already listed left a partial lot, so fewer copies are added than the session planned.
-#, fuzzy
-msgctxt "review.lotTrimmed"
-msgid "{count, plural, one {# planned copy left out} other {# planned copies left out}} to keep whole lots of {lot}"
-msgstr "為保持每批 {lot} 個的完整批次，已去掉計畫中的 {count, plural, other {# 個}}"
 
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
 #, fuzzy
@@ -4015,9 +4003,40 @@ msgstr "送出前請確認"
 
 #. Batch summary.
 #, fuzzy
+#| msgid "{listings, plural, one {# listing} other {# listings}} · {trades} estimated trades · {total}p potential"
 msgctxt "session.summary"
-msgid "{listings, plural, one {# listing} other {# listings}} · {trades} estimated trades · {total}p potential"
-msgstr "{listings, plural, other {# 筆上架單}} · 預估 {trades} 次交易 · 潛在 {total}p"
+msgid "{listings, plural, one {# listing} other {# listings}} · {total}p potential"
+msgstr "{listings, plural, other {# 筆上架單}} · 潛在 {total}p"
+
+#. A batch's trades: those its added copies take, those of copies already on its listings, and the trades left today.
+#, fuzzy
+msgctxt "session.tradeLine"
+msgid "{trades, plural, one {# new trade} other {# new trades}} · {listed} for copies already listed · {remaining} left today"
+msgstr "{trades} 次新交易 · 已上架部分 {listed} 次 · 今日剩餘 {remaining} 次"
+
+#. A batch's trades when today's trades left are unknown.
+#, fuzzy
+msgctxt "session.tradeLineUnknown"
+msgid "{trades, plural, one {# new trade} other {# new trades}} · {listed} for copies already listed"
+msgstr "{trades} 次新交易 · 已上架部分 {listed} 次"
+
+#. Note: live listings outside the batch.
+#, fuzzy
+msgctxt "session.otherListings"
+msgid "{count, plural, one {# other listing may also use trades today.} other {# other listings may also use trades today.}}"
+msgstr "另有 {count} 筆上架單今天也可能用掉交易次數。"
+
+#. Note: the plan went on estimated copies because the account's orders could not be read.
+#, fuzzy
+msgctxt "session.ordersUnread"
+msgid "Orders not read - live listings not included"
+msgstr "無法讀取訂單 - 未計入上架中的單"
+
+#. Under an item name: the batch replaces its live listing, starting from the copies on it.
+#, fuzzy
+msgctxt "session.listedNote"
+msgid "Relists the {listed} already listed"
+msgstr "重新上架已掛出的 {listed} 個"
 
 #. Button while busy.
 #, fuzzy
@@ -4574,6 +4593,12 @@ msgstr "{item} 的現有訂單資料不完整。"
 msgctxt "listing.orderAmbiguous"
 msgid "{item} has more than one existing order, so it is unclear which one to update. Resolve them in My orders first."
 msgstr "{item} 有多筆現有訂單，無法確定要更新哪一筆。請先在「我的訂單」中處理。"
+
+#. Review dialog notice: the trade session batch was planned again because a live listing changed.
+#, fuzzy
+msgctxt "listing.planUpdated"
+msgid "A listing changed - plan updated. Check the batch, then send."
+msgstr "有上架單變更 - 已更新計畫。請檢查批次後再送出。"
 
 #. Review dialog warning.
 #, fuzzy

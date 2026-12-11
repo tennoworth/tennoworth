@@ -10,7 +10,8 @@
   onDestroy(() => liveTop.dispose());
   import { computeResults } from '../../domain/filter-engine';
   import { unrankedOwned } from '../../domain/market';
-  import { SESSION_MODES, budgetFits, clampBudget, sessionBudget, sessionSets, type SessionPlan, type SessionMode, type SessionRow, type SessionCandidate } from '../../domain/trade-session';
+  import { SESSION_MODES, budgetFits, clampBudget, sessionBudget, sessionSetReferences, type SessionPlan, type SessionMode, type SessionRequest, type SessionRow, type SessionCandidate } from '../../domain/trade-session';
+  import { sessionTradeLine } from './listing-review.svelte';
   
 import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   
@@ -46,7 +47,9 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     factsError?: string | null;
     onretryFacts?: () => void;
     advice: Map<string, Verdict>; scanning: boolean; onscan: () => Promise<void>;
-    onreview: (rows: SessionRow[], budget: number, state: TradeSessionState) => void;
+    /** The plan to review, the request it was made from (the review plans
+     *  again with it when a listing changed) and the state it was read with. */
+    onreview: (plan: SessionPlan, request: SessionRequest, state: TradeSessionState) => void;
     availability?: ReadonlyMap<string, number>;
     listingBlockReason?: string | null;
     onrecheck?: () => void;
@@ -84,37 +87,54 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     activeTags: new Set<string>(), vaultOnly: false, ducatsOnly: false, minVol: 0,
     minMedian: 0, typesAny: [], sparesOnly: false, adviceOnly: false };
   // Trade Session sells unranked copies; ranked ones are listed from Sell.
+  // Each item's copies are counted natively: those a send may add, and those
+  // its own listing already holds, which the row starts from.
   let parts = $derived(computeResults(unrankedOwned(owned), market, filters, nativeFacts, advice, availability).filter(r => !r.slug.endsWith('_set')).map(r => ({
     key: r.key, slug: r.slug, name: r.name, owned: r.owned, leveled: r.leveled,
-    sellable: Math.min(r.sellable, sessionData?.quantities[r.slug] ?? 0), subtype: r.subtype,
+    sellable: Math.min(r.sellable, copiesFree(r.slug)), subtype: r.subtype,
+    ...(r.subtype ? {} : listedOn(r.slug)),
     type: r.type, hold: r.timing === 'hold' || r.advice === 'hold',
     bulk: sessionData?.bulk_slugs.includes(r.slug) ?? false,
     supported: sessionData?.supported_slugs == null ? undefined : sessionData.supported_slugs.includes(r.slug),
     market: { ...cachedUnitMarket(market!.items[r.slug], sessionData?.bulk_slugs.includes(r.slug)), ...livePrices[r.slug] },
   })));
-  // Sets the market prices, with the copies each may offer: the native rule
-  // Sell counts its sets with, over the parts' copies before any set took them.
-  let setCopies = $derived(market && sessionData ? sessionSets(parts, Object.fromEntries(Object.entries(sessionData.set_recipes ?? {}).filter(([slug]) => market.items[slug]))) : []);
+  /** The copies a send may add to the item's listing; the estimate while the orders are unread. */
+  function copiesFree(slug: string): number {
+    const copies = sessionData?.copies[slug];
+    return copies ? copies.free ?? copies.estimated : 0;
+  }
+  function listedOn(slug: string): Pick<SessionCandidate, 'listed' | 'listed_per_trade' | 'holds'> {
+    const copies = sessionData?.copies[slug];
+    return { listed: copies?.listed ?? 0, listed_per_trade: copies?.listed_per_trade ?? 0, holds: copies?.holds ?? null };
+  }
+  // The sets the market prices, with each one's parts reference; their
+  // copies are counted natively with the parts'.
+  let setRecipes = $derived(market && sessionData ? Object.fromEntries(Object.entries(sessionData.set_recipes ?? {}).filter(([slug]) => market.items[slug])) : {});
+  let setReferences = $derived(sessionSetReferences(parts, setRecipes));
   let candidates = $derived.by<SessionCandidate[]>(() => {
     if (!includeSets || !market) return parts;
-    const sets: SessionCandidate[] = setCopies.filter(set => set.copies > 0).map(set => ({
-      key: set.slug, slug: set.slug, name: `${market.set_to_parts?.[set.slug]?.name ?? set.slug} Set`,
-      owned: set.owned, sellable: set.copies, leveled: 0, subtype: null, type: 'Set', hold: advice.get(set.slug)?.advice === 'hold',
-      bulk: false, supported: true, components: sessionData?.set_recipes?.[set.slug], market: { ...market.items[set.slug], ...livePrices[set.slug] } }));
+    const sets: SessionCandidate[] = Object.entries(setRecipes).filter(([slug]) => copiesFree(slug) > 0).map(([slug, components]) => ({
+      key: slug, slug, name: `${market.set_to_parts?.[slug]?.name ?? slug} Set`,
+      owned: Math.max(setReferences.find(set => set.slug === slug)?.owned ?? 0, copiesFree(slug) + (listedOn(slug).listed ?? 0)),
+      sellable: copiesFree(slug), ...listedOn(slug), leveled: 0, subtype: null, type: 'Set', hold: advice.get(slug)?.advice === 'hold',
+      bulk: false, supported: true, components, market: { ...market.items[slug], ...livePrices[slug] } }));
     return [...parts, ...sets];
   });
-  let plan = $state<SessionPlan>({ rows: [], trades: 0, total: 0, excluded: [], target: null, shortfall: null });
+  let plan = $state<SessionPlan>({ rows: [], trades: 0, listed_trades: 0, other_listings: null, total: 0, excluded: [], target: null, shortfall: null });
   let planning = $state(false);
   let planningError = $state<string | null>(null);
+  /** The request the shown plan was made from, which the review plans again with. */
+  let planned: SessionRequest | null = null;
   $effect(() => {
     // Until the session loads every quantity is 0, so there is nothing to plan.
     if (!sessionData) return;
-    const input = { candidates, mode, budget: budget ?? 0, target: target ?? null };
+    const input: SessionRequest = { candidates, mode, budget: budget ?? 0, target: target ?? null,
+      remaining: sessionData.allowance.remaining ?? null, listings: sessionData.listings ?? null };
     let cancelled = false;
     planning = true;
     planningError = null;
-    void evaluateTradeSession(input).then(next => {
-      if (!cancelled) plan = next;
+    void evaluateTradeSession({ ...input, remaining: input.remaining ?? undefined, listings: input.listings ?? undefined }).then(next => {
+      if (!cancelled) { plan = next; planned = input; }
     }).catch(e => {
       if (!cancelled) planningError = humanError(e);
     }).finally(() => {
@@ -133,7 +153,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     try {
       const next = await desktopTradeSessionState();
       if (disposed || current !== request) return;
-      if (!next?.allowance || !next.quantities || !Array.isArray(next.bulk_slugs)) throw new Error(t('session.dataUnavailable'));
+      if (!next?.allowance || !next.copies || !Array.isArray(next.bulk_slugs)) throw new Error(t('session.dataUnavailable'));
       if (sessionData && sessionData.allowance.snapshot_id !== next.allowance.snapshot_id) retained = null;
       sessionData = next;
       const planned = sessionBudget({ budget: budget ?? null, last_positive: lastPositiveBudget, remaining: next.allowance.remaining ?? null, initialized: budgetInitialized });
@@ -262,13 +282,16 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {:else if factsPhase === 'loading'}<p class="ui-notice" role="status">{t('shell.calculating')}</p>{/if}
     {#if listingBlockReason}<p class="ui-notice" data-tone="warn" role="status">{listingBlockReason} {#if onrecheck}<button class="btn" onclick={onrecheck}>{listingActionLabel ?? t('sell.checkListings')}</button>{/if}</p>{/if}
     <div class="ui-toolbar">
-      <h3>{t('session.summary', { listings: display.rows.length, trades: display.trades, total: display.total.toLocaleString(formatLocale()) })}</h3>
+      <h3>{t('session.summary', { listings: display.rows.length, total: display.total.toLocaleString(formatLocale()) })}</h3>
       <button class="btn ghost" onclick={refreshPrices} disabled={planning || !!planningError || !plan.rows.length || cap === 0} use:busy={liveBusy}>
         {t(liveBusy ? 'session.checkingPrices' : 'session.checkPrices')}
       </button>
       <button class="btn primary" disabled={!!listingBlockReason || loading || planning || !!planningError || !!error || !budgetFits(budget, cap) || !plan.rows.length || liveBusy}
-        onclick={() => !listingBlockReason && sessionData && onreview(plan.rows, budget ?? 0, sessionData)}>{t('session.review')}</button>
+        onclick={() => !listingBlockReason && sessionData && planned && onreview(plan, planned, sessionData)}>{t('session.review')}</button>
     </div>
+    <p class="trade-line">{sessionTradeLine(display.trades, display.listed_trades, allowance?.remaining ?? null)}</p>
+    {#if sessionData && !sessionData.orders_read}<p class="ui-notice" data-tone="warn" role="status">{t('session.ordersUnread')}</p>
+    {:else if display.other_listings}<p class="muted">{t('session.otherListings', { count: display.other_listings })}</p>{/if}
     <p class="muted">{t('session.potentialNote', { age: market?.updated_at ? shortStamp(market.updated_at) : t('session.unknownAge') })}</p>
     {#if planning}<p role="status">{t('session.updating')}</p>{/if}
     {#if planningError}<p class="ui-notice" data-tone="bad" role="alert">{t('session.planError', { error: planningError })}</p>{/if}
@@ -287,15 +310,16 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
             {#each display.rows as row (row.key)}
               <tr>
                 <td class="l">{row.name}<small>{t('session.rowCounts', { sellable: row.sellable, owned: row.owned })}</small>
+                  {#if row.listed}<small>{t('session.listedNote', { listed: row.listed })}</small>{/if}
                   {#if row.components}
-                    {@const reference = setCopies.find(set => set.slug === row.slug)?.parts_low_sell ?? null}
+                    {@const reference = setReferences.find(set => set.slug === row.slug)?.parts_low_sell ?? null}
                     <small>{t('session.perSet', { parts: Object.entries(row.components).map(([slug, count]) => `${parts.find(part => part.slug === slug)?.name ?? slug} ×${count}`).join(', ') })}</small>
                     <small>{t('session.partsReference', { reference: reference == null ? t('session.unknown') : `${Number(reference.toFixed(2))}p`, ask: row.platinum })}</small>
                   {/if}
                   <button class="btn ghost xs compare-buyers" data-row={row.key} aria-expanded={buyerSelection?.key === row.key} aria-label={t('session.compareBuyersFor', { item: row.name })} onclick={() => compareBuyers(row)}>{t('session.compareBuyers')}</button>
                 </td>
                 <td>{row.quantity}</td><td>{row.per_trade}</td><td>{row.trades}</td><td>{row.platinum}p<small>{priceSources[row.slug] ?? t('session.cachedReference')}</small></td>
-                <td>{row.bid == null ? t('session.unknown') : `${Number(row.bid.toFixed(2))}p`}</td><td>{row.quantity * row.platinum}p</td><td class="reason">{row.reason}</td>
+                <td>{row.bid == null ? t('session.unknown') : `${Number(row.bid.toFixed(2))}p`}</td><td>{(row.quantity - (row.listed ?? 0)) * row.platinum}p</td><td class="reason">{row.reason}</td>
               </tr>
             {/each}
           </tbody>
@@ -337,6 +361,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   .reason { min-width: 18rem; white-space: normal; font-family: var(--font-body); }
   small { display: block; font-family: var(--font-body); font-size: var(--text-caption); color: var(--muted); line-height: var(--leading-body); white-space: normal; }
   h3 { font-size: var(--text-section); margin: 0; }
+  .trade-line { font-size: var(--text-control); font-variant-numeric: tabular-nums; }
   p { margin: 0; }
   .ui-input { max-width: 12rem; }
 </style>

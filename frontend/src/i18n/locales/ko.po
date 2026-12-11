@@ -2818,23 +2818,17 @@ msgctxt "review.lead"
 msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; a row of ranked copies names its rank after the item. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
 msgstr "모든 행을 확인하세요. 기본 가격은 예상 체결 가격으로, 실시간 최저 판매가를 최근 중앙값과 비교해 보정한 값입니다. 혼자 튀는 장난성 등록이 가격을 정하지 못하게 하며 최소 5p입니다. 랭크 0 = 미강화이며, 강화한 사본을 등록할 때만 랭크를 지정하세요. 새 등록은 <b>숨김</b> 상태로 올라갑니다. 수정은 기존 수량을 대체하고 공개 여부를 유지합니다."
 
-#. Trade session budget line.
+#. After the trade session line: the trades this batch may add.
 #, fuzzy
-msgctxt "review.tradeBudget"
-msgid "{trades} estimated trades / {budget} budget · {remaining} remaining. Quantities must divide evenly by units per trade. Posting does not spend the game allowance."
-msgstr "예상 거래 {trades}회 / 예산 {budget} · 남은 {remaining}. 수량은 거래당 개수로 나누어떨어져야 합니다. 등록해도 게임의 거래 한도는 소모되지 않습니다."
+msgctxt "review.sessionBudget"
+msgid "Budget: {budget} new trades. Quantities must divide evenly by units per trade. Posting does not spend the game allowance."
+msgstr "예산: 새 거래 {budget}회. 수량은 거래당 단위로 나누어떨어져야 합니다. 등록은 게임 내 거래 횟수를 쓰지 않습니다."
 
 #. In place of the estimated trades when a quantity does not fit.
 #, fuzzy
 msgctxt "review.invalidLot"
 msgid "Invalid quantity / lot"
 msgstr "잘못된 수량 / 묶음"
-
-#. In place of a remaining count.
-#, fuzzy
-msgctxt "review.unknown"
-msgid "unknown"
-msgstr "알 수 없음"
 
 #. Warning.
 #, fuzzy
@@ -3091,12 +3085,6 @@ msgstr "{count}개 보유"
 msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
 msgstr "이미 {listed}개 등록됨 · 등록이 {quantity}개가 됩니다"
-
-#. Under an item name in a trade session: the copies already listed left a partial lot, so fewer copies are added than the session planned.
-#, fuzzy
-msgctxt "review.lotTrimmed"
-msgid "{count, plural, one {# planned copy left out} other {# planned copies left out}} to keep whole lots of {lot}"
-msgstr "{lot}개 단위 묶음을 유지하려고 계획한 사본 {count, plural, other {#개}}를 제외했습니다"
 
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
 #, fuzzy
@@ -4015,9 +4003,40 @@ msgstr "등록 전에 확인"
 
 #. Batch summary.
 #, fuzzy
+#| msgid "{listings, plural, one {# listing} other {# listings}} · {trades} estimated trades · {total}p potential"
 msgctxt "session.summary"
-msgid "{listings, plural, one {# listing} other {# listings}} · {trades} estimated trades · {total}p potential"
-msgstr "{listings, plural, other {등록 #개}} · 예상 거래 {trades}회 · 예상 수익 {total}p"
+msgid "{listings, plural, one {# listing} other {# listings}} · {total}p potential"
+msgstr "{listings, plural, other {등록 #개}} · 예상 수익 {total}p"
+
+#. A batch's trades: those its added copies take, those of copies already on its listings, and the trades left today.
+#, fuzzy
+msgctxt "session.tradeLine"
+msgid "{trades, plural, one {# new trade} other {# new trades}} · {listed} for copies already listed · {remaining} left today"
+msgstr "새 거래 {trades}회 · 이미 등록된 수량 {listed}회 · 오늘 남은 {remaining}회"
+
+#. A batch's trades when today's trades left are unknown.
+#, fuzzy
+msgctxt "session.tradeLineUnknown"
+msgid "{trades, plural, one {# new trade} other {# new trades}} · {listed} for copies already listed"
+msgstr "새 거래 {trades}회 · 이미 등록된 수량 {listed}회"
+
+#. Note: live listings outside the batch.
+#, fuzzy
+msgctxt "session.otherListings"
+msgid "{count, plural, one {# other listing may also use trades today.} other {# other listings may also use trades today.}}"
+msgstr "다른 등록 {count}개도 오늘 거래 횟수를 쓸 수 있습니다."
+
+#. Note: the plan went on estimated copies because the account's orders could not be read.
+#, fuzzy
+msgctxt "session.ordersUnread"
+msgid "Orders not read - live listings not included"
+msgstr "주문을 읽지 못함 - 활성 등록은 포함되지 않음"
+
+#. Under an item name: the batch replaces its live listing, starting from the copies on it.
+#, fuzzy
+msgctxt "session.listedNote"
+msgid "Relists the {listed} already listed"
+msgstr "이미 등록된 {listed}개를 다시 등록합니다"
 
 #. Button while busy.
 #, fuzzy
@@ -4574,6 +4593,12 @@ msgstr "{item}의 기존 주문 정보가 불완전합니다."
 msgctxt "listing.orderAmbiguous"
 msgid "{item} has more than one existing order, so it is unclear which one to update. Resolve them in My orders first."
 msgstr "{item}에 기존 주문이 둘 이상 있어 어느 것을 갱신할지 알 수 없습니다. 먼저 내 주문에서 정리하세요."
+
+#. Review dialog notice: the trade session batch was planned again because a live listing changed.
+#, fuzzy
+msgctxt "listing.planUpdated"
+msgid "A listing changed - plan updated. Check the batch, then send."
+msgstr "등록이 바뀌어 계획을 갱신했습니다. 묶음을 확인한 뒤 보내세요."
 
 #. Review dialog warning.
 #, fuzzy

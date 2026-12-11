@@ -366,48 +366,33 @@ describe('ListingReviewModal', () => {
 describe('ListingReviewModal in a Trade Session', () => {
   afterEach(removeTauri);
 
-  // 2 already listed, one a trade; the session planned 3 more in one lot of 3.
-  // 5 is no whole lot, so the review adds one lot of 3 copies and says why.
-  const note = '2 planned copies left out to keep whole lots of 3';
+  // 2 already listed, one a trade: the session relists them and adds 3, a
+  // copy a trade, so the row sends 5.
   const live = (quantity: number) => ({ id: 'o1', item_id: 'i1', slug: 'arcane_energize', name: 'Arcane Energize', side: 'sell', platinum: 20, quantity, per_trade: 1, visible: true, rank: null, subtype: null });
-  function openTrimmed(fetchOrders: DesktopCapabilities['fetchOrders']) {
+  function openPlanned(fetchOrders: DesktopCapabilities['fetchOrders']) {
     installTauri(vi.fn(async (cmd: string) => cmd === 'trade_session_state'
-      ? { allowance: { remaining: 3, snapshot_id: 1, utc_day: 20774 }, quantities: { arcane_energize: 5 }, bulk_slugs: ['arcane_energize'] }
+      ? { allowance: { remaining: 8, snapshot_id: 1, utc_day: 20774 }, copies: { arcane_energize: { free: 3, estimated: 5, listed: 2, listed_per_trade: 1, holds: 5 } },
+        orders_read: true, listings: 1, bulk_slugs: ['arcane_energize'] }
       : null), undefined);
     openModal({ transport: makeTransport({ fetchOrders }), rows: [{ slug: 'arcane_energize', name: 'Arcane Energize', owned: 5, sellable: 3, low_sell: 20, avg_price: 20, clearing_price: 20,
-      inventory_snapshot_id: 1, proposed_quantity: 3, per_trade: 3, bulk: true, component_limits: { arcane_energize: 3 }, session: { snapshot_id: 1, utc_day: 20774, budget: 3 } }] });
+      inventory_snapshot_id: 1, proposed_quantity: 5, per_trade: 1, bulk: true, listed: 2, listed_per_trade: 1, component_limits: { arcane_energize: 3 }, session: { snapshot_id: 1, utc_day: 20774, budget: 3 } }] });
   }
 
-  it('says why it adds fewer copies than the session planned', async () => {
-    openTrimmed(vi.fn().mockResolvedValue([live(2)]));
-    expect(await screen.findByText(note)).toBeTruthy();
-    expect((screen.getByLabelText('Quantity for Arcane Energize') as HTMLInputElement).value).toBe('3');
+  it('says which trades are new and which the listing already takes', async () => {
+    openPlanned(vi.fn().mockResolvedValue([live(2)]));
+    expect(await screen.findByText(/^3 new trades · 2 for copies already listed · 8 left today\./)).toBeTruthy();
+    expect(screen.getByText('2 already listed · the listing becomes 5')).toBeTruthy();
+    expect((screen.getByLabelText('Quantity for Arcane Energize') as HTMLInputElement).value).toBe('5');
+    await waitFor(() => expect(screen.getByRole('button', { name: /Send 1 listing/ }).hasAttribute('disabled')).toBe(false));
   });
 
-  // The note explains the lot and quantity the review chose; once either moves
-  // it would explain a row that is no longer there.
   // The footer counts only the copies the send adds; the row says the same.
   it('subtotals a row with the copies it adds, as the total does', async () => {
-    openTrimmed(vi.fn().mockResolvedValue([live(2)]));
-    await screen.findByText(note);
+    openPlanned(vi.fn().mockResolvedValue([live(2)]));
+    await screen.findByText(/^3 new trades/);
     const subtotal = screen.getByLabelText('Quantity for Arcane Energize').closest('tr')!.lastElementChild!.textContent!.trim();
     expect(subtotal).toBe(document.querySelector('footer .totals > span:nth-child(2) b')!.textContent!.trim());
-    expect(subtotal).toBe('20');
-  });
-
-  it('drops the note once the player changes the lot', async () => {
-    openTrimmed(vi.fn().mockResolvedValue([live(2)]));
-    await screen.findByText(note);
-    await fireEvent.input(screen.getByLabelText('Units per trade for Arcane Energize'), { target: { value: '1' } });
-    expect(screen.queryByText(note)).toBeNull();
-  });
-
-  it('drops the note once a later read changes the listed copies', async () => {
-    openTrimmed(vi.fn().mockResolvedValueOnce([live(2)]).mockResolvedValue([live(1)]));
-    await screen.findByText(note);
-    await fireEvent.click(screen.getByRole('button', { name: 'Refresh existing orders' }));
-    await waitFor(() => expect((screen.getByLabelText('Quantity for Arcane Energize') as HTMLInputElement).value).toBe('2'));
-    expect(screen.queryByText(note)).toBeNull();
+    expect(subtotal).toBe('60');
   });
 });
 
