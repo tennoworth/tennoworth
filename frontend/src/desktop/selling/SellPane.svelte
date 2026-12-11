@@ -26,6 +26,7 @@
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { weekendNudge } from '../../domain/weekend';
   import type { MessageKey } from '../../i18n/en';
+  import { typeLabelKey } from './item-types';
   interface Props {
     minPrice: number; minOwned: number; typeFilter: string; hideAtLvl: number;
     activeTags: Set<string>; tableView: { rows: SellRow[]; active: boolean }; sort: TableSort;
@@ -132,23 +133,11 @@
   let stagedCount = $derived(Math.min(listableRows.length, MAX_PLAN_ITEMS));
   let listTitle = $derived(t(tableView.active ? 'sell.listTitleView' : 'sell.listTitleTop', { count: stagedCount }));
 
-  // Auto-derived options for the type dropdown label map. The Type filter
-  // mixes warframestat catalog categories (Mods, Arcanes, Relics…) with raw
-  // inventory.json keys used as fallback (MiscItems, RawUpgrades…). The
-  // internal names leak as-is without this map.
-  const TYPE_LABELS: Record<string, MessageKey> = {
-    MiscItems: 'sell.type.MiscItems',
-    Recipes: 'sell.type.Recipes',
-    RawUpgrades: 'sell.type.RawUpgrades',
-    Suits: 'sell.type.Suits',
-    LongGuns: 'sell.type.LongGuns',
-    Pistols: 'sell.type.Pistols',
-    Melee: 'sell.type.Melee',
-    SpaceGuns: 'sell.type.SpaceGuns',
-    SpaceMelee: 'sell.type.SpaceMelee',
-    SentinelWeapons: 'sell.type.SentinelWeapons',
+  // The type dropdown's names (item-types.ts); a category without one shows as is.
+  const typeLabel = (type: string) => {
+    const key = typeLabelKey(type);
+    return key ? t(key) : type;
   };
-  const typeLabel = (type: string) => (TYPE_LABELS[type] ? t(TYPE_LABELS[type]) : type);
   // Preset names and hints come from the catalog by preset name; a preset
   // without catalog text fails the type check.
   const PRESET_TEXT: Record<PresetName, [MessageKey, MessageKey]> = {

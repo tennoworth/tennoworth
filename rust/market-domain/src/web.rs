@@ -520,6 +520,11 @@ mod tests {
                 "DUCAT_DEAL_PLAT_PER_100D",
                 format!("{:?}", crate::scoring::DUCAT_DEAL_PLAT_PER_100D),
             ),
+            (
+                "TRADEABLE_CATEGORIES",
+                serde_json::to_string(crate::inventory::TRADEABLE_CATEGORIES)
+                    .expect("category names serialize"),
+            ),
         ] {
             expected.push_str(&format!("\nexport const {name} = {value} as const;\n"));
         }
