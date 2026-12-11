@@ -11,8 +11,9 @@
 //!      (name→slug), then a de-camelled name guess. Relic refinement subtypes
 //!      are NOT reconstructed - the snapshot doesn't carry per-instance subtype -
 //!      so relics collapse to their base slug (a low-value edge for a top-5 tray).
-//!   2. SCORING. `market_domain::math::sell_priority` - the single source of truth shared
-//!      with the SPA (parity-tested). We only rank; we never re-derive the score.
+//!   2. SCORING. `market_domain::math::sell_priority` - the only implementation;
+//!      the SPA reads its scores from `score_inventory`. We only rank; we never
+//!      re-derive the score.
 //!   3. DATA FLOOR. Both catalogs are bundled via `include_str!` from the
 //!      committed `frontend/public/*.json`, so the tray works offline on a first
 //!      run before any C4 refresh. The live market prefers the app-data cache
@@ -576,10 +577,9 @@ mod tests {
         dir
     }
 
-    // ---- cross-language ranking parity (Rust consumer side) ---------------
-    // The TS canonical side lives in frontend/src/domain/sell-priority.parity.test.ts;
-    // both rank the SAME fixture into `expected_order`. If this fails but the TS
-    // passes (or vice versa), the two scorings have diverged.
+    // ---- golden ranking ----------------------------------------------------
+    // The score has no second implementation to compare with, so this pins it
+    // to a committed order: a scoring change must update `expected_order`.
     #[derive(Deserialize)]
     struct PMarket {
         vol: f64,
@@ -605,13 +605,13 @@ mod tests {
     }
 
     #[test]
-    fn ranking_matches_the_shared_fixture() {
+    fn ranking_matches_the_golden_fixture() {
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../tests/fixtures/sell-priority/cases.json"
         );
-        let raw = std::fs::read_to_string(path).expect("read the shared parity fixture");
-        let fx: PFixture = serde_json::from_str(&raw).expect("parse the parity fixture");
+        let raw = std::fs::read_to_string(path).expect("read the golden ranking fixture");
+        let fx: PFixture = serde_json::from_str(&raw).expect("parse the golden ranking fixture");
 
         let mut ranked: Vec<(String, f64)> = fx
             .cases
