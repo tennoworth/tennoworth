@@ -8,8 +8,9 @@
 //! keeps another player's name. The check reads the listings fresh each time:
 //! a listing edited on the website never passes through the app.
 //!
-//! What the player owns is the last scan, less the copies given in trades the
-//! ledger recorded since, each at the rank recorded with the trade. A sale
+//! What the player owns is the last scan, without its leveled copies, which
+//! cannot be traded, less the copies given in trades the ledger recorded
+//! since, each at the rank recorded with the trade. A sale
 //! line waiting for the next scan to show its rank is left out while
 //! automatic scanning is on: that scan adjusts the listing itself.
 //! Nothing is changed; the player is told only when something needs attention.
@@ -141,11 +142,12 @@ impl Told {
 }
 
 /// What one listing can be measured against: the copies the last scan found
-/// at its rank, and those given since. `unsure` of the copies given are of a
-/// ranked item the log named without its rank: they may or may not have been
-/// at this rank.
+/// at its rank that can be traded, those it found leveled (`held_back`), and
+/// those given since. `unsure` of the copies given are of a ranked item the
+/// log named without its rank: they may or may not have been at this rank.
 struct Holding {
     scanned: u32,
+    held_back: u32,
     sold: u32,
     unsure: u32,
 }
@@ -153,6 +155,8 @@ struct Holding {
 impl Holding {
     /// The listing of `order`, or `None` when the scan does not count it the
     /// way the listing names it: sets, relics and items with variants, a
+    /// rank 0 listing of a ranked item (the copies the game keeps at rank 0
+    /// with the ranked ones go uncounted, so My orders judges none either), a
     /// ranked listing when the scan predates ranked copies, an item received
     /// since the scan, and an item the scan has no count of when that does not
     /// mean it found none (`finds_none`). A ranked item
@@ -160,7 +164,7 @@ impl Holding {
     /// warn but never hides a problem; the warning says it may.
     fn of(
         order: &OwnSellOrder,
-        unranked: &BTreeMap<String, u32>,
+        unranked: &BTreeMap<String, (u32, u32)>,
         ranked: Option<&BTreeMap<String, BTreeMap<u32, u32>>>,
         since: &SinceScan,
         tiers: &BTreeMap<String, Tier>,
@@ -184,14 +188,25 @@ impl Holding {
         };
         let scanned = |count: Option<u32>| count.or_else(|| finds_none(&order.slug).then_some(0));
         Some(match order.rank {
-            None | Some(0) => Self {
-                scanned: scanned(unranked.get(&order.slug).copied())?,
-                sold: count(None) + count(Some(0)),
-                unsure,
-            },
+            None | Some(0) => {
+                if tiers.get(&order.slug) == Some(&Tier::Ranked) {
+                    return None;
+                }
+                let (owned, leveled) = match unranked.get(&order.slug) {
+                    Some(&(owned, leveled)) => (owned, leveled.min(owned)),
+                    None => (scanned(None)?, 0),
+                };
+                Self {
+                    scanned: owned - leveled,
+                    held_back: leveled,
+                    sold: count(None) + count(Some(0)),
+                    unsure,
+                }
+            }
             Some(rank) => {
                 let at = u32::try_from(rank).ok()?;
                 Self {
+                    held_back: 0,
                     scanned: scanned(
                         ranked?
                             .get(&order.slug)
@@ -211,7 +226,8 @@ impl Holding {
 }
 
 /// Sell listings that ask for more copies than the player has, as lines for
-/// the player. `unranked` is slug → copies the last scan found; `ranked` is
+/// the player. `unranked` is slug → (copies the last scan found, those of
+/// them leveled, which cannot be traded); `ranked` is
 /// slug → rank → copies, `None` when the scan predates ranked copies. `since`
 /// is what trades since moved ([`since_scan`]). `finds_none` says whether a
 /// scan without a count of a slug found none of it
@@ -224,7 +240,7 @@ impl Holding {
 )]
 pub(crate) fn listing_problems(
     orders: &[OwnSellOrder],
-    unranked: &BTreeMap<String, u32>,
+    unranked: &BTreeMap<String, (u32, u32)>,
     ranked: Option<&BTreeMap<String, BTreeMap<u32, u32>>>,
     since: &SinceScan,
     tiers: &BTreeMap<String, Tier>,
@@ -301,18 +317,26 @@ fn problem_line(
     } else {
         format!(" ×{}", order.quantity)
     };
+    // Leveled copies the game shows but will not trade: every count says it
+    // counts only tradeable ones, so the line never blames the scan or a
+    // trade for them.
+    let tradeable = if holding.held_back > 0 {
+        " tradeable"
+    } else {
+        ""
+    };
     // Short on the scan alone, before any copy of unknown rank: a fact, so
     // the scan is what the line names.
     let scan_short = holding.scanned < order.quantity;
     if holding.sold == 0 || (holding.sold == holding.unsure && scan_short) {
         return match holding.scanned {
-            0 => format!("{name} is listed, but your last scan found none"),
-            n => format!("{name} is listed{listed}, but your last scan found {n}"),
+            0 => format!("{name} is listed, but your last scan found none{tradeable}"),
+            n => format!("{name} is listed{listed}, but your last scan found {n}{tradeable}"),
         };
     }
     let left = match holding.owned() {
-        0 => "none".to_string(),
-        n => n.to_string(),
+        0 => format!("none{tradeable}"),
+        n => format!("{n}{tradeable}"),
     };
     if holding.unsure > 0 {
         // A guess must read as one: the copy may have left from another rank,
@@ -581,24 +605,22 @@ fn read_listings(
     book
 }
 
-/// The listing problems of `signed_in`'s account, or `None` when they cannot
-/// be judged: before the first scan, or when the listings cannot be read. This
-/// check never asks for anything.
-fn listing_lines(app: &AppHandle, db: &Db, now: i64, signed_in: &SignedIn) -> Option<Vec<String>> {
-    let unlocked = &signed_in.unlocked;
-    // The game's inventory says nothing about another account's listings.
-    if crate::services::game_log::reactions::playing_as(unlocked) == Some(false) {
-        return None;
-    }
-    let since = super::trades::since_latest_scan(db)?;
-    let market = crate::services::market::sellables::MarketData::load(
-        &app.state::<crate::services::market::cache::MarketCache>(),
-    );
+/// The last scan's copies as [`listing_problems`] reads them: unranked
+/// copies with their leveled ones, and ranked copies by rank, `None` when the
+/// scan predates them. A ranked copy in use still counts: the check gives no
+/// rank its own verdict on that yet.
+#[allow(
+    clippy::type_complexity,
+    reason = "the two counts listing_problems reads"
+)]
+fn scan_counts(
+    market: &crate::services::market::sellables::MarketData,
+    db: &Db,
+) -> Option<(
+    BTreeMap<String, (u32, u32)>,
+    Option<BTreeMap<String, BTreeMap<u32, u32>>>,
+)> {
     let unranked = market.owned_quantities(db).ok()?;
-    let unranked: BTreeMap<String, u32> = unranked
-        .into_iter()
-        .map(|(slug, (owned, _))| (slug, owned))
-        .collect();
     let ranked = market
         .owned_ranked_quantities(db)
         .ok()
@@ -615,6 +637,23 @@ fn listing_lines(app: &AppHandle, db: &Db, now: i64, signed_in: &SignedIn) -> Op
                 })
                 .collect::<BTreeMap<_, BTreeMap<_, _>>>()
         });
+    Some((unranked, ranked))
+}
+
+/// The listing problems of `signed_in`'s account, or `None` when they cannot
+/// be judged: before the first scan, or when the listings cannot be read. This
+/// check never asks for anything.
+fn listing_lines(app: &AppHandle, db: &Db, now: i64, signed_in: &SignedIn) -> Option<Vec<String>> {
+    let unlocked = &signed_in.unlocked;
+    // The game's inventory says nothing about another account's listings.
+    if crate::services::game_log::reactions::playing_as(unlocked) == Some(false) {
+        return None;
+    }
+    let since = super::trades::since_latest_scan(db)?;
+    let market = crate::services::market::sellables::MarketData::load(
+        &app.state::<crate::services::market::cache::MarketCache>(),
+    );
+    let (unranked, ranked) = scan_counts(&market, db)?;
     let names = super::trades::name_to_slug(unlocked);
     let tiers = super::trades::tiered_slugs(unlocked);
     let scan_settles = super::trades::auto_close_on(db)
@@ -693,8 +732,8 @@ mod tests {
     #[test]
     fn listings_asking_for_more_than_the_scan_found_are_named() {
         let unranked = BTreeMap::from([
-            ("arcane_energize".to_string(), 3),
-            ("burston_prime_blueprint".to_string(), 1),
+            ("arcane_energize".to_string(), (3, 0)),
+            ("burston_prime_blueprint".to_string(), (1, 0)),
         ]);
         let ranked = BTreeMap::from([("arcane_energize".to_string(), BTreeMap::from([(5, 1)]))]);
         let orders = [
@@ -735,6 +774,73 @@ mod tests {
                 display
             ),
             Vec::<String>::new()
+        );
+    }
+
+    /// A recorded scan as the check reads it. A leveled weapon is not a copy
+    /// a listing can sell; a rank 0 listing of a ranked mod is left alone,
+    /// as My orders leaves it, since the rank 0 copies the game keeps with
+    /// the ranked ones go uncounted; and a ranked copy in use still counts.
+    #[test]
+    fn a_recorded_scan_counts_what_can_be_traded() {
+        let db = Db::open_in_memory().expect("db");
+        let grakata = "/Lotus/Weapons/VoidTrader/PrismaGrakata";
+        let flow = "/Lotus/Upgrades/Mods/Warframe/Expert/AvatarPowerMaxModExpert";
+        let inventory = serde_json::json!({
+            "LongGuns": [
+                {"ItemType": grakata, "XP": 450_000},
+                {"ItemType": grakata},
+                {"ItemType": grakata}
+            ],
+            "RawUpgrades": [{"ItemType": flow, "ItemCount": 1}],
+            "Upgrades": [{
+                "ItemType": flow,
+                "UpgradeFingerprint": "{\"lvl\":10}",
+                "ItemId": {"$oid": "flow-10"}
+            }],
+            "Suits": [{
+                "ItemType": "/Lotus/Powersuits/Excalibur/Excalibur",
+                "Configs": [{"Upgrades": ["flow-10"]}]
+            }]
+        });
+        crate::services::inventory::acquisition::record_snapshot(
+            &db,
+            "memory",
+            None,
+            inventory.to_string().as_bytes(),
+        )
+        .expect("scan");
+        let market: crate::services::market::sellables::MarketData =
+            serde_json::from_value(serde_json::json!({
+                "items": {
+                    "prisma_grakata": {"tags": ["primary", "weapon"]},
+                    "primed_flow": {"tags": ["mod", "legendary"]}
+                },
+                "path_to_info": {
+                    grakata: {"name": "Prisma Grakata", "slug": "prisma_grakata"},
+                    flow: {"name": "Primed Flow", "slug": "primed_flow"}
+                }
+            }))
+            .expect("market");
+        let (unranked, ranked) = scan_counts(&market, &db).expect("counts");
+        let tiers = BTreeMap::from([("primed_flow".to_string(), Tier::Ranked)]);
+        let orders = [
+            order("prisma_grakata", None, 3),
+            order("primed_flow", Some(0), 3),
+            order("primed_flow", Some(10), 1),
+        ];
+        assert_eq!(
+            listing_problems(
+                &orders,
+                &unranked,
+                ranked.as_ref(),
+                &SinceScan::default(),
+                &tiers,
+                market.scan_finds_none(),
+                &[],
+                display
+            ),
+            vec!["prisma grakata is listed ×3, but your last scan found 2 tradeable"]
         );
     }
 
@@ -824,13 +930,12 @@ mod tests {
 
     #[test]
     fn a_sale_of_unknown_rank_is_worded_as_a_guess() {
-        // Energize at rank 0 ×3 and rank 5 ×1, both listed; one copy sold
-        // and the log did not say which rank.
-        let unranked = BTreeMap::from([("arcane_energize".to_string(), 3)]);
+        // Energize at rank 5 ×1, listed; one copy sold and the log did not
+        // say which rank.
+        let unranked = BTreeMap::from([("arcane_energize".to_string(), (3, 0))]);
         let ranked = BTreeMap::from([("arcane_energize".to_string(), BTreeMap::from([(5, 1)]))]);
         let sold = SoldSince::from([("arcane_energize".to_string(), BTreeMap::from([(None, 1)]))]);
         let orders = [
-            order("arcane_energize", Some(0), 3),
             order("arcane_energize", Some(5), 1),
             order("arcane_energize", Some(3), 1),
         ];
@@ -846,8 +951,6 @@ mod tests {
                 display
             ),
             vec![
-                "arcane energize · rank 0 is listed ×3, but trades since your last scan may \
-                 leave 2: the game log does not say which rank sold",
                 "arcane energize · rank 5 is listed, but trades since your last scan may leave \
                  none: the game log does not say which rank sold",
                 // The scan found none at rank 3 whichever rank sold: a fact.
@@ -858,10 +961,10 @@ mod tests {
 
     #[test]
     fn what_the_player_muted_in_listing_health_stays_quiet() {
-        let unranked = BTreeMap::from([("burston_prime_blueprint".to_string(), 1)]);
+        let unranked = BTreeMap::from([("burston_prime_blueprint".to_string(), (1, 0))]);
         let orders = [
             order("burston_prime_blueprint", None, 3),
-            order("primed_chamber", Some(0), 1),
+            order("nikana_prime_blade", None, 1),
         ];
         let none = SinceScan::default();
         let problems = |muted: &[HealthKind]| {
@@ -878,7 +981,7 @@ mod tests {
         };
         assert_eq!(
             problems(&[HealthKind::ExcessQty]),
-            vec!["primed chamber · rank 0 is listed, but your last scan found none"]
+            vec!["nikana prime blade is listed, but your last scan found none"]
         );
         assert_eq!(
             problems(&[HealthKind::NotOwned, HealthKind::Overpriced]),
@@ -892,7 +995,7 @@ mod tests {
 
     #[test]
     fn copies_traded_away_since_the_scan_no_longer_count() {
-        let unranked = BTreeMap::from([("burston_prime_blueprint".to_string(), 2)]);
+        let unranked = BTreeMap::from([("burston_prime_blueprint".to_string(), (2, 0))]);
         let ranked = BTreeMap::from([(
             "arcane_energize".to_string(),
             BTreeMap::from([(0, 1), (5, 1)]),
@@ -926,6 +1029,23 @@ mod tests {
                 "arcane energize · rank 5 is listed, but trades since your last scan may leave \
                  none: the game log does not say which rank sold",
             ]
+        );
+        // A leveled copy is not one a trade took: the line counts tradeable
+        // copies.
+        let weapons = BTreeMap::from([("prisma_grakata".to_string(), (3, 1))]);
+        let given = SoldSince::from([("prisma_grakata".to_string(), BTreeMap::from([(None, 1)]))]);
+        assert_eq!(
+            listing_problems(
+                &[order("prisma_grakata", None, 2)],
+                &weapons,
+                None,
+                &SinceScan::from(given),
+                &tiers(),
+                |_| true,
+                &[],
+                display
+            ),
+            vec!["prisma grakata is listed ×2, but trades since your last scan leave 1 tradeable"]
         );
         // A sale logged at another rank leaves the rank 5 listing alone.
         let elsewhere = SoldSince::from([(

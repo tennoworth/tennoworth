@@ -86,7 +86,7 @@ impl MarketData {
 
     /// Ranked copies in the latest snapshot: slug → rank → (owned, unavailable).
     /// Unavailable are the copies in use, or every copy of an item traded
-    /// since the scan, as for unranked copies. `None` when the snapshot
+    /// since the scan. `None` when the snapshot
     /// predates ranked rows, so its ranked copies are unknown.
     #[allow(clippy::type_complexity, reason = "slug → rank → (owned, unavailable)")]
     pub fn owned_ranked_quantities(
@@ -152,33 +152,27 @@ impl MarketData {
         out
     }
 
+    /// Unranked copies in the latest snapshot: slug → (owned, leveled).
+    /// Leveled copies carry XP and cannot be traded; trades since the scan
+    /// are left to the caller.
     pub fn owned_quantities(&self, db: &Db) -> Result<BTreeMap<String, (u32, u32)>, String> {
-        let traded = db.traded_names_since_scan().map_err(|e| e.to_string())?;
-        let traded_parts = self.traded_set_parts(&traded)?;
         let mut owned = BTreeMap::<String, (u32, u32)>::new();
         for item in db.latest_snapshot_items().map_err(|e| e.to_string())? {
-            let Some((name, slug)) = self.resolve(&item.slug) else {
+            let Some((_, slug)) = self.resolve(&item.slug) else {
                 continue;
             };
             if !self.has_item(&slug) || slug.ends_with("_set") || slug.ends_with("_relic") {
                 continue;
             }
-            let traded_part = traded_parts.contains(&slug);
             let row = owned.entry(slug).or_default();
             let count = u32::try_from(item.count).map_err(|_| "Inventory quantity is invalid.")?;
+            let leveled =
+                u32::try_from(item.leveled).map_err(|_| "Untradeable quantity is invalid.")?;
             row.0 = row
                 .0
                 .checked_add(count)
                 .ok_or("Inventory quantity exceeds supported limits.")?;
-            let unavailable = if traded_part || traded.contains(&name.to_lowercase()) {
-                count
-            } else {
-                u32::try_from(item.leveled).map_err(|_| "Untradeable quantity is invalid.")?
-            };
-            row.1 = row
-                .1
-                .checked_add(unavailable)
-                .ok_or("Inventory quantity exceeds supported limits.")?;
+            row.1 = row.1.saturating_add(leveled.min(count));
         }
         Ok(owned)
     }
