@@ -300,6 +300,7 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
             avg: number(m, "avg"),
             median_now: number(m, "median_now"),
             median_90d: number(m, "median_90d"),
+            thin_median: number(m, "thin_median"),
         };
         let price = clearing_price(&priced).ceil();
         let volume = priced.vol.max(0.0);

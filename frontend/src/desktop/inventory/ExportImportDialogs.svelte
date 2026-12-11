@@ -172,8 +172,8 @@
             slug: rec.slug ?? (key.includes('|') ? key.split('|')[0] : key),
             subtype: rec.subtype ?? null,
             // Older exports predate the leveled-gear feature - default to 0
-            // (unknown) rather than leaving it undefined, which sellableQty's
-            // default param would also catch but keeps the record shape honest.
+            // (unknown) rather than leaving it undefined, which keeps the record
+            // shape native holdings read honest.
             leveled: rec.leveled ?? 0,
           },
         ])

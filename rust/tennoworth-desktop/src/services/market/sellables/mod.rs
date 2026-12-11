@@ -85,6 +85,8 @@ struct MarketEntry {
     #[serde(default)]
     median_90d: f64,
     #[serde(default)]
+    thin_median: f64,
+    #[serde(default)]
     low5_avg: f64,
     #[serde(default)]
     top_buy: f64,
@@ -128,6 +130,7 @@ impl MarketEntry {
             avg: self.avg,
             median_now: self.median_now,
             median_90d: self.median_90d,
+            thin_median: self.thin_median,
         }
     }
 
@@ -272,6 +275,7 @@ mod tests {
             avg,
             median_now,
             median_90d,
+            thin_median,
             low5_avg,
             top_buy,
             donch_top_90d,
@@ -288,6 +292,7 @@ mod tests {
             ("avg", avg),
             ("median_now", median_now),
             ("median_90d", median_90d),
+            ("thin_median", thin_median),
             ("low5_avg", low5_avg),
             ("top_buy", top_buy),
             ("donch_top_90d", donch_top_90d),
@@ -302,7 +307,7 @@ mod tests {
         assert!(ranked.is_some(), "MarketEntry does not read `ranked`");
         assert_eq!(
             names("item").len(),
-            14,
+            15,
             "the contract names an item field MarketEntry does not read"
         );
 
@@ -536,7 +541,7 @@ mod tests {
         )
         .unwrap();
 
-        let ranked = rank_sellables(&db, &market);
+        let ranked = rank_sellables(&db, &market, None);
         assert_eq!(
             ranked
                 .iter()
@@ -582,6 +587,8 @@ mod tests {
         avg: f64,
         median_now: f64,
         median_90d: f64,
+        #[serde(default)]
+        thin_median: f64,
     }
     #[derive(Deserialize)]
     struct PCase {
@@ -620,6 +627,7 @@ mod tests {
                     avg: c.market.avg,
                     median_now: c.market.median_now,
                     median_90d: c.market.median_90d,
+                    thin_median: c.market.thin_median,
                 };
                 Some((
                     c.slug.clone(),
@@ -681,6 +689,7 @@ mod tests {
                 avg: test_case.market.avg,
                 median_now: test_case.market.median_now,
                 median_90d: test_case.market.median_90d,
+                thin_median: test_case.market.thin_median,
             };
             let share = fixture_share(&test_case.usage_share);
             let base = sell_priority::score_row(sellable as f64, &priced).sell_score;
@@ -961,7 +970,7 @@ mod tests {
         }];
         db.insert_snapshot("memory", Some("1970-01-01T00:01:40Z"), None, &snapshot)
             .unwrap();
-        let ranked = rank_sellables(&db, &market);
+        let ranked = rank_sellables(&db, &market, None);
         assert!(
             ranked.iter().any(|row| row.slug == "accelerated_blast"),
             "the catalog's suffix fallback must reach the tray: {:?}",
@@ -972,7 +981,7 @@ mod tests {
         // rather than every copy.
         db.set_setting(crate::services::trading::protection::RESERVE_COPIES, "2abc")
             .unwrap();
-        assert!(rank_sellables(&db, &market).is_empty());
+        assert!(rank_sellables(&db, &market, None).is_empty());
         assert!(market.session_quantities(&db).is_err());
     }
 

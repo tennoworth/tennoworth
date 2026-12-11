@@ -18,6 +18,8 @@ pub struct ScoringMarketEntry {
     #[serde(default)]
     pub median_90d: Option<f64>,
     #[serde(default)]
+    pub thin_median: Option<f64>,
+    #[serde(default)]
     pub low5_avg: Option<f64>,
     #[serde(default)]
     pub ducats: Option<f64>,
@@ -326,6 +328,7 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
             avg: m.avg.unwrap_or(0.0),
             median_now: m.median_now.unwrap_or(0.0),
             median_90d: m.median_90d.unwrap_or(0.0),
+            thin_median: m.thin_median.unwrap_or(0.0),
         };
         // Ranked copies keep the ones in use instead of the keep-copy reserve,
         // which protects unranked copies. Given each row's share of native
@@ -518,6 +521,7 @@ mod tests {
                 avg: 0.0,
                 median_now: 0.0,
                 median_90d: f("median_90d"),
+                thin_median: 0.0,
             };
             assert_eq!(
                 sell_priority::clearing_price(&priced),
