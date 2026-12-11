@@ -113,9 +113,13 @@ mod tests {
     /// so a stamp from the real clock put these tests' trades across that
     /// reset whenever they ran in the last quarter hour of a UTC day.
     fn snapshot(db: &Db, slug: &str) -> i64 {
+        snapshot_at(db, slug, "2026-06-15T12:00:00Z")
+    }
+
+    fn snapshot_at(db: &Db, slug: &str, taken: &str) -> i64 {
         db.insert_snapshot(
             "memory",
-            Some("2026-06-15T12:00:00Z"),
+            Some(taken),
             None,
             &[SnapshotItem {
                 slug: slug.into(),
@@ -264,6 +268,34 @@ mod tests {
         assert!(scan_trades(&db, held, &watching(taken), known)
             .unwrap()
             .is_some());
+    }
+
+    // Scenario: the player scans late in the UTC day, trades either side of
+    // the reset, and opens My orders after it. The reset changes the trade
+    // allowance, not what the inventory holds.
+    #[test]
+    fn a_scan_still_holds_after_the_utc_reset() {
+        let db = Db::open_in_memory().unwrap();
+        let id = snapshot_at(&db, "/Lotus/A", "2026-06-15T23:50:00Z");
+        let (_, taken) = db.latest_snapshot_stamp().unwrap().unwrap();
+        monitored(&db, id, taken);
+        trade(&db, taken + 300, taken + 300, &["Nikana Prime Blade"]);
+        trade(
+            &db,
+            taken + 900,
+            taken + 900,
+            &["Primed Flow (LEGENDARY RANK 0)"],
+        );
+        let after_reset = Watch {
+            now: taken + 1800,
+            ..watching(taken)
+        };
+        assert_ne!(after_reset.now.div_euclid(86_400), taken.div_euclid(86_400));
+        let evidence = scan_trades(&db, id, &after_reset, known)
+            .unwrap()
+            .expect("a consistent trade across the reset keeps the scan");
+        let traded: Vec<_> = evidence.traded.iter().map(|t| t.slug.as_deref()).collect();
+        assert_eq!(traded, [Some("nikana_prime_blade"), Some("primed_flow")]);
     }
 
     // Scenario: the game log is not found (a custom Proton prefix), the
