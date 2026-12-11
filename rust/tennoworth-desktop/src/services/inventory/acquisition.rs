@@ -103,8 +103,9 @@ fn record_game_scan(
     let db = app.state::<Db>();
     let latest_before = db.latest_snapshot_id().ok().flatten();
     // Read before this scan's row replaces it: the settlement compares with
-    // the previous scan from when its walk began.
-    let previous = latest_before.and_then(|id| Some((id, db.scan_started_at(id).ok()??)));
+    // the previous scan from when its walk began, or the walk margin before
+    // its stamp when no row kept that.
+    let previous = latest_before.and_then(|id| Some((id, db.scan_window_start(id).ok()??)));
     let recorded = (|| -> Result<i64, String> {
         let id = record_snapshot(&db, "memory", info.build.as_deref(), bytes)?;
         let raw = serde_json::from_slice(bytes).map_err(|e| format!("read scan metadata: {e}"))?;

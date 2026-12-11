@@ -9,9 +9,12 @@
       "counted": [0]
     },
     {
-      "name": "a trade in the scan's log before the position it began at does not count, inside the walk margin",
+      "name": "a trade in the scan's log at or before the position it began at does not count, inside the walk margin",
       "observation": { "forLatest": true, "before": { "session": "s", "end": 5000 }, "startedAt": -120 },
-      "trades": [{ "at": -200, "session": "s", "end": 4900 }],
+      "trades": [
+        { "at": -200, "session": "s", "end": 4900 },
+        { "at": -90, "session": "s", "end": 5000 }
+      ],
       "counted": []
     },
     {

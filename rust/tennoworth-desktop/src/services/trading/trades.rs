@@ -992,7 +992,7 @@ fn baseline(
     let counts = db.snapshot_rank_counts(id).ok()??;
     let rows = db.trades_between(counts.taken_at, started_at).ok()?;
     Some(Baseline {
-        since: scan_start(id).unwrap_or(counts.taken_at),
+        since: scan_start(id).unwrap_or(counts.taken_at - market_domain::listing::SCAN_WALK_SECS),
         counts,
         rows,
     })
@@ -3248,6 +3248,25 @@ mod tests {
                 "{logs:?}"
             );
         }
+    }
+
+    // Scenario: the settlement compares with a scan whose walk start no row
+    // kept: the scan two back, or one an older build saved. A fusion during
+    // that walk must still stop a guessed rank.
+    #[test]
+    fn an_earlier_scan_without_a_kept_start_counts_from_the_walk_margin() {
+        let db = Db::open_in_memory().unwrap();
+        let id = db
+            .insert_snapshot("memory", Some("2026-06-15T12:00:00Z"), None, &[])
+            .unwrap();
+        let taken = db.snapshot_taken_at(id).unwrap().unwrap();
+        let unknown = baseline(&db, id, taken + 3600, &|_| None).unwrap();
+        assert_eq!(
+            unknown.since,
+            taken - market_domain::listing::SCAN_WALK_SECS
+        );
+        let kept = baseline(&db, id, taken + 3600, &|_| Some(taken - 40)).unwrap();
+        assert_eq!(kept.since, taken - 40);
     }
 
     /// A trade is only "adjusted" when WFM said so. The transport answers `Ok` for a

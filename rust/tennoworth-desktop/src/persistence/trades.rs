@@ -131,13 +131,21 @@ impl Db {
         Ok(())
     }
 
+    /// The latest scan's trade allowance row when it is snapshot `id`'s.
+    fn scan_observation(
+        &self,
+        id: i64,
+    ) -> rusqlite::Result<Option<crate::contracts::trading::Observation>> {
+        let conn = guard(&self.conn);
+        Ok(read_allowance(&conn)?.filter(|observation| observation.snapshot_id == id))
+    }
+
     /// When the scan that recorded snapshot `id` began walking memory, unix
     /// seconds, as its trade allowance row keeps it; `None` when the row is
     /// another snapshot's, or an older build saved it.
     pub fn scan_started_at(&self, id: i64) -> rusqlite::Result<Option<i64>> {
-        let conn = guard(&self.conn);
-        Ok(read_allowance(&conn)?
-            .filter(|observation| observation.snapshot_id == id)
+        Ok(self
+            .scan_observation(id)?
             .and_then(|observation| observation.started_at))
     }
 
@@ -164,16 +172,15 @@ impl Db {
     /// position, counts from [`Db::scan_window_start`]: a copy counted twice
     /// only warns, a copy missed hides an oversold listing.
     pub fn trades_since_scan(&self, id: i64) -> rusqlite::Result<Vec<TradeRow>> {
-        let Some(start) = self.scan_window_start(id)? else {
+        let Some(taken_at) = self.snapshot_taken_at(id)? else {
             return Ok(Vec::new());
         };
-        let before = {
-            let conn = guard(&self.conn);
-            read_allowance(&conn)?
-                .filter(|observation| observation.snapshot_id == id)
-                .and_then(|observation| observation.before)
-        };
-        let Some(before) = before else {
+        let observation = self.scan_observation(id)?;
+        let start = observation
+            .as_ref()
+            .and_then(|observation| observation.started_at)
+            .unwrap_or(taken_at - SCAN_WALK_SECS);
+        let Some(before) = observation.and_then(|observation| observation.before) else {
             return self.trades_between(start - 1, i64::MAX);
         };
         let end = i64::try_from(before.end).unwrap_or(i64::MAX);
