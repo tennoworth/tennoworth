@@ -107,7 +107,8 @@ type PersistHook = fn(&WfmSession);
 /// listing command borrows it via `State`.
 pub struct WfmSession {
     /// Encrypted-JWT path. `TENNOWORTH_JWT_PATH` overrides it (a test/probe seam
-    /// so a hermetic run controls whether a login file "exists").
+    /// so a hermetic run controls whether a login file "exists"), and a dev
+    /// build carries its own (scripts/dev-desktop.ts).
     jwt_path: PathBuf,
     /// Pending-plan path. `TENNOWORTH_PENDING_PATH` overrides it so a probe
     /// doesn't touch the real `~/.config/wfminv/pending_plan.json`.
@@ -130,8 +131,8 @@ pub struct WfmSession {
     /// The key file, used when no keyring answers. Beside the sign-in file, so
     /// a relocated sign-in (the probe/test seam) relocates its key too.
     key_path: PathBuf,
-    /// The OS keyring is used only for the REAL sign-in file: any
-    /// `TENNOWORTH_JWT_PATH` override (the probe/test seam) keeps the key in
+    /// The OS keyring is used only for the REAL sign-in file: any override
+    /// (the probe/test seam, or a dev build's own path) keeps the key in
     /// the key file, so hermetic runs can never pollute - or unlock via - the
     /// user's actual keyring entry.
     use_keyring: bool,

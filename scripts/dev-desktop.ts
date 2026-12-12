@@ -156,7 +156,13 @@ async function main() {
     [join(ROOT, 'scripts', 'gate-lock.ts'), '--', 'cargo', 'build', '-p', 'tennoworth-desktop'],
     { cwd: join(ROOT, 'rust'), env: buildEnv(port, configDir), stdio: 'inherit' },
   );
-  const status = await new Promise<number | null>((r) => build!.once('exit', (code) => r(code)));
+  const status = await new Promise<number | null>((r) => {
+    build!.once('exit', (code) => r(code));
+    build!.once('error', (e) => {
+      console.error(`dev-desktop: could not start the build: ${e.message}`);
+      r(null);
+    });
+  });
   if (stopping) return;
   if (status !== 0) {
     console.error('dev-desktop: the desktop build failed');

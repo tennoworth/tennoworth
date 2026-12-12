@@ -228,8 +228,14 @@ pub fn read_key_file(path: &Path) -> Result<Option<[u8; 32]>, String> {
     }
 }
 
-/// Write the key file, readable by the user only.
+/// Write the key file, readable by the user only. Sign-in saves the key before
+/// the sign-in file, so the settings folder may not exist yet.
 pub fn write_key_file(path: &Path, key: &[u8; 32]) -> Result<(), String> {
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
+        wfm_trading::platform::restrict_dir_perms(dir);
+        wfm_trading::platform::chown_to_real_user(dir);
+    }
     atomic_file::write(
         path,
         B64.encode(key).as_bytes(),
@@ -383,5 +389,16 @@ mod tests {
             load_key_within(Duration::from_secs(5), || Err(KeyringError::NoEntry)),
             Ok(None)
         );
+    }
+
+    #[test]
+    fn the_key_file_is_written_into_a_settings_folder_that_does_not_exist_yet() {
+        // Sign-in writes the key before the sign-in file, whose save is what
+        // used to create the folder.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("wfminv").join("wfm-jwt.key");
+        let key = [7u8; 32];
+        write_key_file(&path, &key).unwrap();
+        assert_eq!(read_key_file(&path).unwrap(), Some(key));
     }
 }
