@@ -441,8 +441,8 @@ thin?: boolean,
  */
 ignoredAsk?: number,
 /**
- * `overpriced` only: the target sits under `MIN_PLATINUM` a copy, so
- * the suggestion is that minimum rather than the market.
+ * `overpriced` only: the rule's target sits under `MIN_PLATINUM` a copy,
+ * so the suggestion is that minimum rather than the target.
  */
 floored?: boolean,
 /**

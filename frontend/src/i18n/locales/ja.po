@@ -7062,6 +7062,12 @@ msgctxt "orders.why.overFloor"
 msgid "Other asks are under warframe.market's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first."
 msgstr "他者の売値は warframe.market の最低価格 {floor}p を下回っています（あなた：{price}p）。先に売るには {floor}p まで下げましょう。"
 
+#. Tooltip; rule reads like "90-day median sale +1p".
+#, fuzzy
+msgctxt "orders.why.overRuleFloor"
+msgid "Your price rule ({rule}) puts it under warframe.market's {floor}p minimum, so {floor}p (you: {price}p)."
+msgstr "価格ルール（{rule}）では warframe.market の最低価格 {floor}p を下回るため、{floor}p です（あなた：{price}p）。"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.why.underpriced"
@@ -7164,6 +7170,12 @@ msgstr "最後のデータの成約価格（{price}p）に合わせると、売�
 msgctxt "orders.drift.whyOverThin"
 msgid "Matching the last snapshot's clearing price ({price}p) cuts your ask by {pct}% - a starting point, not a quote (thin book)."
 msgstr "最後のデータの成約価格（{price}p）に合わせると、売値は {pct}% 下がります。見積もりではなく目安です（板が薄い）。"
+
+#. Tooltip.
+#, fuzzy
+msgctxt "orders.drift.whyFloor"
+msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
+msgstr "直近スナップショットの成立価格は warframe.market の最低価格 {floor}p を下回るため、{price}p の売値は {floor}p まで下げられます。目安であり、相場の確定値ではありません。"
 
 #. Tooltip.
 #, fuzzy

@@ -261,13 +261,24 @@ it('never fixes a price under the market minimum, and leaves a listing already t
   const above = priced([{ ...order, platinum: 20 }], [quote], market, { basis: 'lowest-ask', offset: 0 });
   await settle();
   expect(above.controller.drifted).toEqual([expect.objectContaining({ suggested: 5, floored: true })]);
-  expect(above.controller.driftWhy(above.controller.drifted[0]!)).toBe("Other asks are under warframe.market's 5p minimum (you: 20p). Lower it to 5p to sell first.");
+  expect(above.controller.driftWhy(above.controller.drifted[0]!)).toBe("The last snapshot's clearing price is under warframe.market's 5p minimum, so 5p is as low as your 20p ask can go - a starting point, not a quote.");
   await above.controller.checkLive();
   flushSync();
   expect(above.controller.health).toEqual([expect.objectContaining({ kind: 'overpriced', suggestedLot: 5, floored: true })]);
   expect(above.controller.healthWhy(above.controller.health[0]!)).toBe("Other asks are under warframe.market's 5p minimum (you: 20p). Lower it to 5p to sell first.");
   await above.controller.fixAllPrices();
   expect(above.updateOrder).toHaveBeenCalledWith('one', { platinum: 5 });
+});
+
+it('names the player rule when it, not the book, falls under the market minimum', async () => {
+  const market = { items: { primed_flow: { price_basis: 'unit', low5_avg: 5, avg: 5, low_sell: 5, top_buy: 0, vol: 40, ratio: 1, buys: 0, sells: 0 } } };
+  const quote = { slug: 'primed_flow', rank: 0, low_sell: 5, top_buy: null, sells: [5], buys: [] };
+  const { controller: c } = priced([{ ...order, platinum: 6 }], [quote], market, { basis: 'lowest-ask', offset: -1 });
+  await settle();
+  await c.checkLive();
+  flushSync();
+  expect(c.health).toEqual([expect.objectContaining({ kind: 'overpriced', suggestedLot: 5, floored: true })]);
+  expect(c.healthWhy(c.health[0]!)).toMatch(/^Your price rule \(.+\) puts it under warframe.market's 5p minimum, so 5p \(you: 6p\)\.$/);
 });
 
 // What each listing holds is native (`order_verdicts`); the panel words it,

@@ -592,8 +592,8 @@ pub struct HealthIssue {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub ignored_ask: Option<f64>,
-    /// `overpriced` only: the target sits under `MIN_PLATINUM` a copy, so
-    /// the suggestion is that minimum rather than the market.
+    /// `overpriced` only: the rule's target sits under `MIN_PLATINUM` a copy,
+    /// so the suggestion is that minimum rather than the target.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub floored: Option<bool>,
@@ -733,6 +733,7 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
         // warframe.market refuses a lot under the minimum per copy, so a
         // book below it flagged a listing already there and Reprice failed.
         let floor_lot = f64::from(MIN_PLATINUM) * lot;
+        let under_floor = market_lot.is_some_and(|market| market < floor_lot);
         let target_lot = market_lot.map(|target| js_max(target, floor_lot));
         let priced = |kind, lot_price: f64| HealthIssue {
             suggested_lot: Some(lot_price),
@@ -742,16 +743,16 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
             (Some(target), _) if listed_lot > target + prefs.tolerance * lot => {
                 out.push(HealthIssue {
                     ignored_ask: read.ignored,
-                    floored: market_lot
-                        .is_some_and(|market| market < floor_lot)
-                        .then_some(true),
+                    floored: under_floor.then_some(true),
                     ..priced(HealthKind::Overpriced, target)
                 })
             }
             (_, Some(bid)) if platinum < bid => {
                 out.push(priced(HealthKind::Underbid, whole_lot(bid, lot)))
             }
-            (Some(target), _) => {
+            // Raising an ask to a minimum the market itself sits under leaves
+            // no platinum on the table.
+            (Some(target), _) if !under_floor => {
                 let gap = target / lot - platinum;
                 if gap >= MIN_DRIFT_PLAT && gap / platinum >= DRIFT_PCT {
                     out.push(HealthIssue {
@@ -1002,6 +1003,9 @@ pub fn select_drifted(orders: &[DriftInput], limit: usize) -> Vec<DriftRow> {
             let floored = suggested < f64::from(MIN_PLATINUM);
             let suggested = js_max(suggested, f64::from(MIN_PLATINUM));
             let delta = suggested - listed;
+            if floored && delta > 0.0 {
+                return None;
+            }
             let delta_pct = delta.abs() / listed;
             // Written as the negated pass test so a NaN share passes, as it did.
             if delta.abs() < MIN_DRIFT_PLAT || delta_pct < DRIFT_PCT {

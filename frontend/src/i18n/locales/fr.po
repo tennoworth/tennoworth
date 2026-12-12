@@ -7062,6 +7062,12 @@ msgctxt "orders.why.overFloor"
 msgid "Other asks are under warframe.market's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first."
 msgstr "D’autres prix demandés sont sous le minimum de warframe.market, {floor}p (vous : {price}p). Descendez à {floor}p pour vendre en premier."
 
+#. Tooltip; rule reads like "90-day median sale +1p".
+#, fuzzy
+msgctxt "orders.why.overRuleFloor"
+msgid "Your price rule ({rule}) puts it under warframe.market's {floor}p minimum, so {floor}p (you: {price}p)."
+msgstr "Votre règle de prix ({rule}) tombe sous le minimum de warframe.market, {floor}p, donc {floor}p (vous : {price}p)."
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.why.underpriced"
@@ -7164,6 +7170,12 @@ msgstr "S’aligner sur le prix de vente du dernier instantané ({price}p) baiss
 msgctxt "orders.drift.whyOverThin"
 msgid "Matching the last snapshot's clearing price ({price}p) cuts your ask by {pct}% - a starting point, not a quote (thin book)."
 msgstr "S’aligner sur le prix de vente du dernier instantané ({price}p) baisse votre prix de {pct} % - un point de départ, pas une cotation (peu d’ordres)."
+
+#. Tooltip.
+#, fuzzy
+msgctxt "orders.drift.whyFloor"
+msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
+msgstr "Le prix d’équilibre du dernier instantané est sous le minimum de warframe.market, {floor}p, donc {floor}p est le plus bas possible pour votre prix de {price}p - un point de départ, pas une cotation."
 
 #. Tooltip.
 #, fuzzy

@@ -1,53 +1,175 @@
 {
-  "_comment": "warframe.market refuses an ask under MIN_PLATINUM per copy, so no price fix may suggest one. 'health' cases go through market_domain::listing::assess_listing: 'order' is the page's HealthInput (platinum per copy, perTrade the lot), 'prefs' is merged over the lowest-ask rule with no tolerance and no mutes, and 'expect' lists each issue's kind, suggested, suggestedLot and floored (present only when the market minimum raised the target). A listing already at the minimum is not flagged, whatever the book says. 'drift' cases go through select_drifted with a liquid snapshot whose clearing price is 'market'. Read by market-domain and, through the web module, by the frontend.",
+  "_comment": "warframe.market refuses an ask under MIN_PLATINUM per copy, so no price fix may suggest one. 'health' cases go through market_domain::listing::assess_listing: 'order' is the page's HealthInput (platinum per copy, perTrade the lot), 'prefs' is merged over the lowest-ask rule with no tolerance and no mutes, and 'expect' lists each issue's kind, suggested, suggestedLot and floored (present only when the minimum, not the rule's target, set the suggestion). A listing already at the minimum is not flagged, whatever the book says, and one under it over a book also under it is not called underpriced. 'drift' cases go through select_drifted with a liquid snapshot whose clearing price is 'market'. market-domain reads it directly and the frontend through the web module, so both ends of the wire agree on the contract.",
   "health": [
     {
       "name": "at the minimum over a 2p book",
-      "order": { "platinum": 5, "live": { "low_sell": 2, "sells": [2, 3] } },
+      "order": {
+        "platinum": 5,
+        "live": {
+          "low_sell": 2,
+          "sells": [
+            2,
+            3
+          ]
+        }
+      },
       "prefs": {},
       "expect": []
     },
     {
       "name": "above the minimum over a 2p book goes down to the minimum",
-      "order": { "platinum": 8, "live": { "low_sell": 2, "sells": [2, 3] } },
+      "order": {
+        "platinum": 8,
+        "live": {
+          "low_sell": 2,
+          "sells": [
+            2,
+            3
+          ]
+        }
+      },
       "prefs": {},
-      "expect": [{ "kind": "overpriced", "suggested": 5, "suggestedLot": 5, "floored": true }]
+      "expect": [
+        {
+          "kind": "overpriced",
+          "suggested": 5,
+          "suggestedLot": 5,
+          "floored": true
+        }
+      ]
     },
     {
       "name": "a book at the minimum is matched, not floored",
-      "order": { "platinum": 8, "live": { "low_sell": 5, "sells": [5, 6] } },
+      "order": {
+        "platinum": 8,
+        "live": {
+          "low_sell": 5,
+          "sells": [
+            5,
+            6
+          ]
+        }
+      },
       "prefs": {},
-      "expect": [{ "kind": "overpriced", "suggested": 5, "suggestedLot": 5 }]
+      "expect": [
+        {
+          "kind": "overpriced",
+          "suggested": 5,
+          "suggestedLot": 5
+        }
+      ]
     },
     {
       "name": "a rule under the minimum leaves a listing at it alone",
-      "order": { "platinum": 5, "live": { "low_sell": 5, "sells": [5] } },
-      "prefs": { "rule": { "basis": "lowest-ask", "offset": -1 } },
+      "order": {
+        "platinum": 5,
+        "live": {
+          "low_sell": 5,
+          "sells": [
+            5
+          ]
+        }
+      },
+      "prefs": {
+        "rule": {
+          "basis": "lowest-ask",
+          "offset": -1
+        }
+      },
       "expect": []
     },
     {
       "name": "a rule under the minimum suggests the minimum",
-      "order": { "platinum": 6, "live": { "low_sell": 5, "sells": [5] } },
-      "prefs": { "rule": { "basis": "lowest-ask", "offset": -1 } },
-      "expect": [{ "kind": "overpriced", "suggested": 5, "suggestedLot": 5, "floored": true }]
+      "order": {
+        "platinum": 6,
+        "live": {
+          "low_sell": 5,
+          "sells": [
+            5
+          ]
+        }
+      },
+      "prefs": {
+        "rule": {
+          "basis": "lowest-ask",
+          "offset": -1
+        }
+      },
+      "expect": [
+        {
+          "kind": "overpriced",
+          "suggested": 5,
+          "suggestedLot": 5,
+          "floored": true
+        }
+      ]
     },
     {
       "name": "the tolerance counts from the minimum",
-      "order": { "platinum": 6, "live": { "low_sell": 2, "sells": [2] } },
-      "prefs": { "tolerance": 1 },
+      "order": {
+        "platinum": 6,
+        "live": {
+          "low_sell": 2,
+          "sells": [
+            2
+          ]
+        }
+      },
+      "prefs": {
+        "tolerance": 1
+      },
       "expect": []
     },
     {
       "name": "a bulk lot at the minimum per copy",
-      "order": { "platinum": 5, "perTrade": 6, "live": { "low_sell": 2, "sells": [2] } },
+      "order": {
+        "platinum": 5,
+        "perTrade": 6,
+        "live": {
+          "low_sell": 2,
+          "sells": [
+            2
+          ]
+        }
+      },
       "prefs": {},
       "expect": []
     },
     {
       "name": "a bulk lot above the minimum goes down to the minimum per copy",
-      "order": { "platinum": 6.666666666666667, "perTrade": 6, "live": { "low_sell": 2, "sells": [2] } },
+      "order": {
+        "platinum": 6.666666666666667,
+        "perTrade": 6,
+        "live": {
+          "low_sell": 2,
+          "sells": [
+            2
+          ]
+        }
+      },
       "prefs": {},
-      "expect": [{ "kind": "overpriced", "suggested": 5, "suggestedLot": 30, "floored": true }]
+      "expect": [
+        {
+          "kind": "overpriced",
+          "suggested": 5,
+          "suggestedLot": 30,
+          "floored": true
+        }
+      ]
+    },
+    {
+      "name": "under the minimum over a book also under it is not called underpriced",
+      "order": {
+        "platinum": 1,
+        "live": {
+          "low_sell": 4,
+          "sells": [
+            4
+          ]
+        }
+      },
+      "prefs": {},
+      "expect": []
     }
   ],
   "drift": [
@@ -61,13 +183,30 @@
       "name": "above the minimum over a 2p snapshot goes down to the minimum",
       "listed": 20,
       "market": 2,
-      "expect": [{ "kind": "overpriced", "suggested": 5, "floored": true }]
+      "expect": [
+        {
+          "kind": "overpriced",
+          "suggested": 5,
+          "floored": true
+        }
+      ]
     },
     {
       "name": "a snapshot at the minimum is matched, not floored",
       "listed": 20,
       "market": 5,
-      "expect": [{ "kind": "overpriced", "suggested": 5 }]
+      "expect": [
+        {
+          "kind": "overpriced",
+          "suggested": 5
+        }
+      ]
+    },
+    {
+      "name": "under the minimum over a snapshot also under it is not called underpriced",
+      "listed": 2,
+      "market": 1,
+      "expect": []
     }
   ]
 }
