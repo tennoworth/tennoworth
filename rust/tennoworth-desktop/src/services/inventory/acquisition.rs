@@ -49,6 +49,36 @@ fn scan_problem(failure: ScanFailure) -> Problem {
     }
 }
 
+/// Whether `pid`'s memory is refused to a scan, checked without walking it:
+/// the refusal's message, recorded as the scan's own failure so Settings and
+/// the verdicts see it as soon as a failed walk would have shown it.
+pub(crate) fn access_refused(pid: u32) -> Option<String> {
+    let error = game_acquisition::inventory::check_access(pid).err()?;
+    let failure = error
+        .failure()
+        .filter(|failure| *failure == ScanFailure::PermissionDenied)?;
+    SCAN.failed(scan_problem(failure));
+    Some(error.into_message())
+}
+
+/// The game's memory opens again after a refusal: the scan no longer fails
+/// for want of a grant.
+pub(crate) fn access_restored() {
+    restore(&SCAN);
+}
+
+fn restore(scan: &Fault) {
+    if matches!(
+        scan.state(),
+        ComponentState::Failing {
+            code: ProblemCode::PermissionDenied,
+            ..
+        }
+    ) {
+        scan.worked();
+    }
+}
+
 /// Whether a scan already owns the scanner. The automatic scanner asks before it
 /// spends an attempt, so a collision with a user-clicked scan is a silent skip
 /// rather than a failed attempt against the user's cadence.
@@ -241,6 +271,22 @@ mod tests {
         assert_eq!(
             scan_problem(ScanFailure::CredentialsNotFound),
             Problem::new(ProblemCode::CredentialsNotFound)
+        );
+    }
+
+    #[test]
+    fn a_grant_restored_ends_only_the_refusal() {
+        use super::{restore, ComponentState, Fault, Problem, ProblemCode};
+        let scan = Fault::new();
+        scan.failed(Problem::new(ProblemCode::PermissionDenied));
+        restore(&scan);
+        assert_eq!(scan.state(), ComponentState::Working);
+        let scan = Fault::new();
+        scan.failed(Problem::new(ProblemCode::CredentialsNotFound));
+        restore(&scan);
+        assert_eq!(
+            scan.state(),
+            ComponentState::from(Problem::new(ProblemCode::CredentialsNotFound))
         );
     }
 

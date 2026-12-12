@@ -10,6 +10,7 @@ export const SETTINGS = {
   'settings.scan.waiting': m('Waiting for Warframe. Nothing is scanned while the game is closed.', 'Automatic scan status.'),
   'settings.scan.last': m('Last automatic scan {time}.', 'Automatic scan status.'),
   'settings.scan.next': m('Next scan around {time}.', 'Automatic scan status.'),
+  'settings.scan.awaitingLoad': m('Next scan when the game loads your inventory, as it does on your return to the ship.', 'Automatic scan status: the scan waits for the game to load the inventory, because only then can it be read.'),
   'settings.scan.watching': m('Watching for Warframe.', 'Automatic scan status.'),
   'settings.loading': m('Loading…', 'Status.'),
   'settings.onEvery': m('On · every {minutes} min', 'Summary.', 22),

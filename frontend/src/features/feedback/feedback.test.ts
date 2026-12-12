@@ -64,7 +64,7 @@ describe('feedback diagnostics', () => {
       scanError: 'token secret-user-value at /home/private-user/data',
       marketError: new Error('timeout token secret-user-value'),
       wfmError: new DesktopCmdError('wfm', '/v2/me returned 403 Forbidden: secret-user-value'),
-      autoScan: { enabled: true, cadenceMinutes: 30, adoptAutomatically: true, held: false, gameRunning: true, lastScanAt: null, lastError: 'secret-user-value HTTP 500', nextCheckAt: null },
+      autoScan: { enabled: true, cadenceMinutes: 30, adoptAutomatically: true, held: false, gameRunning: true, lastScanAt: null, lastError: 'secret-user-value HTTP 500', nextCheckAt: null, awaitingLoad: false },
       accountId: 'secret-user-value', inventory: ['private item'],
     } as FeedbackState, null, null);
     const text = JSON.stringify(snapshot);

@@ -475,7 +475,7 @@ describe('SettingsPanel automatic scanning', () => {
       updateAutoScanSettings: vi.fn(async (next: AutoScanSettings) => next),
       autoScanStatus: vi.fn(async () => ({
         enabled: true, cadenceMinutes: 30, adoptAutomatically: true, held: false,
-        gameRunning: true, lastScanAt: null, lastError: null, nextCheckAt: null,
+        gameRunning: true, lastScanAt: null, lastError: null, nextCheckAt: null, awaitingLoad: false,
         ...status,
       }) as AutoScanStatus),
       setAutoScanHold: vi.fn(async () => {}),
@@ -504,6 +504,17 @@ describe('SettingsPanel automatic scanning', () => {
     await fireEvent.click(toggle);
     expect(port.updateAutoScanSettings).toHaveBeenCalledWith({ enabled: true, cadenceMinutes: 30, adoptAutomatically: true });
     expect(await screen.findByRole('combobox', { name: /Scan every/ })).toBeTruthy();
+  });
+
+  it('says the scan waits for the game to load the inventory, not when the wait gives up', async () => {
+    const { theme } = fakeTheme();
+    const { controller } = await autoScan(
+      { enabled: true, cadenceMinutes: 30, adoptAutomatically: true },
+      { awaitingLoad: true, nextCheckAt: null },
+    );
+    render(SettingsPanel, { props: { theme, autoScan: controller } });
+    expect((await screen.findAllByText(/Next scan when the game loads your inventory/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Next scan around/)).toBeNull();
   });
 
   it('offers exactly the cadences the loop accepts', async () => {

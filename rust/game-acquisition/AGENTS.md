@@ -40,6 +40,11 @@ classified in `wfm-client/tests/send_sites.rs`.
   `PAGE_GUARD`. No elevation needed if running as the user that
   launched WF.
 
+`check_access(pid)` makes the same opens without a walk (the two `/proc`
+files on Linux, `OpenProcess` on Windows). The desktop's automatic scan uses
+it to show a refused grant while it waits for the game to load the inventory,
+since a walk before that finds no credentials.
+
 ## DE inventory request
 
 `inventory.rs` sends `User-Agent: Warframe/<build>` to
