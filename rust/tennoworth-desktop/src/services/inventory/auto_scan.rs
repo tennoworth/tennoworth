@@ -41,6 +41,15 @@ pub const TICK: Duration = Duration::from_secs(30);
 /// scan walks the whole address space and can only come back empty.
 pub const FIRST_SCAN_DELAY: Duration = Duration::from_secs(60);
 
+/// How long a run's prompt attempts wait for the game log to say the
+/// inventory loaded, from the run's detection or its last attempt. The
+/// session credentials a scan reads are in the game's memory only around one
+/// of its own requests, so a walk long after the last one fails (an app
+/// started mid-session is the usual case). The limit keeps a log that never
+/// says so, such as one from another install, from stopping automatic
+/// scanning.
+pub const SYNC_WAIT: Duration = Duration::from_secs(10 * 60);
+
 /// Retry spacing inside the bounded prompt window.
 pub const PROMPT_RETRY: Duration = Duration::from_secs(90);
 
@@ -89,6 +98,10 @@ impl Nudge {
 pub struct Nudged {
     pub noted_at: Instant,
     pub due: Instant,
+    /// When the game last loaded the inventory, the request whose credentials
+    /// a scan reads. Kept past its nudge's due: the loop wakes only every
+    /// [`TICK`], so a later nudge may land before the scan the load asked for.
+    pub synced_at: Option<Instant>,
 }
 
 impl Nudged {
@@ -96,26 +109,33 @@ impl Nudged {
         Self {
             noted_at: at,
             due: at + nudge.delay(),
+            synced_at: (nudge == Nudge::InventorySynced).then_some(at),
         }
     }
 
     /// `self` noted on top of `earlier`. The scan comes at the earlier of the
     /// two dues: an inventory load asks for one in 10 s, and a fusion five
     /// seconds later must not push it to a minute. An earlier nudge already
-    /// due is spent and counts for nothing. The note is the newer one, so a
-    /// scan that began in between does not swallow it.
+    /// due is spent and its due counts for nothing, though the load time it
+    /// carries is kept. The note is the newer one, so a scan that began in
+    /// between does not swallow it.
     pub fn after(self, earlier: Option<Nudged>) -> Self {
         let pending = earlier.filter(|earlier| earlier.due > self.noted_at);
         Self {
             noted_at: self.noted_at,
             due: pending.map_or(self.due, |earlier| earlier.due.min(self.due)),
+            synced_at: self
+                .synced_at
+                .max(earlier.and_then(|earlier| earlier.synced_at)),
         }
     }
 }
 
 /// The least time between a successful scan and one a nudge brings forward. A
 /// scan walks gigabytes of the game's memory, so a busy session of trades and
-/// fusions must not turn into one walk a minute.
+/// fusions must not turn into one walk a minute. An inventory load is exempt:
+/// the credentials are in memory only just after it, so a scan held back past
+/// it fails, and the game loads the inventory once per level at most.
 pub const NUDGE_SPACING: Duration = Duration::from_secs(5 * 60);
 
 /// How long an open trade window holds scanning when the log never says it
@@ -444,6 +464,8 @@ pub struct Tick {
     /// The latest nudge from the game log. One noted after the last attempt
     /// brings the next scan forward.
     pub nudge: Option<Nudged>,
+    /// The game log is followed, so an inventory load would be heard.
+    pub log_followed: bool,
     pub now: Instant,
 }
 
@@ -485,6 +507,22 @@ pub fn decide(tick: &Tick) -> Decision {
     // attempt cap is what stops a game left sitting at the login screen from
     // being walked forever.
     if !run.succeeded && run.attempts < PROMPT_ATTEMPTS {
+        // While the log can say when the inventory loads, a prompt attempt
+        // waits for a load since the last one: a walk before it finds no
+        // credentials, and a failed attempt says the scan judged may be out
+        // of date.
+        if tick.log_followed {
+            let since = tick
+                .last_attempt_at
+                .map_or(run.detected_at, |last| last.max(run.detected_at));
+            let limit = since + SYNC_WAIT;
+            if tick.now < limit {
+                return match loaded_since(tick, tick.last_attempt_at) {
+                    Some(at) => wait_or_scan(at + Nudge::InventorySynced.delay(), tick.now),
+                    None => Decision::Wait(limit),
+                };
+            }
+        }
         // The later of the run's settling delay and the retry spacing: the last
         // attempt may belong to a previous run, and must not let a relaunched
         // game be walked the moment it is seen.
@@ -517,12 +555,19 @@ fn after_nudge(tick: &Tick, run: Run, due: Instant) -> Instant {
     if last >= nudge.noted_at {
         return due;
     }
-    let earliest = if run.succeeded {
-        nudge.due.max(last + NUDGE_SPACING)
-    } else {
-        nudge.due
+    let earliest = match loaded_since(tick, Some(last)) {
+        Some(at) => nudge.due.min(at + Nudge::InventorySynced.delay()),
+        None if run.succeeded => nudge.due.max(last + NUDGE_SPACING),
+        None => nudge.due,
     };
     due.min(earliest)
+}
+
+/// When the game loaded the inventory after `last`, the last attempt.
+fn loaded_since(tick: &Tick, last: Option<Instant>) -> Option<Instant> {
+    tick.nudge
+        .and_then(|nudge| nudge.synced_at)
+        .filter(|at| last.is_none_or(|last| *at > last))
 }
 
 fn wait_or_scan(due: Instant, now: Instant) -> Decision {
@@ -570,6 +615,10 @@ pub fn start(app: AppHandle, on_scanned: fn(&AppHandle)) {
 
 /// Assemble one tick's inputs. A function rather than a closure so the loop can
 /// keep mutating its bookkeeping after an attempt.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one argument per Tick field the loop reads from its own state"
+)]
 fn tick_at(
     settings: AutoScanSettings,
     held: bool,
@@ -577,6 +626,7 @@ fn tick_at(
     run: Option<Run>,
     last_attempt_at: Option<Instant>,
     nudge: Option<Nudged>,
+    log_followed: bool,
     now: Instant,
 ) -> Tick {
     Tick {
@@ -587,8 +637,16 @@ fn tick_at(
         run,
         last_attempt_at,
         nudge,
+        log_followed,
         now,
     }
+}
+
+/// Whether the game log is found. A log in an unreadable stretch still
+/// counts: [`SYNC_WAIT`] bounds what waiting on it costs.
+fn log_followed(app: &AppHandle) -> bool {
+    app.try_state::<crate::services::game_log::state::EeLogState>()
+        .is_some_and(|log| log.path().is_some())
 }
 
 fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
@@ -628,6 +686,7 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
             run,
             last_attempt_at,
             state.nudge(),
+            log_followed(&app),
             now,
         ));
         let mut due = match decision {
@@ -691,6 +750,7 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
                     run,
                     last_attempt_at,
                     state.nudge(),
+                    log_followed(&app),
                     Instant::now(),
                 )) {
                     Decision::Wait(at) => Some(at),
@@ -744,6 +804,7 @@ mod tests {
             run,
             last_attempt_at: last,
             nudge: None,
+            log_followed: false,
             now,
         }
     }
@@ -822,6 +883,108 @@ mod tests {
         let mut t = tick(now, Some(7), Some(running), Some(last));
         t.nudge = Some(Nudged::new(Nudge::Fusion, now));
         assert_eq!(decide(&t), Decision::Wait(last + NUDGE_SPACING));
+    }
+
+    // Scenario: the app starts with the game already logged in at a relay.
+    // Its first walks found no credentials, the scan judged looked out of
+    // date, and the inventory first loaded again when the player went back
+    // to the ship.
+    #[test]
+    fn the_first_scan_waits_for_the_inventory_to_load_while_the_log_is_followed() {
+        let now = Instant::now();
+        let fresh = run(7, ago(now, Duration::from_secs(120)), 0, false);
+        let mut t = tick(now, Some(7), Some(fresh), None);
+        assert_eq!(decide(&t), Decision::Scan, "without the log, it settles");
+        t.log_followed = true;
+        let limit = fresh.detected_at + SYNC_WAIT;
+        assert_eq!(decide(&t), Decision::Wait(limit));
+        t.nudge = Some(Nudged::new(
+            Nudge::Fusion,
+            ago(now, Duration::from_secs(90)),
+        ));
+        assert_eq!(decide(&t), Decision::Wait(limit), "only a load opens it");
+        t.nudge = Some(Nudged::new(Nudge::InventorySynced, now));
+        assert_eq!(
+            decide(&t),
+            Decision::Wait(now + Nudge::InventorySynced.delay())
+        );
+        t.now = now + Nudge::InventorySynced.delay();
+        assert_eq!(decide(&t), Decision::Scan);
+        // A log that never says so stops nothing for long.
+        let mut t = tick(limit, Some(7), Some(fresh), None);
+        t.log_followed = true;
+        assert_eq!(decide(&t), Decision::Scan);
+    }
+
+    // Scenario: the app starts mid-mission. A walk then finds no
+    // credentials, so the retries wait for the mission to end and the
+    // inventory to load rather than walk every 90 s in combat.
+    #[test]
+    fn a_failed_prompt_attempt_waits_for_the_next_load() {
+        let now = Instant::now();
+        let last = ago(now, Duration::from_secs(100));
+        let failing = run(7, ago(now, Duration::from_secs(700)), 1, false);
+        let mut t = tick(now, Some(7), Some(failing), Some(last));
+        assert_eq!(decide(&t), Decision::Scan, "without the log, it retries");
+        t.log_followed = true;
+        assert_eq!(decide(&t), Decision::Wait(last + SYNC_WAIT));
+        // A load the last attempt already followed opens nothing.
+        t.nudge = Some(Nudged::new(
+            Nudge::InventorySynced,
+            ago(now, Duration::from_secs(400)),
+        ));
+        assert_eq!(decide(&t), Decision::Wait(last + SYNC_WAIT));
+        t.nudge = Some(Nudged::new(Nudge::InventorySynced, now));
+        assert_eq!(
+            decide(&t),
+            Decision::Wait(now + Nudge::InventorySynced.delay())
+        );
+        // A relaunched game is not opened by the old run's load either.
+        let relaunched = run(9, now, 0, false);
+        let mut t = tick(now, Some(9), Some(relaunched), Some(last));
+        t.log_followed = true;
+        t.nudge = Some(Nudged::new(
+            Nudge::InventorySynced,
+            ago(now, Duration::from_secs(400)),
+        ));
+        assert_eq!(decide(&t), Decision::Wait(now + SYNC_WAIT));
+    }
+
+    // Scenario: a scan on the return to the ship, a relay visit, and the
+    // inventory loading on the next return 3.5 minutes after that scan. Held
+    // back to the spacing, the walk came 85 s after the load and found no
+    // credentials.
+    #[test]
+    fn an_inventory_load_is_scanned_without_waiting_out_the_spacing() {
+        let now = Instant::now();
+        let last = ago(now, Duration::from_secs(217));
+        let running = run(7, ago(now, HOUR), 2, true);
+        let mut t = tick(now, Some(7), Some(running), Some(last));
+        t.log_followed = true;
+        t.nudge = Some(Nudged::new(
+            Nudge::ReturningToShip,
+            ago(now, Duration::from_secs(5)),
+        ));
+        assert_eq!(decide(&t), Decision::Wait(last + NUDGE_SPACING));
+        t.nudge = Some(Nudged::new(Nudge::InventorySynced, now).after(t.nudge));
+        assert_eq!(
+            decide(&t),
+            Decision::Wait(now + Nudge::InventorySynced.delay())
+        );
+        // A nudge after the load's own due, before the tick that scans,
+        // keeps it.
+        let late = now + Duration::from_secs(15);
+        t.nudge = Some(Nudged::new(Nudge::Fusion, late).after(t.nudge));
+        t.now = late;
+        assert_eq!(decide(&t), Decision::Scan);
+        t.now = now;
+        t.nudge = Some(Nudged::new(Nudge::InventorySynced, now));
+        // A fusion right after the load keeps it.
+        t.nudge = Some(Nudged::new(Nudge::Fusion, now + Duration::from_secs(5)).after(t.nudge));
+        assert_eq!(
+            decide(&t),
+            Decision::Wait(now + Nudge::InventorySynced.delay())
+        );
     }
 
     #[test]
