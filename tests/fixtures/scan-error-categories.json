@@ -9,13 +9,13 @@
     },
     {
       "source": "no_credentials",
-      "message": "No accountId/nonce pair found in WF memory.\nMake sure you're past the login screen and a recent network\ncall has fired (opening the trade or profile screen is reliable).",
+      "message": "No accountId/nonce pair found in WF memory.\nMake sure you're logged in and past the login screen, then retry.\nIf it keeps failing, a game update may have moved the session.",
       "category": "credentials_not_found",
       "httpStatus": null
     },
     {
       "source": "no_credentials_unusable_pattern",
-      "message": "No accountId/nonce pair found in WF memory.\nMake sure you're past the login screen and a recent network\ncall has fired (opening the trade or profile screen is reliable).\n\nThe configured cred pattern matched 2 time(s), but capture groups 1 and 2 did not both participate, so no value can be read.",
+      "message": "No accountId/nonce pair found in WF memory.\nMake sure you're logged in and past the login screen, then retry.\nIf it keeps failing, a game update may have moved the session.\n\nThe configured cred pattern matched 2 time(s), but capture groups 1 and 2 did not both participate, so no value can be read.",
       "category": "credentials_not_found",
       "httpStatus": null
     },

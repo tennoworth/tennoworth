@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use crate::error::{Classified, ScanError, ScanFailure};
-use crate::scan::{find_wf_pid, scan_session, SessionInfo};
+use crate::scan::{find_wf_pid, scan_session, CredSource, SessionInfo};
 
 const INVENTORY_URL: &str = "https://api.warframe.com/api/inventory.php";
 
@@ -92,7 +92,7 @@ fn get_inventory(url: &str, info: &SessionInfo, ct: &str) -> Result<Vec<u8>> {
     if !status.is_success() || bytes.len() < 1024 {
         return Err(anyhow!(Classified {
             failure: ScanFailure::EndpointRejected(status.as_u16()),
-            message: short_response_message(status, bytes.len()),
+            message: short_response_message(status, bytes.len(), info.source),
         }));
     }
     Ok(bytes.to_vec())
@@ -117,11 +117,32 @@ pub(super) const NOT_RUNNING: &str = "Warframe doesn't appear to be running.\n\
 ///
 /// It carries no excerpt of the body on purpose: an upstream error page can
 /// echo the request, credentials included.
-pub(super) fn short_response_message(status: reqwest::StatusCode, len: usize) -> String {
-    format!(
+///
+/// A session read from the login data rather than a request URL is named
+/// when the endpoint refuses it with a 4xx, because that refusal means the
+/// game keeps a different account id there than its own requests carry.
+pub(super) fn short_response_message(
+    status: reqwest::StatusCode,
+    len: usize,
+    source: CredSource,
+) -> String {
+    let mut message = format!(
         "Inventory endpoint returned HTTP {status} ({len} bytes).\n\n\
          If the response was small or 4xx, DE may have rotated something."
-    )
+    );
+    if !status.is_client_error() {
+        return message;
+    }
+    let field = match source {
+        CredSource::RequestUrl => return message,
+        CredSource::LoginId => "id",
+        CredSource::LoginCrossSave => "CrossSaveOriginalAccountId",
+    };
+    message.push_str(&format!(
+        "\nThe session was read from the game's login data (its {field}), not from a \
+         request the game sent, and the inventory endpoint did not accept it."
+    ));
+    message
 }
 
 /// Serializes memory scans so two concurrent callers never run two scans at
@@ -254,6 +275,7 @@ mod tests {
             ct: "STM".to_string(),
             cred_hits: 1,
             distinct_creds: 1,
+            source: CredSource::RequestUrl,
         }
     }
 
@@ -273,6 +295,60 @@ mod tests {
         assert!(
             !msg.contains(SENTINEL_NONCE),
             "nonce survived the acquisition boundary: {msg}"
+        );
+    }
+
+    /// One loopback server answering every request with `status` and an empty
+    /// body; returns its inventory URL.
+    fn refusing_endpoint(status: &'static str) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("loopback bind");
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            let mut buf = [0u8; 1024];
+            while !request.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = stream.read(&mut buf).unwrap();
+                if n == 0 {
+                    break;
+                }
+                request.extend_from_slice(&buf[..n]);
+            }
+            let reply =
+                format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            stream.write_all(reply.as_bytes()).unwrap();
+        });
+        format!("http://{addr}/api/inventory.php")
+    }
+
+    #[test]
+    fn a_refused_login_session_fails_the_scan_and_names_where_it_came_from() {
+        let info = SessionInfo {
+            source: CredSource::LoginId,
+            ..session()
+        };
+        let err = get_inventory(&refusing_endpoint("403 Forbidden"), &info, "STM")
+            .expect_err("a refused session is no inventory");
+        let err = ScanError::Failed(err);
+        assert_eq!(err.failure(), Some(ScanFailure::EndpointRejected(403)));
+        let msg = err.into_message();
+        assert!(
+            msg.starts_with("Inventory endpoint returned HTTP 403"),
+            "{msg}"
+        );
+        assert!(msg.contains("login data (its id)"), "{msg}");
+        assert!(!msg.contains(SENTINEL_AID), "{msg}");
+        assert!(!msg.contains(SENTINEL_NONCE), "{msg}");
+
+        let outage = short_response_message(
+            reqwest::StatusCode::SERVICE_UNAVAILABLE,
+            0,
+            CredSource::LoginId,
+        );
+        assert!(
+            !outage.contains("login data"),
+            "an outage is no refusal: {outage}"
         );
     }
 }

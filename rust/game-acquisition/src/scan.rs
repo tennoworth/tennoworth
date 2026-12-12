@@ -25,6 +25,25 @@ pub struct SessionInfo {
     pub ct: String,
     pub cred_hits: usize,
     pub distinct_creds: usize,
+    pub source: CredSource,
+}
+
+/// Where the scan found the session, in the order it prefers them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CredSource {
+    /// A request URL the game built: the freshest evidence, when it is there.
+    /// Since the 2026-12-11 build it is in memory only around the game's own
+    /// inventory request.
+    RequestUrl,
+    /// The login data's own `"id"` beside its `"Nonce"`. The game keeps this
+    /// for the whole session, and `id` is the account id the request URL
+    /// carried.
+    LoginId,
+    /// The login data's `"CrossSaveOriginalAccountId"`, used only when no
+    /// `"id"` was found in the same object. It equals `id` except on an account
+    /// merged by cross-save, where the inventory request then proves or refuses
+    /// it.
+    LoginCrossSave,
 }
 
 /// The process table kept between lookups, and the game pid it last found.
@@ -159,6 +178,42 @@ pub fn matches_warframe(p: &sysinfo::Process) -> bool {
 pub const DEFAULT_CRED_PATTERN: &str = r"accountId=([0-9a-fA-F]{24})&nonce=([0-9]{6,})";
 pub const DEFAULT_BUILD_PATTERN: &str = r#""BuildLabel":"([0-9.]+)/[A-Za-z0-9]+"#;
 pub const DEFAULT_CT_PATTERN: &str = r"&ct=([A-Z]{2,4})\b";
+
+/// The login data's nonce. The account id is found by walking the object this
+/// sits in, because the 2026-12-11 build writes `"id"` after `"Nonce"` and a
+/// single forward pattern cannot tell the object's own `"id"` from a nested
+/// one.
+const LOGIN_NONCE_PATTERN: &str = r#""Nonce":[ \t\r\n]*([0-9]+)"#;
+
+/// A member of the login object that may come before its `"Nonce"`.
+const LOGIN_MEMBER_PATTERN: &str =
+    r#""(id|CrossSaveOriginalAccountId|ClientType)":[ \t\r\n]*"([0-9A-Za-z]{1,32})""#;
+
+/// How far around a `"Nonce"` the scan looks for the rest of its object, each
+/// way. The login data is a few kilobytes; this bounds the walk over memory
+/// that only looks like JSON.
+const LOGIN_WINDOW: usize = 32 * 1024;
+
+/// Members before a `"Nonce"` that are checked as possibly its own.
+const MAX_LOGIN_CANDIDATES: usize = 64;
+
+/// Bytes carried from one chunk into the next, so a match straddling the
+/// boundary is still seen whole: a login object of up to [`LOGIN_WINDOW`] each
+/// side of its nonce lies within one chunk.
+const OVERLAP: usize = 2 * LOGIN_WINDOW + 128;
+const _: () = assert!(OVERLAP >= 2 * LOGIN_WINDOW);
+
+#[allow(
+    clippy::unwrap_used,
+    reason = "compile-time constant patterns are exercised by the test suite"
+)]
+static LOGIN_NONCE: LazyLock<Regex> = LazyLock::new(|| Regex::new(LOGIN_NONCE_PATTERN).unwrap());
+
+#[allow(
+    clippy::unwrap_used,
+    reason = "compile-time constant patterns are exercised by the test suite"
+)]
+static LOGIN_MEMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(LOGIN_MEMBER_PATTERN).unwrap());
 
 /// A remote pattern longer than this is rejected unread. The real patterns are
 /// well under 60 bytes; the cap exists so a corrupt or hostile definitions file
@@ -514,7 +569,209 @@ fn aggregate_match(
         }
         *counts.cts.entry(value).or_insert(0) += 1;
     }
+    counts.charge_time(budget)?;
+    aggregate_login(haystack, counts, budget)
+}
+
+/// Collect the session from the game's login data: each `"Nonce"` paired
+/// with the `"id"` of the same JSON object, before or after it.
+fn aggregate_login(haystack: &[u8], counts: &mut PatternCounts, budget: &ScanBudget) -> Result<()> {
+    for cap in LOGIN_NONCE.captures_iter(haystack) {
+        counts.charge_match(budget)?;
+        let (Some(whole), Some(nonce)) = (cap.get(0), cap.get(1)) else {
+            continue;
+        };
+        // A digit run touching the buffer's end may be cut short; the next
+        // chunk's overlap sees it whole.
+        let cut = whole.end() == haystack.len();
+        if cut || !is_nonce(&String::from_utf8_lossy(nonce.as_bytes())) {
+            continue;
+        }
+        let members = login_members(haystack, whole.start(), whole.end());
+        let (id, own) = match (members.id, members.cross_save) {
+            (Some(id), _) => (id, true),
+            (None, Some(id)) => (id, false),
+            (None, None) => continue,
+        };
+        counts.charge_value(id.len(), budget)?;
+        counts.charge_value(nonce.as_bytes().len(), budget)?;
+        let key = (
+            String::from_utf8_lossy(id).to_ascii_lowercase(),
+            String::from_utf8_lossy(nonce.as_bytes()).into_owned(),
+        );
+        let tally = if own {
+            &counts.login_ids
+        } else {
+            &counts.login_cross_saves
+        };
+        if !tally.contains_key(&key) {
+            counts.charge_entry(tally.len(), budget)?;
+        }
+        let tally = if own {
+            &mut counts.login_ids
+        } else {
+            &mut counts.login_cross_saves
+        };
+        *tally.entry(key).or_insert(0) += 1;
+        if let Some(ct) = members.client_type {
+            counts.charge_value(ct.len(), budget)?;
+            let value = String::from_utf8_lossy(ct).into_owned();
+            if !counts.login_cts.contains_key(&value) {
+                counts.charge_entry(counts.login_cts.len(), budget)?;
+            }
+            *counts.login_cts.entry(value).or_insert(0) += 1;
+        }
+    }
     Ok(())
+}
+
+/// The members of one login object the scan reads.
+#[derive(Default)]
+struct LoginMembers<'a> {
+    id: Option<&'a [u8]>,
+    cross_save: Option<&'a [u8]>,
+    client_type: Option<&'a [u8]>,
+}
+
+impl<'a> LoginMembers<'a> {
+    fn take(&mut self, key: &[u8], value: &'a [u8]) {
+        let text = std::str::from_utf8(value).unwrap_or_default();
+        let slot = match key {
+            b"id" if is_account_id(text) => &mut self.id,
+            b"CrossSaveOriginalAccountId" if is_account_id(text) => &mut self.cross_save,
+            b"ClientType" if is_platform_tag(text) => &mut self.client_type,
+            _ => return,
+        };
+        if slot.is_none() {
+            *slot = Some(value);
+        }
+    }
+}
+
+/// The members of the object holding the `"Nonce"` key at `nonce_at`, whose
+/// value ends at `nonce_end`.
+///
+/// Members after the nonce are read by walking forward to the end of its
+/// object. One before it is a candidate member that, walked forward the same
+/// way, reaches this very `"Nonce"` key at its own level: a member of a nested
+/// or earlier object closes its object before getting there.
+fn login_members(hay: &[u8], nonce_at: usize, nonce_end: usize) -> LoginMembers<'_> {
+    let mut members = LoginMembers::default();
+    walk_members(hay, nonce_end, |_, key, value| {
+        members.take(key, value);
+        false
+    });
+    let start = nonce_at.saturating_sub(LOGIN_WINDOW);
+    let before = hay.get(start..nonce_at).unwrap_or_default();
+    let candidates: Vec<_> = LOGIN_MEMBER
+        .captures_iter(before)
+        .filter_map(|cap| Some((cap.get(0)?.end(), cap.get(1)?, cap.get(2)?)))
+        .collect();
+    let nearest = candidates.len().saturating_sub(MAX_LOGIN_CANDIDATES);
+    for (end, key, value) in candidates.into_iter().skip(nearest) {
+        let mut reached = false;
+        walk_members(hay, start + end, |at, _, _| {
+            reached = at == nonce_at;
+            reached
+        });
+        if reached {
+            members.take(key.as_bytes(), value.as_bytes());
+        }
+    }
+    members
+}
+
+/// Walk forward from `from`, a point between two members of a JSON object,
+/// and call `visit(key_at, key, value)` for each later member of that same
+/// object until it closes, the walk leaves [`LOGIN_WINDOW`], or `visit`
+/// returns true. `key_at` is the key's opening quote; `value` is a string's
+/// contents or a number's digits, and empty for anything else.
+///
+/// Members of nested objects and arrays are skipped, and brackets inside
+/// strings are not counted, so a member is only ever reported for the object
+/// the walk started in.
+fn walk_members<'a>(
+    hay: &'a [u8],
+    from: usize,
+    mut visit: impl FnMut(usize, &'a [u8], &'a [u8]) -> bool,
+) {
+    let end = hay.len().min(from.saturating_add(LOGIN_WINDOW));
+    let hay = hay.get(..end).unwrap_or_default();
+    let mut depth = 0usize;
+    let mut i = from;
+    while let Some(&byte) = hay.get(i) {
+        match byte {
+            b'"' => {
+                let Some(close) = string_end(hay, i) else {
+                    return;
+                };
+                let colon = skip_space(hay, close + 1);
+                if depth == 0 && hay.get(colon) == Some(&b':') {
+                    let key = hay.get(i + 1..close).unwrap_or_default();
+                    let (value, next) = scalar(hay, skip_space(hay, colon + 1));
+                    if visit(i, key, value) {
+                        return;
+                    }
+                    i = next;
+                } else {
+                    i = close + 1;
+                }
+                continue;
+            }
+            b'{' | b'[' => depth += 1,
+            b'}' | b']' => {
+                if depth == 0 {
+                    return;
+                }
+                depth -= 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+}
+
+/// The index of the quote closing the string opened at `open`.
+fn string_end(hay: &[u8], open: usize) -> Option<usize> {
+    let mut i = open + 1;
+    loop {
+        match hay.get(i)? {
+            b'\\' => i += 2,
+            b'"' => return Some(i),
+            _ => i += 1,
+        }
+    }
+}
+
+fn skip_space(hay: &[u8], mut i: usize) -> usize {
+    while hay
+        .get(i)
+        .is_some_and(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n'))
+    {
+        i += 1;
+    }
+    i
+}
+
+/// A member value starting at `at` and where the walk resumes after it. Only
+/// strings and unsigned integers are read; anything else is left for the walk.
+fn scalar(hay: &[u8], at: usize) -> (&[u8], usize) {
+    match hay.get(at) {
+        Some(b'"') => match string_end(hay, at) {
+            Some(close) => (hay.get(at + 1..close).unwrap_or_default(), close + 1),
+            None => (&[], at),
+        },
+        Some(b) if b.is_ascii_digit() => {
+            let len = hay
+                .get(at..)
+                .unwrap_or_default()
+                .iter()
+                .take_while(|b| b.is_ascii_digit())
+                .count();
+            (hay.get(at..at + len).unwrap_or_default(), at + len)
+        }
+        _ => (&[], at),
+    }
 }
 
 /// Message for a scan that spent more than its budget allows.
@@ -532,6 +789,12 @@ struct PatternCounts {
     creds: HashMap<(String, String), usize>,
     builds: HashMap<String, usize>,
     cts: HashMap<String, usize>,
+    /// Login-data pairs by their object's own `"id"`.
+    login_ids: HashMap<(String, String), usize>,
+    /// Login-data pairs whose object had no `"id"`, by its cross-save id.
+    login_cross_saves: HashMap<(String, String), usize>,
+    /// The login data's `"ClientType"`, for when no request URL carried `ct`.
+    login_cts: HashMap<String, usize>,
     /// Cred matches that could not yield a value because their required groups
     /// did not participate. Non-zero means the installed pattern is unusable,
     /// which is worth telling the user instead of a bare "nothing found".
@@ -626,9 +889,17 @@ fn is_platform_tag(value: &str) -> bool {
 }
 
 fn pick_dominant(counts: PatternCounts) -> Result<SessionInfo> {
-    let total_distinct = counts.creds.len();
     let unusable = counts.cred_matches_without_groups;
-    let ((aid, nonce), hits) = match counts.creds.into_iter().max_by_key(|(_, v)| *v) {
+    let (creds, source) = [
+        (counts.creds, CredSource::RequestUrl),
+        (counts.login_ids, CredSource::LoginId),
+        (counts.login_cross_saves, CredSource::LoginCrossSave),
+    ]
+    .into_iter()
+    .find(|(creds, _)| !creds.is_empty())
+    .unwrap_or((HashMap::new(), CredSource::RequestUrl));
+    let total_distinct = creds.len();
+    let ((aid, nonce), hits) = match creds.into_iter().max_by_key(|(_, v)| *v) {
         Some(pair) => pair,
         None => {
             return Err(anyhow!(Classified {
@@ -658,12 +929,14 @@ fn pick_dominant(counts: PatternCounts) -> Result<SessionInfo> {
         .filter(|(k, _)| is_build_label(k))
         .max_by_key(|(_, v)| *v)
         .map(|(k, _)| k);
-    let ct = counts
-        .cts
-        .into_iter()
-        .filter(|(k, _)| is_platform_tag(k))
-        .max_by_key(|(_, v)| *v)
-        .map(|(k, _)| k)
+    let dominant_tag = |tags: HashMap<String, usize>| {
+        tags.into_iter()
+            .filter(|(k, _)| is_platform_tag(k))
+            .max_by_key(|(_, v)| *v)
+            .map(|(k, _)| k)
+    };
+    let ct = dominant_tag(counts.cts)
+        .or_else(|| dominant_tag(counts.login_cts))
         .unwrap_or_else(|| "STM".to_string());
     Ok(SessionInfo {
         account_id: aid,
@@ -672,6 +945,7 @@ fn pick_dominant(counts: PatternCounts) -> Result<SessionInfo> {
         ct,
         cred_hits: hits,
         distinct_creds: total_distinct,
+        source,
     })
 }
 
@@ -687,8 +961,8 @@ pub(super) const OPEN_PROCESS_FAILED: &str =
 pub(super) fn no_creds_message(cred_matches_without_groups: usize) -> String {
     let mut msg = String::from(
         "No accountId/nonce pair found in WF memory.\n\
-         Make sure you're past the login screen and a recent network\n\
-         call has fired (opening the trade or profile screen is reliable).",
+         Make sure you're logged in and past the login screen, then retry.\n\
+         If it keeps failing, a game update may have moved the session.",
     );
     if cred_matches_without_groups > 0 {
         msg.push_str(&format!(
@@ -742,14 +1016,13 @@ pub fn scan_session(pid: u32) -> Result<SessionInfo> {
     let mut counts = PatternCounts::default();
     let budget = ScanBudget::default();
     const CHUNK: usize = 4 * 1024 * 1024;
-    let overlap = 96;
     // Scratch buffer reused across every chunk of every region - `hay[0..tail_len]`
-    // holds the small overlap carried from the previous chunk (0 bytes at the
+    // holds the overlap carried from the previous chunk (0 bytes at the
     // start of a new region) and reads land right after it, so a pattern
     // straddling a chunk boundary still matches without a fresh allocation
     // and copy on every iteration (a multi-GB process is thousands of
     // iterations; this used to allocate+copy ~4 MB on every one of them).
-    let mut hay = vec![0u8; overlap + CHUNK];
+    let mut hay = vec![0u8; OVERLAP + CHUNK];
 
     let skip_substrings = ["[vvar]", "[vsyscall]", "[vdso]", "/dev/", "/SYSV"];
 
@@ -796,7 +1069,7 @@ pub fn scan_session(pid: u32) -> Result<SessionInfo> {
                 reason = "total cannot exceed the initialized buffer prefix"
             )]
             aggregate_match(&hay[..total], &pats, &mut counts, &budget)?;
-            let keep = std::cmp::min(overlap, n);
+            let keep = std::cmp::min(OVERLAP, n);
             hay.copy_within(total - keep..total, 0);
             tail_len = keep;
             offset += n as u64;
@@ -988,16 +1261,15 @@ pub fn scan_session(pid: u32) -> Result<SessionInfo> {
         let mut mbi = MEMORY_BASIC_INFORMATION::default();
         let mbi_size = std::mem::size_of::<MEMORY_BASIC_INFORMATION>();
 
-        // Regions are read in fixed CHUNKs into one reused buffer, carrying a
-        // small overlap from the previous chunk so a pattern straddling a
+        // Regions are read in fixed CHUNKs into one reused buffer, carrying an
+        // overlap from the previous chunk so a pattern straddling a
         // chunk boundary still matches - the same scheme as the Linux leg.
         // This replaces a per-region `vec![0u8; RegionSize]` that both risked
         // an OOM abort on a huge region AND, once capped at 64 MB, silently
         // SKIPPED anything larger - a 64-bit game's heaps routinely exceed
         // that, so a token living in one was simply never seen.
         const CHUNK: usize = 4 * 1024 * 1024;
-        let overlap = 96;
-        let mut hay = vec![0u8; overlap + CHUNK];
+        let mut hay = vec![0u8; OVERLAP + CHUNK];
 
         loop {
             let q = VirtualQueryEx(handle, addr as *const _, &mut mbi, mbi_size);
@@ -1039,7 +1311,7 @@ pub fn scan_session(pid: u32) -> Result<SessionInfo> {
                         reason = "ReadProcessMemory returns at most want bytes, so total fits the buffer"
                     )]
                     aggregate_match(&hay[..total], &pats, &mut counts, &budget)?;
-                    let keep = std::cmp::min(overlap, read_n);
+                    let keep = std::cmp::min(OVERLAP, read_n);
                     hay.copy_within(total - keep..total, 0);
                     tail_len = keep;
                     offset += read_n;
@@ -1644,6 +1916,118 @@ mod tests {
         ] {
             let (_, rej) = patterns_from_definitions(&defs(Some(raw), None, None));
             assert!(rej.is_empty(), "{raw} must be accepted: {rej:?}");
+        }
+    }
+
+    const SENTINEL_AID: &str = "0123456789abcdef01234567";
+    const CROSS_SAVE_AID: &str = "89abcdef0123456789abcdef";
+    const STRANGER_AID: &str = "fedcba9876543210fedcba98";
+    const SENTINEL_NONCE: &str = "918273645";
+
+    fn scanned(hay: &[u8]) -> Result<SessionInfo> {
+        let mut counts = PatternCounts::default();
+        aggregate_match(
+            hay,
+            &ScanPatterns::default(),
+            &mut counts,
+            &ScanBudget::default(),
+        )?;
+        pick_dominant(counts)
+    }
+
+    /// The shape the 2026-12-11 build keeps: the cross-save id beside the
+    /// nonce, another object's id in between, and the account's own id after.
+    fn login_blob() -> String {
+        format!(
+            r#"{{"DisplayName":"Tenno","CrossSaveOriginalAccountId":"{CROSS_SAVE_AID}","Nonce":{SENTINEL_NONCE},"ClientType":"EGS","BuildLabel":"2026.12.11.09.19/abcdef","Friends":[{{"id":"{STRANGER_AID}","Name":"a\"}}{{"}}],"Settings":{{"id":"{STRANGER_AID}"}},"id":"{SENTINEL_AID}","TokenTTL":3600}}"#
+        )
+    }
+
+    #[test]
+    fn a_login_blob_alone_yields_its_own_id_and_nonce() {
+        let hay = format!("noise {} noise", login_blob());
+        let info = scanned(hay.as_bytes()).expect("the login blob holds a session");
+        assert_eq!(
+            info.account_id, SENTINEL_AID,
+            "the blob's own id, not the cross-save one"
+        );
+        assert_eq!(info.nonce, SENTINEL_NONCE);
+        assert_eq!(info.build.as_deref(), Some("2026.12.11.09.19"));
+        assert_eq!(
+            info.ct, "EGS",
+            "no request URL, so the login data's client type"
+        );
+        assert_eq!(info.source, CredSource::LoginId);
+    }
+
+    #[test]
+    fn a_login_nonce_that_is_no_nonce_is_never_counted() {
+        let hay = format!(
+            r#"{{"id":"{STRANGER_AID}","Nonce":0}} {{"CrossSaveOriginalAccountId":"{CROSS_SAVE_AID}","Nonce":{SENTINEL_NONCE}}}"#
+        );
+        let info = scanned(hay.as_bytes()).expect("the real pair is still found");
+        assert_eq!(info.account_id, CROSS_SAVE_AID);
+        assert_eq!(info.nonce, SENTINEL_NONCE);
+    }
+
+    #[test]
+    fn the_cross_save_id_is_used_only_when_its_object_has_no_id() {
+        let hay = format!(
+            r#"{{"CrossSaveOriginalAccountId":"{CROSS_SAVE_AID}","Nonce":{SENTINEL_NONCE},"Profile":{{"id":"{STRANGER_AID}"}}}}"#
+        );
+        let info = scanned(hay.as_bytes()).expect("the cross-save id is the sole candidate");
+        assert_eq!(info.account_id, CROSS_SAVE_AID);
+        assert_eq!(info.source, CredSource::LoginCrossSave);
+
+        // Another object's own id outranks it, wherever that object sits.
+        let hay = format!("{hay} {}", login_blob());
+        let info = scanned(hay.as_bytes()).expect("both objects hold a session");
+        assert_eq!(info.account_id, SENTINEL_AID);
+        assert_eq!(info.source, CredSource::LoginId);
+    }
+
+    #[test]
+    fn the_request_url_wins_over_the_login_blob() {
+        let hay = format!(
+            "{} GET /api/inventory.php?accountId={STRANGER_AID}&nonce=123456&ct=STM ",
+            login_blob()
+        );
+        let info = scanned(hay.as_bytes()).expect("both shapes hold a session");
+        assert_eq!(info.account_id, STRANGER_AID);
+        assert_eq!(info.nonce, "123456");
+        assert_eq!(info.source, CredSource::RequestUrl);
+        assert_eq!(info.ct, "STM", "the request's own platform tag");
+    }
+
+    #[test]
+    fn an_id_inside_another_object_is_never_paired_with_the_nonce() {
+        for hay in [
+            format!(r#"{{"Nonce":{SENTINEL_NONCE},"Profile":{{"id":"{STRANGER_AID}"}}}}"#),
+            format!(r#"{{"Friends":[{{"id":"{STRANGER_AID}"}}],"Nonce":{SENTINEL_NONCE}}}"#),
+            format!(r#"{{"id":"{STRANGER_AID}","Login":{{"Nonce":{SENTINEL_NONCE}}}}}"#),
+            format!(r#"{{"Nonce":{SENTINEL_NONCE}}},{{"id":"{STRANGER_AID}"}}"#),
+        ] {
+            let Err(err) = scanned(hay.as_bytes()) else {
+                panic!("{hay}: an id from another object was paired");
+            };
+            assert!(
+                format!("{err:#}").contains("No accountId/nonce pair"),
+                "{err:#}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_id_pairs_with_the_nonce_in_either_order() {
+        for hay in [
+            format!(
+                r#"{{"id":"{SENTINEL_AID}","Friends":[{{"id":"{STRANGER_AID}"}}],"Nonce":{SENTINEL_NONCE}}}"#
+            ),
+            format!(r#"{{"Nonce": {SENTINEL_NONCE}, "Friends": [], "id": "{SENTINEL_AID}"}}"#),
+        ] {
+            let info = scanned(hay.as_bytes()).expect(&hay);
+            assert_eq!(info.account_id, SENTINEL_AID, "{hay}");
+            assert_eq!(info.nonce, SENTINEL_NONCE, "{hay}");
         }
     }
 }
