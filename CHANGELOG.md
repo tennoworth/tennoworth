@@ -54,6 +54,24 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
+## 0.10.113 - 2026-12-12
+
+# 🩹 TennoWorth Desktop 0.10.113
+
+TennoWorth Desktop 0.10.113 is ready.
+
+This hotfix is for everyone who scans their inventory with the app. Warframe's December 11 update stopped keeping your session where the scanner looked for it, so scans failed after it; they work again.
+
+## Changelog (1)
+
+### Scanning
+
+- **Inventory scans work again** Warframe's December 11 update (Hotfix 45.0.2) stopped keeping your session where the scanner looked for it, so scans failed. The scan now also finds it in the game's login data. <!-- app-note {"id":"scan-session-from-login-data","kind":"fixed"} -->
+
+## Updating
+
+TennoWorth checks for updates automatically at launch and every 30 minutes while it is open. Downloads for Windows and Linux, including Steam Deck, are available in the assets below.
+
 ## 0.10.112 - 2026-12-12
 
 # 🎯 TennoWorth Desktop 0.10.112
