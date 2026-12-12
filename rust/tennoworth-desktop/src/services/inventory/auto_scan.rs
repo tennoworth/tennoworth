@@ -59,8 +59,10 @@ pub const PROMPT_RETRY: Duration = Duration::from_secs(90);
 /// into an endless full address-space walk.
 pub const PROMPT_ATTEMPTS: u32 = 6;
 
-/// Something the game log reported that changes the inventory, so the next
-/// scan should come soon rather than a cadence later.
+/// Something the game log reported that changes the inventory. Only a load
+/// brings a walk forward once a run has scanned: any other moment finds no
+/// credentials, so the rest decide nothing there ([`decide`]). They still time
+/// a run's prompt attempts once the wait for a load gives up.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Nudge {
     /// A trade completed. The delay lets a run of trades with one buyer
@@ -133,8 +135,8 @@ impl Nudged {
 
 /// The least time between a successful scan and one a nudge brings forward. A
 /// scan walks gigabytes of the game's memory, so a busy session of trades and
-/// fusions must not turn into one walk a minute. Without the game log only:
-/// with it, a walk follows the inventory loads instead ([`decide`]).
+/// fusions must not turn into one walk a minute. A run that has scanned with
+/// the game log followed walks on loads instead ([`decide`]).
 pub const NUDGE_SPACING: Duration = Duration::from_secs(5 * 60);
 
 /// How long an open trade window holds scanning when the log never says it
@@ -404,8 +406,7 @@ impl AutoScanState {
 
     /// A trade the player confirmed was not seen completing
     /// ([`TradeActivity::Lost`]). Returns whether automatic scanning is on,
-    /// so the scan that ends the session settles it without asking the
-    /// player.
+    /// so the next automatic scan settles it without asking the player.
     pub fn trade_lost(&self) -> bool {
         self.trade_activity(TradeActivity::Lost);
         self.settings().enabled
@@ -540,6 +541,7 @@ pub fn decide(tick: &Tick) -> Decision {
     match tick.last_attempt_at {
         // A walk away from a load finds no credentials, so while the log can
         // say when one comes, the cadence is only the latest a walk waits.
+        // A run whose prompt attempts all failed waits the same way.
         Some(at) if tick.log_followed => {
             let limit = at + tick.cadence;
             match loaded_since(tick, Some(at)) {
@@ -556,12 +558,13 @@ pub fn decide(tick: &Tick) -> Decision {
     }
 }
 
-/// `due`, or earlier when the log nudged since the last attempt: the scan after
-/// a trade shows which copies left, and the one after an inventory load reads
-/// it as soon as it is there. A nudge comes from a logged-in game, so it skips
-/// the settling delay a fresh launch otherwise waits out. After a successful
-/// scan it waits [`NUDGE_SPACING`], and a nudge older than the last attempt
-/// changes nothing, so one nudge never buys more than one extra scan.
+/// `due`, or earlier when the log nudged since the last attempt. Reached by a
+/// run's prompt attempts once their wait for a load gave up, and by every
+/// walk when no log is followed. A nudge comes from a logged-in game, so it
+/// skips the settling delay a fresh launch otherwise waits out. After a
+/// successful scan it waits [`NUDGE_SPACING`], and a nudge older than the
+/// last attempt changes nothing, so one nudge never buys more than one extra
+/// scan.
 fn after_nudge(tick: &Tick, run: Run, due: Instant) -> Instant {
     let Some(nudge) = tick.nudge else {
         return due;
@@ -1152,7 +1155,7 @@ mod tests {
     // back to the spacing, the walk came 85 s after the load and found no
     // credentials.
     #[test]
-    fn an_inventory_load_is_scanned_without_waiting_out_the_spacing() {
+    fn an_inventory_load_is_scanned_before_the_cadence_and_the_spacing() {
         let now = Instant::now();
         let last = ago(now, Duration::from_secs(217));
         let running = run(7, ago(now, HOUR), 2, true);

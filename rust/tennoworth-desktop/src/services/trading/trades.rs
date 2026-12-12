@@ -11,7 +11,9 @@
 //! those adjust the order of that rank. It names an arcane by name alone; when
 //! the latest scan found that item at a single rank, the copy traded was at
 //! that rank. One found at more than one rank waits for the scan after the
-//! sale, which a trade brings forward when automatic scanning is on: if
+//! sale (with automatic scanning on, the next inventory load's, or the
+//! cadence's while the game log is followed, or else one a trade brings
+//! forward): if
 //! exactly one rank lost exactly the copies given away, they sold at that rank
 //! ([`settle_after_scan`]). An item the scan never saw, and every relic
 //! refinement or other variant, is never adjusted. A
