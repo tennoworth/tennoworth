@@ -12,7 +12,8 @@
 //! or `{"ok": false, "error": "..."}`.
 //!
 //! The module also compiles under `cfg(test)`, so the ordinary test and lint
-//! runs cover it; only a harness build calls [`start`].
+//! runs check the request handling; only a harness build calls [`start`], so
+//! nothing in CI builds that call or the socket thread around it.
 #![cfg_attr(not(feature = "dev-harness"), allow(dead_code))]
 
 use serde_json::{json, Value};
@@ -152,8 +153,12 @@ fn query(db: &Path, sql: &str, timeout: Duration) -> Result<Value, String> {
     let interrupt = conn.get_interrupt_handle();
     let (finished, watch) = mpsc::channel::<()>();
     std::thread::spawn(move || {
-        if watch.recv_timeout(timeout) == Err(mpsc::RecvTimeoutError::Timeout) {
+        let mut wait = timeout;
+        // Repeated, because an interrupt that lands before the statement's
+        // first step is cleared by that step.
+        while watch.recv_timeout(wait) == Err(mpsc::RecvTimeoutError::Timeout) {
             interrupt.interrupt();
+            wait = Duration::from_millis(50);
         }
     });
     let result = rows(&conn, sql);
@@ -171,6 +176,14 @@ fn query(db: &Path, sql: &str, timeout: Duration) -> Result<Value, String> {
 fn rows(conn: &rusqlite::Connection, sql: &str) -> rusqlite::Result<Value> {
     use rusqlite::types::ValueRef;
     let mut statement = conn.prepare(sql)?;
+    // The read-only connection refuses writes to the database, but a statement
+    // such as VACUUM INTO would still create its target file before failing.
+    if !statement.readonly() {
+        return Err(rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_READONLY),
+            Some("only statements that read are allowed".into()),
+        ));
+    }
     let columns: Vec<String> = statement.column_names().map(str::to_string).collect();
     let width = columns.len();
     let mut rows = statement.query([])?;
@@ -328,7 +341,12 @@ fn try_start(app: &AppHandle) -> Result<(), String> {
     let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let handshake = dir.join("devctl.json");
-    let body = json!({ "port": port, "token": token, "pid": std::process::id() });
+    let body = json!({
+        "port": port,
+        "token": token,
+        "pid": std::process::id(),
+        "log": std::env::var_os("TENNOWORTH_LOG_FILE").map(|p| p.to_string_lossy().into_owned()),
+    });
     atomic_file::write(
         &handshake,
         body.to_string().as_bytes(),
@@ -348,6 +366,8 @@ fn try_start(app: &AppHandle) -> Result<(), String> {
             for stream in listener.incoming().flatten() {
                 if open.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
                     open.fetch_sub(1, Ordering::SeqCst);
+                    let mut stream = stream;
+                    let _ = writeln!(stream, "{}", refusal("busy: too many open connections"));
                     continue;
                 }
                 let (ops, token, slot) = (ops.clone(), token.clone(), open.clone());
@@ -371,26 +391,41 @@ fn try_start(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+fn refusal(error: &str) -> Value {
+    json!({ "ok": false, "error": error })
+}
+
 fn serve(stream: TcpStream, token: &str, ops: &dyn Ops) {
     let _ = stream.set_read_timeout(Some(IDLE));
-    let Ok(mut out) = stream.try_clone() else {
+    let Ok(out) = stream.try_clone() else {
         return;
     };
-    let mut reader = BufReader::new(stream);
+    serve_lines(BufReader::new(stream), out, token, ops);
+}
+
+/// Answers request lines until the reader ends, fails or sends a line that
+/// cannot be a request; that last case is answered before the connection
+/// closes, so the client learns why.
+fn serve_lines(mut reader: impl BufRead, mut out: impl Write, token: &str, ops: &dyn Ops) {
     loop {
-        let mut line = String::new();
-        match (&mut reader).take(MAX_LINE as u64 + 1).read_line(&mut line) {
+        let mut raw = Vec::new();
+        match (&mut reader)
+            .take(MAX_LINE as u64 + 1)
+            .read_until(b'\n', &mut raw)
+        {
             Ok(0) | Err(_) => return,
             Ok(_) => {}
         }
-        if line.len() > MAX_LINE {
-            let _ = writeln!(
-                out,
-                "{}",
-                json!({ "ok": false, "error": "request line too long" })
-            );
+        if raw.last() == Some(&b'\n') {
+            raw.pop();
+        } else if raw.len() > MAX_LINE {
+            let _ = writeln!(out, "{}", refusal("request line too long"));
             return;
         }
+        let Ok(line) = String::from_utf8(raw) else {
+            let _ = writeln!(out, "{}", refusal("request line is not UTF-8"));
+            return;
+        };
         if line.trim().is_empty() {
             continue;
         }
@@ -522,6 +557,55 @@ mod tests {
             json!({ "token": "t0k", "op": "sql", "query": "SELECT count(*) FROM setting" }),
         );
         assert_eq!(count["value"]["rows"], json!([[2]]));
+    }
+
+    #[test]
+    fn a_statement_that_could_write_is_refused_before_it_runs() {
+        let (dir, fake) = fake();
+        let target = dir.path().join("copy.db");
+        let reply = call(
+            &fake,
+            json!({ "token": "t0k", "op": "sql", "query": format!("VACUUM INTO '{}'", target.display()) }),
+        );
+        assert_eq!(reply["ok"], false);
+        assert!(!target.exists());
+    }
+
+    #[test]
+    fn the_connection_answers_each_line_and_explains_why_it_stops() {
+        let (_dir, fake) = fake();
+        let serve = |input: Vec<u8>| {
+            let mut out = Vec::new();
+            serve_lines(input.as_slice(), &mut out, "t0k", &fake);
+            String::from_utf8(out)
+                .unwrap()
+                .lines()
+                .map(|l| serde_json::from_str::<Value>(l).unwrap())
+                .collect::<Vec<_>>()
+        };
+        let ping =
+            b"{\"token\":\"t0k\",\"op\":\"ping\"}\n\n{\"token\":\"t0k\",\"op\":\"ping\"}".to_vec();
+        let replies = serve(ping);
+        assert_eq!(replies.len(), 2);
+        assert!(replies.iter().all(|r| r["ok"] == true));
+
+        let mut long = vec![b' '; MAX_LINE];
+        long.push(b'\n');
+        long.extend_from_slice(b"{\"token\":\"t0k\",\"op\":\"ping\"}\n");
+        assert_eq!(
+            serve(long).len(),
+            1,
+            "a line of exactly the limit is still read"
+        );
+
+        let mut too_long = "é".repeat(MAX_LINE / 2 + 1).into_bytes();
+        too_long.push(b'\n');
+        assert_eq!(serve(too_long)[0]["error"], "request line too long");
+
+        assert_eq!(
+            serve(b"\xff\n".to_vec())[0]["error"],
+            "request line is not UTF-8"
+        );
     }
 
     #[test]

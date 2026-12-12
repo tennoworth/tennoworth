@@ -390,7 +390,9 @@ release build refuses to compile). `bun scripts/devctl.ts` drives it:
 `eval` runs JavaScript in any window, `invoke` calls a command through the
 webview's IPC, `emit` sends an app event, `windows` lists the windows, `sql`
 runs a read-only query on the dev database, `logs` reads the JSON log and
-`screenshot` captures a window on X11. `devctl.ts mcp` offers these, except
+`screenshot` captures a window on X11 (it needs `xdotool` and ImageMagick's
+`import`). `eval`, `invoke` and `sql` wait 15 seconds unless `--timeout`
+gives another number, up to 120. `devctl.ts mcp` offers these, except
 `devtools` and following the log, as Model Context Protocol tools over stdio.
 The socket listens on 127.0.0.1 and answers only requests that carry the
 per-run token in `devctl.json`, readable only by you, in the dev identity's

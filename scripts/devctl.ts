@@ -4,16 +4,18 @@
 // take a window screenshot.
 //
 //   bun scripts/devctl.ts ping | windows | devtools [--window <label>]
-//   bun scripts/devctl.ts eval [--window <label>] [--body] <js>
-//   bun scripts/devctl.ts invoke [--window <label>] <command> [<json args>]
+//   bun scripts/devctl.ts eval [--window <label>] [--timeout <s>] [--body] <js>
+//   bun scripts/devctl.ts invoke [--window <label>] [--timeout <s>] <command> [<json args>]
 //   bun scripts/devctl.ts emit <event> [<json payload>]
-//   bun scripts/devctl.ts sql <query>
+//   bun scripts/devctl.ts sql [--timeout <s>] <query>
 //   bun scripts/devctl.ts logs [--lines <n>] [--level <level>] [--follow]
 //   bun scripts/devctl.ts screenshot <out.png> [--window <label>]
 //   bun scripts/devctl.ts mcp
 //
 // `eval` takes an expression unless --body says the text is a function body
-// with its own `return`. `mcp` serves these operations (all but devtools and
+// with its own `return`; it is parsed here first, so a syntax error is reported
+// at once. eval, invoke and sql wait 15 s unless --timeout says otherwise (at
+// most 120). `mcp` serves these operations (all but devtools and
 // following the log) as tools over stdio, one call at a time, for clients that
 // speak the Model Context Protocol. The socket and its
 // token are described in rust/tennoworth-desktop/src/shell/devctl.rs.
@@ -29,6 +31,8 @@ export interface Handshake {
   port: number;
   token: string;
   pid: number;
+  /** The JSON log the app writes, when it writes one. */
+  log?: string | null;
 }
 
 export type Request = Record<string, unknown> & { op: string };
@@ -92,6 +96,7 @@ export interface LogLine {
 
 /** The last `lines` entries at `level` or above, from the JSON-lines log. */
 export function readLog(text: string, lines: number, level = 'TRACE'): LogLine[] {
+  if (!(lines >= 1)) throw new DevctlError('--lines needs a positive number');
   const floor = LEVELS.indexOf(level.toUpperCase());
   if (floor === -1) throw new DevctlError(`unknown level ${level}; use one of ${LEVELS.join(', ')}`);
   const entries: LogLine[] = [];
@@ -109,7 +114,28 @@ export function readLog(text: string, lines: number, level = 'TRACE'): LogLine[]
 
 export const formatLog = (e: LogLine) => `${e.timestamp} ${e.level.padEnd(5)} ${e.target}: ${e.fields.message ?? JSON.stringify(e.fields)}`;
 
-const logPath = (configDir = devConfigDir()) => join(configDir, 'logs', 'desktop.jsonl');
+function logPath(): string {
+  // The app reports where it logs; dev-desktop.ts keeps a TENNOWORTH_LOG_FILE
+  // of the user's own, so the default path is only a fallback.
+  try {
+    const { log } = readHandshake();
+    if (log) return log;
+  } catch {}
+  return join(devConfigDir(), 'logs', 'desktop.jsonl');
+}
+
+const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (body: string) => unknown;
+
+/** Parses the body here first: in the page a syntax error stops the script
+ *  before it can reply, and the caller would only see the timeout. */
+export function checkSyntax(body: string): string {
+  try {
+    new AsyncFunction(body);
+  } catch (e) {
+    throw new DevctlError(`${(e as Error).name}: ${(e as Error).message}`);
+  }
+  return body;
+}
 
 /** The X display the app runs on, from its own environment, so a screenshot
  *  finds an app started under Xvfb as well as on the desktop. */
@@ -184,6 +210,7 @@ interface Tool {
 }
 
 const str = (description: string) => ({ type: 'string', description });
+const timeoutArg = { type: 'number', description: 'Milliseconds to wait (default 15000, at most 120000).' };
 const windowArg = str('Window label: main (default), relic-overlay or game-notice.');
 const asText = (value: unknown) => [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }];
 
@@ -199,21 +226,21 @@ export const TOOLS: Tool[] = [
     description: 'Run JavaScript in a window of the running dev app and return its JSON result. `js` is an expression unless `body` is true (then a function body with its own return). Awaits promises.',
     inputSchema: {
       type: 'object',
-      properties: { js: str('Expression or function body.'), body: { type: 'boolean' }, window: windowArg, timeout_ms: { type: 'number' } },
+      properties: { js: str('Expression or function body.'), body: { type: 'boolean' }, window: windowArg, timeout_ms: timeoutArg },
       required: ['js'],
     },
     run: async (a) =>
-      asText(await send({ op: 'eval', js: evalBody(String(a.js), a.body === true), window: a.window, timeout_ms: a.timeout_ms })),
+      asText(await send({ op: 'eval', js: checkSyntax(evalBody(String(a.js), a.body === true)), window: a.window, timeout_ms: a.timeout_ms })),
   },
   {
     name: 'devctl_invoke',
     description: 'Call a Tauri command through the webview IPC, exactly as the frontend would (capabilities apply). Example: cmd "eelog_status".',
     inputSchema: {
       type: 'object',
-      properties: { cmd: str('Command name.'), args: { type: 'object', description: 'Command arguments (camelCase keys, as the frontend passes them).' }, window: windowArg },
+      properties: { cmd: str('Command name.'), args: { type: 'object', description: 'Command arguments (camelCase keys, as the frontend passes them).' }, window: windowArg, timeout_ms: timeoutArg },
       required: ['cmd'],
     },
-    run: async (a) => asText(await send({ op: 'invoke', cmd: a.cmd, args: a.args ?? {}, window: a.window })),
+    run: async (a) => asText(await send({ op: 'invoke', cmd: a.cmd, args: a.args ?? {}, window: a.window, timeout_ms: a.timeout_ms })),
   },
   {
     name: 'devctl_emit',
@@ -224,8 +251,8 @@ export const TOOLS: Tool[] = [
   {
     name: 'devctl_sql',
     description: 'Run one read-only SQL statement against the dev app\'s SQLite database (writes are refused). At most 500 rows.',
-    inputSchema: { type: 'object', properties: { query: str('SQL statement.') }, required: ['query'] },
-    run: async (a) => asText(await send({ op: 'sql', query: a.query })),
+    inputSchema: { type: 'object', properties: { query: str('SQL statement.'), timeout_ms: timeoutArg }, required: ['query'] },
+    run: async (a) => asText(await send({ op: 'sql', query: a.query, timeout_ms: a.timeout_ms })),
   },
   {
     name: 'devctl_logs',
@@ -290,34 +317,47 @@ async function serveMcp() {
   const lines = createInterface({ input: process.stdin });
   for await (const line of lines) {
     if (!line.trim()) continue;
-    let message: Rpc;
+    let message: unknown;
     try {
-      message = JSON.parse(line) as Rpc;
+      message = JSON.parse(line);
     } catch {
       process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } })}\n`);
       continue;
     }
-    const answer = await answerRpc(message);
+    if (typeof message !== 'object' || message === null || Array.isArray(message)) {
+      process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'invalid request' } })}\n`);
+      continue;
+    }
+    const answer = await answerRpc(message as Rpc);
     if (answer) process.stdout.write(`${JSON.stringify(answer)}\n`);
   }
 }
 
+/** The complete lines written after byte `from`, and the byte offset just
+ *  past them; a line still being written waits for the next read. */
+export function newLines(bytes: Buffer, from: number): { text: string; next: number } {
+  const start = from > bytes.length ? 0 : from;
+  const end = bytes.lastIndexOf(0x0a) + 1;
+  if (end <= start) return { text: '', next: start };
+  return { text: bytes.subarray(start, end).toString('utf8'), next: end };
+}
+
 async function follow(path: string, level: string) {
-  let size = existsSync(path) ? statSync(path).size : 0;
+  let offset = existsSync(path) ? newLines(readFileSync(path), 0).next : 0;
   for (;;) {
     await Bun.sleep(500);
-    if (!existsSync(path)) continue;
-    const now = statSync(path).size;
-    if (now < size) size = 0;
-    if (now === size) continue;
-    const text = readFileSync(path, 'utf8').slice(size);
-    size = now;
-    for (const entry of readLog(text, Number.MAX_SAFE_INTEGER, level)) console.log(formatLog(entry));
+    if (!existsSync(path) || statSync(path).size === offset) continue;
+    const { text, next } = newLines(readFileSync(path), offset);
+    offset = next;
+    if (text) for (const entry of readLog(text, Number.MAX_SAFE_INTEGER, level)) console.log(formatLog(entry));
   }
 }
 
 async function main(argv: string[]) {
   const window = option(argv, '--window');
+  const timeout = option(argv, '--timeout');
+  const timeout_ms = timeout === undefined ? undefined : Number(timeout) * 1000;
+  if (timeout_ms !== undefined && !(timeout_ms > 0)) throw new DevctlError('--timeout needs a number of seconds');
   const [command, ...rest] = argv;
   switch (command) {
     case 'ping':
@@ -329,17 +369,17 @@ async function main(argv: string[]) {
     case 'eval': {
       const body = flag(rest, '--body');
       if (!rest[0]) throw new DevctlError('eval needs JavaScript');
-      return print(await send({ op: 'eval', window, js: evalBody(rest.join(' '), body) }));
+      return print(await send({ op: 'eval', window, timeout_ms, js: checkSyntax(evalBody(rest.join(' '), body)) }));
     }
     case 'invoke':
       if (!rest[0]) throw new DevctlError('invoke needs a command name');
-      return print(await send({ op: 'invoke', window, cmd: rest[0], args: json(rest[1], 'args') ?? {} }));
+      return print(await send({ op: 'invoke', window, timeout_ms, cmd: rest[0], args: json(rest[1], 'args') ?? {} }));
     case 'emit':
       if (!rest[0]) throw new DevctlError('emit needs an event name');
       return print(await send({ op: 'emit', event: rest[0], payload: json(rest[1], 'payload') ?? null }));
     case 'sql':
       if (!rest[0]) throw new DevctlError('sql needs a query');
-      return print(await send({ op: 'sql', query: rest.join(' ') }));
+      return print(await send({ op: 'sql', timeout_ms, query: rest.join(' ') }));
     case 'logs': {
       const lines = Number(option(rest, '--lines') ?? 50);
       const level = option(rest, '--level') ?? 'TRACE';

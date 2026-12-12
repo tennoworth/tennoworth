@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
-import { DevctlError, PROTOCOL_VERSIONS, TOOLS, answerRpc, evalBody, formatLog, readHandshake, readLog, send } from './devctl.ts';
+import { DevctlError, PROTOCOL_VERSIONS, TOOLS, answerRpc, checkSyntax, evalBody, formatLog, newLines, readHandshake, readLog, send } from './devctl.ts';
 
 const line = (level: string, message: string) =>
   JSON.stringify({ timestamp: '2026-12-12T00:00:00Z', level, target: 'tennoworth_desktop::x', fields: { message } });
@@ -15,12 +15,27 @@ describe('devctl', () => {
     expect(readLog(text, 2).map((e) => e.fields.message)).toEqual(['c', 'd']);
     expect(formatLog(readLog(text, 1)[0]!)).toBe('2026-12-12T00:00:00Z ERROR tennoworth_desktop::x: d');
     expect(() => readLog(text, 1, 'loud')).toThrow(DevctlError);
+    expect(() => readLog(text, 0)).toThrow(/positive/);
   });
 
   test('eval wraps an expression and leaves a body alone', () => {
     expect(evalBody('document.title', false)).toBe('return (document.title);');
     expect(evalBody(' document.title; ', false)).toBe('return (document.title);');
     expect(evalBody('const a = 1; return a;', true)).toBe('const a = 1; return a;');
+  });
+
+  test('a syntax error is reported before anything is sent', () => {
+    expect(checkSyntax('return await fetch("/");')).toBe('return await fetch("/");');
+    expect(() => checkSyntax(evalBody('document.title +', false))).toThrow(/SyntaxError/);
+  });
+
+  test('following the log counts bytes and waits for a line to finish', () => {
+    const first = Buffer.from('{"a":"é"}\n');
+    const both = Buffer.concat([first, Buffer.from('{"b":"ü"}\n{"c":')]);
+    expect(newLines(first, 0)).toEqual({ text: '{"a":"é"}\n', next: first.length });
+    expect(newLines(both, first.length)).toEqual({ text: '{"b":"ü"}\n', next: first.length + 11 });
+    expect(newLines(both, first.length + 11)).toEqual({ text: '', next: first.length + 11 });
+    expect(newLines(first, 999).next).toBe(first.length);
   });
 
   test('the handshake is required and must have its fields', () => {
