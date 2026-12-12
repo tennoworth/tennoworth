@@ -38,6 +38,14 @@ for release preparation.
   desktop development"). Vite's `desktop-dev-policy` plugin gives that page
   the desktop CSP from `tauri.conf.json`; `dev-desktop.test.ts` keeps the
   identity apart from every shipped one.
+- `devctl.ts` - drives a running dev build through the control socket in
+  `tennoworth-desktop/src/shell/devctl.rs` (feature `dev-harness`, refused in
+  release builds by `tennoworth-desktop/src/main.rs`), as a CLI or, with `mcp`, as stdio tools.
+  `devctl.test.ts` covers the client and the tool protocol. The socket
+  module also compiles under `cfg(test)`, so the ordinary Rust tests and lints
+  check its request handling; no CI job builds with the feature, so the
+  `start` call in `startup.rs` and the release refusal are checked only by
+  running the dev script.
 - `probe-smoke-linux.sh` - builds and runs the desktop probe (or a packaged
   AppImage with `--artifact`) under its own X display and D-Bus session;
   `probe-readiness.test.ts` runs the probe's page script against fixtures.

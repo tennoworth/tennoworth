@@ -556,6 +556,8 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             #[cfg(windows)]
             crate::shell::app_icon::apply_to_window(&w, icon_colour, app.handle());
             overlay::prewarm_overlay_window(&app.handle().clone());
+            #[cfg(feature = "dev-harness")]
+            super::devctl::start(app.handle());
 
             // Desktop window lifecycle: closing the window HIDES it to the tray
             // instead of quitting - only the tray's "Quit" (app.exit) actually
