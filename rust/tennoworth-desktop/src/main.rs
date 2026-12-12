@@ -1,5 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// The harness answers anyone holding its token on this machine; it must never
+// reach a build that ships.
+#[cfg(all(feature = "dev-harness", not(debug_assertions)))]
+compile_error!("the dev-harness feature is for dev builds only");
+
 mod commands;
 mod contracts;
 mod game_events;

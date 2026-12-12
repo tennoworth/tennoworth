@@ -1,0 +1,47 @@
+import { describe, expect, test } from 'bun:test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DevctlError, TOOLS, answerRpc, evalBody, formatLog, readHandshake, readLog } from './devctl.ts';
+
+const line = (level: string, message: string) =>
+  JSON.stringify({ timestamp: '2026-12-12T00:00:00Z', level, target: 'tennoworth_desktop::x', fields: { message } });
+
+describe('devctl', () => {
+  test('logs keep the newest lines at or above the level, and skip a torn last line', () => {
+    const text = [line('INFO', 'a'), line('WARN', 'b'), line('DEBUG', 'c'), line('ERROR', 'd'), '{"timestamp":'].join('\n');
+    expect(readLog(text, 10, 'warn').map((e) => e.fields.message)).toEqual(['b', 'd']);
+    expect(readLog(text, 2).map((e) => e.fields.message)).toEqual(['c', 'd']);
+    expect(formatLog(readLog(text, 1)[0]!)).toBe('2026-12-12T00:00:00Z ERROR tennoworth_desktop::x: d');
+    expect(() => readLog(text, 1, 'loud')).toThrow(DevctlError);
+  });
+
+  test('eval wraps an expression and leaves a body alone', () => {
+    expect(evalBody('document.title', false)).toBe('return (document.title);');
+    expect(evalBody('const a = 1; return a;', true)).toBe('const a = 1; return a;');
+  });
+
+  test('the handshake is required and must have its fields', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'devctl-'));
+    expect(() => readHandshake(dir)).toThrow(/no dev app has run here/);
+    writeFileSync(join(dir, 'devctl.json'), JSON.stringify({ port: 1 }));
+    expect(() => readHandshake(dir)).toThrow(/not a devctl handshake/);
+    writeFileSync(join(dir, 'devctl.json'), JSON.stringify({ port: 1, token: 't', pid: 2 }));
+    expect(readHandshake(dir)).toEqual({ port: 1, token: 't', pid: 2 });
+  });
+
+  test('the MCP side answers the handshake, lists the tools and refuses unknown ones', async () => {
+    const init = await answerRpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } });
+    expect(init).toMatchObject({ id: 1, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } });
+    expect(await answerRpc({ jsonrpc: '2.0', method: 'notifications/initialized' })).toBeUndefined();
+
+    const list = (await answerRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' })) as { result: { tools: { name: string }[] } };
+    expect(list.result.tools.map((t) => t.name)).toEqual(TOOLS.map((t) => t.name));
+    for (const tool of TOOLS) expect(tool.inputSchema.type).toBe('object');
+
+    const unknown = await answerRpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'nope' } });
+    expect(unknown).toMatchObject({ id: 3, error: { code: -32602 } });
+    const missing = await answerRpc({ jsonrpc: '2.0', id: 4, method: 'resources/list' });
+    expect(missing).toMatchObject({ id: 4, error: { code: -32601 } });
+  });
+});
