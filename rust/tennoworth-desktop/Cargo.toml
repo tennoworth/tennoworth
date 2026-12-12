@@ -21,6 +21,11 @@ license = "MIT"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+# The dev harness's control socket (src/shell/devctl.rs). Only
+# scripts/dev-desktop.ts turns it on; main.rs refuses it in a release build.
+dev-harness = []
+
 [dependencies]
 atomic-file = { path = "../atomic-file" }
 announcement-feed = { path = "../announcement-feed" }

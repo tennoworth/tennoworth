@@ -385,6 +385,21 @@ writes one to `logs/desktop.jsonl` in the dev identity's config directory.
 Without that variable nothing is logged to disk. Library crates and panics
 still print only to stderr.
 
+A dev build also opens a control socket (the `dev-harness` feature, which a
+release build refuses to compile). `bun scripts/devctl.ts` drives it:
+`eval` runs JavaScript in any window, `invoke` calls a command through the
+webview's IPC, `emit` sends an app event, `windows` lists the windows, `sql`
+runs a read-only query on the dev database, `logs` reads the JSON log and
+`screenshot` captures a window on X11 (it needs `xdotool` and ImageMagick's
+`import`). `eval`, `invoke` and `sql` wait 15 seconds unless `--timeout`
+gives another number, up to 120. `devctl.ts mcp` offers these, except
+`devtools` and following the log, as Model Context Protocol tools over stdio.
+The socket listens on 127.0.0.1 and answers only requests that carry the
+per-run token in `devctl.json`, readable only by you, in the dev identity's
+config directory. So that results come back from every window, a harness
+build lets the overlay and notice windows emit events, which a release build
+does not: an overlay change that emits works there and fails in a release.
+
 Scanning requires the game to be running. For a locally built Linux binary,
 `sudo setcap cap_sys_ptrace=p rust/target/debug/tennoworth-desktop` grants
 memory-read capability; every rebuild replaces the file and removes that

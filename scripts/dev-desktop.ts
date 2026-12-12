@@ -153,7 +153,7 @@ async function main() {
   // Not spawnSync: the signal handlers above must be able to stop the build.
   build = spawn(
     'bun',
-    [join(ROOT, 'scripts', 'gate-lock.ts'), '--', 'cargo', 'build', '-p', 'tennoworth-desktop'],
+    [join(ROOT, 'scripts', 'gate-lock.ts'), '--', 'cargo', 'build', '-p', 'tennoworth-desktop', '--features', 'dev-harness'],
     { cwd: join(ROOT, 'rust'), env: buildEnv(port, configDir), stdio: 'inherit' },
   );
   const status = await new Promise<number | null>((r) => {
