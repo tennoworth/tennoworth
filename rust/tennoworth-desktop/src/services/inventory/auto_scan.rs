@@ -133,9 +133,8 @@ impl Nudged {
 
 /// The least time between a successful scan and one a nudge brings forward. A
 /// scan walks gigabytes of the game's memory, so a busy session of trades and
-/// fusions must not turn into one walk a minute. An inventory load is exempt:
-/// the credentials are in memory only just after it, so a scan held back past
-/// it fails, and the game loads the inventory once per level at most.
+/// fusions must not turn into one walk a minute. Without the game log only:
+/// with it, a walk follows the inventory loads instead ([`decide`]).
 pub const NUDGE_SPACING: Duration = Duration::from_secs(5 * 60);
 
 /// How long an open trade window holds scanning when the log never says it
@@ -539,6 +538,19 @@ pub fn decide(tick: &Tick) -> Decision {
         return wait_or_scan(after_nudge(tick, run, due), tick.now);
     }
     match tick.last_attempt_at {
+        // A walk away from a load finds no credentials, so while the log can
+        // say when one comes, the cadence is only the latest a walk waits.
+        Some(at) if tick.log_followed => {
+            let limit = at + tick.cadence;
+            match loaded_since(tick, Some(at)) {
+                Some(loaded) => wait_or_scan(
+                    (loaded + Nudge::InventorySynced.delay()).min(limit),
+                    tick.now,
+                ),
+                None if tick.now >= limit => Decision::Scan,
+                None => Decision::AwaitLoad(limit),
+            }
+        }
         Some(at) => wait_or_scan(after_nudge(tick, run, at + tick.cadence), tick.now),
         None => Decision::Scan,
     }
@@ -560,10 +572,10 @@ fn after_nudge(tick: &Tick, run: Run, due: Instant) -> Instant {
     if last >= nudge.noted_at {
         return due;
     }
-    let earliest = match loaded_since(tick, Some(last)) {
-        Some(at) => nudge.due.min(at + Nudge::InventorySynced.delay()),
-        None if run.succeeded => nudge.due.max(last + NUDGE_SPACING),
-        None => nudge.due,
+    let earliest = if run.succeeded {
+        nudge.due.max(last + NUDGE_SPACING)
+    } else {
+        nudge.due
     };
     due.min(earliest)
 }
@@ -1087,6 +1099,54 @@ mod tests {
         ));
     }
 
+    // Scenario: a 15-minute cadence through a long mission. A walk mid-mission
+    // finds no credentials, so the scan after a good one waits for the
+    // mission to end, a trade or a fusion included, unless the cadence runs out.
+    #[test]
+    fn after_a_scan_every_walk_waits_for_a_load_up_to_the_cadence() {
+        let now = Instant::now();
+        let last = ago(now, Duration::from_secs(600));
+        let running = run(7, ago(now, HOUR), 1, true);
+        let mut t = tick(now, Some(7), Some(running), Some(last));
+        t.log_followed = true;
+        assert_eq!(decide(&t), Decision::AwaitLoad(last + HOUR));
+        t.nudge = Some(Nudged::new(Nudge::Trade, ago(now, HOUR / 6)));
+        assert_eq!(
+            decide(&t),
+            Decision::AwaitLoad(last + HOUR),
+            "a trade alone walks nothing"
+        );
+        t.nudge = Some(Nudged::new(Nudge::InventorySynced, now).after(t.nudge));
+        assert_eq!(
+            decide(&t),
+            Decision::Wait(now + Nudge::InventorySynced.delay())
+        );
+        // No load by the cadence: the walk runs at the limit.
+        let mut t = tick(last + HOUR, Some(7), Some(running), Some(last));
+        t.log_followed = true;
+        assert_eq!(decide(&t), Decision::Scan);
+        // A load the last walk already followed counts for nothing.
+        t.now = now;
+        t.nudge = Some(Nudged::new(
+            Nudge::InventorySynced,
+            ago(now, Duration::from_secs(700)),
+        ));
+        assert_eq!(decide(&t), Decision::AwaitLoad(last + HOUR));
+        // A load due past the cadence comes no later than the cadence.
+        let mut t = tick(
+            now,
+            Some(7),
+            Some(running),
+            Some(ago(now, HOUR) + Duration::from_secs(5)),
+        );
+        t.log_followed = true;
+        t.nudge = Some(Nudged::new(Nudge::InventorySynced, now));
+        assert_eq!(
+            decide(&t),
+            Decision::Wait(ago(now, HOUR) + Duration::from_secs(5) + HOUR)
+        );
+    }
+
     // Scenario: a scan on the return to the ship, a relay visit, and the
     // inventory loading on the next return 3.5 minutes after that scan. Held
     // back to the spacing, the walk came 85 s after the load and found no
@@ -1102,7 +1162,7 @@ mod tests {
             Nudge::ReturningToShip,
             ago(now, Duration::from_secs(5)),
         ));
-        assert_eq!(decide(&t), Decision::Wait(last + NUDGE_SPACING));
+        assert_eq!(decide(&t), Decision::AwaitLoad(last + HOUR));
         t.nudge = Some(Nudged::new(Nudge::InventorySynced, now).after(t.nudge));
         assert_eq!(
             decide(&t),
