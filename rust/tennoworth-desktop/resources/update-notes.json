@@ -1,5 +1,5 @@
 {
-  "version": "0.10.112",
+  "version": "0.10.113",
   "coverage_since": "0.7.1",
   "releases": [
     {
@@ -2930,6 +2930,23 @@
           "kind": "fixed",
           "title": "Rivens in backups, and verifiable downloads",
           "body": "Encrypted backups now include your rivens. Each release's checksum file is signed with the key printed in SECURITY.md, and the app ships its third-party licence notices.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        }
+      ]
+    },
+    {
+      "version": "0.10.113",
+      "date": "2026-12-12",
+      "changes": [
+        {
+          "id": "scan-session-from-login-data",
+          "kind": "fixed",
+          "title": "Inventory scans work again",
+          "body": "Warframe's December 11 update (Hotfix 45.0.2) stopped keeping your session where the scanner looked for it, so scans failed. The scan now also finds it in the game's login data.",
           "platforms": [
             "windows",
             "linux"
