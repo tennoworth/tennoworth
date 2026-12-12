@@ -8610,6 +8610,12 @@ msgctxt "settings.scan.next"
 msgid "Next scan around {time}."
 msgstr "다음 스캔 예정: {time} 무렵."
 
+#. Automatic scan status: the scan waits for the game to load the inventory, because only then can it be read.
+#, fuzzy
+msgctxt "settings.scan.awaitingLoad"
+msgid "Next scan when the game loads your inventory, as it does on your return to the ship."
+msgstr "다음 스캔은 게임이 인벤토리를 불러올 때(함선으로 돌아올 때 등) 실행됩니다."
+
 #. Automatic scan status.
 #, fuzzy
 msgctxt "settings.scan.watching"

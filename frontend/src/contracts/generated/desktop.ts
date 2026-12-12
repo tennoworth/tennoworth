@@ -60,7 +60,11 @@ lastError: string | null,
 /**
  * Unix seconds of the next scheduled attempt, when one is scheduled.
  */
-nextCheckAt: number | null, };
+nextCheckAt: number | null,
+/**
+ * The next attempt waits for the game to load the inventory.
+ */
+awaitingLoad: boolean, };
 
 export type BaroNotification = { location: string, activation: string, expiry: string, stock_count: number | null, value: BaroNotificationValue | null, held: Array<string>, };
 

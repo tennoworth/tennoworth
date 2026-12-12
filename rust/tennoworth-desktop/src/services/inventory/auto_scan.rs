@@ -298,6 +298,8 @@ pub struct AutoScanStatus {
     pub last_error: Option<String>,
     /// Unix seconds of the next scheduled attempt, when one is scheduled.
     pub next_check_at: Option<i64>,
+    /// The next attempt waits for the game to load the inventory.
+    pub awaiting_load: bool,
 }
 
 impl AutoScanStatus {
@@ -311,6 +313,7 @@ impl AutoScanStatus {
             last_scan_at: None,
             last_error: None,
             next_check_at: None,
+            awaiting_load: false,
         }
     }
 
@@ -480,6 +483,8 @@ pub enum Decision {
     NoGame,
     /// Nothing to do before this instant.
     Wait(Instant),
+    /// Nothing to do until the game loads the inventory, or this instant.
+    AwaitLoad(Instant),
     /// Run a scan now.
     Scan,
 }
@@ -519,7 +524,7 @@ pub fn decide(tick: &Tick) -> Decision {
             if tick.now < limit {
                 return match loaded_since(tick, tick.last_attempt_at) {
                     Some(at) => wait_or_scan(at + Nudge::InventorySynced.delay(), tick.now),
-                    None => Decision::Wait(limit),
+                    None => Decision::AwaitLoad(limit),
                 };
             }
         }
@@ -568,6 +573,36 @@ fn loaded_since(tick: &Tick, last: Option<Instant>) -> Option<Instant> {
     tick.nudge
         .and_then(|nudge| nudge.synced_at)
         .filter(|at| last.is_none_or(|last| *at > last))
+}
+
+/// A check, without a walk, that the game's memory can be opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AccessChecked {
+    pub pid: u32,
+    pub at: Instant,
+    pub refused: bool,
+}
+
+/// Whether to check access now. A run waiting for the inventory to load
+/// would otherwise show a refused grant only at the load, minutes later: it
+/// is checked once the game settles, as a walk was before, and a refusal
+/// again at the prompt retry spacing.
+pub fn access_check_due(
+    decision: Decision,
+    run: Option<Run>,
+    checked: Option<AccessChecked>,
+    now: Instant,
+) -> bool {
+    let Some(run) = run.filter(|_| matches!(decision, Decision::AwaitLoad(_))) else {
+        return false;
+    };
+    if now < run.detected_at + FIRST_SCAN_DELAY {
+        return false;
+    }
+    match checked.filter(|checked| checked.pid == run.pid) {
+        None => true,
+        Some(checked) => checked.refused && now >= checked.at + PROMPT_RETRY,
+    }
 }
 
 fn wait_or_scan(due: Instant, now: Instant) -> Decision {
@@ -656,6 +691,7 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
     // same way - no ptrace, or a game parked at the login screen - must not fill
     // the log at one line per tick.
     let mut logged_error: Option<String> = None;
+    let mut access: Option<AccessChecked> = None;
 
     loop {
         std::thread::sleep(TICK);
@@ -693,6 +729,22 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
             Decision::Wait(at) => Some(at),
             _ => None,
         };
+        let mut awaiting_load = matches!(decision, Decision::AwaitLoad(_));
+        if let Some(tracked) = run.filter(|_| access_check_due(decision, run, access, now)) {
+            let refused = crate::services::inventory::acquisition::access_refused(tracked.pid);
+            access = Some(AccessChecked {
+                pid: tracked.pid,
+                at: now,
+                refused: refused.is_some(),
+            });
+            if let Some(error) = refused {
+                if logged_error.as_deref() != Some(error.as_str()) {
+                    eprintln!("tennoworth: automatic scan cannot read the game: {error}");
+                    logged_error = Some(error.clone());
+                }
+                state.update_status(|status| status.last_error = Some(error));
+            }
+        }
         if decision == Decision::Scan {
             if crate::services::inventory::acquisition::scan_in_progress() {
                 // A scan the user asked for owns the scanner. Skip without
@@ -743,7 +795,7 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
                         }
                     }
                 }
-                due = match decide(&tick_at(
+                let next = decide(&tick_at(
                     settings,
                     state.held() || state.trading(Instant::now()),
                     pid,
@@ -752,10 +804,12 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
                     state.nudge(),
                     log_followed(&app),
                     Instant::now(),
-                )) {
+                ));
+                due = match next {
                     Decision::Wait(at) => Some(at),
                     _ => None,
                 };
+                awaiting_load = matches!(next, Decision::AwaitLoad(_));
             }
         }
 
@@ -766,6 +820,7 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
         state.update_status(|status| {
             status.mirror_settings(current);
             status.game_running = pid.is_some();
+            status.awaiting_load = awaiting_load;
             status.next_check_at = due.map(|at| {
                 crate::services::unix_now() + at.saturating_duration_since(after).as_secs() as i64
             });
@@ -897,12 +952,16 @@ mod tests {
         assert_eq!(decide(&t), Decision::Scan, "without the log, it settles");
         t.log_followed = true;
         let limit = fresh.detected_at + SYNC_WAIT;
-        assert_eq!(decide(&t), Decision::Wait(limit));
+        assert_eq!(decide(&t), Decision::AwaitLoad(limit));
         t.nudge = Some(Nudged::new(
             Nudge::Fusion,
             ago(now, Duration::from_secs(90)),
         ));
-        assert_eq!(decide(&t), Decision::Wait(limit), "only a load opens it");
+        assert_eq!(
+            decide(&t),
+            Decision::AwaitLoad(limit),
+            "only a load opens it"
+        );
         t.nudge = Some(Nudged::new(Nudge::InventorySynced, now));
         assert_eq!(
             decide(&t),
@@ -927,13 +986,13 @@ mod tests {
         let mut t = tick(now, Some(7), Some(failing), Some(last));
         assert_eq!(decide(&t), Decision::Scan, "without the log, it retries");
         t.log_followed = true;
-        assert_eq!(decide(&t), Decision::Wait(last + SYNC_WAIT));
+        assert_eq!(decide(&t), Decision::AwaitLoad(last + SYNC_WAIT));
         // A load the last attempt already followed opens nothing.
         t.nudge = Some(Nudged::new(
             Nudge::InventorySynced,
             ago(now, Duration::from_secs(400)),
         ));
-        assert_eq!(decide(&t), Decision::Wait(last + SYNC_WAIT));
+        assert_eq!(decide(&t), Decision::AwaitLoad(last + SYNC_WAIT));
         t.nudge = Some(Nudged::new(Nudge::InventorySynced, now));
         assert_eq!(
             decide(&t),
@@ -947,7 +1006,68 @@ mod tests {
             Nudge::InventorySynced,
             ago(now, Duration::from_secs(400)),
         ));
-        assert_eq!(decide(&t), Decision::Wait(now + SYNC_WAIT));
+        assert_eq!(decide(&t), Decision::AwaitLoad(now + SYNC_WAIT));
+    }
+
+    // Scenario: an update replaced the binary and wiped its ptrace grant;
+    // the player starts the app in the ship. The scan waits for a load, but
+    // the refusal shows once the game settles, as a failed walk showed it.
+    #[test]
+    fn access_is_checked_while_waiting_for_a_load() {
+        let now = Instant::now();
+        let detected = ago(now, FIRST_SCAN_DELAY);
+        let waiting = run(7, detected, 0, false);
+        let awaiting = Decision::AwaitLoad(detected + SYNC_WAIT);
+        assert!(access_check_due(awaiting, Some(waiting), None, now));
+        assert!(
+            !access_check_due(
+                awaiting,
+                Some(waiting),
+                None,
+                ago(now, Duration::from_secs(1))
+            ),
+            "not before the game settles"
+        );
+        assert!(!access_check_due(
+            Decision::Wait(now),
+            Some(waiting),
+            None,
+            now
+        ));
+        assert!(
+            !access_check_due(Decision::Scan, Some(waiting), None, now),
+            "the walk checks"
+        );
+        let checked = |refused, at| AccessChecked {
+            pid: 7,
+            at,
+            refused,
+        };
+        assert!(!access_check_due(
+            awaiting,
+            Some(waiting),
+            Some(checked(false, now)),
+            now + HOUR
+        ));
+        assert!(!access_check_due(
+            awaiting,
+            Some(waiting),
+            Some(checked(true, now)),
+            ago(now + PROMPT_RETRY, Duration::from_secs(1))
+        ));
+        assert!(access_check_due(
+            awaiting,
+            Some(waiting),
+            Some(checked(true, now)),
+            now + PROMPT_RETRY
+        ));
+        let relaunched = run(9, detected, 0, false);
+        assert!(access_check_due(
+            awaiting,
+            Some(relaunched),
+            Some(checked(false, now)),
+            now
+        ));
     }
 
     // Scenario: a scan on the return to the ship, a relay visit, and the

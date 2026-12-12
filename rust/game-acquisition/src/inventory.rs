@@ -30,6 +30,15 @@ pub fn fetch_inventory_bytes(
     Ok((bytes, info))
 }
 
+/// Whether a scan of `pid` could open the game's memory, without walking it:
+/// a refused grant shows as [`ScanFailure::PermissionDenied`] at once, where
+/// a scan may wait for the game before it walks.
+pub fn check_access(pid: u32) -> std::result::Result<(), ScanError> {
+    crate::scan::check_access(pid)
+        .context("memory scan failed")
+        .map_err(ScanError::Failed)
+}
+
 /// One inventory GET against `url`, carrying the session credentials.
 ///
 /// Split out from [`fetch_inventory_bytes`] so the credential boundary is
@@ -153,6 +162,52 @@ impl InventoryScanner {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whether Yama refuses this test a process outside its own descendants
+    /// (scope 1 or 2, without root or the capability): the refusal a player
+    /// whose grant is gone meets.
+    #[cfg(target_os = "linux")]
+    fn refused_outside_descendants() -> bool {
+        let scope = std::fs::read_to_string("/proc/sys/kernel/yama/ptrace_scope")
+            .is_ok_and(|scope| matches!(scope.trim(), "1" | "2"));
+        let privileged = std::fs::read_to_string("/proc/self/status").is_ok_and(|status| {
+            status.lines().any(|line| {
+                line.starts_with("Uid:") && line.split_whitespace().nth(2) == Some("0")
+                    || line.strip_prefix("CapEff:").is_some_and(|caps| {
+                        u64::from_str_radix(caps.trim(), 16).is_ok_and(|caps| caps & (1 << 19) != 0)
+                    })
+            })
+        });
+        scope && !privileged
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_access_check_opens_memory_it_may_read_and_names_a_refusal() {
+        assert!(check_access(std::process::id()).is_ok());
+        let gone = check_access(u32::MAX).unwrap_err();
+        assert_eq!(gone.failure(), None, "a process that exited is no refusal");
+        if !refused_outside_descendants() {
+            return;
+        }
+        // The shell exits at once, so the sleep it started is the user's own
+        // process but no descendant of this one, like the game.
+        let out = std::process::Command::new("sh")
+            .args(["-c", "sleep 30 >/dev/null 2>&1 & echo $!"])
+            .output()
+            .unwrap();
+        let pid: u32 = String::from_utf8(out.stdout)
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
+        let refused = check_access(pid).unwrap_err();
+        let _ = std::process::Command::new("kill")
+            .arg(pid.to_string())
+            .status();
+        assert_eq!(refused.failure(), Some(ScanFailure::PermissionDenied));
+        assert!(refused.into_message().starts_with("memory scan failed: "));
+    }
 
     const SENTINEL_AID: &str = "0123456789abcdef01234567";
     const SENTINEL_NONCE: &str = "918273645";

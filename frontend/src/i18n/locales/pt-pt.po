@@ -8610,6 +8610,12 @@ msgctxt "settings.scan.next"
 msgid "Next scan around {time}."
 msgstr "Próxima análise por volta de {time}."
 
+#. Automatic scan status: the scan waits for the game to load the inventory, because only then can it be read.
+#, fuzzy
+msgctxt "settings.scan.awaitingLoad"
+msgid "Next scan when the game loads your inventory, as it does on your return to the ship."
+msgstr "Próxima análise quando o jogo carregar o teu inventário, como ao regressares à nave."
+
 #. Automatic scan status.
 #, fuzzy
 msgctxt "settings.scan.watching"

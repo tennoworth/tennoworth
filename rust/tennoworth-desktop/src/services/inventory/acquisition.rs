@@ -49,6 +49,18 @@ fn scan_problem(failure: ScanFailure) -> Problem {
     }
 }
 
+/// Whether `pid`'s memory is refused to a scan, checked without walking it:
+/// the refusal's message, recorded as the scan's own failure so Settings and
+/// the verdicts see it as soon as a failed walk would have shown it.
+pub(crate) fn access_refused(pid: u32) -> Option<String> {
+    let error = game_acquisition::inventory::check_access(pid).err()?;
+    let failure = error
+        .failure()
+        .filter(|failure| *failure == ScanFailure::PermissionDenied)?;
+    SCAN.failed(scan_problem(failure));
+    Some(error.into_message())
+}
+
 /// Whether a scan already owns the scanner. The automatic scanner asks before it
 /// spends an attempt, so a collision with a user-clicked scan is a silent skip
 /// rather than a failed attempt against the user's cadence.

@@ -703,30 +703,41 @@ pub(super) fn no_creds_message(cred_matches_without_groups: usize) -> String {
 
 // ---- Linux ---------------------------------------------------------------
 
+/// Open `pid`'s memory map and memory: what a scan needs before it walks.
+///
+/// The kernel checks ptrace access when each file is opened and later reads
+/// use the address space pinned then, so the capability is effective for the
+/// two opens only. Both are inside: a game running as another user needs it
+/// for `maps` as well.
 #[cfg(target_os = "linux")]
-pub fn scan_session(pid: u32) -> Result<SessionInfo> {
+fn open_process(pid: u32) -> Result<(std::fs::File, std::fs::File)> {
     use anyhow::Context;
     use std::fs::File;
+
+    let maps_path = format!("/proc/{pid}/maps");
+    let mem_path = format!("/proc/{pid}/mem");
+    let _raised = crate::capability::PtraceRaised::raise();
+    let maps_file = File::open(&maps_path)
+        .with_context(|| format!("cannot open {maps_path} - does PID {pid} exist?"))?;
+    let mem_file = File::open(&mem_path).map_err(|e| ptrace_open_error(&mem_path, pid, e))?;
+    Ok((maps_file, mem_file))
+}
+
+/// Whether a scan could open `pid`'s memory, without reading any of it.
+#[cfg(target_os = "linux")]
+pub fn check_access(pid: u32) -> Result<()> {
+    open_process(pid).map(drop)
+}
+
+#[cfg(target_os = "linux")]
+pub fn scan_session(pid: u32) -> Result<SessionInfo> {
     use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 
     // One snapshot for the whole scan - a definitions swap landing mid-run
     // must not change the patterns underneath it.
     let pats = current_patterns();
 
-    let maps_path = format!("/proc/{pid}/maps");
-    let mem_path = format!("/proc/{pid}/mem");
-
-    // The kernel checks ptrace access when each file is opened and later reads
-    // use the address space pinned then, so the capability is effective for
-    // the two opens only. Both are inside: a game running as another user
-    // needs it for `maps` as well.
-    let (maps_file, mut mem_file) = {
-        let _raised = crate::capability::PtraceRaised::raise();
-        let maps_file = File::open(&maps_path)
-            .with_context(|| format!("cannot open {maps_path} - does PID {pid} exist?"))?;
-        let mem_file = File::open(&mem_path).map_err(|e| ptrace_open_error(&mem_path, pid, e))?;
-        (maps_file, mem_file)
-    };
+    let (maps_file, mut mem_file) = open_process(pid)?;
 
     let mut counts = PatternCounts::default();
     let budget = ScanBudget::default();
@@ -900,6 +911,34 @@ pub(super) fn ptrace_open_error(mem_path: &str, pid: u32, e: std::io::Error) -> 
 }
 
 // ---- Windows -------------------------------------------------------------
+
+/// Whether a scan could open `pid` for reading, without reading any of it.
+#[cfg(target_os = "windows")]
+pub fn check_access(pid: u32) -> Result<()> {
+    use anyhow::Context;
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, PROCESS_QUERY_INFORMATION, PROCESS_VM_READ,
+    };
+
+    // SAFETY: OpenProcess takes no pointers; a handle it returns is closed
+    // exactly once, here.
+    unsafe {
+        let opened = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, 0, pid);
+        if opened.is_null() {
+            let error = std::io::Error::last_os_error();
+            if error.kind() == std::io::ErrorKind::PermissionDenied {
+                return Err(error).context(Classified {
+                    failure: ScanFailure::PermissionDenied,
+                    message: OPEN_PROCESS_FAILED.to_string(),
+                });
+            }
+            return Err(error).context(OPEN_PROCESS_FAILED);
+        }
+        CloseHandle(opened);
+    }
+    Ok(())
+}
 
 #[cfg(target_os = "windows")]
 pub fn scan_session(pid: u32) -> Result<SessionInfo> {
