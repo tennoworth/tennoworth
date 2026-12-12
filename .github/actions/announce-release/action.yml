@@ -1,0 +1,33 @@
+name: Announce a desktop release
+description: >
+  Posts a release announcement rendered by `bun scripts/release.ts announce
+  --dry-run` to the project's Discord channel, once, and publishes it to
+  following servers when the channel is an announcement channel. A failure is
+  reported as a warning and in the run summary, and fails the step.
+inputs:
+  payload:
+    description: The Discord message JSON the release script rendered.
+    required: true
+  channel:
+    description: The Discord channel id.
+    required: true
+  token:
+    description: The bot token.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Post the announcement
+      shell: bash
+      env:
+        ANNOUNCEMENT: ${{ inputs.payload }}
+        DISCORD_RELEASE_CHANNEL: ${{ inputs.channel }}
+        DISCORD_BOT_TOKEN: ${{ inputs.token }}
+      run: |
+        set -euo pipefail
+        if ! command -v node >/dev/null; then
+          echo "::warning title=Discord announcement failed::node is not installed on this runner"
+          printf '### Discord announcement\n\nNot announced: node is not installed on this runner.\n' >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+        fi
+        node "$GITHUB_ACTION_PATH/deliver.mjs"
