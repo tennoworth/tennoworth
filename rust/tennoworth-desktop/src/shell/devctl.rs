@@ -274,8 +274,19 @@ impl Ops for TauriOps {
             .app
             .get_webview_window(window)
             .ok_or_else(|| format!("no window `{window}`"))?;
-        target.open_devtools();
-        Ok(())
+        // Tauri has no inspector in an optimized build. The harness itself
+        // only runs in debug builds, but this module also compiles into the
+        // release test binary.
+        #[cfg(debug_assertions)]
+        {
+            target.open_devtools();
+            Ok(())
+        }
+        #[cfg(not(debug_assertions))]
+        {
+            drop(target);
+            Err("devtools exist only in a debug build".to_string())
+        }
     }
 
     fn db_path(&self) -> Result<PathBuf, String> {
