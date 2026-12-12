@@ -35,8 +35,8 @@ export function shouldCrosspost(channelType, message) {
 
 /**
  * Announces once: an existing message carrying the release URL among the
- * channel's latest 50 is left alone, so a re-run never posts twice. A failed
- * crosspost is a warning, because the message itself is already up.
+ * channel's latest 50 is left alone, so a re-run never posts twice, and only
+ * the bot's own message is crossposted then. A failed crosspost is a warning, because the message itself is already up.
  */
 export async function announce({ payload, channel, token, fetch = globalThis.fetch }) {
   const url = payload?.embeds?.[0]?.url;
@@ -79,11 +79,18 @@ export async function announce({ payload, channel, token, fetch = globalThis.fet
     }
   };
 
-  const { type } = await request("GET", `/channels/${channel}`);
+  const { type, last_message_id: lastMessage } = await request("GET", `/channels/${channel}`);
   const recent = await request("GET", `/channels/${channel}/messages?limit=50`);
-  const existing = (Array.isArray(recent) ? recent : []).find((message) => carriesRelease(message, url));
+  // Without Read Message History Discord answers with an empty list, not an
+  // error, which would make every run look like the first.
+  if (lastMessage && (!Array.isArray(recent) || recent.length === 0)) {
+    throw new Error("the channel has messages but its history reads empty; the bot needs Read Message History");
+  }
+  const existing = recent.find((message) => carriesRelease(message, url));
   if (existing) {
-    return { outcome: "present", messageId: existing.id, crossposted: await crosspost(type, existing), warnings };
+    const { id: self } = await request("GET", "/users/@me");
+    const ours = existing.author?.id === self;
+    return { outcome: "present", messageId: existing.id, crossposted: ours && await crosspost(type, existing), warnings };
   }
   const posted = await request("POST", `/channels/${channel}/messages`, payload);
   return { outcome: "posted", messageId: posted?.id, crossposted: await crosspost(type, posted), warnings };

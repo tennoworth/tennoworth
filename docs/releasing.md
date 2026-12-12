@@ -194,11 +194,15 @@ used by `run-scrape.sh`) rather than unsetting the variable.
    only each change's bold lead-in, and is cut with a link to the full notes
    only if that is still too long; the message pings no one. The bot token is
    the `DISCORD_BOT_TOKEN` secret of the `desktop-release` environment and the
-   channel is the repository variable `DISCORD_RELEASE_CHANNEL`. The step
+   channel is the repository variable `DISCORD_RELEASE_CHANNEL`. The bot
+   needs View Channel, Send Messages, Embed Links and Read Message History
+   there, and Manage Messages to publish to following servers. The step
    skips a release already among the channel's latest 50 messages, publishes
    the post to following servers when the channel is an announcement
    channel, and never fails the release: a failure is a warning in the run
-   and its summary. To announce again, or announce an earlier release, run
+   and its summary. The post can precede the `desktop-latest` refresh by a
+   minute, so an app checking in that minute is not yet offered the update.
+   To announce again, or announce an earlier release, run
    **Actions → announce-release** from `main` with the version; it needs the
    same environment approval and refuses a release that is not published.
 7. Verify the public release assets, the updater manifest and the

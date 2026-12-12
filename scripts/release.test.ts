@@ -1078,8 +1078,9 @@ describe('Discord release announcement', () => {
 
   const TOKEN = 'MTIz.fake-bot-token.secret';
   const CHANNEL = '123456789012345678';
+  const BOT = '876543210987654321';
   /** A fake Discord: the channel's type, its recent messages, and which calls fail. */
-  function discord(options: { type?: number; messages?: any[]; fail?: RegExp; throws?: RegExp } = {}) {
+  function discord(options: { type?: number; messages?: any[]; last?: string; fail?: RegExp; throws?: RegExp } = {}) {
     const calls: { method: string; url: string; headers: Record<string, string>; body?: any }[] = [];
     const fetch = async (url: string, init: any) => {
       const call = { method: init.method, url, headers: init.headers, body: init.body === undefined ? undefined : JSON.parse(init.body) };
@@ -1088,7 +1089,8 @@ describe('Discord release announcement', () => {
       if (options.throws?.test(route)) throw new Error(`connect failed with ${init.headers.Authorization}`);
       if (options.fail?.test(route)) return new Response(`{"message":"Missing Access","token":"${TOKEN}"}`, { status: 403 });
       if (route.endsWith('/messages') && call.method === 'GET') return Response.json(options.messages ?? []);
-      if (route === `GET /api/v10/channels/${CHANNEL}`) return Response.json({ id: CHANNEL, type: options.type ?? 0 });
+      if (route === `GET /api/v10/channels/${CHANNEL}`) return Response.json({ id: CHANNEL, type: options.type ?? 0, last_message_id: options.messages?.length ? options.messages[0].id : (options.last ?? null) });
+      if (route === 'GET /api/v10/users/@me') return Response.json({ id: BOT });
       if (route === `POST /api/v10/channels/${CHANNEL}/messages`) return Response.json({ id: '999', flags: 0 });
       if (route.endsWith('/crosspost')) return Response.json({ id: '999', flags: 1 });
       return new Response('not found', { status: 404 });
@@ -1127,12 +1129,22 @@ describe('Discord release announcement', () => {
     expect(result).toEqual({ outcome: 'posted', messageId: '999', crossposted: true, warnings: [] });
     expect(fake.routes().at(-1)).toBe(`POST /api/v10/channels/${CHANNEL}/messages/999/crosspost`);
 
-    const earlier = discord({ type: 5, messages: [{ id: '7', flags: 0, embeds: [{ url: page('0.10.113') }] }] });
+    const earlier = discord({ type: 5, messages: [{ id: '7', flags: 0, author: { id: BOT }, embeds: [{ url: page('0.10.113') }] }] });
     expect(await announce({ payload, channel: CHANNEL, token: TOKEN, fetch: earlier.fetch }))
       .toEqual({ outcome: 'present', messageId: '7', crossposted: true, warnings: [] });
+    const someoneElse = discord({ type: 5, messages: [{ id: '7', flags: 0, author: { id: '1' }, content: page('0.10.113') }] });
+    expect(await announce({ payload, channel: CHANNEL, token: TOKEN, fetch: someoneElse.fetch }))
+      .toEqual({ outcome: 'present', messageId: '7', crossposted: false, warnings: [] });
+    expect(someoneElse.calls.filter(call => call.method === 'POST')).toEqual([]);
     const published = discord({ type: 5, messages: [{ id: '7', flags: 1, embeds: [{ url: page('0.10.113') }] }] });
     await announce({ payload, channel: CHANNEL, token: TOKEN, fetch: published.fetch });
     expect(published.calls.filter(call => call.method === 'POST')).toEqual([]);
+  });
+
+  test('a history the bot cannot read is a failure, not a first announcement', async () => {
+    const fake = discord({ last: '555' });
+    await expect(announce({ payload, channel: CHANNEL, token: TOKEN, fetch: fake.fetch })).rejects.toThrow('Read Message History');
+    expect(fake.calls.filter(call => call.method === 'POST')).toEqual([]);
   });
 
   test('a failed crosspost is a warning, not a failure', async () => {

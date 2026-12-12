@@ -681,7 +681,8 @@ jobs:
       # environment, and another job in it would be another approval. A
       # Discord outage must never fail a published release, so the step only
       # warns, in the annotations and the run summary; announce-release.yml
-      # re-announces, and a re-run never posts twice.
+      # re-announces, and a re-run never posts twice. The post precedes the
+      # desktop-latest refresh by about a minute.
       - name: Announce in Discord
         continue-on-error: true
         timeout-minutes: 3
