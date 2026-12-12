@@ -20,7 +20,7 @@ describe('dev-desktop', () => {
   });
 
   test('the build turns off self-update and never writes the ordinary target', () => {
-    const env = buildEnv(5181, {});
+    const env = buildEnv(5181, '/cfg/dev', {});
     expect(env.TENNOWORTH_DEV_BUILD).toBe('1');
     expect(env.CARGO_TARGET_DIR).toBe(join(ROOT, 'rust', 'target', 'dev-profile'));
     expect(devTargetDir({ CARGO_TARGET_DIR: '/big/target' })).toBe(join('/big/target', 'dev-profile'));
@@ -34,8 +34,7 @@ describe('dev-desktop', () => {
     expect(devConfigDir({ APPDATA: 'C:\\Users\\p\\AppData\\Roaming' }, 'win32', 'C:\\Users\\p')).toBe(
       join('C:\\Users\\p\\AppData\\Roaming', DEV_IDENTIFIER),
     );
-    expect(runEnv(linux, {}).TENNOWORTH_JWT_PATH).toBe(join(linux, 'wfminv', 'wfm-jwt.enc'));
-    expect(runEnv(linux, { TENNOWORTH_JWT_PATH: '/elsewhere.enc' }).TENNOWORTH_JWT_PATH).toBe('/elsewhere.enc');
+    expect(buildEnv(5181, linux, {}).TENNOWORTH_DEV_JWT_PATH).toBe(join(linux, 'wfminv', 'wfm-jwt.enc'));
     expect(runEnv(linux, {}).TENNOWORTH_LOG_FILE).toBe(join(linux, 'logs', 'desktop.jsonl'));
   });
 });

@@ -368,7 +368,8 @@ ordinary debug binary and the probe are unaffected.
 Both apps read the same game log, so sign only one of them in to a
 warframe.market account at a time: two signed-in apps would each act on one
 sale. The dev build starts with the automatic sale follow-up off for that
-reason. Every checkout shares the one dev identity, so a branch that migrates
+reason, so it shows the sale and verdict pages most players do not see until
+that is turned on, and once turned on it stays on for every checkout. Every checkout shares the one dev identity, so a branch that migrates
 the database moves it for all of them; to start over, remove `app.tennoworth.dev`
 from the platform's data and config directories (`~/.local/share` and
 `~/.config` on Linux, `%APPDATA%` and `%LOCALAPPDATA%` on Windows). End a

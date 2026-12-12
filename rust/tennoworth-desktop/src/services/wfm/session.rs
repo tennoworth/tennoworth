@@ -181,7 +181,11 @@ impl Drop for PlanRequestScope {
 
 impl WfmSession {
     pub fn new() -> Self {
-        let overridden = std::env::var_os("TENNOWORTH_JWT_PATH");
+        // scripts/dev-desktop.ts bakes the dev identity's own path into a dev
+        // build, so launching that binary directly never signs in as, or
+        // resumes the pending plan of, the installed app.
+        let overridden = std::env::var_os("TENNOWORTH_JWT_PATH")
+            .or_else(|| option_env!("TENNOWORTH_DEV_JWT_PATH").map(Into::into));
         let use_keyring = overridden.is_none();
         let jwt_path = overridden
             .map(PathBuf::from)
