@@ -16,7 +16,7 @@ export function humanError(e: unknown): string {
 /**
  * Reduce an error to one fixed category, never a fragment of its text, which
  * may carry secrets. Scan failures are matched by their own wording first:
- * their help text mentions "network" and would otherwise read as a connection
+ * their help text can mention "network" and would otherwise read as a connection
  * problem. That wording is pinned by tests/fixtures/scan-error-categories.
  */
 export function diagnosticError(error: unknown): string | null {

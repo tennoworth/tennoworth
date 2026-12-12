@@ -13,6 +13,17 @@ use market_domain::holdings::EvidenceFacts;
 
 use crate::persistence::Db;
 
+/// How the latest scan attempt failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FailedAttempt {
+    /// The walk found no session credentials: they are in the game's memory
+    /// only around its own requests, so this says when the walk came, not
+    /// what the player holds.
+    NoCredentials,
+    /// Anything else, such as the game's memory refused to the app.
+    Other,
+}
+
 /// What the running app knows that a scan does not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Watch {
@@ -27,8 +38,8 @@ pub struct Watch {
     /// inventory loaded, a return to the ship, which also ends a visit to
     /// Baro's relay, or a fusion), unix seconds; 0 when it has not this run.
     pub inventory_changed_at: i64,
-    /// The latest scan attempt failed: the player may hold what it never saw.
-    pub attempt_failed: bool,
+    /// How the latest scan attempt failed, if it did.
+    pub failed_attempt: Option<FailedAttempt>,
     /// Unix seconds.
     pub now: i64,
 }
@@ -54,12 +65,22 @@ impl Watch {
             recording,
             same_account,
             inventory_changed_at: crate::services::game_log::reactions::inventory_changed_at(),
-            attempt_failed: matches!(
-                super::acquisition::scan_state(),
-                crate::services::diagnostics::ComponentState::Failing { .. }
-            ),
+            failed_attempt: failed_attempt(super::acquisition::scan_state()),
             now: crate::services::unix_now(),
         }
+    }
+}
+
+/// How the scan's `state` says its latest attempt failed.
+fn failed_attempt(state: crate::services::diagnostics::ComponentState) -> Option<FailedAttempt> {
+    use crate::services::diagnostics::{ComponentState, ProblemCode};
+    match state {
+        ComponentState::Failing {
+            code: ProblemCode::CredentialsNotFound,
+            ..
+        } => Some(FailedAttempt::NoCredentials),
+        ComponentState::Failing { .. } => Some(FailedAttempt::Other),
+        ComponentState::Working | ComponentState::Unknown => None,
     }
 }
 
@@ -68,7 +89,9 @@ impl Watch {
 /// allowance still follows the log from that scan, which it stops at a gap,
 /// a new game log, a trade overlapping the scan or an app restart. The game
 /// must not have said the inventory changed since the walk began
-/// ([`Db::scan_window_start`]).
+/// ([`Db::scan_window_start`]). A later attempt that found no credentials
+/// leaves the scan standing: what it would have said, the log says
+/// ([`FailedAttempt::NoCredentials`]).
 pub fn facts(db: &Db, watch: &Watch) -> rusqlite::Result<EvidenceFacts> {
     let now = watch.now.saturating_mul(1000);
     let game_scan = db
@@ -89,7 +112,7 @@ pub fn facts(db: &Db, watch: &Watch) -> rusqlite::Result<EvidenceFacts> {
     Ok(EvidenceFacts {
         scan: true,
         latest: true,
-        attempt_failed: watch.attempt_failed,
+        attempt_failed: watch.failed_attempt == Some(FailedAttempt::Other),
         same_account: watch.same_account,
         inventory_changed,
         monitoring: watch.recording && allowance.monitoring && allowance.snapshot_id == Some(id),
@@ -195,7 +218,7 @@ mod tests {
             recording: true,
             same_account: Some(true),
             inventory_changed_at: 0,
-            attempt_failed: false,
+            failed_attempt: None,
             now: taken,
         }
     }
@@ -243,10 +266,59 @@ mod tests {
         assert_eq!(judged(&db, &watching(0)), Evidence::None(Gap::NoScan));
         let (_, taken) = followed(&db);
         let failed = Watch {
-            attempt_failed: true,
+            failed_attempt: Some(FailedAttempt::Other),
             ..watching(taken)
         };
         assert_eq!(judged(&db, &failed), Evidence::None(Gap::AttemptFailed));
+    }
+
+    #[test]
+    fn only_a_walk_without_credentials_is_read_as_one() {
+        use crate::services::diagnostics::{ComponentState, Problem, ProblemCode};
+        let failing = |code| failed_attempt(ComponentState::from(Problem::new(code)));
+        assert_eq!(
+            failing(ProblemCode::CredentialsNotFound),
+            Some(FailedAttempt::NoCredentials)
+        );
+        assert_eq!(
+            failing(ProblemCode::PermissionDenied),
+            Some(FailedAttempt::Other)
+        );
+        assert_eq!(
+            failed_attempt(ComponentState::from(Problem::with_status(
+                ProblemCode::EndpointRejected,
+                403
+            ))),
+            Some(FailedAttempt::Other)
+        );
+        assert_eq!(failed_attempt(ComponentState::Working), None);
+        assert_eq!(failed_attempt(ComponentState::Unknown), None);
+    }
+
+    // Scenario: a scan on the return to the ship, then the next automatic
+    // walk comes after the credentials left the game's memory. The scan
+    // still says what the player holds unless the log says otherwise.
+    #[test]
+    fn a_walk_that_found_no_credentials_leaves_the_scan_standing() {
+        let db = Db::open_in_memory().unwrap();
+        let (_, taken) = followed(&db);
+        let after = |failed_attempt, inventory_changed_at| Watch {
+            failed_attempt,
+            inventory_changed_at,
+            now: taken + 300,
+            ..watching(taken)
+        };
+        let no_credentials = Some(FailedAttempt::NoCredentials);
+        assert_eq!(judged(&db, &after(no_credentials, 0)), Evidence::Watched);
+        assert_eq!(
+            judged(&db, &after(no_credentials, taken + 200)),
+            Evidence::None(Gap::InventoryChanged)
+        );
+        assert_eq!(
+            judged(&db, &after(Some(FailedAttempt::Other), 0)),
+            Evidence::None(Gap::AttemptFailed),
+            "a refused grant still stops every verdict"
+        );
     }
 
     // Scenario: the player scans late in the UTC day, trades either side of

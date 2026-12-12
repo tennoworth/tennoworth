@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, spyOn, test } from "bun:test";
 
 import { Buffer } from "node:buffer";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -7,7 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { announce, carriesRelease, main as deliverAnnouncement, shouldCrosspost } from "../.github/actions/announce-release/deliver.mjs";
 import {
+  announcementPayload,
   appNotesCatalog,
   liveMarketDecision,
   lockedTauriVersion,
@@ -993,4 +995,263 @@ test('raw desktop updates do not enable archive extraction', () => {
   expect(updater.features).toEqual(['rustls-tls']);
   const lock = Bun.TOML.parse(readFileSync(new URL('../rust/Cargo.lock', import.meta.url), 'utf8')) as any;
   expect(lock.package.some((entry: any) => entry.name === 'zip')).toBe(false);
+});
+
+describe('Discord release announcement', () => {
+  const source = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
+  const long = releaseNotesBody(source, '0.10.112');
+  const short = releaseNotesBody(source, '0.10.113');
+  const page = (version: string) => `https://github.com/tennoworth/tennoworth/releases/tag/desktop-v${version}`;
+  const size = (payload: any) => payload.embeds[0].title.length + payload.embeds[0].description.length;
+
+  test('a one-change release keeps its title, introduction, bullet and download link', () => {
+    const payload = announcementPayload(short, '0.10.113');
+    expect(payload.allowed_mentions).toEqual({ parse: [] });
+    const [embed] = payload.embeds;
+    expect(embed.title).toBe('🩹 TennoWorth Desktop 0.10.113');
+    expect(embed.url).toBe(page('0.10.113'));
+    expect(embed.color).toBe(0x99aab5);
+    const description = embed.description;
+    expect(description).toStartWith('TennoWorth Desktop 0.10.113 is ready.\n\nThis hotfix is for everyone who scans');
+    expect(description).toContain('**Scanning**\n- **Inventory scans work again** Warframe\'s December 11 update');
+    expect(description).toEndWith(`The scan now also finds it in the game's login data.\n\nTennoWorth updates itself; downloads: ${page('0.10.113')}`);
+    expect(description).not.toContain('<!--');
+    expect(description).not.toContain('app-note');
+    expect(description).not.toContain('## ');
+  });
+
+  test('a release over the embed limit keeps every category with bold lead-ins only', () => {
+    const full = long.replace(/ <!-- app-note [^\n]+ -->$/gm, '');
+    expect(full.length).toBeGreaterThan(4096);
+    const payload = announcementPayload(long, '0.10.112');
+    const description = payload.embeds[0].description;
+    expect(description.length).toBeLessThanOrEqual(4096);
+    expect(size(payload)).toBeLessThanOrEqual(6000);
+    for (const category of ['Selling', 'Listings', 'Trading', 'Scanning and prices', 'Reliability and security']) {
+      expect(description).toContain(`**${category}**\n- **`);
+    }
+    expect(description).toContain('- **No prices under 5p**\n');
+    expect(description).not.toContain('Every send is checked');
+    expect(description.match(/^- \*\*[^*]+\*\*$/gm)).toHaveLength(15);
+    expect(description).toEndWith(`TennoWorth updates itself; downloads: ${page('0.10.112')}`);
+    expect(description).not.toContain('<!--');
+  });
+
+  test('when even the lead-ins do not fit, the text is cut at a line and links the full notes', () => {
+    const padded = long.replace(/^- \*\*([^*]+)\*\*/gm, (_, lead) => `- **${lead} ${'and more '.repeat(40).trim()}**`);
+    const payload = announcementPayload(padded, '0.10.112');
+    const description = payload.embeds[0].description;
+    expect(description.length).toBeLessThanOrEqual(4096);
+    expect(size(payload)).toBeLessThanOrEqual(6000);
+    expect(description).toEndWith(`\n…\n\nFull notes: ${page('0.10.112')}\n\nTennoWorth updates itself; downloads: ${page('0.10.112')}`);
+    expect(description.split('\n…\n')[0]).toMatch(/\*\*$/);
+  });
+
+  test('mentions in the notes never ping', () => {
+    const pinging = short.replace('so scans failed.', 'so scans failed. @everyone @here <@&123456789012345678>');
+    const payload = announcementPayload(pinging, '0.10.113');
+    expect(payload.embeds[0].description).toContain('@everyone');
+    expect(payload.allowed_mentions).toEqual({ parse: [] });
+  });
+
+  test('notes that fail the release contract are not announced', () => {
+    expect(() => announcementPayload(short, '0.10.112')).toThrow('TennoWorth Desktop 0.10.112');
+    expect(() => announcementPayload(releaseNotesTemplate('0.10.114', '2026-12-13'), '0.10.114')).toThrow('placeholders');
+  });
+
+  test('a message announces a release only by its exact release URL', () => {
+    const url = page('0.10.11');
+    expect(carriesRelease({ embeds: [{ url }] }, url)).toBe(true);
+    expect(carriesRelease({ content: `Out now: ${url}.` }, url)).toBe(true);
+    expect(carriesRelease({ embeds: [{ description: `downloads: ${url}` }] }, url)).toBe(true);
+    expect(carriesRelease({ embeds: [{ url: page('0.10.113') }] }, url)).toBe(false);
+    expect(carriesRelease({ content: `${url}.1` }, url)).toBe(false);
+    expect(carriesRelease({ content: 'TennoWorth Desktop 0.10.11' }, url)).toBe(false);
+    expect(carriesRelease({}, url)).toBe(false);
+  });
+
+  test('only an announcement channel crossposts, and only once', () => {
+    expect(shouldCrosspost(5, { id: '1' })).toBe(true);
+    expect(shouldCrosspost(5, { id: '1', flags: 1 })).toBe(false);
+    expect(shouldCrosspost(0, { id: '1' })).toBe(false);
+  });
+
+  const TOKEN = 'MTIz.fake-bot-token.secret';
+  const CHANNEL = '123456789012345678';
+  const BOT = '876543210987654321';
+  /** A fake Discord: the channel's type, its recent messages, and which calls fail. */
+  function discord(options: { type?: number; messages?: any[]; last?: string; fail?: RegExp; throws?: RegExp } = {}) {
+    const calls: { method: string; url: string; headers: Record<string, string>; body?: any }[] = [];
+    const fetch = async (url: string, init: any) => {
+      const call = { method: init.method, url, headers: init.headers, body: init.body === undefined ? undefined : JSON.parse(init.body) };
+      calls.push(call);
+      const route = `${call.method} ${new URL(url).pathname}`;
+      if (options.throws?.test(route)) throw new Error(`connect failed with ${init.headers.Authorization}`);
+      if (options.fail?.test(route)) return new Response(`{"message":"Missing Access","token":"${TOKEN}"}`, { status: 403 });
+      if (route.endsWith('/messages') && call.method === 'GET') return Response.json(options.messages ?? []);
+      if (route === `GET /api/v10/channels/${CHANNEL}`) return Response.json({ id: CHANNEL, type: options.type ?? 0, last_message_id: options.messages?.length ? options.messages[0].id : (options.last ?? null) });
+      if (route === 'GET /api/v10/users/@me') return Response.json({ id: BOT });
+      if (route === `POST /api/v10/channels/${CHANNEL}/messages`) return Response.json({ id: '999', flags: 0 });
+      if (route.endsWith('/crosspost')) return Response.json({ id: '999', flags: 1 });
+      return new Response('not found', { status: 404 });
+    };
+    return { calls, fetch, routes: () => calls.map(call => `${call.method} ${new URL(call.url).pathname}${new URL(call.url).search}`) };
+  }
+  const payload = announcementPayload(short, '0.10.113');
+
+  test('posts once to a plain channel, with the bot token in the header only', async () => {
+    const fake = discord({ messages: [{ id: '1', embeds: [{ url: page('0.10.112') }] }] });
+    const result = await announce({ payload, channel: CHANNEL, token: TOKEN, fetch: fake.fetch });
+    expect(result).toEqual({ outcome: 'posted', messageId: '999', crossposted: false, warnings: [] });
+    expect(fake.routes()).toEqual([
+      `GET /api/v10/channels/${CHANNEL}`,
+      `GET /api/v10/channels/${CHANNEL}/messages?limit=50`,
+      `POST /api/v10/channels/${CHANNEL}/messages`,
+    ]);
+    expect(fake.calls[2].body).toEqual(payload);
+    for (const call of fake.calls) {
+      expect(call.url).toStartWith('https://discord.com/api/v10/');
+      expect(call.url).not.toContain(TOKEN);
+      expect(call.headers.Authorization).toBe(`Bot ${TOKEN}`);
+    }
+  });
+
+  test('a release already in the channel is not posted again', async () => {
+    const fake = discord({ messages: [{ id: '42', content: 'hello' }, { id: '7', embeds: [{ url: page('0.10.113') }] }] });
+    const result = await announce({ payload, channel: CHANNEL, token: TOKEN, fetch: fake.fetch });
+    expect(result).toEqual({ outcome: 'present', messageId: '7', crossposted: false, warnings: [] });
+    expect(fake.calls.filter(call => call.method === 'POST')).toEqual([]);
+  });
+
+  test('an announcement channel publishes the post to following servers', async () => {
+    const fake = discord({ type: 5 });
+    const result = await announce({ payload, channel: CHANNEL, token: TOKEN, fetch: fake.fetch });
+    expect(result).toEqual({ outcome: 'posted', messageId: '999', crossposted: true, warnings: [] });
+    expect(fake.routes().at(-1)).toBe(`POST /api/v10/channels/${CHANNEL}/messages/999/crosspost`);
+
+    const earlier = discord({ type: 5, messages: [{ id: '7', flags: 0, author: { id: BOT }, embeds: [{ url: page('0.10.113') }] }] });
+    expect(await announce({ payload, channel: CHANNEL, token: TOKEN, fetch: earlier.fetch }))
+      .toEqual({ outcome: 'present', messageId: '7', crossposted: true, warnings: [] });
+    const someoneElse = discord({ type: 5, messages: [{ id: '7', flags: 0, author: { id: '1' }, content: page('0.10.113') }] });
+    expect(await announce({ payload, channel: CHANNEL, token: TOKEN, fetch: someoneElse.fetch }))
+      .toEqual({ outcome: 'present', messageId: '7', crossposted: false, warnings: [] });
+    expect(someoneElse.calls.filter(call => call.method === 'POST')).toEqual([]);
+    const published = discord({ type: 5, messages: [{ id: '7', flags: 1, embeds: [{ url: page('0.10.113') }] }] });
+    await announce({ payload, channel: CHANNEL, token: TOKEN, fetch: published.fetch });
+    expect(published.calls.filter(call => call.method === 'POST')).toEqual([]);
+  });
+
+  test('a history the bot cannot read is a failure, not a first announcement', async () => {
+    const fake = discord({ last: '555' });
+    await expect(announce({ payload, channel: CHANNEL, token: TOKEN, fetch: fake.fetch })).rejects.toThrow('Read Message History');
+    expect(fake.calls.filter(call => call.method === 'POST')).toEqual([]);
+  });
+
+  test('a failed crosspost is a warning, not a failure', async () => {
+    const fake = discord({ type: 5, fail: /crosspost$/ });
+    const result = await announce({ payload, channel: CHANNEL, token: TOKEN, fetch: fake.fetch });
+    expect(result.outcome).toBe('posted');
+    expect(result.crossposted).toBe(false);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain('HTTP 403');
+    expect(result.warnings[0]).not.toContain(TOKEN);
+  });
+
+  test('refuses a missing token, a malformed channel and a payload without its release URL before any request', async () => {
+    const fake = discord();
+    await expect(announce({ payload, channel: CHANNEL, token: '', fetch: fake.fetch })).rejects.toThrow('DISCORD_BOT_TOKEN');
+    await expect(announce({ payload, channel: '../guilds/1', token: TOKEN, fetch: fake.fetch })).rejects.toThrow('channel id');
+    await expect(announce({ payload: { embeds: [{}] }, channel: CHANNEL, token: TOKEN, fetch: fake.fetch })).rejects.toThrow('release URL');
+    expect(fake.calls).toEqual([]);
+  });
+
+  async function report(env: Record<string, string>, payloadText: string | undefined, fetch: any) {
+    const dir = mkdtempSync(join(tmpdir(), 'announce-'));
+    const summary = join(dir, 'summary');
+    const logged: string[] = [];
+    const log = spyOn(console, 'log').mockImplementation((...args: unknown[]) => { logged.push(args.join(' ')); });
+    try {
+      const status = await deliverAnnouncement({ ...env, GITHUB_STEP_SUMMARY: summary }, payloadText, fetch);
+      return { status, stdout: logged.join('\n'), summary: existsSync(summary) ? readFileSync(summary, 'utf8') : '' };
+    } finally {
+      log.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  const env = { DISCORD_BOT_TOKEN: TOKEN, DISCORD_RELEASE_CHANNEL: CHANNEL };
+
+  test('a Discord failure is a warning and a summary line, and never shows the token', async () => {
+    for (const fake of [discord({ fail: /messages$/ }), discord({ throws: /channels/ })]) {
+      const out = await report(env, JSON.stringify(payload), fake.fetch);
+      expect(out.status).toBe(1);
+      expect(out.stdout).toStartWith('::warning title=Discord announcement failed::');
+      expect(out.summary).toContain('Not announced:');
+      expect(out.stdout + out.summary).not.toContain(TOKEN);
+    }
+    const unrendered = await report(env, '', discord().fetch);
+    expect(unrendered.status).toBe(1);
+    expect(unrendered.summary).toContain('no announcement was rendered');
+  });
+
+  test('a success is recorded in the run summary, and a crosspost warning annotated', async () => {
+    const posted = await report(env, JSON.stringify(payload), discord({ type: 5, fail: /crosspost$/ }).fetch);
+    expect(posted.status).toBe(0);
+    expect(posted.summary).toContain(`Posted ${page('0.10.113')} (message 999).`);
+    expect(posted.stdout).toContain('::warning title=Discord announcement::crosspost failed');
+    expect(posted.stdout + posted.summary).not.toContain(TOKEN);
+  });
+
+  test('the dry run prints the payload and sends nothing', () => {
+    const run = spawnSync('bun', ['scripts/release.ts', 'announce', '--release', '0.10.113', '--dry-run'], {
+      cwd: fileURLToPath(new URL('..', import.meta.url)),
+      env: { ...process.env, DISCORD_BOT_TOKEN: TOKEN, DISCORD_RELEASE_CHANNEL: CHANNEL },
+      encoding: 'utf8',
+    });
+    expect(run.status).toBe(0);
+    expect(JSON.parse(run.stdout)).toEqual(payload);
+    expect(run.stdout + run.stderr).not.toContain(TOKEN);
+  });
+
+  test('the release announces from publish, after the flip, without failing it or adding an approval', () => {
+    const workflow = Bun.YAML.parse(readFileSync(new URL('../.github/workflows/release-desktop.yml', import.meta.url), 'utf8')) as any;
+    const render = workflow.jobs.preflight.steps.find((step: any) => step.id === 'announcement');
+    expect(render['continue-on-error']).toBe(true);
+    expect(render.run).toContain('bun scripts/release.ts announce --release "$VERSION" --dry-run');
+    expect(workflow.jobs.preflight.outputs.announcement).toBe('${{ steps.announcement.outputs.payload }}');
+
+    const publish = workflow.jobs.publish.steps;
+    const step = publish.at(-1);
+    expect(step.uses).toBe('./.github/actions/announce-release');
+    expect(step['continue-on-error']).toBe(true);
+    expect(step.with).toEqual({
+      payload: '${{ needs.preflight.outputs.announcement }}',
+      channel: '${{ vars.DISCORD_RELEASE_CHANNEL }}',
+      token: '${{ secrets.DISCORD_BOT_TOKEN }}',
+    });
+    expect(publish.findIndex((s: any) => s.name === 'Publish')).toBeLessThan(publish.length - 1);
+    const environments = Object.values<any>(workflow.jobs).filter(job => job.environment).length;
+    expect(environments).toBe(2);
+    expect(JSON.stringify(workflow).match(/DISCORD_BOT_TOKEN/g)).toHaveLength(1);
+
+    const action = Bun.YAML.parse(readFileSync(new URL('../.github/actions/announce-release/action.yml', import.meta.url), 'utf8')) as any;
+    expect(action.runs.steps.map((s: any) => s.run).join('\n')).toContain('node "$GITHUB_ACTION_PATH/deliver.mjs"');
+  });
+
+  test('the manual announcement needs the protected environment and a published release', () => {
+    const workflow = Bun.YAML.parse(readFileSync(new URL('../.github/workflows/announce-release.yml', import.meta.url), 'utf8')) as any;
+    expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch']);
+    expect(workflow.permissions).toEqual({ contents: 'read' });
+    const job = workflow.jobs.announce;
+    expect(job.environment).toBe('desktop-release');
+    const names = job.steps.map((step: any) => step.name ?? step.uses);
+    expect(names.indexOf('The release is published')).toBeLessThan(names.indexOf('Announce in Discord'));
+    const check = job.steps.find((step: any) => step.name === 'The release is published');
+    const gh = 'echo "$GH_STATE"';
+    const state = (GH_STATE: string, VERSION = '0.10.113') => runStep(check.run, { GH_STATE, VERSION, GITHUB_REPOSITORY: 'tennoworth/tennoworth' }, { gh }).status;
+    expect(state('false false')).toBe(0);
+    expect(state('true false')).toBe(1);
+    expect(state('false true')).toBe(1);
+    expect(state('false false', '0.10.113; rm -rf /')).toBe(1);
+    expect(job.steps.at(-1).run).toBe('bun scripts/release.ts announce --release "$VERSION"');
+  });
 });

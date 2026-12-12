@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pinSampleMarket } from './sample-market';
 
 const INVENTORY = {
   nativeSnapshotId: 1,
@@ -316,6 +317,9 @@ for (const scenario of ['empty', 'error', 'loading']) {
 
 test.describe('desktop responsive layout', () => {
   test.beforeEach(async ({ page }) => {
+    // The saved inventory's Ivara blueprint must stay listable whatever the
+    // refreshed snapshot prices it at, or the review never opens.
+    await pinSampleMarket(page);
     await openDesktop(page);
   });
 
@@ -393,6 +397,17 @@ test.describe('desktop responsive layout', () => {
     // Top picks sits above the filters and changes height with every tag; the
     // relic tag leaves no picks at all, which once pulled the line up 230px.
     await page.setViewportSize({ width: 1440, height: 900 });
+    // The large sample is the snapshot's first 1500 items, in whatever order
+    // the scrape wrote them. Every relic goes first, so the relic tag reaches
+    // the line however many relics a refreshed snapshot keeps or where they fall.
+    await page.route('**/market.json', async (route) => {
+      const response = await route.fetch();
+      const market = await response.json() as { items: Record<string, unknown> };
+      const keys = Object.keys(market.items);
+      const ordered = [...keys.filter(key => key.endsWith('_relic')), ...keys.filter(key => !key.endsWith('_relic'))];
+      market.items = Object.fromEntries(ordered.map(key => [key, market.items[key]]));
+      await route.fulfill({ response, json: market });
+    });
     await page.goto('/?preview-desktop&sample=large');
     const line = page.locator('.tagchips');
     await line.scrollIntoViewIfNeeded();
@@ -402,7 +417,9 @@ test.describe('desktop responsive layout', () => {
       const active = line.locator('button.chip[aria-pressed="true"]');
       while (await active.count()) await active.first().click();
       await line.getByRole('button', { name: new RegExp(`^${tag} \\d+$`) }).click();
-      await expect.poll(top, { message: `after ${tag}` }).toBeCloseTo(start, 0);
+      // Scrolling lands on whole device pixels, so a fractional Top picks
+      // height can leave the line half a pixel off; the regression is 230px.
+      await expect.poll(async () => Math.abs(await top() - start), { message: `after ${tag}` }).toBeLessThan(1);
     }
     // In the full list a picked tag stays where it is instead of jumping to the line.
     await page.getByRole('button', { name: /^\+ \d+ more$/ }).click();

@@ -156,7 +156,8 @@
     if (status.lastError) return t('settings.scan.failed', { error: status.lastError });
     if (!status.gameRunning) return t('settings.scan.waiting');
     const last = status.lastScanAt ? t('settings.scan.last', { time: new Date(status.lastScanAt * 1000).toLocaleTimeString(formatLocale()) }) : '';
-    const next = status.nextCheckAt ? t('settings.scan.next', { time: new Date(status.nextCheckAt * 1000).toLocaleTimeString(formatLocale()) }) : '';
+    const next = status.awaitingLoad ? t('settings.scan.awaitingLoad')
+      : status.nextCheckAt ? t('settings.scan.next', { time: new Date(status.nextCheckAt * 1000).toLocaleTimeString(formatLocale()) }) : '';
     return [last, next].filter(Boolean).join(' ') || t('settings.scan.watching');
   }
 
