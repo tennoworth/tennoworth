@@ -54,6 +54,50 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
+## 0.10.112 - 2026-12-12
+
+# 🎯 TennoWorth Desktop 0.10.112
+
+TennoWorth Desktop 0.10.112 is ready.
+
+This release is for everyone who lists and trades from the app. Every place that judges your listings now gives the same answer, so My orders, Keep, the in-game trade check and Trade Session no longer contradict each other, and the app only offers a one-click fix when it is sure. Automatic scans now wait for the game to load your inventory, so they stop failing at login, and new items like the Update 45 primes get fair prices from their first week.
+
+## Changelog (15)
+
+### Selling
+
+- **The tray matches Top picks** The tray and the evening digest now list the same picks as Top picks, leaving out items the calendar says to hold, and count only copies that are not already listed or kept. A complete set the calendar says to hold no longer heads Top picks. <!-- app-note {"id":"tray-follows-top-picks","kind":"improved"} -->
+- **Gaming Mode's Sell says when it cannot be trusted** When hold/sell advice, a calculation or the market data fails, Gaming Mode's Sell shows the problem with Retry, instead of showing held items as picks or working forever. If your crafting goal stops matching the market data, Sell keeps its guidance and only listing waits, and Review the goal opens the Keep editor from any view, including on Steam Deck. <!-- app-note {"id":"gaming-sell-trust-notices","kind":"fixed"} -->
+- **Keep a fish, and see listings that sell kept copies** The Keep editor can keep a fish across its sizes, and My orders tells you when a listing sells copies you chose to keep. One fish size no longer stops a whole List on WFM batch, and lowering a listing's quantity works with keep rules on. <!-- app-note {"id":"keep-fish-and-kept-listings","kind":"fixed"} -->
+- **A tidier type filter** Sell's type filter is in alphabetical order in your language, offers one Misc option, and names every item type instead of showing some raw. <!-- app-note {"id":"sell-type-filter-names","kind":"improved"} -->
+
+### Listings
+
+- **One answer for every listing** My orders, Gaming Orders, Keep, the in-game trade check, the listing review and Trade Session now judge each listing the same way: whether you can fill it, and how sure the app is. A one-click fix is offered only when the app is sure, and it checks your orders again before changing anything. <!-- app-note {"id":"per-order-verdicts","kind":"improved"} -->
+- **No delete offers for items you still own** My orders no longer offers to delete a listing because an old or failed scan missed the item. Items the scan cannot see, such as Ayatan sculptures, imprints and keys, never get a delete offer. <!-- app-note {"id":"no-delete-without-scan-evidence","kind":"fixed"} -->
+- **No prices under 5p** My orders no longer calls a 5p listing overpriced or suggests a price below the warframe.market minimum, so Reprice and Fix all prices no longer fail. The gamepad view now quotes the same price the review lists at. <!-- app-note {"id":"five-platinum-minimum","kind":"fixed"} -->
+- **Listing more keeps what is already listed** Listing an item, a set or a Trade Session row you already have on warframe.market now raises that listing to the right total instead of shrinking it, and the review shows how many are already listed. Trade Session plans whole listings, so the batch it plans is the batch the review opens. <!-- app-note {"id":"listing-keeps-listed-copies","kind":"fixed"} -->
+- **A stricter listing review** Every send is checked against your last scan, keep rules or not, so a batch cannot list a rank you do not hold or more copies than you have. A row lists at the rank the scan found, and the price Use live sets is no longer flagged by the review or by My orders. <!-- app-note {"id":"listing-review-checks","kind":"fixed"} -->
+
+### Trading
+
+- **The trade check runs when a trade starts** The before-you-trade check now runs when the trade window or the dojo trading post opens, not when you look at a whisper tab. Leveled weapons and rank 0 mods no longer give wrong counts, and after switching warframe.market accounts it no longer reads the previous account's listings. <!-- app-note {"id":"trade-check-on-trade-start","kind":"fixed"} -->
+- **Sales settle the right listing** A sale made while a scan runs or another listing change is under way still updates its listing. A trading visit is followed until the buyer leaves, with one scan after it, and trades made before the app started are added to the Ledger. <!-- app-note {"id":"sales-settle-reliably","kind":"fixed"} -->
+
+### Scanning and prices
+
+- **Scans timed to the game's inventory load** With automatic scanning on, scans wait for the game to load your inventory, as it does when you return to your ship, so they no longer fail at login. A missed scan no longer stops My orders and Keep from judging your listings, and Settings shows a permission problem within about a minute. <!-- app-note {"id":"scans-follow-inventory-load","kind":"fixed"} -->
+- **Fair prices for new items** New items are priced again every market update in their first week, and one odd early trade can no longer make a new item a top pick at many times its price. New primes get launch-week advice from day one, and the Prime Legends returned in Update 45 count as unvaulted. <!-- app-note {"id":"new-item-prices","kind":"fixed"} -->
+
+### Reliability and security
+
+- **Staying signed in** On Windows the app stores your sign-in through an updated credential library, and your saved sign-in carries over. On Linux a late keyring answer can no longer sign you out after you sign in again, and your online status recovers after sleep or a network change. <!-- app-note {"id":"sign-in-keyring-update","kind":"improved"} -->
+- **Rivens in backups, and verifiable downloads** Encrypted backups now include your rivens. Each release's checksum file is signed with the key printed in SECURITY.md, and the app ships its third-party licence notices. <!-- app-note {"id":"rivens-backup-signed-checksums","kind":"fixed"} -->
+
+## Updating
+
+TennoWorth checks for updates automatically at launch and every 30 minutes while it is open. Downloads for Windows and Linux, including Steam Deck, are available in the assets below.
+
 ## 0.10.111 - 2026-12-05
 
 # 🏷️ TennoWorth Desktop 0.10.111

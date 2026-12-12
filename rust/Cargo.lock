@@ -5763,7 +5763,7 @@ dependencies = [
 
 [[package]]
 name = "tennoworth-desktop"
-version = "0.10.111"
+version = "0.10.112"
 dependencies = [
  "announcement-feed",
  "anyhow",
