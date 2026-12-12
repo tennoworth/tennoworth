@@ -13,7 +13,9 @@ repository rulesets are in [github-rulesets/](github-rulesets/).
 `release-desktop` (manual dispatch bound to an approved commit; its two builds
 are the reusable `release-build`, which `release-dry-run` also runs, unsigned
 and unpublished, on pull requests from `release/` branches; creates the
-immutable `desktop-v*` tag during publication), `build-web`,
+immutable `desktop-v*` tag during publication, then announces the release in
+the project's Discord), the manual `announce-release` (re-announces a published
+release, for a backfill or after a failed announcement), `build-web`,
 `build-usage` and `build-reports` (thin callers of the shared
 `collector-build`), the manual `build-publisher`, `audit` (which also runs only `cargo-audit` and
 `bun-audit` on a daily schedule, so a new advisory shows on `develop` before it
@@ -44,7 +46,9 @@ together up to three times, 15 s then 30 s apart, because `apt-get update`
 exits 0 when an index fails to download, and writes the Ubuntu archive source
 with a warning when a VM boots without one, which no retry can fix), `sign-with-collector-key` (the box's
 collector key, for the collector binaries and the web rollback bundle),
-`publish-rolling-release` and `classify-changes`. The last runs in the `changes` job of `audit`,
+`publish-rolling-release`, `announce-release` (posts the Discord message the
+release script rendered, once, with the runner's Node, since the job that runs
+it may install nothing) and `classify-changes`. The last runs in the `changes` job of `audit`,
 `ui-smoke`, `build-web` and `collector-build`: it reports which path filters apply as one
 JSON object. In `audit` and `ui-smoke` (`unlisted: run-all`) a changed path
 no filter lists, or an empty diff, makes every filter apply, because their

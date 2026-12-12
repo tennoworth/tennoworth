@@ -25,6 +25,7 @@
 //   bun scripts/release.ts prepare <major|minor|patch|X.Y.Z> [--allow-stale-market]
 //   bun scripts/release.ts check [--release X.Y.Z]
 //   bun scripts/release.ts notes [--release] [X.Y.Z]
+//   bun scripts/release.ts announce --release X.Y.Z [--dry-run]
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -33,11 +34,13 @@ import { ROOT, read, fail } from "./lib/repo";
 import { cmdSnapshot, cmdSnapshotCheck, cmdSnapshotLive, validateSnapshotDirectory, printSnapshotSummary } from "./release/snapshot";
 import { allPins, cargoTomlVersion, publishedVersions, compareVersions, nextVersion, releaseVersionProblem } from "./release/versions";
 import { repositoryTauriCliPinProblems } from "./release/tauri-cli";
+import { announcementPayload } from "./release/announce";
 import { APP_NOTES_SINCE, appNotesCatalog, syncAppNotes, releaseNotesBody, releaseNotesTemplate, validateReleaseNotes, type ReleaseNotesSummary } from "./release/notes";
 
 export { liveMarketDecision, splitSnapshotFrame, validateSnapshotValues, type SnapshotSummary } from "./release/snapshot";
 export { nextVersion, releaseVersionProblem } from "./release/versions";
 export { lockedTauriVersion, tauriCliPinProblems } from "./release/tauri-cli";
+export { announcementPayload } from "./release/announce";
 export { appNotesCatalog, releaseNotesBody, releaseNotesTemplate, validateReleaseNotes, type ReleaseNotesSummary } from "./release/notes";
 
 function checkedReleaseNotes(version: string): { body: string; summary: ReleaseNotesSummary } {
@@ -279,6 +282,33 @@ function cmdNotes(argv: string[]) {
 }
 
 // ---------------------------------------------------------------------------
+// announce
+
+async function cmdAnnounce(argv: string[]) {
+  let version: string | null = null;
+  let dryRun = false;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--release") version = argv[++i] ?? fail("--release needs a version");
+    else if (argv[i] === "--dry-run") dryRun = true;
+    else fail(`unknown flag: ${argv[i]}`);
+  }
+  if (version === null || !SEMVER.test(version)) fail("announce needs --release X.Y.Z");
+  let payload;
+  try {
+    payload = announcementPayload(releaseNotesBody(read(CHANGELOG), version), version);
+  } catch (error) {
+    fail((error as Error).message);
+  }
+  if (dryRun) {
+    console.log(JSON.stringify(payload, null, 2));
+    return;
+  }
+  // Loaded only to post: a scratch copy of scripts/ has no .github/ beside it.
+  const { main } = await import("../.github/actions/announce-release/deliver.mjs");
+  process.exit(await main(process.env, JSON.stringify(payload)));
+}
+
+// ---------------------------------------------------------------------------
 
 if (import.meta.main) {
   const [command, ...rest] = process.argv.slice(2);
@@ -304,6 +334,9 @@ if (import.meta.main) {
     case "notes":
       cmdNotes(rest);
       break;
+    case "announce":
+      await cmdAnnounce(rest);
+      break;
     default:
       console.error(
         "usage:\n" +
@@ -313,6 +346,7 @@ if (import.meta.main) {
           "  bun scripts/release.ts prepare <major|minor|patch|X.Y.Z> [--allow-stale-market]\n" +
           "  bun scripts/release.ts check [--release X.Y.Z]\n" +
           "  bun scripts/release.ts notes [--release] [X.Y.Z]\n" +
+          "  bun scripts/release.ts announce --release X.Y.Z [--dry-run]\n" +
           "  bun scripts/release.ts app-notes [--check]",
       );
       process.exit(1);

@@ -40,7 +40,8 @@ name: release-desktop
 #                    parallel; build and smoke the final packages, every
 #                    output uploaded as a workflow artifact
 #   sign             sign both packages with the updater key; builds nothing
-#   publish          verify inventory + signatures, tag, draft, upload, flip
+#   publish          verify inventory + signatures, tag, draft, upload, flip,
+#                    then announce the release in the project's Discord
 #   desktop-latest   refresh the legacy rolling updater endpoint
 #
 # Linux ships as one self-updating AppImage. See release-build.yml's libwayland
@@ -109,6 +110,7 @@ jobs:
       sha: ${{ steps.check.outputs.sha }}
       tag: ${{ steps.check.outputs.tag }}
       notes: ${{ steps.notes.outputs.body }}
+      announcement: ${{ steps.announcement.outputs.payload }}
     steps:
       - name: Verify approved release revision
         env:
@@ -217,6 +219,24 @@ jobs:
             echo "body<<NOTES_EOF"
             bun scripts/release.ts notes --release "$VERSION"
             echo "NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      # The Discord message `publish` posts once the release is public. It is
+      # rendered here because `publish` may run nothing from the repository
+      # but its actions. A rendering fault must not hold a release back:
+      # `publish` then reports that nothing was rendered.
+      - name: Discord announcement from CHANGELOG.md
+        id: announcement
+        continue-on-error: true
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          payload=$(bun scripts/release.ts announce --release "$VERSION" --dry-run)
+          {
+            echo "payload<<ANNOUNCEMENT_EOF"
+            printf '%s\n' "$payload"
+            echo "ANNOUNCEMENT_EOF"
           } >> "$GITHUB_OUTPUT"
 
       - name: Validate the tag and the release history
@@ -655,6 +675,21 @@ jobs:
           path: manifest/latest.json
           if-no-files-found: error
           retention-days: 7
+
+      # Last, so nothing is announced before the release is public. Here and
+      # not in a job of its own because the bot token lives in the protected
+      # environment, and another job in it would be another approval. A
+      # Discord outage must never fail a published release, so the step only
+      # warns, in the annotations and the run summary; announce-release.yml
+      # re-announces, and a re-run never posts twice.
+      - name: Announce in Discord
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/announce-release
+        with:
+          payload: ${{ needs.preflight.outputs.announcement }}
+          channel: ${{ vars.DISCORD_RELEASE_CHANNEL }}
+          token: ${{ secrets.DISCORD_BOT_TOKEN }}
 
   # The legacy updater bridge. `desktop-latest` is a FIXED tag, not GitHub's
   # floating "latest release": the endpoint is compiled into every shipped
