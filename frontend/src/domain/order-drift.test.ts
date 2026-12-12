@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { selectDrifted } from './order-drift';
 import type { DriftInput } from './order-drift';
+import floorFixture from '../../../tests/fixtures/listing-health/floor.json';
 
 /** A liquid book whose clearing price is `price`: vol clears LIQUID_VOL and
  *  the median agrees with the ask, so clearingPrice returns the ask unclamped. */
@@ -100,4 +101,13 @@ describe('selectDrifted', () => {
   it('is empty for an empty book', () => {
     expect(selectDrifted([])).toEqual([]);
   });
+});
+
+describe('the market minimum', () => {
+  for (const { name, listed, market, expect: want } of floorFixture.drift) {
+    it(name, () => {
+      const rows = selectDrifted([order({ platinum: listed, m: liquid(market) })]);
+      expect(rows.map(({ kind, suggested, floored }) => ({ kind, suggested, ...(floored ? { floored } : {}) }))).toEqual(want);
+    });
+  }
 });

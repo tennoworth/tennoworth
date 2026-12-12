@@ -7056,6 +7056,18 @@ msgctxt "orders.why.overRule"
 msgid "Your price rule ({rule}) puts it at {target}p (you: {price}p)."
 msgstr "По вашему ценовому правилу ({rule}) цена {target}p (у вас {price}p)."
 
+#. Tooltip: the market sits below the lowest price warframe.market accepts, so the fix is that minimum.
+#, fuzzy
+msgctxt "orders.why.overFloor"
+msgid "Other asks are under warframe.market's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first."
+msgstr "Чужие лоты дешевле минимума warframe.market в {floor}p (у вас {price}p). Снизьте цену до {floor}p, чтобы продать первым."
+
+#. Tooltip; rule reads like "90-day median sale +1p".
+#, fuzzy
+msgctxt "orders.why.overRuleFloor"
+msgid "Your price rule ({rule}) puts it under warframe.market's {floor}p minimum, so {floor}p (you: {price}p)."
+msgstr "Ваше правило цены ({rule}) даёт меньше минимума warframe.market в {floor}p, поэтому {floor}p (у вас {price}p)."
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.why.underpriced"
@@ -7158,6 +7170,12 @@ msgstr "Цена сделки из последнего снимка ({price}p) 
 msgctxt "orders.drift.whyOverThin"
 msgid "Matching the last snapshot's clearing price ({price}p) cuts your ask by {pct}% - a starting point, not a quote (thin book)."
 msgstr "Цена сделки из последнего снимка ({price}p) снизит вашу цену на {pct}% - это ориентир, а не котировка (мало заказов)."
+
+#. Tooltip.
+#, fuzzy
+msgctxt "orders.drift.whyFloor"
+msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
+msgstr "Цена сделки по последнему снимку ниже минимума warframe.market в {floor}p, поэтому {floor}p - самое низкое для вашей цены {price}p. Это ориентир, а не котировка."
 
 #. Tooltip.
 #, fuzzy

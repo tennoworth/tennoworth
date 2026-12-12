@@ -7056,6 +7056,18 @@ msgctxt "orders.why.overRule"
 msgid "Your price rule ({rule}) puts it at {target}p (you: {price}p)."
 msgstr "Fiyat kuralın ({rule}) bunu {target}p yapıyor (sen: {price}p)."
 
+#. Tooltip: the market sits below the lowest price warframe.market accepts, so the fix is that minimum.
+#, fuzzy
+msgctxt "orders.why.overFloor"
+msgid "Other asks are under warframe.market's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first."
+msgstr "Diğer satış fiyatları warframe.market'in {floor}p asgarisinin altında (sen: {price}p). İlk satmak için {floor}p'ye düşür."
+
+#. Tooltip; rule reads like "90-day median sale +1p".
+#, fuzzy
+msgctxt "orders.why.overRuleFloor"
+msgid "Your price rule ({rule}) puts it under warframe.market's {floor}p minimum, so {floor}p (you: {price}p)."
+msgstr "Fiyat kuralın ({rule}) warframe.market'in {floor}p asgarisinin altına düşüyor, bu yüzden {floor}p (sen: {price}p)."
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.why.underpriced"
@@ -7158,6 +7170,12 @@ msgstr "Son verideki satış fiyatına ({price}p) eşitlemek satış fiyatını 
 msgctxt "orders.drift.whyOverThin"
 msgid "Matching the last snapshot's clearing price ({price}p) cuts your ask by {pct}% - a starting point, not a quote (thin book)."
 msgstr "Son verideki satış fiyatına ({price}p) eşitlemek satış fiyatını %{pct} düşürür - bir başlangıç noktası, kesin fiyat değil (az işlem)."
+
+#. Tooltip.
+#, fuzzy
+msgctxt "orders.drift.whyFloor"
+msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
+msgstr "Son anlık görüntünün takas fiyatı warframe.market'in {floor}p asgarisinin altında, bu yüzden {price}p fiyatın en fazla {floor}p'ye inebilir - bir başlangıç noktası, kesin fiyat değil."
 
 #. Tooltip.
 #, fuzzy

@@ -4,6 +4,7 @@ import { afterEach, vi } from 'vitest';
 import { assessListings as assessReport, parseHealthPrefs } from './listing-health.js';
 import { DEFAULT_PRICE_RULE } from './price-rule';
 import settingFixture from '../../../tests/fixtures/listing-health-setting.json';
+import floorFixture from '../../../tests/fixtures/listing-health/floor.json';
 
 const assessListings = (orders, prefs) => assessReport(orders, prefs).issues;
 const assessListing = (o, prefs) => assessListings([o], prefs);
@@ -172,10 +173,10 @@ describe('whole-platinum targets', () => {
   });
 
   it('does not let float noise in the lot total add a platinum', () => {
-    // (2.2 - 1) x 5 is 6.000000000000001 in floating point.
-    const rule = { rule: { basis: 'low5-avg', offset: -1 }, tolerance: 0, muted: [] };
-    const [i] = assessListing(order({ platinum: 7 / 5, perTrade: 5, stats: { low5Avg: 2.2 }, live: live({ low_sell: 2, sells: [2] }) }), rule);
-    expect(i).toMatchObject({ kind: 'overpriced', suggestedLot: 6 });
+    // (8.8 - 3) x 5 is 29.000000000000004 in floating point.
+    const rule = { rule: { basis: 'low5-avg', offset: -3 }, tolerance: 0, muted: [] };
+    const [i] = assessListing(order({ platinum: 7, perTrade: 5, stats: { low5Avg: 8.8 }, live: live({ low_sell: 8, sells: [8] }) }), rule);
+    expect(i).toMatchObject({ kind: 'overpriced', suggestedLot: 29 });
   });
 });
 
@@ -237,4 +238,14 @@ describe('underpriced listings', () => {
     expect(parseHealthPrefs('{"muted":["underpriced"]}', DEFAULT_PRICE_RULE).muted).toEqual(['underpriced']);
     expect(assessListing(order({ platinum: 10, live: live({ low_sell: 25, sells: [25] }) }), { rule: DEFAULT_PRICE_RULE, tolerance: 0, muted: ['underpriced'] })).toEqual([]);
   });
+});
+
+describe('the market minimum', () => {
+  const pick = ({ kind, suggested, suggestedLot, floored }) => ({ kind, suggested, suggestedLot, floored });
+  for (const { name, order: over, prefs, expect: want } of floorFixture.health) {
+    it(name, () => {
+      const issues = assessListing(order({ ...over, live: live(over.live) }), { rule: DEFAULT_PRICE_RULE, tolerance: 0, muted: [], ...prefs });
+      expect(issues.map(pick)).toEqual(want);
+    });
+  }
 });

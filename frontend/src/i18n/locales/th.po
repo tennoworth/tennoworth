@@ -7056,6 +7056,18 @@ msgctxt "orders.why.overRule"
 msgid "Your price rule ({rule}) puts it at {target}p (you: {price}p)."
 msgstr "กฎราคาของคุณ ({rule}) ให้ราคา {target}p (คุณ: {price}p)"
 
+#. Tooltip: the market sits below the lowest price warframe.market accepts, so the fix is that minimum.
+#, fuzzy
+msgctxt "orders.why.overFloor"
+msgid "Other asks are under warframe.market's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first."
+msgstr "ราคาขายของคนอื่นต่ำกว่าราคาขั้นต่ำของ warframe.market ที่ {floor}p (คุณ: {price}p) ลดเป็น {floor}p เพื่อขายได้ก่อน"
+
+#. Tooltip; rule reads like "90-day median sale +1p".
+#, fuzzy
+msgctxt "orders.why.overRuleFloor"
+msgid "Your price rule ({rule}) puts it under warframe.market's {floor}p minimum, so {floor}p (you: {price}p)."
+msgstr "กฎราคาของคุณ ({rule}) ต่ำกว่าราคาขั้นต่ำของ warframe.market ที่ {floor}p จึงเป็น {floor}p (คุณ: {price}p)"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.why.underpriced"
@@ -7158,6 +7170,12 @@ msgstr "การตั้งให้เท่าราคาที่ขาย
 msgctxt "orders.drift.whyOverThin"
 msgid "Matching the last snapshot's clearing price ({price}p) cuts your ask by {pct}% - a starting point, not a quote (thin book)."
 msgstr "การตั้งให้เท่าราคาที่ขายออกของสแนปช็อตล่าสุด ({price}p) จะลดราคาขายของคุณ {pct}% เป็นจุดเริ่มต้น ไม่ใช่ราคาเสนอ (ตลาดบาง)"
+
+#. Tooltip.
+#, fuzzy
+msgctxt "orders.drift.whyFloor"
+msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
+msgstr "ราคาซื้อขายจากสแนปช็อตล่าสุดต่ำกว่าราคาขั้นต่ำของ warframe.market ที่ {floor}p ราคาขาย {price}p ของคุณจึงลดได้ต่ำสุด {floor}p - เป็นจุดเริ่มต้น ไม่ใช่ราคาเสนอจริง"
 
 #. Tooltip.
 #, fuzzy

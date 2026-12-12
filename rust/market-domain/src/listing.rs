@@ -365,7 +365,7 @@ pub enum Stated {
 #[serde(rename_all = "kebab-case")]
 pub enum HealthKind {
     /// The ask is above the price rule's target, by default the lowest OTHER
-    /// online ask: it won't sell first.
+    /// online ask, and above `MIN_PLATINUM` a copy: it won't sell first.
     Overpriced,
     /// A live buyer bids MORE than the ask: platinum left on the table.
     Underbid,
@@ -592,6 +592,11 @@ pub struct HealthIssue {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub ignored_ask: Option<f64>,
+    /// `overpriced` only: the rule's target sits under `MIN_PLATINUM` a copy,
+    /// so the suggestion is that minimum rather than the target.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub floored: Option<bool>,
     /// Quantity kinds only: whether a fix may be offered in one click. A
     /// verdict the app cannot vouch for, an `over-listed`, a `rank-short`
     /// and a `kept-qty` that leaves no copy are advice only.
@@ -680,6 +685,7 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
         suggested_lot: None,
         thin: None,
         ignored_ask: None,
+        floored: None,
         fixable: None,
         certain: None,
     };
@@ -722,8 +728,13 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
         };
         // A market lot is whole platinum: comparing against the fractional
         // target flagged a 16p ask against 15.4p, and Reprice then sent 16p.
-        let target_lot =
+        let market_lot =
             price_from_rule(prefs.rule, &evidence).map(|target| whole_lot(target, lot));
+        // warframe.market refuses a lot under the minimum per copy, so a
+        // book below it flagged a listing already there and Reprice failed.
+        let floor_lot = f64::from(MIN_PLATINUM) * lot;
+        let under_floor = market_lot.is_some_and(|market| market < floor_lot);
+        let target_lot = market_lot.map(|target| js_max(target, floor_lot));
         let priced = |kind, lot_price: f64| HealthIssue {
             suggested_lot: Some(lot_price),
             ..issue(kind, platinum, lot_price / lot)
@@ -732,13 +743,16 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
             (Some(target), _) if listed_lot > target + prefs.tolerance * lot => {
                 out.push(HealthIssue {
                     ignored_ask: read.ignored,
+                    floored: under_floor.then_some(true),
                     ..priced(HealthKind::Overpriced, target)
                 })
             }
             (_, Some(bid)) if platinum < bid => {
                 out.push(priced(HealthKind::Underbid, whole_lot(bid, lot)))
             }
-            (Some(target), _) => {
+            // Raising an ask to a minimum the market itself sits under leaves
+            // no platinum on the table.
+            (Some(target), _) if !under_floor => {
                 let gap = target / lot - platinum;
                 if gap >= MIN_DRIFT_PLAT && gap / platinum >= DRIFT_PCT {
                     out.push(HealthIssue {
@@ -950,6 +964,9 @@ pub struct DriftRow {
     /// is weak evidence: the view de-emphasises rather than hides, as the sell
     /// picks treat the same threshold.
     pub thin: bool,
+    /// The clearing price sits under `MIN_PLATINUM`, so the suggestion is
+    /// that minimum rather than the market.
+    pub floored: bool,
 }
 
 /// Listings whose price has drifted far enough from the snapshot to be worth
@@ -960,9 +977,10 @@ pub struct DriftRow {
 /// so drift inherits its refusal to chase a troll 1p ask or trust a lone
 /// aspirational one on a thin book. The snapshot cannot tell whose order is
 /// whose, so `low_sell` includes the listing itself: the lowest ask reports no
-/// drift, which is right, but as a consequence of the data. Buy orders are
-/// skipped rather than inverted: every reference here describes what a SELLER
-/// clears at.
+/// drift, which is right, but as a consequence of the data. A reference under
+/// `MIN_PLATINUM` suggests that minimum, which warframe.market will accept.
+/// Buy orders are skipped rather than inverted: every reference here describes
+/// what a SELLER clears at.
 pub fn select_drifted(orders: &[DriftInput], limit: usize) -> Vec<DriftRow> {
     let mut rows: Vec<DriftRow> = orders
         .iter()
@@ -982,7 +1000,12 @@ pub fn select_drifted(orders: &[DriftInput], limit: usize) -> Vec<DriftRow> {
             if suggested <= 0.0 {
                 return None;
             }
+            let floored = suggested < f64::from(MIN_PLATINUM);
+            let suggested = js_max(suggested, f64::from(MIN_PLATINUM));
             let delta = suggested - listed;
+            if floored && delta > 0.0 {
+                return None;
+            }
             let delta_pct = delta.abs() / listed;
             // Written as the negated pass test so a NaN share passes, as it did.
             if delta.abs() < MIN_DRIFT_PLAT || delta_pct < DRIFT_PCT {
@@ -1002,6 +1025,7 @@ pub fn select_drifted(orders: &[DriftInput], limit: usize) -> Vec<DriftRow> {
                     DriftKind::Underpriced
                 },
                 thin: num(m.vol) < LIQUID_VOL,
+                floored,
             })
         })
         .collect();
@@ -1632,15 +1656,15 @@ mod tests {
             assess(json!({ "platinum": 39.0 / 6.0, "perTrade": 6, "live": bulk })),
             json!([])
         );
-        // (2.2 - 1) x 5 is 6.000000000000001 in floating point.
-        let noisy = json!({ "rule": { "basis": "low5-avg", "offset": -1 } });
+        // (8.8 - 3) x 5 is 29.000000000000004 in floating point.
+        let noisy = json!({ "rule": { "basis": "low5-avg", "offset": -3 } });
         let k = assess_with(
-            json!({ "platinum": 7.0 / 5.0, "perTrade": 5, "stats": { "low5Avg": 2.2 }, "live": live(json!({ "low_sell": 2, "sells": [2] })) }),
+            json!({ "platinum": 7, "perTrade": 5, "stats": { "low5Avg": 8.8 }, "live": live(json!({ "low_sell": 8, "sells": [8] })) }),
             noisy,
         );
         assert_eq!(
             (k[0]["kind"].as_str(), k[0]["suggestedLot"].as_f64()),
-            (Some("overpriced"), Some(6.0))
+            (Some("overpriced"), Some(29.0))
         );
     }
 
@@ -1754,6 +1778,65 @@ mod tests {
             })
             .collect();
         select_drifted(&orders, limit)
+    }
+
+    fn floor_cases() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../tests/fixtures/listing-health/floor.json"
+        ))
+        .unwrap()
+    }
+
+    fn projected(rows: &Value, keys: &[&str]) -> Value {
+        rows.as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                keys.iter()
+                    .filter(|k| !row[**k].is_null() && row[**k] != json!(false))
+                    .map(|k| {
+                        let value = row[*k].as_f64().map_or(row[*k].clone(), |n| json!(n));
+                        ((*k).to_owned(), value)
+                    })
+                    .collect::<serde_json::Map<_, _>>()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn no_price_fix_goes_under_the_market_minimum() {
+        let cases = floor_cases();
+        for case in cases["health"].as_array().unwrap() {
+            let mut order = case["order"].clone();
+            order["live"] = live(order["live"].clone());
+            let issues = assess_with(order, case["prefs"].clone());
+            assert_eq!(
+                projected(&issues, &["kind", "suggested", "suggestedLot", "floored"]),
+                projected(
+                    &case["expect"],
+                    &["kind", "suggested", "suggestedLot", "floored"]
+                ),
+                "{}",
+                case["name"]
+            );
+        }
+        for case in cases["drift"].as_array().unwrap() {
+            let rows = drift(
+                &[
+                    json!({ "platinum": case["listed"], "m": liquid(case["market"].as_f64().unwrap()) }),
+                ],
+                DRIFT_LIMIT,
+            );
+            assert_eq!(
+                projected(
+                    &serde_json::to_value(rows).unwrap(),
+                    &["kind", "suggested", "floored"]
+                ),
+                projected(&case["expect"], &["kind", "suggested", "floored"]),
+                "{}",
+                case["name"]
+            );
+        }
     }
 
     #[test]

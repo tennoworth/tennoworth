@@ -7056,6 +7056,18 @@ msgctxt "orders.why.overRule"
 msgid "Your price rule ({rule}) puts it at {target}p (you: {price}p)."
 msgstr "你的定价规则（{rule}）定为 {target}p（你：{price}p）。"
 
+#. Tooltip: the market sits below the lowest price warframe.market accepts, so the fix is that minimum.
+#, fuzzy
+msgctxt "orders.why.overFloor"
+msgid "Other asks are under warframe.market's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first."
+msgstr "其他卖价低于 warframe.market 的最低价 {floor}p（你：{price}p）。降到 {floor}p 即可最先卖出。"
+
+#. Tooltip; rule reads like "90-day median sale +1p".
+#, fuzzy
+msgctxt "orders.why.overRuleFloor"
+msgid "Your price rule ({rule}) puts it under warframe.market's {floor}p minimum, so {floor}p (you: {price}p)."
+msgstr "你的定价规则（{rule}）低于 warframe.market 的最低价 {floor}p，因此为 {floor}p（你：{price}p）。"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.why.underpriced"
@@ -7158,6 +7170,12 @@ msgstr "匹配上次快照的成交价（{price}p）需将你的卖价降低 {pc
 msgctxt "orders.drift.whyOverThin"
 msgid "Matching the last snapshot's clearing price ({price}p) cuts your ask by {pct}% - a starting point, not a quote (thin book)."
 msgstr "匹配上次快照的成交价（{price}p）需将你的卖价降低 {pct}%——仅作为参考起点，并非报价（订单簿稀薄）。"
+
+#. Tooltip.
+#, fuzzy
+msgctxt "orders.drift.whyFloor"
+msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
+msgstr "上次快照的成交价低于 warframe.market 的最低价 {floor}p，因此你的 {price}p 卖价最低只能到 {floor}p——仅供参考，并非报价。"
 
 #. Tooltip.
 #, fuzzy
