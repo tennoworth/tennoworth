@@ -56,9 +56,22 @@ why, so whether it should stay is an open policy question for the maintainer,
 not a settled rule. Do not change it without a running game to verify the scan.
 
 Patterns scanned (`regex::bytes::Regex`):
-- `accountId=([0-9a-fA-F]{24})&nonce=([0-9]{6,})` - session creds
+- `accountId=([0-9a-fA-F]{24})&nonce=([0-9]{6,})` - session creds from a
+  request URL; preferred when present
 - `"BuildLabel":"([0-9.]+)/[A-Za-z0-9]+` - game build → appVersion
 - `&ct=([A-Z]{2,4})\b` - platform tag
+
+Since build 2026.12.11.09.19 the request URL is in memory only around the
+game's own inventory request, so the scan falls back to the login data the
+game keeps all session: each `"Nonce"` is paired with the `"id"` of the same
+JSON object (it comes after the nonce there), found by walking that object
+both ways and skipping nested ones, so another object's `"id"` is never
+paired. `"CrossSaveOriginalAccountId"` is used only when that object has no
+`"id"`: it differs from `id` on a cross-save account, and the inventory
+request then refuses it with a message naming the login data. `"ClientType"`
+stands in for a missing `ct`. These are built in; the definitions override
+replaces only the URL pattern, and the chunk overlap must cover the walk
+window on both sides of a nonce.
 
 The scanned values are session secrets: see "The app never prints secrets" in
 [`../AGENTS.md`](../AGENTS.md).

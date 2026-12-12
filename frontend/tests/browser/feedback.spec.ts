@@ -106,10 +106,9 @@ for (const theme of ['light', 'dark'] as const) {
     await page.evaluate(() => {
       const w = window as any;
       const original = w.__TAURI__.core.invoke;
-      // The scan's real wording: its help text mentions "network", which once
-      // made this read as a connection failure.
+      // The scan's real wording, which the category is read from.
       w.__TAURI__.core.invoke = (command: string, args: unknown) => command === 'scan_inventory'
-        ? Promise.reject("memory scan failed: No accountId/nonce pair found in WF memory.\nMake sure you're past the login screen and a recent network\ncall has fired (opening the trade or profile screen is reliable).")
+        ? Promise.reject("memory scan failed: No accountId/nonce pair found in WF memory.\nMake sure you're logged in and past the login screen, then retry.\nIf it keeps failing, a game update may have moved the session.")
         : original(command, args);
     });
     await page.getByTestId('desktop-scan').click();

@@ -36,12 +36,16 @@ mod message_fixture_tests {
             "game_not_running" => inventory::NOT_RUNNING.to_string(),
             "no_credentials" => scan::no_creds_message(0),
             "no_credentials_unusable_pattern" => scan::no_creds_message(2),
-            "endpoint_forbidden" => {
-                inventory::short_response_message(reqwest::StatusCode::FORBIDDEN, 12)
-            }
-            "endpoint_not_found" => {
-                inventory::short_response_message(reqwest::StatusCode::NOT_FOUND, 9)
-            }
+            "endpoint_forbidden" => inventory::short_response_message(
+                reqwest::StatusCode::FORBIDDEN,
+                12,
+                scan::CredSource::RequestUrl,
+            ),
+            "endpoint_not_found" => inventory::short_response_message(
+                reqwest::StatusCode::NOT_FOUND,
+                9,
+                scan::CredSource::LoginId,
+            ),
             "scan_busy" => ScanError::Busy.into_message(),
             #[cfg(target_os = "linux")]
             "ptrace_denied" => scan::ptrace_open_error(
