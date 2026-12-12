@@ -107,7 +107,8 @@ type PersistHook = fn(&WfmSession);
 /// listing command borrows it via `State`.
 pub struct WfmSession {
     /// Encrypted-JWT path. `TENNOWORTH_JWT_PATH` overrides it (a test/probe seam
-    /// so a hermetic run controls whether a login file "exists").
+    /// so a hermetic run controls whether a login file "exists"), and a dev
+    /// build carries its own (scripts/dev-desktop.ts).
     jwt_path: PathBuf,
     /// Pending-plan path. `TENNOWORTH_PENDING_PATH` overrides it so a probe
     /// doesn't touch the real `~/.config/wfminv/pending_plan.json`.
@@ -130,8 +131,8 @@ pub struct WfmSession {
     /// The key file, used when no keyring answers. Beside the sign-in file, so
     /// a relocated sign-in (the probe/test seam) relocates its key too.
     key_path: PathBuf,
-    /// The OS keyring is used only for the REAL sign-in file: any
-    /// `TENNOWORTH_JWT_PATH` override (the probe/test seam) keeps the key in
+    /// The OS keyring is used only for the REAL sign-in file: any override
+    /// (the probe/test seam, or a dev build's own path) keeps the key in
     /// the key file, so hermetic runs can never pollute - or unlock via - the
     /// user's actual keyring entry.
     use_keyring: bool,
@@ -181,7 +182,11 @@ impl Drop for PlanRequestScope {
 
 impl WfmSession {
     pub fn new() -> Self {
-        let overridden = std::env::var_os("TENNOWORTH_JWT_PATH");
+        // scripts/dev-desktop.ts bakes the dev identity's own path into a dev
+        // build, so launching that binary directly never signs in as, or
+        // resumes the pending plan of, the installed app.
+        let overridden = std::env::var_os("TENNOWORTH_JWT_PATH")
+            .or_else(|| option_env!("TENNOWORTH_DEV_JWT_PATH").map(Into::into));
         let use_keyring = overridden.is_none();
         let jwt_path = overridden
             .map(PathBuf::from)
@@ -311,8 +316,8 @@ impl WfmSession {
                             store::remove_key_file(&self.key_path);
                             return true;
                         }
-                        Err(e) => eprintln!(
-                            "tennoworth: keyring unavailable, keeping the sign-in key in a file: {e}"
+                        Err(e) => tracing::info!(
+                            "keyring unavailable, keeping the sign-in key in a file: {e}"
                         ),
                     }
                 }
@@ -326,7 +331,7 @@ impl WfmSession {
                         true
                     }
                     Err(e) => {
-                        eprintln!("tennoworth: saving the sign-in key failed: {e}");
+                        tracing::warn!("saving the sign-in key failed: {e}");
                         false
                     }
                 }
@@ -597,7 +602,7 @@ impl WfmSession {
         let (key, encrypted) = match converted {
             Ok(pair) => pair,
             Err(e) => {
-                eprintln!("tennoworth: converting the saved sign-in failed: {e}");
+                tracing::warn!("converting the saved sign-in failed: {e}");
                 return;
             }
         };
@@ -606,10 +611,7 @@ impl WfmSession {
             return;
         }
         if let Err(e) = self.persist(&encrypted) {
-            eprintln!(
-                "tennoworth: converting the saved sign-in failed: {}",
-                e.message
-            );
+            tracing::warn!("converting the saved sign-in failed: {}", e.message);
             // The old file is still on disk; put back the key that opens it.
             if let Some(old) = old.first() {
                 self.apply_device_key(generation, KeyringIntent::Remember(old));

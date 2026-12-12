@@ -170,7 +170,7 @@ fn record_game_scan(
                 crate::services::trading::trade_check::after_scan(&app);
             });
         if let Err(e) = spawned {
-            eprintln!("tennoworth: could not settle sales after the scan: {e}");
+            tracing::warn!("could not settle sales after the scan: {e}");
         }
     }
     if snapshot_id.is_some() {
@@ -183,7 +183,7 @@ fn record_game_scan(
         // A successful scan may be a different account. Never retain the
         // previous account's allowance when recording the new one fails.
         let _ = db.clear_allowance();
-        eprintln!("tennoworth: scan observation not recorded: {error}");
+        tracing::warn!("scan observation not recorded: {error}");
     }
     let _ = app.emit(
         crate::services::game_log::allowance::EVENT_ALLOWANCE_CHANGED,

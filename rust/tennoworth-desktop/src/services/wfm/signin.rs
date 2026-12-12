@@ -150,7 +150,7 @@ async fn wait_for_sign_in(app: &AppHandle, platform: &str) -> Result<String, Cmd
                 }
                 Err(e) => {
                     // The error names the endpoint and status, never the cookie.
-                    eprintln!("tennoworth: sign-in check failed: {e:#}");
+                    tracing::warn!("sign-in check failed: {e:#}");
                     retry_at = Some(Instant::now() + CHECK_RETRY);
                     break;
                 }
@@ -200,7 +200,7 @@ struct Progress(String);
 impl Progress {
     fn note(&mut self, state: &str) {
         if self.0 != state {
-            eprintln!("tennoworth: sign-in window: {state}");
+            tracing::info!("sign-in window: {state}");
             state.clone_into(&mut self.0);
         }
     }

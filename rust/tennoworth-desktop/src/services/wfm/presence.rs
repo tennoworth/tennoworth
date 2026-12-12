@@ -581,7 +581,7 @@ pub fn start(app: AppHandle, on_change: fn(&AppHandle)) {
             )
         })
         .map(|_| ())
-        .unwrap_or_else(|e| eprintln!("tennoworth: presence thread failed to start: {e}"));
+        .unwrap_or_else(|e| tracing::error!("presence thread failed to start: {e}"));
 }
 
 struct Loop {
@@ -814,8 +814,8 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
                     Ended::SignedOut => {}
                     Ended::Dropped(error) => {
                         backoff.ended_after(connected_at.elapsed());
-                        eprintln!(
-                            "tennoworth: presence channel dropped: {error}; reconnecting in {:?}",
+                        tracing::warn!(
+                            "presence channel dropped: {error}; reconnecting in {:?}",
                             backoff.pending()
                         );
                         lp.publish(|s| s.problem = Some(PresenceProblem::Unreachable));
@@ -825,7 +825,7 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
             }
             Err(SignInError::Refused(reason)) => {
                 // The same credentials will be refused again; wait for a new session.
-                eprintln!("tennoworth: presence sign-in refused: {reason}");
+                tracing::warn!("presence sign-in refused: {reason}");
                 record_refusal(&reason, ProblemCode::AuthRejected);
                 refused_session = key;
                 lp.publish(|s| {
@@ -834,8 +834,8 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
                 });
             }
             Err(SignInError::Unavailable(error)) => {
-                eprintln!(
-                    "tennoworth: presence channel unavailable: {error:#}; retrying in {:?}",
+                tracing::warn!(
+                    "presence channel unavailable: {error:#}; retrying in {:?}",
                     backoff.pending()
                 );
                 lp.publish(|s| s.problem = Some(PresenceProblem::Unreachable));
@@ -928,7 +928,7 @@ fn connected(
                     if ws_paused {
                         lp.publish(|s| s.problem = Some(PresenceProblem::Paused));
                     }
-                    eprintln!("tennoworth: presence send failed: {error:#}");
+                    tracing::warn!("presence send failed: {error:#}");
                 }
             }
         }
@@ -1039,7 +1039,7 @@ fn refused(lp: &mut Loop, id: Option<String>, reason: String) {
     if let Some(reply) = reply {
         let _ = reply.send(Err(refusal(&reason)));
     }
-    eprintln!("tennoworth: presence change refused: {reason}");
+    tracing::warn!("presence change refused: {reason}");
     record_refusal(&reason, ProblemCode::PresenceFailed);
     lp.publish(|s| {
         s.problem = Some(detail_problem(&reason));

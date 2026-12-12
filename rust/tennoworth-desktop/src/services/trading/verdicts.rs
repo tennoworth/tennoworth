@@ -41,7 +41,7 @@ impl Judge {
         let evidence = match crate::services::inventory::evidence::facts(db, &watch) {
             Ok(facts) => market_domain::holdings::evidence(&facts),
             Err(error) => {
-                eprintln!("tennoworth: the scan's evidence could not be read: {error}");
+                tracing::warn!("the scan's evidence could not be read: {error}");
                 Evidence::default()
             }
         };

@@ -452,7 +452,7 @@ fn evaluate(app: &AppHandle) {
         notifications::send(app, candidate);
     }
     if let Err(e) = db.prune_notifications(now) {
-        eprintln!("tennoworth: notification cleanup failed: {e}");
+        tracing::warn!("notification cleanup failed: {e}");
     }
 }
 /// Start the reminder loop.
@@ -490,7 +490,7 @@ pub fn start(app: AppHandle, on_market_refresh: impl Fn(&AppHandle) + Send + 'st
             }
         })
     {
-        eprintln!("tennoworth: reminders could not start: {e}");
+        tracing::error!("reminders could not start: {e}");
     }
 }
 

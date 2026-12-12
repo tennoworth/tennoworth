@@ -311,7 +311,9 @@ pub fn own_sell_orders(body: &serde_json::Value, unlocked: &Unlocked) -> Vec<Own
 
 /// The orders of `book` the trade checks act on, logging each row left out.
 pub(crate) fn orders_to_adjust(book: Result<OwnSellBook, String>) -> Vec<OwnSellOrder> {
-    orders_with_log(book, |reason| eprintln!("auto-close: skipping {reason}"))
+    orders_with_log(book, |reason| {
+        tracing::info!("auto-close: skipping {reason}")
+    })
 }
 
 fn orders_with_log(
@@ -676,7 +678,7 @@ pub fn handle_trade(
             .spawn(move || follow_up_trade(&app, id, trade, &scanned, now))
     };
     if let Err(e) = spawned {
-        eprintln!("tennoworth: following up the recorded trade on the log reader: {e}");
+        tracing::warn!("following up the recorded trade on the log reader: {e}");
         follow_up_trade(app, id, trade, &reading.scanned, now);
     }
     LedgerOutcome::Recorded
@@ -811,7 +813,7 @@ fn follow_up_trade(app: &AppHandle, id: i64, trade: TradeEvent, scanned: &Scanne
                 }
                 Some(Err(e)) => {
                     follow_up.push("Could not check sell orders. Review My Orders.".into());
-                    eprintln!("tennoworth: auto-close: could not list orders: {e}");
+                    tracing::warn!("auto-close: could not list orders: {e}");
                 }
             }
         } else if let Err(error) = claim {
@@ -819,7 +821,7 @@ fn follow_up_trade(app: &AppHandle, id: i64, trade: TradeEvent, scanned: &Scanne
         }
     }
     if let Err(e) = db.set_line_outcomes(id, &decided) {
-        eprintln!("tennoworth: could not record what a sale adjusted: {e}");
+        tracing::warn!("could not record what a sale adjusted: {e}");
     }
 
     let title = match trade.kind.as_str() {
@@ -865,13 +867,21 @@ fn follow_up_trade(app: &AppHandle, id: i64, trade: TradeEvent, scanned: &Scanne
     );
 }
 
+/// A dev build (scripts/dev-desktop.ts) runs beside the installed app and
+/// tails the same EE.log. Signed in to the same account, both would act on one
+/// sale, and the second would cut a listing the player still owns, so there
+/// it waits until turned on.
+fn auto_close_by_default() -> bool {
+    option_env!("TENNOWORTH_DEV_BUILD") != Some("1")
+}
+
 /// Whether a sale may adjust listings: on unless the user turned it off.
 pub(crate) fn auto_close_on(db: &Db) -> bool {
     db.get_setting(SETTING_AUTO_CLOSE)
         .ok()
         .flatten()
         .map(|v| v != "off")
-        .unwrap_or(true)
+        .unwrap_or_else(auto_close_by_default)
 }
 
 /// Turn the sale follow-up on or off. Written as the "on"/"off" row
@@ -933,7 +943,7 @@ fn apply_adjustments(
                     "{}: listing update failed; review My Orders.",
                     order.slug
                 ));
-                eprintln!("tennoworth: auto-close of {} failed: {e}", order.slug)
+                tracing::warn!("auto-close of {} failed: {e}", order.slug)
             }
         }
     }
@@ -1224,7 +1234,7 @@ pub fn settle_after_scan(
     }
     for (id, lines) in by_trade {
         if let Err(e) = db.set_line_outcomes(id, &lines) {
-            eprintln!("tennoworth: could not record what a scan settled: {e}");
+            tracing::warn!("could not record what a scan settled: {e}");
         }
     }
     let _ = app.emit(EVENT_LEDGER_CHANGED, ());
@@ -1257,9 +1267,7 @@ fn settle_waiting(
         crate::services::trading::order_mutations::OrderMutations::new(Arc::clone(&session));
     let claim = mutations.begin_waiting(claim_wait());
     let Ok((_guard, unlocked)) = claim else {
-        eprintln!(
-            "tennoworth: a scan could not settle earlier sales: market login unavailable or busy"
-        );
+        tracing::warn!("a scan could not settle earlier sales: market login unavailable or busy");
         return decided;
     };
     if crate::services::game_log::reactions::playing_as(&unlocked) == Some(false) {
@@ -1288,7 +1296,7 @@ fn settle_waiting(
     let orders = match list_user_order_rows(&unlocked) {
         Ok(body) => own_sell_orders(&body, &unlocked),
         Err(e) => {
-            eprintln!("tennoworth: a scan could not settle earlier sales: {e}");
+            tracing::warn!("a scan could not settle earlier sales: {e}");
             return decided;
         }
     };
@@ -1412,7 +1420,7 @@ fn report_ledger_blocked(
     error: &str,
     position: &crate::services::game_log::eelog::LogPosition,
 ) {
-    eprintln!("tennoworth: trade recording paused; ledger insert failed: {error}");
+    tracing::error!("trade recording paused; ledger insert failed: {error}");
     // The failed transaction is also the one that advances the allowance, so the
     // figure on screen is now behind it. Best effort: the same database may
     // refuse this marking too, and nothing can restore the tracked figure
@@ -1425,7 +1433,7 @@ fn report_ledger_blocked(
             );
         }
         Ok(false) => {}
-        Err(e) => eprintln!("tennoworth: could not mark the trade allowance uncertain: {e}"),
+        Err(e) => tracing::warn!("could not mark the trade allowance uncertain: {e}"),
     }
     crate::services::notifications::send(
         app,
@@ -1498,7 +1506,7 @@ fn wait_for_log() -> std::path::PathBuf {
             return path;
         }
         if !std::mem::replace(&mut said, true) {
-            eprintln!("tennoworth: EE.log not found yet - looking again every {} s (set TENNOWORTH_EELOG to override)", LOOK_AGAIN.as_secs());
+            tracing::info!("EE.log not found yet - looking again every {} s (set TENNOWORTH_EELOG to override)", LOOK_AGAIN.as_secs());
         }
         std::thread::sleep(LOOK_AGAIN);
     }
@@ -1582,7 +1590,7 @@ pub fn start_tailer(
         .name("eelog-tailer".into())
         .spawn(move || {
             let path = wait_for_log();
-            eprintln!("tennoworth: tailing EE.log at {}", path.display());
+            tracing::info!("tailing EE.log at {}", path.display());
             if let Some(state) = app.try_state::<crate::services::game_log::state::EeLogState>() {
                 state.set_path(path.clone());
             }
@@ -1598,7 +1606,7 @@ pub fn start_tailer(
                     );
                 })
             {
-                eprintln!("tennoworth: reward log watcher failed to start: {error}");
+                tracing::error!("reward log watcher failed to start: {error}");
             }
             let p = path;
             let line_events = game_events;
@@ -1695,7 +1703,7 @@ pub fn start_tailer(
             );
         });
     if let Err(e) = spawned {
-        eprintln!("tennoworth: eelog tailer thread failed to start: {e}");
+        tracing::error!("eelog tailer thread failed to start: {e}");
     }
 }
 

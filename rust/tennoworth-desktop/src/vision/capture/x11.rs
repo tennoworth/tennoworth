@@ -95,8 +95,8 @@ fn find_warframe_window(connection: &Connection) -> Result<Window, String> {
         let title = candidates
             .get(index)
             .map_or("", |(_, title)| title.as_str());
-        eprintln!(
-            "tennoworth: capturing window {title:?} (matched by {})",
+        tracing::info!(
+            "capturing window {title:?} (matched by {})",
             rule.describe()
         );
     }

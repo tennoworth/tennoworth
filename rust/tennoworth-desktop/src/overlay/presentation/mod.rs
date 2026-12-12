@@ -36,7 +36,9 @@ pub(super) fn present_overlay(
                 return Ok(());
             }
             Err(error) => {
-                eprintln!("tennoworth: native Wayland overlay unavailable, using window fallback: {error}");
+                tracing::info!(
+                    "native Wayland overlay unavailable, using window fallback: {error}"
+                );
                 if let Some(state) = app.try_state::<OverlayState>() {
                     state.set_presentation_backend("tauri-window");
                 }
@@ -175,7 +177,7 @@ pub(crate) fn prewarm_overlay_window(app: &AppHandle) {
         }
     }
     if let Err(error) = ensure_overlay_window(app) {
-        eprintln!("tennoworth: could not prewarm relic overlay: {error}");
+        tracing::warn!("could not prewarm relic overlay: {error}");
     }
 }
 

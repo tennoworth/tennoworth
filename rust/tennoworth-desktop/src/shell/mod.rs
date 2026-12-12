@@ -1,4 +1,5 @@
 pub(crate) mod app_icon;
+pub(crate) mod logging;
 pub(crate) mod probe;
 mod startup;
 pub(crate) mod tray;

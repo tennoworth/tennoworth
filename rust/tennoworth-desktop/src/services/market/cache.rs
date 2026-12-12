@@ -344,7 +344,7 @@ pub(crate) fn artifact_client() -> Option<&'static reqwest::blocking::Client> {
                 .timeout(TIMEOUT)
                 .redirect(reqwest::redirect::Policy::none())
                 .build()
-                .map_err(|e| eprintln!("tennoworth: artifact client build failed: {e}"))
+                .map_err(|e| tracing::warn!("artifact client build failed: {e}"))
                 .ok()
         })
         .as_ref()
@@ -523,10 +523,7 @@ fn refresh_artifact_with(
         Err(e) => {
             // Offline / DNS / timeout / connection refused - the common case, not
             // an error the user should ever see. Log and keep the existing copy.
-            eprintln!(
-                "tennoworth: {} refresh request failed: {e}",
-                spec.cache_file
-            );
+            tracing::warn!("{} refresh request failed: {e}", spec.cache_file);
             return keep_cache(dir, spec, prior_etag);
         }
     };
@@ -545,7 +542,7 @@ fn refresh_artifact_with(
         return keep_cache(dir, spec, etag);
     }
     if !status.is_success() {
-        eprintln!("tennoworth: {} refresh got HTTP {status}", spec.cache_file);
+        tracing::warn!("{} refresh got HTTP {status}", spec.cache_file);
         failed(Problem::with_status(
             ProblemCode::HttpError,
             status.as_u16(),
@@ -561,10 +558,7 @@ fn refresh_artifact_with(
     let body = match read_bounded(resp, spec.max_bytes) {
         Ok(b) => b,
         Err(e) => {
-            eprintln!(
-                "tennoworth: {} refresh read body failed: {e}",
-                spec.cache_file
-            );
+            tracing::warn!("{} refresh read body failed: {e}", spec.cache_file);
             return keep_cache(dir, spec, prior_etag);
         }
     };
@@ -573,8 +567,8 @@ fn refresh_artifact_with(
         if !fetch_and_verify(client, url, &body, key, name) {
             // Also the normal outcome of fetching between the box replacing a
             // file and its signature; the next refresh picks up the pair.
-            eprintln!(
-                "tennoworth: {} refresh has no valid signature; keeping cache",
+            tracing::warn!(
+                "{} refresh has no valid signature; keeping cache",
                 spec.cache_file
             );
             health.into_iter().for_each(Health::unsigned);
@@ -587,8 +581,8 @@ fn refresh_artifact_with(
     let updated_at = match valid_stamp(spec, &body) {
         Some(u) => u,
         None => {
-            eprintln!(
-                "tennoworth: {} refresh body invalid (len {}); keeping cache",
+            tracing::warn!(
+                "{} refresh body invalid (len {}); keeping cache",
                 spec.cache_file,
                 body.len()
             );
@@ -603,9 +597,10 @@ fn refresh_artifact_with(
         // is still the one the server would send, and after a rollback it is the
         // body that changed, so the answer is a full 200 with the older snapshot
         // in it.
-        eprintln!(
-            "tennoworth: {} refresh is older than the cache ({}); keeping cache",
-            spec.cache_file, updated_at
+        tracing::info!(
+            "{} refresh is older than the cache ({}); keeping cache",
+            spec.cache_file,
+            updated_at
         );
         worked();
         return keep_cache(dir, spec, prior_etag);
@@ -614,7 +609,7 @@ fn refresh_artifact_with(
     if let Err(e) = write_atomic(&cache_path(dir, spec), body.as_bytes()) {
         // Couldn't persist, but the fetch succeeded - hand the SPA the fresh body
         // for THIS session anyway (next launch just re-fetches without the ETag).
-        eprintln!("tennoworth: {} cache write failed: {e}", spec.cache_file);
+        tracing::warn!("{} cache write failed: {e}", spec.cache_file);
         failed(Problem::new(ProblemCode::CacheWriteFailed));
         return RefreshResult {
             updated: true,

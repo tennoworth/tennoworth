@@ -35,6 +35,11 @@ for release preparation.
   against the shared limits fixture in the frontend prebuild.
 - `check-admin-build.ts` - after a build, refuses the publisher UI in `dist`
   or `dist-desktop` and a website-only public file in the desktop build.
+- `dev-desktop.ts` - runs the desktop app as the separate `app.tennoworth.dev`
+  identity with its webview on the Vite dev server (CONTRIBUTING, "Native
+  desktop development"). Vite's `desktop-dev-policy` plugin gives that page
+  the desktop CSP from `tauri.conf.json`; `dev-desktop.test.ts` keeps the
+  identity apart from every shipped one.
 - `probe-smoke-linux.sh` - builds and runs the desktop probe (or a packaged
   AppImage with `--artifact`) under its own X display and D-Bus session;
   `probe-readiness.test.ts` runs the probe's page script against fixtures.

@@ -27,7 +27,7 @@ pub async fn open_external_url(app: tauri::AppHandle, url: String) -> Result<boo
     match crate::services::browser::open(app, url).await {
         Ok(()) => Ok(true),
         Err(e) => {
-            eprintln!("tennoworth: could not open external URL: {e}");
+            tracing::warn!("could not open external URL: {e}");
             Ok(false)
         }
     }

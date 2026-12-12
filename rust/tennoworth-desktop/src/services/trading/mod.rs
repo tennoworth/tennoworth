@@ -223,7 +223,7 @@ impl AccountReads {
                 Some(book)
             }
             Err(error) => {
-                eprintln!("tennoworth: the account's orders could not be read: {error}");
+                tracing::warn!("the account's orders could not be read: {error}");
                 orders.failed_at = Some(Instant::now());
                 None
             }

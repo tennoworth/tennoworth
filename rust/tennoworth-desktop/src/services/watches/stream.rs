@@ -123,7 +123,7 @@ pub fn start_stream(app: AppHandle) {
             )
         })
         .map(|_| ())
-        .unwrap_or_else(|e| eprintln!("tennoworth: watch stream thread failed to start: {e}"));
+        .unwrap_or_else(|e| tracing::error!("watch stream thread failed to start: {e}"));
 }
 
 static STREAM: Fault = Fault::new();
@@ -173,8 +173,8 @@ fn run(app: AppHandle) {
         }) {
             Ok(catalog) => catalog,
             Err(e) => {
-                eprintln!(
-                    "tennoworth: watch stream: catalog load failed: {e}; retrying in {:?}",
+                tracing::warn!(
+                    "watch stream: catalog load failed: {e}; retrying in {:?}",
                     backoff.pending()
                 );
                 std::thread::sleep(backoff.wait());
@@ -223,19 +223,19 @@ fn run(app: AppHandle) {
             if let Err(e) =
                 db.record_watch_check(w.id, outcome.price, now, outcome.fire.then_some(now))
             {
-                eprintln!("tennoworth: watch stream: record failed for #{}: {e}", w.id);
+                tracing::warn!("watch stream: record failed for #{}: {e}", w.id);
             }
             let body = describe(&outcome);
             if outcome.fire {
                 let _ = app2.emit(EVENT_WATCH_FIRED, &outcome);
-                eprintln!("tennoworth: watch stream fired #{} ({})", w.id, body);
+                tracing::info!("watch stream fired #{} ({})", w.id, body);
             }
             // The fire stamped last_fired_at - reload so the re-arm window
             // holds even inside the cache TTL.
             cache = WatchCache::fresh(&db);
         };
 
-        eprintln!("tennoworth: watch stream connecting ({platform})");
+        tracing::info!("watch stream connecting ({platform})");
         let connected_at = Instant::now();
         let ended = run_new_orders_stream(&platform, &mut on_order, &|| false);
         set_live(None);
@@ -248,8 +248,8 @@ fn run(app: AppHandle) {
                 if wfm_trading::presence::ws::is_stream_fault(&e) {
                     STREAM.failed(Problem::new(ProblemCode::StreamFailed));
                 }
-                eprintln!(
-                    "tennoworth: watch stream dropped: {e}; reconnecting in {:?}",
+                tracing::warn!(
+                    "watch stream dropped: {e}; reconnecting in {:?}",
                     backoff.pending()
                 );
                 std::thread::sleep(backoff.wait());

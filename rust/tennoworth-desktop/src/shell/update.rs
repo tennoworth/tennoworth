@@ -309,7 +309,9 @@ fn update_support() -> UpdateSupport {
         cfg!(target_os = "linux"),
         std::env::var_os("APPIMAGE").is_some(),
         std::env::var_os("TENNOWORTH_UPDATE_URL").is_some(),
-        option_env!("TENNOWORTH_OCR_TEST_BUILD") == Some("1"),
+        option_env!("TENNOWORTH_OCR_TEST_BUILD") == Some("1")
+            // scripts/dev-desktop.ts: a dev identity must never install a release over itself.
+            || option_env!("TENNOWORTH_DEV_BUILD") == Some("1"),
     )
 }
 
@@ -328,14 +330,14 @@ fn build_updater(app: &AppHandle) -> Option<tauri_plugin_updater::Updater> {
         let url = match raw.parse() {
             Ok(u) => u,
             Err(e) => {
-                eprintln!("tennoworth: TENNOWORTH_UPDATE_URL invalid ({raw}): {e}");
+                tracing::warn!("TENNOWORTH_UPDATE_URL invalid ({raw}): {e}");
                 return None;
             }
         };
         builder = match builder.endpoints(vec![url]) {
             Ok(b) => b,
             Err(e) => {
-                eprintln!("tennoworth: update endpoint override rejected: {e}");
+                tracing::warn!("update endpoint override rejected: {e}");
                 return None;
             }
         };
@@ -343,7 +345,7 @@ fn build_updater(app: &AppHandle) -> Option<tauri_plugin_updater::Updater> {
     match builder.build() {
         Ok(u) => Some(u),
         Err(e) => {
-            eprintln!("tennoworth: updater unavailable: {e}");
+            tracing::warn!("updater unavailable: {e}");
             None
         }
     }
@@ -360,11 +362,11 @@ pub async fn check(app: &AppHandle) -> UpdateStatus {
     let state = app.state::<UpdateState>();
     if status.support != UpdateSupport::Supported {
         match status.support {
-            UpdateSupport::AppimageRequired => eprintln!(
-                "tennoworth: update check skipped - this Linux install is not an AppImage"
-            ),
+            UpdateSupport::AppimageRequired => {
+                tracing::info!("update check skipped - this Linux install is not an AppImage")
+            }
             UpdateSupport::DisabledTestBuild => {
-                eprintln!("tennoworth: update check skipped - disabled in OCR test builds")
+                tracing::info!("update check skipped - disabled in test builds")
             }
             UpdateSupport::Supported => {}
         }
@@ -375,7 +377,7 @@ pub async fn check(app: &AppHandle) -> UpdateStatus {
         return state.record(Err(UpdateCheckOutcome::Unavailable));
     };
     state.record(updater.check().await.map_err(|e| {
-        eprintln!("tennoworth: update check failed: {e}");
+        tracing::warn!("update check failed: {e}");
         classify_check_error(&e)
     }))
 }
@@ -385,7 +387,7 @@ pub async fn check_and_emit(app: &AppHandle) -> UpdateStatus {
     // An update kept through a failed check was already announced.
     if status.available && status.outcome == UpdateCheckOutcome::Ok {
         if let Err(e) = app.emit(EVENT_UPDATE_AVAILABLE, &status) {
-            eprintln!("tennoworth: update-available emit failed: {e}");
+            tracing::warn!("update-available emit failed: {e}");
         }
     }
     status
@@ -408,7 +410,7 @@ pub async fn install_pending(app: &AppHandle) -> Result<(), String> {
     let total = Mutex::new(None::<u64>);
     let report = |progress: UpdateProgress| {
         if let Err(e) = app.emit(EVENT_UPDATE_PROGRESS, &progress) {
-            eprintln!("tennoworth: update-progress emit failed: {e}");
+            tracing::warn!("update-progress emit failed: {e}");
         }
     };
     update
