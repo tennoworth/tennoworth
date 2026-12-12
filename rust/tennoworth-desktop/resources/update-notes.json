@@ -1,5 +1,5 @@
 {
-  "version": "0.10.111",
+  "version": "0.10.112",
   "coverage_since": "0.7.1",
   "releases": [
     {
@@ -2761,6 +2761,177 @@
           "title": "Closing cleanly on Linux",
           "body": "Logging out or stopping the app from a terminal now closes it the normal way, instead of cutting it off mid-task.",
           "platforms": [
+            "linux"
+          ],
+          "supersedes": []
+        }
+      ]
+    },
+    {
+      "version": "0.10.112",
+      "date": "2026-12-12",
+      "changes": [
+        {
+          "id": "tray-follows-top-picks",
+          "kind": "improved",
+          "title": "The tray matches Top picks",
+          "body": "The tray and the evening digest now list the same picks as Top picks, leaving out items the calendar says to hold, and count only copies that are not already listed or kept. A complete set the calendar says to hold no longer heads Top picks.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "gaming-sell-trust-notices",
+          "kind": "fixed",
+          "title": "Gaming Mode's Sell says when it cannot be trusted",
+          "body": "When hold/sell advice, a calculation or the market data fails, Gaming Mode's Sell shows the problem with Retry, instead of showing held items as picks or working forever. If your crafting goal stops matching the market data, Sell keeps its guidance and only listing waits, and Review the goal opens the Keep editor from any view, including on Steam Deck.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "keep-fish-and-kept-listings",
+          "kind": "fixed",
+          "title": "Keep a fish, and see listings that sell kept copies",
+          "body": "The Keep editor can keep a fish across its sizes, and My orders tells you when a listing sells copies you chose to keep. One fish size no longer stops a whole List on WFM batch, and lowering a listing's quantity works with keep rules on.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "sell-type-filter-names",
+          "kind": "improved",
+          "title": "A tidier type filter",
+          "body": "Sell's type filter is in alphabetical order in your language, offers one Misc option, and names every item type instead of showing some raw.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "per-order-verdicts",
+          "kind": "improved",
+          "title": "One answer for every listing",
+          "body": "My orders, Gaming Orders, Keep, the in-game trade check, the listing review and Trade Session now judge each listing the same way: whether you can fill it, and how sure the app is. A one-click fix is offered only when the app is sure, and it checks your orders again before changing anything.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "no-delete-without-scan-evidence",
+          "kind": "fixed",
+          "title": "No delete offers for items you still own",
+          "body": "My orders no longer offers to delete a listing because an old or failed scan missed the item. Items the scan cannot see, such as Ayatan sculptures, imprints and keys, never get a delete offer.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "five-platinum-minimum",
+          "kind": "fixed",
+          "title": "No prices under 5p",
+          "body": "My orders no longer calls a 5p listing overpriced or suggests a price below the warframe.market minimum, so Reprice and Fix all prices no longer fail. The gamepad view now quotes the same price the review lists at.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "listing-keeps-listed-copies",
+          "kind": "fixed",
+          "title": "Listing more keeps what is already listed",
+          "body": "Listing an item, a set or a Trade Session row you already have on warframe.market now raises that listing to the right total instead of shrinking it, and the review shows how many are already listed. Trade Session plans whole listings, so the batch it plans is the batch the review opens.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "listing-review-checks",
+          "kind": "fixed",
+          "title": "A stricter listing review",
+          "body": "Every send is checked against your last scan, keep rules or not, so a batch cannot list a rank you do not hold or more copies than you have. A row lists at the rank the scan found, and the price Use live sets is no longer flagged by the review or by My orders.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "trade-check-on-trade-start",
+          "kind": "fixed",
+          "title": "The trade check runs when a trade starts",
+          "body": "The before-you-trade check now runs when the trade window or the dojo trading post opens, not when you look at a whisper tab. Leveled weapons and rank 0 mods no longer give wrong counts, and after switching warframe.market accounts it no longer reads the previous account's listings.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "sales-settle-reliably",
+          "kind": "fixed",
+          "title": "Sales settle the right listing",
+          "body": "A sale made while a scan runs or another listing change is under way still updates its listing. A trading visit is followed until the buyer leaves, with one scan after it, and trades made before the app started are added to the Ledger.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "scans-follow-inventory-load",
+          "kind": "fixed",
+          "title": "Scans timed to the game's inventory load",
+          "body": "With automatic scanning on, scans wait for the game to load your inventory, as it does when you return to your ship, so they no longer fail at login. A missed scan no longer stops My orders and Keep from judging your listings, and Settings shows a permission problem within about a minute.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "new-item-prices",
+          "kind": "fixed",
+          "title": "Fair prices for new items",
+          "body": "New items are priced again every market update in their first week, and one odd early trade can no longer make a new item a top pick at many times its price. New primes get launch-week advice from day one, and the Prime Legends returned in Update 45 count as unvaulted.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "sign-in-keyring-update",
+          "kind": "improved",
+          "title": "Staying signed in",
+          "body": "On Windows the app stores your sign-in through an updated credential library, and your saved sign-in carries over. On Linux a late keyring answer can no longer sign you out after you sign in again, and your online status recovers after sleep or a network change.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "rivens-backup-signed-checksums",
+          "kind": "fixed",
+          "title": "Rivens in backups, and verifiable downloads",
+          "body": "Encrypted backups now include your rivens. Each release's checksum file is signed with the key printed in SECURITY.md, and the app ships its third-party licence notices.",
+          "platforms": [
+            "windows",
             "linux"
           ],
           "supersedes": []
