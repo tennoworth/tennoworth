@@ -825,7 +825,7 @@ fn prepare_language(app: &AppHandle, target: language::OcrLanguage) {
             set_language_status(&state, target.code, None);
         }
         Err(error) => {
-            eprintln!("tennoworth: {} OCR model unavailable: {error}", target.code);
+            tracing::warn!("{} OCR model unavailable: {error}", target.code);
             set_language_status(
                 &state,
                 language::ENGLISH.code,
@@ -994,7 +994,7 @@ pub fn trigger_capture(app: &AppHandle, source: &str) -> Result<(), String> {
                 capture_and_recognize(&app, &source, started, screen)
             });
             if let Err(error) = result {
-                eprintln!("tennoworth: relic scan ({source}) failed: {error}");
+                tracing::warn!("relic scan ({source}) failed: {error}");
                 app.state::<OverlayState>().set_status("error", Some(error));
             }
             app.state::<OverlayState>().lifecycle.finish();
@@ -1148,8 +1148,8 @@ fn capture_and_recognize(
             let _ = std::fs::write(dir.join("context.json"), json);
         }
     }
-    eprintln!(
-        "tennoworth: relic scan {scan_id} started with {} expected slots",
+    tracing::info!(
+        "relic scan {scan_id} started with {} expected slots",
         expected_slots
     );
     let mut consensus = RecognitionConsensus::default();
@@ -1269,9 +1269,7 @@ fn capture_and_recognize(
             timings,
             diagnostics_directory: diagnostic_path,
         });
-        eprintln!(
-            "tennoworth: relic scan {scan_id} skipped: the reward screen closed before it was read"
-        );
+        tracing::info!("relic scan {scan_id} skipped: the reward screen closed before it was read");
         return Ok(());
     }
     let Some((frame, read)) = recognized else {
@@ -1352,8 +1350,8 @@ fn capture_and_recognize(
                         timings,
                         diagnostics_directory: diagnostic_path,
                     });
-                    eprintln!(
-                        "tennoworth: relic scan {capture_id} showing {recognized_slots} of {expected_slots} recognized slots without recommendations"
+                    tracing::info!(
+                        "relic scan {capture_id} showing {recognized_slots} of {expected_slots} recognized slots without recommendations"
                     );
                     schedule_overlay_hide(app, capture_id);
                     return Ok(());
@@ -1422,8 +1420,8 @@ fn capture_and_recognize(
     SCAN.worked();
     timings.cached_display_ms = elapsed_ms(run_started);
     state.set_status("showing", None);
-    eprintln!(
-        "tennoworth: relic scan {capture_id} showing {} recognized slots",
+    tracing::info!(
+        "relic scan {capture_id} showing {} recognized slots",
         result.slots.len()
     );
 

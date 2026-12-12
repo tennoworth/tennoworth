@@ -62,7 +62,7 @@ pub fn deliver(app: &AppHandle) {
                 Ok(true) => break,
                 Ok(false) => {}
                 Err(error) => {
-                    eprintln!("tennoworth: announcement could not be recorded: {error}");
+                    tracing::warn!("announcement could not be recorded: {error}");
                     break;
                 }
             }

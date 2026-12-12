@@ -247,7 +247,7 @@ fn ensure_client(slot: Slot) -> Result<(), String> {
                 thread_active.store(false, Ordering::Release);
                 if let Err(error) = result {
                     let _ = ready_tx.try_send(Err(error.clone()));
-                    eprintln!("tennoworth: Wayland {} stopped: {error}", slot.namespace());
+                    tracing::warn!("Wayland {} stopped: {error}", slot.namespace());
                 }
             })
             .map_err(|error| format!("starting Wayland overlay worker: {error}"))?;

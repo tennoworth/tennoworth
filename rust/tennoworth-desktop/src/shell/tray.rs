@@ -202,7 +202,7 @@ fn tray_presence(app: &AppHandle, choice: PresenceChoice) {
     let app = app.clone();
     std::thread::spawn(move || {
         if let Err(e) = app.state::<PresenceState>().set(choice) {
-            eprintln!("tennoworth: tray status change failed: {}", e.message);
+            tracing::warn!("tray status change failed: {}", e.message);
         }
         refresh_presence(&app);
     });
@@ -221,7 +221,7 @@ fn tray_follow(app: &AppHandle) {
         };
         match presence::save_settings(&app.state::<Db>(), settings) {
             Ok(saved) => state.settings_changed(saved),
-            Err(e) => eprintln!("tennoworth: tray follow setting failed: {e}"),
+            Err(e) => tracing::warn!("tray follow setting failed: {e}"),
         }
     }
     refresh_presence(app);
@@ -256,12 +256,12 @@ pub fn rebuild_tray(app: &AppHandle) -> Vec<SellableRow> {
         Ok(menu) => match app.tray_by_id("main") {
             Some(tray) => {
                 if let Err(e) = tray.set_menu(Some(menu)) {
-                    eprintln!("tennoworth: tray set_menu failed: {e}");
+                    tracing::warn!("tray set_menu failed: {e}");
                 }
             }
-            None => eprintln!("tennoworth: no tray to update (init failed or de-scoped)"),
+            None => tracing::info!("no tray to update (init failed or de-scoped)"),
         },
-        Err(e) => eprintln!("tennoworth: tray menu build failed: {e}"),
+        Err(e) => tracing::warn!("tray menu build failed: {e}"),
     }
     rows
 }
@@ -300,7 +300,7 @@ fn tray_rescan(app: &AppHandle) {
             post_scan_surfaces(&app);
             publish_scan(&app, &payload);
         }
-        Err(e) => eprintln!("tennoworth: tray rescan failed: {e}"),
+        Err(e) => tracing::warn!("tray rescan failed: {e}"),
     });
 }
 

@@ -265,10 +265,7 @@ fn prune_backups(store: &Path, keep: &Path) {
     older.sort_by_key(|(version, _)| std::cmp::Reverse(*version));
     for (_, path) in older.into_iter().skip(BACKUPS_KEPT.saturating_sub(1)) {
         if let Err(e) = std::fs::remove_file(&path) {
-            eprintln!(
-                "tennoworth: could not remove old backup {}: {e}",
-                path.display()
-            );
+            tracing::warn!("could not remove old backup {}: {e}", path.display());
         }
     }
 }

@@ -45,7 +45,7 @@ fn install_definitions(
 ) -> crate::services::market::definitions::DefinitionsOutcome {
     let mut out = crate::services::market::definitions::refresh_and_install(dir);
     if let Err(reason) = overlay::install_reward_markers(&out.reward_log_markers) {
-        eprintln!("tennoworth: definitions rejected reward_log_markers: {reason}");
+        tracing::warn!("definitions rejected reward_log_markers: {reason}");
         out.rejected.push(format!("reward_log_markers: {reason}"));
         crate::services::market::definitions::markers_rejected();
     }
@@ -69,7 +69,7 @@ fn exit_on_signals(app: &tauri::AppHandle) {
             signal(SignalKind::terminate()),
             signal(SignalKind::hangup()),
         ) else {
-            eprintln!("tennoworth: could not listen for termination signals");
+            tracing::error!("could not listen for termination signals");
             return;
         };
         tokio::select! {
@@ -166,12 +166,12 @@ fn store_unavailable(app: &tauri::AppHandle, path: &std::path::Path, error: &Ope
         ),
     };
     let message = format!("opening state DB {}: {error}", path.display());
-    eprintln!("tennoworth: {message}");
+    tracing::error!("{message}");
     match app.notification().builder().title(title).body(body).show() {
         // The plugin delivers on a background task with no completion signal,
         // and the abort that follows would end the process before it runs.
         Ok(()) => std::thread::sleep(std::time::Duration::from_secs(2)),
-        Err(e) => eprintln!("tennoworth: could not show the startup failure notification: {e}"),
+        Err(e) => tracing::warn!("could not show the startup failure notification: {e}"),
     }
     message
 }
@@ -487,8 +487,8 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
                 tauri::async_runtime::spawn_blocking(move || {
                     let out = install_definitions(&defs_dir);
                     if out.installed {
-                        eprintln!(
-                            "tennoworth: scan definitions installed (fetched={}, rejected={})",
+                        tracing::info!(
+                            "scan definitions installed (fetched={}, rejected={})",
                             out.fetched,
                             out.rejected.len()
                         );
@@ -511,7 +511,8 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
 
             let (frame_width, frame_height) = window_size::frame();
             let mut b = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-                .title("TennoWorth")
+                // productName, so a dev or test identity is told apart in the taskbar.
+                .title(app.package_info().name.clone())
                 .inner_size(window_size::WIDTH + frame_width, window_size::HEIGHT + frame_height)
                 .min_inner_size(window_size::MIN_WIDTH + frame_width, window_size::MIN_HEIGHT + frame_height)
                 // The status strip is the title bar (WindowControls.svelte), so
@@ -581,7 +582,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             // libayatana; a forced-failure hook exists for testing). A failure
             // is logged and swallowed - window + notifications carry on.
             if let Err(e) = crate::shell::tray::init_tray(&app.handle().clone()) {
-                eprintln!("tennoworth: tray unavailable, continuing without it: {e}");
+                tracing::warn!("tray unavailable, continuing without it: {e}");
             }
 
             // EE.log tailer: trade detection → ledger + notification +

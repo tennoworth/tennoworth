@@ -33,7 +33,7 @@ pub fn rank_sellables(
     }) {
         Ok(rows) => rows,
         Err(error) => {
-            eprintln!("tennoworth: sellable quantities unavailable: {error}");
+            tracing::warn!("sellable quantities unavailable: {error}");
             return vec![];
         }
     };

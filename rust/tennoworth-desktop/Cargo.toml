@@ -65,6 +65,12 @@ tauri-plugin-opener = "2"
 # Rust owns the global fallback shortcut so the hidden overlay window needs no
 # global-shortcut capability.
 tauri-plugin-global-shortcut = "2"
+# Log lines with levels instead of bare stderr prints: TENNOWORTH_LOG filters
+# them, and TENNOWORTH_LOG_FILE adds a JSON-lines copy a dev session or a tool
+# can read back (shell/logging.rs). MIT, rust-version 1.65; no ANSI colour or
+# `log` bridge, so nothing else is pulled in.
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std", "env-filter", "json"] }
 # Puts a ready warframe.market whisper on the clipboard for in-game prompts and
 # the Copy whisper button. Text only (no image support). On Linux it speaks
 # X11, deliberately without the Wayland data-control feature: Warframe runs
