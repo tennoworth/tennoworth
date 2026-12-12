@@ -65,18 +65,22 @@ impl Watch {
             recording,
             same_account,
             inventory_changed_at: crate::services::game_log::reactions::inventory_changed_at(),
-            failed_attempt: match super::acquisition::scan_state() {
-                crate::services::diagnostics::ComponentState::Failing {
-                    code: crate::services::diagnostics::ProblemCode::CredentialsNotFound,
-                    ..
-                } => Some(FailedAttempt::NoCredentials),
-                crate::services::diagnostics::ComponentState::Failing { .. } => {
-                    Some(FailedAttempt::Other)
-                }
-                _ => None,
-            },
+            failed_attempt: failed_attempt(super::acquisition::scan_state()),
             now: crate::services::unix_now(),
         }
+    }
+}
+
+/// How the scan's `state` says its latest attempt failed.
+fn failed_attempt(state: crate::services::diagnostics::ComponentState) -> Option<FailedAttempt> {
+    use crate::services::diagnostics::{ComponentState, ProblemCode};
+    match state {
+        ComponentState::Failing {
+            code: ProblemCode::CredentialsNotFound,
+            ..
+        } => Some(FailedAttempt::NoCredentials),
+        ComponentState::Failing { .. } => Some(FailedAttempt::Other),
+        ComponentState::Working | ComponentState::Unknown => None,
     }
 }
 
@@ -266,6 +270,29 @@ mod tests {
             ..watching(taken)
         };
         assert_eq!(judged(&db, &failed), Evidence::None(Gap::AttemptFailed));
+    }
+
+    #[test]
+    fn only_a_walk_without_credentials_is_read_as_one() {
+        use crate::services::diagnostics::{ComponentState, Problem, ProblemCode};
+        let failing = |code| failed_attempt(ComponentState::from(Problem::new(code)));
+        assert_eq!(
+            failing(ProblemCode::CredentialsNotFound),
+            Some(FailedAttempt::NoCredentials)
+        );
+        assert_eq!(
+            failing(ProblemCode::PermissionDenied),
+            Some(FailedAttempt::Other)
+        );
+        assert_eq!(
+            failed_attempt(ComponentState::from(Problem::with_status(
+                ProblemCode::EndpointRejected,
+                403
+            ))),
+            Some(FailedAttempt::Other)
+        );
+        assert_eq!(failed_attempt(ComponentState::Working), None);
+        assert_eq!(failed_attempt(ComponentState::Unknown), None);
     }
 
     // Scenario: a scan on the return to the ship, then the next automatic

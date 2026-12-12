@@ -522,7 +522,7 @@ pub fn decide(tick: &Tick) -> Decision {
                 .map_or(run.detected_at, |last| last.max(run.detected_at));
             let limit = since + SYNC_WAIT;
             if tick.now < limit {
-                return match loaded_since(tick, tick.last_attempt_at) {
+                return match loaded_since(tick, Some(since)) {
                     Some(at) => wait_or_scan(at + Nudge::InventorySynced.delay(), tick.now),
                     None => Decision::AwaitLoad(limit),
                 };
@@ -568,7 +568,7 @@ fn after_nudge(tick: &Tick, run: Run, due: Instant) -> Instant {
     due.min(earliest)
 }
 
-/// When the game loaded the inventory after `last`, the last attempt.
+/// When the game loaded the inventory after `last`.
 fn loaded_since(tick: &Tick, last: Option<Instant>) -> Option<Instant> {
     tick.nudge
         .and_then(|nudge| nudge.synced_at)
@@ -692,6 +692,7 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
     // the log at one line per tick.
     let mut logged_error: Option<String> = None;
     let mut access: Option<AccessChecked> = None;
+    let mut refusal: Option<String> = None;
 
     loop {
         std::thread::sleep(TICK);
@@ -732,6 +733,20 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
         let mut awaiting_load = matches!(decision, Decision::AwaitLoad(_));
         if let Some(tracked) = run.filter(|_| access_check_due(decision, run, access, now)) {
             let refused = crate::services::inventory::acquisition::access_refused(tracked.pid);
+            let was_refused =
+                access.is_some_and(|checked| checked.pid == tracked.pid && checked.refused);
+            if refused.is_none() && was_refused {
+                // The player fixed the grant: say so now rather than at the
+                // next load's walk.
+                crate::services::inventory::acquisition::access_restored();
+                let fixed = refusal.take();
+                state.update_status(|status| {
+                    if status.last_error == fixed {
+                        status.last_error = None;
+                    }
+                });
+                logged_error = None;
+            }
             access = Some(AccessChecked {
                 pid: tracked.pid,
                 at: now,
@@ -742,6 +757,7 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
                     eprintln!("tennoworth: automatic scan cannot read the game: {error}");
                     logged_error = Some(error.clone());
                 }
+                refusal = Some(error.clone());
                 state.update_status(|status| status.last_error = Some(error));
             }
         }
@@ -998,13 +1014,14 @@ mod tests {
             decide(&t),
             Decision::Wait(now + Nudge::InventorySynced.delay())
         );
-        // A relaunched game is not opened by the old run's load either.
+        // A relaunched game is not opened by the old run's load, even one
+        // after the last attempt.
         let relaunched = run(9, now, 0, false);
         let mut t = tick(now, Some(9), Some(relaunched), Some(last));
         t.log_followed = true;
         t.nudge = Some(Nudged::new(
             Nudge::InventorySynced,
-            ago(now, Duration::from_secs(400)),
+            ago(now, Duration::from_secs(50)),
         ));
         assert_eq!(decide(&t), Decision::AwaitLoad(now + SYNC_WAIT));
     }

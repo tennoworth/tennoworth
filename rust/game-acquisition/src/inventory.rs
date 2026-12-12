@@ -181,6 +181,14 @@ mod tests {
         scope && !privileged
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn the_access_check_opens_this_process_and_no_exited_one() {
+        assert!(check_access(std::process::id()).is_ok());
+        let gone = check_access(u32::MAX).unwrap_err();
+        assert_eq!(gone.failure(), None, "a process that exited is no refusal");
+    }
+
     #[cfg(target_os = "linux")]
     #[test]
     fn the_access_check_opens_memory_it_may_read_and_names_a_refusal() {
