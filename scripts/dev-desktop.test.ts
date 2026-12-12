@@ -24,6 +24,7 @@ describe('dev-desktop', () => {
     expect(env.TENNOWORTH_DEV_BUILD).toBe('1');
     expect(env.CARGO_TARGET_DIR).toBe(join(ROOT, 'rust', 'target', 'dev-profile'));
     expect(devTargetDir({ CARGO_TARGET_DIR: '/big/target' })).toBe(join('/big/target', 'dev-profile'));
+    expect(devTargetDir({ CARGO_TARGET_DIR: 'tgt' })).toBe(join(ROOT, 'rust', 'tgt', 'dev-profile'));
   });
 
   test('sign-in and its journal move out of the shared wfminv directory', () => {

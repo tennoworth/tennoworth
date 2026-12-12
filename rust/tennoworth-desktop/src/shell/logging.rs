@@ -1,10 +1,10 @@
 //! Where the app's log lines go. They always go to stderr, which a release
 //! build on Windows has nowhere to show. `TENNOWORTH_LOG` takes an env-filter
-//! directive (`debug`, `tennoworth_desktop::services::trading=debug`, ...);
-//! `TENNOWORTH_LOG_FILE` adds a JSON-lines copy at that path, appended to and
-//! readable only by the user, for a dev session or a tool to read back. Nothing
-//! is written to disk unless that variable names a file: these lines are free
-//! text, unlike the local problem history.
+//! list that replaces [`DEFAULT_FILTER`]; `TENNOWORTH_LOG_FILE` adds a
+//! JSON-lines copy at that path, appended to and readable only by the user,
+//! for a dev session or a tool to read back. Nothing is written to disk unless
+//! that variable names a file: these lines are free text, unlike the local
+//! problem history. The library crates and panics still print to stderr only.
 
 use std::fs::{File, OpenOptions};
 use std::path::Path;

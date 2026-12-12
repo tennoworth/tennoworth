@@ -867,13 +867,21 @@ fn follow_up_trade(app: &AppHandle, id: i64, trade: TradeEvent, scanned: &Scanne
     );
 }
 
+/// A dev build (scripts/dev-desktop.ts) runs beside the installed app and
+/// tails the same EE.log. Signed in to the same account, both would act on one
+/// sale, and the second would cut a listing the player still owns, so there
+/// it waits until turned on.
+fn auto_close_by_default() -> bool {
+    option_env!("TENNOWORTH_DEV_BUILD") != Some("1")
+}
+
 /// Whether a sale may adjust listings: on unless the user turned it off.
 pub(crate) fn auto_close_on(db: &Db) -> bool {
     db.get_setting(SETTING_AUTO_CLOSE)
         .ok()
         .flatten()
         .map(|v| v != "off")
-        .unwrap_or(true)
+        .unwrap_or_else(auto_close_by_default)
 }
 
 /// Turn the sale follow-up on or off. Written as the "on"/"off" row

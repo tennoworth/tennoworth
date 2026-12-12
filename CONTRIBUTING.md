@@ -358,19 +358,31 @@ corresponding `.exe` on Windows.
 For webview work, `bun scripts/dev-desktop.ts [--port <n>]` from the root runs
 the real app as **TennoWorth Dev** with its pages served by the Vite dev
 server, so a frontend edit reloads in the system webview without a desktop
-bundle build. The dev identity (`app.tennoworth.dev`) has its own database,
-sign-in and pending-plan journal, never updates itself, and runs beside an
-installed TennoWorth without taking its single-instance lock. It builds into
+bundle build. A Rust edit still needs the script restarted. The dev identity
+(`app.tennoworth.dev`) has its own database, sign-in and pending-plan
+journal, never updates itself, and runs beside an installed TennoWorth
+without taking its single-instance lock. It builds into
 `rust/target/dev-profile` (under `CARGO_TARGET_DIR` when set), so the
-ordinary debug binary and the probe are unaffected. A Rust edit still needs
-the script restarted.
+ordinary debug binary and the probe are unaffected.
 
-The app logs with levels to stderr. `TENNOWORTH_LOG` takes a filter such as
-`debug` or `tennoworth_desktop::services::trading=debug` (default
-`warn,tennoworth_desktop=info`), and `TENNOWORTH_LOG_FILE` adds a JSON-lines
-copy at that path; the dev script writes one to `logs/desktop.jsonl` in the
-dev identity's config directory. Without that variable nothing is logged to
-disk.
+Both apps read the same game log, so sign only one of them in to a
+warframe.market account at a time: two signed-in apps would each act on one
+sale. The dev build starts with the automatic sale follow-up off for that
+reason. Every checkout shares the one dev identity, so a branch that migrates
+the database moves it for all of them; to start over, remove `app.tennoworth.dev`
+from the platform's data and config directories (`~/.local/share` and
+`~/.config` on Linux, `%APPDATA%` and `%LOCALAPPDATA%` on Windows). End a
+session from the tray's Quit, or with Ctrl+C in the terminal on Linux; on
+Windows Ctrl+C skips the app's exit work.
+
+The app logs with levels to stderr. `TENNOWORTH_LOG` takes an env-filter
+list that replaces the default `warn,tennoworth_desktop=info`, so extend it
+rather than narrowing it (for example
+`warn,tennoworth_desktop=info,tennoworth_desktop::shell=debug`).
+`TENNOWORTH_LOG_FILE` adds a JSON-lines copy at that path; the dev script
+writes one to `logs/desktop.jsonl` in the dev identity's config directory.
+Without that variable nothing is logged to disk. Library crates and panics
+still print only to stderr.
 
 Scanning requires the game to be running. For a locally built Linux binary,
 `sudo setcap cap_sys_ptrace=p rust/target/debug/tennoworth-desktop` grants
