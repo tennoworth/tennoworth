@@ -118,9 +118,9 @@ pub(super) const NOT_RUNNING: &str = "Warframe doesn't appear to be running.\n\
 /// It carries no excerpt of the body on purpose: an upstream error page can
 /// echo the request, credentials included.
 ///
-/// A session read from the login data rather than a request URL is named,
-/// because a refusal then means the game keeps a different account id there
-/// than the one its own requests carry.
+/// A session read from the login data rather than a request URL is named
+/// when the endpoint refuses it with a 4xx, because that refusal means the
+/// game keeps a different account id there than its own requests carry.
 pub(super) fn short_response_message(
     status: reqwest::StatusCode,
     len: usize,
@@ -130,6 +130,9 @@ pub(super) fn short_response_message(
         "Inventory endpoint returned HTTP {status} ({len} bytes).\n\n\
          If the response was small or 4xx, DE may have rotated something."
     );
+    if !status.is_client_error() {
+        return message;
+    }
     let field = match source {
         CredSource::RequestUrl => return message,
         CredSource::LoginId => "id",
@@ -337,5 +340,15 @@ mod tests {
         assert!(msg.contains("login data (its id)"), "{msg}");
         assert!(!msg.contains(SENTINEL_AID), "{msg}");
         assert!(!msg.contains(SENTINEL_NONCE), "{msg}");
+
+        let outage = short_response_message(
+            reqwest::StatusCode::SERVICE_UNAVAILABLE,
+            0,
+            CredSource::LoginId,
+        );
+        assert!(
+            !outage.contains("login data"),
+            "an outage is no refusal: {outage}"
+        );
     }
 }

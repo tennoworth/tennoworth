@@ -201,6 +201,7 @@ const MAX_LOGIN_CANDIDATES: usize = 64;
 /// boundary is still seen whole: a login object of up to [`LOGIN_WINDOW`] each
 /// side of its nonce lies within one chunk.
 const OVERLAP: usize = 2 * LOGIN_WINDOW + 128;
+const _: () = assert!(OVERLAP >= 2 * LOGIN_WINDOW);
 
 #[allow(
     clippy::unwrap_used,
@@ -580,6 +581,12 @@ fn aggregate_login(haystack: &[u8], counts: &mut PatternCounts, budget: &ScanBud
         let (Some(whole), Some(nonce)) = (cap.get(0), cap.get(1)) else {
             continue;
         };
+        // A digit run touching the buffer's end may be cut short; the next
+        // chunk's overlap sees it whole.
+        let cut = whole.end() == haystack.len();
+        if cut || !is_nonce(&String::from_utf8_lossy(nonce.as_bytes())) {
+            continue;
+        }
         let members = login_members(haystack, whole.start(), whole.end());
         let (id, own) = match (members.id, members.cross_save) {
             (Some(id), _) => (id, true),
@@ -1951,6 +1958,16 @@ mod tests {
             "no request URL, so the login data's client type"
         );
         assert_eq!(info.source, CredSource::LoginId);
+    }
+
+    #[test]
+    fn a_login_nonce_that_is_no_nonce_is_never_counted() {
+        let hay = format!(
+            r#"{{"id":"{STRANGER_AID}","Nonce":0}} {{"CrossSaveOriginalAccountId":"{CROSS_SAVE_AID}","Nonce":{SENTINEL_NONCE}}}"#
+        );
+        let info = scanned(hay.as_bytes()).expect("the real pair is still found");
+        assert_eq!(info.account_id, CROSS_SAVE_AID);
+        assert_eq!(info.nonce, SENTINEL_NONCE);
     }
 
     #[test]
