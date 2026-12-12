@@ -1,5 +1,5 @@
 pub(crate) mod app_icon;
-#[cfg(feature = "dev-harness")]
+#[cfg(any(test, feature = "dev-harness"))]
 mod devctl;
 pub(crate) mod logging;
 pub(crate) mod probe;

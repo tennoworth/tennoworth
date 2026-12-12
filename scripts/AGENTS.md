@@ -41,8 +41,9 @@ for release preparation.
 - `devctl.ts` - drives a running dev build through the control socket in
   `tennoworth-desktop/src/shell/devctl.rs` (feature `dev-harness`, refused in
   release builds by `tennoworth-desktop/src/main.rs`), as a CLI or, with `mcp`, as stdio tools.
-  `devctl.test.ts` covers the log reader and the tool protocol; the socket's
-  own tests run in `audit.yml` with the feature on.
+  `devctl.test.ts` covers the client and the tool protocol; the socket
+  module also compiles under `cfg(test)`, so the ordinary Rust tests and lints
+  cover it.
 - `probe-smoke-linux.sh` - builds and runs the desktop probe (or a packaged
   AppImage with `--artifact`) under its own X display and D-Bus session;
   `probe-readiness.test.ts` runs the probe's page script against fixtures.

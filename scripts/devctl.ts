@@ -13,11 +13,12 @@
 //   bun scripts/devctl.ts mcp
 //
 // `eval` takes an expression unless --body says the text is a function body
-// with its own `return`. `mcp` serves the same operations as tools over
-// stdio, for clients that speak the Model Context Protocol. The socket and its
+// with its own `return`. `mcp` serves these operations (all but devtools and
+// following the log) as tools over stdio, one call at a time, for clients that
+// speak the Model Context Protocol. The socket and its
 // token are described in rust/tennoworth-desktop/src/shell/devctl.rs.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -45,10 +46,19 @@ export function readHandshake(configDir = devConfigDir()): Handshake {
   return parsed as Handshake;
 }
 
+// Above the socket's own longest wait (120 s), so its answer arrives first.
+const REPLY_DEADLINE_MS = 130_000;
+
 /** One request on its own connection: one JSON line out, one back. */
 export function send(request: Request, handshake = readHandshake()): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const socket = createConnection({ host: '127.0.0.1', port: handshake.port });
+    socket.setTimeout(REPLY_DEADLINE_MS, () => {
+      socket.destroy();
+      reject(new DevctlError(`no reply from the dev app within ${REPLY_DEADLINE_MS / 1000}s`));
+    });
+    // After a reply this changes nothing; without one the call would wait forever.
+    socket.on('close', () => reject(new DevctlError('the dev app closed the connection without replying')));
     let buffer = '';
     socket.setEncoding('utf8');
     socket.on('connect', () => socket.write(`${JSON.stringify({ ...request, token: handshake.token })}\n`));
@@ -67,7 +77,9 @@ export function send(request: Request, handshake = readHandshake()): Promise<unk
   });
 }
 
-export const evalBody = (js: string, body: boolean) => (body ? js : `return (${js});`);
+/** An expression becomes `return (...)`; a trailing `;` would make that a
+ *  syntax error, which the socket can only report as a missing reply. */
+export const evalBody = (js: string, body: boolean) => (body ? js : `return (${js.trim().replace(/;$/, '')});`);
 
 const LEVELS = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR'];
 
@@ -122,12 +134,13 @@ export async function screenshot(out: string, window = 'main', handshake = readH
   const title = windows.find((w) => w.label === window)?.title;
   if (!title) throw new DevctlError(`no window \`${window}\``);
   const app = appDisplay(handshake.pid);
-  if (app.WAYLAND_DISPLAY && app.GDK_BACKEND !== 'x11') {
+  if (app.WAYLAND_DISPLAY && !app.GDK_BACKEND?.startsWith('x11')) {
     throw new DevctlError('the app runs on Wayland; start it with GDK_BACKEND=x11 (or under xvfb-run) to take screenshots');
   }
   const env = { ...process.env, DISPLAY: app.DISPLAY ?? process.env.DISPLAY, XAUTHORITY: app.XAUTHORITY ?? process.env.XAUTHORITY };
   const pattern = `^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
-  const found = spawnSync('xdotool', ['search', '--name', pattern], { env, encoding: 'utf8' });
+  // By pid too: an installed TennoWorth beside it has windows of the same titles.
+  const found = spawnSync('xdotool', ['search', '--all', '--pid', String(handshake.pid), '--name', pattern], { env, encoding: 'utf8' });
   const id = found.stdout?.trim().split('\n').filter(Boolean).pop();
   if (!id) throw new DevctlError(`window "${title}" not found on display ${env.DISPLAY} (xdotool: ${found.error?.message ?? (found.stderr || 'no match')})`);
   const shot = spawnSync('import', ['-window', id, out], { env, encoding: 'utf8' });
@@ -231,22 +244,25 @@ export const TOOLS: Tool[] = [
     run: async (a) => {
       const out = join(tmpdir(), `devctl-shot-${Date.now()}.png`);
       await screenshot(out, String(a.window ?? 'main'));
-      return [
-        { type: 'image', data: readFileSync(out).toString('base64'), mimeType: 'image/png' },
-        { type: 'text', text: out },
-      ];
+      const data = readFileSync(out).toString('base64');
+      rmSync(out, { force: true });
+      return [{ type: 'image', data, mimeType: 'image/png' }];
     },
   },
 ];
 
 type Rpc = { jsonrpc: '2.0'; id?: number | string | null; method: string; params?: Record<string, unknown> };
 
+export const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+
 export async function answerRpc(message: Rpc): Promise<Record<string, unknown> | undefined> {
   const reply = (result: unknown) => ({ jsonrpc: '2.0', id: message.id, result });
   switch (message.method) {
     case 'initialize':
       return reply({
-        protocolVersion: (message.params?.protocolVersion as string | undefined) ?? '2025-06-18',
+        protocolVersion: PROTOCOL_VERSIONS.includes(message.params?.protocolVersion as string)
+          ? message.params?.protocolVersion
+          : PROTOCOL_VERSIONS[0],
         capabilities: { tools: {} },
         serverInfo: { name: 'tennoworth-devctl', version: '1' },
       });
@@ -278,6 +294,7 @@ async function serveMcp() {
     try {
       message = JSON.parse(line) as Rpc;
     } catch {
+      process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } })}\n`);
       continue;
     }
     const answer = await answerRpc(message);

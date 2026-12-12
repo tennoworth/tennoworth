@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DevctlError, TOOLS, answerRpc, evalBody, formatLog, readHandshake, readLog } from './devctl.ts';
+import { createServer } from 'node:net';
+import { DevctlError, PROTOCOL_VERSIONS, TOOLS, answerRpc, evalBody, formatLog, readHandshake, readLog, send } from './devctl.ts';
 
 const line = (level: string, message: string) =>
   JSON.stringify({ timestamp: '2026-12-12T00:00:00Z', level, target: 'tennoworth_desktop::x', fields: { message } });
@@ -18,6 +19,7 @@ describe('devctl', () => {
 
   test('eval wraps an expression and leaves a body alone', () => {
     expect(evalBody('document.title', false)).toBe('return (document.title);');
+    expect(evalBody(' document.title; ', false)).toBe('return (document.title);');
     expect(evalBody('const a = 1; return a;', true)).toBe('const a = 1; return a;');
   });
 
@@ -33,6 +35,8 @@ describe('devctl', () => {
   test('the MCP side answers the handshake, lists the tools and refuses unknown ones', async () => {
     const init = await answerRpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } });
     expect(init).toMatchObject({ id: 1, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } });
+    const future = await answerRpc({ jsonrpc: '2.0', id: 9, method: 'initialize', params: { protocolVersion: '2099-01-01' } });
+    expect(future).toMatchObject({ result: { protocolVersion: PROTOCOL_VERSIONS[0] } });
     expect(await answerRpc({ jsonrpc: '2.0', method: 'notifications/initialized' })).toBeUndefined();
 
     const list = (await answerRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' })) as { result: { tools: { name: string }[] } };
@@ -43,5 +47,16 @@ describe('devctl', () => {
     expect(unknown).toMatchObject({ id: 3, error: { code: -32602 } });
     const missing = await answerRpc({ jsonrpc: '2.0', id: 4, method: 'resources/list' });
     expect(missing).toMatchObject({ id: 4, error: { code: -32601 } });
+  });
+
+  test('a connection closed without a reply fails instead of waiting forever', async () => {
+    const server = createServer((socket) => socket.once('data', () => socket.end()));
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const port = (server.address() as { port: number }).port;
+    try {
+      await expect(send({ op: 'ping' }, { port, token: 't', pid: 1 })).rejects.toThrow(/closed the connection without replying/);
+    } finally {
+      server.close();
+    }
   });
 });

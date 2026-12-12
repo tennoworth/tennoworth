@@ -10,10 +10,14 @@
 //! The protocol is one JSON object per line each way:
 //! `{"token": "...", "op": "eval", ...}` answered by `{"ok": true, "value": ...}`
 //! or `{"ok": false, "error": "..."}`.
+//!
+//! The module also compiles under `cfg(test)`, so the ordinary test and lint
+//! runs cover it; only a harness build calls [`start`].
+#![cfg_attr(not(feature = "dev-harness"), allow(dead_code))]
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -25,6 +29,11 @@ const REPLY_EVENT: &str = "devctl:reply";
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_TIMEOUT: Duration = Duration::from_secs(120);
 const MAX_ROWS: usize = 500;
+/// A request line longer than this is refused and its connection closed.
+const MAX_LINE: usize = 1 << 20;
+/// An idle connection is dropped after this.
+const IDLE: Duration = Duration::from_secs(300);
+const MAX_CONNECTIONS: usize = 16;
 
 /// What the socket asks of the running app; the Tauri side implements it, and
 /// the tests stand in for it.
@@ -102,7 +111,11 @@ fn dispatch(request: &Value, ops: &dyn Ops) -> Result<Value, String> {
                 .map(|()| Value::Null)
         }
         "devtools" => ops.devtools(window).map(|()| Value::Null),
-        "sql" => query(&ops.db_path()?, text(request, "query")?),
+        "sql" => query(
+            &ops.db_path()?,
+            text(request, "query")?,
+            timeout_of(request),
+        ),
         other => Err(format!("unknown op `{other}`")),
     }
 }
@@ -125,30 +138,52 @@ fn handle_line(line: &str, token: &str, ops: &dyn Ops) -> String {
 }
 
 /// Runs one statement on a read-only connection, so the harness can look at
-/// the database but never change it under the app.
-fn query(db: &Path, sql: &str) -> Result<Value, String> {
-    use rusqlite::{types::ValueRef, Connection, OpenFlags};
-    let conn = Connection::open_with_flags(
+/// the database but never change it under the app. A statement still running
+/// at `timeout` is interrupted: left alone it would hold a read snapshot, and
+/// the app's write-ahead log could not be checkpointed until it ended.
+fn query(db: &Path, sql: &str, timeout: Duration) -> Result<Value, String> {
+    let conn = rusqlite::Connection::open_with_flags(
         db,
-        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )
     .map_err(|e| format!("opening {}: {e}", db.display()))?;
     conn.pragma_update(None, "query_only", true)
         .map_err(|e| e.to_string())?;
-    let mut statement = conn.prepare(sql).map_err(|e| e.to_string())?;
+    let interrupt = conn.get_interrupt_handle();
+    let (finished, watch) = mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        if watch.recv_timeout(timeout) == Err(mpsc::RecvTimeoutError::Timeout) {
+            interrupt.interrupt();
+        }
+    });
+    let result = rows(&conn, sql);
+    drop(finished);
+    result.map_err(|e| match e {
+        rusqlite::Error::SqliteFailure(f, _)
+            if f.code == rusqlite::ErrorCode::OperationInterrupted =>
+        {
+            format!("query exceeded {timeout:?}")
+        }
+        other => other.to_string(),
+    })
+}
+
+fn rows(conn: &rusqlite::Connection, sql: &str) -> rusqlite::Result<Value> {
+    use rusqlite::types::ValueRef;
+    let mut statement = conn.prepare(sql)?;
     let columns: Vec<String> = statement.column_names().map(str::to_string).collect();
     let width = columns.len();
-    let mut rows = statement.query([]).map_err(|e| e.to_string())?;
+    let mut rows = statement.query([])?;
     let mut out = Vec::new();
     let mut truncated = false;
-    while let Some(row) = rows.next().map_err(|e| e.to_string())? {
+    while let Some(row) = rows.next()? {
         if out.len() == MAX_ROWS {
             truncated = true;
             break;
         }
         let mut cells = Vec::with_capacity(width);
         for i in 0..width {
-            cells.push(match row.get_ref(i).map_err(|e| e.to_string())? {
+            cells.push(match row.get_ref(i)? {
                 ValueRef::Null => Value::Null,
                 ValueRef::Integer(n) => json!(n),
                 ValueRef::Real(x) => json!(x),
@@ -178,8 +213,12 @@ impl Ops for TauriOps {
         crate::poison::guard(&self.waiting).insert(id, tx);
         let sent = target.eval(wrap(id, body)).map_err(|e| e.to_string());
         let reply = sent.and_then(|()| {
-            rx.recv_timeout(timeout)
-                .map_err(|_| format!("no reply from `{window}` within {timeout:?}"))
+            rx.recv_timeout(timeout).map_err(|_| {
+                format!(
+                    "no reply from `{window}` within {timeout:?} (a syntax error in the \
+                         script, or a page navigation, also ends this way)"
+                )
+            })
         });
         crate::poison::guard(&self.waiting).remove(&id);
         let reply = reply?;
@@ -302,14 +341,26 @@ fn try_start(app: &AppHandle) -> Result<(), String> {
         next: AtomicU64::new(1),
         waiting,
     });
+    let open = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     std::thread::Builder::new()
         .name("dev-harness".into())
         .spawn(move || {
             for stream in listener.incoming().flatten() {
-                let (ops, token) = (ops.clone(), token.clone());
-                let _ = std::thread::Builder::new()
+                if open.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
+                    open.fetch_sub(1, Ordering::SeqCst);
+                    continue;
+                }
+                let (ops, token, slot) = (ops.clone(), token.clone(), open.clone());
+                let spawned = std::thread::Builder::new()
                     .name("dev-harness-conn".into())
-                    .spawn(move || serve(stream, &token, ops.as_ref()));
+                    .spawn(move || {
+                        serve(stream, &token, ops.as_ref());
+                        slot.fetch_sub(1, Ordering::SeqCst);
+                    });
+                if spawned.is_err() {
+                    // The thread that would have given the slot back never ran.
+                    open.fetch_sub(1, Ordering::SeqCst);
+                }
             }
         })
         .map_err(|e| format!("thread: {e}"))?;
@@ -321,15 +372,29 @@ fn try_start(app: &AppHandle) -> Result<(), String> {
 }
 
 fn serve(stream: TcpStream, token: &str, ops: &dyn Ops) {
+    let _ = stream.set_read_timeout(Some(IDLE));
     let Ok(mut out) = stream.try_clone() else {
         return;
     };
-    for line in BufReader::new(stream).lines() {
-        let Ok(line) = line else { return };
+    let mut reader = BufReader::new(stream);
+    loop {
+        let mut line = String::new();
+        match (&mut reader).take(MAX_LINE as u64 + 1).read_line(&mut line) {
+            Ok(0) | Err(_) => return,
+            Ok(_) => {}
+        }
+        if line.len() > MAX_LINE {
+            let _ = writeln!(
+                out,
+                "{}",
+                json!({ "ok": false, "error": "request line too long" })
+            );
+            return;
+        }
         if line.trim().is_empty() {
             continue;
         }
-        let reply = handle_line(&line, token, ops);
+        let reply = handle_line(line.trim_end(), token, ops);
         if writeln!(out, "{reply}").is_err() {
             return;
         }
@@ -457,6 +522,20 @@ mod tests {
             json!({ "token": "t0k", "op": "sql", "query": "SELECT count(*) FROM setting" }),
         );
         assert_eq!(count["value"]["rows"], json!([[2]]));
+    }
+
+    #[test]
+    fn a_query_that_never_ends_is_interrupted_at_its_timeout() {
+        let (_dir, fake) = fake();
+        let endless = "SELECT count(*) FROM (WITH RECURSIVE c(x) AS \
+                       (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT x FROM c)";
+        let started = std::time::Instant::now();
+        let reply = call(
+            &fake,
+            json!({ "token": "t0k", "op": "sql", "query": endless, "timeout_ms": 200 }),
+        );
+        assert_eq!(reply["error"], "query exceeded 200ms");
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 
     #[test]
