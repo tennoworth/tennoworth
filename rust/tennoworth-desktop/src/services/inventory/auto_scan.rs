@@ -565,7 +565,7 @@ pub fn start(app: AppHandle, on_scanned: fn(&AppHandle)) {
         .name("auto-scan".into())
         .spawn(move || run_loop(app, on_scanned))
         .map(|_| ())
-        .unwrap_or_else(|e| eprintln!("tennoworth: automatic scan thread failed to start: {e}"));
+        .unwrap_or_else(|e| tracing::error!("automatic scan thread failed to start: {e}"));
 }
 
 /// Assemble one tick's inputs. A function rather than a closure so the loop can
@@ -661,8 +661,8 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
                             tracked.succeeded = true;
                         }
                         logged_error = None;
-                        eprintln!(
-                            "tennoworth: automatic scan recorded snapshot {:?}",
+                        tracing::info!(
+                            "automatic scan recorded snapshot {:?}",
                             payload.snapshot_id
                         );
                         state.update_status(|status| {
@@ -674,7 +674,7 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
                     }
                     Err(error) => {
                         if logged_error.as_deref() != Some(error.as_str()) {
-                            eprintln!("tennoworth: automatic scan failed: {error}");
+                            tracing::warn!("automatic scan failed: {error}");
                             logged_error = Some(error.clone());
                         }
                         // A settings change during the walk cleared the old

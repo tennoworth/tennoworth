@@ -116,7 +116,7 @@ fn wants_in_game(prefs: &Preferences, category: &str) -> bool {
 
 pub fn send(app: &AppHandle, candidate: Candidate) {
     if let Err(e) = publish(app, candidate) {
-        eprintln!("tennoworth: notification could not be recorded: {e}");
+        tracing::warn!("notification could not be recorded: {e}");
     }
 }
 

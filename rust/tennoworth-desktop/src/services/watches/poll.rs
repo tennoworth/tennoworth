@@ -138,7 +138,7 @@ pub fn run_pass(app: &AppHandle) -> Vec<WatchOutcome> {
     let mut watches = match db.list_watches() {
         Ok(w) => w,
         Err(e) => {
-            eprintln!("tennoworth: watch pass: list failed: {e}");
+            tracing::warn!("watch pass: list failed: {e}");
             return vec![];
         }
     };
@@ -146,8 +146,8 @@ pub fn run_pass(app: &AppHandle) -> Vec<WatchOutcome> {
         return vec![];
     }
     if watches.len() > MAX_WATCHES {
-        eprintln!(
-            "tennoworth: watch pass: {} watches, checking the first {MAX_WATCHES}",
+        tracing::info!(
+            "watch pass: {} watches, checking the first {MAX_WATCHES}",
             watches.len()
         );
         watches.truncate(MAX_WATCHES);
@@ -171,7 +171,7 @@ pub fn run_pass(app: &AppHandle) -> Vec<WatchOutcome> {
     let tops = match fetch_live_tops(&platform, me.as_deref(), &queries, |_, _| {}) {
         Ok(t) => t,
         Err(e) => {
-            eprintln!("tennoworth: watch pass: fetch failed: {e}");
+            tracing::warn!("watch pass: fetch failed: {e}");
             return vec![];
         }
     };
@@ -197,7 +197,7 @@ pub fn run_pass(app: &AppHandle) -> Vec<WatchOutcome> {
         }
         let fired_at = if o.fire { Some(now) } else { None };
         if let Err(e) = db.record_watch_check(w.id, o.price, now, fired_at) {
-            eprintln!("tennoworth: watch pass: record failed for #{}: {e}", w.id);
+            tracing::warn!("watch pass: record failed for #{}: {e}", w.id);
         }
         if o.fire {
             let _ = app.emit(EVENT_WATCH_FIRED, &o);
@@ -233,7 +233,7 @@ pub fn notify_watch(
             fired
         }
         Err(e) => {
-            eprintln!("tennoworth: watch notification failed: {e}");
+            tracing::warn!("watch notification failed: {e}");
             false
         }
     }
@@ -276,7 +276,7 @@ pub fn start_checker(app: AppHandle) {
                 .filter(|o| o.fire)
                 .count();
                 if fired > 0 {
-                    eprintln!("tennoworth: watch pass fired {fired}");
+                    tracing::info!("watch pass fired {fired}");
                 }
                 let finished = Instant::now();
                 let jitter = wfm_client::governor::jitter(60_000);
@@ -306,7 +306,7 @@ pub fn start_checker(app: AppHandle) {
             }
         })
         .map(|_| ())
-        .unwrap_or_else(|e| eprintln!("tennoworth: watch checker thread failed to start: {e}"));
+        .unwrap_or_else(|e| tracing::error!("watch checker thread failed to start: {e}"));
 }
 
 #[cfg(test)]

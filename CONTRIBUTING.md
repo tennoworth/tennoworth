@@ -355,6 +355,23 @@ is not a usable app. Do not run the frontend and native builds concurrently.
 Launch `rust/target/debug/tennoworth-desktop` from the root on Linux, or the
 corresponding `.exe` on Windows.
 
+For webview work, `bun scripts/dev-desktop.ts [--port <n>]` from the root runs
+the real app as **TennoWorth Dev** with its pages served by the Vite dev
+server, so a frontend edit reloads in the system webview without a desktop
+bundle build. The dev identity (`app.tennoworth.dev`) has its own database,
+sign-in and pending-plan journal, never updates itself, and runs beside an
+installed TennoWorth without taking its single-instance lock. It builds into
+`rust/target/dev-profile` (under `CARGO_TARGET_DIR` when set), so the
+ordinary debug binary and the probe are unaffected. A Rust edit still needs
+the script restarted.
+
+The app logs with levels to stderr. `TENNOWORTH_LOG` takes a filter such as
+`debug` or `tennoworth_desktop::services::trading=debug` (default
+`warn,tennoworth_desktop=info`), and `TENNOWORTH_LOG_FILE` adds a JSON-lines
+copy at that path; the dev script writes one to `logs/desktop.jsonl` in the
+dev identity's config directory. Without that variable nothing is logged to
+disk.
+
 Scanning requires the game to be running. For a locally built Linux binary,
 `sudo setcap cap_sys_ptrace=p rust/target/debug/tennoworth-desktop` grants
 memory-read capability; every rebuild replaces the file and removes that

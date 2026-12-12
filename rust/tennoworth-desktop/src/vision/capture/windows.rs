@@ -12,8 +12,8 @@ pub(crate) fn capture_warframe() -> Result<CapturedFrame, String> {
         let title = candidates
             .get(index)
             .map_or("", |(_, title)| title.as_str());
-        eprintln!(
-            "tennoworth: capturing window {title:?} (matched by {})",
+        tracing::info!(
+            "capturing window {title:?} (matched by {})",
             rule.describe()
         );
     }

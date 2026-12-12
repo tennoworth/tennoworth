@@ -28,7 +28,7 @@ pub(crate) fn copy(text: &str) -> Result<(), String> {
         match clipboard.set_text(text) {
             Ok(()) => return Ok(()),
             Err(error) if attempt == 0 => {
-                eprintln!("tennoworth: clipboard write failed, reopening: {error}");
+                tracing::warn!("clipboard write failed, reopening: {error}");
                 *guard = None;
             }
             Err(error) => return Err(format!("writing the clipboard: {error}")),

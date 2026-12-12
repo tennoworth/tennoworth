@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 
@@ -19,6 +20,36 @@ function desktopDropsSiteFiles(): Plugin {
     async closeBundle() {
       if (basename(outDir) !== 'dist-desktop') return;
       await Promise.all(SITE_ONLY_PUBLIC.map((path) => rm(join(outDir, path), { recursive: true, force: true })));
+    },
+  };
+}
+
+// `bun scripts/dev-desktop.ts` serves this page to the real desktop webview.
+// There it runs under the desktop policy, not the site's meta copy, which lacks
+// Tauri's IPC scheme and would push every invoke onto the slow fallback. The
+// policy is read from tauri.conf.json, its one committed desktop copy; the dev
+// server's websocket is added for hot reload, and frame-ancestors is dropped
+// because a meta policy cannot carry it.
+function desktopDevPolicy(): Plugin {
+  return {
+    name: 'desktop-dev-policy',
+    apply: 'serve',
+    transformIndexHtml(html, ctx) {
+      if (!process.env.TENNOWORTH_DESKTOP_DEV) return html;
+      const conf = JSON.parse(
+        readFileSync(resolve(import.meta.dirname, '../rust/tennoworth-desktop/tauri.conf.json'), 'utf8'),
+      ) as { app: { security: { csp: string } } };
+      const port = ctx.server?.config.server.port;
+      if (!port) throw new Error('desktop-dev-policy: no dev server port');
+      const policy = conf.app.security.csp
+        .split(';')
+        .map((d) => d.trim())
+        .filter((d) => d && !d.startsWith('frame-ancestors'))
+        .map((d) => (d.startsWith('connect-src ') ? `${d} ws://127.0.0.1:${port}` : d))
+        .join('; ');
+      const meta = /(<meta\s+http-equiv="Content-Security-Policy"\s+content=")[^"]*(")/;
+      if (!meta.test(html)) throw new Error('desktop-dev-policy: no CSP meta tag in index.html');
+      return html.replace(meta, `$1${policy}$2`);
     },
   };
 }
@@ -52,7 +83,7 @@ try {
 // matched nothing on WFM). We never talk to warframe.market from the browser.
 // Don't reintroduce a runtime fetch to either.
 export default defineConfig({
-  plugins: [svelte(), desktopDropsSiteFiles()],
+  plugins: [svelte(), desktopDropsSiteFiles(), desktopDevPolicy()],
   server: { port: 5173, host: '127.0.0.1' },
   define: {
     __APP_COMMIT__: JSON.stringify(commit),

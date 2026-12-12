@@ -243,7 +243,7 @@ pub fn write_key_file(path: &Path, key: &[u8; 32]) -> Result<(), String> {
 pub fn remove_key_file(path: &Path) {
     if let Err(e) = std::fs::remove_file(path) {
         if e.kind() != std::io::ErrorKind::NotFound {
-            eprintln!("tennoworth: removing the sign-in key file failed: {e}");
+            tracing::warn!("removing the sign-in key file failed: {e}");
         }
     }
 }
@@ -255,7 +255,7 @@ pub fn forget_key() {
         entry().and_then(|e| e.delete_credential())
     }) {
         Ok(()) | Err(KeyringError::NoEntry) => {}
-        Err(e) => eprintln!("tennoworth: keyring delete failed: {e}"),
+        Err(e) => tracing::warn!("keyring delete failed: {e}"),
     }
 }
 

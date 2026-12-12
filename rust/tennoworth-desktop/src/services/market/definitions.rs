@@ -152,7 +152,7 @@ fn refresh_and_install_with(
         let cached = read_cache(dir)?;
         let defs = verified(&cached, keys, true);
         if defs.is_none() {
-            eprintln!("tennoworth: cached definitions are not signed; dropping them");
+            tracing::warn!("cached definitions are not signed; dropping them");
             fault.failed(Problem::new(ProblemCode::Unsigned));
             reset_cache(dir);
         }
@@ -169,7 +169,7 @@ fn refresh_and_install_with(
     for line in &rejected {
         // A rejection means WE pushed something wrong. Log it loudly enough to
         // find, since the user-visible symptom would otherwise be "scan broke".
-        eprintln!("tennoworth: definitions rejected {line}");
+        tracing::warn!("definitions rejected {line}");
     }
     if !rejections.is_empty() {
         fault.failed(Problem::new(ProblemCode::PatternRejected));
@@ -181,8 +181,8 @@ fn refresh_and_install_with(
     // any more: drop it so the next start falls back to the built-in patterns
     // instead of re-installing something unusable on every offline start.
     if !fetched && !rejections.is_empty() {
-        eprintln!(
-            "tennoworth: dropping cached definitions ({} unusable entry/entries)",
+        tracing::warn!(
+            "dropping cached definitions ({} unusable entry/entries)",
             rejections.len()
         );
         reset_cache(dir);
@@ -224,7 +224,7 @@ fn fetch(dir: &Path, url: &str, keys: &Keys, fault: &Fault) -> Option<DesktopDef
     let resp = match req.send() {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("tennoworth: definitions request failed: {e}");
+            tracing::warn!("definitions request failed: {e}");
             return None;
         }
     };
@@ -244,7 +244,7 @@ fn fetch(dir: &Path, url: &str, keys: &Keys, fault: &Fault) -> Option<DesktopDef
     let body = match read_bounded(resp, MAX_DEFINITION_BYTES) {
         Ok(b) => b,
         Err(e) => {
-            eprintln!("tennoworth: definitions body refused ({e}); keeping cache");
+            tracing::warn!("definitions body refused ({e}); keeping cache");
             return None;
         }
     };
@@ -255,8 +255,8 @@ fn fetch(dir: &Path, url: &str, keys: &Keys, fault: &Fault) -> Option<DesktopDef
     // file, though - the cache is what every future offline start re-installs,
     // so it holds only a definition that compiled without a single rejection.
     let Some(defs) = verified(&body, keys, false) else {
-        eprintln!(
-            "tennoworth: definitions body is not a signed definitions file (len {}); keeping cache",
+        tracing::warn!(
+            "definitions body is not a signed definitions file (len {}); keeping cache",
             body.len()
         );
         fault.failed(Problem::new(ProblemCode::Unsigned));
@@ -265,8 +265,8 @@ fn fetch(dir: &Path, url: &str, keys: &Keys, fault: &Fault) -> Option<DesktopDef
     let (_, rejections) = patterns_from_definitions(&defs.scan);
     let usable = rejections.is_empty();
     if !usable {
-        eprintln!(
-            "tennoworth: definitions body has {} unusable entry/entries; \
+        tracing::warn!(
+            "definitions body has {} unusable entry/entries; \
              using it for this run only",
             rejections.len()
         );

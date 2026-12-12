@@ -111,8 +111,8 @@ static SEEN: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
 /// is how ordinary play confirms they still match.
 fn report_first(kind: &'static str) {
     if crate::poison::guard(&SEEN).insert(kind) {
-        eprintln!(
-            "tennoworth: game log signal first seen: {kind} (at {})",
+        tracing::info!(
+            "game log signal first seen: {kind} (at {})",
             crate::services::unix_now()
         );
     }
@@ -224,13 +224,13 @@ fn logged_in(app: &AppHandle, name: &str) {
     );
     let previous = db.get_setting(LAST_LOGIN).ok().flatten();
     if let Err(e) = db.set_setting(LAST_LOGIN, &current) {
-        eprintln!("tennoworth: could not remember the game login: {e}");
+        tracing::warn!("could not remember the game login: {e}");
     }
     if !switched(previous.as_deref(), &current) {
         return;
     }
     if let Err(e) = db.clear_allowance() {
-        eprintln!("tennoworth: could not drop the last account's trades left: {e}");
+        tracing::warn!("could not drop the last account's trades left: {e}");
     }
     let _ = tauri::Emitter::emit(app, super::allowance::EVENT_ALLOWANCE_CHANGED, ());
     let scanning = app

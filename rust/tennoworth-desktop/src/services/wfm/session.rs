@@ -311,8 +311,8 @@ impl WfmSession {
                             store::remove_key_file(&self.key_path);
                             return true;
                         }
-                        Err(e) => eprintln!(
-                            "tennoworth: keyring unavailable, keeping the sign-in key in a file: {e}"
+                        Err(e) => tracing::info!(
+                            "keyring unavailable, keeping the sign-in key in a file: {e}"
                         ),
                     }
                 }
@@ -326,7 +326,7 @@ impl WfmSession {
                         true
                     }
                     Err(e) => {
-                        eprintln!("tennoworth: saving the sign-in key failed: {e}");
+                        tracing::warn!("saving the sign-in key failed: {e}");
                         false
                     }
                 }
@@ -597,7 +597,7 @@ impl WfmSession {
         let (key, encrypted) = match converted {
             Ok(pair) => pair,
             Err(e) => {
-                eprintln!("tennoworth: converting the saved sign-in failed: {e}");
+                tracing::warn!("converting the saved sign-in failed: {e}");
                 return;
             }
         };
@@ -606,10 +606,7 @@ impl WfmSession {
             return;
         }
         if let Err(e) = self.persist(&encrypted) {
-            eprintln!(
-                "tennoworth: converting the saved sign-in failed: {}",
-                e.message
-            );
+            tracing::warn!("converting the saved sign-in failed: {}", e.message);
             // The old file is still on disk; put back the key that opens it.
             if let Some(old) = old.first() {
                 self.apply_device_key(generation, KeyringIntent::Remember(old));

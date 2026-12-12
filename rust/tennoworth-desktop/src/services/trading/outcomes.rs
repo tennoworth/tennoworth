@@ -87,7 +87,7 @@ pub fn record(db: &Db, plan_id: &str, items: &[PlanItem], results: &[ItemResult]
         return;
     }
     if let Err(error) = db.record_listings(&listed, now) {
-        eprintln!("listing outcomes: batch not recorded: {error}");
+        tracing::warn!("listing outcomes: batch not recorded: {error}");
     }
 }
 

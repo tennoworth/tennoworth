@@ -113,7 +113,7 @@ pub fn apply(app: &AppHandle, colour: AppIconColour) {
     }
     if let Some(tray) = app.tray_by_id("main") {
         if let Err(e) = tray.set_icon(Some(colour.tray_image())) {
-            eprintln!("tennoworth: tray icon change failed: {e}");
+            tracing::warn!("tray icon change failed: {e}");
         }
     }
 }
@@ -122,7 +122,7 @@ pub fn apply(app: &AppHandle, colour: AppIconColour) {
 pub fn apply_to_window(window: &tauri::WebviewWindow, colour: AppIconColour, app: &AppHandle) {
     if let Some(image) = colour.window_image(app) {
         if let Err(e) = window.set_icon(image) {
-            eprintln!("tennoworth: window icon change failed: {e}");
+            tracing::warn!("window icon change failed: {e}");
         }
     }
     #[cfg(windows)]
@@ -134,7 +134,7 @@ pub fn apply_to_window(window: &tauri::WebviewWindow, colour: AppIconColour, app
             AppIconColour::Ink | AppIconColour::Rag => colour.window_image(app),
         };
         if let Err(e) = taskbar::set(window, big.as_ref()) {
-            eprintln!("tennoworth: taskbar icon change failed: {e}");
+            tracing::warn!("taskbar icon change failed: {e}");
         }
     }
 }

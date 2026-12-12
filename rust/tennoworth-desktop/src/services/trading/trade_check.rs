@@ -197,7 +197,7 @@ pub fn trade_offered(app: &AppHandle, offer: TradeEvent) {
             None => match wfm_trading::orders::listing::list_user_order_rows(unlocked) {
                 Ok(body) => super::trades::own_sell_orders(&body, unlocked),
                 Err(e) => {
-                    eprintln!("tennoworth: the price check could not read listings: {e}");
+                    tracing::warn!("the price check could not read listings: {e}");
                     return;
                 }
             },
@@ -295,7 +295,7 @@ fn spawn(app: &AppHandle, name: &str, work: impl FnOnce(&AppHandle) + Send + 'st
         .name(name.into())
         .spawn(move || work(&app));
     if let Err(e) = spawned {
-        eprintln!("tennoworth: {name} failed to start: {e}");
+        tracing::error!("{name} failed to start: {e}");
     }
 }
 
@@ -349,14 +349,14 @@ fn listing_lines(
     let body = match wfm_trading::orders::listing::list_user_order_rows(unlocked) {
         Ok(body) => body,
         Err(e) => {
-            eprintln!("tennoworth: the listing check could not read listings: {e}");
+            tracing::warn!("the listing check could not read listings: {e}");
             return None;
         }
     };
     let book = match read_listings(&body, unlocked, read) {
         Ok(book) => book,
         Err(e) => {
-            eprintln!("tennoworth: the listing check could not read listings: {e}");
+            tracing::warn!("the listing check could not read listings: {e}");
             return None;
         }
     };

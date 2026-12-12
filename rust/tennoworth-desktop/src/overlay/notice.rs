@@ -166,7 +166,7 @@ pub(crate) fn deliver(app: &AppHandle, request: &InGameRequest<'_>) -> bool {
     match shown {
         Ok(()) => true,
         Err(reason) => {
-            eprintln!("tennoworth: in-game notice not shown ({reason:?}); delivering normally");
+            tracing::info!("in-game notice not shown ({reason:?}); delivering normally");
             false
         }
     }
@@ -253,9 +253,7 @@ fn show(
         match super::presentation::wayland::show_notice(geometry, notice) {
             Ok(()) => return Ok(()),
             Err(error) => {
-                eprintln!(
-                    "tennoworth: native Wayland notice unavailable, using window fallback: {error}"
-                );
+                tracing::info!("native Wayland notice unavailable, using window fallback: {error}");
             }
         }
     }
