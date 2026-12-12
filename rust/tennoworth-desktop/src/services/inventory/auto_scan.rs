@@ -59,10 +59,11 @@ pub const PROMPT_RETRY: Duration = Duration::from_secs(90);
 /// into an endless full address-space walk.
 pub const PROMPT_ATTEMPTS: u32 = 6;
 
-/// Something the game log reported that changes the inventory. Only a load
-/// brings a walk forward once a run has scanned: any other moment finds no
-/// credentials, so the rest decide nothing there ([`decide`]). They still time
-/// a run's prompt attempts once the wait for a load gives up.
+/// Something the game log reported that changes the inventory. Once a run has
+/// scanned with the log followed, only a load and the end of a trading session
+/// bring a walk forward ([`decide`]): a walk at other moments finds no
+/// credentials, and the one after trades settles the sales. The rest still
+/// time a run's prompt attempts once the wait for a load gives up.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Nudge {
     /// A trade completed. The delay lets a run of trades with one buyer
@@ -104,6 +105,9 @@ pub struct Nudged {
     /// a scan reads. Kept past its nudge's due: the loop wakes only every
     /// [`TICK`], so a later nudge may land before the scan the load asked for.
     pub synced_at: Option<Instant>,
+    /// When a trading session with a trade in it last ended, kept the same
+    /// way: its walk settles the sales.
+    pub trades_done_at: Option<Instant>,
 }
 
 impl Nudged {
@@ -112,6 +116,7 @@ impl Nudged {
             noted_at: at,
             due: at + nudge.delay(),
             synced_at: (nudge == Nudge::InventorySynced).then_some(at),
+            trades_done_at: (nudge == Nudge::TradesDone).then_some(at),
         }
     }
 
@@ -129,6 +134,9 @@ impl Nudged {
             synced_at: self
                 .synced_at
                 .max(earlier.and_then(|earlier| earlier.synced_at)),
+            trades_done_at: self
+                .trades_done_at
+                .max(earlier.and_then(|earlier| earlier.trades_done_at)),
         }
     }
 }
@@ -136,7 +144,8 @@ impl Nudged {
 /// The least time between a successful scan and one a nudge brings forward. A
 /// scan walks gigabytes of the game's memory, so a busy session of trades and
 /// fusions must not turn into one walk a minute. A run that has scanned with
-/// the game log followed walks on loads instead ([`decide`]).
+/// the game log followed walks on loads instead, and on the end of a trading
+/// session after this spacing ([`decide`]).
 pub const NUDGE_SPACING: Duration = Duration::from_secs(5 * 60);
 
 /// How long an open trade window holds scanning when the log never says it
@@ -406,7 +415,8 @@ impl AutoScanState {
 
     /// A trade the player confirmed was not seen completing
     /// ([`TradeActivity::Lost`]). Returns whether automatic scanning is on,
-    /// so the next automatic scan settles it without asking the player.
+    /// so the scan that ends the session settles it without asking the
+    /// player.
     pub fn trade_lost(&self) -> bool {
         self.trade_activity(TradeActivity::Lost);
         self.settings().enabled
@@ -541,14 +551,26 @@ pub fn decide(tick: &Tick) -> Decision {
     match tick.last_attempt_at {
         // A walk away from a load finds no credentials, so while the log can
         // say when one comes, the cadence is only the latest a walk waits.
-        // A run whose prompt attempts all failed waits the same way.
+        // A run whose prompt attempts all failed waits the same way. The end
+        // of a trading session still walks, as its sales wait for that scan.
         Some(at) if tick.log_followed => {
             let limit = at + tick.cadence;
-            match loaded_since(tick, Some(at)) {
-                Some(loaded) => wait_or_scan(
-                    (loaded + Nudge::InventorySynced.delay()).min(limit),
-                    tick.now,
-                ),
+            let loaded =
+                loaded_since(tick, Some(at)).map(|loaded| loaded + Nudge::InventorySynced.delay());
+            let settles = tick
+                .nudge
+                .and_then(|nudge| nudge.trades_done_at)
+                .filter(|ended| *ended > at)
+                .map(|ended| {
+                    let due = ended + Nudge::TradesDone.delay();
+                    if run.succeeded {
+                        due.max(at + NUDGE_SPACING)
+                    } else {
+                        due
+                    }
+                });
+            match loaded.into_iter().chain(settles).min() {
+                Some(due) => wait_or_scan(due.min(limit), tick.now),
                 None if tick.now >= limit => Decision::Scan,
                 None => Decision::AwaitLoad(limit),
             }
@@ -1148,6 +1170,32 @@ mod tests {
             decide(&t),
             Decision::Wait(ago(now, HOUR) + Duration::from_secs(5) + HOUR)
         );
+    }
+
+    // Scenario: the player sells in the dojo, where no inventory loads, and
+    // the buyer leaves. The scan that settles the sales still comes.
+    #[test]
+    fn the_end_of_a_trading_session_walks_without_a_load() {
+        let now = Instant::now();
+        let last = ago(now, HOUR / 2);
+        let running = run(7, ago(now, HOUR), 1, true);
+        let mut t = tick(now, Some(7), Some(running), Some(last));
+        t.log_followed = true;
+        t.nudge = Some(Nudged::new(Nudge::Trade, ago(now, Duration::from_secs(60))));
+        assert_eq!(decide(&t), Decision::AwaitLoad(last + HOUR));
+        t.nudge = Some(Nudged::new(Nudge::TradesDone, now).after(t.nudge));
+        assert_eq!(decide(&t), Decision::Wait(now + Nudge::TradesDone.delay()));
+        // A fusion after it does not take it back.
+        let fused = now + Duration::from_secs(20);
+        t.nudge = Some(Nudged::new(Nudge::Fusion, fused).after(t.nudge));
+        t.now = fused;
+        assert_eq!(decide(&t), Decision::Scan);
+        // Still spaced from a scan just before, as before.
+        let just = ago(now, Duration::from_secs(60));
+        let mut t = tick(now, Some(7), Some(running), Some(just));
+        t.log_followed = true;
+        t.nudge = Some(Nudged::new(Nudge::TradesDone, now));
+        assert_eq!(decide(&t), Decision::Wait(just + NUDGE_SPACING));
     }
 
     // Scenario: a scan on the return to the ship, a relay visit, and the
