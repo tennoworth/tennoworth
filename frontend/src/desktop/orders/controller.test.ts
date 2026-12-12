@@ -4,6 +4,7 @@ import { controllerTestRoot, reactiveBox } from '../../dev/testing/controller-te
 import { createOrdersController } from './controller.svelte';
 import { DesktopCmdError } from '../../contracts/errors';
 import type { DesktopCapabilities } from '../../contracts/desktop';
+import type { PriceRule } from '../../domain/price-rule';
 import { ALLOWANCE_CHANGED_EVENT, INVENTORY_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, RECORDING_CHANGED_EVENT, type OrderQuantity, type OrderVerdicts, type OwnOrder } from '../../contracts/generated/desktop';
 
 function deferred<T>() {
@@ -173,7 +174,7 @@ it.each([
   if (!sent) expect(c.toasts).toEqual([expect.objectContaining({ kind: 'error', text: expect.stringContaining('minimum for this lot') })]);
 });
 
-function priced(orders: OwnOrder[], quotes: unknown[], market: unknown, rule = { basis: 'low5-avg' as const, offset: 0 }) {
+function priced(orders: OwnOrder[], quotes: unknown[], market: unknown, rule: PriceRule = { basis: 'low5-avg', offset: 0 }) {
   const updateOrder = vi.fn().mockResolvedValue({ status: 'ok' });
   let controller!: ReturnType<typeof createOrdersController>;
   const stop = controllerTestRoot(() => {
@@ -243,6 +244,30 @@ it('leaves raising an underpriced listing out of Fix all prices', async () => {
   expect(updateOrder).not.toHaveBeenCalled();
   await c.applyFix(c.health[0]);
   expect(updateOrder).toHaveBeenCalledWith('one', { platinum: 25 });
+});
+
+it('never fixes a price under the market minimum, and leaves a listing already there alone', async () => {
+  const market = { items: { primed_flow: { price_basis: 'unit', low5_avg: 2, avg: 2, low_sell: 2, median_now: 2, median_90d: 2, top_buy: 0, vol: 40, ratio: 1, buys: 0, sells: 0 } } };
+  const quote = { slug: 'primed_flow', rank: 0, low_sell: 2, top_buy: null, sells: [2, 3], buys: [] };
+  const atFloor = priced([{ ...order, platinum: 5 }], [quote], market, { basis: 'lowest-ask', offset: 0 });
+  await settle();
+  expect(atFloor.controller.drifted).toEqual([]);
+  await atFloor.controller.checkLive();
+  flushSync();
+  expect(atFloor.controller.health).toEqual([]);
+  await atFloor.controller.fixAllPrices();
+  expect(atFloor.updateOrder).not.toHaveBeenCalled();
+
+  const above = priced([{ ...order, platinum: 20 }], [quote], market, { basis: 'lowest-ask', offset: 0 });
+  await settle();
+  expect(above.controller.drifted).toEqual([expect.objectContaining({ suggested: 5, floored: true })]);
+  expect(above.controller.driftWhy(above.controller.drifted[0]!)).toBe("Other asks are under warframe.market's 5p minimum (you: 20p). Lower it to 5p to sell first.");
+  await above.controller.checkLive();
+  flushSync();
+  expect(above.controller.health).toEqual([expect.objectContaining({ kind: 'overpriced', suggestedLot: 5, floored: true })]);
+  expect(above.controller.healthWhy(above.controller.health[0]!)).toBe("Other asks are under warframe.market's 5p minimum (you: 20p). Lower it to 5p to sell first.");
+  await above.controller.fixAllPrices();
+  expect(above.updateOrder).toHaveBeenCalledWith('one', { platinum: 5 });
 });
 
 // What each listing holds is native (`order_verdicts`); the panel words it,

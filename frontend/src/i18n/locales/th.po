@@ -7056,6 +7056,12 @@ msgctxt "orders.why.overRule"
 msgid "Your price rule ({rule}) puts it at {target}p (you: {price}p)."
 msgstr "กฎราคาของคุณ ({rule}) ให้ราคา {target}p (คุณ: {price}p)"
 
+#. Tooltip: the market sits below the lowest price warframe.market accepts, so the fix is that minimum.
+#, fuzzy
+msgctxt "orders.why.overFloor"
+msgid "Other asks are under warframe.market's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first."
+msgstr "ราคาขายของคนอื่นต่ำกว่าราคาขั้นต่ำของ warframe.market ที่ {floor}p (คุณ: {price}p) ลดเป็น {floor}p เพื่อขายได้ก่อน"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.why.underpriced"

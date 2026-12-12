@@ -575,7 +575,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   function healthWhy(h: HealthIssue): string {
     switch (h.kind) {
       case 'overpriced': {
-        const why = ownRule
+        const why = h.floored ? t('orders.why.overFloor', { floor: MIN_PLATINUM, price: h.current })
+          : ownRule
           ? t('orders.why.overRule', { rule: ownRule, target: h.suggested, price: h.current })
           : t('orders.why.overpriced', { ask: h.suggested, price: h.current });
         return h.ignoredAsk != null ? `${why} ${t('orders.why.ignoredAsk', { ask: h.ignoredAsk })}` : why;
@@ -630,6 +631,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   function driftWhy(d: DriftRow): string {
     // delta_pct is a fraction of your ask, not of the snapshot price, so the
     // sentence has to name the ask as its basis.
+    if (d.floored) return t('orders.why.overFloor', { floor: MIN_PLATINUM, price: d.listed });
     const pct = Math.round(d.delta_pct * 100);
     const key = d.kind === 'overpriced' ? (d.thin ? 'orders.drift.whyOverThin' : 'orders.drift.whyOver') : (d.thin ? 'orders.drift.whyUnderThin' : 'orders.drift.whyUnder');
     return t(key, { price: d.suggested, pct });

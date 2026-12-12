@@ -127,6 +127,7 @@ export const ORDERS = {
   'orders.why.overpriced': m('Lowest other online ask is {ask}p (you: {price}p). Match it to sell first.', 'Tooltip.'),
   'orders.why.ignoredAsk': m('A {ask}p ask was skipped: it sits under a third of the median, so it is a troll or stale listing rather than a price.', 'Tooltip sentence after the reason.'),
   'orders.why.overRule': m('Your price rule ({rule}) puts it at {target}p (you: {price}p).', 'Tooltip; rule reads like "90-day median sale +1p".'),
+  'orders.why.overFloor': m("Other asks are under warframe.market's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first.", 'Tooltip: the market sits below the lowest price warframe.market accepts, so the fix is that minimum.'),
   'orders.why.underpriced': m('The lowest other online ask is {ask}p (you: {price}p). It sells either way, but this leaves about {gain}p per item.', 'Tooltip.'),
   'orders.why.underRule': m('Your price rule ({rule}) puts it at {target}p (you: {price}p). It sells either way, but this leaves about {gain}p per item.', 'Tooltip; rule reads like "90-day median sale +1p".'),
   'orders.why.underbid': m('An online buyer bids {bid}p - more than your {price}p ask.', 'Tooltip.'),

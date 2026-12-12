@@ -553,7 +553,10 @@ listing review prefills and prices live clicks by it and judges ▲ by it plus
 the My orders tolerance, and both name the rule
 wherever the default would say "the lowest other ask". Either reads the live
 book "within reason": an ask under a third of the median is skipped for the
-next one, the shown ask carries a `*`, and its tooltip names the skipped ask. Status comes
+next one, the shown ask carries a `*`, and its tooltip names the skipped ask. No price
+fix goes under warframe.market's minimum ask: a listing already at it is not
+flagged, and one above it over a cheaper book is told to come down to that
+minimum, in words that say so rather than naming the cheaper ask. Status comes
 before the controls that change it. Troubleshooting detail and full privacy
 terms sit in disclosures, and diagnostics open with their warning in view when
 enabled. Privacy & sharing ends with the problem history

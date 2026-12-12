@@ -295,7 +295,12 @@ delta_pct: number, kind: DriftKind,
  * is weak evidence: the view de-emphasises rather than hides, as the sell
  * picks treat the same threshold.
  */
-thin: boolean, };
+thin: boolean,
+/**
+ * The clearing price sits under `MIN_PLATINUM`, so the suggestion is
+ * that minimum rather than the market.
+ */
+floored: boolean, };
 
 export type DriftShare = { slug: string, name: string, category: string, priorShare: number, currentShare: number, deltaPp: number, };
 
@@ -435,6 +440,11 @@ thin?: boolean,
  * `overpriced` only: the cheapest live ask, skipped as an outlier.
  */
 ignoredAsk?: number,
+/**
+ * `overpriced` only: the target sits under `MIN_PLATINUM` a copy, so
+ * the suggestion is that minimum rather than the market.
+ */
+floored?: boolean,
 /**
  * Quantity kinds only: whether a fix may be offered in one click. A
  * verdict the app cannot vouch for, an `over-listed`, a `rank-short`
