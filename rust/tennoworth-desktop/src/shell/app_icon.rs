@@ -74,6 +74,9 @@ fn persist(db: &Db, colour: &str) -> Result<AppIconColour, CmdError> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AppIconOutcome {
+    /// False on a GTK Wayland session: Wayland compositors take the window and
+    /// taskbar icon from the installed launcher entry, and GTK 3 has no way to
+    /// set one per window there. The tray still changes.
     pub window_icon: bool,
 }
 

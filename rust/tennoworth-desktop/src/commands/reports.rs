@@ -1,9 +1,4 @@
-//! Opening links from the desktop webview in the user's real browser.
-//!
-//! Opened through the native browser launcher rather than webview navigation,
-//! which has no browser window to target in the desktop shell.
-/// The parsed URL when it may open, serialized again so the launcher receives
-/// exactly what was checked rather than the webview's original spelling.
+/// Serialized again, so the launcher receives exactly what was checked.
 fn allowed_external_url(raw: &str) -> Option<String> {
     let url = reqwest::Url::parse(raw).ok()?;
     if url.scheme() != "https" {
@@ -16,9 +11,6 @@ fn allowed_external_url(raw: &str) -> Option<String> {
     allowed.then(|| url.into())
 }
 
-/// Open links from the desktop webview in the user's real browser. Tauri does
-/// not give `<a target="_blank">` a window by default, so leaving navigation
-/// to the webview makes a normal item click silently do nothing.
 #[tauri::command]
 pub async fn open_external_url(app: tauri::AppHandle, url: String) -> Result<bool, String> {
     let Some(url) = allowed_external_url(&url) else {
@@ -51,8 +43,6 @@ mod tests {
 
     #[test]
     fn the_launcher_receives_the_checked_spelling() {
-        // The parser accepts spellings a launcher may read differently; only
-        // its own serialization is handed on.
         assert_eq!(
             allowed_external_url(" https://warframe.market\\items/foo bar").as_deref(),
             Some("https://warframe.market/items/foo%20bar")

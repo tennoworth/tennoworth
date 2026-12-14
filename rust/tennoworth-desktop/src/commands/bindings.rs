@@ -40,8 +40,6 @@ fn desktop_bindings_match_rust() {
         "\nexport const INVENTORY_SCANNED_EVENT = {:?} as const;\n",
         crate::services::inventory::acquisition::EVENT_INVENTORY_SCANNED
     ));
-    // Every other Rust-emitted event name the webview listens for. A name typed
-    // on each side compiled and type-checked while the listener never fired.
     for (name, value) in [
         (
             "TRADE_DETECTED_EVENT",
@@ -102,7 +100,6 @@ fn desktop_bindings_match_rust() {
         "\nexport const RELIC_RECOMMENDATION_CONFIDENCE = {:?} as const;\n",
         crate::overlay::RECOMMENDATION_CONFIDENCE
     ));
-    // The overlay card-scale slider's bounds; Rust clamps a saved scale to them.
     expected.push_str(&format!(
         "\nexport const OVERLAY_CARD_SCALE_MIN = {:?} as const;\n",
         crate::overlay::CARD_SCALE_MIN
@@ -111,24 +108,18 @@ fn desktop_bindings_match_rust() {
         "\nexport const OVERLAY_CARD_SCALE_MAX = {:?} as const;\n",
         crate::overlay::CARD_SCALE_MAX
     ));
-    // How long the app's banner keeps a watch offer; the banner hides it at the
-    // same moment Rust stops returning it.
     expected.push_str(&format!(
         "\nexport const WATCH_OFFER_FRESH_SECS = {:?} as const;\n",
         crate::services::watches::offer::OFFER_FRESH_SECS
     ));
-    // Which notification categories offer "Show in game".
     expected.push_str(&format!(
         "\nexport const IN_GAME_CATEGORIES = {:?} as const;\n",
         crate::contracts::notification::IN_GAME_CATEGORIES
     ));
-    // The cadences the setting offers live in Rust; the selector reads them from
-    // here rather than repeating the list, so the two cannot drift.
     expected.push_str(&format!(
         "\nexport const AUTO_SCAN_CADENCE_CHOICES = {:?} as const;\n",
         crate::services::inventory::auto_scan::CADENCE_CHOICES
     ));
-    // How many price watches the app keeps; the panel shows "n of" this.
     expected.push_str(&format!(
         "\nexport const MAX_WATCHES = {:?} as const;\n",
         crate::services::watches::poll::MAX_WATCHES
@@ -138,7 +129,6 @@ fn desktop_bindings_match_rust() {
         "\nexport const PRESENCE_KEEP_FOR_CHOICES = {:?} as const;\n",
         crate::services::wfm::presence::KEEP_FOR_CHOICES
     ));
-    // The colours set_app_icon accepts; the setting resolves its choice to one.
     expected.push_str(&format!(
         "\nexport const APP_ICON_COLOURS = {:?} as const;\n",
         crate::shell::app_icon::COLOURS
