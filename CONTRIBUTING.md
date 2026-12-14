@@ -473,7 +473,8 @@ bun scripts/sync-csp.ts --check
 bun test scripts/release.test.ts scripts/deploy-layout.test.ts scripts/probe-readiness.test.ts \
   scripts/ci-filters.test.ts scripts/cloudflare-web.test.ts scripts/third-party-notices.test.ts \
   scripts/check-public-endpoints.test.ts scripts/check-command-callers.test.ts scripts/gate-lock.test.ts \
-  scripts/check-attribution.test.ts scripts/check-pr-metadata.test.ts scripts/flaky-tests.test.ts
+  scripts/check-attribution.test.ts scripts/check-pr-metadata.test.ts scripts/flaky-tests.test.ts \
+  scripts/devctl.test.ts scripts/dev-desktop.test.ts
 bun scripts/check-public-surface.ts
 ```
 
@@ -510,7 +511,8 @@ so a maintainer adds them before merging. A pull request closed because another 
 is labelled `duplicate` and loses its milestone; one abandoned is `wontfix`.
 
 Review the final diff for architecture fit, correctness, concurrent operations,
-failure handling, and unnecessary complexity. Check that tests detect the behavior
+failure handling, and unnecessary complexity, and for comments that restate the code or
+stray outside the comment rule in [AGENTS.md](AGENTS.md). Check that tests detect the behavior
 they claim to protect, including the original failure for a regression when
 practical. Keep evidence tied to the tested revision; subsequent changes require
 rerunning the checks they affect. Style preferences outside the established rules

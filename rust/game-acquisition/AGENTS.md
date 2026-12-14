@@ -70,7 +70,7 @@ paired. `"CrossSaveOriginalAccountId"` is used only when that object has no
 `"id"`: it differs from `id` on a cross-save account, and the inventory
 request then refuses it with a message naming the login data. `"ClientType"`
 stands in for a missing `ct`. These are built in; the definitions override
-replaces only the URL pattern, and the chunk overlap must cover the walk
+replaces only the three patterns above, and the chunk overlap must cover the walk
 window on both sides of a nonce.
 
 The scanned values are session secrets: see "The app never prints secrets" in

@@ -378,4 +378,5 @@ spellings of it.
 - `#[tauri::command]` injects `unreachable!()` into async wrappers. Command
   modules allow that lint file-locally with the macro expansion as the reason.
 - `generate_context!()` expands to `process::exit` for invalid build context.
-  The builder statement in `main` carries the narrow exception.
+  The builder statement in `shell::run` (`shell/startup.rs`) carries the
+  narrow exception.

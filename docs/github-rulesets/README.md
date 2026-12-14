@@ -24,7 +24,7 @@ Ids: `gh api repos/tennoworth/tennoworth/rulesets --jq '.[]|"\(.id) \(.name)"'`.
 
 ## Maintainer workflow
 
-Last read back from GitHub on 2026-09-26, after the 2026-09-25 change below;
+Last read back from GitHub on 2026-12-14, after the 2026-12-11 change below;
 the exports here match the live rulesets. Repository-level
 `allow_auto_merge` is enabled; it is a repository setting rather than part of
 these ruleset exports. Required gate names match the workflow jobs. Both
@@ -44,10 +44,9 @@ holdings PRs merged eight minutes apart did, #687 and #696). The queue tests
 each group of up to five PRs on the current tip with the same two gates, so
 strict checks stay off and an open PR is never re-run just because another
 merged. `audit` and `ui-smoke` run on `merge_group` for this, and save no
-build caches there (`ci-filters.test.ts` holds both). The export carries the rule
-from the PR that added those triggers; it is applied live, and read back here,
-once that PR is on `develop`, because a queue whose required checks never
-report merges nothing.
+build caches there (`ci-filters.test.ts` holds both). The rule went live only
+once those triggers were on `develop`, because a queue whose required checks
+never report merges nothing.
 
 For routine integration, open a PR into `develop` and add it to the queue
 (`gh pr merge <n>`, or auto-merge, which queues it when its checks pass). When intentionally overriding a failing or pending

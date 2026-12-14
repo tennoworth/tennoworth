@@ -17,7 +17,8 @@ this file covers what the core does with it.
   unknown outcomes on resume, discard) are owned by
   [docs/architecture.md](../../docs/architecture.md#data-and-failure-boundaries).
   The plan validator receives the orders the executor read for the item; it
-  must not read its own then (`execute_plan`'s documentation).
+  must not read its own then, so each send costs one orders read; given
+  none, it reads them itself if it needs them.
   The desktop exposes them as `get_pending_plan` / `resume_pending_plan` /
   `discard_pending_plan`. Change the journal format only with a migration for
   files already on disk.
@@ -67,7 +68,7 @@ source of truth and these notes as the *why*.
 | `platinum` | required, > 0 | The price of one lot: the per-unit price times `perTrade` (1 when the item is not bulk-tradable). We cap the per-unit price at 5 ≤ p ≤ 3000 and the lot total at 3000 client-side. |
 | `quantity` | required, > 0 | The stack size you're listing. |
 | `visible` | required, bool | We default to `false` and let the user toggle later. |
-| `perTrade` | conditional | **Required for `bulkTradable` items, forbidden otherwise.** Must divide `quantity` EVENLY and be ≤ 6 (in-game trade slots). The reviewed lot is used; without one, `market_domain::trade_session::listing_lot(quantity, platinum)` - the largest divisor of quantity that's ≤ 6 and keeps the lot within `MAX_PLATINUM`. qty=27 → 3, qty=10 → 5, qty=7 → 1. Rejected with `app.field.tooBig` if > 6; `app.field.orders.perTradeMustDivideQuantity` if not a divisor. |
+| `perTrade` | conditional | **Required for `bulkTradable` items, forbidden otherwise.** Must divide `quantity` EVENLY and be ≤ 6 (in-game trade slots). The reviewed lot is used; without one, `market_domain::trade_session::listing_lot(quantity, unit_price)` - the largest divisor of quantity that's ≤ 6 and keeps the lot within `MAX_PLATINUM`. qty=27 → 3, qty=10 → 5, qty=7 → 1. Rejected with `app.field.tooBig` if > 6; `app.field.orders.perTradeMustDivideQuantity` if not a divisor. |
 | `rank` | conditional | **Required for items with `maxRank` in the catalog** (mods, arcanes); **`app.field.notAllowed` for items without it** (relics, sets, parts). Default 0. |
 | `subtype` | conditional | **Required for items with `subtypes[]` in the catalog** (relics: `intact/exceptional/flawless/radiant`; veiled rivens: `unrevealed/revealed`). `app.field.required` if missing. Default to the first entry - that's the lowest-value variant. |
 

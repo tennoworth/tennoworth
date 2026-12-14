@@ -67,11 +67,13 @@ The product crosses the following trust boundaries:
    those jobs; public feed readers still validate the feed contract.
 
 5. **Our build + release pipeline** (GitHub Actions):
-   - `build-web.yml` - on a push touching `frontend/`, builds the
+   - `build-web.yml` - on a push to `main` that touches `frontend/` or
+     another input of the site, builds the
      static web bundle and publishes it as a rolling `web-latest`
      prerelease asset, signed in a separate job (see below).
-   - `audit.yml` - on pull requests, weekly, on demand, and on `develop`
-     pushes that rotate a CI cache key, routes changes
+   - `audit.yml` - on pull requests and the `develop` merge queue, weekly
+     (advisories alone daily), on demand, and on `develop` pushes that
+     rotate a CI cache key, routes changes
      through proportional dependency, frontend, Rust, generated-data, and
      deployment checks while keeping one stable required gate.
 
@@ -357,7 +359,7 @@ else, the site is compromised.
 
 ## Cryptography
 
-The encrypted export feature (`Export inventory`) uses:
+The encrypted export feature (**Export…** in the scan menu) uses:
 
 - **PBKDF2-HMAC-SHA256** with **600,000 iterations** (OWASP 2023
   recommendation) for key derivation.
