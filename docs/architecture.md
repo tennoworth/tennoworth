@@ -444,6 +444,13 @@ synchronous over native facts. There is no TypeScript sell score: the Sell
 table shows score_inventory's facts, and the homepage's hand-off sample is
 scored by the pipeline (`handoff_sample`).
 
+Snapshot tier selection has one native owner in `market_domain::tiers`: which
+ranked tier or priced subtype an owned row reads, legacy bulk-book
+normalisation, and the price-rule evidence a row's rank produces. The page
+resolves owned rows in batches through the `desktop-views` `market_tiers` op,
+and the listing, review, health, drift and trade-session operations resolve
+their own raw entries; there is no TypeScript copy of those rules.
+
 Rules the views apply synchronously, per row inside `$derived`, run from
 `market-domain-web`: market-domain compiled to wasm32 and instantiated before
 any surface mounts. `main.ts` fetches the module beside each surface's own
@@ -463,10 +470,14 @@ pinned to the engines by `tests/fixtures/collation/ascii.json`. The module is
 built from the current tree by the frontend's dev, test and build scripts and
 is never committed, in two builds: the hosted site and its prerender load
 one without the ops gated on `desktop-views` (orders, rivens, the Sell
-workspace, ledger, Baro planning), about 325 KB (117 KB gzipped); the desktop,
-overlay and unit suite load every op, about 580 KB (177 KB gzipped). Most of
-either is serde: each op's request reader and response writer, plus the number
-formatting and allocator they share. `WebRequest` reads its input after its op
+workspace, ledger, Baro planning), and the desktop, overlay and unit suite
+load every op. Measured 2026-12-14 from `bun run build:web-domain` (rustc
+1.100.1, release profile `opt-level = "z"`, fat LTO, `strip = true`, no
+wasm-opt): the site module is 353,350 B raw, 120,544 B gzip (-9), 99,487 B
+brotli (-q 11); the full module is 1,242,199 B raw, 321,424 B gzip, 248,393 B
+brotli. The `desktop-views` ops account for 888,849 B of the raw difference
+(200,880 B gzip). Most of either is serde: each op's request reader and
+response writer, plus the number formatting and allocator they share. `WebRequest` reads its input after its op
 so each reader is compiled once. A rule over snapshot surfaces reads them as JSON, field by
 field (`market_domain::calendar`): derived deserialization of the calendar's
 surfaces alone cost the module over 200 KB more. The announcement feed's
