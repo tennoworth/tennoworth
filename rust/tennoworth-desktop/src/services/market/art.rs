@@ -1,8 +1,4 @@
-//! Item pictures, answered through the webview's `art` protocol: the list size at
-//! `art://localhost/<slug>` and the picture viewer's at
-//! `art://localhost/large/<slug>` (`http://art.localhost/…` on Windows).
-//!
-//! The host downloads them from the Warframe wiki and re-serves them
+//! Item pictures: the host downloads them from the Warframe wiki and re-serves them
 //! (`tennoworth-pipeline art`); the app asks only tennoworth.app, never the
 //! wiki, and keeps each picture on disk, so a list draws them offline after
 //! its first view. The pictures are decorative: no signature, but only
@@ -21,17 +17,14 @@ const MAX_IMAGE: usize = 256 * 1024;
 const MAX_LARGE_IMAGE: usize = 2 * 1024 * 1024;
 /// The host rewrites the index once a day; asking more often finds nothing new.
 const INDEX_FRESH: Duration = Duration::from_secs(24 * 3600);
-/// After a failed index fetch, wait this long before asking again.
 const INDEX_RETRY: Duration = Duration::from_secs(3600);
 
 pub struct ArtStore {
     dir: PathBuf,
     base: String,
-    /// What the host's index lists, and when to ask the host again.
     index: Mutex<Option<(Instant, Index)>>,
 }
 
-/// slug → `item-art/<name>`, per size.
 #[derive(Debug, Default, PartialEq)]
 struct Index {
     items: HashMap<String, String>,
@@ -44,8 +37,6 @@ pub enum Size {
     Large,
 }
 
-/// Where the host serves item pictures and text. Probes point this at a local
-/// mock, as TENNOWORTH_MARKET_URL does for the snapshot.
 pub(super) fn base() -> String {
     std::env::var("TENNOWORTH_ART_BASE").unwrap_or_else(|_| BASE.to_string())
 }
@@ -59,8 +50,6 @@ impl ArtStore {
         }
     }
 
-    /// The picture for `slug` at `size` and its MIME type, or `None` when
-    /// there is none.
     pub fn picture(&self, slug: &str, size: Size) -> Option<(Vec<u8>, &'static str)> {
         if !valid_slug(slug) {
             return None;
@@ -102,7 +91,6 @@ impl ArtStore {
                     Some((Instant::now() + INDEX_FRESH, map))
                 }
                 None => {
-                    // Keep what we had; offline on first use, read the last copy on disk.
                     let held = guard.take().map(|(_, map)| map).or_else(|| {
                         std::fs::read(self.dir.join(INDEX_FILE))
                             .ok()
@@ -151,7 +139,6 @@ pub(super) fn valid_slug(slug: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
-/// Only `item-art/<name>` with a plain file name; anything else is ignored.
 fn valid_rel(rel: &str) -> bool {
     rel.strip_prefix("item-art/").is_some_and(|name| {
         !name.is_empty()
@@ -209,7 +196,6 @@ pub fn request_from_path(path: &str) -> (&str, Size) {
         .map_or((path, Size::Small), |slug| (slug, Size::Large))
 }
 
-/// Answer one `art` protocol request.
 pub fn respond(store: Option<&ArtStore>, path: &str) -> tauri::http::Response<Vec<u8>> {
     let (slug, size) = request_from_path(path);
     let found = store.and_then(|s| s.picture(slug, size));

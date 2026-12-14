@@ -342,7 +342,6 @@ fn rivens_and_unpriced_names_are_not_reported() {
     assert_eq!(market.report_item("Nothing Here"), None);
 }
 
-/// Opt in, record trades and run a pass against `endpoint`.
 async fn run_pass(endpoint: &str, consent_on: bool) -> (Db, i64, i64) {
     let db = Db::open_in_memory().unwrap();
     let state = reports(true);
@@ -390,7 +389,6 @@ async fn an_accepted_batch_advances_the_mark_and_the_weekly_count() {
     task.abort();
 }
 
-/// A server that answers every request with `status`.
 async fn answering(status: u16) -> (String, tokio::task::JoinHandle<()>) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -691,7 +689,6 @@ fn scans_are_remembered_by_weapon_and_verdict_only_while_sharing_is_on() {
     assert!(held_rivens(&db).is_empty(), "opting out forgets the rivens");
 }
 
-/// A server that records each request's path and body and answers `status`.
 async fn recording(
     status: u16,
 ) -> (
