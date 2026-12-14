@@ -1,3 +1,5 @@
+//! Trade presence over IPC. Thin adapters over [`crate::services::wfm::presence`],
+//! which owns the status channel and the stored settings.
 #![allow(
     clippy::unreachable,
     reason = "tauri::command injects unreachable code into async wrappers"
@@ -16,6 +18,7 @@ pub fn presence_status(state: State<'_, PresenceState>) -> PresenceStatus {
     state.status()
 }
 
+/// Pick a status. Waits for warframe.market's answer off the main thread.
 #[tauri::command]
 pub async fn set_presence(
     app: AppHandle,
@@ -30,6 +33,7 @@ pub async fn set_presence(
     .map_err(|e| CmdError::internal(e.to_string()))?
 }
 
+/// Persist the settings, then hand the sanitized result to the running loop.
 #[tauri::command]
 pub fn update_presence_settings(
     db: State<'_, Db>,
@@ -41,6 +45,7 @@ pub fn update_presence_settings(
     Ok(saved)
 }
 
+/// Resume following now instead of at the next game session.
 #[tauri::command]
 pub fn follow_game_now(state: State<'_, PresenceState>) {
     state.follow_now();

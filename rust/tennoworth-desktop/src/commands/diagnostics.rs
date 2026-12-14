@@ -1,3 +1,6 @@
+//! The local problem history: read it, turn it on or off, and clear it. The
+//! file work blocks, so each command leaves the main thread.
+
 use crate::contracts::command_error::CmdError;
 use crate::persistence::Db;
 use crate::services::diagnostics::{
@@ -23,6 +26,8 @@ pub async fn get_diagnostics() -> Result<ProblemHistory, CmdError> {
     off_thread(diagnostics::history, "The problem history did not answer.").await
 }
 
+/// Turning it off also deletes the history. A failure may be partial, so the
+/// caller reads the history again and offers a retry.
 #[tauri::command]
 pub async fn set_diagnostics_enabled(enabled: bool) -> Result<ProblemHistory, CmdError> {
     let change: fn() -> Result<(), NotDone> = if enabled {
@@ -40,6 +45,8 @@ pub async fn clear_diagnostics() -> Result<ProblemHistory, CmdError> {
     get_diagnostics().await
 }
 
+/// How each part of the app last did, for a bug report. Off the main thread
+/// because it reads the database.
 #[tauri::command(async)]
 pub fn component_states(db: State<'_, Db>, update: State<'_, UpdateState>) -> ComponentStates {
     ComponentStates {
@@ -53,6 +60,8 @@ pub fn component_states(db: State<'_, Db>, update: State<'_, UpdateState>) -> Co
         presence: wfm::presence::state(),
         watches: watches::stream::state(),
         listings: super::listing::listing_state(),
+        // A read that only proves the table answers: no row has this key, and
+        // `Ok(None)` counts as working.
         storage: match db.get_setting("storage-probe") {
             Ok(_) => ComponentState::Working,
             Err(_) => ComponentState::Unknown,
@@ -60,11 +69,13 @@ pub fn component_states(db: State<'_, Db>, update: State<'_, UpdateState>) -> Co
     }
 }
 
+/// The page names the kind of failure and nothing else.
 #[tauri::command]
 pub fn report_frontend_failure(failure: FrontendFailure) {
     diagnostics::record_frontend(failure);
 }
 
+/// True once after a run that ended in a panic.
 #[tauri::command]
 pub fn take_crash_notice() -> bool {
     diagnostics::take_crash_notice()

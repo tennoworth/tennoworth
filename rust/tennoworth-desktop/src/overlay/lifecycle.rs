@@ -1,6 +1,8 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+/// Capture work and displayed identity have different lifetimes: a late price
+/// response or hide timer must not replace a newer preview or result.
 #[derive(Default)]
 pub(super) struct CaptureLifecycle {
     pub(super) busy: AtomicBool,

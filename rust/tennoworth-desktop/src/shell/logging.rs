@@ -1,3 +1,9 @@
+//! Where the app's log lines go. They always go to stderr, which a release
+//! build on Windows has nowhere to show. `TENNOWORTH_LOG` takes an env-filter
+//! list that replaces [`DEFAULT_FILTER`]; `TENNOWORTH_LOG_FILE` adds a JSON-lines
+//! copy at that path, appended to and readable only by the user. Nothing is
+//! written to disk unless that variable names a file.
+
 use std::fs::{File, OpenOptions};
 use std::path::Path;
 use tracing_subscriber::layer::SubscriberExt;

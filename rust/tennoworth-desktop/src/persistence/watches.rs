@@ -26,6 +26,7 @@ impl Db {
         rows.collect()
     }
 
+    /// Insert a watch; returns its id. `created_at = None` stamps now (UTC) in SQL.
     pub fn add_watch(&self, w: &NewWatch, created_at: Option<&str>) -> rusqlite::Result<i64> {
         let conn = guard(&self.conn);
         conn.execute(
@@ -50,6 +51,7 @@ impl Db {
         Ok(())
     }
 
+    /// Record what a check saw (unix seconds). `fired_at` is set only when it notified.
     pub fn record_watch_check(
         &self,
         id: i64,

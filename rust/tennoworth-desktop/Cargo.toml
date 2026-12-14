@@ -1,18 +1,10 @@
-# TennoWorth desktop shell. One window loading the built SPA via Tauri's asset protocol; the SPA's Transport
-# drives game-acquisition and wfm-trading through thin commands: health / scan_inventory, the WFM
-# session (sign-in and unlock, see services/wfm/session.rs),
-# the listing/order surface.
+# TennoWorth desktop shell: one window loading the built SPA via Tauri's asset
+# protocol; the SPA's Transport drives game-acquisition and wfm-trading through
+# thin commands.
 [package]
 name = "tennoworth-desktop"
-# THE authoritative version for the desktop app. This is CARGO_PKG_VERSION -
-# what update.rs reports as the installed version and what the updater
-# compares against latest.json - and, with no `version` key in
-# tauri.conf.json, it is also what Tauri writes into the bundle, the installer
-# filenames and the manifest.
-#
-# Do not edit by hand: `bun scripts/release.ts prepare <bump>` writes this and
-# the pin derived from it (Cargo.lock's own entry) in one go, and
-# `bun scripts/release.ts check` fails a PR if the two drift apart.
+# Authoritative version: CARGO_PKG_VERSION feeds update.rs and the bundle, and
+# release.ts prepare/check keeps it in step with Cargo.lock; do not edit by hand.
 version = "0.10.113"
 edition = "2021"
 description = "TennoWorth desktop shell (Tauri v2). Webview loads the SPA; game-acquisition and wfm-trading invoked via Tauri commands."
@@ -22,8 +14,8 @@ license = "MIT"
 tauri-build = { version = "2", features = [] }
 
 [features]
-# The dev harness's control socket (src/shell/devctl.rs). Only
-# scripts/dev-desktop.ts turns it on; main.rs refuses it in a release build.
+# The dev harness's control socket (src/shell/devctl.rs). Only scripts/dev-desktop.ts
+# turns it on; main.rs refuses it in a release build.
 dev-harness = []
 
 [dependencies]
@@ -32,59 +24,42 @@ announcement-feed = { path = "../announcement-feed" }
 tokio = { workspace = true }
 # Fallible OS randomness keeps counting failures off the app startup path.
 rand = { workspace = true }
-# Weekly price-report ids are derived from a local key, so the service never
-# sees anything that links one week to the next.
+# Weekly price-report ids derive from a local key, so the service never sees
+# anything linking one week to the next.
 hmac = { workspace = true }
 sha2 = { workspace = true }
 
 market-domain = { path = "../market-domain" }
 ts-rs = { workspace = true }
-# `tray-icon` enables the system tray (C6). Linux tray needs libayatana-
-# appindicator at runtime; a failed tray init is logged and swallowed
-# (window + notifications still work) - see init_tray.
+# tray-icon enables the system tray. Linux tray needs libayatana-appindicator at
+# runtime; a failed tray init is logged and swallowed (see init_tray).
 tauri = { version = "2", features = ["tray-icon"] }
-# Post-scan system notification ("N items worth ~Xp to sell"). Fired from Rust
-# (NotificationExt), so no JS ACL entry is needed.
+# Post-scan system notification, fired from Rust so no JS ACL entry is needed.
 tauri-plugin-notification = "2"
-# C5 auto-update against the GitHub-releases latest.json. Driven entirely from
-# Rust through app-defined commands (check_update / install_update) - check on
-# launch, notify, download+install only on explicit confirmation (or by itself
-# when the user turned automatic updates on), apply on restart. The signature pubkey lives in tauri.conf.json; the private key is
-# generated offline and never enters the repo.
-# Updates ship as raw NSIS executables and AppImages; archive extraction is unused.
+# Auto-update against GitHub-releases latest.json, driven from Rust: check on
+# launch, install only on confirmation or when automatic updates are on, apply
+# on restart. The signature pubkey is in tauri.conf.json; updates ship as raw
+# NSIS executables and AppImages (no archive extraction).
 tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls"] }
-# Closing the window only hides it to the tray, so without this a relaunch
-# started a SECOND process against the same SQLite DB instead of re-showing the
-# hidden window. Every close-then-reopen leaked an instance (~40MB shell plus a
-# full WebView2 tree each); a Windows test hit 5 processes and 17 webview
-# children at 1.3GB, with only one window, which is what "I click it and
-# nothing opens" actually was. Concurrent writers on one DB were the worse half.
+# Closing the window hides it to the tray, so without this a relaunch starts a
+# second process against the same SQLite file instead of re-showing the window.
 tauri-plugin-single-instance = "2"
-# Opens external links (item pages, the feedback issue form) in the user's real
-# browser through the open_external_url command. A bare <a target="_blank"> is
-# NOT a substitute: this app registers no window-open handler and its capability
-# grants no opener ACL, so such a link silently does nothing - the exact class
-# of failure the repo has shipped before. The URL is checked against an
-# allowlist and opened in Rust.
+# Opens external links through open_external_url: a bare <a target="_blank"> has
+# no window-open handler or opener ACL and silently does nothing. URLs are
+# allowlisted and opened in Rust.
 tauri-plugin-opener = "2"
-# Rust owns the global fallback shortcut so the hidden overlay window needs no
+# Rust owns the global fallback shortcut so the hidden overlay needs no
 # global-shortcut capability.
 tauri-plugin-global-shortcut = "2"
-# Log lines with levels instead of bare stderr prints: TENNOWORTH_LOG filters
-# them, and TENNOWORTH_LOG_FILE adds a JSON-lines copy a dev session or a tool
-# can read back (shell/logging.rs). MIT, rust-version 1.65; no ANSI colour or
-# `log` bridge, so nothing else is pulled in.
+# TENNOWORTH_LOG filters these lines; TENNOWORTH_LOG_FILE adds a JSON-lines copy
+# a dev session or tool can read back (shell/logging.rs).
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std", "env-filter", "json"] }
-# Puts a ready warframe.market whisper on the clipboard for in-game prompts and
-# the Copy whisper button. Text only (no image support). On Linux it speaks
-# X11, deliberately without the Wayland data-control feature: Warframe runs
-# under Proton through XWayland and pastes from the X11 clipboard, which any
-# background client may own, while native Wayland only lets the focused client
-# set the selection.
+# Warframe runs under Proton through XWayland and pastes from the X11
+# clipboard, so arboard speaks X11 without Wayland data-control.
 arboard = { version = "3.7", default-features = false }
-# Local-time digest scheduling. tz-system finds the system zone; Linux reads
-# /usr/share/zoneinfo and Windows, which has no zoneinfo, gets a bundled tzdb.
+# Local-time digest scheduling: tz-system finds the system zone; Windows has no
+# zoneinfo so it gets a bundled tzdb.
 jiff = { workspace = true, features = ["tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -92,78 +67,60 @@ anyhow = { workspace = true }
 game-acquisition = { path = "../game-acquisition" }
 wfm-trading = { path = "../wfm-trading" }
 wfm-client = { path = "../wfm-client" }
-# Verifies the box-signed market.json/history.json sidecars (already in the tree via wfm-client).
+# Verifies the box-signed market.json/history.json sidecars.
 minisign-verify = { workspace = true }
-# The sell-priority scoring (the single implementation)
-# used to rank the tray + notification sellables. Pure, no-dep crate.
-# `bundled` compiles SQLite from source - no system libsqlite3 dependency, so the
-# canonical desktop store works on a clean Windows/Linux box with nothing
-# pre-installed (matches the "download → works" goal).
+# bundled compiles SQLite from source, so the canonical store works on a clean
+# Windows/Linux box with no system libsqlite3.
 rusqlite = { workspace = true }
-# C4 market refresh: the one remote GET (tennoworth.app/market.json). Egress
-# stays in Rust, off the webview. Inherits the
-# workspace's full reqwest feature set (see root Cargo.toml) rather than
-# declaring a smaller one - Cargo already unified it with wfm-trading's superset
-# in every `--workspace` build regardless, so the old "subset" declaration
-# here was cosmetic, not a smaller actual build.
+# The single remote GET (tennoworth.app/market.json), made in Rust off the webview.
 reqwest = { workspace = true }
-# Scrub the plaintext JWT from memory on logout (best-effort). Already vendored
-# transitively via aes-gcm, so this pins no new build.
+# Scrubs the plaintext JWT from memory on logout (best-effort).
 zeroize = "1"
-# The random key to the saved warframe.market sign-in goes in the OS keyring
-# (a user-only file where none answers). keyring-core is the entry API; each
-# platform's store is a target dependency below. Not the `keyring` wrapper:
-# it opens its store once per process, so a keyring that was not up at the
-# first call would stay unavailable until restart.
+# keyring-core is the per-call entry API; not the `keyring` wrapper, which opens
+# its store once per process and would stay unavailable after a late daemon start.
 keyring-core = "1"
 # Encoding for the keyring entry value.
 base64 = { workspace = true }
-# Relic reward capture and local OCR. Release/test workflows provide the native
-# Tesseract + Leptonica runtime and stage the English model as an app resource.
+# Relic reward OCR: release/test workflows provide the native Tesseract +
+# Leptonica runtime and stage the English model as an app resource.
 image = { workspace = true, features = ["png"] }
 leptess = "0.14"
 strsim = "0.11"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-# Keep the exact Windows capture backend used for physical validation. Linux
-# uses X11/XWayland directly below, avoiding xcap's unused PipeWire recorder
-# dependency and its distro-header compatibility constraints.
+# Windows keeps the capture backend used for physical validation; Linux uses
+# X11/XWayland directly, avoiding xcap's PipeWire recorder dependency.
 xcap = "0.9"
-# The taskbar and Alt+Tab use the window's big icon, which Tauri never sets
-# (its set_icon is the small title-bar icon). Same version and features as
-# tauri's own dependency, so this adds no crate; it must move with tauri,
-# because window.hwnd() hands over tauri's HWND type.
+# Used for the taskbar/Alt+Tab big icon, which Tauri never sets. Must move with
+# tauri: window.hwnd() hands over tauri's HWND type.
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
-# Hears when a WebView2 process fails, which Tauri only reports on Apple
-# systems. It must move with tauri, because with_webview() hands over its types.
+# Hears when a WebView2 process fails, which Tauri only reports on Apple systems.
+# Must move with tauri: with_webview() hands over its types.
 webview2-com = "0.39"
-# Windows Credential Manager; the same `wfm-jwt-key.tennoworth` target name
-# keyring 3 used, so saved keys carry over.
+# The same `wfm-jwt-key.tennoworth` target name keyring 3 used, so saved keys carry over.
 windows-native-keyring-store = "1"
 
-# The keyring test writes a credential the way keyring 3 did, through the
-# Credential Manager API itself.
 [target.'cfg(target_os = "windows")'.dev-dependencies]
+# The keyring test writes a credential through the Credential Manager API itself.
 windows = { version = "0.62", features = ["Win32_Security_Credentials"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# Secret Service over zbus (GNOME Keyring, KWallet via
-# org.kde.secretservicecompat). It finds keyring 3's items, which carry the
-# same service and username attributes. crypto-rust avoids an OpenSSL link.
+# Secret Service over zbus (GNOME Keyring, KWallet compat). Finds keyring 3's
+# items, which carry the same service and username attributes; crypto-rust
+# avoids an OpenSSL link.
 zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] }
-# gnu_get_libc_version, to show the glibc this system has beside the minimum
-# the AppImage needs. Already in the lockfile through wfm-trading.
+# gnu_get_libc_version, to show the system's glibc beside the AppImage minimum.
 libc = { workspace = true }
-# Keep the passive overlay from accepting focus when GTK maps it.
+# Keeps the passive overlay from accepting focus when GTK maps it.
 gtk = "0.18"
-# Hears when a WebKitGTK web process ends, for the same reason as webview2-com.
-# It must move with tauri too. v2_40 is the feature tauri already turns on.
+# Hears when a WebKitGTK web process ends; must move with tauri: v2_40 is the
+# feature tauri already turns on.
 webkit2gtk = { version = "2", features = ["v2_40"] }
-# Enumerate and capture the Warframe X11/XWayland window without pulling in a
-# native Wayland portal/recorder stack that the overlay does not use.
+# Enumerate and capture the game's X11/XWayland window without a native Wayland
+# portal/recorder stack.
 xcb = { version = "1.7", features = ["randr"] }
 # Layer-shell gives the passive overlay compositor-owned stacking above a
-# fullscreen game. Cairo renders into Wayland shared-memory buffers.
+# fullscreen game; Cairo renders into Wayland shared-memory buffers.
 cairo-rs = "0.18"
 memmap2 = "0.9"
 rustix = { version = "1", features = ["event", "fs"] }

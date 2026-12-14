@@ -1,3 +1,12 @@
+//! Native Wayland presentation for the relic reward overlay and in-game notices.
+//!
+//! A regular `xdg_toplevel` cannot promise stacking or non-activation under
+//! Wayland. This backend uses layer-shell for compositor-owned semantics and
+//! keeps the existing Tauri window as the compatibility fallback.
+//!
+//! The reward and notice cards are separate layer surfaces with their own
+//! workers, so hiding one can never take the other down.
+
 use std::ffi::CString;
 use std::fs::File;
 use std::os::fd::AsFd;
@@ -61,12 +70,14 @@ struct XOutput {
     height: u32,
 }
 
+/// What a layer surface draws.
 #[derive(Debug, Clone)]
 enum Content {
     Relic(RelicOverlayResult),
     Notice(GameNotice),
 }
 
+/// The two independent surfaces this backend can show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Slot {
     Relic,
@@ -122,6 +133,8 @@ pub fn available() -> bool {
     crate::gamescope::overlay_wayland_display().is_some() && ensure_client(Slot::Relic).is_ok()
 }
 
+/// The session's compositor through libwayland's own lookup; in Gaming Mode,
+/// gamescope's socket, which apps are not pointed at but which offers layer-shell.
 fn connect() -> Result<Connection, String> {
     if std::env::var_os("WAYLAND_DISPLAY").is_some() {
         return Connection::connect_to_env()
@@ -134,6 +147,7 @@ pub fn show(geometry: OverlayGeometry, result: &RelicOverlayResult) -> Result<()
     show_content(Slot::Relic, geometry, Content::Relic(result.clone()))
 }
 
+/// Show an in-game notice on its own layer surface.
 pub fn show_notice(geometry: OverlayGeometry, notice: &GameNotice) -> Result<(), String> {
     show_content(Slot::Notice, geometry, Content::Notice(notice.clone()))
 }
@@ -262,6 +276,8 @@ impl OutputInfo {
         self.logical_width > 0 && self.logical_height > 0
     }
 
+    /// gamescope (Steam Gaming Mode) has no xdg-output; its one output's
+    /// logical size is then the current mode over the integer scale.
     fn fill_logical_size_from_mode(&mut self) {
         if !self.ready() {
             (self.logical_width, self.logical_height) =
@@ -288,7 +304,9 @@ struct SurfaceState {
     fractional_scale: Option<WpFractionalScaleV1>,
     logical_width: i32,
     logical_height: i32,
-    /// gamescope ignores layer-shell margins, so there the card is drawn at its offset.
+    /// Where the card's rectangle sits inside the surface: the whole surface,
+    /// except under gamescope, which ignores layer-shell margins and draws every
+    /// layer surface at the output's corner.
     inset: (i32, i32, i32, i32),
     scale_120: u32,
     configured: bool,
@@ -665,6 +683,8 @@ fn initial_scale_120(output: &OutputInfo) -> u32 {
     }
 }
 
+/// Under gamescope, overlay geometry is in the game's own pixels: the resolution
+/// set in the game, which gamescope scales to fit its output.
 fn game_space() -> Option<(u32, u32)> {
     if !crate::gamescope::active() {
         return None;
@@ -673,6 +693,8 @@ fn game_space() -> Option<(u32, u32)> {
         .filter(|&(width, height)| width > 0 && height > 0)
 }
 
+/// Places a rectangle given in game pixels on an output the game is scaled to
+/// fit, keeping its aspect ratio and centring it, as gamescope does.
 fn fit_game_space(
     geometry: OverlayGeometry,
     (game_width, game_height): (u32, u32),
@@ -973,6 +995,9 @@ fn draw_overlay(
     Ok(())
 }
 
+/// The in-game notice: one card filling its surface. Layout mirrors the webview
+/// card - title, evidence line, optional hint, each on one line and ellipsized
+/// rather than wrapped, because the surface is sized before the text is known.
 fn draw_notice(
     image: &ImageSurface,
     notice: &GameNotice,
@@ -981,6 +1006,8 @@ fn draw_notice(
 ) -> Result<(), String> {
     let context =
         Context::new(image).map_err(|error| format!("creating Cairo notice context: {error}"))?;
+    // Laid out on a card NOTICE_HEIGHT units tall, scaled to the surface, so a
+    // large game window gets a proportionally larger card.
     let units = (f64::from(logical_height) / crate::overlay::notice::NOTICE_HEIGHT).max(0.5);
     context.scale(buffer_scale, buffer_scale);
     context.translate(f64::from(inset_x), f64::from(inset_y));
@@ -999,6 +1026,7 @@ fn draw_notice(
     REWARD_BORDER.set_source(&context);
     context.set_line_width(1.0);
     context.stroke().map_err(cairo_error)?;
+    // The 3px edge marks a notice that asks for an action (design-system.md).
     REWARD_VALUE.set_source(&context);
     context.rectangle(1.0, 1.0, 3.0, height);
     context.fill().map_err(cairo_error)?;
@@ -1042,6 +1070,7 @@ fn draw_notice(
     Ok(())
 }
 
+/// A colour as the web overlay writes it: 8-bit channels with alpha.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Rgba(u8, u8, u8, u8);
 
@@ -1060,6 +1089,9 @@ impl Rgba {
     }
 }
 
+// The web overlay's `--reward-*` tokens (`html.relic-overlay-surface` in
+// app.css). This card is drawn by hand where the webview overlay cannot be
+// shown; tests/fixtures/reward-palette.json pins both sides.
 const REWARD_SURFACE: Rgba = Rgba(0x1e, 0x19, 0x13, 0xf2);
 const REWARD_FG: Rgba = Rgba(0xd3, 0xc7, 0xa6, 0xff);
 const REWARD_MUTED: Rgba = Rgba(0xa3, 0x97, 0x7a, 0xff);
@@ -1180,6 +1212,7 @@ impl Dispatch<WlOutput, usize> for WaylandState {
         };
         match event {
             wl_output::Event::Name { name } => output.name = name,
+            // Overridden by xdg-output's logical position where it exists.
             wl_output::Event::Geometry { x, y, .. } => {
                 output.logical_x = x;
                 output.logical_y = y;
@@ -1423,20 +1456,24 @@ mod tests {
             width: 400,
             height: 100,
         };
+        // Same aspect: a plain scale.
         assert_eq!(
             fit_game_space(band, (640, 400), 1280, 800),
             (200, 400, 800, 200)
         );
+        // 16:9 game on a 16:10 output: letterboxed, bars of 40 top and bottom.
         assert_eq!(
             fit_game_space(band, (1280, 720), 1280, 800),
             (100, 240, 400, 100)
         );
+        // 4:3 game: pillarboxed, bars of 106.67 at the sides.
         assert_eq!(
             fit_game_space(band, (1024, 768), 1280, 800),
             (211, 208, 417, 104)
         );
     }
 
+    /// Smallest x and y of any drawn pixel.
     fn drawn_origin(image: &mut ImageSurface) -> (usize, usize) {
         let stride = image.stride() as usize;
         let width = image.width() as usize;
@@ -1455,6 +1492,8 @@ mod tests {
         origin
     }
 
+    // gamescope draws layer surfaces at the output's corner whatever the
+    // margins say, so there the card is drawn at its offset instead.
     #[test]
     fn a_full_output_surface_draws_the_cards_at_their_offset() {
         let result: RelicOverlayResult = serde_json::from_str(include_str!(

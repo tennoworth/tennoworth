@@ -1,3 +1,4 @@
+/// A ledger row, as handed to the SPA.
 #[derive(Debug, Clone, serde::Serialize, PartialEq)]
 pub struct TradeRow {
     pub id: i64,
@@ -7,12 +8,18 @@ pub struct TradeRow {
     pub plat: i64,
     pub items: Vec<crate::contracts::trading::TradeItem>,
     pub log_stamp: Option<String>,
+    /// What became of the listing for each line, by its place in `items`; `None`
+    /// for a line received. The SPA reads only whether one was adjusted, under
+    /// the name the flag had when it was stored per trade.
     #[serde(rename = "wfm_closed", serialize_with = "serialize_listing_updated")]
     pub line_outcomes: Vec<Option<LineOutcome>>,
+    /// The user's correction of how the trade is read, if any.
     pub reading: Option<market_domain::ledger::TradeReading>,
 }
 
 impl TradeRow {
+    /// What became of the listing for the line at `index`; `None` for a line
+    /// received, or one with nothing recorded.
     pub fn outcome(&self, index: usize) -> Option<LineOutcome> {
         self.line_outcomes.get(index).copied().flatten()
     }
@@ -121,6 +128,7 @@ pub struct ListedItem {
     pub platinum: i64,
     pub quantity: i64,
     pub origin: ListingOrigin,
+    /// Unix seconds.
     pub listed_at: i64,
     pub order_id: Option<String>,
 }
@@ -138,7 +146,9 @@ pub struct Watch {
     pub threshold: i64,
     pub created_at: String,
     pub last_price: Option<i64>,
+    /// Unix seconds.
     pub last_checked_at: Option<i64>,
+    /// Unix seconds.
     pub last_fired_at: Option<i64>,
 }
 
@@ -154,7 +164,9 @@ pub struct NewWatch {
     pub threshold: i64,
 }
 
-/// `leveled` counts owned copies DE flags untradeable (XP > 0).
+/// One aggregated inventory row for a snapshot: `slug` is the DE item path
+/// (`/Lotus/...`), `count` the total owned, `leveled` the copies DE flags
+/// untradeable (XP > 0). See `snapshot::extract_items`.
 pub struct SnapshotItem {
     pub slug: String,
     pub count: i64,
@@ -171,6 +183,7 @@ pub struct SnapshotRank {
     pub in_use: i64,
 }
 
+/// A row for the snapshot-history list; `item_count` is its joined snapshot_item rows.
 #[derive(serde::Serialize)]
 pub struct SnapshotSummary {
     pub id: i64,

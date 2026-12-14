@@ -5,10 +5,9 @@ use xcb::x::{
 };
 use xcb::{Connection, Xid};
 
-/// Read the foreground window from the X11 (or XWayland) display. Under a
-/// Wayland session the game runs through XWayland; when a native Wayland
-/// window is in front, KWin points `_NET_ACTIVE_WINDOW` at a window that is not
-/// the game, so the answer is still "background", not the stale game window.
+/// Read the foreground window from the X11/XWayland display. Under a Wayland
+/// session KWin points `_NET_ACTIVE_WINDOW` at a non-game window while a native
+/// Wayland window is in front, so the answer is "background".
 pub(crate) fn game_focus() -> GameFocus {
     let Ok((connection, screen)) = Connection::connect(None) else {
         return GameFocus::Unknown;

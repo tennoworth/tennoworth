@@ -1,3 +1,9 @@
+//! Verification probe, opt-in behind `TENNOWORTH_PROBE=1`: a document-start
+//! script (`PROBE_JS`) that records origin / storage / fetch / IPC / CSP-violation
+//! behaviour, drives the real scan + listing UI against a synthetic fixture, and
+//! exfiltrates evidence via `probe_report` (file + stdout) before auto-exiting.
+//! The probe-only commands here all refuse to run unless `TENNOWORTH_PROBE=1`.
+
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::sync::Arc;
@@ -11,6 +17,10 @@ use crate::services::market::sellables::ScanNotification;
 use crate::services::wfm::session::WfmSession;
 use crate::shell::tray::{post_scan_surfaces, TrayState};
 
+// A minimal DE inventory: four distinct tradeable-category paths (so
+// extract_items -> item_count == 4), three of which resolve to WFM slugs with
+// market stats (so the drop flips to the sell view and the reserve input
+// renders). Kept in sync with the categories snapshot::extract_items walks.
 const PROBE_FIXTURE: &str = r#"{
   "RawUpgrades": [
     { "ItemType": "/Lotus/Upgrades/Mods/Shotgun/DualStat/AcceleratedBlastMod", "ItemCount": 3 },
@@ -35,6 +45,7 @@ const PROBE_JS: &str = r#"(function(){
     return keys.every(function(key){ return sameDomainValue(actual[key], expected[key]); });
   }
   function count(n) { return Number.isInteger(n) && n >= 0; }
+  // Counts the orders fill in are null exactly while the orders are unread.
   function validSessionState(v) {
     if (!v || !v.allowance || !v.copies || typeof v.copies !== 'object' || Array.isArray(v.copies)
         || !Array.isArray(v.bulk_slugs) || typeof v.orders_read !== 'boolean'
@@ -113,12 +124,16 @@ const PROBE_JS: &str = r#"(function(){
     if (!inv) return Promise.resolve('NO_INVOKE_FN');
     return inv(cmd, args).catch(function(e){ return 'ERR:'+(e && e.message || e); });
   }
+  // Every terminal path funnels through here, so a run asks to exit exactly
+  // once and the watchdog can tell "finished" from "stalled in the chain".
   var exitRequested = false;
   function requestExit(){
     if (exitRequested) return;
     exitRequested = true;
     invk('probe_exit');
   }
+  // Like invk, but keeps the typed CmdError shape: rejections come back as
+  // { ok:false, code, message } so the report can assert auth states.
   var wfmRequestSerial = 0;
   function invkE(cmd, args){
     if (cmd === 'submit_plan' || cmd === 'resume_pending_plan') {
@@ -137,6 +152,8 @@ const PROBE_JS: &str = r#"(function(){
       return r.text().then(function(b){ return { ok:r.ok, status:r.status, type:r.type, len:b.length, head:b.slice(0,48) }; });
     }).catch(function(e){ return { error: String(e && e.message || e), name: e && e.name }; });
   }
+  // The nav label follows inventory state (Inventory, Opportunities, Sell), so
+  // match the item, not its text, or a step lands on another view.
   function openSell(){
     var sell = document.querySelector('[data-testid="nav-sell"]');
     R.sellNavFound = !!sell;
@@ -147,6 +164,8 @@ const PROBE_JS: &str = r#"(function(){
     try { if (window.__TAURI__ && window.__TAURI__.window && window.__TAURI__.window.getCurrentWindow) return window.__TAURI__.window.getCurrentWindow(); } catch(e){}
     return null;
   }
+  // Window close fires CloseRequested, which Rust intercepts (hide to tray), so
+  // the window hides and the process survives; show() reshows it.
   function windowLifecycle(){
     var w = curWin();
     if (!w) { R.lifecycle = 'NO_WINDOW_API'; return Promise.resolve(); }
@@ -161,12 +180,16 @@ const PROBE_JS: &str = r#"(function(){
       .then(function(){ R.lifecycle.survivedClose = true; })
       .catch(function(e){ R.lifecycle.err = String(e && e.message || e); });
   }
+  // Seed an import snapshot directly through `import_snapshot`: source='import'
+  // history row + the sell view rendering off it.
   function dropFixture(){
     return invk('import_snapshot', { inventoryJson: FIXTURE }).then(function(v){
       if (typeof v === 'string' && v.indexOf('ERR:') === 0) return v;
       return 'IMPORTED:' + v;
     });
   }
+  // Drive the REAL reserve input if the sell view rendered; else fall back to
+  // the raw command so the scenario still records evidence.
   function setReserve(){
     try {
       var el = document.querySelector('[data-testid="reserve-copies"]');
@@ -195,9 +218,12 @@ const PROBE_JS: &str = r#"(function(){
       R.desktopBadge = !!document.querySelector('[data-testid="desktop-mode"]');
       R.marketBrowserRendered = !!document.querySelector('.market-browser, [data-testid="market-browser"]');
     } catch(e){ R.envErr = String(e); }
+    // Persistence marker chain (webview localStorage - separate from SQLite).
     var marker = R.runtag + '@' + new Date().toISOString();
     try { R.priorMarker = localStorage.getItem('__tennoworth_probe_marker__'); } catch(e){ R.priorMarker = 'ERR:'+e; }
     try { localStorage.setItem('__tennoworth_probe_marker__', marker); R.wroteMarker = marker; } catch(e){ R.wroteMarker='ERR:'+e; }
+    // Watchdog: the scenario chain has no overall deadline, so a never-settling
+    // promise would otherwise leave the process alive until the step timeout.
     setTimeout(function(){
       if (exitRequested) return;
       try { R.fatal = R.fatal || 'ERR:probe watchdog exceeded 90000ms'; localStorage.setItem('__tennoworth_probe_report__', JSON.stringify(R)); } catch(_){}
@@ -220,8 +246,11 @@ const PROBE_JS: &str = r#"(function(){
       if (!validSessionState(v)) throw new Error('Trade Session IPC returned an invalid allowance contract');
       R.tradeSessionIpc = { confidence: v.allowance.confidence, remaining: v.allowance.remaining };
     }); })
+    // Update check: endpoint overridden via TENNOWORTH_UPDATE_URL; must resolve
+    // to checked with an explicit support state, never reject.
     .then(function(){ return invk('check_update').then(function(v){ R.updateCheck = v; }); })
     .then(function(){ return invk('update_status').then(function(v){ R.updateStatus = v; }); })
+    // A fresh profile asks for the app language first; answer it as a player would.
     .then(function(){
       var waited = 0;
       function answer(){
@@ -238,17 +267,25 @@ const PROBE_JS: &str = r#"(function(){
       return answer();
     })
     .then(function(){
+      // The SPA's mount handshake surfaces the banner iff an update is available;
+      // an explicit install against a fixture manifest must reject without hurting
+      // the app.
       R.updateBannerVisible = !!document.querySelector('[data-testid="update-banner"]');
       if (R.updateCheck && R.updateCheck.available) {
         return invk('install_update').then(function(v){ R.updateInstall = v; });
       }
       R.updateInstall = 'NOT_ATTEMPTED';
     })
+    // Market refresh: cache presence before, conditional-GET outcome, then after.
+    // Across launches this shows 200 -> cache written, then 304 -> cache kept.
     .then(function(){ return invk('cached_market').then(function(v){ R.cachedMarketBefore = (typeof v === 'string' && v.length > 0); R.cachedMarketBeforeLen = (typeof v === 'string') ? v.length : 0; }); })
     .then(function(){ return invk('refresh_market').then(function(v){ R.marketRefresh = (v && typeof v === 'object') ? { updated: v.updated, updated_at: v.updated_at, etag: v.etag, bodyLen: v.body ? v.body.length : 0 } : v; }); })
     .then(function(){ return invk('cached_market').then(function(v){ R.cachedMarketAfter = (typeof v === 'string' && v.length > 0); R.cachedMarketAfterLen = (typeof v === 'string') ? v.length : 0; }); })
+    // Cross-restart persistence: the value a PRIOR run wrote.
     .then(function(){ return invk('get_keep_copies').then(function(v){ R.reserveAtStart = v; }); })
     .then(function(){ return invk('list_snapshots', { limit: 50 }).then(function(v){ R.snapshotsAtStart = v; }); })
+    // Scan with no game running: drive the REAL scan button. Graceful error
+    // banner, and no source='memory' snapshot row is added.
     .then(function(){
       var btn = document.querySelector('[data-testid="desktop-scan"]');
       R.scanButtonFound = !!btn;
@@ -260,8 +297,11 @@ const PROBE_JS: &str = r#"(function(){
       });
     })
     .then(function(){ return invk('list_snapshots', { limit: 50 }).then(function(v){ R.snapshotsAfterScan = v; }); })
+    // Seed an import snapshot -> source='import' snapshot with item_count == 4.
     .then(function(){ return dropFixture().then(function(v){ R.dropResult = v; return delay(1500); }); })
     .then(function(){ return invk('list_snapshots', { limit: 50 }).then(function(v){ R.snapshotsAfterDrop = v; }); })
+    // import_snapshot records history only; deliver the fixture the way a
+    // background scan does so the app adopts it or offers it in a banner.
     // A null snapshot id keeps the fixture an unattributed estimate rather than
     // a game scan that could authorize listing.
     .then(function(){
@@ -274,6 +314,8 @@ const PROBE_JS: &str = r#"(function(){
       if (load) load.click();
       return delay(1000);
     })
+    // Before any inventory the first-run page has no sidebar; navigate once the
+    // adopted inventory has brought it in.
     .then(function(){
       openSell();
       if (!R.sellNavFound) throw new Error('Sell navigation is missing after the scan was adopted');
@@ -298,7 +340,10 @@ const PROBE_JS: &str = r#"(function(){
         return invkE('save_protection_plan', { plan: { reserves: {}, goal: null } });
       }).then(function(cleared){ if (!cleared.ok) throw new Error('Probe protection cleanup failed'); });
     }); })
+    // Rank the imported snapshot x bundled market; clean data dir = deterministic 3-item ranking.
     .then(function(){ return invk('top_sellables', { limit: 5 }).then(function(v){ R.topSellables = v; }); })
+    // Post-scan surface path against the latest snapshot (probe-only): records the
+    // payload for the tray but no longer notifies, so no scan entry appears.
     .then(function(){ return invk('debug_post_scan').then(function(v){ R.debugNotify = v; }); })
     .then(function(){ return invk('list_notifications').then(function(rows){
       R.notificationInbox = rows;
@@ -324,14 +369,22 @@ const PROBE_JS: &str = r#"(function(){
         return delay(200);
       });
     })
+    // The labels the rebuild actually pushed + stored payload.
     .then(function(){ return invk('tray_state').then(function(v){ R.trayState = v; }); })
+    // Set reserve via the REAL input (now rendered) -> set_keep_copies.
     .then(function(){ return setReserve().then(function(via){ R.reserveSetVia = via; }); })
     .then(function(){ return invk('get_keep_copies').then(function(v){ R.reserveAfterSet = v; }); })
+    // WFM listing session: the full lock-state machine, hermetic (no WFM network -
+    // TENNOWORTH_JWT_PATH/TENNOWORTH_PENDING_PATH point at scratch, and every plan
+    // item fails validation before any HTTP).
     .then(function(){ R.wfm = {}; return invkE('wfm_access_status').then(function(v){ R.wfm.access = v; }); })
     .then(function(){ return invkE('cancel_plan', { requestId: 'probe-idle-cancel' }).then(function(v){ R.wfm.cancelIdle = v; }); })
     .then(function(){ return invkE('wfm_auth_status').then(function(v){ R.wfm.status0 = v; }); })
+    // No login file -> typed needs_login.
     .then(function(){ return invkE('submit_plan', { items: [] }).then(function(v){ R.wfm.planNoLogin = v; }); })
     .then(function(){ return invkE('fetch_orders').then(function(v){ R.wfm.ordersNoLogin = v; if (v.ok || v.code !== 'needs_login') throw new Error('fetch_orders did not require login'); }); })
+    // The header's WFM link while logged out -> the login dialog opens. (The Sell
+    // CTA only reaches sign-in once a verified game scan exists.)
     .then(function(){
       var link = document.querySelector('[data-testid="wfm-auth-link"]');
       R.wfm.authLinkFound = !!link;
@@ -343,12 +396,17 @@ const PROBE_JS: &str = r#"(function(){
       R.wfm.loginDialogOpen = !!(d && d.open);
       if (d && d.open) d.close();
     })
+    // Write a REAL encrypted envelope (production encrypt+persist); call sites
+    // must then flip to needs_unlock.
     .then(function(){ return invkE('debug_write_login').then(function(v){ R.wfm.wroteLogin = v; }); })
     .then(function(){ return invkE('wfm_auth_status').then(function(v){ R.wfm.status1 = v; }); })
     .then(function(){ return invkE('submit_plan', { items: [] }).then(function(v){ R.wfm.planLocked = v; }); })
     .then(function(){ return invkE('fetch_orders').then(function(v){ R.wfm.ordersLocked = v; if (v.ok || v.code !== 'needs_unlock') throw new Error('fetch_orders did not require unlock'); }); })
+    // Seed an unlocked session (probe-only, synthetic bundle - no network).
     .then(function(){ return invkE('debug_seed_unlocked').then(function(v){ R.wfm.seeded = v; if (!v.ok) throw new Error('Native contention probe failed: ' + v.message); }); })
     .then(function(){ return invkE('wfm_auth_status').then(function(v){ R.wfm.status2 = v; }); })
+    // Layout in the system webview: WebKitGTK is older than Playwright's WebKit,
+    // so only this run can see that class of layout bug.
     .then(function(){
       var btn = Array.from(document.querySelectorAll('button')).find(function(b){ return b.textContent.trim() === 'Column guide'; });
       R.columnGuide = { found: !!btn };
@@ -364,6 +422,7 @@ const PROBE_JS: &str = r#"(function(){
       R.columnGuide.entries = d.querySelectorAll('dt').length;
       R.columnGuide.dialogHeight = Math.round(d.getBoundingClientRect().height);
       R.columnGuide.listHeight = l ? Math.round(l.height) : 0;
+      // The list clips its entries, so an entry is on screen only inside it.
       R.columnGuide.firstEntryVisible = !!(l && f && f.height > 0 && f.top >= l.top && f.bottom <= l.bottom && l.bottom <= window.innerHeight);
       d.close();
     })
@@ -385,7 +444,8 @@ const PROBE_JS: &str = r#"(function(){
     })
     .then(function(){ return invkE('get_pending_plan').then(function(v){ R.wfm.pendingAfterPlan = v; }); })
     .then(function(){ return invkE('resume_pending_plan').then(function(v){ R.wfm.resumeNoPending = v; }); })
-    // A saved batch refuses logout instead of being deleted by it.
+    // A saved batch refuses logout instead of being deleted by it. Whether this
+    // refused batch is still saved depends on how the executor settled it.
     .then(function(){ return invkE('get_pending_plan').then(function(saved){
       return invkE('wfm_logout').then(function(v){
         R.wfm.logoutWhileSaved = v;
@@ -395,6 +455,7 @@ const PROBE_JS: &str = r#"(function(){
     .then(function(){ return invkE('discard_pending_plan').then(function(v){ R.wfm.discard = v; if (!v.ok) throw new Error('saved listing batch was not discarded'); }); })
     .then(function(){ return invkE('wfm_logout').then(function(v){ R.wfm.logout = v; if (!v.ok) throw new Error('logout failed with no saved listing batch'); }); })
     .then(function(){ return invkE('wfm_auth_status').then(function(v){ R.wfm.status3 = v; }); })
+    // After logout, listing reads and writes must agree on the auth state.
     .then(function(){ return invkE('submit_plan', { items: [] }).then(function(v){ R.wfm.planAfterLogout = v; }); })
     .then(function(){ return invkE('fetch_orders').then(function(v){ R.wfm.ordersAfterLogout = v; if (v.ok || v.code !== R.wfm.planAfterLogout.code) throw new Error('fetch_orders disagreed with listing auth after logout'); }); })
     .then(function(){
@@ -421,7 +482,10 @@ const PROBE_JS: &str = r#"(function(){
       if (document.querySelector('dialog.update-notes').open) throw new Error('Installed notes did not close');
       R.updateNotesUiVerified = true;
     })
+    // Checkpoint the evidence BEFORE the lifecycle test - if close-to-tray were
+    // broken and destroyed the window, the final report would never write.
     .then(function(){ return invk('probe_report', { payload: JSON.stringify(R) }); })
+    // Close hides to tray (process survives), show reshows.
     .then(function(){ return windowLifecycle(); })
     .then(function(){
       R.done = true;
@@ -440,6 +504,7 @@ const PROBE_JS: &str = r#"(function(){
       invk('probe_report', { payload: JSON.stringify(R) }).catch(function(){}).then(requestExit);
     });
   }
+  // Document load can precede asynchronous shell imports and store hydration.
   function startWhenMounted(){
     var deadline = Date.now() + 15000;
     function check(){
@@ -458,6 +523,9 @@ const PROBE_JS: &str = r#"(function(){
   else window.addEventListener('load', startWhenMounted);
 })();"#;
 
+/// Substitute the run tag and JSON-escaped fixture into [`PROBE_JS`], ready to
+/// hand to `WebviewWindowBuilder::initialization_script`. serde_json turns the
+/// fixture into a quoted, escaped JS string literal.
 pub fn build_probe_script(runtag: &str) -> String {
     #[allow(
         clippy::expect_used,
@@ -474,6 +542,9 @@ pub fn build_probe_script(runtag: &str) -> String {
         )
 }
 
+/// Probe-only: run the post-scan surface path against whatever the latest
+/// snapshot is, so the payload can be asserted without a running game. Gated
+/// behind TENNOWORTH_PROBE so a normal build cannot reach it.
 #[tauri::command]
 pub fn debug_post_scan(app: AppHandle) -> Result<Option<ScanNotification>, String> {
     if !enabled() {
@@ -483,6 +554,9 @@ pub fn debug_post_scan(app: AppHandle) -> Result<Option<ScanNotification>, Strin
     Ok(*guard(&app.state::<TrayState>().last_notification))
 }
 
+/// Probe-only: write a real encrypted login envelope (production encrypt +
+/// persist path, key saved beside it) so the hermetic probe can drive the
+/// needs_unlock branch without a live WFM login.
 #[tauri::command]
 pub fn debug_write_login(session: State<'_, Arc<WfmSession>>) -> Result<(), CmdError> {
     if !enabled() {
@@ -497,6 +571,9 @@ pub fn debug_write_login(session: State<'_, Arc<WfmSession>>) -> Result<(), CmdE
     session.debug_write_login()
 }
 
+/// Probe-only: flip the session to unlocked with a synthetic credential bundle
+/// (empty catalog, fake JWT) - no network. Listing commands then exercise their
+/// offline validation paths.
 #[tauri::command]
 pub fn debug_seed_unlocked(
     app: AppHandle,
@@ -557,6 +634,9 @@ fn check_trade_contention(app: &AppHandle, session: &Arc<WfmSession>) -> Result<
             "Contended sale was duplicated or marked adjusted",
         ));
     }
+    // The follow-up waits for the account on its own thread and says the listing
+    // was not adjusted only once the wait runs out. The account stays held, so a
+    // notice much sooner means the follow-up gave up without waiting.
     let follow_up = |notices: &[crate::contracts::notification::Notification]| {
         notices.iter().any(|n| {
             n.category == "trades"
@@ -609,11 +689,15 @@ pub(crate) fn enabled() -> bool {
     std::env::var("TENNOWORTH_PROBE").ok().as_deref() == Some("1")
 }
 
+/// Probe-only: persist the evidence JSON to $TENNOWORTH_PROBE_OUT (and echo it
+/// to stdout between markers so it is captured even without file access).
 #[tauri::command]
 pub fn probe_report(payload: String) -> Result<String, String> {
     if !enabled() {
         return Err("probe_report is probe-only".into());
     }
+    // temp_dir() is %TEMP% on Windows and /tmp here; a literal "/tmp" would have
+    // put the file at C:\tmp on Windows.
     let out = std::env::var("TENNOWORTH_PROBE_OUT").unwrap_or_else(|_| {
         std::env::temp_dir()
             .join("tennoworth-probe.json")
@@ -621,6 +705,9 @@ pub fn probe_report(payload: String) -> Result<String, String> {
             .into_owned()
     });
     std::fs::write(&out, payload.as_bytes()).map_err(|e| e.to_string())?;
+    // Called TWICE by design: once as a checkpoint before the lifecycle test,
+    // then at the end. Label the markers so the first match is not mistaken for
+    // the whole run; the suffix is additive.
     let kind = if payload.contains("\"done\":true") {
         "FINAL"
     } else {
@@ -635,6 +722,8 @@ pub fn probe_report(payload: String) -> Result<String, String> {
     Ok(out)
 }
 
+/// Probe-only: close the app so the restart-persistence check can run two clean
+/// launches without a human closing the window.
 #[tauri::command]
 pub fn probe_exit() -> Result<(), String> {
     if !enabled() {

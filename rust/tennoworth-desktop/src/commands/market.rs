@@ -1,3 +1,5 @@
+//! Market snapshot cache access + refresh, and the sellables ranking the SPA
+//! reads directly (the tray reads the same ranking via [`crate::shell::tray`]).
 #![allow(
     clippy::unreachable,
     reason = "tauri::command injects unreachable code into async wrappers"
@@ -18,12 +20,17 @@ use crate::services::market::sellables::{self, SellableRow};
 use crate::services::wfm::session::WfmSession;
 use crate::shell::tray::{rebuild_tray, TrayState};
 
+/// The tray labels the last rebuild pushed + the last post-scan summary -
+/// evidence surface for the probe (the GTK menu isn't screenshot-able headless)
+/// and the backing for a later in-window "last scan" recap.
 #[derive(serde::Serialize)]
 pub struct TrayStateReport {
     labels: Vec<String>,
     last_notification: Option<sellables::ScanNotification>,
 }
 
+/// The app-data-cached market snapshot, or null on a first run / unreadable
+/// cache. No network: the SPA prefers the cache over the compile-time floor.
 #[tauri::command]
 pub fn cached_market(cache: State<'_, MarketCache>) -> Option<String> {
     cache.cached()
@@ -36,6 +43,11 @@ pub fn get_announcements(
     crate::services::announcements::load(&cache)
 }
 
+/// Conditionally refresh the market snapshot from tennoworth.app (ETag /
+/// If-None-Match), updating the app-data cache. Async + spawn_blocking so the
+/// network call never blocks the event loop (reqwest::blocking must not run on
+/// an async worker). Network/HTTP/body failures are swallowed inside `market::refresh`
+/// and return a no-op result - the only Err here is the blocking task failing to run.
 #[tauri::command]
 pub async fn refresh_market(
     app: AppHandle,
@@ -45,12 +57,16 @@ pub async fn refresh_market(
     let result = tauri::async_runtime::spawn_blocking(move || market::refresh(&dir))
         .await
         .map_err(|e| format!("market refresh task failed to run: {e}"))?;
+    // A fresh snapshot can re-price the tray's sellables - rebuild it (no
+    // notification; that's a scan-only surface). Only when the body changed.
     if result.updated {
         rebuild_tray(&app);
     }
     Ok(result)
 }
 
+/// An item's description and max-rank effect for the picture viewer, or null
+/// when the host has none. May fetch `item-text.json`, so it runs off the webview's thread.
 #[tauri::command]
 pub async fn item_text(
     app: AppHandle,
@@ -73,6 +89,9 @@ pub fn tray_state(state: State<'_, TrayState>) -> TrayStateReport {
     }
 }
 
+/// Rank the latest snapshot x market by the shared sell-priority score and
+/// return the top `limit` sellables. The single join both the tray menu and the
+/// post-scan notification consume; reads the freshest market it holds.
 #[tauri::command]
 pub fn top_sellables(
     db: State<'_, Db>,
@@ -97,6 +116,8 @@ pub fn cached_history(cache: State<'_, MarketCache>) -> Option<String> {
     cache.cached_history()
 }
 
+/// Conditionally refresh history.json from tennoworth.app on demand (the SPA
+/// asks when a 1-year surface is opened, not at boot: it is ~1 MB gzipped).
 #[tauri::command]
 pub async fn refresh_history(cache: State<'_, MarketCache>) -> Result<RefreshResult, String> {
     let dir = cache.dir();
@@ -105,6 +126,9 @@ pub async fn refresh_history(cache: State<'_, MarketCache>) -> Result<RefreshRes
         .map_err(|e| format!("history refresh task failed to run: {e}"))
 }
 
+/// Progress event for [`live_top_prices`]: `{ request_id, done, total }` after
+/// each item. Every live-price surface listens on this one channel, so the id
+/// lets each keep only its own request's progress.
 pub const EVENT_LIVE_TOP_PROGRESS: &str = "live-top-progress";
 
 #[derive(serde::Serialize, Clone)]
@@ -120,6 +144,7 @@ struct LiveTopProgress {
 /// and the user's own orders are reported separately (`own_ask` / `own_bid`)
 /// instead of being counted as competition. Paced at WFM's 3 req/s ceiling and
 /// capped at 100 queries per call: a whole-inventory sweep is the scraper's job.
+/// A caller that passes no `request_id` gets no progress emitted.
 #[tauri::command]
 pub async fn live_top_prices(
     app: AppHandle,

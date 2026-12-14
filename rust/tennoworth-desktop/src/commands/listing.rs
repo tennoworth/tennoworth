@@ -1,3 +1,7 @@
+//! WFM listing/order commands - the desktop mirror of serve's listing routes:
+//! same wfm-trading services (`orders::listing` for single-order CRUD,
+//! `orders::plan` for the bulk-plan executor), gated on [`WfmSession`]'s unlock
+//! state instead of serve's lazy-JWT-unlock.
 #![allow(
     clippy::unreachable,
     reason = "tauri::command injects unreachable code into async wrappers"
@@ -28,8 +32,10 @@ use crate::services::wfm::session::WfmSession;
 
 const PLAN_BUSY_MSG: &str = "A listing plan is already running - wait for it to finish.";
 
+/// `orders` is the account's orders body the executor has just read fresh for
+/// the item it is about to send; when absent, the send check reads its own.
 /// A Trade Session batch is capped with the copies its planner counts, read
-/// with the same orders.
+/// with those same orders.
 fn validate_session_plan(
     app: &AppHandle,
     items: &[PlanItem],
@@ -118,6 +124,7 @@ fn validate_send_plan(
 /// Every sell is checked against the latest scan and the account's orders,
 /// with or without keep rules: the scan is the only record of which copies
 /// and ranks the player holds, and the webview's quantities are not trusted.
+/// `fetch` reads the orders when the executor has not handed them in.
 fn check_sends(
     db: &Db,
     market: &crate::services::market::sellables::MarketData,
@@ -126,6 +133,8 @@ fn check_sends(
     orders: Option<&serde_json::Value>,
     fetch: impl FnOnce() -> Result<serde_json::Value, PlanValidationError>,
 ) -> Result<(), PlanValidationError> {
+    // Invalid rows cannot reach a mutation. Let the executor report its per-item
+    // errors without requiring a live order book for an empty run.
     if items.iter().all(|item| {
         item.order_type != "sell"
             || item.platinum < MIN_PLATINUM
@@ -263,6 +272,7 @@ fn validate_session_contents(
                 item.slug, item.quantity
             )
         })?;
+        // At most `quantity` trades, so the cast is exact.
         trades = trades
             .checked_add(added.trades as u32)
             .ok_or("Trade estimate is too large.")?;
@@ -276,8 +286,8 @@ fn validate_session_contents(
     Ok(())
 }
 
-/// A response whose result could not be saved leaves the journal in place: it
-/// is the only record left for recovery.
+/// Clear a finished plan's journal. A response whose result could not be saved
+/// leaves the journal in place: it is the only record left for recovery.
 fn finish_plan(path: &std::path::Path, response: &mut PlanResponse) {
     if response.durability_error.is_some() {
         return;
@@ -295,6 +305,7 @@ fn finish_plan(path: &std::path::Path, response: &mut PlanResponse) {
     }
 }
 
+/// The last batch, and whether any of its sends ended unknown. Memory only.
 static LAST_PLAN: std::sync::Mutex<Option<(String, bool)>> = std::sync::Mutex::new(None);
 
 pub fn listing_state() -> ComponentState {
@@ -305,6 +316,7 @@ pub fn listing_state() -> ComponentState {
     }
 }
 
+/// Once per batch: resuming one reports the same unknown send again.
 fn record_unknown_outcome(response: &PlanResponse) {
     let unknown = response
         .results
@@ -318,7 +330,7 @@ fn record_unknown_outcome(response: &PlanResponse) {
 }
 
 /// After the journal is settled, never before: this record must not be able to
-/// hold a finished batch's journal open.
+/// hold a finished batch's journal open, which is what retired listing_log.
 fn record_outcomes(app: &AppHandle, items: &[PlanItem], response: &PlanResponse) {
     record_unknown_outcome(response);
     let db = app.state::<Db>();
@@ -349,6 +361,8 @@ fn finished_plan_response(pending: &PendingPlan) -> PlanResponse {
     }
 }
 
+/// Execute a listing batch - the desktop POST /plan. Pacing, caps, pending-file
+/// persistence, and per-item results come from wfm-trading's execute_plan.
 #[tauri::command]
 pub async fn submit_plan(
     app: AppHandle,
@@ -394,10 +408,15 @@ pub async fn submit_plan(
     Ok(response)
 }
 
+/// The last interrupted plan, or null. No auth - mirrors serve's JWT-free
+/// GET /plan/pending, so the SPA can poll it before any unlock. A journal that
+/// is there but unreadable rejects instead of reporting "nothing saved".
 #[tauri::command]
 pub fn get_pending_plan(
     session: State<'_, Arc<WfmSession>>,
 ) -> Result<Option<PendingPlan>, CmdError> {
+    // An unreadable journal is not "nothing to resume": the SPA has to tell the
+    // user their saved batch is damaged rather than hide it.
     load_pending(session.pending_path()).map_err(|error| CmdError::internal(error.to_string()))
 }
 
@@ -417,7 +436,8 @@ pub fn cancel_plan(
     session.cancel_plan(&request_id)
 }
 
-/// Items whose send went unconfirmed are first checked against current orders.
+/// Re-run the pending plan, skipping items already in a terminal state. Items
+/// whose send went unconfirmed are first checked against current orders.
 #[tauri::command]
 pub async fn resume_pending_plan(
     app: AppHandle,
@@ -478,6 +498,7 @@ fn still_to_send(pending: &PendingPlan) -> Vec<PlanItem> {
         .collect()
 }
 
+/// A decoded account order with the catalogue metadata needed by the webview.
 #[derive(serde::Serialize, ts_rs::TS)]
 pub struct OwnOrder {
     pub id: String,
@@ -518,6 +539,7 @@ fn display_order(
     }
 }
 
+/// The user's current WFM listings, decoded before crossing IPC (GET /orders).
 #[tauri::command]
 pub async fn fetch_orders(session: State<'_, Arc<WfmSession>>) -> Result<Vec<OwnOrder>, CmdError> {
     let s = Arc::clone(&session);
@@ -526,6 +548,8 @@ pub async fn fetch_orders(session: State<'_, Arc<WfmSession>>) -> Result<Vec<Own
         let unlocked = &signed_in.unlocked;
         let read = signed_in.reads.start_read();
         let body = wfm_trading::orders::listing::cached_user_orders(unlocked).map_err(CmdError::wfm)?;
+        // A Trade Session review reads the orders here and then the session's
+        // copies, which go on this same read.
         if let Ok(book) = crate::services::trading::trades::own_sell_book(&body, unlocked) {
             read.keep(book);
         }
@@ -592,6 +616,7 @@ fn check_order_update(
     validate_send_contents(db, market, body, &[item]).map_err(CmdError::internal)
 }
 
+/// PATCH one order: price / quantity / visible / rank.
 #[tauri::command]
 pub async fn update_order(
     app: AppHandle,
@@ -600,7 +625,7 @@ pub async fn update_order(
     patch: UpdateRequest,
 ) -> Result<PerOrderResult, CmdError> {
     // Refused before the unlock check, so an out-of-range edit is not turned
-    // into a login prompt.
+    // into a login prompt; wfm-trading applies the same rules again.
     wfm_trading::orders::listing::validate_update(&order_id, &patch).map_err(CmdError::wfm)?;
     let s = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
@@ -629,8 +654,9 @@ pub async fn update_order(
 /// read My orders itself just made, so asking costs no request.
 const VERDICT_ORDERS: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// Read with the orders My orders last fetched, or a read of its own when that
-/// is older; orders that cannot be read leave every listing unchecked.
+/// Every own order's verdict for the latest scan, for My orders and Gaming
+/// Orders. Read with the orders My orders last fetched, or a read of its own
+/// when that is older; orders that cannot be read leave every listing unchecked.
 #[tauri::command]
 pub async fn order_verdicts(
     app: AppHandle,
@@ -728,6 +754,8 @@ pub async fn delete_order(
     .map_err(|e| CmdError::internal(format!("order delete task failed to run: {e}")))?
 }
 
+/// Bulk-toggle listing visibility (POST /orders/visibility). Per-order results;
+/// pacing lives in wfm-trading's bulk_set_visibility.
 #[tauri::command]
 pub async fn bulk_visibility(
     session: State<'_, Arc<WfmSession>>,
@@ -1124,6 +1152,8 @@ mod tests {
             }
         }
 
+        /// A scan holding `unranked` copies, `leveled` of them being leveled,
+        /// and `r5` copies at rank 5.
         fn scan(&self, unranked: i64, leveled: i64, r5: i64) {
             let path = "/Lotus/Arcane";
             let items: Vec<_> = (unranked > 0)
@@ -1148,6 +1178,7 @@ mod tests {
                 .unwrap();
         }
 
+        /// Send `quantity` copies at `rank`, with no open orders.
         fn send(&self, rank: u32, quantity: u32) -> Result<(), String> {
             let none_listed = serde_json::json!({"data":{"sell":[],"buy":[]}});
             self.send_with(rank, quantity, Some(&none_listed))
@@ -1405,6 +1436,7 @@ mod tests {
         assert!(check(&[item], Some(8), &quantities, &catalog).is_err());
     }
 
+    /// The shared added-copies cases, which the review's plan also reads.
     #[test]
     fn session_validation_keeps_the_live_listing_and_budgets_only_added_copies() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!(
@@ -1575,6 +1607,10 @@ mod tests {
         assert_eq!(copies.cap, 5);
     }
 
+    /// The holdings fixture through the desktop's own gathering: each case's
+    /// scan, keep rules, trades and orders go into a database, and the state
+    /// and the send check read them back. A stub of the gathering would leave
+    /// it ungated.
     #[test]
     fn holdings_fixture_through_the_database() {
         use crate::contracts::trading::{LogPosition, Observation, TradeEvent, TradeItem};
@@ -1612,6 +1648,7 @@ mod tests {
                     format!("/Lotus/Test/{slug}")
                 }
             };
+            // The rows a game scan can hold: a market item, a size priced apart.
             let native = |row: &market_domain::holdings::HeldRow| {
                 input.items.contains_key(&row.slug)
                     && row
@@ -1621,6 +1658,7 @@ mod tests {
             };
             let mut items = serde_json::Map::new();
             for (slug, facts) in &input.items {
+                // A tag the scan reads, for an item the case says it counts.
                 let tags = if facts.scanned { vec!["prime"] } else { vec![] };
                 let mut entry = serde_json::json!({"subtypes": facts.subtypes, "tags": tags});
                 if let Some(rank) = facts.priced_rank {
@@ -1750,8 +1788,12 @@ mod tests {
                 "quantity": o.quantity, "rank": o.rank, "subtype": o.subtype,
             })).collect::<Vec<_>>(), "buy": []}})
             };
+            // An order the decoder refuses stands for orders that cannot be read.
             let unreadable = serde_json::json!({"data": {"sell": [{"id": "odd", "itemId": "x", "platinum": 10}], "buy": []}});
             let body = input.orders.as_deref().map_or(unreadable.clone(), orders);
+            // The fixture's order times are not sent through the WFM shape, so
+            // an order its walk start says came before the scan is one the
+            // book read then already held.
             let before_walk = input.started_at.map(|_| {
                 input
                     .orders

@@ -1,13 +1,8 @@
 //! Data contracts shared by the trading services and the storage layer.
 //!
-//! Leaf module on purpose. `services::game_log::eelog` reads the game log and
-//! `services::game_log::allowance` reconciles the trade allowance, while
-//! `persistence::{trades,records}` store what both produce - so both layers have
-//! to name these shapes, and while they lived in the services storage had to
-//! reach upward for the very rows it writes.
-//!
-//! Only data and the rules purely about it live here. Reading the log, deciding
-//! an allowance, and recording either stay in their owners.
+//! Leaf module: reading the game log and deciding an allowance stay in their
+//! owners, while both layers name these shapes. Only data and rules purely about
+//! it live here.
 
 use serde::{Deserialize, Serialize};
 

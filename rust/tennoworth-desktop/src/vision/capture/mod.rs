@@ -30,15 +30,10 @@ impl WindowRule {
     }
 }
 
-/// The index of the game's window among `(pid, title)` candidates, listed in
-/// the order the platform enumerates them.
-///
-/// Taking the first title containing "warframe" captured a browser on
-/// warframe.market or a Discord channel whenever it was listed before the game.
 /// The window owned by the scanner's game process is the game; failing that (no
 /// game process, or a window manager that reports another pid, as Wine can), a
-/// title of exactly "Warframe" is the game's own; the substring is the last
-/// resort.
+/// title of exactly "Warframe"; a title containing "warframe" is the last resort,
+/// since it can match a browser on warframe.market or a Discord channel.
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 pub(super) fn pick_game_window(
     candidates: &[(Option<u32>, String)],
@@ -158,9 +153,9 @@ pub(crate) fn capture_backend_name() -> &'static str {
     }
     #[cfg(target_os = "linux")]
     {
-        // Capture talks X11 directly - under Wayland that means XWayland, not
-        // the portal. Report the truth so the settings UI cannot claim a
-        // portal/PipeWire backend that does not exist.
+        // Capture talks X11 directly - under Wayland that is XWayland, not the
+        // portal; report the truth so the settings UI cannot claim a portal that
+        // does not exist.
         if crate::gamescope::active() {
             "gamescope-screenshot"
         } else if std::env::var_os("WAYLAND_DISPLAY").is_some() {

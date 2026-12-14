@@ -36,8 +36,8 @@ pub(crate) fn encode_crop(
 ) -> Result<Vec<u8>, String> {
     let (x, y, width, height) = pixel_rect(image, rect);
     let mut crop = image::imageops::crop_imm(image, x, y, width, height).to_image();
-    // Give Tesseract roughly the same glyph size at 720p, 1080p, 1440p and 4K.
-    // This also bounds the amount of pixel data sent through Leptonica at 4K.
+    // Give Tesseract roughly the same glyph size at every resolution, and bound
+    // the pixel data sent through Leptonica at 4K.
     let target_height =
         ((height as f64 * target_width as f64 / width as f64).round() as u32).max(1);
     if crop.width() != target_width {

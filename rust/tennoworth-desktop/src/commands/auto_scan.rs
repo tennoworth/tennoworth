@@ -1,3 +1,6 @@
+//! Automatic-scan settings and status over IPC. Thin adapters over
+//! [`crate::services::inventory::auto_scan`], which owns the loop and stored value.
+
 use tauri::State;
 
 use crate::persistence::Db;
@@ -10,6 +13,8 @@ pub fn get_auto_scan_settings(db: State<'_, Db>) -> AutoScanSettings {
     auto_scan::load_settings(&db)
 }
 
+/// Persist the settings, then hand the sanitized result to the running loop.
+/// The loop re-reads them every tick, so a change takes effect without wake-up plumbing.
 #[tauri::command]
 pub fn update_auto_scan_settings(
     db: State<'_, Db>,

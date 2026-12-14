@@ -1,3 +1,8 @@
+//! System tray: menu build/rebuild, the post-scan summary payload, and window
+//! show/rescan handlers wired to tray events. Rebuilds run at startup, after
+//! every inventory scan, and after a market refresh - all three call
+//! [`rebuild_tray`] so the tray and recorded summary never disagree.
+
 use std::sync::Mutex;
 use tauri::menu::{CheckMenuItem, Menu, MenuBuilder, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -11,19 +16,31 @@ use crate::services::market::cache::MarketCache;
 use crate::services::market::sellables::{self, MarketData, ScanNotification, SellableRow};
 use crate::services::wfm::presence::{self, PresenceChoice, PresenceState};
 
+/// How many sellables the tray menu shows.
 const TRAY_LIMIT: usize = 5;
 const EMPTY_SELLABLES: &str = "No sellables yet - scan your inventory";
+/// Shown when something is sellable but nothing is a Top pick.
 const NO_PICKS: &str = "Nothing to sell right now";
 
+/// Emitted to the webview when the user closes the window while the tray still
+/// exists, so the SPA can show its once-ever "still running in the tray" toast.
+/// Event name only - the SPA pins this literal on the TS side too.
 pub const EVENT_TRAY_HINT: &str = "tray-hint";
 
+/// Evidence-facing view of what the tray/post-scan code last produced: the GTK
+/// menu isn't reliably screenshot-able headless, so the probe reads this.
 #[derive(Default)]
 pub struct TrayState {
+    /// The sellable labels ("Name - Np") the last rebuild put in the menu.
     pub labels: Mutex<Vec<String>>,
     pub last_notification: Mutex<Option<ScanNotification>>,
+    /// The Status items the last rebuild created, so a status change can update
+    /// them in place instead of re-ranking the sell list and replacing the menu.
     presence: Mutex<Option<PresenceItems>>,
 }
 
+/// The tray's Status entry: a disabled line while signed out, a submenu once
+/// a status can be changed.
 enum PresenceItems {
     Line(MenuItem<Wry>),
     Menu {
@@ -33,6 +50,8 @@ enum PresenceItems {
     },
 }
 
+/// Rank the full latest-snapshot x market sell list, with the Top picks the
+/// menu lists from it. Shared by tray rebuild and notification so they agree.
 fn rank_all(app: &AppHandle) -> (Vec<SellableRow>, Vec<SellableRow>) {
     let db = app.state::<Db>();
     let cache = app.state::<MarketCache>();
@@ -53,6 +72,9 @@ fn tray_picks(rows: &[SellableRow], market: &serde_json::Value, now: i64) -> Vec
     sellables::top_picks(rows, market, now, TRAY_LIMIT)
 }
 
+/// Build the tray menu from the top sellables: one enabled item per sellable
+/// ("Name - Np", id `sell:<slug>`), a separator, then Open / Rescan / Quit.
+/// An empty list shows a single disabled hint instead.
 fn build_tray_menu(
     app: &AppHandle,
     top: &[SellableRow],
@@ -132,6 +154,10 @@ fn build_tray_menu(
     mb.item(&open).item(&rescan).item(&quit).build()
 }
 
+/// Bring the tray's Status entry up to date. A status change only rewrites the
+/// existing items' label, ticks and enabled state: rebuilding re-ranks the sell
+/// list and replaces the whole native menu, which showed as window redraws.
+/// Signing in or out changes the entry's shape, so only that rebuilds.
 pub fn refresh_presence(app: &AppHandle) {
     let Some(state) = app.try_state::<PresenceState>() else {
         return;
@@ -163,7 +189,9 @@ pub fn refresh_presence(app: &AppHandle) {
     }
 }
 
-/// Refreshed either way: a native check item ticks itself even when the change is refused.
+/// A status picked in the tray. It waits for warframe.market, so it runs off
+/// the menu thread; refreshed either way, because a native check item ticks
+/// itself on click even when the change is refused.
 fn tray_presence(app: &AppHandle, choice: PresenceChoice) {
     let app = app.clone();
     std::thread::spawn(move || {
@@ -174,6 +202,7 @@ fn tray_presence(app: &AppHandle, choice: PresenceChoice) {
     });
 }
 
+/// "Follow the game": off when following, resumed when paused, on when off.
 fn tray_follow(app: &AppHandle) {
     let state = app.state::<PresenceState>();
     let status = state.status();
@@ -192,6 +221,8 @@ fn tray_follow(app: &AppHandle) {
     refresh_presence(app);
 }
 
+/// The human labels a menu built from `top` shows (for evidence / the probe).
+/// An empty `top` says whether anything is sellable at all.
 fn sellable_labels(rows: &[SellableRow], top: &[SellableRow]) -> Vec<String> {
     if top.is_empty() {
         let hint = if rows.is_empty() {
@@ -206,6 +237,10 @@ fn sellable_labels(rows: &[SellableRow], top: &[SellableRow]) -> Vec<String> {
         .collect()
 }
 
+/// Recompute the ranking and swap the tray menu in. Best-effort at every step:
+/// a menu-build error or a missing tray is logged and swallowed - the window and
+/// notifications must keep working. Returns the full ranked list so the scan
+/// path can reuse it for the post-scan payload.
 pub fn rebuild_tray(app: &AppHandle) -> Vec<SellableRow> {
     let (rows, top) = rank_all(app);
     let labels = sellable_labels(&rows, &top);
@@ -224,8 +259,10 @@ pub fn rebuild_tray(app: &AppHandle) -> Vec<SellableRow> {
     rows
 }
 
-/// A completed scan deliberately notifies nothing: beside the daily sell
-/// digest it was noise.
+/// After a successful scan: rebuild the tray off the new snapshot and record the
+/// payload the scan produced - only when something is sellable; an empty result
+/// records nothing. A completed scan deliberately produces no notification:
+/// beside the daily sell digest it was noise.
 pub fn post_scan_surfaces(app: &AppHandle) {
     let rows = rebuild_tray(app);
     if let Some(n) = sellables::build_notification(&rows) {
@@ -233,6 +270,8 @@ pub fn post_scan_surfaces(app: &AppHandle) {
     }
 }
 
+/// Show, un-minimize, and focus the main window - the tray's "Open" and a
+/// left-click both route here.
 pub(crate) fn show_main_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
@@ -241,6 +280,9 @@ pub(crate) fn show_main_window(app: &AppHandle) {
     }
 }
 
+/// Run a scan from the tray "Rescan" item: scan -> record snapshot -> refresh
+/// tray + notification, then hand the payload to the webview. Runs on its own
+/// thread (the menu-event callback must not block). A scan error is logged.
 fn tray_rescan(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || match scan_and_record(&app) {
@@ -252,6 +294,9 @@ fn tray_rescan(app: &AppHandle) {
     });
 }
 
+/// Build and register the system tray. Best-effort: a failure returns Err, which
+/// the caller logs and swallows so startup never dies on a tray problem - the
+/// Linux baseline is window + notifications, tray is a bonus.
 pub fn init_tray(app: &AppHandle) -> tauri::Result<()> {
     let (rows, top) = rank_all(app);
     let labels = sellable_labels(&rows, &top);
@@ -271,6 +316,7 @@ pub fn init_tray(app: &AppHandle) -> tauri::Result<()> {
             "presence:ingame" => tray_presence(app, PresenceChoice::Ingame),
             "presence:invisible" => tray_presence(app, PresenceChoice::Invisible),
             "presence:follow" => tray_follow(app),
+            // Clicking a specific sellable opens the full table to act on it.
             id if id.starts_with("sell:") => show_main_window(app),
             _ => {}
         })
@@ -292,6 +338,8 @@ pub fn init_tray(app: &AppHandle) -> tauri::Result<()> {
 mod tests {
     use super::*;
 
+    // The tray is a one-click sell list: it must name what Sell's Top picks and
+    // the evening digest name, not whatever scores best.
     #[test]
     fn the_tray_lists_top_picks_not_the_best_scores() {
         let (market, now, lists) = sellables::pick_lists();

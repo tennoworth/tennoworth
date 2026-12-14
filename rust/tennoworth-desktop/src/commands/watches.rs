@@ -1,3 +1,5 @@
+//! Price-watch commands: CRUD + an on-demand pass.
+
 use tauri::{AppHandle, State};
 
 use crate::contracts::command_error::CmdError;
@@ -44,6 +46,8 @@ pub fn delete_watch(db: State<'_, Db>, id: i64) -> Result<Vec<Watch>, CmdError> 
         .map_err(|e| CmdError::internal(format!("list watches: {e}")))
 }
 
+/// Run one pass right now (the same one the background loop runs) and return
+/// every outcome, fired or not - the UI shows "12p as of just now" per row.
 #[tauri::command]
 pub async fn check_watches_now(app: AppHandle) -> Result<Vec<WatchOutcome>, CmdError> {
     tauri::async_runtime::spawn_blocking(move || run_pass(&app))

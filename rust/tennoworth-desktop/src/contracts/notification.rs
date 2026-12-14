@@ -1,11 +1,9 @@
 //! The notification contract: what a notification is, what a producer proposes,
-//! and which categories the storage layer, the service, and the settings UI all
-//! have to agree on.
+//! and which categories storage, the service and the settings UI agree on.
 //!
-//! Leaf module on purpose. `services::notifications` owns delivery (dedupe,
-//! cooldown, native popup) and `persistence::notifications` owns the rows, so
-//! both depend on this and neither depends on the other. While these types lived
-//! in the service, storage had to reach upward for the very shapes it persists.
+//! Leaf module: `services::notifications` owns delivery and
+//! `persistence::notifications` owns the rows, so both depend on this and
+//! neither on the other.
 
 use std::collections::BTreeMap;
 use ts_rs::TS;
@@ -68,11 +66,9 @@ pub const CATEGORIES: &[&str] = &[
     "announcements",
 ];
 
-/// Categories that can show a card over the focused game. Only these offer
-/// the setting; adding one is a deliberate product decision, because a card
-/// interrupts play where a popup does not.
-/// Trades joined so the trade check ("Before you trade") and sale notices can
-/// reach a player mid-trade; like watches, each player opts in.
+/// Categories that can show a card over the focused game. Adding one is a
+/// deliberate product decision, because a card interrupts play where a popup
+/// does not; each player opts in.
 pub const IN_GAME_CATEGORIES: &[&str] = &["watches", "trades"];
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -88,8 +84,8 @@ pub struct CategoryPreference {
 pub struct Preferences {
     pub popups: bool,
     pub categories: BTreeMap<String, CategoryPreference>,
-    /// Put a notification's ready whisper on the clipboard when its card is
-    /// shown in game. Off unless chosen: it replaces what the player copied.
+    /// Off unless chosen: putting the whisper on the clipboard replaces what the
+    /// player copied.
     #[serde(default)]
     pub copy_whisper: bool,
 }
@@ -114,8 +110,7 @@ impl Default for Preferences {
         }
     }
 }
-/// The category set storage and the settings UI must agree on. One predicate so
-/// the read-side normalization and the write-side rejection cannot drift.
+/// One predicate so the read-side normalization and write-side rejection cannot drift.
 pub fn categories_match_contract(categories: &BTreeMap<String, CategoryPreference>) -> bool {
     categories.len() == CATEGORIES.len() && CATEGORIES.iter().all(|k| categories.contains_key(*k))
 }

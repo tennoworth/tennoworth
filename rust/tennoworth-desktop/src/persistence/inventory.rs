@@ -3,6 +3,10 @@ use rusqlite::OptionalExtension;
 use super::{guard, Db, SnapshotItem, SnapshotRank, SnapshotSummary};
 
 impl Db {
+    /// Insert a whole snapshot (header + all item rows) in ONE transaction: either
+    /// every row lands or none does. A duplicate slug trips the `(snapshot_id, slug)`
+    /// PK and rolls back the header too. `taken_at = None` stamps the current UTC
+    /// time in SQL. Production records through [`Db::record_snapshot`].
     #[cfg(test)]
     pub fn insert_snapshot(
         &self,
@@ -73,6 +77,9 @@ impl Db {
         Ok(snapshot_id)
     }
 
+    /// The item rows of the most recent snapshot (highest id), or an empty vec
+    /// when none exists. `slug` is the DE item path; callers resolve it to a WFM
+    /// slug for the market join.
     pub fn latest_snapshot_items(&self) -> rusqlite::Result<Vec<SnapshotItem>> {
         let conn = guard(&self.conn);
         let mut stmt = conn.prepare(
@@ -229,6 +236,8 @@ impl Db {
     }
 }
 
+/// The snapshot header and its item rows, inside the caller's transaction so a
+/// failing row (a duplicate slug trips the primary key) leaves no header behind.
 fn insert_snapshot_rows(
     tx: &rusqlite::Transaction<'_>,
     source: &str,
@@ -279,6 +288,8 @@ fn snapshot_ranks(
     rows.collect()
 }
 
+/// One snapshot's copies by rank: DE path -> rank -> copies, and the unix time
+/// the snapshot was last confirmed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RankCounts {
     pub taken_at: i64,

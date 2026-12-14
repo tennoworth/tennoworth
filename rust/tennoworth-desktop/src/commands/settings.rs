@@ -1,3 +1,5 @@
+//! Key/value settings, the protection plan, and snapshot history listing - thin
+//! pass-throughs to [`crate::persistence::Db`].
 #![allow(
     clippy::unreachable,
     reason = "tauri::command injects unreachable code into async wrappers"
@@ -78,6 +80,7 @@ pub fn save_protection_plan(
     Ok(())
 }
 
+/// The global keep-copies count, or the reason it cannot be read.
 #[tauri::command]
 pub fn get_keep_copies(db: State<'_, Db>) -> Result<u32, String> {
     crate::services::trading::protection::reserve_copies(&db)
@@ -102,8 +105,11 @@ pub fn set_keep_copies(
     Ok(count)
 }
 
-/// The only rows the generic commands reach. Every other row has a typed owner,
-/// and a generic write would skip that owner's validation or consent.
+/// The only rows the generic commands reach: the webview's own settings and its
+/// reload-restore snapshot. Every other row has a typed owner, and a generic
+/// write would skip that owner's validation or consent - turning listing
+/// outcomes off without deleting them, saving a protection plan unchecked, or
+/// linking an install's weekly report pseudonyms.
 /// `tests/fixtures/setting-keys.json` keeps this list and the webview's in step.
 const WEBVIEW_SETTINGS: &[&str] = &[
     "app-icon",
@@ -128,6 +134,7 @@ const WEBVIEW_SETTINGS: &[&str] = &[
     "theme.mode",
     "tray-toast-seen",
     "view",
+    // The reload-restore snapshot.
     "last-owned-v2",
 ];
 

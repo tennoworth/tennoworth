@@ -90,7 +90,8 @@ pub(super) fn show_overlay_on_main_thread(
         .set_position(PhysicalPosition::new(x, y))
         .map_err(|e| format!("positioning overlay: {e}"))?;
     window.show().map_err(|e| format!("showing overlay: {e}"))?;
-    // A hidden topmost window can lose its z-band while a borderless game is active.
+    // A hidden topmost window can lose its z-band while a borderless game is
+    // active. Reassert after mapping without activating or stealing focus.
     window
         .set_always_on_top(true)
         .map_err(|e| format!("raising overlay above the game: {e}"))?;

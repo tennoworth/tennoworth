@@ -40,7 +40,6 @@ fn property(
         .map_err(|error| format!("capture_failed: reading X11 window property: {error}"))
 }
 
-/// The game's window among the top-level windows.
 fn find_warframe_window(connection: &Connection) -> Result<Window, String> {
     let client_list = atom(connection, b"_NET_CLIENT_LIST_STACKING")?;
     let net_wm_name = atom(connection, b"_NET_WM_NAME")?;
@@ -50,16 +49,15 @@ fn find_warframe_window(connection: &Connection) -> Result<Window, String> {
     let mut windows = Vec::new();
     let mut candidates = Vec::new();
     for screen in connection.get_setup().roots() {
-        // `value` asserts the reply's format, and a client may set this
-        // property with any format it likes.
+        // `value` asserts the reply's format, and a client may set this property
+        // with any format it likes.
         let stacking: Vec<Window> = property(connection, screen.root(), client_list, ATOM_NONE)
             .ok()
             .filter(|reply| reply.format() == 32)
             .map(|reply| reply.value::<Window>().to_vec())
             .unwrap_or_default();
-        // gamescope's window manager (Steam Gaming Mode) publishes no client
-        // list; it does not reparent, so the top-level windows are the root's
-        // children, bottom to top like the stacking list.
+        // gamescope's window manager publishes no client list; it does not reparent,
+        // so top-level windows are the root's children, bottom to top like stacking.
         let toplevels = if stacking.is_empty() {
             connection
                 .wait_for_reply(connection.send_request(&QueryTree {
@@ -111,8 +109,8 @@ fn find_warframe_window(connection: &Connection) -> Result<Window, String> {
     Ok(window)
 }
 
-/// The size the game renders at: its window. Under gamescope that is the
-/// game's own resolution, which gamescope then scales to its output.
+/// The size the game renders at: its window. Under gamescope that is the game's
+/// own resolution, which gamescope then scales to its output.
 pub(crate) fn warframe_window_size() -> Option<(u32, u32)> {
     let (connection, _) = Connection::connect(None).ok()?;
     let window = find_warframe_window(&connection).ok()?;

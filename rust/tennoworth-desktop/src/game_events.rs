@@ -1,14 +1,11 @@
 //! What the game says, for whoever needs to hear it.
 //!
-//! The EE.log tailer lives with the trade ledger, but log lines are not the
-//! ledger's alone: the reward overlay reacts to them too, and later in-game
-//! features will. The tailer publishes here and startup decides who listens, so
-//! the service that reads the log never has to know which features exist.
+//! The tailer publishes here and startup decides who listens, so the service
+//! reading the log never has to know which features exist.
 //!
-//! Chat never travels here. The log records what the player whispers, and the
-//! tailer drops those lines before publishing (`eelog::is_private_chat`), so a
-//! subscriber may keep or report the lines it hears without leaking a
-//! conversation. A new source of log text must apply the same filter.
+//! Chat never travels here. The tailer drops the player's whispers before
+//! publishing (`eelog::is_private_chat`), so a subscriber may keep or report
+//! the lines it hears; a new source of log text must apply the same filter.
 
 use std::sync::RwLock;
 
@@ -37,8 +34,8 @@ impl GameEvents {
             .push(Box::new(subscriber));
     }
 
-    /// Delivered on the publishing thread, in subscription order. A subscriber
-    /// runs on the tailer's poll, so it must hand slow work to its own thread.
+    /// Delivered on the publishing thread, in subscription order; slow work must
+    /// be handed to its own thread.
     pub fn publish(&self, event: GameEvent<'_>) {
         for subscriber in self
             .subscribers

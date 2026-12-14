@@ -1,6 +1,9 @@
+//! Which language the reward screen is in.
+//!
 //! The game writes its language near the top of EE.log (`Sys [Info]: Using
 //! language: _fr`, after `-language:fr` on the command line), before the
-//! stretch the tailer keeps, so the head of the file is read directly.
+//! stretch the tailer keeps, so the head of the file is read directly. A
+//! setting can override the detection.
 
 use std::io::Read;
 use std::path::Path;
@@ -10,8 +13,10 @@ pub(crate) struct OcrLanguage {
     /// warframe.market's language code: the settings value and the key of the
     /// snapshot's localized reward names.
     pub(crate) code: &'static str,
+    /// Tesseract's model for it.
     pub(crate) tesseract: &'static str,
-    /// The game's own codes for it. DE's exports name simplified Chinese `zh`
+    /// The game's own codes for it, as `-language:` and `Using language: _`
+    /// print them. DE's exports name simplified Chinese `zh`
     /// and traditional Chinese `tc`.
     game_codes: &'static [&'static str],
 }
@@ -126,6 +131,7 @@ pub(crate) fn game_code_in_log(text: &str) -> Option<String> {
     found.filter(|code| !code.is_empty())
 }
 
+/// The language the game at `log` is running in, from the head of its log.
 pub(crate) fn detect(log: &Path) -> Option<String> {
     const HEAD: u64 = 256 * 1024;
     let mut head = Vec::new();
@@ -137,6 +143,8 @@ pub(crate) fn detect(log: &Path) -> Option<String> {
     game_code_in_log(&String::from_utf8_lossy(&head))
 }
 
+/// The warframe.market code of the language the game at `log` runs in, when
+/// this build can read rewards in it. The first-run picker preselects it.
 pub(crate) fn game_language(log: &Path) -> Option<&'static str> {
     detect(log)
         .and_then(|code| by_game_code(&code))

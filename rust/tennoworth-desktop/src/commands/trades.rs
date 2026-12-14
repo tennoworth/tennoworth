@@ -1,3 +1,4 @@
+//! Ledger + EE.log status commands.
 #![allow(
     clippy::unreachable,
     reason = "tauri::command injects unreachable code into async wrappers"
@@ -9,6 +10,7 @@ use crate::contracts::command_error::CmdError;
 use crate::persistence::{Db, TradeRow};
 use crate::services::game_log::state::EeLogState;
 
+/// How old a read of the account's orders a Trade Session plans from.
 const SESSION_ORDERS: std::time::Duration = std::time::Duration::from_secs(2 * 60);
 
 #[tauri::command]
@@ -38,8 +40,9 @@ pub async fn trade_session_state(app: AppHandle) -> Result<TradeSessionState, Cm
     .map_err(|e| CmdError::internal(format!("trade session task failed to run: {e}")))?
 }
 
-/// A failed or missing orders read leaves the copies estimated and never fails
-/// the allowance.
+/// Today's allowance first, from the database alone, then the account's orders
+/// through the sign-in's shared reads: a failed or missing orders read leaves
+/// the copies estimated and never fails the allowance.
 fn session_state(
     db: &Db,
     market: &crate::services::market::sellables::MarketData,
@@ -105,10 +108,12 @@ fn session_state(
 pub struct TradeSessionState {
     pub set_recipes: std::collections::BTreeMap<String, std::collections::BTreeMap<String, u32>>,
     pub allowance: crate::services::game_log::allowance::AllowanceView,
+    /// Each item's and set's copies, by slug.
     pub copies: std::collections::BTreeMap<String, market_domain::trade_session::SessionCopies>,
     /// Whether the account's orders were read whole: without them nothing
     /// is known to be listed and a plan goes on the estimates.
     pub orders_read: bool,
+    /// The account's visible sell orders; null when unread.
     pub listings: Option<u32>,
     pub bulk_slugs: Vec<String>,
     pub supported_slugs: Option<Vec<String>>,
@@ -161,6 +166,7 @@ pub fn set_listing_outcomes(db: State<'_, Db>, enabled: bool) -> Result<(), CmdE
         .map_err(|e| CmdError::internal(format!("listing outcomes: {e}")))
 }
 
+/// Whether a detected sale may adjust the matching WFM listings.
 #[tauri::command]
 pub fn set_auto_close(db: State<'_, Db>, enabled: bool) -> Result<(), CmdError> {
     crate::services::trading::trades::set_auto_close(&db, enabled)
@@ -169,8 +175,12 @@ pub fn set_auto_close(db: State<'_, Db>, enabled: bool) -> Result<(), CmdError> 
 
 #[derive(serde::Serialize)]
 pub struct EeLogStatus {
+    /// The EE.log path being tailed, or null when the game's log could not be
+    /// found (game never run, non-Steam install, custom prefix) - the SPA
+    /// explains the `TENNOWORTH_EELOG` override.
     pub path: Option<String>,
     pub auto_close: bool,
+    /// Whether completed trades are being recorded right now.
     /// From memory, not the database: a paused recording usually means the database refused a write.
     pub recording: crate::services::game_log::recording::RecordingState,
     /// The game's language as a warframe.market code, read from the head of its

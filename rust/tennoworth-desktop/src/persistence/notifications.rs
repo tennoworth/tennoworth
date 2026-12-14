@@ -30,6 +30,7 @@ impl Db {
                     created_at: r.get(5)?,
                     read: r.get(6)?,
                     delivery: r.get(7)?,
+                    // An older or unreadable payload must not hide the saved prose.
                     content: r
                         .get::<_, Option<String>>(8)?
                         .and_then(|raw| serde_json::from_str(&raw).ok()),
@@ -78,7 +79,8 @@ impl Db {
         Ok(())
     }
 
-    /// One transaction, so polling and streaming cannot both claim the same watch.
+    /// One transaction, so polling and streaming cannot both claim the same watch,
+/// even if they evaluated stale copies.
     pub fn insert_notification(
         &self,
         n: &crate::contracts::notification::Candidate,
@@ -124,10 +126,16 @@ impl Db {
     }
 }
 
+/// Rebuild the category map over the current contract. A key retired since the
+/// setting was written must not survive the read: the settings UI echoes the
+/// loaded map straight back on save, and `set_notification_preferences` rejects
+/// any category set that does not match `CATEGORIES` exactly.
 fn normalize_preferences(
     stored: crate::contracts::notification::Preferences,
 ) -> crate::contracts::notification::Preferences {
     use crate::contracts::notification::Preferences;
+    // Iterate the contract's defaults, not the stored map: retired keys drop and
+    // newly added ones fill in.
     let categories = Preferences::default()
         .categories
         .into_iter()

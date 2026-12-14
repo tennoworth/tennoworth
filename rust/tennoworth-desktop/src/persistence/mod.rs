@@ -1,3 +1,10 @@
+// Canonical desktop state store (SQLite via rusqlite `bundled`). It owns the
+// schema, the migration runner and every SQL statement; call sites use the
+// typed methods below and never write raw SQL.
+//
+// Two concerns share this file: inventory HISTORY (`snapshot`/`snapshot_item`)
+// and app STATE (`setting` kv, the desktop backing for browser localStorage).
+
 mod inventory;
 pub(crate) mod keyring_store;
 mod notifications;
@@ -23,10 +30,21 @@ use std::sync::Mutex;
 use crate::poison::guard;
 use rusqlite::{Connection, OptionalExtension};
 
+/// Why the store could not be opened.
 #[derive(Debug)]
 pub enum OpenError {
-    NewerSchema { found: i64, supported: i64 },
-    Backup { path: PathBuf, reason: String },
+    /// A later TennoWorth migrated the store past what this build knows. Its
+    /// tables may mean something this build would misread or overwrite.
+    NewerSchema {
+        found: i64,
+        supported: i64,
+    },
+    /// The copy taken before a migration could not be written, so the
+    /// migration did not run.
+    Backup {
+        path: PathBuf,
+        reason: String,
+    },
     Sqlite(rusqlite::Error),
 }
 
@@ -55,18 +73,25 @@ impl From<rusqlite::Error> for OpenError {
     }
 }
 
+/// The open database. `Connection` is not `Sync`, so it lives behind a `Mutex`,
+/// held as Tauri managed state and shared across commands. Scans are already
+/// single-flighted upstream, so lock contention is a non-issue.
 pub struct Db {
     conn: Mutex<Connection>,
     run_id: String,
 }
 
 impl Db {
+    /// Open (creating if absent) the store at `path` and bring it to the latest
+    /// schema version, backing up an on-disk store before migrating it. The
+    /// desktop treats every failure as unrecoverable (the store is canonical).
     pub fn open(path: &Path) -> Result<Db, OpenError> {
         Self::init(Connection::open(path)?)
     }
 
     fn init(conn: Connection) -> Result<Db, OpenError> {
-        // Checked before any write: setting the journal mode rewrites the file header.
+        // Checked before any write: setting the journal mode rewrites the file header,
+        // and a newer store must be left as found.
         let found: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         let supported = MIGRATIONS.len() as i64;
         if found > supported {
@@ -75,7 +100,13 @@ impl Db {
         if 0 < found && found < supported {
             backup_before_migration(&conn, found)?;
         }
+        // FK enforcement is per-connection (not persisted); a snapshot_item must
+        // never dangle without its snapshot.
         conn.pragma_update(None, "foreign_keys", "ON")?;
+        // Snapshots and trades write in bursts. WAL with NORMAL sync commits
+        // without an fsync each time while staying durable across an app crash;
+        // only a power loss can drop the last commits. Only this process opens
+        // the file, so the log's side files are private.
         conn.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get::<_, String>(0))?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         migrate(&conn)?;
@@ -137,6 +168,8 @@ fn write_allowance(
     Ok(())
 }
 
+/// One copy per schema version migrated away from: covers the current upgrade
+/// and the two before it, while a growing ledger cannot multiply backups without bound.
 const BACKUPS_KEPT: usize = 3;
 
 fn backup_path(store: &Path, version: i64) -> PathBuf {
@@ -145,7 +178,9 @@ fn backup_path(store: &Path, version: i64) -> PathBuf {
     store.with_file_name(name)
 }
 
-/// An existing copy is kept: it predates a migration that may have half-run.
+/// Copy an on-disk store at schema `version` beside itself before migrating it.
+/// An existing copy is kept, not replaced: it predates the first attempt, and a
+/// later attempt may follow a migration that already ran and failed further on.
 fn backup_before_migration(conn: &Connection, version: i64) -> Result<(), OpenError> {
     let Some(store) = conn.path().filter(|p| !p.is_empty()).map(PathBuf::from) else {
         return Ok(());
@@ -165,6 +200,9 @@ fn backup_before_migration(conn: &Connection, version: i64) -> Result<(), OpenEr
     Ok(())
 }
 
+/// `VACUUM INTO` takes a consistent copy including the write-ahead log. It writes a
+/// side file flushed and renamed into place, so a crash mid-copy never leaves a
+/// partial file under the name a later attempt trusts.
 fn write_backup(conn: &Connection, target: &Path) -> Result<(), String> {
     let mut partial = target.as_os_str().to_os_string();
     partial.push(".partial");
@@ -172,8 +210,10 @@ fn write_backup(conn: &Connection, target: &Path) -> Result<(), String> {
     let partial_name = partial
         .to_str()
         .ok_or_else(|| "backup path is not valid UTF-8".to_string())?;
+    // VACUUM INTO refuses a non-empty target, which a crashed copy is.
     let _ = std::fs::remove_file(&partial);
-    // VACUUM INTO keeps an existing file's mode but creates a new one world-readable.
+    // Created empty at owner-only permissions first: VACUUM INTO keeps an
+    // existing file's mode but would create a new one world-readable.
     wfm_trading::platform::write_restricted(&partial, b"").map_err(|e| format!("{e:#}"))?;
     let copied = conn
         .execute("VACUUM INTO ?1", [partial_name])
@@ -185,6 +225,7 @@ fn write_backup(conn: &Connection, target: &Path) -> Result<(), String> {
     copied
 }
 
+/// Best effort: a backup that cannot be removed costs disk space, not data.
 fn prune_backups(store: &Path, keep: &Path) {
     let (Some(dir), Some(name)) = (store.parent(), store.file_name().and_then(|n| n.to_str()))
     else {
@@ -216,6 +257,7 @@ fn prune_backups(store: &Path, keep: &Path) {
     }
 }
 
+/// Apply only migrations newer than the persisted schema version.
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     let current: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     for (i, sql) in MIGRATIONS.iter().enumerate() {
@@ -249,6 +291,8 @@ mod tests {
     #[test]
     fn migration_creates_the_full_schema() {
         let db = Db::open_in_memory().unwrap();
+        // Against MIGRATIONS.len(), not a literal: a hardcoded version silently
+        // stops testing the newest migration the moment one is appended.
         assert_eq!(db.user_version().unwrap(), MIGRATIONS.len() as i64);
         let conn = db.conn.lock().unwrap();
         let mut names: Vec<String> = conn
@@ -282,6 +326,7 @@ mod tests {
 
     #[test]
     fn notification_v5_upgrade_keeps_history_and_adds_trade_allowance() {
+        // A directory of its own: the upgrade leaves a backup beside the store.
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("tennoworth.db");
         {
@@ -322,6 +367,7 @@ mod tests {
         assert_eq!(db.list_notifications().unwrap().len(), 1);
     }
 
+    /// A store at `version` holding one setting, closed before returning.
     fn store_at(path: &Path, version: usize) {
         let conn = Connection::open(path).unwrap();
         for sql in MIGRATIONS.iter().take(version) {
@@ -407,6 +453,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(kept, "kept");
+        // The fold the last migration performs has not run in the copy.
         let reserve: i64 = backup
             .query_row(
                 "SELECT COUNT(*) FROM sqlite_master WHERE name='reserve'",
@@ -493,6 +540,8 @@ mod tests {
         let path = dir.path().join("tennoworth.db");
         let old = before_fold();
         store_at(&path, old);
+        // Read-only directory: the store itself stays writable, but no new file
+        // can be created beside it.
         std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o500)).unwrap();
         let result = Db::open(&path);
         std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
@@ -556,6 +605,8 @@ mod tests {
         assert_eq!(db.get_setting("view").unwrap().as_deref(), Some("relics"));
     }
 
+    /// The schema version just before the reserve fold, found by what the fold
+    /// does so migrations appended after it leave these tests pointed at it.
     fn before_fold() -> usize {
         MIGRATIONS
             .iter()
@@ -563,6 +614,8 @@ mod tests {
             .unwrap()
     }
 
+    /// Opens a database whose schema stops just before the reserve fold, seeded
+    /// by `seed`, and returns it after the fold ran.
     fn folded(seed: &str) -> Db {
         let conn = Connection::open_in_memory().unwrap();
         let previous = before_fold();
@@ -575,6 +628,8 @@ mod tests {
         Db::init(conn).unwrap()
     }
 
+    /// Opens a database at the schema version just before the old snapshot
+    /// row is deleted, seeded by `seed`, and returns it after that migration.
     fn without_old_snapshot(seed: &str) -> Db {
         let conn = Connection::open_in_memory().unwrap();
         let previous = MIGRATIONS
@@ -943,6 +998,8 @@ mod tests {
         assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
+    // Scenario: the app updates over an allowance row an older build saved,
+    // which has no walk start; it reads as unknown, not as a broken store.
     #[test]
     fn an_allowance_row_without_a_walk_start_still_opens_the_window() {
         let db = Db::open_in_memory().unwrap();
@@ -1973,6 +2030,9 @@ mod notification_tests {
     #[test]
     fn stored_preferences_keep_only_categories_still_in_the_contract() {
         let db = Db::open_in_memory().unwrap();
+        // The settings UI echoes the loaded map straight back on save, so a key
+        // retired from the contract has to disappear at the read boundary or
+        // every later save is rejected as an incomplete category set.
         db.set_setting(
             "notifications-v1",
             r#"{"popups":false,"categories":{"trades":{"enabled":true,"native":true},"watches":{"enabled":true,"native":true},"scans":{"enabled":true,"native":true},"baro":{"enabled":false,"native":true},"calendar":{"enabled":true,"native":true},"digest":{"enabled":true,"native":true}}}"#,

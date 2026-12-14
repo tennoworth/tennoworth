@@ -23,8 +23,8 @@ pub(crate) struct OcrWorker {
 }
 
 impl OcrWorker {
-    /// Start a worker for one Tesseract language (`eng`, `fra`, ...) whose
-    /// `<language>.traineddata` is in the `tessdata` directory.
+    /// Start a worker for one Tesseract language whose `<language>.traineddata`
+    /// is in the `tessdata` directory.
     pub(crate) fn start(
         tessdata: Result<PathBuf, String>,
         language: &'static str,
@@ -38,8 +38,7 @@ impl OcrWorker {
                     let data = path.to_str().ok_or_else(|| {
                         "ocr_unavailable: tessdata path is not valid UTF-8".to_string()
                     })?;
-                    // Tauri canonicalizes bundled resources to a Windows verbatim
-                    // path. Tesseract's C API cannot open the `\\?\` form.
+                    // Tauri gives a `\\?\` verbatim path, which Tesseract's C API cannot open.
                     #[cfg(target_os = "windows")]
                     let data = data.strip_prefix(r"\\?\").unwrap_or(data);
                     leptess::LepTess::new(Some(data), language).map_err(|e| {
