@@ -56,7 +56,7 @@ rust/
       browser.rs             opening links in the host browser (outside an AppImage's libraries)
     persistence/             schema, record types, table operations, key storage
     game_events.rs           EE.log lines published to whoever subscribes, chat lines removed
-    gamescope.rs           detecting Steam Gaming Mode's gamescope session
+    gamescope.rs             detecting Steam Gaming Mode's gamescope session
     vision/
       capture/               platform frame acquisition
       focus/                 is the game the focused window (Windows, X11)
