@@ -3,6 +3,7 @@
 // the browser never has to call warframe.market directly.
 
 import type { Market, PublicMarket } from '../contracts/data';
+import { DesktopCmdError } from '../contracts/errors';
 import { isMarket, replacesMarket } from '../domain/market';
 
 const MARKET_URL = '/market.json';
@@ -11,16 +12,29 @@ export const MARKET_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
 let cached: Market | null = null;
 
 async function fetchMarket(response: Promise<Response>): Promise<Market> {
-  const r = await response;
+  let r: Response;
+  try {
+    r = await response;
+  } catch {
+    throw new DesktopCmdError('market_load_failed', "Couldn't reach the market snapshot.", 'connection_error');
+  }
   if (!r.ok) {
-    throw new Error(
+    throw new DesktopCmdError(
+      'market_load_failed',
       `Couldn't load market snapshot (HTTP ${r.status}). ` +
-        `In dev, run \`tennoworth-pipeline build\` from the Rust workspace to bootstrap one.`
+        `In dev, run \`tennoworth-pipeline build\` from the Rust workspace to bootstrap one.`,
+      r.status === 404 ? 'not_found' : 'unclassified_error',
+      r.status,
     );
   }
   // A 200 is not a snapshot: reject a body that does not satisfy isMarket.
-  const body: unknown = await r.json();
-  if (!isMarket(body)) throw new Error("The market snapshot is incomplete or malformed.");
+  let body: unknown;
+  try {
+    body = await r.json();
+  } catch {
+    throw new DesktopCmdError('market_load_failed', "The market snapshot is incomplete or malformed.");
+  }
+  if (!isMarket(body)) throw new DesktopCmdError('market_load_failed', "The market snapshot is incomplete or malformed.");
   return body;
 }
 

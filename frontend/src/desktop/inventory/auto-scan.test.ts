@@ -9,7 +9,7 @@ import type { AutoScanSettings, AutoScanStatus } from '../../contracts/desktop';
 const SETTINGS: AutoScanSettings = { enabled: true, cadenceMinutes: 30, adoptAutomatically: true };
 const STATUS: AutoScanStatus = {
   enabled: true, cadenceMinutes: 30, adoptAutomatically: true, held: false,
-  gameRunning: true, lastScanAt: 1_700_000_000, lastError: null, nextCheckAt: null, awaitingLoad: false,
+  gameRunning: true, lastScanAt: 1_700_000_000, lastError: null, lastFailure: null, nextCheckAt: null, awaitingLoad: false,
 };
 
 function port(overrides: Partial<Record<string, unknown>> = {}) {

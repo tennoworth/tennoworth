@@ -27,6 +27,10 @@ pub enum ProblemArea {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ProblemCode {
+    /// Warframe was not running when a scan was asked for.
+    GameNotRunning,
+    /// A scan was already running, so another was refused.
+    ScanBusy,
     /// The game's memory held no usable session.
     CredentialsNotFound,
     /// The system refused access to the game's memory.
@@ -116,9 +120,11 @@ pub enum ProblemCode {
 impl ProblemCode {
     pub fn area(self) -> ProblemArea {
         match self {
-            Self::CredentialsNotFound | Self::PermissionDenied | Self::EndpointRejected => {
-                ProblemArea::Scan
-            }
+            Self::GameNotRunning
+            | Self::ScanBusy
+            | Self::CredentialsNotFound
+            | Self::PermissionDenied
+            | Self::EndpointRejected => ProblemArea::Scan,
             Self::Unsigned | Self::PatternRejected | Self::RewardMarkerRejected => {
                 ProblemArea::Definitions
             }

@@ -235,3 +235,65 @@ fn the_gate_sees_what_it_forbids() {
                 #[derive(Serialize)] enum B { C } struct Other { path: PathBuf }";
     assert!(text_fields(&[fine]).is_empty());
 }
+
+/// The typed diagnostic fields that cross IPC beside an error message carry
+/// only a fixed category and a numeric status. This reads the contract sources
+/// because those types live outside `services/diagnostics`.
+#[test]
+fn typed_error_fields_carry_no_text() {
+    fn is_text_type(ty: &syn::Type) -> bool {
+        let mut names = Names(BTreeSet::new());
+        names.visit_type(ty);
+        names.0.iter().any(|name| name == "String" || name == "str")
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let source = std::fs::read_to_string(root.join("src/contracts/command_error.rs")).unwrap();
+    let file = syn::parse_file(&source).unwrap();
+    let mut saw_cmd = false;
+    let mut saw_category = false;
+    for item in &file.items {
+        match item {
+            syn::Item::Struct(item) if item.ident == "CmdError" => {
+                saw_cmd = true;
+                for field in &item.fields {
+                    let name = field.ident.as_ref().unwrap().to_string();
+                    // `code` and `message` are the visible error, never written
+                    // to feedback as text; every other field must stay typed.
+                    if name == "code" || name == "message" {
+                        continue;
+                    }
+                    assert!(!is_text_type(&field.ty), "CmdError.{name} holds text");
+                }
+            }
+            syn::Item::Enum(item) if item.ident == "ErrorCategory" => {
+                saw_category = true;
+                for variant in &item.variants {
+                    assert!(
+                        variant.fields.is_empty(),
+                        "ErrorCategory::{} has fields",
+                        variant.ident
+                    );
+                }
+            }
+            _ => {}
+        }
+    }
+    assert!(saw_cmd && saw_category);
+
+    let source = std::fs::read_to_string(root.join("src/services/inventory/auto_scan.rs")).unwrap();
+    let file = syn::parse_file(&source).unwrap();
+    let mut saw_detail = false;
+    for item in &file.items {
+        if let syn::Item::Struct(item) = item {
+            if item.ident != "FailureDetail" {
+                continue;
+            }
+            saw_detail = true;
+            for field in &item.fields {
+                let name = field.ident.as_ref().unwrap().to_string();
+                assert!(!is_text_type(&field.ty), "FailureDetail.{name} holds text");
+            }
+        }
+    }
+    assert!(saw_detail);
+}

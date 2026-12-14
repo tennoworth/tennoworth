@@ -436,6 +436,11 @@ The registry in `rust/market-domain/src/dispatch.rs` defines a tagged request an
 matching response together. The command computes on a blocking worker and never
 executes orders; existing listing validation, account state and recovery remain
 the authority for mutations.
+Command rejections use the typed `CmdError` shape; the optional `category`
+(fixed `ErrorCategory`, generated into `src/contracts/generated/desktop.ts`) and
+`http_status` are set at the error boundary, so diagnostics and feedback never
+classify an error by its message text. `ProblemCode` remains the stored problem
+history's own add-only vocabulary.
 
 Frontend adapters serialize Maps and optional fields explicitly. Feature
 controllers guard response generations, clear obsolete evidence, expose pending
@@ -463,10 +468,14 @@ pinned to the engines by `tests/fixtures/collation/ascii.json`. The module is
 built from the current tree by the frontend's dev, test and build scripts and
 is never committed, in two builds: the hosted site and its prerender load
 one without the ops gated on `desktop-views` (orders, rivens, the Sell
-workspace, ledger, Baro planning), about 325 KB (117 KB gzipped); the desktop,
-overlay and unit suite load every op, about 580 KB (177 KB gzipped). Most of
-either is serde: each op's request reader and response writer, plus the number
-formatting and allocator they share. `WebRequest` reads its input after its op
+workspace, ledger, Baro planning), and the desktop, overlay and unit suite
+load every op. Measured 2026-12-14 from `bun run build:web-domain` (rustc
+1.100.1, release profile `opt-level = "z"`, fat LTO, `strip = true`, no
+wasm-opt): the site module is 353,350 B raw, 120,544 B gzip (-9), 99,487 B
+brotli (-q 11); the full module is 1,242,199 B raw, 321,424 B gzip, 248,393 B
+brotli. The `desktop-views` ops account for 888,849 B of the raw difference
+(200,880 B gzip). Most of either is serde: each op's request reader and
+response writer, plus the number formatting and allocator they share. `WebRequest` reads its input after its op
 so each reader is compiled once. A rule over snapshot surfaces reads them as JSON, field by
 field (`market_domain::calendar`): derived deserialization of the calendar's
 surfaces alone cost the module over 200 KB more. The announcement feed's

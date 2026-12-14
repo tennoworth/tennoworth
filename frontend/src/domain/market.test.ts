@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { allocationId, isMarket, pricedVariant, replacesMarket, unrankedOwned, variantEntry } from './market';
+import { marketAtRank } from './order-prices';
 import type { MarketItemEntry } from '../contracts/data';
 import cases from '../../../tests/fixtures/market-contract/cases.json';
 import ordering from '../../../tests/fixtures/market-contract/ordering.json';
+import tierCases from '../../../tests/fixtures/market-tiers/cases.json';
 import published from '../../public/market.json';
 
 it.each(cases)('market contract: $name', ({ body, valid }) => {
@@ -58,4 +60,24 @@ it('leaves ranked rows out of the unranked view, keeping identity when there are
   const mixed = new Map([['mod|', { rank: undefined as number | undefined }], ['mod||10', { rank: 10 }]]);
   expect([...unrankedOwned(mixed).keys()]).toEqual(['mod|']);
   expect(unrankedOwned(mixed)).toBe(unrankedOwned(mixed));
+});
+
+// Shared with market_domain::holdings: both sides read the same inputs and
+// assert the tier each thinks an owned row reads. The reshaped entries stay
+// covered above until the consuming operations own the selection (R4b).
+describe('market tier selection parity', () => {
+  it.each(tierCases.cases)('$name', (c) => {
+    const entry = c.item as unknown as MarketItemEntry;
+    expect(pricedVariant(entry, c.subtype)).toBe(c.expect.pricedVariant);
+    const tier = marketAtRank(entry, c.rank);
+    const identity = tier === null ? null : (c.rank ?? 0) === 0 ? 'entry' : 'ranked';
+    expect(identity).toBe(c.expect.rankTier);
+  });
+
+  it('reads an explicit rank 0 as the entry tier', () => {
+    const entry = { ranked: { rank: 5 } } as unknown as MarketItemEntry;
+    expect(marketAtRank(entry, 0)).toBe(entry);
+    expect(marketAtRank(entry, null)).toBe(entry);
+    expect(marketAtRank(entry, 5)).not.toBe(entry);
+  });
 });

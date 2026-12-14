@@ -27,6 +27,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
+use crate::contracts::command_error::ErrorCategory;
 use crate::persistence::Db;
 
 /// Where the settings ride in the `setting` key/value table.
@@ -289,9 +290,19 @@ impl AutoScanSettings {
     }
 }
 
+/// The fixed category and optional HTTP status of an automatic scan failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct FailureDetail {
+    pub category: ErrorCategory,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub http_status: Option<u16>,
+}
+
 /// What the Settings panel shows about the loop. No inventory bytes and no
 /// credentials: `last_error` is the same redacted message a manual scan
-/// surfaces.
+/// surfaces, and `last_failure` its fixed diagnostic category/status.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AutoScanStatus {
@@ -305,6 +316,8 @@ pub struct AutoScanStatus {
     pub last_scan_at: Option<i64>,
     /// The last failure, redacted; cleared by a success or a settings change.
     pub last_error: Option<String>,
+    /// The fixed category and HTTP status of `last_error`, when one was recorded.
+    pub last_failure: Option<FailureDetail>,
     /// Unix seconds of the next scheduled attempt, when one is scheduled.
     pub next_check_at: Option<i64>,
     /// The next attempt waits for the game to load the inventory.
@@ -321,6 +334,7 @@ impl AutoScanStatus {
             game_running: false,
             last_scan_at: None,
             last_error: None,
+            last_failure: None,
             next_check_at: None,
             awaiting_load: false,
         }
@@ -368,6 +382,7 @@ impl AutoScanState {
         status.mirror_settings(settings);
         // The old failure belonged to the old configuration.
         status.last_error = None;
+        status.last_failure = None;
     }
 
     pub fn status(&self) -> AutoScanStatus {
@@ -765,6 +780,7 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
                 state.update_status(|status| {
                     if status.last_error == fixed {
                         status.last_error = None;
+                        status.last_failure = None;
                     }
                 });
                 logged_error = None;
@@ -780,7 +796,13 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
                     logged_error = Some(error.clone());
                 }
                 refusal = Some(error.clone());
-                state.update_status(|status| status.last_error = Some(error));
+                state.update_status(|status| {
+                    status.last_error = Some(error);
+                    status.last_failure = Some(FailureDetail {
+                        category: ErrorCategory::PermissionDenied,
+                        http_status: None,
+                    });
+                });
             }
         }
         if decision == Decision::Scan {
@@ -817,19 +839,27 @@ fn run_loop(app: AppHandle, on_scanned: fn(&AppHandle)) {
                         state.update_status(|status| {
                             status.last_scan_at = Some(crate::services::unix_now());
                             status.last_error = None;
+                            status.last_failure = None;
                         });
                         crate::services::inventory::acquisition::publish_scan(&app, &payload);
                         on_scanned(&app);
                     }
                     Err(error) => {
-                        if logged_error.as_deref() != Some(error.as_str()) {
+                        if logged_error.as_deref() != Some(error.message.as_str()) {
                             tracing::warn!("automatic scan failed: {error}");
-                            logged_error = Some(error.clone());
+                            logged_error = Some(error.message.clone());
                         }
                         // A settings change during the walk cleared the old
                         // configuration's error; this one belongs to it too.
                         if state.settings() == settings {
-                            state.update_status(|status| status.last_error = Some(error));
+                            let detail = FailureDetail {
+                                category: error.category,
+                                http_status: error.http_status,
+                            };
+                            state.update_status(|status| {
+                                status.last_error = Some(error.message);
+                                status.last_failure = Some(detail);
+                            });
                         }
                     }
                 }

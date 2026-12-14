@@ -4,18 +4,25 @@
 
 use tauri::{AppHandle, State};
 
-use crate::contracts::command_error::CmdError;
+use crate::contracts::command_error::{CmdError, ErrorCategory};
 use crate::persistence::Db;
 use crate::services::inventory::acquisition::{record_snapshot, scan_and_record, ScannedInventory};
 use crate::services::inventory::export::{self, EncryptedBlob};
 use crate::shell::tray::post_scan_surfaces;
 
 #[tauri::command]
-pub async fn scan_inventory(app: AppHandle) -> Result<ScannedInventory, String> {
+pub async fn scan_inventory(app: AppHandle) -> Result<ScannedInventory, CmdError> {
     let scan_app = app.clone();
     let scan = tauri::async_runtime::spawn_blocking(move || scan_and_record(&scan_app))
         .await
-        .map_err(|e| format!("scan task failed to run: {e}"))??;
+        .map_err(|e| {
+            CmdError::diagnostic(
+                "scan_failed",
+                format!("scan task failed to run: {e}"),
+                ErrorCategory::UnclassifiedError,
+                None,
+            )
+        })??;
 
     // Refresh the tray off the new snapshot and record the post-scan payload.
     // Best-effort - a surface problem must never fail the scan.

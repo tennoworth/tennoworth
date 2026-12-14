@@ -2,7 +2,7 @@ import { extractRivens, type OwnedRiven } from '../../domain/rivens';
 import { type Catalogs } from '../../contracts/catalogs';
 import { diffOwned, type SaveSnapshotInput } from '../../domain/snapshot';
 import { replacesMarket } from '../../domain/market';
-import { humanError } from '../../contracts/errors';
+import { errorDetail, humanError, type DiagnosticDetail } from '../../contracts/errors';
 import type { StateStore } from '../../contracts/state-store';
 import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { Market, OwnedRecord, Inventory } from '../../contracts/data';
@@ -20,7 +20,11 @@ export class InventoryController {
   noTradeables = $state(false);
   source = $state<'scan' | 'saved' | 'import' | null>(null);
   error = $state<string | null>(null);
+  /** The typed category/status behind `error` (no message text). */
+  errorFailure = $state<DiagnosticDetail | null>(null);
   marketLoadError = $state<string | null>(null);
+  /** The typed category/status behind `marketLoadError`. */
+  marketFailure = $state<DiagnosticDetail | null>(null);
   marketReloading = $state(false);
   inventoryName = $state<string | null>(null);
   nativeSnapshotId = $state<number | null>(null);
@@ -38,6 +42,8 @@ export class InventoryController {
   previousOwned = $state<Map<string, OwnedRecord> | null>(null);
   pullingInventory = $state(false);
   pullError = $state<string | null>(null);
+  /** The typed category/status behind `pullError` (no message text). */
+  pullFailure = $state<DiagnosticDetail | null>(null);
 
   private generation = 0;
   private persistence = Promise.resolve();
@@ -76,7 +82,9 @@ export class InventoryController {
     this.deltas = new Map();
     this.previousOwned = null;
     this.error = null;
+    this.errorFailure = null;
     this.pullError = null;
+    this.pullFailure = null;
     this.phase = 'idle';
     // A native write already dispatched cannot be cancelled. Clear must run
     // after it so a late completion cannot restore the forgotten snapshot.
@@ -100,6 +108,7 @@ export class InventoryController {
       if (generation !== this.generation) return;
       if (!this.market) this.market = market;
       this.marketLoadError = null;
+      this.marketFailure = null;
       await this.rekeyScan(this.market);
     } catch (e) {
       console.error('market reload failed', e);
@@ -118,6 +127,7 @@ export class InventoryController {
       if (replacesMarket(this.market?.updated_at, res.market.updated_at, Date.now())) {
         this.market = res.market;
         this.marketLoadError = null;
+        this.marketFailure = null;
         await this.rekeyScan(res.market);
       }
     } catch (e) {
@@ -142,7 +152,9 @@ export class InventoryController {
     const generation = ++this.generation;
     this.phase = 'loading';
     this.error = null;
+    this.errorFailure = null;
     this.pullError = null;
+    this.pullFailure = null;
     try {
       const [catalogs, market] = await Promise.all([
         this.catalogs ?? this.sources.loadCatalogs(),
@@ -160,6 +172,7 @@ export class InventoryController {
         this.pullError = flatCount === 0
           ? t('inventory.notFound')
           : t('inventory.nothingTradeable');
+        this.pullFailure = { category: 'unclassified_error', httpStatus: null };
         this.phase = 'idle';
         return;
       }
@@ -183,6 +196,7 @@ export class InventoryController {
       if (generation !== this.generation) return;
       console.error(e);
       this.error = humanError(e);
+      this.errorFailure = errorDetail(e);
       this.refreshFailed = true; this.noTradeables = false;
       this.phase = 'error';
     }
@@ -192,7 +206,9 @@ export class InventoryController {
     const generation = ++this.generation;
     this.phase = 'loading';
     this.error = null;
+    this.errorFailure = null;
     this.pullError = null;
+    this.pullFailure = null;
     try {
       const previous = await this.store.loadSnapshot();
       if (generation !== this.generation) return;
@@ -220,6 +236,7 @@ export class InventoryController {
     } catch (error) {
       if (generation !== this.generation) return;
       this.error = humanError(error);
+      this.errorFailure = errorDetail(error);
       this.refreshFailed = true; this.noTradeables = false;
       this.phase = 'error';
       throw error;
@@ -231,6 +248,7 @@ export class InventoryController {
     const generation = ++this.generation;
     this.pullingInventory = true;
     this.pullError = null;
+    this.pullFailure = null;
     try {
       const { data, snapshotId } = await this.transport.fetchInventory();
       if (generation !== this.generation) return;
@@ -239,7 +257,12 @@ export class InventoryController {
         data, snapshotId,
       });
     } catch (e) {
-      if (generation === this.generation) { this.pullError = humanError(e); this.refreshFailed = true; this.noTradeables = false; }
+      if (generation === this.generation) {
+        this.pullError = humanError(e);
+        this.pullFailure = errorDetail(e);
+        this.refreshFailed = true;
+        this.noTradeables = false;
+      }
     } finally {
       this.pullingInventory = false;
     }
@@ -283,6 +306,7 @@ export class InventoryController {
             // data. Render from the snapshot; flag prices unavailable.
             console.error(e);
             this.marketLoadError = t('inventory.pricesOffline');
+            this.marketFailure = errorDetail(e);
           }
         }
         // No explicit recompute: the results $effect tracks resolved/market and
@@ -294,6 +318,7 @@ export class InventoryController {
       if (generation !== this.generation) return;
       console.error(e);
       this.error = humanError(e);
+      this.errorFailure = errorDetail(e);
       this.refreshFailed = true; this.noTradeables = false;
       this.phase = 'error';
     }

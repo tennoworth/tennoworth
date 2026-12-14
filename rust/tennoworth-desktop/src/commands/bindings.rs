@@ -4,11 +4,13 @@ use market_domain::bindings::TypeScript;
 fn desktop_bindings_match_rust() {
     let mut types = TypeScript::default();
     types.add::<wfm_client::governor::AccessStatus>();
+    types.add::<crate::contracts::command_error::ErrorCategory>();
     types.add::<crate::contracts::command_error::CmdError>();
     types.add::<crate::services::watches::poll::WatchOutcome>();
     types.add::<crate::services::watches::offer::WatchOffer>();
     types.add::<crate::overlay::notice::GameNotice>();
     types.add::<crate::services::inventory::auto_scan::AutoScanSettings>();
+    types.add::<crate::services::inventory::auto_scan::FailureDetail>();
     types.add::<crate::services::inventory::auto_scan::AutoScanStatus>();
     types.add::<crate::services::inventory::export::EncryptedBlob>();
     types.add::<crate::services::wfm::presence::PresenceChoice>();

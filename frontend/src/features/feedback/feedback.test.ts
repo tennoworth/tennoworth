@@ -12,7 +12,7 @@ const bugForm = readFileSync('../.github/ISSUE_TEMPLATE/bug-report.yml', 'utf8')
 
 const state: FeedbackState = {
   capturedAt: '2026-09-09T00:00:00Z', build: 'abc1234', appVersion: '0.8.0', platform: 'linux', view: 'landing',
-  phase: 'error', scanning: false, scanError: 'The calculation contains an out-of-range number.',
+  phase: 'error', scanning: false, scanError: { category: 'numeric_out_of_range', httpStatus: null },
   autoScan: null, wfmSession: 'logged_out', wfmError: null,
   marketLoaded: true, marketError: null, theme: 'dark', width: 1280, height: 720,
   gamingMode: false, webview: null,
@@ -61,10 +61,10 @@ describe('feedback diagnostics', () => {
   it('does not serialize arbitrary errors or extra account/inventory properties', () => {
     const snapshot = feedbackSnapshot({
       ...state,
-      scanError: 'token secret-user-value at /home/private-user/data',
-      marketError: new Error('timeout token secret-user-value'),
-      wfmError: new DesktopCmdError('wfm', '/v2/me returned 403 Forbidden: secret-user-value'),
-      autoScan: { enabled: true, cadenceMinutes: 30, adoptAutomatically: true, held: false, gameRunning: true, lastScanAt: null, lastError: 'secret-user-value HTTP 500', nextCheckAt: null, awaitingLoad: false },
+      scanError: { category: 'unclassified_error', httpStatus: null },
+      marketError: { category: 'timeout', httpStatus: null },
+      wfmError: new DesktopCmdError('wfm', '/v2/me returned 403 Forbidden: secret-user-value', 'unclassified_error', 403),
+      autoScan: { enabled: true, cadenceMinutes: 30, adoptAutomatically: true, held: false, gameRunning: true, lastScanAt: null, lastError: 'secret-user-value HTTP 500', lastFailure: { category: 'unclassified_error', httpStatus: 500 }, nextCheckAt: null, awaitingLoad: false },
       accountId: 'secret-user-value', inventory: ['private item'],
     } as FeedbackState, null, null);
     const text = JSON.stringify(snapshot);
@@ -137,7 +137,7 @@ describe('feedback problems', () => {
   it('names each failing area in words, without error text', () => {
     const snapshot = feedbackSnapshot({
       ...state,
-      scanError: "Warframe doesn't appear to be running.",
+      scanError: { category: 'game_not_running', httpStatus: null },
       wfmError: new DesktopCmdError('signin_window_failed', 'The page crashed at /home/user'),
       marketError: null,
     }, null, { operation: 'install', status: 'failed', error: 'signature_error' });
@@ -159,7 +159,7 @@ describe('feedback problems', () => {
   });
 
   it('adds the HTTP status and is empty when nothing failed', () => {
-    const rejected = feedbackSnapshot({ ...state, scanError: 'Inventory endpoint returned HTTP 403 Forbidden (12 bytes).' }, null, null);
+    const rejected = feedbackSnapshot({ ...state, scanError: { category: 'endpoint_rejected', httpStatus: 403 } }, null, null);
     expect(feedbackProblems(rejected)).toEqual([{ area: 'Scan', summary: 'the inventory request was refused (HTTP 403)' }]);
     expect(feedbackProblems(feedbackSnapshot({ ...state, scanError: null }, null, null))).toEqual([]);
   });

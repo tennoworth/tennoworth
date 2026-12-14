@@ -473,7 +473,7 @@ describe('SettingsPanel automatic scanning', () => {
       updateAutoScanSettings: vi.fn(async (next: AutoScanSettings) => next),
       autoScanStatus: vi.fn(async () => ({
         enabled: true, cadenceMinutes: 30, adoptAutomatically: true, held: false,
-        gameRunning: true, lastScanAt: null, lastError: null, nextCheckAt: null, awaitingLoad: false,
+        gameRunning: true, lastScanAt: null, lastError: null, lastFailure: null, nextCheckAt: null, awaitingLoad: false,
         ...status,
       }) as AutoScanStatus),
       setAutoScanHold: vi.fn(async () => {}),

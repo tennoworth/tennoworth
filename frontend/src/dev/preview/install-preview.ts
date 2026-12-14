@@ -248,7 +248,7 @@ export async function installPreview() {
       return Promise.resolve({ ...autoScanSettings });
     }
     if (cmd === 'auto_scan_status') return Promise.resolve({
-      ...autoScanSettings, held: false, gameRunning: false, lastScanAt: null, lastError: null, nextCheckAt: null, awaitingLoad: false,
+      ...autoScanSettings, held: false, gameRunning: false, lastScanAt: null, lastError: null, lastFailure: null, nextCheckAt: null, awaitingLoad: false,
     });
     // The download never ends on its own: a browser check drives the bar with
     // __TENNOWORTH_PREVIEW_EMIT__('update-progress', …).
