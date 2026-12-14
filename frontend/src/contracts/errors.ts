@@ -76,7 +76,7 @@ export function diagnosticHttpStatus(error: unknown): number | null {
 /** The category/status pair a captured failure reports, for typed state. */
 export function errorDetail(error: unknown): DiagnosticDetail | null {
   if (!error) return null;
-  return { category: diagnosticError(error)!, httpStatus: diagnosticHttpStatus(error) };
+  return { category: diagnosticError(error) ?? 'unclassified_error', httpStatus: diagnosticHttpStatus(error) };
 }
 
 /** A native command's error code. Codes are fixed identifiers; anything else is not reported. */
