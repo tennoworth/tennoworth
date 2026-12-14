@@ -59,12 +59,18 @@ jobs:
       windows_rust: ${{ fromJSON(steps.classify.outputs.applies).windows_rust }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # setup-bun v2.2.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: .bun-version
       # Mirrors audit.yml: a path no filter recognizes counts as affecting the
       # desktop app. An all-skipped run still reports ui-gate success, so an
-      # unlisted file could otherwise merge with no probe run at all.
+      # unlisted file could otherwise merge with no probe run at all. A
+      # comment-only change stands the filters down in the classify action.
       - uses: ./.github/actions/classify-changes
         id: classify
         with:
+          comment-only: 'true'
           unlisted: run-all
           filters: |
             desktop:

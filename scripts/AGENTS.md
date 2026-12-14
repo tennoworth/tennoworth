@@ -92,6 +92,12 @@ for release preparation.
   from forks pass; the labels are listed in ../CONTRIBUTING.md.
 - `githooks/pre-push` - the opt-in hook ../CONTRIBUTING.md describes; keep
   it to checks that take seconds and need nothing the checkout may lack.
+- `comment-only.ts` - classifies a pull request or merge-group diff as
+  comment-only for the `classify-changes` fast path in `audit` and `ui-smoke`.
+  It compares line-preserving comment-stripped trees and fails closed on
+  unsupported files, binaries, adds/deletes/renames, mode changes, CRLF and
+  changes inside string or heredoc literals; `comment-only.test.ts` covers the
+  language parsers and the git diff classifier.
 - `ci-filters.test.ts` - holds the workflows' shape: the path filters, which
   it runs through `classify-changes`' decision step for sample diffs, the
   schedules, the Bun pin, and that minisign and the Tauri Linux packages are

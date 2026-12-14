@@ -1,7 +1,8 @@
 name: audit
 
 # Runs the full applicable gate set on pull requests, weekly, and on demand,
-# and the two advisory audits daily.
+# and the two advisory audits daily. Comment-only pull requests and merge groups
+# stand the code filters down via classify-changes.
 # Deployment workflows remain responsible for producing artifacts from main.
 #
 # The develop trigger is not here to re-validate a merge - the pull request
@@ -62,14 +63,20 @@ jobs:
       instructions: ${{ fromJSON(steps.classify.outputs.applies).instructions }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # setup-bun v2.2.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: .bun-version
       # A path no filter recognizes must count as affecting everything, not as
       # affecting nothing (`unlisted: run-all`; the action says why).
       # Documentation-only changes stay exempt through docs_only, which is what
-      # CONTRIBUTING.md promises for them. The exclusions in rust_code depend on
-      # the action's `some-with-excludes` quantifier.
+      # CONTRIBUTING.md promises for them; comment-only changes make the action
+      # stand every code filter down. The exclusions in rust_code depend on the
+      # action's `some-with-excludes` quantifier.
       - uses: ./.github/actions/classify-changes
         id: classify
         with:
+          comment-only: 'true'
           unlisted: run-all
           filters: |
             frontend_runtime:
@@ -693,6 +700,8 @@ jobs:
       # No install step: the checks read the git index and the filesystem only.
       - name: Documentation path filter regression
         run: bun test scripts/ci-filters.test.ts
+      - name: Comment-only classifier regression
+        run: bun test scripts/comment-only.test.ts
       - name: Heavy-command lock
         run: bun test scripts/gate-lock.test.ts
       - name: instruction files

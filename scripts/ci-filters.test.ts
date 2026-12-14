@@ -129,7 +129,83 @@ test('classify-changes reads the inputs it declares, and wires them where the de
     UNLISTED: '${{ inputs.unlisted }}',
     BEFORE: '${{ github.event.before }}',
   });
-  expect(classifyAction.outputs.applies.value).toBe('${{ steps.decide.outputs.applies }}');
+  const commentOnly = classifyAction.runs.steps.find((s: any) => s.id === 'comment_only');
+  expect(commentOnly.env).toEqual({
+    APPLIES: '${{ steps.decide.outputs.applies }}',
+    COMMENT_ONLY: '${{ inputs.comment-only }}',
+    EVENT_NAME: '${{ github.event_name }}',
+    PR_BASE: '${{ github.event.pull_request.base.sha }}',
+    PR_HEAD: '${{ github.event.pull_request.head.sha }}',
+    QUEUE_BASE: '${{ github.event.merge_group.base_sha }}',
+    QUEUE_HEAD: '${{ github.event.merge_group.head_sha }}',
+    PR_NUMBER: '${{ github.event.pull_request.number }}',
+    BASE_REF: '${{ github.event.pull_request.base.ref }}',
+  });
+  expect(classifyAction.outputs.applies.value).toBe('${{ steps.comment_only.outputs.applies }}');
+});
+
+test('comment-only classification stands every filter down only for pull requests and merge groups', () => {
+  for (const name of ['audit.yml', 'ui-smoke.yml']) {
+    const { workflow, classify: step } = load(name);
+    expect({ name, value: step.with['comment-only'] }).toEqual({ name, value: 'true' });
+    const steps: any[] = workflow.jobs.changes.steps;
+    const setupBun = steps.findIndex(s => String(s.uses ?? '').startsWith('oven-sh/setup-bun@'));
+    const classifier = steps.findIndex(s => s.id === 'classify');
+    expect({ name, before: setupBun >= 0 && setupBun < classifier }).toEqual({ name, before: true });
+  }
+  for (const name of ['build-web.yml', 'collector-build.yml']) {
+    const { classify: step } = load(name);
+    expect({ name, value: step.with['comment-only'] }).toEqual({ name, value: undefined });
+  }
+  const step = classifyAction.runs.steps.find((s: any) => s.id === 'comment_only');
+  const unchanged = { rust_code: true, desktop: true };
+  const run = (env: Record<string, string>, result: string, code = 0) => {
+    const dir = mkdtempSync(join(tmpdir(), 'comment-only-action-'));
+    try {
+      const bin = join(dir, 'bin');
+      mkdirSync(bin);
+      const argsFile = join(dir, 'args');
+      writeFileSync(
+        join(bin, 'bun'),
+        `#!/bin/sh\nprintf '%s\\n' "$@" > '${argsFile}'\necho ${JSON.stringify(result)}\nexit ${code}\n`,
+      );
+      chmodSync(join(bin, 'bun'), 0o755);
+      const output = join(dir, 'output');
+      const done = spawnSync('bash', ['-c', step.run], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PATH: `${bin}:${process.env.PATH}`,
+          GITHUB_OUTPUT: output,
+          APPLIES: JSON.stringify(unchanged),
+          COMMENT_ONLY: 'true',
+          EVENT_NAME: 'pull_request',
+          PR_BASE: 'base-sha',
+          PR_HEAD: 'head-sha',
+          QUEUE_BASE: 'queue-base',
+          QUEUE_HEAD: 'queue-head',
+          ...env,
+        },
+      });
+      expect(done.status).toBe(0);
+      const line = readFileSync(output, 'utf8').split('\n').find(l => l.startsWith('applies='))!;
+      return {
+        applies: JSON.parse(line.slice('applies='.length)) as Record<string, boolean>,
+        args: existsSync(argsFile) ? readFileSync(argsFile, 'utf8').trim().split('\n') : [],
+      };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  expect(run({}, 'true').applies).toEqual({ rust_code: false, desktop: false });
+  expect(run({}, 'true').args).toEqual(['scripts/comment-only.ts', 'base-sha', 'head-sha']);
+  expect(run({}, 'false').applies).toEqual(unchanged);
+  expect(run({}, 'true', 1).applies).toEqual(unchanged);
+  expect(run({ COMMENT_ONLY: 'false' }, 'true').applies).toEqual(unchanged);
+  expect(run({ EVENT_NAME: 'push' }, 'true').applies).toEqual(unchanged);
+  expect(run({ EVENT_NAME: 'merge_group' }, 'true').args)
+    .toEqual(['scripts/comment-only.ts', 'queue-base', 'queue-head']);
 });
 
 test('classify-changes passes paths-filter only inputs its pinned commit declares', () => {
@@ -212,6 +288,7 @@ test('a README-only diff runs instruction and public-surface checks', () => {
   expect(filters.docs_only.some(pattern => new Bun.Glob(pattern).match('README.md'))).toBe(true);
   const job = workflow.jobs['instruction-check'];
   expect(job.steps.map((step: any) => step.run)).toContain('bun test scripts/ci-filters.test.ts');
+  expect(job.steps.map((step: any) => step.run)).toContain('bun test scripts/comment-only.test.ts');
   expect(job.if).toBeUndefined();
   expect(job.steps.map((step: any) => step.run)).toContain('bun scripts/check-agent-instructions.ts');
   expect(job.steps.map((step: any) => step.run)).toContain('bun scripts/check-public-surface.ts');
