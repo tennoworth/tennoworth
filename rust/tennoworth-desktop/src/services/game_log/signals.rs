@@ -14,7 +14,6 @@
 //! Matching is by substring, because the game sometimes glues several
 //! timestamps to the front of one line.
 
-/// One thing the game reported.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GameSignal<'a> {
     /// The player's account logged in, under this name.
@@ -45,7 +44,6 @@ pub enum GameSignal<'a> {
     GameFocus(bool),
 }
 
-/// The signal a line carries, if any.
 pub fn classify(line: &str) -> Option<GameSignal<'_>> {
     if let Some(name) = after(line, "Sys [Info]: Logged in ") {
         return non_empty(name.trim()).map(GameSignal::LoggedIn);
@@ -81,7 +79,6 @@ pub fn classify(line: &str) -> Option<GameSignal<'_>> {
 }
 
 impl GameSignal<'_> {
-    /// The signal's kind, without the names some carry.
     pub fn kind(&self) -> &'static str {
         match self {
             GameSignal::LoggedIn(_) => "logged in",
