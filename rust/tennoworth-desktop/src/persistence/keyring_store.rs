@@ -1,19 +1,3 @@
-//! Where the device keeps the key to its warframe.market sign-in file: the OS
-//! keyring (Secret Service / Windows Credential Manager), or, where no keyring
-//! answers (Steam Deck Gaming Mode starts none), a file beside the sign-in file
-//! that only the user can read.
-//!
-//! The key is random per sign-in and useless without the sign-in file. The file
-//! fallback protects the token the way browsers without a keyring protect their
-//! cookies: by the user account's file permissions, so anything running as the
-//! user can read it. The keyring adds the login session's own lock on top.
-//!
-//! A keyring entry from the passphrase era holds that era's PBKDF2-derived key,
-//! which opens the old file the same way; the session rewrites such a file
-//! under a fresh key the first time it opens it.
-//!
-//! Failures never carry the key itself.
-
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use keyring_core::{CredentialStore, Entry, Error as KeyringError};
@@ -24,13 +8,7 @@ use std::time::Duration;
 const SERVICE: &str = "tennoworth";
 const ACCOUNT: &str = "wfm-jwt-key";
 
-/// KDE Plasma ships `ksecretd` DBus-activatable ONLY as
-/// `org.kde.secretservicecompat` - no activation file claims
-/// `org.freedesktop.secrets` (verified on CachyOS/Plasma, 2026-07) - so the
-/// first Secret Service call in a session fails with "name is not
-/// activatable" unless the daemon happens to be up. A blocking ping on the
-/// compat name activates it; on GNOME (where gnome-keyring owns the name)
-/// the dest doesn't exist and this fails harmlessly.
+/// KDE activates its Secret Service only as `org.kde.secretservicecompat`, so a ping on that name starts the daemon.
 #[cfg(target_os = "linux")]
 fn nudge_kde_secret_service() {
     static ONCE: std::sync::Once = std::sync::Once::new();
@@ -50,8 +28,6 @@ fn nudge_kde_secret_service() {
     });
 }
 
-/// A store opened for this one call, so a keyring that comes up later in the
-/// session (or a daemon that restarts) is reached by the next call.
 fn entry() -> Result<Entry, KeyringError> {
     entry_in(SERVICE)
 }
@@ -70,23 +46,10 @@ fn entry_in(service: &str) -> Result<Entry, KeyringError> {
     Entry::new_in_store(&store, service, ACCOUNT)
 }
 
-/// How long one keyring call may take before it counts as "did not answer".
-/// The zbus store sets no D-Bus call timeout, so a Secret Service daemon that
-/// takes a call and never replies would otherwise block the caller forever,
-/// with the sign-in file's lock held. The same call can be waiting on an
-/// unlock prompt the user is typing into, which is far more common than a
-/// stall, so the bound is long enough not to cut a prompt off. Unlock and
-/// logout both run off the window's thread, so a long wait cannot freeze it.
 const STORE_CALL_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// Keyring operations reach the daemon one at a time, in the order they were
-/// issued. A call that timed out is abandoned, not cancelled: its thread still
-/// performs the write or delete once the daemon (or an unlock prompt) answers.
-/// Without an order, a logout's late delete could land after the next
-/// sign-in's write and remove the new key, signing the player out at the next
-/// start. With it, a wedged daemon reads as a timeout to every later caller.
+/// Calls run in issue order, so a timed-out logout delete cannot land after a newer sign-in's write.
 struct CallQueue {
-    /// (next ticket to hand out, ticket whose turn it is)
     tickets: Mutex<(u64, u64)>,
     turn: Condvar,
 }
@@ -125,11 +88,6 @@ impl CallQueue {
 
 static KEYRING_CALLS: CallQueue = CallQueue::new();
 
-/// Run one keyring operation on its own thread and give up after `timeout`.
-/// A call that has not answered by then is an `Err`, never "no key". The
-/// thread it ran on stays blocked until the daemon replies or the process
-/// exits, and later calls wait their turn behind it; it holds no lock of the
-/// caller's, and its late result is discarded.
 fn bounded<T: Send + 'static>(
     timeout: Duration,
     op: impl FnOnce() -> Result<T, KeyringError> + Send + 'static,
@@ -159,7 +117,6 @@ fn bounded_in<T: Send + 'static>(
             let _ = tx.send(op());
         });
     if let Err(e) = spawned {
-        // The ticket was issued, so its turn must still pass.
         queue.wait_for(ticket);
         queue.done();
         return Err(KeyringError::PlatformFailure(Box::new(e)));
@@ -179,8 +136,6 @@ fn bounded_in<T: Send + 'static>(
     }
 }
 
-/// Store the key in the keyring. The caller falls back to the key file when
-/// this fails.
 pub fn store_key(key: &[u8; 32]) -> Result<(), String> {
     let encoded = B64.encode(key);
     bounded(STORE_CALL_TIMEOUT, move || {
@@ -189,9 +144,6 @@ pub fn store_key(key: &[u8; 32]) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-/// The keyring's key: `Ok(None)` when it has no entry (or one that is not a
-/// key), `Err` when the keyring did not answer - a locked wallet, no daemon or
-/// one that stalls, which may pass, so the caller must not treat it as "no key".
 pub fn load_key() -> Result<Option<[u8; 32]>, String> {
     load_key_from(SERVICE)
 }
@@ -218,8 +170,6 @@ fn decode_key(encoded: &str) -> Option<[u8; 32]> {
     <[u8; 32]>::try_from(bytes.as_slice()).ok()
 }
 
-/// The key file's key, `Ok(None)` when there is no file. An unreadable file is
-/// an error rather than "no key", for the same reason as [`load_key`].
 pub fn read_key_file(path: &Path) -> Result<Option<[u8; 32]>, String> {
     match std::fs::read_to_string(path) {
         Ok(encoded) => Ok(decode_key(&encoded)),
@@ -228,8 +178,6 @@ pub fn read_key_file(path: &Path) -> Result<Option<[u8; 32]>, String> {
     }
 }
 
-/// Write the key file, readable by the user only. Sign-in saves the key before
-/// the sign-in file, so the settings folder may not exist yet.
 pub fn write_key_file(path: &Path, key: &[u8; 32]) -> Result<(), String> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
@@ -254,8 +202,6 @@ pub fn remove_key_file(path: &Path) {
     }
 }
 
-/// Drop the keyring entry. Called on logout, when the key moves to the file,
-/// and when no saved key opens the sign-in file any more.
 pub fn forget_key() {
     match bounded(STORE_CALL_TIMEOUT, || {
         entry().and_then(|e| e.delete_credential())
@@ -270,9 +216,6 @@ mod tests {
     use super::*;
     use std::time::Instant;
 
-    /// A daemon that takes the call and never replies: the read must come back
-    /// as "did not answer" (so the session reports `keyring_unavailable` and
-    /// keeps the sign-in), not hang and not read as "no key".
     #[test]
     fn a_stalled_keyring_read_times_out_as_unavailable() {
         let (release, stalled) = mpsc::channel::<()>();
@@ -290,9 +233,6 @@ mod tests {
         drop(release);
     }
 
-    /// A call abandoned after its timeout still runs to completion later. A
-    /// call issued after it must reach the keyring only once it has, so a
-    /// late delete can never land on top of a newer key.
     #[test]
     fn a_call_issued_after_an_abandoned_one_runs_after_it() {
         let queue: &'static CallQueue = Box::leak(Box::new(CallQueue::new()));
@@ -330,11 +270,7 @@ mod tests {
         );
     }
 
-    /// Every saved Windows sign-in key was written by keyring 3: a generic
-    /// credential named `{user}.{service}`, persisted enterprise-wide, holding
-    /// the base64 key as UTF-16LE. A store bump that stops finding that entry
-    /// signs every Windows player out, so the entry is written here the way
-    /// keyring 3 wrote it and read back through the production path.
+/// Saved Windows keys were written by keyring 3 (`{user}.{service}`, base64 as UTF-16LE); missing that entry signs every Windows player out.
     #[cfg(windows)]
     #[test]
     fn a_key_saved_by_keyring_3_is_still_read_on_windows() {
@@ -393,8 +329,6 @@ mod tests {
 
     #[test]
     fn the_key_file_is_written_into_a_settings_folder_that_does_not_exist_yet() {
-        // Sign-in writes the key before the sign-in file, whose save is what
-        // used to create the folder.
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("wfminv").join("wfm-jwt.key");
         let key = [7u8; 32];

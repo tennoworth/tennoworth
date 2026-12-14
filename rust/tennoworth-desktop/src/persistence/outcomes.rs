@@ -1,12 +1,9 @@
 use super::{guard, Db, ListedItem};
 
-/// Listings older than this are deleted on every write, so the record cannot
-/// grow without bound. The summary reads 30 days; the rest is headroom for a
-/// longer comparison without keeping history nobody looks at.
+/// The summary reads 30 days; the rest is headroom for a longer comparison.
 pub(crate) const RETENTION_SECS: i64 = 180 * 86_400;
 
 impl Db {
-    /// Idempotent per plan item: a resumed batch reports its earlier items again.
     pub fn record_listings(&self, items: &[ListedItem], now: i64) -> rusqlite::Result<()> {
         let mut conn = guard(&self.conn);
         let tx = conn.transaction()?;
@@ -70,7 +67,6 @@ impl Db {
         Ok(())
     }
 
-    /// Sales recorded at or after `since`, oldest first.
     pub fn sales_since(&self, since: i64) -> rusqlite::Result<Vec<super::TradeRow>> {
         self.query_trades(
             "SELECT id, at, partner, kind, plat, items, log_stamp, line_outcomes, r.as_parts, r.shares, r.hidden

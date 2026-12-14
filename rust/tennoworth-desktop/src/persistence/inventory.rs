@@ -3,13 +3,6 @@ use rusqlite::OptionalExtension;
 use super::{guard, Db, SnapshotItem, SnapshotRank, SnapshotSummary};
 
 impl Db {
-    /// Insert a whole snapshot (header + all item rows) in ONE transaction:
-    /// either every row lands or none does. A mid-insert failure (e.g. the
-    /// game returned two entries resolving to the same slug, tripping the
-    /// `(snapshot_id, slug)` PK) rolls the whole thing back - no orphaned header.
-    /// `taken_at = None` stamps the current UTC time in SQL. Returns the new id.
-    /// Production records through [`Db::record_snapshot`]; tests use this to
-    /// place snapshots at explicit times.
     #[cfg(test)]
     pub fn insert_snapshot(
         &self,
@@ -25,17 +18,10 @@ impl Db {
         Ok(snapshot_id)
     }
 
-    /// Record a scan or import, reusing the latest snapshot when this one holds
-    /// exactly the same items from the same source. Returns the snapshot id.
-    ///
-    /// Each snapshot is ~2.6k rows (~400 KB), and a game left open with automatic
-    /// scanning repeats the same inventory every 15-60 minutes - half the local
-    /// history was duplicates. A repeat only moves the reused snapshot's
-    /// `taken_at` to now, so it still reads as "last confirmed" to reminder
-    /// freshness, and a change is bracketed by the previous snapshot's last
-    /// confirmation and the new one's first. The id stays the same, which is
-    /// right for the latest-snapshot gates: the inventory a batch was reviewed
-    /// against has not changed. Any difference - one count - inserts a new one.
+/// Reuses the latest snapshot when this one holds exactly the same items from
+/// the same source, moving its `taken_at` to now: it still reads as "last
+/// confirmed" to reminder freshness, and the inventory a batch was reviewed
+/// against keeps its id. Any difference - one count - inserts a new one.
     pub fn record_snapshot(
         &self,
         source: &str,
@@ -87,9 +73,6 @@ impl Db {
         Ok(snapshot_id)
     }
 
-    /// The item rows of the most recent snapshot (highest id), or an empty vec
-    /// when no snapshot exists yet. `slug` is the DE item path - the caller
-    /// resolves it to a WFM slug for the market join (see `sellables`).
     pub fn latest_snapshot_items(&self) -> rusqlite::Result<Vec<SnapshotItem>> {
         let conn = guard(&self.conn);
         let mut stmt = conn.prepare(
@@ -107,9 +90,8 @@ impl Db {
         rows.collect()
     }
 
-    /// The ranked rows of the most recent snapshot, or `None` when there is no
-    /// snapshot or it predates ranked rows: its ranked copies are unknown,
-    /// which is not the same as owning none.
+/// `None` when there is no snapshot or it predates ranked rows: its ranked
+/// copies are unknown, which is not the same as owning none.
     pub fn latest_snapshot_ranks(&self) -> rusqlite::Result<Option<Vec<SnapshotRank>>> {
         let conn = guard(&self.conn);
         let Some((id, recorded)): Option<(i64, bool)> = conn
@@ -132,7 +114,6 @@ impl Db {
         snapshot_ranks(&conn, id).map(Some)
     }
 
-    /// The newest snapshot's id and when it was last confirmed, Unix seconds.
     pub fn latest_snapshot_stamp(&self) -> rusqlite::Result<Option<(i64, i64)>> {
         guard(&self.conn)
             .query_row(
@@ -147,13 +128,10 @@ impl Db {
             })
     }
 
-    /// The newest snapshot's id, `None` before the first scan.
     pub fn latest_snapshot_id(&self) -> rusqlite::Result<Option<i64>> {
         guard(&self.conn).query_row("SELECT MAX(id) FROM snapshot", [], |r| r.get(0))
     }
 
-    /// When snapshot `id` was last confirmed, unix seconds; `None` when there
-    /// is no such snapshot.
     pub fn snapshot_taken_at(&self, id: i64) -> rusqlite::Result<Option<i64>> {
         guard(&self.conn)
             .query_row(
@@ -164,8 +142,6 @@ impl Db {
             .optional()
     }
 
-    /// The newest snapshot last confirmed at or before unix time `at`, as its
-    /// id and that time; `None` when every scan is later.
     pub fn snapshot_taken_by(&self, at: i64) -> rusqlite::Result<Option<(i64, i64)>> {
         guard(&self.conn)
             .query_row(
@@ -182,16 +158,14 @@ impl Db {
             })
     }
 
-    /// The snapshot recorded before `id`, if any.
     pub fn previous_snapshot_id(&self, id: i64) -> rusqlite::Result<Option<i64>> {
         guard(&self.conn).query_row("SELECT MAX(id) FROM snapshot WHERE id < ?1", [id], |r| {
             r.get(0)
         })
     }
 
-    /// Every item's copies by rank in snapshot `id`, by DE path: unranked
-    /// copies at rank 0, ranked ones at their rank. `None` when the snapshot is
-    /// missing or predates ranked rows, since its ranks are then unknown.
+/// Unranked copies count at rank 0, ranked ones at their rank. `None` when
+/// the snapshot predates ranked rows, since its ranks are then unknown.
     pub fn snapshot_rank_counts(&self, id: i64) -> rusqlite::Result<Option<RankCounts>> {
         let conn = guard(&self.conn);
         let Some((taken_at, recorded)): Option<(i64, bool)> = conn
@@ -255,8 +229,6 @@ impl Db {
     }
 }
 
-/// The snapshot header and its item rows, inside the caller's transaction so a
-/// failing row (a duplicate slug trips the primary key) leaves no header behind.
 fn insert_snapshot_rows(
     tx: &rusqlite::Transaction<'_>,
     source: &str,
@@ -307,8 +279,6 @@ fn snapshot_ranks(
     rows.collect()
 }
 
-/// One snapshot's copies by rank: DE path → rank → copies, and the unix time
-/// the snapshot was last confirmed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RankCounts {
     pub taken_at: i64,

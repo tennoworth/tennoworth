@@ -1,9 +1,5 @@
-//! Turn a raw DE inventory payload (the exact bytes the scan / a dropped file
-//! produces) into aggregated `SnapshotItem` rows for the history tables.
-//!
-//! The portable inventory walker supplies the same path/count/XP facts used by
-//! the sell table. History keeps stable DE paths so later market revisions can
-//! resolve them without rewriting past snapshots.
+//! History keeps stable DE paths so later market revisions can resolve them
+//! without rewriting past snapshots.
 
 use std::collections::BTreeMap;
 
@@ -11,10 +7,8 @@ use serde_json::Value;
 
 use crate::persistence::{SnapshotItem, SnapshotRank};
 
-/// Aggregate the validated inventory facts by DE path for deterministic history.
 pub fn extract_items(inventory_json: &[u8]) -> serde_json::Result<Vec<SnapshotItem>> {
     let root: Value = serde_json::from_slice(inventory_json)?;
-    // path -> (count, leveled)
     let mut agg: BTreeMap<String, (i64, i64)> = BTreeMap::new();
 
     let rows = market_domain::inventory::flatten_inventory(&root)
@@ -38,7 +32,6 @@ pub fn extract_items(inventory_json: &[u8]) -> serde_json::Result<Vec<SnapshotIt
         .collect())
 }
 
-/// The ranked mods and arcanes of the same payload, by DE path and rank.
 pub fn extract_ranks(inventory_json: &[u8]) -> serde_json::Result<Vec<SnapshotRank>> {
     let root: Value = serde_json::from_slice(inventory_json)?;
     let copies = market_domain::inventory::ranked_copies(&root)
@@ -74,7 +67,7 @@ mod tests {
           ]
         }"#;
         let items = extract_items(json).unwrap();
-        // Sorted by path; Consumables is not a tradeable category → excluded.
+        // Consumables is not a tradeable category.
         let by: std::collections::HashMap<_, _> = items
             .iter()
             .map(|i| (i.slug.as_str(), (i.count, i.leveled)))
@@ -82,19 +75,15 @@ mod tests {
         assert_eq!(by.len(), 3);
         assert_eq!(by["/Lotus/Types/Items/MiscItems/AlloyPlate"], (356872, 0));
         assert_eq!(by["/Lotus/Part"], (3, 0));
-        // Two Excalibur instances aggregate to count 2; one has XP>0 → leveled 1.
         assert_eq!(by["/Lotus/Excalibur"], (2, 1));
     }
 
     #[test]
     fn missing_and_malformed_categories_are_skipped() {
-        // No tradeable categories at all → empty (the "not an inventory" case).
         assert!(extract_items(br#"{"Foo": 1}"#).unwrap().is_empty());
-        // A category that isn't an array is skipped rather than erroring.
         assert!(extract_items(br#"{"MiscItems": "nope"}"#)
             .unwrap()
             .is_empty());
-        // Entry without a path is skipped.
         let items = extract_items(br#"{"MiscItems": [{"ItemCount": 5}]}"#).unwrap();
         assert!(items.is_empty());
     }
