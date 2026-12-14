@@ -18,10 +18,10 @@ impl Db {
         Ok(snapshot_id)
     }
 
-/// Reuses the latest snapshot when this one holds exactly the same items from
-/// the same source, moving its `taken_at` to now: it still reads as "last
-/// confirmed" to reminder freshness, and the inventory a batch was reviewed
-/// against keeps its id. Any difference - one count - inserts a new one.
+    /// Reuses the latest snapshot when this one holds exactly the same items from
+    /// the same source, moving its `taken_at` to now: it still reads as "last
+    /// confirmed" to reminder freshness, and the inventory a batch was reviewed
+    /// against keeps its id. Any difference - one count - inserts a new one.
     pub fn record_snapshot(
         &self,
         source: &str,
@@ -90,8 +90,8 @@ impl Db {
         rows.collect()
     }
 
-/// `None` when there is no snapshot or it predates ranked rows: its ranked
-/// copies are unknown, which is not the same as owning none.
+    /// `None` when there is no snapshot or it predates ranked rows: its ranked
+    /// copies are unknown, which is not the same as owning none.
     pub fn latest_snapshot_ranks(&self) -> rusqlite::Result<Option<Vec<SnapshotRank>>> {
         let conn = guard(&self.conn);
         let Some((id, recorded)): Option<(i64, bool)> = conn
@@ -164,8 +164,8 @@ impl Db {
         })
     }
 
-/// Unranked copies count at rank 0, ranked ones at their rank. `None` when
-/// the snapshot predates ranked rows, since its ranks are then unknown.
+    /// Unranked copies count at rank 0, ranked ones at their rank. `None` when
+    /// the snapshot predates ranked rows, since its ranks are then unknown.
     pub fn snapshot_rank_counts(&self, id: i64) -> rusqlite::Result<Option<RankCounts>> {
         let conn = guard(&self.conn);
         let Some((taken_at, recorded)): Option<(i64, bool)> = conn

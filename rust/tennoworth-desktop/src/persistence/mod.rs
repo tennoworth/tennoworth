@@ -25,14 +25,8 @@ use rusqlite::{Connection, OptionalExtension};
 
 #[derive(Debug)]
 pub enum OpenError {
-    NewerSchema {
-        found: i64,
-        supported: i64,
-    },
-    Backup {
-        path: PathBuf,
-        reason: String,
-    },
+    NewerSchema { found: i64, supported: i64 },
+    Backup { path: PathBuf, reason: String },
     Sqlite(rusqlite::Error),
 }
 

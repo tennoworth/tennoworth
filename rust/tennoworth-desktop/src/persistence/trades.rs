@@ -7,7 +7,7 @@ pub(crate) fn walk_began(started_at: Option<i64>, taken_at: i64) -> i64 {
 }
 
 impl Db {
-/// None means already recorded: callers must not notify or auto-close again.
+    /// None means already recorded: callers must not notify or auto-close again.
     pub fn insert_trade(
         &self,
         t: &crate::contracts::trading::TradeEvent,
@@ -152,7 +152,7 @@ impl Db {
         Ok(Some(walk_began(self.scan_started_at(id)?, taken_at)))
     }
 
-/// The one window holdings, Trade Session, the trade check and My orders read.
+    /// The one window holdings, Trade Session, the trade check and My orders read.
     /// When the scan's trade allowance row has the log position read before
     /// its walk, a trade in that log counts when it ends past the position,
     /// whatever its time, so a sale during the walk is never lost to a clock

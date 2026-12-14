@@ -270,7 +270,7 @@ mod tests {
         );
     }
 
-/// Saved Windows keys were written by keyring 3 (`{user}.{service}`, base64 as UTF-16LE); missing that entry signs every Windows player out.
+    /// Saved Windows keys were written by keyring 3 (`{user}.{service}`, base64 as UTF-16LE); missing that entry signs every Windows player out.
     #[cfg(windows)]
     #[test]
     fn a_key_saved_by_keyring_3_is_still_read_on_windows() {
