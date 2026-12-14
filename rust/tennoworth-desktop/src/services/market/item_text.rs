@@ -1,5 +1,8 @@
-//! Item text for the picture viewer, from the host's `item-text.json`. Offline it
-//! answers from the last copy on disk; any failure is no text, never an error.
+//! Item text for the picture viewer, from the host's `item-text.json` (written
+//! by `tennoworth-pipeline art` from warframestat). Fetched from tennoworth.app,
+//! kept on disk and in memory, refreshed at most daily like the picture index;
+//! offline it answers from the last copy on disk. Any failure is no text,
+//! never an error.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -12,6 +15,7 @@ const TEXT_FILE: &str = "item-text.json";
 const MAX_TEXT: usize = 8 * 1024 * 1024;
 /// The host rewrites the file once a day; asking more often finds nothing new.
 const FRESH: Duration = Duration::from_secs(24 * 3600);
+/// After a failed fetch, wait this long before asking again.
 const RETRY: Duration = Duration::from_secs(3600);
 
 /// What the picture viewer shows under an item's picture.
@@ -66,6 +70,7 @@ impl TextStore {
                     (Instant::now() + FRESH, map)
                 }
                 None => {
+                    // Keep what we had; offline on first use, read the last copy on disk.
                     let held = guard.take().map(|(_, map)| map).or_else(|| {
                         std::fs::read(self.dir.join(TEXT_FILE))
                             .ok()
@@ -103,6 +108,8 @@ impl TextStore {
     }
 }
 
+/// The `items` map, keeping only plain slugs with some text; `None` when the
+/// body is not an item-text file at all.
 fn parse(body: &[u8]) -> Option<HashMap<String, ItemText>> {
     let doc: serde_json::Value = serde_json::from_slice(body).ok()?;
     let items = doc.get("items")?.as_object()?;

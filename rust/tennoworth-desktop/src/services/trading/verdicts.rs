@@ -26,6 +26,7 @@ pub(crate) struct Judge {
     pub evidence: Evidence,
     /// Each order's quantity in the order book read before the scan's walk.
     pub book_at_scan: Option<BTreeMap<String, u32>>,
+    /// When the scan's walk began, epoch ms.
     pub started_at: Option<i64>,
     /// The next scan is coming and settles the listing of a sale waiting
     /// for it: automatic scanning and the sale follow-up are both on.
@@ -134,6 +135,8 @@ pub struct OrderVerdicts {
     pub watched_until: Option<i64>,
 }
 
+/// [`OrderVerdicts`] for `book`, the account's orders as last read; `None`
+/// when they could not be read.
 pub(crate) fn order_verdicts(
     db: &Db,
     market: &MarketData,

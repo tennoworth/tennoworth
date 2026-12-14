@@ -6,7 +6,8 @@
 //! user needs to know whether the ledger and the automatic listing updates are
 //! still keeping up.
 //!
-//! The state lives in memory so it survives the database failure that caused it.
+//! The state lives in memory, so it survives the database failure that caused it
+//! and a webview that mounts later can read it.
 
 use std::sync::{Arc, Mutex};
 
@@ -33,6 +34,11 @@ pub enum RecordingState {
     Paused(RecordingStop),
 }
 
+/// The tailer's readable health, shared with the commands that report it.
+///
+/// A plain mutex rather than an atomic: one writer updates a small struct and
+/// readers take a copy to serialize, so the lock is never held across the
+/// ledger, the network, or a notification.
 pub struct Recorder {
     state: Mutex<RecordingState>,
 }
@@ -48,6 +54,8 @@ impl Recorder {
         crate::poison::guard(&self.state).clone()
     }
 
+    /// Replace the state. Returns whether it changed, so the caller can emit a
+    /// single event per transition instead of one per poll.
     pub fn set(&self, next: RecordingState) -> bool {
         let mut state = crate::poison::guard(&self.state);
         if *state == next {
@@ -80,7 +88,9 @@ impl Default for Recorder {
 /// names something the user can act on.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PollOutcome {
+    /// The log could not be read this poll.
     pub log_error: Option<String>,
+    /// The ledger refused the trade at the cursor, with its reason.
     pub ledger_error: Option<String>,
     /// The game runs in a language the trade reader cannot read. Set and
     /// cleared by the log's language line, not by each poll, so the warning

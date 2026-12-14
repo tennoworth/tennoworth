@@ -27,6 +27,9 @@ fn is_fish(facts: &Value) -> bool {
         .is_some_and(|sizes| sizes.iter().any(|size| size == "large"))
 }
 
+/// The market a case's item facts come from: tags the scan reads (or does
+/// not), a priced rank, a path for each item a path names, and a recipe for
+/// each set, one with a part the market does not know when it is unresolved.
 fn market_of(input: &Value) -> MarketData {
     let (mut items, mut paths, mut catalog, mut sets) =
         (Map::new(), Map::new(), Map::new(), Map::new());
@@ -77,6 +80,7 @@ fn market_of(input: &Value) -> MarketData {
     .unwrap()
 }
 
+/// One trade of `items` (name, copies, direction), a while after the scan.
 fn trade(
     db: &Db,
     at: i64,
@@ -140,6 +144,7 @@ fn record_window(db: &Db, window: &Value) {
     }
 }
 
+/// The database a case's scan, keep rules and trades are recorded in.
 fn db_of(input: &Value) -> Db {
     let db = Db::open_in_memory().unwrap();
     let keep = &input["keep"];
@@ -676,6 +681,8 @@ fn gather_reads_the_scan_the_book_before_its_walk_and_the_scanner_from_the_app()
     .unwrap();
     let path = std::env::temp_dir().join(format!("verdicts-gather-{}.jwt", std::process::id()));
     let session = Arc::new(WfmSession::for_test(path));
+    // The name another test may leave the game log playing as, so the
+    // evidence does not hang on which test ran first.
     session.debug_set_unlocked(wfm_trading::orders::listing::Unlocked {
         jwt: "jwt.header.body.sig".into(),
         username: "Tenno-One".into(),

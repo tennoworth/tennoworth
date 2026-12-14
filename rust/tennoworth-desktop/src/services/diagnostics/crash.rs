@@ -25,15 +25,19 @@ struct Marker {
     version: AppVersion,
 }
 
+/// How the last run ended, when it was not on purpose.
 pub(super) enum Ending {
     Panic(PanicRecord),
+    /// No panic was recorded. A forced quit or a power cut looks the same.
     Abnormal(AppVersion),
 }
 
 pub(super) struct Session {
     record: PathBuf,
     marker: PathBuf,
+    /// True until an intended exit. The panic hook never takes this lock.
     running: Mutex<bool>,
+    /// Startup is about to stop for a reason that is already recorded.
     expected: AtomicBool,
     panicked: AtomicBool,
 }
@@ -49,6 +53,7 @@ impl Session {
         }
     }
 
+    /// A panic explains the marker it leaves, so it is never both.
     pub(super) fn last_ending(&self) -> Option<Ending> {
         if let Some(record) = read::<PanicRecord>(&self.record).filter(|r| r.schema == SCHEMA) {
             return Some(Ending::Panic(record));
@@ -73,6 +78,7 @@ impl Session {
 
     pub(super) fn disarm(&self) -> std::io::Result<()> {
         let _running = crate::poison::guard(&self.running);
+        // A write cut short leaves a partial beside the marker, under either name.
         remove(&atomic_file::partial_path(&self.marker)?)?;
         remove(&self.marker.with_extension("tmp"))?;
         remove(&self.marker)
@@ -87,6 +93,7 @@ impl Session {
         *crate::poison::guard(&self.running) = true;
         if recording.load(Ordering::Acquire) {
             self.arm();
+            // It may have been turned off while the marker was written.
             if !recording.load(Ordering::Acquire) {
                 let _ = self.disarm();
             }

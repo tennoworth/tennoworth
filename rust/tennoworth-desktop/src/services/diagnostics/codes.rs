@@ -198,6 +198,7 @@ const OUR_CRATES: [&str; 7] = [
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CrashLocation {
     path: [u8; 96],
+    /// 0 for a dependency.
     length: u8,
     line: u32,
 }
@@ -213,6 +214,8 @@ impl Default for CrashLocation {
 }
 
 impl CrashLocation {
+    /// From the compiler's path, which is relative to `rust/` for our crates,
+    /// with the separators of the system that built it. Allocates nothing.
     pub fn of(file: &str, line: u32) -> Self {
         let mut location = Self {
             line,
@@ -282,6 +285,7 @@ impl<'de> Deserialize<'de> for CrashLocation {
     }
 }
 
+/// An HTTP status from 100 to 599, and nothing else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u16")]
 pub struct HttpStatus(u16);
@@ -298,6 +302,8 @@ impl TryFrom<u16> for HttpStatus {
     }
 }
 
+/// The only thing `record` accepts. Only a problem built here can be written,
+/// so an invalid combination cannot be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Problem {
     code: ProblemCode,
@@ -309,6 +315,7 @@ impl Problem {
         Self { code, status: None }
     }
 
+    /// The status is dropped when it is out of range or the code takes none.
     pub fn with_status(code: ProblemCode, status: u16) -> Self {
         let status = HttpStatus::try_from(status).ok();
         Self {
@@ -340,6 +347,7 @@ pub enum ComponentState {
 }
 
 impl ComponentState {
+    /// One state for two faults: a failure first, then whatever is known.
     pub fn or_worse(self, other: Self) -> Self {
         match (self, other) {
             (Self::Failing { .. }, _) | (_, Self::Unknown) => self,
@@ -388,6 +396,7 @@ impl Hour {
         Self(time.as_second().div_euclid(3600))
     }
 
+    /// Hours from `earlier` to `self`, negative when `earlier` is later.
     pub fn since(self, earlier: Hour) -> i64 {
         self.0.saturating_sub(earlier.0)
     }
@@ -418,6 +427,7 @@ impl<'de> Deserialize<'de> for Hour {
     }
 }
 
+/// `major.minor.patch` of the build that recorded the problem.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AppVersion([u16; 3]);
 

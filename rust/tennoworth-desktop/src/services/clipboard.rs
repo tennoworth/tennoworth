@@ -14,6 +14,7 @@ pub(crate) fn copy(text: &str) -> Result<(), String> {
     let mut guard = CLIPBOARD
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+    // A handle whose display connection broke fails every call; reopen once.
     for attempt in 0..2 {
         if guard.is_none() {
             *guard =

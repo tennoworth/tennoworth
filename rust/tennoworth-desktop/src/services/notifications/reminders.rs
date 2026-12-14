@@ -455,6 +455,13 @@ fn evaluate(app: &AppHandle) {
         tracing::warn!("notification cleanup failed: {e}");
     }
 }
+/// Start the reminder loop.
+///
+/// `on_market_refresh` is the presentation work a refreshed market implies -
+/// today, rebuilding the tray so it stops offering prices that were just
+/// replaced. It is injected by the composition root rather than called here
+/// because the tray is the shell's, and a service that names the shell layer
+/// cannot be used without it.
 pub fn start(app: AppHandle, on_market_refresh: impl Fn(&AppHandle) + Send + 'static) {
     if let Err(e) = std::thread::Builder::new()
         .name("notification-reminders".into())

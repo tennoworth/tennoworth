@@ -1,3 +1,5 @@
+//! The history file. Only the writer thread in `mod.rs` touches it.
+
 use super::codes::{
     AppVersion, CrashLocation, Hour, Problem, ProblemArea, ProblemCode, ProblemEntry,
 };
@@ -9,6 +11,7 @@ const SCHEMA: u32 = 1;
 const MAX_AGE_HOURS: i64 = 7 * 24;
 const MAX_ENTRIES: usize = 200;
 const MAX_FILE_BYTES: u64 = 128 * 1024;
+/// A clock moved back leaves entries in the future; one hour covers rounding.
 const MAX_AHEAD_HOURS: i64 = 1;
 
 #[derive(Serialize)]
@@ -17,6 +20,7 @@ struct FileOut<'a> {
     entries: &'a [ProblemEntry],
 }
 
+/// Read before anything else, so a newer file is recognised whatever its shape.
 #[derive(Deserialize)]
 struct SchemaOnly {
     schema: u32,
@@ -32,7 +36,9 @@ struct FileIn {
 
 enum Loaded {
     Entries(Vec<ProblemEntry>),
+    /// Unusable and ours to replace.
     Corrupt,
+    /// A newer build's file, or one that cannot be read: not ours to replace.
     Untouchable,
 }
 
@@ -56,7 +62,8 @@ fn load(path: &Path) -> Loaded {
     };
     let mut entries = Vec::new();
     for value in file.entries {
-        // A newer build may add codes without a new schema; drop those entries.
+        // A newer build may add codes without a new schema. After a downgrade
+        // those entries are dropped; anything else wrong is corruption.
         if names_a_later_code(&value) {
             continue;
         }
@@ -104,6 +111,7 @@ impl Store {
         store
     }
 
+    /// The file was corrupt and nothing has replaced it yet.
     pub(super) fn needs_reset(&self) -> bool {
         self.unsaved && self.entries.is_empty()
     }
@@ -121,6 +129,7 @@ impl Store {
         self.prune(hour);
     }
 
+    /// Add what another run left. Its hour is not now, so the caller prunes.
     pub(super) fn add_from(
         &mut self,
         problem: Problem,
@@ -180,6 +189,8 @@ impl Store {
     /// entries stay listed if the file could not be deleted, so the app never
     /// says they are gone while they are not.
     pub(super) fn delete(&mut self) -> std::io::Result<()> {
+        // A write cut short leaves its copy of the entries beside the file,
+        // under either the current or an earlier name.
         remove(&atomic_file::partial_path(&self.path)?)?;
         remove(&self.path.with_extension("tmp"))?;
         remove(&self.path)?;
@@ -198,6 +209,7 @@ pub(super) fn remove(path: &Path) -> std::io::Result<()> {
     }
 }
 
+/// Replace `path` in one step, readable only by this user from the first write.
 pub(super) fn replace(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     atomic_file::write(path, bytes, atomic_file::Access::Private)
 }
@@ -240,6 +252,7 @@ mod tests {
         first.add(Problem::new(ProblemCode::BackupFailed), now());
         first.save();
         first.add(Problem::new(ProblemCode::OpenFailed), now().plus(1));
+        // The second save replaces an existing file, which Windows must allow.
         first.save();
         assert!(first.can_save() && !first.unsaved);
 
@@ -360,6 +373,7 @@ mod tests {
     #[test]
     fn entries_stay_listed_when_the_file_cannot_be_deleted_or_written() {
         let (dir, mut store) = with_file(&file(ENTRY));
+        // A directory in the way refuses both the write and the delete.
         std::fs::create_dir(partial(&store.path)).unwrap();
         store.add(Problem::new(ProblemCode::BackupFailed), now());
         store.save();

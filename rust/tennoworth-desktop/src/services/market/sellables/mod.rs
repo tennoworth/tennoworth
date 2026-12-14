@@ -44,6 +44,10 @@ pub use quantities::Held;
 pub(crate) use ranking::tests::pick_lists;
 pub use ranking::{build_notification, rank_sellables, top_picks};
 
+/// Compile-time floors - always present because `frontend/public/*.json` is
+/// committed (unlike the gitignored `dist-desktop`, so `include_str!` never
+/// breaks a fresh checkout). The market floor is only used when the app-data
+/// cache is absent/corrupt; the catalog never changes at runtime.
 pub(crate) const BUNDLED_MARKET: &str =
     include_str!("../../../../../../frontend/public/market.json");
 const BUNDLED_CATALOG: &str = include_str!("../../../../../../frontend/public/wfstat-catalog.json");
@@ -825,6 +829,7 @@ mod tests {
         assert_eq!(market.held_rows(&db).unwrap().unresolved, Some(2));
     }
 
+    /// A unique empty dir per test, so a parallel run never shares a cache.
     fn temp_dir(tag: &str) -> std::path::PathBuf {
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let dir = std::env::temp_dir().join(format!(
@@ -969,6 +974,8 @@ mod tests {
         );
     }
 
+    /// The tray reads its own set entries into market-domain's index; the
+    /// resolution rules are tested there, the reading here.
     #[test]
     fn tray_usage_index_reads_the_market_sets() {
         let market: MarketData = serde_json::from_str(include_str!(concat!(
@@ -1040,6 +1047,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// Native readers load the market from timers, the tray and the overlay, so
+    /// an unchanged file is parsed once and shared; a refresh that replaces it
+    /// is picked up on the next load.
     #[test]
     fn load_parses_once_until_the_cache_file_changes() {
         let dir = temp_dir("memo");
@@ -1126,7 +1136,8 @@ mod tests {
         }
     }
 
-    // tests/fixtures/name-guess.json pins market_domain::inventory's guesses.
+    // tests/fixtures/name-guess.json pins market_domain::inventory's guesses,
+    // the only implementation since the browser resolver was retired.
     #[derive(Deserialize)]
     struct PathGuessCase {
         path: String,

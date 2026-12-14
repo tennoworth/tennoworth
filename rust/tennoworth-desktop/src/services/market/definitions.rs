@@ -17,7 +17,15 @@
 //! that. Its payload names `purpose: "scan-definitions"`, so a signed policy can
 //! never be replayed as definitions. A build without the key fetches nothing.
 //!
-//! The arity check does not bound a definition's cost. Iterating
+//! Deliberately NOT sharing `market::refresh_with`: the market refresh hands the
+//! SPA a body and freshness timestamp to compare against what it rendered,
+//! whereas this either installs a pattern set or leaves the compiled-in
+//! defaults and reports nothing to the UI. The shared pieces are imported.
+//!
+//! The arity check counts capture groups, so a pattern whose required groups
+//! can be absent (a top-level alternation or an optional group) passes it. The
+//! match loop reads those groups as Options, so an absent group cannot abort
+//! the app. The arity check does not bound a definition's cost either. Iterating
 //! matches is `O(m * n^2)` in the worst case even without backtracking, and a
 //! captured value is arbitrarily long, so a definition can spend unbounded CPU
 //! and memory without ever matching a credential. Only a scan-side budget
@@ -52,7 +60,7 @@ struct DesktopDefinitions {
 }
 
 /// Same origin as the market snapshot - no new third-party egress, so
-/// SECURITY.md's audited list is unchanged.
+/// SECURITY.md's audited list is unchanged. Overridable for the probe/tests.
 const DEFINITIONS_URL: &str = "https://tennoworth.app/definitions.json";
 const CACHE_FILE: &str = "definitions.json";
 const ETAG_FILE: &str = "definitions.etag";
@@ -73,12 +81,21 @@ fn etag_path(dir: &Path) -> PathBuf {
 /// definitions update is maintenance, not news.
 #[derive(Debug, Default, PartialEq)]
 pub struct DefinitionsOutcome {
+    /// A pattern set was installed (from the network or the cache).
     pub installed: bool,
+    /// The fetch delivered a new body (false on 304/offline/error).
     pub fetched: bool,
+    /// Patterns the file supplied that were refused, with reasons.
     pub rejected: Vec<String>,
+    /// The reward-screen log markers the file supplied, not yet validated.
+    /// Their owner is the overlay, which installs them and reports a refusal
+    /// into `rejected`; definitions only carries them.
     pub reward_log_markers: Vec<String>,
 }
 
+/// Install whatever definitions we can find, preferring a fresh fetch and
+/// falling back to the last cached copy.
+///
 /// Called in the background at startup: a scan that happens before this lands
 /// simply uses the compiled-in defaults, which is the correct behaviour and not
 /// worth blocking app start for.
@@ -183,6 +200,8 @@ fn read_cache(dir: &Path) -> Option<String> {
 /// response decide how much memory the app allocates.
 const MAX_DEFINITION_BYTES: usize = 64 * 1024;
 
+/// Conditional GET. Returns a body only on a validated 200; every other
+/// outcome is None and leaves the cache untouched.
 fn fetch(dir: &Path, url: &str, keys: &Keys, fault: &Fault) -> Option<DesktopDefinitions> {
     let prior_etag = std::fs::read_to_string(etag_path(dir))
         .ok()
@@ -213,6 +232,8 @@ fn fetch(dir: &Path, url: &str, keys: &Keys, fault: &Fault) -> Option<DesktopDef
         .and_then(|v| v.to_str().ok())
         .map(str::to_string);
 
+    // Bounded: this body decides how much memory the app allocates, and it
+    // comes from the network.
     let body = match read_bounded(resp, MAX_DEFINITION_BYTES) {
         Ok(b) => b,
         Err(e) => {
@@ -250,6 +271,7 @@ fn fetch(dir: &Path, url: &str, keys: &Keys, fault: &Fault) -> Option<DesktopDef
             Some(tag) => {
                 let _ = write_atomic(&etag_path(dir), tag.as_bytes());
             }
+            // No ETag means the next start does a full GET - correct, not an error.
             None => {
                 let _ = std::fs::remove_file(etag_path(dir));
             }
@@ -258,6 +280,9 @@ fn fetch(dir: &Path, url: &str, keys: &Keys, fault: &Fault) -> Option<DesktopDef
     Some(defs)
 }
 
+/// Drop the cached definitions and its validator, so the next start falls back
+/// to the compiled-in patterns. This is the recovery path for a cache that turns
+/// out to be unusable.
 fn reset_cache(dir: &Path) {
     let _ = std::fs::remove_file(cache_path(dir));
     let _ = std::fs::remove_file(etag_path(dir));
@@ -283,6 +308,7 @@ mod tests {
         p
     }
 
+    /// Serves one response then exits, like market.rs's mock.
     fn serve_once(
         body: &'static str,
         status_line: &'static str,
@@ -315,6 +341,7 @@ mod tests {
         })
     }
 
+    /// A fixture case serialized as the file the site serves.
     fn body(case: &str) -> &'static str {
         Box::leak(fixture()[case].to_string().into_boxed_str())
     }

@@ -1,13 +1,18 @@
+//! Durable notifications. Producers describe evidence; this module owns delivery.
+
 pub(crate) mod reminders;
 
 use crate::persistence::Db;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_notification::NotificationExt;
 
+// The contract lives beside the layers that share it; re-exported here because
+// every producer already names it through this module.
 pub use crate::contracts::notification::{
     categories_match_contract, Candidate, Notification, Preferences, IN_GAME_CATEGORIES,
 };
 
+/// Emitted when the inbox changes, so an open surface reloads without polling.
 pub const EVENT: &str = "notifications-changed";
 
 pub struct InGameRequest<'a> {
@@ -15,11 +20,15 @@ pub struct InGameRequest<'a> {
     pub title: &'a str,
     pub detail: &'a str,
     pub whisper: Option<&'a str>,
+    /// The player asked for the whisper to be copied when the card shows.
     pub copy_whisper: bool,
 }
 
 type InGameSink = Box<dyn Fn(&InGameRequest<'_>) -> bool + Send + Sync>;
 
+/// Where "Show in game" notifications go. Startup installs the overlay here,
+/// so this service never has to know the overlay exists. With nothing
+/// installed every notification is delivered the ordinary way.
 #[derive(Default)]
 pub struct InGameDelivery(std::sync::RwLock<Option<InGameSink>>);
 
@@ -28,6 +37,7 @@ impl InGameDelivery {
         *self.0.write().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(sink));
     }
 
+    /// True when the card was shown; false means "deliver it the ordinary way".
     fn deliver(&self, request: &InGameRequest<'_>) -> bool {
         self.0
             .read()
@@ -56,7 +66,8 @@ pub fn publish(app: &AppHandle, candidate: Candidate) -> Result<bool, String> {
         return Ok(false);
     };
     // Decided after the row is stored: the inbox keeps the record whichever
-    // way it is delivered.
+    // way it is delivered, and polling and streaming have already been
+    // deduplicated by the insert.
     if wants_in_game(&prefs, &candidate.category)
         && app.try_state::<InGameDelivery>().is_some_and(|sink| {
             sink.deliver(&InGameRequest {

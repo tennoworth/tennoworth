@@ -87,6 +87,7 @@ async fn fetch(client: &reqwest::Client, url: &str) -> Result<Vec<CommunityRiven
     Ok(newest(body))
 }
 
+/// Empty in builds and launches that never contact the service.
 #[tauri::command]
 pub async fn community_riven_prices() -> Result<Vec<CommunityRivenPrice>, String> {
     if !usage::allowed() {

@@ -1,6 +1,11 @@
 //! Automatic scanning: while the game is running, rescan it on a user-chosen
 //! cadence instead of waiting for a click.
 //!
+//! Detection and the memory read stay in game-acquisition (`find_wf_pid` /
+//! `scan_session`), so this module adds a schedule, not a second scan path.
+//! The timing decision is pure ([`decide`]) and tested; the loop around it is
+//! the same thin shell as `services/watches/poll.rs`.
+//!
 //! Two rules are deliberately NOT user options:
 //!
 //! * A scan records a new snapshot, and both
@@ -24,8 +29,11 @@ use tauri::{AppHandle, Manager};
 
 use crate::persistence::Db;
 
+/// Where the settings ride in the `setting` key/value table.
 pub const SETTINGS_KEY: &str = "auto-scan-v1";
 
+/// How often the loop wakes to re-evaluate. Cheap: one process-list refresh,
+/// and a scan only when [`decide`] says so.
 pub const TICK: Duration = Duration::from_secs(30);
 
 /// How long a freshly detected game run is left alone before the first scan.
@@ -88,6 +96,7 @@ impl Nudge {
     }
 }
 
+/// The latest nudge: when it was noted and when its scan is due.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Nudged {
     pub noted_at: Instant,
@@ -169,12 +178,17 @@ pub enum TradeActivity {
 /// memory walk never runs mid-trade or between two trades with one buyer.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TradeSession {
+    /// When the latest activity was, while a session is on.
     last: Option<Instant>,
+    /// A window or the post is open.
     open: bool,
+    /// A trade completed in this session.
     traded: bool,
 }
 
 impl TradeSession {
+    /// Take in `activity` at `now`. Returns whether a trade happened when it
+    /// ends the session, `None` otherwise.
     pub fn record(&mut self, activity: TradeActivity, now: Instant) -> Option<bool> {
         let ended = self.expire(now);
         match activity {
@@ -202,6 +216,8 @@ impl TradeSession {
         ended
     }
 
+    /// Whether a session is on at `now`, ending it when it has gone quiet;
+    /// the second value is [`Self::record`]'s.
     pub fn active(&mut self, now: Instant) -> (bool, Option<bool>) {
         let ended = self.expire(now);
         (self.last.is_some(), ended)
@@ -226,6 +242,7 @@ impl TradeSession {
 /// one DE request, so the choices stay coarse on purpose.
 pub const CADENCE_CHOICES: [u32; 3] = [15, 30, 60];
 
+/// Cadence for a settings blob that names none.
 pub const DEFAULT_CADENCE_MINUTES: u32 = 30;
 
 /// The user's automatic-scan preferences, one JSON blob in the settings table.
@@ -254,6 +271,8 @@ impl Default for AutoScanSettings {
 }
 
 impl AutoScanSettings {
+    /// Snap the cadence onto an offered choice.
+    ///
     /// Applied on read as well as on write: a row an older build stored (when
     /// the generic `set_setting` could still reach it) may hold a value this
     /// module never validated.
@@ -465,6 +484,7 @@ pub enum Decision {
     Scan,
 }
 
+/// Decide one tick. Pure: no clock, no process lookup, no I/O.
 pub fn decide(tick: &Tick) -> Decision {
     if !tick.enabled {
         return Decision::Off;
@@ -570,6 +590,7 @@ fn after_nudge(tick: &Tick, run: Run, due: Instant) -> Instant {
     due.min(earliest)
 }
 
+/// When the game loaded the inventory after `last`.
 fn loaded_since(tick: &Tick, last: Option<Instant>) -> Option<Instant> {
     tick.nudge
         .and_then(|nudge| nudge.synced_at)
@@ -614,6 +635,8 @@ fn wait_or_scan(due: Instant, now: Instant) -> Decision {
     }
 }
 
+/// Read the stored settings, falling back to the default (off) for an absent,
+/// corrupt, or hand-written value.
 pub fn load_settings(db: &Db) -> AutoScanSettings {
     db.get_setting(SETTINGS_KEY)
         .ok()
@@ -623,6 +646,7 @@ pub fn load_settings(db: &Db) -> AutoScanSettings {
         .sanitized()
 }
 
+/// Persist the settings and return what was actually stored.
 pub fn save_settings(db: &Db, settings: AutoScanSettings) -> Result<AutoScanSettings, String> {
     let settings = settings.sanitized();
     let raw = serde_json::to_string(&settings).map_err(|e| e.to_string())?;
@@ -631,6 +655,13 @@ pub fn save_settings(db: &Db, settings: AutoScanSettings) -> Result<AutoScanSett
     Ok(settings)
 }
 
+/// Start the background loop. Detached thread: sleep, evaluate, maybe scan.
+/// Nothing here can take the app down - every failure is logged and the loop
+/// simply re-evaluates on the next tick.
+///
+/// `on_scanned` runs after each recorded scan, as it does after the manual and
+/// tray scans: the shell passes its tray and notification refresh, which this
+/// layer cannot import.
 pub fn start(app: AppHandle, on_scanned: fn(&AppHandle)) {
     std::thread::Builder::new()
         .name("auto-scan".into())
@@ -643,6 +674,8 @@ pub fn start(app: AppHandle, on_scanned: fn(&AppHandle)) {
     clippy::too_many_arguments,
     reason = "one argument per Tick field the loop reads from its own state"
 )]
+/// Assemble one tick's inputs. A function rather than a closure so the loop can
+/// keep mutating its bookkeeping after an attempt.
 fn tick_at(
     settings: AutoScanSettings,
     held: bool,
@@ -839,6 +872,8 @@ mod tests {
 
     const HOUR: Duration = Duration::from_secs(60 * 60);
 
+    /// `Instant - Duration`. The workspace denies unchecked time subtraction
+    /// everywhere, tests included.
     fn ago(base: Instant, offset: Duration) -> Instant {
         base.checked_sub(offset)
             .expect("the test base instant is far enough from zero")

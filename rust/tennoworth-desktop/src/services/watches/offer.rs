@@ -107,6 +107,7 @@ pub(crate) fn whisper(
     ))
 }
 
+/// The offer a fired watch would hand over, when the order names its player.
 pub(crate) fn offer_for(
     watch: &Watch,
     price: i64,
@@ -160,6 +161,8 @@ pub fn dismiss_watch_offer(app: AppHandle, state: State<'_, OfferState>) {
     let _ = app.emit(EVENT_WATCH_OFFER, ());
 }
 
+/// Copy the offer's whisper from Rust: the webview's clipboard API is not
+/// available in every desktop webview.
 #[tauri::command]
 pub fn copy_watch_whisper(state: State<'_, OfferState>) -> Result<(), String> {
     let offer = fresh(state.get(), unix_now()).ok_or("This offer has expired.")?;
@@ -233,6 +236,7 @@ pub async fn recheck_watch_offer(app: AppHandle) -> Result<Option<WatchOffer>, S
         }
         .and_then(|(p, by)| super::poll::price_for_watch(&offer.side, p).map(|p| (p, by)));
         let updated = rechecked(offer, best, unix_now());
+        // The banner may have been dismissed while the request ran.
         if state
             .get()
             .is_some_and(|current| current.watch_id == updated.watch_id)

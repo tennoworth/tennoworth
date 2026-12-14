@@ -6,6 +6,12 @@
 //! a sale completing mid-batch cannot PATCH an order the reviewed plan already
 //! reconciled against, and a logout cannot unlink the saved batch between an
 //! adjustment's read and its write.
+//!
+//! It is deliberately thin: it acquires the session's one guard and hands back
+//! the unlocked account, and the caller performs its own send. The sends differ
+//! in ways that matter (a batch persists between items, an adjustment reads the
+//! orders first, a manual edit validates protection), so one method would either
+//! lose the differences or grow into the abstraction the plan rules out.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -71,6 +77,9 @@ impl OrderMutations {
         }
     }
 
+    /// The guard alone, for a caller that already holds an account or needs to
+    /// do its own error mapping - the batch plan resumes from an account it
+    /// decrypted earlier, and the tailer has no account until it reads one.
     pub fn begin_only(&self) -> Result<AccountGuard<'_>, CmdError> {
         let guard = self
             .session
@@ -119,6 +128,8 @@ mod tests {
         p
     }
 
+    /// The invariant this type exists for: one account, one mutation at a time,
+    /// whichever caller asks.
     #[test]
     fn a_second_caller_is_refused_while_one_holds_the_account() {
         let session = Arc::new(WfmSession::for_test(tmp_path("serialize")));
@@ -184,6 +195,7 @@ mod tests {
         };
         held.wait();
         let automatic = OrderMutations::new(Arc::clone(&session));
+        // Too short a wait still ends busy.
         let refused = automatic
             .begin_only_waiting(Duration::from_millis(50))
             .err()
@@ -262,6 +274,9 @@ mod tests {
         );
     }
 
+    /// Authorizing without a session is a typed refusal, not a panic - the
+    /// caller surfaces `needs_login`/`needs_unlock` and the SPA opens its
+    /// dialogs.
     #[test]
     fn authorizing_without_an_unlocked_session_is_typed() {
         let session = Arc::new(WfmSession::for_test(tmp_path("locked")));

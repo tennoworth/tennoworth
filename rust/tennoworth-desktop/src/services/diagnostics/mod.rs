@@ -3,6 +3,10 @@
 //! Nothing here sends anything, and nothing here can hold text: `record` takes a
 //! closed `Problem` (see `codes.rs`). It is separate from `telemetry/`, which
 //! holds what a user opted in to sending.
+//!
+//! One thread owns the file. Records, Clear and turning the history off reach it
+//! through one queue and are handled in order. It also keeps its own on/off
+//! flag, so a record that arrives late cannot bring deleted entries back.
 
 mod codes;
 mod crash;
@@ -23,14 +27,17 @@ use store::Store;
 
 const QUEUE: usize = 256;
 const WRITE_EVERY: Duration = Duration::from_secs(5);
+/// Drops old entries while the app sits in the tray with nothing to record.
 const PRUNE_EVERY: Duration = Duration::from_secs(60 * 60);
 const ANSWER_WITHIN: Duration = Duration::from_secs(5);
 
 static RECORDER: OnceLock<Recorder> = OnceLock::new();
 
+/// The change was not fully saved or the history not fully deleted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NotDone;
 
+/// Start recording. Before the database opens, so its failures are recorded.
 pub fn start(data_dir: &Path) {
     let Some(dir) = storage_dir(data_dir) else {
         return;
@@ -40,6 +47,8 @@ pub fn start(data_dir: &Path) {
     }
 }
 
+/// Probes and test builds record nothing. Debug builds share the installed
+/// app's data directory, so they keep a history of their own.
 fn storage_dir(data_dir: &Path) -> Option<PathBuf> {
     if !super::is_user_session() {
         return None;
@@ -51,6 +60,7 @@ fn storage_dir(data_dir: &Path) -> Option<PathBuf> {
     std::fs::create_dir_all(&dir).ok().map(|()| dir)
 }
 
+/// Note a problem. Never blocks and never fails: a full queue drops it.
 pub fn record(problem: Problem) {
     #[cfg(test)]
     RECORDED_HERE.with_borrow_mut(|seen| seen.push(problem));
@@ -64,11 +74,14 @@ thread_local! {
     static RECORDED_HERE: std::cell::RefCell<Vec<Problem>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// What this test's thread has recorded since it last asked.
 #[cfg(test)]
 pub fn take_recorded() -> Vec<Problem> {
     RECORDED_HERE.take()
 }
 
+/// Keep the default hook's output and add a record with no text in it. Until
+/// `start` has a place to write, or with the history off, it adds nothing.
 pub fn install_panic_hook() {
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic| {
@@ -91,18 +104,22 @@ pub fn resume_session() {
     }
 }
 
+/// Startup stops after this, for a reason already recorded. Tauri turns that
+/// into a panic, which is not a second problem.
 pub fn expect_startup_failure() {
     if let Some(recorder) = RECORDER.get() {
         recorder.session.expect_failure();
     }
 }
 
+/// Whether the last run ended in a panic. True once, so it is offered once.
 pub fn take_crash_notice() -> bool {
     RECORDER
         .get()
         .is_some_and(|recorder| recorder.crash_notice.swap(false, Ordering::AcqRel))
 }
 
+/// The page can fail in a loop, so each kind is recorded once per run.
 pub fn record_frontend(failure: FrontendFailure) {
     static SEEN: [AtomicBool; 4] = [const { AtomicBool::new(false) }; 4];
     let seen = SEEN.get(failure as usize);
@@ -111,12 +128,14 @@ pub fn record_frontend(failure: FrontendFailure) {
     }
 }
 
+/// Write what is waiting, for at most `limit`. For when the process is ending.
 pub fn flush(limit: Duration) {
     if let Some(recorder) = RECORDER.get() {
         recorder.ask(limit, Message::Flush);
     }
 }
 
+/// Blocks on the file, so call it off the main thread.
 pub fn history() -> Result<ProblemHistory, NotDone> {
     match RECORDER.get() {
         Some(recorder) => recorder.history(),
@@ -124,14 +143,19 @@ pub fn history() -> Result<ProblemHistory, NotDone> {
     }
 }
 
+/// Blocks on the file, so call it off the main thread.
 pub fn set_enabled(enabled: bool) -> Result<(), NotDone> {
     RECORDER.get().ok_or(NotDone)?.set_enabled(enabled)
 }
 
+/// Blocks on the file, so call it off the main thread.
 pub fn clear() -> Result<(), NotDone> {
     RECORDER.get().ok_or(NotDone)?.clear()
 }
 
+/// One thing that can be failing. It is recorded when it starts failing or
+/// fails in a new way, and not again until it has worked, so a count means
+/// occurrences rather than retries.
 pub struct Fault(Mutex<ComponentState>);
 
 impl Default for Fault {
@@ -190,7 +214,8 @@ impl Recorder {
         let recording = recorder.recording.clone();
         let session = recorder.session.clone();
         let crash_notice = recorder.crash_notice.clone();
-        // Before anything else can panic, so a new record is not taken for an old one.
+        // Before anything else can panic, so a new record is not taken for an old
+        // one, and the marker is this run's.
         let ending = session.last_ending().filter(|_| choice == Choice::On);
         match choice {
             Choice::On => {
@@ -250,6 +275,7 @@ impl Recorder {
 
     fn set_enabled(&self, enabled: bool) -> Done {
         if !enabled {
+            // Stop now, even if saving the choice then fails.
             self.recording.store(false, Ordering::Release);
         }
         self.ask(ANSWER_WITHIN, |reply| Message::SetEnabled(enabled, reply))
@@ -283,9 +309,13 @@ impl Recorder {
 enum Choice {
     On,
     Off,
+    /// Something is there that this build cannot read. Recording stays off, but
+    /// the user did not ask for the history to be deleted.
     Unreadable,
 }
 
+/// The on/off choice. Not a database setting: it is needed before the database
+/// opens, and the generic settings commands must not reach it.
 struct Preference(PathBuf);
 
 impl Preference {
@@ -307,6 +337,7 @@ impl Preference {
 }
 
 struct Links {
+    /// Read by `record` so it can skip the queue; `Writer::enabled` is what counts.
     recording: Arc<AtomicBool>,
     session: Arc<Session>,
     crash_notice: Arc<AtomicBool>,
@@ -344,6 +375,7 @@ impl Writer {
                 writer.add(Problem::new(ProblemCode::DiagnosticsReset));
             }
             Choice::On => writer.prune(),
+            // Finishes a deletion that failed when it was turned off.
             Choice::Off => {
                 let _ = writer.store.delete();
             }
@@ -373,6 +405,7 @@ impl Writer {
 
     fn run(mut self, messages: &Receiver<Message>) {
         loop {
+            // Checked before each message, so a busy queue cannot put it off.
             if self.due.is_some_and(|due| due <= Instant::now()) {
                 self.write();
             }
@@ -426,6 +459,7 @@ impl Writer {
         }
         self.enabled = false;
         self.links.recording.store(false, Ordering::Release);
+        // Delete even if the choice could not be saved.
         let saved = self.preference.save(false);
         let disarmed = self.links.session.disarm().map_err(|_| NotDone);
         self.delete().and(disarmed).and(saved)
@@ -458,6 +492,7 @@ impl Writer {
             .get_or_insert_with(|| earliest.unwrap_or_else(Instant::now));
     }
 
+    /// A failed write waits for the next record or flush rather than retrying.
     fn write(&mut self) {
         self.due = None;
         if self.enabled && self.store.unsaved {
@@ -520,6 +555,7 @@ mod tests {
     fn clear_deletes_records_that_were_still_waiting_to_be_written() {
         let dir = tempfile::tempdir().unwrap();
         let recorder = start(&dir);
+        // The first write is immediate; the rest wait for the next one.
         recorder.record(PROBLEM);
         flush(&recorder);
         for _ in 0..50 {
@@ -538,6 +574,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let recorder = start(&dir);
         recorder.set_enabled(false).unwrap();
+        // As if `record` had read the old flag just before it changed.
         recorder.queue.send(Message::Record(PROBLEM)).unwrap();
         flush(&recorder);
         assert_eq!(count(&recorder), 0);
@@ -649,6 +686,7 @@ mod tests {
 
     const SECRET: &str = "eyJhbGciOi.fake.token /home/someone";
 
+    /// The process that panics for the test below. Alone, it does nothing.
     #[test]
     fn panicking_child() {
         let Some(dir) = std::env::var_os("TENNOWORTH_TEST_PANIC_DIR") else {
@@ -725,6 +763,7 @@ mod tests {
         assert!(!marker.exists());
         let second = start(&dir);
         assert!(codes(&second).is_empty());
+        // An exit that then fails, such as an installer that does not launch.
         second.session.end();
         second.session.resume(&second.recording);
         assert!(marker.exists());
@@ -749,6 +788,7 @@ mod tests {
         assert!(record.exists());
         recorder.clear().unwrap();
         assert!(!record.exists() && marker.exists());
+        // Partials a write cut short would leave, under both names.
         let partials = [
             atomic_file::partial_path(&marker).unwrap(),
             marker.with_extension("tmp"),

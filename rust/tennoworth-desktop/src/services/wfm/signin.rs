@@ -33,6 +33,8 @@ const COOKIE_READ_LIMIT: Duration = Duration::from_secs(10);
 const PAGE_LOST_LIMIT: Duration = Duration::from_secs(3);
 const GIVE_UP: Duration = Duration::from_secs(15 * 60);
 
+/// Open the sign-in window and resolve with the JWT once the user has signed
+/// in. Closing the window, `cancel`, or the time limit end it with an error.
 pub async fn capture_signed_in_jwt(app: &AppHandle, platform: &str) -> Result<String, CmdError> {
     if let Some(existing) = app.get_webview_window(LABEL) {
         let _ = existing.set_focus();
@@ -54,10 +56,12 @@ pub async fn capture_signed_in_jwt(app: &AppHandle, platform: &str) -> Result<St
         let _ = window.set_fullscreen(true);
     }
     let result = wait_for_sign_in(app, platform).await;
+    // Already gone when the user closed it; nothing to report then.
     let _ = window.destroy();
     result
 }
 
+/// Close the sign-in window, which ends a pending `capture_signed_in_jwt`.
 pub fn cancel(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(LABEL) {
         let _ = window.destroy();
@@ -95,7 +99,8 @@ async fn wait_for_sign_in(app: &AppHandle, platform: &str) -> Result<String, Cmd
         }
         let page = window.url().ok().map(|u| page_label(&u));
         // A crashed page leaves no URL: WebKitGTK aborts warframe.market's bot
-        // check when GStreamer has no autoaudiosink. Report it, not a blank wait.
+        // check when GStreamer has no autoaudiosink. Report it, not a blank
+        // wait; the cookies were still checked on earlier polls.
         match (&page, page_lost_since) {
             (None, None) => page_lost_since = Some(Instant::now()),
             (None, Some(at)) if at.elapsed() > PAGE_LOST_LIMIT => {
@@ -151,6 +156,9 @@ async fn wait_for_sign_in(app: &AppHandle, platform: &str) -> Result<String, Cmd
     }
 }
 
+/// Read the window's cookies off the async worker, bounded: on Linux the read
+/// spins the GTK loop until WebKit answers, and a read that never answers must
+/// surface as an error rather than an endless "waiting for sign-in".
 async fn read_cookies(
     window: tauri::WebviewWindow,
     urls: Vec<tauri::Url>,
@@ -181,7 +189,8 @@ fn page_label(url: &tauri::Url) -> String {
     format!("{}{}", url.host_str().unwrap_or(""), url.path())
 }
 
-/// Never given a cookie value.
+/// Logs each change of sign-in state once, so a stall is diagnosable from the
+/// terminal. Never given a cookie value.
 #[derive(Default)]
 struct Progress(String);
 

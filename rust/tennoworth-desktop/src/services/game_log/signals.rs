@@ -79,6 +79,7 @@ pub fn classify(line: &str) -> Option<GameSignal<'_>> {
 }
 
 impl GameSignal<'_> {
+    /// The signal's kind, without the names some carry.
     pub fn kind(&self) -> &'static str {
         match self {
             GameSignal::LoggedIn(_) => "logged in",

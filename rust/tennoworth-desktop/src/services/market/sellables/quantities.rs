@@ -4,6 +4,7 @@ use crate::persistence::Db;
 
 use super::MarketData;
 
+/// The latest scan's rows as holdings reads them ([`MarketData::held_rows`]).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Held {
     pub rows: Vec<market_domain::holdings::HeldRow>,
@@ -16,6 +17,8 @@ pub struct Held {
     pub unresolved: Option<u32>,
 }
 
+/// The copies one trade line moved, added at `rank`, or among the copies
+/// named without one.
 fn add_copies(
     moved: &mut BTreeMap<String, market_domain::holdings::TradedCopies>,
     slug: &str,
@@ -49,6 +52,8 @@ impl MarketData {
             })
     }
 
+    /// What the trades since the latest scan moved (`Db::trades_since_scan`),
+    /// as holdings reads them ([`Self::window_of`]).
     pub(crate) fn trade_window(
         &self,
         db: &Db,
@@ -300,6 +305,8 @@ impl MarketData {
         })
     }
 
+    /// What holdings needs to know of each of `slugs` on the market; a slug
+    /// off the market is left out.
     pub fn item_facts<'a>(
         &self,
         slugs: impl IntoIterator<Item = &'a str>,

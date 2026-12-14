@@ -1,3 +1,6 @@
+//! Desktop warframe.market session - the in-memory decrypted-JWT credential
+//! lifecycle.
+//!
 //! The JWT is saved encrypted under a random key the device keeps (the OS
 //! keyring, else a file only the user can read; see `keyring_store`). There is
 //! no passphrase, so unlocking needs nothing from the user: `unlock` opens the
@@ -36,6 +39,11 @@ pub fn sign_in_state() -> ComponentState {
     SIGN_IN.state().or_worse(KEYRING.state())
 }
 
+/// The session slot: the signed-in session plus the generation of the slot
+/// it belongs to. `generation` advances on every logout, so an installer that
+/// began before the logout can recognise its own result as stale. It lives inside
+/// the same mutex as the session on purpose - a separate atomic could be read
+/// outside the lock, which is exactly the check/publication split this prevents.
 #[derive(Default)]
 struct SessionState {
     generation: u64,
@@ -60,41 +68,80 @@ impl SignedIn {
     }
 }
 
+/// Test-only stand-in for the catalog warm. The fixture performs the slow work
+/// itself and returns the prepared session, so a test can place a logout between
+/// authentication and the publication the real installer still performs.
 #[cfg(test)]
 type WarmHook = fn(&WfmSession, String, String) -> Result<Unlocked, CmdError>;
 
+/// Which persisted trace a device-key change would leave: the key saved (in the
+/// keyring, else the key file), or every saved copy removed.
 #[derive(Clone, Copy)]
 enum KeyringIntent<'a> {
     Remember(&'a [u8; 32]),
     Forget,
 }
 
+/// The saved keys that might open the sign-in file, and why a store gave none.
 struct KeyRead {
     keys: Vec<[u8; 32]>,
     unavailable: Option<String>,
 }
 
+/// One device-key decision, recorded instead of performed so a test can observe
+/// the ordering rule without a Secret Service daemon.
 #[cfg(test)]
 type KeyringHook = fn(KeyringIntent<'_>, bool);
 
+/// Stands in for reading the saved keys, so a test can change what they hold
+/// between two reads.
 #[cfg(test)]
 type KeyReadHook = fn() -> Option<[u8; 32]>;
 
+/// Runs inside login's credential section, just before the login file is
+/// written, so a test can start a logout at exactly that boundary.
 #[cfg(test)]
 type PersistHook = fn(&WfmSession);
 
+/// The desktop WFM credential session. One instance is managed by Tauri; every
+/// listing command borrows it via `State`.
 pub struct WfmSession {
+    /// Encrypted-JWT path. `TENNOWORTH_JWT_PATH` overrides it (a test/probe seam
+    /// so a hermetic run controls whether a login file "exists"), and a dev
+    /// build carries its own (scripts/dev-desktop.ts).
     jwt_path: PathBuf,
+    /// Pending-plan path. `TENNOWORTH_PENDING_PATH` overrides it so a probe
+    /// doesn't touch the real `~/.config/wfminv/pending_plan.json`.
     pending_path: PathBuf,
+    /// The unlocked credentials, or `None` when locked/unavailable, with the
+    /// generation of the slot. The plaintext JWT lives ONLY inside this
+    /// `Arc<Unlocked>` for the session's lifetime.
     inner: Mutex<SessionState>,
-    /// Taken before `inner`, never while holding it.
+    /// Held across login's generation check and its write of the login file,
+    /// and across logout's removal of that file and its generation advance.
+    /// Either section then wholly precedes the other: a login writes before the
+    /// logout removes, or sees the logout's generation and writes nothing.
+    /// Without it a logout landing between the check and the write had its
+    /// removal undone. Taken before `inner`, never while holding it.
     credential_file: Mutex<()>,
+    /// Serializes plan execution: a second concurrent `execute_plan` /
+    /// `resume_pending_plan` gets `busy` instead of racing on the pending file.
     plan_running: AtomicBool,
     plan_requests: Arc<Mutex<PlanRequests>>,
+    /// The key file, used when no keyring answers. Beside the sign-in file, so
+    /// a relocated sign-in (the probe/test seam) relocates its key too.
     key_path: PathBuf,
+    /// The OS keyring is used only for the REAL sign-in file: any override
+    /// (the probe/test seam, or a dev build's own path) keeps the key in
+    /// the key file, so hermetic runs can never pollute - or unlock via - the
+    /// user's actual keyring entry.
     use_keyring: bool,
+    /// Replaces the network warm in tests only. A release build has no such
+    /// field, so no shipping path can bypass authentication.
     #[cfg(test)]
     warm_hook: Option<WarmHook>,
+    /// Reports each keyring intent to a test instead of performing it. The
+    /// decision itself is real code; only the OS call is replaced.
     #[cfg(test)]
     keyring_hook: Option<KeyringHook>,
     #[cfg(test)]
@@ -135,12 +182,17 @@ impl Drop for PlanRequestScope {
 
 impl WfmSession {
     pub fn new() -> Self {
+        // scripts/dev-desktop.ts bakes the dev identity's own path into a dev
+        // build, so launching that binary directly never signs in as, or
+        // resumes the pending plan of, the installed app.
         let overridden = std::env::var_os("TENNOWORTH_JWT_PATH")
             .or_else(|| option_env!("TENNOWORTH_DEV_JWT_PATH").map(Into::into));
         let use_keyring = overridden.is_none();
         let jwt_path = overridden
             .map(PathBuf::from)
             .unwrap_or_else(default_jwt_path);
+        // Relocating credentials also relocates recovery state unless the
+        // probe explicitly overrides the pending-plan path.
         let key_dir = config_dir_for(&jwt_path);
         let pending_path = std::env::var_os("TENNOWORTH_PENDING_PATH")
             .map(PathBuf::from)
@@ -165,6 +217,11 @@ impl WfmSession {
         }
     }
 
+    /// A session rooted at explicit paths, with the OS keyring off.
+    ///
+    /// [`Self::new`] reads `TENNOWORTH_JWT_PATH` and friends from the
+    /// environment, so two tests constructing a session concurrently could
+    /// observe each other's overrides. Production keeps using `new`.
     #[cfg(test)]
     pub(crate) fn for_test(jwt_path: PathBuf) -> Self {
         let key_dir = config_dir_for(&jwt_path);
@@ -192,10 +249,16 @@ impl WfmSession {
         guard(&self.inner).signed_in.is_some()
     }
 
+    /// The generation any installer must capture before it starts reading
+    /// credentials or authenticating, and present again to publish.
     pub(crate) fn session_generation(&self) -> u64 {
         guard(&self.inner).generation
     }
 
+    /// Publish a prepared session, unless a logout superseded the work that
+    /// produced it. Checking and publishing inside one critical section is what
+    /// makes "logout wins" hold: a logout either ran first (this sees a newer
+    /// generation and discards) or runs after (and takes the session away again).
     fn install_unlocked(&self, generation: u64, mut unlocked: Unlocked) -> Result<(), CmdError> {
         let mut state = guard(&self.inner);
         if state.generation != generation {
@@ -210,11 +273,26 @@ impl WfmSession {
         Ok(())
     }
 
+    /// `(logged_in, unlocked)` for the desktop UI's login affordance:
+    /// `logged_in` = a login file exists on disk; `unlocked` = this session
+    /// holds the decrypted JWT.
     pub fn auth_status(&self) -> (bool, bool) {
         (self.jwt_path.exists(), self.is_unlocked())
     }
 
+    /// Apply a device-key change that belongs to the session `generation`,
+    /// unless a logout has superseded it. Returns whether the key is now saved
+    /// (for `Remember`) or the change was made (for `Forget`).
+    ///
+    /// The saved key is the persisted half of a session. Sign-in and the
+    /// conversion of a passphrase-era file call this inside the credential
+    /// section, so a logout either removed everything first (and this sees its
+    /// generation) or runs after and removes what this saved. A logout advances
+    /// the generation, so a mismatched generation means the decision is void.
     fn apply_device_key(&self, generation: u64, intent: KeyringIntent) -> bool {
+        // The hook stands in for the OS calls below, not for this decision: it
+        // receives the intent even when the decision refuses it, so a test
+        // observes what would have been attempted.
         #[cfg(test)]
         let hook = self.keyring_hook;
         if self.session_generation() != generation {
@@ -245,6 +323,8 @@ impl WfmSession {
                 }
                 match store::write_key_file(&self.key_path, key) {
                     Ok(()) => {
+                        // An older keyring entry would be tried first and fail;
+                        // it is harmless, but it is also no longer anyone's key.
                         if self.use_keyring {
                             store::forget_key();
                         }
@@ -266,8 +346,9 @@ impl WfmSession {
         }
     }
 
-    /// A store that did not answer is not "no key": the caller must not discard
-    /// a sign-in over a locked wallet.
+    /// Every saved key that might open the sign-in file, keyring first, and
+    /// whether a store failed to answer. A store that did not answer is not
+    /// "no key": the caller must not discard a sign-in over a locked wallet.
     fn load_keys(&self) -> KeyRead {
         #[cfg(test)]
         if let Some(hook) = self.key_read_hook {
@@ -294,12 +375,18 @@ impl WfmSession {
         read
     }
 
-    /// Also forgets the remembered device key: an explicit logout that silently
-    /// re-unlocked itself wouldn't be one.
+    /// Log out, scrub the in-memory JWT, and remove the encrypted login saved on
+    /// this device. Best-effort scrub: if a listing call is in flight it holds a
+    /// clone of the Arc, so we can't be the sole owner; dropping still frees the
+    /// plaintext, just without an explicit overwrite first. Also forgets the
+    /// remembered device key - an explicit logout that silently re-unlocked
+    /// itself wouldn't be one.
     ///
     /// A saved listing batch refuses the logout instead of being deleted with
     /// it: the journal may be the only record of listings whose outcome on the
-    /// market is unknown, so it is resumed or explicitly discarded first.
+    /// market is unknown, so it is resumed or explicitly discarded first. The
+    /// check runs under the plan guard, so no batch can be journaled between
+    /// it and the logout.
     pub fn logout(&self) -> Result<(), CmdError> {
         let _logout_guard = self.begin_plan().ok_or_else(|| {
             CmdError::of(
@@ -332,6 +419,10 @@ impl WfmSession {
             }
         }
         wfm_client::transport::invalidate_reads();
+        // Advance the generation and take the session inside one critical
+        // section, so an unlock still authenticating cannot publish into the slot
+        // it started from. Advanced even when the slot is already empty: that is
+        // exactly the startup case where a silent unlock is in flight.
         let (taken, generation) = {
             let mut state = guard(&self.inner);
             state.generation = state.generation.checked_add(1).ok_or_else(|| {
@@ -345,6 +436,8 @@ impl WfmSession {
                 unlocked.jwt.zeroize();
             }
         }
+        // The generation this logout established, so the forget is keyed to the
+        // session state it created rather than the one it replaced.
         self.apply_device_key(generation, KeyringIntent::Forget);
         Ok(())
     }
@@ -359,6 +452,7 @@ impl WfmSession {
             .map(|signed_in| Arc::clone(&signed_in.unlocked))
     }
 
+    /// [`Self::require_unlocked`] with the reads kept for this sign-in.
     pub(crate) fn require_signed_in(&self) -> Result<SignedIn, CmdError> {
         if let Some(signed_in) = guard(&self.inner).signed_in.as_ref() {
             return Ok(signed_in.clone());
@@ -428,6 +522,7 @@ impl WfmSession {
         Ok(())
     }
 
+    /// Read + parse the on-disk envelope (missing file → `needs_login`).
     fn read_blob(&self) -> Result<EncryptedJwt, CmdError> {
         let bytes = match fs::read(&self.jwt_path) {
             Ok(b) => b,
@@ -445,6 +540,10 @@ impl WfmSession {
             .map_err(|e| CmdError::internal(format!("login file is unreadable: {e}")))
     }
 
+    /// Open the sign-in file with a saved key, inside the credential section so
+    /// a concurrent sign-in or logout cannot change the file or its key between
+    /// the read and a decision about them. Returns `(jwt, platform)`.
+    ///
     /// No saved key opens it - none left, or only one from an earlier sign-in -
     /// means the file can never be opened again, so it is removed with its keys
     /// and the caller hears `needs_login`. A key store that did not answer is
@@ -480,6 +579,7 @@ impl WfmSession {
         Ok((jwt, blob.platform))
     }
 
+    /// A sign-in file no saved key opens. Called inside the credential section.
     fn discard_unopenable_login(&self, generation: u64) -> Result<(), CmdError> {
         if let Err(error) = fs::remove_file(&self.jwt_path) {
             if error.kind() != std::io::ErrorKind::NotFound {
@@ -496,7 +596,7 @@ impl WfmSession {
     /// Rewrite a passphrase-era file under a fresh key. Its old key is the
     /// derived one "remember on this device" kept; once the new file is written
     /// the old key opens nothing. Best-effort: on failure the old file and key
-    /// stay, and still open the next time.
+    /// stay, and still open the next time. Called inside the credential section.
     fn convert_passphrase_era_login(&self, generation: u64, jwt: &str, platform: &str) {
         let converted = new_jwt_key().and_then(|key| Ok((key, encrypt_jwt(jwt, &key, platform)?)));
         let (key, encrypted) = match converted {
@@ -512,12 +612,16 @@ impl WfmSession {
         }
         if let Err(e) = self.persist(&encrypted) {
             tracing::warn!("converting the saved sign-in failed: {}", e.message);
+            // The old file is still on disk; put back the key that opens it.
             if let Some(old) = old.first() {
                 self.apply_device_key(generation, KeyringIntent::Remember(old));
             }
         }
     }
 
+    /// The pre-publication work every installer shares: warm the WFM catalog with
+    /// the JWT it already holds. Split out so a test can interleave a logout
+    /// between authentication and publication without touching the network.
     fn warm_session(&self, jwt: String, platform: String) -> Result<Unlocked, CmdError> {
         #[cfg(test)]
         if let Some(hook) = self.warm_hook {
@@ -601,13 +705,22 @@ impl WfmSession {
         Ok(())
     }
 
-    /// Reachable in a release build only through the `debug_seed_unlocked`
-    /// command, which is runtime-gated behind `TENNOWORTH_PROBE=1`.
+    /// Seed an unlocked session with an already-built bundle, skipping the WFM
+    /// network warm. Lets a hermetic run flip `is_unlocked` and exercise the
+    /// listing command path without a live warframe.market. Reachable in a
+    /// release build only through the `debug_seed_unlocked` command, which is
+    /// itself runtime-gated behind `TENNOWORTH_PROBE=1`.
     pub fn debug_set_unlocked(&self, unlocked: Unlocked) {
         wfm_client::transport::invalidate_reads();
+        // Seeds a fixture through the same slot a real install uses; a logout
+        // still takes it away again, so the probe cannot pin a session past one.
         guard(&self.inner).signed_in = Some(SignedIn::new(unlocked));
     }
 
+    /// Probe-only companion to `debug_set_unlocked`: write a real encrypted
+    /// envelope and save its key (the same `encrypt_jwt`, key and `persist`
+    /// production code) at the session's paths, so a hermetic run can exercise
+    /// the needs_unlock branch against a genuine AES-GCM blob, no WFM login.
     pub fn debug_write_login(&self) -> Result<(), CmdError> {
         let key = new_jwt_key().map_err(CmdError::internal)?;
         let encrypted = encrypt_jwt("probe.jwt.value", &key, "pc").map_err(CmdError::internal)?;
@@ -624,6 +737,14 @@ impl Default for WfmSession {
     }
 }
 
+/// Build the `Unlocked` bundle (catalog + username) for an already-decrypted
+/// JWT. Shared by `unlock` (decrypt path) and `login` (fresh-JWT path). This is
+/// the only network in the session module - everything above is offline.
+///
+/// The warm itself lives in wfm-trading; this wrapper exists for the error
+/// mapping, which is the only thing that ever differed from serve's copy.
+/// wfm-trading returns anyhow so it owes nothing to either shell, and the network
+/// failures a user sees here are WFM's.
 fn warm(jwt: String, platform: String) -> Result<Unlocked, CmdError> {
     match warm_unlocked(jwt, platform) {
         Ok(unlocked) => {
@@ -645,6 +766,8 @@ mod tests {
     use std::collections::BTreeMap;
     use std::sync::atomic::{AtomicU32, Ordering};
 
+    // Unique temp paths per test so a parallel test run never collides on the
+    // shared jwt/pending files.
     fn tmp_path(tag: &str) -> PathBuf {
         static N: AtomicU32 = AtomicU32::new(0);
         let mut p = std::env::temp_dir();
@@ -667,6 +790,8 @@ mod tests {
             credential_file: Mutex::new(()),
             plan_running: AtomicBool::new(false),
             plan_requests: Arc::new(Mutex::new(PlanRequests::default())),
+            // Tests must never read or write the developer's real OS keyring;
+            // the key goes to the key file beside the test's sign-in file.
             use_keyring: false,
             warm_hook: None,
             keyring_hook: None,
@@ -686,10 +811,19 @@ mod tests {
         }
     }
 
+    // The keyring is the persisted half of a session. These drive the real
+    // install path and record the intent instead of calling the OS, so the
+    // ordering rule is observable on a build host with no Secret Service.
+
     static KEYRING_LOG: Mutex<Vec<(bool, bool)>> = Mutex::new(Vec::new());
 
+    /// Serialises the tests that share `KEYRING_LOG`; each takes it for its whole
+    /// body so another test cannot append between a reset and its assertion.
     static KEYRING_TESTS: Mutex<()> = Mutex::new(());
 
+    /// Applies the decision in place of the OS call. `permitted` is computed by
+    /// `apply_keyring` from the generation it was given, so a test can drive an
+    /// interleaving and then ask what that decision would have done.
     fn record_keyring(intent: KeyringIntent<'_>, permitted: bool) {
         KEYRING_LOG
             .lock()
@@ -705,6 +839,8 @@ mod tests {
         KEYRING_LOG.lock().expect("keyring log").clone()
     }
 
+    /// A session with a real encrypted login on disk under `KEY`, and its
+    /// key decisions recorded instead of performed.
     fn keyring_session(tag: &str) -> WfmSession {
         let path = tmp_path(tag);
         write_login(&path, &KEY, "jwt.header.body.sig");
@@ -723,6 +859,8 @@ mod tests {
         .expect("write login file");
     }
 
+    /// A passphrase-era file: the same envelope under the v1 tag, with the
+    /// `kdf` block those files carry.
     fn write_v1_login(path: &Path, key: &[u8; 32], jwt: &str) {
         let mut v1 = serde_json::to_value(encrypt_jwt(jwt, key, "pc").expect("encrypt")).unwrap();
         v1["format"] = JWT_FORMAT_V1.into();
@@ -799,6 +937,7 @@ mod tests {
         cleanup(&s);
     }
 
+    /// Key reads served to `unlock`, in order.
     static KEY_READS: Mutex<Vec<[u8; 32]>> = Mutex::new(Vec::new());
 
     fn next_key_read() -> Option<[u8; 32]> {
@@ -986,6 +1125,9 @@ mod tests {
         *LOGOUT_KEYRING_THREAD.lock().expect("thread slot") = Some(std::thread::current().id());
     }
 
+    /// The logout command waits on the sign-in file's lock and then on the
+    /// keyring, either of which can stall; neither may run on the thread that
+    /// invoked the command, which for a sync Tauri command is the window's.
     #[test]
     fn the_logout_command_reaches_the_keyring_off_the_calling_thread() {
         let path = tmp_path("logout-thread");
@@ -1153,8 +1295,11 @@ mod tests {
     fn begin_plan_serializes_and_guard_releases_on_drop() {
         let s = session_with(tmp_path("busy"));
         let guard = s.begin_plan().expect("first plan starts");
+        // A concurrent plan while one is running → busy (caller maps to the
+        // `busy` code).
         assert!(s.begin_plan().is_none());
         drop(guard);
+        // Guard drop (incl. early return / panic paths) releases the flag.
         assert!(s.begin_plan().is_some());
     }
 

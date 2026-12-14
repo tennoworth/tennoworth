@@ -29,6 +29,8 @@ struct DailyState {
     token: String,
     /// Set only once the service has accepted the day's check-in.
     attempted: bool,
+    /// Attempts spent on this day. Absent in state written before this field
+    /// existed, hence the default.
     #[serde(default)]
     attempts: u32,
 }

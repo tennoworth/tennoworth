@@ -119,6 +119,7 @@ pub struct ProtectionState {
     /// Why the listings went unchecked, when the scan says
     /// (`Holdings::unchecked_why`).
     pub unchecked_why: Option<market_domain::holdings::Gap>,
+    /// Each row's share of its allocation, by the row's key.
     pub rows: BTreeMap<String, RowHolding>,
     /// Slugs the Keep editor can protect.
     pub protectable: Vec<String>,
@@ -191,6 +192,10 @@ fn valid_slug(slug: &str) -> bool {
     !slug.is_empty() && slug.len() <= 512 && !slug.chars().any(char::is_control)
 }
 
+/// The account's sell orders in a body the session already read whole and
+/// labelled with its catalogue's slugs (`list_user_orders`,
+/// `cached_user_orders`, the plan executor's read), so the slug is the one the
+/// row carries.
 pub fn sell_book(body: &serde_json::Value) -> Result<OwnSellBook, String> {
     struct Unconstrained;
     impl market_domain::orders::ItemConstraints for Unconstrained {
@@ -328,6 +333,9 @@ fn latest_snapshot(db: &Db) -> Result<Option<i64>, String> {
         .map(|s| s.id))
 }
 
+/// `read` keeps a whole read of `orders` for the sign-in they were read
+/// with, when they were read for one; `judge` says how far the conflicts of
+/// listings with the scan are sure.
 pub fn state(
     db: &Db,
     market: &MarketData,
@@ -441,6 +449,7 @@ pub fn validate_snapshot(db: &Db, snapshot_id: Option<i64>) -> Result<(), String
 mod tests {
     use super::*;
     use market_domain::holdings::allocate;
+    /// Holdings over `orders`, with 100 copies of each `slugs` item held.
     fn listed(market: &MarketData, slugs: &[&str], orders: &serde_json::Value) -> Holdings {
         let db = Db::open(std::path::Path::new(":memory:")).unwrap();
         let rows = slugs
