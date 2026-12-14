@@ -33,11 +33,8 @@ use crate::services::wfm::session::WfmSession;
 /// often. (The rules prefer WS over polling, but an idle firehose for zero
 /// watches is still waste.)
 const IDLE_RECHECK: Duration = Duration::from_secs(5 * 60);
-/// How stale the in-memory watch list may get before an event re-reads it.
 const WATCH_CACHE_TTL: Duration = Duration::from_secs(60);
 
-/// When the current stream connection delivered its first order; `None` while
-/// it is down. The poll pass reads it to decide how long it may wait.
 static LIVE_SINCE: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
 
 pub fn live_since() -> Option<Instant> {
@@ -108,8 +105,6 @@ fn stream_catalog(
     fetch().map(|catalog| Arc::new(index_item_meta(&catalog)))
 }
 
-/// Start the stream thread. Never takes the app down; every failure logs and
-/// backs off.
 pub fn start_stream(app: AppHandle) {
     std::thread::Builder::new()
         .name("watch-stream".into())
@@ -145,7 +140,6 @@ fn run(app: AppHandle) {
             std::thread::sleep(Duration::from_secs(5));
             continue;
         }
-        // No watches → no connection. Cheap Db read every 5 min.
         let have_watches = app
             .state::<Db>()
             .list_watches()

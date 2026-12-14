@@ -26,7 +26,6 @@ pub(crate) struct Judge {
     pub evidence: Evidence,
     /// Each order's quantity in the order book read before the scan's walk.
     pub book_at_scan: Option<BTreeMap<String, u32>>,
-    /// When the scan's walk began, epoch ms.
     pub started_at: Option<i64>,
     /// The next scan is coming and settles the listing of a sale waiting
     /// for it: automatic scanning and the sale follow-up are both on.
@@ -34,7 +33,6 @@ pub(crate) struct Judge {
 }
 
 impl Judge {
-    /// What `app` knows now about the latest scan in `db`.
     pub(crate) fn gather<R: tauri::Runtime>(app: &tauri::AppHandle<R>, db: &Db) -> Self {
         use tauri::Manager;
         let watch = crate::services::inventory::evidence::Watch::of(app);
@@ -68,8 +66,7 @@ impl Judge {
         }
     }
 
-    /// Set what `input` judges its orders with. A sale waiting for a scan
-    /// that is not coming counts as given like any other.
+    /// A sale waiting for a scan that is not coming counts as given like any other.
     pub(crate) fn apply(&self, input: &mut HoldingsInput) {
         input.evidence = self.evidence;
         input.book_at_scan.clone_from(&self.book_at_scan);
@@ -91,7 +88,6 @@ fn add(to: &mut TradedCopies, more: &TradedCopies) {
     }
 }
 
-/// Holdings for the latest scan over `orders`, judged with `judge`.
 pub(crate) fn holdings(
     db: &Db,
     market: &MarketData,
@@ -138,8 +134,6 @@ pub struct OrderVerdicts {
     pub watched_until: Option<i64>,
 }
 
-/// [`OrderVerdicts`] for `book`, the account's orders as last read; `None`
-/// when they could not be read.
 pub(crate) fn order_verdicts(
     db: &Db,
     market: &MarketData,
@@ -176,7 +170,6 @@ pub(crate) fn order_verdicts(
     })
 }
 
-/// What a one-click quantity fix does to a live order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum QuantityFix {
     Delete,

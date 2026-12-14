@@ -17,8 +17,6 @@ impl MarketData {
     /// that is older than the bundle they just installed. Preferring the cache
     /// unconditionally would pin every native consumer to the rolled-back
     /// snapshot even though a newer one is compiled in.
-    ///
-    /// Shared: the cache keeps one parsed copy until `market.json` changes.
     pub fn load(cache: &MarketCache) -> Arc<MarketData> {
         cache.parsed_market(|body| {
             let cached = body.and_then(|body| serde_json::from_str::<MarketData>(&body).ok());
@@ -96,8 +94,6 @@ impl MarketData {
         ))
     }
 
-    /// The rivens a raw inventory holds whose weapon this market knows, with
-    /// their roll verdicts.
     pub fn held_rivens(
         &self,
         inventory: &serde_json::Value,
@@ -108,8 +104,6 @@ impl MarketData {
             .unwrap_or_default()
     }
 
-    /// Whether `candidate` is strictly older than the compiled-in bundle.
-    ///
     /// The cache has already passed the market contract, so its stamp is
     /// readable; an unreadable bundle stamp answers false, because a snapshot
     /// we cannot place in time is not evidence that the cache is older.
