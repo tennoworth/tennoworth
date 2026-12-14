@@ -1,4 +1,3 @@
-//! Installed-release notes are bundled; neither startup nor Settings fetches release text.
 use crate::persistence::Db;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -112,7 +111,6 @@ impl Catalog {
                 .retain(|c| c.platforms.iter().any(|p| p == platform));
             releases.push(filtered);
         }
-        // Reopening an acknowledged release still shows the installed release's notes.
         if releases.is_empty() {
             if let Some(latest) = self.releases.last() {
                 let mut latest = latest.clone();
@@ -224,7 +222,6 @@ fn session(
     let (releases, changes, partial_history) = catalog.summary(previous.as_deref(), platform)?;
     history.last_run = installed.into();
     if automatic && raw.is_ok() {
-        // A failed marker write must not prevent app startup. Explicit dismissal retries it.
         let _ = db.set_setting(
             HISTORY,
             &serde_json::to_string(&history).map_err(|_| "Could not record update history.")?,
@@ -286,7 +283,6 @@ fn acknowledge(db: &Db, state: &UpdateNotes, installed: &str) -> Result<(), Stri
         return Ok(());
     }
     let mut history = session.history.clone();
-    // Another acknowledgement must not move the persisted high-water mark backwards.
     if let Some(raw) = db
         .get_setting(HISTORY)
         .map_err(|_| "Could not save that you read these notes.")?
@@ -326,14 +322,7 @@ pub fn acknowledge_update_notes(
 ) -> Result<(), String> {
     acknowledge(&db, &state, &version)
 }
-/// Whether the main window has focus, as Tauri's `Focused` window events say.
-///
-/// `WebviewWindow::is_focused` cannot answer this on Windows: it reads the
-/// top-level window's Win32 focus, and WebView2 moves that focus into its own
-/// child window as soon as the page takes it, so the query stays false the
-/// whole time the app is in use. Tauri builds its `Focused` events from
-/// WebView2's own focus changes instead, so those events are the one signal
-/// that holds on both platforms.
+/// From `Focused` events: on Windows `is_focused` stays false while WebView2 holds focus.
 #[derive(Default)]
 pub struct MainWindowFocus(AtomicBool);
 impl MainWindowFocus {
@@ -552,7 +541,6 @@ mod tests {
     fn a_focused_main_window_presents_even_when_the_native_focus_query_says_otherwise() {
         let focus = MainWindowFocus::default();
         assert!(!presentable("main", true, false, &focus));
-        // Windows: the page holds focus, so the top-level window reports none.
         focus.observe("main", &WindowEvent::Focused(true));
         assert!(presentable("main", true, false, &focus));
         assert!(!presentable("main", false, false, &focus));

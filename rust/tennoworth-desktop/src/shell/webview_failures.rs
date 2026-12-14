@@ -1,11 +1,8 @@
-//! Records when a webview's own process fails. Nothing is reloaded: that can
-//! loop, or lose a listing review.
+//! Nothing is reloaded: that can loop, or lose a listing review.
 
 use crate::services::diagnostics::{self, Problem, ProblemCode};
 use tauri::plugin::{Builder, TauriPlugin};
 
-/// A plugin because Tauri calls this hook for every webview it creates, the
-/// sign-in, overlay and notice windows included.
 pub(crate) fn plugin() -> TauriPlugin<tauri::Wry> {
     Builder::new("webview-failures")
         .on_webview_ready(|webview| {
@@ -34,7 +31,6 @@ fn code(reason: webkit2gtk::WebProcessTerminationReason) -> Option<ProblemCode> 
     match reason {
         Reason::Crashed => Some(ProblemCode::PageCrashed),
         Reason::ExceededMemoryLimit => Some(ProblemCode::PageMemoryLimit),
-        // The app asked for it.
         Reason::TerminatedByApi => None,
         _ => Some(ProblemCode::PageFailed),
     }
@@ -78,8 +74,6 @@ fn code(
         RENDERER => Some(ProblemCode::RendererExited),
         BROWSER => Some(ProblemCode::BrowserExited),
         GPU => Some(ProblemCode::GpuExited),
-        // The page is still there after the rest. Some recover on their own,
-        // and an unresponsive page is reported again and again.
         _ => None,
     }
 }
@@ -105,7 +99,6 @@ mod tests {
     #[test]
     fn only_a_lost_renderer_browser_or_gpu_process_has_a_code() {
         use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_PROCESS_FAILED_KIND as Kind;
-        // Browser, renderer, unresponsive, frame, utility, sandbox, GPU.
         let codes = (0..=6).map(|kind| code(Kind(kind))).collect::<Vec<_>>();
         assert_eq!(
             codes,

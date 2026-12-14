@@ -1,9 +1,3 @@
-//! The App icon setting: which colour the main window and tray icons use.
-//!
-//! The webview owns the user's choice ('match' follows its colour mode) and
-//! sends the resolved colour here. The applied colour is persisted so the next
-//! launch builds the window and tray with it before the webview loads. The
-//! installed icons (shortcut, installer, launcher) are always classic blue.
 #![allow(
     clippy::unreachable,
     reason = "tauri::command injects unreachable code into async wrappers"
@@ -15,11 +9,8 @@ use tauri::{AppHandle, Manager};
 use crate::contracts::command_error::CmdError;
 use crate::persistence::Db;
 
-/// The applied colour's `setting` row. It is off the generic commands'
-/// allowlist, so only [`set_app_icon`] writes a validated value.
 pub const SETTING_APPLIED: &str = "app-icon.applied";
 
-/// The colours the native side can draw, in the order the setting offers them.
 pub const COLOURS: [&str; 3] = ["blue", "ink", "rag"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,7 +36,6 @@ impl AppIconColour {
         }
     }
 
-    /// The compact drawing at 32px, which stays legible at tray sizes.
     pub fn tray_image(self) -> Image<'static> {
         match self {
             Self::Blue => tauri::include_image!("icons/32x32.png"),
@@ -54,8 +44,6 @@ impl AppIconColour {
         }
     }
 
-    /// Blue is the bundle's default window icon, so choosing it restores
-    /// exactly what an install without the setting shows.
     pub fn window_image(self, app: &AppHandle) -> Option<Image<'static>> {
         match self {
             Self::Blue => app
@@ -67,7 +55,6 @@ impl AppIconColour {
     }
 }
 
-/// The persisted colour; classic blue when unset, unreadable or unknown.
 pub fn stored(db: &Db) -> AppIconColour {
     db.get_setting(SETTING_APPLIED)
         .ok()
@@ -76,7 +63,6 @@ pub fn stored(db: &Db) -> AppIconColour {
         .unwrap_or(AppIconColour::Blue)
 }
 
-/// Validates before writing, so an unknown colour never reaches the store.
 fn persist(db: &Db, colour: &str) -> Result<AppIconColour, CmdError> {
     let parsed = AppIconColour::parse(colour)
         .ok_or_else(|| CmdError::of("invalid", format!("Unknown app icon colour: {colour}")))?;
@@ -85,28 +71,20 @@ fn persist(db: &Db, colour: &str) -> Result<AppIconColour, CmdError> {
     Ok(parsed)
 }
 
-/// What a colour change can reach on this desktop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AppIconOutcome {
-    /// False on a GTK Wayland session: Wayland compositors take the window and
-    /// taskbar icon from the installed launcher entry, and GTK 3 has no way to
-    /// set one per window there. The tray still changes.
     pub window_icon: bool,
 }
 
 fn window_icon_supported() -> bool {
     if cfg!(target_os = "linux") {
-        // GTK picks Wayland whenever a Wayland display is present unless
-        // GDK_BACKEND forces X11 (XWayland honours _NET_WM_ICON).
         let forced_x11 = std::env::var("GDK_BACKEND").is_ok_and(|b| b.starts_with("x11"));
         return std::env::var_os("WAYLAND_DISPLAY").is_none() || forced_x11;
     }
     true
 }
 
-/// Sets the main window and tray icons. Best-effort: either may be missing
-/// (tray init failed, window not built yet) and a failed set keeps the old icon.
 pub fn apply(app: &AppHandle, colour: AppIconColour) {
     if let Some(window) = app.get_webview_window("main") {
         apply_to_window(&window, colour, app);
@@ -118,7 +96,6 @@ pub fn apply(app: &AppHandle, colour: AppIconColour) {
     }
 }
 
-/// The window's icons: Tauri's own small one, and on Windows the big one.
 pub fn apply_to_window(window: &tauri::WebviewWindow, colour: AppIconColour, app: &AppHandle) {
     if let Some(image) = colour.window_image(app) {
         if let Err(e) = window.set_icon(image) {
@@ -127,8 +104,6 @@ pub fn apply_to_window(window: &tauri::WebviewWindow, colour: AppIconColour, app
     }
     #[cfg(windows)]
     {
-        // Blue clears the big icon so Windows falls back to the executable's
-        // own, exactly what an install without the setting shows.
         let big = match colour {
             AppIconColour::Blue => None,
             AppIconColour::Ink | AppIconColour::Rag => colour.window_image(app),
@@ -139,8 +114,6 @@ pub fn apply_to_window(window: &tauri::WebviewWindow, colour: AppIconColour, app
     }
 }
 
-/// Windows draws the taskbar button and Alt+Tab from the window's ICON_BIG,
-/// which Tauri does not expose. This mirrors tao's own `set_taskbar_icon`.
 #[cfg(windows)]
 mod taskbar {
     use std::sync::Mutex;
@@ -151,8 +124,6 @@ mod taskbar {
         CreateIcon, DestroyIcon, SendMessageW, HICON, ICON_BIG, WM_SETICON,
     };
 
-    /// The big icon handle the window holds; destroyed once replaced, never
-    /// while the window can still draw it.
     static CURRENT: Mutex<Option<isize>> = Mutex::new(None);
 
     pub fn set(window: &tauri::WebviewWindow, image: Option<&Image<'_>>) -> Result<(), String> {

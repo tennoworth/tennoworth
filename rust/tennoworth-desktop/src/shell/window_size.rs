@@ -1,22 +1,10 @@
-//! The main window's opening and minimum size, in logical pixels.
-//!
-//! The opening height shows the whole sidebar, every view and the foot, so a
-//! new window never hides a view behind a scroll. People can still make it
-//! smaller. `tests/fixtures/main-window.json` holds the same numbers for the
-//! browser check that the sidebar fits at this size.
-
 use tauri::{LogicalSize, WebviewWindow};
 
 pub(crate) const WIDTH: f64 = 1200.0;
 pub(crate) const HEIGHT: f64 = 880.0;
-/// Half a 1920px screen, so snapping still works. The status strip fits one
-/// line at this width in every state; narrower, its fullest state would clip.
 pub(crate) const MIN_WIDTH: f64 = 1200.0;
 pub(crate) const MIN_HEIGHT: f64 = 480.0;
 
-/// On Linux the frameless window is transparent and the page draws its own
-/// shadow in a margin this wide around itself (app.css, "Frameless window"),
-/// so the window grows by it and the page keeps the sizes above.
 pub(crate) const LINUX_INSET: Inset = Inset {
     top: 10.0,
     side: 14.0,
@@ -29,7 +17,6 @@ pub(crate) struct Inset {
     pub bottom: f64,
 }
 
-/// The margin the page draws around itself on this platform.
 pub(crate) const fn frame() -> (f64, f64) {
     if cfg!(target_os = "linux") {
         (2.0 * LINUX_INSET.side, LINUX_INSET.top + LINUX_INSET.bottom)
@@ -38,15 +25,10 @@ pub(crate) const fn frame() -> (f64, f64) {
     }
 }
 
-/// The opening height on a screen whose usable area leaves `available`
-/// logical pixels for the page: the full height where it fits, never below
-/// the minimum.
 fn opening_height(available: f64) -> f64 {
     HEIGHT.min(available).max(MIN_HEIGHT)
 }
 
-/// Shrinks a window that opened taller than the screen's usable area (a 768px
-/// laptop, a tall panel), so its foot is not drawn off screen.
 pub(crate) fn fit_to_screen(window: &WebviewWindow) {
     let Ok(Some(monitor)) = window.current_monitor() else {
         return;
