@@ -1,10 +1,9 @@
 <script lang="ts">
   // "Someone offered me 200p - is that good, and should I reroll instead?"
   //
-  // The panel around this one already refuses to print "this riven is worth N",
-  // and that stays true here: the price comes from the USER. What we add is the
-  // arithmetic against DE's weekly distribution for the weapon - where the
-  // offer sits and what a reroll would cost. Every number carries the
+  // Never "this riven is worth N": the price comes from the USER. What we add
+  // is the arithmetic against DE's weekly distribution for the weapon - where
+  // the offer sits and what a reroll would cost. Every number carries the
   // limits of the band it came from.
   import { appraise } from '../../domain/riven-appraise';
   import { bandForRiven } from '../../domain/rivens';
@@ -29,8 +28,6 @@
     market: Market | null;
   } = $props();
 
-  // A number input binds a number, or null while the box is empty or not a
-  // number, so "no offer entered" stays distinct from an offer of 0p.
   let offerValue = $state<number | null>(null);
   let offer = $derived(offerValue != null && Number.isFinite(offerValue) && offerValue > 0 ? offerValue : null);
 
@@ -54,8 +51,6 @@
     return above ? 'offer.reroll' : 'offer.rerollAtOrBelow';
   }
 
-  /** Position along the min–max track, clamped. `span` has a floor of 1 so a
-   *  weapon whose every trade landed on one price cannot divide by zero. */
   function at(v: number): number {
     const d = result.dist;
     if (!d) return 0;
@@ -84,8 +79,6 @@
   {#if result.unavailable}
     <p class="note">{caveatText(result.caveats[0])}</p>
   {:else if result.dist}
-    <!-- min / median / max, with the offer marked. Positions are clamped so an
-         outlier offer sits at the edge instead of overflowing the bar. -->
     <div class="dist" aria-hidden="true">
       <span class="track"></span>
       <span class="median" style="left:{at(result.dist.median)}%"></span>
@@ -130,8 +123,6 @@
 </div>
 
 <style>
-  /* The cell around this is a numeric column; sentences here read in the
-     body face, and numbers keep the mono face where they are marked. */
   .offer {
     display: flex;
     flex-direction: column;

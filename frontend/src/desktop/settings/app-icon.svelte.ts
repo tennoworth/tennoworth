@@ -1,12 +1,3 @@
-/**
- * The desktop App icon setting, seen from the webview.
- *
- * The user's choice is a webview setting because 'match' depends on the
- * resolved colour mode, which only the webview knows. Native receives the
- * resolved colour, applies it to the window and tray, and keeps it for the next
- * launch. The shell owns the instance so the panel and the theme follower share
- * one source of truth - the same arrangement as the automatic-scan controller.
- */
 import type { SettingsStore } from '../../contracts/state-store';
 import type { AppIconCapability, AppIconColour } from '../../contracts/desktop';
 import type { Mode, ThemeController } from '../../ui/theme';
@@ -45,7 +36,6 @@ export class AppIconController {
     this.choice = readAppIconChoice(deps.store);
   }
 
-  /** Applies the stored choice, then follows the colour mode. Returns the stop. */
   start(): () => void {
     void this.#apply();
     return this.deps.theme.subscribe(() => void this.#apply());

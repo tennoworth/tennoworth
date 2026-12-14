@@ -34,10 +34,7 @@
   import type { Market, RivenAttribute } from '../../contracts/data';
 
   interface Props {
-    /** Price snapshot - powers the weapon join (game_ref → slug), the DE
-     *  weekly band, the attributes manifest, and the disposition change. */
     market?: Market | null;
-    /** Owned rivens, already resolved against the market. */
     rivens: OwnedRiven[];
   }
   let { market = null, rivens = [] }: Props = $props();
@@ -55,7 +52,6 @@
   // One comps drawer open at a time, keyed by ROW: two rivens for the same
   // weapon are different rolls and must not share a drawer.
   let openRow = $state<string | null>(null);
-  // The offer check opens under its row too, independently of comps.
   let openOffer = $state<string | null>(null);
   let scopeByRow = $state<Map<string, CompsScope>>(new Map());
   // Samples are cached per query, so two rows asking the same question share
@@ -87,9 +83,6 @@
     all: 'riven.filter.all', sellable: 'riven.filter.sellable', almost: 'riven.filter.almost', weak: 'riven.filter.weak', unrated: 'riven.filter.unrated',
   } as const;
 
-  // Every riven is read, not just the page on screen: the list is ordered by
-  // verdict, so the verdicts are needed before paging. Rivens number in the
-  // tens, and the read is one native call.
   let reads = $derived.by<Row[]>(() => {
     const read = readRivenRows(
       byWeapon.map((riven) => ({ riven, rivenType: riven.slug ? market?.rivens?.weapons?.[riven.slug]?.riven_type : undefined })),
@@ -99,8 +92,6 @@
       const row = read[i]!;
       return {
         ...row,
-        // The key keeps the riven's place in the weapon order, so rows stay
-        // distinct and keep their open drawers when the filter changes.
         key: `${i}:${riven.path}:${riven.compat ?? ''}:${riven.rerolls}:${row.stats.map((s) => (s.positive ? '+' : '-') + s.tag).join(',')}`,
         riven,
         report: rivenReport(riven),
@@ -235,7 +226,7 @@
   }
 
   // Ratings and players' prices ride on price sharing; without it, or when it
-  // cannot load, the view is exactly as before.
+  // cannot load, the view shows neither.
   let sharing = $state<'on' | 'off' | 'unavailable'>('unavailable');
   let myVotes = $state<RollVote[]>([]);
   let community = $state<CommunityRivenPrice[]>([]);
@@ -255,15 +246,12 @@
     return community.find((c) => c.weapon === row.riven.slug && c.verdict === row.verdict);
   }
 
-  // Changes to the roll guide come in as suggestions; the form asks for the
-  // weapon, the change and the evidence for it.
   const ROLL_GUIDE_ISSUE = 'https://github.com/tennoworth/tennoworth/issues/new?template=riven-roll.yml';
   const VERDICT = { sellable: 'riven.roll.sellable', almost: 'riven.roll.almost', weak: 'riven.roll.weak' } as const;
 
   type RollRead = Extract<RollCheck, { kind: 'read' }>;
 
-  // A word joiner keeps the sign on the line with its stat; a bare hyphen is a
-  // break opportunity, which split "-" from "Zoom" in a narrow cell.
+  // A word joiner keeps the sign on the line with its stat.
   function statNames(slugs: string[], sign: '+' | '-'): string {
     return slugs.map((s) => sign + '\u2060' + attrName(s)).join(', ');
   }
@@ -285,7 +273,6 @@
     return statNames([...read.need, ...read.pick], '+');
   }
 
-  /** A stat's name without its sign, which the list draws in its own gutter. */
   function statName(label: string): string {
     return label.replace(/^[+-]/, '');
   }
@@ -365,8 +352,6 @@
                     {#if r.pol}<span class="pol" title={t('riven.polarity')}>{polaritySymbol(r.pol)}</span>{/if}
                   {/if}
                 </div>
-                <!-- Actions sit under the weapon, so they stay in view while the
-                     market columns hide on a narrow window. -->
                 <div class="acts">
                   <button
                     class="btn ghost xs"
@@ -461,8 +446,6 @@
                 {#if band}
                   <div class="band">
                     {#if band.range}<span class="num">{band.range}</span>{/if}
-                    <!-- The text carries the values; the bar only shows where
-                         the median sits in the spread. -->
                     {#if band.bar}
                       <span class="range" aria-hidden="true">
                         <span class="span" style:left="{band.bar.from}%" style:width="{Math.max(band.bar.to - band.bar.from, 0.5)}%"></span>
@@ -484,9 +467,6 @@
               </td>
             </tr>
             {#if openOffer === row.key && band}
-              <!-- Still no "this riven is worth N": the offer comes from the
-                   user, and we supply the arithmetic against DE's
-                   distribution - placement and reroll cost. -->
               <tr class="drawer-row">
                 <td colspan="8">
                   <div class="offer-check" data-testid="offer-check"><RivenOffer riven={r} market={market} /></div>
@@ -579,18 +559,8 @@
 </section>
 
 <style>
-  /* Shell + table come from the shared .wrap.tw / table.tw anatomy in
-     app.css; only riven-specific content styles live here. Every cell starts
-     at the top, so a riven's weapon, verdict, first stat and numbers share one
-     line however tall its stats and reasons make the row. Caption lines are
-     a whole 20px rather than the 19.5px leading gives 13px text: a row
-     boundary on a half pixel loses its 1px rule in Chromium. */
   table { min-width: 62rem; }
-  /* Rows here are as tall as their stats, so their edges land on any
-     fraction of a pixel. The shared row rule is a 1px background tile, which
-     Chromium blurs across two pixel rows when it starts on a half pixel; a
-     border is snapped whole. A list of at most 100 rows does not need the
-     tile's cheaper raster. */
+  /* A border snaps to whole pixels; the shared 1px row tile blurs on half-pixel rows. */
   tbody > tr:not(:first-child) > td { border-top-color: var(--hairline); background-image: none; }
   td.top { vertical-align: top; padding-block: var(--s2); white-space: normal; line-height: 1.5rem; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -601,12 +571,10 @@
   .veiled { color: var(--muted); font-style: italic; }
   .acts { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s1); }
   .copy-data :global(.copybtn) { min-height: var(--ctl-xs); }
-  /* The verdict tag leads its cell, level with the weapon name. */
   .roll .tag { margin: var(--s1) 0 0; }
   .why { margin: var(--s1) 0 0; color: var(--fg); font: var(--text-caption)/1.25rem var(--font-body); }
   .wants { margin-top: 2px; color: var(--muted); font: var(--text-caption)/1.25rem var(--font-body); }
   .wants p { margin: 2px 0 0; }
-  /* One stat per line, signs in their own gutter so the names align. */
   .stats { list-style: none; margin: 0; padding: 0; line-height: 1.5rem; font-family: var(--font-body); color: var(--fg); }
   .stat { white-space: nowrap; }
   .sign { display: inline-block; width: 1ch; margin-right: var(--s1); font-weight: 600; font-family: var(--font-mono); line-height: normal; color: var(--good); }
@@ -620,11 +588,8 @@
   .dispo-move.down { color: var(--warn); }
   .note { display: block; font-family: var(--font-body); line-height: 1.25rem; white-space: normal; }
   .band { white-space: nowrap; }
-  /* Players' reported price sits under DE's band as a second, labelled source. */
   .players { display: block; margin-top: var(--s1); color: var(--fg); }
-  /* Breaks only between the price and the count. */
   .players > span { white-space: nowrap; }
-  /* min-max hairline and a median tick on a shared 1-10,000p log scale. */
   .range { position: relative; display: block; width: 100%; max-width: 8rem; height: 10px; margin: 2px 0; }
   .range::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dotted var(--faint); }
   .range .span { position: absolute; top: 50%; height: 0; border-top: 1px solid var(--muted); }
@@ -638,7 +603,6 @@
   .bad { color: var(--bad); }
   .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .similarity { color: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius-ctl); padding: 1px var(--s1); font: 600 var(--text-caption) var(--font-mono); white-space: nowrap; }
-  /* Comps and the offer check open as an inset drawer under the row, on the panel-2 ground. */
   .drawer-row td { background-color: var(--panel-2); height: auto; text-align: left; font-family: var(--font-body); white-space: normal; }
   .comps { display: flex; flex-direction: column; gap: var(--s1); max-height: 320px; overflow: auto; padding: var(--s1) 0; }
   .comps-sample { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }

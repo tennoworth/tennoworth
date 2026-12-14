@@ -38,8 +38,6 @@
     finally { erasing=false; }
   }
 </script>
-<!-- Beside usage sharing in Settings' "This app" panel: a set-once consent
-     whose full terms sit in a disclosure. -->
 <div class="ui-section-group" id="settings-price-sharing" tabindex="-1" aria-labelledby="price-settings-title">
   <h4 id="price-settings-title">{t('prices.title')}</h4>
   <div class="ui-setting-row">
@@ -82,7 +80,6 @@
   {#if error}<p class="note bad" role="alert">{error}</p>{/if}
 </div>
 <style>
-  /* The shared count reads as a figure, as it did before translation. */
   [role="status"] :global(b) { font-family: var(--font-mono); font-weight: inherit; }
   #settings-price-sharing:focus { outline: none; }
   .terms { padding: var(--s2) var(--inset) 0; }

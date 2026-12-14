@@ -33,7 +33,6 @@
       history = action === 'clear' ? await transport.clearDiagnostics() : await transport.setDiagnosticsEnabled(action === 'on');
       failed = null;
     } catch {
-      // Part of it may have happened, so show what is really there.
       try { history = await transport.getDiagnostics(); } catch { history = null; }
       failed = action;
     } finally {
@@ -43,13 +42,11 @@
 
   async function retry(action: Action | 'load') {
     await (action === 'load' ? load() : run(action));
-    // Success removes the button that was just pressed.
     if (!failed) focusLater(find('#problem-history'));
   }
 
   function change(input: HTMLInputElement) {
     const enabled = input.checked;
-    // The box follows the recorder, not the click.
     input.checked = history?.enabled ?? false;
     if (enabled) void run('on');
     else if (entries.length) ask('off');

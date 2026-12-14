@@ -6,7 +6,6 @@ import type { SettingsStore } from '../../contracts/state-store';
 export const SETTINGS_SECTIONS = ['scan', 'selling', 'overlay', 'notifications', 'account', 'appearance', 'updates', 'privacy'] as const;
 export type SettingsSectionId = typeof SETTINGS_SECTIONS[number];
 
-/** A deep link may name a group inside a section. */
 export type SettingsTarget = SettingsSectionId | 'price-sharing';
 
 export function sectionOf(target: SettingsTarget): SettingsSectionId {

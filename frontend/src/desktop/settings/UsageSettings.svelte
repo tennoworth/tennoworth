@@ -19,8 +19,6 @@
     finally { saving=false; }
   }
 </script>
-<!-- A group inside Settings' "This app" panel: set once, so the full privacy
-     terms sit one click away rather than filling the page. -->
 <div class="ui-section-group">
   <h4 id="usage-settings-title">{t('usage.title')}</h4>
   <div class="ui-setting-row">

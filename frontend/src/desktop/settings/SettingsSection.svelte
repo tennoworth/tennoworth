@@ -6,9 +6,7 @@
   interface Props {
     id: SettingsSectionId;
     title: string;
-    /** Absent where a section renders on its own (component tests). */
     sections?: SettingsSections;
-    /** Rail actions; they belong to the content, so they fold with it. */
     actions?: Snippet;
     children: Snippet;
   }
@@ -47,6 +45,5 @@
   .rail-toggle:hover { color: var(--fg); background: transparent; }
   .glyph { width: 1em; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  /* The rail already rules the section off; a first group needs no second line. */
   .body > :global(.ui-section-group:first-child) { border-top: 0; }
 </style>
