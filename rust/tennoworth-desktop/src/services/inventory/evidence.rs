@@ -13,7 +13,6 @@ use market_domain::holdings::EvidenceFacts;
 
 use crate::persistence::Db;
 
-/// How the latest scan attempt failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FailedAttempt {
     /// The walk found no session credentials: they are in the game's memory
@@ -24,7 +23,6 @@ pub enum FailedAttempt {
     Other,
 }
 
-/// What the running app knows that a scan does not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Watch {
     /// The game log is found and its trades are being recorded, with none
@@ -38,14 +36,11 @@ pub struct Watch {
     /// inventory loaded, a return to the ship, which also ends a visit to
     /// Baro's relay, or a fusion), unix seconds; 0 when it has not this run.
     pub inventory_changed_at: i64,
-    /// How the latest scan attempt failed, if it did.
     pub failed_attempt: Option<FailedAttempt>,
-    /// Unix seconds.
     pub now: i64,
 }
 
 impl Watch {
-    /// What `app` has watched this run.
     pub fn of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Self {
         use tauri::Manager;
         let recording = app
@@ -71,7 +66,6 @@ impl Watch {
     }
 }
 
-/// How the scan's `state` says its latest attempt failed.
 fn failed_attempt(state: crate::services::diagnostics::ComponentState) -> Option<FailedAttempt> {
     use crate::services::diagnostics::{ComponentState, ProblemCode};
     match state {
@@ -150,7 +144,6 @@ mod tests {
         .unwrap()
     }
 
-    /// Log offsets in these tests are the unix seconds the line was written.
     fn position(session: &str, start: i64, end: i64, observed_after: i64) -> LogPosition {
         LogPosition {
             session: session.into(),
@@ -167,7 +160,6 @@ mod tests {
         monitored_from(db, id, taken, Some(taken - 30));
     }
 
-    /// [`monitored`], with the walk's start as the row keeps it.
     fn monitored_from(db: &Db, id: i64, taken: i64, started_at: Option<i64>) {
         let at = position("s", taken, taken, taken);
         let mut observation = Observation::scanned(
@@ -223,7 +215,6 @@ mod tests {
         }
     }
 
-    /// A scan taken this run with the log followed since, and its stamp.
     fn followed(db: &Db) -> (i64, i64) {
         let id = snapshot(db, "/Lotus/A");
         let (_, taken) = db.latest_snapshot_stamp().unwrap().unwrap();

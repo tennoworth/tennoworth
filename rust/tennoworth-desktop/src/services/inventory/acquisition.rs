@@ -1,36 +1,17 @@
-//! Inventory acquisition: the memory scan and the snapshot row it lands in.
-//!
-//! This is the acquisition capability's owner rather than a command helper,
-//! because two entry points drive it: the `scan_inventory` command the SPA
-//! calls, and the tray's Scan action. While it lived under `commands/`, the tray
-//! had to reach into the IPC layer for it and the IPC layer had to reach back
-//! into `shell/` to refresh surfaces afterwards, so the two layers imported each
-//! other. Both now depend on this module, and it depends on neither.
-
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::persistence::Db;
 use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 use game_acquisition::error::ScanFailure;
 
-/// The scan's result on the wire: the raw inventory JSON plus the history row it
-/// was recorded as.
 #[derive(Clone, serde::Serialize)]
 pub struct ScannedInventory {
     pub inventory: String,
     pub snapshot_id: Option<i64>,
 }
 
-/// Emitted with [`ScannedInventory`] after a scan the app started on its own -
-/// the automatic scanner, or the tray's Rescan. The webview's own
-/// `scan_inventory` call already receives the same payload as its response, so
-/// it emits nothing.
 pub const EVENT_INVENTORY_SCANNED: &str = "inventory-scanned";
 
-/// Single-flight guard for the whole scan-and-record boundary: a second
-/// concurrent scan - a tick landing on a user's click - must not walk the game's
-/// address space twice, and must not record a snapshot ahead of the first one's
-/// accounting.
 static SCAN_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 static SCAN: Fault = Fault::new();
@@ -61,8 +42,6 @@ pub(crate) fn access_refused(pid: u32) -> Option<String> {
     Some(error.into_message())
 }
 
-/// The game's memory opens again after a refusal: the scan no longer fails
-/// for want of a grant.
 pub(crate) fn access_restored() {
     restore(&SCAN);
 }
@@ -100,9 +79,6 @@ fn scan_boundary(app: &AppHandle) -> Option<crate::services::game_log::eelog::Lo
     crate::services::game_log::eelog::log_position(&state.path()?)
 }
 
-/// Extract snapshot rows from raw inventory bytes and append them to history as
-/// one transactional snapshot. Shared by the memory scan and the probe's
-/// import_snapshot seeding. Returns the new snapshot id.
 pub(crate) fn record_snapshot(
     db: &Db,
     source: &str,
@@ -205,11 +181,7 @@ fn note_walk(app: &AppHandle, started_at: i64) {
     }
 }
 
-/// Acquire an inventory and record it. Blocking; the caller runs it on a worker.
-///
-/// Acquisition and its accounting boundary sit under the same single-flight
-/// guard, so a tray scan cannot persist newer data before an in-flight scan has
-/// been recorded. Returns the scan's error text verbatim - game-acquisition's messages
+/// Returns the scan's error text verbatim - game-acquisition's messages
 /// are written for the user ("Warframe doesn't appear to be running…") and the
 /// SPA shows them unchanged.
 pub(crate) fn scan_and_record(app: &AppHandle) -> Result<ScannedInventory, String> {
@@ -303,11 +275,6 @@ mod tests {
         assert_eq!(serde_json::to_value(result).unwrap(), fixture);
     }
 
-    /// The background scanner decides `Scan` and then asks
-    /// [`scan_in_progress`] before spending an attempt. If that query watched a
-    /// different flag than [`super::scan_and_record`] claims, a tick colliding
-    /// with a user-clicked scan would spend the cadence on a scan it never
-    /// started.
     #[test]
     fn the_scheduler_sees_the_same_single_flight_flag_the_scan_takes() {
         assert!(!scan_in_progress());
