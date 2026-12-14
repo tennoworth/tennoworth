@@ -4,7 +4,6 @@ import { nearestBox, type Box } from './spatial';
 const box = (left: number, top: number, width = 100, height = 40): Box => ({ left, top, right: left + width, bottom: top + height });
 
 describe('nearestBox', () => {
-  // A list of rows, each with a button at its right end.
   const rows = [box(0, 0, 400), box(0, 50, 400), box(0, 100, 400)];
   const buttons = [box(420, 0), box(420, 50), box(420, 100)];
   const all = [...rows, ...buttons];

@@ -71,7 +71,6 @@
   <div class="ui-toolbar entry-actions">
     <button class="btn" use:pending={busy} onclick={onopen}>{t(`note.go.${entry.target}`)}</button>
     {#if !entry.read}<button class="btn ghost" use:pending={busy} onclick={() => {
-      // The button goes once the entry is read; its row's open action keeps focus.
       const row = document.activeElement?.closest('li');
       onread();
       focusLater(() => row?.querySelector<HTMLElement>('.btn'));

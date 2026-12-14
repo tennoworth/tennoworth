@@ -1,11 +1,8 @@
 <script lang="ts">
   import { fitTable } from '../../ui/table-fit';
-  // Baro's manifest, priced.
-  //
   // The stock comes from DE's worldState, which publishes it when the visit is
-  // ANNOUNCED - days before he lands. That is the whole reason this exists:
-  // the previous source only knew his stock during the 48h he was standing in
-  // the relay, by which point the decision has already been made for you.
+  // ANNOUNCED - days before he lands - so the decision can still be made
+  // before he is standing in the relay.
   //
   // Sorted by plat-per-ducat, because "what are my ducats worth this rotation"
   // is the question, and his shelf order answers a different one.
@@ -72,7 +69,6 @@
     scrapError = '';
     scrapLoading = !!inventory && !quantitiesUnavailable;
     if (quantitiesUnavailable) return () => { active = false; };
-    // The target comes from the stock valuation; a plan made before it arrives is thrown away.
     if (valueResult.phase === 'loading') return () => { active = false; };
     if (inventory) ducatPlan(inventory, snapshot, target, available).then((result) => {
       if (active) { candidates = result.candidates; scrapPlan = target > 0 ? result.plan : null; scrapLoading = false; }
@@ -290,9 +286,6 @@
   tbody tr.top {
     background: color-mix(in srgb, var(--good) 8%, transparent);
   }
-  /* The row header stays a table cell: as a flex box it left the row's
-     divider and drew its own, offset from the other cells. Item names are
-     reading text, not labels, so they drop the header face and tracking. */
   .name {
     font-family: var(--font-body);
     font-weight: 500;
@@ -304,7 +297,6 @@
     align-items: center;
     gap: var(--s2);
   }
-  /* Digits line up in a column so a scan down the ducat cost is readable. */
   .num {
     text-align: right;
     font-variant-numeric: tabular-nums;
@@ -319,8 +311,6 @@
 
   .tag {
     margin-inline-start: 0;
-    /* The verdict is also the row's only opinion, so it gets a cursor hint
-       that there is a reason behind it. */
     cursor: help;
   }
 

@@ -28,7 +28,6 @@ function visible(element: Element): boolean {
   return style.visibility !== 'hidden' && element.getClientRects().length > 0;
 }
 
-/** The innermost surface that owns focus: an open dialog, else the layout. */
 function scope(root: HTMLElement): HTMLElement {
   const dialogs = [...document.querySelectorAll<HTMLElement>('dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"]')].filter(visible);
   return dialogs.at(-1) ?? root;
@@ -120,7 +119,6 @@ function step(input: HTMLInputElement, up: boolean) {
 
 function closeDialog(within: HTMLElement) {
   const target = document.activeElement instanceof HTMLElement && within.contains(document.activeElement) ? document.activeElement : within;
-  // The dialogs here close on Escape; send it where their handlers listen.
   target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   if (within instanceof HTMLDialogElement && within.open) {
     const cancel = new Event('cancel', { cancelable: true });
@@ -158,10 +156,6 @@ export function apply(root: HTMLElement, action: PadAction, handlers: NavigatorH
   }
 }
 
-/**
- * Reads every connected pad each frame while the window has focus, and the
- * keyboard equivalents, and applies them. Returns the stop function.
- */
 export function startNavigator(root: HTMLElement, handlers: NavigatorHandlers, onpad?: () => void): () => void {
   const reader = new PadReader();
   let frame = 0;

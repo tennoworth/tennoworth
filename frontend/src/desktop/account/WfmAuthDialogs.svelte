@@ -14,7 +14,6 @@ import { DesktopCmdError } from '../../contracts/errors';
 
   let { onunlocked, onautherror, onreport }: {
     onunlocked: (next: string | null) => void;
-    /** A sign-in or unlock failure worth a bug report, or null once one succeeds. */
     onautherror?: (error: unknown) => void;
     onreport?: () => void;
   } = $props();
@@ -36,8 +35,6 @@ import { DesktopCmdError } from '../../contracts/errors';
   let wfmAuthReportable = $state(false);
   // What to do once the session unlocks: 'list' re-opens the listing flow the
   // CTA started; null (the Resume path) leaves the caller where it was.
-  // Threaded through to `onunlocked` rather than acted on here - DesktopShell
-  // owns what 'list' means (opening its own listing state).
   let authNext: string | null = null;
 
   function failed(err: unknown) {
@@ -222,8 +219,6 @@ import { DesktopCmdError } from '../../contracts/errors';
 </dialog>
 
 <style>
-  /* The dialog.cryptobox shell lives in app.css, shared with
-     ExportImportDialogs. */
   .forgot-row { display: flex; align-items: baseline; gap: var(--s1); margin: 0; }
   .forgot {
     background: none;

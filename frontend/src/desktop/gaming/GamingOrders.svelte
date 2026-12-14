@@ -10,7 +10,6 @@
     wfmStatus: { logged_in: boolean; unlocked: boolean } | null;
     onconnect: () => void;
   } = $props();
-  // Getters, so the controller follows the live props rather than a copy.
   const controller = untrack(() => createOrdersController({
     get transport() { return input.transport; },
     get market() { return input.market; },

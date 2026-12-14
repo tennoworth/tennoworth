@@ -23,7 +23,6 @@ export interface PadState {
   readonly axes: readonly number[];
 }
 
-/** The actions a pad is holding right now. */
 export function heldActions(pad: PadState): Set<PadAction> {
   const held = new Set<PadAction>();
   for (const [index, action] of BUTTONS) if (pad.buttons[index]?.pressed) held.add(action);

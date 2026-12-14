@@ -26,8 +26,6 @@ export class InventoryController {
   nativeSnapshotId = $state<number | null>(null);
   lastUpdated = $state<number | null>(null);
   catalogs = $state<Catalogs | null>(null);
-  // Raw: the snapshot is only ever replaced whole. Deep state proxied its
-  // ~3 MB, which every planner call serialized through proxy traps.
   market = $state.raw<Market | null>(null);
   resolved = $state<{ owned: Map<string, OwnedRecord>; unresolved: Record<string, number> }>({
     owned: new Map(),
@@ -246,8 +244,7 @@ export class InventoryController {
   }
 
   /**
-   * Adopt a scan the app took on its own (see auto-scan.svelte.ts). Same path as
-   * a user-requested scan, minus the request: the payload is already parsed and
+   * Adopt a scan the app took on its own. The payload is already parsed and
    * validated, so nothing here may report "couldn't scan".
    */
   async adoptScan(data: Inventory, snapshotId: number | null): Promise<void> {
@@ -259,7 +256,6 @@ export class InventoryController {
   }
 
   async #restore() {
-    // Startup can reach this after a user acts while the health check awaits IPC.
     if (this.generation !== 0) return;
     const generation = ++this.generation;
     try {
@@ -286,8 +282,6 @@ export class InventoryController {
             this.marketLoadError = t('inventory.pricesOffline');
           }
         }
-        // No explicit recompute: the results $effect tracks resolved/market and
-        // flushes before paint - the old call here just computed everything twice.
         if (generation !== this.generation) return;
         this.phase = 'done';
       }
