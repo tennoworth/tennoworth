@@ -16,7 +16,6 @@ export interface SetRowInfo {
 }
 
 export interface WithSets {
-  /** Set records to add to the inventory, keyed as native keys items. */
   sets: Map<string, OwnedRecord>;
   /** The availability map with each set's copies and what they use taken
    *  from their parts, so no copy is offered twice. */

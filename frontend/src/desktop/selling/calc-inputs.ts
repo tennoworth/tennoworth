@@ -1,32 +1,10 @@
 import type { History } from '../../domain/history';
 import type { Market, OwnedRecord } from '../../contracts/data';
 
-/**
- * What each Sell-view calculation needs before it can run.
- *
- * The sell workspace runs six of these side by side, and their gates are not alike: one
- * reads the raw inventory, one the availability-adjusted copy, one needs a
- * calendar, another needs set recipes, a third relic rewards. While those rules
- * lived inline in `$effect` bodies, the only way to learn whether a snapshot
- * carried enough for a calculation was to mount the shell and watch.
- *
- * A policy returns what to run, or null to clear - so "the inputs went away" is
- * the same code path as "they were never there", which is what the shell did in
- * both cases.
- *
- * One thing deliberately left with the workspace: each effect also reads
- * `calculationEpoch`, the value that makes a user-requested recompute re-fire it.
- * That is Svelte reactivity, not an input to the calculation, so it stays where
- * the effect is.
- */
-
-/** One owned-item record, keyed by its identifying key. */
 type Owned = Map<string, OwnedRecord>;
 
 export interface CalcInputs {
-  /** The current inventory, as resolved from the last scan. */
   owned: Owned;
-  /** The inventory a previous scan produced, for the change comparison. */
   previousOwned: Owned | null;
   /** The inventory with protected copies removed, used where a plan is built. */
   availableOwned: Owned;
@@ -35,7 +13,6 @@ export interface CalcInputs {
   reserve: number;
   /** Per-key quantities that may actually be listed. */
   available: ReadonlyMap<string, number>;
-  /** Whether the table is filtered to spares. */
   sparesOnly: boolean;
   /** Loaded on demand; advice degrades to calendar-only rules without it. */
   advisorHistory: History | null;
