@@ -17,19 +17,12 @@ use crate::services::inventory::auto_scan::{AutoScanState, Nudge, TradeActivity}
 /// Never the name itself.
 const LAST_LOGIN: &str = "game-login-v1";
 
-/// The account the game is logged in to this run, as [`account_key`] of its
-/// name; `None` until the log names one.
 static PLAYING_AS: Mutex<Option<String>> = Mutex::new(None);
 
-/// When the log last showed a fusion confirmed, in unix seconds; 0 when it has
-/// not this run.
 static FUSED_AT: AtomicI64 = AtomicI64::new(0);
 
-/// When the log last said the inventory changed outside a trade, in unix
-/// seconds; 0 when it has not this run.
 static INVENTORY_CHANGED_AT: AtomicI64 = AtomicI64::new(0);
 
-/// When the latest scan this run began its walk, unix seconds; 0 before one.
 static WALK_BEGAN: AtomicI64 = AtomicI64::new(0);
 
 /// A scan began walking memory at `started_at` (unix seconds): the next
@@ -96,14 +89,12 @@ pub fn fused_at() -> i64 {
     FUSED_AT.load(Ordering::SeqCst)
 }
 
-/// Note when `signal` shows a fusion.
 fn note_fusion(signal: &GameSignal<'_>, now: i64) {
     if matches!(signal, GameSignal::FusionConfirmed) {
         FUSED_AT.store(now, Ordering::SeqCst);
     }
 }
 
-/// Signal kinds already reported this run.
 static SEEN: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
 
 /// Say once per run, on stderr, that a kind of signal was seen, without the
@@ -118,8 +109,6 @@ fn report_first(kind: &'static str) {
     }
 }
 
-/// React to one log line. Runs on the tailer's thread, so anything slow goes
-/// to a thread of its own.
 pub fn react(app: &AppHandle, line: &str) {
     let Some(signal) = classify(line) else {
         return;
@@ -257,8 +246,6 @@ fn logged_in(app: &AppHandle, name: &str) {
 mod tests {
     use super::*;
 
-    /// Held by every test that sets the account or the fusion time, which the
-    /// whole process shares.
     static SHARED: Mutex<()> = Mutex::new(());
 
     fn market(username: &str, ingame_name: Option<&str>) -> wfm_trading::orders::listing::Unlocked {

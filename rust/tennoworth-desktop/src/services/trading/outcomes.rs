@@ -350,7 +350,6 @@ fn median(sorted: &[f64]) -> Option<f64> {
     }
 }
 
-/// The summary for the Ledger, over the last [`WINDOW_DAYS`].
 pub fn read(
     db: &Db,
     sets: &[market_domain::ledger::LedgerSet],

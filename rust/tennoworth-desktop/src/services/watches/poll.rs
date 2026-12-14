@@ -1,15 +1,13 @@
 //! Price watches - "tell me when X drops to ≤ N" / "when someone bids ≥ N".
 //!
-//! WFM has no native alerts; the gap is filled today by a Discord bot, a
-//! browser extension and one Windows-only app. Ours runs in the desktop's
+//! WFM has no native alerts. Ours runs in the desktop's
 //! background: every [`CHECK_INTERVAL`] it asks WFM's public `top` endpoint
 //! for the exact tier of each watch (≤[`MAX_WATCHES`], sharing the WFM budget),
 //! or every [`STREAM_CHECK_INTERVAL`] while the live order stream has stayed
 //! up since the last pass ([`pass_delay`]),
 //! evaluates, records what it saw, and fires ONE desktop
 //! notification per watch per [`REARM_AFTER`] - a watch that stays satisfied
-//! re-arms rather than nags. Evaluation is pure ([`evaluate`]) and tested;
-//! the loop is the thin shell around it.
+//! re-arms rather than nags.
 //!
 //! The user's own orders are excluded from the book (wfm-trading does that by
 //! username when logged in), so a 'sell' watch can't be satisfied by your own
@@ -81,8 +79,6 @@ pub(crate) fn is_rearmed(last_fired_at: Option<i64>, now: i64) -> bool {
     }
 }
 
-/// Judge one watch against its live top-of-book. `now` (unix seconds) decides
-/// re-arming.
 pub fn evaluate(w: &Watch, top: Option<&LiveTop>, now: i64) -> WatchOutcome {
     let price = top
         .filter(|t| t.error.is_none())
@@ -110,7 +106,6 @@ pub fn evaluate(w: &Watch, top: Option<&LiveTop>, now: i64) -> WatchOutcome {
     }
 }
 
-/// Human line for the notification / event.
 pub fn describe(o: &WatchOutcome) -> String {
     match (o.side.as_str(), o.price) {
         ("sell", Some(p)) => format!(
@@ -125,9 +120,6 @@ pub fn describe(o: &WatchOutcome) -> String {
     }
 }
 
-/// One full pass: fetch, evaluate, record, notify. Returns every outcome (the
-/// "check now" command shows them all; the loop only acts on `fire`).
-/// Blocking - call from `spawn_blocking` or the checker thread.
 pub fn run_pass(app: &AppHandle) -> Vec<WatchOutcome> {
     static PASS: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let Ok(_pass) = PASS.try_lock() else {
@@ -256,9 +248,6 @@ pub(crate) fn pass_delay(
     base.max(policy)
 }
 
-/// Start the background checker. Detached thread: sleeps, runs a pass, sleeps.
-/// Nothing here can take the app down - every failure is logged and the loop
-/// simply tries again next interval.
 pub fn start_checker(app: AppHandle) {
     std::thread::Builder::new()
         .name("watch-checker".into())
