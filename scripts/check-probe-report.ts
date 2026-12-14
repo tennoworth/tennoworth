@@ -54,6 +54,8 @@ if (report.scanRejection?.ok !== false || report.scanRejection?.code !== 'scan_f
   problems.push('scan_inventory rejection did not carry the typed game_not_running category: ' + JSON.stringify(report.scanRejection));
 if (report.scanComponent?.state !== 'failing' || report.scanComponent?.code !== 'game_not_running')
   problems.push('scan problem state did not record game_not_running: ' + JSON.stringify(report.scanComponent));
+if (typeof report.scanBannerText !== 'string' || !report.scanBannerText.includes('appear to be running'))
+  problems.push('the scan error notice did not show the not-running message: ' + JSON.stringify(report.scanBannerText));
 if (report.wfm?.loginDialogOpen !== true) problems.push('the WFM header link did not open the login dialog while logged out');
 const estimate = report.estimateListing;
 if (estimate?.listOffered !== false || estimate?.action !== 'Scan game')

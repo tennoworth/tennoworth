@@ -292,8 +292,10 @@ const PROBE_JS: &str = r#"(function(){
       if (!btn) return;
       btn.click();
       return delay(1800).then(function(){
-        var banner = document.querySelector('.general-banner .gb-body');
-        R.scanBannerText = banner ? (banner.innerText || '').slice(0, 300) : null;
+        // The scan failure is the bad inventory notice; its technical details
+        // carry the redacted scan message.
+        var details = document.querySelector('.ui-notice.ui-stack[data-tone="bad"] .recovery-details');
+        R.scanBannerText = details ? (details.textContent || '').trim().slice(0, 300) : null;
       });
     })
     .then(function(){ return invk('list_snapshots', { limit: 50 }).then(function(v){ R.snapshotsAfterScan = v; }); })
