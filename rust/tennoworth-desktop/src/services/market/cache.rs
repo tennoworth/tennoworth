@@ -1,7 +1,7 @@
-//! Desktop-only market snapshot cache + ETag-conditional refresh (Phase C4).
+//! Desktop-only market snapshot cache + ETag-conditional refresh.
 //!
 //! The bundled `dist-desktop/market.json` is the floor - the asset protocol
-//! serves it to the webview at `/market.json` (see the desktop spike, Q1), so it
+//! serves it to the webview at `/market.json`, so it
 //! is always available offline with zero work here. This module keeps that data
 //! fresh: it conditionally GETs `https://tennoworth.app/market.json` with an
 //! `If-None-Match` header and caches the body + ETag next to the SQLite DB in the
@@ -23,9 +23,7 @@ use std::time::Duration;
 use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 use crate::services::market::sellables::MarketData;
 
-/// The one remote origin the desktop app talks to. Overridable via
-/// `TENNOWORTH_MARKET_URL` so the verification probe can point the fetch at a
-/// local mock (200/304) or an unreachable host (offline) without a live server.
+/// The one remote origin the desktop app talks to.
 const MARKET_URL: &str = "https://tennoworth.app/market.json";
 const HISTORY_URL: &str = "https://tennoworth.app/history.json";
 /// Short - a slow refresh must never make the app feel stuck. The bundled/cached
@@ -45,8 +43,6 @@ const ARTIFACT_PUBLIC_KEY: Option<&str> = option_env!("TENNOWORTH_ARTIFACT_PUBLI
 const SIGNATURE_COMMENT_PREFIX: &str = "tennoworth-artifact";
 const MAX_SIGNATURE_BYTES: usize = 4096;
 
-/// One cached live-data artifact: where it comes from, what it's called on
-/// disk, and which top-level field proves a 200 body is a whole, valid file.
 #[derive(Debug, Clone, Copy)]
 pub struct ArtifactSpec {
     pub cache_file: &'static str,
@@ -54,7 +50,6 @@ pub struct ArtifactSpec {
     /// Top-level string field a valid body MUST carry (`updated_at` for
     /// market.json, `generated_at` for history.json).
     pub stamp_key: &'static str,
-    /// Env var that overrides the URL (probes point it at a local mock).
     pub url_env: &'static str,
     pub default_url: &'static str,
     /// The most body a refresh will read. The body comes from the network and
@@ -127,16 +122,12 @@ pub struct RefreshResult {
     pub body: Option<String>,
 }
 
-/// App-data-dir-backed market cache, held as Tauri managed state. Owns the two
-/// files (`market.json`, `market.etag`) and the refresh routine.
 pub struct MarketCache {
     dir: PathBuf,
     announcements: std::sync::Mutex<Option<String>>,
     parsed: std::sync::Mutex<Option<(Option<FileStamp>, Arc<MarketData>)>>,
 }
 
-/// Size and modification time of the cached `market.json`. A refresh replaces
-/// the file by rename, so either changes when its contents do.
 type FileStamp = (u64, std::time::SystemTime);
 
 impl MarketCache {
@@ -148,11 +139,6 @@ impl MarketCache {
         }
     }
 
-    /// The parsed market, parsed again only when `market.json` has changed on
-    /// disk. Native readers ask for it from timers, the tray and the overlay;
-    /// re-reading and parsing the multi-megabyte snapshot on each call was most
-    /// of the app's background memory churn. The lock is held while parsing,
-    /// so concurrent callers share one parse.
     pub fn parsed_market(
         &self,
         parse: impl FnOnce(Option<String>) -> MarketData,
@@ -171,23 +157,16 @@ impl MarketCache {
         market
     }
 
-    /// The cached snapshot body, or None on a first run / unreadable / empty
-    /// cache. No network - a fast local read the SPA does at boot to prefer the
-    /// cache over the bundled floor.
     pub fn cached(&self) -> Option<String> {
         read_valid_cache(&self.dir, &MARKET)
     }
 
-    /// The cached snapshot parsed once, under the same gate as [`Self::cached`],
-    /// for a reader that wants the JSON rather than the text.
     pub fn cached_market_value(&self) -> Option<serde_json::Value> {
         read_cache(&self.dir, &MARKET)
             .and_then(|body| serde_json::from_str(&body).ok())
             .filter(|value| market_stamp(value).is_some())
     }
 
-    /// The cached history body, if any and still a document the readers
-    /// accept. No network.
     pub fn cached_history(&self) -> Option<String> {
         read_valid_cache(&self.dir, &HISTORY)
     }
@@ -211,8 +190,6 @@ impl MarketCache {
         }
     }
 
-    /// Cloneable owned dir, so the async command can hand it to `spawn_blocking`
-    /// without borrowing the (non-'static) Tauri `State` guard across `.await`.
     pub fn dir(&self) -> PathBuf {
         self.dir.clone()
     }
@@ -231,7 +208,6 @@ fn read_cache(dir: &Path, spec: &ArtifactSpec) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-/// The body's stamp when it passes the artifact's validity gate, else None.
 fn valid_stamp(spec: &ArtifactSpec, body: &str) -> Option<String> {
     spec.validate.map_or_else(
         || parse_stamp(body, spec.stamp_key),
@@ -316,7 +292,7 @@ fn stamp_instant(stamp: &str) -> Option<jiff::Timestamp> {
 /// nothing cached (or a cached stamp we cannot read) accepts, and so does a
 /// fetched stamp we cannot read, because an unreadable stamp must not be able to
 /// freeze the cache permanently. A held stamp more than an hour ahead of this
-/// clock is no evidence either: a 2099 stamp once blocked every refresh. Only a
+/// clock is no evidence either. Only a
 /// readable, strictly older snapshot is refused - the same stamp is not a
 /// regression.
 fn replaces_cache(dir: &Path, spec: &ArtifactSpec, fetched: &str) -> bool {
@@ -324,14 +300,12 @@ fn replaces_cache(dir: &Path, spec: &ArtifactSpec, fetched: &str) -> bool {
     stamp_replaces(held.as_deref(), fetched, jiff::Timestamp::now())
 }
 
-/// Replace a cache file so a concurrent reader never sees a half-written one.
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     atomic_file::write(path, bytes, atomic_file::Access::Default)
 }
 
 /// The one client for TennoWorth's own artifacts (market, history,
-/// announcements, definitions). Built once: a blocking client owns a runtime
-/// thread, which every refresh used to spawn and tear down again. Redirects are
+/// announcements, definitions). Redirects are
 /// refused because the site serves these files directly, and a followed
 /// redirect could leave its origin or drop to plain HTTP.
 pub(crate) fn artifact_client() -> Option<&'static reqwest::blocking::Client> {
@@ -367,8 +341,6 @@ pub(crate) fn read_bounded(
     String::from_utf8(raw).map_err(|e| e.to_string())
 }
 
-/// "Nothing changed" outcome: report the cache's `updated_at` (parsed lazily) and
-/// its ETag, no body. Covers 304, non-200, and every network/IO failure.
 fn keep_cache(dir: &Path, spec: &ArtifactSpec, etag: Option<String>) -> RefreshResult {
     let updated_at = read_cache(dir, spec).and_then(|body| valid_stamp(spec, &body));
     RefreshResult {
@@ -379,18 +351,12 @@ fn keep_cache(dir: &Path, spec: &ArtifactSpec, etag: Option<String>) -> RefreshR
     }
 }
 
-/// Blocking conditional refresh. Never panics, never returns Err - every failure
-/// degrades to `keep_cache`. Runs inside `spawn_blocking` (reqwest::blocking must
-/// not run on an async worker thread), the same pattern `scan_inventory` uses.
 pub fn refresh(dir: &Path) -> RefreshResult {
     static REFRESH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _lock = crate::poison::guard(&REFRESH_LOCK);
     refresh_published(dir, &MARKET, &MARKET.url(), &MARKET_HEALTH)
 }
 
-/// Same routine for history.json (see [`HISTORY`]), under its own lock: two
-/// overlapping refreshes share one partial file, and one renaming it while
-/// the other is still writing would cache a truncated file.
 pub fn refresh_history(dir: &Path) -> RefreshResult {
     static REFRESH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _lock = crate::poison::guard(&REFRESH_LOCK);
@@ -404,7 +370,6 @@ pub fn refresh_announcements(dir: &Path) -> RefreshResult {
     refresh_artifact_with(dir, &ANNOUNCEMENTS, &ANNOUNCEMENTS.url(), None, None)
 }
 
-/// Whether one published file has been refreshing, for the problem history.
 struct Health {
     fault: Fault,
     unsigned_in_a_row: AtomicU32,
@@ -445,7 +410,6 @@ pub fn state() -> ComponentState {
     MARKET_HEALTH.fault.state().or_worse(history)
 }
 
-/// True when `signature` is the box's signature of `body` under `name`.
 fn signature_vouches(body: &[u8], signature: &str, key: &str, name: &str) -> bool {
     let (Ok(key), Ok(signature)) = (
         minisign_verify::PublicKey::from_base64(key.trim()),
@@ -698,15 +662,10 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    /// Minimal HTTP/1.1 mock: serves 200 + ETag on a plain request, 304 when the
-    /// request carries a matching `If-None-Match`. Records, per request, whether
-    /// `If-None-Match` was seen so the caller can assert the conditional path.
     fn spawn_mock(requests: usize) -> (String, std::thread::JoinHandle<Vec<bool>>) {
         spawn_mock_serving(requests, BODY)
     }
 
-    /// The same mock, serving `body` - so a test can drive what a rollback
-    /// actually delivers: a well-formed 200 carrying an older snapshot.
     fn spawn_mock_serving(
         requests: usize,
         body: &'static str,
@@ -937,7 +896,6 @@ mod tests {
         redirector.join().unwrap();
         assert!(!r.updated);
         assert_eq!(read_cache(&dir, &MARKET).as_deref(), Some(BODY));
-        // Release the unused target so its thread can finish.
         let host = reqwest::Url::parse(&target).unwrap();
         let _ = std::net::TcpStream::connect((host.host_str().unwrap(), host.port().unwrap()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -953,7 +911,6 @@ mod tests {
         assert!(!r.updated);
         assert_eq!(r.body, None);
         assert_eq!(r.updated_at.as_deref(), Some("2026-07-20T10:00:00Z"));
-        // Cache untouched.
         assert_eq!(read_cache(&dir, &MARKET).as_deref(), Some(BODY));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -979,8 +936,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    // ---- snapshot regression -------------------------------------------------
-    //
     // The webview refuses to swap in a snapshot older than the one it already
     // shows. Native consumers read the cache directly, so the same rule has to
     // hold at the cache boundary or the two surfaces disagree about prices.
@@ -1151,8 +1106,8 @@ mod tests {
         );
     }
 
-    /// A cache stamped in the future used to win every ordering check, so no
-    /// later snapshot could replace it and every native reader stayed on it.
+    /// A cache stamped in the future must not win every ordering check, or no
+    /// later snapshot could replace it and every native reader would stay on it.
     #[test]
     fn a_future_stamped_cache_does_not_block_a_valid_refresh() {
         let dir = temp_dir();
@@ -1250,9 +1205,6 @@ mod tests {
         ));
     }
 
-    /// Serves `body` at /market.json and `signature` (or a 404 when `None`) at
-    /// /market.json.minisig, one connection per request. Gives up after a few
-    /// seconds, so a refresh that skips the signature fails the test, not hangs it.
     fn spawn_signed_mock(
         requests: usize,
         body: String,
