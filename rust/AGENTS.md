@@ -147,9 +147,10 @@ These bind every crate here, including callers:
   callers must carry the cfg itself.
 - **New dependencies get `cargo info <crate>` first** (license, `rust-version`,
   features). Prefer rustls stacks so Windows stays OpenSSL-free; put a
-  non-obvious dependency constraint in a short manifest comment and the change
-  rationale in the diff. Shared versions live once in `[workspace.dependencies]`;
-  member crates use `{ workspace = true }`. `cargo shear` catches dead ones.
+  dependency constraint's rationale in the commit message or pull request, and
+  guard it with a test where a regression would still compile. Shared versions
+  live once in `[workspace.dependencies]`; member crates use
+  `{ workspace = true }`. `cargo shear` catches dead ones.
 - A file replaced in place goes through `atomic_file::write` (fresh partial
   sibling, flush, rename, flush the directory); a secret, the sign-in or
   pending-plan state passes `Access::Private` (0600 from the first byte).

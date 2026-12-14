@@ -178,12 +178,13 @@ These exist because each has already gone wrong once:
   trading rules (WFM order semantics, pricing rationale, why a threshold has
   its value, what the player sees), or a constraint a WFM, DE or game-side
   contract imposes. Technical rationale - concurrency, platform quirks,
-  toolchain, test seams - goes in the commit message or pull request, or into
-  a test that fails when it is broken; a comment that restates the code,
-  explains mechanics or records history does not stay. The exceptions are
-  required by tools, not explanations: directives, lint `reason`s,
-  `// SAFETY:` notes, license headers, translator context, and comments a
-  script or test reads.
+  toolchain, test seams - goes in the commit message or pull request, into a
+  test that fails when it is broken, or, when no test can reach it, into the
+  domain `AGENTS.md` beside the code; a comment that restates the code,
+  explains mechanics or records history does not stay. These are kept
+  regardless: directives, lint `reason`s, `// SAFETY:` notes, license
+  headers, version labels beside pinned SHAs, and comments a script or test
+  reads.
 - **No backwards-compat shims** for code that hasn't shipped. Shipped stored
   data is different: see "Stored and host identifiers" in architecture.md.
 - **Edit existing files** in preference to creating new ones, and **match the
