@@ -22,10 +22,9 @@ describe('notification contracts shared with Rust', () => {
   });
 });
 
-// The native reminder decides which events to notify about from this fixture
-// (reminders::event_relevance_matches_the_frontend_fixture); the calendar must
-// mark the same events as touching what the player holds. A partial reward list
-// with a hit counts; an unknown one and an unrelated one do not.
+  // The calendar must mark the same events as touching what the player holds as
+  // the native reminder does. A partial reward list with a hit counts; an
+  // unknown one and an unrelated one do not.
 it('calendar relevance agrees with the native event reminder', () => {
   const held = new Map(eventCase.held.map((slug) => [slug, { slug, count: 1 } as OwnedRecord]));
   const relevant = buildCalendar(eventCase.market as unknown as Market, held, Date.parse(eventCase.now))

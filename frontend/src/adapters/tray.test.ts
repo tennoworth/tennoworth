@@ -9,8 +9,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// The name is generated from the Rust EVENT_TRAY_HINT const, which
-// desktop_bindings_match_rust pins; this guards the re-export the shell uses.
 describe('TRAY_HINT_EVENT', () => {
   it('is the exact event name the Rust close-with-tray path emits', () => {
     expect(TRAY_HINT_EVENT).toBe('tray-hint');
@@ -34,7 +32,7 @@ describe('listenForTauriEvent', () => {
   });
 
   it('is a no-op without the event API (never throws)', () => {
-    installTauri(vi.fn()); // no event.listen
+    installTauri(vi.fn());
     expect(() => listenForTauriEvent(TRAY_HINT_EVENT, () => {})).not.toThrow();
   });
 
@@ -42,7 +40,7 @@ describe('listenForTauriEvent', () => {
     const listen = vi.fn(() => Promise.reject(new Error('acl denied')));
     installTauri(vi.fn(), listen);
     expect(() => listenForTauriEvent(TRAY_HINT_EVENT, () => {})).not.toThrow();
-    await Promise.resolve(); // let the rejection settle - must not surface
+    await Promise.resolve();
   });
 
   it('unregisters exactly once after registration completes', async () => {

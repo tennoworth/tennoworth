@@ -3,7 +3,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import freshnessCases from '../../../tests/fixtures/surface-freshness.json';
 import * as surfaceRules from '../domain/market';
 
-// We import inside each test so we can reset module state (cached promise).
 async function freshMarket() {
   vi.resetModules();
   return { ...await import('./market.js'), ...await import('../domain/market') };

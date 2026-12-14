@@ -2,9 +2,6 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { webcrypto } from 'node:crypto';
 
-// jsdom doesn't ship WebCrypto by default; bolt the Node implementation on
-// before the module under test reads `crypto.subtle`. The VM pool's window
-// exposes `crypto` as a getter, which plain assignment cannot replace.
 beforeAll(() => {
   if (!globalThis.crypto?.subtle) {
     vi.stubGlobal('crypto', webcrypto);
@@ -75,8 +72,6 @@ describe('decryptPayload - failure modes', () => {
 
   it('detects tampering with the ciphertext', async () => {
     const blob = await encryptPayload(SAMPLE, 'rightpass1234');
-    // Flip a base64 character - likely produces a different valid base64 byte
-    // but invalid GCM tag.
     blob.ciphertext = blob.ciphertext.slice(0, -2) + 'AB';
     await expect(decryptPayload(blob, 'rightpass1234')).rejects.toThrow();
   }, 60_000);

@@ -11,11 +11,8 @@ export function reportPageFailure(failure: FrontendFailure): void {
   void Promise.resolve().then(() => resolveInvoke()('report_frontend_failure', { failure })).catch(() => {});
 }
 
-/** For the desktop main window only. */
 export function watchPageFailures(page: Window): void {
   page.addEventListener('error', (event) => {
-    // A resource that fails to load, and browser notices such as a
-    // ResizeObserver loop, carry no error object.
     if (event instanceof ErrorEvent && event.error != null) reportPageFailure('unhandled_error');
   });
   page.addEventListener('unhandledrejection', () => reportPageFailure('unhandled_rejection'));

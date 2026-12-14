@@ -1,6 +1,3 @@
-// IndexedDB-backed catalog cache: key versioning, TTL expiry, and the
-// RETIRED_KEYS reclamation ("invalidation is not reclamation" - a bumped
-// key never deletes its old row, only purgeRetiredCaches does).
 import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { readCached, writeCached, clearCached, purgeRetiredCaches } from './catalog-cache';
@@ -9,9 +6,6 @@ const TTL_MS = 24 * 60 * 60 * 1000;
 const DB = 'wfminv';
 const STORE = 'catalogs';
 
-// Seed a row under a given key (raw IDB - the module's own API only ever
-// touches its CURRENT key, which is exactly the point of the retired-keys
-// tests).
 async function seedRow(key: string, ts: number, data: unknown): Promise<void> {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open(DB, 1);

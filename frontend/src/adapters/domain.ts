@@ -1,6 +1,3 @@
-// The desktop's calls into the native market domain (evaluate_domain): the
-// typed request envelope, and the inventory, trade-session, advisor and planner
-// operations built on it. Each sends only what the native side reads.
 import { resolveInvoke, rethrowInvoke } from './runtime';
 import type { BaroStock, Inventory, Market, OwnedRecord } from '../contracts/data';
 import type { Catalogs } from '../contracts/catalogs';
@@ -45,8 +42,6 @@ export function evaluateAdvisor(request: AdvisorRequest) {
   const select = (items: unknown, project: (value: unknown) => unknown = value => value) => object(items)
     ? Object.fromEntries(slugs.filter(slug => Object.hasOwn(items, slug)).map(slug => [slug, project(items[slug])]))
     : items;
-  // Advice only consumes these price/calendar fields and daily medians. Sending
-  // the whole public archive copies thousands of unrelated item histories.
   const market = object(request.market) ? {
     items: select(request.market.items),
     calendar: request.market.calendar,
@@ -58,8 +53,6 @@ export function evaluateAdvisor(request: AdvisorRequest) {
   } : request.history;
   return callDomain('advisor', { ...request, slugs, market, history });
 }
-
-// ---- inventory ----
 
 export async function normalizeInventoryNative(data: Inventory, catalogs: Catalogs, market: Market) {
   const result = await callDomain('normalize_inventory', {
@@ -101,11 +94,6 @@ export async function scoreInventoryNative(owned: Map<string, OwnedRecord>, mark
   return new Map(rows.map(row => [row.key, row]));
 }
 
-// ---- planners ----
-
-// Each planner reads only these parts of the snapshot. Sending the whole
-// snapshot serialized ~3 MB on the UI thread per call; the native tests run
-// every planner on the bundled snapshot with and without the rest.
 function plannerMarket(operation: DeclaredOperation, market: Market | null) {
   return market && declaredMarket(operation, market);
 }
@@ -114,13 +102,6 @@ function records(owned: Map<string, OwnedRecord> | null | undefined) {
   return Array.from(owned ? unrankedOwned(owned).values() : [], ({ slug, name, count, subtype }) => ({ slug, name, count, subtype: subtype ?? null }));
 }
 export function relicPlan(owned: Map<string, OwnedRecord> | null, market: Market | null, limit = 3): Promise<RelicPlanEntry[]> {
-  // The plan reads only the relics held intact: their rows, their reward
-  // tables, and the prices of each relic and its rewards. The request
-  // carries just that, so a player with no intact relic sends almost
-  // nothing, and one with many stays inside the startup payload budget
-  // (tests/browser/performance.spec.ts). The native declared-keys test runs
-  // the plan on the same projection, so a planner that reads more changes
-  // its answer there.
   const intact = records(owned).filter(row => row.subtype === 'intact');
   const full = plannerMarket('relic_plan', market);
   const limitOrAll = Number.isFinite(limit) ? limit : (owned?.size ?? 0);
@@ -132,11 +113,6 @@ export function relicPlan(owned: Map<string, OwnedRecord> | null, market: Market
   return callDomain('relic_plan', { owned: intact, market: { ...full, items, ...(object(full.relic_rewards) ? { relic_rewards: Object.fromEntries(tables) } : {}) }, limit: limitOrAll });
 }
 export function setRecos(owned: Map<string, OwnedRecord> | null, market: Market | null, limit = 24): Promise<SetReco[]> {
-  // The planner reads only sets with a loose part owned: their parts, the
-  // owned loose copies of those parts, and the prices of each set and part.
-  // The whole item map was the largest single part of the startup payload
-  // (tests/browser/performance.spec.ts); the native declared-keys test runs
-  // the planner on the same projection.
   const limitOrAll = Number.isFinite(limit) ? limit : Object.keys(market?.set_to_parts ?? {}).length;
   const full = plannerMarket('set_recos', market);
   if (!full || !object(full.set_to_parts)) return callDomain('set_recos', { owned: records(owned), market: full, limit: limitOrAll });
@@ -153,8 +129,7 @@ export function setRecos(owned: Map<string, OwnedRecord> | null, market: Market 
   });
 }
 export function completeSets(owned: Map<string, OwnedRecord> | null, market: Market | null): Promise<CompleteSet[]> {
-  // Only sets whose every part is owned can be whole, so the request carries
-  // just those sets and their prices rather than the whole snapshot.
+  // Only sets whose every part is owned can be whole.
   const full = plannerMarket('complete_sets', market);
   if (!full || !market) return callDomain('complete_sets', { owned: records(owned), market: full, limit: null });
   const have = new Set(Array.from(owned?.values() ?? [], row => row.slug));

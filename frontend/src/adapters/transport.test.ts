@@ -8,9 +8,6 @@ import { HostedTransport } from './hosted';
 import { TauriTransport, desktopWfmStatus, desktopWfmLogout, desktopWfmLogin, desktopWfmLoginCancel, desktopWfmLoginWithToken, desktopWfmUnlock, parseScanPayload } from './desktop';
 import { DesktopCmdError } from '../contracts/errors';
 
-// The desktop sniff and TauriTransport read the Tauri globals; install/remove
-// them per test so the two modes are isolated.
-
 afterEach(() => {
   removeTauri();
   vi.restoreAllMocks();
@@ -147,16 +144,12 @@ describe('TauriTransport op → invoke mapping', () => {
     });
     installTauri(invoke);
     await expect(new TauriTransport().loadHistory()).resolves.toMatchObject({ generated_at: '2026-08-17T06:00:00Z' });
-    // 304 path: cache wins
     invoke.mockImplementation(async (cmd: string) => (cmd === 'cached_history' ? cached : { updated: false, body: null }));
     await expect(new TauriTransport().loadHistory()).resolves.toMatchObject({ generated_at: '2026-08-16T06:00:00Z' });
-    // nothing anywhere
     invoke.mockImplementation(async (cmd: string) => (cmd === 'cached_history' ? null : { updated: false, body: null }));
     await expect(new TauriTransport().loadHistory()).resolves.toBeNull();
-    // IPC fault on refresh keeps the cache
     invoke.mockImplementation(async (cmd: string) => { if (cmd === 'cached_history') return cached; throw new Error('ipc'); });
     await expect(new TauriTransport().loadHistory()).resolves.toMatchObject({ generated_at: '2026-08-16T06:00:00Z' });
-    // A refreshed body the contract rejects keeps the cache, and says which field failed.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       const outside = '{"generated_at":"2026-08-17T06:00:00Z","start":"2025-08-17","days":365,"through":"2026-08-17","items":{}}';
@@ -197,8 +190,6 @@ describe('TauriTransport op → invoke mapping', () => {
     expect(res.market).toBeUndefined();
     expect(res.updatedAt).toBe('2026-07-20T10:00:00Z');
   });
-
-  // ---- Listing / order ops: op → command mapping ------------------------
 
   it('submitPlan() invokes `submit_plan` with the items and returns the PlanResponse', async () => {
     const resp = { plan_id: 'p1', results: [{ slug: 'loki_prime_set', status: 'ok', message: null, order_id: 'o1' }] };
