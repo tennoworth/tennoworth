@@ -26,9 +26,9 @@ use market_domain::limits::{
 use market_domain::orders::{NormalizedOrder, OrderRow, OrderSide};
 use market_domain::trade_session::listing_lot;
 
-/// Resets a plan-in-flight flag on scope exit - including early return and panic
-/// - so a rejected or crashed request can't leave plan execution wedged. Both
-/// adapters serialize plan runs behind an `AtomicBool`.
+/// Resets a plan-in-flight flag on scope exit (including early return and
+/// panic), so a rejected or crashed request can't leave plan execution wedged.
+/// Both adapters serialize plan runs behind an `AtomicBool`.
 pub struct PlanGuard<'a>(&'a AtomicBool);
 
 impl<'a> PlanGuard<'a> {

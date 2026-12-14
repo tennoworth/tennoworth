@@ -3,8 +3,8 @@
 export type AccessStatus = { revision: number, reason: string, cooldown_until_ms: number, queue_count: number, outstanding: number, restrictions: Restrictions,
 /**
  * Whether listing changes are paused: the rule [`Governor`] applies to a
- * mutation. A cooldown also stops them, but ends on the clock, so a
- * reader compares `cooldown_until_ms` itself.
+ * mutation. A cooldown also stops them, but ends on the clock, so a reader
+ * compares `cooldown_until_ms` itself.
  */
 mutations_paused: boolean, requests: number, throttles: number, cache_hits: number, cache_misses: number, queue_rejections: number, };
 
@@ -18,8 +18,7 @@ export type Announcement = { id: string, starts_at: string, ends_at: string, tit
 
 export type AnnouncementFeed = { version: number, updated_at: string, messages: Array<Announcement>,
 /**
- * Official dates for the calendar. Optional so readers that predate it
- * (desktop 0.8.103) keep accepting the feed: they ignore the field.
+ * Optional so older desktop readers, which predate it, keep accepting the feed.
  */
 events?: Array<OfficialEvent>, };
 
