@@ -52,8 +52,11 @@ rust/
       diagnostics/           local problem history and crash records: fixed codes, never sent automatically
       notifications/         notification delivery and clock-driven reminders
       clipboard.rs           the process-lifetime clipboard owner
+      announcements.rs       the curated feed and its notifications
+      browser.rs             opening links in the host browser (outside an AppImage's libraries)
     persistence/             schema, record types, table operations, key storage
     game_events.rs           EE.log lines published to whoever subscribes, chat lines removed
+    gamescope.rs           detecting Steam Gaming Mode's gamescope session
     vision/
       capture/               platform frame acquisition
       focus/                 is the game the focused window (Windows, X11)
@@ -219,7 +222,7 @@ flowchart TD
   Scrape --> Client
   Scrape --> Atomic
   Publisher[tennoworth-publisher] --> Feed
-  Publisher --> Market
+  Publisher -.->|tests only| Market
   Publisher --> Atomic
 ```
 
