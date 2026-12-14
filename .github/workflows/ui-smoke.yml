@@ -59,12 +59,25 @@ jobs:
       windows_rust: ${{ fromJSON(steps.classify.outputs.applies).windows_rust }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Comment-only classification runs the rust/comment-only binary; build it
+      # only where the action calls it.
+      - name: Set up Rust for the comment-only classifier
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        uses: ./.github/actions/setup-rust
+        with:
+          cache: 'false'
+      - name: Build the comment-only classifier
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        working-directory: rust
+        run: cargo build --locked -p comment-only
       # Mirrors audit.yml: a path no filter recognizes counts as affecting the
       # desktop app. An all-skipped run still reports ui-gate success, so an
-      # unlisted file could otherwise merge with no probe run at all.
+      # unlisted file could otherwise merge with no probe run at all. A
+      # comment-only change stands the filters down in the classify action.
       - uses: ./.github/actions/classify-changes
         id: classify
         with:
+          comment-only: 'true'
           unlisted: run-all
           filters: |
             desktop:

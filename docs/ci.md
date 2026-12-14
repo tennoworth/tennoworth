@@ -54,7 +54,17 @@ JSON object. In `audit` and `ui-smoke` (`unlisted: run-all`) a changed path
 no filter lists, or an empty diff, makes every filter apply, because their
 required gates count skipped jobs as passing; the publishers compare the
 pushed range (`pushed-range: 'true'`) and publish when there is no previous
-tree. A job installs
+tree. In `audit` and `ui-smoke`, `comment-only: 'true'` also builds and runs the
+`comment-only` binary from `rust/comment-only` against the pull request's or
+merge group's base and head; when every modified file is comment-only it stands
+every filter down,
+leaving the always-on instruction and attribution checks and the required
+gates. The detector is fail-closed: added, deleted, renamed or mode-changed
+files, binaries, unsupported file types, and changes inside raw strings or
+heredocs (which are data) keep the normal filters. It is syntactic: tests that
+compare source comments with generated files, such as the TypeScript contract
+bindings, are skipped, so a doc-comment change that feeds one still needs the
+normal run or an updated generated file. A job installs
 minisign, Caddy or the Tauri packages only through these (`deploy-validation`
 installs Caddy with `apt-install` itself); `ci-filters.test.ts` fails on a
 direct `apt` or `apt-get install` of any of them. The host-only scrape pipeline has no workflow: it is
@@ -65,10 +75,10 @@ its only installer.
 `audit` and `ui-smoke` also run on `merge_group`, the `develop` merge queue's
 test of a group of pull requests on the current tip
 ([github-rulesets/](github-rulesets/README.md)). There the pinned paths-filter
-diffs the group's base and head itself, so the same filters apply, and no
-build cache (Rust, vcpkg, Playwright) is saved: like a pull request's, a queue
-run's caches are scoped to a temporary ref no other run can read. setup-bun's
-own small binary cache still saves on a miss in any event.
+diffs the group's base and head itself, so the same filters apply, and
+`rust/comment-only` compares the group's base and head trees the same way; no build cache (Rust, vcpkg, Playwright) is saved: like a pull request's,
+a queue run's caches are scoped to a temporary ref no other run can read.
+setup-bun's own small binary cache still saves on a miss in any event.
 
 A job that compiles anything holds a read-only token. Workflows that publish
 build in a `contents: read` job, pass the result on as an artifact, and

@@ -1,7 +1,8 @@
 name: audit
 
 # Runs the full applicable gate set on pull requests, weekly, and on demand,
-# and the two advisory audits daily.
+# and the two advisory audits daily. Comment-only pull requests and merge groups
+# stand the code filters down via classify-changes.
 # Deployment workflows remain responsible for producing artifacts from main.
 #
 # The develop trigger is not here to re-validate a merge - the pull request
@@ -62,14 +63,27 @@ jobs:
       instructions: ${{ fromJSON(steps.classify.outputs.applies).instructions }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Comment-only classification runs the rust/comment-only binary; build it
+      # only where the action calls it.
+      - name: Set up Rust for the comment-only classifier
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        uses: ./.github/actions/setup-rust
+        with:
+          cache: 'false'
+      - name: Build the comment-only classifier
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        working-directory: rust
+        run: cargo build --locked -p comment-only
       # A path no filter recognizes must count as affecting everything, not as
       # affecting nothing (`unlisted: run-all`; the action says why).
       # Documentation-only changes stay exempt through docs_only, which is what
-      # CONTRIBUTING.md promises for them. The exclusions in rust_code depend on
-      # the action's `some-with-excludes` quantifier.
+      # CONTRIBUTING.md promises for them; comment-only changes make the action
+      # stand every code filter down. The exclusions in rust_code depend on the
+      # action's `some-with-excludes` quantifier.
       - uses: ./.github/actions/classify-changes
         id: classify
         with:
+          comment-only: 'true'
           unlisted: run-all
           filters: |
             frontend_runtime:

@@ -20,7 +20,7 @@ Ids: `gh api repos/tennoworth/tennoworth/rulesets --jq '.[]|"\(.id) \(.name)"'`.
 | `desktop-release-tags.json` | Desktop release tags | `desktop-v*` tags can be neither deleted nor moved. No bypass actors: a wedged release is recovered by re-running its `publish` job, never by retagging. |
 | `develop-integration.json` | Integration branch (develop), ID `21067958` | PR-only integration, no required approval, completion gates (`audit-gate`, `ui-gate`) that do not require the branch to be up to date, and a merge queue that runs them on the current tip before merging. Only `PedroAmorimP` (user ID `40967190`) can bypass through a PR. |
 | `protected-branch-history.json` | Protected branch history, ID `22310181` | Blocks deletion and non-fast-forward updates on both `develop` and `main`, with no bypass. |
-| `main-production.json` | Production branch (main) | PR + 1 approval + required completion gates (`audit-gate`, `ui-gate`). Each gate verifies its applicable checks and accepts intentionally skipped work, so documentation-only changes do not consume desktop or Rust runners. Repository admins may bypass: the maintainer cannot approve their own promotion PRs, while contributors' PRs still need the maintainer's review. |
+| `main-production.json` | Production branch (main) | PR + 1 approval + required completion gates (`audit-gate`, `ui-gate`). Each gate verifies its applicable checks and accepts intentionally skipped work, so documentation-only and comment-only changes do not consume desktop or Rust runners. Repository admins may bypass: the maintainer cannot approve their own promotion PRs, while contributors' PRs still need the maintainer's review. |
 
 ## Maintainer workflow
 
