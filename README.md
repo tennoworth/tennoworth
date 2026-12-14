@@ -209,7 +209,7 @@ market prices and public-data tools. No login or installation is needed.
 4. Explore **Estimated opportunities** without signing in. Estimates honor
    your keep-copy and protection rules. Set picks, Relics, Rivens, Baro, and
    market-timing views provide further context for your inventory.
-5. Optional: open **Protected selling plan → Connect WFM** to log in or unlock
+5. Optional: choose **Connect WFM** in the **What I’m keeping** strip to log in or unlock
    warframe.market. This adds current-listing-aware selling quantities, buyer
    comparisons, and listing management. You can then use Trade Session to plan
    a batch and **List on WFM** to review it before submission.
