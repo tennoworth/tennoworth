@@ -5,9 +5,6 @@ use market_domain::inventory::{resolve_path, CatalogItem, PathTables};
 
 use super::{MarketData, BUNDLED_CATALOG};
 
-/// The bundled catalog (DE path → name, category), parsed once: it is
-/// compile-time data. A parse failure leaves it empty; `path_to_info` still
-/// resolves the pre-baked parts.
 fn bundled_catalog() -> &'static HashMap<String, CatalogItem> {
     static CATALOG: OnceLock<HashMap<String, CatalogItem>> = OnceLock::new();
     CATALOG.get_or_init(|| {

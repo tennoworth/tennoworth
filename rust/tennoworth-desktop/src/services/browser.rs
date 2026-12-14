@@ -78,7 +78,6 @@ mod linux {
     }
 
     fn run_launcher(command: &mut Command) -> io::Result<()> {
-        // Waiting on the worker observes launcher failures that detached openers hide.
         let status = command.status()?;
         if status.success() {
             Ok(())

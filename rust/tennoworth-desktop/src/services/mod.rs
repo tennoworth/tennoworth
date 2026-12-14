@@ -11,7 +11,6 @@ pub(crate) mod trading;
 pub(crate) mod watches;
 pub(crate) mod wfm;
 
-/// A person is using this, rather than a probe or the OCR test build.
 pub(crate) fn is_user_session() -> bool {
     option_env!("TENNOWORTH_OCR_TEST_BUILD") != Some("1")
         && std::env::var_os("TENNOWORTH_PROBE").is_none()
