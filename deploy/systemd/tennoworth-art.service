@@ -10,9 +10,8 @@ Type=oneshot
 User=wfm
 Group=wfm
 WorkingDirectory=/srv/wfm/data/scrape
-# Reads market.json and the sources list build saves, then asks the wiki for at
-# most 600 thumbnails, one a second (src/art.rs). Its own unit so those minutes
-# never count against the sweep's timeout.
+# At most 600 wiki thumbnails a run, one a second; its own unit so that time
+# never counts against the sweep's timeout.
 ExecStart=/srv/wfm/bin/tennoworth-pipeline art --data-dir /srv/wfm/data/scrape --publish-dir /srv/wfm/data/public
 TimeoutStartSec=3600
 Nice=10

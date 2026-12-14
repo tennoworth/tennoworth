@@ -1,17 +1,7 @@
 #!/usr/bin/env bash
-# Update the box's repo checkout at /srv/wfm/app.
-#
-# The other pullers cover built artifacts, not the checkout itself, so without
-# this the checkout only moves when a human moves it - which is how the box sat
-# on a phase-3 commit while main was many commits ahead.
-#
-# It also re-installs the deployed copies of the web, policy, usage and reports pieces.
-# The scrape pipeline is not one of them: deploy/install-pipeline.sh is the
-# only installer of run-scrape.sh, the binary and the units.
-#
-# The checkout holds no live data: the pipeline writes under /srv/wfm/data. So
-# this is a plain fast-forward, safe while a sweep runs, and a checkout that
-# cannot fast-forward is left exactly as it was.
+# It also re-installs the deployed copies of the web, policy, usage and reports
+# pieces. The scrape pipeline is not one of them: deploy/install-pipeline.sh is
+# the only installer of run-scrape.sh, the binary and the units.
 set -euo pipefail
 
 APP="${APP:-/srv/wfm/app}"
@@ -21,25 +11,9 @@ DEPLOY_ROOT="${DEPLOY_ROOT:-/srv/wfm}"
 
 cd "$APP"
 
-# An up-to-date checkout still reconciles: a puller older than the commit it
-# fetched ran its own install list, so a newly added script lands on the next run.
 reconcile_deployed() {
-  # Pulling the checkout is NOT enough: the units execute COPIES under /srv/wfm
-  # that nothing else refreshes, so a pull that leaves the copies stale is
-  # cosmetic. Re-install anything that drifted.
-  #
-  # Scrape-owned files stay out of this list and out of the drift report below.
-  # deploy/install-pipeline.sh is their only writer, and two writers is how the
-  # box once ran a weeks-old run-scrape.sh for two weeks while the repo's copy
-  # looked current.
-  #
-  # pull-app.sh reinstalls ITSELF as well, or a fix to this script is the one
-  # thing that still needs a human. That makes the install METHOD load-bearing:
-  # `install` truncates and rewrites in place, and bash reads a script
-  # incrementally - rewriting the file this process is still executing resumes it
-  # at a byte offset that is now different code. Stage beside the target and
-  # rename over it: rename swaps
-  # the inode, so the running shell keeps reading the copy it started with.
+  # This script reinstalls itself, so stage and rename, never install in place:
+  # bash reads the running script incrementally.
   for f in alert.sh pull-app.sh pull-web.sh pull-policy.sh pull-collector.sh monitor-collector.sh log-players.sh; do
     src="deploy/bin/$f"
     [ -f "$src" ] || continue
@@ -50,22 +24,14 @@ reconcile_deployed() {
     fi
   done
 
-  # The Caddyfile is deployed the same way the units are - a copy under /etc that
-  # nothing reconciles. It went stale exactly once and it mattered: the C7
-  # @livedata entry for definitions.json sat unpublished, so /definitions.json
-  # was served from the BAKED dist/ copy instead of the live public/ one, and
-  # editing the file on the box changed nothing. That silently voids the whole
-  # point of a remote-fix file. Report it for the same reason as the units.
   for f in Caddyfile Caddyfile-admin; do
     [ -f "deploy/caddy/$f" ] && [ -f /etc/caddy/Caddyfile ] || continue
     cmp -s "deploy/caddy/$f" "/etc/caddy/$f" \
       || echo "  CADDY DRIFT: /etc/caddy/$f differs from deploy/caddy/$f - install it, 'caddy validate', then reload"
   done
 
-  # Units need root plus a daemon-reload, so report rather than act - a puller
-  # that silently restarts systemd units is a different and larger promise.
-  # Every unit file is covered, so a new one cannot be left out of a list; the
-  # sweep and the host check are the pipeline deploy's, as above.
+  # Units need root plus a daemon-reload, so report rather than act; the sweep
+  # and the host check belong to the pipeline deploy.
   for src in deploy/systemd/*.service deploy/systemd/*.timer deploy/systemd/*.path; do
     [ -f "$src" ] || continue
     case "${src#deploy/systemd/}" in tennoworth-scrape.*|tennoworth-host-check.*) continue;; esac
@@ -85,14 +51,12 @@ if [ "$(git rev-parse HEAD)" = "$(git rev-parse "$REMOTE/$BRANCH")" ]; then
   exit 0
 fi
 
-# Untracked files that the incoming commits add as TRACKED abort the merge.
-# Happens whenever something is hand-placed on the box before it lands in git.
-# If the box's copy is byte-identical, drop it and let the merge bring it in; if
-# it differs, that is a human decision, not something a puller should overwrite.
+# Untracked files the incoming commits add abort the merge. A byte-identical
+# copy is dropped; a differing one is a human decision, never overwritten.
 incoming_untracked=$(git diff --name-only --diff-filter=A HEAD "$REMOTE/$BRANCH" 2>/dev/null || true)
 for f in $incoming_untracked; do
   [ -f "$f" ] || continue
-  git ls-files --error-unmatch "$f" >/dev/null 2>&1 && continue   # already tracked
+  git ls-files --error-unmatch "$f" >/dev/null 2>&1 && continue
   if git show "$REMOTE/$BRANCH:$f" 2>/dev/null | cmp -s - "$f"; then
     rm -f "$f" && echo "  cleared identical untracked $f (merge will restore it)"
   else

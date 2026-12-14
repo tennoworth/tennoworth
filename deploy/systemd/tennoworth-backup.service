@@ -7,8 +7,7 @@ OnFailure=tennoworth-alert@%n.service
 Type=oneshot
 User=tennoworth-publisher
 Group=tennoworth-publisher
-# Snapshots sit beside the live state so the nightly container backup carries a
-# consistent copy instead of a database caught mid-write.
+<DEL>
 StateDirectory=tennoworth-publisher tennoworth-publisher-backups
 StateDirectoryMode=0700
 UMask=0077

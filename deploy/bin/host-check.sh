@@ -1,21 +1,10 @@
 #!/usr/bin/env bash
 # Hourly health check for the market host: is the sweep scheduled, is what it
 # publishes current, and is the installed pipeline the one main says it should be?
-#
-# Three failures go unnoticed without it. A sweep timer that is disabled, stopped
-# or past its boundary never fails a unit, so OnFailure never fires. A schedule
-# that looks right can still publish nothing - a wrong clock, a sweep that ends
-# 0 without building - while every reader keeps the older snapshot; only the snapshot's own updated_at shows that, because a restore or
-# copy refreshes the file's mtime without refreshing its data. And the
-# pipeline is installed only by deploy/install-pipeline.sh, by hand, while
-# the checkout follows main on its own: on 2026-10-01 the box ran 03ff5b0 three
-# pipeline merges behind main and nothing said so. A failed or timed-out sweep
-# already alerts through tennoworth-scrape.service's own OnFailure.
+# Freshness is the snapshot's own updated_at: a restore or copy refreshes the
+# file's mtime without refreshing its data.
 #
 # Fails closed: missing evidence is an error, not an empty result.
-#
-# Runs on the box from tennoworth-host-check.timer, and from the private
-# dashboard's "Check the host" job.
 #
 # Exit status: 0 healthy, 1 not healthy (a report is still written), 2 the check
 # could not run at all.
@@ -111,8 +100,7 @@ jstr_or_null() {
   if [ -n "${1:-}" ]; then jstr "$1"; else printf 'null'; fi
 }
 
-# A JSON number, or null where the datum is genuinely absent. Deliberately never
-# a default: a missing measurement that renders as 0 reads as a healthy one.
+# Never a default: a missing measurement that renders as 0 reads as a healthy one.
 jnum() {
   case "${1:-}" in
     ''|n/a|unknown) printf 'null';;
@@ -123,9 +111,6 @@ jnum() {
 iso_to_epoch() { date -u -d "$1" +%s 2>/dev/null; }
 epoch_to_iso() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
 
-# /srv/wfm/deployed.json is pretty-printed, hence the whitespace tolerance.
-# Absence is a result, not a failure: with `set -o pipefail` a grep that finds
-# no match would abort the run before any report existed.
 record_field() {
   local value
   value="$(printf '%s' "$1" \
@@ -146,8 +131,6 @@ else
 fi
 NOW_ISO="$(epoch_to_iso "$NOW_EPOCH")"
 
-# ---- the sweep unit ---------------------------------------------------------
-
 service_state="$("$SYSTEMCTL" show tennoworth-scrape.service -p ActiveState --value 2>/dev/null || true)"
 service_result="$("$SYSTEMCTL" show tennoworth-scrape.service -p Result --value 2>/dev/null || true)"
 case "${service_result:-}" in
@@ -157,8 +140,6 @@ esac
 case "${service_state:-}" in
   failed) error "tennoworth-scrape.service is in a failed state";;
 esac
-
-# ---- sweep output and disk --------------------------------------------------
 
 csv_rows=""
 if [ -f "$CSV" ]; then
@@ -171,8 +152,6 @@ snapshot_age=""
 snapshot_updated_at=""
 if [ -f "$SNAPSHOT" ]; then
   snapshot_age=$((NOW_EPOCH - $(stat -c %Y "$SNAPSHOT" 2>/dev/null || printf '%s' "$NOW_EPOCH")))
-  # The installed pipeline parses it: nothing else on the box reads JSON, and
-  # it applies the same contract every reader of the snapshot does.
   stamp_epoch="$("$BINARY" stamp "$SNAPSHOT" 2>/dev/null)" || stamp_epoch=""
   case "$stamp_epoch" in
     ''|*[!0-9]*) error "$SNAPSHOT has no readable updated_at, or is not a market snapshot";;
@@ -194,16 +173,13 @@ elif [ "$free_bytes" -lt "$DISK_FLOOR_BYTES" ]; then
   error "only $free_bytes bytes free on $DISK_PATH, under the $DISK_FLOOR_BYTES floor"
 fi
 
-# ---- timers -----------------------------------------------------------------
-
 timer_enabled="$("$SYSTEMCTL" show tennoworth-scrape.timer -p UnitFileState --value 2>/dev/null || true)"
 timer_active="$("$SYSTEMCTL" show tennoworth-scrape.timer -p ActiveState --value 2>/dev/null || true)"
 next_elapse_raw="$("$SYSTEMCTL" show tennoworth-scrape.timer -p NextElapseUSecRealtime --value 2>/dev/null || true)"
 [ "$timer_enabled" = enabled ] || error "tennoworth-scrape.timer is ${timer_enabled:-unknown}, not enabled"
 [ "$timer_active" = active ] || error "tennoworth-scrape.timer is ${timer_active:-unknown}, not active"
-# While its sweep runs, systemd reports no next elapse for the timer: the next
-# one is scheduled when the run ends. Reading that as a broken timer turned
-# every check that landed mid-sweep - every other hour - into a false alert.
+# While its sweep runs, systemd reports no next elapse for the timer; that is
+# not a broken timer.
 sweep_running=false
 case "${service_state:-}" in
   activating|active|deactivating|reloading) sweep_running=true;;
@@ -224,14 +200,10 @@ if [ "$retired_timer" = enabled ]; then
   error "the retired wfm-scrape-pull.timer is enabled"
 fi
 
-# ---- deployment provenance --------------------------------------------------
-
 revision=""
 recorded_sha=""
 installed_sha=""
 if [ -f "$DEPLOYED" ]; then
-  # A read failure here still has to produce a report: the contract is that an
-  # unreadable input is an error in the report, not a run that says nothing.
   record="$(cat "$DEPLOYED" || true)"
   revision="$(record_field "$record" revision)"
   recorded_sha="$(record_field "$record" sha256)"
@@ -253,15 +225,11 @@ fi
 # A change still inside the grace window is a warning; past it, the host is not
 # healthy until the deploy happens. A revision the checkout does not know was
 # deployed from develop ahead of main, which is not lag.
-# rust/Cargo.lock is judged separately below: every desktop release bumps the
-# desktop package's own entry there, which says nothing about the pipeline.
 SCRAPER_SOURCES=(
   rust/wfm-scrape rust/wfm-client rust/market-domain rust/atomic-file rust/Cargo.toml
   deploy/bin/run-scrape.sh deploy/systemd/tennoworth-scrape.service deploy/systemd/tennoworth-scrape.timer
   deploy/bin/host-check.sh deploy/systemd/tennoworth-host-check.service deploy/systemd/tennoworth-host-check.timer
 )
-# The checkout is root's, but a box mid-migration still has a wfm-owned one,
-# which root cannot read through the version-control tool without this.
 app_git() { git -c safe.directory="$APP" -C "$APP" "$@"; }
 deploy_lag="unknown"
 pending_commits=0
@@ -280,23 +248,17 @@ elif ! app_git merge-base --is-ancestor "$revision" HEAD 2>/dev/null; then
   warn "the deployed scraper ${revision:0:7} is not an ancestor of the checkout's $checkout_head"
 else
   pending="$(app_git log --format='%ct' "$revision..HEAD" -- "${SCRAPER_SOURCES[@]}" 2>/dev/null || true)"
-  # Cargo.lock counts only where the scraper's own dependency closure changed.
-  # A desktop version bump, or a dependency only the desktop pulls in, leaves it
-  # alone, and so does every other lock commit in the range: judging per commit
-  # keeps an old desktop bump from starting the grace clock for a newer change.
+  # Cargo.lock counts only where the scraper's own dependency closure changed,
+  # judged per commit, so a desktop version bump never starts the grace clock.
   scraper_closure() {
-    # Keyed by name and version: the lock writes a dependency as "name" when it
-    # holds one version of that crate and as "name version" when it holds
-    # several, so following a bare name could pull a version only the desktop
-    # uses into the scraper's closure.
+    # The lock names a dependency "name" when it holds one version and
+    # "name version" when it holds several; resolve by name and version.
     awk 'BEGIN { RS = ""; ORS = "\n\n" }
       {
         n = ""; v = ""
         if (match($0, /\nname = "[^"]+"/)) n = substr($0, RSTART + 9, RLENGTH - 10)
         if (match($0, /\nversion = "[^"]+"/)) v = substr($0, RSTART + 12, RLENGTH - 13)
         key = n " " v
-        # A package identity, not its text: how the lock spells a dependency
-        # changes when a second version of that crate appears elsewhere.
         ident = ""
         nl = split($0, lines, "\n")
         for (i = 1; i <= nl; i++) if (lines[i] ~ /^(name|version|source|checksum) = /) ident = ident lines[i] "\n"
@@ -353,8 +315,6 @@ else
     fi
   fi
 fi
-
-# ---- report -----------------------------------------------------------------
 
 ready=true
 [ "${#ERRORS[@]}" = 0 ] || ready=false

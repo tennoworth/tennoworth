@@ -28,8 +28,7 @@
 			}
 		}
 	}
-	# Calendar dates for suggested drafts. The CSP only allows this origin, so
-	# the dashboard reads the same live snapshot the public site serves.
+	# Calendar dates for suggested drafts; the CSP only allows this origin.
 	handle /market.json {
 		root * /srv/wfm/data/public
 		file_server

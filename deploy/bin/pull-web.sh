@@ -1,15 +1,11 @@
 #!/bin/sh
-# Pull the CI-built web bundle (web-latest release) when it changes, swap it
-# into place atomically, reload Caddy. The site itself is served from
-# Cloudflare, so this only refreshes the box's rollback copy: it runs when the
-# private dashboard asks, or by hand before removing the Cloudflare site route.
-# The box never builds anything (node/bun stay off it, per README).
+# The site itself is served from Cloudflare, so this only refreshes the box's
+# rollback copy: it runs when the private dashboard asks, or by hand before
+# removing the Cloudflare site route.
 #
-# This runs as root and the release is writable by anything that can edit
-# release assets, so only a bundle signed by the CI-held collector key, as the
-# web bundle, is unpacked. The key lives in the main-only collector-release
-# environment. A bundle that does not verify leaves the current dist and the
-# stamp alone and fails the unit, so OnFailure alerts and the next run retries.
+# Only a bundle signed by the CI-held collector key, as the web bundle, is
+# unpacked; one that does not verify leaves the current dist and the stamp
+# alone and fails the unit, so OnFailure alerts and the next run retries.
 set -eu
 
 APP=/srv/wfm/app
@@ -23,8 +19,7 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
 # The release is republished in place on every push; the asset's updated_at is
-# the only reliable change signal (the tag and asset name never change). Match
-# the exact dist.tgz asset and take its stamp.
+# the only reliable change signal (the tag and asset name never change).
 stamp=$(curl -fsSL -H 'Accept: application/vnd.github+json' "$API" \
   | grep -A30 '"name": "dist.tgz",' \
   | grep -m1 '"updated_at"' \
@@ -47,11 +42,8 @@ case "$comment" in
 esac
 
 mkdir "$TMP/dist"
-# Root owns the served site, like the checkout around it: extracting as root
-# would otherwise keep the owner the bundle was packed with.
 tar --no-same-owner -xzf "$TMP/dist.tgz" -C "$TMP/dist"
 
-# A gutted tarball must not replace a working site.
 [ -f "$TMP/dist/index.html" ] && [ -d "$TMP/dist/assets" ] || {
   echo "downloaded bundle is missing index.html or assets/ - keeping current dist" >&2
   exit 1
