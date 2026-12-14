@@ -40,10 +40,9 @@ pub async fn trade_session_state(app: AppHandle) -> Result<TradeSessionState, Cm
     .map_err(|e| CmdError::internal(format!("trade session task failed to run: {e}")))?
 }
 
-/// Today's allowance first, from the database alone, then the account's
-/// orders through the sign-in's shared reads (`read` makes one when none is
-/// recent): a failed or missing orders read leaves the copies estimated
-/// and never fails the allowance.
+/// Today's allowance first, from the database alone, then the account's orders
+/// through the sign-in's shared reads: a failed or missing orders read leaves
+/// the copies estimated and never fails the allowance.
 fn session_state(
     db: &Db,
     market: &crate::services::market::sellables::MarketData,
@@ -126,8 +125,8 @@ pub fn list_trades(db: State<'_, Db>, limit: Option<i64>) -> Result<Vec<TradeRow
         .map_err(|e| CmdError::internal(format!("list trades: {e}")))
 }
 
-/// Correct how a recorded trade is read, or (`reading: null`) go back to the
-/// trade as the game logged it. The trade itself never changes.
+/// The trade itself never changes; `reading: null` goes back to it as the game
+/// logged it.
 #[tauri::command]
 pub fn set_trade_reading(
     db: State<'_, Db>,
@@ -177,19 +176,16 @@ pub fn set_auto_close(db: State<'_, Db>, enabled: bool) -> Result<(), CmdError> 
 #[derive(serde::Serialize)]
 pub struct EeLogStatus {
     /// The EE.log path being tailed, or null when the game's log could not be
-    /// found (game never run on this machine, non-Steam install, custom
-    /// prefix) - the SPA explains the `TENNOWORTH_EELOG` override.
+    /// found (game never run, non-Steam install, custom prefix) - the SPA
+    /// explains the `TENNOWORTH_EELOG` override.
     pub path: Option<String>,
     pub auto_close: bool,
     /// Whether completed trades are being recorded right now.
-    ///
-    /// Read from memory, deliberately not from the database: the pause this
-    /// reports is usually a database that refused a write, and a health flag
-    /// stored there would answer with the health of the thing that just failed.
+    /// From memory, not the database: a paused recording usually means the database refused a write.
     pub recording: crate::services::game_log::recording::RecordingState,
-    /// The game's language as a warframe.market code, read from the head of
-    /// its log; null when the log is missing or names a language the reward
-    /// overlay cannot read.
+    /// The game's language as a warframe.market code, read from the head of its
+    /// log; null when the log is missing or names a language the reward overlay
+    /// cannot read.
     pub game_language: Option<&'static str>,
 }
 

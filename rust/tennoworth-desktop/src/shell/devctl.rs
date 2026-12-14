@@ -2,18 +2,15 @@
 //! (`scripts/devctl.ts`) can run JavaScript in any window, call commands the
 //! way the webview does, emit events, list windows and read the database.
 //!
-//! Compiled only with the `dev-harness` feature, which `scripts/dev-desktop.ts`
-//! turns on and a release build refuses (main.rs). It listens on 127.0.0.1 at
-//! a random port and answers only requests carrying the token it writes,
-//! readable by the user only, to `devctl.json` in the app's config directory.
-//!
-//! The protocol is one JSON object per line each way:
+//! Compiled only with the `dev-harness` feature, which a release build refuses
+//! (main.rs). It listens on 127.0.0.1 at a random port and answers only requests
+//! carrying the token it writes, readable by the user only, to `devctl.json` in
+//! the app's config directory. One JSON object per line each way:
 //! `{"token": "...", "op": "eval", ...}` answered by `{"ok": true, "value": ...}`
 //! or `{"ok": false, "error": "..."}`.
 //!
-//! The module also compiles under `cfg(test)`, so the ordinary test and lint
-//! runs check the request handling; only a harness build calls [`start`], so
-//! nothing in CI builds that call or the socket thread around it.
+//! The module also compiles under `cfg(test)`, so ordinary test and lint runs
+//! check request handling; only a harness build calls [`start`].
 #![cfg_attr(not(feature = "dev-harness"), allow(dead_code))]
 
 use serde_json::{json, Value};
@@ -94,8 +91,8 @@ fn dispatch(request: &Value, ops: &dyn Ops) -> Result<Value, String> {
         "ping" => Ok(ops.about()),
         "windows" => Ok(ops.windows()),
         "eval" => ops.eval(window, text(request, "js")?, timeout_of(request)),
-        // Through the webview's own IPC, so the capability and argument
-        // checks a real caller meets apply here too.
+        // Through the webview's own IPC, so the capability and argument checks
+        // a real caller meets apply here too.
         "invoke" => {
             let cmd = text(request, "cmd")?;
             let args = request.get("args").cloned().unwrap_or_else(|| json!({}));
@@ -138,10 +135,10 @@ fn handle_line(line: &str, token: &str, ops: &dyn Ops) -> String {
     .to_string()
 }
 
-/// Runs one statement on a read-only connection, so the harness can look at
-/// the database but never change it under the app. A statement still running
-/// at `timeout` is interrupted: left alone it would hold a read snapshot, and
-/// the app's write-ahead log could not be checkpointed until it ended.
+/// Runs one statement on a read-only connection, so the harness can look at the
+/// database but never change it under the app. A statement still running at
+/// `timeout` is interrupted: left alone it would hold a read snapshot, and the
+/// app's write-ahead log could not be checkpointed until it ended.
 fn query(db: &Path, sql: &str, timeout: Duration) -> Result<Value, String> {
     let conn = rusqlite::Connection::open_with_flags(
         db,
@@ -154,8 +151,7 @@ fn query(db: &Path, sql: &str, timeout: Duration) -> Result<Value, String> {
     let (finished, watch) = mpsc::channel::<()>();
     std::thread::spawn(move || {
         let mut wait = timeout;
-        // Repeated, because an interrupt that lands before the statement's
-        // first step is cleared by that step.
+        // Repeated: an interrupt that lands before the statement's first step is cleared by it.
         while watch.recv_timeout(wait) == Err(mpsc::RecvTimeoutError::Timeout) {
             interrupt.interrupt();
             wait = Duration::from_millis(50);
@@ -176,8 +172,8 @@ fn query(db: &Path, sql: &str, timeout: Duration) -> Result<Value, String> {
 fn rows(conn: &rusqlite::Connection, sql: &str) -> rusqlite::Result<Value> {
     use rusqlite::types::ValueRef;
     let mut statement = conn.prepare(sql)?;
-    // The read-only connection refuses writes to the database, but a statement
-    // such as VACUUM INTO would still create its target file before failing.
+    // The read-only connection refuses writes, but a statement such as VACUUM
+    // INTO would still create its target file before failing.
     if !statement.readonly() {
         return Err(rusqlite::Error::SqliteFailure(
             rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_READONLY),
@@ -274,9 +270,8 @@ impl Ops for TauriOps {
             .app
             .get_webview_window(window)
             .ok_or_else(|| format!("no window `{window}`"))?;
-        // Tauri has no inspector in an optimized build. The harness itself
-        // only runs in debug builds, but this module also compiles into the
-        // release test binary.
+        // Tauri has no inspector in an optimized build; this module also compiles
+        // into the release test binary.
         #[cfg(debug_assertions)]
         {
             target.open_devtools();
@@ -415,8 +410,7 @@ fn serve(stream: TcpStream, token: &str, ops: &dyn Ops) {
 }
 
 /// Answers request lines until the reader ends, fails or sends a line that
-/// cannot be a request; that last case is answered before the connection
-/// closes, so the client learns why.
+/// cannot be a request; that last case is answered before the connection closes.
 fn serve_lines(mut reader: impl BufRead, mut out: impl Write, token: &str, ops: &dyn Ops) {
     loop {
         let mut raw = Vec::new();

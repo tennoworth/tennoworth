@@ -1,7 +1,7 @@
-//! WFM listing/order commands - the desktop mirror of serve's listing
-//! routes: same wfm-trading services (`wfm_trading::orders::listing` for single-order
-//! CRUD, `wfm_trading::orders::plan` for the bulk-plan executor), gated on
-//! [`WfmSession`]'s unlock state instead of serve's lazy-JWT-unlock.
+//! WFM listing/order commands - the desktop mirror of serve's listing routes:
+//! same wfm-trading services (`orders::listing` for single-order CRUD,
+//! `orders::plan` for the bulk-plan executor), gated on [`WfmSession`]'s unlock
+//! state instead of serve's lazy-JWT-unlock.
 #![allow(
     clippy::unreachable,
     reason = "tauri::command injects unreachable code into async wrappers"
@@ -34,8 +34,8 @@ const PLAN_BUSY_MSG: &str = "A listing plan is already running - wait for it to 
 
 /// `orders` is the account's orders body the executor has just read fresh for
 /// the item it is about to send; when absent, the send check reads its own.
-/// A Trade Session batch is capped with the copies the planner counts
-/// (`session_caps`), read with those same orders.
+/// A Trade Session batch is capped with the copies its planner counts, read
+/// with those same orders.
 fn validate_session_plan(
     app: &AppHandle,
     items: &[PlanItem],
@@ -133,8 +133,8 @@ fn check_sends(
     orders: Option<&serde_json::Value>,
     fetch: impl FnOnce() -> Result<serde_json::Value, PlanValidationError>,
 ) -> Result<(), PlanValidationError> {
-    // Invalid rows cannot reach a mutation. Let the executor report its
-    // per-item errors without requiring a live order book for an empty run.
+    // Invalid rows cannot reach a mutation. Let the executor report its per-item
+    // errors without requiring a live order book for an empty run.
     if items.iter().all(|item| {
         item.order_type != "sell"
             || item.platinum < MIN_PLATINUM
@@ -362,7 +362,7 @@ fn finished_plan_response(pending: &PendingPlan) -> PlanResponse {
 }
 
 /// Execute a listing batch - the desktop POST /plan. Pacing, caps, pending-file
-/// persistence, and per-item results all come from wfm-trading's execute_plan.
+/// persistence, and per-item results come from wfm-trading's execute_plan.
 #[tauri::command]
 pub async fn submit_plan(
     app: AppHandle,
@@ -409,14 +409,14 @@ pub async fn submit_plan(
 }
 
 /// The last interrupted plan, or null. No auth - mirrors serve's JWT-free
-/// GET /plan/pending, so the SPA can poll it before any unlock. A journal that is
-/// there but unreadable rejects instead of reporting "nothing saved".
+/// GET /plan/pending, so the SPA can poll it before any unlock. A journal that
+/// is there but unreadable rejects instead of reporting "nothing saved".
 #[tauri::command]
 pub fn get_pending_plan(
     session: State<'_, Arc<WfmSession>>,
 ) -> Result<Option<PendingPlan>, CmdError> {
-    // An unreadable journal is not "nothing to resume": the SPA has to be able to
-    // tell the user their saved batch is damaged rather than hide it.
+    // An unreadable journal is not "nothing to resume": the SPA has to tell the
+    // user their saved batch is damaged rather than hide it.
     load_pending(session.pending_path()).map_err(|error| CmdError::internal(error.to_string()))
 }
 
@@ -446,8 +446,8 @@ pub async fn resume_pending_plan(
 ) -> Result<PlanResponse, CmdError> {
     let s = Arc::clone(&session);
     let response = tauri::async_runtime::spawn_blocking(move || {
-        // Pending-first ordering mirrors serve (its 404 outranks auth): with
-        // nothing to resume the user must not be bounced into a login dialog.
+        // Pending first: with nothing to resume the user must not be bounced into
+        // a login dialog.
         let mut pending = match load_pending(s.pending_path()) {
             Ok(Some(plan)) => plan,
             Ok(None) => return Err(CmdError::of("no_pending", "No pending plan to resume.")),
@@ -656,8 +656,7 @@ const VERDICT_ORDERS: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// Every own order's verdict for the latest scan, for My orders and Gaming
 /// Orders. Read with the orders My orders last fetched, or a read of its own
-/// when that is older; orders that cannot be read leave every listing
-/// unchecked.
+/// when that is older; orders that cannot be read leave every listing unchecked.
 #[tauri::command]
 pub async fn order_verdicts(
     app: AppHandle,

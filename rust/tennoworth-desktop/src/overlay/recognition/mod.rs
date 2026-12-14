@@ -539,6 +539,10 @@ pub(super) fn detected_reward_header_layout(
     })
 }
 
+/// The post-OCR half of read_dynamic_layout: find the reward band from the
+/// sparse-TSV lines, recover the slot grid, and match each slot crop against
+/// the catalog. Pure (the crop reader is injected) so the corpus gate can feed
+/// synthetic screens without a Tesseract engine.
 pub(super) fn layout_from_reward_header(
     frame: &CapturedFrame,
     catalog: &[OverlayCatalogItem],
@@ -591,10 +595,6 @@ pub(super) fn layout_from_reward_header(
     best.map(|(_, _, read)| read)
 }
 
-/// The post-OCR half of read_dynamic_layout: find the reward band from the
-/// sparse-TSV lines, recover the slot grid, and match each slot crop against
-/// the catalog. Pure (the crop reader is injected) so the corpus gate can feed
-/// synthetic screens without a Tesseract engine.
 #[allow(
     clippy::indexing_slicing,
     reason = "windows(2) pairs are exactly two elements; gaps is non-empty whenever the centers.len() > 1 branch runs"

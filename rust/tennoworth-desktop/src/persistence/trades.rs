@@ -2,18 +2,17 @@ use market_domain::listing::SCAN_WALK_SECS;
 
 use super::{guard, read_allowance, write_allowance, Db, LineOutcome, TradeRow};
 
-/// When a scan stamped `taken_at` began walking memory, unix seconds: the
-/// kept `started_at`, else [`SCAN_WALK_SECS`] before the stamp, the earliest
-/// the walk can have begun.
+/// When a scan stamped `taken_at` began walking memory, unix seconds: the kept
+/// `started_at`, else [`SCAN_WALK_SECS`] before the stamp, the earliest the walk
+/// can have begun.
 pub(crate) fn walk_began(started_at: Option<i64>, taken_at: i64) -> i64 {
     started_at.unwrap_or(taken_at - SCAN_WALK_SECS)
 }
 
 impl Db {
     /// Ledger, replay protection and allowance progress commit together, with
-    /// what became of each line's listing so far (`lines`, by place in
-    /// `t.items`). None means already recorded: callers must not notify or
-    /// auto-close again.
+    /// what became of each line's listing so far. None means already recorded:
+    /// callers must not notify or auto-close again.
     pub fn insert_trade(
         &self,
         t: &crate::contracts::trading::TradeEvent,
@@ -65,8 +64,7 @@ impl Db {
         let tx = conn.transaction()?;
         observation.run_id = self.run_id.clone();
         if let Some(before) = &observation.before {
-            // A callback can commit between capturing the scan's end cursor
-            // and saving the observation. Reconcile that race under the DB lock.
+            // A callback can commit between capturing the scan's end cursor and saving; reconcile under the DB lock.
             let mut stmt = tx.prepare("SELECT position FROM trade_log_event WHERE session = ?1 AND end_offset > ?2 ORDER BY end_offset")?;
             let rows = stmt.query_map((&before.session, before.end), |r| r.get::<_, String>(0))?;
             for row in rows {
@@ -138,7 +136,6 @@ impl Db {
         Ok(())
     }
 
-    /// The latest scan's trade allowance row when it is snapshot `id`'s.
     fn scan_observation(
         &self,
         id: i64,
@@ -148,17 +145,15 @@ impl Db {
     }
 
     /// When the scan that recorded snapshot `id` began walking memory, unix
-    /// seconds, as its trade allowance row keeps it; `None` when the row is
-    /// another snapshot's, or an older build saved it.
+    /// seconds; `None` when the row is another snapshot's or an older build saved it.
     pub fn scan_started_at(&self, id: i64) -> rusqlite::Result<Option<i64>> {
         Ok(self
             .scan_observation(id)?
             .and_then(|observation| observation.started_at))
     }
 
-    /// From when trades may have moved copies snapshot `id` did not count,
-    /// unix seconds: when its walk began, else [`SCAN_WALK_SECS`] before its
-    /// stamp. `None` when there is no such snapshot.
+    /// From when trades may have moved copies snapshot `id` did not count, unix
+    /// seconds: when its walk began, else [`SCAN_WALK_SECS`] before its stamp.
     pub fn scan_window_start(&self, id: i64) -> rusqlite::Result<Option<i64>> {
         let Some(taken_at) = self.snapshot_taken_at(id)? else {
             return Ok(None);
@@ -166,9 +161,7 @@ impl Db {
         Ok(Some(walk_began(self.scan_started_at(id)?, taken_at)))
     }
 
-    /// The trades since snapshot `id` was scanned, oldest first: the one
-    /// window holdings, Trade Session, the trade check and My orders read.
-    ///
+    /// The one window holdings, Trade Session, the trade check and My orders read.
     /// When the scan's trade allowance row has the log position read before
     /// its walk, a trade in that log counts when it ends past the position,
     /// whatever its time, so a sale during the walk is never lost to a clock
@@ -199,10 +192,9 @@ impl Db {
         )
     }
 
-    /// Record what became of the listing for the lines of trade `id` at the
-    /// given places in its items. Each line is set on its own, so a scan
-    /// settling one line and the sale's own follow-up deciding the others
-    /// never overwrite each other.
+    /// Record what became of the listing for lines of trade `id` at the given
+    /// places in its items. Each line is set on its own, so a scan settling one
+    /// line and the sale's own follow-up deciding others never overwrite each other.
     pub fn set_line_outcomes(
         &self,
         id: i64,

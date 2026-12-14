@@ -15,19 +15,16 @@ pub async fn scan_inventory(app: AppHandle) -> Result<ScannedInventory, String> 
         .await
         .map_err(|e| format!("scan task failed to run: {e}"))??;
 
-    // C6: refresh the tray off the new snapshot and fire the post-scan
-    // notification. Best-effort - never let a surface problem fail the scan
-    // (the SPA still gets its inventory JSON below).
+    // Refresh the tray off the new snapshot and record the post-scan payload.
+    // Best-effort - a surface problem must never fail the scan.
     post_scan_surfaces(&app);
 
     Ok(scan)
 }
 
-/// Seed an import snapshot as `source='import'` history. Probe-only now (the
-/// UI file-drop it used to back is gone - the app scans from the game); the
-/// probe calls it to exercise the record path and reach the sell view. Gated
-/// behind TENNOWORTH_PROBE like every other probe-only command, so a stock
-/// build can't reach it.
+/// Seed an import snapshot as `source='import'` history. Probe-only now (the UI
+/// file-drop is gone; the app scans from the game); gated behind TENNOWORTH_PROBE
+/// like every other probe-only command, so a stock build cannot reach it.
 #[tauri::command]
 pub fn import_snapshot(db: State<'_, Db>, inventory_json: String) -> Result<i64, String> {
     if !crate::shell::probe::enabled() {

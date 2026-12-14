@@ -1,7 +1,7 @@
-//! Tauri IPC command handlers, grouped by domain. Every command here is a
-//! thin adapter over the native crates or a local module (db/market/sellables) - see
-//! each submodule's doc comment for its slice of the SPA's Transport
-//! contract. `main.rs` only wires these into `generate_handler!`.
+//! Tauri IPC command handlers, grouped by domain. Every command here is a thin
+//! adapter over the native crates or a local module - see each submodule's doc
+//! comment for its slice of the SPA's Transport contract. `main.rs` only wires
+//! these into `generate_handler!`.
 
 pub mod auth;
 pub mod auto_scan;

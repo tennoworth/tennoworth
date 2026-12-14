@@ -1,13 +1,7 @@
-//! Capture under gamescope (Steam Gaming Mode). The game presents through
-//! gamescope's own Vulkan path, so its XWayland window holds no pixels: an
-//! X11 `GetImage` of it returns black even while it is in front. gamescope
-//! writes a screenshot of just the game plane, at the game's own resolution,
-//! when a client sets a property on the root window.
-//!
-//! The control protocol's screenshot request is not used: gamescope announces
-//! those to every control client, and Steam imports each one into the game's
-//! screenshot library. The root property is gamescope's own debug request,
-//! which Steam does not watch.
+//! Under gamescope (Steam Gaming Mode) an X11 `GetImage` of the game returns
+//! black, so gamescope writes a screenshot of the game plane when a client sets
+//! a root-window property. Its control protocol's screenshot request is not
+//! used: Steam imports each of those into the game's screenshot library.
 
 use std::path::Path;
 use std::time::{Duration, Instant};

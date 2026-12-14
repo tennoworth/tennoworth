@@ -79,8 +79,8 @@ impl Db {
         Ok(())
     }
 
-    /// The checkpoint and inbox insert share a transaction: polling and streaming
-    /// cannot both claim the same watch, even if they evaluated stale copies.
+    /// One transaction, so polling and streaming cannot both claim the same watch,
+    /// even if they evaluated stale copies.
     pub fn insert_notification(
         &self,
         n: &crate::contracts::notification::Candidate,
@@ -134,8 +134,8 @@ fn normalize_preferences(
     stored: crate::contracts::notification::Preferences,
 ) -> crate::contracts::notification::Preferences {
     use crate::contracts::notification::Preferences;
-    // Iterate the contract's own defaults, not the stored map: a key retired
-    // since the setting was written is dropped, and one added since is filled in.
+    // Iterate the contract's defaults, not the stored map: retired keys drop and
+    // newly added ones fill in.
     let categories = Preferences::default()
         .categories
         .into_iter()

@@ -1,11 +1,9 @@
 use std::fs;
 use std::path::Path;
 
-/// Every IPC command the app registers. Declaring them makes Tauri check app
-/// commands against capabilities, so each window reaches only what its
-/// capability grants: the reward overlay, which renders game-adjacent content,
-/// cannot place orders or read the sign-in state. `tests/command_acl.rs` keeps
-/// this list, the handler and the capabilities in step.
+/// Declaring them makes Tauri check app commands against capabilities, so the
+/// reward overlay cannot place orders or read the sign-in state. `tests/command_acl.rs`
+/// keeps this list, the handler and the capabilities in step.
 const COMMANDS: &[&str] = &[
     "component_states",
     "report_frontend_failure",
@@ -118,11 +116,9 @@ const COMMANDS: &[&str] = &[
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // `tauri::generate_context!()` panics at COMPILE time if frontendDist
-    // (../frontend/dist-desktop, gitignored) is missing - which it always is
-    // on CI and fresh checkouts, breaking `cargo test --workspace` before any
-    // test runs. A stub index.html satisfies the check; real builds overwrite
-    // the directory via beforeBuildCommand.
+    // `tauri::generate_context!()` panics at compile time if frontendDist
+    // (gitignored) is missing, which it is on CI and fresh checkouts. A stub
+    // satisfies the check; real builds overwrite it via beforeBuildCommand.
     let dist = Path::new("../../frontend/dist-desktop");
     if !dist.exists() {
         fs::create_dir_all(dist)?;

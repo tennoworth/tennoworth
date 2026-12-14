@@ -14,13 +14,11 @@ pub(crate) struct GameWindow {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum GameFocus {
-    /// The game owns the foreground window, at this screen rectangle.
     Focused(GameWindow),
-    /// Something else is in front.
     Background,
-    /// This desktop cannot say (no X11 display, no active-window hint).
-    /// Callers treat it as background: a card the player cannot see is worse
-    /// than a notification they can.
+    /// This desktop cannot say (no X11 display, no active-window hint). Treated
+    /// as background: a card the player cannot see is worse than a notification
+    /// they can.
     Unknown,
 }
 

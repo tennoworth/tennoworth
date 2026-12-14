@@ -1,9 +1,8 @@
 //! The App icon setting: which colour the main window and tray icons use.
 //!
-//! The webview owns the user's choice ('match' follows its colour mode) and
-//! sends the resolved colour here. The applied colour is persisted so the next
-//! launch builds the window and tray with it before the webview loads. The
-//! installed icons (shortcut, installer, launcher) are always classic blue.
+//! The webview owns the user's choice and sends the resolved colour here; the
+//! applied colour is persisted so the next launch builds the window and tray
+//! with it before the webview loads. Installed icons are always classic blue.
 #![allow(
     clippy::unreachable,
     reason = "tauri::command injects unreachable code into async wrappers"
@@ -54,8 +53,8 @@ impl AppIconColour {
         }
     }
 
-    /// Blue is the bundle's default window icon, so choosing it restores
-    /// exactly what an install without the setting shows.
+    /// Blue is the bundle's default window icon, so choosing it restores what an
+    /// install without the setting shows.
     pub fn window_image(self, app: &AppHandle) -> Option<Image<'static>> {
         match self {
             Self::Blue => app
@@ -127,8 +126,7 @@ pub fn apply_to_window(window: &tauri::WebviewWindow, colour: AppIconColour, app
     }
     #[cfg(windows)]
     {
-        // Blue clears the big icon so Windows falls back to the executable's
-        // own, exactly what an install without the setting shows.
+        // Blue clears the big icon so Windows falls back to the executable's own.
         let big = match colour {
             AppIconColour::Blue => None,
             AppIconColour::Ink | AppIconColour::Rag => colour.window_image(app),
@@ -140,7 +138,7 @@ pub fn apply_to_window(window: &tauri::WebviewWindow, colour: AppIconColour, app
 }
 
 /// Windows draws the taskbar button and Alt+Tab from the window's ICON_BIG,
-/// which Tauri does not expose. This mirrors tao's own `set_taskbar_icon`.
+/// which Tauri does not expose. Mirrors tao's own `set_taskbar_icon`.
 #[cfg(windows)]
 mod taskbar {
     use std::sync::Mutex;
@@ -151,8 +149,8 @@ mod taskbar {
         CreateIcon, DestroyIcon, SendMessageW, HICON, ICON_BIG, WM_SETICON,
     };
 
-    /// The big icon handle the window holds; destroyed once replaced, never
-    /// while the window can still draw it.
+    /// The big icon handle the window holds; destroyed once replaced, never while
+    /// the window can still draw it.
     static CURRENT: Mutex<Option<isize>> = Mutex::new(None);
 
     pub fn set(window: &tauri::WebviewWindow, image: Option<&Image<'_>>) -> Result<(), String> {

@@ -78,8 +78,8 @@ fn code(
         RENDERER => Some(ProblemCode::RendererExited),
         BROWSER => Some(ProblemCode::BrowserExited),
         GPU => Some(ProblemCode::GpuExited),
-        // The page is still there after the rest. Some recover on their own,
-        // and an unresponsive page is reported again and again.
+        // The page is still there after the rest; some recover on their own, and
+        // an unresponsive page is reported again and again.
         _ => None,
     }
 }

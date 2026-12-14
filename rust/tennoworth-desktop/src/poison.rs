@@ -1,15 +1,12 @@
 //! Poison-recovering lock helper.
 //!
-//! A panic while a `std::sync::Mutex` is held poisons it; every later
-//! `lock()` then panics too, turning one crash into permanently-broken state
-//! (all DB access, the session, the updater...). [`guard`] recovers the guard
-//! instead - the convention the scan's single-flight lock follows too. A panic
-//! inside a critical section is still a bug; the lock just must not become a
-//! second one.
+//! A panic while a `std::sync::Mutex` is held poisons it, so every later
+//! `lock()` panics too and one crash becomes permanently broken state.
+//! [`guard`] recovers the guard; a panic inside a critical section is still a
+//! bug, the lock just must not become a second one.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-/// Lock a `Mutex`, recovering the guard from a poisoned state.
 pub fn guard<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -28,8 +25,7 @@ mod tests {
         assert!(m.is_poisoned());
         assert_eq!(*guard(&m), 41);
         *guard(&m) = 42;
-        // A poisoned mutex stays poisoned: raw lock() still errors afterwards.
-        // Recovering the guard (not the poison) is exactly what guard() is for.
+        // A poisoned mutex stays poisoned; recovering the guard is what guard() is for.
         assert_eq!(*guard(&m), 42);
         assert!(m.lock().is_err());
     }

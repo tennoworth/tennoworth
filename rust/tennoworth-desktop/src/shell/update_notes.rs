@@ -1,4 +1,6 @@
-//! Installed-release notes are bundled; neither startup nor Settings fetches release text.
+//! Installed-release notes are bundled; neither startup nor Settings fetches
+//! release text.
+
 use crate::persistence::Db;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -328,12 +330,9 @@ pub fn acknowledge_update_notes(
 }
 /// Whether the main window has focus, as Tauri's `Focused` window events say.
 ///
-/// `WebviewWindow::is_focused` cannot answer this on Windows: it reads the
-/// top-level window's Win32 focus, and WebView2 moves that focus into its own
-/// child window as soon as the page takes it, so the query stays false the
-/// whole time the app is in use. Tauri builds its `Focused` events from
-/// WebView2's own focus changes instead, so those events are the one signal
-/// that holds on both platforms.
+/// `WebviewWindow::is_focused` cannot answer this on Windows: WebView2 moves
+/// focus into its own child window, so the query stays false while the app is in
+/// use. Tauri builds `Focused` from WebView2's focus changes instead.
 #[derive(Default)]
 pub struct MainWindowFocus(AtomicBool);
 impl MainWindowFocus {

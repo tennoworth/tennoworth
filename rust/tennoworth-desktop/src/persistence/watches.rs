@@ -51,8 +51,7 @@ impl Db {
         Ok(())
     }
 
-    /// Record what a check saw (unix seconds). `fired_at` is set only when it
-    /// notified.
+    /// Record what a check saw (unix seconds). `fired_at` is set only when it notified.
     pub fn record_watch_check(
         &self,
         id: i64,

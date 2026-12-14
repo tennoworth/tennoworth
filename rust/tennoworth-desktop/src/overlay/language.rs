@@ -1,9 +1,9 @@
 //! Which language the reward screen is in.
 //!
-//! The game writes its language near the top of EE.log
-//! (`Sys [Info]: Using language: _fr`, after `-language:fr` on the command
-//! line), before the stretch the tailer keeps, so the head of the file is read
-//! directly. A setting can override the detection.
+//! The game writes its language near the top of EE.log (`Sys [Info]: Using
+//! language: _fr`, after `-language:fr` on the command line), before the
+//! stretch the tailer keeps, so the head of the file is read directly. A
+//! setting can override the detection.
 
 use std::io::Read;
 use std::path::Path;
@@ -16,8 +16,8 @@ pub(crate) struct OcrLanguage {
     /// Tesseract's model for it.
     pub(crate) tesseract: &'static str,
     /// The game's own codes for it, as `-language:` and `Using language: _`
-    /// print them. DE's exports name simplified Chinese `zh` and traditional
-    /// Chinese `tc`.
+    /// print them. DE's exports name simplified Chinese `zh`
+    /// and traditional Chinese `tc`.
     game_codes: &'static [&'static str],
 }
 

@@ -1,5 +1,5 @@
-# The main window drives the whole app, so it may call every registered
-# command. Probe-only commands still refuse to run outside a probe.
+# The main window drives the whole app, so it may call every registered command.
+# Probe-only commands still refuse to run outside a probe.
 [[set]]
 identifier = "main-window"
 description = "Every app command, for the main window."

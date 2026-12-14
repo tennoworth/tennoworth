@@ -1,11 +1,11 @@
 //! In-game notices: a short card over the focused game for a notification the
 //! player opted to see there.
 //!
-//! The card shares the overlay's guarantees (click-through, never focused,
-//! never injects input) but not its surface: the reward card and the notice
-//! each own a window/layer, so their hide timers cannot cancel one another.
-//! A reward screen always wins - presenting a reward card hides the notice,
-//! and no notice is shown while a reward card is up.
+//! The notice card shares the overlay's guarantees (click-through, never
+//! focused, never injects input) but not its surface: the reward card and the
+//! notice each own a window/layer, so their hide timers cannot cancel one
+//! another. A reward screen always wins - presenting a reward card hides the
+//! notice, and no notice is shown while one is up.
 //!
 //! There is no queue. A newer notice replaces the one on screen, and one that
 //! cannot be shown now (reward card up, hourly cap reached, overlay failed) is
@@ -130,10 +130,8 @@ fn focused_game(
     }
 }
 
-/// In-game delivery for a notification: shown only while the game is the
-/// focused window. False means "deliver it the ordinary way": the game is not
-/// focused, neither the desktop nor the game log can tell, a reward card is
-/// up, or the card failed.
+/// Shown only while the game is the focused window; false means "deliver it
+/// the ordinary way".
 pub(crate) fn deliver(app: &AppHandle, request: &InGameRequest<'_>) -> bool {
     let Some(game) = focused_game(
         crate::vision::focus::game_focus(),
@@ -183,9 +181,8 @@ fn whisper_hint(copied: bool, gaming_mode: bool) -> String {
     }
 }
 
-/// Show a notice over the focused game window. `build` runs only once the card
-/// is cleared to appear, so its side effects (copying a whisper) never happen
-/// for a card the player will not see.
+/// `build` runs only once the card is cleared to appear, so its side effects
+/// (copying a whisper) never happen for a card the player will not see.
 pub(crate) fn present(
     app: &AppHandle,
     game: GameWindow,

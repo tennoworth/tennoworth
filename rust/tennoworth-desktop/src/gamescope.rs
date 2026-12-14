@@ -1,7 +1,7 @@
-//! Steam Gaming Mode runs every app inside gamescope. Apps there get an
-//! XWayland `DISPLAY` and `GAMESCOPE_WAYLAND_DISPLAY`, but no
-//! `WAYLAND_DISPLAY`, and gamescope's window manager publishes no client
-//! list and no stacking hints, so desktop assumptions about windows fail there.
+//! Steam Gaming Mode runs every app inside gamescope: an XWayland `DISPLAY` and
+//! `GAMESCOPE_WAYLAND_DISPLAY`, but no `WAYLAND_DISPLAY`. gamescope's window
+//! manager publishes no client list or stacking hints, so desktop assumptions
+//! about windows fail there.
 
 /// Inside gamescope, as Steam's Gaming Mode or a nested session.
 pub(crate) fn active() -> bool {
@@ -43,8 +43,8 @@ pub(crate) fn wayland_socket_path(
         .map(|dir| std::path::PathBuf::from(dir).join(display))
 }
 
-/// A Wayland connection to gamescope's own display, which Gaming Mode apps
-/// are not pointed at but which offers layer-shell and gamescope's protocols.
+/// A Wayland connection to gamescope's own display, which Gaming Mode apps are
+/// not pointed at but which offers layer-shell.
 #[cfg(target_os = "linux")]
 pub(crate) fn connect_wayland() -> Result<wayland_client::Connection, String> {
     let display = std::env::var_os("GAMESCOPE_WAYLAND_DISPLAY")

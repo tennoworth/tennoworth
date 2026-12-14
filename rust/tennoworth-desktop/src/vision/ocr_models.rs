@@ -1,10 +1,10 @@
 //! Non-English Tesseract models, fetched on first use.
 //!
 //! Only `eng.traineddata` ships in the installer. Another language's model is
-//! downloaded from Tesseract's own `tessdata_fast` 4.1.0 release - the release
-//! the bundled English model comes from - into the app-data directory, and is
-//! used only when its size and SHA-256 match the pins below. A file that does
-//! not match is never loaded, whoever served it.
+//! downloaded from Tesseract's own `tessdata_fast` 4.1.0 release (the one the
+//! bundled English model comes from) into the app-data directory, and is used
+//! only when its size and SHA-256 match the pins below; a file that does not
+//! match is never loaded, whoever served it.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -103,8 +103,8 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Make `<dir>/<code>.traineddata` present and verified, fetching it when it
-/// is absent or does not match its pin. Returns the tessdata directory.
+/// Make `<dir>/<code>.traineddata` present and verified, fetching it when absent
+/// or not matching its pin. Returns the tessdata directory.
 pub(crate) fn ensure_model(
     dir: &Path,
     spec: &ModelSpec,
@@ -128,8 +128,8 @@ pub(crate) fn ensure_model(
     Ok(dir.to_path_buf())
 }
 
-/// The live fetch: no redirects (the release host serves the file directly)
-/// and never more than the pinned size plus one byte.
+/// No redirects (the release host serves the file directly) and never more than
+/// the pinned size plus one byte.
 pub(crate) fn download(url: &str, expected_bytes: usize) -> Result<Vec<u8>, String> {
     let client = wfm_client::blocking_client_builder()
         .user_agent(wfm_trading::user_agent())

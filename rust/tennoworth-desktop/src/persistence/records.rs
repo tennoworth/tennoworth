@@ -8,9 +8,9 @@ pub struct TradeRow {
     pub plat: i64,
     pub items: Vec<crate::contracts::trading::TradeItem>,
     pub log_stamp: Option<String>,
-    /// What became of the listing for each line, by its place in `items`;
-    /// `None` for a line received. The SPA reads only whether one was
-    /// adjusted, under the name the flag had when it was stored per trade.
+    /// What became of the listing for each line, by its place in `items`; `None`
+    /// for a line received. The SPA reads only whether one was adjusted, under
+    /// the name the flag had when it was stored per trade.
     #[serde(rename = "wfm_closed", serialize_with = "serialize_listing_updated")]
     pub line_outcomes: Vec<Option<LineOutcome>>,
     /// The user's correction of how the trade is read, if any.
@@ -24,7 +24,6 @@ impl TradeRow {
         self.line_outcomes.get(index).copied().flatten()
     }
 
-    /// Each line with what became of its listing.
     pub fn lines(
         &self,
     ) -> impl Iterator<Item = (&crate::contracts::trading::TradeItem, Option<LineOutcome>)> {
@@ -34,7 +33,6 @@ impl TradeRow {
             .map(|(index, item)| (item, self.outcome(index)))
     }
 
-    /// Whether a listing was reduced or removed for one of its lines.
     pub fn listing_updated(&self) -> bool {
         listing_updated(&self.line_outcomes)
     }
@@ -53,16 +51,13 @@ fn serialize_listing_updated<S: serde::Serializer>(
     serializer.serialize_bool(listing_updated(outcomes))
 }
 
-/// What became of the sell listing for one line a trade gave. Decided when
-/// the trade is recorded and its listings adjusted; a line that waits for the
-/// scan is decided by that scan. `rank` is the rank the copy left at when it
-/// is known, from the log or the scans before the trade; `None` for an item
-/// without ranks, or when nothing says which rank left (and for a trade
-/// recorded before outcomes were kept per line, which kept no rank).
+/// What became of the sell listing for one line a trade gave. A line that
+/// waits for the scan is decided by that scan. `rank` is the rank the copy
+/// left at, when the log or the scans before the trade say; `None` for an
+/// item without ranks or when nothing says which rank left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "outcome", rename_all = "snake_case")]
 pub enum LineOutcome {
-    /// Its listing was reduced or removed.
     Adjusted {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rank: Option<u64>,
@@ -86,7 +81,6 @@ pub enum LineOutcome {
 }
 
 impl LineOutcome {
-    /// The rank the copy left at, when known.
     pub fn rank(self) -> Option<u64> {
         match self {
             Self::Adjusted { rank } | Self::NeedsReview { rank } | Self::NotAdjusted { rank } => {
@@ -97,7 +91,6 @@ impl LineOutcome {
     }
 }
 
-/// `outcome` for every line `items` gave, `None` for each received.
 pub fn given_lines(
     items: &[crate::contracts::trading::TradeItem],
     outcome: LineOutcome,
@@ -125,7 +118,6 @@ impl ListingOrigin {
     }
 }
 
-/// One sell listing a TennoWorth batch created or updated.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListedItem {
     pub plan_id: String,
@@ -141,7 +133,6 @@ pub struct ListedItem {
     pub order_id: Option<String>,
 }
 
-/// A price watch, as stored and as handed to the SPA.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
 pub struct Watch {
     pub id: i64,
@@ -161,7 +152,6 @@ pub struct Watch {
     pub last_fired_at: Option<i64>,
 }
 
-/// What the SPA sends to create a watch.
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct NewWatch {
     pub slug: String,
@@ -175,17 +165,16 @@ pub struct NewWatch {
 }
 
 /// One aggregated inventory row for a snapshot: `slug` is the DE item path
-/// (`/Lotus/...`), `count` the total owned, `leveled` the number of owned copies
-/// DE has flagged untradeable (XP > 0). See `snapshot::extract_items`.
+/// (`/Lotus/...`), `count` the total owned, `leveled` the copies DE flags
+/// untradeable (XP > 0). See `snapshot::extract_items`.
 pub struct SnapshotItem {
     pub slug: String,
     pub count: i64,
     pub leveled: i64,
 }
 
-/// Ranked copies of one DE path at one rank in a snapshot. `in_use` are the
-/// copies a loadout equips, or whose use the scan could not rule out. See
-/// `snapshot::extract_ranks`.
+/// `in_use` are the copies a loadout equips, or whose use the scan could not
+/// rule out.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SnapshotRank {
     pub slug: String,
@@ -194,8 +183,7 @@ pub struct SnapshotRank {
     pub in_use: i64,
 }
 
-/// A row for the snapshot-history list. `item_count` is the number of
-/// `snapshot_item` rows joined to this snapshot.
+/// A row for the snapshot-history list; `item_count` is its joined snapshot_item rows.
 #[derive(serde::Serialize)]
 pub struct SnapshotSummary {
     pub id: i64,

@@ -24,8 +24,8 @@ struct Health {
     gaming_mode: bool,
 }
 
-/// IPC liveness + build info. Proves the SPA can reach the native crates over the
-/// Tauri boundary.
+/// IPC liveness + build info: proves the SPA can reach the native crates over
+/// the Tauri boundary.
 #[tauri::command]
 fn health() -> Health {
     Health {
@@ -38,8 +38,8 @@ fn health() -> Health {
 }
 
 /// Scan definitions also carry the overlay's reward-screen markers. Definitions
-/// only fetches and parses them; the overlay owns their rules, so a refusal is
-/// its verdict, reported with the scan's own.
+/// only fetch and parse them; the overlay owns their rules, so a refusal is its
+/// verdict, reported with the scan's own.
 fn install_definitions(
     dir: &std::path::Path,
 ) -> crate::services::market::definitions::DefinitionsOutcome {
@@ -57,9 +57,8 @@ fn install_definitions(
 #[cfg(target_os = "linux")]
 const SIGNAL_EXIT_LIMIT: std::time::Duration = std::time::Duration::from_secs(8);
 
-/// Logging out or shutting down can end the app with a signal. By default that
-/// skips `RunEvent::Exit`, so it would look like a crash and leave the user's
-/// warframe.market status up.
+/// A signal skips `RunEvent::Exit`, which would look like a crash and leave the
+/// player's warframe.market status up.
 #[cfg(target_os = "linux")]
 fn exit_on_signals(app: &tauri::AppHandle) {
     use tokio::signal::unix::{signal, SignalKind};
@@ -110,11 +109,11 @@ fn is_display_gone(message: &str) -> bool {
 }
 
 /// The compositor can go before the app is told to stop, as when logging out.
-/// GTK then logs a message and calls `_exit`, so this is the only chance to
-/// say that it was not a crash. On X11 it exits without a message.
+/// GTK then logs a message and calls `_exit`, so this is the only chance to say
+/// it was not a crash. On X11 it exits without a message.
 #[cfg(target_os = "linux")]
 fn end_session_with_display() {
-    // GTK uses structured logging, which skips handlers set for a domain. A
+    // GTK uses structured logging, which skips handlers set for a domain; a
     // writer can be set only once per process.
     gtk::glib::log_set_writer_func(|level, fields| {
         let field = |key| fields.iter().find(|field| field.key() == key)?.value_str();
@@ -137,9 +136,8 @@ fn storage_problem(error: &OpenError) -> Problem {
 }
 
 /// Startup aborts when the store cannot open, and a release build on Windows
-/// has no console, so the reason also goes out as a desktop notification: it
-/// is the one surface that exists before any window does and outlives the
-/// process. Returns the setup error.
+/// has no console, so the reason also goes out as a desktop notification - the
+/// one surface that exists before any window and outlives the process.
 fn store_unavailable(app: &tauri::AppHandle, path: &std::path::Path, error: &OpenError) -> String {
     use tauri_plugin_notification::NotificationExt;
     diagnostics::record(storage_problem(error));
@@ -168,17 +166,16 @@ fn store_unavailable(app: &tauri::AppHandle, path: &std::path::Path, error: &Ope
     let message = format!("opening state DB {}: {error}", path.display());
     tracing::error!("{message}");
     match app.notification().builder().title(title).body(body).show() {
-        // The plugin delivers on a background task with no completion signal,
-        // and the abort that follows would end the process before it runs.
+        // The plugin delivers on a background task the abort below would cut short.
         Ok(()) => std::thread::sleep(std::time::Duration::from_secs(2)),
         Err(e) => tracing::warn!("could not show the startup failure notification: {e}"),
     }
     message
 }
 
-/// Checks crash records in a release build. Only a build compiled with
-/// `TENNOWORTH_CRASH_TEST_BUILD=1` can be made to crash, so no released one can.
-/// The message stands in for a secret: none of the app's files may hold it.
+/// Only a build compiled with `TENNOWORTH_CRASH_TEST_BUILD=1` can be made to
+/// crash, so no released one can. The message stands in for a secret: none of
+/// the app's files may hold it.
 #[expect(clippy::panic, reason = "crashing is what the test build is for")]
 fn crash_if_testing() {
     const MESSAGE: &str = "eyJhbGciOi.fake.token";
@@ -199,12 +196,8 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
     // Before any network call: every WFM request identifies as this app +
     // version (WFM's rules require a descriptive User-Agent).
     wfm_trading::set_app_identity("tennoworth-desktop", env!("CARGO_PKG_VERSION"));
-    // No WebKit env shims for AppImage runs: the historical EGL abort on
-    // rolling Mesa was root-caused (2026-08-20) to the bundle carrying
-    // ubuntu's libwayland-* - fixed by stripping them at bundle time in
-    // release-desktop.yml. A WEBKIT_DISABLE_DMABUF_RENDERER=1 shim was tried
-    // here first and measurably did NOT help (same abort with it set), so it
-    // does not ship.
+    // No WebKit env shims for AppImage runs: the bundle strips ubuntu's
+    // libwayland-* at bundle time (release-desktop.yml), which was the EGL abort's cause.
     let probe = crate::shell::probe::enabled();
     if probe {
         crate::services::trading::trades::shorten_claim_wait();
@@ -221,13 +214,9 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
         reason = "tauri::generate_context expands to process::exit for invalid build context"
     )]
     tauri::Builder::default()
-        // MUST be registered first - the plugin has to claim the single-instance
-        // lock before anything else initialises, or a second launch does real
-        // work (opening the DB, building a webview) before being told to quit.
-        //
-        // Closing the window hides to tray rather than exiting, so a relaunch
-        // would otherwise start a rival process against the same SQLite file.
-        // Re-show the window we already have instead.
+        // Registered first: it must claim the single-instance lock before anything
+        // else initialises, or a second launch opens the DB and a webview before
+        // being told to quit. Closing hides to tray, so re-show the window we have.
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             crate::shell::tray::show_main_window(app);
         }))
@@ -247,17 +236,16 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
         .manage(crate::services::watches::offer::OfferState::default())
         .manage(crate::shell::update::UpdateState::default())
         .manage(crate::shell::update_notes::MainWindowFocus::default())
-        // Registered before any window exists, so the first focus event of the
-        // main window is not missed; update notes wait on it.
+        // Registered before any window exists, so the first focus event is not
+        // missed; update notes wait on it.
         .on_window_event(|window, event| {
             if let Some(focus) = window.try_state::<crate::shell::update_notes::MainWindowFocus>() {
                 focus.observe(window.label(), event);
             }
         })
         .manage(Arc::new(WfmSession::new()))
-        // Item pictures by slug (`art://localhost/<slug>`, or `large/<slug>`
-        // for the picture viewer); the lookup may hit
-        // the network, so it runs off the webview's thread.
+        // Item pictures by slug (`art://localhost/<slug>`, or `large/<slug>`);
+        // the lookup may hit the network, so it runs off the webview's thread.
         .register_asynchronous_uri_scheme_protocol("art", |ctx, request, responder| {
             let app = ctx.app_handle().clone();
             let path = request.uri().path().to_string();
@@ -377,10 +365,9 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             crate::shell::probe::probe_exit
         ])
         .setup(move |app| {
-            // Open the canonical SQLite store in the platform app-data dir and
-            // hand it to the command layer as managed state. A failure here is
-            // unrecoverable (the store is canonical) - abort startup with a
-            // clear message rather than run with silent, ephemeral state.
+            // Open the canonical SQLite store in the platform app-data dir and hand
+            // it to the command layer as managed state. A failure is unrecoverable,
+            // so abort with a clear message rather than run with ephemeral state.
             let data_dir = app
                 .path()
                 .app_data_dir()
@@ -465,23 +452,16 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
                 }
             }
 
-            // Probe boot mode: verify the Rust boot path - DB, market cache,
-            // definitions fetch - then exit BEFORE the webview exists. The
-            // GitHub runner's non-interactive session cannot initialize
-            // WebView2 (the full probe hangs there on every run), so the
-            // runner gate (ui-smoke.yml) verifies everything up to the window
-            // this way, and the interactive probe runs locally via
-            // scripts/probe-smoke-linux.sh.
+            // Probe boot mode: verify the Rust boot path (DB, market cache,
+            // definitions fetch) then exit BEFORE the webview exists, because the
+            // GitHub runner's non-interactive session cannot initialize WebView2.
             let boot_probe = probe && std::env::var_os("TENNOWORTH_PROBE_BOOT").is_some();
 
-            // The C4 market cache lives next to the DB in the same app-data dir.
-            // Unlike the DB, a missing/unreadable cache is never fatal - the
-            // bundled snapshot is the floor - so this can't fail startup.
-            // C7: scan definitions live in the same dir. Kicked off before the
-            // window exists and never awaited - a scan that beats it simply uses
-            // the compiled-in patterns, which is the correct fallback and not
-            // worth delaying startup for. reqwest::blocking must not run on an
-            // async worker, hence spawn_blocking rather than spawn.
+            // Market cache and scan definitions live in the same dir. A missing
+            // cache is never fatal (the bundled snapshot is the floor), and
+            // definitions are not awaited: a scan that beats them uses the
+            // compiled-in patterns. reqwest::blocking must not run on an async
+            // worker, hence spawn_blocking.
             if !boot_probe {
                 let defs_dir = data_dir.clone();
                 tauri::async_runtime::spawn_blocking(move || {
@@ -515,38 +495,31 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
                 .title(app.package_info().name.clone())
                 .inner_size(window_size::WIDTH + frame_width, window_size::HEIGHT + frame_height)
                 .min_inner_size(window_size::MIN_WIDTH + frame_width, window_size::MIN_HEIGHT + frame_height)
-                // The status strip is the title bar (WindowControls.svelte), so
-                // the window looks the same on Windows and every Linux desktop.
-                // On Windows the shadow adds the outline and Windows 11's
-                // rounded corners. Linux draws neither for a frameless window,
-                // so there the window is transparent and the page insets
-                // itself to draw its own shadow and outline (app.css,
-                // "Frameless window").
+                // The status strip is the title bar: on Windows the shadow adds
+                // the outline and rounded corners; Linux draws neither for a
+                // frameless window, so it is transparent and the page insets itself
+                // to draw its own shadow (app.css, "Frameless window").
                 .decorations(false)
                 .shadow(true);
             #[cfg(target_os = "linux")]
             {
                 b = b.transparent(true);
             }
-            // Without an explicit icon the window (and its taskbar/switcher
-            // entry) falls back to a generic WM avatar. The App icon setting's
-            // last applied colour, so the window opens in it.
+            // Without an explicit icon the window falls back to a generic WM avatar;
+            // use the App icon setting's last applied colour.
             let icon_colour = crate::shell::app_icon::stored(&app.state::<Db>());
             if let Some(icon) = icon_colour.window_image(app.handle()) {
                 b = b.icon(icon)?;
             }
             if probe {
                 b = b.initialization_script(crate::shell::probe::build_probe_script(&runtag));
-                // CI runs the app under the probe in a non-interactive session
-                // where Chromium's GPU process can hang WebView2 init (ui-smoke
-                // hung there on every runner run). The probe is the only caller
-                // that wants this - shipping it to real users would trade a
-                // rare hang for degraded rendering.
+                // CI's non-interactive session can hang WebView2 init on Chromium's
+                // GPU process; only the probe wants these, never real users.
                 b = b.additional_browser_args("--disable-gpu --no-first-run --disable-extensions");
             }
             let w = b.build()?;
-            // gamescope letterboxes a window smaller than its output rather
-            // than stretching it, so Gaming Mode gets the whole screen.
+            // gamescope letterboxes a smaller window rather than stretching it, so
+            // Gaming Mode gets the whole screen.
             if crate::gamescope::active() {
                 let _ = w.set_fullscreen(true);
             } else {
@@ -559,12 +532,10 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             #[cfg(feature = "dev-harness")]
             super::devctl::start(app.handle());
 
-            // Desktop window lifecycle: closing the window HIDES it to the tray
-            // instead of quitting - only the tray's "Quit" (app.exit) actually
-            // exits. Single-instance is assumed, so re-showing is "Open". The
-            // first close-with-tray emits a hint so the SPA can show its once-
-            // ever "still running in the tray" banner; the AtomicBool caps that
-            // to once per session.
+            // Desktop window lifecycle: closing HIDES the window to the tray instead
+            // of quitting - only the tray's Quit exits. Single-instance is assumed,
+            // so re-showing is Open. The first close-with-tray emits a hint so the
+            // SPA can show its once-ever "still running in the tray" banner.
             let hint_sent = Arc::new(std::sync::atomic::AtomicBool::new(false));
             let w_for_close = w.clone();
             let app_for_hint = app.handle().clone();
@@ -580,22 +551,16 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
                 }
             });
 
-            // Tray is best-effort (Linux is de-scoped to best-effort behind
-            // libayatana; a forced-failure hook exists for testing). A failure
-            // is logged and swallowed - window + notifications carry on.
+            // Tray is best-effort (Linux needs libayatana): a failure is logged and
+            // swallowed; window + notifications carry on.
             if let Err(e) = crate::shell::tray::init_tray(&app.handle().clone()) {
                 tracing::warn!("tray unavailable, continuing without it: {e}");
             }
 
-            // EE.log tailer: trade detection → ledger + notification +
-            // auto-close of the sold WFM listing (see trades.rs). Read-only on
-            // the game's own log. Not in probe runs.
-            //
-            // The recorder is created before the tailer and handed to it, so a
-            // surface that mounts after a pause can still ask what is true.
+            // EE.log tailer: trades feed the ledger, notifications and the
+            // auto-close of the sold WFM listing. Read-only on the game's own log.
             let recording = crate::services::game_log::recording::Recorder::new();
-            // Managed before the tailer starts: it publishes the path here
-            // once it finds the log.
+            // Managed before the tailer starts: it publishes the log path here.
             app.manage(crate::services::game_log::state::EeLogState::new(
                 recording.clone(),
             ));
@@ -607,36 +572,27 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
                 );
             }
 
-            // Price-watch checker: a background pass every CHECK_INTERVAL
-            // over the user's watches (see watches/poll.rs). Not in probe runs -
-            // the probe must not make WFM calls on a timer.
+            // Background workers are omitted in probe runs: the probe must not
+            // make WFM calls, scan or change an account's status on a timer.
             if !probe {
                 crate::services::watches::poll::start_checker(app.handle().clone());
                 crate::services::notifications::reminders::start(app.handle().clone(), |app| {
                     crate::shell::tray::rebuild_tray(app);
                 });
                 // Fast path beside the poll: WFM's live order stream fires a
-                // matching watch in seconds (see watches/stream.rs).
+                // matching watch in seconds.
                 crate::services::watches::stream::start_stream(app.handle().clone());
-                // Automatic scanning is off by default; the loop only idles
-                // until the user turns it on (see auto_scan.rs). Not in probe
-                // runs - the probe must not scan on a timer.
+                // Off by default; the loop only idles until the user turns it on.
                 crate::services::inventory::auto_scan::start(
                     app.handle().clone(),
                     crate::shell::tray::post_scan_surfaces,
                 );
-                // The user's warframe.market status (see presence.rs). Not in
-                // probe runs - the probe must not change an account's status.
                 crate::services::wfm::presence::start(app.handle().clone(), crate::shell::tray::refresh_presence);
             }
 
-            // C5: launch update check, off the main thread so it can never
-            // block startup. No install from here - a found update only stores
-            // status + emits `update-available`; the SPA asks the user (or,
-            // with automatic updates on, installs it), and only the SPA invokes
-            // install_update. Any
-            // failure inside check() (offline, bad manifest) already reads as
-            // "no update", so this task cannot take the app down.
+            // Launch update check, off the main thread so it never blocks startup.
+            // A found update only stores status + emits `update-available`; only
+            // the SPA invokes install_update.
             let update_handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 crate::shell::update::check_and_emit(&update_handle).await;

@@ -1,4 +1,5 @@
-//! Key/value settings, the protection plan, and snapshot history listing - thin pass-throughs to [`crate::persistence::Db`].
+//! Key/value settings, the protection plan, and snapshot history listing - thin
+//! pass-throughs to [`crate::persistence::Db`].
 #![allow(
     clippy::unreachable,
     reason = "tauri::command injects unreachable code into async wrappers"
@@ -104,11 +105,11 @@ pub fn set_keep_copies(
     Ok(count)
 }
 
-/// The only rows the generic commands reach: the webview's own settings and
-/// its reload-restore snapshot. Every other row has a typed owner, and a
-/// generic write would skip that owner's validation or consent - turning
-/// listing outcomes off without deleting them, saving a protection plan
-/// unchecked, or linking an install's weekly report pseudonyms.
+/// The only rows the generic commands reach: the webview's own settings and its
+/// reload-restore snapshot. Every other row has a typed owner, and a generic
+/// write would skip that owner's validation or consent - turning listing
+/// outcomes off without deleting them, saving a protection plan unchecked, or
+/// linking an install's weekly report pseudonyms.
 /// `tests/fixtures/setting-keys.json` keeps this list and the webview's in step.
 const WEBVIEW_SETTINGS: &[&str] = &[
     "app-icon",

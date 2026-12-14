@@ -1,3 +1,10 @@
+// Canonical desktop state store (SQLite via rusqlite `bundled`). It owns the
+// schema, the migration runner and every SQL statement; call sites use the
+// typed methods below and never write raw SQL.
+//
+// Two concerns share this file: inventory HISTORY (`snapshot`/`snapshot_item`)
+// and app STATE (`setting` kv, the desktop backing for browser localStorage).
+
 mod inventory;
 pub(crate) mod keyring_store;
 mod notifications;
@@ -16,18 +23,6 @@ pub(crate) use records::{
 };
 use schema::MIGRATIONS;
 pub(crate) use trades::walk_began;
-
-// Canonical desktop state store (SQLite via rusqlite `bundled`). This is the
-// single owner of the schema, the migration runner, and every SQL statement -
-// call sites use the typed methods below and never write raw SQL. The schema is
-// the one agreed in the product plan (C3), applied verbatim as the
-// v1 migration.
-//
-// Two distinct concerns share this file:
-//   - inventory HISTORY (`snapshot` / `snapshot_item`) -
-//     the profit-tracking substrate, appended from day one.
-//   - app STATE (`setting` kv) - the desktop backing for
-//     the persistence the browser keeps in localStorage.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -78,9 +73,9 @@ impl From<rusqlite::Error> for OpenError {
     }
 }
 
-/// The open database. `Connection` is not `Sync`, so it lives behind a `Mutex`;
-/// held as Tauri managed state (`State<'_, Db>`) and shared across commands.
-/// Scans are already single-flighted upstream, so lock contention is a non-issue.
+/// The open database. `Connection` is not `Sync`, so it lives behind a `Mutex`,
+/// held as Tauri managed state and shared across commands. Scans are already
+/// single-flighted upstream, so lock contention is a non-issue.
 pub struct Db {
     conn: Mutex<Connection>,
     run_id: String,
@@ -95,8 +90,8 @@ impl Db {
     }
 
     fn init(conn: Connection) -> Result<Db, OpenError> {
-        // Checked before anything below writes: setting the journal mode
-        // rewrites the file header, and a newer store must be left as found.
+        // Checked before any write: setting the journal mode rewrites the file header,
+        // and a newer store must be left as found.
         let found: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         let supported = MIGRATIONS.len() as i64;
         if found > supported {
@@ -105,13 +100,13 @@ impl Db {
         if 0 < found && found < supported {
             backup_before_migration(&conn, found)?;
         }
-        // FK enforcement is per-connection (not persisted); turn it on so a
-        // snapshot_item can never dangle without its snapshot.
+        // FK enforcement is per-connection (not persisted); a snapshot_item must
+        // never dangle without its snapshot.
         conn.pragma_update(None, "foreign_keys", "ON")?;
-        // Snapshots and trade-log events write in bursts. A write-ahead log with
-        // NORMAL sync commits without an fsync each time while staying durable
-        // across an app crash; only a power loss can drop the last commits.
-        // Only this process opens the file, so the log's side files are private.
+        // Snapshots and trades write in bursts. WAL with NORMAL sync commits
+        // without an fsync each time while staying durable across an app crash;
+        // only a power loss can drop the last commits. Only this process opens
+        // the file, so the log's side files are private.
         conn.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get::<_, String>(0))?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         migrate(&conn)?;
@@ -120,10 +115,6 @@ impl Db {
             run_id: wfm_trading::identity::random_token(16),
         })
     }
-
-    // ---- trades (ledger) ----
-
-    // ---- watches ----
 
     #[cfg(test)]
     pub(crate) fn open_in_memory() -> Result<Db, OpenError> {
@@ -177,10 +168,8 @@ fn write_allowance(
     Ok(())
 }
 
-/// One copy is written per schema version a store is migrated away from, so
-/// this covers the current upgrade and the two before it: a migration whose
-/// logic error surfaces a release or two later still has its source, while a
-/// store that grows with the trade ledger cannot multiply without bound.
+/// One copy per schema version migrated away from: covers the current upgrade
+/// and the two before it, while a growing ledger cannot multiply backups without bound.
 const BACKUPS_KEPT: usize = 3;
 
 fn backup_path(store: &Path, version: i64) -> PathBuf {
@@ -189,10 +178,9 @@ fn backup_path(store: &Path, version: i64) -> PathBuf {
     store.with_file_name(name)
 }
 
-/// Copy an on-disk store at schema `version` beside itself before it is
-/// migrated. An existing copy for that version is kept, not replaced: it was
-/// taken before the first attempt, and a later attempt may follow a migration
-/// that already ran and failed further on.
+/// Copy an on-disk store at schema `version` beside itself before migrating it.
+/// An existing copy is kept, not replaced: it predates the first attempt, and a
+/// later attempt may follow a migration that already ran and failed further on.
 fn backup_before_migration(conn: &Connection, version: i64) -> Result<(), OpenError> {
     let Some(store) = conn.path().filter(|p| !p.is_empty()).map(PathBuf::from) else {
         return Ok(());
@@ -212,10 +200,9 @@ fn backup_before_migration(conn: &Connection, version: i64) -> Result<(), OpenEr
     Ok(())
 }
 
-/// `VACUUM INTO` takes a consistent copy, including what is still in the
-/// write-ahead log. It writes to a side file flushed and renamed into place,
-/// so a crash mid-copy never leaves a partial file under the name a later
-/// attempt trusts.
+/// `VACUUM INTO` takes a consistent copy including the write-ahead log. It writes a
+/// side file flushed and renamed into place, so a crash mid-copy never leaves a
+/// partial file under the name a later attempt trusts.
 fn write_backup(conn: &Connection, target: &Path) -> Result<(), String> {
     let mut partial = target.as_os_str().to_os_string();
     partial.push(".partial");
@@ -223,10 +210,10 @@ fn write_backup(conn: &Connection, target: &Path) -> Result<(), String> {
     let partial_name = partial
         .to_str()
         .ok_or_else(|| "backup path is not valid UTF-8".to_string())?;
-    // VACUUM INTO refuses a target that is not empty, which a crashed copy is.
+    // VACUUM INTO refuses a non-empty target, which a crashed copy is.
     let _ = std::fs::remove_file(&partial);
-    // Created empty at owner-only permissions first, because VACUUM INTO keeps
-    // an existing file's mode but would create a new one world-readable.
+    // Created empty at owner-only permissions first: VACUUM INTO keeps an
+    // existing file's mode but would create a new one world-readable.
     wfm_trading::platform::write_restricted(&partial, b"").map_err(|e| format!("{e:#}"))?;
     let copied = conn
         .execute("VACUUM INTO ?1", [partial_name])
@@ -278,8 +265,6 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
         if current < version {
             let tx = conn.unchecked_transaction()?;
             tx.execute_batch(sql)?;
-            // pragma_update won't bind `user_version` as a parameter - it's part
-            // of the statement text - so format it in (it's our own integer).
             tx.pragma_update(None, "user_version", version)?;
             tx.commit()?;
         }
@@ -555,8 +540,8 @@ mod tests {
         let path = dir.path().join("tennoworth.db");
         let old = before_fold();
         store_at(&path, old);
-        // Read-only directory: the store itself stays writable, but no new
-        // file can be created beside it.
+        // Read-only directory: the store itself stays writable, but no new file
+        // can be created beside it.
         std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o500)).unwrap();
         let result = Db::open(&path);
         std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
@@ -578,13 +563,11 @@ mod tests {
             db.set_setting("k", "v").unwrap();
             assert_eq!(db.user_version().unwrap(), latest);
         }
-        // Reopen: migrate() runs again but must apply nothing and preserve data.
         {
             let db = Db::open(&path).unwrap();
             assert_eq!(db.user_version().unwrap(), latest);
             assert_eq!(db.get_setting("k").unwrap().as_deref(), Some("v"));
         }
-        // Running the runner directly a second time on a live conn is a no-op.
         {
             let db = Db::open(&path).unwrap();
             let conn = db.conn.lock().unwrap();
@@ -781,10 +764,8 @@ mod tests {
         assert_eq!(list[0].id, id);
         assert_eq!(list[0].source, "memory");
         assert_eq!(list[0].item_count, 2);
-        // taken_at is a real ISO8601 UTC stamp (…T…Z), not empty.
         assert!(list[0].taken_at.contains('T') && list[0].taken_at.ends_with('Z'));
 
-        // A second, explicit-time import snapshot; newest first.
         db.insert_snapshot(
             "import",
             Some("2020-01-01T00:00:00Z"),
@@ -798,7 +779,7 @@ mod tests {
         .unwrap();
         let list = db.list_snapshots(10).unwrap();
         assert_eq!(list.len(), 2);
-        assert_eq!(list[0].source, "import"); // higher id, listed first
+        assert_eq!(list[0].source, "import");
         assert_eq!(list[0].item_count, 1);
     }
 
@@ -824,7 +805,6 @@ mod tests {
             .execute("UPDATE snapshot SET taken_at = '2020-01-01T00:00:00Z'", [])
             .unwrap();
 
-        // Same items in another order: the same snapshot, confirmed now.
         let repeat = db
             .record_snapshot(
                 "memory",
@@ -841,7 +821,6 @@ mod tests {
             "a repeat is a fresh confirmation"
         );
 
-        // One count differs: a new snapshot, which becomes the latest.
         let changed = db
             .record_snapshot(
                 "memory",
@@ -851,7 +830,6 @@ mod tests {
             )
             .unwrap();
         assert!(changed > first);
-        // The same items from another source are not a repeat of it.
         let imported = db
             .record_snapshot(
                 "import",
@@ -896,7 +874,6 @@ mod tests {
         );
         assert!(counts.taken_at > 1_700_000_000);
         assert_eq!(db.snapshot_rank_counts(second + 1).unwrap(), None);
-        // A snapshot from before ranks were stored has no known ranks.
         db.conn
             .lock()
             .unwrap()
@@ -929,7 +906,6 @@ mod tests {
                 .map(|r| r.log_stamp.unwrap())
                 .collect::<Vec<_>>()
         };
-        // After the first time, up to and including the second.
         assert_eq!(stamps(db.trades_between(100, 300).unwrap()), ["2", "3"]);
         assert!(db.trades_between(300, 400).unwrap().is_empty());
     }
@@ -1077,7 +1053,6 @@ mod tests {
             db.latest_snapshot_ranks().unwrap(),
             Some(vec![rank(5, 3, 1)])
         );
-        // The unranked counts are unchanged, but a copy was equipped: a new snapshot.
         let equipped = db
             .record_snapshot(
                 "memory",
@@ -1088,8 +1063,6 @@ mod tests {
             .unwrap();
         assert!(equipped > first);
         assert_eq!(db.latest_snapshot_items().unwrap()[0].count, 2);
-        // A snapshot from before ranks were stored is unknown, not empty, and a
-        // scan of the same items records a new one rather than reusing it.
         db.conn
             .lock()
             .unwrap()
@@ -1114,7 +1087,6 @@ mod tests {
     #[test]
     fn latest_snapshot_items_returns_only_the_newest_snapshots_rows() {
         let db = Db::open_in_memory().unwrap();
-        // No snapshot yet → empty, not an error.
         assert!(db.latest_snapshot_items().unwrap().is_empty());
 
         db.insert_snapshot(
@@ -1148,7 +1120,6 @@ mod tests {
         .unwrap();
 
         let latest = db.latest_snapshot_items().unwrap();
-        // Only the second (highest-id) snapshot's rows, ordered by slug.
         assert_eq!(latest.len(), 2);
         assert_eq!(latest[0].slug, "/Lotus/New/A");
         assert_eq!(latest[0].count, 3);
@@ -1160,8 +1131,6 @@ mod tests {
     #[test]
     fn snapshot_is_transactional_on_mid_insert_failure() {
         let db = Db::open_in_memory().unwrap();
-        // Two items with the SAME slug → the second snapshot_item insert trips
-        // the (snapshot_id, slug) primary key mid-transaction.
         let dup = vec![
             SnapshotItem {
                 slug: "/Lotus/Dup".into(),
@@ -1175,15 +1144,12 @@ mod tests {
             },
         ];
         assert!(db.insert_snapshot("memory", None, None, &dup).is_err());
-        // Whole snapshot rolled back: no header row, no item rows.
         assert_eq!(db.snapshot_count().unwrap(), 0);
         assert_eq!(db.snapshot_item_count().unwrap(), 0);
 
-        // A bad `source` trips the CHECK on the header insert itself.
         assert!(db.insert_snapshot("bogus", None, None, &[]).is_err());
         assert_eq!(db.snapshot_count().unwrap(), 0);
 
-        // The store is still usable afterwards - a good insert lands.
         db.insert_snapshot(
             "memory",
             None,
@@ -1200,8 +1166,6 @@ mod tests {
 
     #[test]
     fn upgrade_drops_listing_log_and_keeps_the_rest() {
-        // The version before the drop, built the way a user's database has it:
-        // every earlier migration applied in turn, with history recorded.
         let previous = 7;
         let path = temp_db_path();
         {
@@ -1345,9 +1309,6 @@ mod tests {
         assert_eq!(rows[1].items[0].name, "Primed Flow");
     }
 
-    /// A trade stored before outcomes were kept per line had one flag for the
-    /// whole trade. Its lines read as that flag said, with no rank and nothing
-    /// waiting, and the Ledger's label stays as it was.
     #[test]
     fn trades_stored_with_one_flag_take_it_for_every_line_given() {
         let dir = tempfile::tempdir().unwrap();
@@ -2086,7 +2047,6 @@ mod notification_tests {
         assert!(!prefs.categories.contains_key("scans"));
         assert!(!prefs.popups);
         assert!(!prefs.categories["baro"].enabled);
-        // The same predicate `set_notification_preferences` uses to accept a save.
         assert!(crate::contracts::notification::categories_match_contract(
             &prefs.categories
         ));

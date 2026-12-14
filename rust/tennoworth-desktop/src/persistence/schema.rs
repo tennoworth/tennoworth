@@ -1,5 +1,4 @@
 pub(super) const MIGRATIONS: &[&str] = &[
-    // v1 - initial schema.
     r#"
 CREATE TABLE snapshot (
   id INTEGER PRIMARY KEY,
@@ -23,23 +22,10 @@ CREATE TABLE listing_log (            -- what we listed, when, at what price
   outcome TEXT                        -- NULL until sold/cancelled observed
 );
 "#,
-    // v2 - make listing_log actually recordable.
-    //
-    // v1 shipped the table and nothing ever wrote a row, so every plan's
-    // evidence died with the modal that displayed it. Writing it needs four
-    // things v1 has no column for:
-    //   plan_id  - groups the items of one batch, so a partial run reads as
-    //              one event instead of N unrelated rows.
-    //   status   - the point of the log. An 'error' row IS the record of what
-    //              went wrong; without it only successes are representable.
-    //   action   - created vs updated (the duplicate-listing reconcile path).
-    //   order_id - the join key for observing `outcome` later: diff these
-    //              against a later GET /orders and a vanished id means sold or
-    //              cancelled. Nothing does that yet; this is what makes it
-    //              possible without a second migration.
-    //
-    // status defaults to 'ok' only to satisfy NOT NULL on the zero pre-existing
-    // rows; every insert passes it explicitly.
+    // v2 - make listing_log actually recordable: plan_id groups one batch,
+    // status records errors as well as successes, action is created vs updated,
+    // and order_id is the join key for observing outcomes later. status defaults
+    // to 'ok' only to satisfy NOT NULL on zero pre-existing rows.
     r#"
 ALTER TABLE listing_log ADD COLUMN plan_id TEXT;
 ALTER TABLE listing_log ADD COLUMN status TEXT NOT NULL DEFAULT 'ok';
@@ -49,13 +35,11 @@ ALTER TABLE listing_log ADD COLUMN message TEXT;
 CREATE INDEX listing_log_slug_at ON listing_log(slug, listed_at);
 CREATE INDEX listing_log_order ON listing_log(order_id);
 "#,
-    // v3 - price watches. One row per "tell me when": `side` names which side
-    // of the book is watched - 'sell' fires when the lowest online ASK drops
-    // to `threshold` or below (a buying opportunity), 'buy' fires when the
-    // highest online BID reaches `threshold` or above (a selling opportunity).
-    // `last_*` are the checker's evidence trail (what it saw, when, when it
-    // last notified) so the UI can show "12p as of 3 min ago" without a
-    // network call, and re-arm rather than nag.
+    // Price watches: 'sell' fires when the lowest online ask drops to `threshold`
+    // or below (a buying opportunity), 'buy' when the highest online bid reaches
+    // `threshold` or above (a selling opportunity). `last_*` are the checker's
+    // evidence trail so the UI can show "12p as of 3 min ago" without a network
+    // call and re-arm rather than nag.
     r#"
 CREATE TABLE watch (
   id INTEGER PRIMARY KEY,
@@ -72,10 +56,9 @@ CREATE TABLE watch (
 );
 CREATE INDEX watch_slug ON watch(slug);
 "#,
-    // v4 - the trade ledger. One row per trade the game confirmed in EE.log
-    // (see eelog.rs), items as JSON - the ground truth for realised P&L and
-    // for auto-closing sold WFM listings. `log_stamp` + `at` dedupe a tailer
-    // restart re-reading the same trade.
+    // One row per trade the game confirmed in EE.log (items as JSON): the ground
+    // truth for realised P&L and for closing sold WFM listings. `log_stamp` + `at`
+    // dedupe a tailer restart re-reading the same trade.
     r#"
 CREATE TABLE trade (
   id INTEGER PRIMARY KEY,
@@ -120,9 +103,9 @@ CREATE TABLE trade_allowance (
 ALTER TABLE listing_log ADD COLUMN plan_index INTEGER;
 CREATE UNIQUE INDEX listing_log_plan_item ON listing_log(plan_id, plan_index);
 "#,
-    // listing_log was written by every plan and read by nothing, so it only
-    // grew. The earlier migrations stay as shipped: an older database still
-    // has to step through them to reach this one. Its indexes go with it.
+    // listing_log was written by every plan and read by nothing, so it only grew.
+    // Earlier migrations stay as shipped: an older database still steps through
+    // them to reach this one. Its indexes go with it.
     r#"
 DROP TABLE IF EXISTS listing_log;
 "#,
@@ -130,9 +113,9 @@ DROP TABLE IF EXISTS listing_log;
 ALTER TABLE notification ADD COLUMN content TEXT;
 "#,
     // What was listed through TennoWorth, so the Ledger can say how those
-    // listings did. Only the listing is stored: what sold is derived from the
-    // trade ledger when it is read, so nothing is copied twice. Unlike
-    // listing_log it has a reader from the start and is pruned on write.
+    // listings did. What sold is derived from the trade ledger when it is read,
+    // so nothing is copied twice; unlike listing_log it has a reader from the
+    // start and is pruned on write.
     r#"
 CREATE TABLE listing_outcome (
   id INTEGER PRIMARY KEY,
@@ -153,12 +136,9 @@ CREATE UNIQUE INDEX listing_outcome_plan_item ON listing_outcome(plan_id, plan_i
 CREATE INDEX listing_outcome_order ON listing_outcome(order_id);
 CREATE INDEX listing_outcome_listed_at ON listing_outcome(listed_at);
 "#,
-    // Per-item keep counts predate the protection plan and nothing writes them.
-    // Fold each into the plan's reserve for that item, keeping the larger of the
-    // two, then drop the table so protection has one source. A plan reserve is
-    // added to leveled copies where the old keep included them, so the fold
-    // protects at least as much as before. An unreadable plan is left alone: its
-    // load already refuses to sell until protection is reviewed.
+    // Fold each per-item keep count into the plan's reserve, keeping the larger of
+    // the two, so protection covers at least as much as before. An unreadable plan
+    // is left alone: its load already refuses to sell until protection is reviewed.
     r#"
 INSERT INTO setting (key, value)
   SELECT 'protected-selling-plan-v1', '{"reserves":{},"goal":null}'
@@ -187,8 +167,8 @@ CREATE TABLE trade_reading (
 );
 "#,
     // Ranked mods and arcanes, beside the unranked counts in snapshot_item so
-    // those keep their meaning for every reader. A snapshot from before this
-    // has no rows here: its ranked copies are unknown, not absent.
+    // those keep their meaning. A snapshot from before this has no rows here: its
+    // ranked copies are unknown, not absent.
     r#"
 ALTER TABLE snapshot ADD COLUMN ranks_recorded INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE snapshot_item_rank (
@@ -202,10 +182,9 @@ CREATE TABLE snapshot_item_rank (
 "#,
     // What became of the listing for each line a trade gave, as a JSON array
     // beside `items` (null for a line received), in place of one flag for the
-    // whole trade: a scan settles the one line that waited for it, whatever
-    // the trade's other lines did. A trade already stored keeps no rank and
-    // waits for nothing: when its flag was set every line it gave reads as
-    // adjusted, otherwise as not adjusted.
+    // whole trade: a scan settles the one line that waited for it. A trade already
+    // stored keeps no rank and waits for nothing: when its old flag was set every
+    // line it gave reads as adjusted, otherwise as not adjusted.
     r#"
 ALTER TABLE trade ADD COLUMN line_outcomes TEXT NOT NULL DEFAULT '[]';
 UPDATE trade SET line_outcomes = (
@@ -218,9 +197,8 @@ UPDATE trade SET line_outcomes = (
 WHERE json_valid(items) AND json_type(items) = 'array';
 ALTER TABLE trade DROP COLUMN wfm_closed;
 "#,
-    // The reload-restore snapshot moved to `last-owned-v2`, and the webview
-    // blanked the old row on every save to free it. Delete it once here so
-    // no save has to.
+    // The reload-restore snapshot moved to `last-owned-v2`, and the webview used
+    // to blank the old row on every save to free it. Delete it once here.
     r#"
 DELETE FROM setting WHERE key = 'last-owned';
 "#,

@@ -29,10 +29,10 @@ pub fn wfm_auth_status(session: State<'_, Arc<WfmSession>>) -> WfmAuthStatus {
     }
 }
 
-/// Open the warframe.market sign-in window, wait for the user to sign in
-/// there, then save the encrypted JWT and its key and unlock the session. The WFM password is typed into warframe.market's own page and
-/// never reaches the app. Async by necessity: reading webview cookies from a
-/// synchronous command deadlocks on Windows.
+/// Open the warframe.market sign-in window, wait for the user to sign in, then
+/// save the encrypted JWT and its key and unlock the session. The WFM password
+/// is typed into warframe.market's own page and never reaches the app. Async:
+/// reading webview cookies from a synchronous command deadlocks on Windows.
 #[tauri::command]
 pub async fn wfm_login(
     app: tauri::AppHandle,
@@ -48,10 +48,9 @@ pub async fn wfm_login(
         .map_err(|e| CmdError::internal(format!("login task failed to run: {e}")))?
 }
 
-/// The fallback sign-in: a `JWT` cookie value the user copied from their own
-/// browser after signing in on warframe.market. It is confirmed against
-/// `/v2/me` before anything is written, so an anonymous or expired cookie is
-/// refused instead of saved.
+/// The fallback sign-in: a `JWT` cookie copied from the user's own browser,
+/// confirmed against `/v2/me` before anything is written, so an anonymous or
+/// expired cookie is refused instead of saved.
 #[tauri::command]
 pub async fn wfm_login_with_token(
     session: State<'_, Arc<WfmSession>>,
@@ -80,17 +79,16 @@ pub async fn wfm_login_with_token(
     .map_err(|e| CmdError::internal(format!("login task failed to run: {e}")))?
 }
 
-/// Close the sign-in window from the app's login dialog; the pending
-/// `wfm_login` then fails with `cancelled`.
+/// Close the sign-in window from the login dialog; the pending `wfm_login` then
+/// fails with `cancelled`.
 #[tauri::command]
 pub fn wfm_login_cancel(app: tauri::AppHandle) {
     wfm_signin::cancel(&app);
 }
 
-/// Open the saved sign-in with the key this device kept and warm the WFM
-/// catalog. Missing or unopenable file → `needs_login`; key store not
-/// answering → `keyring_unavailable`; catalog/me failure → `wfm` (retryable).
-/// Network on success - spawn_blocking.
+/// Open the saved sign-in with the key this device kept and warm the catalog.
+/// Missing/unopenable file -> `needs_login`; key store not answering ->
+/// `keyring_unavailable`; catalog/me failure -> `wfm` (retryable).
 #[tauri::command]
 pub async fn unlock_jwt(session: State<'_, Arc<WfmSession>>) -> Result<(), CmdError> {
     let s = Arc::clone(&session);
@@ -100,9 +98,9 @@ pub async fn unlock_jwt(session: State<'_, Arc<WfmSession>>) -> Result<(), CmdEr
 }
 
 /// Log out and remove both the live session and its encrypted on-disk login.
-/// Off the main thread: the logout waits for the sign-in file's lock, which an
-/// unlock holds while the keyring answers, and then calls the keyring itself,
-/// which can show an unlock prompt.
+/// Off the main thread: logout waits for the sign-in file's lock (held by an
+/// unlock while the keyring answers) and then calls the keyring, which can show
+/// an unlock prompt.
 #[tauri::command]
 pub async fn wfm_logout(session: State<'_, Arc<WfmSession>>) -> Result<(), CmdError> {
     logout_off_thread(Arc::clone(&session)).await
