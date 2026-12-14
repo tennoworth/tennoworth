@@ -128,6 +128,30 @@ export async function installPreview() {
     return structuredClone(presence);
   };
   const invoke = (cmd: string, args?: Record<string, unknown>) => {
+    // Preview has no native crypto: decrypt answers with the fixed plaintext
+    // the browser restore spec expects for its passphrase, and export returns a
+    // placeholder envelope. No TS crypto copy lives here.
+    if (cmd === 'decrypt_snapshot') {
+      if (args?.passphrase !== 'review-test-passphrase') {
+        return Promise.reject({ code: 'wrong_passphrase_or_modified', message: 'Wrong passphrase, or the file was modified.' });
+      }
+      return Promise.resolve(JSON.stringify({
+        invName: 'One copy restored', ts: 1_780_000_000_000,
+        owned: [['primed_flow', { slug: 'primed_flow', name: 'Primed Flow', count: 1, leveled: 0, type: 'RawUpgrades', kept_lvl: null, subtype: null }]],
+        nativeSnapshotId: 1,
+      }));
+    }
+    if (cmd === 'encrypt_snapshot') {
+      if (String(args?.passphrase ?? '').length < 12) {
+        return Promise.reject({ code: 'passphrase_too_short', message: 'Passphrase must be at least 12 characters.' });
+      }
+      return Promise.resolve({
+        format: 'wfminv-encrypted-v1', created: '2026-01-01T00:00:00.000Z',
+        kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations: 600000, salt: 'cHJldmlldw==' },
+        cipher: { name: 'AES-GCM', iv: 'cHJldmlldw==' },
+        ciphertext: 'cHJldmlldw==',
+      });
+    }
     if (cmd === 'get_announcements') return loadAnnouncements();
     if (cmd === 'presence_status') return Promise.resolve(structuredClone(presence));
     if (cmd === 'set_presence') {

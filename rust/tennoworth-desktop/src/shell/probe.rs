@@ -313,6 +313,22 @@ const PROBE_JS: &str = r#"(function(){
         }
       });
     }); })
+    // The encrypted backup envelope round-trips through the real native
+    // commands on blocking workers, and a wrong passphrase rejects with the
+    // fixed code rather than prose.
+    .then(function(){ return invkE('encrypt_snapshot', { payloadJson: '{"probe":"backup"}', passphrase: 'probe-passphrase-123' }).then(function(enc){
+      R.backupEncrypt = { ok: enc.ok, format: enc.value && enc.value.format };
+      if (!enc.ok || !enc.value || enc.value.format !== 'wfminv-encrypted-v1' || typeof enc.value.ciphertext !== 'string') {
+        throw new Error('encrypt_snapshot did not return the envelope');
+      }
+      return invkE('decrypt_snapshot', { blobJson: JSON.stringify(enc.value), passphrase: 'probe-passphrase-123' }).then(function(dec){
+        if (!dec.ok || dec.value !== '{"probe":"backup"}') throw new Error('decrypt_snapshot did not round-trip the payload');
+        return invkE('decrypt_snapshot', { blobJson: JSON.stringify(enc.value), passphrase: 'wrong-passphrase-123' }).then(function(wrong){
+          if (wrong.ok || wrong.code !== 'wrong_passphrase_or_modified') throw new Error('decrypt_snapshot did not reject a wrong passphrase with the fixed code');
+          R.backupRoundTrip = true;
+        });
+      });
+    }); })
     // Seed an import snapshot -> source='import' snapshot with item_count == 4.
     .then(function(){ return dropFixture().then(function(v){ R.dropResult = v; return delay(1500); }); })
     .then(function(){ return invk('list_snapshots', { limit: 50 }).then(function(v){ R.snapshotsAfterDrop = v; }); })

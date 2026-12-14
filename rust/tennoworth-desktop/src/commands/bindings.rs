@@ -12,6 +12,7 @@ fn desktop_bindings_match_rust() {
     types.add::<crate::services::inventory::auto_scan::AutoScanSettings>();
     types.add::<crate::services::inventory::auto_scan::FailureDetail>();
     types.add::<crate::services::inventory::auto_scan::AutoScanStatus>();
+    types.add::<crate::services::inventory::export::EncryptedBlob>();
     types.add::<crate::services::wfm::presence::PresenceChoice>();
     types.add::<crate::services::wfm::presence::PresenceSettings>();
     types.add::<crate::services::wfm::presence::PresenceProblem>();

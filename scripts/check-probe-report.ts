@@ -63,6 +63,7 @@ if (estimate?.listOffered !== false || estimate?.action !== 'Scan game')
 const guide = report.columnGuide;
 if (guide?.open !== true || !(guide.entries > 0) || guide.firstEntryVisible !== true)
   problems.push('Column guide did not show its entries in the system webview: ' + JSON.stringify(guide));
+if (report.backupRoundTrip !== true) problems.push('encrypted backup commands did not round-trip in the real app');
 if (typeof report.debugNotify?.count !== 'number' || typeof report.debugNotify?.total_plat !== 'number')
   problems.push('post-scan tray payload was not produced');
 

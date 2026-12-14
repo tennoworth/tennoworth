@@ -74,6 +74,6 @@ export interface DesktopServices extends UpdateNotesServices {
   desktopSendRollVote(vote: import('./price-reports').RollVote): Promise<import('./price-reports').RollVote[]>;
   desktopCommunityRivenPrices(): Promise<import('./price-reports').CommunityRivenPrice[]>;
   desktopTradeSessionState(): Promise<import('./data').TradeSessionState>;
-  encryptPayload(payload: unknown, passphrase: string): Promise<EncryptedBlob>;
-  decryptPayload(blob: EncryptedBlob, passphrase: string): Promise<unknown>;
+  encryptSnapshot(payloadJson: string, passphrase: string): Promise<EncryptedBlob>;
+  decryptSnapshot(blobJson: string, passphrase: string): Promise<string>;
 }

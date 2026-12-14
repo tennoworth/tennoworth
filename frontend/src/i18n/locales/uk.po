@@ -7345,6 +7345,36 @@ msgctxt "backup.missingItems"
 msgid "Decrypted file is missing the owned-items array."
 msgstr "У розшифрованому файлі немає масиву наявних предметів."
 
+#. Error: decrypting an exported snapshot failed.
+#, fuzzy
+msgctxt "backup.wrongPassphrase"
+msgid "Wrong passphrase, or the file was modified."
+msgstr "Неправильна фраза-пароль або файл було змінено."
+
+#. Error: the chosen file is not an exported snapshot.
+#, fuzzy
+msgctxt "backup.malformed"
+msgid "That doesn't look like an encrypted wfminv snapshot."
+msgstr "Це не схоже на зашифрований знімок wfminv."
+
+#. Error: the backup uses encryption settings this app does not support.
+#, fuzzy
+msgctxt "backup.unsupported"
+msgid "Unsupported encryption parameters in snapshot."
+msgstr "Непідтримувані параметри шифрування у знімку."
+
+#. Error: the chosen snapshot file or payload exceeds the supported size.
+#, fuzzy
+msgctxt "backup.tooLarge"
+msgid "The backup file is too large."
+msgstr "Файл резервної копії завеликий."
+
+#. Error: the backup decrypted but does not contain valid data.
+#, fuzzy
+msgctxt "backup.invalidPayload"
+msgid "Decrypted contents are not valid JSON."
+msgstr "Розшифрований вміст не є коректним JSON."
+
 #. Dialog title.
 #, fuzzy
 msgctxt "backup.exportTitle"

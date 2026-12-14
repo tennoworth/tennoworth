@@ -1,16 +1,37 @@
 <script lang="ts">
   import { t } from '../../i18n/i18n.svelte';
+  import type { MessageKey } from '../../i18n/en';
   import Rich from '../../ui/Rich.svelte';
   import { useDesktopServices } from '../shell/desktop-context';
-  const { encryptPayload, decryptPayload } = useDesktopServices();
-  import { humanError } from '../../contracts/errors';
+  import { DesktopCmdError, humanError } from '../../contracts/errors';
   import type { OwnedRecord } from '../../contracts/data';
   import type { OwnedRiven } from '../../domain/rivens';
-  import { hasMinimumPassphraseLength, type EncryptedBlob } from '../../contracts/encrypted-snapshot';
+  import { hasMinimumPassphraseLength, isEncrypted } from '../../contracts/encrypted-snapshot';
   import { tick } from 'svelte';
-  
+
   import { buildSnapshotPayload } from '../../domain/snapshot';
   import { readRivens } from '../../domain/rivens';
+
+  const { encryptSnapshot, decryptSnapshot } = useDesktopServices();
+
+  // Native error codes map to their own wording; never show Rust prose.
+  const BACKUP_ERROR_KEYS: Record<string, MessageKey> = {
+    passphrase_too_short: 'backup.tooShort',
+    wrong_passphrase_or_modified: 'backup.wrongPassphrase',
+    malformed_envelope: 'backup.malformed',
+    unsupported_parameters: 'backup.unsupported',
+    ciphertext_too_large: 'backup.tooLarge',
+    envelope_too_large: 'backup.tooLarge',
+    payload_too_large: 'backup.tooLarge',
+    invalid_payload: 'backup.invalidPayload',
+  };
+  function backupErrorText(err: unknown): string {
+    if (err instanceof DesktopCmdError) {
+      const key = BACKUP_ERROR_KEYS[err.code];
+      if (key) return t(key);
+    }
+    return humanError(err);
+  }
 
   let { owned, rivens, inventoryName, lastUpdated, onimport }: {
     owned: Map<string, OwnedRecord>;
@@ -28,7 +49,8 @@
   let exportConfirm = $state('');
   let exportBusy = $state(false);
   let importPass = $state('');
-  let importBlob = $state<EncryptedBlob | null>(null);
+  let importBlob = $state<unknown>(null);
+  let importText = $state('');
   let importName = $state('');
   let importBusy = $state(false);
   let importConfirming = $state(false);
@@ -62,17 +84,18 @@
     if (!file) return;
     importConfirming = false;
     importBlob = null;
+    importText = '';
     importName = '';
     importPass = '';
     cryptoError = null;
     try {
       const text = await file.text();
-      const blob = JSON.parse(text);
-      // Real snapshots carry the format marker; the real gate is decryptPayload's
-      // isEncrypted, so this is a friendlier pre-screen than failing at the passphrase step.
-      if (!blob || blob.format !== 'wfminv-encrypted-v1') {
-        throw new Error("That doesn't look like an encrypted wfminv snapshot.");
-      }
+      let blob: unknown;
+      try { blob = JSON.parse(text); } catch { throw new Error(t('backup.malformed')); }
+      // Synchronous pre-screen before the passphrase step; the native decrypt
+      // validates the full envelope and its parameters.
+      if (!isEncrypted(blob)) throw new Error(t('backup.malformed'));
+      importText = text;
       importBlob = blob;
       importName = file.name;
       importDialog?.showModal();
@@ -100,7 +123,7 @@
       // Same builder the stores use, so an export can never drift from what gets
       // persisted. Timestamp is the snapshot's own, not the export time.
       const payload = buildSnapshotPayload({ invName: inventoryName ?? 'inventory', owned, rivens }, lastUpdated ?? Date.now());
-      const blob = await encryptPayload(payload, exportPass);
+      const blob = await encryptSnapshot(JSON.stringify(payload), exportPass);
       const text = JSON.stringify(blob);
       const file = new Blob([text], { type: 'application/json' });
       const url = URL.createObjectURL(file);
@@ -114,7 +137,7 @@
       URL.revokeObjectURL(url);
       exportDialog?.close();
     } catch (err) {
-      cryptoError = humanError(err);
+      cryptoError = backupErrorText(err);
     } finally {
       exportBusy = false;
     }
@@ -123,6 +146,7 @@
   function resetImport() {
     importConfirming = false;
     importBlob = null;
+    importText = '';
     importName = '';
     importPass = '';
     cryptoError = null;
@@ -157,7 +181,9 @@
     importBusy = true;
     try {
       if (!importBlob) throw new Error(t('backup.chooseFirst'));
-      const payload = await decryptPayload(importBlob, importPass) as { owned?: Array<[string, OwnedRecord]>; rivens?: unknown; invName?: string; ts?: number } | null;
+      const payloadJson = await decryptSnapshot(importText, importPass);
+      let payload: { owned?: Array<[string, OwnedRecord]>; rivens?: unknown; invName?: string; ts?: number } | null;
+      try { payload = JSON.parse(payloadJson); } catch { throw new Error(t('backup.invalidPayload')); }
       if (!Array.isArray(payload?.owned)) {
         throw new Error(t('backup.missingItems'));
       }
@@ -182,7 +208,7 @@
       await onimport({ invName: payload.invName || 'imported.json', ts: payload.ts || Date.now(), ownedMap, rivens: restoredRivens });
       closeImport();
     } catch (err) {
-      cryptoError = humanError(err);
+      cryptoError = backupErrorText(err);
     } finally {
       importBusy = false;
     }

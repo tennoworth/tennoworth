@@ -28,6 +28,8 @@ permissions = [
   "allow-evaluate-domain",
   "allow-scan-inventory",
   "allow-import-snapshot",
+  "allow-encrypt-snapshot",
+  "allow-decrypt-snapshot",
   "allow-get-auto-scan-settings",
   "allow-update-auto-scan-settings",
   "allow-auto-scan-status",

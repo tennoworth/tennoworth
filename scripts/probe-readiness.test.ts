@@ -163,6 +163,7 @@ const passingReport = {
   scanButtonFound: true,
   scanRejection: { ok: false, code: 'scan_failed', category: 'game_not_running', message: 'Warframe is not running.' },
   scanComponent: { state: 'failing', area: 'scan', code: 'game_not_running' },
+  backupRoundTrip: true,
   scanBannerText: 'Warframe does not appear to be running.',
   estimateListing: { listOffered: false, action: 'Scan game' },
   columnGuide: { found: true, open: true, entries: 8, dialogHeight: 448, listHeight: 372, firstEntryVisible: true },
@@ -273,6 +274,24 @@ test('the gate rejects a scan failure without the visible error notice', () => {
       stderr = String((error as { stderr?: string }).stderr);
     }
     expect(stderr).toContain('the scan error notice did not show the not-running message');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the gate rejects a report whose backup commands did not round-trip', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tennoworth-probe-gate-'));
+  const path = join(root, 'probe-report.json');
+  const notRoundTripped = { ...passingReport, backupRoundTrip: false };
+  try {
+    writeFileSync(path, JSON.stringify(notRoundTripped));
+    let stderr = '';
+    try {
+      execFileSync(process.execPath, ['scripts/check-probe-report.ts', path], { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: 'pipe' });
+    } catch (error) {
+      stderr = String((error as { stderr?: string }).stderr);
+    }
+    expect(stderr).toContain('encrypted backup commands did not round-trip in the real app');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
