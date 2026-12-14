@@ -1,4 +1,3 @@
-//! Plain-text, expiring announcement feed shared by publishers and readers.
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -8,8 +7,7 @@ pub struct AnnouncementFeed {
     pub version: u32,
     pub updated_at: String,
     pub messages: Vec<Announcement>,
-    /// Official dates for the calendar. Optional so readers that predate it
-    /// (desktop 0.8.103) keep accepting the feed: they ignore the field.
+    /// Optional so older desktop readers, which predate it, keep accepting the feed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub events: Option<Vec<OfficialEvent>>,

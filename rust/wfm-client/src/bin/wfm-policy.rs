@@ -1,4 +1,3 @@
-//! Offline policy validation for publication and deployment.
 use std::path::Path;
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
@@ -20,9 +19,8 @@ fn run() -> Result<(), String> {
     let (_, policy) =
         wfm_client::policy::verify(&read(Path::new(file))?, key).map_err(|e| e.to_string())?;
     if let Some(prior) = args.get(2) {
-        // The previously published envelope may predate a key rotation; it is
-        // only compared against, never accepted, so a retired key may vouch
-        // for it. The new envelope above must verify with the current key.
+        // A prior envelope is only compared against, never accepted, so a retired key
+        // may vouch for it; the new envelope must verify with the current key.
         let (_, previous) = wfm_client::policy::verify_cached(
             &read(Path::new(prior))?,
             key,

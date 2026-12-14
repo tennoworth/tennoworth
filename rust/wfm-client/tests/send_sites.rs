@@ -1,14 +1,8 @@
-//! New HTTP send sites require explicit provider classification.
 #![cfg(test)]
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use std::path::Path;
 
-/// The source's non-test code as compact text: every `#[cfg(test)]` item is
-/// dropped on its own, and literals and comments are blanked so prose that names
-/// `.send()` is not code. Splitting the text at the first `#[cfg(test)]` instead
-/// hid everything after a test-only type alias near the top of a file - 92% of
-/// `services/wfm/session.rs`.
 fn production(source: &str) -> String {
     let tokens: TokenStream = source
         .parse()
@@ -31,9 +25,6 @@ fn render(tokens: TokenStream, out: &mut String) {
         if matches!(tree, TokenTree::Punct(p) if p.as_char() == '#')
             && is_cfg_test(trees.get(index + 1))
         {
-            // The gated item ends at its body, or at a `;` or `,` on this level.
-            // A top-level comma inside generics ends it early, which only keeps
-            // more code in view - the gate can over-count, never under-count.
             index += 2;
             while let Some(skipped) = trees.get(index) {
                 index += 1;
@@ -64,11 +55,6 @@ fn render(tokens: TokenStream, out: &mut String) {
     }
 }
 
-/// Requests sent by reqwest's free functions. `reqwest::get(url)` builds its own
-/// default client and sends in one call, with no `.send()` for the gate to see,
-/// so it would skip the shared governor and the descriptive user agent
-/// unnoticed. An imported `get` is counted at the import, because its call site
-/// reads like any `client.get(url)`.
 fn free_function_sends(compact: &str) -> usize {
     let calls =
         compact.matches("reqwest::get(").count() + compact.matches("blocking::get(").count();
@@ -77,8 +63,6 @@ fn free_function_sends(compact: &str) -> usize {
         .skip(1)
         .filter(|rest| {
             let statement = rest.split(';').next().unwrap_or_default();
-            // Identifiers render without spaces, so `get as fetch` reads
-            // `getasfetch`; a glob import may bring `get` in as well.
             statement
                 .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '*'))
                 .any(|name| name == "get" || name.starts_with("getas") || name == "*")
@@ -130,8 +114,6 @@ fn test_only_items_do_not_hide_later_production_code() {
 #[test]
 fn raw_http_send_sites_are_classified() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    // Each classified file with the number of send sites it is expected to hold,
-    // so a new endpoint in a classified file still has to be classified here.
     let allowed: &[(&str, usize)] = &[
         ("wfm-client/src/transport.rs", 1),
         ("wfm-client/src/policy.rs", 1),

@@ -1,4 +1,3 @@
-//! Budget admission is shared; authentication and mutation reconciliation stay in callers.
 use crate::governor::{context, process, AccessError, Kind, Permit};
 use reqwest::blocking::{RequestBuilder, Response};
 
@@ -118,10 +117,8 @@ pub struct ReadKey {
     pub platform: String,
     pub account: Option<String>,
 }
-/// A cached read: the decoded body plus the instant that body was decoded.
-///
-/// Anything that shows a user "checked at" must carry `observed_at`, not the
-/// time the caller received the value - a cache hit would otherwise look as
+/// Anything shown to a user as "checked at" carries `observed_at`, not the
+/// time the caller received the value: a cache hit would otherwise look as
 /// fresh as a live request.
 #[derive(Clone)]
 pub struct Observed {
@@ -130,8 +127,6 @@ pub struct Observed {
 }
 
 struct Cached {
-    /// Payload and its observation instant are published together, so a waiter
-    /// cannot see one without the other.
     payload: std::sync::Mutex<Option<Result<Observed, AccessError>>>,
     completed: std::sync::Mutex<Option<std::time::Instant>>,
 }
@@ -144,7 +139,6 @@ pub fn invalidate_reads() {
     crate::governor::lock(cache()).clear();
 }
 
-/// Fresh validation bypasses both the TTL and an earlier in-flight observation.
 pub fn read_json(
     builder: RequestBuilder,
     kind: Kind,
@@ -155,7 +149,6 @@ pub fn read_json(
     read_json_observed(builder, kind, key, ttl, fresh).map(|observed| observed.value)
 }
 
-/// [`read_json`], keeping the instant the served body was decoded.
 pub fn read_json_observed(
     builder: RequestBuilder,
     kind: Kind,

@@ -1,4 +1,3 @@
-//! One request budget per process, shared across features and credentials.
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::fmt;
@@ -47,7 +46,6 @@ impl Reconnect {
     pub const LONGEST: Duration = Duration::from_secs(15 * 60);
     /// A connection up this long ended for some new reason, not the old one.
     pub const SETTLED: Duration = Duration::from_secs(5 * 60);
-    /// The most jitter added to a wait.
     pub const JITTER: Duration = Duration::from_secs(5);
 
     pub const fn new() -> Self {
@@ -63,8 +61,6 @@ impl Reconnect {
         }
     }
 
-    /// Record that a connection ended after `lived`; true when it had settled
-    /// and the backoff starts over.
     pub fn ended_after(&mut self, lived: Duration) -> bool {
         let settled = lived > Self::SETTLED;
         if settled {
@@ -73,12 +69,10 @@ impl Reconnect {
         settled
     }
 
-    /// The wait before the next attempt, without jitter, for logs.
     pub fn pending(&self) -> Duration {
         self.next
     }
 
-    /// The wait before the next attempt; the one after it doubles.
     pub fn wait(&mut self) -> Duration {
         let wait = self.next;
         self.next = (self.next * 2).min(self.longest);
@@ -192,7 +186,7 @@ pub struct AccessStatus {
     pub outstanding: usize,
     pub restrictions: Restrictions,
     /// Whether listing changes are paused: the rule [`Governor`] applies to a
-    /// mutation. A cooldown also stops them, but ends on the clock, so a
+    /// mutation. A cooldown also stops them but ends on the clock, so a reader
     /// reader compares `cooldown_until_ms` itself.
     pub mutations_paused: bool,
     #[ts(type = "number")]
@@ -255,8 +249,6 @@ impl fmt::Display for AccessError {
 }
 impl std::error::Error for AccessError {}
 
-/// A generation prevents a notification between checking state and sleeping
-/// from being lost. The same wakeup serves queued requests and status readers.
 #[derive(Default)]
 pub struct Wake {
     revision: Mutex<u64>,
@@ -392,7 +384,6 @@ impl Governor {
             self.wake.wait(observed, None);
         }
     }
-    /// Wake waiting work immediately after setting a cancellation token.
     pub fn notify_cancelled(&self) {
         self.wake.notify();
     }
@@ -406,8 +397,7 @@ impl Governor {
         if let Some(expires) = ctx.expires {
             timeout = timeout.min(expires.saturating_duration_since(Instant::now()));
         }
-        // Existing callers own an AtomicBool; retain bounded cancellation even
-        // when a caller cannot notify the governor after setting it.
+        // Callers that set the token without notifying are still cancelled within 100 ms.
         if ctx.cancelled.is_some() {
             timeout = timeout.min(Duration::from_millis(100));
         }
@@ -1000,8 +990,6 @@ mod tests {
         ]
         .iter()
         .map(|error| {
-            // code() has a fallback, so new variants must require an explicit
-            // wire-contract decision here rather than escaping fixture coverage.
             let expected = match error {
                 AccessError::Busy => "busy",
                 AccessError::Cooldown(_) => "cooldown",
