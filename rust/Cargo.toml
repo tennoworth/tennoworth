@@ -23,8 +23,9 @@
 #   atomic-file         - the one way a file is replaced in place (partial
 #                         sibling, flush, rename, flush the directory).
 #   tennoworth-publisher - private host-only announcement publication service.
+#   comment-only        - std-only CI classifier for comment-only diffs.
 [workspace]
-members = ["atomic-file", "game-acquisition", "wfm-trading", "market-domain", "market-domain-wasm", "market-domain-web", "wfm-scrape", "wfm-client", "tennoworth-desktop", "tennoworth-collectors", "announcement-feed", "tennoworth-publisher"]
+members = ["atomic-file", "game-acquisition", "wfm-trading", "market-domain", "market-domain-wasm", "market-domain-web", "wfm-scrape", "wfm-client", "tennoworth-desktop", "tennoworth-collectors", "announcement-feed", "tennoworth-publisher", "comment-only"]
 resolver = "2"
 
 # Single version authority for deps shared by 2+ members - a member bumping

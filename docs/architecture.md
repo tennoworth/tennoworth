@@ -88,6 +88,7 @@ rust/
   wfm-client/                shared request policy and transport primitives
   announcement-feed/         pure curated announcement feed contract
   atomic-file/               the one way a file is replaced in place
+  comment-only/              CI-only comment-diff classifier for the changes job
   tennoworth-publisher/      private publisher API, SQLite history and feed export
   tennoworth-collectors/     opt-in usage and price-report services, shared quota gate
 scripts/                     release, CSP, probe and deployment checks
