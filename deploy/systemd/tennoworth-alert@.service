@@ -4,6 +4,6 @@ Description=Record and notify that %i failed
 
 [Service]
 Type=oneshot
-<DEL>
+# %i is the failed unit name, passed by `OnFailure=tennoworth-alert@%n.service`.
 ExecStart=/srv/wfm/alert.sh %i
 SyslogIdentifier=wfm-alert

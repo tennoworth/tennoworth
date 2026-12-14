@@ -47,7 +47,6 @@ fn ranked<'a>(
     rows
 }
 
-/// Up to `limit` more liquid rows not already picked, until the sample is full.
 fn take<'a>(
     picks: &mut Vec<(&'a String, &'a ItemEntry)>,
     rows: impl IntoIterator<Item = (&'a String, &'a ItemEntry)>,

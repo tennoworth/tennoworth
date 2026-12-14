@@ -6,9 +6,13 @@ OnFailure=tennoworth-alert@%n.service
 
 [Service]
 Type=oneshot
+# Root, unlike the sweep: it reads the wfm-owned checkout's history and systemd
+# state, and writes only the report below.
 ExecStart=/srv/wfm/host-check.sh --out /srv/wfm/data/host-check/report.json
 Nice=10
 
+# Nothing here needs the network or the ability to change the box; systemd is
+# reached over its own socket.
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/srv/wfm/data/host-check

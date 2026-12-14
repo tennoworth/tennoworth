@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
-# Deploy the wfm-scrape pipeline to the host from a reviewed revision. The sweep
-# timer is held and drained so one sweep cannot span two releases, and the live
-# paths change only after the release is proven on the box, so a rejection
-# leaves what is running exactly as it was.
+# Deploy the wfm-scrape pipeline to the host from a reviewed revision. The
+# scrape is host-only infrastructure (pipeline binary, verifier, driver script,
+# host check and units; nothing a user installs contains them) so it skips the
+# GitHub release relay and installs an immutable revision directly.
+#
+# Load-bearing order: the tree is clean and the revision is on the remote; the
+# crate gates pass (the only check against field drift and crash-family
+# regressions); the artifact links no newer glibc than the box; the sweep timer
+# is held and any running sweep drained so one sweep cannot span two releases;
+# the release is proven on the box while the live paths still run the previous
+# one; only then are the live paths replaced; deployed.json records it; the
+# schedule is restored before the host check is armed.
 #
 # Environment:
 #   HOST          ssh target                (default wfm)
@@ -14,7 +22,8 @@
 set -euo pipefail
 
 HOST="${HOST:-wfm}"
-# Unquoted at the call sites so SSH can carry options.
+# Overridable when a session cannot read the system ssh config, and unquoted at
+# the call sites so SSH can carry options (SSH='ssh -F path').
 SSH="${SSH:-ssh}"
 SCP="${SCP:-scp}"
 HOST_ROOT="${HOST_ROOT:-/srv/wfm}"
@@ -39,22 +48,29 @@ ROOT="$(git rev-parse --show-toplevel)"
 say "deploying $(git rev-parse --short "$REVISION") from $(git branch --show-current 2>/dev/null || echo 'a detached HEAD')"
 
 say "checks: cargo test + clippy -p wfm-scrape"
+# The workspace root is rust/, not the repository root.
 (cd "$ROOT/rust" && cargo test -p wfm-scrape)
 (cd "$ROOT/rust" && cargo clippy -p wfm-scrape --all-targets)
 
 say "build: release, locked, policy key compiled in"
 (cd "$ROOT/rust" && TENNOWORTH_WFM_POLICY_PUBLIC_KEY="$TENNOWORTH_WFM_POLICY_PUBLIC_KEY" \
   cargo build --release --locked -p wfm-scrape)
-# The policy proof must come from this revision's own verifier: built with the
-# same key, it accepts the live policy only when that key signed it.
+# The policy proof must come from this revision's own verifier: both binaries
+# compile wfm-client's single option_env! into PUBLIC_KEY, so a verifier built
+# here with the same key accepts the live policy only when that key signed it.
 (cd "$ROOT/rust" && TENNOWORTH_WFM_POLICY_PUBLIC_KEY="$TENNOWORTH_WFM_POLICY_PUBLIC_KEY" \
   cargo build --release --locked -p wfm-client --bin wfm-policy)
+# Honor CARGO_TARGET_DIR: CI and sandboxes set it, so the artifact is not under
+# rust/target when they do.
 TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/rust/target}"
 ARTIFACT="$TARGET_DIR/release/tennoworth-pipeline"
 VERIFIER_ARTIFACT="$TARGET_DIR/release/wfm-policy"
 [ -x "$ARTIFACT" ] || die "no artifact at $ARTIFACT"
 [ -x "$VERIFIER_ARTIFACT" ] || die "no verifier at $VERIFIER_ARTIFACT"
 
+# The box is usually newer than the build host, but glibc has no forward
+# compatibility: a symbol newer than the box's fails at start. Compare symbol
+# versions rather than trusting the build host.
 BOX_GLIBC="$($SSH "$HOST" "ldd --version | head -1 | grep -oE '[0-9]+\.[0-9]+$'")"
 [ -n "$BOX_GLIBC" ] || die "could not read the box's glibc version"
 WANTED_GLIBC="$(objdump -T "$ARTIFACT" "$VERIFIER_ARTIFACT" | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sed 's/GLIBC_//' | sort -V | tail -1)"
@@ -73,15 +89,25 @@ if [ "$DRY_RUN" = 1 ]; then
   exit 0
 fi
 
+# The pipeline writes only under $HOST_ROOT/data; a box whose live files still
+# sit in the checkout would come out serving nothing.
 $SSH "$HOST" "test -f '$HOST_ROOT/data/public/market.json' && test -d '$HOST_ROOT/data/scrape'" \
   || die "$HOST_ROOT/data/public/market.json is missing - move the live data out of the checkout first"
 
+# Stopping the timer does not stop a sweep already elapsing; checking for an
+# idle box before staging does not close the window because the timer can fire
+# mid-install, so it stays stopped for the whole operation.
+#
 # Arm the restore before the stop: a trap armed after an SSH session that died
-# mid-stop would never run.
+# mid-stop would never run. A SIGKILL or power loss runs none of this, but the
+# unit stays enabled so a reboot re-arms it through timers.target.
 TIMER_HELD=1
 restore_timer() {
   [ "${TIMER_HELD:-0}" = 1 ] || return 0
   TIMER_HELD=0
+  # Return non-zero when the restore does not take effect: the EXIT trap discards
+  # the status, but the success path calls this explicitly and a deploy that
+  # leaves the box with no schedule must not report success.
   $SSH "$HOST" "systemctl start tennoworth-scrape.timer" && return 0
   say "WARNING: restore the timer by hand and confirm it: systemctl list-timers tennoworth-scrape.timer; systemctl start tennoworth-scrape.timer"
   return 1
@@ -110,6 +136,8 @@ sweep_state() {
   printf '%s\n' "${running:-inactive}"
 }
 
+# Wait the sweep out before writing anything: a transitional state means it is
+# still running, and one sample can leave it running through the install.
 while :; do
   state="$(sweep_state)"
   case "$state" in
@@ -128,6 +156,9 @@ $SCP -q deploy/bin/run-scrape.sh deploy/systemd/tennoworth-scrape.service deploy
 $SCP -q deploy/systemd/tennoworth-art.service deploy/systemd/tennoworth-art.timer "$HOST:$STAGING/"
 $SCP -q deploy/bin/host-check.sh deploy/systemd/tennoworth-host-check.service deploy/systemd/tennoworth-host-check.timer "$HOST:$STAGING/"
 
+# Stage and prove the release before the live paths move: a rejected policy
+# must leave what is deployed exactly as it was, not a half-swapped tree that
+# the restored timer then runs against.
 $SSH "$HOST" bash -s <<REMOTE_RELEASE
 set -euo pipefail
 install -d -m 0755 -o root -g root "$RELEASES/$REVISION"
@@ -170,7 +201,12 @@ fi
 
 $SSH "$HOST" bash -s <<REMOTE_ACTIVATE
 set -euo pipefail
+# Running paths stay where the units expect them; the release directory is the
+# rollback unit, not a new layout.
 install -m 0755 "$RELEASES/$REVISION/tennoworth-pipeline" "/srv/wfm/bin/tennoworth-pipeline"
+# The policy puller verifies each download with this binary, so it must carry
+# the same public key as the scraper it serves; a stale hand-installed copy
+# would refuse every new policy after a key rotation.
 install -m 0755 "$RELEASES/$REVISION/wfm-policy" "/srv/wfm/bin/wfm-policy"
 install -m 0755 "$RELEASES/$REVISION/run-scrape.sh" "/srv/wfm/run-scrape.sh"
 install -m 0644 "$RELEASES/$REVISION/tennoworth-scrape.service" /etc/systemd/system/tennoworth-scrape.service
@@ -180,10 +216,15 @@ install -m 0644 "$RELEASES/$REVISION/tennoworth-art.timer" /etc/systemd/system/t
 install -m 0755 "$RELEASES/$REVISION/host-check.sh" "/srv/wfm/host-check.sh"
 install -m 0644 "$RELEASES/$REVISION/tennoworth-host-check.service" /etc/systemd/system/tennoworth-host-check.service
 install -m 0644 "$RELEASES/$REVISION/tennoworth-host-check.timer" /etc/systemd/system/tennoworth-host-check.timer
-# The check's ReadWritePaths must exist; escaped so the group lookup runs on the box.
+# ProtectSystem=strict grants write access to exactly this path and systemd
+# refuses a unit whose ReadWritePaths does not exist. The publisher reads the
+# report through its group; a box without the dashboard keeps it root's. Escaped
+# so the group lookup runs on the box.
 install -d -m 0750 -o root -g "\$(getent group tennoworth-publisher >/dev/null && echo tennoworth-publisher || echo root)" "$HOST_ROOT/data/host-check"
 systemctl daemon-reload
-# No --now: the timer starts only once every check has passed.
+# No --now: the timer starts only once every check has passed. A fresh box
+# otherwise has units and nothing scheduled; enable --now would reopen the window
+# the hold exists to close.
 systemctl enable tennoworth-scrape.timer
 REMOTE_ACTIVATE
 
@@ -201,15 +242,23 @@ $SSH "$HOST" "cat > '$HOST_ROOT/deployed.json'" <<RECORD
 RECORD
 
 # The host check is armed only after the schedule is restored, or it reports on
-# a box that is still deploying.
+# a box that is still deploying. restore_timer is the same call the failure path
+# makes and disarms the trap so success does not start the timer twice.
 restore_timer
 
 $SSH "$HOST" "systemctl enable --now tennoworth-host-check.timer"
+# Item pictures: daily, and harmless before the first sweep (it exits when
+# market.json or the sources list is not there yet).
 $SSH "$HOST" "systemctl enable --now tennoworth-art.timer"
+# The dashboard's pipeline jobs: the job path template ships with the dashboard,
+# so only a box that has it gets the instances.
 $SSH "$HOST" "if [ -f /etc/systemd/system/tennoworth-job@.path ]; then systemctl enable --now tennoworth-job@scrape.path tennoworth-job@host-check.path; fi"
 
-# The report is the only verdict (a not-ready check exits non-zero), so clear
-# the old one first or it would stand in for a check that never ran.
+# A check that leaves no report means the installed units are broken, and a
+# failing check means the box is not healthy enough to leave unattended. The
+# start's own status is ignored because a not-ready check exits non-zero, so the
+# report is the only verdict; clear the old one first or it would stand in for a
+# check that never ran.
 $SSH "$HOST" "rm -f '$HOST_ROOT/data/host-check/report.json'" \
   || die "could not clear the previous host-check report"
 $SSH "$HOST" "systemctl start tennoworth-host-check.service" || true
@@ -220,6 +269,8 @@ case "$READY" in
   *true*)
     say "host check: healthy ($HOST_ROOT/data/host-check/report.json on the box)";;
   *)
+    # The release is installed and the schedule is running; what failed is the
+    # gate this deployment is required to pass.
     say "host check: NOT HEALTHY ($READY)"
     die "the host check does not pass on the box - fix what it reports rather than disabling the check (report at $HOST_ROOT/data/host-check/report.json)";;
 esac

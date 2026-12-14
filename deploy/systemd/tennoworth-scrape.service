@@ -11,9 +11,12 @@ User=wfm
 Group=wfm
 WorkingDirectory=/srv/wfm/data/scrape
 ExecStart=/srv/wfm/run-scrape.sh
+# Actual runtime crept past 3600s and systemd killed the scrape before it wrote
+# market.json; keep headroom above a full sweep.
 TimeoutStartSec=7200
 Nice=10
 
+# Sandboxing: the sweep writes its own state and the served site, nothing else.
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/srv/wfm/data/scrape /srv/wfm/data/public

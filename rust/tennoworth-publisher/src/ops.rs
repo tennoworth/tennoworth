@@ -159,6 +159,7 @@ pub struct Ops {
 }
 
 impl Ops {
+    /// The layout the deploy kit installs on the box.
     pub fn box_defaults() -> Self {
         Self {
             units: Units::Systemctl("systemctl".into()),
@@ -171,6 +172,7 @@ impl Ops {
         }
     }
 
+    /// A scratch layout for the local dashboard; every source is optional there.
     pub fn simulated(root: &Path) -> Self {
         Self {
             units: Units::Simulated,
@@ -288,6 +290,8 @@ impl Ops {
         }
     }
 
+    /// Everything the status page shows except the per-job request history,
+    /// which lives in the publication store and is joined in by the caller.
     pub async fn collect(&self, now: i64, requests: &[(String, String, i64)]) -> BoxStatus {
         let mut problems = Vec::new();
         let mut names: BTreeSet<&str> = BTreeSet::new();

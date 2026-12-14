@@ -15,9 +15,8 @@ pub trait Http {
     }
     /// Raw-bytes GET for binary endpoints - DE's export index is an LZMA-alone
     /// stream, which neither of the above can carry. The default impl reads a
-    /// `"base64:..."` string fixture, so a fixture can hold a real compressed
-    /// body rather than a pretend one; a plain string fixture is passed through
-    /// as UTF-8 bytes for the cases where that is enough.
+    /// `"base64:..."` string fixture so a fixture can hold a real compressed
+    /// body; a plain string fixture passes through as UTF-8 bytes.
     fn get_bytes(&self, url: &str) -> Result<Vec<u8>, String> {
         let text = self.get_text(url)?;
         match text.strip_prefix("base64:") {
@@ -37,7 +36,6 @@ pub trait Http {
     }
 }
 
-/// Live implementation using `wfm_client`.
 pub struct LiveHttp {
     pub client: reqwest::blocking::Client,
 }
@@ -131,9 +129,7 @@ impl Http for LiveHttp {
     }
 }
 
-/// Fixture implementation of [`Http`] - serves pre-recorded responses from
-/// a map. Missing keys are treated as an error, so the fixture can simulate
-/// per-endpoint outages.
+/// Missing keys are an error, so a fixture can simulate per-endpoint outages.
 pub struct FixtureHttp {
     pub responses: HashMap<String, serde_json::Value>,
 }

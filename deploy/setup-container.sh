@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Provision the static-host container. Run INSIDE the unprivileged LXC as root,
-# AFTER the repo is at /srv/wfm/app. Safe to re-run. The pipeline itself comes
-# from deploy/install-pipeline.sh.
+# Provision the static-host container. Run INSIDE the unprivileged LXC as root
+# (`pct enter <id>`), AFTER the repo is at /srv/wfm/app. Safe to re-run. The
+# pipeline itself comes from deploy/install-pipeline.sh.
 set -euo pipefail
 
-REPO=/srv/wfm/app
+REPO=/srv/wfm/app          # the git repo (pipeline binary + frontend/public + frontend/dist)
 DEPLOY="$REPO/deploy"
 
 if [[ ! -d "$REPO/frontend" ]]; then
@@ -16,6 +16,7 @@ fi
 echo "==> Base packages"
 apt-get update
 apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl gpg
+# Signs the published live data and verifies collector builds and the web bundle.
 apt-get install -y minisign
 
 echo "==> Caddy"
@@ -28,30 +29,45 @@ if ! command -v caddy >/dev/null; then
 fi
 
 echo "==> Service user"
+# wfm's home is a data directory rather than the deployment root. Root executes
+# the scripts under /srv/wfm, so nothing root runs may sit beneath a directory
+# the service user can write to - replacing a directory entry is enough to
+# replace the program, however the file's own mode reads.
 id wfm >/dev/null 2>&1 || useradd --system --create-home --home-dir /srv/wfm/data --shell /usr/sbin/nologin wfm
 if [ "$(getent passwd wfm | cut -d: -f6)" != /srv/wfm/data ]; then
+  # Installs that predate the split used /srv/wfm as home. Re-point the passwd
+  # entry only; no files move, and $HOME stays writable once the root is root-owned.
   usermod -d /srv/wfm/data wfm
 fi
 mkdir -p /srv/wfm/data
 install -m 0755 "$DEPLOY/bin/pull-web.sh" /srv/wfm/pull-web.sh
 install -m 0755 "$DEPLOY/bin/pull-policy.sh" /srv/wfm/pull-policy.sh
 mkdir -p /srv/wfm/policy
+# Without this the checkout moves only when a human moves it and the copies
+# under /srv/wfm drift from the repo silently.
 install -m 0755 "$DEPLOY/bin/pull-app.sh" /srv/wfm/pull-app.sh
 # Optional webhook config: /etc/wfm-alert.env (ALERT_WEBHOOK_URL=...); absent means log-only.
 install -m 0755 "$DEPLOY/bin/alert.sh" /srv/wfm/alert.sh
 mkdir -p /srv/wfm/bin
 
-# Nothing root runs may sit beneath a wfm-writable directory: hand over only the
-# paths a service writes, never a recursive chown of /srv/wfm.
+# Nothing root runs may sit beneath a wfm-writable directory: a blanket chown of
+# /srv/wfm made the scripts replaceable through their parent directory, a path
+# from the service account to root. Hand over only the paths a service writes.
 chown root:root /srv/wfm
 chown -R root:root /srv/wfm/bin
 chown root:root /srv/wfm/*.sh
 chown wfm:wfm /srv/wfm/data
+# The sweep's own state, and what the site serves (Caddy reads it).
 install -d -m 0750 -o wfm -g wfm /srv/wfm/data/scrape
 install -d -m 0755 -o wfm -g wfm /srv/wfm/data/public
+# The policy puller runs as wfm and publishes here.
 chown -R wfm:wfm /srv/wfm/policy
+# Root installs executed copies from the checkout (and pull-web.sh replaces
+# frontend/dist), so a wfm-writable checkout would be a route to code root runs.
 chown -R root:root "$REPO"
 
+# A wfm-owned checkout used to make git reject root's pullers as "dubious
+# ownership"; root owns it now, so the exception is removed rather than kept.
 git config --system --unset-all safe.directory "$REPO" 2>/dev/null || true
 
 echo "==> Signing keys"
@@ -69,6 +85,8 @@ install -d -m 0755 -o root -g root /etc/tennoworth
 
 echo "==> Caddy config"
 if [ -s /etc/caddy/Caddyfile ] && ! grep -q 'frontend/dist' /etc/caddy/Caddyfile; then
+  # A non-empty Caddyfile that is not ours means this box serves other sites;
+  # overwriting it would 502 every other hostname on reload. Skip and instruct.
   cp -n /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak 2>/dev/null || true
   echo "    Existing /etc/caddy/Caddyfile detected (backed up to .bak) - NOT overwriting."
   echo "    Paste the site block from $DEPLOY/caddy/Caddyfile into your config, pick a free"
@@ -82,11 +100,13 @@ fi
 
 install -m 0644 "$DEPLOY/systemd/tennoworth-policy-pull.service" /etc/systemd/system/tennoworth-policy-pull.service
 install -m 0644 "$DEPLOY/systemd/tennoworth-policy-pull.timer" /etc/systemd/system/tennoworth-policy-pull.timer
+# Enable after installing the verifier with the dedicated public key.
 if [ -x /srv/wfm/bin/wfm-policy ]; then
   systemctl daemon-reload
   systemctl enable --now tennoworth-policy-pull.timer
 fi
 
+# The scrape units come with the binary they execute from deploy/install-pipeline.sh.
 echo "==> App-pull timer, on-demand web pull"
 install -m 0644 "$DEPLOY/systemd/tennoworth-alert@.service"      /etc/systemd/system/tennoworth-alert@.service
 install -m 0644 "$DEPLOY/systemd/tennoworth-app-pull.service"    /etc/systemd/system/tennoworth-app-pull.service

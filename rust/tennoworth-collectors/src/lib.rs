@@ -13,6 +13,9 @@ use jiff::tz::TimeZone;
 use jiff::Timestamp;
 
 #[cfg(test)]
+/// The HTTP client the collector tests call their servers with. reqwest is
+/// built with `rustls-no-provider` and panics building a client unless a rustls
+/// provider is installed first.
 #[allow(
     clippy::disallowed_methods,
     reason = "the one sanctioned construction: the provider is installed first"

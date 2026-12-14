@@ -1,5 +1,11 @@
+// The public website as an assets-only Worker: no Worker script, so every
+// request is a static asset or the built 404 page, with headers from
+// frontend/public/_headers.
+//
 // No `routes` key on purpose: Wrangler rewrites the routes it manages on every
 // deploy. Routing lives in routes.json, so a deploy cannot move traffic.
+// Box-served paths (live data, collectors) are routes with no Worker and reach
+// the tunnel.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "tennoworth-web",

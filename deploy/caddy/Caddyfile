@@ -1,4 +1,11 @@
-# Client identity headers never reach the opt-in collectors.
+# Warframe market dashboard - a SITE BLOCK to add to your EXISTING Caddyfile.
+# Paste it in (or `import` it); pick a free loopback port and point a new tunnel
+# hostname at it. Bound to loopback below - the tunnel reaches it, nothing else
+# does; a bare `:8081` would listen on every interface.
+
+# Proxying shared by the opt-in collectors: client identity headers never reach
+# the loopback service, and a stalled service fails fast instead of holding the
+# connection. Imported inside each collector's reverse_proxy block.
 (collector_upstream) {
 	header_up -Forwarded
 	header_up -X-Forwarded-For
@@ -14,8 +21,11 @@
 	}
 }
 
-# The CSP line is kept in sync by scripts/sync-csp.ts. HSTS is `max-age` only on
-# purpose: `includeSubDomains; preload` is an apex-wide, hard-to-undo commitment.
+# The only place the site's real HTTP headers are set; error routes import it
+# too because error routes do not inherit the site's headers. The CSP line is
+# kept in sync by scripts/sync-csp.ts. HSTS is `max-age` only on purpose:
+# `includeSubDomains; preload` is an apex-wide, hard-to-undo commitment that is
+# wrong for a subdomain sharing an apex with other services.
 (public_headers) {
 	header {
 		Strict-Transport-Security "max-age=31536000"
@@ -31,8 +41,12 @@
 }
 
 :8081 {
+	# Both loopback addresses: `localhost` resolves to ::1 here and cloudflared
+	# dials `localhost`, so binding only 127.0.0.1 leaves the tunnel no listener.
 	bind 127.0.0.1 ::1
 	root * /srv/wfm/app/frontend/dist
+	# zstd first: Caddy prefers config order when both are accepted. `better` is
+	# ~386 KB vs gzip's ~438 KB for ~14 ms CPU; `best` saves 14 KB for 3x CPU.
 	encode {
 		zstd better
 		gzip
@@ -55,7 +69,11 @@
 		file_server
 	}
 
-	# Live data the sweep refreshes, shadowing the stale copies Vite bakes into dist/.
+	# Live, cron-refreshed data files from public/, shadowing the stale copies Vite
+	# bakes into dist/. wfstat-catalog.json backs the inventory resolver (upstream
+	# dropped CORS); market-public.json is the slim copy prerendered pages refresh
+	# from and market-home.json the homepage copy without desktop-only fields;
+	# item-art.json and item-text.json are written by `tennoworth-pipeline art`.
 	@livedata path /market.json /market.json.minisig /market-public.json /market-home.json /wfstat-catalog.json /history.json /history.json.minisig /item-art.json /item-text.json
 	handle @livedata {
 		root * /srv/wfm/data/public
@@ -112,6 +130,10 @@
 		respond @usageError "Usage counts are currently unavailable." 503
 		@reportsError path /api/reports/*
 		respond @reportsError "Price reports are currently unavailable." 503
+		# file_server inside handle_errors keeps the error status, so this stays a
+		# real 404 rather than a soft one. The root is restated because the
+		# live-data and announcement handlers point elsewhere; API paths keep their
+		# plain-text errors.
 		@notFound {
 			expression {http.error.status_code} == 404
 			not path /api/*
@@ -137,4 +159,7 @@
 	}
 }
 
+# The private announcement dashboard's own loopback listener. Reachable only
+# through the Access-protected admin hostname; importing keeps the installed
+# copy comparable with this file.
 import Caddyfile-admin

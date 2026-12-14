@@ -2,7 +2,10 @@
 # Refresh market.json: full WFM scrape (~55-65 min; one worker per request the
 # signed policy allows in flight, so the 500 ms start-to-start pacing is what
 # binds, and items under the volume gate skip the orders call) → CSV, then
-# rebuild the full-shape snapshot. This is the ONE production scrape entrypoint.
+# rebuild the full-shape snapshot. This is the ONE production scrape entrypoint,
+# driven by the self-hosted systemd timer. `scrape` produces wfm_results.csv in
+# DATA and `build` renders market.json into PUBLISH; neither is the checkout, so
+# a pull can neither discard the live data nor be blocked by it.
 #
 # Environment (all optional):
 #   DATA     the sweep's own state: CSV, statistics cache, WFM cooldown and
@@ -28,11 +31,13 @@ MIN_ROWS=800                 # absolute floor; a healthy scrape keeps ~2.6k
 PUBLISH="$(cd "$PUBLISH" && pwd)"
 cd "$DATA"
 
-# Held for the whole scrape so release preparation's paired copy of market.json
-# and wfstat-catalog.json never catches the catalog-first publication gap.
+# Lock the publish directory's inode for the whole scrape so release
+# preparation's paired copy of market.json and wfstat-catalog.json sees the
+# complete previous generation or waits, never the catalog-first gap below.
 exec 9<"$PUBLISH"
 flock -n 9 || { echo "ABORT: another scrape or snapshot operation holds the output lock." >&2; exit 1; }
 
+# Retain the row-count guard as an independent check on upstream shape changes.
 prior=0
 [ -f "$CSV" ] && prior=$(( $(wc -l < "$CSV") - 1 ))
 
@@ -50,6 +55,7 @@ if [ -n "$SIGNING_KEY" ]; then
 fi
 sign() {
   [ -n "$SIGNING_KEY" ] || return 0
+  # Written beside the file and renamed, so a reader never sees half a signature.
   minisign -S -s "$SIGNING_KEY" -m "$PUBLISH/$1" -x "$PUBLISH/.$1.minisig.tmp" \
     -t "tennoworth-artifact $1" </dev/null >/dev/null &&
     mv -f "$PUBLISH/.$1.minisig.tmp" "$PUBLISH/$1.minisig"
@@ -88,12 +94,16 @@ if [ "$now" -lt "$MIN_ROWS" ] || { [ "$prior" -gt 0 ] && [ "$now" -lt $(( prior 
   exit 1
 fi
 
+# `build` writes the catalog BEFORE the snapshot (both atomic tmp+rename), so a
+# reader catching the gap sees new-catalog + old-market, never the reverse.
 "$SCRAPE_BIN" build --data-dir "$DATA" --publish-dir "$PUBLISH"
 sign market.json || { echo "ABORT: signing market.json failed; desktops keep their previous snapshot." >&2; exit 1; }
 echo "scrape complete: $now rows, $(date -Is)"
 
-# Long price history (relics.run → $PUBLISH/history.json). A failure here must
-# not fail the scrape: history is a bonus surface, market.json is not.
+# Long price history (relics.run → $PUBLISH/history.json). Production-only:
+# the artifact is its own persisted state (only new days are fetched, normally
+# one file per day). A failure here must not fail the scrape: history is a bonus
+# surface, market.json is not.
 if [ "${HISTORY:-1}" = "1" ]; then
   if ! "$SCRAPE_BIN" history --publish-dir "$PUBLISH"; then
     echo "history: update failed (market.json is unaffected); will retry on the next tick." >&2

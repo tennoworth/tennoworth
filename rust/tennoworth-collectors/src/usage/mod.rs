@@ -193,6 +193,8 @@ impl Collector {
     pub fn new(store: Store) -> Arc<Self> {
         Self::with_limit(store, REQUESTS_PER_WINDOW)
     }
+    /// A collector with an explicit public quota. Tests use this to make the
+    /// window boundary deterministic; production uses [`Collector::new`].
     pub fn with_limit(store: Store, limit_per_window: u32) -> Arc<Self> {
         Arc::new(Self {
             store: Mutex::new(store),

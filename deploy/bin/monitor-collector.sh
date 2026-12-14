@@ -18,6 +18,7 @@ get() {
   return 1
 }
 get "http://127.0.0.1:$port/health" >/dev/null
+# Parsed with sed rather than jq: nothing provisions jq on the box.
 updated=$(get "http://127.0.0.1:$port$route" \
   | sed -n 's/.*"updated_at"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
 [ -n "$updated" ]

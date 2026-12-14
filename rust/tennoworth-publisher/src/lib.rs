@@ -19,6 +19,9 @@ use public::PublicFeed;
 use std::sync::{Arc, Mutex};
 use store::{Error, Store};
 
+/// Starts this crate's HTTP clients with ring installed as rustls's provider:
+/// reqwest is built with `rustls-no-provider` and panics building a client
+/// without one.
 #[allow(
     clippy::disallowed_methods,
     reason = "the one sanctioned construction: the provider is installed first"
@@ -33,7 +36,9 @@ pub struct App {
     pub store: Arc<Mutex<Store>>,
     pub auth: Arc<Auth>,
     pub origin: String,
+    /// Box status and jobs; absent when the publisher runs without a box.
     pub ops: Option<Arc<Ops>>,
+    /// Where visitors fetch the feed; absent when nothing serves it.
     pub public_feed: Option<Arc<PublicFeed>>,
     /// Held across the running and cooldown checks so two simultaneous clicks cannot both pass.
     admission: Arc<tokio::sync::Mutex<()>>,
@@ -301,8 +306,10 @@ async fn run_job(
     }
     ops.trigger(job, now)
         .map_err(|message| ApiError::Job(StatusCode::SERVICE_UNAVAILABLE, message))?;
-    // The request is already on its way to systemd: from here nothing may report
-    // the job as not started, which would invite a second click.
+    // The request is already on its way to systemd. From here nothing may
+    // report the job as not started: a failed audit row is logged, and the
+    // status is built from what was read above plus this request, rather than
+    // from a second read that could fail after dispatch.
     let store = app.store.clone();
     let (id, author) = (job.id, actor.clone());
     let recorded = tokio::task::spawn_blocking(move || {
@@ -368,6 +375,7 @@ pub async fn serve(app: App, port: u16) -> anyhow::Result<()> {
     Ok(())
 }
 
+// systemd stops the service with SIGTERM; Ctrl+C covers an interactive run.
 async fn shutdown() {
     #[cfg(unix)]
     if let Ok(mut terminate) =

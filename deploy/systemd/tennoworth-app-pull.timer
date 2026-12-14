@@ -2,7 +2,9 @@
 Description=Check for new commits on main every 30 minutes
 
 [Timer]
-<DEL>
+# The checkout supplies the pullers and the served bundle, so it follows the web
+# bundle cadence. It runs whether or not a sweep is: a sweep touches only
+# /srv/wfm/data and its installed copies.
 OnBootSec=8min
 OnUnitActiveSec=30min
 RandomizedDelaySec=120

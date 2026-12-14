@@ -1,8 +1,5 @@
-//! CSV input - reads `wfm_results.csv` by header name.
-//!
-//! Each row carries the fields the render stage reads. Old CSVs lack
-//! several columns (the scraper grew fields over time); every accessor
-//! defaults are part of the frozen fixtures' contract.
+//! Reads `wfm_results.csv` by header name. Old CSVs lack several columns;
+//! the defaults for a missing column are part of the frozen fixtures' contract.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -99,7 +96,7 @@ impl CsvRow {
     }
 }
 
-/// All rows from a CSV, parsed into [`CsvRow`]s. The first line is the header.
+/// All rows from a CSV, the first line being the header.
 pub fn read_csv_rows(path: &Path) -> Result<Vec<CsvRow>, String> {
     let mut f = std::fs::File::open(path).map_err(|e| format!("cannot open {path:?}: {e}"))?;
     let mut s = String::new();
@@ -129,12 +126,9 @@ pub fn read_csv(content: &str) -> Result<Vec<CsvRow>, String> {
     Ok(rows)
 }
 
-/// Parse the `medians_7d` field from a CSV row.
-///
-/// CSV stores the 7-day median series as a bracketed list literal
-/// (`[33, 36, 42]`; strings in single quotes).
-/// Parse defensively: `""` → `[]`, old CSV with no column → `[]`,
-/// malformed → `[]`.
+/// The 7-day median series, stored as a bracketed list literal
+/// (`[33, 36, 42]`; strings in single quotes). Blank, missing or malformed
+/// reads as `[]`.
 pub fn parse_medians_7d(raw: &str) -> Vec<f64> {
     if raw.is_empty() || raw == "[]" {
         return vec![];
@@ -176,7 +170,7 @@ mod tests {
     fn malformed_returns_empty_or_partial() {
         let empty: Vec<f64> = vec![];
         assert_eq!(parse_medians_7d("garbage"), empty);
-        // numeric entries survive, non-numeric filtered
+        // Numeric entries survive, non-numeric filtered.
         assert_eq!(parse_medians_7d("[1, 3]"), vec![1.0, 3.0]);
     }
 
@@ -211,7 +205,6 @@ primed_continuity,Primed Continuity,42,384
         assert_eq!(r.name, "Primed Continuity");
         assert_eq!(r.low_sell_price, "42");
         assert_eq!(r.volume_48h, "384");
-        // Missing columns default to ""
         assert_eq!(r.median_now, "");
         assert_eq!(r.medians_7d, "");
     }

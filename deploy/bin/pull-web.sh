@@ -3,8 +3,9 @@
 # rollback copy: it runs when the private dashboard asks, or by hand before
 # removing the Cloudflare site route.
 #
-# Only a bundle signed by the CI-held collector key, as the web bundle, is
-# unpacked; one that does not verify leaves the current dist and the stamp
+# This runs as root and the release is writable by anything that can edit
+# release assets, so only a bundle signed by the CI-held collector key, as the
+# web bundle, is unpacked; one that does not verify leaves the current dist and the stamp
 # alone and fails the unit, so OnFailure alerts and the next run retries.
 set -eu
 
@@ -42,8 +43,11 @@ case "$comment" in
 esac
 
 mkdir "$TMP/dist"
+# Root owns the served site, like the checkout around it: extracting as root
+# would otherwise keep the owner the bundle was packed with.
 tar --no-same-owner -xzf "$TMP/dist.tgz" -C "$TMP/dist"
 
+# A gutted tarball must not replace a working site.
 [ -f "$TMP/dist/index.html" ] && [ -d "$TMP/dist/assets" ] || {
   echo "downloaded bundle is missing index.html or assets/ - keeping current dist" >&2
   exit 1

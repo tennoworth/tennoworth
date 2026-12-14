@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Hourly health check for the market host: is the sweep scheduled, is what it
 # publishes current, and is the installed pipeline the one main says it should be?
+# Without it a disabled timer never fails a unit, and a schedule that builds
+# nothing only shows in the snapshot's updated_at.
 # Freshness is the snapshot's own updated_at: a restore or copy refreshes the
 # file's mtime without refreshing its data.
 #
@@ -111,6 +113,9 @@ jnum() {
 iso_to_epoch() { date -u -d "$1" +%s 2>/dev/null; }
 epoch_to_iso() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
 
+# /srv/wfm/deployed.json is pretty-printed, hence the whitespace tolerance.
+# Absence is a result, not a failure: with `set -o pipefail` a grep finding no
+# match would abort the run before any report existed.
 record_field() {
   local value
   value="$(printf '%s' "$1" \
@@ -152,6 +157,8 @@ snapshot_age=""
 snapshot_updated_at=""
 if [ -f "$SNAPSHOT" ]; then
   snapshot_age=$((NOW_EPOCH - $(stat -c %Y "$SNAPSHOT" 2>/dev/null || printf '%s' "$NOW_EPOCH")))
+  # The installed pipeline parses it: nothing else on the box reads JSON, and it
+  # applies the same contract every reader of the snapshot does.
   stamp_epoch="$("$BINARY" stamp "$SNAPSHOT" 2>/dev/null)" || stamp_epoch=""
   case "$stamp_epoch" in
     ''|*[!0-9]*) error "$SNAPSHOT has no readable updated_at, or is not a market snapshot";;
@@ -204,6 +211,8 @@ revision=""
 recorded_sha=""
 installed_sha=""
 if [ -f "$DEPLOYED" ]; then
+  # A read failure still has to produce a report: an unreadable input is an
+  # error in the report, not a run that says nothing.
   record="$(cat "$DEPLOYED" || true)"
   revision="$(record_field "$record" revision)"
   recorded_sha="$(record_field "$record" sha256)"
@@ -225,11 +234,15 @@ fi
 # A change still inside the grace window is a warning; past it, the host is not
 # healthy until the deploy happens. A revision the checkout does not know was
 # deployed from develop ahead of main, which is not lag.
+# rust/Cargo.lock is judged separately below: every desktop release bumps the
+# desktop package's own entry there, which says nothing about the pipeline.
 SCRAPER_SOURCES=(
   rust/wfm-scrape rust/wfm-client rust/market-domain rust/atomic-file rust/Cargo.toml
   deploy/bin/run-scrape.sh deploy/systemd/tennoworth-scrape.service deploy/systemd/tennoworth-scrape.timer
   deploy/bin/host-check.sh deploy/systemd/tennoworth-host-check.service deploy/systemd/tennoworth-host-check.timer
 )
+# The checkout is root's, but a box mid-migration still has a wfm-owned one,
+# which root cannot read through git without this.
 app_git() { git -c safe.directory="$APP" -C "$APP" "$@"; }
 deploy_lag="unknown"
 pending_commits=0
@@ -252,13 +265,16 @@ else
   # judged per commit, so a desktop version bump never starts the grace clock.
   scraper_closure() {
     # The lock names a dependency "name" when it holds one version and
-    # "name version" when it holds several; resolve by name and version.
+    # "name version" when it holds several; resolve by name and version, or a
+    # bare name could pull a version only the desktop uses into the closure.
     awk 'BEGIN { RS = ""; ORS = "\n\n" }
       {
         n = ""; v = ""
         if (match($0, /\nname = "[^"]+"/)) n = substr($0, RSTART + 9, RLENGTH - 10)
         if (match($0, /\nversion = "[^"]+"/)) v = substr($0, RSTART + 12, RLENGTH - 13)
         key = n " " v
+        # A package identity, not its text: how the lock spells a dependency
+        # changes when a second version of that crate appears elsewhere.
         ident = ""
         nl = split($0, lines, "\n")
         for (i = 1; i <= nl; i++) if (lines[i] ~ /^(name|version|source|checksum) = /) ident = ident lines[i] "\n"

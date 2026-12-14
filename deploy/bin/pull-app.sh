@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# It also re-installs the deployed copies of the web, policy, usage and reports
-# pieces. The scrape pipeline is not one of them: deploy/install-pipeline.sh is
-# the only installer of run-scrape.sh, the binary and the units.
+# Update the box's repo checkout at /srv/wfm/app. It also re-installs the
+# deployed copies of the web, policy, usage and reports pieces. The scrape
+# pipeline is not one of them: deploy/install-pipeline.sh is the only installer
+# of run-scrape.sh, the binary and the units. The checkout holds no live data
+# (the pipeline writes under /srv/wfm/data), so a fast-forward is safe while a
+# sweep runs.
 set -euo pipefail
 
 APP="${APP:-/srv/wfm/app}"
@@ -12,6 +15,10 @@ DEPLOY_ROOT="${DEPLOY_ROOT:-/srv/wfm}"
 cd "$APP"
 
 reconcile_deployed() {
+  # Pulling is not enough: units execute copies under /srv/wfm that nothing else
+  # refreshes, and scrape-owned files stay out because install-pipeline.sh is
+  # their only writer. Even an up-to-date checkout reconciles, so a newly added
+  # script lands on the next run.
   # This script reinstalls itself, so stage and rename, never install in place:
   # bash reads the running script incrementally.
   for f in alert.sh pull-app.sh pull-web.sh pull-policy.sh pull-collector.sh monitor-collector.sh log-players.sh; do
@@ -24,6 +31,8 @@ reconcile_deployed() {
     fi
   done
 
+  # The Caddyfile is a copy under /etc that nothing else reconciles; a stale
+  # copy can serve the baked dist/ instead of the live public/ file.
   for f in Caddyfile Caddyfile-admin; do
     [ -f "deploy/caddy/$f" ] && [ -f /etc/caddy/Caddyfile ] || continue
     cmp -s "deploy/caddy/$f" "/etc/caddy/$f" \

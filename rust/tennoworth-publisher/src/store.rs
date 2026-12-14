@@ -701,7 +701,8 @@ fn snapshot_name(name: &str) -> bool {
 }
 
 /// Lowercase hex SHA-256 of a request's canonical text, as stored in
-/// `requests.digest`.
+/// `requests.digest`. Spelled out because the digest type no longer formats
+/// as hex itself.
 fn request_digest(text: &str) -> String {
     Sha256::digest(text.as_bytes())
         .iter()

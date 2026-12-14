@@ -14,6 +14,7 @@ async fn main() -> anyhow::Result<()> {
         state.join("public/announcements.json"),
         seed,
     )?;
+    // Job directories exist from the start, as the deployment creates them on the box.
     for job in tennoworth_publisher::ops::JOBS {
         std::fs::create_dir_all(state.join("box/jobs").join(job.id))?;
     }

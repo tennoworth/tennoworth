@@ -94,7 +94,6 @@ fn due_languages(prior: &RewardNames, now: Timestamp) -> Vec<&'static str> {
     due
 }
 
-/// Parse one localized `/v2/items` body into names for the given slugs.
 pub fn names_from_items(
     body: &serde_json::Value,
     language: &str,

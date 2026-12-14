@@ -115,6 +115,8 @@ pub async fn admit<S: Gated>(
         .unwrap_or_else(|_| StatusCode::REQUEST_TIMEOUT.into_response())
 }
 
+/// Run maintenance every 30 seconds off the async workers and serve `app` on
+/// loopback at `$port_var` (or `default_port`) until Ctrl-C.
 pub async fn serve<S: Send + Sync + 'static>(
     name: &'static str,
     state: Arc<S>,
