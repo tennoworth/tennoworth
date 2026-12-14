@@ -86,21 +86,53 @@ pub struct VerdictRow {
     /// Bulk-tradable: the copies go in lots sized by their price.
     #[ts(optional, as = "Option<bool>")]
     pub bulk: bool,
+    /// Raw snapshot entry to resolve `evidence`/`median` from.
+    #[ts(optional, type = "unknown")]
+    pub item: Option<Value>,
+    #[ts(optional)]
+    pub apply_variant: Option<bool>,
+    #[ts(optional)]
+    pub subtype: Option<String>,
+    #[ts(optional, type = "number")]
+    pub rank: Option<f64>,
 }
 
 impl VerdictRow {
     fn read(v: &Value) -> Self {
+        let bulk = page::flag(v, "bulk").unwrap_or(false);
+        let apply_variant = page::flag(v, "apply_variant").unwrap_or(false);
+        let rank = page::number(v, "rank");
+        let subtype = page::text(v, "subtype");
+        let (evidence, median) = if let Some(item) = v.get("item") {
+            let base = if apply_variant {
+                crate::tiers::variant_entry(Some(item), subtype.as_deref())
+            } else {
+                (!item.is_null()).then(|| item.clone())
+            };
+            let resolved = crate::tiers::rank_evidence(base.as_ref(), rank, bulk);
+            let median = resolved.get("median").and_then(Value::as_f64);
+            (Some(PriceEvidence::read(&resolved)), median)
+        } else {
+            (
+                page::object(v, "evidence").map(PriceEvidence::read),
+                page::number(v, "median"),
+            )
+        };
         Self {
             platinum: page::number(v, "platinum"),
             prefill: page::number(v, "prefill"),
             avg: page::number(v, "avg"),
-            evidence: page::object(v, "evidence").map(PriceEvidence::read),
-            median: page::number(v, "median"),
+            evidence,
+            median,
             live: page::object(v, "live").map(LiveBook::read),
             session: page::flag(v, "session").unwrap_or(false),
             session_market: page::object(v, "session_market").map(SessionMarket::read),
             quantity: page::number(v, "quantity"),
-            bulk: page::flag(v, "bulk").unwrap_or(false),
+            bulk,
+            item: v.get("item").cloned(),
+            apply_variant: page::flag(v, "apply_variant"),
+            subtype,
+            rank,
         }
     }
 }
@@ -259,6 +291,10 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
             session: row.session || row.session_market.is_some(),
             bulk: row.bulk,
             quantity: row.quantity,
+            item: None,
+            apply_variant: None,
+            subtype: None,
+            rank: None,
         })
     });
     let verdict = match (live_price, live.top_buy) {
@@ -760,6 +796,8 @@ mod tests {
                 ..HealthStats::default()
             }),
             verdict: None,
+            item: None,
+            rank: None,
         };
         let prefs = HealthPrefs {
             rule: PriceRule::read(&rule),

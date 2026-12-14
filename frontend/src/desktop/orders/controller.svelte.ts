@@ -8,8 +8,8 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import { humanError } from '../../contracts/errors';
   import { selectDrifted, type DriftRow } from '../../domain/order-drift';
   import { assessListings, type HealthIssue, type HealthPrefs } from '../../domain/listing-health';
-  import type { Market, MarketItemEntry } from '../../contracts/data';
-  import { orderUnitPrice, orderLotPrice, cachedUnitMarket, marketAtRank } from '../../domain/order-prices';
+  import type { Market } from '../../contracts/data';
+  import { orderUnitPrice, orderLotPrice } from '../../domain/order-prices';
 
   import { ALLOWANCE_CHANGED_EVENT, INVENTORY_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT, type Gap, type OrderVerdicts, type OwnOrder, type QuantityKind } from '../../contracts/generated/desktop';
 
@@ -18,7 +18,6 @@ import { tierText } from '../../ui/format';
 import { t } from '../../i18n/i18n.svelte';
 import { isDefaultRule } from '../settings/pricing.svelte';
 import { ruleText } from '../settings/price-rule-text';
-import { rankEvidence } from '../../domain/price-rule';
 
 // Bulk lots give fractional unit prices; two decimal places are enough to read.
 function plat(value: number): number {
@@ -274,12 +273,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   // Orders whose price has drifted from the input.market. Recomputed whenever the
   // orders list or the snapshot changes - repricing one row drops it out.
   // A rank the snapshot does not describe has no reference and waits for
-  // Check live.
-  function tierMarket(entry: MarketItemEntry, o: OwnOrder): MarketItemEntry | null {
-    const tier = marketAtRank(entry, o.rank);
-    return tier && cachedUnitMarket(tier, (o.per_trade ?? 1) > 1);
-  }
-
+  // Check live. The snapshot tier and bulk-book normalisation resolve natively.
   let drifted = $derived.by((): DriftRow[] => {
     const market = input.market;
     if (!market?.items) return [];
@@ -288,13 +282,16 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
         .filter((o) => o.side !== 'buy')
         .map((o) => {
           const slug = itemSlug(o);
+          const entry = slug && market.items[slug] ? market.items[slug] : null;
           return {
             id: o.id,
             slug,
             name: itemName(o),
             platinum: orderUnitPrice(o.platinum, o.per_trade) ?? NaN,
             type: o.side,
-            m: slug && market.items[slug] ? tierMarket(market.items[slug], o) : null,
+            item: entry,
+            rank: o.rank ?? undefined,
+            bulk: (o.per_trade ?? 1) > 1,
           };
         })
         .filter((r) => r.slug !== '' && Number.isFinite(r.platinum)),
@@ -396,10 +393,11 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
           return {
             id: o.id, slug, name: itemName(o),
             platinum: orderUnitPrice(o.platinum, o.per_trade) ?? NaN, quantity: o.quantity, type: 'sell' as const,
-            perTrade: o.per_trade, vol: entry ? marketAtRank(entry, o.rank)?.vol : null,
+            perTrade: o.per_trade,
             live: slug ? liveForOrder(o) : null,
             verdict: judged[o.id],
-            stats: entry && rankEvidence(entry, o.rank, (o.per_trade ?? 1) > 1),
+            item: entry ?? null,
+            rank: o.rank ?? undefined,
           };
         })
         .filter((r) => r.slug !== '' && Number.isFinite(r.platinum)),

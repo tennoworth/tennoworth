@@ -8,8 +8,7 @@
 
 import type { ScoredInventoryFact, Verdict } from '../contracts/generated/domain';
 import type { SellFilterRow, EmptyReason as NativeEmptyReason } from '../contracts/generated/web';
-import { lookup, pricedVariant, variantEntry } from './market';
-import { marketAtRank } from './order-prices';
+import { lookup, resolveMarketTiers } from './market';
 import type { PresetName } from './presets';
 import { crowdedBook } from './book-depth';
 import { call, jsNumber, native } from './native';
@@ -38,7 +37,7 @@ export interface FilterState {
 
 export type EmptyReason = NativeEmptyReason & { preset?: PresetName | null };
 
-interface Joined { key: string; rec: OwnedRecord; m: MarketItemEntry }
+interface Joined { key: string; rec: OwnedRecord; m: MarketItemEntry; variant: string | null }
 
 const filtersFor = (f: FilterState) => ({
   min_price: jsNumber(f.minPrice), min_owned: jsNumber(f.minOwned), type_filter: f.typeFilter,
@@ -60,11 +59,22 @@ function join(owned: Map<string, OwnedRecord>, market: Market | null | undefined
     if (id === undefined) { id = tags.length; tags.push(tag); tagIds.set(tag, id); }
     return id;
   };
-  for (const [key, rec] of owned) {
-    const base = lookup(market, rec.slug);
-    const m = rec.rank != null ? base && marketAtRank(base, rec.rank) : variantEntry(base, rec.subtype);
-    if (!m) continue;
-    joined.push({ key, rec, m });
+  const entries: Array<{ key: string; rec: OwnedRecord; base: MarketItemEntry | null }> = [];
+  for (const [key, rec] of owned) entries.push({ key, rec, base: lookup(market, rec.slug) });
+  const resolved = resolveMarketTiers(entries.map(({ rec, base }) => ({
+    mode: 'row',
+    item: base ?? null,
+    subtype: rec.subtype ?? undefined,
+    rank: rec.rank != null ? rec.rank : undefined,
+    bulk: false,
+    apply_variant: false,
+  })));
+  entries.forEach(({ key, rec }, index) => {
+    const answer = resolved[index];
+    const m = answer?.entry as MarketItemEntry | null | undefined;
+    if (!m) return;
+    const variant = answer?.priced_variant && rec.subtype ? rec.subtype : null;
+    joined.push({ key, rec, m, variant });
     rows.push({
       name: rec.name, count: jsNumber(rec.count), type: rec.type ?? null,
       kept_lvl: rec.kept_lvl === null ? null : jsNumber(rec.kept_lvl), leveled: jsNumber(rec.leveled ?? 0),
@@ -73,7 +83,7 @@ function join(owned: Map<string, OwnedRecord>, market: Market | null | undefined
       low5_avg: jsNumber(m.low5_avg), ducats: m.ducats == null ? null : jsNumber(m.ducats), tags: (m.tags ?? []).map(intern),
       vault: market?.vault_status?.[rec.slug] ?? null, advice: advice?.get(rec.slug)?.advice ?? null,
     });
-  }
+  });
   return { joined, rows, tags };
 }
 
@@ -129,7 +139,7 @@ function rowSet(
   return set;
 }
 
-function buildRow({ key, rec, m }: Joined, market: Market | null | undefined, fact: ScoredInventoryFact, native: { sellable: number; potential_plat: number; raw_value: number; timing: ScoredInventoryFact['timing'] }, verdict?: Verdict) {
+function buildRow({ key, rec, m, variant }: Joined, market: Market | null | undefined, fact: ScoredInventoryFact, native: { sellable: number; potential_plat: number; raw_value: number; timing: ScoredInventoryFact['timing'] }, verdict?: Verdict) {
   const { clearing_price: row_price, sell_score, patience, ducats, plat_per_100d,
     medians_7d: medians, median_90d, delta_90d_pct, demand } = fact;
   const tags = Array.isArray(m.tags) ? m.tags : [];
@@ -142,7 +152,7 @@ function buildRow({ key, rec, m }: Joined, market: Market | null | undefined, fa
     rank: rec.rank ?? ((m.max_rank ?? m.ranked?.rank ?? 0) > 0 ? 0 : null),
     in_use: rec.in_use ?? null,
     used_by: rec.used_by ?? null,
-    variant: pricedVariant(m, rec.subtype) ? rec.subtype : null,
+    variant,
     name: rec.name,
     owned: rec.count,
     sellable: native.sellable,

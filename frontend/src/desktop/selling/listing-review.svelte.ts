@@ -10,14 +10,13 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   
   import type { ItemResult, SessionConstraint, ReviewedOrder, MarketItemEntry, Market, TradeSessionState } from '../../contracts/data';
   import { refreshCandidates, selectSession, type SessionRequest, type SessionRow } from '../../domain/trade-session';
-  import { rankEvidence, type PriceRule } from '../../domain/price-rule';
+  import type { PriceRule } from '../../domain/price-rule';
   import { listingPrice } from './listing-price';
   import { reviewPlan, reviewVerdicts, type PlanProblem, type RowBounds, type RowVerdict } from '../../domain/listing-plan';
   import { isDefaultRule } from '../settings/pricing.svelte';
   import { ruleText } from '../settings/price-rule-text';
   import { MAX_PER_TRADE, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM } from '../../domain/limits';
   import { humanError } from '../../contracts/errors';
-  import { variantEntry } from '../../domain/market';
 
   import type { ListingCandidate as InputRow } from '../../contracts/listing';
 
@@ -153,9 +152,6 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let networkError = $state<string | null>(null);
   let durabilityError = $state<string | null>(null);
 
-  function evidenceFor(r: { slug: string; subtype?: string | null; bulk?: boolean; market?: MarketItemEntry; rank?: number | null }) {
-    return rankEvidence(r.market ?? variantEntry(input.market?.items?.[r.slug], r.subtype), r.rank, r.bulk ?? false);
-  }
   let ownRule = $derived(input.priceRule && !isDefaultRule(input.priceRule) ? ruleText(input.priceRule) : null);
 
   function initialPlanFor(rows: InputRow[]): PlanRow[] {
@@ -421,10 +417,12 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
    *  tolerance, with what a click on the live ask sets. */
   let verdicts: RowVerdict[] = $derived(reviewVerdicts({
     rows: plan.map((r) => {
-      const { median, ...evidence } = evidenceFor(r);
       const m = r.session ? r.market : undefined;
+      const item = r.market ?? input.market?.items?.[r.slug] ?? null;
       return {
-        platinum: r.platinum, prefill: r.prefill, avg: r.avg, evidence, median, live: liveFor(r) ?? null, session: !!r.session,
+        platinum: r.platinum, prefill: r.prefill, avg: r.avg,
+        item, apply_variant: r.market == null, subtype: r.subtype ?? undefined, rank: r.rank ?? undefined,
+        live: liveFor(r) ?? null, session: !!r.session,
         session_market: m ? { vol: m.vol, avg: m.avg, median_now: m.median_now, median_90d: m.median_90d, thin_median: m.thin_median ?? null } : null,
         quantity: r.quantity, bulk: r.bulk,
       };

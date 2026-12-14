@@ -1,4 +1,5 @@
 import type { Market, MarketItemEntry } from '../contracts/data';
+import type { MarketTierAnswer, MarketTierQuery } from '../contracts/generated/web';
 import { call } from './native';
 
 export function lookup(market: Market | null | undefined, slug: string): MarketItemEntry | null {
@@ -7,21 +8,11 @@ export function lookup(market: Market | null | undefined, slug: string): MarketI
   return market?.items?.[slug] ?? null;
 }
 
-/** Whether `subtype` is one of the variants the snapshot prices apart for
- *  this item (a fish's size), rather than a relic refinement. */
-export function pricedVariant(m: MarketItemEntry | null | undefined, subtype: string | null | undefined): subtype is string {
-  return !!subtype && !!m?.subtypes?.includes(subtype);
-}
-
-/** The entry an owned variant is priced by. A fish's size reads its own tier,
- *  without the item's trend and channel, which describe another size; a size
- *  without a tier has no price rather than another size's. Anything else
- *  reads the item's own entry. */
-export function variantEntry(m: MarketItemEntry | null | undefined, subtype: string | null | undefined): MarketItemEntry | null {
-  if (!m || !pricedVariant(m, subtype)) return m ?? null;
-  const tier = m.by_subtype?.[subtype];
-  if (!tier) return null;
-  return { ...m, ...tier, thin_median: tier.thin_median, medians_7d: [], donch_top_90d: 0, donch_bot_90d: 0, vol_28d: 0, ranked: undefined };
+/** Native snapshot-tier resolution (market-domain::tiers): a batched query of
+ *  owned rows, a rank, bulk-book normalisation or a price rule's evidence.
+ *  The settled tier rules live in one place there, never as a TS copy. */
+export function resolveMarketTiers(queries: MarketTierQuery[]): MarketTierAnswer[] {
+  return queries.length === 0 ? [] : call({ op: 'market_tiers', input: { queries } });
 }
 
 /** The allocation a row draws its copies from: its item's, or for ranked

@@ -537,7 +537,7 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
     let listings = request.listings.filter(|n| safe(*n) && *n >= 0.0);
     let mut eligible = Vec::new();
     for candidate in request.candidates {
-        let m = &candidate.market;
+        let m = &crate::tiers::cached_unit(candidate.market.clone(), candidate.bulk);
         let priced = PricedEntry {
             vol: number(m, "vol"),
             low_sell: number(m, "low_sell"),
