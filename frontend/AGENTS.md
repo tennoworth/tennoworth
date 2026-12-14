@@ -284,7 +284,7 @@ exactly the tracked `public/` entries minus those, plus `index.html` and
 
 ## Hygiene
 
-The shared hygiene rules - comments explain the non-obvious why, never restate the code, no
+The shared hygiene rules - comments explain business logic only, no
 backwards-compat shims, edit existing files, match the scope of the request -
 are in the root instruction file. These are frontend-specific:
 
