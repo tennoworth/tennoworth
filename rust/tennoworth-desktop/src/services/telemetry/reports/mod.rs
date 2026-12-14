@@ -140,10 +140,8 @@ struct Sale {
     riven: Option<SaleVerdict>,
 }
 
-/// What a traded name is, for reporting.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Resolved {
-    /// A catalog item's slug and whether it has ranks or subtypes.
     Item(String, bool),
     /// A riven the last scans held: its weapon and verdict.
     Riven(String, SaleVerdict),
@@ -553,7 +551,6 @@ async fn deliver(
     }
 }
 
-/// One pass over the ledger. Returns false when a batch must be retried.
 async fn pass(
     db: &Db,
     market: &(dyn Fn() -> std::sync::Arc<MarketData> + Sync),
@@ -782,7 +779,6 @@ pub fn start(app: tauri::AppHandle) {
         let Ok(client) = usage::client() else { return };
         let mut wait = PASS_INTERVAL;
         loop {
-            // Setup registers the market cache after this task starts.
             let cache = app.try_state::<crate::services::market::cache::MarketCache>();
             if let (Some(cache), true) = (
                 cache,
