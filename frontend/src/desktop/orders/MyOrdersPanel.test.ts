@@ -76,7 +76,6 @@ describe('MyOrdersPanel listing health', () => {
     installTauri(invoke, listen);
     const panel = render(MyOrdersPanel, { props: { transport: makeTransport() } });
     await screen.findByText('Primed Flow');
-    // The panel also listens for what changes the order verdicts.
     const before = listen.mock.calls.length;
     await fireEvent.click(screen.getByRole('button', { name: 'Check live' }));
     await waitFor(() => expect(listen).toHaveBeenCalledTimes(before + 1));
@@ -126,7 +125,6 @@ describe('MyOrdersPanel listing health', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Cancel delete' }));
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
     expect(transport.applyQuantityFix).not.toHaveBeenCalled();
-    // The listing is still there, and still fixable.
     expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
   });
 
@@ -139,8 +137,6 @@ describe('MyOrdersPanel listing health', () => {
     const remove = screen.getByRole('button', { name: 'Delete' });
     remove.focus();
     await fireEvent.click(remove);
-    // Arming replaces the button the user was on; focus must follow it rather
-    // than dropping to the document body.
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confirm' }));
 
     await fireEvent.click(screen.getByRole('button', { name: 'Cancel delete' }));
@@ -239,9 +235,8 @@ describe('MyOrdersPanel listing health', () => {
     await waitFor(() => expect(transport.updateOrder).toHaveBeenCalledWith('bulk', { platinum: 44 }));
   });
 
-  // A request the transport managed to send is not a change WFM accepted. The
-  // panel used to apply the local edit anyway, so the row showed a quantity the
-  // live listing did not have.
+  // A request the transport managed to send is not a change WFM accepted: the
+  // row keeps what the live listing has.
   it('leaves the row alone when the remote outcome was not confirmed', async () => {
     const transport = makeTransport({
       applyQuantityFix: vi.fn().mockResolvedValue({ status: 'pending', message: 'not sent yet' }),

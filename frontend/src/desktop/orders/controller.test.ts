@@ -350,7 +350,7 @@ it.each([
   expect(controller.toasts.at(-1)).toEqual(expect.objectContaining({ text: toast }));
 });
 
-// D1: a scan the app did not watch through, or watched long ago, says what
+// A scan the app did not watch through, or watched long ago, says what
 // may be off; it never fixes in one click, and the keep rules are no answer.
 it.each(['not_owned', 'excess', 'kept', 'over_listed'] as const)('only advises on a %s verdict the app cannot vouch for', async (kind) => {
   const { controller, transport } = judged({ barrel: verdict({ kind, fits: kind === 'not_owned' ? 0 : 1, certain: false }) });
@@ -367,7 +367,7 @@ it.each(['not_owned', 'excess', 'kept', 'over_listed'] as const)('only advises o
   expect(transport.applyQuantityFix).not.toHaveBeenCalled();
 });
 
-// D2: a rank above 0 is checked against that rank's free copies, as advice.
+// A rank above 0 is checked against that rank's free copies, as advice.
 it('advises on a ranked listing past its rank\'s free copies', async () => {
   const ranked: OwnOrder = { ...barrel, rank: 3 };
   const { controller } = judged({ barrel: verdict({ kind: 'rank_short', fits: 1, certain: false }) }, [ranked]);

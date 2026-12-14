@@ -17,8 +17,6 @@
   // Rows on screen but not freshly confirmed (refreshing, or the refresh
   // failed): they stay readable, and changes wait for a confirmed list.
   let unconfirmed = $derived(controller.phase !== 'done');
-  // Retained quotes outlive the moment they describe once the view is left and
-  // revisited, so the rail says when they were taken.
   // Listings listed or raised since the scan: the rest were measured, and
   // the line says how many whatever else it reports, as the Keep status does.
   let partlyChecked = $derived(controller.measured.of > 0 && controller.measured.count < controller.measured.of);
@@ -39,7 +37,6 @@
         const id = liveActivity;
         liveActivity = null;
         if (phase === 'error') activity.finish(id, t('orders.liveFailedStatus'), 'bad');
-        // Only a session change resets a running check; its result was discarded.
         else if (phase === 'idle') activity.finish(id, t('orders.liveStopped'));
         else activity.finish(id, controller.health.length ? t('orders.liveToFix', { count: controller.health.length }) : t('orders.liveNoIssues'));
       }
@@ -49,8 +46,6 @@
   function focusIf(node: HTMLElement, should: boolean): void {
     if (should) node.focus();
   }
-  // Editing, confirming and deleting replace the buttons in a row; focus
-  // follows to the replacement so the keyboard user keeps their place.
   const rowButton = (id: string, cls: string) => () =>
     [...document.querySelectorAll<HTMLElement>(`.orders-table .${cls}[data-order]`)].find((el) => el.dataset.order === id);
   function editPrice(o: Parameters<typeof controller.startEdit>[0]) {
@@ -76,10 +71,9 @@
   }
 </script>
 
-<!-- One table for every listing. Health used to be a second panel that
-     listed the same orders with different columns; it is now a column and a
-     row state, with each fix beside the item it repairs. Live ask and bid are
-     always reserved, so a live check fills cells instead of moving controls. -->
+<!-- One table for every listing, with each fix beside the item it repairs.
+     Live ask and bid are always reserved, so a live check fills cells instead
+     of moving controls. -->
 <section class="view-header">
   <h2>{t('orders.title')}</h2>
   <p class="lede">{t('orders.lede')}</p>
@@ -175,9 +169,6 @@
     <div class="line"><span class="exp">{t('orders.none')}</span></div>
   {:else if controller.orders.length > 0}
     <div class="scroll" use:fitTable>
-      <!-- Sized by content: numbers and buttons take what they need, Item and
-           Health share the rest, so the table fits the panel instead of
-           scrolling its last column out of view. -->
       <table class="tw orders-table">
         <thead>
           <tr>
@@ -312,10 +303,8 @@
 <Toast toasts={controller.toasts} ondismiss={controller.dismissToast} />
 
 <style>
-  /* Bars may wrap on a narrow desk (the seg + filter + three buttons). */
   .bar { flex-wrap: wrap; row-gap: var(--s1); padding-top: var(--s1); padding-bottom: var(--s1); }
   .chips { display: inline-flex; gap: var(--s1); }
-  /* Open issues are a caution to act on; the selected inversion still wins. */
   .ui-segmented > .issues:not([aria-pressed="true"]) { color: var(--warn); }
   .chip {
     display: inline-flex; align-items: center;
@@ -327,15 +316,9 @@
   .chip.warn { color: var(--warn); border-color: var(--warn); }
   .chip.bad { color: var(--bad); border-color: var(--bad); }
   .line.bad { color: var(--bad); }
-  /* A row with something to fix carries the caution edge; the words in the
-     Health cell say what, the edge only repeats it. */
   tr.attn td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
-  /* Item and Health split the slack; Health wraps rather than widening the
-     table. The minimums leave room for a classic 15px scrollbar (Windows) at
-     1200px with Delete's Confirm open. */
   .orders table.tw th.l { width: 55%; min-width: 8rem; }
   .orders table.tw th.health { width: 45%; min-width: 10rem; }
-  /* Beats the shared td.l wrapping, which stacked the fix buttons over the item. */
   .orders table.tw td.fix { white-space: nowrap; overflow-wrap: normal; text-align: left; }
   td.fix .btn + .btn { margin-left: var(--s1); }
   .orders table.tw td.act { white-space: nowrap; }
@@ -346,7 +329,6 @@
   td.health-cell .to { font-family: var(--font-mono); color: var(--muted); margin-right: var(--s1); }
   td.health-cell .to b { color: var(--fg); font-weight: 600; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  /* Price cell: number + a quiet ✎; the inline editor swaps in at 24px. */
   td.price { overflow: visible; }
   td.price .edit { margin-left: var(--s1); color: var(--muted); border-color: transparent; }
   td.price .edit:hover:not(:disabled) { color: var(--fg); border-color: var(--border); }
@@ -357,7 +339,6 @@
     border: 1px solid var(--border); border-radius: var(--radius-input);
     vertical-align: middle;
   }
-  /* Visible toggle: a bare button around the ON/OFF pill. */
   .visbtn { appearance: none; background: transparent; border: none; padding: 0; height: var(--ctl-xs); cursor: pointer; }
   .visbtn:hover:not(:disabled) { background: transparent; }
   .visbtn:hover:not(:disabled) .vis { background: var(--panel-2); }
