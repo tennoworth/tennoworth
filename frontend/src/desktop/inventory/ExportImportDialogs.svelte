@@ -68,9 +68,8 @@
     try {
       const text = await file.text();
       const blob = JSON.parse(text);
-      // Real snapshots carry the format marker; anything else is not ours
-      // (the real gate is decryptPayload's isEncrypted, this is just a
-      // friendlier pre-screen than failing at the passphrase step).
+      // Real snapshots carry the format marker; the real gate is decryptPayload's
+      // isEncrypted, so this is a friendlier pre-screen than failing at the passphrase step.
       if (!blob || blob.format !== 'wfminv-encrypted-v1') {
         throw new Error("That doesn't look like an encrypted wfminv snapshot.");
       }
@@ -98,8 +97,8 @@
     }
     exportBusy = true;
     try {
-      // Same builder the stores use, so an export can never drift from what
-      // gets persisted. Timestamp is the snapshot's own, not now().
+      // Same builder the stores use, so an export can never drift from what gets
+      // persisted. Timestamp is the snapshot's own, not the export time.
       const payload = buildSnapshotPayload({ invName: inventoryName ?? 'inventory', owned, rivens }, lastUpdated ?? Date.now());
       const blob = await encryptPayload(payload, exportPass);
       const text = JSON.stringify(blob);
@@ -143,9 +142,9 @@
     e?.preventDefault();
     cryptoError = null;
     if ((owned?.size ?? 0) > 0) {
-      // Do not decrypt until the destructive consequence has been confirmed
-      // inside the app. Keeping this as a distinct state also prevents the
-      // selected file or passphrase changing underneath the confirmation.
+      // Do not decrypt until the destructive consequence has been confirmed.
+      // Keeping this a distinct state also keeps the selected file or passphrase
+      // from changing underneath the confirmation.
       importConfirming = true;
       return;
     }
@@ -171,9 +170,8 @@
             ...rec,
             slug: rec.slug ?? (key.includes('|') ? key.split('|')[0] : key),
             subtype: rec.subtype ?? null,
-            // Older exports predate the leveled-gear feature - default to 0
-            // (unknown) rather than leaving it undefined, which keeps the record
-            // shape native holdings read honest.
+            // Exports predating leveled gear default to 0 (unknown) rather than
+            // undefined, which keeps the record shape native holdings read honest.
             leveled: rec.leveled ?? 0,
           },
         ])
@@ -296,8 +294,8 @@
 </dialog>
 
 <style>
-  /* The dialog.cryptobox shell lives in app.css, shared with
-     WfmAuthDialogs; these rules are this dialog's own. */
+  /* The dialog.cryptobox shell lives in app.css, shared with WfmAuthDialogs;
+     these rules are this dialog's own. */
   label { gap: var(--s2); }
   label .ghost { width: max-content; }
   .file-name { font-size: var(--text-caption); }

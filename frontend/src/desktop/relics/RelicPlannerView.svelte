@@ -31,10 +31,8 @@ const VERDICT_KEY: Partial<Record<RelicDecision['verdict'], MessageKey>> = {
 };
 let ownedTotal = $derived(relicPlan.reduce((n, p) => n + p.owned, 0));
 // What following a row's decision is worth: selling intact where that clears
-// more, otherwise cracking. A Sell intact row priced at its crack value
-// undercounted the advice it gave, and the total with it.
-// Selling intact and refining are the two pieces of advice a player can
-// overrule with a plain crack; the row then counts the crack.
+// more, otherwise cracking. Selling intact and refining are the two pieces of
+// advice a player can overrule with a plain crack; the row then counts the crack.
 const overrulable = (p: RelicPlanEntry) => p.decision?.verdict === 'sell-intact' || p.decision?.verdict === 'refine';
 const crackingAnyway = (p: RelicPlanEntry) => overrulable(p) && !!crackAnyway?.has(p.relic_slug);
 const sellsIntact = (p: RelicPlanEntry) => p.decision?.verdict === 'sell-intact' && p.sell_now > 0 && !crackingAnyway(p);

@@ -1,6 +1,3 @@
-// Rivens view: renders owned rivens with their resolved weapons, DE weekly
-// bands, disposition moves, splice options, and the per-riven comps drawer
-// (riven_comps IPC).
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, cleanup, within } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
@@ -105,7 +102,6 @@ describe('RivensPanel', () => {
     const rivens = resolveRivens(RAW_RIVENS, market);
     render(RivensPanel, { props: { market, rivens } });
 
-    // resolved weapon name + polarity glyph
     expect(await screen.findAllByText('Acceltra')).toHaveLength(2);
     expect(screen.getAllByText('V')).toHaveLength(2); // AP_ATTACK = Madurai
     // The fingerprint proves stat identity, not the final in-game value. The
@@ -251,7 +247,6 @@ describe('RivensPanel', () => {
     await waitFor(() => expect(invoke).toHaveBeenCalledWith('riven_comps', {
       weapon: 'acceltra', stats: { positive: ['critical_damage'], negative: [] },
     }));
-    // auction rows: price + converted attribute lines
     await screen.findByText('+88.0% Critical Damage');
     expect(screen.getByText('60p')).toBeTruthy();
     expect(screen.getByText(/top bid 45p/)).toBeTruthy();

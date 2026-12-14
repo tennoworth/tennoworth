@@ -48,7 +48,7 @@
     presetSort?: TableSort | null;
     /** The column order the rows arrive in. The table only chooses it: the
      *  rows come back from native in that order, so what "List on WFM"
-     *  stages is the top of the same order (domain/filter-engine.ts). */
+     *  stages is the top of the same order. */
     sort?: TableSort;
     // The Columns menu: whether the visible set is the user's own, and where a
     // new choice goes (null = back to the preset's columns).
@@ -112,15 +112,13 @@
   let pageSize = $state(20);
   let page = $state(0);
   // Compact/Comfortable row-height toggle. Session-only (not persisted) -
-  // Compact is the new denser default; Comfortable restores today's shipped
-  // 8px cell padding for anyone who preferred the old row height.
+  // Compact is the denser default; Comfortable restores the shipped 8px cell padding.
   const display = useDisplay();
 
-  // Pill filter - the badges rendered next to item names double as filterable
-  // facets. Multi-select is OR ("show me peaks and holds"); empty = no filter.
+  // Badge filters: multi-select is OR ("show me peaks and holds"); empty = no filter.
   type PillKey = 'peak' | 'hold' | 'drop' | 'patience' | 'crowded' | 'vaulted' | 'vaulting-soon' | 'aug';
-  // `what` is the badge's meaning, shown in the chip tooltip - the labels
-  // alone read as insider shorthand ("aug" was guessed as "August").
+  // `what` is the badge's meaning, shown in the chip tooltip: the labels alone
+  // read as insider shorthand.
   const PILL_DEFS: { key: PillKey; label: MessageKey; cls: string; what: MessageKey }[] = [
     { key: 'peak', label: 'table.pill.peak', cls: 'peak', what: 'table.pill.peak.what' },
     { key: 'hold', label: 'table.pill.hold', cls: 'hold', what: 'table.pill.hold.what' },
@@ -177,11 +175,10 @@
 
   interface BadgeDef { cls: string; label: string; title: string; }
 
-  // Ordered per-row status badges - same source facts as rowPills (vault
-  // status, relic, augment, patience, timing) but rendered as inline
-  // outlined chips next to the item name. Capped in the template to
-  // BADGE_CAP visible + a "+N" overflow trigger so a row carrying every
-  // possible badge (vault + relic + aug + timing) doesn't crowd the name.
+  // Ordered per-row status badges - same source facts as rowPills, rendered as
+  // inline outlined chips next to the item name. Capped in the template to
+  // BADGE_CAP visible + a "+N" overflow trigger so a row carrying every badge
+  // does not crowd the name.
   function rowBadges(r: Row): BadgeDef[] {
     const out: BadgeDef[] = [];
     if (r.set) out.push({ cls: 'set', label: t('table.pill.set'), title: t('table.badge.set', { parts: r.set.parts }) });
@@ -267,11 +264,8 @@
 
   let hasDeltas = $derived(deltas && deltas.size > 0);
 
-  // Column help for the header tooltip and the Column guide. Plain language,
-  // no marketing - say what the number actually means. Each entry is
-  // {text, unit, dir} so the guide can state the jargon-y bits explicitly (a
-  // casual-user persona read a column name without knowing which direction
-  // was "good").
+  // Column help for the header tooltip and the Column guide: say what the
+  // number actually means, its unit, and which direction is good.
   interface HelpEntry { text: MessageKey; args?: Record<string, number>; unit?: MessageKey; dir?: MessageKey; }
   const HELP: Record<string, HelpEntry> = {
     name:           { text: 'table.help.name' },
@@ -295,13 +289,12 @@
 
   // Fixed-layout column widths (rem). A sortable column is at least as wide as
   // its label plus the sort arrow, measured in the uppercase header face: the
-  // header is a focusable button now, and a narrower cell let a sorted label
-  // spill over its neighbour. Item takes the remainder, down to the
-  // ITEM_FLOOR_REM floor that `floorRem` buys it; wider on bigger desks (the
-  // root font steps at 1900/2500 widen the numeric block ~6% per step). Below
-  // the floor the panel scrolls sideways rather than squeezing Item - and the
-  // floor is derived per view, so a preset only ever pays for the columns it
-  // actually renders.
+  // header is a focusable button, and a narrower cell let a sorted label spill
+  // over its neighbour. Item takes the remainder, down to the ITEM_FLOOR_REM
+  // floor that `floorRem` buys it; wider on bigger desks (the root font steps
+  // at 1900/2500 widen the numeric block ~6% per step). Below the floor the
+  // panel scrolls sideways rather than squeezing Item - and the floor is derived
+  // per view, so a preset only ever pays for the columns it actually renders.
   const COLUMN_DEFS: ColumnSpec[] = [
     { key: 'name', labelKey: 'table.col.name', align: 'left', width: 0 },
     { key: 'owned', labelKey: 'table.col.owned', align: 'right', width: 7, group: true },
@@ -323,10 +316,9 @@
   ];
   let ALL_COLUMNS: ColumnDef[] = $derived(COLUMN_DEFS.map((c) => ({ ...c, label: t(c.labelKey) }) as ColumnDef));
 
-  // Column filtering. (1) drop the delta column when no prior snapshot
-  // is loaded - it'd be all zeros. (2) when a preset specifies a column
-  // allow-list, narrow to it (preserving the preset's order so the
-  // workflow's signal columns come first).
+  // Drop the delta column when no prior snapshot is loaded (it would be all
+  // zeros); a preset's column allow-list keeps its order so the workflow's
+  // signal columns come first.
   let columns: ColumnDef[] = $derived.by(() => {
     let cols = hasDeltas ? ALL_COLUMNS : ALL_COLUMNS.filter((c) => c.key !== 'delta');
     // The advice column earns its width only when some row has a verdict
@@ -372,11 +364,11 @@
   let fittedNote = $derived(fitNote(columns.filter((c) => hidesAt(c.drop ?? 0, fitAt)).map((c) => c.label)));
   let floorRem = $derived(floorAt(fitAt));
 
-  // A preset can carry a default sort (the Ducats preset ranks by plat-per-100-
-  // ducats ascending - best ducat trades first). Re-passing an equivalent
-  // sort must not release a scan hold. Writes go inside
-  // untrack() so they don't re-trigger this effect, and a later user header
-  // click (changes sortKey, not presetSort) is preserved until the next switch.
+  // A preset can carry a default sort (the Ducats preset ranks by
+  // plat-per-100-ducats ascending - best ducat trades first). Re-passing an
+  // equivalent sort must not release a scan hold; writes go inside untrack()
+  // so they don't re-trigger this effect, and a later user header click holds
+  // until the next preset switch.
   let appliedPresetSort: string | null = null;
   $effect(() => {
     const key = presetSort?.key;
@@ -391,9 +383,8 @@
   });
 
   // If the current sort column gets hidden by a preset switch, fall back to the
-  // first visible sortable column. Tracks `columns`; reads/writes sortKey inside
-  // untrack() so the fallback can't re-fire the effect - the old version read
-  // AND wrote sortKey in one body, which the audit flagged as a loop risk.
+  // first visible sortable column. The sortKey write stays inside untrack()
+  // so the fallback cannot re-fire this effect.
   $effect(() => {
     const cols = columns;
     untrack(() => {
@@ -411,9 +402,7 @@
   }
 
   function rowDelta(r: Row): number {
-    // Deltas come from diffOwned which keys by the composite (slug|subtype)
-    // so radiant vs intact relic counts don't collide. Each row carries its
-    // own key already.
+    // Deltas key by slug|subtype so radiant and intact relic counts don't collide.
     return deltas.get(r.key ?? r.slug) ?? 0;
   }
 
@@ -460,7 +449,7 @@
   $effect(() => { onfiltered?.(sorted, filterActive); });
 
   // Pagination - clamps current page when sorted/pageSize change so the
-  // user doesn't end up on an empty trailing page after filtering.
+  // user does not end up on an empty trailing page after filtering.
   let maxPage = $derived(Math.max(0, Math.ceil(sorted.length / pageSize) - 1));
   let currentPage = $derived(Math.min(page, maxPage));
   let pageStart = $derived(currentPage * pageSize);
@@ -912,7 +901,6 @@
   .scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--radius-ctl); }
   .scroll::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 
-  /* ---- rails and bars (Flow v2 anatomy) ---- */
   .rail, .bar {
     display: flex;
     align-items: center;
@@ -1011,7 +999,6 @@
     font-size: var(--text-caption);
   }
 
-  /* ---- the table: fixed layout, shared colgroup ---- */
   /* `min-width` is set inline from `floorRem`, not here: presets with few
      columns don't need the full-width floor, and a static value in this rule
      handed every one of them the sixteen-column view's. */
@@ -1066,8 +1053,6 @@
   /* With a picture, the name and its tags wrap beside it, never under it. */
   :global(html[data-density='visual']) .name-clip { display: flex; align-items: center; }
   .name-text { min-width: 0; }
-  /* Pick rows: rank glyph, bold name, reason spanning the trailing columns
-     with the parent's List/× at its right end. */
   .pick-rank {
     float: left;
     width: 1rem;
@@ -1099,20 +1084,14 @@
   }
   th.right button.sort { justify-content: flex-end; }
   th button.sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  /* Hairline row dividers only (was additionally zebra-striped on even
-     rows) - the hairline + this hover tint carry row separation on their
-     own now that the header/panel borders read at proper contrast. */
   tbody tr:hover td { background: var(--panel-2); }
-  /* The price a row is about is ink 600 (design-system's td.price rule); the
-     sort key is ink 500; context numbers stay muted. */
+  /* The price a row is about is ink 600; the sort key is ink 500; context
+     numbers stay muted. */
   td.col-low_sell { color: var(--fg); font-weight: 600; }
   td.col-sell_score { color: var(--fg); font-weight: 500; }
-  /* Rows with nothing left to sell (leveled gear ate the whole stack, or
-     the "keep copies" reserve did) stay visible but recede - still useful
-     as inventory context, not an action item. Was `opacity: 0.5`, which
-     silently dropped already-low-contrast --muted text below WCAG AA;
-     this keeps every row's text at a token with checked contrast and just
-     forces the name cell down to --muted instead of --fg. */
+  /* Rows with nothing left to sell (leveled gear ate the stack, or the keep
+     reserve did) stay visible but recede; a muted token rather than opacity
+     keeps their text at WCAG AA contrast. */
   tbody tr.row-dim td { color: var(--muted); }
   tbody tr.row-dim td.col-name, tbody tr.row-dim td.col-sell_score, tbody tr.row-dim td.col-low_sell { color: var(--muted); font-weight: 400; }
   td a { color: var(--fg); text-decoration: none; }
@@ -1131,14 +1110,12 @@
     font-size: var(--text-caption);
     color: var(--muted);
   }
-  /* Leveled gear is a harder constraint than the Keep-copies reserve - the
-     game itself won't let you trade it, not just a local preference - so it
-     gets a distinct (warmer) tint inside the same kept-note suffix. */
+  /* Leveled gear cannot be traded at all (a game rule, not a preference like
+     Keep copies), so it gets a distinct, warmer tint. */
   .leveled-note {
     color: var(--warn);
   }
 
-  /* Δ-90d treatment: the trend badge sits in its own column with directional colour. */
   th.nosort { cursor: default; }
   th.nosort:hover { background: var(--panel-2); }
   .trend {
@@ -1150,9 +1127,8 @@
   .trend.down { color: var(--bad); }
   .trend.flat { color: var(--muted); }
 
-  /* Raw-value column: the total leads; the per-unit ask average rides
-     along as the highlighted "@price" so the multiplier is auditable
-     at a glance. */
+  /* Raw-value column: the total leads; the per-unit ask average rides along as
+     the highlighted "@price" so the multiplier is auditable at a glance. */
   .ask-avg {
     margin-left: var(--s1);
     font-size: var(--text-caption);
@@ -1160,9 +1136,9 @@
     color: var(--accent);
   }
 
-  /* Ducat column treatment. Warm-gold tint on the number itself so the
-     domain signal reads at a glance; a quiet "deal" badge rather than a
-     row-level highlight (which would compete with sell_score sorting). */
+  /* Ducat column treatment. Warm-gold tint on the number itself so the domain
+     signal reads at a glance; a quiet "deal" badge rather than a row-level
+     highlight (which would compete with sell_score sorting). */
   .ducat-num { color: var(--ducat); }
   .ducat-badge {
     display: inline-block;

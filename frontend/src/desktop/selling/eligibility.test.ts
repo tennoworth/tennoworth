@@ -5,7 +5,6 @@ import {
   type EligibilityInputs,
 } from './eligibility';
 
-/** Inputs for an inventory that is ready to list. */
 function ready(over: Partial<EligibilityInputs> = {}): EligibilityInputs {
   return {
     hasSnapshot: true,
@@ -49,8 +48,7 @@ describe('listingBlockReason', () => {
   });
 
   // The order matters: each message tells the user a different next action, so
-  // when two conditions hold the more fundamental one has to win. These are the
-  // precedence rules the shell encoded inline and nothing could observe.
+  // when two conditions hold the more fundamental one has to win.
   it('reports the most fundamental blocker first', () => {
     // No snapshot outranks everything - nothing else can be evaluated.
     expect(
@@ -88,9 +86,9 @@ describe('listingBlockReason', () => {
     ).toMatch(/unavailable for some items/);
   });
 
-  // The goal blocks listing while every quantity is known as an estimate, so
-  // without its own reason the gate fell through to "Check WFM listings",
-  // which reruns the same failure.
+  // The goal blocks listing while every quantity is known as an estimate;
+  // without its own reason the gate would fall through to "Check WFM
+  // listings", which reruns the same failure.
   it('names the goal ahead of the listings it cannot check, and after the scan', () => {
     const goal = ready({ goalUnresolved: true, unchecked: 1 });
     expect(listingBlockReason(goal)).toMatch(/crafting goal/);

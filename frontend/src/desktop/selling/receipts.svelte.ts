@@ -1,7 +1,5 @@
 // Session record of what was just listed, so the row the user acted on can say
-// so. After Send and Done the Sell view used to look exactly as before - the
-// pick still offered List, and the only mention that new listings start hidden
-// was in the dialog that had just closed.
+// so, including that new listings start hidden.
 
 import type { ItemResult } from '../../contracts/data';
 

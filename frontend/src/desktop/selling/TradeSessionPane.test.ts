@@ -48,8 +48,8 @@ describe('native Trade Session planning', () => {
     session.resolve({ allowance: { remaining: 8, snapshot_id: 'one' }, copies: {}, orders_read: true, listings: 0, bulk_slugs: [] });
     await waitFor(() => expect(services.evaluateTradeSession).toHaveBeenCalledTimes(1));
   });
-  // The header's "8 remaining" sat beside "Up to 8 estimated trades": one
-  // number with two meanings. Both now say what the number counts.
+  // The daily allowance and the budget cap are both named, so one number never
+  // carries two meanings.
   it('names the daily allowance and the budget cap it sets', async () => {
     await mountPane();
     expect(screen.getByText(/^8 trades left today$/)).toBeTruthy();

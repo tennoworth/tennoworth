@@ -76,10 +76,9 @@
   }
 </script>
 
-<!-- One table for every listing. Health used to be a second panel that
-     listed the same orders with different columns; it is now a column and a
-     row state, with each fix beside the item it repairs. Live ask and bid are
-     always reserved, so a live check fills cells instead of moving controls. -->
+<!-- One table for every listing, with each fix beside the item it repairs.
+     Live ask and bid are always reserved, so a live check fills cells instead
+     of moving controls. -->
 <section class="view-header">
   <h2>{t('orders.title')}</h2>
   <p class="lede">{t('orders.lede')}</p>

@@ -53,7 +53,6 @@ const TYPE_LABELS: Record<InventoryCategory | CatalogCategory, MessageKey> = {
   Unknown: 'sell.type.Unknown',
 };
 
-/** The catalog key naming item type `type`, or null for a category without one. */
 export function typeLabelKey(type: string): MessageKey | null {
   return Object.hasOwn(TYPE_LABELS, type) ? TYPE_LABELS[type as keyof typeof TYPE_LABELS] : null;
 }

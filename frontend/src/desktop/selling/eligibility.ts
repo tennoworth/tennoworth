@@ -1,25 +1,16 @@
 /**
  * When a listing batch may be sent, and what the button should offer instead.
- *
- * These rules lived inline in `DesktopShell.svelte` as a chain of `$derived`
- * closures, which made the decision untestable: observing it required mounting a
- * ~1600-line component. They are the app's listing gate, so a wrong precedence
- * either blocks a user who could list or lets them post with a quantity nobody
- * verified - both worth a table test.
- *
- * The inputs are computed by the shell from its controllers; nothing here reads
- * state, so the rules can be pinned directly.
+ * This is the app's listing gate: a wrong precedence either blocks a user who
+ * could list or lets them post with a quantity nobody verified.
  */
 import { t } from '../../i18n/i18n.svelte';
 
 export interface EligibilityInputs {
   /** A game scan produced the displayed inventory. */
   hasSnapshot: boolean;
-  /** A scan is currently running. */
   pullingInventory: boolean;
   /** The protection allocation describes the displayed inventory. */
   allocationMatches: boolean;
-  /** A protection state exists at all. */
   hasProtection: boolean;
   /** Snapshot the protection state was computed against. */
   protectionSnapshotId: number | null;

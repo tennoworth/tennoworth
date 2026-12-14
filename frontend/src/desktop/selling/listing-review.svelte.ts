@@ -19,7 +19,6 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import { humanError } from '../../contracts/errors';
   import { variantEntry } from '../../domain/market';
 
-  /** Row shape the selling controller passes in (see openListingFlow). */
   import type { ListingCandidate as InputRow } from '../../contracts/listing';
 
   interface PlanRow {
@@ -214,15 +213,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     });
   }
 
-  // Re-initialize when the modal OPENS - and only then.
-  //
-  // `rows` is read through untrack() deliberately. The caller passes
-  // `reviewRowsOverride ?? listableRows.slice(0, MAX_PLAN_ITEMS)`, and that .slice() mints
-  // a fresh array identity every time the `listableRows` derived recomputes.
-  // Tracking it meant any background recompute while the modal was open
-  // re-ran this init and threw away the user's in-flight price and quantity
-  // edits, mid-review, on a whole batch of listings. The rows to review are
-  // whatever they were when the modal opened; nothing here wants live updates.
+  // Re-initialize only when the modal opens. `rows` is read untracked: a
+  // background recompute mints a fresh array, and tracking it would throw away
+  // the user's in-flight price and quantity edits mid-review.
   $effect(() => {
     if (input.open) {
       reviewEpoch++;
@@ -409,7 +402,6 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     });
   });
 
-  // ---- Live prices (desktop only) ----
   // The prefill comes from the 3-hourly snapshot. One click asks WFM for the
   // ≤5 best ONLINE asks/bids for each selected row's exact tier (rank /
   // relic refinement) - the price you'd actually be competing with right

@@ -1,21 +1,17 @@
 <script lang="ts">
-  // Demand for one row: usage share, a liquidity read, and who buys it.
-  //
-  // Deliberately small - it sits in a table cell next to the price, because
-  // its whole job is to break the tie between two rows that look identical on
-  // price and spread. The tooltip carries the honesty the cell has no room
-  // for: which parent the figure came from, and which year DE measured.
+  // Demand for one row: usage share, a liquidity read, and who buys it. Its job
+  // is to break the tie between two rows that look identical on price and
+  // spread; the tooltip says which parent the figure came from and which year
+  // DE measured.
   import type { DemandRead } from '../../contracts/generated/domain';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import type { MessageKey } from '../../i18n/en';
 
   let { demand }: { demand: DemandRead } = $props();
 
-  // Terse on purpose. This is a tie-breaker cell in a fixed-layout table, and
-  // the full phrases ("sells today", "underpriced") measured ~148px against a
-  // column that cannot grow - they were clipped mid-word. The long form moves
-  // into the tooltip, which is where this cell already keeps what it has no
-  // room to say.
+  // Terse on purpose: a fixed-layout table cell cannot grow, and the full phrases
+  // ("sells today", "underpriced") were clipped mid-word. The long form moves
+  // into the tooltip.
   const LABEL: Record<DemandRead['liquidity'], MessageKey | null> = {
     'sells-today': 'demand.fast',
     underpriced: 'demand.cheap',

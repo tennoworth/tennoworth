@@ -10,7 +10,6 @@ import { installTauri, removeTauri } from '../../dev/testing/test-utils';
 afterEach(() => { cleanup(); removeTauri(); });
 
 const verdict = (kind: QuantityKind, fits: number): OrderQuantity => ({ kind, listed: 3, fits, scanned: 3, given: 0, unsure: 0, certain: true });
-/** The desktop answers the order verdicts, and live prices when given. */
 function desktop(orders: Record<string, OrderQuantity>, live: unknown = null) {
   installTauri(vi.fn(async (cmd: string) => cmd === 'order_verdicts' ? { evidence: { kind: 'watched' }, orders, checked: { count: 0, of: 0 }, watched_until: null } : cmd === 'live_top_prices' ? live : null), undefined);
 }
@@ -68,7 +67,7 @@ it('offers the keep rules on a kept-copies listing with nothing to lower to', as
   expect(transport.updateOrder).not.toHaveBeenCalled();
 });
 
-// D1: on the pad, a verdict the app cannot vouch for is a row to read.
+// On the pad, a verdict the app cannot vouch for is a row to read.
 it('shows a verdict the app cannot vouch for as a row with nothing to press', async () => {
   desktop({ barrel: { ...verdict('excess', 1), certain: false } });
   const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel')]), updateOrder: vi.fn(), applyQuantityFix: vi.fn() } as unknown as DesktopCapabilities;

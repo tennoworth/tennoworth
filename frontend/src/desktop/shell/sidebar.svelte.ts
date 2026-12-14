@@ -32,8 +32,7 @@ export class SidebarLayout {
 
   /** Keyboard resizing on the separator; returns whether the key was used. */
   key(key: string): boolean {
-    // Enter only, as a window splitter does: Space on the way past was a
-    // surprise collapse.
+    // Enter only, as a window splitter does; Space on the way past was a surprise collapse.
     if (key === 'Enter') { this.toggle(); return true; }
     if (key === 'ArrowLeft') {
       if (this.collapsed) return true;

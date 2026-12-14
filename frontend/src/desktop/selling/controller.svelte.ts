@@ -28,16 +28,10 @@ export class ListingController {
   submitting = $state(false);
   /** A pending read was asked for while a send was in flight. */
   private refreshAfterSend = false;
-  /** Re-read the saved batch.
-   *
-   * While a send is in flight the saved file is a snapshot of *work in
-   * progress*, not a record of unfinished work: the native side writes it
-   * before the first request and deletes it once the batch completes. Reading
-   * it mid-send therefore captures an all-pending plan that is about to stop
-   * existing, and nothing re-reads it afterwards - so a close during a send
-   * would leave a phantom "interrupted batch" that Resume cannot act on. A
-   * request made during a send is held and replayed once the send settles.
-   */
+  /** Re-read the saved batch. While a send is in flight the saved file is
+   *  work in progress, written before the first request and deleted once the
+   *  batch completes: a read then would leave a phantom "interrupted batch"
+   *  that Resume cannot act on, so it is held until the send settles. */
   async refreshPendingPlan(): Promise<boolean> {
     if (this.submitting) {
       this.refreshAfterSend = true;

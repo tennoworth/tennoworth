@@ -1,7 +1,3 @@
-// Event-wiring tests for the listing review modal: the submit flow, the
-// lock-state routing (needs_login / needs_unlock -> auth dialogs), and the
-// bulk-visibility toggle. The lib layer (limits, format) is covered by its own
-// tests; this file drives the component itself, which the lib tests can't.
 import { describe, it, expect, vi } from 'vitest';
 import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
@@ -220,8 +216,8 @@ describe('ListingReviewModal', () => {
     await waitFor(() => expect(screen.getByText('2 now visible')).toBeTruthy());
   });
 
-  // The visibility follow-up used to be reported as done the moment the call
-  // returned, so a rejected toggle still ended with "buyers can see them now".
+  // A rejected visibility toggle must not end with "buyers can see them now":
+  // the call returning is not the change landing.
   it('does not claim the listings are visible when the toggle was not accepted', async () => {
     const transport = makeTransport({
       submitPlan: vi.fn().mockResolvedValue({
@@ -341,14 +337,12 @@ describe('ListingReviewModal', () => {
         { slug: 'accelerated_blast', rank: 0, subtype: null },
         { slug: 'ash_prime_blueprint', rank: 0, subtype: null },
       ]);
-      // ask rendered as a clickable price; the row with no online seller says so
       const ask = await screen.findByRole('button', { name: '12p' });
       expect(screen.getByText('no ask')).toBeTruthy();
       // the prefilled 18p is above the 12p live ask → warned; click matches it
       expect(screen.getByDisplayValue('18')).toBeTruthy();
       await fireEvent.click(ask);
       expect(screen.getByDisplayValue('12')).toBeTruthy();
-      // and the bulk "match lowest asks" control appeared
       expect(screen.getByRole('button', { name: /Match lowest asks/ })).toBeTruthy();
     });
 

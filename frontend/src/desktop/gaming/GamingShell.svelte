@@ -99,7 +99,6 @@
       settleFocus = pane ? focusSectionDefault(pane) : () => {};
     });
   }
-  /** The focused row's item in the shared picture viewer, with its copy buttons. */
   function details() {
     const row = document.activeElement instanceof HTMLElement ? document.activeElement.closest<HTMLElement>('[data-item-slug]') : null;
     if (!row || !root?.contains(row) || !row.dataset.itemSlug) return;
@@ -299,8 +298,7 @@
   .gaming :global(.gm-tags) { display: flex; flex-wrap: wrap; gap: var(--s1); }
   .gaming :global(.gm-tip) { margin: 0; font-size: var(--text-caption); }
 
-  /* One focus, the ink inversion with the row cursor's square, however it
-     arrived: a pad moves focus from script, which :focus-visible may not mark. */
+  /* A pad moves focus from script, which :focus-visible may not mark. */
   .gaming :global(:is(.gm-row, .gm-card, .gm-action, .gm-tab):focus) {
     outline: none;
     background: var(--ink-bar);

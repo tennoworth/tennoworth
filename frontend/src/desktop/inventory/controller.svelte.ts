@@ -246,8 +246,7 @@ export class InventoryController {
   }
 
   /**
-   * Adopt a scan the app took on its own (see auto-scan.svelte.ts). Same path as
-   * a user-requested scan, minus the request: the payload is already parsed and
+   * Adopt a scan the app took on its own. The payload is already parsed and
    * validated, so nothing here may report "couldn't scan".
    */
   async adoptScan(data: Inventory, snapshotId: number | null): Promise<void> {
@@ -287,7 +286,7 @@ export class InventoryController {
           }
         }
         // No explicit recompute: the results $effect tracks resolved/market and
-        // flushes before paint - the old call here just computed everything twice.
+        // flushes before paint.
         if (generation !== this.generation) return;
         this.phase = 'done';
       }

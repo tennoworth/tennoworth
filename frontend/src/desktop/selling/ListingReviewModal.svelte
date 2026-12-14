@@ -14,8 +14,7 @@
 
   const controller = createListingReview({ get transport() { return transport; }, get open() { return open; }, set open(value) { open = value; }, get rows() { return rows; }, get listingBlockReason() { return listingBlockReason; }, get currentSnapshotId() { return currentSnapshotId; }, get sessionEpoch() { return sessionEpoch; }, get priceRule() { return priceRule; }, get priceTolerance() { return priceTolerance; }, get market() { return market; }, get sessionRequest() { return sessionRequest; }, get onauthrequired() { return onauthrequired; }, get onclose() { return onclose; }, get onsent() { return onsent; }, get onvisible() { return onvisible; }, get sendThrough() { return sendThrough; } }, useDesktopServices());
   onMount(() => controller.start());
-  // Escape after editing asks first: many people press it to leave one field,
-  // and it used to throw every price and quantity away.
+  // Escape after editing asks first: many people press it to leave one field.
   let edited = $state(false);
   let confirmDiscard = $state(false);
   let dialogNode = $state<HTMLElement>();
@@ -449,9 +448,8 @@
     font-size: var(--text-caption);
     margin-left: var(--s1);
   }
-  /* Leveled gear is a harder constraint than the Keep-copies reserve - the
-     game itself won't let you trade it - so it gets the same warm tint
-     ResultsTable uses for its owned-column note. */
+  /* Leveled gear cannot be traded at all (a game rule, not a preference like
+     Keep copies), so it gets the warm tint ResultsTable uses. */
   .leveled-note { color: var(--warn); }
   .kept-note { color: var(--muted); }
   input[type="number"] {

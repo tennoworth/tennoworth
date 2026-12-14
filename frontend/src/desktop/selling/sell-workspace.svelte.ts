@@ -91,19 +91,17 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
 
   let visibleColumns = $derived<string[] | null>(filters.columnChoice[filters.columnKey] ?? preset?.columns ?? null);
   // A preset's optional default sort, handed to ResultsTable. Stable object
-  // identity per preset → switching presets re-applies it; header clicks don't.
+  // identity per preset -> switching presets re-applies it; header clicks don't.
   // Spread a fresh object so the derived's identity changes whenever it
   // recomputes - re-selecting a preset then re-applies its sort.
   let presetSort = $derived.by(() => {
     const sort = preset?.defaultSort;
     return sort ? { ...sort } : null;
   });
+
   // The filter cascade's inputs, bundled for domain/filter-engine.ts - the
   // hand-set sliders/chips plus whatever the active preset restricts
   // (vault-only, ducats-only, min-volume, min-median).
-  // The latest scan for the My orders panel's "you list ×5 but own 2" / "not
-  // owned" checks.
-
   let sparesOnly = $derived(!!preset?.sparesOnly);
   let filterState = $derived<FilterState>({
     minPrice: filters.minPrice, minOwned: filters.minOwned, typeFilter: filters.typeFilter, hideAtLvl: filters.hideAtLvl, activeTags: filters.activeTags,
@@ -116,19 +114,16 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     adviceOnly: !!preset?.adviceOnly,
   });
 
-  // ---- Hold-or-sell advisor inputs ----
   // The year-long history loads once, on demand, the first time a surface
-  // that uses advice opens (the Hold/Sell preset or the Set picks view) -
-  // same lazy pattern as the market browser's 1-year toggle. Verdicts
-  // degrade gracefully to the calendar-only rules until it lands.
+  // that uses advice opens (the Hold/Sell preset or the Set picks view).
+  // Verdicts degrade to the calendar-only rules until it lands.
   const historyResult = new DomainResult<History | null>(() => null);
   let advisorHistory = $derived(historyResult.value);
   // The per-calculation gates live in features/selling/calc-inputs so they can be
   // tested without mounting this component. The effects below supply the inputs
   // and the recompute epoch; the policies decide whether there is anything to run.
-  // Getters, not a $derived object: each effect then depends only on the fields
-  // its policy reads. One derived object made every calculation restart when any
-  // input changed, so toggling "spares only" blanked the default scoring.
+  // Getters, not a $derived object, so each effect depends only on the fields
+  // its policy reads.
   const calcInputs: CalcInputs = {
     get owned() { return inventory.resolved.owned; },
     get previousOwned() { return inventory.previousOwned; },
@@ -169,9 +164,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   $effect(() => {
     // Depend ONLY on the filter primitives that define a preset (the void reads
     // below). Read/write activePreset inside untrack() so nulling the selection
-    // when the user hand-edits a filter can't re-trigger this effect - the old
-    // version read AND wrote activePreset in the same body, which re-fired it
-    // (flagged in the audit).
+    // when the user hand-edits a filter can't re-trigger this effect.
     void filters.minPrice; void filters.minOwned; void filters.hideAtLvl; void filters.typeFilter; void filters.activeTags.size;
     untrack(() => {
       if (filters.activePreset === null) return;
@@ -282,11 +275,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let setRecos = $derived(setResult.value.filter(reco => !(inventory.market?.set_to_parts?.[reco.set_slug]?.parts ?? []).some(part => unknownSlugs.has(part.slug))));
 
 
-  // Available tags = every tag that appears on a row surviving the OTHER
-  // filters (price/owned/type/kept), with its live count. Empty chips
-  // (count 0) are still rendered (strikethrough) so the user can see what
-  // categories exist in their inventory rather than wondering where they
-  // went. Sorted by count desc, then alphabetical.
+  // Available tags: every tag on a row surviving the OTHER filters
+  // (price/owned/type/kept), with its live count. Empty chips still render so
+  // the user can see what categories exist in their inventory.
   let availableTags = $derived.by(() => {
     if (!inventory.resolved.owned.size || !inventory.market) return [];
     return computeAvailableTags(new Map([...inventory.resolved.owned, ...guidedSets.sets]), inventory.market, filterState, adviceMap);
@@ -305,7 +296,6 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   });
 
 
-  // Total theoretical plat across visible results - for the stats strip.
   let totalPotential = $derived(
     results.reduce((s, r) => s + r.potential_plat, 0)
   );
@@ -313,8 +303,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // Since-last-scan deltas for the Sell summary cells. The previous snapshot is
   // pushed through the SAME filter cascade as the live one, so "Sellable ▲12"
   // means twelve more rows under the current preset/filters - not a different
-  // definition of sellable. One extra computeResults per filter change; the
-  // cascade costs ~0.1 ms on a 2k-item inventory (measured 2026-08-01).
+  // definition of sellable.
   let prevSummary = $derived.by(() => {
     if (!inventory.previousOwned || !inventory.market || previousFacts.phase !== 'done' || currentFacts.phase !== 'done') return null;
     const rows = computeFilteredResults(inventory.previousOwned, inventory.market, filterState, previousFacts.value);
@@ -338,7 +327,6 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     return { added, removed, changed };
   });
 
-  // Friendly diagnosis of WHY the table is empty so we don't just shrug.
   let emptyReason = $derived.by(() =>
     currentFacts.phase !== 'done' || (filterState.adviceOnly && advisorResult.phase !== 'done') ? null : computeEmptyReason(inventory.resolved.owned, inventory.market, filterState, results.length, filters.activePreset, adviceMap)
   );
@@ -364,7 +352,6 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let baroState = $derived(voidTrader ? baroPhase(voidTrader.activation, voidTrader.expiry, getNow()) : null);
   // Ticks each minute and on focus (see the onMount below). Anything that shows
   // time left reads this: `Date.now()` inside a `$derived` is not tracked.
-
   return { clear,
     get voidTrader() { return voidTrader; },
     get ducatStats() { return ducatStats; },

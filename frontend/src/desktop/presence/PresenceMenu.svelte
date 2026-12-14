@@ -65,8 +65,7 @@
     return () => removeEventListener('resize', fit);
   });
 
-  // A refused pick leaves the clicked radio checked in the DOM while the
-  // committed status did not move; put the group back to what is true.
+  // A refused pick leaves the clicked radio checked in the DOM; put the group back to what is true.
   async function pick(choice: PresenceChoice): Promise<void> {
     await presence.set(choice);
     for (const input of choices?.querySelectorAll('input') ?? []) input.checked = input.value === presence.status?.status;

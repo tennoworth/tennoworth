@@ -3,9 +3,6 @@
 </script>
 
 <script lang="ts">
-  // One shared explanation of the visible columns. It replaced a 14px "?" per
-  // header that floated over the neighbouring column and could not share a
-  // header with a real sort button.
   import { t } from '../../i18n/i18n.svelte';
 
   let { entries }: { entries: GuideEntry[] } = $props();
@@ -63,11 +60,9 @@
   /* Rendered inside the table toolbar, whose nowrap would otherwise reach it. */
   dialog.column-guide { max-width: 44rem; overflow: hidden; white-space: normal; }
   dialog.column-guide[open] { display: flex; flex-direction: column; }
+  /* Not `flex: 1`: a 0% basis collapses the form to its padding in WebKitGTK. */
   /* Anchored on the dialog's class so these outrank the shared cryptobox rules,
      which stack a form header's title over its description. */
-  /* Content-sized, shrinking only at the dialog's max-height. `flex: 1` (a 0%
-     basis) collapsed the form to its padding in WebKitGTK, whose auto-height
-     dialog then showed nothing but the title rail. */
   .column-guide form { min-height: 0; flex: 0 1 auto; }
   .column-guide header { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s3); text-align: left; }
   .column-guide h3 { flex: 1; }

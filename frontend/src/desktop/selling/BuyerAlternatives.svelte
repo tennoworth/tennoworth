@@ -40,8 +40,8 @@
   });
   // `now` only matters where the comparison's freshness flips: when the
   // observation time is reached (clock skew) and 60s after it. One timer per
-  // boundary replaces a once-a-second tick that ran even in hidden views; the
-  // write lands in the timer callback, outside this effect's tracking.
+  // boundary replaces a once-a-second tick, and the write lands in the timer
+  // callback, outside this effect's tracking.
   $effect(() => {
     const observed = Date.parse(quote?.buyer_book?.observed_at ?? '');
     const at = now;

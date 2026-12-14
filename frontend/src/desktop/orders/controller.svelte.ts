@@ -91,10 +91,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     toastQueue.dispose();
   }
 
-  // Stale-async guard: only the newest
-  // load may commit. Two GET /orders can be in flight at once (e.g. a manual
-  // Refresh during a slow load), and without this an older response landing
-  // second overwrites the newer one.
+  // Only the newest load may commit: an older GET /orders landing second
+  // would overwrite the newer one.
   let loadGen = 0;
 
   function loadOrders(): Promise<void> {
@@ -111,11 +109,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       })
       .catch((e: unknown) => {
         if (gen !== loadGen) return;
-        // A locked/no-login session is an auth hand-off, not a load error: the
-        // parent opens the saved sign-in (or the sign-in dialog), and the
-        // input.sessionEpoch bump re-fires this fetch on success. Kept distinct from
-        // 'error' so a cancelled dialog leaves an actionable "unlock required"
-        // state instead of a stale failure.
+        // A locked/no-login session is an auth hand-off, not a load error: a
+        // cancelled dialog leaves an actionable "unlock required" state, and
+        // the sessionEpoch bump re-fires this fetch on success.
         if (e instanceof DesktopCmdError && (e.code === 'needs_login' || e.code === 'needs_unlock')) {
           phase = 'locked';
           // A hidden view never asks for sign-in: the user may have just
@@ -128,15 +124,12 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       });
   }
 
-  // Load on mount and again when the parent bumps input.sessionEpoch - a fetch that
-  // was gated on needs_login/needs_unlock retries the moment the session is
-  // unlocked (the transport is a boot-time constant, so nothing else retriggers).
+  // Only sessionEpoch triggers a load: the transport is read untracked, so a
+  // parent re-passing its props cannot refetch.
   $effect(() => {
     void input.sessionEpoch;
-    // Only the epoch triggers a load: the transport is read untracked, so a
-    // parent re-passing its props cannot refetch. A session change while the
-    // view is hidden (a logout from Settings) drops the old rows instead of
-    // fetching, and the next return loads for the new session.
+    // A session change while the view is hidden (a logout from Settings) drops
+    // the old rows instead of fetching, and the next return loads for the new session.
     untrack(() => {
       // Live quotes are per account (platform, own-order exclusion): a new
       // session must not inherit the old one's, finished or still in flight.
@@ -167,9 +160,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     if (!on) { input.onchanged?.(); if (phase === 'done') loadVerdicts(); }
   }
 
-  // The desktop command relays WFM rejections as a per-order
-  // {status:"error", message} body. Treating "no throw" as success applied
-  // the edit locally while WFM kept the old value - silent desync.
+  // WFM rejections arrive as a per-order {status:"error", message} body, not a
+  // throw; treating no throw as success would desync the row from WFM.
   function assertOrderOk(r: unknown): void {
     const res = r as { status?: string; message?: string } | null;
     // Only a literal 'ok' is WFM accepting the change. 'pending' and
@@ -273,8 +265,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     }
   }
 
-  // The input.market snapshot keys on slug, so an order that never resolves to one
-  // simply cannot be price-checked. Same defensive shape as itemName.
+  // The market snapshot keys on slug, so an order that never resolves to one
+  // cannot be price-checked.
   function itemSlug(o: OwnOrder): string {
     return o.slug ?? '';
   }
@@ -309,7 +301,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     );
   });
 
-  // Applies the suggestion as a normal price edit - same transport call, same
+  // Applies the suggestion as a normal price edit - same transport call and
   // success assertion, so a WFM rejection cannot silently desync the row.
   async function reprice(row: DriftRow): Promise<void> {
     const o = orders.find((x) => x.id === row.id);
@@ -329,7 +321,6 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     }
   }
 
-  // ---- Listing health (live top-of-book + owned quantities) ----
   // "Check live" asks WFM for the exact-tier top-of-book of every SELL listing
   // with the user's own order already excluded (wfm-trading does that by
   // username), then `assessListings` turns it plus the last scan's owned
@@ -505,7 +496,6 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     );
   }
 
-  // ---- Show / Narrow controls on the orders table's bar ----
   type Show = 'all' | 'sell' | 'buy' | 'hidden' | 'issues';
   let show = $state<Show>('all');
   let nameFilter = $state('');

@@ -1,5 +1,3 @@
-// Ledger panel: renders trades + totals from the desktop, the "log not found"
-// state, and the auto-close toggle saves through its typed command.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';

@@ -5,7 +5,7 @@
  * resolved colour mode, which only the webview knows. Native receives the
  * resolved colour, applies it to the window and tray, and keeps it for the next
  * launch. The shell owns the instance so the panel and the theme follower share
- * one source of truth - the same arrangement as the automatic-scan controller.
+ * one source of truth.
  */
 import type { SettingsStore } from '../../contracts/state-store';
 import type { AppIconCapability, AppIconColour } from '../../contracts/desktop';

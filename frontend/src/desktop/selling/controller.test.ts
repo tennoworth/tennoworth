@@ -3,7 +3,6 @@ import { ListingController, WfmAccessController } from './controller.svelte';
 import type { AccessStatus } from '../../contracts/generated/desktop';
 import type { PendingPlan } from '../../contracts/data';
 
-/** A saved batch with one item still to send. */
 const unfinished: PendingPlan = {
   plan_id: 'p',
   started_at: '2026-09-21T10:00:00Z',
@@ -33,11 +32,8 @@ it('reads the saved batch straight through when nothing is in flight', async () 
   expect(c.pendingPlan).toEqual(unfinished);
 });
 
-/// The defect: the native side writes the plan before the first request and
-/// deletes it once the batch completes, so a read during a send captures work
-/// in progress. Nothing re-read it afterwards, so closing the review mid-send
-/// left a phantom interrupted batch that Resume could only answer with
-/// `no_pending`.
+// The native side writes the plan before the first request and deletes it once
+// the batch completes, so a read during a send captures work in progress.
 it('holds a read made during a send and replays it once the send settles', async () => {
   let settle!: () => void;
   let reads = 0;
@@ -205,7 +201,6 @@ it('says so when a resume leaves an unconfirmed listing unsettled, until the nex
   expect(c.resumeUnresolved, 'the banner must not look untouched').toBe(true);
   expect(c.sessionEpoch, 'nothing was listed, so nothing reloads').toBe(epoch);
 
-  // A resume that settles the batch clears it.
   resume.mockResolvedValue({ plan_id: 'p', results: [{ slug: 'primed_flow', status: 'ok' }] });
   saved = null;
   await c.doResume();

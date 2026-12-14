@@ -1,14 +1,11 @@
 /**
- * Automatic scanning, seen from the webview.
- *
- * Owns the one user-visible decision the loop cannot make for itself: a scan
- * that finishes on its own either replaces the inventory on screen or waits for
- * "Load new scan". It also owns the hold that suspends scanning while an
- * interactive listing flow is open, because a background scan records a new
- * snapshot and a listing submit is rejected unless it names the latest one.
+ * A scan that finishes on its own either replaces the inventory on screen or
+ * waits for "Load new scan". Scanning is held while an interactive listing
+ * flow is open, because a background scan records a new snapshot and a
+ * listing submit is rejected unless it names the latest one.
  *
  * The settings live here rather than in the Settings panel so the shell and the
- * panel read one source of truth - the same arrangement as the theme controller.
+ * panel read one source of truth, as with the theme controller.
  */
 import type { Inventory } from '../../contracts/data';
 import type { AutoScanSettings, AutoScanStatus, DesktopCapabilities } from '../../contracts/desktop';
@@ -28,11 +25,9 @@ export interface AutoScanDeps {
     'getAutoScanSettings' | 'updateAutoScanSettings' | 'autoScanStatus' | 'setAutoScanHold'
   >;
   listen: DesktopServices['listenForTauriEvent'];
-  /**
-   * Validate and parse a background scan. The shell supplies the adapter's own
-   * parser, so the command response and the event enforce one snapshot-identity
-   * rule rather than two that can drift.
-   */
+  /** Validate and parse a background scan. The shell supplies the adapter's own
+   *  parser, so the command response and the event enforce one snapshot-identity
+   *  rule rather than two that can drift. */
   parse: (raw: RawScannedInventory) => { data: Inventory; snapshotId: number | null };
   adopt: (data: Inventory, snapshotId: number | null) => Promise<void> | void;
   /** True while a listing review or Trade Session batch is being prepared. */

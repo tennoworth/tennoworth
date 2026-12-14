@@ -1,7 +1,3 @@
-// Component-level tests for the Sell view: the pick strip (snooze), the
-// tag-chip toggle, the "List N on WFM" staging label, and the empty-state
-// quick-fix buttons. The scoring itself is covered by sell-priority.test.ts
-// + the parity fixture; this file drives the component's event wiring.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
@@ -84,7 +80,6 @@ describe('SellPane', () => {
     expect(chip.getAttribute('aria-pressed')).toBe('false');
     await fireEvent.click(chip);
     await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));
-    // clearing the selection renders the explicit clear button
     await waitFor(() => expect(screen.getByRole('button', { name: /clear/ })).toBeTruthy());
   });
 
@@ -118,8 +113,8 @@ describe('SellPane', () => {
     expect(onLine()).toEqual(['mod', 'melee', 'Jat Kittag']);
   });
 
-  // The figure used to be the rounded clearing price: 3p per trade for a pick
-  // whose listing starts at the 5p floor.
+  // A pick whose listing starts at the 5p floor quotes 5p per trade, not the
+  // rounded 3p clearing price.
   it('quotes the per-trade figure at the price the listing starts at', () => {
     const cheap = row({ low_sell: 3, clearing_price: 3, avg_price: 3, low5_avg: 3, sellable: 2 });
     renderPane({ results: [cheap], bulkSlugs: new Set() });

@@ -179,7 +179,6 @@ import type { TradeReading } from '../../contracts/generated/web';
   function setAsParts(t: TradeRow, on: boolean): void {
     if (draft) draft = { ...draft, asParts: on, shares: startShares(t, on) };
   }
-  /** Whether the trade reads as at least one set before any edit. */
   const hasSet = (t: TradeRow) => (tradeLines([{ ...t, reading: null }], sets)[0] ?? []).some((l) => l.kind === 'set');
   const splits = (t: TradeRow) => t.kind === 'sale' && (draft?.shares.length ?? 0) > 1;
   const valid = (n: number | null) => n !== null && Number.isInteger(n) && n >= 0;

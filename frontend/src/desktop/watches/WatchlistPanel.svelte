@@ -25,7 +25,6 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
   }
   let { market = null }: Props = $props();
 
-  // ---- state ----
   let watches = $state<Watch[]>([]);
   let loadError = $state<string | null>(null);
   let checking = $state(false);
@@ -34,7 +33,6 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
   let loadGeneration = 0;
   let disposed = false;
 
-  // ---- add form ----
   let query = $state('');
   let picked = $state<BrowseRow | null>(null);
   let side = $state<'sell' | 'buy'>('sell');

@@ -139,7 +139,6 @@
     loaded = initial();
     mounted = true;
     const timer = window.setInterval(() => {
-      // Native status reads only while the page is on screen.
       if (!active || document.hidden) return;
       void refreshStatus();
     }, 1000);
@@ -207,9 +206,8 @@
     return t('settings.signedOut');
   }
 
-  // `revert` puts the control back to the stored value. A failed save leaves the
-  // settings unchanged, so nothing re-renders and the control would keep showing
-  // a value that was never stored - and the next click would send its opposite.
+  // `revert` puts the control back to the stored value: after a failed save it
+  // would otherwise show a value never stored, and the next click would send its opposite.
   let cadenceOptions = $derived(AUTO_SCAN_CADENCE_CHOICES.map((minutes) => ({ value: minutes, label: t('settings.everyMinutes', { minutes }) })));
 
   async function saveAutoScan(next: AutoScanSettings, revert: (stored: AutoScanSettings) => void) {

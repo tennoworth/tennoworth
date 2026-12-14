@@ -12,21 +12,9 @@ import { DUCAT_DEAL_PLAT_PER_100D } from '../../contracts/generated/web';
 
 /**
  * The results table is `table-layout: fixed`, so a column is exactly as wide
- * as its `width` says and its content is CLIPPED, never expanded. Three facts
- * have to agree, and nothing in the type system makes them:
- *
- *   - every column declares a width
- *   - the widest real content of a column fits inside it
- *   - the table's horizontal floor = the VISIBLE widths + Item's floor
- *
- * Two defects live here. "Played" was added at 4.5rem against content that
- * measures ~7.2rem, so it was clipped mid-word in every state but
- * "thin"/"slow"; and the floor was a flat `min-width` in the stylesheet, so a
- * six-column preset carried the sixteen-column view's floor and scrolled
- * sideways for columns it never renders.
- *
- * Width declarations are checked in source; the floor checks mount the real
- * component so a broken production calculation fails the gate.
+ * as its `width` says and its content is clipped, never expanded. Every column
+ * declares a width, the widest real content of a column fits inside it, and
+ * the table's horizontal floor is the visible widths plus Item's floor.
  */
 const ITEM_FLOOR_REM = 20;
 
@@ -76,8 +64,7 @@ describe('column width budget', () => {
   it('gives the Played column room for its widest real content', () => {
     // Measured in Firefox at the cell's own type: "12.3% ↑ cheap" is 95.3px
     // and the 100%-share extreme is 103.1px, plus 12px of td padding - 7.19rem
-    // all in. The long labels this replaced needed 9.99rem, which the budget
-    // could not pay.
+    // all in.
     const played = columnWidths().find((c) => c.key === 'usage');
     expect(played?.width).toBeGreaterThanOrEqual(7.2);
   });
@@ -85,8 +72,8 @@ describe('column width budget', () => {
 
 describe('the table floor', () => {
   it('is derived from the visible columns, never a fixed stylesheet value', () => {
-    // The regression this file exists for: a static `min-width` on the table
-    // rule applies to EVERY preset and both tables.
+    // A static `min-width` on the table rule would apply to every preset and
+    // both tables.
     const tableRule = SOURCE.match(/\n {2}table \{[^}]*\}/s)?.[0] ?? '';
     expect(tableRule).not.toMatch(/min-width/);
     expect(SOURCE).toMatch(/let floorRem = \$derived\(/);

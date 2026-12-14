@@ -13,7 +13,6 @@
   type RollRead = Extract<RollCheck, { kind: 'read' }>;
 
   interface Props {
-    /** WFM weapon slug. */
     weapon: string;
     read: RollRead;
     stats: RivenRowRead['stats'];

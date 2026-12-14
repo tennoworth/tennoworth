@@ -112,8 +112,8 @@
   let sellableCount = $derived(results.filter((r) => r.sellable > 0).length);
 
   // Since-last-scan deltas for the summary cells. prevSummary is the previous
-  // snapshot pushed through the same filter cascade (sell-workspace.svelte.ts), so each Δ is
-  // in the cell's own units. Null (no previous scan this session) hides them.
+  // snapshot pushed through the same filter cascade, so each Δ is in the cell's
+  // own units. Null (no previous scan this session) hides them.
   let ownedDelta = $derived(prevSummary ? resolved.owned.size - prevSummary.owned : null);
   let sellableDelta = $derived(prevSummary ? sellableCount - prevSummary.sellable : null);
   let potentialDelta = $derived(prevSummary ? Math.round(totalPotential - prevSummary.potential) : null);
@@ -122,23 +122,19 @@
     const n = Math.abs(d).toLocaleString(formatLocale(), { maximumFractionDigits: 0 });
     return `${d > 0 ? '▲' : '▼'}${n}${unit}`;
   }
-  // "Changes only" - session-only view of the rows whose count moved since the
-  // last scan (the Δ column's non-zero rows). Not persisted: it is a glance,
-  // not a preference, and it means nothing after a reload (no deltas then).
+  // "Changes only" is session-only: it is a glance, not a preference, and it
+  // means nothing after a reload (no deltas then).
   let changesOnly = $state(false);
   let tableRows = $derived(
     changesOnly ? results.filter((r) => (deltas.get(r.key ?? r.slug) ?? 0) !== 0) : results,
   );
 
-  // Bulk "List on WFM" staging copy. listableRows is already the filtered (or
-  // unfiltered) set minus relics (subtyped rows) and no-spare rows; the batch
-  // is capped at the first MAX_PLAN_ITEMS either way. The label stays count-free: the
-  // table has no row selection, so a number there read as a fixed batch size
-  // (always "50" on a large inventory); the title carries the staged count.
+  // The batch is the first MAX_PLAN_ITEMS listable rows (relics and rows with
+  // no spare copies are not listable). The label stays count-free: the table
+  // has no row selection, so a number there would read as a fixed batch size.
   let stagedCount = $derived(Math.min(listableRows.length, MAX_PLAN_ITEMS));
   let listTitle = $derived(t(tableView.active ? 'sell.listTitleView' : 'sell.listTitleTop', { count: stagedCount }));
 
-  // The type dropdown's names (item-types.ts); a category without one shows as is.
   const typeLabel = (type: string) => {
     const key = typeLabelKey(type);
     return key ? t(key) : type;
@@ -196,21 +192,11 @@
     .map((group) => ({ group, tags: moreTags.filter(([tag]) => tagGroup(tag) === group && tagMatches(tag, tagQuery)) }))
     .filter(({ tags }) => tags.length > 0));
 
-  // Top picks strip. Built from `results`, which arrive in the table's column
-  // order; selectPicks ranks them by score itself, so a sort click never
-  // changes the picks, and nothing is rescored. Deliberately reads
-  // `results` rather than `tableView.rows`: the table's own local name-search
-  // box and pill-filter chips only narrow `tableView.rows`, so picks stay
-  // "global" with respect to those. They are NOT independent of the filter
-  // rail / active preset, though - sell-workspace.svelte.ts filters
-  // `results` by minPrice/minOwned/typeFilter/hideAtLvl/activeTags and the
-  // active preset's own floors (vaultOnly/ducatsOnly/minVol/minMedian), so
-  // `results` (and therefore picks) narrows along with whatever preset the
-  // user has selected.
+  // Top picks are built from `results`, so a sort click never changes them and
+  // the table's own name search and badge chips do not narrow them; the filter
+  // rail and the active preset do.
   let allPicks = $derived.by(() => selectPicks(results));
-  // Snooze is session-only, no persistence and no new localStorage key - a
-  // dismissed pick reappearing on reload is the honest, cheap behaviour; it
-  // isn't worth a storage-key version bump for a "hide until refresh" nicety.
+  // Snooze is session-only: a dismissed pick reappears on reload.
   let snoozedPicks = $state(new Set<string>());
   // A pick hidden here keeps its slot as an Undo receipt until the pick set
   // itself changes (a new scan or scope), so the next List never moves under
@@ -276,15 +262,6 @@
   const listedReceipt = (p: SellRow) => receipts?.forRow(p.slug, p.subtype);
   const clock = (at: number) => new Date(at).toLocaleTimeString(formatLocale(), { hour: '2-digit', minute: '2-digit' });
 
-  // Plain-language reason line for a pick, built only from fields the row
-  // already carries (timing / delta_90d_pct / clearing_price / volume_48h) -
-  // no invented ETAs or destinations. Order of checks mirrors how confident
-  // each signal is: a corroborated peak is the strongest "act now" case,
-  // then whatever 90d trend exists, then the plain fallback for a
-  // flat/illiquid-trend row. Hold rows never become picks; a drop does, and
-  // says why waiting is not the advice.
-
-
   // Row B "active filter" chips - the Filters popover's state surfaced as
   // removable chips so a narrowed table never reads as a mysteriously short
   // one. Each × resets that one filter to its wide-open value.
@@ -301,7 +278,6 @@
   // Preset-driven empty states reset the preset; hand-filter ones relax the
   // offending slider. A price slider can't rescue a "no vaulted parts" empty.
   const PRESET_EMPTY_KINDS = new Set(['tag', 'vault', 'ducats', 'vol', 'median', 'spares', 'advice']);
-  // One-shot quick-fix actions the empty state can offer.
   function relaxFilters({ kind }: { kind: string }) {
     if (kind === 'price') minPrice = 1;
     if (kind === 'owned') minOwned = 1;
@@ -625,7 +601,6 @@
   {/if}
 {/snippet}
 
-<!-- Row B · NARROW extras: the Filters popover's state as removable chips. -->
 {#snippet narrowChips()}
   {#if activeFilterChips.length > 0}
     <div class="toolbar-group active-filters" role="group" aria-label={t('sell.activeFilters')} use:roving>
@@ -803,8 +778,6 @@
   .card.empty button { flex-shrink: 0; }
   .card :global(code) { background: var(--panel-2); padding: 1px var(--s1); border-radius: var(--radius-input); font-family: var(--font-mono); font-size: inherit; }
 
-  /* Below this point: selectors only the sell view uses. */
-
 
   /* Controls inside the table border (rendered through ResultsTable's SCOPE /
      NARROW snippets). Groups wrap; heights are 28 (presets, chips). */
@@ -942,12 +915,10 @@
   }
   .keep-nudge .dismiss:hover { color: var(--fg); }
 
-  /* Tag chip row - pills, OR-combined among themselves, AND with the
-     filters row above. Inactive chips show the live row-count next to
-     the tag so the user can see what's worth toggling. Zero-count chips
-     stay visible (strikethrough+muted) so vocabulary is discoverable.
-     Chip row caps at ~96px (≈3 wrap rows on desktop, ≈4 on mobile) with
-     internal vertical scroll. */
+  /* Tag chip row - pills, OR-combined among themselves, AND with the filters
+     row above. Inactive chips show the live row-count; zero-count chips stay
+     visible (strikethrough+muted) so vocabulary is discoverable. Chip row caps
+     at ~96px with internal vertical scroll. */
   /* Type chips take their own line under the presets - real inventories carry
      10–20 tags, which cannot share a 40px line with six presets. */
   .tagchips { gap: 0 var(--s2); }

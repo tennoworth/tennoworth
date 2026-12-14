@@ -17,7 +17,6 @@ export interface MonthlyGoal {
 
 type ListCadence = Exclude<RoutineCadence, 'monthly'>;
 
-/** The built-ins a fresh checklist starts with, in order. */
 export const ROUTINE_TASKS = {
   daily: ['login-tribute', 'foundry-build', 'syndicate-standing', 'steel-path-incursions', 'sortie'],
   weekly: ['maroo-treasure', 'archon-hunt', 'nightwave-acts'],
@@ -247,7 +246,6 @@ export class RoutineController {
     return this.state.monthlyGoals.map(goal => ({ id: goal.id, title: goal.text, detail: t('routine.goalDetail') }));
   }
 
-  /** Built-ins for the current daily/weekly list that are not on it. */
   get availableBuiltins(): RoutineTask[] {
     if (this.cadence === 'monthly') return [];
     const listed = new Set(this.state.lists[this.cadence]);

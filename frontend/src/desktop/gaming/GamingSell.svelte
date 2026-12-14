@@ -39,14 +39,12 @@
      *  without it. */
     marketLoadError: string | null;
     marketReloading: boolean;
-    /** Loads the price snapshot again. */
     onreloadmarket: () => void;
     /** Why the picks cannot be worked out (the Hold/sell preset without its
      *  advice, for one), shown instead of a wait that would never end. */
     calculationError: string | null;
     onlist: (rows?: SellRow | SellRow[]) => void;
     oncheck: () => void;
-    /** Asks for the calculations again. */
     onretry: () => void;
   } = $props();
 

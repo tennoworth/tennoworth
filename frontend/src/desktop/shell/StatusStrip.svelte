@@ -65,8 +65,8 @@ import type { PresenceController } from '../presence/presence.svelte';
   // state. When it would wrap, it hides its least useful words a step at a
   // time (fit-1 first); they stay readable to assistive technology, and the
   // Refresh menu repeats the scan name. The last step stops wrapping and lets
-  // the activity message shorten, unless even that would clip. Narrow
-  // windows keep the stacked strip.
+  // the activity message shorten, unless even that would clip. Narrow windows
+  // keep the stacked strip.
   const FIT_STEPS = 4;
   function fitOneLine(node: HTMLElement, enabled: boolean) {
     const wide = matchMedia('(min-width: 901px)');
@@ -155,14 +155,13 @@ import type { PresenceController } from '../presence/presence.svelte';
 
 </script>
 
-  <!-- Shell-level status strip: one 40px spine on the landing AND the
-       workspace. In the shell its brand cell sits exactly over the sidebar
-       column; the rest answers "is what I'm looking at still true?" -
-       inventory age, market age, orders to fix, Baro, WFM session. Rare
-       inventory actions (Export / Restore / Clear) live one click deeper in
-       the Refresh menu. -->
-  <!-- With its own buttons the strip is also the window's title bar: drag it
-       by anything that is not a control, double-click to maximize. -->
+  <!-- Status strip: one 40px spine on the landing and the workspace. In the
+       shell its brand cell sits exactly over the sidebar column; the rest
+       answers "is what I'm looking at still true?" - inventory age, market
+       age, orders to fix, Baro, WFM session. Rare inventory actions (Export /
+       Restore / Clear) live one click deeper in the Refresh menu. With its own
+       buttons the strip is also the window's title bar: drag it by anything
+       that is not a control, double-click to maximize. -->
   <header data-shell class="statusbar" class:shell-strip={inShell} class:has-chrome={!!chrome} data-tauri-drag-region={chrome ? 'deep' : undefined} use:headerClearance={inShell} use:fitOneLine={inShell}>
     <div data-shell class="brand">
       <h1 data-shell>TennoWorth</h1>

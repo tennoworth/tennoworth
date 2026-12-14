@@ -97,10 +97,10 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
   import MetaDriftPanel from '../../features/market/MetaDriftPanel.svelte';
 
-  // Desktop (Tauri) vs hosted informational (browser) is decided ONCE at boot.
+  // Desktop (Tauri) vs hosted informational (browser) is decided once at boot.
   // The hosted site is informational only: market data + the desktop showcase,
-  // no files. Everything interactive - scan, list, orders, login - lives in
-  // the desktop app, driven by the wfm_session commands.
+  // no files. Everything interactive - scan, list, orders, login - lives in the
+  // desktop app, driven by the wfm_session commands.
   let updateNotesRef: UpdateNotes;
   // Set only by the inbox's settings link; every other way in opens the top.
   let settingsSection = $state<SettingsTarget | null>(null);
@@ -122,11 +122,10 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   const marketAccess = new WfmAccessController({ desktopAccessStatus, listenForTauriEvent });
   onMount(() => marketAccess.start());
   // Persistence seam: localStorage in the browser, SQLite-over-IPC in desktop.
-  // Selected + primed (scalar settings loaded into cache) in main.ts and passed
-  // in, so the scalar-setting `$state` initializers below can read it
-  // synchronously with no first-paint flash. Snapshot methods are async.
-  // `theme` is the boot-time ThemeController (ui/theme.ts) that the mode
-  // control in Settings → Appearance (and its footer twin) drives.
+  // Selected + primed in main.ts and passed in, so the scalar-setting `$state`
+  // initializers below read synchronously with no first-paint flash. Snapshot
+  // methods are async. `theme` is the boot-time ThemeController driven by
+  // Settings → Appearance.
   let { store, theme, keepCopies }: { store: StateStore; theme: ThemeController; keepCopies: number } = $props();
   const updates = untrack(() => new UpdateController(notesServices, store));
   onMount(() => updates.start());
@@ -341,10 +340,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
   let resolvedRivens = $derived(resolveRivens(inventory.ownedRivens, inventory.market));
   
-  // Sidebar nav: if the user's persisted view is unavailable (Baro not
-  // visiting, orders on the informational site), fall back to Sell rather than
-  // rendering an empty pane. The nav itself hides those entries; this protects
-  // against a stale localStorage value.
+  // If the persisted view is unavailable (Baro not visiting, orders on the
+  // informational site), fall back to Sell rather than rendering an empty pane.
   let effectiveView = $derived.by<View>(() => {
     if (filters.view === 'baro' && !showBaroCard) return 'sell';
     if (filters.view === 'meta' && !buildMetaDrift(inventory.market)) return 'sell';
@@ -857,7 +854,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('notifications')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'notifications')}>
-      <!-- Calendar reminders carry the 'routines' target from before Calendar was its own view; their button says Open calendar. -->
+      <!-- Calendar reminders carry the 'routines' target; their button says Open calendar. -->
       <NotificationInbox onopen={(target) => filters.setView(target === 'routines' ? 'calendar' : target)} onsettings={() => { settingsSection = 'notifications'; filters.setView('settings'); }} />
     </div>
     {/if}

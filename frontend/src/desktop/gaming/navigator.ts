@@ -158,10 +158,8 @@ export function apply(root: HTMLElement, action: PadAction, handlers: NavigatorH
   }
 }
 
-/**
- * Reads every connected pad each frame while the window has focus, and the
- * keyboard equivalents, and applies them. Returns the stop function.
- */
+/** Reads connected pads each frame while the window has focus, plus the keyboard
+ *  equivalents, and applies them. Returns the stop function. */
 export function startNavigator(root: HTMLElement, handlers: NavigatorHandlers, onpad?: () => void): () => void {
   const reader = new PadReader();
   let frame = 0;

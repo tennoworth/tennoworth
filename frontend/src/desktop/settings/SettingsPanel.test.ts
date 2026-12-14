@@ -1,7 +1,5 @@
-// Settings view: the Appearance section renders the mode control, drives the
-// ThemeController, and explains what System does. This is the ONLY place the
-// theme can be changed inside the shell now, so a regression here leaves a
-// user with no way to override the OS scheme in the app.
+// Settings is the only place the theme can be changed inside the shell, so a
+// regression here leaves a user with no way to override the OS scheme in the app.
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { screen, fireEvent, cleanup, waitFor, within, act } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';

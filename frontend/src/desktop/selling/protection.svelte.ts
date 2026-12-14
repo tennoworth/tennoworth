@@ -19,7 +19,7 @@ export const PROTECTION_REFRESH_EVENTS = [ALLOWANCE_CHANGED_EVENT, TRADE_DETECTE
  * The backstop for listings changed outside the app, on the website or another
  * client. Each refresh reads the user's orders from warframe.market, and every
  * listing submission reads them again natively, so this only keeps the shown
- * quantities current; it was every 30 seconds whether or not anyone looked.
+ * quantities current.
  */
 export const PROTECTION_BACKSTOP_MS = 5 * 60_000;
 

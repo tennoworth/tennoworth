@@ -1,8 +1,7 @@
 <script lang="ts">
   import { t } from '../../i18n/i18n.svelte';
-  // Settings → This app → Appearance → App icon. One radio card per choice,
-  // each previewing its compact mark on the light and the dark ground, since
-  // the point of the choice is how it reads on the user's taskbar.
+  // Each choice previews its compact mark on the light and the dark ground,
+  // since the point of the choice is how it reads on the user's taskbar.
   import { APP_ICON_CHOICES, type AppIconController } from './app-icon.svelte';
 
   let { appIcon }: { appIcon: AppIconController } = $props();

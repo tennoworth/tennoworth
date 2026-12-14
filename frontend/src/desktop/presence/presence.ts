@@ -47,7 +47,6 @@ export function presenceAside(status: PresenceStatus): 'go-online' | 'auto' | 'r
   return status.following && status.problem !== 'not_verified' ? 'auto' : null;
 }
 
-/** One line on how the status is held, for the menu and Settings. */
 export function presenceLine(status: PresenceStatus, at: Clock = clock): string {
   if (status.problem === 'not_verified') return t('presence.line.notVerified');
   if (status.problem === 'paused') return t('presence.line.paused');
@@ -60,7 +59,6 @@ export function presenceLine(status: PresenceStatus, at: Clock = clock): string 
   return t('presence.line.wfm');
 }
 
-/** A notice for a problem the user can act on, or null. */
 export function presenceProblem(status: PresenceStatus): string | null {
   switch (status.problem) {
     case 'not_verified':
@@ -76,7 +74,6 @@ export function presenceProblem(status: PresenceStatus): string | null {
   }
 }
 
-/** The mark beside the status word. */
 export function presenceMark(status: PresenceStatus): PresenceChoice | 'warn' {
   return status.problem === 'not_verified' || !status.status ? 'warn' : status.status;
 }

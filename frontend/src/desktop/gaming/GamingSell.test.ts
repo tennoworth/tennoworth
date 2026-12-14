@@ -24,8 +24,8 @@ const props = {
   onlist: vi.fn(), oncheck: vi.fn(), onretry: vi.fn(),
 };
 
-// The pad view quoted the rounded clearing price while the review it opens
-// lists at the platinum floor, after the player's rule: 3p shown, 5p listed.
+// The review lists at the platinum floor after the player's rule, not at the
+// rounded clearing price: 3p clearing, 5p listed.
 it('quotes each pick at the price its listing starts at', () => {
   render(GamingSell, { props: {
     results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask', offset: 0 }, bulkSlugs: null,
@@ -46,8 +46,8 @@ it('quotes a pick with listed copies at the price its review starts at', () => {
   expect(screen.getByText('1 × 33p each')).toBeTruthy();
 });
 
-// Without the advisor, picks include rows it would hold. The desktop layout
-// says so with Retry; the pad layout listed them silently.
+// Without the advisor, picks include rows it would hold; the pad layout says
+// so with Retry, as the desktop layout does.
 it('says when hold/sell advice failed and retries it', async () => {
   const onretry = vi.fn();
   render(GamingSell, { props: { ...props, adviceError: 'history unavailable', onretry } });
@@ -118,8 +118,8 @@ it('ignores the failed calculation\'s Retry while the calculation runs again', a
   expect(onretry).not.toHaveBeenCalled();
 });
 
-// Without the market snapshot nothing can be worked out; the pane said
-// nothing at all. It names the failure, as the desktop layout does.
+// Without the market snapshot nothing can be worked out; the pane names the
+// failure, as the desktop layout does.
 it('says why when the market snapshot did not load', () => {
   render(GamingSell, { props: { ...props, ready: false, pending: false, marketLoadError: 'Market data unavailable' } });
   expect(screen.getByRole('alert').textContent).toContain('Market data unavailable');

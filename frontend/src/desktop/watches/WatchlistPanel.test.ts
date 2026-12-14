@@ -1,5 +1,3 @@
-// Watchlist panel: search → pick → add goes through the desktop command with
-// the picked slug + threshold; remove and check-now round-trip too.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';

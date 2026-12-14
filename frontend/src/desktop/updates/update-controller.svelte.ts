@@ -1,14 +1,10 @@
 /**
- * Desktop application updates, seen from the webview.
- *
- * The shell owns one instance so the update banner and Settings → Updates read
- * and drive the same check, download and restart. Two independent copies once
- * let Settings find an update that only the banner, at the top of the page,
- * could install.
- *
- * Contract with the Rust side is in adapters/desktop-update.ts: a check reports
- * how it ended in `outcome` rather than rejecting, and only `install()` downloads anything. It runs on
- * a click, or by itself only when the user turned automatic updates on.
+ * Desktop application updates, seen from the webview. The shell owns one
+ * instance so the update banner and Settings → Updates read and drive the same
+ * check, download and restart. Contract with the Rust side is in
+ * adapters/desktop-update.ts: a check reports how it ended in `outcome` rather
+ * than rejecting, and only `install()` downloads anything. It runs on a click,
+ * or by itself only when the user turned automatic updates on.
  */
 import type { DesktopServices } from '../../contracts/services';
 import { UPDATE_CHECK_INTERVAL_MS, type LinuxRequirement, type UpdateProgress, type UpdateStatus } from '../../contracts/update';
@@ -43,8 +39,7 @@ export class UpdateController {
   /**
    * The download's signature did not match the key this install trusts. Only a
    * manual install can cross that, so the UI says so instead of showing the
-   * updater's raw error - which is all a user saw when the signing key was
-   * replaced in 2026-09.
+   * updater's raw error.
    */
   needsManualInstall = $state(false);
   /** The banner was closed; a newly offered update or an explicit check reopens it. */

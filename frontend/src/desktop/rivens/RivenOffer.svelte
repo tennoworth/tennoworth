@@ -1,10 +1,9 @@
 <script lang="ts">
   // "Someone offered me 200p - is that good, and should I reroll instead?"
   //
-  // The panel around this one already refuses to print "this riven is worth N",
-  // and that stays true here: the price comes from the USER. What we add is the
-  // arithmetic against DE's weekly distribution for the weapon - where the
-  // offer sits and what a reroll would cost. Every number carries the
+  // Never "this riven is worth N": the price comes from the USER. What we add
+  // is the arithmetic against DE's weekly distribution for the weapon - where
+  // the offer sits and what a reroll would cost. Every number carries the
   // limits of the band it came from.
   import { appraise } from '../../domain/riven-appraise';
   import { bandForRiven } from '../../domain/rivens';

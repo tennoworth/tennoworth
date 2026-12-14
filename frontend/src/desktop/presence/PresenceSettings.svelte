@@ -1,7 +1,5 @@
 <script lang="ts">
   import { busy as pending, roving } from '../../ui/keyboard-actions';
-  // Settings → warframe.market account → Trade presence: the status, following
-  // the game, and how long a status picked by hand is kept.
   import { PRESENCE_KEEP_FOR_CHOICES, type PresenceChoice } from '../../contracts/desktop';
   import type { PresenceController } from './presence.svelte';
   import Select from '../../ui/Select.svelte';
