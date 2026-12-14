@@ -80,7 +80,7 @@ impl Db {
     }
 
     /// One transaction, so polling and streaming cannot both claim the same watch,
-/// even if they evaluated stale copies.
+    /// even if they evaluated stale copies.
     pub fn insert_notification(
         &self,
         n: &crate::contracts::notification::Candidate,
