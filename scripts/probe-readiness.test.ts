@@ -161,6 +161,7 @@ const passingReport = {
   appMounted: true,
   desktopBadge: true,
   scanButtonFound: true,
+  backupRoundTrip: true,
   estimateListing: { listOffered: false, action: 'Scan game' },
   columnGuide: { found: true, open: true, entries: 8, dialogHeight: 448, listHeight: 372, firstEntryVisible: true },
   debugNotify: { count: 3, total_plat: 2175 },
@@ -234,6 +235,24 @@ test('the gate rejects an unverified estimate that offers listing', () => {
       stderr = String((error as { stderr?: string }).stderr);
     }
     expect(stderr).toContain('an unverified estimate did not require a game scan');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the gate rejects a report whose backup commands did not round-trip', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tennoworth-probe-gate-'));
+  const path = join(root, 'probe-report.json');
+  const notRoundTripped = { ...passingReport, backupRoundTrip: false };
+  try {
+    writeFileSync(path, JSON.stringify(notRoundTripped));
+    let stderr = '';
+    try {
+      execFileSync(process.execPath, ['scripts/check-probe-report.ts', path], { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: 'pipe' });
+    } catch (error) {
+      stderr = String((error as { stderr?: string }).stderr);
+    }
+    expect(stderr).toContain('encrypted backup commands did not round-trip in the real app');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
