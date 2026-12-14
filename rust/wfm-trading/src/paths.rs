@@ -13,6 +13,7 @@ pub fn default_jwt_path() -> PathBuf {
     config_dir().join("wfm-jwt.enc")
 }
 
+/// Keep pending-plan recovery beside a relocated credential file.
 pub fn config_dir_for(jwt_path: &Path) -> PathBuf {
     jwt_path
         .parent()

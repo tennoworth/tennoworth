@@ -1,6 +1,11 @@
-//! Every listing batch is journaled before the first POST, marked uncertain
-//! before each send, rewritten after each result, and deleted on clean
-//! completion; the browser offers Resume / Discard on reconnect.
+//! Pending-plan persistence - crash-recovery for a listing batch.
+//!
+//! Every plan is written to `~/.config/wfminv/pending_plan.json` before the first
+//! POST, marked uncertain before each send, rewritten after each result, and
+//! deleted on clean completion. The browser polls it on (re)connect and offers
+//! Resume / Discard. Writes are atomic (tmp + rename) so a concurrent read never
+//! sees a torn file, and the tmp file is created at 0600 (it holds unsubmitted
+//! listing details).
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -25,18 +30,22 @@ impl PendingPlan {
     }
 }
 
-/// "Saved for explicit resume" - the request was never dispatched, or the
-/// governor refused it before it went out. Safe to offer again.
+/// Journal status for an item whose send has not been resolved: "saved for
+/// explicit resume" - never dispatched, or refused before it went out. Safe to
+/// offer again.
 pub const STATUS_PENDING: &str = "pending";
 
-/// The request may have reached the market and been applied. Deliberately NOT
+/// Journal status for an item whose send outcome is unknown. The request may have
+/// reached the market and been applied. Deliberately NOT
 /// `pending`: the resume loop re-offers everything it believes was never sent,
 /// so recording an unknown outcome as `pending` would both misreport the journal
 /// and retry a mutation that may already have landed.
 pub const STATUS_UNCERTAIN: &str = "uncertain_mutation";
 
+/// Journal status for an item the market accepted.
 pub const STATUS_OK: &str = "ok";
 
+/// Journal status for an item the market refused.
 pub const STATUS_ERROR: &str = "error";
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -66,6 +75,8 @@ pub struct PendingItem {
     pub subtype: Option<String>,
     #[serde(default)]
     pub reference_low_sell: Option<u32>,
+    /// One of [`STATUS_PENDING`], [`STATUS_UNCERTAIN`], [`STATUS_OK`] or
+    /// [`STATUS_ERROR`].
     pub status: String,
     #[serde(default)]
     pub message: Option<String>,
@@ -84,18 +95,26 @@ pub fn write_pending_atomic(path: &Path, plan: &PendingPlan) -> Result<()> {
         chown_to_real_user(parent);
     }
     let bytes = serde_json::to_vec(plan).context("serializing pending plan")?;
+    // Private from the first byte: pending plans hold unsubmitted listing
+    // details, not for other local users even briefly.
     atomic_file::write(path, &bytes, atomic_file::Access::Private)
         .context("writing the pending plan")?;
+    // chown the final path back to the real user so a sudo invocation of `serve`
+    // doesn't leave a root-owned file in their config dir.
     chown_to_real_user(path);
     Ok(())
 }
 
+/// Why the pending-plan journal could not be read or removed. Both used to be
+/// collapsed into "no journal", which is how an unreadable file came to look
+/// exactly like an absent one.
 #[derive(Debug)]
 pub enum PendingStoreError {
     /// The file exists but could not be read or parsed. Its contents are the only
     /// record of what was already sent, so this is evidence to preserve, not an
     /// absence to paper over.
     Unreadable(String),
+    /// The file exists but could not be removed.
     Undeletable(String),
 }
 
@@ -116,9 +135,13 @@ impl std::error::Error for PendingStoreError {}
 /// recovered or explicitly discarded before another submit can replace it.
 #[derive(Debug)]
 pub enum JournalState {
+    /// Nothing saved.
     Absent,
+    /// Saved, and nothing is left to send.
     Finished,
+    /// Saved, with at least one item still pending or of unknown outcome.
     Unfinished,
+    /// Saved but unreadable.
     Unreadable(String),
 }
 
@@ -153,6 +176,8 @@ pub fn load_pending(path: &Path) -> Result<Option<PendingPlan>, PendingStoreErro
     }
 }
 
+/// Remove the journal. An already-absent file is success - only a file that is
+/// there and could not be removed is an error.
 pub fn clear_pending(path: &Path) -> Result<(), PendingStoreError> {
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
@@ -305,6 +330,8 @@ mod tests {
 
     #[test]
     fn load_pending_tolerates_missing_optional_fields() {
+        // older file written before rank/reference_low_sell were optional, or
+        // a hand-edit. Deserialization must still succeed.
         let path = tmp_path("partial");
         let raw = r#"{
             "plan_id":"x","started_at":"t","items":[
@@ -329,6 +356,9 @@ mod tests {
         let _ = clear_pending(&path);
     }
 
+    /// The only states that permit replacing the journal are "nothing saved" and
+    /// "nothing left to send". A file that is there but unreadable is neither:
+    /// starting a batch would overwrite the sole record of what was already sent.
     #[test]
     fn journal_state_distinguishes_a_corrupt_journal_from_an_absent_one() {
         let path = tmp_path("journal-corrupt");
@@ -367,6 +397,8 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
+    /// Discarding reports success only when the file is really gone. An absent
+    /// file is success too - clearing twice is not an error.
     #[test]
     fn clear_pending_reports_a_file_it_could_not_remove() {
         let path = tmp_path("clear-fails");

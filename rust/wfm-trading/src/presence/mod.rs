@@ -13,6 +13,9 @@
 //!   sure it will get the chance;
 //! * the website offers no activity, and the public profile did not show one we
 //!   set, so this module never sends one.
+//!
+//! Message building and parsing are pure and tested against captured frames;
+//! [`PresenceSocket`] is the thin blocking shell around them.
 
 pub mod ws;
 
@@ -28,8 +31,10 @@ use self::ws::{open_socket, Socket};
 pub const MIN_DURATION_SECS: u32 = 60;
 pub const MAX_DURATION_SECS: u32 = 21_600;
 
+/// How long to wait for the sign-in reply and the status that follows it.
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// One of the three statuses a user can choose on warframe.market.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Presence {
@@ -59,16 +64,20 @@ impl Presence {
     }
 }
 
+/// The committed status the server reports. Times stay as the server's RFC 3339
+/// strings; nothing here schedules from them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RichStatus {
     pub status: Presence,
     pub set_at: Option<String>,
+    /// When a timed status ends; `None` for one without a duration.
     pub until: Option<String>,
     /// The stream revision, which only grows; it tells a newer report from an
     /// older one that arrives late.
     pub revision: Option<u64>,
 }
 
+/// A parsed frame from the signed-in socket.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PresenceEvent {
     SignedIn {
@@ -152,6 +161,8 @@ fn reason(payload: Option<&serde_json::Value>) -> String {
     }
 }
 
+/// Parse one text frame. Never errors: an unknown or malformed frame is
+/// [`PresenceEvent::Other`].
 pub fn parse_presence_event(text: &str) -> PresenceEvent {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(text) else {
         return PresenceEvent::Other;
@@ -185,9 +196,12 @@ pub fn parse_presence_event(text: &str) -> PresenceEvent {
     }
 }
 
+/// Why signing in on the socket failed.
 #[derive(Debug)]
 pub enum SignInError {
+    /// The server refused the token or the account (`reason` is its code).
     Refused(String),
+    /// The governor or the network stopped it before the server answered.
     Unavailable(anyhow::Error),
 }
 
@@ -212,6 +226,7 @@ const KEEPALIVE_SILENCE: Duration = Duration::from_secs(45);
 /// never fail, and a write into a dead connection is buffered, not refused.
 pub const SILENT_DROP_DETECTED: Duration = KEEPALIVE_SILENCE;
 
+/// When a quiet socket is nudged, and when it is given up.
 #[derive(Debug, Clone, Copy)]
 struct Quiet {
     nudge: Duration,
@@ -223,6 +238,7 @@ const QUIET: Quiet = Quiet {
     silence: KEEPALIVE_SILENCE,
 };
 
+/// A signed-in socket. Blocking; the caller owns it on one thread.
 pub struct PresenceSocket {
     socket: Socket,
     next_id: u64,
@@ -232,6 +248,8 @@ pub struct PresenceSocket {
 }
 
 impl PresenceSocket {
+    /// Connect, sign in with `token`, and return the socket with the status the
+    /// server reported after sign-in (`None` if it sent none in time).
     pub fn connect(token: &str, tick: Duration) -> Result<(Self, Option<RichStatus>), SignInError> {
         let socket = open_socket(tick).map_err(SignInError::Unavailable)?;
         let mut this = PresenceSocket::over(socket, QUIET);
@@ -286,6 +304,8 @@ impl PresenceSocket {
             .context("ws send")
     }
 
+    /// Send a status change; the outcome arrives from [`Self::poll`] as
+    /// `StatusSet` or `StatusRefused` carrying the returned id.
     pub fn set_status(&mut self, status: Presence, duration: Option<u32>) -> Result<String> {
         wfm_client::governor::process().check(
             wfm_client::governor::Kind::WebSocket,
@@ -296,6 +316,8 @@ impl PresenceSocket {
         Ok(id)
     }
 
+    /// One read. `Ok(None)` is a quiet tick or a control frame; `Err` means the
+    /// socket is gone and the caller reconnects.
     pub fn poll(&mut self) -> Result<Option<PresenceEvent>> {
         let read = self.socket.read();
         let now = std::time::Instant::now();
@@ -384,6 +406,8 @@ mod tests {
         silence: Duration::from_millis(300),
     };
 
+    /// A loopback server and a [`PresenceSocket`] connected to it with `quiet`
+    /// windows, reading in 20 ms ticks.
     fn loopback(quiet: Quiet) -> (PresenceSocket, tungstenite::WebSocket<std::net::TcpStream>) {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();

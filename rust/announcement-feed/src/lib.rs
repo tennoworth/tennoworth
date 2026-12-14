@@ -1,3 +1,4 @@
+//! Plain-text, expiring announcement feed shared by publishers and readers.
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

@@ -11,6 +11,7 @@ use ts_rs::TS;
 
 #[derive(Debug, Clone, Deserialize, TS)]
 pub struct MetaDriftRequest {
+    /// `usage_history` as published.
     #[ts(type = "unknown")]
     pub usage_history: Value,
 }
@@ -76,6 +77,7 @@ fn usage(value: Option<&Value>) -> Option<Usage<'_>> {
 
 const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 
+/// `by_year[String(year)]`: an object's key, or an array's index.
 fn year_rows(by_year: &Value, year: f64) -> Option<&serde_json::Map<String, Value>> {
     let raw = match by_year {
         Value::Object(map) => map.get(&format!("{year}")),
@@ -93,6 +95,8 @@ pub fn meta_drift(request: &MetaDriftRequest) -> Result<Option<MetaDrift>, Strin
         Some(v @ (Value::Object(_) | Value::Array(_))) => v,
         _ => return Ok(None),
     };
+    // `for (const value of years ?? [])`: a string iterates characters, none of
+    // them a year; anything else that is not a list throws there.
     let declared: &[Value] = match history.get("years") {
         None | Some(Value::Null | Value::String(_)) => &[],
         Some(Value::Array(years)) => years,

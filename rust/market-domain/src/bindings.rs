@@ -1,3 +1,5 @@
+//! Deterministic declarations derived from the serialized Rust contracts.
+
 use std::collections::{BTreeMap, HashSet};
 use ts_rs::{Config, TypeVisitor, TS};
 
@@ -11,6 +13,8 @@ pub struct TypeScript {
 impl Default for TypeScript {
     fn default() -> Self {
         Self {
+            // IPC uses JSON numbers; domain commands validate integer ranges and
+            // mapping them to bigint would describe a different wire format.
             config: Config::new().with_large_int("number"),
             visited: HashSet::new(),
             declarations: BTreeMap::new(),

@@ -1,15 +1,29 @@
+//! Error types with a deliberate public shape (the rest of the crate leans on
+//! `anyhow` for its fallible functions).
+
+/// Why a memory scan / inventory fetch couldn't produce a result. `Busy` is the
+/// single-flight guard rejecting a second concurrent scan (transient, retry);
+/// `Failed` wraps the underlying scan or HTTP error.
 pub enum ScanError {
     Busy,
     Failed(anyhow::Error),
 }
 
+/// What went wrong, for callers that must not read the message. `None` from
+/// [`ScanError::failure`] means none of these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScanFailure {
+    /// The game's memory held no usable session.
     CredentialsNotFound,
+    /// The system refused access to the game's memory.
     PermissionDenied,
+    /// The inventory endpoint answered with this HTTP status, but not with an
+    /// inventory.
     EndpointRejected(u16),
 }
 
+/// A message with its [`ScanFailure`]. It displays only the message, so the text
+/// shown to the user is the same as without it.
 #[derive(Debug)]
 pub(crate) struct Classified {
     pub failure: ScanFailure,
@@ -33,7 +47,8 @@ impl ScanError {
     }
 
     /// Everything that reaches the webview or the tray passes through here, so
-    /// this is the last point at which session credentials can be removed.
+    /// this is the last point at which session credentials can be removed; see
+    /// [`redact_session_creds`] for why the acquisition boundary is not enough.
     pub fn into_message(self) -> String {
         match self {
             ScanError::Busy => {
@@ -46,13 +61,22 @@ impl ScanError {
 
 const REDACTED: &str = "<redacted>";
 
-/// Session secrets for as long as the game is running.
+/// Session secrets for as long as the game is running: see "The app never prints
+/// secrets" in `rust/AGENTS.md`.
 const SECRET_NAMES: [&str; 2] = ["accountId", "nonce"];
 
+/// A query-string value runs until one of these; the terminator is kept so
+/// surrounding punctuation survives into the diagnostic.
 const VALUE_END: [char; 8] = ['&', ' ', '\t', '\n', '\r', ')', '"', '\''];
 
-/// Both shapes occur: `nonce=123456` in a query string and `"nonce":"123456"`
-/// in an echoed JSON body.
+/// Replaces the values of session-credential parameters in `text`.
+///
+/// `reqwest` embeds the full request URL, credentials included, in its errors,
+/// and an upstream response may echo the request; this is the boundary that
+/// faces the user. Both shapes occur: `nonce=123456` in a query string and
+/// `"nonce":"123456"` in an echoed JSON body. Values run to the next separator
+/// rather than a fixed width, so a truncated or reordered value still redacts
+/// completely; a bare name with no value is left alone.
 pub fn redact_session_creds(text: &str) -> String {
     let mut out = text.to_string();
     for name in SECRET_NAMES {
@@ -62,6 +86,8 @@ pub fn redact_session_creds(text: &str) -> String {
     out
 }
 
+/// Replace whatever follows each `marker`, up to the first character `ends`
+/// accepts, with the placeholder; the terminator is left in place.
 fn redact_after(text: &str, marker: &str, ends: impl Fn(char) -> bool) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -70,6 +96,8 @@ fn redact_after(text: &str, marker: &str, ends: impl Fn(char) -> bool) -> String
         let (head, tail) = rest.split_at(value_at);
         out.push_str(head);
         out.push_str(REDACTED);
+        // `value_len` always lands on a char boundary: a `find` result or the
+        // full length, so `split_at` cannot panic.
         let value_len = tail.find(&ends).unwrap_or(tail.len());
         rest = tail.split_at(value_len).1;
     }
@@ -89,6 +117,7 @@ mod tests {
         let out = redact_session_creds(text);
         assert!(!out.contains("0123456789abcdef01234567"), "{out}");
         assert!(!out.contains("918273645"), "{out}");
+        // The endpoint survives, so the message is still diagnostic.
         assert!(out.contains("api/inventory.php"), "{out}");
         assert!(out.contains("accountId=<redacted>"), "{out}");
     }
@@ -123,6 +152,7 @@ mod tests {
         assert_eq!(err.failure(), Some(ScanFailure::EndpointRejected(403)));
         assert_eq!(err.into_message(), "memory scan failed: refused");
 
+        // The Windows leg attaches it to a system error as context.
         let io = anyhow::Error::from(std::io::Error::other("os error")).context(classified());
         let err = ScanError::Failed(io.context("memory scan failed"));
         assert_eq!(err.failure(), Some(ScanFailure::EndpointRejected(403)));

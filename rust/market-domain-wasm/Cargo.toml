@@ -7,6 +7,8 @@ license = "MIT"
 publish = false
 
 [lib]
+# cdylib is the wasm32 module the preview loads; rlib lets the host test suite
+# exercise the same entry point.
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]

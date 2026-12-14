@@ -1,8 +1,20 @@
+//! game-acquisition - reads the player's inventory from the running game.
+//!
+//! Finds the Warframe process, scans its memory for the session credentials
+//! the game itself uses, and fetches the inventory from DE with them. It knows
+//! nothing about warframe.market. Like the trading crate it has **no
+//! interactive terminal I/O**: the desktop shell drives it.
+
 pub mod capability;
 pub mod error;
 pub mod inventory;
 pub mod scan;
 
+/// The SPA reduces scan failures to fixed categories by reading their text, so
+/// rewording a message here can silently move a real failure into
+/// `unclassified_error`. tests/fixtures/scan-error-categories.json holds the
+/// text both sides check: this asserts the scan produces that text, and
+/// frontend/src/contracts/errors.test.ts asserts its category.
 #[cfg(test)]
 mod message_fixture_tests {
     use super::{error::ScanError, inventory, scan};

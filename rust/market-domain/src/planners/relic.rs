@@ -2,6 +2,7 @@ use super::*;
 
 /// Plat per trace a refinement must clear to be recommended. Traces are farmed
 /// one relic at a time, so it has to be a real bar, not merely positive. The
+/// refinement ladder quotes it from the generated web bindings.
 pub const REFINE_WORTH_IT: f64 = 0.15;
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]

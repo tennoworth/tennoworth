@@ -1,3 +1,5 @@
+// Live smoke: connect to WFM's order stream, print the first few orders, stop.
+// Run by hand: cargo run -p wfm-trading --example ws_smoke
 fn main() -> anyhow::Result<()> {
     let start = std::time::Instant::now();
     let mut n = 0u32;

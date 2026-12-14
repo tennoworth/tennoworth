@@ -1,3 +1,6 @@
+//! DE inventory fetch: memory-scan the running game for the session creds, then
+//! call `inventory.php` with them.
+
 use anyhow::{anyhow, Context, Result};
 use reqwest::blocking::{Client, ClientBuilder};
 use std::sync::Mutex;
@@ -8,8 +11,10 @@ use crate::scan::{find_wf_pid, scan_session, CredSource, SessionInfo};
 
 const INVENTORY_URL: &str = "https://api.warframe.com/api/inventory.php";
 
-/// Uses ONLY the in-memory session creds (accountId + nonce), never the
-/// encrypted JWT, so the inventory path needs no login.
+/// Memory-scan the running game and fetch the raw inventory.json bytes. Uses
+/// ONLY the in-memory session creds (accountId + nonce), never the encrypted
+/// JWT, so the inventory path needs no login. Silent: callers add progress
+/// output; the desktop shell is the only caller (scan_inventory over IPC).
 pub fn fetch_inventory_bytes(
     pid: Option<u32>,
     platform_tag: Option<String>,
@@ -32,6 +37,9 @@ pub fn check_access(pid: u32) -> std::result::Result<(), ScanError> {
         .map_err(ScanError::Failed)
 }
 
+/// Installs ring as rustls's provider first: reqwest is built with
+/// `rustls-no-provider` and panics building a client without one. The crate
+/// keeps its own installer because it stays off the wfm-client transport crate.
 #[allow(
     clippy::disallowed_methods,
     reason = "the one sanctioned construction: the provider is installed first"
@@ -41,6 +49,9 @@ fn client_builder() -> ClientBuilder {
     Client::builder()
 }
 
+/// One inventory GET carrying the session credentials. Split out so the
+/// credential boundary is reachable from a test: this must never put the query
+/// string - and with it `accountId` and `nonce` - into an error.
 fn get_inventory(url: &str, info: &SessionInfo, ct: &str) -> Result<Vec<u8>> {
     let mut params: Vec<(&str, &str)> = vec![
         ("accountId", &info.account_id),
@@ -81,7 +92,8 @@ fn get_inventory(url: &str, info: &SessionInfo, ct: &str) -> Result<Vec<u8>> {
 }
 
 /// The request URL carries the live `accountId` and `nonce`, and `reqwest`
-/// embeds it in its errors.
+/// embeds it in its errors. Dropping it here keeps them out of the error chain;
+/// [`crate::error::redact_session_creds`] is the second boundary.
 fn without_url(e: reqwest::Error) -> anyhow::Error {
     anyhow::Error::from(e.without_url())
 }
@@ -119,6 +131,8 @@ pub(super) fn short_response_message(
     message
 }
 
+/// Serializes memory scans so two concurrent `scan_inventory` invokes never
+/// walk the game's address space at once; the second gets `ScanError::Busy`.
 #[derive(Default)]
 pub struct InventoryScanner {
     scan_lock: Mutex<()>,
@@ -131,11 +145,14 @@ impl InventoryScanner {
         }
     }
 
+    /// Single-flight scan + HTTP fetch; holds the lock throughout.
     pub fn scan(
         &self,
         pid: Option<u32>,
         platform_tag: Option<String>,
     ) -> std::result::Result<(Vec<u8>, SessionInfo), ScanError> {
+        // A scan thread that panicked would poison the lock; recover the guard
+        // rather than wedge the route into permanent "busy".
         let _guard = match self.scan_lock.try_lock() {
             Ok(g) => g,
             Err(std::sync::TryLockError::WouldBlock) => return Err(ScanError::Busy),
@@ -149,6 +166,9 @@ impl InventoryScanner {
 mod tests {
     use super::*;
 
+    /// Whether Yama refuses this test a process outside its own descendants
+    /// (scope 1 or 2 without root or the capability): the refusal a player whose
+    /// grant is gone meets.
     #[cfg(target_os = "linux")]
     fn refused_outside_descendants() -> bool {
         let scope = std::fs::read_to_string("/proc/sys/kernel/yama/ptrace_scope")
@@ -181,6 +201,8 @@ mod tests {
         if !refused_outside_descendants() {
             return;
         }
+        // The shell exits at once, so the sleep it started is the user's own
+        // process but no descendant of this one, like the game.
         let out = std::process::Command::new("sh")
             .args(["-c", "sleep 30 >/dev/null 2>&1 & echo $!"])
             .output()
@@ -201,6 +223,9 @@ mod tests {
     const SENTINEL_AID: &str = "0123456789abcdef01234567";
     const SENTINEL_NONCE: &str = "918273645";
 
+    /// A real send failure carrying the same query parameters the inventory
+    /// request puts on the wire. Port 1 on loopback refuses immediately, so this
+    /// is deterministic and never reaches the network.
     fn send_failure_with_session_creds() -> reqwest::Error {
         let client = client_builder().build().expect("build client");
         client
@@ -236,6 +261,9 @@ mod tests {
         }
     }
 
+    /// The funnel test above builds its own `reqwest` error, so it stays green
+    /// even if the acquisition boundary stops dropping the URL. This drives the
+    /// boundary itself: the credentials must not survive into its error.
     #[test]
     fn the_acquisition_boundary_drops_the_credential_query_string() {
         let err = get_inventory("http://127.0.0.1:1/api/inventory.php", &session(), "STM")
@@ -251,6 +279,8 @@ mod tests {
         );
     }
 
+    /// One loopback server answering every request with `status` and an empty
+    /// body; returns its inventory URL.
     fn refusing_endpoint(status: &'static str) -> String {
         use std::io::{Read, Write};
         let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("loopback bind");

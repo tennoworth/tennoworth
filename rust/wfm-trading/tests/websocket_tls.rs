@@ -4,6 +4,9 @@
 use std::net::TcpListener;
 use std::thread;
 
+/// The live-order socket must reach its TLS handshake rather than panic while
+/// building the rustls config. Nothing here speaks TLS, so the only acceptable
+/// outcome is an error.
 #[test]
 fn websocket_tls_connect_returns_an_error_instead_of_panicking() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();

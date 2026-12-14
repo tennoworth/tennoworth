@@ -1,7 +1,14 @@
-//! WFM's API rules prefer the WebSocket to tight polling. The public
-//! `newOrders` stream pushes every order anyone posts; the price-watch checker
-//! uses it beside its 10-minute poll, so a new buy order over a watch's floor
-//! notifies in seconds instead of minutes, at zero request cost.
+//! warframe.market's live order stream - `wss://ws.warframe.market/socket`.
+//!
+//! WFM's API rules prefer the WebSocket to tight polling. The public `newOrders`
+//! stream pushes every order anyone posts (~a few per second); the price-watch
+//! checker uses it as the INSTANT path beside its polite 10-minute poll: a new
+//! buy order over a watch's floor notifies in seconds instead of minutes, at
+//! zero request cost.
+//!
+//! Parsing and matching are pure and tested against captured live frames;
+//! [`run_new_orders_stream`] is the thin blocking shell (one connection attempt
+//! per call - the caller owns reconnect policy).
 
 use std::net::TcpStream;
 use std::time::Duration;
@@ -15,6 +22,7 @@ use tungstenite::Message;
 
 pub const WS_URL: &str = "wss://ws.warframe.market/socket";
 
+/// One order from the `newOrder` stream, reduced to what matching needs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NewOrder {
     pub id: String,
@@ -33,6 +41,7 @@ pub struct NewOrder {
     pub visible: bool,
 }
 
+/// A parsed frame from the socket.
 #[derive(Debug, Clone, PartialEq)]
 pub enum WsEvent {
     NewOrder(NewOrder),
@@ -139,9 +148,14 @@ pub fn order_matches_watch(
 /// missed heartbeats plus slack means real trouble, not a quiet minute.
 pub const SILENCE_TIMEOUT: Duration = Duration::from_secs(180);
 
+/// Read-poll granularity - how often the stop check runs on a quiet socket.
 const READ_TICK: Duration = Duration::from_secs(5);
 
-/// Subscribes with crossplay on; matching filters afterwards.
+/// Connect, subscribe to `newOrders` for `platform` (crossplay on - matching
+/// filters afterwards), and deliver every parsed [`NewOrder`] to `on_order` until
+/// the socket dies or `stop()` returns true. Returns Ok(()) on a requested stop,
+/// Err on any connection failure - the caller decides backoff and retry. Blocking;
+/// run it on a dedicated thread.
 pub fn run_new_orders_stream(
     platform: &str,
     on_order: &mut dyn FnMut(NewOrder),
@@ -179,7 +193,7 @@ pub fn run_new_orders_stream(
                 if e.kind() == std::io::ErrorKind::WouldBlock
                     || e.kind() == std::io::ErrorKind::TimedOut =>
             {
-                continue;
+                continue; // quiet tick - loop to re-check stop/silence
             }
             Err(e) => return Err(e).context("ws read"),
         };
@@ -215,6 +229,9 @@ pub fn is_stream_fault(error: &anyhow::Error) -> bool {
     )
 }
 
+/// Connect to the socket with the `wfm` subprotocol and the descriptive user
+/// agent, after the governor allows WebSocket access. Reads time out after
+/// `tick` so callers can check their own stop conditions on a quiet socket.
 pub(crate) fn open_socket(tick: Duration) -> Result<Socket> {
     wfm_client::governor::process().check(
         wfm_client::governor::Kind::WebSocket,
@@ -232,6 +249,7 @@ pub(crate) fn open_socket(tick: Duration) -> Result<Socket> {
             .context("ua header")?,
     );
     let (socket, _resp) = crate::http::connect_websocket(req).context("ws connect")?;
+    // The TLS wrapper exposes the raw TcpStream for the timeout.
     match socket.get_ref() {
         MaybeTlsStream::Plain(s) => set_read_timeout(s, tick)?,
         MaybeTlsStream::Rustls(s) => set_read_timeout(s.get_ref(), tick)?,
@@ -341,6 +359,7 @@ mod tests {
             WsEvent::Other
         );
         assert_eq!(parse_ws_event("not json"), WsEvent::Other);
+        // A newOrder frame missing required fields is Other, not a panic.
         assert_eq!(
             parse_ws_event(
                 r#"{"route":"@wfm|event/subscriptions/newOrder","payload":{"type":"buy"}}"#
@@ -401,6 +420,7 @@ mod tests {
             None,
             None
         ));
+        // wrong side never matches
         assert!(!order_matches_watch(
             &order("sell", 1, None, None),
             "buy",
@@ -412,6 +432,7 @@ mod tests {
 
     #[test]
     fn tier_must_match_with_poll_path_defaults() {
+        // absent rank on both sides = rank 0 = equal
         assert!(order_matches_watch(
             &order("buy", 99, None, None),
             "buy",

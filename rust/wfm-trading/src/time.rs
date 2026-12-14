@@ -6,6 +6,7 @@ pub fn chrono_now_iso() -> String {
 /// deliberate: every freshness rule reading this works in whole seconds, and a
 /// coarser stamp can never look fresher than the instant it describes.
 pub fn iso_from(at: std::time::SystemTime) -> String {
+    // We don't pull in chrono just for this; format manually from SystemTime.
     use std::time::UNIX_EPOCH;
     let secs = at
         .duration_since(UNIX_EPOCH)
@@ -20,6 +21,7 @@ pub fn iso_from(at: std::time::SystemTime) -> String {
     format!("{y:04}-{mo:02}-{d:02}T{h:02}:{m:02}:{s:02}Z")
 }
 
+// Howard Hinnant's algorithm - converts days-since-epoch to (year, month, day).
 pub fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719468;
     let era = if z >= 0 { z } else { z - 146096 } / 146097;

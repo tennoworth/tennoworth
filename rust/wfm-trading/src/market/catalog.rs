@@ -13,6 +13,8 @@ pub struct WfmCatalogItem {
     pub bulk_tradable: bool,
     /// Only identities the first Trade Session planner can reconstruct safely.
     pub session_supported: bool,
+    /// Human-readable display name from /v2/items i18n.en.name, used to enrich
+    /// GET /orders so the panel doesn't render raw itemIds.
     pub display_name: String,
     /// Items with `maxRank` (mods, arcanes) require `rank` on POST /v2/order;
     /// for items without it WFM answers `app.field.notAllowed`.
@@ -113,12 +115,15 @@ fn parse_wfm_catalog(body: &serde_json::Value) -> Result<BTreeMap<String, WfmCat
     Ok(out)
 }
 
+/// Display name + slug for one WFM item id - what a bare `itemId` on a user
+/// order needs to become something the UI can show and price-check.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemMeta {
     pub name: String,
     pub slug: String,
 }
 
+/// `itemId → {name, slug}` over a loaded catalog.
 pub fn index_item_meta(catalog: &BTreeMap<String, WfmCatalogItem>) -> BTreeMap<String, ItemMeta> {
     catalog
         .iter()

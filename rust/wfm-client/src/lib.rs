@@ -1,20 +1,32 @@
+//! Shared WFM headers, request scheduling, retry primitives and signed
+//! restrictions. Authentication, response interpretation and mutation
+//! reconciliation stay in callers.
+
 pub mod governor;
 pub mod policy;
 pub mod transport;
 
 use std::time::Duration;
 
-/// `User-Agent` identity: warframe.market's API rules (ToS §11) require a
-/// descriptive UA naming the project, its version and a contact, and treat
-/// browser spoofing as grounds for a block.
+/// `User-Agent` identity: warframe.market's API rules (docs.warframe.market/docs/rules,
+/// ToS 2026-06-19 §11) require a descriptive UA naming the project, its version
+/// and a contact, and treat browser spoofing as grounds for a block. The
+/// descriptive form was probed against v1 and v2 (items, statistics, top orders,
+/// ducats) and is accepted everywhere.
 pub const APP_NAME: &str = "TennoWorth";
 pub const APP_HOME: &str = "https://tennoworth.app";
 pub const APP_CONTACT: &str = "https://github.com/tennoworth/tennoworth/issues";
 
+/// Build the project UA for one component:
+/// `TennoWorth/0.3.7 (tennoworth-desktop; +https://tennoworth.app; <contact>)`.
+/// `component` names the binary (users can run more than one), `version` is that
+/// binary's version - the thing WFM staff would ask us to bump.
 pub fn user_agent(component: &str, version: &str) -> String {
     format!("{APP_NAME}/{version} ({component}; +{APP_HOME}; {APP_CONTACT})")
 }
 
+/// This library's own UA - for the pipeline and tests. Binaries carrying a
+/// user-visible version should pass theirs to [`user_agent`].
 pub fn default_user_agent() -> String {
     user_agent("wfm-client", env!("CARGO_PKG_VERSION"))
 }
@@ -24,10 +36,17 @@ pub const HEADER_CROSSPLAY: &str = "Crossplay";
 pub const HEADER_PLATFORM: &str = "Platform";
 pub const HEADER_LANGUAGE: &str = "Language";
 
+/// Makes ring rustls's process-wide provider. reqwest is built with
+/// `rustls-no-provider` and panics building a client without one, and
+/// tungstenite's TLS config panics when it cannot choose between compiled-in
+/// providers; installing explicitly settles both whatever features the build
+/// unifies. Later calls, or a provider installed first by a dependency, leave
+/// the default as it is.
 pub fn install_tls_provider() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
 
+/// The way to start a blocking client: the TLS provider is installed first.
 #[allow(
     clippy::disallowed_methods,
     reason = "the one sanctioned construction: install_tls_provider runs first"
@@ -37,6 +56,7 @@ pub fn blocking_client_builder() -> reqwest::blocking::ClientBuilder {
     reqwest::blocking::Client::builder()
 }
 
+/// The async counterpart of [`blocking_client_builder`].
 #[allow(
     clippy::disallowed_methods,
     reason = "the one sanctioned construction: install_tls_provider runs first"
@@ -46,10 +66,12 @@ pub fn client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
 }
 
+/// Build a blocking reqwest client with the project UA and a shared timeout.
 pub fn build_client(timeout_secs: u64) -> Result<reqwest::blocking::Client, reqwest::Error> {
     build_client_with_user_agent(timeout_secs, default_user_agent())
 }
 
+/// Keep transport policy uniform while callers retain their component identity.
 pub fn build_client_with_user_agent(
     timeout_secs: u64,
     user_agent: impl Into<String>,
@@ -62,6 +84,7 @@ pub fn build_client_with_user_agent(
         .build()
 }
 
+/// Add the three WFM-required headers to a request builder.
 pub fn wfm_headers(
     builder: reqwest::blocking::RequestBuilder,
     platform: &str,
@@ -70,7 +93,8 @@ pub fn wfm_headers(
 }
 
 /// [`wfm_headers`] with another `Language`. WFM then adds that language's
-/// `i18n` entry beside English.
+/// `i18n` entry beside English; a second header after `wfm_headers` would be sent
+/// as a duplicate rather than replace it.
 pub fn wfm_headers_for_language(
     builder: reqwest::blocking::RequestBuilder,
     platform: &str,
@@ -96,7 +120,8 @@ pub fn wfm_authed_headers(
         .header("Referer", "https://warframe.market/")
 }
 
-/// WFM account platforms. `pc` covers Steam & Epic.
+/// WFM account platforms. `pc` covers Steam & Epic. Canonical list - wfm-trading
+/// re-exports this (see `wfm_trading::auth::PLATFORMS`).
 pub const PLATFORMS: [&str; 4] = ["pc", "ps4", "xbox", "switch"];
 
 /// An unknown platform would otherwise be baked into an encrypted JWT or a
@@ -123,6 +148,8 @@ pub fn unwrap_envelope(body: &serde_json::Value) -> &serde_json::Value {
     body
 }
 
+/// Backoff before retry attempt `attempt` (0-indexed): 2s, 4s, 6s, ... Shared so
+/// every retry loop uses the same curve instead of hand-rolling its own.
 pub fn retry_backoff(attempt: u32) -> Duration {
     Duration::from_secs(2 * (attempt as u64 + 1))
 }

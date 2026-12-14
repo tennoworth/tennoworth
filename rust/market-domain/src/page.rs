@@ -1,5 +1,9 @@
-//! A field of the wrong type, or JSON `null` for the page's `NaN`, reads as
-//! absent, as the page's own checks treated it.
+//! Reading a view request the way the page wrote it. Request types parse through
+//! one `serde_json::Value` and these readers rather than a derived `Deserialize`
+//! each: the derives cost the view module, which every surface downloads before
+//! it renders, several times the rules they fed. A field of the wrong type reads
+//! as absent, as the page's own checks treated it, and JSON `null` for the page's
+//! `NaN` reads as absent too.
 
 use serde_json::Value;
 
@@ -15,6 +19,7 @@ pub(crate) fn flag(v: &Value, key: &str) -> Option<bool> {
     v.get(key).and_then(Value::as_bool)
 }
 
+/// A nested object; `null`, absence or any other value is none.
 pub(crate) fn object<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
     v.get(key).filter(|o| o.is_object())
 }
@@ -23,6 +28,7 @@ pub(crate) fn list<'a>(v: &'a Value, key: &str) -> Option<&'a [Value]> {
     v.get(key).and_then(Value::as_array).map(Vec::as_slice)
 }
 
+/// A list of numbers, each non-number as `NaN`; a missing list is empty.
 pub(crate) fn numbers(v: &Value, key: &str) -> Vec<f64> {
     list(v, key)
         .unwrap_or_default()
@@ -31,6 +37,7 @@ pub(crate) fn numbers(v: &Value, key: &str) -> Vec<f64> {
         .collect()
 }
 
+/// `Deserialize` for request types that have `fn read(&Value) -> Self`.
 macro_rules! deserialize_by_reading {
     ($($ty:ty),+ $(,)?) => {$(
         impl<'de> serde::Deserialize<'de> for $ty {

@@ -1,7 +1,25 @@
+//! The native decision contracts for the browser development preview.
+//!
+//! `?preview-desktop` has no Tauri host, so its `evaluate_domain` command runs
+//! this module instead: the same `DomainRequest::execute` the desktop runs,
+//! compiled to wasm32 - no second implementation to keep in step.
+//!
+//! The boundary is plain wasm memory (no bindgen), so building it needs only
+//! the `wasm32-unknown-unknown` target. The page copies the request's UTF-8 into
+//! a buffer from [`domain_alloc`], calls [`domain_evaluate`], reads
+//! [`domain_result_len`] bytes of JSON at the returned pointer, and frees both
+//! buffers.
+
 use market_domain::dispatch::DomainRequest;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+/// Evaluate one request. The answer is `{"ok": <response>}` or
+/// `{"error": "<message>"}`, what the desktop command resolves or rejects with.
 pub fn evaluate_json(request: &str) -> String {
+    // The preview's `protection_state` stands in for a desktop command, not a
+    // calculation, so its holdings are answered here rather than added to the
+    // operations every desktop build carries; issues come back worded as the
+    // desktop command words them.
     if let Ok(mut value) = serde_json::from_str::<serde_json::Value>(request) {
         if value.get("operation").and_then(serde_json::Value::as_str) == Some("holdings") {
             let envelope = match serde_json::from_value::<market_domain::holdings::HoldingsInput>(
@@ -50,11 +68,15 @@ fn worded_holdings(
 
 static RESULT_LEN: AtomicUsize = AtomicUsize::new(0);
 
+/// A zeroed buffer of exactly `len` bytes, owned by the caller until
+/// [`domain_free`].
 #[no_mangle]
 pub extern "C" fn domain_alloc(len: usize) -> *mut u8 {
     Box::into_raw(vec![0_u8; len].into_boxed_slice()).cast()
 }
 
+/// Release a buffer from [`domain_alloc`] or [`domain_evaluate`].
+///
 /// # Safety
 /// `ptr` and `len` must describe one buffer from [`domain_alloc`] or
 /// [`domain_evaluate`], not yet freed.
@@ -63,6 +85,9 @@ pub unsafe extern "C" fn domain_free(ptr: *mut u8, len: usize) {
     drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)));
 }
 
+/// Evaluate the UTF-8 request at `ptr..ptr+len`. Returns the answer's buffer;
+/// its length is [`domain_result_len`].
+///
 /// # Safety
 /// `ptr` and `len` must describe readable memory, such as a buffer from
 /// [`domain_alloc`].
@@ -80,6 +105,7 @@ pub unsafe extern "C" fn domain_evaluate(ptr: *const u8, len: usize) -> *mut u8 
     Box::into_raw(bytes).cast()
 }
 
+/// Length of the answer the last [`domain_evaluate`] returned.
 #[no_mangle]
 pub extern "C" fn domain_result_len() -> usize {
     RESULT_LEN.load(Ordering::SeqCst)
@@ -90,6 +116,7 @@ mod tests {
     use super::*;
     use serde_json::{json, Value};
 
+    /// serde_json keeps `5` and `5.0` apart; JSON consumers do not.
     fn numbers_as_f64(value: Value) -> Value {
         match value {
             Value::Number(n) => n.as_f64().map_or(Value::Number(n), |f| json!(f)),
@@ -108,9 +135,13 @@ mod tests {
         serde_json::from_str(&std::fs::read_to_string(root.join(path)).unwrap()).unwrap()
     }
 
+    /// Returns whether the case was answered (rather than rejected).
     fn assert_answers(operation: &str, input: &Value, expected: &Value, name: &Value) -> bool {
         let request = json!({ "operation": operation, "input": input }).to_string();
         let answer: Value = serde_json::from_str(&evaluate_json(&request)).unwrap();
+        // The planner fixtures call the planners directly; the desktop's dispatch
+        // validates first and rejects some of those inputs. The preview must
+        // reject exactly what the desktop rejects.
         if let Some(error) = answer.get("error") {
             let native = serde_json::from_str::<DomainRequest>(&request)
                 .unwrap()
@@ -179,6 +210,8 @@ mod tests {
         assert!(answered > 0, "every planner case was rejected");
     }
 
+    /// The preview's protection state answers each holdings case as the
+    /// desktop's does.
     #[test]
     fn the_preview_answers_holdings_natively() {
         let mut worded = 0;

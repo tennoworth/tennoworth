@@ -1,3 +1,4 @@
+//! Offline policy validation for publication and deployment.
 use std::path::Path;
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();

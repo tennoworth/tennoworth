@@ -9,12 +9,15 @@ license = "MIT"
 anyhow = { workspace = true }
 atomic-file = { path = "../atomic-file" }
 wfm-client = { path = "../wfm-client" }
+# Portable order contract: the decoder translates this API's rows into it, so
+# consumers read a typed order instead of agreeing on a JSON shape.
 market-domain = { path = "../market-domain" }
 reqwest = { workspace = true }
 tungstenite = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
+# Sign-in envelope: JWT encryption at rest.
 aes-gcm = "0.11"
 sha2 = { workspace = true }
 base64 = { workspace = true }

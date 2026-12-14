@@ -1,3 +1,13 @@
+//! OS-specific filesystem + user helpers shared across the core.
+//!
+//! Two cross-cutting invariants live here:
+//!   * secrets and partial-state files are created at 0600 from the first
+//!     syscall (`atomic_file` with `Access::Private` for a file replaced whole,
+//!     `write_restricted` otherwise), never chmod'd after a default-umask
+//!     create - there's no window where another local user can read them;
+//!   * files written under `~` while running as root via `sudo` are chowned back
+//!     to `$SUDO_USER` (`chown_to_real_user`) so the user can still read them.
+
 use anyhow::{Context, Result};
 use std::fs;
 use std::path::PathBuf;
@@ -35,6 +45,7 @@ pub fn restrict_dir_perms(path: &std::path::Path) {
 #[cfg(not(unix))]
 pub fn restrict_dir_perms(_path: &std::path::Path) {}
 
+/// The account that ran `sudo`, when this process is root through sudo.
 #[cfg(unix)]
 struct SudoUser {
     uid: libc::uid_t,
@@ -67,6 +78,8 @@ fn sudo_user() -> Option<SudoUser> {
 
 #[cfg(unix)]
 pub fn real_user_home() -> Option<PathBuf> {
+    // Resolve $SUDO_USER's home when invoked via sudo so we don't drop the file
+    // into /root.
     sudo_user().map(|u| u.home)
 }
 

@@ -1,15 +1,27 @@
+//! The one way the workspace replaces a file in place: bytes go to a hidden
+//! sibling, are flushed, and are renamed over the target, whose directory is
+//! then flushed too. A reader sees the old file or the new one, never a torn
+//! mix, and a crash leaves one of the two rather than an empty file. The fresh
+//! sibling cannot inherit a leftover's permissions or follow a link.
 use std::fs::{self, OpenOptions};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
+    /// The process umask decides, as for `std::fs::write`.
     Default,
+    /// Readable by this user only (0600 on Unix) from the first byte written.
+    /// Windows profile ACLs already keep a user's files to that user.
     Private,
+    /// Readable by everyone (0644 on Unix) whatever the umask, for a file another
+    /// account serves. Windows behaves as `Default`.
     Published,
 }
 
-/// Callers serialize writers to one path: overlapping writers share the partial file.
+/// Replaces `path`; the directory must already exist. Callers serialize writers
+/// to one path: overlapping writers share the partial file and can expose a
+/// short file. Errors name the path the failing step touched.
 pub fn write(path: &Path, bytes: &[u8], access: Access) -> io::Result<()> {
     let partial = partial_path(path)?;
     remove(&partial)?;
@@ -23,6 +35,9 @@ pub fn write(path: &Path, bytes: &[u8], access: Access) -> io::Result<()> {
     result
 }
 
+/// Moves `partial`, filled by another writer, over `path` with the same
+/// crash-ordering as `write`. The caller owns `partial`'s name and permissions;
+/// on error it is left in place.
 pub fn rename(partial: &Path, path: &Path) -> io::Result<()> {
     // Windows flushes only through a handle that may write.
     OpenOptions::new()
@@ -34,6 +49,8 @@ pub fn rename(partial: &Path, path: &Path) -> io::Result<()> {
     sync_directory(path)
 }
 
+/// Where a write cut short leaves its bytes; code deleting the target because
+/// its contents must go removes this too.
 pub fn partial_path(path: &Path) -> io::Result<PathBuf> {
     let name = path.file_name().ok_or_else(|| {
         io::Error::new(
@@ -77,6 +94,8 @@ fn fill(partial: &Path, bytes: &[u8], access: Access) -> io::Result<()> {
     file.sync_all().map_err(|e| at(partial, e))
 }
 
+/// Makes the rename itself survive a crash. Windows has no directory handle to
+/// flush; NTFS journals the rename.
 fn sync_directory(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
@@ -159,6 +178,7 @@ mod tests {
         let dir = Dir::new("failed");
         let path = dir.0.join("state.json");
         write(&path, b"kept", Access::Default).unwrap();
+        // A directory where the target is cannot be replaced by a file.
         let blocked = dir.0.join("blocked");
         fs::create_dir(&blocked).unwrap();
         fs::write(blocked.join("child"), b"").unwrap();
@@ -211,6 +231,8 @@ mod tests {
         assert_eq!(fs::read(dir.0.join("out.json")).unwrap(), b"new");
     }
 
+    /// The umask is process-wide, so the check runs in a child of this test
+    /// binary started under a private umask.
     #[cfg(unix)]
     #[test]
     fn a_published_file_is_readable_by_others_under_a_private_umask() {
@@ -228,6 +250,7 @@ mod tests {
                 .unwrap();
             let stdout = String::from_utf8_lossy(&out.stdout);
             assert!(out.status.success(), "{stdout}");
+            // A filter that matches nothing also exits 0.
             assert!(
                 stdout.contains("1 passed"),
                 "the child ran no test: {stdout}"

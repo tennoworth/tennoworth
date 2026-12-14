@@ -1,3 +1,4 @@
+//! Signed restrictions are verified before parsing and persisted before activation.
 use crate::governor::{lock, process, AccessError, Governor, Restrictions};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
@@ -94,6 +95,7 @@ pub fn verify_cached(
             .ok_or(error)
     })
 }
+/// The policy and cooldown files: private, in a directory made on first use.
 pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -245,6 +247,8 @@ pub fn start(directory: &Path, component: Component) -> Result<(), AccessError> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    // Each store gets its own governor: the process one only moves forward, so a
+    // newer revision activated by one test would refuse the next test's.
     fn fresh() -> Arc<Governor> {
         Arc::new(Governor::default())
     }
@@ -305,6 +309,9 @@ mod tests {
     }
     #[test]
     fn a_rotated_key_keeps_the_cached_policy_but_not_its_authority() {
+        // A client updated across a key rotation still holds a policy signed with
+        // the retired key. It must keep that revision and its restrictions, but
+        // the retired key must not be able to issue anything new.
         let fixtures = fixture();
         let path =
             std::env::temp_dir().join(format!("wfm-policy-rotated-{}.json", std::process::id()));
@@ -319,6 +326,8 @@ mod tests {
         )
         .unwrap();
 
+        // Without the previous key the cache cannot be trusted: that is the
+        // pause the migration exists to prevent.
         assert!(PolicyStore::load(
             path.clone(),
             key.clone(),
@@ -337,9 +346,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(lock(&store.current).as_ref().unwrap().policy.revision, 1);
+        // The retired key cannot publish, even a newer revision.
         assert!(store
             .accept(&serde_json::to_vec(&fixtures["previous_recovery"]).unwrap())
             .is_err());
+        // The replacement key can, and replay protection still counts from the
+        // migrated revision.
         store
             .accept(&serde_json::to_vec(&fixtures["recovery"]).unwrap())
             .unwrap();
@@ -350,6 +362,8 @@ mod tests {
     }
     #[test]
     fn every_previous_key_is_a_well_formed_public_key() {
+        // A mistyped key would not fail loudly: the migration would just never
+        // match, and updated clients would pause.
         for key in PREVIOUS_PUBLIC_KEYS {
             assert!(
                 minisign_verify::PublicKey::from_base64(key).is_ok(),
