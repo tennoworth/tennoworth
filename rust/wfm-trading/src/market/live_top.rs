@@ -1,15 +1,9 @@
-//! Live top-of-book prices from warframe.market v2 - `/orders/item/{slug}/top`.
-//!
 //! The Sell view prices from `market.json`, a snapshot up to three hours old
-//! that narrows each item to one tier (rank 0 / one relic refinement) with
-//! our own filtering over the whole order book. WFM's `top` endpoint answers
-//! the exact question the listing modal asks - "what are the ≤5 best asks
-//! and bids for THIS tier, from players who are online right now" - and
-//! accepts `rank` / `subtype` (and `charges` / `stars`) so the tier is chosen
-//! server-side. Public: no JWT, so it works before login too.
-//!
-//! Requests share the process-wide governor with listings, watches and login.
-//! The caller reports progress because validation and queued work add latency.
+//! that narrows each item to one tier. WFM's `/orders/item/{slug}/top`
+//! answers what the listing modal asks - the ≤5 best asks and bids for THIS
+//! tier from players online right now - and takes `rank` / `subtype` (and
+//! `charges` / `stars`) so the tier is chosen server-side. Public: no JWT, so
+//! it works before login too.
 
 use market_domain::listing;
 use wfm_client::governor::Kind;
@@ -20,7 +14,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::http::browser_client;
 
-/// One item's tier to look up.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct LiveTopQuery {
     pub slug: String,
@@ -53,9 +46,8 @@ pub struct BuyerBook {
     pub observed_at: Option<String>,
 }
 
-/// The answer for one query. `sells` / `buys` are the platinum values of the
-/// ≤5 best asks / bids WFM returned (online players only), best first;
-/// `low_sell` / `top_buy` are their heads for convenience.
+/// `sells` / `buys` are the platinum values of the ≤5 best asks / bids WFM
+/// returned (online players only), best first.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 pub struct LiveTop {
     pub slug: String,
@@ -225,7 +217,6 @@ pub fn parse_top(q: &LiveTopQuery, body: &serde_json::Value, me: Option<&str>) -
     if data.get("sell").is_none() && data.get("buy").is_none() {
         bail!("unexpected /top shape for {}: no sell/buy arrays", q.slug);
     }
-    // (others' prices, my price if present, who holds the best other price)
     let side =
         |name: &str| -> (Vec<f64>, Option<f64>, Option<String>) {
             let mut others = Vec::new();
@@ -297,8 +288,6 @@ fn fetch_one(
     fetch_one_at(client, top_url(q), platform, q, me)
 }
 
-/// [`fetch_one`] with the URL spelled out, so a test can aim it at a local
-/// server instead of the live endpoint.
 fn fetch_one_at(
     client: &Client,
     url: String,
@@ -322,9 +311,8 @@ fn fetch_one_at(
     Ok(top)
 }
 
-/// Stamp the buyer book with the instant its payload was observed. The instant
-/// comes from the transport, never from a clock read here: a cache hit would
-/// otherwise be reported as a fresh observation.
+/// The instant comes from the transport, never from a clock read here: a cache
+/// hit would otherwise be reported as a fresh observation.
 fn stamp_observed(top: &mut LiveTop, platform: &str, observed: &wfm_client::transport::Observed) {
     if let Some(book) = &mut top.buyer_book {
         book.orders
@@ -333,12 +321,8 @@ fn stamp_observed(top: &mut LiveTop, platform: &str, observed: &wfm_client::tran
     }
 }
 
-/// Look up every query through the shared request budget. Per-item
-/// failures are returned inline (`error` set), never propagated - a 50-item
-/// review must not lose 49 answers to one unknown slug. `me` (the WFM
-/// in-game name, when logged in) keeps the user's own orders out of the
-/// competition figures. `on_progress` is called after each item with
-/// (done, total).
+/// Per-item failures are returned inline (`error` set), never propagated: a
+/// 50-item review must not lose 49 answers to one unknown slug.
 pub fn fetch_live_tops(
     platform: &str,
     me: Option<&str>,
@@ -532,7 +516,6 @@ mod tests {
         assert_eq!(t.own_bid, Some(8.0));
         assert_eq!(t.low_sell, Some(14.0), "the best ask that is NOT mine");
         assert_eq!(t.top_buy, Some(9.0));
-        // no username → nothing is "mine"
         let t2 = parse_top(&q("primed_flow", Some(0), None), &body, None).unwrap();
         assert_eq!(t2.own_ask, None);
         assert_eq!(t2.low_sell, Some(12.0));
@@ -561,8 +544,6 @@ mod tests {
         assert_eq!((t.low_sell, t.low_sell_by), (Some(3.0), None));
     }
 
-    /// The wiring gate: if the stamp ever goes back to a clock read taken while
-    /// stamping, this fails, because the instant it is handed is two hours old.
     #[test]
     fn the_book_is_stamped_with_the_observation_instant_not_the_current_clock() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!(

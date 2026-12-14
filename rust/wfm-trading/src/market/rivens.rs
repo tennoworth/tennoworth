@@ -1,18 +1,10 @@
-//! On-demand riven auction comparables from warframe.market's v1 auctions
-//! endpoint.
-//!
-//! The Rivens view shows the user's own rivens; for each one a "Show comps"
-//! button asks WFM for the cheapest matching auctions. WFM's API rules cap
-//! auction searches at 10 requests/minute. The shared governor enforces
-//! conservative spacing between starts, without accumulated burst slots.
-
+//! WFM's API rules cap riven auction searches at 10 requests/minute.
 use anyhow::{bail, Result};
 use serde::{Deserialize, Serialize};
 use wfm_client::governor::Kind;
 
 use crate::http::browser_client;
 
-/// How many comps rows we keep per weapon.
 pub const COMPS_LIMIT: usize = 20;
 
 pub const AUCTIONS_SEARCH_URL: &str = "https://api.warframe.market/v1/auctions/search";
@@ -114,10 +106,8 @@ fn auctions_url(weapon_slug: &str, filter: &RivenStatFilter) -> Result<String> {
     Ok(url)
 }
 
-/// Parse the v1 response (`payload.auctions[]`). Closed / private / withdrawn
-/// auctions are not comps; rows without a usable price are dropped. The API
-/// returns up to 500 rows per weapon, so the result is sorted by price and
-/// truncated to [`COMPS_LIMIT`] here - the server's `sort_by` is not relied on.
+/// Closed / private / withdrawn auctions are not comps. The API returns up to
+/// 500 rows per weapon, and its `sort_by` is not relied on.
 pub fn parse_auctions(body: &serde_json::Value) -> Result<Vec<RivenAuction>> {
     let data = wfm_client::unwrap_envelope(body);
     let Some(arr) = data.get("auctions").and_then(|a| a.as_array()) else {
@@ -216,9 +206,6 @@ pub fn parse_auctions(body: &serde_json::Value) -> Result<Vec<RivenAuction>> {
     Ok(out)
 }
 
-/// The ≤[`COMPS_LIMIT`] cheapest buyouts for one weapon, optionally narrowed
-/// to rolls sharing `filter`'s stats, straight from WFM's v1 auctions search,
-/// through the shared governor and read cache.
 pub fn fetch_riven_comps(
     platform: &str,
     weapon_slug: &str,
@@ -310,7 +297,6 @@ mod tests {
         let mut rows: Vec<serde_json::Value> = (0..30)
             .map(|i| auction(&format!("a{i}"), 100 - i, false))
             .collect();
-        // closed + private + withdrawn rows are not comps
         rows.push(auction("closed", 1, true));
         let mut private = auction("priv", 1, false);
         private["private"] = json!(true);
@@ -321,7 +307,6 @@ mod tests {
         let body = json!({"payload": {"auctions": rows}});
         let got = parse_auctions(&body).unwrap();
         assert_eq!(got.len(), COMPS_LIMIT, "truncated to the comps limit");
-        // cheapest first (prices 100..=71 truncated to the top 20 cheapest)
         assert_eq!(got.first().unwrap().price, 71);
         assert_eq!(got.last().unwrap().price, 90);
         assert!(got

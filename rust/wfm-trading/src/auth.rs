@@ -1,23 +1,12 @@
-//! warframe.market auth + JWT-at-rest.
+//! Every warframe.market page is behind a Cloudflare interactive challenge, so
+//! the user signs in on WFM's page in a webview and the site's cookie-style
+//! `JWT` (which the v2 endpoints require) is the stored credential. The site
+//! also sets an anonymous `JWT` cookie before sign-in; [`jwt_is_signed_in`]
+//! tells the two apart.
 //!
-//! Sign-in happens on warframe.market itself, in a desktop webview the user
-//! drives. Since 2026-09 Cloudflare puts every warframe.market page behind an
-//! interactive bot challenge, so the old scripted flow - scrape the signin
-//! page's CSRF meta tag, then POST `/v1/auth/signin` - fails at its first GET
-//! and cannot be repaired from an HTTP client. The API host is not challenged:
-//! once the user signs in, the site's `JWT` cookie (cookie-style, which the v2
-//! endpoints require) is the credential this module stores. The site also sets
-//! an anonymous `JWT` cookie before sign-in; [`jwt_is_signed_in`] tells the
-//! two apart.
-//!
-//! At rest the JWT is AES-256-GCM encrypted under a random per-sign-in key that
-//! the caller keeps (the desktop: the OS keyring, else a file only the user can
-//! read). There is no passphrase: one guarded a token whose site cookie already
-//! sits unencrypted in the user's browser, and it made sign-in unusable on a
-//! controller. **The on-disk envelope shape and its default path
-//! (`~/.config/wfminv/wfm-jwt.enc`) are a compatibility contract** - do not
-//! change field names or format tags without a migration; files already on
-//! users' machines must keep decrypting.
+//! **The on-disk envelope shape and its default path
+//! (`~/.config/wfminv/wfm-jwt.enc`) are a compatibility contract**: files
+//! already on users' machines must keep decrypting.
 
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Key, Nonce};
@@ -32,19 +21,14 @@ use wfm_client::transport::GovernedRequest;
 
 use crate::time::chrono_now_iso;
 
-/// The current envelope: the JWT under a random key the device keeps.
 pub const JWT_FORMAT: &str = "wfminv-jwt-v2";
-/// The passphrase-era envelope: the key was PBKDF2-derived from a passphrase,
-/// and the only copy the app can still use is the derived key "remember on
-/// this device" put in the keyring. It decrypts with that key exactly as a
-/// current file does; the desktop rewrites it as [`JWT_FORMAT`] once opened.
+/// The passphrase-era envelope. It decrypts with the derived key the keyring
+/// kept, and the desktop rewrites it as [`JWT_FORMAT`] once opened.
 pub const JWT_FORMAT_V1: &str = "wfminv-jwt-v1";
-/// AES-GCM's nonce size; a stored IV of any other length is a damaged file.
 const JWT_IV_BYTES: usize = 12;
 
-/// The on-disk encrypted-JWT envelope. Field names + shape are a compat
-/// contract - see the module docs. A v1 file also carries a `kdf` block,
-/// which nothing reads any more; serde skips it.
+/// The on-disk encrypted-JWT envelope: field names and shape are a compat
+/// contract.
 #[derive(Serialize, Deserialize)]
 pub struct EncryptedJwt {
     pub format: String,
@@ -60,11 +44,8 @@ pub struct CipherParams {
     pub iv: String,
 }
 
-/// Reject a mistyped platform up front - an unknown value would otherwise be
-/// baked into the encrypted JWT and silently authenticate against the wrong
-/// (or a non-existent) WFM market on every later session. Thin wrapper over
-/// wfm-client's canonical validator, kept anyhow-flavored for this crate's
-/// existing callers.
+/// An unknown platform would otherwise be baked into the encrypted JWT and
+/// silently authenticate against the wrong (or a non-existent) WFM market.
 pub fn validate_platform(platform: &str) -> Result<()> {
     wfm_client::validate_platform(platform).map_err(|e| anyhow!(e))
 }
@@ -77,8 +58,8 @@ fn random_bytes<const N: usize>() -> Result<[u8; N]> {
     Ok(bytes)
 }
 
-/// A fresh AES-256 key for one sign-in. Every sign-in gets its own, so a key
-/// left behind by an earlier one cannot open the current file.
+/// Every sign-in gets its own key, so one left behind by an earlier sign-in
+/// cannot open the current file.
 pub fn new_jwt_key() -> Result<[u8; 32]> {
     random_bytes()
 }
@@ -150,7 +131,6 @@ fn signed_in_from_status(status: reqwest::StatusCode) -> Result<bool> {
     Ok(true)
 }
 
-/// Who a sign-in belongs to, from `/v2/me`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WfmMe {
     /// The name the market's own routes take (`data.slug`).
@@ -159,8 +139,6 @@ pub struct WfmMe {
     pub ingame_name: Option<String>,
 }
 
-/// Resolve who a decrypted JWT belongs to. Used when warming listing
-/// credentials.
 pub fn fetch_wfm_me(client: &Client, jwt: &str, platform: &str) -> Result<WfmMe> {
     let resp = wfm_client::wfm_authed_headers(
         client.get("https://api.warframe.market/v2/me"),
@@ -187,10 +165,9 @@ impl std::fmt::Display for SignInRejected {
 
 impl std::error::Error for SignInRejected {}
 
-/// The account in a `/v2/me` answer. The status decides first: an error
-/// page (Cloudflare serves HTML) is a failed request, not a JSON parse
-/// failure. The body is never echoed into the error - on success it is the
-/// user's profile, and errors reach logs.
+/// An error page (Cloudflare serves HTML) is a failed request, not a JSON
+/// parse failure. The body is never echoed into the error: on success it is
+/// the user's profile, and errors reach logs.
 fn username_from_me(status: reqwest::StatusCode, body: &str) -> Result<WfmMe> {
     if status == reqwest::StatusCode::UNAUTHORIZED {
         return Err(anyhow!(SignInRejected));
@@ -319,8 +296,6 @@ mod tests {
         assert!(decrypt_jwt_with_key(&blob, &new_jwt_key().unwrap()).is_err());
     }
 
-    /// A passphrase-era file, exactly as one sits on disk (its `kdf` block
-    /// included), still opens with the derived key the keyring kept for it.
     #[test]
     fn a_passphrase_era_file_opens_with_its_remembered_key() {
         let current = encrypt_jwt("jwt.abc.123", &KEY, "ps4").unwrap();
@@ -350,8 +325,6 @@ mod tests {
         use reqwest::StatusCode;
         assert!(!signed_in_from_status(StatusCode::UNAUTHORIZED).unwrap());
         assert!(signed_in_from_status(StatusCode::OK).unwrap());
-        // A throttled or failing check must not read as "anonymous": the
-        // poller would then never look at that cookie again.
         assert!(signed_in_from_status(StatusCode::TOO_MANY_REQUESTS).is_err());
         assert!(signed_in_from_status(StatusCode::FORBIDDEN).is_err());
     }

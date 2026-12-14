@@ -1,9 +1,3 @@
-//! warframe.market order service: list / bulk-visibility / update / delete
-//! on a decrypted-JWT [`Unlocked`] credential bundle the adapter builds once
-//! (see the auth module). See [`crate::orders::plan`] for bulk-order creation via
-//! the crash-recoverable plan executor, and [`crate::market::catalog`] for the WFM
-//! item catalog fetch both this module and the plan executor depend on.
-
 use anyhow::{anyhow, bail, Context, Result};
 use market_domain::limits::{MAX_PLATINUM, MIN_PLATINUM};
 use market_domain::orders::OrderRow;
@@ -27,37 +21,19 @@ pub(crate) fn send_mutation(
     builder.send_governed(Kind::Mutation)
 }
 
-/// Everything a listing request needs, produced once on first use (decrypt +
-/// catalog warm). The adapter builds this and passes it to every route.
 pub struct Unlocked {
     pub jwt: String,
     pub username: String,
-    /// The account's in-game name, as warframe.market has it; `None` when
-    /// `/v2/me` did not say.
     pub ingame_name: Option<String>,
-    /// The market the JWT authenticates against (pc / ps4 / xbox / switch).
-    /// Carried with the credential so every listing call sends a Platform header
-    /// consistent with the JWT, even when serve's startup snapshot said "pc"
-    /// (no login on disk at startup, then a console login loaded late).
+    /// The market the JWT authenticates against (pc / ps4 / xbox / switch):
+    /// every listing call sends a Platform header consistent with it.
     pub platform: String,
     pub catalog: Arc<BTreeMap<String, WfmCatalogItem>>,
-    /// itemId → {name, slug}. Injected into the /orders response so the UI
-    /// doesn't show raw 24-char hex IDs and can price-check by slug.
     pub id_to_item: Arc<BTreeMap<String, ItemMeta>>,
 }
 
-/// Build the [`Unlocked`] bundle for an already-decrypted JWT: warm the WFM
-/// catalog, derive the itemId→name map the /orders response needs, and confirm
-/// the credential by resolving the username.
-///
-/// Both adapters need exactly this and had drifted into keeping their own copy
-/// (serve's `build_unlocked` tail, desktop's `warm`) - the same four calls in
-/// the same order, differing only in how they map the error. Callers map;
-/// this stays anyhow so wfm-trading owes nothing to either shell.
-///
-/// The only network in the unlock path. 60 s rather than the listing routes'
-/// 30: the catalog is a multi-MB body and a user is watching a one-time warm,
-/// not a per-request round-trip.
+/// 60 s rather than 30: the WFM catalog is a multi-MB body, fetched once while
+/// the user waits.
 pub fn warm_unlocked(jwt: String, platform: String) -> Result<Unlocked> {
     let http = browser_client(60)?;
     let catalog = fetch_wfm_catalog(&http, &platform)?;
@@ -221,8 +197,6 @@ pub fn validate_lot_price(platinum: u32, per_trade: Option<u64>) -> Result<()> {
 pub fn update_order(unlocked: &Unlocked, id: &str, upd: &UpdateRequest) -> Result<PerOrderResult> {
     validate_update(id, upd)?;
     if let Some(platinum) = upd.platinum {
-        // Every mutation invalidates the read cache, so a cached lot cannot be
-        // one this app has since changed.
         let rows = read_user_order_rows(unlocked, false)?;
         let per_trade = decode_user_orders(unlocked, &rows)?
             .orders
@@ -330,9 +304,6 @@ pub fn delete_order(unlocked: &Unlocked, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// The catalogue's own rank and subtype rules, handed to the order decoder so
-/// the two never state them separately. Rows carry an itemId, so the lookup
-/// goes through the itemId→slug index the session already built.
 struct CatalogConstraints<'a>(&'a Unlocked);
 
 impl market_domain::orders::ItemConstraints for CatalogConstraints<'_> {
@@ -352,9 +323,6 @@ impl market_domain::orders::ItemConstraints for CatalogConstraints<'_> {
     }
 }
 
-/// Decode the account's orders against this session's catalogue. This is the
-/// single reading of the endpoint: a caller that reconciles against orders uses
-/// this rather than walking the response body itself.
 pub fn decode_user_orders(unlocked: &Unlocked, body: &serde_json::Value) -> Result<DecodedOrders> {
     decode_orders(body, &CatalogConstraints(unlocked))
 }
@@ -443,11 +411,6 @@ mod response_tests {
         .is_ok());
     }
 
-    /// A row may take its side from its bucket or state it explicitly - but not
-    /// contradict both. Consumers disagree about which one wins (plan indexing
-    /// trusts the explicit side, My Orders overwrites it with the bucket), so
-    /// accepting the contradiction makes one row a buy to one consumer and a sell
-    /// to another. Refuse the body instead of picking a winner.
     #[test]
     fn a_row_whose_explicit_side_contradicts_its_bucket_is_rejected() {
         let contradicts = serde_json::json!({"data": {"sell": [
@@ -455,7 +418,6 @@ mod response_tests {
         ], "buy": []}});
         assert!(validate_orders_body(&contradicts, &unlocked()).is_err());
 
-        // Agreeing, or stating nothing and taking the bucket's side, stay valid.
         let agrees = serde_json::json!({"data": {"sell": [
             {"id": "order", "itemId": "item", "type": "sell", "quantity": 1, "platinum": 10}
         ], "buy": []}});
@@ -479,8 +441,6 @@ mod response_tests {
                 subtypes: vec!["revealed".into()],
             },
         )]));
-        // The row an orders response carries names its item by itemId, so the
-        // session's own itemId→slug index is what reaches the catalogue.
         session.id_to_item = Arc::new(BTreeMap::from([(
             "item".into(),
             ItemMeta {

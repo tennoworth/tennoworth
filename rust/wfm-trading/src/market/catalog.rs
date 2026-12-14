@@ -1,6 +1,5 @@
-//! WFM item catalog fetch (`GET /v2/items`) and order-response enrichment -
-//! WFM's `/orders` endpoint returns only a raw `itemId`, so this injects the
-//! display name the browser panels need, looked up against the catalog.
+//! WFM's order rows carry only a raw `itemId`; the catalog supplies the display
+//! name the panels show.
 
 use anyhow::{bail, Context, Result};
 use reqwest::blocking::Client;
@@ -14,20 +13,14 @@ pub struct WfmCatalogItem {
     pub bulk_tradable: bool,
     /// Only identities the first Trade Session planner can reconstruct safely.
     pub session_supported: bool,
-    /// Human-readable display name from /v2/items i18n.en.name. Used to
-    /// enrich GET /orders so the panel doesn't render raw itemIds.
     pub display_name: String,
-    /// Some items (mods, arcanes) accept a `rank` field on POST /v2/order
-    /// and **require** that maxRank exists in the catalog. For items
-    /// without `maxRank`, sending `rank` at all returns
-    /// `app.field.notAllowed` - so we conditionally include the field.
+    /// Items with `maxRank` (mods, arcanes) require `rank` on POST /v2/order;
+    /// for items without it WFM answers `app.field.notAllowed`.
     pub max_rank: Option<u32>,
-    /// Items with multiple variants (relics: intact/exc/fla/rad;
-    /// veiled rivens: unrevealed/revealed) require a `subtype` on POST
-    /// /v2/order. Without it WFM returns `app.field.required`. We default
-    /// to the first listed subtype (lowest-value: intact relic, unrevealed
-    /// riven) - the user can pick a different one via the orders panel
-    /// after listing succeeds.
+    /// Items with variants (relics: intact/exc/fla/rad; veiled rivens:
+    /// unrevealed/revealed) require a `subtype` on POST /v2/order, or WFM
+    /// answers `app.field.required`. The first listed is the default: the
+    /// lowest-value variant.
     pub subtypes: Vec<String>,
 }
 
@@ -35,8 +28,7 @@ pub fn fetch_wfm_catalog(
     client: &Client,
     platform: &str,
 ) -> Result<BTreeMap<String, WfmCatalogItem>> {
-    // v1 retired; v2 returns a flat `data` array of {id, slug, ...}.
-    // Order creation is v2 as well (POST /v2/order, see plan::build_order_body).
+    // v2 returns a flat `data` array of {id, slug, ...}.
     let resp =
         wfm_client::wfm_headers(client.get("https://api.warframe.market/v2/items"), platform)
             .send_governed(Kind::Read)
@@ -121,15 +113,12 @@ fn parse_wfm_catalog(body: &serde_json::Value) -> Result<BTreeMap<String, WfmCat
     Ok(out)
 }
 
-/// Display name + slug for one WFM item id - what a bare `itemId` on a user
-/// order needs to become something the UI can show AND price-check.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemMeta {
     pub name: String,
     pub slug: String,
 }
 
-/// `itemId → {name, slug}` over a loaded catalog.
 pub fn index_item_meta(catalog: &BTreeMap<String, WfmCatalogItem>) -> BTreeMap<String, ItemMeta> {
     catalog
         .iter()
@@ -161,8 +150,7 @@ pub(crate) fn attach_item_meta(
     let Some(obj) = order.as_object_mut() else {
         return;
     };
-    // Don't clobber if WFM has started including item metadata on its own -
-    // fill only the keys that are missing.
+    // WFM may start including item metadata on its own: fill only missing keys.
     let item = obj.entry("item").or_insert_with(|| serde_json::json!({}));
     if let Some(item_obj) = item.as_object_mut() {
         item_obj

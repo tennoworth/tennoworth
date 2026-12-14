@@ -1,44 +1,26 @@
-//! Translation of this API's own-order responses into the portable order
-//! contract.
-//!
-//! The endpoint has shipped two row shapes - a bucketed `{data:{sell,buy}}` and
-//! a flat `{data:[...]}` - and states a row's side twice, as the bucket it is
-//! filed under and as a field on the row. Consumers that read the raw JSON each
-//! decided for themselves what a missing field meant and which side won, so one
-//! row could be a sell on one surface and a buy on another. Decoding once, here,
-//! is what stops that: a row is understood completely, understood not to be
-//! supported, or not understood at all.
-
+//! The own-orders endpoint has shipped two row shapes - a bucketed
+//! `{data:{sell,buy}}` and a flat `{data:[...]}` - and states a row's side
+//! twice, as the bucket it is filed under and as a field on the row.
 use anyhow::{bail, Context, Result};
 use market_domain::listing;
 use market_domain::orders::{ItemConstraints, NormalizedOrder, OrderRow, OrderSide, RefusedRow};
 
-/// How many characters of the raw row an unsupported or ambiguous row keeps as
-/// evidence. Enough for a banner the user can act on, bounded so a hostile or
-/// merely enormous row cannot be carried around the app.
 const MAX_EVIDENCE: usize = 512;
 
-/// The decoded orders response. Decoding refuses the whole body when any row is
-/// unsupported or ambiguous, so every row here was understood.
 #[derive(Debug)]
 pub struct DecodedOrders {
     pub orders: Vec<OrderRow>,
 }
 
 impl DecodedOrders {
-    /// An account with no orders on either side.
     pub fn empty() -> Self {
         Self { orders: Vec::new() }
     }
 }
 
 /// Decode a `/v2/orders/user/<username>` body.
-///
-/// Fails when the response cannot be read as a complete account: no `data`,
-/// neither of the two known shapes, or any row this build cannot interpret.
-/// The failure is the whole-body rejection - a partial reading must never be
-/// reconciled as the whole account - and its message names the refused row's
-/// reason.
+/// Refuses the whole body when it cannot be read as a complete account: a
+/// partial reading must never be reconciled as the whole account.
 pub fn decode_orders(
     body: &serde_json::Value,
     constraints: &dyn ItemConstraints,
@@ -56,7 +38,6 @@ pub fn decode_orders(
     Ok(DecodedOrders { orders })
 }
 
-/// Decode each row independently for consumers that can leave refused rows untouched.
 /// A missing bucket still refuses the response: it is not an empty account.
 pub fn decode_order_rows(
     body: &serde_json::Value,
@@ -88,8 +69,7 @@ pub fn decode_order_rows(
     Ok(orders)
 }
 
-/// Whether `data` is the bucketed shape. Both buckets have to be present and
-/// hold row lists: an orders response that lost one of them is not evidence
+/// Both buckets must be present: a response that lost one is not evidence
 /// that the account has no orders on that side.
 fn is_buckets(data: &serde_json::Value) -> bool {
     data.is_object()
@@ -230,7 +210,6 @@ mod tests {
     use super::*;
     use market_domain::orders::OrderRow;
 
-    /// No catalogue: the decoder's own rules without an item snapshot in play.
     struct NoCatalogue;
 
     impl ItemConstraints for NoCatalogue {
@@ -239,7 +218,6 @@ mod tests {
         }
     }
 
-    /// A catalogue whose one item is a ranked mod with variants.
     struct Constrained;
 
     impl ItemConstraints for Constrained {
@@ -283,7 +261,6 @@ mod tests {
         assert_eq!(order.visible, Some(true));
         assert_eq!(order.subtype.as_deref(), Some("radiant"));
 
-        // The lot reads as every other perTrade reader reads it: 3.0 is 3.
         let float_lot = serde_json::json!({"data": [
             {"id": "f", "itemId": "item", "type": "sell", "platinum": 9, "quantity": 6, "perTrade": 3.0}
         ]});
@@ -309,10 +286,8 @@ mod tests {
         assert_eq!(row(&decoded, 2).created_at, None);
     }
 
-    /// A row may take its side from its bucket or state it explicitly, but the
-    /// two disagreeing is the response contradicting itself: the row is a sell
-    /// to a reader that trusts the bucket and a buy to one that trusts the
-    /// field, so neither reading is safe.
+    /// A row whose bucket and explicit side disagree is a sell to one reader and
+    /// a buy to another, so neither reading is safe.
     #[test]
     fn a_row_whose_stated_side_disagrees_with_its_bucket_is_ambiguous() {
         let body = serde_json::json!({"data": {"sell": [
@@ -381,7 +356,7 @@ mod tests {
 
     /// An unreadable response must never reconcile as an account with no
     /// orders, so every shape the endpoint has not been observed to send is
-    /// refused rather than read as empty.
+    /// refused.
     #[test]
     fn a_response_that_is_not_an_orders_list_is_refused() {
         for body in [
@@ -401,9 +376,6 @@ mod tests {
         assert!(empty.orders.is_empty());
     }
 
-    /// The catalogue's rank and variant rules reach the decode through the
-    /// constraints, so a row contradicting the snapshot is refused instead of
-    /// being carried as an order that does not exist.
     #[test]
     fn a_row_the_catalogue_contradicts_is_refused() {
         let unranked = serde_json::json!({"data": {"sell": [
@@ -442,8 +414,6 @@ mod tests {
         assert_eq!(row(&decoded, 0).rank, Some(99));
     }
 
-    /// The evidence a refused row carries is what a surface has to show, so it
-    /// must be bounded without being lost.
     #[test]
     fn evidence_is_kept_whole_until_it_is_oversized() {
         let small = serde_json::json!({"id": "o"});
