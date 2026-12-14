@@ -1,9 +1,5 @@
-// Shared snapshot, inventory, and desktop command data contracts. Optional
-// snapshot surfaces retain their unknown/missing states at each consumer.
+// Optional snapshot surfaces keep their unknown/missing states at each consumer.
 
-// -------- market.json --------
-
-/** Per-slug market entry baked by `tennoworth-pipeline build`. */
 export interface MarketItemEntry {
   price_basis?: 'unit';
   avg: number;
@@ -13,7 +9,7 @@ export interface MarketItemEntry {
   ratio: number;
   buys: number;
   sells: number;
-  // Extended fields. Older snapshots may omit them; consumers must guard.
+  // Older snapshots may omit these; consumers must guard.
   tags?: string[];
   ducats?: number | null;
   low5_avg?: number; // avg of the ~5 cheapest live asks (depth-aware current price); 0/absent on older snapshots
@@ -71,14 +67,12 @@ export interface PublicMarket {
   items: Record<string, Pick<MarketItemEntry, 'price_basis' | 'median_now' | 'median_90d' | 'medians_7d' | 'vol' | 'ducats' | 'tags' | 'subtypes'>>;
 }
 
-/** Component path → display info, baked from warframestat parent walk. */
 interface PathInfo {
   name: string;
   slug: string;
   category: string;
 }
 
-/** Set slug → constituent parts, baked from warframestat parent walk. */
 interface SetEntry {
   name: string;
   parts: Array<{ slug: string; component_name: string; quantity?: number }>;
@@ -89,8 +83,7 @@ interface RelicReward {
   reward_slug: string;
   reward_name: string;
   rarity: string;
-  /** Intact drop chance, kept as a bare number so consumers written against
-   *  the older single-tier surface keep working. Prefer `chances`. */
+  /** Intact drop chance. Prefer `chances`. */
   chance: number;
   /** Drop chance at each refinement. Derived, not published: DE ships four
    *  uniqueName variants per relic whose reward lists are identical, so
@@ -105,8 +98,6 @@ interface RelicReward {
  *  (tests/fixtures/vault-soon.json) - the window the advisor says to hold in. */
 export type VaultStatus = 'vaulted' | 'vaulting-soon' | 'available';
 
-/** Baro Ki'Teer schedule, baked from warframestat at build time so the
- *  Baro view needs no runtime warframestat fetch. */
 /** One line of Baro's stock. `item` is the display name - resolve it through
  *  `market.catalog` (display_name_lower → slug) to join it to prices. */
 export interface BaroStock {
@@ -139,8 +130,6 @@ interface Baro {
   inventory_for?: string;
 }
 
-/** Full market.json shape. Optional fields cover older snapshots that
- *  pre-date a feature (vault status, relic rewards, etc.). */
 export interface RivenWeapon {
   name: string;
   disposition: number;
@@ -410,7 +399,6 @@ export interface WorldBooster {
   value: number;
 }
 
-/** The running Nightwave season. */
 export interface NightwaveSeason {
   activation: string;
   expiry: string;
@@ -437,8 +425,6 @@ export interface DeSurface {
    *  values. Consumers read `items[slug].ducats`, not this. */
   ducats?: Record<string, number>;
 }
-
-// -------- inventory.json --------
 
 /** A leveled mod instance from `Upgrades[]`. UpgradeFingerprint is a
  *  JSON STRING (not an object) - we parse `lvl` defensively. */
@@ -475,19 +461,13 @@ export interface Inventory {
   SpaceMelee?: InventoryStackEntry[];
   Sentinels?: InventoryStackEntry[];
   SentinelWeapons?: InventoryStackEntry[];
-  // Open shape - many other keys exist but we don't read them.
   [k: string]: unknown;
 }
 
-// -------- wfstat-catalog.json (baked from warframestat.us at build time) --------
-
-/** Slim per-item info we cache in IndexedDB (key `wfstat-items-v3`). */
 export interface SlimItemInfo {
   name: string;
   category: string | null;
 }
-
-// -------- App-internal --------
 
 /** A resolved owned record. Keyed by composite `${slug}|${subtype ?? ''}`
  *  in the owned Map so each relic refinement is its own row, and ranked
@@ -516,8 +496,6 @@ export interface OwnedRecord {
    *  scan saved before loadouts were recorded. */
   used_by?: import('./generated/domain').UsedBy;
 }
-
-// -------- Desktop transport (Tauri IPC) --------
 
 export interface PingResponse {
   ok: boolean;
@@ -600,12 +578,10 @@ declare global {
   interface Window {
     __TENNOWORTH_RELIC_OVERLAY_UPDATE__?: (result: RelicOverlayResult) => void;
     __TENNOWORTH_RELIC_OVERLAY_HIDE__?: () => void;
-    /** Rust pushes the in-game notice here; `null` hides it. */
     __TENNOWORTH_GAME_NOTICE__?: (notice: import('./desktop').GameNotice | null) => void;
   }
 }
 
-/** Plan items submitted to wfm-trading via `submit_plan`. */
 export interface TradeAllowance {
   remaining: number | null;
   mastery_rank: number | null;
@@ -659,7 +635,6 @@ export interface OrderPatch {
   rank?: number;
 }
 
-/** Single per-item result of a listing plan or order edit. */
 export interface ItemResult {
   slug: string;
   status: 'ok' | 'skipped' | 'error' | 'pending' | 'uncertain_mutation';
@@ -677,7 +652,6 @@ export interface PlanResponse {
   durability_error?: string | null;
 }
 
-/** Pending-plan persistence shape - kept on disk in `pending_plan.json`. */
 interface PendingPlanItem {
   slug: string;
   platinum: number;

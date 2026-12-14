@@ -12,7 +12,6 @@ export const UPDATE_SUPPORT = [
 export type UpdateSupport = (typeof UPDATE_SUPPORT)[number];
 
 
-/** How the last check ended (`UpdateCheckOutcome` in update.rs). */
 export const UPDATE_CHECK_OUTCOMES = [
   'not_checked',
   'ok',
@@ -46,16 +45,12 @@ export interface LinuxRequirement {
 }
 
 
-/** Event name the Rust close-with-tray path emits so the SPA shows its once-ever tray banner. */
 export { TRAY_HINT_EVENT } from './generated/desktop';
 
-/** Event name the Rust launch check emits when it finds an update. */
 export { UPDATE_AVAILABLE_EVENT } from './generated/desktop';
 
-/** Event name `install_update` emits while it downloads. */
 export { UPDATE_PROGRESS_EVENT } from './generated/desktop';
 
-/** One paced report from the download (`UpdateProgress` in update.rs). */
 export interface UpdateProgress {
   downloaded: number;
   /** Null when the server sent no size. */
