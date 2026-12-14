@@ -172,7 +172,18 @@ These exist because each has already gone wrong once:
   input is silently ignored; read `action.yml` at the pinned commit.
 - **When measuring CI, drop skipped jobs** and compare the best run with the
   median: a wide spread is usually a cache hit versus a miss.
-- **No comments that restate the code.** Comments explain *why*.
+- **Comments explain business logic only.** Every kind counts: line, block,
+  Rust doc, TSDoc, Svelte markup and `#` comments. Keep a comment for Warframe
+  game rules and data, market and trading rules (WFM order semantics, pricing
+  rationale, why a threshold has its value, what the player sees), constraints
+  a WFM, DE or game-side contract imposes, and translator context. Drop one
+  that restates the code or its name, explains generic language or library
+  mechanics, records history or issue numbers, or is a banner, a TODO with no
+  business content or commented-out code. Always keep tool and compiler
+  directives, lint `reason`s, `// SAFETY:` notes, license headers, and
+  comments a script or test reads. A purely technical comment survives only
+  when it is the one record of a non-obvious correctness invariant a future
+  edit would plausibly break, in one line.
 - **No backwards-compat shims** for code that hasn't shipped. Shipped stored
   data is different: see "Stored and host identifiers" in architecture.md.
 - **Edit existing files** in preference to creating new ones, and **match the
