@@ -243,13 +243,11 @@ mod tests {
             access.principal(&headers).await,
             Some("publisher@example.invalid".into())
         );
-        // An hour-old set whose refresh is backing off (or failing) still verifies...
         access.keys.lock().await.fetched = Instant::now().checked_sub(Duration::from_secs(3601));
         assert_eq!(
             access.principal(&headers).await,
             Some("publisher@example.invalid".into())
         );
-        // ...a day-old one does not.
         access.keys.lock().await.fetched =
             Instant::now().checked_sub(Duration::from_secs(24 * 3600 + 1));
         assert!(access.principal(&headers).await.is_none());

@@ -36,7 +36,6 @@ fn hex(n: u64) -> String {
     format!("{n:064x}")
 }
 
-/// One contributor's batch of single-unit sales of `slug`, all on `day`.
 fn batch(contributor: u64, slug: &str, day: &str, prices: &[u32]) -> Value {
     json!({
         "v": 1,
@@ -550,7 +549,6 @@ fn riven_sale_and_vote_cases_match_the_shared_fixture() {
     }
 }
 
-/// One contributor's riven sales of `weapon` with `verdict`, all on `day`.
 fn riven_batch(contributor: u64, weapon: &str, verdict: &str, day: &str, prices: &[u32]) -> Value {
     json!({
         "v": 1,

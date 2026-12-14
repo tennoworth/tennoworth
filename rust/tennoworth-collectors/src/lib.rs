@@ -12,9 +12,6 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 
-/// The HTTP client the collector tests call their servers with. reqwest is
-/// built with `rustls-no-provider` and panics building a client unless a
-/// rustls provider is installed first.
 #[cfg(test)]
 #[allow(
     clippy::disallowed_methods,
@@ -25,7 +22,6 @@ pub(crate) fn test_client() -> reqwest::Client {
     reqwest::Client::new()
 }
 
-/// The UTC calendar day of an instant.
 pub(crate) fn utc_date(at: Timestamp) -> Date {
     at.to_zoned_datetime(TimeZone::UTC).date()
 }
@@ -48,7 +44,6 @@ pub(crate) fn rfc3339(at: Timestamp) -> String {
         .to_string()
 }
 
-/// `n` days after `date`, or `None` past the calendar's range.
 pub(crate) fn add_days(date: Date, n: i64) -> Option<Date> {
     date.checked_add(jiff::SignedDuration::from_hours(n * 24))
         .ok()

@@ -666,7 +666,6 @@ pub fn snapshot(path: &Path, dir: &Path, now: i64, keep: usize) -> anyhow::Resul
     Ok(destination)
 }
 
-/// The time of the newest snapshot in `dir`, read from its name.
 pub fn latest_snapshot(dir: &Path) -> std::io::Result<(Option<i64>, usize)> {
     let mut stamps: Vec<i64> = fs::read_dir(dir)?
         .filter_map(|entry| entry.ok())
@@ -702,8 +701,7 @@ fn snapshot_name(name: &str) -> bool {
 }
 
 /// Lowercase hex SHA-256 of a request's canonical text, as stored in
-/// `requests.digest`. Spelled out because the digest type no longer formats
-/// as hex itself.
+/// `requests.digest`.
 fn request_digest(text: &str) -> String {
     Sha256::digest(text.as_bytes())
         .iter()
