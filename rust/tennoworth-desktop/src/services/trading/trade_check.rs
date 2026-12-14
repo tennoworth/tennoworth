@@ -55,14 +55,12 @@ const PRICE_FLOOR_PERCENT: u64 = 70;
 /// whose listings they are, so they are kept with its sign-in
 /// ([`super::AccountReads`]) and handed to each check as `heard`.
 struct Told {
-    /// The last notice's lines, and when it was sent.
     last: Option<(Instant, Vec<String>)>,
 }
 
 static TOLD: Mutex<Told> = Mutex::new(Told { last: None });
 
 impl Told {
-    /// Whether every one of `lines` was said within this visit.
     fn said_lately(&self, lines: &[String], now: Instant) -> bool {
         self.last.as_ref().is_some_and(|(at, said)| {
             now.saturating_duration_since(*at) < ONE_VISIT
@@ -178,8 +176,6 @@ pub(crate) fn price_warning(
     ))
 }
 
-/// The trade dialog shows what is on offer: for a sale, check its price
-/// against the listings on a thread of its own.
 pub fn trade_offered(app: &AppHandle, offer: TradeEvent) {
     if offer.kind != "sale" {
         return;
@@ -216,8 +212,6 @@ pub fn trade_offered(app: &AppHandle, offer: TradeEvent) {
     });
 }
 
-/// The trade window or the trading post opened: check on a thread of its own,
-/// since it reads the listings from warframe.market.
 pub fn trade_starting(app: &AppHandle) {
     spawn(app, "trade-check", |app| {
         let db = app.state::<Db>();
@@ -248,8 +242,7 @@ pub fn trade_starting(app: &AppHandle) {
 }
 
 /// A scan recorded a new inventory: say so when the listings no longer match
-/// it, once per new set of problems. Blocking; the caller is already on a
-/// thread of its own.
+/// it, once per new set of problems.
 pub fn after_scan(app: &AppHandle) {
     let db = app.state::<Db>();
     let now = crate::services::unix_now();
@@ -409,7 +402,6 @@ pub(crate) fn judged_lines(
     )
 }
 
-/// How one trade-check line is put to the player.
 fn check_text(
     line: &CheckLine,
     orders: &BTreeMap<&str, &OwnSellOrder>,
