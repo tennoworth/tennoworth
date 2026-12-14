@@ -1,16 +1,11 @@
-//! JavaScript number semantics the view rules mirror. A rule that moved from
-//! TypeScript keeps its answers, so where JS and Rust disagree (`Math.round`
-//! on a negative half, `Math.min` with NaN, what JSON can carry) the JS
-//! reading is the contract.
+//! JavaScript number semantics the view rules mirror: where JS and Rust
+//! disagree, the JS reading is the contract.
 
 use serde::de::{self, Deserializer, Visitor};
 use serde::Deserialize;
 use std::fmt;
 use ts_rs::TS;
 
-/// A JS number as the page holds it. JSON has no NaN or infinities, so the
-/// page spells those as strings (`jsNumber` in frontend/src/domain/native.ts),
-/// after `Number(x)` - the reading a JS comparison or arithmetic gives `x`.
 #[derive(Clone, Copy, Debug, PartialEq, TS)]
 #[ts(type = "number | \"NaN\" | \"Infinity\" | \"-Infinity\"")]
 pub struct JsNumber(pub f64);
@@ -57,7 +52,6 @@ pub fn round(x: f64) -> f64 {
     }
 }
 
-/// `Math.min` of two: NaN wins, and -0 is below 0.
 pub fn min(a: f64, b: f64) -> f64 {
     if a.is_nan() || b.is_nan() {
         f64::NAN
@@ -72,7 +66,6 @@ pub fn min(a: f64, b: f64) -> f64 {
     }
 }
 
-/// `Math.max` of two: NaN wins, and 0 is above -0.
 pub fn max(a: f64, b: f64) -> f64 {
     if a.is_nan() || b.is_nan() {
         f64::NAN
@@ -87,7 +80,6 @@ pub fn max(a: f64, b: f64) -> f64 {
     }
 }
 
-/// `x || 0` for a number: NaN and -0 read as 0.
 pub fn or_zero(x: f64) -> f64 {
     if x.is_nan() || x == 0.0 {
         0.0
@@ -96,7 +88,6 @@ pub fn or_zero(x: f64) -> f64 {
     }
 }
 
-/// Where `array.slice(at)` starts on a list of `len` (and `slice(0, at)` ends).
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -114,7 +105,6 @@ pub fn slice_index(at: f64, len: usize) -> usize {
     index as usize
 }
 
-/// The characters JS `trim()` and `\s` match: WhiteSpace and LineTerminator.
 /// Not `char::is_whitespace`, which adds U+0085 and drops U+FEFF.
 pub fn is_space(c: char) -> bool {
     matches!(

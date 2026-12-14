@@ -1,11 +1,3 @@
-//! The view rules of `market_domain`, as a wasm32 module the site and the
-//! desktop webview instantiate once before they render, so every call is
-//! synchronous. No bindgen: the boundary is plain numbers, plus JSON in wasm
-//! memory for rules over snapshot objects - the page copies a request's UTF-8
-//! into a buffer from [`web_alloc`], calls [`web_call`], reads
-//! [`web_result_len`] bytes of JSON at the returned pointer and frees both.
-//! `frontend/src/domain/native.ts` is that page side.
-
 use market_domain::calendar;
 use market_domain::listing;
 use market_domain::rivens;
@@ -16,7 +8,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use market_domain::browse::{self, BargainKind};
 use market_domain::math::book_depth;
 
-/// Answer one [`WebRequest`]: `{"ok": <response>}` or `{"error": "<message>"}`.
 pub fn call_json(request: &str) -> String {
     let outcome = serde_json::from_str::<WebRequest>(request)
         .map_err(|e| format!("Invalid view request: {e}"))
@@ -33,23 +24,19 @@ fn error_json(message: &str) -> String {
     format!(r#"{{"error":{quoted}}}"#)
 }
 
-/// Whether a book is a queue at one price (`book_depth::crowded_book`); the
-/// page passes its fields as `Number(x) || 0` would read them.
 #[no_mangle]
 pub extern "C" fn web_crowded_book(low5: f64, low20: f64, sells: f64) -> bool {
     book_depth::crowded_book(low5, low20, sells)
 }
 
-/// Move vs the 90-day baseline in percent; `NaN` in either is "not a number"
-/// and `NaN` out is "no move to show".
+/// `NaN` in either is "not a number" and `NaN` out is "no move to show".
 #[no_mangle]
 pub extern "C" fn web_delta_pct(median_now: f64, median_90d: f64) -> f64 {
     let read = |v: f64| (!v.is_nan()).then_some(v);
     browse::delta_pct(read(median_now), read(median_90d)).unwrap_or(f64::NAN)
 }
 
-/// `stamp::freshness` on the market (0) or inventory (1) clock, epoch ms:
-/// 0 fresh, 1 aging, 2 stale.
+/// 0 fresh, 1 aging, 2 stale; the market clock is 0, the inventory clock 1.
 #[no_mangle]
 pub extern "C" fn web_freshness(clock: u32, stamp_ms: f64, now_ms: f64) -> u32 {
     use market_domain::stamp::{freshness, Clock, Freshness};
@@ -65,7 +52,7 @@ pub extern "C" fn web_freshness(clock: u32, stamp_ms: f64, now_ms: f64) -> u32 {
     }
 }
 
-/// Whether a bargain still holds on the live book; a `NaN` bid is no bid.
+/// A `NaN` bid is no bid.
 #[no_mangle]
 pub extern "C" fn web_bargain_holds(flip: bool, seen_ask: f64, ask: f64, bid: f64) -> bool {
     let kind = if flip {
@@ -76,14 +63,13 @@ pub extern "C" fn web_bargain_holds(flip: bool, seen_ask: f64, ask: f64, bid: f6
     browse::bargain_holds(kind, seen_ask, ask, (!bid.is_nan()).then_some(bid))
 }
 
-/// The per-unit price of a listing whose `platinum` buys one lot; `NaN` for
-/// none. The page passes an absent lot as `1` and a non-number as `NaN`.
+/// `NaN` for none. The page passes an absent lot as `1` and a non-number as `NaN`.
 #[no_mangle]
 pub extern "C" fn web_order_unit_price(platinum: f64, lot: f64) -> f64 {
     listing::unit_price(platinum, lot).unwrap_or(f64::NAN)
 }
 
-/// The whole-platinum lot total for a per-unit price; `NaN` for none.
+/// `NaN` for none.
 #[no_mangle]
 pub extern "C" fn web_order_lot_price(unit: f64, lot: f64) -> f64 {
     listing::lot_price(unit, lot).unwrap_or(f64::NAN)
@@ -91,23 +77,19 @@ pub extern "C" fn web_order_lot_price(unit: f64, lot: f64) -> f64 {
 
 static RESULT_LEN: AtomicUsize = AtomicUsize::new(0);
 
-/// A zeroed buffer of exactly `len` bytes, owned by the caller until [`web_free`].
 #[no_mangle]
 pub extern "C" fn web_alloc(len: usize) -> *mut u8 {
     Box::into_raw(vec![0_u8; len].into_boxed_slice()).cast()
 }
 
-/// Release a buffer from [`web_alloc`] or [`web_call`].
-///
 /// # Safety
-/// `ptr` and `len` must describe one such buffer, not yet freed.
+/// `ptr` and `len` must describe one buffer from [`web_alloc`] or [`web_call`],
+/// not yet freed.
 #[no_mangle]
 pub unsafe extern "C" fn web_free(ptr: *mut u8, len: usize) {
     drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)));
 }
 
-/// Answer the UTF-8 request at `ptr..ptr+len`; its length is [`web_result_len`].
-///
 /// # Safety
 /// `ptr` and `len` must describe readable memory, such as a buffer from
 /// [`web_alloc`].
@@ -123,7 +105,6 @@ pub unsafe extern "C" fn web_call(ptr: *const u8, len: usize) -> *mut u8 {
     Box::into_raw(bytes).cast()
 }
 
-/// Length of the answer the last [`web_call`] returned.
 #[no_mangle]
 pub extern "C" fn web_result_len() -> usize {
     RESULT_LEN.load(Ordering::SeqCst)
@@ -140,34 +121,31 @@ pub extern "C" fn web_weekend_nudge(weekday: f64) -> u32 {
     }
 }
 
-/// Most copies one trade moves (`limits::max_lot`); `bulk` is 1 or 0.
+/// `bulk` is 1 or 0.
 #[no_mangle]
 pub extern "C" fn web_max_lot(bulk: i32) -> u32 {
     market_domain::limits::max_lot(bulk != 0)
 }
 
-/// The trades one listing of `quantity` copies at `unit_price` each takes;
 /// `bulk` is 1 or 0.
 #[no_mangle]
 pub extern "C" fn web_listing_trades(quantity: f64, bulk: i32, unit_price: f64) -> f64 {
     trade_session::listing_trades(quantity, bulk != 0, unit_price)
 }
-/// Whether a Trade Session budget can be planned (`trade_session::budget_fits`): 1 or 0.
+/// 1 or 0.
 #[no_mangle]
 pub extern "C" fn web_session_budget_fits(budget: f64, cap: f64) -> u32 {
     u32::from(trade_session::budget_fits(budget, cap))
 }
 
-/// A typed Trade Session budget as the field keeps it (`trade_session::clamp_budget`).
 #[no_mangle]
 pub extern "C" fn web_clamp_session_budget(budget: f64, cap: f64) -> f64 {
     trade_session::clamp_budget(budget, cap)
 }
 
-/// The DE band a riven reads (`rivens::band_tier`): 0 none, 1 unrolled,
-/// 2 rolled, plus 4 when that is the closest tier rather than the riven's
-/// own. The flags are whether DE published each tier; integers rather
-/// than `bool`, which the page could hand over as any number.
+/// 0 none, 1 unrolled, 2 rolled, plus 4 when that is the closest tier rather
+/// than the riven's own. The flags are whether DE published each tier, as
+/// integers.
 #[no_mangle]
 pub extern "C" fn web_riven_band(rerolls: f64, has_unrolled: u32, has_rolled: u32) -> u32 {
     rivens::band_tier(rerolls, has_unrolled != 0, has_rolled != 0).map_or(0, |band| {
@@ -246,8 +224,6 @@ mod tests {
 
     #[test]
     fn requests_read_the_pages_floats_exactly() {
-        // A ratio as JSON.stringify prints it: the default parser reads this
-        // one a unit in the last place off.
         let answer: Value = serde_json::from_str(&call_json(
             r#"{"op":"appraise_riven","input":{"price":null,"tier":{"avg":0.9090909090909091,"median":1.0000000000000002,"min":0,"max":0,"stddev":0,"pop":0},"rerolls":0,"locked":false}}"#,
         ))

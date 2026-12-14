@@ -7,8 +7,6 @@
 pub const CROWDED_MIN_ASKS: f64 = 20.0;
 pub const CROWDED_SPREAD: f64 = 0.1;
 
-/// Whether a book is a queue at one price, from its `low5_avg`, `low20_avg`
-/// and `sells` (each read as `Number(x) || 0`).
 pub fn crowded_book(low5: f64, low20: f64, sells: f64) -> bool {
     // low20 is floored at low5 by the pipeline; a lower value is a snapshot
     // from before that fix, and says nothing about the queue.

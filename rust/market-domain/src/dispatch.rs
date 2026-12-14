@@ -1,4 +1,3 @@
-//! A single registry couples native operations with their input and output types.
 use crate::{advisor::*, baro::*, inventory::*, planners::*, scoring::*, trade_session::*};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

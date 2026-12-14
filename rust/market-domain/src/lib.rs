@@ -1,5 +1,3 @@
-//! Portable decision logic shared by native application surfaces.
-
 pub mod advisor;
 pub mod bindings;
 pub mod history;
