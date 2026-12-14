@@ -28,6 +28,16 @@ export function parseScanPayload(result: ScanPayload): { data: import('../contra
   return { data: JSON.parse(result.inventory), snapshotId: result.snapshot_id };
 }
 
+/** Encrypt a snapshot payload JSON string for export (native PBKDF2/AES-GCM). */
+export async function desktopEncryptSnapshot(payloadJson: string, passphrase: string): Promise<import('../contracts/encrypted-snapshot').EncryptedBlob> {
+  try { return await resolveInvoke()('encrypt_snapshot', { payloadJson, passphrase }); } catch (error) { return rethrowInvoke(error); }
+}
+
+/** Decrypt an exported snapshot envelope JSON string (native PBKDF2/AES-GCM). */
+export async function desktopDecryptSnapshot(blobJson: string, passphrase: string): Promise<string> {
+  try { return await resolveInvoke()('decrypt_snapshot', { blobJson, passphrase }); } catch (error) { return rethrowInvoke(error); }
+}
+
 export async function desktopProtectionState(inventory: import('../contracts/protection').ProtectionInventory): Promise<import('../contracts/protection').ProtectionState> {
   try { return await resolveInvoke()('protection_state', { inventory }); } catch (error) { return rethrowInvoke(error); }
 }

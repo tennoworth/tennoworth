@@ -1,0 +1,22 @@
+{
+  "note": "An encrypted inventory export produced by the webview WebCrypto implementation before the envelope moved to Rust. The envelope is shipped data: Rust must decrypt this blob and produce it byte-for-byte for the same fixed salt/IV/created inputs.",
+  "passphrase": "legacy export passphrase",
+  "plaintext": "{\"invName\":\"Legacy export\",\"ts\":1780000000000,\"owned\":[[\"primed_flow|\",{\"count\":1,\"name\":\"Primed Flow\",\"type\":\"RawUpgrades\",\"slug\":\"primed_flow\",\"subtype\":null,\"kept_lvl\":null,\"leveled\":0}]],\"rivens\":[]}",
+  "salt": "AAECAwQFBgcICQoLDA0ODw==",
+  "iv": "EBESExQVFhcYGRob",
+  "blob": {
+    "format": "wfminv-encrypted-v1",
+    "created": "2026-08-28T12:00:00.000Z",
+    "kdf": {
+      "name": "PBKDF2",
+      "hash": "SHA-256",
+      "iterations": 600000,
+      "salt": "AAECAwQFBgcICQoLDA0ODw=="
+    },
+    "cipher": {
+      "name": "AES-GCM",
+      "iv": "EBESExQVFhcYGRob"
+    },
+    "ciphertext": "hVBYmefPV7ibuTgQT22RV6TvmhXEhyKj3YA52VwC5vxlP7m3aVnUW2Hsu8IzLi/4pBbX1jEQetZdedeLBRTwyFMj/+mxATfaQ8z/jvcmdCJeqAXpKCPzCZVGXzcgfriEu8/ivEqTHByT097Dsqm+INb9ECTdQC0yb3xqm/RXq8FaeZQjilOlQc5Bimtz52KMgWoR683Gt7LJo4UoiJSdYo7lFPbVoddUDD0owfxTjNAPvzviB6JNGqvK/Gs6h8+ISMmFPcqS6IpyTzrbtAY9FjbMWTC78zqtXRdL"
+  }
+}

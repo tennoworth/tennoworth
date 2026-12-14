@@ -42,7 +42,7 @@ rust/
     commands/                IPC entry points and input validation
     contracts/               command errors, notification and trading view shapes
     services/                capability owners, one folder per capability:
-      inventory/             scan, shared scanner, automatic scan
+      inventory/             scan, shared scanner, automatic scan, encrypted export envelope
       game_log/              EE.log tailer, trade recording, trade allowance, log signals and the reactions to them
       trading/               trade ledger, listing outcomes, order edits, protection
       wfm/                   signed-in session, sign-in window, presence

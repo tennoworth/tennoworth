@@ -1,4 +1,4 @@
 {
   "iterations": 600000,
-  "note": "PBKDF2-HMAC-SHA256 iteration count of the encrypted inventory export (frontend/src/adapters/encrypted-snapshot.ts, KDF_ITERATIONS). Files already exported use it, so it is a format constant: changing it makes those files report a wrong passphrase. The desktop's warframe.market sign-in no longer derives a key from a passphrase."
+  "note": "PBKDF2-HMAC-SHA256 iteration count of the encrypted inventory export (rust/tennoworth-desktop/src/services/inventory/export.rs, ITERATIONS). Files already exported use it, so it is a format constant: changing it makes those files report a wrong passphrase. The desktop's warframe.market sign-in no longer derives a key from a passphrase."
 }

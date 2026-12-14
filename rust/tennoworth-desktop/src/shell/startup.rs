@@ -279,6 +279,8 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             crate::commands::domain::evaluate_domain,
             crate::commands::inventory::scan_inventory,
             crate::commands::inventory::import_snapshot,
+            crate::commands::inventory::encrypt_snapshot,
+            crate::commands::inventory::decrypt_snapshot,
             crate::commands::auto_scan::get_auto_scan_settings,
             crate::commands::auto_scan::update_auto_scan_settings,
             crate::commands::auto_scan::auto_scan_status,

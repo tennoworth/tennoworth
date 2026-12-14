@@ -29,6 +29,8 @@ const COMMANDS: &[&str] = &[
     "evaluate_domain",
     "scan_inventory",
     "import_snapshot",
+    "encrypt_snapshot",
+    "decrypt_snapshot",
     "get_auto_scan_settings",
     "update_auto_scan_settings",
     "auto_scan_status",

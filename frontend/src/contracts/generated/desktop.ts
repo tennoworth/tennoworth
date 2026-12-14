@@ -71,6 +71,8 @@ export type BaroNotificationValue = { best: Array<BaroPick>, more_tradeable: num
 
 export type BaroPick = { name: string, platPerDucat: number, };
 
+export type CipherParams = { name: string, iv: string, };
+
 export type CmdError = { code: string, message: string, };
 
 export type ComponentState = { "state": "unknown" } | { "state": "working" } | { "state": "failing", area: ProblemArea, code: ProblemCode, http_status?: number | null, };
@@ -80,6 +82,8 @@ export type ComponentStates = { scan: ComponentState, definitions: ComponentStat
 export type DigestNotification = { opportunities: Array<DigestOpportunity>, inventory_at: string, price_at: string, };
 
 export type DigestOpportunity = { name: string, quantity: number, price: number, };
+
+export type EncryptedBlob = { format: string, created: string, kdf: KdfParams, cipher: CipherParams, ciphertext: string, };
 
 export type Evidence = { "kind": "none", "gap": Gap } | { "kind": "unwatched" } | { "kind": "watched_old" } | { "kind": "watched" };
 
@@ -277,6 +281,8 @@ ranks: Array<Array<string>>,
  * for auras and stances, which add capacity instead, `|drain| + r` of it.
  */
 drain: number | null, };
+
+export type KdfParams = { name: string, hash: string, iterations: number, salt: string, };
 
 export type Keep = {
 /**

@@ -227,12 +227,19 @@ never type an event name as a string literal.
 
 ## Encrypted snapshots
 
-Encrypted snapshot import/export uses WebCrypto through
-`src/adapters/encrypted-snapshot.ts` and `src/contracts/encrypted-snapshot.ts`.
-Preserve the PBKDF2-HMAC-SHA256 (600,000 iterations) and AES-256-GCM envelope,
-with fresh salt and IV for each export. WFM JWT encryption and credentials
-remain Rust-side; snapshot encryption does not permit exposing those secrets.
-Follow ../SECURITY.md for trust boundaries.
+Encrypted snapshot import/export builds its payload in the webview
+(`domain/snapshot.ts::buildSnapshotPayload`) and encrypts/decrypts in Rust
+(`services/inventory/export.rs`; Tauri commands `encrypt_snapshot` /
+`decrypt_snapshot`). Preserve the `wfminv-encrypted-v1` envelope:
+PBKDF2-HMAC-SHA256 (600,000 iterations) and AES-256-GCM, fresh 16-byte salt and
+12-byte IV per export, ciphertext with its 16-byte tag appended. Shipped files
+are data: `tests/fixtures/encrypted-export/old-export.json` pins both
+decryption of a WebCrypto-produced file and the exact writer. The webview keeps
+only the synchronous passphrase-floor check and format pre-screen, and maps
+native error codes to `t()` keys - never render Rust prose. No TS crypto copy,
+not even in the preview (its stub returns fixed plaintext). WFM JWT encryption
+and credentials remain Rust-side; snapshot encryption does not permit exposing
+those secrets. Follow ../SECURITY.md for trust boundaries.
 
 ---
 
