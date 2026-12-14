@@ -1,23 +1,12 @@
 <script lang="ts">
   import { t } from '../i18n/i18n.svelte';
   import type { MessageKey } from '../i18n/en';
-  // Light / Dark / System - the app's only theme control. (The four-look
-  // picker went away in 2026-08: YoRHa is THE theme, so the choice is a mode.)
-  // Reads and writes through the ThemeController from ui/theme.ts, which
-  // owns the <html> attributes and the persisted setting.
-  //
-  // Two mounts exist and they never coexist: Settings → Appearance in the
-  // shell, and a compact one in the hosted site's footer (a visitor who never
-  // searches never reaches the shell). So local $state mirrors of the
-  // controller's values are enough - no shared store needed.
   import { onMount } from 'svelte';
   import { systemMode, type ModePref, type ThemeController } from './theme';
 
   interface Props {
     theme: ThemeController;
-    /** Footer variant: smaller, quieter, no resolved-mode hint. */
     compact?: boolean;
-    /** Accessible name for the group; distinguishes the two mounts. */
     label?: string;
   }
   let { theme, compact = false, label }: Props = $props();
@@ -26,7 +15,6 @@
   // reactive), and this component is the only writer while it is mounted.
   // svelte-ignore state_referenced_locally
   let modePref = $state<ModePref>(theme.modePref);
-  // Tracked so the "System → currently …" hint flips when the OS scheme does.
   let sysDark = $state(systemMode() === 'dark');
 
   onMount(() => {

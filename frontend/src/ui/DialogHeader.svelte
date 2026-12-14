@@ -1,8 +1,5 @@
 <script lang="ts">
   import { t } from '../i18n/i18n.svelte';
-  // Shared header layout for modal dialogs - close-button styling and title
-  // treatment. The parent dialog owns aria-labelledby; titleId keeps the two
-  // in sync.
   interface Props {
     titleId: string;
     title: string;
@@ -23,8 +20,6 @@
     justify-content: space-between;
     padding: var(--s3) var(--inset);
     border-bottom: 1px solid var(--border);
-    /* No-op outside a flex parent; keeps the header from being squished when
-       one is (modal dialogs are flex columns). */
     flex-shrink: 0;
   }
   h2 {

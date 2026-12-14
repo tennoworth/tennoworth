@@ -1,21 +1,8 @@
-// Field shimmer: a moving light and lit edge rules drawn over a text field.
-// A quiet idle sweep marks the field as the place to start; focus brings the
-// full effect, and a shortcut that moves focus runs one pass. See
-// docs/design-system.md, "Field shimmer".
-//
-// The geometry and timing follow the YoRHa input shader: a wide light that
-// travels back and forth (14 s each way), a narrow sheen riding ahead of it
-// that also brightens the edge rules, 4px scanlines, and sparse twinkling
-// sparks on a drifting 96x28px tile grid.
-
-/** idle: a quiet sweep at rest. live: the full effect. settled: lit edges only. */
 export type ShimmerMode = 'off' | 'idle' | 'live' | 'settled';
 
 export interface ShimmerParams {
   mode: ShimmerMode;
-  /** Sparks are drawn only in the dark theme, and only where this is set. */
   sparks?: boolean;
-  /** Increment to run one light pass across the field, then show `mode`. */
   pulse?: number;
 }
 
@@ -28,12 +15,10 @@ export type ShimmerFrame =
 
 export const PULSE_MS = 1100;
 
-/** The wide light's centre, as a fraction of the field width. */
 export function sweepCenter(seconds: number): number {
   return 0.5 + 0.38 * Math.sin(seconds * 0.2244);
 }
 
-/** A single eased crossing from beyond the left edge to beyond the right. */
 export function pulseCenter(ageMs: number): number {
   const p = Math.min(1, Math.max(0, ageMs / PULSE_MS));
   return -0.35 + 1.7 * (1 - (1 - p) ** 3);
@@ -68,7 +53,6 @@ function hash(n: number): number {
 
 export interface Spark { x: number; y: number; alpha: number; diamond: boolean }
 
-/** Sparks visible in a w x h field at time `seconds`; deterministic in its inputs. */
 export function sparksAt(w: number, h: number, seconds: number): Spark[] {
   const ox = seconds * 2;
   const oy = seconds * 0.45;
@@ -90,8 +74,6 @@ export function sparksAt(w: number, h: number, seconds: number): Spark[] {
   }
   return out;
 }
-
-// ---- rendering -------------------------------------------------------------
 
 type Rgb = [number, number, number];
 
@@ -149,7 +131,6 @@ function draw(inst: Instance, now: number): ShimmerFrame {
   const glint = toRgb(ctx, style.getPropertyValue('--ink-bar'));
   const center = frame.kind === 'settled' ? null : frame.center;
 
-  // Idle keeps the same motion at roughly half strength, so a field at rest stays quiet.
   const quiet = frame.kind === 'idle' ? 0.5 : 1;
 
   if (center !== null) {
@@ -190,7 +171,6 @@ function draw(inst: Instance, now: number): ShimmerFrame {
     }
   }
 
-  // Edge rules stay lit in every visible state and brighten under the sheen.
   const base = (dark ? 0.45 : 0.35) * (frame.kind === 'idle' ? 0.6 : 1);
   const boost = (dark ? 0.55 : 0.4) * quiet;
   const e = ctx.createLinearGradient(0, 0, w, 0);
@@ -244,19 +224,13 @@ function unwatchEnvironment(): void {
   document.removeEventListener('visibilitychange', kick);
 }
 
-/**
- * Draws the shimmer over the element's box. Put it on a positioned wrapper
- * around the input (`.shimmer-field`); the canvas ignores the pointer and is
- * hidden from assistive technology. Inert where canvas or observers are
- * unavailable.
- */
 export function shimmer(node: HTMLElement, initial: ShimmerParams) {
   let inst: Instance | null = null;
   let resize: ResizeObserver | null = null;
   let intersect: IntersectionObserver | null = null;
   let pending = initial;
   let lastPulse = initial.pulse ?? 0;
-  // Kept outside the instance: a pulse can arrive just before the focus that turns the field on.
+  // Outside the instance: a pulse can arrive just before the focus that turns the field on.
   let pulseAt: number | null = null;
 
   function measure(): void {
@@ -270,7 +244,6 @@ export function shimmer(node: HTMLElement, initial: ShimmerParams) {
     draw(inst, performance.now());
   }
 
-  // The canvas is created on first use, so a field that never shimmers costs nothing.
   function ensure(): Instance | null {
     if (inst) return inst;
     if (typeof ResizeObserver === 'undefined') return null;
@@ -293,9 +266,6 @@ export function shimmer(node: HTMLElement, initial: ShimmerParams) {
       });
       intersect.observe(node);
     }
-    // No measure() here: the observer reports the first size after layout.
-    // Reading clientWidth now forced a synchronous layout of the whole page
-    // that had just rendered.
     return inst;
   }
 

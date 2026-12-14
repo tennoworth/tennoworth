@@ -1,9 +1,5 @@
-// The terminal decode the first-run language picker uses: characters settle
-// left to right while the unsettled tail cycles through glyphs of the target
-// text, so every script decodes in its own letters.
 import { tick } from 'svelte';
 
-/** `text` with the first `progress` share settled and the rest scrambled. */
 export function scramble(text: string, progress: number, frame: number): string {
   const chars = [...text];
   const pool = chars.filter((c) => c.trim());
@@ -12,12 +8,6 @@ export function scramble(text: string, progress: number, frame: number): string 
   return chars.map((c, i) => (i < settled || !c.trim() ? c : pool[(i * 7 + frame) % pool.length])).join('');
 }
 
-/**
- * Decode the text already on screen under `root`, once. It writes only text
- * node values and hands each node back with the text it found, and it lets go
- * of a node the moment something else rewrites it (a clock, a status), so the
- * page's own updates always win. Returns a cancel function.
- */
 export function decodePage(root: Element, ms: number, limit = 400, only: (node: Text) => boolean = () => true): () => void {
   if (ms <= 0) return () => {};
   const walker = textWalker(root, only);
@@ -52,12 +42,6 @@ function textWalker(root: Element, only: (node: Text) => boolean = () => true): 
 
 let decoding: (() => void) | null = null;
 
-/**
- * Run `change` (a language switch) and decode only the text it rewrote under
- * `root`; item names, numbers and anything else that stayed put do not move.
- * A newer change settles the running decode first, so a fast cursor never
- * leaves a word from the language before.
- */
 export async function decodeChange(root: Element | null, ms: number, change: () => Promise<void>): Promise<void> {
   decoding?.();
   decoding = null;

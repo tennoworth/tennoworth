@@ -28,7 +28,6 @@
       ...views.map(element => ({ label: (element.querySelector('.label') ?? element.querySelector('span'))?.textContent?.trim() ?? element.textContent?.trim() ?? '', keywords: '', element })),
       ...extra.map(item => ({ label: item.label, keywords: item.keywords ?? '', run: item.run })),
     ];
-    // Start on the view on screen, so arrows browse from where the user is.
     selected = Math.max(0, views.findIndex(element => element.getAttribute('aria-current') === 'page'));
     await tick(); dialog.showModal();
     if (next === 'navigate') filterInput?.focus();
@@ -71,7 +70,6 @@
     }
     if (mode === 'navigate' && event.target === filterInput) {
       if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) && !event.isComposing) {
-        // Home/End remain text-editing keys when a query is present.
         if (query && (event.key === 'Home' || event.key === 'End')) return;
         event.preventDefault();
         selected = !matches.length ? 0 : event.key === 'Home' ? 0 : event.key === 'End' ? matches.length - 1 : (selected + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
@@ -87,10 +85,6 @@
     }
   }
   function cycleRegion(backwards: boolean) {
-    // Notices (a fresh price-watch hit) sit above the view's heading, and the
-    // sidebar foot follows the view in source; both are their own stops.
-    // The sidebar foot follows the views it sits under, so the view still
-    // hands F6 straight back to the status strip.
     const regions = ['.statusbar', '.sidebar nav', '.sfoot', '[data-region="notices"]', 'main.workspace, main.landing'].map(selector => document.querySelector<HTMLElement>(selector)).filter((element): element is HTMLElement => !!element && visible(element));
     const current = regions.findIndex(region => region.contains(document.activeElement));
     const next = regions[current < 0 ? backwards ? regions.length - 1 : 0 : (current + (backwards ? -1 : 1) + regions.length) % regions.length];
@@ -102,8 +96,6 @@
       else { next.tabIndex = -1; next.focus(); }
     }
   }
-  // The key legend's buttons ask through shared state; only requests made
-  // after this instance mounted count.
   let seenRequest = keyboardRequest.count;
   $effect(() => {
     const count = keyboardRequest.count;
@@ -126,8 +118,6 @@
     const navigation = async (event: MouseEvent) => {
       if (event.detail !== 0 || !(event.target instanceof HTMLElement)) return;
       const target = event.target;
-      // Any button that changes the view (Review My Orders, the Ducats preset,
-      // a banner's link) lands on the new view's heading, as the sidebar does.
       const shownView = () => document.querySelector('.sidebar [aria-current="page"]');
       const before = shownView();
       const view = target.closest('.sidebar .nav-item, [data-opens-view]');

@@ -1,6 +1,5 @@
 <script lang="ts">
-  // A QR code for a link the player can finish on a phone. Drawn locally as an
-  // inline SVG: no image request, nothing leaves the device.
+  // Drawn locally as an inline SVG: no image request, nothing leaves the device.
   import { qrPath } from './qr';
 
   let { text, label }: { text: string; label: string } = $props();

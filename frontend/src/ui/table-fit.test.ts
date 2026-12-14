@@ -40,7 +40,6 @@ describe('table fit steps', () => {
     markColumns(t);
     const cells = [...t.tBodies[0]!.rows[0]!.cells];
     expect(cells.map(marks)).toEqual([{}, { group: '', drop: '1' }, { group: '', key: '' }]);
-    // A row that spans the table belongs to no single column.
     expect(marks(t.tBodies[0]!.rows[1]!.cells[0]!)).toEqual({});
   });
 

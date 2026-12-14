@@ -1,16 +1,5 @@
-/**
- * Item pictures for the Visual list display.
- *
- * The pictures come from the Warframe wiki, downloaded and re-served by our
- * host (`tennoworth-pipeline art`), never loaded from the wiki directly.
- * - Hosted site and browser preview: `/item-art.json` maps slug → a
- *   same-origin file under `/item-art/`, in `items` (64px, for lists) and
- *   `large` (for the picture viewer).
- * - Desktop: the native `art` protocol answers by slug (`large/<slug>` for the
- *   large size) and caches each picture locally, so the webview's policy only
- *   admits that local scheme.
- * Without either, every lookup is null and lists draw without pictures.
- */
+/** Item pictures come from the Warframe wiki, downloaded and re-served by our
+ *  host, never loaded from the wiki directly. */
 type TauriInternals = { convertFileSrc?: (path: string, protocol?: string) => string };
 
 export type ArtSize = 'small' | 'large';
@@ -38,7 +27,6 @@ function desktopArt(): TauriInternals['convertFileSrc'] | null {
   return typeof internals?.convertFileSrc === 'function' ? internals.convertFileSrc : null;
 }
 
-/** A large picture the host does not have yet resolves to null; the viewer then draws the small one. */
 export async function itemArtUrl(slug: string, size: ArtSize = 'small'): Promise<string | null> {
   if (!slug) return null;
   const convert = desktopArt();

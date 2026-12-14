@@ -1,11 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { LocalStorageStateStore, LOCAL_SETTING_KEYS } from '../adapters/state-store';
 import { initTheme, readThemePref, resolveMode, LOOK, DEFAULT_MODE_PREF } from './theme';
-// The pre-paint boot script, as text: it must know the same key the app
-// persists, and nothing else can pin that (it's a classic script, not a module).
 import bootScript from '../../public/theme-boot.js?raw';
 
-// jsdom has no matchMedia; a stub lets the tests drive "system" resolution.
 function stubMatchMedia(dark: boolean) {
   const listeners = new Set<() => void>();
   const mql = {
@@ -59,8 +56,8 @@ describe('initTheme', () => {
     t.destroy();
   });
 
-  // The four-look era persisted `wfminv:theme-look-v1`. Nothing reads it now;
-  // a returning user carrying 'corpus' must simply get yorha, never a throw.
+  // A returning user may carry the retired `wfminv:theme-look-v1`; they must
+  // simply get yorha, never a throw.
   it('ignores a stale look preference from the retired picker', () => {
     stubMatchMedia(false);
     localStorage.setItem('wfminv:theme-look-v1', 'corpus');
@@ -104,7 +101,6 @@ describe('initTheme', () => {
   it('the boot script stamps the same look and reads the same key', () => {
     expect(bootScript).toContain(`'${LOOK}'`);
     expect(bootScript).toContain(LOCAL_SETTING_KEYS['theme.mode']);
-    // …and no longer looks a look up.
     expect(bootScript).not.toContain(`getItem('wfminv:theme-look-v1')`);
   });
 });

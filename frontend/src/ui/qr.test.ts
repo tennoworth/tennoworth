@@ -1,5 +1,3 @@
-// The code must scan back to exactly the link it was made for: decode the
-// rendered SVG's own path, not the encoder's matrix.
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/svelte';
 import jsQR from 'jsqr';
@@ -8,7 +6,6 @@ import { qrPath } from './qr';
 
 afterEach(cleanup);
 
-/** Rasterise the path's unit squares, `scale` pixels per module, light ground. */
 function rasterise(size: number, d: string, scale = 6) {
   const width = size * scale;
   const pixels = new Uint8ClampedArray(width * width * 4).fill(255);

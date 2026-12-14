@@ -1,6 +1,3 @@
-// Presentation helpers shared across the views. Everything here was written
-// out two or more times before it moved; this file is not a home for
-// one-line wrappers around a builtin.
 import { formatLocale, t } from '../i18n/i18n.svelte';
 import { joinNames } from '../domain/calendar-events';
 import { native } from '../domain/native';
@@ -12,8 +9,6 @@ export function tierText(rank: number | null | undefined, subtype: string | null
   return [rank == null ? '' : t('riven.modRank', { rank }), subtype ?? ''].filter(Boolean).join(' · ');
 }
 
-/** Canonical warframe.market item page. Built by hand at four call sites,
- *  which is three chances to typo a URL nothing type-checks. */
 export function wfmItemUrl(slug: string): string {
   return `https://warframe.market/items/${slug}`;
 }
@@ -26,7 +21,6 @@ const NODE_NAMES: Record<string, string> = {
   SolarisUnitedHub1: 'Fortuna backroom',
 };
 
-/** Baro's location, with internal node names cleaned up. */
 export function baroLocation(location: string): string {
   return NODE_NAMES[location] ?? location;
 }
@@ -46,9 +40,7 @@ export function humanWindow(ms: number | null | undefined): string {
 }
 
 /** A local date and time as "Oct 28, 12:17 PM", with the year only when it is
- *  not the current one. The status strip and Ledger wrote this by hand while
- *  Trade Session printed the bare `toLocaleString()` ("10/28/2026, 12:16:05
- *  PM"), so one scan read two ways a view apart. */
+ *  not the current one. */
 export function shortStamp(at: Date | number | string, now: Date = new Date()): string {
   const d = at instanceof Date ? at : new Date(at);
   if (Number.isNaN(d.getTime())) return '-';
@@ -57,12 +49,7 @@ export function shortStamp(at: Date | number | string, now: Date = new Date()): 
 }
 
 /** Platinum, rounded and thousands-separated by default; callers add units.
- *
- *  Exists because the listing review modal rendered the same quantity as
- *  `avg.toFixed(0)` while the table and market browser used
- *  `Math.round(v).toLocaleString()` - so a maxed arcane's average read "2500"
- *  in the modal and "2,500" everywhere else. Plat is always a whole number to
- *  the user; WFM has no fractional prices. */
+ *  Plat is always a whole number to the user; WFM has no fractional prices. */
 export function plat(
   v: number | null | undefined,
   options: { useGrouping?: boolean } = {},
@@ -70,7 +57,6 @@ export function plat(
   if (v == null || !Number.isFinite(v)) return '-';
   return platFormat(options.useGrouping !== false).format(Math.round(v));
 }
-/** A size or a speed in the user's locale: "12.3 MB", "850 kB/s". */
 export function bytes(v: number, perSecond = false): string {
   const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const;
   let value = Math.max(0, Number.isFinite(v) ? v : 0);
@@ -81,8 +67,6 @@ export function bytes(v: number, perSecond = false): string {
     maximumFractionDigits: i === 0 || value >= 100 ? 0 : 1,
   }).format(value);
 }
-// toLocaleString with options builds a formatter per call; the market browser
-// formats thousands of prices on load.
 const platFormats = new Map<string, Intl.NumberFormat>();
 function platFormat(grouping: boolean): Intl.NumberFormat {
   const key = `${formatLocale() ?? ''}|${grouping}`;
@@ -92,14 +76,8 @@ function platFormat(grouping: boolean): Intl.NumberFormat {
 }
 
 /** Split the copies a row holds back into "leveled" (untradeable in-game) and
- *  "kept" (the user's Keep-copies reserve).
- *
- *  The arithmetic and the two tooltips were written out in both ResultsTable
- *  and ListingReviewModal. Their MARKUP differs on purpose - the table shows a
- *  parenthesised suffix, the modal a "N owned · …" line - so only the parts
- *  that must agree moved here. Leveled is clamped to heldBack: a row can hold
- *  back fewer copies than it has leveled ones when the reserve is 0, and an
- *  unclamped subtraction renders a negative "kept". */
+ *  "kept" (the user's Keep-copies reserve). Leveled is clamped to heldBack:
+ *  with a reserve of 0 a row can hold back fewer copies than it has leveled. */
 export function ownedBreakdown(
   owned: number,
   sellable: number,
@@ -139,7 +117,6 @@ export function inUseNoteTitle(inUse: number, usedBy?: UsedBy | null): string {
   ].filter(Boolean).join(' ');
 }
 
-/** "A, B and C" in English as the calendar always wrote it; the language's own list elsewhere. */
 export function listNames(names: string[]): string {
   const locale = formatLocale();
   return locale ? new Intl.ListFormat(locale, { type: 'conjunction' }).format(names) : joinNames(names);
@@ -162,8 +139,7 @@ export function ago(ts: string | number | null | undefined, now: number): string
   if (!ts) return null;
   const timestamp = new Date(ts).getTime();
   if (!Number.isFinite(timestamp)) return null;
-  // Clamp at 0 - a cron runner with skewed clock can produce
-  // `updated_at` in the future, which used to render "-120 min ago".
+  // A skewed producer clock can stamp `updated_at` in the future.
   const minutes = Math.max(0, Math.round((now - timestamp) / 60000));
   if (minutes < 1) return t('format.justNow');
   if (minutes < 60) return t('format.minutesAgo', { n: minutes });
@@ -174,8 +150,6 @@ export function ago(ts: string | number | null | undefined, now: number): string
 export type Freshness = 'unknown' | 'fresh' | 'aging' | 'stale';
 const FRESHNESS: readonly Freshness[] = ['fresh', 'aging', 'stale'];
 
-/** The freshness dot for the price snapshot (clock 0) or the player's last
- *  scan (clock 1); the buckets are market_domain::stamp::freshness. */
 function freshness(clock: 0 | 1, stamp: string | number | null | undefined, now: number): Freshness {
   if (!stamp) return 'unknown';
   return FRESHNESS[native().web_freshness(clock, new Date(stamp).getTime(), now)] ?? 'stale';
@@ -197,7 +171,6 @@ export function notificationDate(seconds: number, now: number) {
   const key = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
   const today = new Date(now);
   const yesterday = new Date(now);
-  // Calendar arithmetic keeps yesterday correct across DST and year boundaries.
   yesterday.setDate(yesterday.getDate() - 1);
   return {
     key: key(date),
