@@ -1,10 +1,9 @@
 [Unit]
 Description=Record and notify that %i failed
-# No OnFailure of its own - an alert handler that alerts about itself failing
-# is a loop. alert.sh is written to always exit 0 for the same reason.
+# No OnFailure: an alert handler alerting on itself loops (alert.sh always exits 0).
 
 [Service]
 Type=oneshot
-# %i is the failed unit's name, passed by `OnFailure=tennoworth-alert@%n.service`.
+# %i is the failed unit name, passed by `OnFailure=tennoworth-alert@%n.service`.
 ExecStart=/srv/wfm/alert.sh %i
 SyslogIdentifier=wfm-alert

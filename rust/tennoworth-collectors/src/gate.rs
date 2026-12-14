@@ -27,7 +27,6 @@ struct Window {
 }
 
 impl Window {
-    /// Charge one request, returning `false` when the caller is over quota.
     fn charge(&mut self, allowance: u32) -> bool {
         if self.started.elapsed() >= WINDOW {
             self.started = Instant::now();
@@ -41,7 +40,6 @@ impl Window {
     }
 }
 
-/// A fixed-window quota plus a bound on in-flight work.
 struct Lane {
     window: Mutex<Window>,
     slots: tokio::sync::Semaphore,
@@ -87,7 +85,6 @@ impl Gate {
     }
 }
 
-/// Collector state that carries a [`Gate`].
 pub trait Gated: Send + Sync + 'static {
     fn gate(&self) -> &Gate;
 }
@@ -195,10 +192,9 @@ mod tests {
 
     #[test]
     fn a_fixed_window_admits_two_allowances_across_a_boundary() {
-        // Documented behaviour, not a defect to be surprised by later: a fixed
-        // window has no memory of the previous one, so a caller can spend the
-        // full allowance on each side of the boundary - twice the nominal rate
-        // in any rolling second. Pinned so changing it is deliberate.
+        // A fixed window has no memory of the previous one, so a caller can
+        // spend the full allowance on each side of the boundary - twice the
+        // nominal rate in any rolling second. Pinned so changing it is deliberate.
         let mut window = fresh();
         for _ in 0..ALLOWANCE {
             assert!(window.charge(ALLOWANCE));

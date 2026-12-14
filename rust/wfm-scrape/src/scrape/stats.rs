@@ -1,22 +1,11 @@
 //! Closed-trade statistics parsing - the v1 `/v1/items/{slug}/statistics`
 //! payload's `statistics_closed.48hours` / `.90days` day-rows.
 //!
-//! Each row becomes a [`market_domain::math::StatsDay`]. Numeric fields flow through
-//! [`crate::coerce`]; `mod_rank` keeps the absent / null / number tri-state the
-//! `math` tier filter depends on; non-object entries are skipped.
-//!
-//! FIELD-READ AUDIT (the orders.rs coercion-safety fix's sibling check): unlike
-//! orders - where liveness is a cheap local predicate we can apply before
-//! coercing - the stats rank-0 / subtype narrowing lives in `market_domain::math`,
-//! which is pure and std-only and therefore cannot thread the
-//! coercion counter. So every window row is coerced up front, before the
-//! rank0/subtype filters run. `volume` is needed on ALL rows (via
-//! `canonical_subtype`); `median` / `max_price` / `avg_price` matter only on
-//! rank-0 + right-subtype rows, so we over-coerce
-//! them on ranked / wrong-subtype rows. In healthy data those are plain numbers
-//! → identical output; a divergence needs junk confined to a filtered-out row
-//! (a partial schema drift) - a tiny surface that fixing would cost a breach of
-//! the `math` purity boundary, so it is accepted and documented, not fixed.
+//! `mod_rank` keeps the absent / null / number tri-state the `math` tier
+//! filter depends on; non-object entries are skipped. Every window row is
+//! coerced before the rank-0/subtype filters run: `market_domain::math` is pure
+//! and std-only so it cannot thread the coercion counter, and over-coercing
+//! filtered-out rows is accepted to keep that boundary.
 
 use serde_json::Value;
 
@@ -129,7 +118,7 @@ mod tests {
         assert_eq!(recent[0].median, 42.0);
         assert_eq!(recent[0].avg_price, 43.2);
         assert_eq!(nineties[0].median, 33.0);
-        assert_eq!(nineties[0].max_price, 0.0); // missing → 0
+        assert_eq!(nineties[0].max_price, 0.0); // missing -> 0
     }
 
     #[test]
@@ -150,8 +139,8 @@ mod tests {
     #[test]
     fn mod_rank_tri_state() {
         let payload = json!({"statistics_closed": {"90days": [
-            {"median": 10},                 // absent → untiered
-            {"median": 20, "mod_rank": null}, // null → Some(None)
+            {"median": 10},                 // absent -> untiered
+            {"median": 20, "mod_rank": null}, // null -> Some(None)
             {"median": 30, "mod_rank": 0},    // Some(Some(0))
             {"median": 40, "mod_rank": 10}    // Some(Some(10))
         ]}});

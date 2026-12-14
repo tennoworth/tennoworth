@@ -1,21 +1,17 @@
 #!/usr/bin/env bash
 # Install the box's services around the pipeline: the opt-in collectors and
-# their pullers and monitors, the private dashboard's publisher, its job paths
-# and backup, and the player-count log. Run INSIDE the container as root, from
-# the checkout at /srv/wfm/app, after setup-container.sh and BEFORE
-# install-pipeline.sh: the pipeline deploy gives the host check's report to the
-# publisher's group and arms the scrape and host-check jobs only if they exist
-# when it runs (re-run it if this script came later). Safe to re-run: every
-# file is replaced from the checkout and every enable is idempotent. A re-run
-# restarts nothing, so a running service whose unit file changed keeps its old
-# settings until `systemctl restart <unit>`.
+# their pullers and monitors, the private dashboard publisher, its job paths
+# and backup, and the player-count log.
 #
-# It installs no binary and no secret. The collector pullers fetch the signed
-# collector builds into /srv/wfm/bin and verify them against
-# /etc/tennoworth/collector-signing.pub, which must be in place first. The
-# publisher binary and /etc/tennoworth-publisher.env (root, 0600) are placed by
-# hand; the publisher, its backup and its backup job wait until both exist.
-# pull-app.sh also keeps the three scripts below current between runs.
+# Run INSIDE the container as root, after setup-container.sh and BEFORE
+# install-pipeline.sh, which arms the scrape and host-check jobs only if these
+# units exist (re-run it if this script came later). A re-run restarts nothing:
+# a running service whose unit changed keeps its old settings until restarted.
+#
+# It installs no binary and no secret. /etc/tennoworth/collector-signing.pub
+# must be in place first; the publisher binary and /etc/tennoworth-publisher.env
+# (root, 0600) are placed by hand, and the publisher waits until both exist.
+# pull-app.sh keeps the three scripts below current between runs.
 set -euo pipefail
 
 REPO=/srv/wfm/app
@@ -26,8 +22,8 @@ COLLECTORS=(usage reports)
 [[ -d "$DEPLOY/systemd" ]] || { echo "ERROR: expected the checkout at $REPO." >&2; exit 1; }
 
 echo "==> Service accounts"
-# Each collector and the publisher run as their own account, so one cannot
-# read another's database.
+# Each collector and the publisher run as their own account, so one cannot read
+# another's database.
 for c in "${COLLECTORS[@]}"; do
   id "tennoworth-$c" >/dev/null 2>&1 \
     || useradd --system --create-home --home-dir "/home/tennoworth-$c" --shell /usr/sbin/nologin "tennoworth-$c"
@@ -57,11 +53,9 @@ for unit in tennoworth-collector@.service \
 done
 systemctl daemon-reload
 
-# The pullers install each collector's first build and start it. A collector
-# whose binary is already there is started now: a puller that finds the same
-# build leaves the service as it is.
-# The monitor waits for the collector too: armed before the first build it
-# fires at once and alerts while the puller is still downloading.
+# The pullers install each collector's first build and start it; a collector
+# whose binary is already there is started now. The monitor waits too: armed
+# before the first build it alerts while the puller is still downloading.
 for c in "${COLLECTORS[@]}"; do
   systemctl enable --now "tennoworth-collector-pull@$c.timer"
   if [[ -x "/srv/wfm/bin/tennoworth-$c" ]]; then
@@ -71,11 +65,10 @@ for c in "${COLLECTORS[@]}"; do
   fi
 done
 systemctl enable --now tennoworth-players.timer
-# install-pipeline.sh arms the scrape and host-check jobs with the units they start.
+# install-pipeline.sh arms the scrape and host-check jobs.
 systemctl enable --now tennoworth-job@web-pull.path tennoworth-job@policy-pull.path
 
-# The backup is the publisher's own snapshot, so it waits for the publisher:
-# armed earlier it would fail and alert every night.
+# Armed before the publisher, the backup would fail and alert every night.
 if [[ -x /srv/wfm/bin/tennoworth-publisher && -f /etc/tennoworth-publisher.env ]]; then
   systemctl enable --now tennoworth-publisher.service tennoworth-backup.timer tennoworth-job@backup.path
 else

@@ -10,8 +10,6 @@
 mod common;
 use common::*;
 
-// ---- build gate: full-shape market.json from the convert fixtures ---------
-
 #[test]
 fn build_produces_full_shape_market_json() {
     let dir = stage_fixtures("build");
@@ -133,7 +131,6 @@ fn build_produces_full_shape_market_json() {
         "empty catalog"
     );
 
-    // The resolver catalog must also be written by `build`.
     let catalog_path = dir.join("wfstat-catalog.json");
     assert!(catalog_path.exists(), "wfstat-catalog.json not written");
     let catalog: serde_json::Value = serde_json::from_slice(&std::fs::read(&catalog_path).unwrap())
@@ -145,8 +142,6 @@ fn build_produces_full_shape_market_json() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
-
-// ---- box layout: input and output outside any checkout ---------------------
 
 /// The box runs `build` from its data directory with no checkout above it.
 /// The flags alone must say where the CSV is read and where the lock and the

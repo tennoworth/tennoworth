@@ -69,11 +69,10 @@ pub(super) fn fetch(
         };
     eprintln!("  {} items", catalog.len());
 
-    // Fetched BEFORE the parent walk, and only once: sentinel parents now come
-    // out of this payload (their own endpoint 404s since ~2026-07-31) and the
-    // resolver catalog is reduced from the same copy further down. Two
-    // consumers, one ~44 MB download - a second one would add minutes to a
-    // scrape that already runs close to its systemd timeout.
+    // Fetched BEFORE the parent walk, and only once: sentinel parents come out
+    // of this payload (their own endpoint 404s) and the resolver catalog is
+    // reduced from the same ~44 MB copy further down. A second download would
+    // add minutes to a scrape already close to its systemd timeout.
     eprintln!("Fetching warframestat bulk item catalog...");
     let wfstat_raw: Option<serde_json::Value> = if fixtures_dir.is_none() {
         ingest::fetch_wfstat_raw()

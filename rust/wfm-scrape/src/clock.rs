@@ -113,12 +113,12 @@ mod tests {
             parse_isoformat_utc("2021-07-08T00:00:00.000+00:00"),
             Some(utc(2021, 7, 8, 0, 0, 0))
         );
-        // Naive datetime → assumed UTC.
+        // Naive datetime -> assumed UTC.
         assert_eq!(
             parse_isoformat_utc("2026-07-25T10:30:00"),
             Some(utc(2026, 7, 25, 10, 30, 0))
         );
-        // Bare date → midnight UTC.
+        // Bare date -> midnight UTC.
         assert_eq!(
             parse_isoformat_utc("2020-08-11"),
             Some(utc(2020, 8, 11, 0, 0, 0))

@@ -1,7 +1,8 @@
 #!/bin/sh
 set -eu
 # Install the newest verified build of one opt-in collector (usage or reports).
-# Checksum verification precedes replacement; failed health checks restore the previous binary.
+# Checksum verification precedes replacement; failed health checks restore the
+# previous binary.
 case "${1:-}" in
   usage) port=8082; label=Usage ;;
   reports) port=8083; label=Reports ;;
@@ -18,10 +19,9 @@ curl --fail --silent --show-error --location "$base/$binary" -o "$stage/$binary"
 curl --fail --silent --show-error --location "$base/$binary.sha256" -o "$stage/$binary.sha256"
 curl --fail --silent --show-error --location "$base/$binary.minisig" -o "$stage/$binary.minisig"
 (cd "$stage" && sha256sum --check "$binary.sha256")
-# The checksum sits in the same release, so it proves an intact download, not
-# who built it. This runs as root: only a build signed by the CI-held collector
-# key, for this binary, is installed. The key lives in a main-only environment,
-# so a token that can edit releases cannot sign.
+# The checksum proves an intact download, not who built it: only a build signed
+# by the CI-held collector key, for this binary, is installed. The key lives in
+# a main-only environment, so a token that can edit releases cannot sign.
 pub="${COLLECTOR_SIGNING_PUB:-/etc/tennoworth/collector-signing.pub}"
 [ -r "$pub" ] || { echo "Refusing to install $binary: $pub is missing" >&2; exit 1; }
 verified=$(minisign -V -p "$pub" -m "$stage/$binary" -x "$stage/$binary.minisig") || {

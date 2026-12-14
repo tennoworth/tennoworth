@@ -1,6 +1,4 @@
-# One instance per dashboard job: tennoworth-job@<id>.path starts
-# tennoworth-<id>.service. Only instances root enables exist, and the publisher's
-# job list (rust/tennoworth-publisher/src/ops.rs) names the same ids.
+# Instance ids match the publisher's job list (rust/tennoworth-publisher/src/ops.rs).
 [Unit]
 Description=Start tennoworth-%i when the private dashboard asks
 Documentation=file:///srv/wfm/app/docs/architecture.md

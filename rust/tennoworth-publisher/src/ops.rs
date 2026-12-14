@@ -138,9 +138,7 @@ const SERVICES: &[Service] = &[
     },
 ];
 
-/// Where unit state comes from.
 pub enum Units {
-    /// The host's systemd, through this `systemctl` program.
     Systemctl(PathBuf),
     /// The local dashboard has no box: each requested job "runs" for a few
     /// seconds after its request file is written, and everything else is idle.

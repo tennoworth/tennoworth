@@ -40,8 +40,7 @@ pub struct App {
     pub ops: Option<Arc<Ops>>,
     /// Where visitors fetch the feed; absent when nothing serves it.
     pub public_feed: Option<Arc<PublicFeed>>,
-    /// Held from a job's running and cooldown checks until its request is
-    /// written and recorded, so two simultaneous clicks cannot both pass.
+    /// Held across the running and cooldown checks so two simultaneous clicks cannot both pass.
     admission: Arc<tokio::sync::Mutex<()>>,
 }
 
@@ -589,8 +588,8 @@ mod tests {
             .with_ops(Ops::simulated(&box_root))
     }
 
-    /// Two clicks that arrive together, from two tabs or a double submit, used to
-    /// pass the running and cooldown checks before either had written anything.
+    /// Two clicks that arrive together, from two tabs or a double submit, must
+    /// not both pass the running and cooldown checks.
     #[tokio::test]
     async fn simultaneous_requests_start_a_job_once() {
         let dir = tempfile::tempdir().unwrap();

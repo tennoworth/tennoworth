@@ -1,10 +1,8 @@
-//! Helpers shared by the pipeline's fixture gates.
-//!
-//! There is no second implementation to diff against, so the gates assert the
-//! binary's behaviour on the frozen fixtures, end to end: shell the
-//! freshly-built binary (`env!("CARGO_BIN_EXE_tennoworth-pipeline")` - Cargo rebuilds it
-//! before integration tests run, so a stale artifact cannot green them), run it
-//! against a copy of the committed fixtures, and check the output.
+//! Helpers shared by the pipeline's fixture gates. There is no second
+//! implementation to diff against, so the gates assert the freshly-built
+//! binary's behaviour on the frozen fixtures end to end:
+//! `env!("CARGO_BIN_EXE_tennoworth-pipeline")` - Cargo rebuilds it before
+//! integration tests run, so a stale artifact cannot green them.
 #![allow(
     dead_code,
     clippy::unwrap_used,
@@ -16,7 +14,6 @@
 pub use std::path::{Path, PathBuf};
 pub use std::process::Command;
 pub const BIN: &str = env!("CARGO_BIN_EXE_tennoworth-pipeline");
-/// Root of the cargo workspace (rust/).
 pub const MANIFEST_DIR: &str = env!("CARGO_MANIFEST_DIR");
 
 pub fn repo_root() -> PathBuf {
@@ -32,7 +29,6 @@ pub fn fixtures_dir(name: &str) -> PathBuf {
     repo_root().join("tests").join("fixtures").join(name)
 }
 
-/// Copy a fixtures subdir into a unique temp dir; returns the temp dir.
 pub fn stage_fixtures(name: &str) -> PathBuf {
     use std::sync::atomic::{AtomicU64, Ordering};
     static COUNTER: AtomicU64 = AtomicU64::new(0);

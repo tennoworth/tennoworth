@@ -81,10 +81,9 @@ impl Store {
             };
             date = next;
         }
-        // Prune only when the UTC day changes. `seen` has no index on `day`, so
-        // doing this on every tick meant every check-in - unauthenticated input -
-        // scanned and deleted across the whole table, which grows quadratically
-        // with the very traffic that triggers it.
+        // Prune only when the UTC day changes: `seen` has no index on `day`, so
+        // pruning per check-in would let unauthenticated input drive full-table
+        // scans.
         if last.is_none_or(|last| utc_date(last) != utc_date(now)) {
             tx.execute("DELETE FROM seen WHERE day <> ?1", [&day])?;
         }
@@ -210,11 +209,8 @@ impl Collector {
     }
 }
 pub fn router(state: Arc<Collector>) -> Router {
-    // The quota and the in-flight bound cover the two public routes only.
-    // /health is loopback-only and is what the monitor and the puller's
-    // post-restart rollback check read, so a saturated public window must not be
-    // able to report the service as down - doing so turns someone else's flood
-    // into a false alarm and a possible rollback of a working binary.
+    // /health stays outside the quota: the monitor and the puller's rollback
+    // check read it, so a flood must not report a working service as down.
     let public = Router::new()
         .route("/api/usage/check-in", post(check_in))
         .route("/api/usage/daily", get(daily))
@@ -458,10 +454,8 @@ mod tests {
 
     #[test]
     fn a_check_in_does_not_prune_the_dedup_table() {
-        // The prune has no index to use, so running it on every check-in made
-        // each request scan and delete across the whole table - work driven
-        // entirely by unauthenticated input. It only needs to run when the UTC
-        // day actually changes.
+        // The prune has no index to use, so it runs only when the UTC day
+        // changes, never per unauthenticated check-in.
         let mut store = Store::new(Connection::open_in_memory().unwrap()).unwrap();
         let day = at("2026-09-15T12:00:00Z");
         store.tick(day, true).unwrap();
@@ -550,10 +544,8 @@ mod tests {
 
     #[tokio::test]
     async fn a_saturated_quota_does_not_take_health_down() {
-        // /health is loopback-only and is exactly what the monitor and the
-        // puller's post-restart rollback check read. If it shares the public
-        // quota then one source flooding check-ins reports the service as down -
-        // and can roll back a binary that is working.
+        // If /health shared the public quota, one source flooding check-ins
+        // would report the service as down and could roll back a working binary.
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let state = Collector::with_limit(
@@ -565,7 +557,6 @@ mod tests {
         let client = crate::test_client();
         let token = format!("{}.{}", utc_date(Timestamp::now()), "d".repeat(64));
 
-        // The first request takes the whole window.
         assert_eq!(
             client
                 .post(format!("{url}/api/usage/check-in"))
@@ -576,7 +567,6 @@ mod tests {
                 .status(),
             204
         );
-        // The next is refused by the public quota ...
         assert_eq!(
             client
                 .post(format!("{url}/api/usage/check-in"))
@@ -587,7 +577,7 @@ mod tests {
                 .status(),
             429
         );
-        // ... and health still answers, so a flood cannot fake an outage.
+        // Health still answers, so a flood cannot fake an outage.
         assert_eq!(
             client
                 .get(format!("{url}/health"))

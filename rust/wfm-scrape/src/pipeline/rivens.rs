@@ -17,11 +17,8 @@ pub(super) fn fetch(
     now: Timestamp,
 ) -> RivenSources {
     eprintln!("Fetching riven dispositions...");
-    // warframe.market's mirror is the source. DE's ExportWeapons used to
-    // override it, but its join gate failed every cycle from 2026-08-23 (DE
-    // lists ~840 weapons, WFM ~420 riven weapons, so the join never reached
-    // 80%) and Update 45 set every disposition to 1.20, which WFM mirrored the
-    // same day.
+    // warframe.market's mirror is the source: DE's ExportWeapons lists ~840
+    // weapons against WFM's ~420 riven weapons, so a join never reaches 80%.
     let mut rivens = ingest::fetch_rivens(http);
     // The change log diffs what we are about to publish against what we
     // published before.

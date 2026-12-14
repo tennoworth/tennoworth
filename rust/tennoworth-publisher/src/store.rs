@@ -666,7 +666,6 @@ pub fn snapshot(path: &Path, dir: &Path, now: i64, keep: usize) -> anyhow::Resul
     Ok(destination)
 }
 
-/// The time of the newest snapshot in `dir`, read from its name.
 pub fn latest_snapshot(dir: &Path) -> std::io::Result<(Option<i64>, usize)> {
     let mut stamps: Vec<i64> = fs::read_dir(dir)?
         .filter_map(|entry| entry.ok())
