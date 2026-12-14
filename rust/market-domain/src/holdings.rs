@@ -1194,6 +1194,94 @@ mod tests {
         }
     }
 
+    #[derive(Deserialize)]
+    struct MarketTierFixture {
+        cases: Vec<MarketTierCase>,
+    }
+
+    #[derive(Deserialize)]
+    struct MarketTierCase {
+        name: String,
+        item: SnapshotTiers,
+        #[serde(default)]
+        subtype: Option<String>,
+        #[serde(default)]
+        rank: Option<u32>,
+        expect: MarketTierExpect,
+    }
+
+    #[derive(Deserialize)]
+    struct MarketTierExpect {
+        #[serde(rename = "pricedVariant")]
+        priced_variant: bool,
+        #[serde(rename = "rankTier")]
+        rank_tier: Option<String>,
+        #[serde(rename = "pricedRank")]
+        priced_rank: Option<u32>,
+        ranked: bool,
+    }
+
+    #[test]
+    fn market_tier_selection_matches_the_shared_fixture() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/fixtures/market-tiers/cases.json");
+        let fixture: MarketTierFixture = serde_json::from_str(
+            &std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display())),
+        )
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        assert!(!fixture.cases.is_empty());
+        for case in fixture.cases {
+            let facts =
+                ItemFacts::from_snapshot(case.item.subtypes.clone(), case.item.ranked.as_ref());
+            assert_eq!(facts.subtypes, case.item.subtypes, "{}", case.name);
+            assert_eq!(
+                facts.priced_rank, case.expect.priced_rank,
+                "{}: priced rank",
+                case.name
+            );
+            assert_eq!(
+                facts.ranked, case.expect.ranked,
+                "{}: ranked flag",
+                case.name
+            );
+            let mut items = BTreeMap::new();
+            items.insert("item".to_string(), facts);
+            let priced = case
+                .subtype
+                .as_deref()
+                .is_some_and(|subtype| priced_variant(&items, "item", subtype));
+            assert_eq!(
+                priced, case.expect.priced_variant,
+                "{}: priced variant",
+                case.name
+            );
+            if let Some(subtype) = case.subtype.as_deref() {
+                let identity = row_identity(&items, "item", Some(subtype), None);
+                assert_eq!(
+                    matches!(identity, Identity::Listable),
+                    case.expect.priced_variant,
+                    "{}: subtype identity {identity:?}",
+                    case.name
+                );
+            }
+            let identity = row_identity(&items, "item", None, case.rank);
+            let tier = match identity {
+                Identity::Listable => Some(if case.rank.unwrap_or(0) == 0 {
+                    "entry"
+                } else {
+                    "ranked"
+                }),
+                _ => None,
+            };
+            assert_eq!(
+                tier,
+                case.expect.rank_tier.as_deref(),
+                "{}: rank tier from {identity:?}",
+                case.name
+            );
+        }
+    }
+
     #[test]
     fn holdings_match_the_fixture() {
         for case in cases() {

@@ -1,0 +1,227 @@
+{
+  "_comment": "Snapshot tier selection shared by market_domain::holdings (ItemFacts::from_snapshot, priced_variant, row_identity -> SnapshotTiers/row_identities) and the webview's domain/market.ts + order-prices.ts. 'item' is a SnapshotTiers-shaped entry: the variants priced apart (fish sizes) and the one ranked tier. 'pricedVariant' is whether the subtype is one of the variants; 'rankTier' is which snapshot tier an owned row at 'rank' reads (entry, ranked, or null when no tier prices it); 'pricedRank'/'ranked' are the Rust ItemFacts projection. Owned rows carry no rank for unranked copies and a positive rank (inventory::ranked_copies keeps 1..MAX_RANK) for ranked copies, so both sides only see null or positive ranks here; marketAtRank's explicit rank-0 case is pinned by the TypeScript test. The TS reshaped entries (variantEntry zeroed fields, marketAtRank copied fields) stay pinned by market.test.ts until the consumers move in R4b.",
+  "cases": [
+    {
+      "name": "no tiers: plain item, no subtype or rank",
+      "item": {},
+      "subtype": null,
+      "rank": null,
+      "expect": {
+        "pricedVariant": false,
+        "rankTier": "entry",
+        "pricedRank": null,
+        "ranked": false
+      }
+    },
+    {
+      "name": "no tiers: a relic refinement reads no variant",
+      "item": {},
+      "subtype": "radiant",
+      "rank": null,
+      "expect": {
+        "pricedVariant": false,
+        "rankTier": "entry",
+        "pricedRank": null,
+        "ranked": false
+      }
+    },
+    {
+      "name": "fish size is a priced variant",
+      "item": {
+        "subtypes": [
+          "small",
+          "medium",
+          "large"
+        ]
+      },
+      "subtype": "large",
+      "rank": null,
+      "expect": {
+        "pricedVariant": true,
+        "rankTier": "entry",
+        "pricedRank": null,
+        "ranked": false
+      }
+    },
+    {
+      "name": "subtype the snapshot does not price apart",
+      "item": {
+        "subtypes": [
+          "small",
+          "medium",
+          "large"
+        ]
+      },
+      "subtype": "radiant",
+      "rank": null,
+      "expect": {
+        "pricedVariant": false,
+        "rankTier": "entry",
+        "pricedRank": null,
+        "ranked": false
+      }
+    },
+    {
+      "name": "no subtype given never matches a variant",
+      "item": {
+        "subtypes": [
+          "small"
+        ]
+      },
+      "subtype": null,
+      "rank": null,
+      "expect": {
+        "pricedVariant": false,
+        "rankTier": "entry",
+        "pricedRank": null,
+        "ranked": false
+      }
+    },
+    {
+      "name": "ranked tier present, unranked copy reads the entry",
+      "item": {
+        "ranked": {
+          "rank": 5
+        }
+      },
+      "subtype": null,
+      "rank": null,
+      "expect": {
+        "pricedVariant": false,
+        "rankTier": "entry",
+        "pricedRank": 5,
+        "ranked": true
+      }
+    },
+    {
+      "name": "ranked tier matched by the owned rank",
+      "item": {
+        "ranked": {
+          "rank": 5
+        }
+      },
+      "subtype": null,
+      "rank": 5,
+      "expect": {
+        "pricedVariant": false,
+        "rankTier": "ranked",
+        "pricedRank": 5,
+        "ranked": true
+      }
+    },
+    {
+      "name": "ranked tier mismatch prices nothing",
+      "item": {
+        "ranked": {
+          "rank": 5
+        }
+      },
+      "subtype": null,
+      "rank": 3,
+      "expect": {
+        "pricedVariant": false,
+        "rankTier": null,
+        "pricedRank": 5,
+        "ranked": true
+      }
+    },
+    {
+      "name": "ranked tier with rank 0 does not price rank 5",
+      "item": {
+        "ranked": {
+          "rank": 0
+        }
+      },
+      "subtype": null,
+      "rank": 5,
+      "expect": {
+        "pricedVariant": false,
+        "rankTier": null,
+        "pricedRank": null,
+        "ranked": true
+      }
+    },
+    {
+      "name": "null ranked tier leaves rank 5 unpriced",
+      "item": {
+        "ranked": null
+      },
+      "subtype": null,
+      "rank": 5,
+      "expect": {
+        "pricedVariant": false,
+        "rankTier": null,
+        "pricedRank": null,
+        "ranked": false
+      }
+    },
+    {
+      "name": "missing ranked key leaves rank 10 unpriced",
+      "item": {},
+      "subtype": null,
+      "rank": 10,
+      "expect": {
+        "pricedVariant": false,
+        "rankTier": null,
+        "pricedRank": null,
+        "ranked": false
+      }
+    },
+    {
+      "name": "non-integer ranked tier rank prices nothing apart",
+      "item": {
+        "ranked": {
+          "rank": 2.5
+        }
+      },
+      "subtype": null,
+      "rank": 2,
+      "expect": {
+        "pricedVariant": false,
+        "rankTier": null,
+        "pricedRank": null,
+        "ranked": true
+      }
+    },
+    {
+      "name": "fish size and ranked tier together at the matched rank",
+      "item": {
+        "subtypes": [
+          "small",
+          "large"
+        ],
+        "ranked": {
+          "rank": 5
+        }
+      },
+      "subtype": "large",
+      "rank": 5,
+      "expect": {
+        "pricedVariant": true,
+        "rankTier": "ranked",
+        "pricedRank": 5,
+        "ranked": true
+      }
+    },
+    {
+      "name": "fish size and ranked tier, unranked copy reads the entry",
+      "item": {
+        "subtypes": [
+          "small",
+          "large"
+        ],
+        "ranked": {
+          "rank": 5
+        }
+      },
+      "subtype": "small",
+      "rank": null,
+      "expect": {
+        "pricedVariant": true,
+        "rankTier": "entry",
+        "pricedRank": 5,
+        "ranked": true
+      }
+    }
+  ]
+}
