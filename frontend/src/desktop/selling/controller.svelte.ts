@@ -22,22 +22,13 @@ export class ListingController {
   sessionEpoch = $state(0);
   listingOpen = $state(false);
   reviewRowsOverride = $state<ListingCandidate[] | null>(null);
-  /** The request a Trade Session batch under review was planned from. */
   reviewSessionRequest = $state<SessionRequest | null>(null);
-  /** A send is in flight, so the saved plan is not yet a settled record. */
   submitting = $state(false);
-  /** A pending read was asked for while a send was in flight. */
   private refreshAfterSend = false;
-  /** Re-read the saved batch.
-   *
-   * While a send is in flight the saved file is a snapshot of *work in
-   * progress*, not a record of unfinished work: the native side writes it
-   * before the first request and deletes it once the batch completes. Reading
-   * it mid-send therefore captures an all-pending plan that is about to stop
-   * existing, and nothing re-reads it afterwards - so a close during a send
-   * would leave a phantom "interrupted batch" that Resume cannot act on. A
-   * request made during a send is held and replayed once the send settles.
-   */
+  /** Re-read the saved batch. While a send is in flight the saved file is
+   *  work in progress, written before the first request and deleted once the
+   *  batch completes: a read then would leave a phantom "interrupted batch"
+   *  that Resume cannot act on, so it is held until the send settles. */
   async refreshPendingPlan(): Promise<boolean> {
     if (this.submitting) {
       this.refreshAfterSend = true;
@@ -57,7 +48,6 @@ export class ListingController {
     }
   }
 
-  /** Mark a send in flight, and on release read the settled plan. */
   async trackSend<T>(send: () => Promise<T>): Promise<T> {
     this.submitting = true;
     try {
@@ -80,7 +70,6 @@ export class ListingController {
       const resp = await this.port.resumePendingPlan();
       this.resumeResults = resp?.results ?? [];
       this.durabilityError = resp?.durability_error ?? null;
-      // The account's orders changed under views that only reload on this.
       if (this.resumeResults.some(r => r.status === 'ok')) this.sessionEpoch += 1;
       if (!await this.refreshPendingPlan()) return;
       this.resumePhase = this.pendingPlan ? 'idle' : 'done';
@@ -134,8 +123,6 @@ export class ListingController {
       if (s.unlocked) this.listingOpen = true;
       else this.requestAuth(s.logged_in ? 'needs_unlock' : 'needs_login', 'list');
     } catch (e) {
-      // Status probe failed (IPC fault) - open the modal anyway; Send will
-      // surface the typed code and route to the right dialog.
       console.error('wfm auth status check failed', e);
       this.listingOpen = true;
     }
@@ -165,8 +152,6 @@ export class WfmAccessController {
   start() {
     let live = true;
     let receivedEvent = false;
-    // `now` only has to move when a cooldown ends, so one timer per cooldown
-    // replaces a once-a-second tick that ran for the whole session.
     let timer: ReturnType<typeof setTimeout> | undefined;
     const sync = () => {
       clearTimeout(timer);
