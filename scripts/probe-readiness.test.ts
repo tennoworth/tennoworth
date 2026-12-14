@@ -161,7 +161,7 @@ const passingReport = {
   appMounted: true,
   desktopBadge: true,
   scanButtonFound: true,
-  scanRejection: { ok: false, code: 'scan_failed', category: 'game_not_running', message: "Warframe doesn't appear to be running." },
+  scanRejection: { ok: false, code: 'scan_failed', category: 'game_not_running', message: 'Warframe is not running.' },
   scanComponent: { state: 'failing', area: 'scan', code: 'game_not_running' },
   estimateListing: { listOffered: false, action: 'Scan game' },
   columnGuide: { found: true, open: true, entries: 8, dialogHeight: 448, listHeight: 372, firstEntryVisible: true },
