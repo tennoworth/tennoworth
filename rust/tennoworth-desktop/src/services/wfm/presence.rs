@@ -15,9 +15,6 @@
 //!   its own - following the game, or a status kept "while running" - goes out
 //!   with a short duration it renews, so a crash leaves the account available
 //!   for minutes rather than hours, and leaving says Invisible explicitly.
-//!
-//! The decisions are pure ([`Brain`]) and tested; the loop around them is the
-//! same thin shell as the order stream's.
 
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
@@ -32,10 +29,8 @@ use crate::persistence::Db;
 use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
 use crate::services::wfm::session::WfmSession;
 
-/// Where the settings ride in the `setting` key/value table.
 pub const SETTINGS_KEY: &str = "presence-v1";
 
-/// Emitted with a [`PresenceStatus`] whenever what the user sees changes.
 pub const EVENT_PRESENCE_CHANGED: &str = "presence-changed";
 
 /// The "keep status for" choices, in minutes, as warframe.market offers them.
@@ -54,11 +49,9 @@ pub fn state() -> ComponentState {
     PRESENCE.state()
 }
 
-/// Socket read granularity: how quickly a command or a game change is acted on.
 const TICK: Duration = Duration::from_millis(500);
 /// How often the process list is checked for a game that ended without saying so.
 const GAME_CHECK: Duration = Duration::from_secs(15);
-/// How long a command waits for the server's answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long leaving waits to say Invisible before the app exits anyway.
 const QUIT_TIMEOUT: Duration = Duration::from_secs(3);
@@ -246,7 +239,6 @@ impl PresenceStatus {
         }
     }
 
-    /// The tray's one-line summary.
     pub fn tray_label(&self) -> String {
         if !self.signed_in {
             return "Status: unlock TennoWorth to change".into();
@@ -264,7 +256,6 @@ impl PresenceStatus {
     }
 }
 
-/// What the tray shows; a change outside it does not rebuild the menu.
 fn tray_view(status: &PresenceStatus) -> (String, Option<PresenceChoice>, bool, bool, bool) {
     (
         status.tray_label(),
@@ -275,22 +266,17 @@ fn tray_view(status: &PresenceStatus) -> (String, Option<PresenceChoice>, bool, 
     )
 }
 
-/// A status change for the socket: `duration` in seconds, `None` for none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Change {
     pub status: Presence,
     pub duration: Option<u32>,
 }
 
-/// The pure decisions: what the app asserts, when it renews, and when it lets
-/// go. Every input that can change them is a method; each returns the status
-/// to send, if any.
 #[derive(Debug, Clone)]
 pub struct Brain {
     settings: PresenceSettings,
     game_running: bool,
     follow_paused: bool,
-    /// The status the app keeps up and renews, if any.
     maintained: Option<Presence>,
     last_sent: Option<Instant>,
 }
@@ -394,7 +380,6 @@ impl Brain {
         self.last_sent = None;
     }
 
-    /// The renewal, when one is due.
     pub fn due(&mut self, now: Instant) -> Option<Change> {
         let status = self.maintained?;
         let renew = self
@@ -459,7 +444,6 @@ impl GameWatch {
     }
 }
 
-/// A game-session line, if this log line is one.
 pub fn session_line(line: &str) -> Option<bool> {
     if line.contains(LOGGED_IN) {
         Some(true)
@@ -470,7 +454,6 @@ pub fn session_line(line: &str) -> Option<bool> {
     }
 }
 
-/// Where an IPC call waits for warframe.market's answer.
 type Reply = mpsc::Sender<Result<(), CmdError>>;
 
 enum Command {
@@ -481,7 +464,6 @@ enum Command {
     Quit(mpsc::Sender<()>),
 }
 
-/// Process-wide presence state, managed by the shell.
 pub struct PresenceState {
     status: Mutex<PresenceStatus>,
     commands: Mutex<Option<Sender<Command>>>,
@@ -507,7 +489,6 @@ impl PresenceState {
             .is_some_and(|tx| tx.send(command).is_ok())
     }
 
-    /// Pick a status. Waits for warframe.market's answer.
     pub fn set(&self, choice: PresenceChoice) -> Result<(), CmdError> {
         let status = self.status();
         if !status.signed_in {
@@ -539,13 +520,10 @@ impl PresenceState {
         self.send(Command::FollowNow);
     }
 
-    /// The loop applies and publishes it, so the strip and the tray follow.
     pub fn settings_changed(&self, settings: PresenceSettings) {
         self.send(Command::Settings(settings));
     }
 
-    /// Hand a game-session line to the loop. Called on the tailer's thread, so
-    /// it only queues.
     pub fn game_line(&self, line: &str) {
         if let Some(started) = session_line(line) {
             self.send(Command::GameLine(started));
@@ -561,9 +539,6 @@ impl PresenceState {
     }
 }
 
-/// Start the loop. Never takes the app down; every failure logs and backs off.
-/// `on_change` runs after each change the tray shows: the shell passes its
-/// Status refresh, which this layer cannot import.
 pub fn start(app: AppHandle, on_change: fn(&AppHandle)) {
     let (tx, rx) = mpsc::channel();
     if let Some(state) = app.try_state::<PresenceState>() {
@@ -590,9 +565,7 @@ struct Loop {
     brain: Brain,
     game: GameWatch,
     last_game_check: Option<Instant>,
-    /// Sent commands awaiting the server, with the reply channel for an IPC call.
     pending: Vec<(String, Instant, Option<Reply>)>,
-    /// The newest revision the app itself caused.
     own_revision: u64,
     quitting: Option<mpsc::Sender<()>>,
 }
@@ -618,8 +591,6 @@ impl Loop {
         if let Some(status) = changed {
             let _ = self.app.emit(EVENT_PRESENCE_CHANGED, &status);
         }
-        // A renewal moves `status_until` every few minutes; the tray shows
-        // none of that, so it is not touched.
         if tray_changed {
             (self.on_change)(&self.app);
         }
@@ -649,7 +620,6 @@ impl Loop {
         self.brain.game(running, now)
     }
 
-    /// Apply everything that does not need the socket. Returns sends to make.
     fn handle(&mut self, command: Command, now: Instant, sends: &mut Vec<(Change, Option<Reply>)>) {
         match command {
             Command::Set(choice, reply) => {
@@ -728,8 +698,6 @@ fn run(app: AppHandle, rx: Receiver<Command>, on_change: fn(&AppHandle)) {
     let mut seen_session: Option<u64> = None;
 
     loop {
-        // Offline: keep following the game and answering commands, but there is
-        // no socket to send through.
         let now = Instant::now();
         let mut sends = Vec::new();
         match rx.recv_timeout(TICK) {
@@ -939,7 +907,6 @@ fn connected(
         }
 
         if let Some(done) = lp.quitting.take() {
-            // Give the final send a moment to reach the server before closing.
             let deadline = Instant::now() + Duration::from_secs(2);
             while !lp.pending.is_empty() && Instant::now() < deadline {
                 if let Ok(Some(event)) = socket.poll() {

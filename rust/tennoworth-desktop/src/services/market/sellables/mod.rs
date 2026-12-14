@@ -1,6 +1,6 @@
 //! Desktop "what to sell right now": join the latest inventory snapshot × the
 //! market snapshot, rank by the shared sell-priority score, and return the top
-//! sellables. Backs BOTH the tray menu and the post-scan notification (C6).
+//! sellables. Backs BOTH the tray menu and the post-scan notification.
 //!
 //! Three moving parts:
 //!   1. RESOLUTION. The snapshot stores DE item paths (`/Lotus/...`); the market
@@ -14,10 +14,10 @@
 //!   2. SCORING. `market_domain::math::sell_priority` - the only implementation;
 //!      the SPA reads its scores from `score_inventory`. We only rank; we never
 //!      re-derive the score.
-//!   3. DATA FLOOR. Both catalogs are bundled via `include_str!` from the
-//!      committed `frontend/public/*.json`, so the tray works offline on a first
-//!      run before any C4 refresh. The live market prefers the app-data cache
-//!      (last known-good from the server) over the compile-time bundle.
+//!   3. DATA FLOOR. Both catalogs are bundled from `frontend/public/*.json`, so
+//!      the tray works offline on a first run before any refresh. The live
+//!      market prefers the app-data cache (last known-good from the server)
+//!      over the compile-time bundle.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -44,10 +44,6 @@ pub use quantities::Held;
 pub(crate) use ranking::tests::pick_lists;
 pub use ranking::{build_notification, rank_sellables, top_picks};
 
-/// Compile-time floors - always present because `frontend/public/*.json` is
-/// committed (unlike the gitignored `dist-desktop`, so `include_str!` never
-/// breaks a fresh checkout). The market floor is only used when the app-data
-/// cache is absent/corrupt; the catalog never changes at runtime.
 pub(crate) const BUNDLED_MARKET: &str =
     include_str!("../../../../../../frontend/public/market.json");
 const BUNDLED_CATALOG: &str = include_str!("../../../../../../frontend/public/wfstat-catalog.json");
@@ -205,7 +201,6 @@ where
     Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
-/// The three maps the join needs from a market snapshot, ignoring the rest.
 #[derive(Deserialize)]
 pub struct MarketData {
     /// The snapshot's own stamp. Read only to order the app-data cache against
@@ -830,7 +825,6 @@ mod tests {
         assert_eq!(market.held_rows(&db).unwrap().unresolved, Some(2));
     }
 
-    /// A unique empty dir per test, so a parallel run never shares a cache.
     fn temp_dir(tag: &str) -> std::path::PathBuf {
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let dir = std::env::temp_dir().join(format!(
@@ -843,7 +837,6 @@ mod tests {
         dir
     }
 
-    // ---- golden ranking ----------------------------------------------------
     // The score has no second implementation to compare with, so this pins it
     // to a committed order: a scoring change must update `expected_order`.
     #[derive(Deserialize)]
@@ -976,8 +969,6 @@ mod tests {
         );
     }
 
-    /// The tray reads its own set entries into market-domain's index; the
-    /// resolution rules are tested there, the reading here.
     #[test]
     fn tray_usage_index_reads_the_market_sets() {
         let market: MarketData = serde_json::from_str(include_str!(concat!(
@@ -1049,9 +1040,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// Native readers load the market from timers, the tray and the overlay, so
-    /// an unchanged file is parsed once and shared; a refresh that replaces it
-    /// is picked up on the next load.
     #[test]
     fn load_parses_once_until_the_cache_file_changes() {
         let dir = temp_dir("memo");
@@ -1138,10 +1126,7 @@ mod tests {
         }
     }
 
-    // ---- name guesses ------------------------------------------------------
-    // tests/fixtures/name-guess.json pins market_domain::inventory's
-    // guesses, the only implementation since the browser resolver was retired.
-    // A 2026-07 drift between two copies of these was a live, if narrow, bug.
+    // tests/fixtures/name-guess.json pins market_domain::inventory's guesses.
     #[derive(Deserialize)]
     struct PathGuessCase {
         path: String,
@@ -1200,7 +1185,6 @@ mod tests {
         }
     }
 
-    // ---- resolver (against the real bundled catalogs) ---------------------
     #[test]
     fn resolves_prime_part_via_path_to_info() {
         let m = MarketData::bundled();
@@ -1274,7 +1258,6 @@ mod tests {
     #[test]
     fn unresolvable_and_untradeable_paths_are_none_or_slugless() {
         let m = MarketData::bundled();
-        // Pure garbage path → None.
         assert!(m.resolve("/Lotus/Nonsense/DoesNotExistXyzzy").is_none());
         // Orokin Cell resolves to a name but has no WFM market entry - resolve
         // returns a slug, but rank_sellables drops it (no `items` entry).
@@ -1284,7 +1267,6 @@ mod tests {
         }
     }
 
-    // ---- decamel / slug_guess helpers ------------------------------------
     #[test]
     fn path_name_guess_splits_camel_case_words() {
         assert_eq!(
@@ -1305,7 +1287,6 @@ mod tests {
         assert_eq!(slug_guess("  Odd -- Name!! "), "odd_name");
     }
 
-    // ---- build_notification ----------------------------------------------
     fn row(slug: &str, qty: i64, price: f64, score: f64) -> SellableRow {
         SellableRow {
             name: slug.into(),
