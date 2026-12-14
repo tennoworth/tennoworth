@@ -1,8 +1,3 @@
-//! The bulk-listing plan executor: turns a browser-submitted [`PlanRequest`]
-//! into WFM orders, reconciling against the user's existing orders (create
-//! vs. update) and persisting progress after every item so a crash mid-batch
-//! is resumable via [`crate::orders::pending`].
-
 use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -26,15 +21,9 @@ use market_domain::limits::{
 use market_domain::orders::{NormalizedOrder, OrderRow, OrderSide};
 use market_domain::trade_session::listing_lot;
 
-/// Resets a plan-in-flight flag on scope exit - including early return and
-/// panic - so a rejected or crashed request can't leave plan execution wedged.
-/// Both adapters serialize plan runs behind an `AtomicBool` and had each
-/// written this guard.
 pub struct PlanGuard<'a>(&'a AtomicBool);
 
 impl<'a> PlanGuard<'a> {
-    /// Take the flag, or `None` if a plan is already running. The guard's
-    /// existence IS the claim; dropping it releases.
     pub fn acquire(flag: &'a AtomicBool) -> Option<Self> {
         match flag.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst) {
             Ok(_) => Some(PlanGuard(flag)),
@@ -56,14 +45,10 @@ pub struct PlanRequest {
 
 #[derive(Deserialize, Clone)]
 pub struct PlanItem {
-    /// Reviewed native game scan; retained in pending recovery.
     #[serde(default)]
     pub inventory_snapshot_id: Option<i64>,
-    /// warframe.market url_name.
     pub slug: String,
-    /// Plat the user wants to list at.
     pub platinum: u32,
-    /// How many copies.
     pub quantity: u32,
     /// Explicit reviewed lot; absent callers retain the inferred bulk default.
     #[serde(default)]
@@ -125,7 +110,6 @@ pub struct ItemResult {
     pub slug: String,
     pub status: String, // "ok" | "skipped" | "error"
     pub message: Option<String>,
-    /// WFM order id when status = "ok".
     pub order_id: Option<String>,
     /// "created" (new order) | "updated" (reconciled onto an existing order).
     /// None on errors and on pre-reconcile pending files.
@@ -207,7 +191,7 @@ fn execute_plan_with(
         };
     }
 
-    // --- enforced caps (defense in depth - the browser also validates) ---
+    // Enforced here as well as in the browser.
     if plan.items.len() > MAX_PLAN_ITEMS {
         return PlanResponse {
             plan_id,
@@ -268,8 +252,7 @@ fn execute_plan_with(
         JournalState::Absent => {}
     }
 
-    // Seed the pending file before the first POST so a crash here is
-    // recoverable - the browser polls /plan/pending on next connect.
+    // Seed the pending file before the first POST so a crash here is recoverable.
     let mut pending = PendingPlan {
         plan_id: plan_id.clone(),
         started_at: chrono_now_iso(),
@@ -316,10 +299,6 @@ fn execute_plan_with(
     run(pending_path, unlocked, &mut pending)
 }
 
-// Drives a PendingPlan to completion, skipping items already in a terminal
-// state (ok / error). Used both by the initial /plan POST and /plan/resume.
-// Rewrites the on-disk pending file atomically after every item so a crash
-// at any point leaves a consistent record.
 pub fn run_pending(
     pending_path: &std::path::Path,
     unlocked: &Unlocked,
@@ -402,7 +381,6 @@ fn observed_in(prior: Option<&ExistingOrder>) -> Option<ReviewedOrder> {
 
 type Validator<'a> = dyn FnMut(Option<&serde_json::Value>) -> Result<(), PlanValidationError> + 'a;
 
-/// The loop without an observer, for tests that drive a stub executor.
 #[cfg(test)]
 fn run_pending_with(
     pending_path: &std::path::Path,
@@ -547,9 +525,6 @@ fn durability_failure(pending: &PendingPlan, message: String) -> PlanResponse {
     plan_rows(pending, Some(message))
 }
 
-/// Ends a run on a validation failure, under the rule documented on
-/// [`execute_plan`]. Every row is returned, so the desktop can still record the
-/// confirmed ones.
 fn validation_failure(
     pending_path: &std::path::Path,
     pending: &mut PendingPlan,
@@ -818,7 +793,6 @@ fn build_order_patch(item: &PlanItem, cat: &WfmCatalogItem, lot: u32) -> serde_j
     serde_json::Value::Object(body)
 }
 
-/// One of the user's live WFM orders, as much as reconciliation needs.
 pub struct ExistingOrder {
     pub id: String,
     pub platinum: u64,
@@ -828,9 +802,8 @@ pub struct ExistingOrder {
     pub ambiguous: bool,
 }
 
-/// The identity the market enforces uniqueness on - a second order with the
-/// same key 403s with `app.order.error.exceededOrderLimitSamePrice`. The
-/// contract owns the shape; this alias keeps the call sites reading as they did.
+/// The identity the market enforces uniqueness on: a second order with the
+/// same key 403s with `app.order.error.exceededOrderLimitSamePrice`.
 pub type OrderKey = market_domain::orders::OrderKey;
 
 fn index_one_order(out: &mut BTreeMap<OrderKey, ExistingOrder>, order: &NormalizedOrder) {
@@ -852,9 +825,8 @@ fn index_one_order(out: &mut BTreeMap<OrderKey, ExistingOrder>, order: &Normaliz
     );
 }
 
-/// Index a decoded orders response by [`OrderKey`]. Rows the decoder could not
-/// read whole are absent rather than guessed at, so a plan cannot reconcile
-/// against an order nobody could describe.
+/// Rows the decoder could not read whole are absent rather than guessed at, so
+/// a plan cannot reconcile against an order nobody could describe.
 pub fn index_existing_orders(decoded: &DecodedOrders) -> BTreeMap<OrderKey, ExistingOrder> {
     let mut out = BTreeMap::new();
     for row in &decoded.orders {
@@ -957,7 +929,6 @@ fn execute_one(
         action: None,
     };
 
-    // --- safety caps ---
     if item.platinum < MIN_PLATINUM {
         return mk_err(format!("price {}p < min {MIN_PLATINUM}p", item.platinum));
     }
@@ -995,7 +966,6 @@ fn execute_one(
         return mk_err("quantity must be > 0".into());
     }
 
-    // --- resolve slug → item_id ---
     let cat = match unlocked.catalog.get(&item.slug) {
         Some(c) => c,
         None => return mk_err(format!("slug {:?} not in WFM catalog", item.slug)),
@@ -1101,15 +1071,10 @@ fn execute_one(
     }
     let body = build_order_body(item, cat);
 
-    // Order-creation endpoint (verified via the WFM frontend's actual
-    // network call, May 2026): POST /v2/order. Singular. /v2/me/orders
-    // returns 404 for POST - that path is for GET-list semantics, not
-    // create. v2 endpoints rely on the JWT cookie that the website sets
-    // (not the Authorization header). We send both so either auth path
-    // works - the WFM server picks whichever it understands for v1 vs v2.
-    // Header set captured from the live frontend's preflight:
-    //   access-control-request-headers: content-type, crossplay, language, platform
-    // It uses pure cookie auth - no Authorization header. We mirror that.
+    // Order creation is POST /v2/order, singular (/v2/me/orders answers 404 to
+    // POST), verified against the WFM frontend's own call in May 2026. v2
+    // authenticates by the website's JWT cookie, not the Authorization header,
+    // as the live frontend does.
     let resp = send_mutation(
         wfm_client::wfm_authed_headers(
             http.post("https://api.warframe.market/v2/order"),
@@ -1194,8 +1159,6 @@ mod tests {
     use crate::orders::pending::clear_finished_pending;
     use std::time::Duration;
 
-    /// The executor's own contract for a validator: it refuses the send with
-    /// the validation message, and a transient failure leaves the item unsent.
     fn send_after(item: &PlanItem, validate: &mut Validator<'_>) -> ItemResult {
         match validate(None) {
             Ok(()) => ItemResult {
@@ -1219,9 +1182,6 @@ mod tests {
         }
     }
 
-    /// A refusal part-way through a batch ends it: the rows already confirmed
-    /// are kept for history, and the rest are recorded as refused rather than
-    /// left pending, because a resume would only be refused the same way.
     #[test]
     fn late_validation_failure_preserves_confirmed_rows_for_history() {
         let path = std::env::temp_dir().join(format!("late-validation-{}.json", random_token(8)));
@@ -1270,8 +1230,6 @@ mod tests {
         assert!(matches!(journal_state(&path), JournalState::Absent));
     }
 
-    /// A submit refused before anything was sent must not leave a journal that
-    /// blocks the next submit; a transient refusal keeps it for Resume.
     #[test]
     fn a_batch_refused_before_any_send_does_not_block_the_next_submit() {
         let unlocked = Unlocked {
@@ -1326,13 +1284,9 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    /// Each send reads the account's orders once, and the check right before it
-    /// uses that read; only the check before the batch may read on its own.
     #[test]
     fn each_send_costs_one_orders_read() {
         let reads = std::cell::Cell::new(0);
-        // A validator that reads only when it is not handed a body, which is
-        // what the desktop's does.
         let validator = |orders: Option<&serde_json::Value>| {
             if orders.is_none() {
                 reads.set(reads.get() + 1);
@@ -1629,9 +1583,6 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    /// The whole path an orders response takes to become a reconciliation
-    /// index, starting from the body the endpoint would return. A catalogue
-    /// constrains nothing here so a test states the row shape alone.
     fn index_orders_body(
         body: &serde_json::Value,
     ) -> anyhow::Result<BTreeMap<OrderKey, ExistingOrder>> {
@@ -1742,15 +1693,6 @@ mod tests {
         }
     }
 
-    /// A send whose outcome is unknown is not the same as a send that never
-    /// happened. The governor says so - `pending` means "saved for explicit
-    /// resume" while `uncertain_mutation` means "refresh and reconcile before
-    /// resending" - and the journal has to keep that distinction, because the
-    /// resume loop only re-offers what it believes was never sent.
-    ///
-    /// Collapsing the two made the journal claim "never sent" about a request
-    /// that may already have been applied, and let the plan be cleared while
-    /// that claim stood.
     #[test]
     fn an_uncertain_send_stays_uncertain_in_the_journal_and_is_not_reoffered() {
         let path = std::env::temp_dir().join(format!("uncertain-{}.json", random_token(8)));
@@ -1782,8 +1724,6 @@ mod tests {
             },
         );
 
-        // Only the first item was attempted: an unresolved outcome stops the
-        // batch rather than sending later items ahead of it.
         assert_eq!(attempted, ["ambiguous"]);
         assert_eq!(
             response
@@ -1794,8 +1734,6 @@ mod tests {
             ["uncertain_mutation", "pending"]
         );
 
-        // The journal records what actually happened, and the later item is
-        // still waiting.
         let saved = crate::orders::pending::load_pending(&path)
             .expect("journal readable")
             .expect("journal kept");
@@ -1805,7 +1743,6 @@ mod tests {
         );
         assert_eq!(saved.items[1].status, "pending");
 
-        // And a resume must not re-send it as though nothing had been sent.
         let mut pending = crate::orders::pending::load_pending(&path)
             .unwrap()
             .unwrap();
@@ -1825,10 +1762,6 @@ mod tests {
                 }
             },
         );
-        // The unresolved item is skipped; the rest of the batch is not held
-        // behind it. Collapsing to `pending` did the opposite: it re-offered the
-        // ambiguous send AND blocked every later item behind a decision nobody
-        // had made.
         assert_eq!(
             resumed,
             ["later"],
@@ -2052,9 +1985,6 @@ mod tests {
         assert!(orders.values().next().unwrap().ambiguous);
     }
 
-    /// A resume refused by validation sends nothing and records the unsent
-    /// items as refused: the same check would refuse every later resume, and a
-    /// journal left pending would block new batches until it was discarded.
     #[test]
     fn failed_recovery_revalidation_refuses_pending_items_without_sending() {
         let mut pending: PendingPlan = serde_json::from_value(serde_json::json!({
@@ -2208,7 +2138,6 @@ mod tests {
 
     #[test]
     fn index_existing_orders_reads_both_response_shapes() {
-        // Bucketed shape: type comes from the bucket name.
         let bucketed = serde_json::json!({
             "data": {
                 "sell": [
@@ -2229,7 +2158,6 @@ mod tests {
         );
         assert!(idx.contains_key(&key("item-a", OrderSide::Buy, Some(0), None)));
 
-        // Flat shape: type is a field on the order.
         let flat = serde_json::json!({
             "data": [
                 {"id": "o3", "itemId": "item-b", "type": "sell", "platinum": 9, "quantity": 2,
@@ -2242,8 +2170,6 @@ mod tests {
 
     #[test]
     fn plan_item_key_mirrors_build_order_body_defaults() {
-        // Ranked item, no explicit rank: the body sends rank 0, so the key
-        // must say Some(0) - that's the order WFM would call a duplicate.
         let ranked = WfmCatalogItem {
             item_id: "item-r".into(),
             bulk_tradable: false,
@@ -2271,8 +2197,6 @@ mod tests {
         assert_eq!(key.rank, body.get("rank").and_then(|v| v.as_u64()));
         assert_eq!(key.subtype, None);
 
-        // Subtyped item, bogus requested subtype: both fall back to the
-        // catalog's first entry.
         let relic = WfmCatalogItem {
             item_id: "item-s".into(),
             bulk_tradable: true,
@@ -2328,11 +2252,6 @@ mod tests {
     fn order_body_for_relic_includes_subtype_omits_rank() {
         // Reproducer for the May 2026 400: {"rank":"app.field.notAllowed",
         // "subtype":"app.field.required","perTrade":"app.field.required"}.
-        //
-        // The four refinements below (here and at the other `cat(...,
-        // &["intact", ...])` call sites in this module) are test data only -
-        // production reads subtypes[] from WFM's live catalog. Update them if
-        // WFM ever adds a refinement tier.
         let cat = cat(
             "neo_b2_relic",
             None,
@@ -2346,7 +2265,7 @@ mod tests {
         assert_eq!(body["quantity"], 3);
         assert_eq!(body["visible"], false);
         assert_eq!(body["perTrade"], 3);
-        assert_eq!(body["subtype"], "intact"); // default to first
+        assert_eq!(body["subtype"], "intact");
         assert!(
             body.get("rank").is_none(),
             "rank must be absent for non-rankable items"
@@ -2358,7 +2277,7 @@ mod tests {
         let cat = cat("creeping_bullseye", Some(5), &[]);
         let item = plan_item("creeping_bullseye", None, None);
         let body = build_order_body(&item, &cat);
-        assert_eq!(body["rank"], 0); // default for unmaxed
+        assert_eq!(body["rank"], 0);
         assert!(body.get("subtype").is_none());
     }
 
@@ -2384,7 +2303,6 @@ mod tests {
 
     #[test]
     fn order_body_falls_back_to_first_when_user_subtype_invalid() {
-        // Don't silently send a bogus subtype WFM will reject.
         let cat = cat(
             "neo_b2_relic",
             None,
@@ -2410,7 +2328,6 @@ mod tests {
         let body = build_order_body(&item, &cat);
         assert_eq!(body["quantity"], 27);
         assert_eq!(body["perTrade"], 3);
-        // Sanity: 27 must divide perfectly.
         assert_eq!(
             body["quantity"].as_u64().unwrap() % body["perTrade"].as_u64().unwrap(),
             0
@@ -2508,7 +2425,6 @@ mod tests {
             item.platinum = platinum;
             item.reference_low_sell = Some(reference);
             let mut reads = 0;
-            // Past the guard the order read fails, so nothing is ever sent.
             let result = execute_one(
                 &http,
                 &session,
@@ -2599,7 +2515,6 @@ mod tests {
         let bulk_new = serde_json::json!({"slug":"bulk", "quantity":6, "per_trade":3,
             "reviewed_order":{"state":"new"}});
         let orders = |rows: Vec<serde_json::Value>| Ok(serde_json::json!({ "data": rows }));
-        // Case, journal item, orders read, then the expected status, order id and action.
         type Case<'a> = (
             &'a str,
             serde_json::Value,
@@ -2775,8 +2690,6 @@ mod tests {
         }
     }
 
-    /// What reconciliation shows did not land is sent by the same resume, after
-    /// the usual checks; what it confirms or cannot explain is not sent.
     #[test]
     fn a_resume_sends_only_what_current_orders_show_was_not_applied() {
         let path = std::env::temp_dir().join(format!("reconcile-resume-{}.json", random_token(8)));
@@ -2848,8 +2761,6 @@ mod tests {
         assert!(result.is_ok());
     }
 
-    /// The executor validates against the orders it is about to send against;
-    /// this stands in for it with one such call before "sending".
     fn send_validated(item: &PlanItem, validate: &mut Validator<'_>, status: &str) -> ItemResult {
         let mut result = ItemResult {
             slug: item.slug.clone(),
@@ -2897,8 +2808,6 @@ mod tests {
         assert_eq!(on_disk_at_send, Some(Some(ReviewedOrder::New)));
         assert_eq!(response.results[0].status, STATUS_UNCERTAIN);
 
-        // The resume: no such order is live, so the send did not land and the
-        // item is sent again, once.
         let mut pending = crate::orders::pending::load_pending(&path)
             .unwrap()
             .unwrap();
@@ -2924,7 +2833,6 @@ mod tests {
             |_| Ok(()),
             |item, validate| {
                 sends += 1;
-                // Read before this attempt's own observation is recorded.
                 stale_at_send = Some(
                     crate::orders::pending::load_pending(&path)
                         .unwrap()
@@ -2976,7 +2884,6 @@ mod tests {
             |_, _| Some(ReviewedOrder::New),
             |path, plan| {
                 writes += 1;
-                // 1: the pre-send marker. 2: the observation.
                 if writes == 2 {
                     anyhow::bail!("injected observation write failure");
                 }
