@@ -59,8 +59,6 @@ export function evaluateAdvisor(request: AdvisorRequest) {
   return callDomain('advisor', { ...request, slugs, market, history });
 }
 
-// ---- inventory ----
-
 export async function normalizeInventoryNative(data: Inventory, catalogs: Catalogs, market: Market) {
   const result = await callDomain('normalize_inventory', {
     inventory: data,
@@ -101,8 +99,6 @@ export async function scoreInventoryNative(owned: Map<string, OwnedRecord>, mark
   return new Map(rows.map(row => [row.key, row]));
 }
 
-// ---- planners ----
-
 // Each planner reads only these parts of the snapshot. Sending the whole
 // snapshot serialized ~3 MB on the UI thread per call; the native tests run
 // every planner on the bundled snapshot with and without the rest.
@@ -115,12 +111,12 @@ function records(owned: Map<string, OwnedRecord> | null | undefined) {
 }
 export function relicPlan(owned: Map<string, OwnedRecord> | null, market: Market | null, limit = 3): Promise<RelicPlanEntry[]> {
   // The plan reads only the relics held intact: their rows, their reward
-  // tables, and the prices of each relic and its rewards. The request
-  // carries just that, so a player with no intact relic sends almost
-  // nothing, and one with many stays inside the startup payload budget
-  // (tests/browser/performance.spec.ts). The native declared-keys test runs
-  // the plan on the same projection, so a planner that reads more changes
-  // its answer there.
+  // tables, and the prices of each relic and its rewards. The request carries
+  // just that, so a player with no intact relic sends almost nothing, and one
+  // with many stays inside the startup payload budget
+  // (tests/browser/performance.spec.ts). The native declared-keys test runs the
+  // plan on the same projection, so a planner that reads more changes its
+  // answer there.
   const intact = records(owned).filter(row => row.subtype === 'intact');
   const full = plannerMarket('relic_plan', market);
   const limitOrAll = Number.isFinite(limit) ? limit : (owned?.size ?? 0);
@@ -135,8 +131,8 @@ export function setRecos(owned: Map<string, OwnedRecord> | null, market: Market 
   // The planner reads only sets with a loose part owned: their parts, the
   // owned loose copies of those parts, and the prices of each set and part.
   // The whole item map was the largest single part of the startup payload
-  // (tests/browser/performance.spec.ts); the native declared-keys test runs
-  // the planner on the same projection.
+  // (tests/browser/performance.spec.ts); the native declared-keys test runs the
+  // planner on the same projection.
   const limitOrAll = Number.isFinite(limit) ? limit : Object.keys(market?.set_to_parts ?? {}).length;
   const full = plannerMarket('set_recos', market);
   if (!full || !object(full.set_to_parts)) return callDomain('set_recos', { owned: records(owned), market: full, limit: limitOrAll });

@@ -21,7 +21,6 @@ export type { HealthInput, HealthIssue, HealthKind, HealthPrefs, HealthReport };
 export { MAX_HEALTH_TOLERANCE };
 export const HEALTH_KINDS: readonly HealthKind[] = ['overpriced', 'underbid', 'underpriced', 'excess-qty', 'not-owned', 'kept-qty', 'over-listed', 'rank-short'];
 
-/** The verdicts from before preferences existed. */
 const DEFAULT_HEALTH_PREFS: HealthPrefs = { rule: DEFAULT_PRICE_RULE, tolerance: 0, muted: [] };
 
 /** Reads the `listing-health` setting. The rule is passed in because it has

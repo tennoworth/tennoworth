@@ -2,10 +2,8 @@ import type { Market, MarketItemEntry } from '../contracts/data';
 import { call } from './native';
 
 export function lookup(market: Market | null | undefined, slug: string): MarketItemEntry | null {
-  // Optional-chain guards a half-written `market.json` that's missing
-  // the `items` key entirely (e.g. cron crashed mid-build). Without the
-  // chain the resolver crashes on the first row and the page surfaces
-  // an opaque error card instead of the "no market data" empty state.
+  // Guards a half-written market.json without `items`, so the page shows the
+  // "no market data" state rather than an error card.
   return market?.items?.[slug] ?? null;
 }
 
@@ -88,8 +86,8 @@ export function isMarket(value: unknown): value is Market {
 
 /** Whether a snapshot stamped `next` should replace one stamped `current` at
  *  `nowMs`: when nothing usable is held, or `next` is strictly newer. A held
- *  stamp more than an hour ahead of the clock is no evidence of being newer;
- *  a 2099 stamp once blocked every later snapshot. The desktop cache also
+ *  stamp more than an hour ahead of the clock is no evidence of being newer:
+ *  a 2099 stamp would block every later snapshot. The desktop cache also
  *  takes an equal stamp, to store its new ETag; ordering.json pins both. */
 export function replacesMarket(current: string | null | undefined, next: string, nowMs: number): boolean {
   const held = Date.parse(current ?? '');

@@ -1,8 +1,7 @@
 import { hasMinimumPassphraseLength } from '../contracts/encrypted-snapshot';
 import type { EncryptedBlob } from '../contracts/encrypted-snapshot';
-// Passphrase-derived AES-GCM, via WebCrypto. Used for the "export / re-import
-// on another device" flow that replaces the auth feature we deliberately
-// don't have. Pattern stolen from Standard Notes / Path of Building.
+// Passphrase-derived AES-GCM for moving an inventory to another device, which
+// replaces the accounts the app deliberately doesn't have.
 //
 // Format version 1:
 //   {
@@ -19,8 +18,8 @@ const KEY_LEN_BITS = 256;
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
 
+/** Works for both ArrayBuffer and TypedArray. */
 function toB64(buf: ArrayBuffer | Uint8Array): string {
-  // Works for both ArrayBuffer and TypedArray.
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   let bin = '';
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
@@ -42,10 +41,10 @@ async function deriveKey(passphrase: string, salt: Uint8Array): Promise<CryptoKe
     false,
     ['deriveKey'],
   );
-  // BufferSource cast: TS 6 narrowed Uint8Array's buffer to ArrayBufferLike,
+  // BufferSource casts: TS 6 narrowed Uint8Array's buffer to ArrayBufferLike,
   // but WebCrypto's deriveKey signature wants ArrayBufferView<ArrayBuffer>
-  // (excluding SharedArrayBuffer). Our salt is always a fresh
-  // crypto.getRandomValues, never shared - safe to cast.
+  // (excluding SharedArrayBuffer). Our values are fresh random / never shared,
+  // so the cast is safe.
   return crypto.subtle.deriveKey(
     { name: 'PBKDF2', salt: salt as BufferSource, iterations: KDF_ITERATIONS, hash: 'SHA-256' },
     baseKey,

@@ -21,7 +21,6 @@ describe('notification contracts shared with Rust', () => {
     expect([...vault!.affects].sort()).toEqual(c.expected);
   });
 });
-
 // The native reminder decides which events to notify about from this fixture
 // (reminders::event_relevance_matches_the_frontend_fixture); the calendar must
 // mark the same events as touching what the player holds. A partial reward list

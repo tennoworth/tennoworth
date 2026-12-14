@@ -156,10 +156,10 @@ export class TauriTransport implements DesktopCapabilities {
     }
   }
 
+  // The Rust command swallows all network/HTTP failures and returns a no-op
+  // RefreshResult, so this rejects only on a genuine IPC fault. `body` is
+  // present only when `updated`; parse it into the Market to swap in.
   async refreshMarket(): Promise<MarketRefreshResult> {
-    // The Rust command swallows all network/HTTP failures and returns a no-op
-    // RefreshResult, so this rejects only on a genuine IPC fault. `body` is
-    // present only when `updated`; parse it into the Market to swap in.
     const r = await resolveInvoke()<{
       updated: boolean;
       updated_at: string | null;
@@ -171,15 +171,15 @@ export class TauriTransport implements DesktopCapabilities {
     return { updated: !!r.updated && market !== undefined, updatedAt: r.updated_at ?? null, etag: r.etag ?? null, market };
   }
 
+  // Cached copy first (instant), then the conditional refresh; a refreshed
+  // body wins. Both are Rust-side; the webview never fetches third-party.
   async loadHistory(): Promise<History | null> {
-    // Cached copy first (instant), then the conditional refresh; a refreshed
-    // body wins. Both are Rust-side; the webview never fetches third-party.
-    // A signed document the contract rejects is otherwise indistinguishable
-    // from one never downloaded, so say which field failed.
     const usable = (raw: string, from: string): History | null => {
       const h: unknown = JSON.parse(raw);
       const problem = historyProblem(h);
       if (problem === null) return h as History;
+      // A document the contract rejects is otherwise indistinguishable from one
+      // never downloaded, so say which field failed.
       console.warn(`history.json from the ${from} rejected: ${problem}`);
       return null;
     };
@@ -188,13 +188,13 @@ export class TauriTransport implements DesktopCapabilities {
       const raw = await resolveInvoke()<string | null>('cached_history');
       if (raw) best = usable(raw, 'cache');
     } catch {
-      /* corrupt/absent cache → refresh decides */
+      // corrupt/absent cache → refresh decides
     }
     try {
       const r = await resolveInvoke()<{ updated: boolean; body: string | null }>('refresh_history');
       if (r.updated && r.body) best = usable(r.body, 'refresh') ?? best;
     } catch {
-      /* IPC fault: keep whatever the cache gave us */
+      // IPC fault: keep whatever the cache gave us
     }
     return best;
   }
@@ -215,9 +215,9 @@ export class TauriTransport implements DesktopCapabilities {
     catch (error) { return rethrowInvoke(error); }
     finally { if (this.activePlanRequest === requestId) this.activePlanRequest = null; }
   }
+  // The command returns Option<PendingPlan> - null when there's nothing
+  // queued, matching the HTTP path's 404 → null normalization.
   async getPendingPlan(): Promise<PendingPlan | null> {
-    // The command returns Option<PendingPlan> - null when there's nothing
-    // queued, matching the HTTP path's 404 → null normalization.
     try {
       return await resolveInvoke()<PendingPlan | null>('get_pending_plan');
     } catch (e) {

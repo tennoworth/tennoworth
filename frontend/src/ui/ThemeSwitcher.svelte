@@ -1,10 +1,10 @@
 <script lang="ts">
   import { t } from '../i18n/i18n.svelte';
   import type { MessageKey } from '../i18n/en';
-  // Light / Dark / System - the app's only theme control. (The four-look
-  // picker went away in 2026-08: YoRHa is THE theme, so the choice is a mode.)
-  // Reads and writes through the ThemeController from ui/theme.ts, which
-  // owns the <html> attributes and the persisted setting.
+  // Light / Dark / System - the app's only theme control; YoRHa is the only
+  // look, so the choice is a mode. Reads and writes through the ThemeController
+  // from ui/theme.ts, which owns the <html> attributes and the persisted
+  // setting.
   //
   // Two mounts exist and they never coexist: Settings → Appearance in the
   // shell, and a compact one in the hosted site's footer (a visitor who never

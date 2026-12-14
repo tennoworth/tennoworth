@@ -32,7 +32,7 @@
   // flips the "1 year" toggle (App passes the transport's loader so the
   // desktop keeps its egress in Rust).
   //
-  // Flow v2 landing: every list is a table on the workspace's row anatomy
+  // Every list is a table on the workspace's row anatomy
   // (28px head · 32px rows · mono numbers · same column names), so a visitor
   // reads the same columns here that the app ranks their inventory by. The
   // search results carry three ghost columns (Own · Priority · Stack value) that
@@ -82,7 +82,7 @@
   // quiet again once results show so the eye moves to the table.
   let searchShimmer = $derived<ShimmerMode>(searchFocused && !query.trim() ? 'live' : 'idle');
 
-  // ---- 1-year view (history.json, on demand) ----
+  // 1-year view (history.json, on demand).
   let showYear = $state(false);
   let history = $state<History | null>(null);
   type HistState = 'idle' | 'loading' | 'ready' | 'unavailable';
@@ -114,7 +114,6 @@
     ...(dispoChanges.length ? [{ id: 'dispo' as const, label: t('market.dispositions'), count: dispoChanges.length }] : []),
   ]);
   let shownTab = $derived(contextTabs.some((tab) => tab.id === contextTab) ? contextTab : contextTabs[0]?.id);
-  // Arrow keys, Home and End move between the tabs, as in the feature rail.
   function onContextKey(event: KeyboardEvent): void {
     const ids = contextTabs.map((tab) => tab.id);
     const at = ids.indexOf(shownTab ?? ids[0]);
@@ -151,7 +150,7 @@
     return Number.isFinite(at) ? new Date(at).toLocaleDateString(formatLocale(), { month: 'short', day: 'numeric' }) : '';
   }
 
-  // Baro schedule + (since 2026-08-10) the last captured stock. market.json
+  // Baro schedule and the last captured stock. market.json
   // carries activation/expiry/location and, when the scrape saw a visit, his
   // inventory - joined to prices through the catalog so the card can say what
   // each ducat item averages on WFM right now.
@@ -187,7 +186,6 @@
   }
 </script>
 
-<!-- Item cell: name link + vault tag. Same in every table. -->
 {#snippet itemCell(r: BrowseRow)}
   <a href={handoff && pilotItems.includes(r.slug) ? itemPath(r.slug) : wfmItemUrl(r.slug)} target={handoff && pilotItems.includes(r.slug) ? undefined : "_blank"} rel="noopener noreferrer" title={r.name}>{r.name}</a>
   {#if r.vault === 'vaulted'}
@@ -197,7 +195,6 @@
   {/if}
 {/snippet}
 
-<!-- Δ vs the 90-day median (or vs a year ago in the 1-year view). -->
 {#snippet deltaCell(r: BrowseRow)}
   {#if yearMode}
     {@const y = yearFor(r.slug)}
@@ -221,7 +218,6 @@
   {/if}
 {/snippet}
 
-<!-- 7-day (or 52-week) sparkline. -->
 {#snippet trendCell(r: BrowseRow, w: number, h: number)}
   {#if yearMode}
     {@const y = yearFor(r.slug)}
@@ -244,9 +240,9 @@
 <!-- A price cell's value; missing stays "-" without a unit. -->
 {#snippet price(v: number | null | undefined)}{plat(v)}{#if plat(v) !== '-'}<span class="unit">p</span>{/if}{/snippet}
 
-<!-- Mini table: Item · Avg · Δ 90d · Trend · Vol 48h (+ Ducats) - movers and vaulted.
-     The price sits beside the name so a phone, which scrolls this table
-     locally, shows it without scrolling; volume is the part that scrolls away. -->
+<!-- Mini table: Item · Avg · Δ 90d · Trend · Vol 48h (+ Ducats). The price sits
+     beside the name so a phone, which scrolls this table locally, shows it
+     without scrolling; volume is the part that scrolls away. -->
 {#snippet miniTable(rows: BrowseRow[], sortedKey: 'delta' | 'avg', ducats: boolean, emptyText: string, label: string)}
   {#if rows.length}
     <div class="scroll" use:fitTable use:tableNavigation={label}>
@@ -288,8 +284,6 @@
 
 <section class="browser" data-testid="market-browser">
 
-  <!-- 1. LOOK SOMETHING UP - the first control on the page. Idle = the bar
-       alone; typing renders the results table under it. -->
   <section class="wrap tw lookup" aria-label={t('market.lookup')}>
     <div class="bar">
       <span class="shimmer-field grow" use:shimmer={{ mode: searchShimmer, sparks: true }}>
@@ -389,7 +383,6 @@
     {/if}
   </section>
 
-  <!-- 2. MOVERS - two mini-tables, same column heads as the workspace -->
   <section class="two">
     <div class="wrap tw movers">
       <!-- Twin rails: each list is titled, so neither depends on the other's heading. -->
@@ -408,7 +401,6 @@
     </div>
   </section>
 
-  <!-- 3. VAULTED (2/3) + BARO (1/3) -->
   <section class="two-one">
     <div class="wrap tw vaulted">
       <div class="rail">
@@ -469,14 +461,12 @@
     {/if}
   </section>
 
-  <!-- 4. HAND-OFF: the same rows, completed by the desktop app (hosted only),
-       straight after the lists a visitor came for -->
+  <!-- Hand-off: the same rows, completed by the desktop app (hosted only),
+       straight after the lists a visitor came for. -->
   {#if handoff}
     {@render handoff(sample)}
   {/if}
 
-  <!-- 5. MARKET CONTEXT: the slower signals behind prices, as two tabs of one
-       panel rather than two long stacked tables. Each shows its top ten. -->
   {#if hasMeta || dispoChanges.length}
     <section class="context" aria-label={t('market.context')}>
       <div class="ui-segmented context-tabs" role="tablist" aria-label={t('market.context')} tabindex="-1" onkeydown={onContextKey}>
@@ -567,7 +557,6 @@
     .lookup .bar .year-toggle { margin-left: auto; }
   }
 
-  /* Baro card: rail glyph in ducat gold, mono clock. */
   .baro { display: flex; flex-direction: column; }
   .baro .glyph { color: var(--ducat); font-size: var(--text-body); }
   .baro .body { display: flex; flex-direction: column; gap: var(--s2); }

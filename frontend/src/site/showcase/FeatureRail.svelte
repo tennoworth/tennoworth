@@ -107,7 +107,7 @@
     }
   }
 
-  // ---- sample rows, one shape per surface -------------------------------
+  // Sample rows, one shape per surface.
   // Invented priorities for the miniature; the real Sell view
   // derives them from price, turnover, and bounded DE usage.
   const sell = [

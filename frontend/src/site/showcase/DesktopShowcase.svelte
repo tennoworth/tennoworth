@@ -9,12 +9,12 @@
 
   // The hand-off panel on the informational landing (hosted site only -
   // HostedShell renders it; a desktop user is already in the app).
-  // Flow v2: instead of a prose showcase, the SAME rows the visitor just read
-  // in the search table, now with Own · Priority · Stack value filled (sample owned
-  // counts, everything else from the snapshot), beside a site-vs-app table and
-  // the two install buttons. The install commands, first-run notes and the
-  // verify/signature information live under one disclosure - they carry
-  // information but they aren't the pitch. Anchor: <section id="desktop">.
+  // The SAME rows the visitor just read in the search table, now with
+  // Own · Priority · Stack value filled (sample owned counts, everything else
+  // from the snapshot), beside a site-vs-app table and the two install buttons.
+  // The install commands, first-run notes and the verify/signature information
+  // live under one disclosure - they carry information but they aren't the
+  // pitch. Anchor: <section id="desktop">.
   let { rows = [] }: { rows?: HandoffRow[] } = $props();
 
   // Two platforms, two tabs: Windows installer and Linux AppImage.
@@ -159,10 +159,7 @@
       </div>
 {/snippet}
 
-<!-- One desktop pitch: the app's surfaces as tabs, whose Sell tab is the
-     visitor's own rows completed by the app, with the comparison and the
-     downloads beside them. The separate "in miniature" panel repeated the
-     same Own / Priority table. -->
+<!-- One desktop pitch: the app's surfaces as tabs, whose Sell tab is the visitor's own rows completed by the app, with the comparison and the downloads beside them. -->
 <section id="desktop" class="wrap tw handoff" aria-label="TennoWorth Desktop">
   <div class="rail">
     <h3>Desktop app</h3>

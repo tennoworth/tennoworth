@@ -21,8 +21,8 @@ describe('serializeSnapshot / deserializeSnapshot', () => {
       count: 51, name: 'Vitality', type: 'Mods', slug: 'vitality', subtype: null, kept_lvl: null, leveled: 0,
     });
     expect(got.owned.get('axi_k2_relic|radiant').subtype).toBe('radiant');
-    // kept_lvl must survive the round-trip - losing it disabled the leveled-mod
-    // hide filter on every reload (the storage v3 bug).
+    // kept_lvl must survive the round-trip, or the leveled-mod hide filter
+    // stops working on every reload.
     expect(got.owned.get('steel_charge|').kept_lvl).toBe(5);
     expect(got.ts).toBeGreaterThan(0);
   });
@@ -107,16 +107,10 @@ describe('diffOwned', () => {
 });
 
 
-// The encrypted export (ExportImportDialogs.svelte) and both persistence
-// stores build their payload through buildSnapshotPayload. The export used to
-// re-list the seven record fields itself, and nothing would have caught the
-// drift: add a field to OwnedRecord, wire it into the stores, forget the
-// export, and every export silently loses it - surfacing only when a user
-// imports on another machine and finds data missing.
-//
-// This pins the round-trip rather than the field list, so it stays honest when
-// the shape grows: whatever the builder emits must come back out of
-// deserializeSnapshot unchanged.
+// Every persistence path builds its payload through buildSnapshotPayload. A
+// field the export dropped would surface only when a user imports on another
+// machine, so this pins the round-trip: whatever the builder emits must come
+// back out of deserializeSnapshot unchanged.
 describe('buildSnapshotPayload', () => {
   const owned = new Map([
     ['axi_k2_relic', {

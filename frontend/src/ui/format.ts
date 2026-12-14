@@ -1,6 +1,5 @@
-// Presentation helpers shared across the views. Everything here was written
-// out two or more times before it moved; this file is not a home for
-// one-line wrappers around a builtin.
+// Presentation helpers shared across the views. Only things used in two or
+// more places belong here; this is not a home for one-line builtin wrappers.
 import { formatLocale, t } from '../i18n/i18n.svelte';
 import { joinNames } from '../domain/calendar-events';
 import { native } from '../domain/native';
@@ -46,9 +45,8 @@ export function humanWindow(ms: number | null | undefined): string {
 }
 
 /** A local date and time as "Oct 28, 12:17 PM", with the year only when it is
- *  not the current one. The status strip and Ledger wrote this by hand while
- *  Trade Session printed the bare `toLocaleString()` ("10/28/2026, 12:16:05
- *  PM"), so one scan read two ways a view apart. */
+ *  not the current one. One timestamp format across the status strip, Ledger
+ *  and Trade Session; a bare toLocaleString reads differently in each. */
 export function shortStamp(at: Date | number | string, now: Date = new Date()): string {
   const d = at instanceof Date ? at : new Date(at);
   if (Number.isNaN(d.getTime())) return '-';
@@ -57,12 +55,9 @@ export function shortStamp(at: Date | number | string, now: Date = new Date()): 
 }
 
 /** Platinum, rounded and thousands-separated by default; callers add units.
- *
- *  Exists because the listing review modal rendered the same quantity as
- *  `avg.toFixed(0)` while the table and market browser used
- *  `Math.round(v).toLocaleString()` - so a maxed arcane's average read "2500"
- *  in the modal and "2,500" everywhere else. Plat is always a whole number to
- *  the user; WFM has no fractional prices. */
+ *  One rendering everywhere (a maxed arcane must not read "2500" in one place
+ *  and "2,500" in another). Plat is always a whole number to the user; WFM has
+ *  no fractional prices. */
 export function plat(
   v: number | null | undefined,
   options: { useGrouping?: boolean } = {},
@@ -92,14 +87,11 @@ function platFormat(grouping: boolean): Intl.NumberFormat {
 }
 
 /** Split the copies a row holds back into "leveled" (untradeable in-game) and
- *  "kept" (the user's Keep-copies reserve).
- *
- *  The arithmetic and the two tooltips were written out in both ResultsTable
- *  and ListingReviewModal. Their MARKUP differs on purpose - the table shows a
- *  parenthesised suffix, the modal a "N owned · …" line - so only the parts
- *  that must agree moved here. Leveled is clamped to heldBack: a row can hold
- *  back fewer copies than it has leveled ones when the reserve is 0, and an
- *  unclamped subtraction renders a negative "kept". */
+ *  "kept" (the user's Keep-copies reserve). Both the table suffix and the
+ *  review modal share this arithmetic; their markup differs on purpose.
+ *  Leveled is clamped to heldBack: a row can hold back fewer copies than it has
+ *  leveled ones when the reserve is 0, and an unclamped subtraction renders a
+ *  negative "kept". */
 export function ownedBreakdown(
   owned: number,
   sellable: number,
@@ -139,7 +131,8 @@ export function inUseNoteTitle(inUse: number, usedBy?: UsedBy | null): string {
   ].filter(Boolean).join(' ');
 }
 
-/** "A, B and C" in English as the calendar always wrote it; the language's own list elsewhere. */
+/** "A, B and C" in English as the calendar always wrote it; the language's own
+ *  list elsewhere. */
 export function listNames(names: string[]): string {
   const locale = formatLocale();
   return locale ? new Intl.ListFormat(locale, { type: 'conjunction' }).format(names) : joinNames(names);
@@ -162,8 +155,8 @@ export function ago(ts: string | number | null | undefined, now: number): string
   if (!ts) return null;
   const timestamp = new Date(ts).getTime();
   if (!Number.isFinite(timestamp)) return null;
-  // Clamp at 0 - a cron runner with skewed clock can produce
-  // `updated_at` in the future, which used to render "-120 min ago".
+  // Clamp at 0 - a skewed producer clock can stamp `updated_at` in the future,
+  // which would otherwise render a negative age.
   const minutes = Math.max(0, Math.round((now - timestamp) / 60000));
   if (minutes < 1) return t('format.justNow');
   if (minutes < 60) return t('format.minutesAgo', { n: minutes });

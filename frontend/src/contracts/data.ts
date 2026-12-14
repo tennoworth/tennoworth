@@ -1,7 +1,7 @@
 // Shared snapshot, inventory, and desktop command data contracts. Optional
 // snapshot surfaces retain their unknown/missing states at each consumer.
 
-// -------- market.json --------
+// market.json
 
 /** Per-slug market entry baked by `tennoworth-pipeline build`. */
 export interface MarketItemEntry {
@@ -438,7 +438,7 @@ export interface DeSurface {
   ducats?: Record<string, number>;
 }
 
-// -------- inventory.json --------
+// inventory.json
 
 /** A leveled mod instance from `Upgrades[]`. UpgradeFingerprint is a
  *  JSON STRING (not an object) - we parse `lvl` defensively. */
@@ -479,7 +479,7 @@ export interface Inventory {
   [k: string]: unknown;
 }
 
-// -------- wfstat-catalog.json (baked from warframestat.us at build time) --------
+// wfstat-catalog.json (baked from warframestat.us at build time)
 
 /** Slim per-item info we cache in IndexedDB (key `wfstat-items-v3`). */
 export interface SlimItemInfo {
@@ -487,7 +487,7 @@ export interface SlimItemInfo {
   category: string | null;
 }
 
-// -------- App-internal --------
+// App-internal
 
 /** A resolved owned record. Keyed by composite `${slug}|${subtype ?? ''}`
  *  in the owned Map so each relic refinement is its own row, and ranked
@@ -517,7 +517,7 @@ export interface OwnedRecord {
   used_by?: import('./generated/domain').UsedBy;
 }
 
-// -------- Desktop transport (Tauri IPC) --------
+// Desktop transport (Tauri IPC)
 
 export interface PingResponse {
   ok: boolean;

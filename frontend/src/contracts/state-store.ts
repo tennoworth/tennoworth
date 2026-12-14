@@ -25,9 +25,7 @@ export type SettingKey =
   | 'listing-health'
   /** Visual theme: `theme.mode` = 'system' | 'light' | 'dark'. Also read RAW
    *  from localStorage by public/theme-boot.js before first paint (the one
-   *  sanctioned raw read) - keep the key name below in step with it.
-   *  (`theme.look` retired 2026-08 with the four-look picker: yorha is the
-   *  only look. Old `wfminv:theme-look-v1` values are simply never read.) */
+   *  sanctioned raw read) - keep the key name below in step with it. */
   | 'theme.mode'
   /** Desktop: the App icon choice, 'blue' | 'match' | 'ink' | 'rag'. Native
    *  keeps the resolved colour it applied in its own `app-icon.applied` row. */

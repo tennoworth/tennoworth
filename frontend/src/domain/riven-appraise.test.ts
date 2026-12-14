@@ -21,10 +21,10 @@ function tier(over: Partial<RivenStatTier>): RivenStatTier {
 const LOW_POPULARITY = 1;
 
 /**
- * The distribution that broke the previous implementation: 90 sales at 10p and
- * 10 at 1,000p. A normal fit to its mean and standard deviation called a 10p
- * offer the 37th percentile, gave a reroll a 63% chance of beating it, and
- * priced the losing outcomes at MINUS 194p - below a stated minimum of 10.
+ * 90 sales at 10p and 10 at 1,000p. A normal fit to its mean and standard
+ * deviation calls a 10p offer the 37th percentile, gives a reroll a 63% chance
+ * of beating it, and prices the losing outcomes at MINUS 194p - below a stated
+ * minimum of 10.
  */
 const SKEWED_MARKET = tier({ avg: 109, median: 10, min: 10, max: 1000, stddev: 297, pop: 100 });
 
@@ -68,9 +68,7 @@ describe('placement', () => {
   });
 
   it('never claims a band the skewed market contradicts', () => {
-    // 10p is the cheapest sale observed, and 90% of trades were at it. The old
-    // normal fit called this the 37th percentile; the landmark answer is
-    // simply "at the bottom", which is true.
+    // 10p is the cheapest sale observed, and 90% of trades were at it.
     expect(placement(10, SKEWED_MARKET)).toBe('middle');
     expect(placement(9, SKEWED_MARKET)).toBe('below-observed');
     expect(placement(500, SKEWED_MARKET)).toBe('upper');
@@ -203,7 +201,6 @@ describe('appraise', () => {
   });
 
   it('never reports a negative or impossible price on the skewed market', () => {
-    // The regression this rewrite exists for.
     const a = appraise(10, SKEWED_MARKET, 0);
     const numbers = [a.dist!.median, a.dist!.avg, a.dist!.min, a.reroll!.median, a.reroll!.kuva];
     for (const n of numbers) expect(n).toBeGreaterThanOrEqual(0);

@@ -4,16 +4,12 @@ import type { SettingsStore, StateStore, SettingKey } from '../contracts/state-s
 // SQLite store over Tauri IPC" (desktop build). Selected ONCE at boot by the
 // same runtime sniff the transport uses - see `createStateStore()`.
 //
-// It covers EXACTLY the state the SPA persists today, no more:
-//   - the scalar settings, each a short string: every `SettingKey`, listed
-//     once in `LOCAL_SETTING_KEYS` below;
-//   - on desktop, the last-owned inventory snapshot (the reload-restore copy).
-//     The hosted build holds no inventory, so its store persists settings only.
-//
-// The desktop `snapshot` / `snapshot_item` history tables are a separate
-// concern - appended by the `scan_inventory` command, not by this store's
-// snapshot methods, which persist the display-restore copy. (The old
-// `import_snapshot` history bridge went with the file-drop path.)
+// It covers exactly the state the SPA persists today: the scalar settings, and
+// on desktop the last-owned inventory snapshot (the reload-restore copy).
+// The hosted build holds no inventory, so its store persists settings only.
+// The desktop `snapshot` / `snapshot_item` history tables are separate:
+// appended by the `scan_inventory` command, not by this store's snapshot
+// methods, which persist the display-restore copy.
 //
 // LocalStorageStateStore is byte-for-byte the pre-store behaviour: the same
 // localStorage keys and the same value encodings. TauriStateStore persists the
@@ -63,14 +59,14 @@ export const DESKTOP_SNAPSHOT_KEY = 'last-owned-v2';
 /**
  * Hosted / `serve` browser build. Behaviour is verbatim the pre-store code:
  * scalars read/written under their historical localStorage keys, the snapshot
- * round-tripped unchanged. localStorage reads are already
- * synchronous, so `hydrate` is a no-op and `getSetting` reads live.
+ * round-tripped unchanged. localStorage reads are already synchronous, so
+ * `hydrate` is a no-op and `getSetting` reads live.
  */
 export class LocalStorageStateStore implements SettingsStore {
   readonly mode = 'local' as const;
 
   async hydrate(): Promise<void> {
-    /* localStorage is synchronous - nothing to prime. */
+    // localStorage is synchronous - nothing to prime.
   }
 
   getSetting(key: SettingKey): string | null {
@@ -85,15 +81,15 @@ export class LocalStorageStateStore implements SettingsStore {
     try {
       localStorage.setItem(LOCAL_SETTING_KEYS[key], value);
     } catch {
-      /* quota / disabled storage - match the pre-store best-effort writes. */
+      // quota / disabled storage - match the pre-store best-effort writes.
     }
   }
 
 }
 
 /**
- * Desktop build. Every method is a native command over Tauri IPC. The
- * scalar settings ride the `setting` KV table (get_setting/set_setting); the
+ * Desktop build. Every method is a native command over Tauri IPC. The scalar
+ * settings ride the `setting` KV table (get_setting/set_setting); the
  * reload-restore snapshot rides the same table under DESKTOP_SNAPSHOT_KEY,
  * serialized with the SAME bytes the browser writes.
  */
@@ -150,9 +146,9 @@ export class TauriStateStore implements StateStore {
     });
   }
 
+  // There is no delete_setting command; an empty value deserializes back to
+  // null (deserializeSnapshot treats '' as absent), which is the clear.
   async clearSnapshot(): Promise<void> {
-    // There is no delete_setting command; an empty value deserializes back to
-    // null (deserializeSnapshot treats '' as absent), which is the clear.
     await resolveInvoke()<void>('set_setting', {
       key: DESKTOP_SNAPSHOT_KEY,
       value: '',

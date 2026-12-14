@@ -140,7 +140,7 @@ export interface DesktopCapabilities extends DiagnosticsCapability, UsageCapabil
 // internals shim.
 export type TauriInvoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 
-// ---- Desktop-only WFM auth ops --------------------------------------------
+// Desktop-only WFM auth ops.
 // Not on the DesktopCapabilities interface: the hosted build has no login surface, so
 // these are reachable only from desktop-gated UI. Secrets flow webview → Rust
 // exactly once per call and are never returned.
@@ -152,7 +152,7 @@ export interface DesktopWfmStatus {
   unlocked: boolean;
 }
 
-// ---- Live top-of-book prices (desktop only; public WFM v2 endpoint) ----
+// Live top-of-book prices (desktop only; public WFM v2 endpoint).
 
 export interface LiveTopQuery {
   slug: string;
@@ -201,7 +201,7 @@ export interface BuyerOrder {
   platinum: number;
 }
 
-// ---- Riven auction comps (desktop only; WFM v1 auctions search) ----
+// Riven auction comps (desktop only; WFM v1 auctions search).
 
 export interface RivenAuctionAttribute {
   url_name: string;
@@ -239,7 +239,7 @@ export interface RivenAuction {
   attributes: RivenAuctionAttribute[];
 }
 
-// ---- Price watches (desktop only) ----
+// Price watches (desktop only).
 
 export interface Watch {
   id: number;
@@ -270,7 +270,7 @@ export interface NewWatch {
 export type { WatchOutcome, WatchOffer, GameNotice } from './generated/desktop';
 export { IN_GAME_CATEGORIES, WATCH_OFFER_FRESH_SECS } from './generated/desktop';
 
-// ---- Trade ledger (desktop only; EE.log detection) ----
+// Trade ledger (desktop only; EE.log detection).
 
 export interface TradeItem {
   name: string;

@@ -1,24 +1,22 @@
-// IndexedDB cache for the warframestat.us items list. That payload is ~5 MB
-// and well over localStorage's quota, but compresses cheaply and almost
-// never changes day-to-day. Caching it cuts page-load latency from
-// "5 MB network round-trip" to "a few hundred KB from IDB" after first use.
-
+// IndexedDB cache for the warframestat.us items catalog. That payload is ~5 MB
+// and well over localStorage's quota; the slim form keeps only the
+// (uniqueName, name, category) triples we need.
+//
+// v3 is sourced from the baked same-origin wfstat-catalog.json (forced
+// English); v2 caches could hold Accept-Language-localized names that never
+// matched the WFM catalog.
+//
+// Bumping KEY invalidates the old row but cannot delete it: nothing reads a
+// key it no longer knows. Every key this cache has ever used must stay listed
+// in RETIRED_KEYS, or its rows sit in the user's IndexedDB forever.
 import type { SlimItemInfo } from '../contracts/data';
 
 const DB_NAME = 'wfminv';
 const DB_VERSION = 1;
 const STORE = 'catalogs';
-// v3: sourced from the baked same-origin wfstat-catalog.json (forced
-// English). v2 caches could hold Accept-Language-localized names that
-// never matched the WFM catalog - invalidate them.
 const KEY = 'wfstat-items-v3';
-// Bumping KEY invalidates the old row but cannot delete it: nothing reads a
-// key it no longer knows. Every key this cache has ever used therefore has to
-// stay listed here, or its rows sit in the user's IndexedDB forever - v2 rows
-// are on real installs right now, hundreds of KB each, unreachable by any code
-// path. Add the outgoing key here whenever you bump KEY.
 const RETIRED_KEYS = ['wfstat-items-v1', 'wfstat-items-v2'];
-const TTL_MS = 24 * 60 * 60 * 1000; // 24 h
+const TTL_MS = 24 * 60 * 60 * 1000;
 
 export type SlimCatalog = Array<[string, SlimItemInfo]>;
 
@@ -62,9 +60,8 @@ export async function readCached(): Promise<SlimCatalog | null> {
     );
     if (!entry) return null;
     if (Date.now() - entry.ts > TTL_MS) {
-      // Drop it rather than leaving a stale multi-hundred-KB row parked until
-      // the next successful write happens to overwrite it - which never comes
-      // if the user stops loading inventories.
+      // Drop the expired row now rather than leaving a stale multi-hundred-KB
+      // entry parked until a write that may never come.
       void clearCached();
       return null;
     }
@@ -89,15 +86,14 @@ export async function writeCached(data: SlimCatalog): Promise<void> {
   }
 }
 
-/** Delete the current cache row. Best-effort: a failure here is not worth
- *  surfacing, the cache is an optimization. */
+/** Delete the current cache row. Best-effort: the cache is an optimization. */
 export async function clearCached(): Promise<void> {
   await deleteKeys([KEY]);
 }
 
 /** Reclaim rows left behind by earlier cache-key versions. Called once at
- *  boot from the resolver - best-effort and non-blocking, so a browser with a
- *  broken IDB simply keeps the wasted space rather than failing a page load. */
+ *  boot from the resolver - best-effort and non-blocking, so broken IndexedDB
+ *  keeps the wasted space rather than failing a page load. */
 export async function purgeRetiredCaches(): Promise<void> {
   await deleteKeys(RETIRED_KEYS);
 }
@@ -117,6 +113,5 @@ async function deleteKeys(keys: string[]): Promise<void> {
       ).then(() => undefined),
     );
   } catch {
-    /* ignore */
   }
 }

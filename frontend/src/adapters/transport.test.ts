@@ -198,8 +198,7 @@ describe('TauriTransport op → invoke mapping', () => {
     expect(res.updatedAt).toBe('2026-07-20T10:00:00Z');
   });
 
-  // ---- Listing / order ops: op → command mapping ------------------------
-
+  // Listing / order ops: op → command mapping.
   it('submitPlan() invokes `submit_plan` with the items and returns the PlanResponse', async () => {
     const resp = { plan_id: 'p1', results: [{ slug: 'loki_prime_set', status: 'ok', message: null, order_id: 'o1' }] };
     const invoke = vi.fn().mockResolvedValue(resp);

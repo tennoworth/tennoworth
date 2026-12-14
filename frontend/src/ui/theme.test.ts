@@ -59,8 +59,8 @@ describe('initTheme', () => {
     t.destroy();
   });
 
-  // The four-look era persisted `wfminv:theme-look-v1`. Nothing reads it now;
-  // a returning user carrying 'corpus' must simply get yorha, never a throw.
+  // A returning user may carry the retired `wfminv:theme-look-v1`; they must
+  // simply get yorha, never a throw.
   it('ignores a stale look preference from the retired picker', () => {
     stubMatchMedia(false);
     localStorage.setItem('wfminv:theme-look-v1', 'corpus');
@@ -104,7 +104,7 @@ describe('initTheme', () => {
   it('the boot script stamps the same look and reads the same key', () => {
     expect(bootScript).toContain(`'${LOOK}'`);
     expect(bootScript).toContain(LOCAL_SETTING_KEYS['theme.mode']);
-    // …and no longer looks a look up.
+    // The boot script never reads a retired look key.
     expect(bootScript).not.toContain(`getItem('wfminv:theme-look-v1')`);
   });
 });

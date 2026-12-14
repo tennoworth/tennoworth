@@ -9,9 +9,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// The name is generated from the Rust EVENT_TRAY_HINT const, which
-// desktop_bindings_match_rust pins; this guards the re-export the shell uses.
 describe('TRAY_HINT_EVENT', () => {
+  // The name is generated from the Rust EVENT_TRAY_HINT const, which
+  // desktop_bindings_match_rust pins; this guards the re-export the shell uses.
   it('is the exact event name the Rust close-with-tray path emits', () => {
     expect(TRAY_HINT_EVENT).toBe('tray-hint');
   });

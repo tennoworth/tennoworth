@@ -1,7 +1,6 @@
-
-// Fetches the pre-scraped market snapshot from /market.json. The snapshot
-// is built on the production box's schedule and served from the same origin,
-// so the browser never has to call warframe.market directly.
+// Fetches the pre-scraped market snapshot from /market.json. The snapshot is
+// built on the production box's schedule and served from the same origin, so
+// the browser never has to call warframe.market directly.
 
 import type { Market, PublicMarket } from '../contracts/data';
 import { isMarket, replacesMarket } from '../domain/market';
@@ -19,8 +18,8 @@ async function fetchMarket(response: Promise<Response>): Promise<Market> {
         `In dev, run \`tennoworth-pipeline build\` from the Rust workspace to bootstrap one.`
     );
   }
+  // A 200 is not a snapshot: reject a body that does not satisfy isMarket.
   const body: unknown = await r.json();
-  // A 200 is not a snapshot: `null` used to leave the page loading forever.
   if (!isMarket(body)) throw new Error("The market snapshot is incomplete or malformed.");
   return body;
 }
@@ -35,7 +34,7 @@ const PUBLIC_MARKET_URL = '/market-public.json';
 let publicCached: PublicMarket | null = null;
 
 // The slim copies are written by the next scrape after a deploy, and a dev
-// checkout has none: until one exists, read the full snapshot. The Vite dev
+// checkout has none: until one exists read the full snapshot. The Vite dev
 // server answers a missing file with its index.html and a 200, not a 404.
 async function fetchSlimMarket(url: string, init?: RequestInit): Promise<Market> {
   const response = await fetch(url, init);

@@ -24,12 +24,12 @@ export function resolveInvoke(): TauriInvoke {
   return invoke;
 }
 
-/** Bridge target=_blank links out of Tauri's single webview and into the
- * system browser. The Rust command applies the final scheme/host allowlist. */
 export async function desktopOpenExternalUrl(url: string): Promise<boolean> {
   return await resolveInvoke()<boolean>('open_external_url', { url });
 }
 
+/** Bridge target=_blank links out of Tauri's single webview and into the
+ *  system browser. The Rust command applies the final scheme/host allowlist. */
 export function installDesktopExternalLinkHandler(root: Document = document): () => void {
   if (!isDesktopRuntime()) return () => { };
   const onClick = (event: MouseEvent): void => {

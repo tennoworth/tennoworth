@@ -91,7 +91,7 @@ export function sparksAt(w: number, h: number, seconds: number): Spark[] {
   return out;
 }
 
-// ---- rendering -------------------------------------------------------------
+// Rendering.
 
 type Rgb = [number, number, number];
 

@@ -6,7 +6,6 @@ import settingKeys from '../../../tests/fixtures/setting-keys.json';
 
 // TauriStateStore + the desktop sniff read the Tauri globals; install/remove
 // them per test so the two modes stay isolated (same pattern as transport.test).
-
 beforeEach(() => {
   localStorage.clear();
   removeTauri();
@@ -81,8 +80,8 @@ describe('LocalStorageStateStore - key/shape parity with the pre-store code', ()
     expect(localStorage.getItem(lsKey)).toBe(value);
   });
 
+  // Simulate data an older build left behind.
   it.each(CASES)('getSetting(%s) reads a value written by the old direct-localStorage code', async (key, lsKey, value) => {
-    // Simulate data an older build left behind.
     localStorage.setItem(lsKey, value);
     const s = new LocalStorageStateStore();
     await s.hydrate();
@@ -165,6 +164,8 @@ describe('TauriStateStore - command mapping', () => {
     expect(s.getSetting('dismissed-announcements')).toBe('[]');
   });
 
+  // One write per save: the row the snapshot replaced is deleted by a
+  // native migration, not blanked on every save.
   it('saveSnapshot serializes to the last-owned setting; loadSnapshot deserializes it back', async () => {
     let stored = null;
     const invoke = vi.fn(async (cmd, args) => {
@@ -179,8 +180,6 @@ describe('TauriStateStore - command mapping', () => {
     ]);
     await s.saveSnapshot({ invName: 'inv.json', owned });
     expect(typeof stored).toBe('string');
-    // One write per save: the row the snapshot replaced is deleted by a
-    // native migration, not blanked on every save.
     expect(invoke.mock.calls.map(([cmd]) => cmd)).toEqual(['set_setting']);
     const got = await s.loadSnapshot();
     expect(got.invName).toBe('inv.json');

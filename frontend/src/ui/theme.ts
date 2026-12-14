@@ -1,10 +1,7 @@
 // Theme = one LOOK (yorha - token family + structural CSS, `html[data-look]`)
 // × a MODE (light/dark, `html[data-mode]`). app.css keys every token block off
-// those two attributes; nothing else in the app reads them.
-//
-// There used to be four looks and a picker. Since 2026-08 yorha is THE theme,
-// so the user's only choice is the mode; `data-look="yorha"` is still stamped
-// because a large amount of structural CSS is scoped by it.
+// those two attributes; nothing else in the app reads them. `data-look` is
+// still stamped because structural CSS is scoped by it.
 //
 // The mode attribute carries the RESOLVED mode ('light' | 'dark'), never
 // 'system' - so app.css needs one dark block and no prefers-color-scheme

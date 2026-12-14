@@ -291,9 +291,7 @@ describe('buildCalendar', () => {
   // The producer stamps both fields with the *attempt* when a read failed and
   // there was nothing to carry forward, so `empty_invalid` carries a timestamp
   // that is minutes old while the surface holds no evidence at all. Measuring
-  // age from that stamp reports a failed read as freshly updated - the same
-  // defect that was fixed in `reminders::surface_fresh`, reached through a
-  // different reader.
+  // age from that stamp would report a failed read as freshly updated.
   it('does not measure age from a stamp that records a failed read', () => {
     const market = structuredClone(EVENT_MARKET) as Market;
     market.event_rewards!.events = {
@@ -340,8 +338,8 @@ describe('buildCalendar', () => {
     }
   });
 
-  // At the pipeline's own stale age the calendar says stale too; it used to
-  // wait one more day, so a surface the build warned about read as current.
+  // At the pipeline's own stale age the calendar must say stale too, so a
+  // surface the build warned about never reads as current.
   it('turns stale at the age the pipeline warns at', () => {
     const at = (daysAgo: number) => {
       const market = structuredClone(EVENT_MARKET) as Market;

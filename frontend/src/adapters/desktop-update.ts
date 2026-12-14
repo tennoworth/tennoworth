@@ -1,16 +1,17 @@
 import { diagnosticError } from '../contracts/errors';
 import { UPDATE_AVAILABLE_EVENT, UPDATE_PROGRESS_EVENT, type UpdateProgress, type UpdateStatus } from '../contracts/update';
-// C5 desktop auto-update surface. Desktop-only by construction - every entry
+// Desktop auto-update surface. Desktop-only by construction - every entry
 // point invokes a Tauri command, so nothing here is reachable in the hosted
 // build (the update banner renders only in desktop mode; the hosted SPA
-// updates by redeploy). Deliberately NOT on the DesktopCapabilities seam: updates are a
-// desktop-shell concern with no hosted analogue, like the tray.
+// updates by redeploy). Deliberately NOT on the DesktopCapabilities seam:
+// updates are a desktop-shell concern with no hosted analogue, like the tray.
 //
-// Contract with the Rust side (tennoworth-desktop/src/shell/update.rs): the check
-// never rejects - `outcome` says whether it worked, and a failed one keeps an
-// update found earlier. Only `installUpdate` can reject (download failure, bad
-// signature), and only after the user clicked or turned automatic updates on; the caller shows
-// the message and the running app is untouched.
+// Contract with the Rust side (tennoworth-desktop/src/shell/update.rs): the
+// check never rejects - `outcome` says whether it worked, and a failed check
+// keeps an update found earlier. Only `installUpdate` can reject (download
+// failure, bad signature), after the user clicked or turned automatic updates
+// on; the caller shows the message and the running app is untouched.
+
 
 import { resolveInvoke } from './runtime';
 
@@ -47,7 +48,7 @@ export function checkUpdate(): Promise<UpdateStatus> {
   });
 }
 
-/** Download + install the pending update: on the user's click, or under their automatic-updates choice. */
+/** Download + install the pending update: on click, or under automatic updates. */
 export async function installUpdate(): Promise<void> {
   await trackedUpdate('install', 'install_update');
 }
@@ -58,9 +59,9 @@ export async function restartApp(): Promise<void> {
 }
 
 /**
- * Push side: the Rust launch check emits `update-available` when it finds one.
+ * Push side: the Rust launch check emits this when it finds an update.
  * Registration is best-effort (no-op when the event API is absent) because the
- * mount also pulls `updateStatus()` - an emit that beat the listener is never
+ * mount also pulls updateStatus() - an emit that beat the listener is never
  * lost, and a check that finishes after mount still lands here.
  */
 export function onUpdateAvailable(cb: (s: UpdateStatus) => void): () => void {
@@ -74,9 +75,9 @@ export function onUpdateProgress(cb: (p: UpdateProgress) => void): () => void {
 
 /**
  * Register a Rust-emitted event listener. Best-effort: the hosted build has no
- * Tauri event API, so a missing `__TAURI__.event.listen` is a silent no-op and
- * a rejected registration is swallowed - both are the expected shape for the
- * "desktop enhancement in a browser app" split this app lives in. The returned
+ * Tauri event API, so a missing listen is a silent no-op and a rejected
+ * registration is swallowed - both are the expected shape for the "desktop
+ * enhancement in a browser app" split this app lives in. The returned
  * function is safe to call before asynchronous registration finishes.
  */
 export function listenForTauriEvent<T>(event: string, cb: (payload: T) => void): () => void {
@@ -111,10 +112,10 @@ export function listenForTauriEvent<T>(event: string, cb: (payload: T) => void):
   return () => {
     if (disposed) return;
     disposed = true;
+    // Teardown is best-effort for the same reason registration is.
     try {
       unlisten?.();
     } catch {
-      // Teardown is best-effort for the same reason registration is.
     }
     unlisten = undefined;
   };

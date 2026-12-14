@@ -20,8 +20,7 @@ export function ducatBasket(rows: BaroRow[], scrapPotential: number): DucatBaske
 /**
  * Where a visit sits relative to `now`, with the time left in that phase.
  * `now` is a parameter so a view can pass its ticking clock: read inside a
- * `$derived`, `Date.now()` is not tracked, and the countdown froze until the
- * snapshot next changed.
+ * `$derived`, `Date.now()` is not tracked and the countdown would freeze.
  */
 export function baroPhase(
   activation: string | undefined,
@@ -38,10 +37,8 @@ export function baroPhase(
 /**
  * Whether the stock on screen belongs to the visit on screen.
  *
- * The surface can legitimately carry a PAST visit's stock: the old upstream
- * only published inventory during the 48h window, so the pipeline carried it
- * forward. worldState makes that rare, but a snapshot built before the switch
- * - or one carried through a DE outage - can still hit it, and showing last
+ * A snapshot can carry a past visit's stock (the pipeline carries inventory
+ * forward, and a DE outage can leave an older one in place); showing last
  * rotation's stock as if it were this one is exactly the sort of confidently
  * wrong output the board exists to avoid.
  */

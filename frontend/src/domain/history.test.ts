@@ -23,7 +23,6 @@ describe('history helpers', () => {
 
   it('stats need enough traded days, then report latest/baseline/Δ/high/low', () => {
     expect(yearViews([series([10, null, 12])])[0].stats).toBeNull();
-    // 40 days: first 30 at ~20, then ramps to 40
     const m = [...Array(30).fill(20), ...Array(10).fill(0).map((_, i) => 22 + i * 2)];
     const [{ stats: s }] = yearViews([series(m)]);
     expect(s.tradedDays).toBe(40);

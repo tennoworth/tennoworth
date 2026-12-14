@@ -1,9 +1,6 @@
 // @ts-nocheck - test scaffolding; the modules under test carry the real types.
-//
-// Shared fixtures for the desktop-runtime tests. installTauri/removeTauri were
-// written out in three files, and the desktop-update copy had already grown a
-// `listen` parameter the other two lacked - the point where three copies stop
-// being three copies.
+
+// Shared fixtures for the desktop-runtime tests.
 
 /**
  * Fake the objects Tauri v2 injects into the webview.
