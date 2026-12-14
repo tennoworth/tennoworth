@@ -1,11 +1,9 @@
 <script lang="ts">
   import { fitTable } from '../../ui/table-fit';
-  // Build it or buy it, for one prime set.
-  //
-  // The set-vs-parts spread was already computed; what was missing is the
-  // third option people actually take - buy only the parts you lack and
-  // foundry the rest. DE's recipe tree is what makes that costable: credits,
-  // real time, and the plat DE would charge to skip the wait.
+  // Build it or buy it, for one prime set: besides set versus parts, the option
+  // people actually take - buy only the parts you lack and foundry the rest.
+  // DE's recipe tree is what makes that costable: credits, real time, and the
+  // plat DE would charge to skip the wait.
   //
   // The resources are shown as an unchecked list, never as a solved cost. The
   // inventory scan sees tradeable items, not Orokin Cells, so claiming a build

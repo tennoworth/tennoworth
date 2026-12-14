@@ -83,8 +83,6 @@
     reserves = next;
     formError = null;
   }
-  // A blocked listing asks for the editor; every view keeps its own copy of
-  // this section mounted, so only the one on screen opens.
   let section: HTMLElement;
   let editRequestsSeen = untrack(() => controller.editRequests);
   $effect(() => {
@@ -116,8 +114,6 @@
 {:else if unavailableCount && !controller.loading}
   <p class="ui-notice" data-tone="warn">{t('keep.unavailable', { count: unavailableCount })} <button class="btn" onclick={() => controller.refresh()}>{t('keep.recheck')}</button></p>
 {/if}
-<!-- One line while healthy: problems already surface as the notices above, so
-     the settings themselves stay quiet. Details open below the line. -->
 <section class="keeping" aria-label={t('keep.title')} bind:this={section}>
   <h3>{t('keep.title')}</h3>
   <p class="keep-rules">{keepRules}</p>
@@ -169,7 +165,6 @@
       {#each Object.entries(reserves) as [slug, count], index (slug)}
         <div class="ui-toolbar"><span>{names.get(slug) ?? slug} ×{count}</span><button class="btn ghost xs remove-rule" use:busy={controller.saving} onclick={() => {
           const next = { ...reserves }; delete next[slug]; reserves = next;
-          // The row is gone; the next rule's Remove, or the item picker, takes focus.
           focusLater(() => {
             const left = [...dialog.querySelectorAll<HTMLElement>('.remove-rule')];
             return left[Math.min(index, left.length - 1)] ?? dialog.querySelector<HTMLElement>(`[aria-label="${CSS.escape(t('keep.itemToKeep'))}"], .ui-select`);
@@ -190,11 +185,9 @@
   .ui-input { max-width: 100%; }
   input[type="number"] { width: 8rem; }
   h3, p { margin: 0; }
-  /* A line, not a panel: faded rules above and below, like the other one-line strips under a view title. */
   .keeping { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); min-width: 0; padding: var(--s1) 0; border-block: 1px var(--rule) var(--hairline); font-size: var(--text-control); }
   .keeping h3 { font: 500 var(--text-caption)/var(--leading-control) var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
   .keep-rules { min-width: 0; overflow-wrap: anywhere; }
-  /* Expanded quantities get a full row without moving the keep-rule controls apart. */
   .keeping > details { min-width: 0; margin-left: 0; }
   .keeping > details[open] { flex: 1 0 100%; order: 1; margin-left: 0; }
   .keeping > details[open] ~ .change { margin-left: 0; }
@@ -202,7 +195,6 @@
   .keep-status.verified { color: var(--good); }
   .keep-dialog { width: min(40rem, calc(100vw - var(--s6))); max-height: calc(100dvh - var(--s6)); overflow: auto; padding: var(--s5); background: var(--panel); color: var(--fg); border: 1px solid var(--border); }
   .keep-dialog::backdrop { background: var(--scrim); }
-  /* Dialog titles are rails, as in listing review. */
   .keep-head { margin: calc(-1 * var(--s5)) calc(-1 * var(--s5)) var(--s4); padding: var(--s2) var(--s5); background: var(--rail-bg); color: var(--rail-fg); box-shadow: inset 0 2px 0 var(--rail-edge); }
   .keep-head h2 { margin: 0; font: 500 var(--text-caption)/1.6 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; }
   table { min-width: 40rem; }
