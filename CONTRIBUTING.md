@@ -511,8 +511,8 @@ so a maintainer adds them before merging. A pull request closed because another 
 is labelled `duplicate` and loses its milestone; one abandoned is `wontfix`.
 
 Review the final diff for architecture fit, correctness, concurrent operations,
-failure handling, and unnecessary complexity, and for comments that do more
-than explain business logic (rule in [AGENTS.md](AGENTS.md)). Check that tests detect the behavior
+failure handling, and unnecessary complexity, and for comments that restate the code or
+stray outside the comment rule in [AGENTS.md](AGENTS.md). Check that tests detect the behavior
 they claim to protect, including the original failure for a regression when
 practical. Keep evidence tied to the tested revision; subsequent changes require
 rerunning the checks they affect. Style preferences outside the established rules

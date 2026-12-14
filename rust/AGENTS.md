@@ -141,14 +141,14 @@ These bind every crate here, including callers:
   `#[allow(<lint>, reason = "...")]` beside it. Tauri's `#[tauri::command]`
   and `generate_context!()` expand to `unreachable!()`/`process::exit`, which
   the command files and the builder in `shell/startup.rs` allow locally. A
-  lint `reason` and a `// SAFETY:` note are the comments the root's
-  business-logic-only rule always keeps.
+  lint `reason` and a `// SAFETY:` note are always kept (root comment rule).
 - **Dead code is denied** (`[workspace.lints.rust] dead_code = "deny"`) because
   both platforms compile the desktop crate: a helper with only `#[cfg]`-gated
   callers must carry the cfg itself.
 - **New dependencies get `cargo info <crate>` first** (license, `rust-version`,
-  features). Prefer rustls stacks so Windows stays OpenSSL-free, and give the
-  reason in the pull request, not a manifest comment. Shared versions live once in `[workspace.dependencies]`;
+  features). Prefer rustls stacks so Windows stays OpenSSL-free; put a
+  non-obvious dependency constraint in a short manifest comment and the change
+  rationale in the diff. Shared versions live once in `[workspace.dependencies]`;
   member crates use `{ workspace = true }`. `cargo shear` catches dead ones.
 - A file replaced in place goes through `atomic_file::write` (fresh partial
   sibling, flush, rename, flush the directory); a secret, the sign-in or
