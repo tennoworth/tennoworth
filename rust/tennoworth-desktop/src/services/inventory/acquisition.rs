@@ -6,9 +6,10 @@
 
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::contracts::command_error::{CmdError, ErrorCategory};
 use crate::persistence::Db;
 use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
-use game_acquisition::error::ScanFailure;
+use game_acquisition::error::{ScanError, ScanFailure};
 
 /// The scan's result on the wire: the raw inventory JSON plus the history row it
 /// was recorded as.
@@ -38,11 +39,86 @@ pub fn scan_state() -> ComponentState {
 
 fn scan_problem(failure: ScanFailure) -> Problem {
     match failure {
+        ScanFailure::GameNotRunning => Problem::new(ProblemCode::GameNotRunning),
+        ScanFailure::Busy => Problem::new(ProblemCode::ScanBusy),
         ScanFailure::CredentialsNotFound => Problem::new(ProblemCode::CredentialsNotFound),
         ScanFailure::PermissionDenied => Problem::new(ProblemCode::PermissionDenied),
         ScanFailure::EndpointRejected(status) => {
             Problem::with_status(ProblemCode::EndpointRejected, status)
         }
+    }
+}
+
+/// The fixed diagnostic category and optional HTTP status a scan failure
+/// reports under. `http_status` is captured here, where the refused response
+/// still exists.
+pub(crate) fn scan_failure_detail(failure: ScanFailure) -> (ErrorCategory, Option<u16>) {
+    match failure {
+        ScanFailure::GameNotRunning => (ErrorCategory::GameNotRunning, None),
+        ScanFailure::Busy => (ErrorCategory::ScanBusy, None),
+        ScanFailure::CredentialsNotFound => (ErrorCategory::CredentialsNotFound, None),
+        ScanFailure::PermissionDenied => (ErrorCategory::PermissionDenied, None),
+        ScanFailure::EndpointRejected(status) => (ErrorCategory::EndpointRejected, Some(status)),
+    }
+}
+
+/// A scan-and-record failure: the user-facing message plus the fixed category
+/// and status the webview reports, so `scan_inventory` and the automatic
+/// scanner's status payload share one classification.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ScanRecordError {
+    pub message: String,
+    pub category: ErrorCategory,
+    pub http_status: Option<u16>,
+}
+
+impl ScanRecordError {
+    fn plain(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            category: ErrorCategory::UnclassifiedError,
+            http_status: None,
+        }
+    }
+
+    fn busy(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            category: ErrorCategory::ScanBusy,
+            http_status: None,
+        }
+    }
+
+    fn from_scan(error: ScanError) -> Self {
+        let failure = error.failure();
+        if let Some(failure) = failure {
+            SCAN.failed(scan_problem(failure));
+        }
+        let (category, http_status) = failure
+            .map(scan_failure_detail)
+            .unwrap_or((ErrorCategory::UnclassifiedError, None));
+        Self {
+            message: error.into_message(),
+            category,
+            http_status,
+        }
+    }
+}
+
+impl std::fmt::Display for ScanRecordError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl From<ScanRecordError> for CmdError {
+    fn from(error: ScanRecordError) -> Self {
+        CmdError::diagnostic(
+            "scan_failed",
+            error.message,
+            error.category,
+            error.http_status,
+        )
     }
 }
 
@@ -209,9 +285,9 @@ fn note_walk(app: &AppHandle, started_at: i64) {
 /// been recorded. Returns the scan's error text verbatim - game-acquisition's
 /// messages are written for the user ("Warframe doesn't appear to be running…")
 /// and the SPA shows them unchanged.
-pub(crate) fn scan_and_record(app: &AppHandle) -> Result<ScannedInventory, String> {
+pub(crate) fn scan_and_record(app: &AppHandle) -> Result<ScannedInventory, ScanRecordError> {
     scan_and_record_unless(app, || false)?
-        .ok_or_else(|| "The scan was discarded before it was recorded.".to_string())
+        .ok_or_else(|| ScanRecordError::plain("The scan was discarded before it was recorded."))
 }
 
 /// [`scan_and_record`], except that the finished walk is dropped unrecorded -
@@ -224,28 +300,24 @@ pub(crate) fn scan_and_record(app: &AppHandle) -> Result<ScannedInventory, Strin
 pub(crate) fn scan_and_record_unless(
     app: &AppHandle,
     discard: impl FnOnce() -> bool,
-) -> Result<Option<ScannedInventory>, String> {
+) -> Result<Option<ScannedInventory>, ScanRecordError> {
     let _guard = wfm_trading::orders::plan::PlanGuard::acquire(&SCAN_ACTIVE)
-        .ok_or("An inventory scan is already running.")?;
+        .ok_or_else(|| ScanRecordError::busy("An inventory scan is already running."))?;
     let started_at = crate::services::unix_now();
     note_walk(app, started_at);
     let before = scan_boundary(app);
     let (bytes, info) = crate::services::inventory::scanner::scanner()
         .scan(None, None)
-        .map_err(|e| {
-            if let Some(failure) = e.failure() {
-                SCAN.failed(scan_problem(failure));
-            }
-            e.into_message()
-        })?;
+        .map_err(ScanRecordError::from_scan)?;
     SCAN.worked();
     if discard() {
         return Ok(None);
     }
     let snapshot_id = record_game_scan(app, &bytes, &info, before, started_at);
+    let inventory = String::from_utf8(bytes)
+        .map_err(|_| ScanRecordError::plain("Inventory response was not valid UTF-8."))?;
     Ok(Some(ScannedInventory {
-        inventory: String::from_utf8(bytes)
-            .map_err(|_| "Inventory response was not valid UTF-8.".to_string())?,
+        inventory,
         snapshot_id,
     }))
 }
@@ -269,6 +341,71 @@ mod tests {
             scan_problem(ScanFailure::CredentialsNotFound),
             Problem::new(ProblemCode::CredentialsNotFound)
         );
+        assert_eq!(
+            scan_problem(ScanFailure::GameNotRunning),
+            Problem::new(ProblemCode::GameNotRunning)
+        );
+        assert_eq!(
+            scan_problem(ScanFailure::Busy),
+            Problem::new(ProblemCode::ScanBusy)
+        );
+    }
+
+    #[test]
+    fn scan_failure_kinds_map_to_the_fixture_category_and_status() {
+        use super::{scan_failure_detail, ErrorCategory, ScanFailure};
+        #[derive(serde::Deserialize)]
+        struct Fixture {
+            cases: Vec<Case>,
+        }
+        #[derive(serde::Deserialize)]
+        struct Case {
+            source: String,
+            failure: String,
+            category: String,
+            #[serde(rename = "httpStatus")]
+            http_status: Option<u16>,
+        }
+        let fixture: Fixture = serde_json::from_str(include_str!(
+            "../../../../../tests/fixtures/scan-error-categories.json"
+        ))
+        .expect("fixture parses");
+        assert!(!fixture.cases.is_empty());
+        for case in fixture.cases {
+            let failure = match case.failure.as_str() {
+                "game_not_running" => ScanFailure::GameNotRunning,
+                "scan_busy" => ScanFailure::Busy,
+                "credentials_not_found" => ScanFailure::CredentialsNotFound,
+                "permission_denied" => ScanFailure::PermissionDenied,
+                "endpoint_rejected" => {
+                    ScanFailure::EndpointRejected(case.http_status.expect("status for refused"))
+                }
+                other => panic!("{}: unknown failure kind {other}", case.source),
+            };
+            let (category, status) = scan_failure_detail(failure);
+            let name = serde_json::to_value(category).expect("json");
+            assert_eq!(
+                name.as_str(),
+                Some(case.category.as_str()),
+                "{}: category changed",
+                case.source
+            );
+            assert_eq!(status, case.http_status, "{}: status changed", case.source);
+            let valid = [
+                ErrorCategory::GameNotRunning,
+                ErrorCategory::CredentialsNotFound,
+                ErrorCategory::ScanBusy,
+                ErrorCategory::EndpointRejected,
+                ErrorCategory::PermissionDenied,
+                ErrorCategory::NumericOutOfRange,
+                ErrorCategory::NotFound,
+                ErrorCategory::Timeout,
+                ErrorCategory::SignatureError,
+                ErrorCategory::ConnectionError,
+                ErrorCategory::UnclassifiedError,
+            ];
+            assert!(valid.contains(&category));
+        }
     }
 
     #[test]

@@ -13,6 +13,10 @@ pub enum ScanError {
 /// [`ScanError::failure`] means none of these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScanFailure {
+    /// No Warframe process was found to read a session from.
+    GameNotRunning,
+    /// A scan already owns the scanner or its single-flight guard.
+    Busy,
     /// The game's memory held no usable session.
     CredentialsNotFound,
     /// The system refused access to the game's memory.
@@ -41,7 +45,7 @@ impl std::error::Error for Classified {}
 impl ScanError {
     pub fn failure(&self) -> Option<ScanFailure> {
         match self {
-            ScanError::Busy => None,
+            ScanError::Busy => Some(ScanFailure::Busy),
             ScanError::Failed(e) => e.downcast_ref::<Classified>().map(|c| c.failure),
         }
     }
@@ -158,7 +162,7 @@ mod tests {
         assert_eq!(err.failure(), Some(ScanFailure::EndpointRejected(403)));
         assert_eq!(err.into_message(), "memory scan failed: refused: os error");
 
-        assert_eq!(ScanError::Busy.failure(), None);
+        assert_eq!(ScanError::Busy.failure(), Some(ScanFailure::Busy));
         assert_eq!(ScanError::Failed(anyhow!("other")).failure(), None);
     }
 

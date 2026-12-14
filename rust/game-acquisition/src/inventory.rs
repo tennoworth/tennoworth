@@ -21,7 +21,12 @@ pub fn fetch_inventory_bytes(
 ) -> Result<(Vec<u8>, SessionInfo)> {
     let pid = match pid {
         Some(p) => p,
-        None => find_wf_pid().ok_or_else(|| anyhow!(NOT_RUNNING))?,
+        None => find_wf_pid().ok_or_else(|| {
+            anyhow!(Classified {
+                failure: ScanFailure::GameNotRunning,
+                message: NOT_RUNNING.to_string(),
+            })
+        })?,
     };
     let info = scan_session(pid).context("memory scan failed")?;
     let ct = platform_tag.unwrap_or_else(|| info.ct.clone());

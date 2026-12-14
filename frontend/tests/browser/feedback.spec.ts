@@ -46,7 +46,7 @@ test('failed scans use the same feedback form and GitHub handoff; unavailable me
     const w = window as any;
     const original = w.__TAURI__.core.invoke;
     w.__TAURI__.core.invoke = (command: string, args: unknown) => {
-      if (command === 'scan_inventory') return Promise.reject('The calculation contains an out-of-range number. private-token');
+      if (command === 'scan_inventory') return Promise.reject({ code: 'scan_failed', message: 'The calculation contains an out-of-range number. private-token', category: 'numeric_out_of_range' });
       if (command === 'update_status') return new Promise(() => {});
       if (command === 'open_external_url') { w.feedbackOpenedUrl = (args as any).url; return Promise.resolve(true); }
       return original(command, args);
@@ -73,7 +73,7 @@ test('loaded inventory feedback retains update failures and offers a link if the
     const w = window as any;
     const original = w.__TAURI__.core.invoke;
     w.__TAURI__.core.invoke = (command: string, args: unknown) => {
-      if (command === 'install_update') return Promise.reject('404 Not Found https://private-token');
+      if (command === 'install_update') return Promise.reject({ code: 'update_install_failed', message: '404 Not Found https://private-token', category: 'not_found', http_status: 404 });
       if (command === 'open_external_url') return Promise.resolve(false);
       return original(command, args);
     };
@@ -106,9 +106,10 @@ for (const theme of ['light', 'dark'] as const) {
     await page.evaluate(() => {
       const w = window as any;
       const original = w.__TAURI__.core.invoke;
-      // The scan's real wording, which the category is read from.
+      // The typed rejection the scan command now sends: fixed category plus
+      // its redacted message, never classified by matching the text.
       w.__TAURI__.core.invoke = (command: string, args: unknown) => command === 'scan_inventory'
-        ? Promise.reject("memory scan failed: No accountId/nonce pair found in WF memory.\nMake sure you're logged in and past the login screen, then retry.\nIf it keeps failing, a game update may have moved the session.")
+        ? Promise.reject({ code: 'scan_failed', category: 'credentials_not_found', message: "memory scan failed: No accountId/nonce pair found in WF memory.\nMake sure you're logged in and past the login screen, then retry.\nIf it keeps failing, a game update may have moved the session." })
         : original(command, args);
     });
     await page.getByTestId('desktop-scan').click();
@@ -143,7 +144,7 @@ test('a sign-in failure offers a bug report that carries its code, not its text'
     const w = window as any;
     const original = w.__TAURI__.core.invoke;
     w.__TAURI__.core.invoke = (command: string, args: unknown) => command === 'wfm_login'
-      ? Promise.reject({ code: 'wfm', message: '/v2/me returned 403 Forbidden: private-token' })
+      ? Promise.reject({ code: 'wfm', message: '/v2/me returned 403 Forbidden: private-token', http_status: 403 })
       : original(command, args);
   });
   await page.getByTestId('wfm-auth-link').click();

@@ -13,7 +13,7 @@ use crate::poison::guard;
 use wfm_trading::market::live_top::{fetch_live_tops, LiveTop, LiveTopQuery};
 use wfm_trading::market::rivens::{fetch_riven_comps, RivenAuction, RivenStatFilter};
 
-use crate::contracts::command_error::CmdError;
+use crate::contracts::command_error::{CmdError, ErrorCategory};
 use crate::persistence::Db;
 use crate::services::market::cache::{self as market, MarketCache, RefreshResult};
 use crate::services::market::sellables::{self, SellableRow};
@@ -52,11 +52,18 @@ pub fn get_announcements(
 pub async fn refresh_market(
     app: AppHandle,
     cache: State<'_, MarketCache>,
-) -> Result<RefreshResult, String> {
+) -> Result<RefreshResult, CmdError> {
     let dir = cache.dir();
     let result = tauri::async_runtime::spawn_blocking(move || market::refresh(&dir))
         .await
-        .map_err(|e| format!("market refresh task failed to run: {e}"))?;
+        .map_err(|e| {
+            CmdError::diagnostic(
+                "market_refresh_failed",
+                format!("market refresh task failed to run: {e}"),
+                ErrorCategory::UnclassifiedError,
+                None,
+            )
+        })?;
     // A fresh snapshot can re-price the tray's sellables - rebuild it (no
     // notification; that's a scan-only surface). Only when the body changed.
     if result.updated {
@@ -119,11 +126,18 @@ pub fn cached_history(cache: State<'_, MarketCache>) -> Option<String> {
 /// Conditionally refresh history.json from tennoworth.app on demand (the SPA
 /// asks when a 1-year surface is opened, not at boot: it is ~1 MB gzipped).
 #[tauri::command]
-pub async fn refresh_history(cache: State<'_, MarketCache>) -> Result<RefreshResult, String> {
+pub async fn refresh_history(cache: State<'_, MarketCache>) -> Result<RefreshResult, CmdError> {
     let dir = cache.dir();
     tauri::async_runtime::spawn_blocking(move || market::refresh_history(&dir))
         .await
-        .map_err(|e| format!("history refresh task failed to run: {e}"))
+        .map_err(|e| {
+            CmdError::diagnostic(
+                "history_refresh_failed",
+                format!("history refresh task failed to run: {e}"),
+                ErrorCategory::UnclassifiedError,
+                None,
+            )
+        })
 }
 
 /// Progress event for [`live_top_prices`]: `{ request_id, done, total }` after

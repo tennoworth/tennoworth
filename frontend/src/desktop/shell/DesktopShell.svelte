@@ -519,9 +519,9 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     const state = {
       capturedAt: new Date().toISOString(), build: APP_COMMIT, appVersion: desktopAppVersion, platform: desktopPlatform,
       view: showWorkspace ? effectiveView : 'landing', phase: inventory.phase,
-      scanning: inventory.pullingInventory, scanError: inventory.error ?? inventory.pullError,
+      scanning: inventory.pullingInventory, scanError: inventory.errorFailure ?? inventory.pullFailure,
       autoScan: autoScan.status, wfmSession, wfmError: wfmAuthFailure,
-      marketLoaded: !!inventory.market, marketError: inventory.marketLoadError,
+      marketLoaded: !!inventory.market, marketError: inventory.marketFailure,
       theme: document.documentElement.dataset.mode ?? 'unknown', width: window.innerWidth, height: window.innerHeight,
       gamingMode: session.gamingMode, webview: webviewMajor(navigator.userAgent),
     };

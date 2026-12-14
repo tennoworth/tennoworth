@@ -1,55 +1,63 @@
 {
-  "description": "Scan failure text produced by rust/game-acquisition/src and the diagnostic category the SPA reports for it. Rust checks that each source still produces text starting with `message`; the frontend checks the category and HTTP status it derives from that text.",
+  "description": "Scan failure text and kind produced by rust/game-acquisition/src and the diagnostic category the desktop reports for it. Rust checks that each source still produces text starting with `message` and the `failure` kind; the desktop checks that kind maps to the fixture category and HTTP status, and the frontend checks the typed error contract.",
   "cases": [
     {
       "source": "game_not_running",
       "message": "Warframe doesn't appear to be running.\nStart the game, log past the title screen, then retry.",
       "category": "game_not_running",
-      "httpStatus": null
+      "httpStatus": null,
+      "failure": "game_not_running"
     },
     {
       "source": "no_credentials",
       "message": "No accountId/nonce pair found in WF memory.\nMake sure you're logged in and past the login screen, then retry.\nIf it keeps failing, a game update may have moved the session.",
       "category": "credentials_not_found",
-      "httpStatus": null
+      "httpStatus": null,
+      "failure": "credentials_not_found"
     },
     {
       "source": "no_credentials_unusable_pattern",
       "message": "No accountId/nonce pair found in WF memory.\nMake sure you're logged in and past the login screen, then retry.\nIf it keeps failing, a game update may have moved the session.\n\nThe configured cred pattern matched 2 time(s), but capture groups 1 and 2 did not both participate, so no value can be read.",
       "category": "credentials_not_found",
-      "httpStatus": null
+      "httpStatus": null,
+      "failure": "credentials_not_found"
     },
     {
       "source": "endpoint_forbidden",
       "message": "Inventory endpoint returned HTTP 403 Forbidden (12 bytes).\n\nIf the response was small or 4xx, DE may have rotated something.",
       "category": "endpoint_rejected",
-      "httpStatus": 403
+      "httpStatus": 403,
+      "failure": "endpoint_rejected"
     },
     {
       "source": "endpoint_not_found",
       "message": "Inventory endpoint returned HTTP 404 Not Found (9 bytes).\n\nIf the response was small or 4xx, DE may have rotated something.",
       "category": "endpoint_rejected",
-      "httpStatus": 404
+      "httpStatus": 404,
+      "failure": "endpoint_rejected"
     },
     {
       "source": "scan_busy",
       "message": "a memory scan is already in progress; retry in a moment",
       "category": "scan_busy",
-      "httpStatus": null
+      "httpStatus": null,
+      "failure": "scan_busy"
     },
     {
       "source": "ptrace_denied",
       "platform": "linux",
       "message": "Permission denied reading /proc/1/mem - reading the game's memory needs",
       "category": "permission_denied",
-      "httpStatus": null
+      "httpStatus": null,
+      "failure": "permission_denied"
     },
     {
       "source": "open_process_failed",
       "platform": "windows",
       "message": "OpenProcess failed - not running as same user, or pid is wrong",
       "category": "permission_denied",
-      "httpStatus": null
+      "httpStatus": null,
+      "failure": "permission_denied"
     }
   ]
 }

@@ -205,9 +205,13 @@ through composition rather than importing concrete adapters. Generated contracts
 live in `src/contracts/generated/`; follow ../docs/architecture.md when changing
 native request/response shapes. Browser previews do not verify native registration.
 
-Listing/order commands reject with a typed `{code, message}` CmdError that
+Listing/order commands reject with a typed `{ code, message }` CmdError that
 surfaces as `DesktopCmdError` - `needs_login` opens the sign-in dialog and
-`needs_unlock` opens the saved sign-in (`unlock_jwt`, no input asked).
+`needs_unlock` opens the saved sign-in (`unlock_jwt`, no input asked). A command
+error also carries optional `category` (the fixed `ErrorCategory` generated
+from Rust) and `http_status`; both are set where the error is produced and read
+by diagnostics/feedback, never recovered by matching message text. Controllers
+that show a display string keep the typed detail beside it (`errorDetail`).
 
 An auth-gated surface that fetches on mount (MyOrdersPanel) must route a
 `needs_login` / `needs_unlock` rejection to the auth dialogs via an

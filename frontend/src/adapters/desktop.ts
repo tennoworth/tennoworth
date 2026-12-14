@@ -138,7 +138,11 @@ export class TauriTransport implements DesktopCapabilities {
   }
 
   async fetchInventory(): Promise<{ data: import('../contracts/data').Inventory; snapshotId: number | null }> {
-    return parseScanPayload(await resolveInvoke()<ScanPayload>('scan_inventory'));
+    try {
+      return parseScanPayload(await resolveInvoke()<ScanPayload>('scan_inventory'));
+    } catch (error) {
+      return rethrowInvoke(error);
+    }
   }
 
   // The `cached_market` command returns the raw cached body (or null). Parse it
@@ -160,12 +164,12 @@ export class TauriTransport implements DesktopCapabilities {
   // RefreshResult, so this rejects only on a genuine IPC fault. `body` is
   // present only when `updated`; parse it into the Market to swap in.
   async refreshMarket(): Promise<MarketRefreshResult> {
-    const r = await resolveInvoke()<{
-      updated: boolean;
-      updated_at: string | null;
-      etag: string | null;
-      body: string | null;
-    }>('refresh_market');
+    let r: { updated: boolean; updated_at: string | null; etag: string | null; body: string | null };
+    try {
+      r = await resolveInvoke()('refresh_market');
+    } catch (error) {
+      return rethrowInvoke(error);
+    }
     const parsed: unknown = r.updated && r.body ? JSON.parse(r.body) : undefined;
     const market = isMarket(parsed) ? parsed : undefined;
     return { updated: !!r.updated && market !== undefined, updatedAt: r.updated_at ?? null, etag: r.etag ?? null, market };

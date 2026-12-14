@@ -1,20 +1,16 @@
-import { DesktopCmdError } from '../contracts/errors';
+import { asError } from '../contracts/errors';
 import type { TauriInvoke } from '../contracts/desktop';
 
 /** Rethrow an invoke rejection as its typed form. Rust CmdError arrives as a
- *  plain `{code, message}` object; other commands reject with strings. */
+ *  plain `{code, message, category?, http_status?}` object; other commands
+ *  reject with strings. */
 export function rethrowInvoke(e: unknown): never {
-  if (e && typeof e === 'object') {
-    const o = e as { code?: unknown; message?: unknown };
-    if (typeof o.code === 'string' && typeof o.message === 'string') {
-      throw new DesktopCmdError(o.code, o.message);
-    }
-  }
-  if (e instanceof Error) throw e;
-  throw new Error(String(e));
+  throw asError(e);
 }
 
 export function resolveInvoke(): TauriInvoke {
+  // SAFETY: Tauri injects __TAURI_INTERNALS__ (or the legacy __TAURI__) at
+  // runtime; the cast only names the shape this reads.
   const w = globalThis as unknown as {
     __TAURI__?: { core?: { invoke?: TauriInvoke } };
     __TAURI_INTERNALS__?: { invoke?: TauriInvoke };
