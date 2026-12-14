@@ -1,17 +1,12 @@
 // warframe.market's item tags, grouped the way the game thinks about items.
-// The vocabularies and the canonical form are native (market_domain::tags);
-// this file keeps the order the groups are offered in.
 
 import type { AvailableTag, TagGroup } from '../contracts/generated/web';
 import { call, jsNumber } from './native';
 
 export type { TagGroup };
 
-/** The order the groups are offered in. */
 export const TAG_GROUPS: readonly TagGroup[] = ['type', 'slot', 'rarity', 'era', 'companion', 'name'];
 
-// A tag's group never changes, and the chip row asks for each tag on every
-// render; the chip counts' answer fills this in one call per list.
 const groups = new Map<string, TagGroup>();
 
 export function rememberTagGroups(tags: readonly AvailableTag[]): void {

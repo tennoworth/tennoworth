@@ -13,7 +13,6 @@ function owned(...slugs: string[]): Map<string, OwnedRecord> {
 }
 const rotation = { from: '2026-10-01T18:00:00.000Z', to: '2026-10-29T18:00:00.000Z', frames: ['protea_prime_set', 'ivara_prime_set'] };
 
-// The native rules read dates as this engine does; the fixture pins both sides.
 it.each(dates.utc as [string, number | null][])('Date.parse(%j) is the fixture value', (raw, ms) => {
   expect(Date.parse(raw)).toBe(ms ?? Number.NaN);
 });

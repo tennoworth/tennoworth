@@ -13,7 +13,6 @@ import type { Market } from '../contracts/data';
 import { declaredMarket } from './declared-market';
 import collation from '../../../tests/fixtures/collation/ascii.json';
 
-// Minimal snapshot: catalog (name→slug), items (stats), vault_status.
 function fixture() {
   return {
     updated_at: '2026-07-19T08:00:00Z',
@@ -56,7 +55,6 @@ describe('names', () => {
     expect(idx.nameOf('town')).toBe('HöLlvanian Old Town');
   });
 
-  // The native sorts reproduce this order (math::collate); this pins it to the engine.
   it('the collation fixture is the order localeCompare gives', () => {
     expect([...collation].reverse().sort((a, b) => a.localeCompare(b))).toEqual(collation);
   });

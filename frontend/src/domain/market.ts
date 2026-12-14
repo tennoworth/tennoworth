@@ -2,10 +2,8 @@ import type { Market, MarketItemEntry } from '../contracts/data';
 import { call } from './native';
 
 export function lookup(market: Market | null | undefined, slug: string): MarketItemEntry | null {
-  // Optional-chain guards a half-written `market.json` that's missing
-  // the `items` key entirely (e.g. cron crashed mid-build). Without the
-  // chain the resolver crashes on the first row and the page surfaces
-  // an opaque error card instead of the "no market data" empty state.
+  // Guards a half-written market.json without `items`, so the page shows the
+  // "no market data" state rather than an error card.
   return market?.items?.[slug] ?? null;
 }
 
@@ -35,8 +33,7 @@ export function allocationId(row: { slug: string; rank?: number | null }): strin
 const unranked = new WeakMap<ReadonlyMap<string, unknown>, Map<string, unknown>>();
 /** The owned rows without the ranked ones. Only Sell and its listing checks
  *  price ranked copies; planners, the calendar and Trade Session count the
- *  unranked copies a scan always reported. Cached so a derived input keeps
- *  its identity. */
+ *  unranked copies a scan always reported. */
 export function unrankedOwned<T extends { rank?: number | null }>(owned: Map<string, T>): Map<string, T> {
   let rows = unranked.get(owned) as Map<string, T> | undefined;
   if (!rows) {
@@ -53,8 +50,7 @@ export function staleSurfaceTimestamp(
   now: number,
 ): string | null {
   const provenance: unknown = market?.surface_provenance?.[key];
-  // Only scalars cross: a nested value is just "present but not a stamp" to
-  // the rule, and a deep one would exceed the request's nesting limit.
+  // Only scalars cross: a deep value would exceed the request's nesting limit.
   const scalar = (v: unknown) => v !== null && typeof v === 'object' ? true : v ?? null;
   const record = provenance !== null && typeof provenance === 'object'
     ? provenance as { disposition?: unknown; data_fetched_at?: unknown } : null;
@@ -88,8 +84,8 @@ export function isMarket(value: unknown): value is Market {
 
 /** Whether a snapshot stamped `next` should replace one stamped `current` at
  *  `nowMs`: when nothing usable is held, or `next` is strictly newer. A held
- *  stamp more than an hour ahead of the clock is no evidence of being newer;
- *  a 2099 stamp once blocked every later snapshot. The desktop cache also
+ *  stamp more than an hour ahead of the clock is no evidence of being newer:
+ *  a 2099 stamp would block every later snapshot. The desktop cache also
  *  takes an equal stamp, to store its new ETag; ordering.json pins both. */
 export function replacesMarket(current: string | null | undefined, next: string, nowMs: number): boolean {
   const held = Date.parse(current ?? '');

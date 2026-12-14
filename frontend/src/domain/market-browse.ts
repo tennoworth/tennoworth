@@ -1,13 +1,7 @@
-// The no-inventory landing browser's lists (MarketBrowser.svelte). Each list
-// is one native call (market_domain::browse, documented there) over the rows
-// of the baked market.json it reads; this file sends those rows in snapshot
-// order and builds the rendered rows from the snapshot's own entries.
-
 import type { Market, MarketItemEntry, RivenDispoChange, VaultStatus } from '../contracts/data';
 import { declaredMarket } from './declared-market';
 import { call, native } from './native';
 
-/** A single item row rendered by the browser (search, movers, vaulted). */
 export interface BrowseRow {
   slug: string;
   name: string;
@@ -19,24 +13,19 @@ export interface BrowseRow {
   deltaPct: number | null;
   // The 90-day median itself, drawn as the sparkline's reference line.
   median90: number | null;
-  // Top-of-book + demand + ducats, so the landing tables can carry the same
-  // columns as the workspace (Low ask · Top buy · Demand · Ducats).
   lowSell: number;
   topBuy: number;
   ratio: number;
   ducats: number | null;
 }
 
-/** Reverse-catalog + name lookup, built once from a snapshot. */
 export interface BrowseIndex {
-  // One entry per priceable catalog item, for type-ahead search.
   names: Array<{ slug: string; name: string; nameLower: string }>;
   nameOf(slug: string): string;
 }
 
 type Items = Record<string, unknown> | null | undefined;
 const asNumber = (v: unknown): number | null => typeof v === 'number' ? v : null;
-// What `<` and `-` read; JSON carries NaN as null, which the rules read as NaN.
 const toNumber = (v: unknown): number => Number(v);
 const positive = (v: unknown): number | null => typeof v === 'number' && v > 0 ? v : null;
 
@@ -81,8 +70,6 @@ export function searchItems(
   const items = market?.items;
   if (!q || !items) return [];
   const vault = market?.vault_status;
-  // One call per keystroke over every priced name. Measured 2026-11-23 against
-  // the real market.json (3,893 names): ~1 ms with the request's encoding.
   const listed = index.names.filter((n) => items[n.slug]);
   const hits = call({ op: 'search_items', input: {
     query: q, limit, names: listed.map((n) => [n.nameLower, toNumber(items[n.slug]!.vol)]),
@@ -123,7 +110,6 @@ export function topMovers(
   return { risers: rows(risers), fallers: rows(fallers) };
 }
 
-// The highest-value currently-vaulted items (vault_status × items).
 export function vaultedTop(
   market: Market | null | undefined,
   index: BrowseIndex,
@@ -159,7 +145,6 @@ export function baroStockList(market: Market | null | undefined): BaroStockRow[]
     ducats: asNumber(s.ducats) ?? undefined,
     slug: typeof s.slug === 'string' ? s.slug : undefined,
   }));
-  // Slug resolution and pricing happen natively, by the board's own rule.
   const ranked = call({ op: 'baro_stock_rank', input: { stock, market: declaredMarket('baro_stock_rank', market) } });
   return ranked.map((r) => {
     const s = stock[r.index]!;
@@ -167,7 +152,6 @@ export function baroStockList(market: Market | null | undefined): BaroStockRow[]
   });
 }
 
-/** Disposition changes from the snapshot's rolling log, newest first, capped. */
 export function dispositionChanges(market: Market | null | undefined, limit = 12): RivenDispoChange[] {
   const changes = market?.rivens?.changes;
   if (!Array.isArray(changes)) return [];
@@ -198,7 +182,6 @@ export function handoffSample(
   } });
   return kept.map(({ at, owned, score, potential }) => {
     const { slug } = backed[at]!;
-    // A non-numeric avg multiplies to NaN, which JSON carries as null.
     return { ...toRow(index, slug, items[slug]!, market?.vault_status?.[slug]), owned, score, potential: potential ?? Number.NaN };
   });
 }

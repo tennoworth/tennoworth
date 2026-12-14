@@ -4,9 +4,8 @@ import { assessListings } from './listing-health';
 import { DEFAULT_PRICE_RULE } from './price-rule';
 import fixture from '../../../tests/fixtures/order-verdict/cases.json';
 
-// The verdicts are native (market_domain::holdings, which reads these cases
-// too); the page shows them through the health check, which must word each as
-// the fixture says, offering a one-click fix only where the case allows it.
+// The health check must word each verdict as the fixture says, offering a
+// one-click fix only where the case allows it.
 interface Order { id: string; slug: string; quantity: number; subtype?: string; rank?: number }
 interface Case { name: string; input: { orders?: Order[] | null }; expect: { orders: Record<string, OrderQuantity>; issues: unknown[] }; muted?: string[] }
 

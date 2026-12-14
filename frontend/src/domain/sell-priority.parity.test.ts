@@ -1,7 +1,4 @@
 // @ts-nocheck - fixture-driven parity check; full TS shapes here would be busy-work.
-//
-// The score is native; these are the pieces of its rules the views still
-// call synchronously, checked against the fixtures the native side reads.
 import { describe, it, expect } from 'vitest';
 import { selectPicks } from './sell-priority.js';
 import { PRESETS } from './presets.js';

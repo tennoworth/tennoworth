@@ -390,7 +390,6 @@ describe('comps filter', () => {
   });
 });
 
-// The outputs the TypeScript rules gave before they moved native.
 describe('shared fixture', () => {
   const attrsOf = (key) => fixture.attribute_sets[key] ?? undefined;
 

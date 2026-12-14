@@ -1,7 +1,3 @@
-// The native listing caps (rust/market-domain/src/limits.rs), so the UI can
-// reject an out-of-range value before the round trip. The values are generated
-// from Rust into contracts/generated/web.ts, never restated here;
-// tests/fixtures/limits.json is asserted on both sides.
 import { MAX_PROTECTED } from '../contracts/generated/web';
 import { native } from './native';
 

@@ -1,14 +1,9 @@
 // @ts-nocheck - vitest runs these as JS-style fixtures; full TS shapes here would be busy-work without catching real bugs.
 import { describe, it, expect } from 'vitest';
-//
-// The rules are native; these run them through the view module, so they also
-// check what the wrappers hand it (missing fields, a null kept_lvl, hold rows).
 import { selectPicks, MIN_PICK_SCORE } from './sell-priority.js';
 import pickFloor from '../../../tests/fixtures/sell-priority/pick-floor.json';
 
 describe('selectPicks', () => {
-  // Minimal row shape - real callers pass the full `results` row (name,
-  // slug, clearing_price, …); selectPicks only reads these and timing.
   function row(overrides = {}) {
     return { sellable: 5, patience: false, sell_score: 50, ...overrides };
   }

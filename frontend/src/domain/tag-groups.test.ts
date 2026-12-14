@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { tagGroup, topTags } from './tag-groups';
 import { tagLabel, tagMatches } from '../desktop/selling/tag-labels';
 
-// The vocabularies and the canonical form are native (market_domain::tags,
-// tested there); these run through the view module.
 describe('tag groups', () => {
   it('sorts tags the way the game does, with names last', () => {
     expect(tagGroup('relic')).toBe('type');

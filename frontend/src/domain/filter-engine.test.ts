@@ -22,9 +22,6 @@ function market(items, extra = {}) {
 
 const item = (overrides = {}) => ({ avg: 50, low_sell: 45, top_buy: 40, vol: 10, ratio: 1, ...overrides });
 
-// score_inventory's answer for each owned row. Scoring itself is native and
-// tested there (tests/fixtures/inventory-scoring.json); these tests are about
-// the filter cascade and the row it builds around a fact.
 const fact = (key, overrides = {}) => ({
   key, sellable: 1, clearing_price: 45, sell_score: 10, patience: false, ducats: null, plat_per_100d: null,
   potential_plat: 50, raw_value: 50, medians_7d: [], median_90d: null, delta_90d_pct: null, timing: 'neutral',
@@ -58,7 +55,6 @@ describe('the table order', () => {
 });
 
 describe('computeResults', () => {
-  // The rows stay in the module between filter changes, keyed by their inputs.
   it('answers a new inventory, new scores or a new market with their own rows', () => {
     const mkt = market({ a: item(), b: item() });
     const first = owned(rec('a'));
@@ -68,7 +64,6 @@ describe('computeResults', () => {
     expect(computeResults(second, mkt, baseFilters(), factsFor(second)).map(r => r.slug)).toEqual(['a', 'b']);
     expect(computeResults(first, mkt, baseFilters(), factsFor(first, { a: { sell_score: 99, sellable: 3 } }))[0].sellable).toBe(3);
     expect(computeResults(first, market({ a: item({ avg: 1 }) }), { ...baseFilters(), minPrice: 5 }, firstFacts)).toEqual([]);
-    // The same inputs again, under another filter, read the rows they put.
     expect(computeResults(first, mkt, { ...baseFilters(), minPrice: 60 }, firstFacts)).toEqual([]);
     expect(computeResults(first, mkt, baseFilters(), firstFacts).map(r => r.slug)).toEqual(['a']);
   });

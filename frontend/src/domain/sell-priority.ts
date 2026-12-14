@@ -1,25 +1,14 @@
-// The sell-priority rules the views apply synchronously. Each rule is native
-// (market_domain::math::sell_priority, documented there) and runs from the
-// view module (native.ts); this file is the call shape plus the thresholds the
-// views print in tooltips. The score comes from score_inventory on the desktop
-// and from the pipeline's handoff_sample on the homepage.
-
 import { call } from './native';
 import { LIQUID_VOL, MIN_PICK_SCORE } from '../contracts/generated/web';
 
-/** The thin-book line the tags print and the Top-picks floor the picks
- *  tooltip prints, generated from market_domain::math::sell_priority. */
 export { LIQUID_VOL, MIN_PICK_SCORE };
 
 const num = (v: unknown) => Number(v) || 0;
 
-// Where today's median sits in its 90-day channel: native scoring::timing
-// decides it (tests/fixtures/sell-priority/timing.json). "hold" is a dip near
-// the 90-day low, "drop" the same on heavy selling, "peak" a corroborated high.
+// Where today's median sits in its 90-day channel: "hold" is a dip near the
+// 90-day low, "drop" the same on heavy selling, "peak" a corroborated high.
 export type TimingState = 'hold' | 'drop' | 'peak' | 'neutral';
 
-// Only the fields selectPicks reads. Generic so the caller's full row passes
-// through untouched: the picks UI and the listing modal need most of it.
 export interface PickCandidate {
   sellable: number;
   patience: boolean;

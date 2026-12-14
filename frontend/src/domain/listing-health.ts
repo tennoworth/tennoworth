@@ -1,15 +1,8 @@
-// Listing health - the state of each of YOUR live WFM listings against two
-// things the panel can know right now: the live top-of-book for that exact
-// tier (with your own order already excluded - see wfm-trading `market::live_top`), and
-// what your latest inventory scan says you still own.
-//
-// This is deliberately not the snapshot-based drift check in `order-drift.ts`
-// (which stays as the always-available fallback). Live data removes that
-// module's two caveats - the snapshot lags by up to 3 h and cannot tell whose
-// order is whose - so the verdicts can be blunter. Everything is a
-// suggestion; the user clicks. The verdicts are native: what each listing's
-// player owns is the desktop's order verdict (`order_verdicts`), worded here by
-// market_domain::listing; this file reads the stored preferences.
+// Listing health: each of your live WFM listings against the live top-of-book
+// for that exact tier (your own order excluded) and what your latest inventory
+// scan says you still own. Unlike the snapshot drift check in order-drift.ts,
+// live data has no 3 h lag and knows whose order is whose, so the verdicts can
+// be blunter. Everything is a suggestion; the user clicks.
 
 import { MAX_HEALTH_TOLERANCE, type HealthInput, type HealthIssue, type HealthKind, type HealthPrefs, type HealthReport } from '../contracts/generated/web';
 import { call } from './native';
@@ -17,15 +10,11 @@ import { DEFAULT_PRICE_RULE, type PriceRule } from './price-rule';
 
 export type { HealthInput, HealthIssue, HealthKind, HealthPrefs, HealthReport };
 
-/** The largest tolerance the check accepts (listing::MAX_HEALTH_TOLERANCE). */
 export { MAX_HEALTH_TOLERANCE };
 export const HEALTH_KINDS: readonly HealthKind[] = ['overpriced', 'underbid', 'underpriced', 'excess-qty', 'not-owned', 'kept-qty', 'over-listed', 'rank-short'];
 
-/** The verdicts from before preferences existed. */
 const DEFAULT_HEALTH_PREFS: HealthPrefs = { rule: DEFAULT_PRICE_RULE, tolerance: 0, muted: [] };
 
-/** Reads the `listing-health` setting. The rule is passed in because it has
- *  its own `price-rule` setting, shared with the Sell view. */
 export function parseHealthPrefs(raw: string | null, rule: PriceRule): HealthPrefs {
   const fallback = { ...DEFAULT_HEALTH_PREFS, rule };
   if (!raw) return fallback;

@@ -118,7 +118,6 @@ describe('trade readings', () => {
 });
 
 describe('ledger charts', () => {
-  // Built from local dates so the expectations hold in any time zone.
   const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime() / 1000;
   const sale = (plat, secs) => t('sale', plat, secs, [g('X')]);
 
@@ -151,10 +150,7 @@ describe('ledger charts', () => {
     expect(weeklySales([], 12, now)).toHaveLength(1);
   });
 
-  // Only a zone with daylight saving can fail this (TZ=America/New_York does
-  // when weeks step by fixed milliseconds); under UTC it always passes.
   it('steps weeks by calendar date across a daylight-saving change', () => {
-    // A trade long before keeps every week, so the steps back are all checked.
     const weeks = weeklySales([t('purchase', 1, at(2026, 9, 1), [r('Y')])], 6, at(2026, 11, 4) * 1000);
     expect(weeks).toHaveLength(6);
     for (const w of weeks) {

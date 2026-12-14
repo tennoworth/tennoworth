@@ -1,11 +1,3 @@
-// Riven rules the Rivens view applies. Extraction from the DE inventory, the
-// weapon join, the band choice, the stat join, splicing, the comps filter and
-// the similarity score and the roll guide's verdict are native
-// (market_domain::rivens, documented there)
-// and run from the view module (native.ts); this file is their call shape plus
-// the display the view prints: stat labels, auction stat lines, polarity
-// glyphs and the copyable bug report.
-
 import type { Inventory, Market, RivenAttribute, RivenDispoChange, RivenStatTier, RivenSurface } from '../contracts/data';
 import type { OwnedRiven, RivenStatFilterPlan, RollCheck, SpliceRecipe } from '../contracts/generated/web';
 import { call, native } from './native';
@@ -64,8 +56,6 @@ function bandChoice(r: Pick<OwnedRiven, 'slug' | 'rerolls'>, stats: Market['rive
   return tier ? { tier, closest: (band & 4) !== 0 } : null;
 }
 
-/** The most recent disposition change for a weapon: the rolling log is
- *  newest first, so this is a keyed read rather than a rule. */
 export function dispoChangeFor(
   slug: string | null,
   surface: RivenSurface | null | undefined,
@@ -117,7 +107,6 @@ function statLabel(tag: string, positive: boolean, name: string | null): string 
   return name != null ? sign + name : `${sign}${tag} (unrecognised)`;
 }
 
-/** The rows of the Rivens view, in one native call for the page on screen. */
 export function readRivenRows(rows: readonly RivenRowSource[], attrs: RivenAttribute[] | undefined): RivenRowRead[] {
   if (rows.length === 0) return [];
   const read = call({ op: 'riven_rows', input: {
@@ -160,7 +149,6 @@ export function rivenReport(riven: Pick<OwnedRiven, 'path' | 'raw'>): string | n
   try {
     fingerprint = JSON.parse(riven.raw);
   } catch {
-    // keep the string
   }
   return JSON.stringify({ ItemType: riven.path, UpgradeFingerprint: fingerprint }, null, 2);
 }

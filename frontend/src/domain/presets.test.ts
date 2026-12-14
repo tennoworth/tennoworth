@@ -14,7 +14,7 @@ describe('presetFilterValues', () => {
     const b = presetFilterValues('sets');
     a.activeTags.add('mutated');
     expect(b.activeTags.has('mutated')).toBe(false);
-    expect(PRESETS.sets.activeTags).toEqual(['set']); // the source data is untouched
+    expect(PRESETS.sets.activeTags).toEqual(['set']);
   });
 });
 

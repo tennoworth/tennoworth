@@ -1,6 +1,4 @@
-// Year-long daily price history - the `history.json` the box builds from
-// relics.run (see rust/wfm-scrape/src/pipeline/history.rs for the pipeline side).
-// The transports load it; the summaries are native (market_domain::advisor).
+// Year-long daily price history: the `history.json` the box builds from relics.run.
 
 import type { YearView } from '../contracts/generated/web';
 import { call } from './native';
@@ -16,7 +14,6 @@ export interface HistorySeries {
 
 export interface History {
   generated_at: string;
-  /** ISO date of index 0. */
   start: string;
   days: number;
   /** ISO date of the last day with data (relics.run publishes with lag). */
@@ -26,8 +23,7 @@ export interface History {
 }
 
 const DAY_MS = 86_400_000;
-/** UTC midnight of a real `YYYY-MM-DD` date; null for anything else, including
- *  calendar overflow like 2025-02-31 that `Date.parse` would roll forward. */
+/** UTC midnight of a real `YYYY-MM-DD` date; null otherwise, including overflow like 2025-02-31 that `Date.parse` rolls forward. */
 export function isoDayMs(day: unknown): number | null {
   if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const ms = Date.parse(day + 'T00:00:00Z');
@@ -35,20 +31,15 @@ export function isoDayMs(day: unknown): number | null {
 }
 export const isoDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
-/** The one shape check for `history.json`, on every surface that loads it:
- *  the field that fails it, or null when the document is usable. The window
- *  must be a real date range, `through` must fall inside it, and a gap list
- *  must be dates; per-item series are checked where they are read. The cases
- *  are tests/fixtures/history/cases.json, which market_domain::history (the
- *  desktop cache's gate and the producer's tests) reads as well. */
+/** The shape check for `history.json`: the window must be a real date range,
+ *  `through` must fall inside it, and a gap list must be dates. Cases are in
+ *  tests/fixtures/history/cases.json, shared with market_domain::history. */
 export function historyProblem(h: unknown): string | null {
   if (!h || typeof h !== 'object' || Array.isArray(h)) return 'document';
   const o = h as Record<string, unknown>;
   const start = isoDayMs(o.start);
   if (start === null) return 'start';
   if (!Number.isInteger(o.days) || (o.days as number) < 1 || (o.days as number) > 4000) return 'days';
-  // Date.parse also takes a bare date and an offset-less stamp, read in the
-  // visitor's time zone; the stamp must name its offset.
   if (typeof o.generated_at !== 'string' || !RFC3339.test(o.generated_at) || !Number.isFinite(Date.parse(o.generated_at))) return 'generated_at';
   if (!o.items || typeof o.items !== 'object' || Array.isArray(o.items)) return 'items';
   if (o.through != null) {

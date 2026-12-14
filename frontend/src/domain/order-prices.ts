@@ -6,7 +6,6 @@ import { native } from './native';
 const wasmNumber = (value: unknown) => typeof value === 'number' ? value : Number.NaN;
 const orNull = (value: number) => Number.isNaN(value) ? null : value;
 
-/** The per-unit price of a listing (market_domain::listing::unit_price). */
 export function orderUnitPrice(platinum: number, perTrade?: number | null): number | null {
   return orNull(native().web_order_unit_price(wasmNumber(platinum), wasmNumber(perTrade ?? 1)));
 }

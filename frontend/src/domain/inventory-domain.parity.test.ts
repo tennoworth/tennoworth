@@ -6,8 +6,6 @@ import type { ScoredInventoryFact } from '../contracts/generated/domain';
 
 const filters: FilterState = { minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: 999, activeTags: new Set(), vaultOnly: false, ducatsOnly: false, minVol: 0, minMedian: 0, typesAny: [], sparesOnly: false, adviceOnly: false };
 
-// market-domain scores these cases (scoring.rs reads the same file); the table
-// must show what it answered without re-deriving any of it.
 describe('the Sell table shows the native inventory facts', () => {
   for (const row of scoring.cases) it(row.name, () => {
     const request = row.request;

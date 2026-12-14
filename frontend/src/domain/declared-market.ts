@@ -1,7 +1,3 @@
-// The part of a snapshot a native operation reads: the top-level keys it
-// declares and, of each item, only the fields any of them read. Both lists are
-// fixtures the Rust tests replay, so trimming them cannot change an answer.
-// The whole snapshot serialises to megabytes per call on the UI thread.
 import type { Market } from '../contracts/data';
 import itemFields from '../../../tests/fixtures/planners/item-fields.json' with { type: 'json' };
 import marketKeys from '../../../tests/fixtures/planners/market-keys.json' with { type: 'json' };
