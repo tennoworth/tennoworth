@@ -1,10 +1,6 @@
-//! Opt-in relic reward OCR overlay.
-//!
-//! The automatic path is deliberately event-driven: EE.log's reward marker
-//! starts one bounded capture/OCR pass, and the global shortcut starts the
-//! same pass when the game's buffered log arrives too late. Captured pixels
-//! remain in memory and only normalized recognition results cross into the
-//! overlay webview.
+//! EE.log's reward marker starts one bounded capture/OCR pass, and the global
+//! shortcut starts the same pass when the game's buffered log arrives too late.
+//! Captured pixels stay in memory; only recognition results reach the webview.
 
 pub(crate) mod language;
 mod lifecycle;
@@ -48,14 +44,8 @@ const DEFAULT_SHORTCUT: &str = "Ctrl+Shift+O";
 const DEFAULT_REWARD_MARKER: &str = "Got rewards";
 const REWARD_CLOSE_MARKER: &str = "Relic reward screen shut down";
 const REWARD_SLOT_MARKER: &str = "ProjectionRewardChoice.lua: Missing icon data!";
-/// Below this a reading is shown as "check name" rather than recommended. The
-/// webview's card and the Wayland-drawn card both read it: the webview through
-/// the generated bindings, so the two overlays cannot disagree on a slot.
+/// Below this a reading is shown as "check name" rather than recommended.
 pub(crate) const RECOMMENDATION_CONFIDENCE: f64 = 0.9;
-/// The card-scale setting's range. A value outside it is clamped when saved and
-/// when loaded, so narrowing the range also bounds a scale stored under the
-/// old one; the settings slider reads the same bounds through the generated
-/// bindings.
 pub(crate) const CARD_SCALE_MIN: f64 = 0.75;
 pub(crate) const CARD_SCALE_MAX: f64 = 1.5;
 // Warframe sizes this part of the reward UI from the viewport height. Keeping
@@ -65,9 +55,7 @@ const REWARD_SLOT_SPACING_PER_HEIGHT: f64 = 0.221;
 const REWARD_CARD_WIDTH_PER_HEIGHT: f64 = 0.226;
 // The two text lines of a reward title and nothing above them: a crop that
 // takes in the item art garbles the upper line of a two-line title drawn over
-// a bright item. Measured on a French capture at five display shapes, every
-// top from 0.372 to 0.382 reads all four titles at this crop width; at half
-// the width only 0.380 does.
+// a bright item. Measured on a French capture at five display shapes.
 const REWARD_TITLE_TOP_PER_HEIGHT: f64 = 0.377;
 const REWARD_TITLE_HEIGHT_PER_HEIGHT: f64 = 0.058;
 const REWARD_TITLE_TARGET_WIDTH: u32 = 512;
@@ -126,7 +114,6 @@ pub struct OverlayStageTimings {
 #[serde(rename_all = "camelCase")]
 pub struct OverlayLastRun {
     pub outcome: String,
-    /// What went wrong, when something did. `outcome` is text for the user.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub problem: Option<ProblemCode>,
     pub trigger_source: String,
@@ -145,9 +132,7 @@ pub struct OverlayStatus {
     pub presentation_backend: String,
     pub placement: String,
     pub ocr_ready: bool,
-    /// The language reward names are read in (a warframe.market code).
     pub ocr_language: String,
-    /// Why recognition is not (yet) in the chosen language, when it is not.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ocr_language_note: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -217,10 +202,8 @@ pub struct OverlayState {
     last_reward_marker: Mutex<Option<String>>,
     current_result: Mutex<Option<RelicOverlayResult>>,
     ocr: OcrWorker,
-    /// The worker for a non-English game, once its model is in place.
     localized_ocr: Mutex<Option<(&'static str, Arc<OcrWorker>)>>,
     preparing_language: AtomicBool,
-    /// Downloaded non-English models; `None` when app data is unavailable.
     models_dir: Option<PathBuf>,
     diagnostics_root: PathBuf,
 }
@@ -292,8 +275,6 @@ impl OverlayState {
         status.last_run = Some(run);
     }
 
-    // Seeded from `preferred_presentation_backend()` at construction; only the
-    // Linux presentation path ever changes it at runtime.
     #[cfg(target_os = "linux")]
     fn set_presentation_backend(&self, backend: &str) {
         let mut status = self.status.lock().unwrap_or_else(|e| e.into_inner());
@@ -412,9 +393,6 @@ pub fn current_overlay_result(state: State<'_, OverlayState>) -> Option<RelicOve
         .clone()
 }
 
-/// Where to place the preview. Wayland has no primary monitor, so Tauri reports
-/// none there and the preview used to fail with "no primary monitor is
-/// available"; the app window's monitor, then any monitor, is a good stand-in.
 fn preview_monitor(app: &AppHandle) -> Result<tauri::Monitor, String> {
     if let Some(monitor) = app
         .primary_monitor()
@@ -435,9 +413,6 @@ fn preview_monitor(app: &AppHandle) -> Result<tauri::Monitor, String> {
         .ok_or_else(|| "no monitor is available".to_string())
 }
 
-/// Where the preview is laid out. Under gamescope that is the game's own
-/// resolution, the space the overlay is placed in there.
-/// The area as x, y, width and height.
 fn preview_area(app: &AppHandle) -> Result<(i32, i32, u32, u32), String> {
     #[cfg(target_os = "linux")]
     if crate::gamescope::active() {
@@ -608,13 +583,9 @@ pub fn ocr_boot_probe(state: State<'_, OverlayState>) -> Result<(), String> {
 
 #[tauri::command]
 pub fn scan_overlay_now(app: AppHandle) -> Result<(), String> {
-    // The settings button is a hand-off to the game: leaving the dashboard in
-    // front makes a correctly positioned transparent overlay look embedded in
-    // Tennoworth instead. A global-shortcut capture already has Warframe in
-    // front and does not take this path. Gaming Mode has no tray and does not
-    // bring the game forward, so hiding there leaves a black screen and an app
-    // that cannot be reached again. It shows one app at a time and captures
-    // only what is in front, so wait for the player to switch to the game.
+    // Gaming Mode has no tray and does not bring the game forward, so hiding
+    // there leaves a black screen; it captures only the app in front, so wait
+    // for the player to switch to the game.
     if crate::gamescope::active() {
         return trigger_capture(&app, "settings button");
     }
@@ -626,17 +597,13 @@ pub fn scan_overlay_now(app: AppHandle) -> Result<(), String> {
     trigger_capture(&app, "settings button")
 }
 
-/// How long a capture waits, in Gaming Mode, for the game in front.
 const GAME_SWITCH_WAIT: Duration = Duration::from_secs(15);
 const GAME_FOCUS_POLL: Duration = Duration::from_millis(200);
-/// gamescope swaps the visible app on its next frames.
 const GAMESCOPE_SWAP_SETTLE: Duration = Duration::from_millis(400);
 
-/// Gaming Mode shows one app at a time and its screenshot holds only that app,
-/// so a capture taken while TennoWorth is in front reads TennoWorth: a reward
-/// screen the log announced while the player was here was never seen. Every
-/// capture there waits for the player to switch back to the game; the reward
-/// screen stays up meanwhile. True when it had to wait.
+/// Gaming Mode's screenshot holds only the app in front, so a capture taken
+/// while TennoWorth is in front reads TennoWorth. Every capture there waits for
+/// the player to switch back to the game; the reward screen stays up meanwhile.
 fn wait_for_game_in_gaming_mode() -> Result<bool, String> {
     if !crate::gamescope::active() {
         return Ok(false);
@@ -652,8 +619,6 @@ fn wait_for_game_in_gaming_mode() -> Result<bool, String> {
     Ok(switched)
 }
 
-/// Ok(true) once the game came to the front after waiting, Ok(false) when it
-/// already was or focus cannot be read.
 fn wait_for_game_in_front(
     mut focus: impl FnMut() -> crate::vision::focus::GameFocus,
     wait: Duration,
@@ -665,8 +630,6 @@ fn wait_for_game_in_front(
     loop {
         match focus() {
             GameFocus::Focused(_) => return Ok(waited),
-            // gamescope always names the app in front, so no answer means the
-            // X server could not be asked: capture as before rather than stall.
             GameFocus::Unknown => return Ok(false),
             GameFocus::Background => {}
         }
@@ -703,7 +666,6 @@ pub fn register_configured_shortcut(app: &AppHandle) {
     }
 }
 
-/// The language the overlay should read in: the setting, else the game's log.
 fn wanted_language(app: &AppHandle) -> language::Resolved {
     let setting = app
         .state::<OverlayState>()
@@ -729,8 +691,6 @@ fn set_language_status(state: &OverlayState, code: &str, note: Option<String>) {
     status.ocr_language_note = note;
 }
 
-/// Get the configured language's model ready before the next reward screen,
-/// so the first scan in a new language does not fall back to English.
 pub fn prepare_configured_language(app: &AppHandle) {
     let Some(state) = app.try_state::<OverlayState>() else {
         return;
@@ -746,9 +706,6 @@ pub fn prepare_configured_language(app: &AppHandle) {
     let _ = ocr_for_scan(app);
 }
 
-/// The language this scan reads and its worker (`None` = the English one). A
-/// language whose model is not ready starts preparing in the background, and
-/// the scan reads English meanwhile rather than waiting on a download.
 fn ocr_for_scan(app: &AppHandle) -> (language::OcrLanguage, Option<Arc<OcrWorker>>) {
     let state = app.state::<OverlayState>();
     let target = match wanted_language(app) {
@@ -1204,9 +1161,6 @@ fn capture_and_recognize(
                         Err(error) => last_error = Some(error),
                     }
                 }
-                // Full-frame sparse OCR is the compatibility fallback, not the
-                // normal hot path. Run it once only after the inexpensive
-                // centered crops have had time to catch a drawing transition.
                 let current_expected = state.expected_slots.load(Ordering::Acquire);
                 if consensus.resolve(current_expected, true).is_none() && attempt == 2 {
                     match read_dynamic_layout(

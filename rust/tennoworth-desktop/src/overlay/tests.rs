@@ -54,9 +54,6 @@ fn exact_and_guarded_fuzzy_matches_resolve_but_noise_does_not() {
     assert!(got[1].confidence >= 0.82 && got[1].confidence < 1.0);
 }
 
-/// Reward names that contain another reward's letters. Every pair here was
-/// read as the shorter item, or chosen only by alphabetical luck, while
-/// containment ignored word boundaries.
 #[test]
 fn a_reward_is_not_read_as_a_shorter_name_hidden_inside_it() {
     let names = [
@@ -891,13 +888,6 @@ fn diagnostics_retention_keeps_the_newest_ten_runs() {
     std::fs::remove_dir_all(root).expect("clean diagnostics fixture");
 }
 
-// ---- corpus gate: the plan's acceptance criteria, driven end to end ----
-//
-// ">=95% correct visible-slot recognition" and "0 wrong best-pick marks in
-// the gate corpus": synthetic reward screens run through the REAL pipeline
-// (parse_tsv_lines -> layout_from_lines -> assemble_result) with the OCR
-// seams injected, and every recognized slot and best-pick mark is asserted.
-
 fn corpus_frame() -> CapturedFrame {
     CapturedFrame {
         image: RgbaImage::new(2560, 1440),
@@ -908,8 +898,6 @@ fn corpus_frame() -> CapturedFrame {
     }
 }
 
-/// A reward band: one line per name, left to right, centered in the band
-/// the pipeline filters on, with mission/HUD noise around it.
 fn corpus_screen(names: &[&str]) -> Vec<TsvLine> {
     let n = names.len().max(1);
     let spacing = 2560.0 / (n as f64 + 1.0);
@@ -1148,8 +1136,6 @@ fn corpus_two_reward_screen_detects_both() {
     assert_eq!(read.matches.len(), 2);
 }
 
-/// A reward band cut from a 2560x1440 capture at `x`, 480, as the game would
-/// draw it on common display shapes.
 fn display_shapes(band: &[u8], x: i64) -> [(&'static str, RgbaImage); 5] {
     let band = image::load_from_memory(band).unwrap().to_rgba8();
     let mut source = RgbaImage::new(2560, 1440);
@@ -1170,8 +1156,7 @@ fn display_shapes(band: &[u8], x: i64) -> [(&'static str, RgbaImage); 5] {
 }
 
 /// A two-line title reaches up over the item art, here a white helmet. The
-/// fast title crops must read it as they read the three single-line titles
-/// beside it (issue #466).
+/// fast title crops must read it as they read the single-line titles beside it.
 #[test]
 #[ignore = "requires fra.traineddata in TENNOWORTH_TESSDATA_DIR"]
 fn real_french_capture_reads_a_two_line_title_on_common_display_shapes() {

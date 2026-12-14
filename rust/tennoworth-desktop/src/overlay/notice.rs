@@ -1,11 +1,6 @@
-//! In-game notices: a short card over the focused game for a notification the
-//! player opted to see there.
-//!
-//! The card shares the overlay's guarantees (click-through, never focused,
-//! never injects input) but not its surface: the reward card and the notice
-//! each own a window/layer, so their hide timers cannot cancel one another.
-//! A reward screen always wins - presenting a reward card hides the notice,
-//! and no notice is shown while a reward card is up.
+//! The notice card shares the overlay's guarantees: click-through, never
+//! focused, never injects input. A reward screen always wins - presenting a
+//! reward card hides the notice, and no notice is shown while one is up.
 //!
 //! There is no queue. A newer notice replaces the one on screen, and one that
 //! cannot be shown now (reward card up, hourly cap reached, overlay failed) is
@@ -25,7 +20,6 @@ use super::OverlayState;
 use crate::services::notifications::InGameRequest;
 use crate::vision::focus::{GameFocus, GameWindow};
 
-/// The card's design size; both renderers lay out on it and scale.
 pub const NOTICE_WIDTH: f64 = 420.0;
 pub const NOTICE_HEIGHT: f64 = 88.0;
 /// Long enough to read a name and a price, short enough not to linger over play.
@@ -52,7 +46,6 @@ pub struct NoticeState {
     shown: Mutex<VecDeque<Instant>>,
 }
 
-/// Why a notice was not shown in game.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NotShown {
     RewardCard,
@@ -60,7 +53,6 @@ pub enum NotShown {
     Failed(String),
 }
 
-/// Count this showing against the hourly cap, or refuse it.
 fn take_slot(shown: &mut VecDeque<Instant>, now: Instant) -> bool {
     while shown
         .front()
@@ -95,11 +87,9 @@ pub(crate) fn card_geometry(game: GameWindow) -> (i32, i32, u32, u32) {
     (x, y, width, height)
 }
 
-/// The game's own word on its focus, from its log's `WM_ACTIVATEAPP` lines:
-/// 0 unheard, 1 focused, 2 in the background.
+/// The game's own word on its focus, from its log's `WM_ACTIVATEAPP` lines.
 static LOG_FOCUS: AtomicU8 = AtomicU8::new(0);
 
-/// The game log reported the game window gaining or losing focus.
 pub(crate) fn note_log_focus(focused: bool) {
     LOG_FOCUS.store(if focused { 1 } else { 2 }, Ordering::SeqCst);
 }
@@ -112,11 +102,9 @@ fn log_focus() -> Option<bool> {
     }
 }
 
-/// Where a card goes, or `None` when the game is not in front. The desktop's
-/// answer wins. Where it cannot tell - native Wayland, some compositors - the
-/// game's own log decides, as long as the game is still running, and the card
-/// is laid out over `area`: the monitor, or the game's own resolution under
-/// gamescope.
+/// The desktop's answer on game focus wins. Where it cannot tell - native
+/// Wayland, some compositors - the game's own log decides, as long as the game
+/// is still running.
 fn focused_game(
     desktop: GameFocus,
     log: Option<bool>,
@@ -130,10 +118,8 @@ fn focused_game(
     }
 }
 
-/// In-game delivery for a notification: shown only while the game is the
-/// focused window. False means "deliver it the ordinary way": the game is not
-/// focused, neither the desktop nor the game log can tell, a reward card is
-/// up, or the card failed.
+/// Shown only while the game is the focused window; false means "deliver it
+/// the ordinary way".
 pub(crate) fn deliver(app: &AppHandle, request: &InGameRequest<'_>) -> bool {
     let Some(game) = focused_game(
         crate::vision::focus::game_focus(),
@@ -183,9 +169,8 @@ fn whisper_hint(copied: bool, gaming_mode: bool) -> String {
     }
 }
 
-/// Show a notice over the focused game window. `build` runs only once the card
-/// is cleared to appear, so its side effects (copying a whisper) never happen
-/// for a card the player will not see.
+/// `build` runs only once the card is cleared to appear, so its side effects
+/// (copying a whisper) never happen for a card the player will not see.
 pub(crate) fn present(
     app: &AppHandle,
     game: GameWindow,
@@ -219,7 +204,6 @@ pub(crate) fn present(
         .spawn(move || {
             std::thread::sleep(SHOW_FOR);
             let state = timer_app.state::<NoticeState>();
-            // A newer notice (or an explicit hide) owns the surface now.
             if state.generation.load(Ordering::Acquire) == generation {
                 hide(&timer_app);
             }
@@ -260,8 +244,6 @@ fn show(
     show_window(app, notice, x, y, width, height)
 }
 
-/// Hide the notice card, wherever it is drawn. Called by its timer, and before
-/// a reward card is presented.
 pub(crate) fn hide(app: &AppHandle) {
     let Some(state) = app.try_state::<NoticeState>() else {
         return;
@@ -285,8 +267,6 @@ pub fn current_game_notice(state: State<'_, NoticeState>) -> Option<GameNotice> 
         .clone()
 }
 
-/// The webview fallback (Windows, X11, and Wayland compositors without
-/// layer-shell). Mirrors the reward window's passive, click-through setup.
 fn show_window(
     app: &AppHandle,
     notice: &GameNotice,
@@ -353,8 +333,6 @@ fn show_window_on_main_thread(
         .set_position(PhysicalPosition::new(x, y))
         .map_err(|e| format!("positioning notice: {e}"))?;
     let payload = serde_json::to_string(notice).map_err(|e| format!("encoding notice: {e}"))?;
-    // The bridge may not exist yet on a cold window; the page then reads
-    // `current_game_notice` once it mounts.
     let _ = window.eval(format!("window.__TENNOWORTH_GAME_NOTICE__?.({payload})"));
     window.show().map_err(|e| format!("showing notice: {e}"))?;
     window
@@ -380,7 +358,6 @@ mod tests {
         };
         let desktop = GameWindow { x: 5, ..window };
         let area = || Some(window);
-        // The desktop's answer wins either way.
         assert_eq!(
             focused_game(GameFocus::Focused(desktop), Some(false), || true, area),
             Some(desktop)
@@ -389,12 +366,10 @@ mod tests {
             focused_game(GameFocus::Background, Some(true), || true, area),
             None
         );
-        // It cannot tell: the log says focused and the game is running.
         assert_eq!(
             focused_game(GameFocus::Unknown, Some(true), || true, area),
             Some(window)
         );
-        // A background game, no word from the log, or a log from a closed game.
         for (log, running) in [(Some(false), true), (None, true), (Some(true), false)] {
             assert_eq!(
                 focused_game(GameFocus::Unknown, log, || running, area),

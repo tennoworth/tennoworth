@@ -181,8 +181,6 @@ pub(super) fn centered_slot_centers(
         .collect()
 }
 
-/// Why a frame gave no layout. `message` is shown to the user and never
-/// recorded; `problem` is what the problem history may hold.
 #[derive(Debug)]
 pub(super) struct ReadError {
     pub problem: ProblemCode,
@@ -452,9 +450,6 @@ pub(super) fn local_edge_strength(profile: &[f64], x: f64) -> f64 {
         .fold(0.0, f64::max)
 }
 
-/// Recover the horizontal card grid without invoking OCR. Card borders form a
-/// repeated set of long vertical edges, so a small projection over the reward
-/// band can adjust the center and spacing before title crops are made.
 pub(super) fn detected_reward_header_layout(
     frame: &CapturedFrame,
     count: usize,
@@ -591,10 +586,6 @@ pub(super) fn layout_from_reward_header(
     best.map(|(_, _, read)| read)
 }
 
-/// The post-OCR half of read_dynamic_layout: find the reward band from the
-/// sparse-TSV lines, recover the slot grid, and match each slot crop against
-/// the catalog. Pure (the crop reader is injected) so the corpus gate can feed
-/// synthetic screens without a Tesseract engine.
 #[allow(
     clippy::indexing_slicing,
     reason = "windows(2) pairs are exactly two elements; gaps is non-empty whenever the centers.len() > 1 branch runs"
@@ -796,9 +787,8 @@ pub(super) fn compact_overlay_geometry(
     )
 }
 
-/// Assemble recognized matches into positioned, fact-joined overlay slots plus
-/// the compact window geometry. Missing matches remain visible placeholders;
-/// recommendations stay off until the complete row is known.
+/// Missing matches remain visible placeholders; recommendations stay off until
+/// the complete row is known.
 pub(super) fn assemble_result(
     frame: &CapturedFrame,
     read: LayoutRead,
