@@ -133,6 +133,8 @@ function normalizeLists(rawLists: unknown, rawCustom: unknown): { lists: Record<
   return { lists, custom, highest };
 }
 
+// Both reorder helpers return null when the move cannot change the order, so
+// a no-op writes nothing.
 function movedIds(ids: string[], id: string, direction: -1 | 1): string[] | null {
   const index = ids.indexOf(id);
   const target = index + direction;
@@ -143,7 +145,8 @@ function movedIds(ids: string[], id: string, direction: -1 | 1): string[] | null
 }
 
 // `beforeId` names the row the item should land in front of; null means the
-// end of the list.
+// end of the list. Building the result first makes "already there" a
+// comparison rather than index arithmetic.
 function reorderedIds(ids: string[], id: string, beforeId: string | null): string[] | null {
   if (!ids.includes(id) || beforeId === id) return null;
   const next = ids.filter(entry => entry !== id);

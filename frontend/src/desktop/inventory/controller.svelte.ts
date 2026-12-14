@@ -26,6 +26,8 @@ export class InventoryController {
   nativeSnapshotId = $state<number | null>(null);
   lastUpdated = $state<number | null>(null);
   catalogs = $state<Catalogs | null>(null);
+  // Raw: the snapshot is only ever replaced whole. Deep state proxied its
+  // ~3 MB, which every planner call serialized through proxy traps.
   market = $state.raw<Market | null>(null);
   resolved = $state<{ owned: Map<string, OwnedRecord>; unresolved: Record<string, number> }>({
     owned: new Map(),
@@ -256,6 +258,7 @@ export class InventoryController {
   }
 
   async #restore() {
+    // Startup can reach this after a user acts while the health check awaits IPC.
     if (this.generation !== 0) return;
     const generation = ++this.generation;
     try {
@@ -282,6 +285,8 @@ export class InventoryController {
             this.marketLoadError = t('inventory.pricesOffline');
           }
         }
+        // No explicit recompute: the results $effect tracks resolved/market and
+        // flushes before paint.
         if (generation !== this.generation) return;
         this.phase = 'done';
       }

@@ -32,20 +32,32 @@ import type { DesktopServices } from '../../contracts/services';
     /** Price reference for the drift check. Null on a snapshot-less load -
      *  the drift section simply does not render. */
     market?: Market | null;
+    /** Bumped by the parent when the WFM session unlocks - re-fetches so a
+     *  fetch gated on needs_login/needs_unlock retries automatically. */
     sessionEpoch?: number;
+    /** Desktop lock-state rejection → parent opens the saved sign-in, or the
+     *  sign-in dialog when there is none. */
     onauthrequired?: (code: 'needs_login' | 'needs_unlock') => void;
     /** Age of `market`, e.g. "3 d ago"; null when unknown. The snapshot can lag
      *  far behind its usual three-hour cadence, so its age is shown, not assumed. */
     marketStaleness?: string | null;
+    /** Live-orders summary for the shell strip / Sell summary cells: fired
+     *  once orders are loaded (and whenever the count or the health issues
+     *  change); null while nothing is loaded so those cells stay hidden. */
     onsummary?: (s: { live: number; issues: number } | null) => void;
+    /** Whether the orders view is on screen. The view stays mounted while
+     *  hidden, so each return refreshes, with the last rows kept in view. */
     active?: boolean;
     /** The player's price rule and health filters; absent = built-in verdicts. */
     healthPrefs?: HealthPrefs;
+    /** Fired after every fetch of the orders and every change made here, so
+     *  the parent re-reads native holdings for the Keep status. */
     onchanged?: () => void;
     /** Opens the Keep editor, for a listing that sells kept copies: keeping
      *  fewer is the other way to fix it. Absent while the keep rules cannot
      *  be edited to any effect (a crafting goal that does not resolve). */
     onkeeprules?: () => void;
+    /** The wall clock, epoch ms; tests inject one. */
     now?: () => number;
   }
 
@@ -65,6 +77,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   // apart from `confirmId` on purpose: one order can appear in both the queue
   // and the table, and arming one must not arm the other.
   let healthConfirmId = $state<string | null>(null);
+  // Which row's Delete button should take focus back once a cancel replaces the
+  // confirmation. Null everywhere else, so an ordinary render cannot steal it.
   let restoreFocusTo = $state<string | null>(null);
   let bulkBusy = $state(false);
 
@@ -95,8 +109,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       })
       .catch((e: unknown) => {
         if (gen !== loadGen) return;
-        // A locked/no-login session is an auth hand-off, not a load error, so a
-        // cancelled dialog leaves an actionable "unlock required" state.
+        // A locked/no-login session is an auth hand-off, not a load error: a
+        // cancelled dialog leaves an actionable "unlock required" state, and
+        // the sessionEpoch bump re-fires this fetch on success.
         if (e instanceof DesktopCmdError && (e.code === 'needs_login' || e.code === 'needs_unlock')) {
           phase = 'locked';
           // A hidden view never asks for sign-in: the user may have just
@@ -109,6 +124,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       });
   }
 
+  // Only sessionEpoch triggers a load: the transport is read untracked, so a
+  // parent re-passing its props cannot refetch.
   $effect(() => {
     void input.sessionEpoch;
     // A session change while the view is hidden (a logout from Settings) drops
@@ -284,6 +301,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     );
   });
 
+  // Applies the suggestion as a normal price edit - same transport call and
+  // success assertion, so a WFM rejection cannot silently desync the row.
   async function reprice(row: DriftRow): Promise<void> {
     const o = orders.find((x) => x.id === row.id);
     if (!o) return;
@@ -323,6 +342,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   // the scan vouches for, and when a watched scan grows too old to. Null until
   // read, and while it cannot be: no listing is then measured.
   let verdicts = $state.raw<OrderVerdicts | null>(null);
+  // The last read failed or answered nothing readable, as against not read yet.
   let verdictsFailed = $state(false);
   let verdictGen = 0;
   function loadVerdicts(): void {
@@ -363,6 +383,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     return () => { clearTimeout(timer); clearInterval(watch); document.removeEventListener('visibilitychange', onReturn); window.removeEventListener('focus', onReturn); };
   });
 
+  // Nothing to assess before a live check or a verdict; the tally is still native.
   let healthReport = $derived.by(() => {
     const judged = verdicts?.orders ?? {};
     const checked = liveTop.quotes.size > 0 || Object.keys(judged).length > 0;
@@ -465,6 +486,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     }
   }
 
+  // A missing catalogue entry still leaves the validated item id visible.
   function itemName(o: OwnOrder): string {
     return (
       o.name ||
@@ -576,6 +598,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   function canFix(h: HealthIssue): boolean {
     return h.fixable ?? true;
   }
+  /** Whether a listing's fix can also be a change to the keep rules. */
   function keepRulesFor(h: HealthIssue): (() => void) | null {
     return h.kind === 'kept-qty' && !uncertain(h) ? input.onkeeprules ?? null : null;
   }
@@ -592,6 +615,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     healthConfirmId = null;
     restoreFocusTo = id;
   }
+  // Arming replaces the control the user activated, and cancelling replaces it
+  // back. Focus follows the replacement so a keyboard user keeps their place
+  // instead of being dropped on the document body.
 
   function driftWhy(d: DriftRow): string {
     // delta_pct is a fraction of your ask, not of the snapshot price, so the
@@ -650,8 +676,11 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     /** Listings native measured against the scan, of those it could: the
      *  Keep status says the same. */
     get measured() { return verdicts?.checked ?? { count: 0, of: 0 }; },
+    /** Whether a listing was measured against a scan that is evidence. */
     get ownedChecked() { return healthReport.ownedChecked; },
+    /** Why no listing was measured against the scan, when the app says. */
     get uncheckedWhy() { return uncheckedWhy; },
+    /** The panel line for `uncheckedWhy`. */
     get uncheckedText() { return uncheckedWhy ? UNCHECKED[uncheckedWhy]() : null; },
     get overpricedText() { return t(ownRule ? 'orders.health.overRule' : 'orders.health.overpriced'); },
     get underpricedText() { return t(ownRule ? 'orders.health.underRule' : 'orders.health.underpriced'); },

@@ -9,6 +9,9 @@
 
   let { demand }: { demand: DemandRead } = $props();
 
+  // Terse on purpose: a fixed-layout table cell cannot grow, and the full phrases
+  // ("sells today", "underpriced") were clipped mid-word. The long form moves
+  // into the tooltip.
   const LABEL: Record<DemandRead['liquidity'], MessageKey | null> = {
     'sells-today': 'demand.fast',
     underpriced: 'demand.cheap',
@@ -54,6 +57,8 @@
   .share {
     font-variant-numeric: tabular-nums;
   }
+  /* The arrow is the only marker that this number belongs to the parent, so it
+     gets a label rather than being purely decorative. */
   .inh {
     color: var(--muted);
     font-size: var(--text-caption);

@@ -80,6 +80,7 @@ export class ListingReceipts {
     return latest;
   }
 
+  /** Copies listed this session for one row, across ranks. */
   listedFor(slug: string, subtype: string | null | undefined): number {
     let total = 0;
     for (const receipt of this.byItem.values()) if (receipt.slug === slug && receipt.subtype === (subtype ?? null)) total += receipt.quantity;

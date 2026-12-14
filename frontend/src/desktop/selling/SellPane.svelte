@@ -33,12 +33,14 @@
     resolved: { owned: Map<string, OwnedRecord>; unresolved: Record<string, number> };
     allocation?: ProtectionState | null;
     results: SellRow[]; deltas: Map<string, number>; totalPotential: number;
+    /** Every sellable item, before this view's filters: the sidebar's count. */
     allSellable?: number | null;
     prevSummary?: { owned: number; sellable: number; potential: number } | null;
     sinceScan?: { added: number; changed: number; removed: number } | null;
     ordersSummary?: { live: number; issues: number } | null;
     marketFreshness: 'unknown' | 'fresh' | 'aging' | 'stale';
     marketStaleness: string | null; marketLoadError: string | null;
+    /** Loads the price snapshot again after it failed; busy while it runs. */
     onreloadmarket?: () => void; marketReloading?: boolean;
     listableRows: SellRow[]; availableTags: Array<[string, number]>; availableTypes: string[];
     visibleColumns: string[] | null; presetSort: TableSort | null;
@@ -46,6 +48,7 @@
     emptyReason: EmptyReason | null; activePreset: PresetName | null; reserveCopies: number;
     filtersOpen: boolean; sellOnboardingDismissed: boolean;
     keepCopiesNudgeDismissed: boolean;
+    /** What this session listed, so a listed pick says so in its own row. */
     receipts?: ListingReceipts;
     onmakevisible?: (receipt: ListingReceipt) => void;
     onopenorders?: () => void;
@@ -54,6 +57,7 @@
     dismissSellOnboarding(): void; dismissKeepCopiesNudge(): void;
     openListingFlow(rows?: ListingCandidate | ListingCandidate[]): void;
     pendingBanner: Snippet;
+    // The keep-rules strip: rendered under the view title, after stale-data notices.
     keep?: Snippet;
     calculationPending?: boolean;
     calculationError?: string | null;
@@ -72,6 +76,7 @@
     /** Copies on each row's own open order, which its listing replaces, so
      *  a pick is priced for the copies the review sends. */
     liveListed?: (row: SellRow) => number;
+    /** For quoting a pick at the price its listing starts at. */
     priceRule?: PriceRule | null;
     market?: Market | null;
   }
@@ -100,9 +105,15 @@
   tradeAllowance = null, bulkSlugs = null, liveListed = () => 0, priceRule = null, market = null,
   }: Props = $props();
 
+  // Was inline in the template, so it re-filtered the whole results array on
+  // EVERY render of this pane - including every keystroke in the name filter,
+  // which cannot change the answer. $derived recomputes only when results does.
   let calculationReady = $derived(!calculationPending && !calculationError);
   let sellableCount = $derived(results.filter((r) => r.sellable > 0).length);
 
+  // Since-last-scan deltas for the summary cells. prevSummary is the previous
+  // snapshot pushed through the same filter cascade, so each Δ is in the cell's
+  // own units. Null (no previous scan this session) hides them.
   let ownedDelta = $derived(prevSummary ? resolved.owned.size - prevSummary.owned : null);
   let sellableDelta = $derived(prevSummary ? sellableCount - prevSummary.sellable : null);
   let potentialDelta = $derived(prevSummary ? Math.round(totalPotential - prevSummary.potential) : null);
@@ -128,12 +139,15 @@
     const key = typeLabelKey(type);
     return key ? t(key) : type;
   };
+  // Alphabetical by the name shown, in the player's language; All stays first.
   let typeOptions = $derived([
     { value: 'all', label: t('sell.allTypes') },
     ...availableTypes
       .map((type) => ({ value: type, label: typeLabel(type) }))
       .sort((a, b) => a.label.localeCompare(b.label, formatLocale())),
   ]);
+  // Preset names and hints come from the catalog by preset name; a preset
+  // without catalog text fails the type check.
   const PRESET_TEXT: Record<PresetName, [MessageKey, MessageKey]> = {
     default: ['sell.preset.default', 'sell.preset.default.hint'],
     spares: ['sell.preset.spares', 'sell.preset.spares.hint'],
@@ -161,9 +175,12 @@
   };
   let tagsOpen = $state(false);
   let tagQuery = $state('');
+  // Opening the list moves focus into its box; one light pass shows where.
   let narrowFocused = $state(false);
   let narrowPulse = $state(0);
   let topTagSet = $derived(new Set(topTags(availableTags)));
+  // While the list is open nothing moves under the pointer: a tag picked there
+  // stays where it is, and joins the line once the list closes.
   let lineWhileOpen = $state<ReadonlySet<string>>(new Set());
   let shownTags = $derived(availableTags.filter(([tag]) => topTagSet.has(tag) || (tagsOpen ? lineWhileOpen : activeTags).has(tag)));
   let moreTags = $derived(availableTags.filter(([tag]) => !topTagSet.has(tag)));
@@ -183,8 +200,10 @@
   let snoozedPicks = $state(new Set<string>());
   // A pick hidden here keeps its slot as an Undo receipt until the pick set
   // itself changes (a new scan or scope), so the next List never moves under
-  // the pointer.
+  // the pointer. Keyed on the picks' identities, not the array: background
+  // recalculation rebuilds the array without changing what is picked.
   let receiptKeys = $state(new Set<string>());
+  // Sorted, so two picks on an equal score swapping places is not a new set.
   let pickSignature = $derived(allPicks.map((p) => p.key ?? p.slug).sort().join('|'));
   let shownSignature = '';
   $effect(() => {
@@ -192,6 +211,8 @@
     untrack(() => { if (signature !== shownSignature) { shownSignature = signature; if (receiptKeys.size) receiptKeys = new Set(); } });
   });
   let picks = $derived(allPicks.filter((p) => !snoozedPicks.has(p.key ?? p.slug) || receiptKeys.has(p.key ?? p.slug)));
+  // Hiding and undoing swap the row's buttons, so focus follows to the
+  // replacement in the same row rather than falling to the page.
   const pickControl = (key: string, cls: string) => () => [...document.querySelectorAll<HTMLElement>(`.pick-actions .${cls}[data-pick]`)].find((el) => el.dataset.pick === key);
   function snoozePick(key: string) {
     snoozedPicks = new Set([...snoozedPicks, key]);
@@ -241,6 +262,9 @@
   const listedReceipt = (p: SellRow) => receipts?.forRow(p.slug, p.subtype);
   const clock = (at: number) => new Date(at).toLocaleTimeString(formatLocale(), { hour: '2-digit', minute: '2-digit' });
 
+  // Row B "active filter" chips - the Filters popover's state surfaced as
+  // removable chips so a narrowed table never reads as a mysteriously short
+  // one. Each × resets that one filter to its wide-open value.
   let activeFilterChips = $derived.by(() => {
     const out = [];
     if (minPrice > 0) out.push({ key: 'price', label: t('sell.chipMinPrice', { price: minPrice }), clear: () => (minPrice = 0) });
@@ -266,6 +290,9 @@
 <section class="view-header">
   <h2>{t(estimatedGuidance ? 'sell.titleEstimated' : 'sell.title')}</h2>
   <p class="lede">{t(estimatedGuidance ? 'sell.ledeEstimated' : 'sell.lede')}</p>
+  <!-- Totals with since-last-scan deltas; Listed / Needs fixing appear once
+       the orders panel has reported; the last cell is the since-scan state
+       with the session-only "Changes only" toggle. -->
   <div class="vh-end">
   <div class="ui-totals" role="group" aria-label={t('sell.summary')}>
     <div class="cell">
@@ -451,6 +478,8 @@
   <p class="muted picks-all-snoozed">{t('sell.allSnoozed')}</p>
 {/snippet}
 
+<!-- Bar 1 · scope: presets and their hint; the table adds the name filter
+     and this Filters popover at the bar's end. -->
 {#snippet scopeRow()}
   <div class="ui-segmented presets-row" role="group" aria-label={t('sell.scopePreset')} use:roving>
     {#each PRESET_NAMES as name}
@@ -503,6 +532,8 @@
   </details>
 {/snippet}
 
+<!-- Bar 2 · categories as quiet text toggles, so the outlined active-filter
+     chips beside them are the only outlined things on the line. -->
 {#snippet tagChip(tag: string, count: number)}
   <button
     type="button"
@@ -545,6 +576,8 @@
     {/if}
     {#if tagsOpen && moreTags.length > 0}
       <div id="all-tags" class="all-tags">
+        <!-- Clear and the OR note keep their space here, so picking a tag never
+             pushes the list down. -->
         <div class="tags-narrow-row">
           <span class="shimmer-field" use:shimmer={{ mode: narrowFocused ? 'live' : 'off', pulse: narrowPulse }}>
             <input id="tags-narrow" class="tags-narrow" type="text" placeholder={t('sell.tagsNarrow')} aria-label={t('sell.tagsNarrowLabel')} bind:value={tagQuery} onfocus={() => (narrowFocused = true)} onblur={() => (narrowFocused = false)}
@@ -574,6 +607,7 @@
       {#each activeFilterChips as f, index (f.key)}
         <button type="button" class="chip fchip" aria-label={t('sell.removeFilter', { filter: f.label })} title={t('sell.removeFilterTitle')} onclick={() => {
           f.clear();
+          // The chip is gone; the next one, or the Filters summary, takes focus.
           focusLater(() => {
             const left = [...document.querySelectorAll<HTMLElement>('.active-filters .fchip')];
             return left[Math.min(index, left.length - 1)] ?? document.querySelector<HTMLElement>('.filter-disclosure summary');
@@ -591,6 +625,7 @@
   {#if !canList}
     <button class="list-cta" data-testid="desktop-list-check" onclick={oncheckListings}>{listingActionLabel ?? t('sell.checkListings')}</button>
   {:else}
+    <!-- Stays focusable when there is nothing to list, so it can say why. -->
     <button
       class="list-cta"
       data-testid="desktop-list"
@@ -686,6 +721,10 @@
   {/if}
 {/snippet}
 
+<!-- Controls live inside the table border (row A SCOPE · row B NARROW); the
+     picks panel is rendered by the table so both share one colgroup. When the
+     cascade leaves nothing, the empty-state card takes the table body's place
+     and the presets stay reachable in row A. -->
 <ResultsTable {allocation} quantityStatus {estimatedGuidance} results={tableRows} {deltas} {visibleColumns} {presetSort} bind:sort {columnsCustomized} {oncolumnschange}
   onfiltered={(rows, active) => (tableView = { rows, active: active || changesOnly })}
   scope={scopeRow} filters={filtersControl} categories={categoriesRow} narrow={narrowChips} cta={listCta}
@@ -740,6 +779,8 @@
   .card :global(code) { background: var(--panel-2); padding: 1px var(--s1); border-radius: var(--radius-input); font-family: var(--font-mono); font-size: inherit; }
 
 
+  /* Controls inside the table border (rendered through ResultsTable's SCOPE /
+     NARROW snippets). Groups wrap; heights are 28 (presets, chips). */
   .toolbar-group { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
   .toolbar-divider { width: 1px; height: 1rem; background: var(--hairline); flex: 0 0 auto; margin: 0 var(--s1); }
   .link { font: inherit; color: var(--accent); background: transparent; border: none; padding: 0 var(--s1); cursor: pointer; }
@@ -747,6 +788,10 @@
 
   .preset-hint { font-size: var(--text-caption); min-width: 0; white-space: normal; }
 
+  /* Filters disclosure - an inline toolbar item whose panel floats as a
+     popover below the summary instead of pushing the toolbar's other
+     groups down. Open state persists in localStorage so power users
+     don't re-click every session. */
   .filter-disclosure { position: relative; }
   .filter-disclosure > summary {
     cursor: pointer;
@@ -791,6 +836,7 @@
     padding: 0 var(--s1);
     line-height: 14px;
   }
+  /* Viewport anchoring keeps the panel reachable when the toolbar rewraps. */
   .filters-panel {
     position: fixed;
     bottom: 1rem;
@@ -820,6 +866,7 @@
   .filters :global(.ui-select) { min-height: var(--ctl); background: var(--bg); }
 
 
+  /* First-session sell onboarding - above the stats strip, dismissed once. */
   .sell-onboarding {
     flex-direction: row;
     align-items: flex-start;
@@ -842,6 +889,9 @@
   }
   .sell-onboarding .dismiss:hover { color: var(--fg); }
 
+  /* Keep-copies nudge - one-time education after the onboarding card is
+     dismissed; reappearing until dismissed is the intent (it's a habit, not
+     a task). */
   .keep-nudge {
     flex-direction: row;
     align-items: flex-start;
@@ -865,6 +915,12 @@
   }
   .keep-nudge .dismiss:hover { color: var(--fg); }
 
+  /* Tag chip row - pills, OR-combined among themselves, AND with the filters
+     row above. Inactive chips show the live row-count; zero-count chips stay
+     visible (strikethrough+muted) so vocabulary is discoverable. Chip row caps
+     at ~96px with internal vertical scroll. */
+  /* Type chips take their own line under the presets - real inventories carry
+     10–20 tags, which cannot share a 40px line with six presets. */
   .tagchips { gap: 0 var(--s2); }
   .tags-more {
     font: inherit; font-size: var(--text-caption); color: var(--fg);
@@ -872,6 +928,7 @@
     background: transparent; border: 1px dashed var(--border); border-radius: var(--radius-ctl); cursor: pointer;
   }
   .tags-more:hover, .tags-more[aria-expanded="true"] { border-color: var(--fg); }
+  /* The full list takes its own line under the row and scrolls inside itself. */
   .all-tags {
     flex: 1 0 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
     gap: var(--s2); white-space: normal;
@@ -881,6 +938,7 @@
   .tags-narrow-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
   .tags-narrow { height: var(--ctl); width: 16rem; max-width: 100%; padding: 0 var(--s3); font-size: var(--text-control); }
   .tag-or-note.reserved, .tags-clear-slot.reserved { visibility: hidden; }
+  /* Each group is its own bounded box; the small ones share a row. */
   .tagset {
     display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 0 var(--s2);
     padding: 0 var(--s2) var(--s1);
@@ -898,6 +956,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--s1);
+    /* Keeps a 24px target while drawing as text. */
     min-height: var(--ctl-xs);
     padding: 0 var(--s1);
     font-size: var(--text-control);
@@ -910,9 +969,11 @@
   }
   .chip:hover { border-bottom-color: var(--border); }
   .chip.active { border-bottom-color: var(--fg); font-weight: 600; }
+  /* Reserves the bold width, so picking a tag does not nudge the ones after it. */
   .chip-label { display: inline-grid; }
   .chip-bold { font-weight: 600; height: 0; overflow: hidden; visibility: hidden; }
   .chip.zero { color: var(--muted); text-decoration: line-through; cursor: default; }
+  /* Active filters are state you can remove, so they keep an outline. */
   .chip.fchip { border: 1px solid var(--border); padding: 0 var(--s2); font-size: var(--text-caption); }
   .chip.fchip:hover { border-color: var(--fg); }
   .chip-count { font: var(--text-caption) var(--font-mono); color: var(--muted); }
@@ -926,6 +987,9 @@
   }
   .chip-clear:hover { color: var(--bad); }
 
+  /* Primary CTA inside the presets row - pushed to the far right via
+     margin-left:auto so it doesn't visually mix with the chip-style
+     presets next to it. Same colour family as the accent. */
   .list-cta {
     height: var(--ctl-lg);
     padding: 0 var(--s4);
@@ -941,6 +1005,7 @@
   .picks-exp { font-size: var(--text-caption); }
   .picks-count { font-size: var(--text-caption); white-space: nowrap; }
   .picks-trades { font-size: var(--text-caption); display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+  /* One cell per trade of the day: filled = the picks, outlined = free, faint = already traded. */
   .trade-gauge { display: inline-flex; flex-wrap: wrap; gap: 2px; }
   .trade-gauge i { display: block; width: 0.25rem; height: 0.75rem; }
   .trade-gauge i.plan { background: var(--accent); }
@@ -950,10 +1015,14 @@
   .pick-trade-count { display: block; font-family: var(--font-mono); font-size: var(--text-caption); color: var(--muted); }
   .cut-label { font-family: var(--font-ui); font-size: var(--text-caption); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; margin-right: var(--s3); }
   .picks-all-snoozed { margin: 0; }
+  /* Reasons wrap while the adjacent actions retain their own space. */
   .rs { display: flex; align-items: center; gap: var(--s2); min-height: var(--row); font-size: var(--text-control); color: var(--muted); }
   .rs .t { flex: 1 1 0; min-width: 0; white-space: normal; }
+  /* Timing tint mirrors .tag.hold/.tag.peak in ResultsTable - same signal,
+     same colour, so the picks and the table below read as one vocabulary. */
   .rs.hold .t { color: var(--warn); }
   .rs.peak .t { color: var(--good); }
+  /* Only the number is data; the unit reads as prose. */
   .rs > .tag { flex-shrink: 0; margin-inline-start: 0; }
   .pick-actions { display: inline-flex; align-items: center; gap: var(--s1); flex-shrink: 0; }
   .pick-list { font-size: var(--text-caption); height: var(--ctl-xs); padding: 0 var(--s2); }

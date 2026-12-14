@@ -13,6 +13,7 @@
   let { gameLanguage, save, ondone }: {
     /** The game's language, if the log names one; the cursor starts there. */
     gameLanguage: string | null;
+    /** Stores the choice. Rejects when the app language could not be saved. */
     save: (code: LanguageCode) => Promise<void>;
     ondone: () => void;
   } = $props();
@@ -32,6 +33,7 @@
   let cycling = $state(!reduced);
   let railIndex = $state(0);
   let railWord = $derived(cycling ? CHOICES[railIndex].word : selected.word);
+  // One decode per change of language: 0 → 1 over a few hundred ms.
   let progress = $state(1);
   let frame = $state(0);
 
@@ -126,6 +128,7 @@
     const timer = reduced ? undefined : setInterval(() => {
       if (cycling) railIndex = (railIndex + 1) % CHOICES.length;
     }, 1400);
+    // Rows change height as fonts load and the text changes language.
     const rows = typeof ResizeObserver === 'function' ? new ResizeObserver(() => placeMark()) : null;
     for (const row of grid?.querySelectorAll('[role=radio]') ?? []) rows?.observe(row);
     return () => { clearTimeout(opened); clearInterval(timer); rows?.disconnect(); };
@@ -201,6 +204,7 @@
     background: transparent; border: 0; border-bottom: 1px var(--rule) var(--hairline); color: var(--fg);
     text-align: left; cursor: pointer;
   }
+  /* The row cursor's square: hover, focus and the chosen language. */
   .grid button::before { content: ''; position: absolute; left: var(--s2); top: 50%; width: 6px; height: 6px; translate: 0 -50%; background: currentColor; opacity: 0; }
   .grid button:hover::before, .grid button:focus-visible::before, .grid button.on::before { opacity: 1; }
   .grid button:hover:not(.on) { background: var(--hover); }
@@ -212,6 +216,7 @@
   .on .english { color: var(--on-ink-muted); }
   .game { grid-row: 1; grid-column: 2; font: 600 var(--text-caption)/1 var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .on .game { color: var(--on-ink-muted); }
+  /* Two narrow columns leave no room beside the name: the caption goes under it. */
   @media (max-width: 40rem) { .game { grid-row: auto; grid-column: 1 / -1; margin-top: var(--s1); } }
 
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); padding: var(--s3) var(--inset) var(--inset); }
@@ -226,10 +231,12 @@
   .arrow { transition: transform 0.12s; }
   .cta:hover .arrow { transform: translateX(3px); }
 
+  /* Boot: the rail draws across, then the body scans in under a line. */
   .entering .rail { animation: rail 0.26s cubic-bezier(0.3, 0.7, 0.2, 1) both; }
   .entering .body, .entering .foot { animation: wipe 0.42s 0.24s steps(14, end) both; }
   .scan { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--fg); opacity: 0; pointer-events: none; }
   .entering .scan { animation: scanline 0.42s 0.24s steps(14, end) both; }
+  /* Continue collapses it like a CRT switching off. */
   .closing { animation: crt 0.36s cubic-bezier(0.6, 0, 0.8, 0.4) forwards; overflow: hidden; }
   .closing::backdrop { opacity: 0; transition: opacity 0.2s 0.16s ease-in; }
 

@@ -74,6 +74,8 @@
     focusIn(`[data-edit-goal="${id}"]`);
   }
 
+  // Renaming a built-in daily or weekly item gives it a new id in the same
+  // place, so focus returns by position rather than by id.
   async function saveEdit(): Promise<void> {
     if (!editingId) return;
     const id = editingId;
@@ -94,6 +96,8 @@
 
   let taskDraft = $state('');
 
+  // Removing a row hands focus to the next row's Remove, or to the add area
+  // when it was the last one, so the keyboard never drops to the page.
   async function removeTask(id: string): Promise<void> {
     const ids = routine.tasks.map(task => task.id);
     const nextId = ids[ids.indexOf(id) + 1] ?? null;
@@ -103,6 +107,8 @@
     else focusIn('[data-add-builtin], #routine-task');
   }
 
+  // An added activity's button leaves the row; the one that slides into its
+  // place takes focus, or the custom field once the row is empty or full.
   async function addBuiltin(id: string, index: number): Promise<void> {
     await routine.addBuiltinTask(id);
     await tick();
@@ -117,6 +123,9 @@
     taskDraft = '';
   }
 
+  // Reordering keeps the keyboard on the goal being moved; when a move leaves
+  // the pressed direction disabled at an end, the opposite control takes focus
+  // so the next press still acts on the same goal.
   async function moveGoal(id: string, direction: -1 | 1): Promise<void> {
     await (routine.cadence === 'monthly' ? routine.moveMonthlyGoal(id, direction) : routine.moveTask(id, direction));
     await tick();
@@ -131,6 +140,8 @@
     routine.select(cadence);
   }
 
+  // Dragging is the pointer path; the Up/Down buttons stay the keyboard one,
+  // so the handle is hidden from assistive tech rather than made focusable.
   let draggingId = $state<string | null>(null);
   let dropBefore = $state<string | null | undefined>(undefined);
 
@@ -328,6 +339,7 @@
   .add-tasks { display: flex; flex-direction: column; gap: var(--s4); }
   .add-tasks .note { color: var(--muted); font-size: var(--text-control); line-height: var(--leading-body); }
   .builtins { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  /* Dashed is the add action's border (design system: Boundaries). */
   .builtins .add { border-style: dashed; }
   .goal-entry input { flex: 1 1 20rem; min-width: 0; }
   .goal-row { display: flex; align-items: flex-start; gap: var(--s3); }
@@ -365,6 +377,7 @@
   .advice-body p { margin: 0; }
   @media (max-width: 47.5rem) {
     .goal-entry, .save-error { align-items: stretch; flex-direction: column; }
+    /* The 20rem flex basis sizes a row; stacked it would become a 320px-tall field. */
     .goal-entry input { flex: 0 0 auto; }
     .goal-entry .btn, .save-error .btn { align-self: flex-start; }
     .goal-row, .goal-edit { flex-wrap: wrap; }

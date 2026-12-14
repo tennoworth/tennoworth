@@ -90,7 +90,6 @@ function schedule(hidden: boolean) {
     now: () => state.now,
     reviewing: () => state.reviewing,
   };
-  // One interval tick, `ms` after the previous one.
   const advance = (ms: number) => { state.now += ms; tick?.(); };
   return { env, doc, state, listeners, docListeners, advance };
 }

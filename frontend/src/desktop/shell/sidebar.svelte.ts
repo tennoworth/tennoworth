@@ -1,3 +1,5 @@
+// The sidebar's width, chosen by dragging its edge. Dragging it narrow snaps it
+// to the icon rail; the rail's width itself lives in CSS (--sidebar-rail).
 import type { SettingsStore } from '../../contracts/state-store';
 
 export const SIDEBAR_MIN = 176;
@@ -19,6 +21,7 @@ export class SidebarLayout {
     } catch { /* A malformed value keeps the defaults. */ }
   }
 
+  /** A drag position, in px from the shell's left edge. */
   dragTo(x: number): void {
     if (x < SNAP_TO_RAIL) { this.collapsed = true; return; }
     this.collapsed = false;
@@ -27,8 +30,9 @@ export class SidebarLayout {
 
   toggle(): void { this.collapsed = !this.collapsed; this.save(); }
 
+  /** Keyboard resizing on the separator; returns whether the key was used. */
   key(key: string): boolean {
-    // Enter only, as a window splitter does.
+    // Enter only, as a window splitter does; Space on the way past was a surprise collapse.
     if (key === 'Enter') { this.toggle(); return true; }
     if (key === 'ArrowLeft') {
       if (this.collapsed) return true;

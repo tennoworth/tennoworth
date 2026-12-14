@@ -1,5 +1,5 @@
 // A price rule in words ("90-day median +1p"), for Settings and the My orders
-// explanations.
+// explanations. Kept out of domain/, which does not import i18n.
 import { t } from '../../i18n/i18n.svelte';
 import type { PriceBasis, PriceRule } from '../../domain/price-rule';
 

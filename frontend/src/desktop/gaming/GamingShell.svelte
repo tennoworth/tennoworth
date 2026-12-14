@@ -17,6 +17,7 @@
   import type { OrdersInput } from '../orders/controller.svelte';
   import type { AutoScanController } from '../inventory/auto-scan.svelte';
 
+  /** Sections whose rows name an item, so View opens its details. */
   const WITH_DETAILS: Section[] = ['sell', 'watches', 'ledger'];
 
   let { ordersIssues, market, priceRule, bulkSlugs, liveListed, results, ready, pending, hasInventory, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
@@ -90,7 +91,8 @@
     section = next;
     void refreshOverlay();
     settleFocus();
-    // The new section's default control takes focus, so A works at once.
+    // The new section's default control takes focus, so A works at once. Two
+    // shows in one pad frame queue two of these; each ends the wait before it.
     queueMicrotask(() => {
       settleFocus();
       const pane = root?.querySelector<HTMLElement>('.gm-pane:not([hidden])');
@@ -111,6 +113,8 @@
     void refreshOverlay();
     const refresh = () => void refreshOverlay();
     window.addEventListener('focus', refresh);
+    // Captured before the navigator acts on the same input, so a section it
+    // opens starts a wait of its own.
     const acted = () => settleFocus();
     window.addEventListener('keydown', acted, true);
     root!.addEventListener('pointerdown', acted, true);
@@ -170,6 +174,7 @@
 <style>
   .gaming {
     display: grid;
+    /* The notices row is empty, and takes no height, until there is a hit. */
     grid-template-rows: auto auto 1fr auto;
     height: 100vh;
     background: var(--bg);
@@ -228,6 +233,7 @@
     font-weight: 600;
   }
   .gaming :global(.gm-key.small) { min-width: 1.5rem; height: 1.5rem; }
+  /* View's two squares, as the button is printed on a Steam Deck. */
   .gm-view { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; }
   .gaming :global(.gm-section) { display: flex; flex-direction: column; gap: var(--s3); height: 100%; min-height: 0; }
   .gaming :global(.gm-section > .gm-list) { flex: 1; min-height: 0; }

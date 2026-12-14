@@ -16,6 +16,7 @@
     untrack(take).then((crashed) => { outcome = crashed ? 'offered' : 'none'; }, () => { outcome = 'none'; });
   });
 
+  // The pressed button goes away, and the report returns focus to what had it.
   function close() {
     closed = true;
     focusView();

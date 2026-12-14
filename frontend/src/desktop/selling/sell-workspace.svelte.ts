@@ -31,8 +31,11 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // candidates whose copies are not yet known.
   let listableKeys = $derived(holdings ? [...inventory.resolved.owned.keys()].filter(key => holdings![key]?.identity === 'listable') : pendingListableKeys(inventory.resolved.owned, inventory.market));
   let unknownKeys = $derived(new Set(listableKeys.filter(key => holdings?.[key]?.estimated == null)));
+  // Allocation ids (see allocationId) whose quantity could not be placed.
   let unknownSlugs = $derived(new Set([...unknownKeys].map(key => allocationId(inventory.resolved.owned.get(key)!))));
   let guidanceUnavailable = $derived(listableKeys.length > 0 && unknownKeys.size === listableKeys.length);
+  // The gate's rules live in features/selling/eligibility so they can be tested
+  // without mounting this component; the shell only supplies their inputs.
   let eligibilityInputs = $derived({
     hasSnapshot: !!inventory.nativeSnapshotId,
     pullingInventory: inventory.pullingInventory,
@@ -66,6 +69,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // about spare copies of items, so sets stay out of it.
   const completeResult = new DomainResult<CompleteSet[]>(() => []);
   let completeSets = $derived(completeResult.value.filter(set => !set.parts.some(part => unknownSlugs.has(part.slug))));
+  // Compared by value, so a recount of the same sets does not ask the advisor again.
   let completeSetKey = $derived(completeResult.value.map(set => set.set_slug).join(','));
   let completeSetSlugs = $derived(completeSetKey ? completeSetKey.split(',') : []);
   let showLosingSets = $derived(filters.activePreset === 'sets');
@@ -86,11 +90,18 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let tableView = $state<TableView>({ rows: [], active: false });
 
   let visibleColumns = $derived<string[] | null>(filters.columnChoice[filters.columnKey] ?? preset?.columns ?? null);
+  // A preset's optional default sort, handed to ResultsTable. Stable object
+  // identity per preset -> switching presets re-applies it; header clicks don't.
+  // Spread a fresh object so the derived's identity changes whenever it
+  // recomputes - re-selecting a preset then re-applies its sort.
   let presetSort = $derived.by(() => {
     const sort = preset?.defaultSort;
     return sort ? { ...sort } : null;
   });
 
+  // The filter cascade's inputs, bundled for domain/filter-engine.ts - the
+  // hand-set sliders/chips plus whatever the active preset restricts
+  // (vault-only, ducats-only, min-volume, min-median).
   let sparesOnly = $derived(!!preset?.sparesOnly);
   let filterState = $derived<FilterState>({
     minPrice: filters.minPrice, minOwned: filters.minOwned, typeFilter: filters.typeFilter, hideAtLvl: filters.hideAtLvl, activeTags: filters.activeTags,
@@ -108,6 +119,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // Verdicts degrade to the calendar-only rules until it lands.
   const historyResult = new DomainResult<History | null>(() => null);
   let advisorHistory = $derived(historyResult.value);
+  // The per-calculation gates live in features/selling/calc-inputs so they can be
+  // tested without mounting this component. The effects below supply the inputs
+  // and the recompute epoch; the policies decide whether there is anything to run.
   // Getters, not a $derived object, so each effect depends only on the fields
   // its policy reads.
   const calcInputs: CalcInputs = {
@@ -148,6 +162,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let adviceMap = $derived(advisorResult.value);
 
   $effect(() => {
+    // Depend ONLY on the filter primitives that define a preset (the void reads
+    // below). Read/write activePreset inside untrack() so nulling the selection
+    // when the user hand-edits a filter can't re-trigger this effect.
     void filters.minPrice; void filters.minOwned; void filters.hideAtLvl; void filters.typeFilter; void filters.activeTags.size;
     untrack(() => {
       if (filters.activePreset === null) return;
@@ -213,6 +230,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let calculationPending = $derived(inventory.resolved.owned.size > 0 && !!inventory.market &&
     ((!protection.state && protection.loading) || currentFacts.phase === 'idle' || currentFacts.phase === 'loading' || (filterState.adviceOnly && advisorResult.phase === 'loading')));
   let calculationsReady = $derived(!calculationPending && !calculationError && currentFacts.phase === 'done');
+  // The rows the bulk "List on WFM" action stages (desktop/selling/staging.ts).
   let listableRows = $derived(!calculationsReady || estimatedGuidance ? [] : stagedRows(results, tableView));
   $effect(() => {
     const facts = guidedSets.sets.size ? new Map([...currentFacts.value, ...setFacts.value]) : currentFacts.value;
@@ -249,6 +267,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     const market = inventory.market;
     if (!owned.size || !market) { untrack(() => setFacts.clear()); return; }
     const available = guidedSets.availability;
+    // Only the sets being scored, not the snapshot's whole recipe book.
     const pick = <T,>(source: Record<string, T> | null | undefined) => Object.fromEntries([...owned.values()].flatMap(rec => source?.[rec.slug] ? [[rec.slug, source[rec.slug]]] : []));
     const scoped = { ...market, set_to_parts: pick(market.set_to_parts), usage: pick(market.usage) };
     return untrack(() => setFacts.start(() => scoreInventoryNative(owned, scoped, 0, false, available)));
@@ -294,6 +313,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
       potential: rows.reduce((s, r) => s + r.potential_plat, 0),
     };
   });
+  // Row-level "what changed": keys new since the last scan, keys gone, keys
+  // whose count moved. `deltas` only covers keys present now (diffOwned walks
+  // the current map), so removals come from the previous map directly.
   let sinceScan = $derived.by(() => {
     if (!inventory.previousOwned) return null;
     let added = 0, removed = 0, changed = 0;
@@ -328,6 +350,8 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let showBaroCard = $derived(voidTrader != null);
 
   let baroState = $derived(voidTrader ? baroPhase(voidTrader.activation, voidTrader.expiry, getNow()) : null);
+  // Ticks each minute and on focus (see the onMount below). Anything that shows
+  // time left reads this: `Date.now()` inside a `$derived` is not tracked.
   return { clear,
     get voidTrader() { return voidTrader; },
     get ducatStats() { return ducatStats; },

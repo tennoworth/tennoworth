@@ -1,5 +1,7 @@
 <script lang="ts">
-  // Close hides to the tray.
+  // The main window has no system title bar: these are its minimize, maximize
+  // and close, the strip's last cell. Close hides to the tray, as the system
+  // button did.
   import { onMount } from 'svelte';
   import { t } from '../../i18n/i18n.svelte';
   import type { WindowChrome } from '../../adapters/window';

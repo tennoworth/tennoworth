@@ -52,9 +52,7 @@ afterEach(() => { cleanup?.(); cleanup = null; });
 
 describe('sell workspace', () => {
   // Trade Session shares each part between its set and itself, so it reads
-  // the parts' copies from before Sell's winning sets take them. Reading
-  // Sell's own split left every part of a winning set at 0, and the set the
-  // player should sell first vanished from the batch.
+  // the parts' copies from before Sell's winning sets take them.
   it('hands Trade Session the parts of a set Sell sells as a set', async () => {
     const { ws, services, stop } = workspace();
     cleanup = stop;

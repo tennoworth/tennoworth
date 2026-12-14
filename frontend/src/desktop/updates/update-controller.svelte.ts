@@ -1,6 +1,10 @@
 /**
- * Only `install()` downloads anything. It runs on a click, or by itself only
- * when the user turned automatic updates on.
+ * Desktop application updates, seen from the webview. The shell owns one
+ * instance so the update banner and Settings → Updates read and drive the same
+ * check, download and restart. Contract with the Rust side is in
+ * adapters/desktop-update.ts: a check reports how it ended in `outcome` rather
+ * than rejecting, and only `install()` downloads anything. It runs on a click,
+ * or by itself only when the user turned automatic updates on.
  */
 import type { DesktopServices } from '../../contracts/services';
 import { UPDATE_CHECK_INTERVAL_MS, type LinuxRequirement, type UpdateProgress, type UpdateStatus } from '../../contracts/update';
@@ -12,7 +16,9 @@ export type UpdateServices = Pick<
   'updateStatus' | 'checkUpdate' | 'installUpdate' | 'restartApp' | 'onUpdateAvailable' | 'onUpdateProgress'
 >;
 
+/** What the progress bar draws: bytes so far and the speed over the last few seconds. */
 export interface DownloadProgress extends UpdateProgress {
+  /** Bytes per second, or null until two reports are far enough apart to say. */
   rate: number | null;
 }
 
@@ -24,6 +30,7 @@ export const LATEST_RELEASE_URL = 'https://github.com/tennoworth/tennoworth/rele
 
 export class UpdateController {
   info = $state<UpdateStatus | null>(null);
+  /** Read at start, unlike `info`, which waits for an update or a check. */
   linuxRequirement = $state<LinuxRequirement | null>(null);
   checking = $state(false);
   installing = $state(false);
@@ -37,11 +44,14 @@ export class UpdateController {
   needsManualInstall = $state(false);
   /** The banner was closed; a newly offered update or an explicit check reopens it. */
   dismissed = $state(false);
+  /** A check was asked for from a surface that reports through the banner. */
   announced = $state(false);
   /** Download and install an offered update without waiting for a click. Off unless the user chose it. */
   automatic = $state(false);
+  /** The running download, while `installing`; null before the first report. */
   progress = $state<DownloadProgress | null>(null);
   #samples: Array<{ at: number; bytes: number }> = [];
+  /** Whether this install can save the automatic choice (the desktop shell's store). */
   readonly canAutomate: boolean;
   // On Windows the installer closes the app, so an automatic install waits
   // out a listing review or trade session rather than throwing it away.
@@ -62,11 +72,13 @@ export class UpdateController {
     this.#installAutomatically();
   }
 
+  /** Pause automatic installs while the user is in the middle of something. */
   hold(held: boolean): void {
     this.#held = held;
     this.#installAutomatically();
   }
 
+  /** Listen for launch pushes, read the stored status, and keep checking. Returns a disposer. */
   start(): () => void {
     // Best-effort throughout: a failure here must never disturb boot, and
     // "no update" needs no UI at all.
@@ -140,6 +152,7 @@ export class UpdateController {
     }
   }
 
+  /** A progress report from the download. `now` is for tests. */
   report(p: UpdateProgress, now = Date.now()): void {
     if (!this.installing) return;
     this.#samples.push({ at: now, bytes: p.downloaded });

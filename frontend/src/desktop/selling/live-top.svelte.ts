@@ -9,6 +9,7 @@ function key(query: LiveTopQuery): string {
   return `${query.slug}|${query.rank ?? 0}|${query.subtype ?? ''}`;
 }
 
+// Process-wide, because every controller hears the one progress channel.
 let lastRequestId = 0;
 
 export class LiveTopController {
@@ -16,6 +17,7 @@ export class LiveTopController {
   progress = $state({ done: 0, total: 0 });
   error = $state<string | null>(null);
   quotes = $state<Map<string, LiveTop>>(new Map());
+  /** When the last successful check finished; null while nothing is retained. */
   checkedAt = $state<number | null>(null);
   private unlisten?: () => void;
   private disposed = false;

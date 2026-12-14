@@ -19,6 +19,8 @@
     await tick();
     dialog?.showModal();
   }
+  // The close event can arrive after the next press has already moved on, so
+  // focus returns to the button only when it fell to the page.
   function phoneClosed() {
     const active = document.activeElement;
     if ((!active || active === document.body || dialog?.contains(active)) && phoneButton?.isConnected) phoneButton.focus({ preventScroll: true });
@@ -76,6 +78,8 @@
   .gm-whisper { font-family: var(--font-mono); font-size: var(--text-caption); overflow-wrap: anywhere; user-select: all; }
   .gm-sub.warn { color: var(--warn); }
   .gm-offer-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  /* Wider than the shared dialog's 420px so the code and its explanation sit
+     side by side on the Deck's 1280 by 800 screen. */
   dialog.gm-phone { width: min(44rem, calc(100vw - 2 * var(--s4))); max-width: none; }
   .gm-phone-body { display: grid; grid-template-columns: 18rem minmax(0, 1fr); gap: var(--s5); align-items: center; }
   .gm-phone-body p { margin: 0; }

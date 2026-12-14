@@ -15,6 +15,8 @@
   export async function secondary() {
     try { result = (await currentOverlayResult()) ?? result; } catch (error) { console.error(error); }
   }
+  // The overlay's result goes to the overlay itself; this reads the latest when
+  // the section opens and whenever the player comes back to the app.
   onMount(() => {
     void secondary();
     const refresh = () => void secondary();

@@ -232,6 +232,8 @@ import type { TradeReading } from '../../contracts/generated/web';
 </script>
 
 <section class="ui-stack ledger" data-testid="ledger">
+  <!-- Totals sit in the header strip like every other view's; the sold and
+       bought counts behind them are on the history rail. -->
   <header class="view-header">
     <h2>{tr('ledger.title')}</h2>
     <p class="lede">{tr('ledger.lede')}</p>
@@ -261,6 +263,7 @@ import type { TradeReading } from '../../contracts/generated/web';
         {/if}
       </p>
     {/if}
+    <!-- One setting, so one line rather than a titled panel. -->
     <div class="setting-line" role="group" aria-label={tr('ledger.automation')}>
       <label class="check" for="ledger-auto-close"><input id="ledger-auto-close" type="checkbox" checked={autoClose} onchange={toggleAutoClose} disabled={!status.path} use:busy={savingAutoClose} /> {tr('ledger.autoClose')}</label>
       <span class="muted">{tr('ledger.autoCloseNote')}</span>
@@ -421,10 +424,14 @@ import type { TradeReading } from '../../contracts/generated/web';
   .byitem { padding: var(--s3) var(--inset); }
   .ui-notice :global(code) { font-family: var(--font-mono); font-size: var(--text-caption); }
   .byitem summary { cursor: pointer; font-size: var(--text-control); }
+  /* minmax(0, …): the wide table scrolls in its own region instead of widening
+     the column, which clipped the note and the toggle in narrow windows. */
   .outcomes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
   .outcomes .note { margin: var(--s2) 0 0; font-size: var(--text-control); max-width: 70ch; }
   .outcomes .setting-line { border-block-end: 0; }
+  /* Fits the 1200px window; below that it scrolls in its box. */
   table.trade-history { min-width: 58rem; }
+  /* A trade left out of the totals stays readable but stops claiming colour. */
   tr.left-out td { color: var(--muted); }
   .mark { color: var(--muted); font-size: var(--text-caption); white-space: nowrap; }
   td.act { text-align: right; }
@@ -459,6 +466,7 @@ import type { TradeReading } from '../../contracts/generated/web';
   .weeks .slot { flex: 1; min-width: 0; display: flex; align-items: end; }
   .weeks .wbar { width: 100%; background: var(--ink-bar); }
   .weeks .wbar.partial { background: var(--muted); opacity: 0.55; }
+  /* Same dotted --faint rule as Sparkline's 90-day median. */
   .weeks .median { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dotted var(--faint); pointer-events: none; z-index: 1; }
   .axis .now { margin-left: auto; }
   .axis { display: flex; justify-content: space-between; gap: var(--s2); font: var(--text-caption)/1rem var(--font-mono); color: var(--muted); }

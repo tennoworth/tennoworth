@@ -27,6 +27,7 @@ afterEach(() => {
 });
 
 beforeEach(() => {
+  // jsdom has no matchMedia; ThemeSwitcher subscribes to it on mount.
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addEventListener: () => {},
@@ -34,6 +35,8 @@ beforeEach(() => {
   }));
 });
 
+// The status strip repeats each state above the page, so section assertions
+// read the section itself.
 const account = () => within(screen.getByRole('region', { name: 'warframe.market account' }));
 const scanning = () => within(screen.getByRole('region', { name: 'Automatic scan' }));
 

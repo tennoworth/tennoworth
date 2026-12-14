@@ -30,6 +30,7 @@ export class ActivityLog {
     return id;
   }
 
+  /** Updates the label of activity `id` while it is still running. */
   progress(id: number, label: string): void {
     const activity = this.#running.get(id);
     if (!activity) return;

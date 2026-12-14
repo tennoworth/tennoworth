@@ -29,6 +29,7 @@ export function nearestBox(from: Box, boxes: readonly Box[], direction: Directio
       : direction === 'down' ? (box.top + box.bottom) / 2 > (from.top + from.bottom) / 2 + 1
       : (box.top + box.bottom) / 2 < (from.top + from.bottom) / 2 - 1;
     if (!ahead) return;
+    // Sideways distance: zero while the boxes overlap on the other axis.
     const offset = horizontal
       ? Math.max(0, box.top - from.bottom, from.top - box.bottom)
       : Math.max(0, box.left - from.right, from.left - box.right);

@@ -1,4 +1,6 @@
 <script lang="ts">
+  // One line-drawn mark per sidebar entry, so the collapsed rail still says
+  // where each button goes. Square caps and joins, like the rest of the ink.
   const PATHS = {
     sell: 'M3 12V4h8l10 10-8 8L3 12Z M7.5 7.5h.01',
     session: 'M4 8h15l-4-4 M20 16H5l4 4',

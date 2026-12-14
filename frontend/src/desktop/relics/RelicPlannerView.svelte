@@ -105,6 +105,9 @@ function rarityInitial(rarity: string): string {
       {:else if relicPlan.length > 0}
         <section data-shell class="wrap tw relic-planner">
           <div data-shell class="rail"><h3 data-shell>{t('relic.decisions')}</h3><span data-shell class="exp">{relicPlan.length > relicVisible.length ? t('relic.topOf', { shown: relicVisible.length, total: relicPlan.length }) : t('relic.count', { count: relicPlan.length })} · {t('relic.perCrack')}</span></div>
+          <!-- One row per relic, so thirty relics compare down columns instead
+               of filling thirty cards. The refinement ladder is four cells on
+               one scale per row; the recommended rung is the inverted cell. -->
           <div data-shell class="scroll" use:fitTable>
           <table data-shell class="tw relic-table">
             <thead data-shell><tr data-shell>
@@ -121,6 +124,7 @@ function rarityInitial(rarity: string): string {
                 <td data-shell>×{p.owned}</td>
                 <td data-shell class="l decision">
                   <span data-shell class="tag solid">{cracking ? t('relic.cracking') : verdictWord(p.decision)}</span>
+                  <!-- One button that changes its words, so focus stays on it. -->
                   {#if crackAnyway && overrulable(p)}
                     <button data-shell type="button" class="overrule" onclick={() => crackAnyway?.set(p.relic_slug, !cracking)}
                       aria-label={cracking ? t('relic.follow', { relic: p.relic_name, verdict: verdictWord(p.decision) }) : t('relic.crackName', { relic: p.relic_name })}

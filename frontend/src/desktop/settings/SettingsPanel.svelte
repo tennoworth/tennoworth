@@ -32,22 +32,34 @@
   import { SettingsSections, type SettingsTarget } from './sections.svelte';
 
   interface Props {
+    /** The boot-time controller from ui/theme.ts. */
     theme: ThemeController;
+    /** Desktop only. Shared with the update banner, so either can install. */
     updates?: UpdateController;
     onwhatsnew?: () => void;
     transport?: DesktopCapabilities;
+    /** Desktop only. The shell owns the instance, so the panel and the shell
+     *  read one source of truth for these preferences and this status. */
     autoScan?: AutoScanController;
+    /** Desktop only: the window and tray icon colour. */
     appIcon?: AppIconController;
+    /** Desktop only: the user's warframe.market status. */
     presence?: PresenceController;
     wfmStatus?: DesktopWfmStatus | null;
     onwfmlogout?: () => Promise<void>;
+    /** Opens the page at this section (the inbox's "Notification settings",
+     *  the price sharing prompt's "What is sent"), unfolding it first. */
     section?: SettingsTarget | null;
+    /** Keeps which sections are collapsed; without it they fold for this visit only. */
     store?: SettingsStore;
     /** Desktop only: the price rule My orders judges listings by. */
     pricing?: PricingController;
+    /** Whether Settings is on screen; it stays mounted while hidden. */
     active?: boolean;
     onsectionshown?: () => void;
+    /** Desktop only: switches and saves the app language. */
     onlanguage?: (code: LanguageCode) => Promise<void>;
+    /** Steam Gaming Mode only: switches back to the controller layout. */
     ongaminglayout?: () => void;
   }
   let { theme, updates, onwhatsnew, transport, autoScan, appIcon, presence, wfmStatus = null, onwfmlogout, section = null, onsectionshown, active = true, onlanguage, ongaminglayout, store, pricing }: Props = $props();
@@ -76,6 +88,8 @@
     logoutError = '';
   });
 
+  // Waits for the overlay settings: they load after mount and would push a
+  // section scrolled to earlier down out of view.
   let sectionGeneration = 0;
   async function showSection(loaded: Promise<unknown>, wanted: SettingsTarget, generation: number) {
     sections.reveal(wanted);
@@ -95,6 +109,9 @@
     if (!disposed && generation === statusGeneration) overlayStatus = next;
   }
 
+  // Settings stays mounted after the first visit, so a later deep link (the
+  // inbox's settings link, the account shortcut) arrives as a prop change and
+  // is shown once the pane is on screen.
   let loaded: Promise<unknown> = Promise.resolve();
   let mounted = $state(false);
   $effect(() => {
@@ -116,6 +133,7 @@
       if (!overlay || statusPolling || savingOverlay || disposed) return;
       statusPolling = true;
       try { await Promise.allSettled([refreshOverlayStatus(), autoScan?.refreshStatus()]); }
+      // A failed read retries next time; both reads must finish first.
       finally { statusPolling = false; }
     };
     loaded = initial();
@@ -129,6 +147,7 @@
     return () => { disposed = true; window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisibility); };
   });
 
+  /** What the background loop is doing right now, in the user's terms. */
   function autoScanStatusText(status: AutoScanStatus | null): string {
     if (!status) return t('settings.scan.reading');
     if (!status.enabled) return t('settings.scan.manual');
@@ -147,6 +166,7 @@
     return settings.enabled ? t('settings.onEvery', { minutes: settings.cadenceMinutes }) : t('settings.off');
   }
 
+  // Each language under its own name, the way language menus list them.
   let rewardLanguageChoices = $derived<{ value: OverlayLanguage; label: string }[]>([
     { value: 'auto', label: t('settings.sameAsGame') },
     ...OVERLAY_LANGUAGES.map((code) => ({ value: code, label: languageName(code) })),
@@ -276,6 +296,8 @@
 </section>
 
 <div class="settings ui-reading">
+  <!-- Most visits ask "is it running?", so the answers lead and link to the
+       controls that change them. A link unfolds the section it points at. -->
   <div class="ui-summary-strip glance" aria-label={t('settings.currentState')}>
     {#if autoScan}<a href="#settings-scan" onclick={() => sections.reveal('scan')}><span class="k">{t('settings.autoScan')}</span><strong>{autoScanSummary()}</strong><span>{autoScanStatusText(autoScan.status)}</span></a>{/if}
     {#if transport}<a href="#settings-overlay" onclick={() => sections.reveal('overlay')}><span class="k">{t('settings.relicOverlay')}</span><strong>{overlaySummary()}</strong><span>{overlay?.enabled ? lastRunText() : t('settings.notReading')}</span></a>{/if}
@@ -286,6 +308,8 @@
       <a href="#settings-account" onclick={() => sections.reveal('account')}><span class="k">warframe.market</span><strong class:ok={wfmStatus?.unlocked}>{sessionText()}</strong><span>{t('settings.encryptedLogin')}</span></a>
     {/if}
   </div>
+  <!-- Only sections the cards above do not already link to: each extra link
+       was another Tab stop to the same place. -->
   <nav class="jump" aria-label={t('settings.sections')}>
     <span class="k">{t('settings.everyday')}</span>
     {#if pricing}<a href="#settings-selling" onclick={() => sections.reveal('selling')}>{t('settings.selling')}</a>{/if}
@@ -482,6 +506,7 @@
   .shortcut { width: 100%; font-family: var(--font-mono); }
   input[type='range'] { width: 8rem; min-height: var(--ctl-lg); accent-color: var(--accent); }
   .mono { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--muted); }
+  /* Status words are prose, not data: body face, with a square for "signed in". */
   .status { font-size: var(--text-control); color: var(--muted); overflow-wrap: anywhere; }
   .status.ok::before, .glance strong.ok::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: var(--s2); background: var(--good); vertical-align: 1px; }
   .good { color: var(--good); }
@@ -490,6 +515,7 @@
   .error { margin: 0; color: var(--bad); font-size: var(--text-control); }
   .warning.manual { margin: 0 var(--inset) var(--s4); }
 
+  /* The strip holds one to three cells, depending on what this build offers. */
   .glance { grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
   .glance > a { overflow-wrap: anywhere; display: flex; flex-direction: column; gap: var(--s1); padding: var(--s3) var(--inset); min-width: 0; color: var(--fg); border-bottom: 0; }
   .glance > a + a { border-left: 1px var(--rule) var(--rule-ink); }
@@ -501,8 +527,13 @@
   .jump .k, .tier { font: 600 var(--text-caption)/var(--leading-control) var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
   .jump .k:not(:first-child) { margin-left: var(--s2); padding-left: var(--s4); border-left: 1px var(--rule) var(--rule-ink); }
   .tier { display: flex; align-items: center; gap: var(--s3); margin: var(--s2) 0 calc(var(--s2) * -1); }
+  /* A solid, faded line: it separates groups of sections, so it reads as
+     structure rather than as another inner divider. A background, not a
+     border, so WebKit snaps it to whole pixels. */
   .tier::after { content: ""; flex: 1; height: 1px; background: var(--hairline); }
 
+  /* Detection and Reward cards side by side while each column can still hold
+     a label beside its control; they stack with the rows below 760px. */
   .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px var(--rule) var(--rule-ink); }
   .split > .ui-section-group { border-top: 0; min-width: 0; }
   .split > .ui-section-group + .ui-section-group { border-left: 1px var(--rule) var(--rule-ink); }

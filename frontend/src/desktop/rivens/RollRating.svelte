@@ -117,6 +117,7 @@
 {/if}
 
 <style>
+  /* Quiet, under the reasons: the verdict is the content, the rating a margin note. */
   .rate { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin-top: var(--s2); padding-top: var(--s1); border-top: 1px dotted var(--hairline); color: var(--muted); font: var(--text-caption)/1.25rem var(--font-body); }
   .acts { display: inline-flex; flex-wrap: wrap; gap: var(--s1); }
   .rate :global(.ui-select) { width: 100%; }

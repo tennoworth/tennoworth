@@ -57,12 +57,16 @@
 </dialog>
 
 <style>
+  /* Rendered inside the table toolbar, whose nowrap would otherwise reach it. */
   dialog.column-guide { max-width: 44rem; overflow: hidden; white-space: normal; }
   dialog.column-guide[open] { display: flex; flex-direction: column; }
   /* Not `flex: 1`: a 0% basis collapses the form to its padding in WebKitGTK. */
+  /* Anchored on the dialog's class so these outrank the shared cryptobox rules,
+     which stack a form header's title over its description. */
   .column-guide form { min-height: 0; flex: 0 1 auto; }
   .column-guide header { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s3); text-align: left; }
   .column-guide h3 { flex: 1; }
+  /* The header is a title rail, so its button takes the rail's pair. */
   .column-guide header .btn { color: var(--rail-fg); background: transparent; border-color: var(--rail-muted); }
   dl { margin: 0; overflow-y: auto; min-height: 0; }
   .entry {

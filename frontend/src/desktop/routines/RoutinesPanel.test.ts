@@ -36,10 +36,14 @@ function goalTitles(): (string | null)[] {
   return [...document.querySelectorAll('.checklist-items .task-copy strong')].map(node => node.textContent);
 }
 
+// jsdom reports a zero-size box, which would make every pointer position the
+// bottom half and hide the top-half branch.
 function stubRowHeight(row: HTMLElement, height: number): void {
   row.getBoundingClientRect = () => ({ top: 100, height, bottom: 100 + height, left: 0, right: 0, width: 0, x: 0, y: 100, toJSON: () => ({}) }) as DOMRect;
 }
 
+// jsdom has no DragEvent, so testing-library falls back to a plain Event and
+// drops clientY - which the drop geometry depends on.
 function dragAt(type: string, clientY: number): MouseEvent {
   return new MouseEvent(type, { clientY, bubbles: true, cancelable: true });
 }

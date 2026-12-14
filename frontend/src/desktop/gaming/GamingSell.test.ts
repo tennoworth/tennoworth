@@ -118,6 +118,8 @@ it('ignores the failed calculation\'s Retry while the calculation runs again', a
   expect(onretry).not.toHaveBeenCalled();
 });
 
+// Without the market snapshot nothing can be worked out; the pane names the
+// failure, as the desktop layout does.
 it('says why when the market snapshot did not load', () => {
   render(GamingSell, { props: { ...props, ready: false, pending: false, marketLoadError: 'Market data unavailable' } });
   expect(screen.getByRole('alert').textContent).toContain('Market data unavailable');

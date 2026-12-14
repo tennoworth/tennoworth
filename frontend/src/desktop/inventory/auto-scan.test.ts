@@ -50,6 +50,7 @@ describe('AutoScanController', () => {
     const { c } = controller(api);
     c.start();
     expect(api.listenForTauriEvent).toHaveBeenCalledWith(INVENTORY_SCANNED_EVENT, expect.any(Function));
+    // A reloaded webview must not leave the previous page's hold in place.
     expect(api.setAutoScanHold).toHaveBeenCalledWith(false);
   });
 

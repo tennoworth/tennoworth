@@ -19,6 +19,8 @@ import { formatLocale, t } from '../../i18n/i18n.svelte';
     adviceMap: Map<string, Verdict>;
     onretry: () => void;
   } = $props();
+  // Each comparison is a native calculation over the snapshot, so it runs
+  // when its section is first opened rather than for every collapsed row.
   let buildOpened = $state<Record<string, boolean>>({});
 
 </script>
@@ -49,6 +51,8 @@ import { formatLocale, t } from '../../i18n/i18n.svelte';
       {:else if setRecos.length > 0}
         <section data-shell class="wrap tw set-recos">
           <div data-shell class="rail"><h3 data-shell>{t('sets.panel')}</h3><span data-shell class="exp">{t('sets.count', { count: setRecos.length })}</span></div>
+          <!-- A table like other ranked lists, so net plat and set volume
+               compare down a column; the verb is a plain "Do" column, not a button. -->
           <div data-shell class="scroll" use:fitTable>
           <table data-shell class="tw set-table">
             <thead data-shell><tr data-shell><th data-shell class="l set-name">{t('sets.col.set')}</th><th data-shell class="l verb">{t('sets.col.do')}</th><th data-shell>{t('sets.col.net')}</th><th data-shell>{t('sets.col.volume')}</th><th data-shell class="l reco-detail">{t('sets.col.detail')}</th></tr></thead>

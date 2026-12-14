@@ -5,6 +5,7 @@ function handlers(): NavigatorHandlers {
   return { back: vi.fn(), prev: vi.fn(), next: vi.fn(), menu: vi.fn(), scan: vi.fn(), secondary: vi.fn(), details: vi.fn() };
 }
 
+// jsdom lays nothing out; give every element a box so it counts as shown.
 beforeEach(() => {
   Element.prototype.scrollIntoView ??= () => {};
   vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([new DOMRect(0, 0, 10, 10)] as unknown as DOMRectList);

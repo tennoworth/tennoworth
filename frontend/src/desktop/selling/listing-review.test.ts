@@ -44,7 +44,6 @@ it('ignores session evidence from a review that was closed and reopened', async 
   const old = deferred<TradeSessionState>();
   const desktopTradeSessionState = vi.fn().mockReturnValueOnce(old.promise).mockResolvedValue(state);
   const { c, listing } = setup(sessionRows, {}, { desktopTradeSessionState });
-  // The first review reads its orders, then waits on the session.
   await settle();
   expect(desktopTradeSessionState).toHaveBeenCalledTimes(1);
   listing.listingOpen = false;

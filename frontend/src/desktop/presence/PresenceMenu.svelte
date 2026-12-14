@@ -15,8 +15,12 @@
   let trigger = $state<HTMLButtonElement>();
   let choices = $state<HTMLFieldSetElement>();
   let pop = $state<HTMLDivElement>();
+  /** Horizontal nudge that keeps the menu inside the window wherever the strip wrapped the trigger. */
   let shift = $state(0);
   const keepChoices: (number | null)[] = [null, ...PRESENCE_KEEP_FOR_CHOICES];
+  // Every word the trigger can show, so its width never depends on which one
+  // is showing. A changing width rewrapped the status strip and moved the
+  // whole window by a row on every status change.
   let sizers = $derived([...new Set([...PRESENCE_CHOICES.map(presenceLabel), t('presence.verify'), t('presence.unknown'), t('presence.connecting')])]);
 
   let status = $derived(presence.status);
@@ -43,6 +47,8 @@
   $effect(() => {
     if (!open || !pop) return;
     const menu = pop;
+    // Measured without the current nudge, and written once: this effect must
+    // not read the state it writes.
     const fit = (): void => {
       const gutter = 8;
       const applied = untrack(() => shift);
@@ -85,6 +91,8 @@
     <button type="button" class="trigger" data-tone={tone} bind:this={trigger} aria-busy={presence.pending !== null} aria-expanded={open} aria-controls="presence-menu" onclick={() => (open = !open)}>
       <PresenceMark kind={presenceMark(status)} /><span class="word"><span class="current">{presenceWord(status)}</span>{#each sizers as sizer (sizer)}<span class="sizer" aria-hidden="true">{sizer}</span>{/each}</span> <span class="caret" aria-hidden="true">{presence.pending ? '…' : '▾'}</span>
     </button>
+    <!-- One reserved slot for whatever sits beside the status, so none of
+         them changes the strip's width when it appears. -->
     <span class="aside">
       {#if aside === 'go-online'}
         <button type="button" class="btn primary xs go" title={t('presence.goOnlineHelp')} use:busy={presence.pending !== null} onclick={() => void presence.set('ingame').then(() => { if (document.activeElement === document.body) trigger?.focus(); })}>{t('presence.goOnline')}</button>
@@ -138,12 +146,15 @@
 
 <style>
   .presence { position: relative; display: inline-flex; align-items: center; gap: var(--s2); }
+  /* Outlined like Refresh ▾ beside it, so it reads as a menu and not a label. */
   .trigger {
     display: inline-flex; align-items: center; gap: var(--s1); height: var(--ctl-xs); padding: 0 var(--s2);
     font: inherit; font-family: var(--font-ui); font-size: var(--text-caption); text-transform: uppercase; letter-spacing: 0.1em;
     color: var(--fg); background: transparent; border: 1px solid var(--border); border-radius: var(--radius-ctl); cursor: pointer; white-space: nowrap;
   }
   .trigger:hover { border-color: var(--accent); }
+  /* Playing while Invisible: the action-needed edge. */
+  /* The edge is drawn inside the existing padding: widening the trigger here rewrapped the strip. */
   .trigger[data-tone="warn"] { border-color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
   .trigger[data-tone="bad"] { border-color: var(--bad); }
   .aside { display: inline-grid; align-items: center; justify-items: start; }
@@ -154,6 +165,7 @@
   .word { display: inline-grid; justify-items: start; }
   .word > * { grid-area: 1 / 1; }
   .sizer { visibility: hidden; }
+  /* A pick waiting for warframe.market swaps the caret, so the width holds. */
   .caret { display: inline-block; width: 1ch; text-align: center; }
   .pop {
     position: absolute; top: calc(100% + var(--s2) + 1px); right: 0; z-index: var(--layer-menu);

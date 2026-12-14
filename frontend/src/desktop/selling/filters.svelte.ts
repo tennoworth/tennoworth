@@ -19,6 +19,7 @@ export function parseColumnChoice(raw: string | null): Record<string, string[]> 
  *  or the native refusal (busy with a listing, a failed write). */
 export type KeepFailure = { kind: 'range' } | { kind: 'refused'; message: string };
 export class FilterController {
+  /** `reserveCopies` is the native count, read before mount. */
   constructor(private store: SettingsStore, reserveCopies: number, private saveKeep: (count: number) => Promise<number>) {
     this.reserveCopies = reserveCopies;
     this.filtersOpen = (() => this.store.getSetting('filters-open') === '1')();

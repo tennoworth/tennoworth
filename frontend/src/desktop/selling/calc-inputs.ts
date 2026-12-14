@@ -1,10 +1,20 @@
 import type { History } from '../../domain/history';
 import type { Market, OwnedRecord } from '../../contracts/data';
 
+/**
+ * What each Sell-view calculation needs before it can run. A policy returns
+ * what to run, or null to clear - so "the inputs went away" is the same code
+ * path as "they were never there".
+ *
+ * One thing deliberately left with the workspace: each effect also reads
+ * `calculationEpoch`, the value that makes a user-requested recompute re-fire
+ * it. That is Svelte reactivity, not an input to the calculation.
+ */
 type Owned = Map<string, OwnedRecord>;
 
 export interface CalcInputs {
   owned: Owned;
+  /** The inventory a previous scan produced, for the change comparison. */
   previousOwned: Owned | null;
   /** The inventory with protected copies removed, used where a plan is built. */
   availableOwned: Owned;

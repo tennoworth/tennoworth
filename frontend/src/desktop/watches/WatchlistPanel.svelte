@@ -20,6 +20,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
   import { createToastQueue } from '../../ui/toast-queue.svelte';
 
   interface Props {
+    /** Price snapshot - powers the item search and the "now ~Xp" hint. */
     market?: Market | null;
   }
   let { market = null }: Props = $props();
@@ -40,6 +41,8 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
 
   let index = $derived(buildBrowseIndex(market));
   let results = $derived(picked ? [] : searchItems(market, index, query, 8));
+  // The suggestions are a listbox driven from the field: arrows choose, Enter
+  // picks, Escape closes the list and a second Escape clears the field.
   let active = $state(-1);
   let suggestOpen = $state(true);
   let listShown = $derived(!picked && suggestOpen && results.length > 0);
@@ -148,6 +151,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
       loadGeneration++;
       watches = next;
       pushToast(t('watches.stopped', { item: w.name }));
+      // The row is gone: the next watch's Remove, or the item field, takes focus.
       focusLater(() => {
         const left = [...document.querySelectorAll<HTMLElement>('.watchlist .remove-watch')];
         return left[Math.min(row, left.length - 1)] ?? document.getElementById('watch-item');
@@ -332,6 +336,8 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
     padding: var(--s1) var(--s2); color: var(--fg); cursor: pointer; border-radius: var(--radius-ctl);
   }
   .suggest li:hover { background: var(--panel-2); }
+  /* The keyboard's current option: focus stays in the field, so the option
+     carries the focus ring itself. */
   .suggest li.active { background: var(--panel-2); outline: 2px solid var(--accent); outline-offset: -2px; }
   .limit { margin: 0 var(--inset) var(--s3); }
   table { min-width: 40rem; }

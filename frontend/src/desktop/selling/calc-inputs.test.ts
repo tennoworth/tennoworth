@@ -7,14 +7,6 @@ import {
   type CalcInputs,
 } from './calc-inputs';
 
-/**
- * Each calculator in the shell is gated by a hand-written policy: it runs only
- * when its inputs exist, it clears when they vanish, and the filters it depends
- * on differ per calculator - which is why "spares only" recomputes one of them
- * and not the others. Those policies were inline in `$effect` bodies, so the
- * only way to observe them was to mount the shell.
- */
-
 const owned = new Map([['primed_flow|', { slug: 'primed_flow' } as never]]);
 const market = { items: {}, calendar: { primes: [1] } } as never;
 
@@ -125,11 +117,8 @@ describe('relicInput', () => {
   });
 });
 
-// The shell hands these policies an object of getters over its reactive state,
-// so the fields a policy reads are exactly what its `$effect` re-runs on. A field
-// it does not need makes that calculation restart - and blank its result -
-// whenever the field changes, which is how toggling "spares only" once discarded
-// the default scoring the table falls back to.
+// A field a policy reads but does not need would restart its calculation, and
+// blank its result, whenever that field changes.
 describe('what each calculation depends on', () => {
   function reads(run: (inputs: CalcInputs) => unknown, over: Partial<CalcInputs> = {}): string[] {
     const seen = new Set<string>();

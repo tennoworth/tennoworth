@@ -69,6 +69,7 @@
     scrapError = '';
     scrapLoading = !!inventory && !quantitiesUnavailable;
     if (quantitiesUnavailable) return () => { active = false; };
+    // The target comes from the stock valuation; a plan made before it arrives is thrown away.
     if (valueResult.phase === 'loading') return () => { active = false; };
     if (inventory) ducatPlan(inventory, snapshot, target, available).then((result) => {
       if (active) { candidates = result.candidates; scrapPlan = target > 0 ? result.plan : null; scrapLoading = false; }
@@ -286,6 +287,7 @@
   tbody tr.top {
     background: color-mix(in srgb, var(--good) 8%, transparent);
   }
+  /* Stays a table cell: as flex it left the row's divider and drew its own, offset from the other cells. */
   .name {
     font-family: var(--font-body);
     font-weight: 500;
@@ -297,6 +299,7 @@
     align-items: center;
     gap: var(--s2);
   }
+  /* Digits line up in a column so a scan down the ducat cost is readable. */
   .num {
     text-align: right;
     font-variant-numeric: tabular-nums;
@@ -311,6 +314,7 @@
 
   .tag {
     margin-inline-start: 0;
+    /* The verdict is the row's only opinion, so the cursor hints there is a reason behind it. */
     cursor: help;
   }
 

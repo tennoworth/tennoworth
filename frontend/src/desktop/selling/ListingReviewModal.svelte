@@ -29,6 +29,8 @@
     controller.close();
   }
   function keepEditing() { confirmDiscard = false; focusLater(() => dialogNode?.querySelector<HTMLElement>('input.price:not(:disabled)')); }
+  // Each phase replaces the controls; focus moves to what the phase is about,
+  // so the outcome of a send is read out and the next Tab is in the dialog.
   let shownPhase = '';
   $effect(() => {
     const phase = controller.phase;
@@ -56,11 +58,16 @@
       else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     };
+    // A refresh disables its focused button briefly; browsers can move focus
+    // to body. Keep Escape/Tab usable without closing an auth dialog above us.
     document.addEventListener('keydown', onKey);
     return { destroy() {
       mounted = false;
       document.removeEventListener('keydown', onKey);
+      // An authentication dialog may have taken focus during the review handoff.
       if (previous?.isConnected && (node.contains(document.activeElement) || document.activeElement === document.body)) previous.focus();
+      // A pick's List button becomes its receipt once listed; focus goes to
+      // that row's receipt (Make visible, My orders) instead of the page.
       else if (previous?.dataset.pick && (node.contains(document.activeElement) || document.activeElement === document.body)) {
         const key = previous.dataset.pick;
         requestAnimationFrame(() => {
@@ -151,6 +158,7 @@
                 {@const off = controller.priceOffText(i)}
                 {@const byRule = !!controller.ownRule && !row.session}
                 {@const why = controller.refusals[i] ?? {}}
+                <!-- A ranked item's rank follows its name, so two rows of one item at different ranks name their controls apart. -->
                 {@const rank = row.max_rank != null || why.rank ? tierText(row.rank, null) : ''}
                 {@const label = [row.name, rank, tierText(null, row.variant)].filter(Boolean).join(' · ')}
                 <tr class:dim={!row.include}>
@@ -257,6 +265,7 @@
             <button class="btn" onclick={controller.close}>{t('review.discard')}</button>
           </div>
         {/if}
+        <!-- A session review shows this with its order checks above. -->
         {#if !controller.hasSession && controller.networkError}<p class="ui-notice" data-tone="warn" role="alert">{controller.networkError}</p>{/if}
         <footer>
           <div class="totals">
@@ -456,6 +465,7 @@
   }
   input[type="number"]:disabled { color: var(--muted); background: var(--panel-2); }
   input[type="number"].off { border-color: var(--warn); }
+  /* As .ui-field: a value the send would refuse is marked invalid. */
   input[type="number"][aria-invalid="true"] { border-color: var(--bad); }
   footer {
     display: flex;
@@ -467,6 +477,8 @@
     flex-wrap: wrap;
   }
   .totals {
+    /* Shrinks beside the actions, so a refusal wraps here rather than pushing
+       Send onto a row of its own and taking the table's height. */
     flex: 1 1 20rem;
     min-width: 0;
     display: flex;

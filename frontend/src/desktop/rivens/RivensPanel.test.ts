@@ -124,6 +124,7 @@ describe('RivensPanel', () => {
   it('reads a typed offer against the weapon band, and an emptied box as no offer', async () => {
     installTauri(makeInvoke(), undefined);
     render(RivensPanel, { props: { market, rivens: resolveRivens(RAW_RIVENS, market) } });
+    // The offer check opens under the riven it belongs to.
     expect(screen.queryByRole('spinbutton')).toBeNull();
     const [open] = await screen.findAllByRole('button', { name: 'Check offer' });
     await fireEvent.click(open!);
@@ -146,6 +147,7 @@ describe('RivensPanel', () => {
     const verdicts = await screen.findAllByTestId('riven-roll');
     // The veiled riven has nothing to judge.
     expect(verdicts).toHaveLength(3);
+    // The sign is joined to its stat so a narrow cell never wraps between them.
     const joiner = String.fromCharCode(0x2060);
     expect(verdicts.some((v) => (v.textContent ?? '').includes('-' + joiner + 'Status Duration'))).toBe(true);
     const text = verdicts.map((v) => (v.textContent ?? '').split(joiner).join(''));

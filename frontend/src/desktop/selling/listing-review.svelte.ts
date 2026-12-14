@@ -32,6 +32,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     name: string;
     include: boolean;
     platinum: number;
+    /** The price the review suggested when it opened. */
     prefill: number;
     quantity: number;
     owned: number;
@@ -51,6 +52,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     listed: number;
     /** The copies one trade of that order moves, as the plan read it. */
     listed_per_trade: number;
+    /** The quantity the row opened with, before any edit. */
     planned: number;
     session?: SessionConstraint;
     /** The calendar advisor says to hold this item. */
@@ -70,11 +72,20 @@ import { t } from '../../i18n/i18n.svelte';
   export interface ListingReviewInput {
     open: boolean;
     rows: InputRow[];
+    /** The app's boot-selected transport - Tauri IPC into wfm-trading. */
     transport: DesktopCapabilities;
+    /** Desktop only: a listing call came back `needs_login` / `needs_unlock`.
+     *  The app opens the matching auth dialog on top of this modal; the user
+     *  resends after authenticating. */
     onauthrequired?: (code: 'needs_login' | 'needs_unlock') => void;
     onclose?: () => void;
+    /** Wraps the send so the caller can track it as in-flight and re-read the
+     *  saved batch once it settles. Passed in rather than known here: this
+     *  component sends, it does not own the batch's lifecycle. */
     sendThrough: <T>(send: () => Promise<T>) => Promise<T>;
+    /** Confirmed send results, so the row that was listed can show it. */
     onsent?: (sent: { slug: string; subtype?: string; rank?: number; platinum: number; quantity: number }[], results: ItemResult[]) => void;
+    /** Confirmed visibility changes from "Make N visible". */
     onvisible?: (results: ItemResult[]) => void;
     listingBlockReason?: string | null;
     onrecheck?: () => void;
@@ -87,6 +98,7 @@ import { t } from '../../i18n/i18n.svelte';
     /** Platinum a price may sit over the rule's live price before it is
      *  flagged; the health check's tolerance, so both judge alike. */
     priceTolerance?: number;
+    /** The snapshot, for the rule's bases on rows that do not carry their entry. */
     market?: Market | null;
     /** What a Trade Session batch was planned from, to plan it again when a
      *  listing changes under it. */
@@ -285,6 +297,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     }
   }
 
+  /** The order a send for `row` replaces, from `orders`. */
   function orderFor(row: PlanRow, orders: OwnOrder[]): ReviewedOrder {
     const matches = orders.filter(o => o.side === 'sell' && o.slug === row.slug && (o.rank ?? 0) === row.rank && (o.subtype ?? null) === row.subtype);
     if (matches.length > 1) throw new Error(t('listing.orderAmbiguous', { item: row.name }));
@@ -469,6 +482,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     price: 'price', 'under-reference': 'price', 'lot-total': 'price',
     quantity: 'quantity', 'over-sellable': 'quantity', 'below-listed': 'quantity', lot: 'lot', rank: 'rank',
   };
+  /** Each row's refusals by field: the first one on each, worded. */
   let refusals = $derived(plan.map((row, i) => {
     const out: Partial<Record<Field, string>> = {};
     for (const problem of review.row_problems[i] ?? []) {
@@ -578,6 +592,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let pendingCount = $derived(serverResults.filter(r => r.status === 'pending' || r.status === 'uncertain_mutation').length);
   let errCount = $derived(serverResults.filter(r => r.status !== 'ok' && r.status !== 'pending' && r.status !== 'uncertain_mutation').length);
 
+  // The results table only carries slugs; map back to human names so the
+  // "what did I just list" review isn't a wall of snake_case.
   let planNameBySlug = $derived(
     new Map(plan.map((r) => [r.slug, r.name])),
   );
@@ -656,6 +672,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     get sessionRemaining() { return sessionRemaining; },
     get sessionProblem() { return sessionProblem; },
     get planNote() { return planNote; },
+    /** The batch's trades, worded as the pane words its plan's. */
     get tradeLine() { return sessionTradeLine(review.trades ?? null, review.listed_trades ?? null, sessionRemaining); },
     get estimatedTrades() { return estimatedTrades; },
     get totalPlat() { return totalPlat; },

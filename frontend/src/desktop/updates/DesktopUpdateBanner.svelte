@@ -1,4 +1,7 @@
 <script lang="ts">
+  // Desktop update banner. Desktop-only by construction (see
+  // adapters/desktop-update.ts) - only the desktop shell mounts it. State lives
+  // in the shell's UpdateController, shared with Settings → Updates.
   import { LATEST_RELEASE_URL, type UpdateController } from './update-controller.svelte';
   import { t } from '../../i18n/i18n.svelte';
   import Rich from '../../ui/Rich.svelte';

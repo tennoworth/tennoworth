@@ -4,6 +4,7 @@
   import { t } from '../../i18n/i18n.svelte';
   let { services, ready = false, blocked = false, onautomatic }: {
     services: UpdateNotesServices; ready?: boolean; blocked?: boolean;
+    /** Whether this launch's automatic notes are waiting, absent, or dismissed. */
     onautomatic?: (state: 'pending' | 'none' | 'dismissed') => void;
   } = $props();
   let data = $state<UpdateNotesStatus | null>(null);
@@ -161,6 +162,7 @@
   .change-group + .change-group { margin-top:var(--s5); }
   dialog.update-notes .change-group > h3 { margin:0 0 var(--s4); font:600 var(--text-caption) var(--font-ui); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
   .change + .change { margin-top:var(--s4); padding-top:var(--s4); border-top:1px var(--rule) var(--hairline); }
+  /* Only action-needed items carry an edge: it is the one group that asks the reader to do something. */
   .action-needed .change { padding-left:var(--s4); border-left:2px solid var(--warn); }
   .change h4 { margin:0 0 var(--s1); font:600 var(--text-body)/var(--leading-body) var(--font-body); }
   .change p, .release p { margin:0; color:var(--muted); font-size:var(--text-control); }

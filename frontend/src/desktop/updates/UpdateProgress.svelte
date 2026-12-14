@@ -1,4 +1,5 @@
 <script lang="ts">
+  // The download's bar and speed, shared by the update banner and Settings.
   import type { DownloadProgress } from './update-controller.svelte';
   import Meter from '../../ui/Meter.svelte';
   import { bytes } from '../../ui/format';

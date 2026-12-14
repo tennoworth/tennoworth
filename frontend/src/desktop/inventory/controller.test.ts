@@ -146,6 +146,8 @@ it('restores filter preferences and preserves reserves when changing presets', a
   expect(c.view).toBe('orders');
   c.applyPreset('default');
   expect(c.reserveCopies).toBe(3);
+  // Every preset lookup reads the active name as a key of PRESETS, so a name
+  // outside the table must not type-check.
   expectTypeOf(c.activePreset).toEqualTypeOf<PresetName | null>();
   for (const raw of ['-1', '1000001', '2abc', '1.5', '']) expect(await c.setReserveCopies(raw), raw).toEqual({ kind: 'range' });
   expect(save).not.toHaveBeenCalled();
@@ -304,6 +306,7 @@ describe('background scans', () => {
     await c.adoptScan({ Suits: [] } as import('../../contracts/data').Inventory, 42);
     expect(c.nativeSnapshotId).toBe(42);
     expect([...c.resolved.owned.keys()]).toEqual(['background']);
+    // The adopted scan is persisted like any other, so a reload restores it.
     expect(storage.saveSnapshot).toHaveBeenCalledTimes(1);
   });
 });

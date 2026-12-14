@@ -49,6 +49,7 @@ it('lists every issue of one listing as its own row', async () => {
   expect(screen.getAllByText('Barrel')).toHaveLength(2);
 });
 
+// With nothing to lower to, keeping fewer is the fix the pad can reach.
 it('offers the keep rules on a kept-copies listing with nothing to lower to', async () => {
   desktop({ barrel: verdict('kept', 0) });
   const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel')]), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
@@ -66,6 +67,7 @@ it('offers the keep rules on a kept-copies listing with nothing to lower to', as
   expect(transport.updateOrder).not.toHaveBeenCalled();
 });
 
+// On the pad, a verdict the app cannot vouch for is a row to read.
 it('shows a verdict the app cannot vouch for as a row with nothing to press', async () => {
   desktop({ barrel: { ...verdict('excess', 1), certain: false } });
   const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel')]), updateOrder: vi.fn(), applyQuantityFix: vi.fn() } as unknown as DesktopCapabilities;

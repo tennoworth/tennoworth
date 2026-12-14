@@ -36,6 +36,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     keep?: Snippet;
     /** Bumped when the WFM session changes; live prices belong to one account. */
     sessionEpoch?: number;
+    /** Whether the view is on screen; it stays mounted while hidden. */
     active?: boolean;
     owned: Map<string, OwnedRecord>; market: Market | null;
     nativeFacts?: Map<string, ScoredInventoryFact>;
@@ -46,6 +47,8 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     factsError?: string | null;
     onretryFacts?: () => void;
     advice: Map<string, Verdict>; scanning: boolean; onscan: () => Promise<void>;
+    /** The plan to review, the request it was made from (the review plans
+     *  again with it when a listing changed) and the state it was read with. */
     onreview: (plan: SessionPlan, request: SessionRequest, state: TradeSessionState) => void;
     availability?: ReadonlyMap<string, number>;
     listingBlockReason?: string | null;
@@ -64,6 +67,8 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   let priceSources = $state<Record<string, string>>({});
   let buyerSelection = $state<SessionRow | null>(null);
   const buyerButton = (key: string) => () => [...document.querySelectorAll<HTMLElement>('.compare-buyers')].find((el) => el.dataset.row === key);
+  // The comparison opens below the table; focus goes to it so it is seen and
+  // read, and back to the row's button when it closes.
   function compareBuyers(row: SessionRow) {
     buyerSelection = { ...row };
     focusLater(() => document.querySelector<HTMLElement>('.buyer-alternatives h3'));
@@ -119,6 +124,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   let plan = $state<SessionPlan>({ rows: [], trades: 0, listed_trades: 0, other_listings: null, total: 0, excluded: [], target: null, shortfall: null });
   let planning = $state(false);
   let planningError = $state<string | null>(null);
+  /** The request the shown plan was made from, which the review plans again with. */
   let planned: SessionRequest | null = null;
   $effect(() => {
     // Until the session loads every quantity is 0, so there is nothing to plan.
@@ -199,6 +205,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     });
   });
 
+  // Back on screen after being hidden: refresh at once rather than at the next poll.
   let wasActive = untrack(() => active);
   $effect(() => {
     const onScreen = active;
@@ -347,6 +354,9 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   .sets-check { display: flex; align-items: center; gap: var(--s2); min-height: var(--ctl-lg); }
   .allowance-status { font-size: var(--text-control); }
   .session-body { padding: var(--s3) var(--inset); }
+  /* Sized by content, so headers and figures are never cut off; Item takes
+     the rest and Why wraps when room runs short. Below the 1200px window the
+     table scrolls in its box. */
   .session-table th.l:first-child { width: 100%; min-width: 9rem; }
   .session-table th.l:last-child { width: auto; min-width: 8rem; }
   .reason { min-width: 18rem; white-space: normal; font-family: var(--font-body); }

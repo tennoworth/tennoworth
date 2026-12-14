@@ -9,12 +9,14 @@
 
   let { active, oncount }: {
     active: boolean;
+    /** How many watches there are, so the shell offers X only when it has work. */
     oncount: (count: number) => void;
   } = $props();
   const { desktopListWatches, desktopDeleteWatch, desktopCheckWatchesNow, listenForTauriEvent } = useDesktopServices();
 
   let watches = $state<Watch[] | null>(null);
   let loadError = $state<string | null>(null);
+  /** The last check's or removal's result, in words. */
   let note = $state<string | null>(null);
   let checking = $state(false);
   /** The watch whose Remove was pressed once; a second A removes it. */

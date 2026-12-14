@@ -58,7 +58,12 @@ export function createDesktopSession({ inventory, listing, transport, store, ser
   // failure means. A journal that is there but unreadable rejects: that is not
   // "no interrupted batch", and hiding it leaves a damaged saved batch with no
   // way for the user to learn about it or clear it.
+  // Restore the last snapshot exactly once after mount. Using onMount (not
+  // $effect) is critical: $effect tracks state read in its body, and writing
+  // `resolved` then reading it via recomputeResults caused an infinite loop.
   onMount(async () => {
+    // A best-effort `health` invoke confirms the native crates are linked and
+    // records the platform for display; failure is non-fatal.
     try {
       const h = await transport.health();
       desktopPlatform = h?.platform ?? null;

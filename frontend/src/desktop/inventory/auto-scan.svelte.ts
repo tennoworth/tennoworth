@@ -3,6 +3,9 @@
  * waits for "Load new scan". Scanning is held while an interactive listing
  * flow is open, because a background scan records a new snapshot and a
  * listing submit is rejected unless it names the latest one.
+ *
+ * The settings live here rather than in the Settings panel so the shell and the
+ * panel read one source of truth, as with the theme controller.
  */
 import type { Inventory } from '../../contracts/data';
 import type { AutoScanSettings, AutoScanStatus, DesktopCapabilities } from '../../contracts/desktop';
@@ -10,6 +13,7 @@ import type { DesktopServices } from '../../contracts/services';
 import { INVENTORY_SCANNED_EVENT } from '../../contracts/events';
 import { humanError } from '../../contracts/errors';
 
+/** The Rust struct the background-scan event carries. */
 export interface RawScannedInventory {
   inventory: string;
   snapshot_id: number | null;
@@ -21,6 +25,9 @@ export interface AutoScanDeps {
     'getAutoScanSettings' | 'updateAutoScanSettings' | 'autoScanStatus' | 'setAutoScanHold'
   >;
   listen: DesktopServices['listenForTauriEvent'];
+  /** Validate and parse a background scan. The shell supplies the adapter's own
+   *  parser, so the command response and the event enforce one snapshot-identity
+   *  rule rather than two that can drift. */
   parse: (raw: RawScannedInventory) => { data: Inventory; snapshotId: number | null };
   adopt: (data: Inventory, snapshotId: number | null) => Promise<void> | void;
   /** True while a listing review or Trade Session batch is being prepared. */
@@ -35,7 +42,9 @@ export interface OfferedScan {
 }
 
 export class AutoScanController {
+  /** Null until the stored preferences load. */
   settings = $state<AutoScanSettings | null>(null);
+  /** Null until the first status read; the loop's own view of itself. */
   status = $state<AutoScanStatus | null>(null);
   /** A background scan held back instead of being swapped in. */
   pending = $state<OfferedScan | null>(null);
@@ -45,6 +54,7 @@ export class AutoScanController {
 
   constructor(private deps: AutoScanDeps) {}
 
+  /** Subscribe to background scans and sync the initial hold. Returns a disposer. */
   start(): () => void {
     const stop = this.deps.listen<RawScannedInventory>(INVENTORY_SCANNED_EVENT, (raw) =>
       this.handleScan(raw),
@@ -85,6 +95,7 @@ export class AutoScanController {
     }
   }
 
+  /** Hold or release automatic scanning, pushing only real changes. */
   async setInteractive(active: boolean): Promise<void> {
     if (this.#interactive === active) return;
     this.#interactive = active;

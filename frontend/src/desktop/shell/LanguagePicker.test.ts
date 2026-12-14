@@ -4,6 +4,7 @@ import { i18n } from '../../i18n/i18n.svelte';
 import LanguagePicker from './LanguagePicker.svelte';
 
 beforeAll(() => {
+  // jsdom has no modal dialogs.
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
 });

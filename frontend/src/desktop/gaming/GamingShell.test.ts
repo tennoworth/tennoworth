@@ -6,6 +6,7 @@ import GamingShell from './GamingShell.svelte';
 import type { SellRow } from '../../contracts/selling';
 import type { Market } from '../../contracts/data';
 
+// Only Sell matters here; the other panes would each need their own backend.
 vi.mock('./GamingRewards.svelte', () => ({ default: () => {} }));
 vi.mock('./GamingOrders.svelte', () => ({ default: () => {} }));
 vi.mock('./GamingWatches.svelte', () => ({ default: () => {} }));
@@ -52,6 +53,7 @@ const settle = async () => { await tick(); await Promise.resolve(); await tick()
 const frame = () => new Promise((done) => requestAnimationFrame(() => done(undefined)));
 const pick = () => screen.getByRole('button', { name: /Cheap Mod/ });
 
+// The picks arrive after the first focus: the top pick takes it, so A works.
 it('gives the top pick the focus when the picks arrive before the player acts', async () => {
   const { rerender } = render(GamingShell, { props });
   await settle();

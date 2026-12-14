@@ -38,6 +38,7 @@
 </div>
 
 <style>
+  /* The cards need the row's full width; the copy sits above them. */
   .app-icon { grid-template-columns: minmax(0, 1fr); }
   .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); min-width: 0; }
   @media (max-width: 760px) { .options { grid-template-columns: minmax(0, 1fr); } }
@@ -47,6 +48,9 @@
     cursor: pointer;
   }
   .option:hover { background: var(--hover); }
+  /* Selected is the ink inversion, as on every other mode card. The radio,
+     hint and focus ring invert with it, or the check would vanish into the
+     fill; the previews keep their own light and dark grounds. */
   .option.selected, .option.selected:hover { background: var(--ink-bar); border-color: var(--ink-bar); color: var(--on-ink); }
   .option.selected .hint { color: var(--on-ink-muted); }
   .option.selected input[type="radio"] { border-color: var(--on-ink); }

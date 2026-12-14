@@ -44,6 +44,7 @@ function mount(owned = inventory(), rivens: OwnedRiven[] = []) {
 
 async function chooseBackup(container: HTMLElement) {
   const file = new File([encryptedFile], 'wfminv-backup.json', { type: 'application/json' });
+  // jsdom's File implementation does not consistently expose Blob.text().
   Object.defineProperty(file, 'text', { value: vi.fn().mockResolvedValue(encryptedFile) });
   const input = container.querySelector('input[type="file"]') as HTMLInputElement;
   Object.defineProperty(input, 'files', { configurable: true, value: [file] });

@@ -35,6 +35,8 @@
     /** The advice is being worked out again: Retry says so and ignores a
      *  second press, which would restart the run in flight. */
     adviceRetrying: boolean;
+    /** Why the market snapshot did not load; nothing can be worked out
+     *  without it. */
     marketLoadError: string | null;
     marketReloading: boolean;
     onreloadmarket: () => void;
