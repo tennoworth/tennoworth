@@ -180,11 +180,11 @@ These exist because each has already gone wrong once:
   contract imposes. Technical rationale - concurrency, platform quirks,
   toolchain, test seams - goes in the commit message or pull request, into a
   test that fails when it is broken, or, when no test can reach it, into the
-  domain `AGENTS.md` beside the code; a comment that restates the code,
-  explains mechanics or records history does not stay. These are kept
-  regardless: directives, lint `reason`s, `// SAFETY:` notes, license
-  headers, version labels beside pinned SHAs, and comments a script or test
-  reads.
+  domain `AGENTS.md` beside the code (`docs/ci.md` for
+  `.github/`); a comment that restates the code, explains mechanics or records
+  history does not stay. These are kept regardless: directives, lint
+  `reason`s, `// SAFETY:` notes, license headers, version labels beside pinned
+  SHAs, and comments a script or test reads.
 - **No backwards-compat shims** for code that hasn't shipped. Shipped stored
   data is different: see "Stored and host identifiers" in architecture.md.
 - **Edit existing files** in preference to creating new ones, and **match the
