@@ -1,4 +1,3 @@
-// What one first-run language choice sets.
 import { OVERLAY_LANGUAGES, type OverlayLanguage } from '../../contracts/data';
 import { marketLanguage } from '../../i18n/languages';
 

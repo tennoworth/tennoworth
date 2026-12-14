@@ -68,7 +68,6 @@ export class WatchOfferState {
     try { await this.#services.desktopDismissWatchOffer(); } catch { /* Rust drops it at expiry regardless. */ }
   }
 
-  /** Follow the offer while mounted; returns the stop function. */
   start(): () => void {
     void this.load();
     const unlisten = this.#services.listenForTauriEvent(WATCH_OFFER_EVENT, () => void this.load());

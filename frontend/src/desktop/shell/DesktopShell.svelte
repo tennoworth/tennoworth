@@ -24,8 +24,6 @@ import type { PlanResponse, TradeAllowance } from '../../contracts/data';
   import { loadCatalogs } from '../../adapters/catalogs';
   import { windowChrome } from '../../adapters/window';
   import ResizeEdges from './ResizeEdges.svelte';
-  // The design preview fakes the desktop runtime in a browser tab, which has
-  // no transparent window to draw the Linux frame's shadow into.
   const previewWindow = new URLSearchParams(location.search).has('preview-desktop');
   import { isDesktopRuntime } from '../../adapters/runtime';
   import { reportPageFailure } from '../../adapters/page-failures';
@@ -97,12 +95,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
   import MetaDriftPanel from '../../features/market/MetaDriftPanel.svelte';
 
-  // Desktop (Tauri) vs hosted informational (browser) is decided ONCE at boot.
-  // The hosted site is informational only: market data + the desktop showcase,
-  // no files. Everything interactive - scan, list, orders, login - lives in
-  // the desktop app, driven by the wfm_session commands.
   let updateNotesRef: UpdateNotes;
-  // Set only by the inbox's settings link; every other way in opens the top.
   let settingsSection = $state<SettingsTarget | null>(null);
   // Settings people look for by name ("dark mode", "popups") rather than by view.
   const openSettings = (section: NonNullable<typeof settingsSection>) => { settingsSection = section; filters.setView('settings'); };
@@ -121,12 +114,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   const transport = new TauriTransport();
   const marketAccess = new WfmAccessController({ desktopAccessStatus, listenForTauriEvent });
   onMount(() => marketAccess.start());
-  // Persistence seam: localStorage in the browser, SQLite-over-IPC in desktop.
-  // Selected + primed (scalar settings loaded into cache) in main.ts and passed
-  // in, so the scalar-setting `$state` initializers below can read it
-  // synchronously with no first-paint flash. Snapshot methods are async.
-  // `theme` is the boot-time ThemeController (ui/theme.ts) that the mode
-  // control in Settings → Appearance (and its footer twin) drives.
   let { store, theme, keepCopies }: { store: StateStore; theme: ThemeController; keepCopies: number } = $props();
   const updates = untrack(() => new UpdateController(notesServices, store));
   onMount(() => updates.start());
@@ -146,9 +133,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     handle.addEventListener('pointermove', move);
     handle.addEventListener('lostpointercapture', end, { once: true });
   }
-  // On the rail the labels are hidden, so the entry under the pointer or
-  // keyboard names itself beside the rail. One tip, fixed to the window, so the
-  // scrolling view list cannot clip it.
   let tip = $state<{ text: string; top: number; left: number } | null>(null);
   function showTip(event: Event) {
     if (!sidebar.collapsed || matchMedia('(max-width: 900px)').matches) { tip = null; return; }
@@ -202,7 +186,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let results = $derived(workspace.results);
   let visibleColumns = $derived(workspace.visibleColumns);
   let presetSort = $derived(workspace.presetSort);
-  // Each orders fetch or change re-reads native holdings for the Keep status.
   const refreshHoldings = () => void protection.refresh();
   let filterState = $derived(workspace.filterState);
   let adviceMap = $derived(workspace.adviceMap);
@@ -236,10 +219,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     adopt: (data, snapshotId) => inventory.adoptScan(data, snapshotId),
     isInteractive: () => listing.listingOpen || effectiveView === 'session',
   });
-  // The user's warframe.market status; the native loop pushes every change.
   const presence = new PresenceController({ native: transport, listen: listenForTauriEvent });
   onMount(() => presence.start());
-  // The window and tray icon colour; follows the resolved colour mode for 'match'.
   const appIcon = untrack(() => new AppIconController({ store, theme, native: transport }));
   onMount(() => appIcon.start());
   const display = untrack(() => new DisplayController(store));
@@ -255,7 +236,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     notesServices.desktopEelogStatus().then((status) => { gameLanguage = status.game_language ?? null; }, () => { gameLanguage = null; });
   });
   async function changeLanguage(code: LanguageCode) {
-    // The same decode the first-run picker plays, so a switch reads the same everywhere.
     const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     await decodeChange(document.querySelector('#app'), reduced ? 0 : 420, async () => {
       await i18n.use(code);
@@ -310,7 +290,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     }
   }
   onMount(() => listenForTauriEvent(ALLOWANCE_CHANGED_EVENT, () => void refreshAllowance()));
-  // Every way into the listing review passes its rows through here.
   const forReview = (row: ListingCandidate) => reviewRow(row, { snapshotId: inventory.nativeSnapshotId, bulkSlugs, listedFor: (r) => workspace.listedFor(r) });
   $effect(() => {
     // A new scan carries a new remaining count; unlocking or locking
@@ -320,8 +299,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     untrack(() => void refreshAllowance());
   });
   $effect(() => {
-    // The Rust loop keeps the state; this only mirrors whether a listing flow
-    // is open, and only when the answer changes.
     const interactive = listing.listingOpen || effectiveView === 'session';
     untrack(() => void autoScan.setInteractive(interactive));
   });
@@ -341,17 +318,14 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
   let resolvedRivens = $derived(resolveRivens(inventory.ownedRivens, inventory.market));
   
-  // Sidebar nav: if the user's persisted view is unavailable (Baro not
-  // visiting, orders on the informational site), fall back to Sell rather than
-  // rendering an empty pane. The nav itself hides those entries; this protects
-  // against a stale localStorage value.
+  // If the persisted view is unavailable (Baro not visiting, orders on the
+  // informational site), fall back to Sell rather than rendering an empty pane.
   let effectiveView = $derived.by<View>(() => {
     if (filters.view === 'baro' && !showBaroCard) return 'sell';
     if (filters.view === 'meta' && !buildMetaDrift(inventory.market)) return 'sell';
     return filters.view;
   });
 
-  // Views visited this session; each stays mounted (hidden) once opened.
   let visited = $state(new Set<View>());
   $effect(() => {
     const view = effectiveView;
@@ -360,7 +334,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
       else if (!visited.has(view)) visited = new Set([...visited, view]);
     });
   });
-  // Set while a view that could not be drawn has taken down the workspace.
   let resetWorkspace: (() => void) | null = null;
   // Only the view on screen comes back: a broken one hidden behind it would
   // take the workspace down again.
@@ -449,7 +422,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     });
   });
   $effect(() => {
-    // A scan landing outside a user request: the automatic scanner adopting one.
     const updated = inventory.lastUpdated;
     const fromScan = inventory.source === 'scan';
     untrack(() => {
@@ -458,7 +430,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
       activity.finish(activity.begin(''), scanSummary());
     });
   });
-  // Make visible from the row that was listed, without reopening the review.
   async function makeReceiptVisible(receipt: { orderId: string | null; slug: string }): Promise<void> {
     if (!receipt.orderId) return;
     try {
@@ -479,7 +450,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   }
 
   let wfmAuthDialogsRef = $state<{ open(code: string, next?: string | null): Promise<void> }>();
-  // The last sign-in or unlock failure, kept for a bug report after the dialog closes.
   let wfmAuthFailure = $state<unknown>(null);
   async function checkListingRequirements() {
     if (inventory.pullingInventory || protection.loading) return;
@@ -490,7 +460,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     else if (workspace.listingAction === 'keep') await openKeepEditor();
     else await connectForListings();
   }
-  // The views that draw the keep strip, and so can open its editor.
   const KEEP_VIEWS = new Set<View>(['sell', 'session', 'sets', 'baro']);
   /** Open the Keep editor from anywhere: Gaming Mode has none, so it shows
    *  the desktop layout for now without saving that as the player's choice,
@@ -537,7 +506,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let crashOutcome = $state<'waiting' | 'none' | 'offered'>('waiting');
   let crashActive = $derived(inventory.restored && !listing.listingOpen && effectiveView !== 'session');
   let promptsActive = $derived(hasInventory && crashOutcome === 'none' && !listing.listingOpen && effectiveView !== 'session');
-  // The failed view is gone, and so is whatever had focus in it.
   function retryWorkspace() {
     recoverWorkspace();
     void tick().then(() => workspaceElement?.focus());
@@ -546,8 +514,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   // Until startup has looked for a saved scan, "no inventory" is unknown, not
   // empty: show the workspace with placeholders, never the first-run page.
   let showWorkspace = $derived(hasInventory || inventory.phase === 'done' || effectiveView !== 'sell' || !inventory.restored);
-  // Retaining a pane preserves its table scroll, but all panes share the page
-  // scroller. Capture it before hiding the old pane and restore after layout.
   let workspaceElement = $state<HTMLElement>();
   const viewScroll = new Map<View, { top: number; left: number }>();
   let scrollingView: View | null = null;
@@ -605,7 +571,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   ondesktop={() => chooseLayout('desktop')}
 />
 {:else}
-<!-- Keep the banner region mounted while navigation or a scan changes the content. -->
 <div data-shell data-testid="desktop-mode" class={showWorkspace ? 'shell' : 'desktop-landing'} class:own-chrome={!showWorkspace && isDesktopRuntime()} bind:this={shellElement} data-sidebar={showWorkspace && sidebar.collapsed ? 'rail' : undefined} style:--sidebar={showWorkspace ? (sidebar.collapsed ? 'var(--sidebar-rail)' : `${sidebar.width}px`) : undefined}>
   <StatusStrip keyboardTools={firstRunKeyboard} bind:this={statusStripRef} inShell={showWorkspace} {inventory} {listing} {filters} {unresolvedCount} {unresolvedSummary} {inventoryFreshness} {inventoryStaleness} {inventoryTimestamp} {marketFreshness} {marketStaleness} {baroState} {unreadNotifications} {wfmLabel} {projectLinkAnchors} onexport={() => exportImportRef?.openExport()} onimport={() => exportImportRef?.pickImport()} onclear={() => workspace.clear()} onupdates={() => updates.check({ announce: true })} onfeedback={() => { feedbackFromMore = true; openFeedback(); }} onauth={(code) => wfmAuthDialogsRef?.open(code)} {presence} {activity} chrome={isDesktopRuntime() ? windowChrome : undefined} onpresencesettings={() => { settingsSection = 'account'; filters.setView('settings'); }} />
   {#if isDesktopRuntime() && !/Windows/.test(navigator.userAgent)}<ResizeEdges chrome={windowChrome} inset={!previewWindow} />{/if}
@@ -631,8 +596,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
             <span data-shell class="label">{t('shell.nav.sets')}</span>
             <span data-shell class="badge">{setResult.phase === 'done' ? setRecos.length : '—'}</span>
           </button>
-        <!-- Hidden only once the plan is known to be empty, so the nav does not
-             shift when relic values arrive after the inventory. -->
         {#if relicPlan.length > 0 || relicResult.phase !== 'done' || relicResult.error}
           <button data-shell type="button" class="nav-item" class:active={effectiveView === 'relics'} aria-current={effectiveView === 'relics' ? 'page' : undefined} onclick={() => filters.setView('relics')}>
           <NavIcon name="relics" />
@@ -640,8 +603,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
             <span data-shell class="badge">{relicResult.phase === 'done' ? relicPlan.length : '—'}</span>
           </button>
         {/if}
-        <!-- Shown from the scan itself, not once prices arrive, so the nav does
-             not shift when the market snapshot lands after the inventory. -->
         {#if resolvedRivens.length > 0 || (inventory.ownedRivens.length > 0 && !inventory.market)}
           <button data-shell type="button" class="nav-item" class:active={effectiveView === 'rivens'} aria-current={effectiveView === 'rivens' ? 'page' : undefined} onclick={() => filters.setView('rivens')}>
           <NavIcon name="rivens" />
@@ -706,8 +667,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         </button>
       </div>
     </nav>
-    <!-- After the views in tab order: it is absolutely placed on the edge, and
-         Enter collapsing the sidebar was easy to hit on the way to the views. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div data-shell class="sidebar-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label={t('shell.sidebarWidth')} aria-valuemin={56} aria-valuemax={SIDEBAR_MAX} aria-valuenow={sidebar.collapsed ? 56 : sidebar.width} aria-valuetext={sidebar.collapsed ? t('shell.iconsOnly') : t('shell.pixels', { count: sidebar.width })} title={t('shell.resizeTitle')}
       onpointerdown={startResize} ondblclick={() => sidebar.toggle()} onkeydown={(e) => { if (sidebar.key(e.key)) e.preventDefault(); }}></div>
@@ -719,8 +678,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     <svelte:boundary onerror={(_error, reset) => { resetWorkspace = reset; reportPageFailure('render_failed'); }}>
     {#if !showWorkspace}
   {#if !inventory.error && !inventory.pullError}
-    <!-- Scanning is the first thing to do here, so it leads; settings, updates
-         and feedback live in the header. -->
     <section data-shell class="upsell-lead desktop-hero" aria-labelledby="desktop-hero-title">
       <h2 data-shell id="desktop-hero-title">{t('firstRun.heading')}</h2>
       <p data-shell class="sub">{#each richParts(t('firstRun.pitch')) as part, i (i)}{#if part.tag === 'em'}<em data-shell>{part.text}</em>{:else}{part.text}{/if}{/each}</p>
@@ -755,8 +712,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
          on screen, so a search, a page, a scroll position or a half-written
          draft is still there on return. -->
     {#if effectiveView === 'sell' && restoring}
-      <!-- Startup is still looking for the saved scan: hold the Sell layout
-           with placeholder rows so the real ones fill in where they will stay. -->
       <section data-shell class="view-header">
         <h2 data-shell>{t('shell.sellTitle')}</h2>
         <p data-shell class="lede" role="status">{t('shell.loadingScan')}</p>
@@ -857,7 +812,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('notifications')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'notifications')}>
-      <!-- Calendar reminders carry the 'routines' target from before Calendar was its own view; their button says Open calendar. -->
+      <!-- Calendar reminders carry the 'routines' target; their button says Open calendar. -->
       <NotificationInbox onopen={(target) => filters.setView(target === 'routines' ? 'calendar' : target)} onsettings={() => { settingsSection = 'notifications'; filters.setView('settings'); }} />
     </div>
     {/if}
@@ -896,10 +851,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {#if showWorkspace}<KeyLegend search={['sell', 'meta', 'orders', 'watches'].includes(effectiveView)} />{/if}
   </main>
   {#if showWorkspace}
-  <!-- After main in source so a narrow window reaches its links at the page
-       foot instead of above the first decision; wide windows place it under
-       the sidebar. -->
-  <!-- The rail tip only repeats each control's own name; the controls inside stay the interaction. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div data-shell class="sfoot" onpointerover={showTip} onpointerleave={hideTip} onfocusin={showTip} onfocusout={hideTip}>
     <button data-shell type="button" class="rail-toggle" aria-label={t(sidebar.collapsed ? 'shell.expandSidebar' : 'shell.collapseSidebar')} aria-expanded={!sidebar.collapsed} onclick={() => { sidebar.toggle(); tip = null; }}>
@@ -1021,8 +972,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   <PendingBatchBanner {listing} {marketAccess} onorders={() => filters.setView('orders')} />
 {/snippet}
 
-<!-- Desktop only (listing needs wfm-trading's session). onauthrequired fires on
-     typed needs_login/needs_unlock rejections. -->
 <ListingReviewModal
     {listingBlockReason} currentSnapshotId={inventory.nativeSnapshotId} onrecheck={checkListingRequirements} {listingActionLabel}
   bind:open={listing.listingOpen}

@@ -54,17 +54,11 @@ export function createDesktopSession({ inventory, listing, transport, store, ser
     });
   });
 
-  // Restore the last snapshot exactly once after mount. Using onMount (not
-  // $effect) is critical: $effect tracks any state read inside its body as
-  // a dependency, so writing `resolved` here and then reading it via
-  // recomputeResults caused an infinite re-run loop.
   // Interrupted-batch recovery, in one place so both callers agree on what a
   // failure means. A journal that is there but unreadable rejects: that is not
   // "no interrupted batch", and hiding it leaves a damaged saved batch with no
   // way for the user to learn about it or clear it.
   onMount(async () => {
-    // A best-effort `health` invoke confirms the native crates are linked and records the
-    // platform for display; failure is non-fatal.
     try {
       const h = await transport.health();
       desktopPlatform = h?.platform ?? null;
@@ -73,8 +67,6 @@ export function createDesktopSession({ inventory, listing, transport, store, ser
     } catch (e) {
       console.error('desktop health check failed', e);
     }
-    // C5 update-available handshake now lives entirely in
-    // DesktopUpdateBanner.svelte's own onMount.
     // Interrupted-batch recovery: get_pending_plan is JWT-free, so this needs no
     // unlock. Read failures remain visible in the recovery state.
     await listing.refreshPendingPlan();

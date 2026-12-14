@@ -1,7 +1,6 @@
 <script lang="ts">
   // The latest price-watch hit, ready to act on when the player switches to the
-  // app: who to whisper, the whisper, and Copy. The controller layout shows the
-  // same offer as GamingOffer.svelte; both follow it through WatchOfferState.
+  // app: who to whisper, the whisper, and Copy.
   import { onMount } from 'svelte';
   import { focusView } from '../../ui/keyboard-actions';
   import { useDesktopServices } from '../shell/desktop-context';

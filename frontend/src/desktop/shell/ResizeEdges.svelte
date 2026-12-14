@@ -1,9 +1,6 @@
 <script lang="ts">
-  // Linux draws no frame, shadow or resize border for a frameless window.
-  // The window is transparent there (startup.rs), so while it is not
-  // maximized the page insets itself (data-window-inset, app.css) to draw a
-  // shadow and an outline, and these bands fill that margin with the resize
-  // cursors. Windows draws all of this itself.
+  // Linux draws no frame, shadow or resize border for a frameless window; these
+  // bands fill the page's inset margin with the resize cursors.
   import { onMount } from 'svelte';
   import type { ResizeEdge, WindowChrome } from '../../adapters/window';
 

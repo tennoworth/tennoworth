@@ -1,7 +1,5 @@
-// What the app is doing right now, and what it last finished, in one place:
-// the status strip's activity cell. Scans, listing sends and live price checks
-// each used to report only on their own button, which vanished with the menu
-// or dialog that held it. The last result stays until something replaces it.
+// What the app is doing right now, and what it last finished: the status
+// strip's activity cell. The last result stays until something replaces it.
 
 export type ActivityTone = 'busy' | 'done' | 'bad';
 
@@ -32,7 +30,6 @@ export class ActivityLog {
     return id;
   }
 
-  /** Updates the label of activity `id` while it is still running. */
   progress(id: number, label: string): void {
     const activity = this.#running.get(id);
     if (!activity) return;

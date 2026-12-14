@@ -37,12 +37,9 @@ import type { PresenceController } from '../presence/presence.svelte';
     onupdates: () => void;
     onfeedback: () => void;
     onauth: (code: 'needs_unlock' | 'needs_login') => void;
-    /** Desktop only: the user's warframe.market status, shown once unlocked. */
     presence?: PresenceController;
     onpresencesettings?: () => void;
-    /** Desktop only: what the app is doing, or last finished. */
     activity?: ActivityLog;
-    /** Desktop only: the window's own buttons, since it has no system title bar. */
     chrome?: WindowChrome;
   } = $props();
   function headerClearance(node: HTMLElement, inShell: boolean) {
@@ -61,12 +58,6 @@ import type { PresenceController } from '../presence/presence.svelte';
     };
   }
 
-  // The workspace strip stays one line at every desktop width and in every
-  // state. When it would wrap, it hides its least useful words a step at a
-  // time (fit-1 first); they stay readable to assistive technology, and the
-  // Refresh menu repeats the scan name. The last step stops wrapping and lets
-  // the activity message shorten, unless even that would clip. Narrow
-  // windows keep the stacked strip.
   const FIT_STEPS = 4;
   function fitOneLine(node: HTMLElement, enabled: boolean) {
     const wide = matchMedia('(min-width: 901px)');
@@ -78,9 +69,6 @@ import type { PresenceController } from '../presence/presence.svelte';
       let step = 0;
       node.dataset.fit = '0';
       while (step < FIT_STEPS && node.getBoundingClientRect().height > line) node.dataset.fit = String(++step);
-      // Enlarged text can leave even the last step too wide; wrapping then
-      // beats clipping status off the edge. No slack: scrollWidth rounds, so
-      // a one-pixel allowance let a 0.95px overflow clip the account cell.
       if (step === FIT_STEPS && node.scrollWidth > node.clientWidth) node.dataset.fit = String(FIT_STEPS - 1);
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(fit); };
@@ -120,8 +108,6 @@ import type { PresenceController } from '../presence/presence.svelte';
   });
   let refreshOpen = $state(false);
   let refreshTrigger = $state<HTMLButtonElement>();
-  // Each action closes the menu and so removes the button that had focus;
-  // focus goes back to Refresh first, so the next Tab continues from there.
   function closeRefresh() { refreshTrigger?.focus(); refreshOpen = false; confirmingClear = false; }
   async function refreshFromGame() {
     closeRefresh();
@@ -141,7 +127,6 @@ import type { PresenceController } from '../presence/presence.svelte';
       const t = e.target instanceof Element ? e.target : null;
       if (!t?.closest('.refresh-pop, .refresh-trigger')) refreshOpen = false;
     };
-    // Same as the More menu beside it: Escape closes and returns focus.
     const key = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return;
       refreshOpen = false;
@@ -155,14 +140,6 @@ import type { PresenceController } from '../presence/presence.svelte';
 
 </script>
 
-  <!-- Shell-level status strip: one 40px spine on the landing AND the
-       workspace. In the shell its brand cell sits exactly over the sidebar
-       column; the rest answers "is what I'm looking at still true?" -
-       inventory age, market age, orders to fix, Baro, WFM session. Rare
-       inventory actions (Export / Restore / Clear) live one click deeper in
-       the Refresh menu. -->
-  <!-- With its own buttons the strip is also the window's title bar: drag it
-       by anything that is not a control, double-click to maximize. -->
   <header data-shell class="statusbar" class:shell-strip={inShell} class:has-chrome={!!chrome} data-tauri-drag-region={chrome ? 'deep' : undefined} use:headerClearance={inShell} use:fitOneLine={inShell}>
     <div data-shell class="brand">
       <h1 data-shell>TennoWorth</h1>
@@ -183,10 +160,6 @@ import type { PresenceController } from '../presence/presence.svelte';
           <span data-shell>{inventory.restored ? t('strip.noInventory') : t('strip.loadingScan')}</span>
         {/if}
         <div data-shell class="refresh-wrap">
-          <!-- Reflects the scan itself, not just the menu: refreshFromGame
-               closes the popover before awaiting, so the "Scanning game…"
-               label inside it vanished the moment it mattered and a ~10s scan
-               looked like a dead click. This trigger stays on screen. -->
           <button data-shell
             class="refresh-trigger"
             bind:this={refreshTrigger}
@@ -242,9 +215,6 @@ import type { PresenceController } from '../presence/presence.svelte';
         {#if marketFreshness !== 'unknown'}<span data-shell class="fit-1">· {stateWord(marketFreshness)}</span>{/if}
       {/if}
     </div>
-    <!-- In the workspace, orders to fix and Baro's countdown are sidebar
-         badges beside the views they open; the strip keeps them only on the
-         landing, which has no sidebar. -->
     {#if !inShell && baroState && baroState.phase !== 'unknown'}
       <div data-shell class="cell baro">
         <span data-shell class="ducat" aria-hidden="true">⌬</span>
@@ -283,7 +253,6 @@ import type { PresenceController } from '../presence/presence.svelte';
       <div data-shell class="cell end">
         <span data-shell class="fit-3">WFM</span>
         {#if listing.wfmStatus && !listing.wfmStatus.unlocked}
-          <!-- The state, then the click that moves it on, so the step is visible. -->
           <span data-shell class="wfm-state">{listing.wfmStatus.logged_in ? t('strip.locked') : t('strip.signedOut')}</span>
           <button data-shell type="button" class="wfm-auth" data-testid="wfm-auth-link" onclick={() => onauth(listing.wfmStatus?.logged_in ? 'needs_unlock' : 'needs_login')}>{listing.wfmStatus.logged_in ? t('strip.unlock') : t('strip.signIn')} <span data-shell aria-hidden="true">→</span></button>
         {:else if presence?.status?.signedIn}
