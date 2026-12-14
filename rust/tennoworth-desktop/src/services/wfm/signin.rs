@@ -1,8 +1,8 @@
 //! The warframe.market sign-in window.
 //!
-//! Since 2026-09 every warframe.market page sits behind a Cloudflare bot
+//! Every warframe.market page sits behind a Cloudflare bot
 //! challenge that only a real browser passes, so the scripted CSRF + password
-//! POST cannot sign in any more. Instead the user signs in on WFM's own page in
+//! POST cannot sign in. Instead the user signs in on WFM's own page in
 //! a webview window, and the app reads the site's `JWT` cookie from it. The WFM
 //! password is typed into warframe.market and never reaches this process.
 //!
@@ -98,12 +98,9 @@ async fn wait_for_sign_in(app: &AppHandle, platform: &str) -> Result<String, Cmd
             ));
         }
         let page = window.url().ok().map(|u| page_label(&u));
-        // A crashed page leaves the webview without a URL. WebKitGTK aborts
-        // this way a few seconds into every warframe.market page when GStreamer
-        // has no autoaudiosink (gst-plugins-good missing): the page's bot check
-        // touches audio. Report it instead of leaving a blank window "waiting
-        // for sign-in". The cookies were still checked on the polls before this
-        // fires.
+        // A crashed page leaves no URL: WebKitGTK aborts warframe.market's bot
+        // check when GStreamer has no autoaudiosink. Report it, not a blank
+        // wait; the cookies were still checked on earlier polls.
         match (&page, page_lost_since) {
             (None, None) => page_lost_since = Some(Instant::now()),
             (None, Some(at)) if at.elapsed() > PAGE_LOST_LIMIT => {

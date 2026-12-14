@@ -1,17 +1,10 @@
-//! Remote scan definitions (Phase C7) - ETag-cached, fail-open.
+//! Remote scan definitions - ETag-cached, fail-open.
 //!
 //! Our scanner pattern-searches for tokens rather than struct offsets, so
 //! per-hotfix breakage is unlikely by design. This is the cheap insurance for
 //! the day DE rotates a parameter name anyway: without it, a one-line pattern
 //! change costs a tagged release, two platform builds, and every user updating
 //! before anyone can scan again.
-//!
-//! Deliberately NOT sharing `market::refresh_with`. The two have different
-//! contracts - the market refresh hands the SPA a body and a freshness
-//! timestamp to compare against what it already rendered, whereas this one
-//! either installs a pattern set or leaves the compiled-in defaults in place
-//! and reports nothing to the UI. The genuinely shared pieces (`write_atomic`,
-//! client, `read_bounded`) are imported rather than re-implemented.
 //!
 //! Fail-open at every step, which is the whole safety argument for letting a
 //! remote file steer the scanner: offline, 404, garbage JSON, a missing or bad
@@ -24,13 +17,15 @@
 //! that. Its payload names `purpose: "scan-definitions"`, so a signed policy can
 //! never be replayed as definitions. A build without the key fetches nothing.
 //!
-//! The arity check is the one step that does NOT buy that on its own: it counts
-//! capture groups, so a pattern whose required groups can be absent from a match
-//! (a top-level alternation or an optional group) passes it. The match loop
-//! handles that by reading the required groups as Options, so it can no longer
-//! abort the app, which is what indexing an absent group used to do.
+//! Deliberately NOT sharing `market::refresh_with`: the market refresh hands the
+//! SPA a body and freshness timestamp to compare against what it rendered,
+//! whereas this either installs a pattern set or leaves the compiled-in
+//! defaults and reports nothing to the UI. The shared pieces are imported.
 //!
-//! Cost is a separate matter the arity check does not bound at all. Iterating
+//! The arity check counts capture groups, so a pattern whose required groups
+//! can be absent (a top-level alternation or an optional group) passes it. The
+//! match loop reads those groups as Options, so an absent group cannot abort
+//! the app. The arity check does not bound a definition's cost either. Iterating
 //! matches is `O(m * n^2)` in the worst case even without backtracking, and a
 //! captured value is arbitrarily long, so a definition can spend unbounded CPU
 //! and memory without ever matching a credential. Only a scan-side budget
@@ -51,7 +46,6 @@ pub fn state() -> ComponentState {
     FAULT.state()
 }
 
-/// The overlay refused the reward-screen markers it was handed.
 pub fn markers_rejected() {
     FAULT.failed(Problem::new(ProblemCode::RewardMarkerRejected));
 }
@@ -123,8 +117,7 @@ struct Keys<'a> {
     previous: &'a [&'a str],
 }
 
-/// The verified definitions in an envelope, or None. Only a file already on
-/// disk may lean on a retired key.
+/// Only a file already on disk may lean on a retired key.
 fn verified(raw: &str, keys: &Keys, cached: bool) -> Option<DesktopDefinitions> {
     let max = MAX_DEFINITION_BYTES as u64;
     let verify = |key: &str| wfm_client::policy::verify_envelope(raw.as_bytes(), key, max).ok();

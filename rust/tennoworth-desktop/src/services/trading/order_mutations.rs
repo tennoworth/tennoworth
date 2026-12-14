@@ -2,21 +2,16 @@
 //!
 //! Five things mutate a WFM order: the reviewed batch plan, a single manual
 //! edit, a delete, a bulk visibility toggle, and the automatic adjustment that
-//! follows a completed sale. They reached the market by five different routes,
-//! and only three of them took the session's plan guard. The other two - delete
-//! and bulk visibility - took nothing, and the automatic adjustment took
-//! nothing either, so a sale completing mid-batch could PATCH an order the
-//! reviewed plan had already reconciled against, and a logout could scrub the
-//! session and unlink the saved batch between an adjustment's read and its
-//! write.
+//! follows a completed sale. All of them take the session's one guard here, so
+//! a sale completing mid-batch cannot PATCH an order the reviewed plan already
+//! reconciled against, and a logout cannot unlink the saved batch between an
+//! adjustment's read and its write.
 //!
-//! This is the one place that authorizes them. It is deliberately thin: it
-//! acquires the session's single guard and hands back the unlocked account, and
-//! the caller performs its own send. It does not own the sends because they
-//! differ in ways that matter (a batch persists between items, an adjustment
-//! reads the orders first, a manual edit validates protection), and expressing
-//! that as one method would either lose the differences or grow into the
-//! abstraction the plan explicitly rules out.
+//! It is deliberately thin: it acquires the session's one guard and hands back
+//! the unlocked account, and the caller performs its own send. The sends differ
+//! in ways that matter (a batch persists between items, an adjustment reads the
+//! orders first, a manual edit validates protection), so one method would either
+//! lose the differences or grow into the abstraction the plan rules out.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -26,7 +21,6 @@ use wfm_trading::orders::plan::PlanGuard;
 use crate::contracts::command_error::CmdError;
 use crate::services::wfm::session::WfmSession;
 
-/// The account-mutation coordinator.
 pub struct OrderMutations {
     session: Arc<WfmSession>,
 }
@@ -36,11 +30,8 @@ impl OrderMutations {
         Self { session }
     }
 
-    /// Authorize one mutation and hand back the account to perform it with.
-    ///
-    /// The guard is taken *before* the unlock check on purpose: a logout
-    /// acquires the same guard, so holding it means the credential cannot be
-    /// discarded between this check and the caller's send.
+    /// Takes the guard before the unlock check: a logout takes the same guard,
+    /// so the credential cannot be discarded before the caller's send.
     pub fn begin(
         &self,
     ) -> Result<
@@ -101,7 +92,6 @@ impl OrderMutations {
     }
 }
 
-/// The account is held until this is dropped.
 pub(crate) struct AccountGuard<'a> {
     session: &'a WfmSession,
     _guard: PlanGuard<'a>,

@@ -1,11 +1,8 @@
 //! Inventory acquisition: the memory scan and the snapshot row it lands in.
 //!
-//! This is the acquisition capability's owner rather than a command helper,
-//! because two entry points drive it: the `scan_inventory` command the SPA
-//! calls, and the tray's Scan action. While it lived under `commands/`, the tray
-//! had to reach into the IPC layer for it and the IPC layer had to reach back
-//! into `shell/` to refresh surfaces afterwards, so the two layers imported each
-//! other. Both now depend on this module, and it depends on neither.
+//! This is the acquisition capability's owner because two entry points drive
+//! it: the `scan_inventory` command the SPA calls, and the tray's Scan action.
+//! Both depend on this module, and it depends on neither IPC layer nor shell.
 
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -209,9 +206,9 @@ fn note_walk(app: &AppHandle, started_at: i64) {
 ///
 /// Acquisition and its accounting boundary sit under the same single-flight
 /// guard, so a tray scan cannot persist newer data before an in-flight scan has
-/// been recorded. Returns the scan's error text verbatim - game-acquisition's messages
-/// are written for the user ("Warframe doesn't appear to be running…") and the
-/// SPA shows them unchanged.
+/// been recorded. Returns the scan's error text verbatim - game-acquisition's
+/// messages are written for the user ("Warframe doesn't appear to be running…")
+/// and the SPA shows them unchanged.
 pub(crate) fn scan_and_record(app: &AppHandle) -> Result<ScannedInventory, String> {
     scan_and_record_unless(app, || false)?
         .ok_or_else(|| "The scan was discarded before it was recorded.".to_string())

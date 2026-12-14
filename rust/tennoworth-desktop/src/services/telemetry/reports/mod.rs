@@ -140,7 +140,6 @@ struct Sale {
     riven: Option<SaleVerdict>,
 }
 
-/// What a traded name is, for reporting.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Resolved {
     /// A catalog item's slug and whether it has ranks or subtypes.

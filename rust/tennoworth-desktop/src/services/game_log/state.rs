@@ -18,7 +18,6 @@ impl EeLogState {
         }
     }
 
-    /// The log the tailer reads, once it has found one.
     pub fn path(&self) -> Option<std::path::PathBuf> {
         crate::poison::guard(&self.path).clone()
     }

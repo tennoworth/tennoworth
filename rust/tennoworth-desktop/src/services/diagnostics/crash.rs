@@ -1,6 +1,3 @@
-//! What a run that ended badly leaves for the next one: a record from the panic
-//! hook, and a marker that every intended exit removes.
-
 use super::codes::{AppVersion, CrashLocation, Hour};
 use super::store::{remove, replace};
 use serde::{Deserialize, Serialize};
@@ -66,7 +63,6 @@ impl Session {
             .map(|marker| Ending::Abnormal(marker.version))
     }
 
-    /// Mark this run as under way, unless it is already ending.
     pub(super) fn arm(&self) {
         let running = crate::poison::guard(&self.running);
         if *running {
@@ -80,23 +76,19 @@ impl Session {
         }
     }
 
-    /// Recording is off, so leave nothing for the next run.
     pub(super) fn disarm(&self) -> std::io::Result<()> {
         let _running = crate::poison::guard(&self.running);
-        // A write cut short leaves a partial beside the marker; 0.10.111 and
-        // earlier named it `<stem>.tmp`.
+        // A write cut short leaves a partial beside the marker, under either name.
         remove(&atomic_file::partial_path(&self.marker)?)?;
         remove(&self.marker.with_extension("tmp"))?;
         remove(&self.marker)
     }
 
-    /// This exit is intended.
     pub(super) fn end(&self) {
         *crate::poison::guard(&self.running) = false;
         let _ = self.disarm();
     }
 
-    /// The exit did not happen after all.
     pub(super) fn resume(&self, recording: &AtomicBool) {
         *crate::poison::guard(&self.running) = true;
         if recording.load(Ordering::Acquire) {
@@ -122,9 +114,8 @@ impl Session {
         remove(&self.record)
     }
 
-    /// Runs inside the panic hook, where this thread may hold any lock in the
-    /// app: it takes none, ignores every error and runs once per process. It is
-    /// given a source location only, never the message, which can hold paths.
+    /// Runs inside the panic hook: takes no lock, and is given a source location
+    /// only, never the message, which can hold paths.
     pub(super) fn note_panic(&self, location: Option<(&str, u32)>) {
         if self.expected.load(Ordering::Acquire) || self.panicked.swap(true, Ordering::AcqRel) {
             return;

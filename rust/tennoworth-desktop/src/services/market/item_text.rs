@@ -1,9 +1,8 @@
-//! Item text for the picture viewer: an item's description, its effect at
-//! the highest rank and, for a mod, every rank with its capacity cost, from the host's `item-text.json` (written by
-//! `tennoworth-pipeline art` from warframestat). Fetched from tennoworth.app,
-//! kept on disk and in memory, and refreshed at most daily, exactly like the
-//! picture index; offline it answers from the last copy on disk. Any failure is
-//! no text, never an error.
+//! Item text for the picture viewer, from the host's `item-text.json` (written
+//! by `tennoworth-pipeline art` from warframestat). Fetched from tennoworth.app,
+//! kept on disk and in memory, refreshed at most daily like the picture index;
+//! offline it answers from the last copy on disk. Any failure is no text,
+//! never an error.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -51,7 +50,6 @@ impl TextStore {
         }
     }
 
-    /// The text for `slug`, or `None` when the host has none.
     pub fn text(&self, slug: &str) -> Option<ItemText> {
         if !valid_slug(slug) {
             return None;

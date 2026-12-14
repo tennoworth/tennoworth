@@ -6,17 +6,13 @@
 //! user needs to know whether the ledger and the automatic listing updates are
 //! still keeping up.
 //!
-//! Nothing outside the tailer thread used to know the answer. The only signals
-//! were a stderr line and a notification, and a webview that mounts later cannot
-//! ask about either. This is the readable state: it lives in memory, so it
-//! survives the database failure that caused it - a health flag stored in the
-//! same database that just refused a write would report health it cannot verify.
+//! The state lives in memory, so it survives the database failure that caused it
+//! and a webview that mounts later can read it.
 
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 
-/// Why recording is not keeping up.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RecordingStop {
@@ -27,7 +23,6 @@ pub enum RecordingStop {
     Log { error: String },
 }
 
-/// What the ledger surface is told about recording.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RecordingState {
@@ -41,15 +36,14 @@ pub enum RecordingState {
 
 /// The tailer's readable health, shared with the commands that report it.
 ///
-/// A plain mutex rather than an atomic: this is one writer updating a small
-/// struct and readers taking a copy to serialize, so the lock is held for
-/// nanoseconds and never across the ledger, the network, or a notification.
+/// A plain mutex rather than an atomic: one writer updates a small struct and
+/// readers take a copy to serialize, so the lock is never held across the
+/// ledger, the network, or a notification.
 pub struct Recorder {
     state: Mutex<RecordingState>,
 }
 
 impl Recorder {
-    /// A recorder for a session with no tailer yet.
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
             state: Mutex::new(RecordingState::Off),
@@ -87,8 +81,6 @@ impl Default for Recorder {
     }
 }
 
-/// One tailer poll's outcome, folded into the state.
-///
 /// The tailer reads the log and records trades as two different activities that
 /// fail independently, so the state distinguishes them: a log it cannot read
 /// means trades may be happening unobserved, while a trade the ledger refused
@@ -107,7 +99,6 @@ pub struct PollOutcome {
 }
 
 impl PollOutcome {
-    /// The stop this poll implies, if any.
     pub fn stop(&self) -> Option<RecordingStop> {
         if let Some(error) = &self.ledger_error {
             return Some(RecordingStop::Ledger {
@@ -122,7 +113,6 @@ impl PollOutcome {
             })
     }
 
-    /// Note the game's language from its log line.
     pub fn language(&mut self, language: &str) {
         self.language_error = (!crate::services::game_log::signals::trades_readable_in(language))
             .then(|| {
@@ -133,9 +123,8 @@ impl PollOutcome {
 
     /// Record that the ledger accepted a trade. That clears a held trade, and
     /// also a log warning: the log was read through a trade that is now
-    /// recorded. Without this a single unparsable trade line left recording
-    /// reported as paused until the game restarted, while every later trade
-    /// was recorded normally.
+    /// recorded, so one unparsable trade line cannot leave recording reported
+    /// as paused for the rest of the session.
     pub fn accepted(&mut self) {
         self.ledger_error = None;
         self.log_error = None;
@@ -144,8 +133,6 @@ impl PollOutcome {
     }
 }
 
-/// Fold a poll outcome into the recorder, reporting the new state when it
-/// changed.
 pub fn observe(recorder: &Recorder, outcome: &PollOutcome) -> Option<RecordingState> {
     recorder.set_stop(outcome.stop()).then(|| recorder.state())
 }

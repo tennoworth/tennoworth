@@ -1,7 +1,7 @@
-//! Desktop-only market snapshot cache + ETag-conditional refresh (Phase C4).
+//! Desktop-only market snapshot cache + ETag-conditional refresh.
 //!
 //! The bundled `dist-desktop/market.json` is the floor - the asset protocol
-//! serves it to the webview at `/market.json` (see the desktop spike, Q1), so it
+//! serves it to the webview at `/market.json`, so it
 //! is always available offline with zero work here. This module keeps that data
 //! fresh: it conditionally GETs `https://tennoworth.app/market.json` with an
 //! `If-None-Match` header and caches the body + ETag next to the SQLite DB in the
@@ -150,9 +150,7 @@ impl MarketCache {
 
     /// The parsed market, parsed again only when `market.json` has changed on
     /// disk. Native readers ask for it from timers, the tray and the overlay;
-    /// re-reading and parsing the multi-megabyte snapshot on each call was most
-    /// of the app's background memory churn. The lock is held while parsing,
-    /// so concurrent callers share one parse.
+    /// the lock is held while parsing, so concurrent callers share one parse.
     pub fn parsed_market(
         &self,
         parse: impl FnOnce(Option<String>) -> MarketData,
@@ -231,7 +229,6 @@ fn read_cache(dir: &Path, spec: &ArtifactSpec) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-/// The body's stamp when it passes the artifact's validity gate, else None.
 fn valid_stamp(spec: &ArtifactSpec, body: &str) -> Option<String> {
     spec.validate.map_or_else(
         || parse_stamp(body, spec.stamp_key),
@@ -316,7 +313,7 @@ fn stamp_instant(stamp: &str) -> Option<jiff::Timestamp> {
 /// nothing cached (or a cached stamp we cannot read) accepts, and so does a
 /// fetched stamp we cannot read, because an unreadable stamp must not be able to
 /// freeze the cache permanently. A held stamp more than an hour ahead of this
-/// clock is no evidence either: a 2099 stamp once blocked every refresh. Only a
+/// clock is no evidence either. Only a
 /// readable, strictly older snapshot is refused - the same stamp is not a
 /// regression.
 fn replaces_cache(dir: &Path, spec: &ArtifactSpec, fetched: &str) -> bool {
@@ -331,9 +328,8 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 
 /// The one client for TennoWorth's own artifacts (market, history,
 /// announcements, definitions). Built once: a blocking client owns a runtime
-/// thread, which every refresh used to spawn and tear down again. Redirects are
-/// refused because the site serves these files directly, and a followed
-/// redirect could leave its origin or drop to plain HTTP.
+/// thread. Redirects are refused because the site serves these files directly,
+/// and a followed redirect could leave its origin or drop to plain HTTP.
 pub(crate) fn artifact_client() -> Option<&'static reqwest::blocking::Client> {
     static CLIENT: std::sync::OnceLock<Option<reqwest::blocking::Client>> =
         std::sync::OnceLock::new();
@@ -404,7 +400,6 @@ pub fn refresh_announcements(dir: &Path) -> RefreshResult {
     refresh_artifact_with(dir, &ANNOUNCEMENTS, &ANNOUNCEMENTS.url(), None, None)
 }
 
-/// Whether one published file has been refreshing, for the problem history.
 struct Health {
     fault: Fault,
     unsigned_in_a_row: AtomicU32,
@@ -445,7 +440,6 @@ pub fn state() -> ComponentState {
     MARKET_HEALTH.fault.state().or_worse(history)
 }
 
-/// True when `signature` is the box's signature of `body` under `name`.
 fn signature_vouches(body: &[u8], signature: &str, key: &str, name: &str) -> bool {
     let (Ok(key), Ok(signature)) = (
         minisign_verify::PublicKey::from_base64(key.trim()),
@@ -979,8 +973,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    // ---- snapshot regression -------------------------------------------------
-    //
     // The webview refuses to swap in a snapshot older than the one it already
     // shows. Native consumers read the cache directly, so the same rule has to
     // hold at the cache boundary or the two surfaces disagree about prices.
@@ -1151,8 +1143,8 @@ mod tests {
         );
     }
 
-    /// A cache stamped in the future used to win every ordering check, so no
-    /// later snapshot could replace it and every native reader stayed on it.
+    /// A cache stamped in the future must not win every ordering check, or no
+    /// later snapshot could replace it and every native reader would stay on it.
     #[test]
     fn a_future_stamped_cache_does_not_block_a_valid_refresh() {
         let dir = temp_dir();

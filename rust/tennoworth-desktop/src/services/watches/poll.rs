@@ -1,7 +1,6 @@
 //! Price watches - "tell me when X drops to ≤ N" / "when someone bids ≥ N".
 //!
-//! WFM has no native alerts; the gap is filled today by a Discord bot, a
-//! browser extension and one Windows-only app. Ours runs in the desktop's
+//! WFM has no native alerts. Ours runs in the desktop's
 //! background: every [`CHECK_INTERVAL`] it asks WFM's public `top` endpoint
 //! for the exact tier of each watch (≤[`MAX_WATCHES`], sharing the WFM budget),
 //! or every [`STREAM_CHECK_INTERVAL`] while the live order stream has stayed
@@ -110,7 +109,6 @@ pub fn evaluate(w: &Watch, top: Option<&LiveTop>, now: i64) -> WatchOutcome {
     }
 }
 
-/// Human line for the notification / event.
 pub fn describe(o: &WatchOutcome) -> String {
     match (o.side.as_str(), o.price) {
         ("sell", Some(p)) => format!(

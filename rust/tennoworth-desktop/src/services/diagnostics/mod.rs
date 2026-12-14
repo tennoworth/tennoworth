@@ -92,14 +92,12 @@ pub fn install_panic_hook() {
     }));
 }
 
-/// The app is closing on purpose.
 pub fn end_session() {
     if let Some(recorder) = RECORDER.get() {
         recorder.session.end();
     }
 }
 
-/// An exit that `end_session` announced did not happen.
 pub fn resume_session() {
     if let Some(recorder) = RECORDER.get() {
         recorder.session.resume(&recorder.recording);
@@ -216,8 +214,8 @@ impl Recorder {
         let recording = recorder.recording.clone();
         let session = recorder.session.clone();
         let crash_notice = recorder.crash_notice.clone();
-        // Before anything else can panic, so a new record is not taken for an
-        // old one, and the marker is this run's.
+        // Before anything else can panic, so a new record is not taken for an old
+        // one, and the marker is this run's.
         let ending = session.last_ending().filter(|_| choice == Choice::On);
         match choice {
             Choice::On => {
@@ -289,7 +287,6 @@ impl Recorder {
             .unwrap_or(Err(NotDone))
     }
 
-    /// Queue a request and wait for its answer, for at most `limit` in total.
     fn ask<T>(&self, limit: Duration, request: impl FnOnce(SyncSender<T>) -> Message) -> Option<T> {
         let deadline = Instant::now() + limit;
         let (reply, answer) = sync_channel(1);
@@ -339,7 +336,6 @@ impl Preference {
     }
 }
 
-/// What the writer shares with the rest of the app.
 struct Links {
     /// Read by `record` so it can skip the queue; `Writer::enabled` is what counts.
     recording: Arc<AtomicBool>,
@@ -354,7 +350,6 @@ struct Writer {
     links: Links,
     now: fn() -> Hour,
     last_write: Option<Instant>,
-    /// When the next write is due, if one is.
     due: Option<Instant>,
 }
 

@@ -115,8 +115,8 @@ fn prepare(db: &Db, day: &str) -> Result<Option<DailyState>, ()> {
     if state.attempts >= MAX_ATTEMPTS_PER_DAY {
         return Ok(None);
     }
-    // Counting here rather than marking the day done is the whole fix: the day is
-    // only finished by `confirm`, so a send that never landed leaves it retryable.
+    // The day is only finished by `confirm`, so a send that never landed
+    // leaves it retryable.
     state.attempts += 1;
     db.set_setting(DAILY, &serde_json::to_string(&state).map_err(|_| ())?)
         .map_err(|_| ())?;
@@ -415,9 +415,8 @@ mod tests {
         );
     }
 
-    /// The day used to be marked attempted before the request went out, so a single
-    /// transient failure - offline at the one moment the app tried - lost the day
-    /// permanently. An unconfirmed day has to stay offerable.
+    /// An unconfirmed day has to stay offerable: one transient failure, offline
+    /// at the one moment the app tried, must not lose the day.
     #[test]
     fn an_unconfirmed_check_in_stays_retryable() {
         let db = Db::open_in_memory().unwrap();

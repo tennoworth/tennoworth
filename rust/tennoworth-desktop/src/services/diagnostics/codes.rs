@@ -182,7 +182,6 @@ impl FrontendFailure {
     }
 }
 
-/// The workspace crates that are part of this app.
 const OUR_CRATES: [&str; 7] = [
     "tennoworth-desktop",
     "tennoworth-collectors",

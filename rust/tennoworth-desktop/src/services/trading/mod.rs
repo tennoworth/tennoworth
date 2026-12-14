@@ -1,5 +1,3 @@
-//! The user's trades and listings: the ledger, listing outcomes, order edits and the protection plan.
-
 use std::collections::BTreeMap;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -36,8 +34,8 @@ type Kept = (Instant, Arc<OwnSellBook>);
 #[derive(Default)]
 struct KeptOrders {
     latest: Option<Kept>,
-    /// When `latest` was read, unix seconds: the clock a walk's start is on,
-    /// and one that runs while the machine sleeps.
+    /// When `latest` was read, unix seconds: the clock a walk's start is on, and
+    /// one that keeps running while the machine sleeps.
     latest_read_at: Option<i64>,
     /// The last read with no row left out. A read with one left out must not
     /// take its place: a reader that needs every order would go without, and

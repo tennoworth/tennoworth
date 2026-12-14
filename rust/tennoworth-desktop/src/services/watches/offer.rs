@@ -170,7 +170,6 @@ pub fn copy_watch_whisper(state: State<'_, OfferState>) -> Result<(), String> {
         .map_err(|_| "Could not copy the whisper. Copy it from the text instead.".to_string())
 }
 
-/// Apply a recheck's best price and holder to the offer.
 fn rechecked(mut offer: WatchOffer, best: Option<(i64, Option<String>)>, now: i64) -> WatchOffer {
     offer.rechecked_at = Some(now);
     let still = best.and_then(|(price, player)| {

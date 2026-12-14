@@ -91,7 +91,6 @@ pub(super) struct Store {
     entries: Vec<ProblemEntry>,
     untouchable: bool,
     write_failed: bool,
-    /// The entries differ from the file.
     pub(super) unsaved: bool,
 }
 
@@ -190,8 +189,8 @@ impl Store {
     /// entries stay listed if the file could not be deleted, so the app never
     /// says they are gone while they are not.
     pub(super) fn delete(&mut self) -> std::io::Result<()> {
-        // A write cut short leaves its copy of the entries beside the file;
-        // 0.10.111 and earlier named that copy `<stem>.tmp`.
+        // A write cut short leaves its copy of the entries beside the file,
+        // under either the current or an earlier name.
         remove(&atomic_file::partial_path(&self.path)?)?;
         remove(&self.path.with_extension("tmp"))?;
         remove(&self.path)?;

@@ -376,11 +376,11 @@ impl WfmSession {
     }
 
     /// Log out, scrub the in-memory JWT, and remove the encrypted login saved on
-    /// this device. Best-effort scrub:
-    /// if a listing call is in flight it holds a clone of the Arc, so we can't be
-    /// the sole owner; dropping still frees the plaintext, just without an
-    /// explicit overwrite first. Also forgets the remembered device key -
-    /// an explicit logout that silently re-unlocked itself wouldn't be one.
+    /// this device. Best-effort scrub: if a listing call is in flight it holds a
+    /// clone of the Arc, so we can't be the sole owner; dropping still frees the
+    /// plaintext, just without an explicit overwrite first. Also forgets the
+    /// remembered device key - an explicit logout that silently re-unlocked
+    /// itself wouldn't be one.
     ///
     /// A saved listing batch refuses the logout instead of being deleted with
     /// it: the journal may be the only record of listings whose outcome on the
@@ -645,7 +645,6 @@ impl WfmSession {
         self.install_unlocked(generation, unlocked)
     }
 
-    /// The checks a sign-in must pass before the sign-in window opens.
     pub fn validate_login(platform: &str) -> Result<(), CmdError> {
         validate_platform(platform).map_err(CmdError::internal)
     }
@@ -710,8 +709,7 @@ impl WfmSession {
     /// network warm. Lets a hermetic run flip `is_unlocked` and exercise the
     /// listing command path without a live warframe.market. Reachable in a
     /// release build only through the `debug_seed_unlocked` command, which is
-    /// itself runtime-gated behind `TENNOWORTH_PROBE=1` (same pattern as the
-    /// other `debug_*` probe commands).
+    /// itself runtime-gated behind `TENNOWORTH_PROBE=1`.
     pub fn debug_set_unlocked(&self, unlocked: Unlocked) {
         wfm_client::transport::invalidate_reads();
         // Seeds a fixture through the same slot a real install uses; a logout
@@ -813,8 +811,6 @@ mod tests {
         }
     }
 
-    // --- keyring ordering -------------------------------------------------
-    //
     // The keyring is the persisted half of a session. These drive the real
     // install path and record the intent instead of calling the OS, so the
     // ordering rule is observable on a build host with no Secret Service.
@@ -1453,8 +1449,6 @@ mod tests {
         );
         assert_eq!(session.auth_status(), (false, false));
     }
-
-    // --- the reads kept for a sign-in -------------------------------------
 
     fn ignore_keyring(_intent: KeyringIntent<'_>, _permitted: bool) {}
 

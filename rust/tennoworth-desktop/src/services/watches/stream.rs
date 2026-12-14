@@ -145,12 +145,12 @@ fn run(app: AppHandle) {
             std::thread::sleep(Duration::from_secs(5));
             continue;
         }
-        // No watches → no connection. Cheap Db read every 5 min.
         let have_watches = app
             .state::<Db>()
             .list_watches()
             .map(|w| !w.is_empty())
             .unwrap_or(false);
+        // No watches → no connection. Cheap Db read every 5 min.
         if !have_watches {
             std::thread::sleep(IDLE_RECHECK);
             continue;

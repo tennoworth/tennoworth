@@ -21,12 +21,8 @@ const LAST_LOGIN: &str = "game-login-v1";
 /// name; `None` until the log names one.
 static PLAYING_AS: Mutex<Option<String>> = Mutex::new(None);
 
-/// When the log last showed a fusion confirmed, in unix seconds; 0 when it has
-/// not this run.
 static FUSED_AT: AtomicI64 = AtomicI64::new(0);
 
-/// When the log last said the inventory changed outside a trade, in unix
-/// seconds; 0 when it has not this run.
 static INVENTORY_CHANGED_AT: AtomicI64 = AtomicI64::new(0);
 
 /// When the latest scan this run began its walk, unix seconds; 0 before one.
@@ -96,14 +92,12 @@ pub fn fused_at() -> i64 {
     FUSED_AT.load(Ordering::SeqCst)
 }
 
-/// Note when `signal` shows a fusion.
 fn note_fusion(signal: &GameSignal<'_>, now: i64) {
     if matches!(signal, GameSignal::FusionConfirmed) {
         FUSED_AT.store(now, Ordering::SeqCst);
     }
 }
 
-/// Signal kinds already reported this run.
 static SEEN: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
 
 /// Say once per run, on stderr, that a kind of signal was seen, without the

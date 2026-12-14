@@ -157,7 +157,6 @@ pub const TRADE_WINDOW_LIMIT: Duration = Duration::from_secs(10 * 60);
 /// window well within it; a clanmate in the dojo never joins a squad.
 pub const SESSION_QUIET: Duration = Duration::from_secs(2 * 60);
 
-/// What the game log says about trading.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TradeActivity {
     /// The trading post or the trade window opened.
@@ -334,7 +333,6 @@ impl AutoScanStatus {
     }
 }
 
-/// Process-wide loop state, managed by the shell.
 pub struct AutoScanState {
     settings: Mutex<AutoScanSettings>,
     status: Mutex<AutoScanStatus>,
@@ -403,7 +401,6 @@ impl AutoScanState {
         *crate::poison::guard(&self.nudge)
     }
 
-    /// The log reported trading ([`TradeSession`]).
     pub fn trade_activity(&self, activity: TradeActivity) {
         self.trade_activity_at(activity, Instant::now());
     }
@@ -422,7 +419,6 @@ impl AutoScanState {
         self.settings().enabled
     }
 
-    /// Whether a trading session is on at `now`.
     pub fn trading(&self, now: Instant) -> bool {
         let (on, ended) = crate::poison::guard(&self.trade_session).active(now);
         self.session_ended(ended, now);
@@ -449,7 +445,6 @@ impl AutoScanState {
     }
 }
 
-/// Progress through one detected game run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Run {
     pub pid: u32,
@@ -458,18 +453,13 @@ pub struct Run {
     pub succeeded: bool,
 }
 
-/// Everything one tick's decision depends on.
 #[derive(Debug, Clone, Copy)]
 pub struct Tick {
-    /// The user's toggle.
     pub enabled: bool,
     /// An interactive listing flow is open, or the player is trading.
     pub held: bool,
-    /// Configured interval between attempts.
     pub cadence: Duration,
-    /// The running game's pid, `None` when the game is not running.
     pub pid: Option<u32>,
-    /// Bookkeeping for the run the loop is tracking.
     pub run: Option<Run>,
     /// When the last attempt began. Shared across runs on purpose: a game that
     /// restarts immediately after a scan must not buy an instant second walk.
@@ -485,17 +475,12 @@ pub struct Tick {
 /// What this tick should do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Decision {
-    /// Switching is off.
     Off,
-    /// An interactive listing flow is open.
     Held,
-    /// The game is not running.
     NoGame,
-    /// Nothing to do before this instant.
     Wait(Instant),
     /// Nothing to do until the game loads the inventory, or this instant.
     AwaitLoad(Instant),
-    /// Run a scan now.
     Scan,
 }
 
@@ -685,12 +670,12 @@ pub fn start(app: AppHandle, on_scanned: fn(&AppHandle)) {
         .unwrap_or_else(|e| tracing::error!("automatic scan thread failed to start: {e}"));
 }
 
-/// Assemble one tick's inputs. A function rather than a closure so the loop can
-/// keep mutating its bookkeeping after an attempt.
 #[allow(
     clippy::too_many_arguments,
     reason = "one argument per Tick field the loop reads from its own state"
 )]
+/// Assemble one tick's inputs. A function rather than a closure so the loop can
+/// keep mutating its bookkeeping after an attempt.
 fn tick_at(
     settings: AutoScanSettings,
     held: bool,

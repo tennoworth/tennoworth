@@ -34,7 +34,6 @@ pub(crate) struct Judge {
 }
 
 impl Judge {
-    /// What `app` knows now about the latest scan in `db`.
     pub(crate) fn gather<R: tauri::Runtime>(app: &tauri::AppHandle<R>, db: &Db) -> Self {
         use tauri::Manager;
         let watch = crate::services::inventory::evidence::Watch::of(app);
@@ -68,8 +67,7 @@ impl Judge {
         }
     }
 
-    /// Set what `input` judges its orders with. A sale waiting for a scan
-    /// that is not coming counts as given like any other.
+    /// A sale waiting for a scan that is not coming counts as given like any other.
     pub(crate) fn apply(&self, input: &mut HoldingsInput) {
         input.evidence = self.evidence;
         input.book_at_scan.clone_from(&self.book_at_scan);
@@ -91,7 +89,6 @@ fn add(to: &mut TradedCopies, more: &TradedCopies) {
     }
 }
 
-/// Holdings for the latest scan over `orders`, judged with `judge`.
 pub(crate) fn holdings(
     db: &Db,
     market: &MarketData,
@@ -176,7 +173,6 @@ pub(crate) fn order_verdicts(
     })
 }
 
-/// What a one-click quantity fix does to a live order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum QuantityFix {
     Delete,

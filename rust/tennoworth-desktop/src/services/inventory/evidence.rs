@@ -13,7 +13,6 @@ use market_domain::holdings::EvidenceFacts;
 
 use crate::persistence::Db;
 
-/// How the latest scan attempt failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FailedAttempt {
     /// The walk found no session credentials: they are in the game's memory
@@ -38,14 +37,12 @@ pub struct Watch {
     /// inventory loaded, a return to the ship, which also ends a visit to
     /// Baro's relay, or a fusion), unix seconds; 0 when it has not this run.
     pub inventory_changed_at: i64,
-    /// How the latest scan attempt failed, if it did.
     pub failed_attempt: Option<FailedAttempt>,
     /// Unix seconds.
     pub now: i64,
 }
 
 impl Watch {
-    /// What `app` has watched this run.
     pub fn of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Self {
         use tauri::Manager;
         let recording = app
@@ -71,7 +68,6 @@ impl Watch {
     }
 }
 
-/// How the scan's `state` says its latest attempt failed.
 fn failed_attempt(state: crate::services::diagnostics::ComponentState) -> Option<FailedAttempt> {
     use crate::services::diagnostics::{ComponentState, ProblemCode};
     match state {

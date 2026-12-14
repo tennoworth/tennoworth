@@ -409,7 +409,6 @@ pub(crate) fn judged_lines(
     )
 }
 
-/// How one trade-check line is put to the player.
 fn check_text(
     line: &CheckLine,
     orders: &BTreeMap<&str, &OwnSellOrder>,

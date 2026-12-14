@@ -15,7 +15,6 @@ pub use crate::contracts::notification::{
 /// Emitted when the inbox changes, so an open surface reloads without polling.
 pub const EVENT: &str = "notifications-changed";
 
-/// What a notification hands to in-game delivery.
 pub struct InGameRequest<'a> {
     pub id: i64,
     pub title: &'a str,

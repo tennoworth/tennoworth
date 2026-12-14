@@ -59,8 +59,6 @@ impl ArtStore {
         }
     }
 
-    /// The picture for `slug` at `size` and its MIME type, or `None` when
-    /// there is none.
     pub fn picture(&self, slug: &str, size: Size) -> Option<(Vec<u8>, &'static str)> {
         if !valid_slug(slug) {
             return None;
@@ -209,7 +207,6 @@ pub fn request_from_path(path: &str) -> (&str, Size) {
         .map_or((path, Size::Small), |slug| (slug, Size::Large))
 }
 
-/// Answer one `art` protocol request.
 pub fn respond(store: Option<&ArtStore>, path: &str) -> tauri::http::Response<Vec<u8>> {
     let (slug, size) = request_from_path(path);
     let found = store.and_then(|s| s.picture(slug, size));

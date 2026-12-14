@@ -429,7 +429,6 @@ impl MarketData {
         ))
     }
 
-    /// The display name of each item in the latest scan, by slug.
     pub(super) fn scanned_names(&self, db: &Db) -> Result<BTreeMap<String, String>, String> {
         Ok(db
             .latest_snapshot_items()

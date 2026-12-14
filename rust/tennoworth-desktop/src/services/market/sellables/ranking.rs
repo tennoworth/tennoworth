@@ -240,11 +240,11 @@ pub fn build_notification(sellables: &[SellableRow]) -> Option<ScanNotification>
 pub(crate) mod tests {
     use super::*;
 
-    /// `pick-floor.json`'s lists as sellable rows, with a calendar that gives
-    /// each row the advice the fixture names, and the moment it applies at.
     /// A fixture list's name, its rows and the names it picks, in order.
     pub(crate) type PickList = (String, Vec<SellableRow>, Vec<String>);
 
+    /// `pick-floor.json`'s lists as sellable rows, with a calendar that gives
+    /// each row the advice the fixture names, and the moment it applies at.
     pub(crate) fn pick_lists() -> (Value, i64, Vec<PickList>) {
         let floor: Value = serde_json::from_str(include_str!(
             "../../../../../../tests/fixtures/sell-priority/pick-floor.json"

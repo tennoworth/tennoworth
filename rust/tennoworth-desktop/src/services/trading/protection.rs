@@ -25,7 +25,6 @@ pub fn signed_in_orders(session: &WfmSession) -> Option<Vec<Listing>> {
     book.holdings().ok()
 }
 
-/// [`signed_in_orders`] through the app's session.
 pub fn app_orders(app: &tauri::AppHandle) -> Option<Vec<Listing>> {
     use tauri::Manager;
     let session = app.try_state::<std::sync::Arc<WfmSession>>()?;
@@ -1037,7 +1036,7 @@ mod tests {
             assert_eq!(reserve_copies(&db), Ok(read), "{raw:?}");
         }
         assert!(ProtectionPlan::default().active(&db).unwrap());
-        // Each of these once read as 0 in the Sell table, as protected in this
+        // None of these may read as 0 in the Sell table, as protected in this
         // check, or as 2 in the webview.
         for raw in ["", "-1", "+3", "2abc", "1.5", "1e3", "-1e+23", "inf", "bad"] {
             db.set_setting(RESERVE_COPIES, raw).unwrap();

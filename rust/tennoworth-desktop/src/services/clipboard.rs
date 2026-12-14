@@ -1,5 +1,3 @@
-//! Writing text to the system clipboard from Rust.
-//!
 //! One clipboard handle lives for the whole process: on X11 the owner of a
 //! selection must stay alive to serve it, so a handle dropped after copying
 //! would take the copied text with it.

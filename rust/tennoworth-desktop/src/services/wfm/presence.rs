@@ -246,7 +246,6 @@ impl PresenceStatus {
         }
     }
 
-    /// The tray's one-line summary.
     pub fn tray_label(&self) -> String {
         if !self.signed_in {
             return "Status: unlock TennoWorth to change".into();
@@ -394,7 +393,6 @@ impl Brain {
         self.last_sent = None;
     }
 
-    /// The renewal, when one is due.
     pub fn due(&mut self, now: Instant) -> Option<Change> {
         let status = self.maintained?;
         let renew = self
@@ -459,7 +457,6 @@ impl GameWatch {
     }
 }
 
-/// A game-session line, if this log line is one.
 pub fn session_line(line: &str) -> Option<bool> {
     if line.contains(LOGGED_IN) {
         Some(true)
@@ -470,7 +467,6 @@ pub fn session_line(line: &str) -> Option<bool> {
     }
 }
 
-/// Where an IPC call waits for warframe.market's answer.
 type Reply = mpsc::Sender<Result<(), CmdError>>;
 
 enum Command {
@@ -481,7 +477,6 @@ enum Command {
     Quit(mpsc::Sender<()>),
 }
 
-/// Process-wide presence state, managed by the shell.
 pub struct PresenceState {
     status: Mutex<PresenceStatus>,
     commands: Mutex<Option<Sender<Command>>>,
