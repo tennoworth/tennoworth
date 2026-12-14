@@ -7,8 +7,7 @@ use std::path::Path;
 /// The source's non-test code as compact text: every `#[cfg(test)]` item is
 /// dropped on its own, and literals and comments are blanked so prose that names
 /// `.send()` is not code. Splitting the text at the first `#[cfg(test)]` instead
-/// hid everything after a test-only type alias near the top of a file - 92% of
-/// `services/wfm/session.rs`.
+/// hid everything after a test-only type alias near the top of a file.
 fn production(source: &str) -> String {
     let tokens: TokenStream = source
         .parse()
@@ -66,9 +65,9 @@ fn render(tokens: TokenStream, out: &mut String) {
 
 /// Requests sent by reqwest's free functions. `reqwest::get(url)` builds its own
 /// default client and sends in one call, with no `.send()` for the gate to see,
-/// so it would skip the shared governor and the descriptive user agent
-/// unnoticed. An imported `get` is counted at the import, because its call site
-/// reads like any `client.get(url)`.
+/// so it would skip the shared governor and the descriptive user agent unnoticed.
+/// An imported `get` is counted at the import, because its call site reads like
+/// any `client.get(url)`.
 fn free_function_sends(compact: &str) -> usize {
     let calls =
         compact.matches("reqwest::get(").count() + compact.matches("blocking::get(").count();

@@ -4,7 +4,7 @@
 //! WFM offers no HTTP endpoint for it: a client signs in on the socket and sends
 //! `@wfm|cmd/status/set`. The server is the source of truth and answers a
 //! sign-in with the current status, so a client reads that before deciding
-//! anything. Verified live on 2026-10-09:
+//! anything.
 //!
 //! * the desktop's webview JWT is accepted as the sign-in `token`;
 //! * closing the socket does NOT clear a status: one set with a duration stays
@@ -64,8 +64,8 @@ impl Presence {
     }
 }
 
-/// The committed status the server reports. Times stay as the server's
-/// RFC 3339 strings; nothing here schedules from them.
+/// The committed status the server reports. Times stay as the server's RFC 3339
+/// strings; nothing here schedules from them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RichStatus {
     pub status: Presence,
@@ -463,8 +463,7 @@ mod tests {
         drop(talking.join().unwrap());
     }
 
-    // Captured live 2026-10-09 (presence probe against the real socket; the
-    // user id is replaced).
+    // Captured from the live socket (the user id is replaced).
     const SIGN_IN_OK: &str = r#"{"route":"@wfm|cmd/auth/signIn:ok","id":"a1"}"#;
     const STATUS_AFTER_SIGN_IN: &str = r#"{"route":"@wfm|event/status/set","payload":{"status":"invisible","statusSetAt":"2026-10-09T10:24:52Z"},"meta":{"stream":"status:user","revision":1}}"#;
     const SET_OK: &str = r#"{"route":"@wfm|cmd/status/set:ok","payload":{"status":"ingame","statusUntil":"2026-10-09T10:29:52Z","statusSetAt":"2026-10-09T10:24:52Z","activity":{"type":"ON_MISSION","details":"Yuvan Peak (Earth)","startedAt":"2026-10-09T10:24:47Z"}},"id":"s1","meta":{"stream":"status:user","revision":2}}"#;

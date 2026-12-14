@@ -1,7 +1,7 @@
-//! warframe.market order service: list / bulk-visibility / update / delete
-//! on a decrypted-JWT [`Unlocked`] credential bundle the adapter builds once
-//! (see the auth module). See [`crate::orders::plan`] for bulk-order creation via
-//! the crash-recoverable plan executor, and [`crate::market::catalog`] for the WFM
+//! warframe.market order service: list / bulk-visibility / update / delete on a
+//! decrypted-JWT [`Unlocked`] credential bundle the adapter builds once (see the
+//! auth module). See [`crate::orders::plan`] for bulk-order creation via the
+//! crash-recoverable plan executor, and [`crate::market::catalog`] for the WFM
 //! item catalog fetch both this module and the plan executor depend on.
 
 use anyhow::{anyhow, bail, Context, Result};
@@ -37,27 +37,22 @@ pub struct Unlocked {
     pub ingame_name: Option<String>,
     /// The market the JWT authenticates against (pc / ps4 / xbox / switch).
     /// Carried with the credential so every listing call sends a Platform header
-    /// consistent with the JWT, even when serve's startup snapshot said "pc"
-    /// (no login on disk at startup, then a console login loaded late).
+    /// consistent with the JWT, even when serve's startup snapshot said "pc" (no
+    /// login on disk at startup, then a console login loaded late).
     pub platform: String,
     pub catalog: Arc<BTreeMap<String, WfmCatalogItem>>,
-    /// itemId → {name, slug}. Injected into the /orders response so the UI
-    /// doesn't show raw 24-char hex IDs and can price-check by slug.
+    /// itemId → {name, slug}. Injected into the /orders response so the UI doesn't
+    /// show raw 24-char hex IDs and can price-check by slug.
     pub id_to_item: Arc<BTreeMap<String, ItemMeta>>,
 }
 
 /// Build the [`Unlocked`] bundle for an already-decrypted JWT: warm the WFM
 /// catalog, derive the itemId→name map the /orders response needs, and confirm
-/// the credential by resolving the username.
+/// the credential by resolving the username. Both adapters need exactly this;
+/// callers map the error, this stays anyhow.
 ///
-/// Both adapters need exactly this and had drifted into keeping their own copy
-/// (serve's `build_unlocked` tail, desktop's `warm`) - the same four calls in
-/// the same order, differing only in how they map the error. Callers map;
-/// this stays anyhow so wfm-trading owes nothing to either shell.
-///
-/// The only network in the unlock path. 60 s rather than the listing routes'
-/// 30: the catalog is a multi-MB body and a user is watching a one-time warm,
-/// not a per-request round-trip.
+/// The only network in the unlock path. 60 s rather than the listing routes' 30:
+/// the catalog is a multi-MB body and a user is watching a one-time warm.
 pub fn warm_unlocked(jwt: String, platform: String) -> Result<Unlocked> {
     let http = browser_client(60)?;
     let catalog = fetch_wfm_catalog(&http, &platform)?;
@@ -331,8 +326,8 @@ pub fn delete_order(unlocked: &Unlocked, id: &str) -> Result<()> {
 }
 
 /// The catalogue's own rank and subtype rules, handed to the order decoder so
-/// the two never state them separately. Rows carry an itemId, so the lookup
-/// goes through the itemId→slug index the session already built.
+/// the two never state them separately. Rows carry an itemId, so the lookup goes
+/// through the itemId→slug index the session already built.
 struct CatalogConstraints<'a>(&'a Unlocked);
 
 impl market_domain::orders::ItemConstraints for CatalogConstraints<'_> {

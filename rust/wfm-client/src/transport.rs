@@ -120,8 +120,8 @@ pub struct ReadKey {
 }
 /// A cached read: the decoded body plus the instant that body was decoded.
 ///
-/// Anything that shows a user "checked at" must carry `observed_at`, not the
-/// time the caller received the value - a cache hit would otherwise look as
+/// Anything shown to a user as "checked at" carries `observed_at`, not the
+/// time the caller received the value: a cache hit would otherwise look as
 /// fresh as a live request.
 #[derive(Clone)]
 pub struct Observed {

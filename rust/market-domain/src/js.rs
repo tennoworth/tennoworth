@@ -1,15 +1,14 @@
-//! JavaScript number semantics the view rules mirror. A rule that moved from
-//! TypeScript keeps its answers, so where JS and Rust disagree (`Math.round`
-//! on a negative half, `Math.min` with NaN, what JSON can carry) the JS
-//! reading is the contract.
+//! JavaScript number semantics the view rules mirror. Where JS and Rust
+//! disagree (negative halves, NaN, what JSON can carry) the JS reading is the
+//! contract.
 
 use serde::de::{self, Deserializer, Visitor};
 use serde::Deserialize;
 use std::fmt;
 use ts_rs::TS;
 
-/// A JS number as the page holds it. JSON has no NaN or infinities, so the
-/// page spells those as strings (`jsNumber` in frontend/src/domain/native.ts),
+/// A JS number as the page holds it. JSON has no NaN or infinities, so the page
+/// spells those as strings (`jsNumber` in frontend/src/domain/native.ts),
 /// after `Number(x)` - the reading a JS comparison or arithmetic gives `x`.
 #[derive(Clone, Copy, Debug, PartialEq, TS)]
 #[ts(type = "number | \"NaN\" | \"Infinity\" | \"-Infinity\"")]
@@ -96,13 +95,13 @@ pub fn or_zero(x: f64) -> f64 {
     }
 }
 
-/// Where `array.slice(at)` starts on a list of `len` (and `slice(0, at)` ends).
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss,
     reason = "clamped to 0..=len first"
 )]
+/// Where `array.slice(at)` starts on a list of `len` (and `slice(0, at)` ends).
 pub fn slice_index(at: f64, len: usize) -> usize {
     let len_f = len as f64;
     let at = if at.is_nan() { 0.0 } else { at.trunc() };

@@ -1,14 +1,14 @@
 //! warframe.market's live order stream - `wss://ws.warframe.market/socket`.
 //!
-//! WFM's API rules explicitly prefer the WebSocket to tight polling. The
-//! public `newOrders` stream pushes every order anyone posts (~a few per
-//! second); the price-watch checker uses it as the INSTANT path beside its
-//! polite 10-minute poll: a new buy order over a watch's floor notifies in
-//! seconds instead of minutes, at zero request cost.
+//! WFM's API rules prefer the WebSocket to tight polling. The public `newOrders`
+//! stream pushes every order anyone posts (~a few per second); the price-watch
+//! checker uses it as the INSTANT path beside its polite 10-minute poll: a new
+//! buy order over a watch's floor notifies in seconds instead of minutes, at
+//! zero request cost.
 //!
 //! Parsing and matching are pure and tested against captured live frames;
-//! [`run_new_orders_stream`] is the thin blocking shell (one connection
-//! attempt per call - the caller owns reconnect policy).
+//! [`run_new_orders_stream`] is the thin blocking shell (one connection attempt
+//! per call - the caller owns reconnect policy).
 
 use std::net::TcpStream;
 use std::time::Duration;
@@ -55,8 +55,7 @@ pub enum WsEvent {
     Other,
 }
 
-/// Parse one text frame. Never errors: an unknown or malformed frame is
-/// [`WsEvent::Other`] - the stream must survive WFM adding routes.
+/// Never errors: the stream must survive WFM adding routes.
 pub fn parse_ws_event(text: &str) -> WsEvent {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(text) else {
         return WsEvent::Other;
@@ -153,10 +152,10 @@ pub const SILENCE_TIMEOUT: Duration = Duration::from_secs(180);
 const READ_TICK: Duration = Duration::from_secs(5);
 
 /// Connect, subscribe to `newOrders` for `platform` (crossplay on - matching
-/// filters afterwards), and deliver every parsed [`NewOrder`] to `on_order`
-/// until the socket dies or `stop()` returns true. Returns Ok(()) on a
-/// requested stop, Err on any connection failure - the caller decides
-/// backoff and retry. Blocking; run it on a dedicated thread.
+/// filters afterwards), and deliver every parsed [`NewOrder`] to `on_order` until
+/// the socket dies or `stop()` returns true. Returns Ok(()) on a requested stop,
+/// Err on any connection failure - the caller decides backoff and retry. Blocking;
+/// run it on a dedicated thread.
 pub fn run_new_orders_stream(
     platform: &str,
     on_order: &mut dyn FnMut(NewOrder),
@@ -267,7 +266,7 @@ fn set_read_timeout(s: &TcpStream, tick: Duration) -> Result<()> {
 mod tests {
     use super::*;
 
-    // Captured live 2026-08-20 (ws-probe against the real socket).
+    // Captured from the live socket.
     const LIVE_ORDER: &str = r#"{"route":"@wfm|event/subscriptions/newOrder","payload":{"id":"6a865c6690780835bc5875e2","type":"buy","platinum":4,"quantity":1,"perTrade":1,"rank":0,"visible":true,"createdAt":"2026-08-20T01:46:14Z","updatedAt":"2026-08-20T01:46:14Z","itemId":"64c2ab1c66456704fef15835","user":{"id":"5d682f31a7a621026e8bd272","ingameName":"TechnoRaptor","slug":"technoraptor","reputation":79,"platform":"pc","crossplay":true,"locale":"en","status":"offline","activity":null,"lastSeen":"2026-08-20T01:31:56Z"}}}"#;
 
     #[test]

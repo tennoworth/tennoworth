@@ -8,14 +8,13 @@
 //! row could be a sell on one surface and a buy on another. Decoding once, here,
 //! is what stops that: a row is understood completely, understood not to be
 //! supported, or not understood at all.
-
 use anyhow::{bail, Context, Result};
 use market_domain::listing;
 use market_domain::orders::{ItemConstraints, NormalizedOrder, OrderRow, OrderSide, RefusedRow};
 
 /// How many characters of the raw row an unsupported or ambiguous row keeps as
-/// evidence. Enough for a banner the user can act on, bounded so a hostile or
-/// merely enormous row cannot be carried around the app.
+/// evidence: enough for a banner the user can act on, bounded so a hostile or
+/// enormous row cannot be carried around the app.
 const MAX_EVIDENCE: usize = 512;
 
 /// The decoded orders response. Decoding refuses the whole body when any row is
@@ -33,12 +32,9 @@ impl DecodedOrders {
 }
 
 /// Decode a `/v2/orders/user/<username>` body.
-///
 /// Fails when the response cannot be read as a complete account: no `data`,
-/// neither of the two known shapes, or any row this build cannot interpret.
-/// The failure is the whole-body rejection - a partial reading must never be
-/// reconciled as the whole account - and its message names the refused row's
-/// reason.
+/// neither of the two known shapes, or any row this build cannot interpret. A
+/// partial reading must never be reconciled as the whole account.
 pub fn decode_orders(
     body: &serde_json::Value,
     constraints: &dyn ItemConstraints,
@@ -56,8 +52,9 @@ pub fn decode_orders(
     Ok(DecodedOrders { orders })
 }
 
-/// Decode each row independently for consumers that can leave refused rows untouched.
-/// A missing bucket still refuses the response: it is not an empty account.
+/// Decode each row independently for consumers that can leave refused rows
+/// untouched. A missing bucket still refuses the response: it is not an empty
+/// account.
 pub fn decode_order_rows(
     body: &serde_json::Value,
     constraints: &dyn ItemConstraints,
@@ -88,8 +85,7 @@ pub fn decode_order_rows(
     Ok(orders)
 }
 
-/// Whether `data` is the bucketed shape. Both buckets have to be present and
-/// hold row lists: an orders response that lost one of them is not evidence
+/// Both buckets must be present: a response that lost one is not evidence
 /// that the account has no orders on that side.
 fn is_buckets(data: &serde_json::Value) -> bool {
     data.is_object()
@@ -309,10 +305,8 @@ mod tests {
         assert_eq!(row(&decoded, 2).created_at, None);
     }
 
-    /// A row may take its side from its bucket or state it explicitly, but the
-    /// two disagreeing is the response contradicting itself: the row is a sell
-    /// to a reader that trusts the bucket and a buy to one that trusts the
-    /// field, so neither reading is safe.
+    /// A row whose bucket and explicit side disagree is a sell to one reader and
+    /// a buy to another, so neither reading is safe.
     #[test]
     fn a_row_whose_stated_side_disagrees_with_its_bucket_is_ambiguous() {
         let body = serde_json::json!({"data": {"sell": [

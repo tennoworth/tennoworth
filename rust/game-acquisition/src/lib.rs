@@ -12,9 +12,9 @@ pub mod scan;
 
 /// The SPA reduces scan failures to fixed categories by reading their text, so
 /// rewording a message here can silently move a real failure into
-/// `unclassified_error`. tests/fixtures/scan-error-categories.json holds
-/// the text both sides check: this asserts the text is still what the scan
-/// produces, and frontend/src/contracts/errors.test.ts asserts its category.
+/// `unclassified_error`. tests/fixtures/scan-error-categories.json holds the
+/// text both sides check: this asserts the scan produces that text, and
+/// frontend/src/contracts/errors.test.ts asserts its category.
 #[cfg(test)]
 mod message_fixture_tests {
     use super::{error::ScanError, inventory, scan};

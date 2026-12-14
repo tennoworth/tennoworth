@@ -1,6 +1,5 @@
-//! Its own test binary on purpose: an HTTP client built by an earlier test in
-//! the same process would install the TLS provider and hide a missing install
-//! on the WebSocket path.
+//! Its own test binary: an earlier HTTP client in the same process would install
+//! the TLS provider and hide a missing install on the WebSocket path.
 
 use std::net::TcpListener;
 use std::thread;

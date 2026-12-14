@@ -1,11 +1,11 @@
 //! Pending-plan persistence - crash-recovery for a listing batch.
 //!
-//! Every plan is written to `~/.config/wfminv/pending_plan.json` before the
-//! first POST, marked uncertain before each send, rewritten after each result,
-//! and deleted on clean completion. The
-//! browser polls it on (re)connect and offers Resume / Discard. Writes are
-//! atomic (tmp + rename) so a concurrent read never sees a torn file, and the tmp
-//! file is created at 0600 (it holds unsubmitted listing details).
+//! Every plan is written to `~/.config/wfminv/pending_plan.json` before the first
+//! POST, marked uncertain before each send, rewritten after each result, and
+//! deleted on clean completion. The browser polls it on (re)connect and offers
+//! Resume / Discard. Writes are atomic (tmp + rename) so a concurrent read never
+//! sees a torn file, and the tmp file is created at 0600 (it holds unsubmitted
+//! listing details).
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -30,15 +30,13 @@ impl PendingPlan {
     }
 }
 
-/// Journal status for an item whose send has not been resolved.
-///
-/// "Saved for explicit resume" - the request was never dispatched, or the
-/// governor refused it before it went out. Safe to offer again.
+/// Journal status for an item whose send has not been resolved: "saved for
+/// explicit resume" - never dispatched, or refused before it went out. Safe to
+/// offer again.
 pub const STATUS_PENDING: &str = "pending";
 
-/// Journal status for an item whose send outcome is unknown.
-///
-/// The request may have reached the market and been applied. Deliberately NOT
+/// Journal status for an item whose send outcome is unknown. The request may have
+/// reached the market and been applied. Deliberately NOT
 /// `pending`: the resume loop re-offers everything it believes was never sent,
 /// so recording an unknown outcome as `pending` would both misreport the journal
 /// and retry a mutation that may already have landed.
@@ -101,8 +99,8 @@ pub fn write_pending_atomic(path: &Path, plan: &PendingPlan) -> Result<()> {
     // details, not for other local users even briefly.
     atomic_file::write(path, &bytes, atomic_file::Access::Private)
         .context("writing the pending plan")?;
-    // chown the final path back to the real user so a sudo invocation of
-    // `serve` doesn't leave a root-owned file in their config dir.
+    // chown the final path back to the real user so a sudo invocation of `serve`
+    // doesn't leave a root-owned file in their config dir.
     chown_to_real_user(path);
     Ok(())
 }
@@ -147,8 +145,7 @@ pub enum JournalState {
     Unreadable(String),
 }
 
-/// Read the journal's state for a submit/recovery decision. Only an absent
-/// record permits starting a new batch.
+/// Only an absent record permits starting a new batch.
 pub fn journal_state(path: &Path) -> JournalState {
     match load_pending(path) {
         Ok(None) => JournalState::Absent,
@@ -400,8 +397,8 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    /// Discarding reports success only when the file is really gone. An absent file
-    /// is success too - clearing twice is not an error.
+    /// Discarding reports success only when the file is really gone. An absent
+    /// file is success too - clearing twice is not an error.
     #[test]
     fn clear_pending_reports_a_file_it_could_not_remove() {
         let path = tmp_path("clear-fails");

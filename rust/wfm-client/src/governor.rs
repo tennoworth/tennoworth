@@ -192,8 +192,8 @@ pub struct AccessStatus {
     pub outstanding: usize,
     pub restrictions: Restrictions,
     /// Whether listing changes are paused: the rule [`Governor`] applies to a
-    /// mutation. A cooldown also stops them, but ends on the clock, so a
-    /// reader compares `cooldown_until_ms` itself.
+    /// mutation. A cooldown also stops them, but ends on the clock, so a reader
+    /// compares `cooldown_until_ms` itself.
     pub mutations_paused: bool,
     #[ts(type = "number")]
     pub requests: u64,
@@ -255,8 +255,8 @@ impl fmt::Display for AccessError {
 }
 impl std::error::Error for AccessError {}
 
-/// A generation prevents a notification between checking state and sleeping
-/// from being lost. The same wakeup serves queued requests and status readers.
+/// A generation prevents a notification between checking state and sleeping from
+/// being lost. The same wakeup serves queued requests and status readers.
 #[derive(Default)]
 pub struct Wake {
     revision: Mutex<u64>,
@@ -406,8 +406,7 @@ impl Governor {
         if let Some(expires) = ctx.expires {
             timeout = timeout.min(expires.saturating_duration_since(Instant::now()));
         }
-        // Existing callers own an AtomicBool; retain bounded cancellation even
-        // when a caller cannot notify the governor after setting it.
+        // Callers that set the token without notifying are still cancelled within 100 ms.
         if ctx.cancelled.is_some() {
             timeout = timeout.min(Duration::from_millis(100));
         }

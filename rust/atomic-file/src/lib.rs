@@ -1,37 +1,27 @@
-//! The one way the workspace replaces a file in place.
-//!
-//! The bytes go to a hidden sibling, are flushed to disk, and are renamed over
-//! the target, whose directory is then flushed too. A reader sees the old
-//! file or the new one, never a torn mix, and a crash or power cut leaves one
-//! of the two rather than an empty file. The sibling is created fresh on
-//! every write, so a leftover from an interrupted run can neither lend its
-//! permissions to a private file nor redirect the write through a link.
-
+//! The one way the workspace replaces a file in place: bytes go to a hidden
+//! sibling, are flushed, and are renamed over the target, whose directory is
+//! then flushed too. A reader sees the old file or the new one, never a torn
+//! mix, and a crash leaves one of the two rather than an empty file. The fresh
+//! sibling cannot inherit a leftover's permissions or follow a link.
 use std::fs::{self, OpenOptions};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-/// Who may read the file once it is in place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
-    /// The process umask decides, as it does for `std::fs::write`.
+    /// The process umask decides, as for `std::fs::write`.
     Default,
     /// Readable by this user only (0600 on Unix) from the first byte written.
     /// Windows profile ACLs already keep a user's files to that user.
     Private,
-    /// Readable by everyone (0644 on Unix) whatever the umask, for a file
-    /// another account serves, such as the publisher's feed under a service
-    /// that runs with a private umask. Windows behaves as `Default`.
+    /// Readable by everyone (0644 on Unix) whatever the umask, for a file another
+    /// account serves. Windows behaves as `Default`.
     Published,
 }
 
-/// Replace `path` with `bytes`. The directory must already exist.
-///
-/// Writers to one path must not overlap: they share the partial file, so the
-/// caller serializes them. Unserialized writers, even of identical bytes, can
-/// rename each other's unfinished partial and briefly expose a short file;
-/// only serialized writers get the all-or-nothing guarantee.
-/// Errors name the path the failing step touched.
+/// Replaces `path`; the directory must already exist. Callers serialize writers
+/// to one path: overlapping writers share the partial file and can expose a
+/// short file. Errors name the path the failing step touched.
 pub fn write(path: &Path, bytes: &[u8], access: Access) -> io::Result<()> {
     let partial = partial_path(path)?;
     remove(&partial)?;
@@ -45,10 +35,9 @@ pub fn write(path: &Path, bytes: &[u8], access: Access) -> io::Result<()> {
     result
 }
 
-/// Move `partial`, a file another writer filled, over `path`: its bytes are
-/// flushed before the rename and the directory after it, so the rename
-/// survives a crash the way `write`'s does. The caller owns `partial`'s name
-/// and permissions; on error it is left in place for the caller to remove.
+/// Moves `partial`, filled by another writer, over `path` with the same
+/// crash-ordering as `write`. The caller owns `partial`'s name and permissions;
+/// on error it is left in place.
 pub fn rename(partial: &Path, path: &Path) -> io::Result<()> {
     // Windows flushes only through a handle that may write.
     OpenOptions::new()
@@ -60,8 +49,8 @@ pub fn rename(partial: &Path, path: &Path) -> io::Result<()> {
     sync_directory(path)
 }
 
-/// Where a write cut short leaves its bytes. Whoever deletes the file because
-/// its contents must go removes this one too.
+/// Where a write cut short leaves its bytes; code deleting the target because
+/// its contents must go removes this too.
 pub fn partial_path(path: &Path) -> io::Result<PathBuf> {
     let name = path.file_name().ok_or_else(|| {
         io::Error::new(
@@ -95,8 +84,7 @@ fn fill(partial: &Path, bytes: &[u8], access: Access) -> io::Result<()> {
     #[cfg(unix)]
     if access == Access::Published {
         use std::os::unix::fs::PermissionsExt;
-        // The umask strips bits from the mode a file is created with; an
-        // explicit chmod does not pass through it.
+        // An explicit chmod is not filtered by the umask, unlike the create mode.
         file.set_permissions(fs::Permissions::from_mode(0o644))
             .map_err(|e| at(partial, e))?;
     }
@@ -106,8 +94,8 @@ fn fill(partial: &Path, bytes: &[u8], access: Access) -> io::Result<()> {
     file.sync_all().map_err(|e| at(partial, e))
 }
 
-/// Make the rename itself survive a crash. Windows has no directory handle to
-/// flush; its rename is journaled by NTFS.
+/// Makes the rename itself survive a crash. Windows has no directory handle to
+/// flush; NTFS journals the rename.
 fn sync_directory(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {

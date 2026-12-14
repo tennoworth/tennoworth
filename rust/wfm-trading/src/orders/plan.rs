@@ -1,7 +1,7 @@
 //! The bulk-listing plan executor: turns a browser-submitted [`PlanRequest`]
-//! into WFM orders, reconciling against the user's existing orders (create
-//! vs. update) and persisting progress after every item so a crash mid-batch
-//! is resumable via [`crate::orders::pending`].
+//! into WFM orders, reconciling against the user's existing orders (create vs.
+//! update) and persisting progress after every item so a crash mid-batch is
+//! resumable via [`crate::orders::pending`].
 
 use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
@@ -26,10 +26,9 @@ use market_domain::limits::{
 use market_domain::orders::{NormalizedOrder, OrderRow, OrderSide};
 use market_domain::trade_session::listing_lot;
 
-/// Resets a plan-in-flight flag on scope exit - including early return and
-/// panic - so a rejected or crashed request can't leave plan execution wedged.
-/// Both adapters serialize plan runs behind an `AtomicBool` and had each
-/// written this guard.
+/// Resets a plan-in-flight flag on scope exit (including early return and
+/// panic), so a rejected or crashed request can't leave plan execution wedged.
+/// Both adapters serialize plan runs behind an `AtomicBool`.
 pub struct PlanGuard<'a>(&'a AtomicBool);
 
 impl<'a> PlanGuard<'a> {
@@ -207,7 +206,7 @@ fn execute_plan_with(
         };
     }
 
-    // --- enforced caps (defense in depth - the browser also validates) ---
+    // Enforced caps (defense in depth - the browser also validates).
     if plan.items.len() > MAX_PLAN_ITEMS {
         return PlanResponse {
             plan_id,
@@ -318,8 +317,8 @@ fn execute_plan_with(
 
 // Drives a PendingPlan to completion, skipping items already in a terminal
 // state (ok / error). Used both by the initial /plan POST and /plan/resume.
-// Rewrites the on-disk pending file atomically after every item so a crash
-// at any point leaves a consistent record.
+// Rewrites the on-disk pending file atomically after every item so a crash at
+// any point leaves a consistent record.
 pub fn run_pending(
     pending_path: &std::path::Path,
     unlocked: &Unlocked,
@@ -828,9 +827,9 @@ pub struct ExistingOrder {
     pub ambiguous: bool,
 }
 
-/// The identity the market enforces uniqueness on - a second order with the
-/// same key 403s with `app.order.error.exceededOrderLimitSamePrice`. The
-/// contract owns the shape; this alias keeps the call sites reading as they did.
+/// The identity the market enforces uniqueness on: a second order with the same
+/// key 403s with `app.order.error.exceededOrderLimitSamePrice`. The contract owns
+/// the shape; this alias keeps the call sites reading as they did.
 pub type OrderKey = market_domain::orders::OrderKey;
 
 fn index_one_order(out: &mut BTreeMap<OrderKey, ExistingOrder>, order: &NormalizedOrder) {
@@ -852,9 +851,8 @@ fn index_one_order(out: &mut BTreeMap<OrderKey, ExistingOrder>, order: &Normaliz
     );
 }
 
-/// Index a decoded orders response by [`OrderKey`]. Rows the decoder could not
-/// read whole are absent rather than guessed at, so a plan cannot reconcile
-/// against an order nobody could describe.
+/// Rows the decoder could not read whole are absent rather than guessed at, so
+/// a plan cannot reconcile against an order nobody could describe.
 pub fn index_existing_orders(decoded: &DecodedOrders) -> BTreeMap<OrderKey, ExistingOrder> {
     let mut out = BTreeMap::new();
     for row in &decoded.orders {
@@ -957,7 +955,6 @@ fn execute_one(
         action: None,
     };
 
-    // --- safety caps ---
     if item.platinum < MIN_PLATINUM {
         return mk_err(format!("price {}p < min {MIN_PLATINUM}p", item.platinum));
     }
@@ -995,7 +992,6 @@ fn execute_one(
         return mk_err("quantity must be > 0".into());
     }
 
-    // --- resolve slug → item_id ---
     let cat = match unlocked.catalog.get(&item.slug) {
         Some(c) => c,
         None => return mk_err(format!("slug {:?} not in WFM catalog", item.slug)),
@@ -1101,15 +1097,10 @@ fn execute_one(
     }
     let body = build_order_body(item, cat);
 
-    // Order-creation endpoint (verified via the WFM frontend's actual
-    // network call, May 2026): POST /v2/order. Singular. /v2/me/orders
-    // returns 404 for POST - that path is for GET-list semantics, not
-    // create. v2 endpoints rely on the JWT cookie that the website sets
-    // (not the Authorization header). We send both so either auth path
-    // works - the WFM server picks whichever it understands for v1 vs v2.
-    // Header set captured from the live frontend's preflight:
-    //   access-control-request-headers: content-type, crossplay, language, platform
-    // It uses pure cookie auth - no Authorization header. We mirror that.
+    // Order creation is POST /v2/order, singular (/v2/me/orders answers 404 to
+    // POST), verified against the WFM frontend's own call in May 2026. v2
+    // authenticates by the website's JWT cookie, not the Authorization header,
+    // as the live frontend does.
     let resp = send_mutation(
         wfm_client::wfm_authed_headers(
             http.post("https://api.warframe.market/v2/order"),
@@ -1194,8 +1185,8 @@ mod tests {
     use crate::orders::pending::clear_finished_pending;
     use std::time::Duration;
 
-    /// The executor's own contract for a validator: it refuses the send with
-    /// the validation message, and a transient failure leaves the item unsent.
+    /// The executor's own contract for a validator: it refuses the send with the
+    /// validation message, and a transient failure leaves the item unsent.
     fn send_after(item: &PlanItem, validate: &mut Validator<'_>) -> ItemResult {
         match validate(None) {
             Ok(()) => ItemResult {
@@ -1219,9 +1210,9 @@ mod tests {
         }
     }
 
-    /// A refusal part-way through a batch ends it: the rows already confirmed
-    /// are kept for history, and the rest are recorded as refused rather than
-    /// left pending, because a resume would only be refused the same way.
+    /// A refusal part-way through a batch ends it: the rows already confirmed are
+    /// kept for history, and the rest are recorded as refused rather than left
+    /// pending, because a resume would only be refused the same way.
     #[test]
     fn late_validation_failure_preserves_confirmed_rows_for_history() {
         let path = std::env::temp_dir().join(format!("late-validation-{}.json", random_token(8)));
@@ -1629,9 +1620,9 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    /// The whole path an orders response takes to become a reconciliation
-    /// index, starting from the body the endpoint would return. A catalogue
-    /// constrains nothing here so a test states the row shape alone.
+    /// The whole path an orders response takes to become a reconciliation index,
+    /// starting from the body the endpoint would return. A catalogue constrains
+    /// nothing here so a test states the row shape alone.
     fn index_orders_body(
         body: &serde_json::Value,
     ) -> anyhow::Result<BTreeMap<OrderKey, ExistingOrder>> {
@@ -1743,14 +1734,12 @@ mod tests {
     }
 
     /// A send whose outcome is unknown is not the same as a send that never
-    /// happened. The governor says so - `pending` means "saved for explicit
-    /// resume" while `uncertain_mutation` means "refresh and reconcile before
-    /// resending" - and the journal has to keep that distinction, because the
-    /// resume loop only re-offers what it believes was never sent.
-    ///
-    /// Collapsing the two made the journal claim "never sent" about a request
-    /// that may already have been applied, and let the plan be cleared while
-    /// that claim stood.
+    /// happened. `pending` means "saved for explicit resume" while
+    /// `uncertain_mutation` means "refresh and reconcile before resending", and
+    /// the journal keeps that distinction because the resume loop only re-offers
+    /// what it believes was never sent. Collapsing the two made the journal
+    /// claim "never sent" about a request that may already have been applied,
+    /// and let the plan be cleared while that claim stood.
     #[test]
     fn an_uncertain_send_stays_uncertain_in_the_journal_and_is_not_reoffered() {
         let path = std::env::temp_dir().join(format!("uncertain-{}.json", random_token(8)));
@@ -1826,9 +1815,8 @@ mod tests {
             },
         );
         // The unresolved item is skipped; the rest of the batch is not held
-        // behind it. Collapsing to `pending` did the opposite: it re-offered the
-        // ambiguous send AND blocked every later item behind a decision nobody
-        // had made.
+        // behind it. Collapsing to `pending` would re-offer the ambiguous send
+        // and block every later item behind a decision nobody had made.
         assert_eq!(
             resumed,
             ["later"],
@@ -2052,9 +2040,9 @@ mod tests {
         assert!(orders.values().next().unwrap().ambiguous);
     }
 
-    /// A resume refused by validation sends nothing and records the unsent
-    /// items as refused: the same check would refuse every later resume, and a
-    /// journal left pending would block new batches until it was discarded.
+    /// A resume refused by validation sends nothing and records the unsent items
+    /// as refused: the same check would refuse every later resume, and a journal
+    /// left pending would block new batches until it was discarded.
     #[test]
     fn failed_recovery_revalidation_refuses_pending_items_without_sending() {
         let mut pending: PendingPlan = serde_json::from_value(serde_json::json!({
@@ -2242,8 +2230,8 @@ mod tests {
 
     #[test]
     fn plan_item_key_mirrors_build_order_body_defaults() {
-        // Ranked item, no explicit rank: the body sends rank 0, so the key
-        // must say Some(0) - that's the order WFM would call a duplicate.
+        // Ranked item, no explicit rank: the body sends rank 0, so the key must
+        // say Some(0) - that's the order WFM would call a duplicate.
         let ranked = WfmCatalogItem {
             item_id: "item-r".into(),
             bulk_tradable: false,
@@ -2329,10 +2317,9 @@ mod tests {
         // Reproducer for the May 2026 400: {"rank":"app.field.notAllowed",
         // "subtype":"app.field.required","perTrade":"app.field.required"}.
         //
-        // The four refinements below (here and at the other `cat(...,
-        // &["intact", ...])` call sites in this module) are test data only -
-        // production reads subtypes[] from WFM's live catalog. Update them if
-        // WFM ever adds a refinement tier.
+        // The refinements below (here and at the other `cat(..., &["intact", ...])`
+        // call sites in this module) are test data only - production reads
+        // subtypes[] from WFM's live catalog. Update them if WFM adds a tier.
         let cat = cat(
             "neo_b2_relic",
             None,
@@ -2508,7 +2495,6 @@ mod tests {
             item.platinum = platinum;
             item.reference_low_sell = Some(reference);
             let mut reads = 0;
-            // Past the guard the order read fails, so nothing is ever sent.
             let result = execute_one(
                 &http,
                 &session,

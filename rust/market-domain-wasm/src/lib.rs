@@ -2,25 +2,24 @@
 //!
 //! `?preview-desktop` has no Tauri host, so its `evaluate_domain` command runs
 //! this module instead: the same `DomainRequest::execute` the desktop runs,
-//! compiled to wasm32. The preview therefore shows native results, and there is
-//! no second implementation to keep in step.
+//! compiled to wasm32 - no second implementation to keep in step.
 //!
-//! The boundary is plain wasm memory - no bindgen - so building it needs only
+//! The boundary is plain wasm memory (no bindgen), so building it needs only
 //! the `wasm32-unknown-unknown` target. The page copies the request's UTF-8 into
 //! a buffer from [`domain_alloc`], calls [`domain_evaluate`], reads
-//! [`domain_result_len`] bytes of JSON at the returned pointer, and hands both
-//! buffers back to [`domain_free`].
+//! [`domain_result_len`] bytes of JSON at the returned pointer, and frees both
+//! buffers.
 
 use market_domain::dispatch::DomainRequest;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Evaluate one request. The answer is `{"ok": <response>}` or
-/// `{"error": "<message>"}` - what the desktop command resolves or rejects with.
+/// `{"error": "<message>"}`, what the desktop command resolves or rejects with.
 pub fn evaluate_json(request: &str) -> String {
     // The preview's `protection_state` stands in for a desktop command, not a
-    // calculation, so its holdings are answered here rather than added to
-    // the operations every desktop build carries. Issues come back worded, as
-    // the desktop command words them.
+    // calculation, so its holdings are answered here rather than added to the
+    // operations every desktop build carries; issues come back worded as the
+    // desktop command words them.
     if let Ok(mut value) = serde_json::from_str::<serde_json::Value>(request) {
         if value.get("operation").and_then(serde_json::Value::as_str) == Some("holdings") {
             let envelope = match serde_json::from_value::<market_domain::holdings::HoldingsInput>(
@@ -79,7 +78,8 @@ pub extern "C" fn domain_alloc(len: usize) -> *mut u8 {
 /// Release a buffer from [`domain_alloc`] or [`domain_evaluate`].
 ///
 /// # Safety
-/// `ptr` and `len` must describe one such buffer, not yet freed.
+/// `ptr` and `len` must describe one buffer from [`domain_alloc`] or
+/// [`domain_evaluate`], not yet freed.
 #[no_mangle]
 pub unsafe extern "C" fn domain_free(ptr: *mut u8, len: usize) {
     drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)));
@@ -139,9 +139,9 @@ mod tests {
     fn assert_answers(operation: &str, input: &Value, expected: &Value, name: &Value) -> bool {
         let request = json!({ "operation": operation, "input": input }).to_string();
         let answer: Value = serde_json::from_str(&evaluate_json(&request)).unwrap();
-        // The planner fixtures call the planners directly; the desktop's
-        // dispatch validates first and rejects some of those inputs. The
-        // preview must reject exactly what the desktop rejects.
+        // The planner fixtures call the planners directly; the desktop's dispatch
+        // validates first and rejects some of those inputs. The preview must
+        // reject exactly what the desktop rejects.
         if let Some(error) = answer.get("error") {
             let native = serde_json::from_str::<DomainRequest>(&request)
                 .unwrap()

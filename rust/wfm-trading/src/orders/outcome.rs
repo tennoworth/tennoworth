@@ -1,15 +1,10 @@
 //! What actually happened to a mutation, as one vocabulary.
 //!
-//! Mutations are classified in several places today, each with its own reading
-//! of an HTTP response or a governor error: a 2xx and a refusal, a request the
-//! governor never dispatched, and a send whose fate is unknown are decided by
-//! ad-hoc string comparisons at the call sites. That is how `uncertain_mutation`
-//! came to be folded into `pending` in one of them.
-//!
-//! This module is the single answer. It is deliberately a translation, not a new
-//! wire format: [`MutationOutcome::status_str`] reproduces the exact strings the
-//! frontend and the shared `wfm-access/outcomes.json` fixture already pin, so
-//! adopting it changes no contract.
+//! Mutations were classified in several places, each with its own reading of an
+//! HTTP response or a governor error; that is how `uncertain_mutation` came to be
+//! folded into `pending`. This module is the single answer, and deliberately a
+//! translation, not a new wire format: [`MutationOutcome::status_str`] reproduces
+//! the exact strings the frontend and `wfm-access/outcomes.json` already pin.
 
 use wfm_client::governor::AccessError;
 
@@ -38,8 +33,8 @@ pub enum MutationOutcome {
 }
 
 impl MutationOutcome {
-    /// The wire spelling. Pinned by `tests/fixtures/wfm-access/outcomes.json`
-    /// and read by the frontend, so these values are a contract, not a choice.
+    /// The wire spelling. Pinned by `tests/fixtures/wfm-access/outcomes.json` and
+    /// read by the frontend, so these values are a contract, not a choice.
     pub fn status_str(self) -> &'static str {
         match self {
             Self::Applied => STATUS_OK,
@@ -95,8 +90,8 @@ mod tests {
             MutationOutcome::Uncertain.status_str(),
             fixture["uncertain_mutation"]["status"]
         );
-        // `ok` and `error` have no fixture entry; the frontend's ItemResult
-        // union is what pins them.
+        // `ok` and `error` have no fixture entry; the frontend's ItemResult union
+        // is what pins them.
         assert_eq!(MutationOutcome::Applied.status_str(), "ok");
         assert_eq!(MutationOutcome::Rejected.status_str(), "error");
     }

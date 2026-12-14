@@ -1,10 +1,9 @@
 //! Error types with a deliberate public shape (the rest of the crate leans on
 //! `anyhow` for its fallible functions).
 
-/// Why a memory scan / inventory fetch couldn't produce a result.
-///
-/// `Busy` is the single-flight guard rejecting a second concurrent scan; it is
-/// transient (retry). `Failed` wraps the underlying scan or HTTP error.
+/// Why a memory scan / inventory fetch couldn't produce a result. `Busy` is the
+/// single-flight guard rejecting a second concurrent scan (transient, retry);
+/// `Failed` wraps the underlying scan or HTTP error.
 pub enum ScanError {
     Busy,
     Failed(anyhow::Error),
@@ -23,8 +22,8 @@ pub enum ScanFailure {
     EndpointRejected(u16),
 }
 
-/// A message with its [`ScanFailure`]. It displays only the message, so the
-/// text shown to the user is the same as without it.
+/// A message with its [`ScanFailure`]. It displays only the message, so the text
+/// shown to the user is the same as without it.
 #[derive(Debug)]
 pub(crate) struct Classified {
     pub failure: ScanFailure,
@@ -47,12 +46,9 @@ impl ScanError {
         }
     }
 
-    /// Render for the browser-facing `{"error": ...}` body.
-    ///
     /// Everything that reaches the webview or the tray passes through here, so
-    /// this is the last point at which session credentials can be removed. See
-    /// [`redact_session_creds`] for why that is necessary even though the
-    /// acquisition boundary already drops the request URL.
+    /// this is the last point at which session credentials can be removed; see
+    /// [`redact_session_creds`] for why the acquisition boundary is not enough.
     pub fn into_message(self) -> String {
         match self {
             ScanError::Busy => {
@@ -63,33 +59,24 @@ impl ScanError {
     }
 }
 
-/// Written in place of a session credential.
 const REDACTED: &str = "<redacted>";
 
-/// Parameter names that carry a live session credential. Both are session
-/// secrets for as long as the game is running - see "The app never prints
+/// Session secrets for as long as the game is running: see "The app never prints
 /// secrets" in `rust/AGENTS.md`.
 const SECRET_NAMES: [&str; 2] = ["accountId", "nonce"];
 
-/// A query-string value runs until one of these. Whatever ends it is kept, so
+/// A query-string value runs until one of these; the terminator is kept so
 /// surrounding punctuation survives into the diagnostic.
 const VALUE_END: [char; 8] = ['&', ' ', '\t', '\n', '\r', ')', '"', '\''];
 
-/// Replace the values of session-credential parameters in `text`.
+/// Replaces the values of session-credential parameters in `text`.
 ///
-/// `reqwest` embeds the full request URL in the error it returns, and the
-/// inventory URL carries `accountId` and `nonce` in its query string - so an
-/// ordinary connection failure is enough to put live credentials into the tray
-/// log and the webview. Dropping the URL at the acquisition boundary stops the
-/// common path, but an upstream response that echoes the request (or any future
-/// caller that formats a raw error) reintroduces them, so the boundary that
-/// actually faces the user redacts as well.
-///
-/// Both shapes are covered because both occur: `nonce=123456` in a query string
-/// and `"nonce":"123456"` in an echoed JSON body. Values run to the next
-/// separator rather than to a fixed width, so a truncated or reordered value
-/// still redacts completely. A bare mention of the name with no value - ordinary
-/// prose like "no nonce found" - is left alone.
+/// `reqwest` embeds the full request URL, credentials included, in its errors,
+/// and an upstream response may echo the request; this is the boundary that
+/// faces the user. Both shapes occur: `nonce=123456` in a query string and
+/// `"nonce":"123456"` in an echoed JSON body. Values run to the next separator
+/// rather than a fixed width, so a truncated or reordered value still redacts
+/// completely; a bare name with no value is left alone.
 pub fn redact_session_creds(text: &str) -> String {
     let mut out = text.to_string();
     for name in SECRET_NAMES {
@@ -99,9 +86,8 @@ pub fn redact_session_creds(text: &str) -> String {
     out
 }
 
-/// Replace whatever follows each occurrence of `marker`, up to the first
-/// character `ends` accepts, with the placeholder. The terminating character is
-/// left in place.
+/// Replace whatever follows each `marker`, up to the first character `ends`
+/// accepts, with the placeholder; the terminator is left in place.
 fn redact_after(text: &str, marker: &str, ends: impl Fn(char) -> bool) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -110,8 +96,8 @@ fn redact_after(text: &str, marker: &str, ends: impl Fn(char) -> bool) -> String
         let (head, tail) = rest.split_at(value_at);
         out.push_str(head);
         out.push_str(REDACTED);
-        // `value_len` always lands on a char boundary: it is either a `find`
-        // result or the full length, so `split_at` cannot panic here.
+        // `value_len` always lands on a char boundary: a `find` result or the
+        // full length, so `split_at` cannot panic.
         let value_len = tail.find(&ends).unwrap_or(tail.len());
         rest = tail.split_at(value_len).1;
     }

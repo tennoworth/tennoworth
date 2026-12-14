@@ -114,10 +114,8 @@ fn auctions_url(weapon_slug: &str, filter: &RivenStatFilter) -> Result<String> {
     Ok(url)
 }
 
-/// Parse the v1 response (`payload.auctions[]`). Closed / private / withdrawn
-/// auctions are not comps; rows without a usable price are dropped. The API
-/// returns up to 500 rows per weapon, so the result is sorted by price and
-/// truncated to [`COMPS_LIMIT`] here - the server's `sort_by` is not relied on.
+/// Closed / private / withdrawn auctions are not comps. The API returns up to
+/// 500 rows per weapon, and its `sort_by` is not relied on.
 pub fn parse_auctions(body: &serde_json::Value) -> Result<Vec<RivenAuction>> {
     let data = wfm_client::unwrap_envelope(body);
     let Some(arr) = data.get("auctions").and_then(|a| a.as_array()) else {
@@ -216,8 +214,8 @@ pub fn parse_auctions(body: &serde_json::Value) -> Result<Vec<RivenAuction>> {
     Ok(out)
 }
 
-/// The ≤[`COMPS_LIMIT`] cheapest buyouts for one weapon, optionally narrowed
-/// to rolls sharing `filter`'s stats, straight from WFM's v1 auctions search,
+/// The ≤[`COMPS_LIMIT`] cheapest buyouts for one weapon, optionally narrowed to
+/// rolls sharing `filter`'s stats, straight from WFM's v1 auctions search,
 /// through the shared governor and read cache.
 pub fn fetch_riven_comps(
     platform: &str,

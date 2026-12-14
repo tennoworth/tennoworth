@@ -1,9 +1,9 @@
-//! Reading a view request the way the page wrote it. Request types parse
-//! through one `serde_json::Value` and these readers rather than a derived
-//! `Deserialize` each: the derives cost the view module, which every surface
-//! downloads before it renders, several times the rules they fed. A field of
-//! the wrong type reads as absent, as the page's own checks treated it, and
-//! JSON's `null` for the page's `NaN` reads as absent too.
+//! Reading a view request the way the page wrote it. Request types parse through
+//! one `serde_json::Value` and these readers rather than a derived `Deserialize`
+//! each: the derives cost the view module, which every surface downloads before
+//! it renders, several times the rules they fed. A field of the wrong type reads
+//! as absent, as the page's own checks treated it, and JSON `null` for the page's
+//! `NaN` reads as absent too.
 
 use serde_json::Value;
 

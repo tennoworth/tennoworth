@@ -13,7 +13,7 @@ pub struct TypeScript {
 impl Default for TypeScript {
     fn default() -> Self {
         Self {
-            // IPC uses JSON numbers. Domain commands validate integer ranges;
+            // IPC uses JSON numbers; domain commands validate integer ranges and
             // mapping them to bigint would describe a different wire format.
             config: Config::new().with_large_int("number"),
             visited: HashSet::new(),

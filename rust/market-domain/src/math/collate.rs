@@ -1,12 +1,12 @@
 //! String order as the views' `localeCompare` sorts it, so a native sort keeps
-//! the tie order the page had. `localeCompare` without a locale is the CLDR
-//! root collation in every engine and locale the site renders (English): over
-//! ASCII, the whitespace controls, space, then punctuation and symbols in the
-//! order below, digits, then letters compared without case first, lowercase
-//! before uppercase only when nothing else differs, and the other controls
-//! ignored. `tests/fixtures/collation/ascii.json` pins this against the JS
-//! engines. Snapshot slugs, stamps and categories are ASCII; anything else
-//! sorts after the letters by code point, which is not what ICU does.
+//! the tie order the page had. `localeCompare` without a locale is the CLDR root
+//! collation in every engine and locale the site renders: over ASCII, the
+//! whitespace controls, space, then punctuation and symbols in the `ORDER` below,
+//! digits, then letters compared without case first (lowercase before uppercase
+//! only when nothing else differs, other controls ignored).
+//! `tests/fixtures/collation/ascii.json` pins this against the JS
+//! engines. Snapshot slugs, stamps and categories are ASCII; anything else sorts
+//! after the letters by code point, which is not what ICU does.
 
 use std::cmp::Ordering;
 
@@ -26,8 +26,8 @@ fn weights(c: char) -> Option<(u32, u8)> {
     ORDER.iter().position(|&o| o == b).map(|at| (at as u32, 0))
 }
 
-/// A stable sort compiled once: each `sort_by` closure is a copy of the
-/// sort in the module every surface downloads, so the view rules sort here.
+/// A stable sort compiled once: each `sort_by` closure is a copy of the sort in
+/// the module every surface downloads, so the view rules sort here.
 pub fn sorted<T>(rows: Vec<T>, cmp: &dyn Fn(&T, &T) -> Ordering) -> Vec<T> {
     let mut at: Vec<usize> = (0..rows.len()).collect();
     sort_positions(&mut at, &|a, b| match (rows.get(a), rows.get(b)) {

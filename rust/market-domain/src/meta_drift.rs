@@ -95,8 +95,8 @@ pub fn meta_drift(request: &MetaDriftRequest) -> Result<Option<MetaDrift>, Strin
         Some(v @ (Value::Object(_) | Value::Array(_))) => v,
         _ => return Ok(None),
     };
-    // `for (const value of years ?? [])`: a string iterates characters, none
-    // of them a year; anything else that is not a list throws there.
+    // `for (const value of years ?? [])`: a string iterates characters, none of
+    // them a year; anything else that is not a list throws there.
     let declared: &[Value] = match history.get("years") {
         None | Some(Value::Null | Value::String(_)) => &[],
         Some(Value::Array(years)) => years,
