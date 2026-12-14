@@ -26,14 +26,10 @@
     label: string;
     labelKey: MessageKey;
     align: 'left' | 'right';
-    width: number;   // rem; 0 = takes the remainder
-    /** Hides from fit step `drop + 1` when the pane is too narrow (ui/table-fit.ts). */
+    width: number;
     drop?: number;
-    /** Starts a group of columns: holdings, the ranking, the market, the advice. */
     group?: true;
   }
-  // A sortable column is one native can order by: a new one needs a
-  // SellSortKey (market_domain::sell_filter) before it type-checks here.
   type SortableColumn = ColumnBase & { key: SellSortKey; noSort?: false };
   type ColumnDef = SortableColumn | (ColumnBase & { key: 'medians_7d' | 'usage'; noSort: true });
   type ColumnSpec = ColumnDef extends infer C ? C extends ColumnDef ? Omit<C, 'label'> : never : never;
@@ -48,10 +44,8 @@
     presetSort?: TableSort | null;
     /** The column order the rows arrive in. The table only chooses it: the
      *  rows come back from native in that order, so what "List on WFM"
-     *  stages is the top of the same order (domain/filter-engine.ts). */
+     *  stages is the top of the same order. */
     sort?: TableSort;
-    // The Columns menu: whether the visible set is the user's own, and where a
-    // new choice goes (null = back to the preset's columns).
     columnsCustomized?: boolean;
     oncolumnschange?: (columns: string[] | null) => void;
     // Emits the rows the table's own name filter and badge chips leave (all
@@ -59,41 +53,23 @@
     // the parent's "List on WFM" CTA stages what the user sees. That order is
     // the one the rows arrived in, unless a scan's order is being held.
     onfiltered?: (rows: Row[], filterActive: boolean) => void;
-    // Controls inside the table border, three bars with one job each:
-    // 1 scope = the parent's presets, then the name filter (ours) and the
-    //   parent's Filters popover; 2 narrow = the parent's category toggles and
-    //   active-filter chips, then badge chips; 3 = count, column tools and the
-    //   parent's CTA. All optional so the table stands alone.
     scope?: Snippet;
     filters?: Snippet;
     categories?: Snippet;
     narrow?: Snippet;
     cta?: Snippet;
-    // Top picks: rendered HERE (as a carved panel above the controls) so the
-    // pick rows share this table's <colgroup> and their numbers sit exactly
-    // over the columns below. The parent owns the pick set (snooze etc.) and
-    // supplies the rail copy and the per-row reason/actions cell.
     picks?: Row[] | null;
     picksHead?: Snippet;
-    // A pick's actions get their own column beside the item, so List stays
-    // reachable when a narrow window scrolls the reason out of view.
     pickActions?: Snippet<[Row]>;
     pickReason?: Snippet<[Row]>;
     picksEmpty?: Snippet;
-    /** Calculations are still running: hold the picks panel's place with
-     *  placeholder rows, so the table does not drop when they arrive. */
     picksPending?: boolean;
     /** Index of the first pick that no longer fits in today's trades; a
      *  divider row from `picksCutRow` goes above it. */
     picksCut?: number | null;
     picksCutRow?: Snippet;
-    /** A pick row that is a receipt (hidden with Undo, or just listed). */
     pickReceipt?: (r: Row) => boolean;
-    /** Quantity listed this session for a slug, shown beside Own. */
     listedFor?: (r: Row) => number | null;
-    // Rendered in place of the table body when `results` is empty (the parent's
-    // empty-state card), so the SCOPE/NARROW rows stay put and the presets stay
-    // reachable while the cascade yields nothing.
     empty?: Snippet;
   }
   let {
@@ -103,7 +79,6 @@
     empty = undefined,
   }: Props = $props();
 
-  // Picks panel collapse - session-only; the rail stays as a one-line reminder.
   let picksOpen = $state(true);
 
   let sortKey = $derived(sort.key);
@@ -111,16 +86,12 @@
   let filter = $state('');
   let pageSize = $state(20);
   let page = $state(0);
-  // Compact/Comfortable row-height toggle. Session-only (not persisted) -
-  // Compact is the new denser default; Comfortable restores today's shipped
-  // 8px cell padding for anyone who preferred the old row height.
   const display = useDisplay();
 
-  // Pill filter - the badges rendered next to item names double as filterable
-  // facets. Multi-select is OR ("show me peaks and holds"); empty = no filter.
+  // Badge filters: multi-select is OR ("show me peaks and holds"); empty = no filter.
   type PillKey = 'peak' | 'hold' | 'drop' | 'patience' | 'crowded' | 'vaulted' | 'vaulting-soon' | 'aug';
-  // `what` is the badge's meaning, shown in the chip tooltip - the labels
-  // alone read as insider shorthand ("aug" was guessed as "August").
+  // `what` is the badge's meaning, shown in the chip tooltip: the labels alone
+  // read as insider shorthand.
   const PILL_DEFS: { key: PillKey; label: MessageKey; cls: string; what: MessageKey }[] = [
     { key: 'peak', label: 'table.pill.peak', cls: 'peak', what: 'table.pill.peak.what' },
     { key: 'hold', label: 'table.pill.hold', cls: 'hold', what: 'table.pill.hold.what' },
@@ -134,8 +105,6 @@
   let activePills = $state<Set<PillKey>>(new Set());
 
   let filterFocused = $state(false);
-  // The box shows filterDraft at once; filter, which re-sorts and re-pages
-  // the whole table, follows once typing pauses rather than on every key.
   const FILTER_DELAY_MS = 150;
   let filterDraft = $state('');
   let filterTimer: ReturnType<typeof setTimeout> | undefined;
@@ -177,11 +146,6 @@
 
   interface BadgeDef { cls: string; label: string; title: string; }
 
-  // Ordered per-row status badges - same source facts as rowPills (vault
-  // status, relic, augment, patience, timing) but rendered as inline
-  // outlined chips next to the item name. Capped in the template to
-  // BADGE_CAP visible + a "+N" overflow trigger so a row carrying every
-  // possible badge (vault + relic + aug + timing) doesn't crowd the name.
   function rowBadges(r: Row): BadgeDef[] {
     const out: BadgeDef[] = [];
     if (r.set) out.push({ cls: 'set', label: t('table.pill.set'), title: t('table.badge.set', { parts: r.set.parts }) });
@@ -212,7 +176,6 @@
     return out;
   }
   const BADGE_CAP = 2;
-  /** A set's verdict and a part's "in set" share the Advice column. */
   const hasAdviceCell = (r: Row) => !!(r.advice || r.set || r.in_sets);
   // Why parts won, when it was not the price: the set's margin or its market.
   function setVerdictTitle(set: NonNullable<Row['set']>): string {
@@ -267,11 +230,8 @@
 
   let hasDeltas = $derived(deltas && deltas.size > 0);
 
-  // Column help for the header tooltip and the Column guide. Plain language,
-  // no marketing - say what the number actually means. Each entry is
-  // {text, unit, dir} so the guide can state the jargon-y bits explicitly (a
-  // casual-user persona read a column name without knowing which direction
-  // was "good").
+  // Column help for the header tooltip and the Column guide: say what the
+  // number actually means, its unit, and which direction is good.
   interface HelpEntry { text: MessageKey; args?: Record<string, number>; unit?: MessageKey; dir?: MessageKey; }
   const HELP: Record<string, HelpEntry> = {
     name:           { text: 'table.help.name' },
@@ -293,15 +253,6 @@
   };
   const helpText = (key: string) => (HELP[key] ? t(HELP[key].text, HELP[key].args) : undefined);
 
-  // Fixed-layout column widths (rem). A sortable column is at least as wide as
-  // its label plus the sort arrow, measured in the uppercase header face: the
-  // header is a focusable button now, and a narrower cell let a sorted label
-  // spill over its neighbour. Item takes the remainder, down to the
-  // ITEM_FLOOR_REM floor that `floorRem` buys it; wider on bigger desks (the
-  // root font steps at 1900/2500 widen the numeric block ~6% per step). Below
-  // the floor the panel scrolls sideways rather than squeezing Item - and the
-  // floor is derived per view, so a preset only ever pays for the columns it
-  // actually renders.
   const COLUMN_DEFS: ColumnSpec[] = [
     { key: 'name', labelKey: 'table.col.name', align: 'left', width: 0 },
     { key: 'owned', labelKey: 'table.col.owned', align: 'right', width: 7, group: true },
@@ -323,10 +274,9 @@
   ];
   let ALL_COLUMNS: ColumnDef[] = $derived(COLUMN_DEFS.map((c) => ({ ...c, label: t(c.labelKey) }) as ColumnDef));
 
-  // Column filtering. (1) drop the delta column when no prior snapshot
-  // is loaded - it'd be all zeros. (2) when a preset specifies a column
-  // allow-list, narrow to it (preserving the preset's order so the
-  // workflow's signal columns come first).
+  // Drop the delta column when no prior snapshot is loaded (it would be all
+  // zeros); a preset's column allow-list keeps its order so the workflow's
+  // signal columns come first.
   let columns: ColumnDef[] = $derived.by(() => {
     let cols = hasDeltas ? ALL_COLUMNS : ALL_COLUMNS.filter((c) => c.key !== 'delta');
     // The advice column earns its width only when some row has a verdict
@@ -344,12 +294,9 @@
     return { key: c.key, label: c.label, text: t(help.text, help.args), unit: help.unit && t(help.unit), dir: help.dir && t(help.dir) };
   }));
 
-  // Columns this data can fill; Item is always shown so it is not offered.
   let choosableColumns = $derived(ALL_COLUMNS.filter((c) => c.key !== 'name'
     && (c.key !== 'delta' || hasDeltas) && (c.key !== 'advice' || results.some(hasAdviceCell))));
   function toggleColumn(key: string, show: boolean): void {
-    // Start from the saved list, not the rendered one: Δ and Advice drop out of
-    // the render when this data has none, and must survive in the choice.
     const current = visibleColumns?.length ? visibleColumns : ALL_COLUMNS.map((c) => c.key);
     oncolumnschange?.(show ? [...current, key] : current.filter((k) => k !== key));
   }
@@ -358,11 +305,8 @@
    *  Item is the one column a trader cannot do without, so it gets a floor
    *  rather than the leftovers. */
   const ITEM_FLOOR_REM = 20;
-  /** From fit step 1 Item gives up part of its floor and long names wrap. */
   const ITEM_NARROW_REM = 13;
 
-  // The same fit steps as every other table, worked out from the declared
-  // widths: fixed layout cannot be measured into fitting.
   let paneWidth = $state(0);
   const rootRem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const floorAt = (step: number) => columns.reduce((sum, c) => sum + (hidesAt(c.drop ?? 0, step) ? 0 : c.width ?? 0), 0)
@@ -372,11 +316,9 @@
   let fittedNote = $derived(fitNote(columns.filter((c) => hidesAt(c.drop ?? 0, fitAt)).map((c) => c.label)));
   let floorRem = $derived(floorAt(fitAt));
 
-  // A preset can carry a default sort (the Ducats preset ranks by plat-per-100-
-  // ducats ascending - best ducat trades first). Re-passing an equivalent
-  // sort must not release a scan hold. Writes go inside
-  // untrack() so they don't re-trigger this effect, and a later user header
-  // click (changes sortKey, not presetSort) is preserved until the next switch.
+  // A preset can carry a default sort (the Ducats preset ranks by
+  // plat-per-100-ducats ascending - best ducat trades first); a user's header
+  // click holds until the next preset switch.
   let appliedPresetSort: string | null = null;
   $effect(() => {
     const key = presetSort?.key;
@@ -390,10 +332,6 @@
     });
   });
 
-  // If the current sort column gets hidden by a preset switch, fall back to the
-  // first visible sortable column. Tracks `columns`; reads/writes sortKey inside
-  // untrack() so the fallback can't re-fire the effect - the old version read
-  // AND wrote sortKey in one body, which the audit flagged as a loop risk.
   $effect(() => {
     const cols = columns;
     untrack(() => {
@@ -411,9 +349,7 @@
   }
 
   function rowDelta(r: Row): number {
-    // Deltas come from diffOwned which keys by the composite (slug|subtype)
-    // so radiant vs intact relic counts don't collide. Each row carries its
-    // own key already.
+    // Deltas key by slug|subtype so radiant and intact relic counts don't collide.
     return deltas.get(r.key ?? r.slug) ?? 0;
   }
 
@@ -453,14 +389,9 @@
   $effect(() => { shownKeys = sorted.map(keyOf); });
   function resort(): void { heldOrder = null; }
 
-  // Push the rows on screen up so the parent's List CTA can act on them.
-  // filterActive distinguishes "user narrowed the table" from the default
-  // full view.
   let filterActive = $derived(filter.trim() !== '' || activePills.size > 0);
   $effect(() => { onfiltered?.(sorted, filterActive); });
 
-  // Pagination - clamps current page when sorted/pageSize change so the
-  // user doesn't end up on an empty trailing page after filtering.
   let maxPage = $derived(Math.max(0, Math.ceil(sorted.length / pageSize) - 1));
   let currentPage = $derived(Math.min(page, maxPage));
   let pageStart = $derived(currentPage * pageSize);
@@ -513,8 +444,6 @@
   </span>
 {/snippet}
 
-<!-- One cell renderer for data rows AND pick rows, so the two tables can never
-     disagree about what a column shows. -->
 {#snippet cell(r: Row, col: ColumnDef, d: number)}
   {#if col.key === 'usage'}
     <!-- Usage share + liquidity read. Sits beside price because its only job
@@ -565,8 +494,6 @@
       {@const quantity = r.set ? { estimated: r.sellable, available: r.sellable, protected: 0 } : r.in_use != null ? ranked : (r.in_sets || r.variant) && allocation?.items[r.slug] ? { ...allocation.items[r.slug], estimated: r.sellable, available: r.sellable } : allocation?.items[r.slug]}
       {@const sellText = quantity?.estimated == null ? null : estimatedGuidance ? t('table.sellEstimated', { count: quantity.estimated }) : quantity.available ?? null}
       {@const keepText = quantity?.protected == null ? t('table.keepUnknown') : r.in_use != null ? t('table.inUse', { count: quantity.protected }) : t('table.keep', { count: quantity.protected })}
-      <!-- Only the sell count on the row: with the keep count too it wrapped
-           the row or was cut off. The full wording is the label. -->
       <span class="quantity-note" aria-label={t('table.sellLabel', { sell: sellText ?? t('table.sellUnavailable'), keep: keepText })} title={t('table.sellTitle', { sell: sellText ?? t('table.sellUnavailable'), keep: keepText })}>{t('table.sellNote', { sell: sellText == null ? '-' : estimatedGuidance ? `~${quantity?.estimated}` : sellText })}</span>
     {:else if r.in_use}
       <span class="kept-note">(<span title={inUseNoteTitle(r.in_use, r.used_by)}>{t('table.inUse', { count: r.in_use })}</span>)</span>
@@ -658,7 +585,6 @@
 
       oninput={typeFilter}
       onkeydown={(event) => {
-        // Enter goes from the filter to the rows it found.
         if (event.key !== 'Enter' || event.isComposing) return;
         const region = event.currentTarget.closest('.sell-table, section, .wrap')?.querySelector<HTMLElement>('[role="region"]') ?? document.querySelector<HTMLElement>('main.workspace [role="region"]:last-of-type');
         if (region) { event.preventDefault(); region.focus(); }
@@ -670,8 +596,6 @@
 {/snippet}
 
 {#if picksPending && !picks}
-  <!-- The real picks table with placeholder cells, so its height matches the
-       rows that replace it to the pixel. -->
   <section class="wrap picks" aria-label={t('table.topPicks')}>
     <div class="rail picks-head"><h3 class="pending-title">{t('table.topPicks')}</h3><span class="exp" role="status">{t('table.calculating')}</span></div>
     <div class="scroll" aria-hidden="true">
@@ -888,8 +812,6 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
   }
-  /* Item and reason share what is left; below 40rem the panel scrolls, with
-     List still in view beside the item. */
   .picks-table { min-width: 40rem; }
   .picks-table td.reason { white-space: normal; }
   .picks-table tr.pick-cut td { padding: var(--s1) var(--inset); border-top: 1px solid var(--border); background: var(--panel-2); font-size: var(--text-caption); white-space: normal; }
@@ -897,10 +819,6 @@
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .picks-table th, .picks-table td { padding-block: var(--s1); }
   .wrap.picks { margin-bottom: var(--stack); overflow: hidden; }
-  /* Horizontal scroll lives on the table's own scroller, not the panel, so
-     the control rows' popovers (Filters, badge chips) can escape the panel.
-     Below the table's min-width the user scrolls sideways rather than having
-     the Item column squeezed to nothing. */
   .scroll {
     overflow-x: auto;
     overflow-y: hidden;
@@ -912,7 +830,6 @@
   .scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--radius-ctl); }
   .scroll::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 
-  /* ---- rails and bars (Flow v2 anatomy) ---- */
   .rail, .bar {
     display: flex;
     align-items: center;
@@ -944,8 +861,6 @@
   .rail-toggle:hover { color: var(--accent); background: transparent; }
   .picks-none { padding: var(--s2) var(--inset); font-size: var(--text-control); color: var(--muted); }
   .empty-slot { padding: var(--s3) var(--inset); }
-  /* Control rows: 40px, on the ladder; row A may wrap when an inventory carries
-     many type chips (min-height, not height), row B keeps to one line. */
   .bar {
     min-height: var(--bar);
     padding-top: var(--s1);
@@ -961,15 +876,12 @@
     padding: 0 var(--s3);
     font-size: var(--text-control);
   }
-  /* Beside the count on the same line, so rows keep one height; missing quantities are unavailable, not errors. */
   .quantity-note { font: var(--text-caption)/var(--leading-control) var(--font-body); color: var(--muted); white-space: nowrap; }
   .formula { color: var(--muted); font-size: var(--text-caption); white-space: normal; }
   .quantity-note.listed { color: var(--fg); }
   .pending-title { margin: 0; }
-  /* Placeholder cells: static hairline bars at the real row height, no shimmer. */
   .picks-table.pending .ph { display: inline-block; vertical-align: middle; width: 60%; height: 0.45rem; background: var(--hairline); }
   .picks-table.pending .ph.short { width: 2rem; }
-  /* Mirrors the reason cell's own minimum height (SellPane's .rs). */
   .picks-table.pending .ph-line { display: flex; align-items: center; min-height: var(--row); }
   .picks-table.pending .ph.btn-ph { width: 2.75rem; height: var(--ctl-xs); background: transparent; border: 1px dotted var(--hairline); }
   .held { color: var(--warn); font-size: var(--text-caption); white-space: nowrap; }
@@ -977,8 +889,6 @@
   tr.pick.receipt td { background: var(--panel-2); }
   .count { color: var(--muted); font-size: var(--text-caption); white-space: nowrap; }
   .count b { color: var(--fg); font-weight: 600; }
-  /* Pill-filter chips reuse the badge palette (.tag.peak etc.) so the chip
-     and the in-row pill it filters on read as the same object. */
   .pill-filters {
     display: flex;
     gap: var(--s2);
@@ -992,10 +902,7 @@
     height: var(--ctl);
     display: inline-flex;
     align-items: center;
-    /* Flex drops the space between label and count, so the gap carries it. */
     gap: var(--s1);
-    /* Filter chips share .tag's outline voice; inactive chips dim their
-       outline so the active one reads by border weight, not by a fill. */
     border-color: color-mix(in srgb, currentColor 45%, transparent);
     transition: background 120ms ease, border-color 120ms ease;
   }
@@ -1004,17 +911,11 @@
     border-color: currentColor;
     background: var(--panel-2);
   }
-  /* Counts keep the chip's full colour: dimming them with opacity dropped
-     them to about 2.8:1. */
   .pill-n {
     font-family: var(--font-mono);
     font-size: var(--text-caption);
   }
 
-  /* ---- the table: fixed layout, shared colgroup ---- */
-  /* `min-width` is set inline from `floorRem`, not here: presets with few
-     columns don't need the full-width floor, and a static value in this rule
-     handed every one of them the sixteen-column view's. */
   table {
     width: 100%;
     table-layout: fixed;
@@ -1028,7 +929,6 @@
   }
   th:first-child, td:first-child { padding-left: var(--inset); }
   th:last-child, td:last-child { padding-right: var(--inset); }
-  /* Rows are fixed 32px boxes (36 in the Visual display); the head is 28. */
   td {
     height: var(--row);
     border-bottom: 1px var(--rule) var(--hairline);
@@ -1039,9 +939,6 @@
   }
   :global(html[data-density='visual']) td { height: var(--row-cf); }
   tbody tr:last-child td { border-bottom: none; }
-  /* Numeric columns render in tabular monospace so digits lock to a grid a
-     trader can scan down, not just read left-to-right. Item/badges/trend
-     stay on the body sans stack. */
   td.right {
     font-family: var(--font-mono);
   }
@@ -1060,14 +957,10 @@
     top: 0;
     z-index: 2;
   }
-  /* Keep the full item identity readable even at the column's width floor. */
   td.col-name { position: relative; color: var(--fg); font-weight: 500; overflow: visible; }
   .name-clip { display: block; white-space: normal; overflow-wrap: anywhere; padding-block: var(--s1); }
-  /* With a picture, the name and its tags wrap beside it, never under it. */
   :global(html[data-density='visual']) .name-clip { display: flex; align-items: center; }
   .name-text { min-width: 0; }
-  /* Pick rows: rank glyph, bold name, reason spanning the trailing columns
-     with the parent's List/× at its right end. */
   .pick-rank {
     float: left;
     width: 1rem;
@@ -1081,8 +974,6 @@
   th:hover { background: var(--hover); }
   th.right, td.right { text-align: right; }
   th.active { color: var(--accent); }
-  /* The header's own type, as a real button so sorting is keyboard reachable;
-     the whole cell height is its target. */
   th button.sort {
     all: unset;
     box-sizing: border-box;
@@ -1099,20 +990,9 @@
   }
   th.right button.sort { justify-content: flex-end; }
   th button.sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  /* Hairline row dividers only (was additionally zebra-striped on even
-     rows) - the hairline + this hover tint carry row separation on their
-     own now that the header/panel borders read at proper contrast. */
   tbody tr:hover td { background: var(--panel-2); }
-  /* The price a row is about is ink 600 (design-system's td.price rule); the
-     sort key is ink 500; context numbers stay muted. */
   td.col-low_sell { color: var(--fg); font-weight: 600; }
   td.col-sell_score { color: var(--fg); font-weight: 500; }
-  /* Rows with nothing left to sell (leveled gear ate the whole stack, or
-     the "keep copies" reserve did) stay visible but recede - still useful
-     as inventory context, not an action item. Was `opacity: 0.5`, which
-     silently dropped already-low-contrast --muted text below WCAG AA;
-     this keeps every row's text at a token with checked contrast and just
-     forces the name cell down to --muted instead of --fg. */
   tbody tr.row-dim td { color: var(--muted); }
   tbody tr.row-dim td.col-name, tbody tr.row-dim td.col-sell_score, tbody tr.row-dim td.col-low_sell { color: var(--muted); font-weight: 400; }
   td a { color: var(--fg); text-decoration: none; }
@@ -1123,22 +1003,17 @@
   .delta.down { color: var(--bad); }
   .delta.zero { color: var(--muted); }
 
-  /* Owned column: a "(N kept)" / "(N leveled)" suffix only appears once
-     something actually holds copies back, so the column looks unchanged
-     for the feature-off (default, no leveled gear) case. */
   .kept-note {
     margin-left: var(--s1);
     font-size: var(--text-caption);
     color: var(--muted);
   }
-  /* Leveled gear is a harder constraint than the Keep-copies reserve - the
-     game itself won't let you trade it, not just a local preference - so it
-     gets a distinct (warmer) tint inside the same kept-note suffix. */
+  /* Leveled gear cannot be traded at all (a game rule, not a preference like
+     Keep copies), so it gets a distinct, warmer tint. */
   .leveled-note {
     color: var(--warn);
   }
 
-  /* Δ-90d treatment: the trend badge sits in its own column with directional colour. */
   th.nosort { cursor: default; }
   th.nosort:hover { background: var(--panel-2); }
   .trend {
@@ -1150,9 +1025,6 @@
   .trend.down { color: var(--bad); }
   .trend.flat { color: var(--muted); }
 
-  /* Raw-value column: the total leads; the per-unit ask average rides
-     along as the highlighted "@price" so the multiplier is auditable
-     at a glance. */
   .ask-avg {
     margin-left: var(--s1);
     font-size: var(--text-caption);
@@ -1160,9 +1032,6 @@
     color: var(--accent);
   }
 
-  /* Ducat column treatment. Warm-gold tint on the number itself so the
-     domain signal reads at a glance; a quiet "deal" badge rather than a
-     row-level highlight (which would compete with sell_score sorting). */
   .ducat-num { color: var(--ducat); }
   .ducat-badge {
     display: inline-block;
@@ -1239,9 +1108,6 @@
     cursor: not-allowed;
   }
 
-  /* "+N" badge overflow - reuses the header info-popover's click/click-
-     outside interaction so a row carrying every possible badge doesn't
-     crowd the item name past ~2 chips. */
   .badge-overflow-btn {
     cursor: pointer;
     background: transparent;
@@ -1265,10 +1131,7 @@
     border-radius: var(--radius-panel);
     box-shadow: var(--shadow-pop);
   }
-  /* Alone in its cell, so no leading gap; the reasons live in the title. */
   .tag.advice { margin-inline-start: 0; cursor: help; }
-  /* A set row names the parts it is made of under its name, and prices them
-     under the set's ask, both quiet: the set's own numbers lead. */
   .set-parts, .set-sub { display: block; color: var(--muted); font-size: var(--text-caption); font-weight: 400; }
   .used-by-toggle {
     min-block-size: var(--ctl-xs); padding: 0 0 0 var(--s1); border: 0; background: none;
