@@ -6,8 +6,7 @@ export type Announcement = { id: string, starts_at: string, ends_at: string, tit
 
 export type AnnouncementFeed = { version: number, updated_at: string, messages: Array<Announcement>,
 /**
- * Official dates for the calendar. Optional so readers that predate it
- * (desktop 0.8.103) keep accepting the feed: they ignore the field.
+ * Optional so older desktop readers, which predate it, keep accepting the feed.
  */
 events?: Array<OfficialEvent>, };
 
