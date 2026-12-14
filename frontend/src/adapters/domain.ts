@@ -2,10 +2,9 @@
 // typed request envelope, and the inventory, trade-session, advisor and planner
 // operations built on it. Each sends only what the native side reads.
 import { resolveInvoke, rethrowInvoke } from './runtime';
-import type { BaroStock, Inventory, Market, OwnedRecord } from '../contracts/data';
+import type { BaroStock, Inventory, Market, MarketItemEntry, OwnedRecord } from '../contracts/data';
 import type { Catalogs } from '../contracts/catalogs';
-import { unrankedOwned, variantEntry } from '../domain/market';
-import { marketAtRank } from '../domain/order-prices';
+import { resolveMarketTiers, unrankedOwned } from '../domain/market';
 import type {
   AdvisorRequest, BuildPath, BuildPlan, DomainRequest, DomainResponse, DucatPlan, OwnedItem, RecipeEntry,
   RelicPlanEntry, ScoringMarketEntry, ScrapCandidate, SessionRequest, SetPart, SetReco, CompleteSet,
@@ -73,14 +72,23 @@ export async function normalizeInventoryNative(data: Inventory, catalogs: Catalo
 }
 
 export async function scoreInventoryNative(owned: Map<string, OwnedRecord>, market: Market, reserveCopies: number, sparesOnly: boolean, availability?: ReadonlyMap<string, number>) {
+  const entries = [...owned].map(([key, rec]) => ({ key, rec, base: market.items[rec.slug] }));
+  const resolved = resolveMarketTiers(entries.map(({ rec, base }) => ({
+    mode: 'row',
+    item: base ?? null,
+    subtype: rec.subtype ?? undefined,
+    rank: rec.rank != null ? rec.rank : undefined,
+    bulk: false,
+    apply_variant: false,
+  })));
   const items: Record<string, ScoringMarketEntry> = {};
-  for (const [key, rec] of owned) {
-    const base = market.items[rec.slug];
-    const m = rec.rank != null ? base && marketAtRank(base, rec.rank) : variantEntry(base, rec.subtype);
-    if (!m) continue;
+  entries.forEach(({ key, rec }, index) => {
+    const answer = resolved[index];
+    const m = answer?.entry as MarketItemEntry | undefined;
+    if (!m) return;
     // A variant or a rank priced apart goes under its owned key, which the
     // scorer reads before the slug (and for a rank, instead of it).
-    items[m === base ? rec.slug : key] = {
+    items[answer?.from_base ? rec.slug : key] = {
       vol: m.vol ?? null, low_sell: m.low_sell ?? null, avg: m.avg ?? null,
       median_now: m.median_now ?? null, median_90d: m.median_90d ?? null, thin_median: m.thin_median ?? null,
       low5_avg: m.low5_avg ?? null, ducats: m.ducats ?? null,
@@ -88,7 +96,7 @@ export async function scoreInventoryNative(owned: Map<string, OwnedRecord>, mark
       vol_28d: m.vol_28d ?? null,
       top_buy: m.top_buy ?? null, medians_7d: Array.isArray(m.medians_7d) ? m.medians_7d : [],
     };
-  }
+  });
   const rows = await callDomain('score_inventory', {
     owned: [...owned].map(([key, rec]): [string, OwnedItem] => [key, { ...rec, subtype: rec.subtype ?? null, kept_lvl: rec.kept_lvl ?? null, leveled: rec.leveled ?? 0 }]),
     market: { items, usage: market.usage ?? {}, set_to_parts: Object.fromEntries(Object.entries(market.set_to_parts ?? {}).map(([slug, entry]) => [slug, { parts: Array.isArray(entry?.parts) ? entry.parts : [] }])) },

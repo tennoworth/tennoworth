@@ -219,6 +219,10 @@ web_operations! {
     RowIdentities: crate::holdings::IdentityRequest => Vec<crate::holdings::Identity> = |input: crate::holdings::IdentityRequest| Ok::<_, String>(
         crate::holdings::row_identities(&input)
     ),
+    #[cfg(feature = "desktop-views")]
+    MarketTiers: crate::tiers::MarketTierRequest => Vec<crate::tiers::MarketTierAnswer> = |input: crate::tiers::MarketTierRequest| Ok::<_, String>(
+        crate::tiers::resolve(input)
+    ),
     UntieredHistory: Vec<crate::history::TierFacts> => Vec<bool> = |input: Vec<crate::history::TierFacts>| Ok::<_, String>(
         input.iter().map(crate::history::untiered_history).collect()
     ),

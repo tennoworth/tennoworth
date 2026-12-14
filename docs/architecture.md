@@ -449,6 +449,13 @@ synchronous over native facts. There is no TypeScript sell score: the Sell
 table shows score_inventory's facts, and the homepage's hand-off sample is
 scored by the pipeline (`handoff_sample`).
 
+Snapshot tier selection has one native owner in `market_domain::tiers`: which
+ranked tier or priced subtype an owned row reads, legacy bulk-book
+normalisation, and the price-rule evidence a row's rank produces. The page
+resolves owned rows in batches through the `desktop-views` `market_tiers` op,
+and the listing, review, health, drift and trade-session operations resolve
+their own raw entries; there is no TypeScript copy of those rules.
+
 Rules the views apply synchronously, per row inside `$derived`, run from
 `market-domain-web`: market-domain compiled to wasm32 and instantiated before
 any surface mounts. `main.ts` fetches the module beside each surface's own

@@ -258,17 +258,47 @@ pub struct ListingPriceRequest {
     /// The copies the listing holds, which decide a bulk lot; without them
     /// one copy a trade.
     pub quantity: Option<f64>,
+    /// Raw snapshot entry to resolve the rule's evidence from; present when
+    /// the page sent the tier instead of precomputed evidence.
+    #[ts(optional, type = "unknown")]
+    pub item: Option<Value>,
+    /// Apply the subtype variant before the rank/evidence selection.
+    #[ts(optional)]
+    pub apply_variant: Option<bool>,
+    #[ts(optional)]
+    pub subtype: Option<String>,
+    #[ts(optional, type = "number")]
+    pub rank: Option<f64>,
 }
 
 impl ListingPriceRequest {
     fn read(v: &Value) -> Self {
+        let bulk = page::flag(v, "bulk").unwrap_or(false);
+        let apply_variant = page::flag(v, "apply_variant").unwrap_or(false);
+        let rank = page::number(v, "rank");
+        let subtype = page::text(v, "subtype");
+        let evidence = if let Some(item) = v.get("item") {
+            let base = if apply_variant {
+                crate::tiers::variant_entry(Some(item), subtype.as_deref())
+            } else {
+                (!item.is_null()).then(|| item.clone())
+            };
+            let resolved = crate::tiers::rank_evidence(base.as_ref(), rank, bulk);
+            Some(PriceEvidence::read(&resolved))
+        } else {
+            page::object(v, "evidence").map(PriceEvidence::read)
+        };
         Self {
             ask: page::number(v, "ask").unwrap_or(f64::NAN),
             rule: page::object(v, "rule").map(PriceRule::read),
-            evidence: page::object(v, "evidence").map(PriceEvidence::read),
+            evidence,
             session: page::flag(v, "session").unwrap_or(false),
-            bulk: page::flag(v, "bulk").unwrap_or(false),
+            bulk,
             quantity: page::number(v, "quantity"),
+            item: v.get("item").cloned(),
+            apply_variant: page::flag(v, "apply_variant"),
+            subtype,
+            rank,
         }
     }
 }
@@ -509,6 +539,11 @@ pub struct HealthInput {
     /// source of the quantity kinds; `null` when the listing was not judged.
     #[ts(optional)]
     pub verdict: Option<OrderQuantity>,
+    /// Raw snapshot entry the rank's stats and volume are resolved from.
+    #[ts(optional, type = "unknown")]
+    pub item: Option<Value>,
+    #[ts(optional, type = "number")]
+    pub rank: Option<f64>,
 }
 
 impl HealthInput {
@@ -516,6 +551,24 @@ impl HealthInput {
     /// `unreadable`: the request then fails rather than showing a listing as
     /// unjudged.
     fn read(v: &Value, unreadable: &mut Vec<String>) -> Self {
+        let per_trade = page::number(v, "perTrade");
+        let rank = page::number(v, "rank");
+        let (stats, vol) = if let Some(item) = v.get("item") {
+            if item.is_object() {
+                let bulk = per_trade.unwrap_or(1.0) > 1.0;
+                let evidence = crate::tiers::rank_evidence(Some(item), rank, bulk);
+                let vol = crate::tiers::market_at_rank(Some(item), rank)
+                    .and_then(|tier| page::number(&tier, "vol"));
+                (Some(HealthStats::read(&evidence)), vol)
+            } else {
+                (None, None)
+            }
+        } else {
+            (
+                page::object(v, "stats").map(HealthStats::read),
+                page::number(v, "vol"),
+            )
+        };
         Self {
             id: page::text(v, "id").unwrap_or_default(),
             slug: page::text(v, "slug").unwrap_or_default(),
@@ -523,10 +576,10 @@ impl HealthInput {
             platinum: page::number(v, "platinum"),
             quantity: page::number(v, "quantity"),
             side: side(v),
-            per_trade: page::number(v, "perTrade"),
-            vol: page::number(v, "vol"),
+            per_trade,
+            vol,
             live: page::object(v, "live").map(LiveBook::read),
-            stats: page::object(v, "stats").map(HealthStats::read),
+            stats,
             verdict: v
                 .get("verdict")
                 .filter(|verdict| !verdict.is_null())
@@ -536,6 +589,8 @@ impl HealthInput {
                     unreadable.push(error);
                     None
                 }),
+            item: v.get("item").cloned(),
+            rank,
         }
     }
 }
@@ -917,24 +972,54 @@ pub struct DriftInput {
     #[ts(rename = "type")]
     pub side: Option<OrderSide>,
     pub m: Option<DriftMarket>,
+    /// Raw snapshot entry, rank and bulk flag to resolve `m` from.
+    #[ts(optional, type = "unknown")]
+    pub item: Option<Value>,
+    #[ts(optional, type = "number")]
+    pub rank: Option<f64>,
+    #[ts(optional)]
+    pub bulk: Option<bool>,
 }
 
 impl DriftInput {
     fn read(v: &Value) -> Self {
-        Self {
-            id: page::text(v, "id").unwrap_or_default(),
-            slug: page::text(v, "slug").unwrap_or_default(),
-            name: page::text(v, "name").unwrap_or_default(),
-            platinum: page::number(v, "platinum"),
-            side: side(v),
-            m: page::object(v, "m").map(|m| DriftMarket {
+        let rank = page::number(v, "rank");
+        let bulk = page::flag(v, "bulk");
+        let m = if let Some(item) = v.get("item") {
+            if item.is_object() {
+                crate::tiers::market_at_rank(Some(item), rank)
+                    .map(|tier| crate::tiers::cached_unit(tier, bulk.unwrap_or(false)))
+                    .map(|tier| DriftMarket {
+                        vol: page::number(&tier, "vol"),
+                        low_sell: page::number(&tier, "low_sell"),
+                        avg: page::number(&tier, "avg"),
+                        median_now: page::number(&tier, "median_now"),
+                        median_90d: page::number(&tier, "median_90d"),
+                        thin_median: page::number(&tier, "thin_median"),
+                    })
+            } else {
+                None
+            }
+        } else {
+            page::object(v, "m").map(|m| DriftMarket {
                 vol: page::number(m, "vol"),
                 low_sell: page::number(m, "low_sell"),
                 avg: page::number(m, "avg"),
                 median_now: page::number(m, "median_now"),
                 median_90d: page::number(m, "median_90d"),
                 thin_median: page::number(m, "thin_median"),
-            }),
+            })
+        };
+        Self {
+            id: page::text(v, "id").unwrap_or_default(),
+            slug: page::text(v, "slug").unwrap_or_default(),
+            name: page::text(v, "name").unwrap_or_default(),
+            platinum: page::number(v, "platinum"),
+            side: side(v),
+            m,
+            item: v.get("item").cloned(),
+            rank,
+            bulk,
         }
     }
 }
