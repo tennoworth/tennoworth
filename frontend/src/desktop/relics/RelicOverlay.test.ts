@@ -108,7 +108,7 @@ describe('RelicOverlay', () => {
 });
 
 // The Wayland card is drawn natively from the same palette; both sides read
-// the fixture so a token change cannot leave the in-game card behind again.
+// the fixture so a token change cannot leave the in-game card behind.
 it('the overlay surface tokens match the palette the native card draws', () => {
   const appCss = readFileSync('src/app.css', 'utf8');
   const block = /html\.relic-overlay-surface\s*\{([^}]*)\}/.exec(appCss)?.[1] ?? '';

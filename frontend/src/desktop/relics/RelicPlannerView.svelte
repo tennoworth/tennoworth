@@ -31,10 +31,8 @@ const VERDICT_KEY: Partial<Record<RelicDecision['verdict'], MessageKey>> = {
 };
 let ownedTotal = $derived(relicPlan.reduce((n, p) => n + p.owned, 0));
 // What following a row's decision is worth: selling intact where that clears
-// more, otherwise cracking. A Sell intact row priced at its crack value
-// undercounted the advice it gave, and the total with it.
-// Selling intact and refining are the two pieces of advice a player can
-// overrule with a plain crack; the row then counts the crack.
+// more, otherwise cracking. Selling intact and refining are the two pieces of
+// advice a player can overrule with a plain crack; the row then counts the crack.
 const overrulable = (p: RelicPlanEntry) => p.decision?.verdict === 'sell-intact' || p.decision?.verdict === 'refine';
 const crackingAnyway = (p: RelicPlanEntry) => overrulable(p) && !!crackAnyway?.has(p.relic_slug);
 const sellsIntact = (p: RelicPlanEntry) => p.decision?.verdict === 'sell-intact' && p.sell_now > 0 && !crackingAnyway(p);
@@ -107,9 +105,6 @@ function rarityInitial(rarity: string): string {
       {:else if relicPlan.length > 0}
         <section data-shell class="wrap tw relic-planner">
           <div data-shell class="rail"><h3 data-shell>{t('relic.decisions')}</h3><span data-shell class="exp">{relicPlan.length > relicVisible.length ? t('relic.topOf', { shown: relicVisible.length, total: relicPlan.length }) : t('relic.count', { count: relicPlan.length })} · {t('relic.perCrack')}</span></div>
-          <!-- One row per relic, so thirty relics compare down columns instead
-               of filling thirty cards. The refinement ladder is four cells on
-               one scale per row; the recommended rung is the inverted cell. -->
           <div data-shell class="scroll" use:fitTable>
           <table data-shell class="tw relic-table">
             <thead data-shell><tr data-shell>
@@ -126,7 +121,6 @@ function rarityInitial(rarity: string): string {
                 <td data-shell>×{p.owned}</td>
                 <td data-shell class="l decision">
                   <span data-shell class="tag solid">{cracking ? t('relic.cracking') : verdictWord(p.decision)}</span>
-                  <!-- One button that changes its words, so focus stays on it. -->
                   {#if crackAnyway && overrulable(p)}
                     <button data-shell type="button" class="overrule" onclick={() => crackAnyway?.set(p.relic_slug, !cracking)}
                       aria-label={cracking ? t('relic.follow', { relic: p.relic_name, verdict: verdictWord(p.decision) }) : t('relic.crackName', { relic: p.relic_name })}

@@ -4,7 +4,6 @@ import { promptDue, readPromptState, withAsk, withDone, withLaunch, type PromptP
 /** One app launch's view of the optional prompts: at most one is asked, and
  *  showing it is what counts as an ask - ignoring it is the same as Not now. */
 export class PromptSession {
-  /** The prompt this launch shows, once one has won. */
   current = $state<string | null>(null);
   hidden = $state(false);
   #state: PromptState;

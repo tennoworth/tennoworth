@@ -17,7 +17,6 @@ export interface MonthlyGoal {
 
 type ListCadence = Exclude<RoutineCadence, 'monthly'>;
 
-/** The built-ins a fresh checklist starts with, in order. */
 export const ROUTINE_TASKS = {
   daily: ['login-tribute', 'foundry-build', 'syndicate-standing', 'steel-path-incursions', 'sortie'],
   weekly: ['maroo-treasure', 'archon-hunt', 'nightwave-acts'],
@@ -134,8 +133,6 @@ function normalizeLists(rawLists: unknown, rawCustom: unknown): { lists: Record<
   return { lists, custom, highest };
 }
 
-// Both reorder helpers return null when the move cannot change the order, so
-// a no-op writes nothing.
 function movedIds(ids: string[], id: string, direction: -1 | 1): string[] | null {
   const index = ids.indexOf(id);
   const target = index + direction;
@@ -146,8 +143,7 @@ function movedIds(ids: string[], id: string, direction: -1 | 1): string[] | null
 }
 
 // `beforeId` names the row the item should land in front of; null means the
-// end of the list. Building the result first makes "already there" a
-// comparison rather than index arithmetic.
+// end of the list.
 function reorderedIds(ids: string[], id: string, beforeId: string | null): string[] | null {
   if (!ids.includes(id) || beforeId === id) return null;
   const next = ids.filter(entry => entry !== id);
@@ -247,7 +243,6 @@ export class RoutineController {
     return this.state.monthlyGoals.map(goal => ({ id: goal.id, title: goal.text, detail: t('routine.goalDetail') }));
   }
 
-  /** Built-ins for the current daily/weekly list that are not on it. */
   get availableBuiltins(): RoutineTask[] {
     if (this.cadence === 'monthly') return [];
     const listed = new Set(this.state.lists[this.cadence]);

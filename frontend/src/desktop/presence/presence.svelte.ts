@@ -1,8 +1,3 @@
-/**
- * Trade presence, seen from the webview. The native loop owns the status
- * channel and pushes every change; this mirrors the latest push so the status
- * strip and Settings read one source, and turns the user's picks into calls.
- */
 import type { DesktopCapabilities, PresenceChoice, PresenceSettings, PresenceStatus } from '../../contracts/desktop';
 import type { DesktopServices } from '../../contracts/services';
 import { PRESENCE_CHANGED_EVENT } from '../../contracts/events';
@@ -14,12 +9,9 @@ export interface PresenceDeps {
 }
 
 export class PresenceController {
-  /** Null until the first read. */
   status = $state<PresenceStatus | null>(null);
-  /** The choice waiting for warframe.market's answer. */
   pending = $state<PresenceChoice | null>(null);
   savingSettings = $state(false);
-  /** The last failed pick or save, in the user's words; cleared by the next attempt. */
   error = $state('');
 
   /** Counts pushes, so a reply that was overtaken by one does not overwrite it. */
@@ -31,7 +23,6 @@ export class PresenceController {
     if (this.#pushes === pushesBefore) this.status = status;
   }
 
-  /** Follow native pushes and read the current state. Returns a disposer. */
   start(): () => void {
     const stop = this.deps.listen<PresenceStatus>(PRESENCE_CHANGED_EVENT, (status) => {
       this.#pushes += 1;
