@@ -87,7 +87,7 @@ describe('onUpdateAvailable', () => {
   });
 
   it('is a no-op without the event API (never throws)', () => {
-    installTauri(vi.fn());
+    installTauri(vi.fn()); // no event.listen
     expect(() => onUpdateAvailable(() => {})).not.toThrow();
   });
 
@@ -95,7 +95,7 @@ describe('onUpdateAvailable', () => {
     const listen = vi.fn(() => Promise.reject(new Error('acl denied')));
     installTauri(vi.fn(), listen);
     expect(() => onUpdateAvailable(() => {})).not.toThrow();
-    await Promise.resolve();
+    await Promise.resolve(); // let the rejection settle - must not surface
   });
 });
 

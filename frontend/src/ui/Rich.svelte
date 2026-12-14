@@ -1,4 +1,6 @@
-<!-- The parts render as elements and text, never as HTML, so a catalog cannot inject markup. -->
+<!-- A translated message with <em>, <b>, <code>, <kbd>, <good> or <bad> in it. The parts render as
+     elements and text, never as HTML, so a catalog cannot inject markup.
+     Elements come from this component, so a parent styles them with :global. -->
 <script lang="ts">
   import { richParts } from '../i18n/message';
 

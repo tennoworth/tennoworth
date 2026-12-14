@@ -3,8 +3,12 @@
 </script>
 
 <script lang="ts" generics="T extends string | number">
-  // A native <select> hands its field and list to the platform: WebKitGTK paints
-  // a white GTK box and menu on every theme, and neither can be restyled.
+  // The app's single-choice dropdown. A native <select> hands its field and
+  // its open list to the platform: WebKitGTK paints a white GTK box and menu
+  // on the paper and bench themes alike, and neither can be restyled. This
+  // draws both from the theme tokens and follows the WAI-ARIA select-only
+  // combobox pattern, so the keyboard and screen readers get what a native
+  // select would give them.
   import { tick } from 'svelte';
 
   let {
@@ -22,11 +26,15 @@
     onchange: (value: T) => void;
     disabled?: boolean;
     id?: string;
+    /** Id of the visible label. Preferred: a wrapping <label> would also read the chosen option into the name. */
     labelledby?: string;
+    /** Accessible name when no visible label element exists. */
     label?: string;
     class?: string;
   } = $props();
 
+  // Where the webview lacks the popover API (or a test DOM hides [popover]
+  // without opening it), the list stays an ordinary fixed element.
   const topLayer = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
   const uid = $props.id();
   const listId = `${uid}-list`;
@@ -39,6 +47,7 @@
   let place = $state({ left: 0, top: 0, width: 0, maxHeight: 0 });
 
   const selectedIndex = $derived(options.findIndex((option) => option.value === value));
+  // A value the list no longer offers (a search narrowed it away) shows blank, as a native select does.
   const shown = $derived(selectedIndex >= 0 ? options[selectedIndex].label : '');
 
   let typed = '';
@@ -66,6 +75,8 @@
     active = Math.max(0, Math.min(options.length - 1, to));
   }
 
+  // Type to jump, as a native select does: letters within half a second build
+  // one prefix; repeating a single letter cycles through the matches.
   function seek(char: string): number {
     const now = Date.now();
     typed = now - typedAt > 500 ? char : typed + char;
@@ -82,6 +93,7 @@
     if (disabled) return;
     const { key, altKey } = event;
     const char = key.length === 1 && !event.ctrlKey && !event.metaKey && !altKey;
+    // Space types a character while a prefix is being typed, and picks otherwise.
     const typing = typed !== '' && Date.now() - typedAt < 500;
     const pick = key === 'Enter' || (key === ' ' && !typing);
     if (!open) {
@@ -106,6 +118,8 @@
   // Space activates a button on keyup; the keydown above already acted on it.
   function onkeyup(event: KeyboardEvent) { if (event.key === ' ') event.preventDefault(); }
 
+  // Below the field, or above it when that has more room; never past the
+  // window, with the list scrolling inside whatever height is left.
   function measure() {
     if (!trigger || !list) return;
     const gutter = 8;
@@ -124,7 +138,9 @@
   $effect(() => {
     if (!open || !list) return;
     const node = list;
-    if (topLayer) { try { node.showPopover(); } catch { } }
+    // Top layer where the webview has it, so no panel, dialog or stacking
+    // context can clip or cover the list.
+    if (topLayer) { try { node.showPopover(); } catch { /* fixed positioning still applies */ } }
     measure();
     const outside = (event: PointerEvent) => {
       const target = event.target as Node | null;
@@ -151,6 +167,7 @@
     void tick().then(() => document.getElementById(optionId(index))?.scrollIntoView?.({ block: 'nearest' }));
   });
 
+  // Reads only `disabled`: a field disabled mid-save drops its open list.
   $effect(() => { if (disabled) open = false; });
 </script>
 

@@ -22,7 +22,8 @@ export function reviewPlan(request: PlanRequest): ReviewPlan {
  * What an interrupted listing batch should say for itself, or null when
  * nothing about it needs saying. A `pending` item was never sent; an
  * `uncertain_mutation` item may already have reached the market, so Resume
- * checks current orders before it does anything with one.
+ * checks current orders before it does anything with one. The rule is
+ * native (market_domain::listing::interrupted_batch).
  */
 export function interruptedBatch(plan: PendingPlan | null | undefined): InterruptedBatch | null {
   const items = plan?.items ?? [];

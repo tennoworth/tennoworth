@@ -1,6 +1,7 @@
 export interface SparklineGeometry {
   points: string;
   end: { x: number; y: number };
+  // y of the reference line, or null when no baseline was given.
   baseline: number | null;
 }
 
@@ -8,6 +9,10 @@ export function hasSparkline(arr: number[] | null | undefined): arr is number[] 
   return Array.isArray(arr) && arr.length >= 2;
 }
 
+// Normalise a series into the [inset, h-inset] band so a flat line still
+// draws; the right edge is inset too so an endpoint mark is not clipped. The
+// baseline joins the scale rather than being clamped, so how far the line sits
+// above or below it is drawn to scale.
 export function sparklineGeometry(
   arr: number[] | null | undefined,
   w: number,

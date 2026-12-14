@@ -1,3 +1,12 @@
+// The page side of rust/market-domain-web: the view rules of market-domain,
+// compiled to wasm32 and instantiated once before anything renders, so the
+// rules are plain synchronous calls inside $derived. main.ts fetches the
+// module and awaits startNative() before any surface mounts; the prerender and
+// the unit suite hand its bytes to installNative().
+//
+// Two kinds of export: rules over plain numbers are wasm functions of numbers;
+// rules over snapshot objects go through `call`, a JSON request in wasm
+// memory (contracts/generated/web.ts types both ends).
 import type { JsNumber, WebRequest, WebResponse } from '../contracts/generated/web';
 
 interface WebExports {
@@ -28,6 +37,7 @@ export function installNative(bytes: BufferSource): void {
   exports = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports as unknown as WebExports;
 }
 
+/** Compile off the main thread's synchronous path; main.ts awaits this. */
 export async function startNative(bytes: BufferSource): Promise<void> {
   const { instance } = await WebAssembly.instantiate(bytes);
   exports = instance.exports as unknown as WebExports;
@@ -40,6 +50,7 @@ export function native(): WebExports {
 
 type ResultOf<Op extends WebRequest['op']> = Extract<WebResponse, { op: Op }>['result'];
 
+/** Answer one object-shaped rule; throws the native error text. */
 export function call<R extends WebRequest>(request: R): ResultOf<R['op']> {
   const wasm = native();
   const bytes = new TextEncoder().encode(JSON.stringify(request));
@@ -56,6 +67,9 @@ export function call<R extends WebRequest>(request: R): ResultOf<R['op']> {
   return answer.ok.result as ResultOf<R['op']>;
 }
 
+/** A number as a native rule reads it (market_domain::js::JsNumber): what
+ *  `Number(x)` gives, as a JS comparison or arithmetic on `x` would read it.
+ *  JSON has no NaN or infinities, so those travel as their names. */
 export function jsNumber(x: unknown): JsNumber {
   const n = Number(x);
   return Number.isFinite(n) ? n : (String(n) as Exclude<JsNumber, number>);

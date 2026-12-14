@@ -113,8 +113,10 @@ describe('planner requests', () => {
     await baroValue([], market, owned);
     await buildPlan('a_set', 'A', [], market, owned, null);
     const sent = Object.fromEntries(invoke.mock.calls.map(([, { request }]) => [request.operation, Object.keys((request as unknown as { input: { market: object } }).input.market).sort()]));
+    // baro_stock_rank is a view op, not a desktop planner; market-browse.test.ts covers it.
     const planners = Object.entries(marketKeys).filter(([operation]) => operation !== 'baro_stock_rank');
     expect(sent).toEqual(Object.fromEntries(planners.map(([operation, keys]) => [operation, [...keys].sort()])));
+    // The scrap plan's keep-above line is the native default.
     expect(invoke.mock.calls.find(([, { request }]) => request.operation === 'ducat_plan')?.[1].request).toMatchObject({ input: { keepAbove: null } });
   });
 
@@ -137,9 +139,12 @@ it('sends the relic plan only the relics held intact, their reward tables and th
     relic_rewards: { held_relic: held, radiant_relic: other, other_relic: other } } as unknown as Market;
   const row = (slug: string, subtype: string | null) => ({ slug, name: slug, count: 1, subtype, type: 'Relics', kept_lvl: null, leveled: 0 });
   const input = (call: number) => (invoke.mock.calls[call][1].request as unknown as { input: { owned: Array<{ slug: string }>; market: { items: object; relic_rewards: object } } }).input;
+  // With no relic held intact the request is all but empty, not skipped:
+  // the planner, not the adapter, decides there is nothing to plan.
   await relicPlan(new Map([['held_relic|intact', row('held_relic', 'intact')], ['radiant_relic|radiant', row('radiant_relic', 'radiant')], ['barrel', row('barrel', null)]]), market);
   expect(input(0).owned.map(owned => owned.slug)).toEqual(['held_relic']);
   expect(input(0).market.relic_rewards).toEqual({ held_relic: held });
+  // The scrap planner still takes the whole item map, so it shows the field trim.
   expect(Object.keys(input(0).market.items).sort()).toEqual(['held_relic', 'part']);
   await relicPlan(new Map([['radiant_relic|radiant', row('radiant_relic', 'radiant')]]), market);
   expect(input(1)).toMatchObject({ owned: [], market: { items: {}, relic_rewards: {} } });
@@ -174,5 +179,6 @@ it('sends the set planner only the sets with a loose part owned, those copies an
   expect(input.owned.map(owned => owned.slug)).toEqual(['a_barrel']);
   expect(Object.keys(input.market.set_to_parts)).toEqual(['a_set']);
   expect(Object.keys(input.market.items).sort()).toEqual(['a_barrel', 'a_set', 'a_stock']);
+  // An unbounded list is still bounded by every set in the snapshot.
   expect(input.limit).toBe(3);
 });

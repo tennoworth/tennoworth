@@ -38,6 +38,7 @@
   import type { PresenceStatus } from '../../contracts/desktop';
   let notesRef = $state<UpdateNotes>();
   let reviewOpen = $state(false);
+  // A fresh, always-due session each time the state is chosen; nothing persists.
   const promptStore: SettingsStore = { mode: 'local', hydrate: async () => {}, getSetting: () => null, setSetting: async () => {} };
   const samplePromptSession = () => untrack(() => {
     const session = new PromptSession(promptStore, [{ id: 'styleguide-prompt', delayDays: 0, minLaunches: 1, gapDays: 0, maxAsks: 1 }]);
@@ -45,6 +46,8 @@
     session.notes('none');
     return session;
   });
+  // Fictional rows for the production Sell table: sortable header buttons and
+  // the shared Column guide.
   const sellRow = (name: string, slug: string, owned: number, low: number, vol: number, score: number): SellRow => ({
     key: slug, slug, subtype: null, name, owned, sellable: owned, leveled: 0, type: 'Upgrades', kept_lvl: null,
     ducats: null, plat_per_100d: null, avg_price: low + 1, low_sell: low, clearing_price: low, low5_avg: low, top_buy: low - 2,
@@ -63,6 +66,7 @@
     if (av == null || bv == null) return av == null ? (bv == null ? 0 : 1) : -1;
     return (typeof av === 'string' ? av.localeCompare(String(bv)) : (av as number) - (bv as number)) * sellSort.dir;
   }));
+  // Fictional pilot-set answer for the public decision-summary reference.
   const decisionSample = decisionAnswer({
     stamp: '2026-10-23T14:31:54Z', platform: 'pc',
     items: [
@@ -81,11 +85,13 @@
   import { applyTheme, systemMode, type Mode } from '../../ui/theme';
 
   let mode = $state<Mode>('dark');
+  // The production App icon row over a store and native side that keep nothing.
   const sampleAppIcon = new AppIconController({
     store: { mode: 'local', hydrate: async () => {}, getSetting: () => null, setSetting: async () => {} },
     theme: { get mode() { return mode; }, subscribe: () => () => {} },
     native: { setAppIcon: async () => ({ windowIcon: true }) },
   });
+  // Fictional calendar dates, placed relative to now so every view has something ahead.
   const calendarNow = Date.now();
   const calendarAt = (days: number) => new Date(Math.floor(calendarNow / 3_600_000) * 3_600_000 + days * 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
   const calendarSample = {
@@ -104,6 +110,8 @@
     text: { kind: 'routine', cadence: 'weekly', open: ['Archon Hunt', 'Review Nightwave acts'], total: 3 },
   }];
   const calendarFeed = { version: 1, updated_at: calendarAt(-2), messages: [{ id: 'sample-deadline', title: 'Sample deadline notice', body: 'A fictional change that takes effect at the end of this notice.', source_url: 'https://forums.warframe.com/', starts_at: calendarAt(-2), ends_at: calendarAt(2) }] };
+  // The production Trade presence group over a native side that keeps the pick
+  // in memory; picking a status pauses following, as it does in the app.
   let samplePresenceStatus: PresenceStatus = {
     signedIn: true, connected: true, status: 'ingame', statusUntil: null, statusSetAt: '2026-10-09T12:02:00Z',
     managed: true, following: true, followPaused: false, gameRunning: true, problem: null, detail: null,

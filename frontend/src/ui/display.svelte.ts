@@ -1,3 +1,8 @@
+/**
+ * How item lists draw: Visual shows item art in roomier rows, Compact keeps
+ * dense text rows. The choice is stamped on <html> as `data-density` so the
+ * shared stylesheet does the work; components only need this for the toggle.
+ */
 import { getContext, setContext } from 'svelte';
 import type { SettingsStore } from '../contracts/state-store';
 
@@ -34,6 +39,7 @@ export function provideDisplay(display: DisplayController): void {
   setContext(KEY, display);
 }
 
+/** Absent outside the desktop shell, where lists keep their compact form. */
 export function useDisplay(): DisplayController | undefined {
   return getContext<DisplayController | undefined>(KEY);
 }

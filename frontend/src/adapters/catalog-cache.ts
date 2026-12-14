@@ -1,3 +1,14 @@
+// IndexedDB cache for the warframestat.us items catalog. That payload is ~5 MB
+// and well over localStorage's quota; the slim form keeps only the
+// (uniqueName, name, category) triples we need.
+//
+// v3 is sourced from the baked same-origin wfstat-catalog.json (forced
+// English); v2 caches could hold Accept-Language-localized names that never
+// matched the WFM catalog.
+//
+// Bumping KEY invalidates the old row but cannot delete it: nothing reads a
+// key it no longer knows. Every key this cache has ever used must stay listed
+// in RETIRED_KEYS, or its rows sit in the user's IndexedDB forever.
 import type { SlimItemInfo } from '../contracts/data';
 
 const DB_NAME = 'wfminv';
@@ -49,6 +60,8 @@ export async function readCached(): Promise<SlimCatalog | null> {
     );
     if (!entry) return null;
     if (Date.now() - entry.ts > TTL_MS) {
+      // Drop the expired row now rather than leaving a stale multi-hundred-KB
+      // entry parked until a write that may never come.
       void clearCached();
       return null;
     }
@@ -73,10 +86,14 @@ export async function writeCached(data: SlimCatalog): Promise<void> {
   }
 }
 
+/** Delete the current cache row. Best-effort: the cache is an optimization. */
 export async function clearCached(): Promise<void> {
   await deleteKeys([KEY]);
 }
 
+/** Reclaim rows left behind by earlier cache-key versions. Called once at
+ *  boot from the resolver - best-effort and non-blocking, so broken IndexedDB
+ *  keeps the wasted space rather than failing a page load. */
 export async function purgeRetiredCaches(): Promise<void> {
   await deleteKeys(RETIRED_KEYS);
 }

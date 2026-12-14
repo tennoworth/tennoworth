@@ -1,12 +1,21 @@
+// Ledger arithmetic over EE.log-confirmed trades. The arithmetic is native
+// (market_domain::ledger); where local calendar weeks fall, a locale's name
+// order and the item text stay here, with the page that knows the time zone
+// and locale.
+
 import type { TradeRow } from '../contracts/desktop';
 import type { Market } from '../contracts/data';
 import type { ItemShare, LedgerLine, LedgerSet, LedgerTotals, SoldItemTotal, TradeReading, WeekTotal } from '../contracts/generated/web';
 import { call } from './native';
 
+// The trade store's rows go as they are: they carry every field the rules
+// read, as plain numbers.
+
 export function totals(trades: TradeRow[]): LedgerTotals {
   return call({ op: 'ledger_totals', input: trades });
 }
 
+/** Trades at or after `nowSecs - days*86400`. */
 export function since(trades: TradeRow[], days: number, nowSecs: number): TradeRow[] {
   if (trades.length === 0) return [];
   return call({ op: 'ledger_since', input: { at: trades.map((t) => t.at), days, now_secs: nowSecs } }).map((i) => trades[i]!);

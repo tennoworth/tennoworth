@@ -7,6 +7,7 @@ const series = (median, volume) => ({ median, volume: volume ?? median.map((m) =
 
 describe('history helpers', () => {
   it('isHistory follows the shared history contract', () => {
+    // The same cases hold the producer's output in wfm-scrape.
     expect(cases.length).toBeGreaterThan(20);
     for (const { name, body, valid } of cases) expect(isHistory(body), name).toBe(valid);
   });

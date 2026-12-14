@@ -1,3 +1,6 @@
+// The Trade Session's lot and trade-count rules are native
+// (market_domain::trade_session), as is its selection; this file is their
+// call shape and the modes the pane offers.
 import type { MarketItemEntry } from '../contracts/data';
 import { call, jsNumber, native } from './native';
 import type { AllocatedSet, OrderQuantity, SessionBudget, SessionCopies } from '../contracts/generated/web';
@@ -47,6 +50,7 @@ export interface SessionRow extends SessionCandidate {
   bid: number | null;
 }
 
+/** What the native Trade Session selection returns (market_domain::trade_session), with each row's market restored from its candidate. */
 export interface SessionPlan {
   rows: SessionRow[];
   /** New trades: the trades of the copies the rows add. */
@@ -74,6 +78,9 @@ export interface SessionRequest {
   listings: number | null;
 }
 
+/** The native Trade Session selection (trade_session::select_session), run
+ *  in the page: the review plans a batch again with it when a listing
+ *  changed under it. Each row keeps its candidate's market. */
 export function selectSession(request: SessionRequest): SessionPlan {
   const result = call({ op: 'select_session', input: {
     ...request,

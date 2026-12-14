@@ -3,9 +3,8 @@
   import Rich from '../../ui/Rich.svelte';
 </script>
 
-  <!-- One Questions panel: "Is this safe?" used to be asked in the hand-off,
-       the FAQ and Trust & safety. Trust answers sit in their own column, with
-       the data-location question beside them; #faq and #trust both land here. -->
+  <!-- One Questions panel: trust answers sit in their own column with the
+       data-location question beside them; #faq and #trust both land here. -->
   <section data-shell class="faq questions" id="faq">
     <h2 data-shell>{t('faq.title')}</h2>
     <p data-shell class="trust-lede"><Rich text={t('faq.lede')} /></p>

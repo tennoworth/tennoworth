@@ -1,3 +1,11 @@
+// The Sell view's filter cascade - price / owned / type / kept-level / tag
+// chips / preset-only clauses. The clauses are native
+// (market_domain::sell_filter), each existing once there; the table's rows,
+// the chip counts and the empty-state diagnosis are one call each over the
+// whole inventory. This file joins each owned record to its market entry and
+// native fact, hands that row set to the module once, and builds the table's
+// rows from each answer.
+
 import type { ScoredInventoryFact, Verdict } from '../contracts/generated/domain';
 import type { SellFilterRow, EmptyReason as NativeEmptyReason } from '../contracts/generated/web';
 import { lookup, pricedVariant, variantEntry } from './market';
@@ -39,6 +47,9 @@ const filtersFor = (f: FilterState) => ({
   types_any: f.typesAny, spares_only: !!f.sparesOnly, advice_only: !!f.adviceOnly,
 });
 
+// The records with a market entry, each with the fields the clauses read. An
+// inventory shares a few hundred market tags across its rows, so each tag
+// travels once and rows name theirs by index.
 function join(owned: Map<string, OwnedRecord>, market: Market | null | undefined, advice?: Map<string, Verdict>) {
   const joined: Joined[] = [];
   const rows: SellFilterRow[] = [];
@@ -66,7 +77,13 @@ function join(owned: Map<string, OwnedRecord>, market: Market | null | undefined
   return { joined, rows, tags };
 }
 
-// Held sets are matched by input identity, so every input must be replaced, never mutated.
+// Row sets the module holds, most recently used first. A filter change re-runs
+// the table, the chip counts and the previous scan's summary over unchanged
+// rows; sending them again each time spent most of a keystroke re-reading the
+// inventory (about 4 of 5.5 ms on 1,500 items). Every input is replaced, never
+// mutated, when it changes (the market is `$state.raw`, the maps are derived),
+// so identity says whether a held set still describes them. Room for the
+// workspace's three sets plus the trade-session pane's.
 const HELD_SETS = 4;
 interface Held {
   module: object;
@@ -107,6 +124,7 @@ function rowSet(
   }
   const set: Held = { module, inputs, joined, id: call({ op: 'sell_rows_put', input: { tags, rows } }) };
   held.unshift(set);
+  // A set from an earlier module instance went with it.
   for (const old of held.splice(HELD_SETS)) if (old.module === module) call({ op: 'sell_rows_drop', input: old.id });
   return set;
 }
@@ -155,11 +173,18 @@ function buildRow({ key, rec, m }: Joined, market: Market | null | undefined, fa
     medians_7d: medians,
     median_90d,
     delta_90d_pct,
+    // Per-row metadata for the chip / badge surfaces. `tags` is already
+    // the source of truth for filter chips; passing it on the row lets
+    // ResultsTable render an [Aug] pill without re-looking-up the market
+    // entry. vault_status drives the vault badge; absent = "available"
+    // implicitly.
     tags,
     is_augment: tags.includes('augment'),
     vault_status: market?.vault_status?.[rec.slug] ?? null,
+    // Advisor verdict for calendar-dated primes; null on everything else.
     advice: verdict?.advice ?? null,
     advice_reasons: verdict?.reasons ?? [],
+    // Resolved once per row and reused by both scoring and DemandCell.
     demand,
   };
 }
@@ -206,6 +231,7 @@ export function computeAvailableTags(
   if (joined.length === 0) return [];
   const available = call({ op: 'sell_tags', input: { rows: id, filters: filtersFor(filters) } });
   rememberTagGroups(available);
+  // The name order is the locale's, so it stays with the page.
   return available.map(({ tag, count }): [string, number] => [tag, count]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 

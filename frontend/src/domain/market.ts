@@ -33,7 +33,8 @@ export function allocationId(row: { slug: string; rank?: number | null }): strin
 const unranked = new WeakMap<ReadonlyMap<string, unknown>, Map<string, unknown>>();
 /** The owned rows without the ranked ones. Only Sell and its listing checks
  *  price ranked copies; planners, the calendar and Trade Session count the
- *  unranked copies a scan always reported. */
+ *  unranked copies a scan always reported. Cached so a derived input keeps
+ *  its identity. */
 export function unrankedOwned<T extends { rank?: number | null }>(owned: Map<string, T>): Map<string, T> {
   let rows = unranked.get(owned) as Map<string, T> | undefined;
   if (!rows) {
@@ -50,7 +51,8 @@ export function staleSurfaceTimestamp(
   now: number,
 ): string | null {
   const provenance: unknown = market?.surface_provenance?.[key];
-  // Only scalars cross: a deep value would exceed the request's nesting limit.
+  // Only scalars cross: a nested value is just "present but not a stamp" to
+  // the rule, and a deep one would exceed the request's nesting limit.
   const scalar = (v: unknown) => v !== null && typeof v === 'object' ? true : v ?? null;
   const record = provenance !== null && typeof provenance === 'object'
     ? provenance as { disposition?: unknown; data_fetched_at?: unknown } : null;

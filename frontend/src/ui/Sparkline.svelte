@@ -27,6 +27,8 @@
 {/if}
 
 <style>
+  /* Ink line by default; a table's dimmed-row rule (global, more specific)
+     still fades it. */
   svg { color: var(--accent); vertical-align: middle; }
   .base { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 1 2; }
   .end { fill: currentColor; }

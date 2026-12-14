@@ -1,7 +1,12 @@
+// Every dated thing the Calendar shows, from data the app already has.
+//
 // Confirmed dates come from DE's worldState (through market.json) and from the
 // curated announcement feed. Estimates (Baro's later visits, Prime vaulting)
 // are projections and say so: they carry `estimate` and never advice, because
-// presenting a guess as a date is how a calendar loses trust.
+// presenting a guess as a date is how a calendar loses trust. The rows come
+// from the native rule (market_domain::calendar::events); this file names the
+// sets they carry and orders them, and the routine rows (desktop only) join
+// them here.
 
 import type { Market, OwnedRecord } from '../contracts/data';
 import type { AnnouncementFeed } from '../contracts/generated/desktop';
@@ -12,13 +17,17 @@ import { call } from './native';
 export type EventKind = DatedEvent['kind'] | 'routine';
 
 export interface CalendarEvent {
+  /** Stable across refreshes of the same snapshot, so a selection survives. */
   id: string;
   kind: EventKind;
+  /** Epoch ms. */
   from: number;
-  /** `null` for a single moment such as a deadline. */
+  /** Epoch ms; `null` for a single moment such as a deadline. */
   to: number | null;
+  /** What to say about it; the view words it (features/calendar/wording.ts). */
   text: CalendarText;
   estimate: boolean;
+  /** Who published the date. */
   source: DatedSource | 'routine';
   sourceUrl?: string;
   /** Owned slugs this event touches; absent when that cannot be known. */

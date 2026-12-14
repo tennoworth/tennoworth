@@ -1,7 +1,11 @@
+// Small keyboard behaviours shared by many views.
+
 const TEXT_ENTRY = 'input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="range"], [type="color"], [type="file"]), textarea';
 
-/** `disabled` would drop keyboard focus to the page in Chromium (WebView2); this
- *  keeps the control focusable while its action runs. */
+/** A control whose own action is running. `disabled` would drop keyboard
+ *  focus to the page in Chromium (WebView2), so the user lost their place
+ *  after every save; this keeps the control focusable, announces it as
+ *  unavailable and swallows activation until the work finishes. */
 export function busy(node: HTMLElement, on: boolean | undefined) {
   const blocked = () => node.getAttribute('aria-disabled') === 'true';
   const stop = (event: Event) => { if (blocked()) { event.preventDefault(); event.stopImmediatePropagation(); } };
@@ -30,7 +34,9 @@ export function busy(node: HTMLElement, on: boolean | undefined) {
   };
 }
 
-/** Moving never activates, so a preset or a status is only chosen deliberately. */
+/** One Tab stop for a row of buttons: arrows move between them, Enter or
+ *  Space acts. Moving never activates, so a preset or a status is only
+ *  chosen deliberately. The stop is the pressed or selected item. */
 export function roving(node: HTMLElement, selector = ':scope > button, :scope > a[href]') {
   const items = () => [...node.querySelectorAll<HTMLElement>(selector)].filter((el) => el.getClientRects().length > 0);
   const current = (list: HTMLElement[]) =>
@@ -71,10 +77,14 @@ export function roving(node: HTMLElement, selector = ':scope > button, :scope > 
   };
 }
 
+/** Closes a popover when focus leaves both it and its trigger, so a menu
+ *  tabbed away from does not stay open and hold the shortcuts. */
 export function closeOnFocusOut(node: HTMLElement, options: { trigger: () => HTMLElement | null | undefined; close: () => void }) {
   let current = options;
   const out = (event: FocusEvent) => {
     const to = event.relatedTarget as Node | null;
+    // Focus moving to nothing (a click on plain page, a disabled control) is
+    // handled by the popover's own outside-click rule.
     if (!to || node.contains(to) || current.trigger()?.contains(to)) return;
     current.close();
   };
@@ -85,6 +95,8 @@ export function closeOnFocusOut(node: HTMLElement, options: { trigger: () => HTM
   };
 }
 
+/** Focuses the first match once the DOM has caught up; for actions that
+ *  remove the control the user just pressed. */
 export function focusLater(find: () => HTMLElement | null | undefined): void {
   requestAnimationFrame(() => {
     const target = find();
@@ -92,6 +104,9 @@ export function focusLater(find: () => HTMLElement | null | undefined): void {
   });
 }
 
+/** Moves focus to the current view: its heading, or the first control in
+ *  sight when a view kept its scroll and the heading is above the fold
+ *  (focus there was invisible and the next Tab jumped back to the top). */
 export function focusView(): void {
   const main = document.querySelector<HTMLElement>('main.workspace, main.landing');
   if (!main) return;

@@ -26,8 +26,7 @@ const transport = new HostedTransport();
 const reportUrl = bugReportUrl({ surface: 'Website', version: `build ${APP_COMMIT}` });
 // Raw: the snapshot is only replaced whole, and deep state proxied every read of it.
 let market = $state.raw<Market | null>(null);
-// A failed load must say so: it used to drop silently to the install pitch,
-// which swapped the page's task without telling the visitor why.
+// A failed load must say so, rather than dropping silently to the install pitch.
 let marketError = $state(false);
 let marketAttempt = $state(0);
 $effect(() => {
@@ -50,9 +49,8 @@ let voidTrader = $derived.by(() => {
 // The clock the countdown and the snapshot's age read. `Date.now()` inside a
 // `$derived` is not tracked, so both froze at their first value.
 let displayNow = $state(Date.now());
-// A tab left open used to rank the first snapshot's prices forever while the
-// age label kept counting. Only a newer valid snapshot replaces the shown one,
-// so search and other page state carry over, and a failed check changes nothing.
+// Only a newer valid snapshot replaces the shown one, so search and other page
+// state carry over, and a failed check changes nothing.
 // A #calendar, #faq or #trust link points into sections that render only once
 // the market arrives, after the browser's own anchor scroll has given up.
 let anchorDone = false;
@@ -86,11 +84,7 @@ let marketFreshness = $derived(marketFreshnessBucket(market?.updated_at, display
 <a class="skip-navigation" href={market ? '#item-search' : '#hosted-content'} onclick={(event) => { event.preventDefault(); (document.querySelector<HTMLElement>('[data-shortcut-search]') ?? document.getElementById('hosted-content'))?.focus(); }}>{market ? 'Skip to item search' : 'Skip to content'}</a>
 <main id="hosted-content" tabindex="-1" data-shell class="landing" >
   {@render statusStrip()}
-  <!-- One lede line under the strip (the strip's descriptor already says what
-       this is). The old pitch paragraph / hero is gone - search is the first
-       control. The theme switcher used to ride this line's right end; it now
-       lives in Settings → Appearance, with a quiet copy in the site footer for
-       visitors who never search their way into the shell. -->
+  <!-- One lede line under the strip (the strip's descriptor already says what this is); search is the first control. -->
   <Introduction />
 
   <MarketAnnouncement now={displayNow} {store} load={() => transport.loadAnnouncements()} />
@@ -105,9 +99,7 @@ let marketFreshness = $derived(marketFreshnessBucket(market?.updated_at, display
       </div>
       <DesktopShowcase />
     {:else if !market}
-      <!-- The market panels' space is held while the snapshot loads, so the
-           sections below never sit at the top and then drop ~3000px when it
-           arrives (a refresh read as a jump to Community usage and back). -->
+      <!-- The market panels' space is held while the snapshot loads, so the sections below never sit at the top and then drop ~3000px when it arrives. -->
       <div data-shell class="landing-loading">
         <p class="ui-notice" role="status">Loading market prices…</p>
         <div data-shell class="restoring" aria-hidden="true">
@@ -126,16 +118,6 @@ let marketFreshness = $derived(marketFreshnessBucket(market?.updated_at, display
 
   
 
-  <!-- The hosted landing reads as a price-lookup tool: search, movers,
-       vaulted, hand-off. Nothing above this reveals that the app also does
-       set picks, relics, rivens, watches, the ledger, orders and the
-       advisor. The rail is that reveal - one miniature per surface, built
-       from sample data rather than screenshots so it re-skins with the
-       theme and can never go stale. Hosted only: a desktop visitor has the
-       real thing in the sidebar. -->
-  
-
-  
 
   {#if market}
     <div data-shell id="calendar" class="hosted-calendar">

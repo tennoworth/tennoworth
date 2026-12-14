@@ -35,6 +35,8 @@ describe('sparklineGeometry', () => {
   });
 
   it('keeps a baseline outside the series on the same scale instead of clamping it', () => {
+    // Series 10..20 sits well above a 0 baseline: the baseline takes the bottom
+    // of the band and the line stays in the upper half.
     const g = sparklineGeometry([10, 20], 60, 18, 0)!;
     expect(g.baseline).toBeCloseTo(17, 5);
     expect(Math.max(...ys(g.points))).toBeLessThan(9.1);

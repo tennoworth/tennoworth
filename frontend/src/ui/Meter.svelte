@@ -1,4 +1,7 @@
 <script lang="ts">
+  /** A share of a whole: a label, the value in words, and an ink fill on one
+   *  square track. The words carry the value; the fill only shows how much
+   *  of the whole it is, so a part of zero still reads "0 of 5". */
   let { label, value, max, text }: { label: string; value: number; max: number; text: string } = $props();
   const shown = $derived(max > 0 && Number.isFinite(value) ? Math.min(Math.max(value, 0), max) : 0);
 </script>

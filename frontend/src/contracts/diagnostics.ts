@@ -16,6 +16,7 @@ export interface DiagnosticsCapability {
 
 type ProblemKind = Pick<ProblemEntry, 'area' | 'code' | 'http_status'>;
 
+/** The text one kind of problem is grouped and searched by, across versions. */
 export function problemSignature({ area, code, http_status }: ProblemKind): string {
   return http_status == null ? `${area}.${code}` : `${area}.${code}.${http_status}`;
 }
@@ -33,6 +34,7 @@ const CODE_RANK: Partial<Record<ProblemEntry['code'], number>> = {
   auth_rejected: 2, keyring_unavailable: 2,
 };
 
+/** Each signature once, worst first, then in the order given. */
 export function problemSignatures(problems: ProblemKind[]): string[] {
   const rank = ({ area, code }: ProblemKind) => CODE_RANK[code] ?? AREA_RANK[area];
   return [...new Set([...problems].sort((a, b) => rank(a) - rank(b)).map(problemSignature))];

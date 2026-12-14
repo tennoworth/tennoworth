@@ -31,6 +31,7 @@ export interface Preset {
   defaultSort?: TableSort;
 }
 
+// Names and hints are catalog text (sell.preset.<name>), worded in the view.
 const PRESET_TABLE = {
   default: {
     minPrice: DEFAULT_MIN_PRICE, hideAtLvl: 5, typeFilter: 'all', activeTags: [],
@@ -91,6 +92,8 @@ export interface PresetFilterValues {
   activeTags: Set<string>;
 }
 
+/** What the raw filter `$state` should be set to when the user clicks
+ * preset `name`. */
 export function presetFilterValues(name: PresetName): PresetFilterValues {
   const p = PRESETS[name];
   return {

@@ -1,6 +1,6 @@
-
-// The snapshot is built on the production box's schedule and served from the
-// same origin, so the browser never has to call warframe.market directly.
+// Fetches the pre-scraped market snapshot from /market.json. The snapshot is
+// built on the production box's schedule and served from the same origin, so
+// the browser never has to call warframe.market directly.
 
 import type { Market, PublicMarket } from '../contracts/data';
 import { isMarket, replacesMarket } from '../domain/market';
@@ -18,6 +18,7 @@ async function fetchMarket(response: Promise<Response>): Promise<Market> {
         `In dev, run \`tennoworth-pipeline build\` from the Rust workspace to bootstrap one.`
     );
   }
+  // A 200 is not a snapshot: reject a body that does not satisfy isMarket.
   const body: unknown = await r.json();
   if (!isMarket(body)) throw new Error("The market snapshot is incomplete or malformed.");
   return body;
@@ -32,7 +33,9 @@ export async function loadMarket(): Promise<Market> {
 const PUBLIC_MARKET_URL = '/market-public.json';
 let publicCached: PublicMarket | null = null;
 
-// Until a scrape writes the slim copy, read the full snapshot; Vite's dev server answers a missing file with a 200 index.html.
+// The slim copies are written by the next scrape after a deploy, and a dev
+// checkout has none: until one exists read the full snapshot. The Vite dev
+// server answers a missing file with its index.html and a 200, not a 404.
 async function fetchSlimMarket(url: string, init?: RequestInit): Promise<Market> {
   const response = await fetch(url, init);
   const page = response.ok && /text\/html/.test(response.headers?.get('content-type') ?? '');
@@ -63,12 +66,14 @@ export async function revalidateHomeMarket(current: Market): Promise<Market | nu
   return next;
 }
 
+/** The prerendered pages' refresh: only the fields they read. */
 export async function loadPublicMarket(): Promise<PublicMarket> {
   if (publicCached) return publicCached;
   publicCached = await fetchPublicMarket();
   return publicCached;
 }
 
+/** As revalidateHomeMarket, for the prerendered pages' copy. */
 export async function revalidatePublicMarket(current: PublicMarket): Promise<PublicMarket | null> {
   const next = await fetchPublicMarket({ cache: 'no-cache' });
   if (!replacesMarket(current.updated_at, next.updated_at, Date.now())) return null;
@@ -113,6 +118,11 @@ export interface MarketRefreshLoop {
   stop(): void;
 }
 
+/**
+ * Retry a desktop market refresh on reconnect and periodically while the app
+ * remains open. Concurrent triggers collapse into one queued follow-up so an
+ * online event arriving during a slow failed request is not lost.
+ */
 export function startMarketRefreshLoop(
   refresh: () => Promise<void>,
   runtime: Window = window,

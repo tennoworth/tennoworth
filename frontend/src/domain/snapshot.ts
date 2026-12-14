@@ -1,3 +1,11 @@
+// Persists the last-processed inventory so a page refresh keeps the table: the
+// resolved owned-items map + metadata (~50 KB), not the raw 2 MB
+// inventory.json - small enough for localStorage and avoids re-resolving.
+//
+// Older snapshot shapes are invalidated on load: a missing `kept_lvl` breaks
+// the leveled-mod hide filter, a missing `leveled` lets native holdings treat
+// genuinely-leveled (untradeable) copies as sellable, and missing `rivens`
+// would force re-extraction from the inventory the snapshot does not keep.
 import { readRivens, type OwnedRiven } from './rivens';
 import type { OwnedRecord } from '../contracts/data';
 import type { JsNumber } from '../contracts/generated/web';
@@ -15,7 +23,7 @@ export interface SaveSnapshotInput {
   nativeSnapshotId?: number | null;
   invName: string;
   owned: Map<string, OwnedRecord>;
-  /** Required so a caller cannot drop them by omission. */
+  /** Required so no caller can omit them from the encrypted export. */
   rivens: OwnedRiven[];
 }
 

@@ -22,6 +22,7 @@
       ? new Date(Date.parse(hostCheck.checked_at) - hostCheck.snapshot_age_seconds * 1000).toISOString()
       : null);
   const confirming = $derived(box?.jobs.find(job => job.id === confirm) ?? null);
+  // Poll quickly only while something the page started could still change.
   const settling = $derived(!!box?.jobs.some(job => running(job.unit)
     || (job.last_request && now - Date.parse(job.last_request.at) < 60_000 && !finishedSince(job))));
 

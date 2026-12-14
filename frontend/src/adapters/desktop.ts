@@ -9,13 +9,20 @@ export async function desktopAnnouncements(): Promise<import('../contracts/gener
   return resolveInvoke()('get_announcements');
 }
 
+/**
+ * The Rust struct both scan paths deliver: the `scan_inventory` response and
+ * the `inventory-scanned` event payload. Field names match its serde output.
+ */
 export interface ScanPayload {
   inventory: string;
   snapshot_id: number | null;
 }
 
-/** Shared by the command response and the background-scan event, so an
- *  unattributable snapshot cannot reach the inventory state by either route. */
+/**
+ * Validate a scan's identity and parse its inventory. Shared by the command
+ * response and the background-scan event so an unattributable snapshot cannot
+ * reach the inventory state by either route.
+ */
 export function parseScanPayload(result: ScanPayload): { data: import('../contracts/data').Inventory; snapshotId: number | null } {
   if (result.snapshot_id != null && (!Number.isSafeInteger(result.snapshot_id) || result.snapshot_id <= 0)) throw new Error('Invalid inventory scan identity. Scan again.');
   return { data: JSON.parse(result.inventory), snapshotId: result.snapshot_id };
@@ -29,6 +36,7 @@ export async function desktopSaveProtectionPlan(plan: import('../contracts/prote
   try { await resolveInvoke()('save_protection_plan', { plan }); } catch (error) { rethrowInvoke(error); }
 }
 
+/** The global keep-copies count; rejects with the reason a stored one is unreadable. */
 export async function desktopKeepCopies(): Promise<number> {
   try { return await resolveInvoke()<number>('get_keep_copies'); } catch (error) { return rethrowInvoke(error); }
 }
@@ -37,6 +45,7 @@ export async function desktopSetKeepCopies(count: number): Promise<number> {
   try { return await resolveInvoke()<number>('set_keep_copies', { count }); } catch (error) { return rethrowInvoke(error); }
 }
 
+/** Native operations preserve command error codes for authentication routing. */
 export class TauriTransport implements DesktopCapabilities {
   async getDiagnostics(): Promise<import('../contracts/diagnostics').ProblemHistory> { return resolveInvoke()('get_diagnostics'); }
   async setDiagnosticsEnabled(enabled: boolean): Promise<import('../contracts/diagnostics').ProblemHistory> { return resolveInvoke()('set_diagnostics_enabled', { enabled }); }
@@ -132,8 +141,10 @@ export class TauriTransport implements DesktopCapabilities {
     return parseScanPayload(await resolveInvoke()<ScanPayload>('scan_inventory'));
   }
 
-  // A corrupt or contract-breaking cache reads as "no cache": adopting a future
-  // stamp would block every later refresh.
+  // The `cached_market` command returns the raw cached body (or null). Parse it
+  // here; a corrupt or contract-breaking cache reads as "no cache" so the caller
+  // falls back to the bundled floor rather than crashing the boot or adopting a
+  // future stamp that no later refresh could replace.
   async loadCachedMarket(): Promise<Market | null> {
     const raw = await resolveInvoke()<string | null>('cached_market');
     if (!raw) return null;
@@ -145,6 +156,9 @@ export class TauriTransport implements DesktopCapabilities {
     }
   }
 
+  // The Rust command swallows all network/HTTP failures and returns a no-op
+  // RefreshResult, so this rejects only on a genuine IPC fault. `body` is
+  // present only when `updated`; parse it into the Market to swap in.
   async refreshMarket(): Promise<MarketRefreshResult> {
     const r = await resolveInvoke()<{
       updated: boolean;
@@ -157,11 +171,15 @@ export class TauriTransport implements DesktopCapabilities {
     return { updated: !!r.updated && market !== undefined, updatedAt: r.updated_at ?? null, etag: r.etag ?? null, market };
   }
 
+  // Cached copy first (instant), then the conditional refresh; a refreshed
+  // body wins. Both are Rust-side; the webview never fetches third-party.
   async loadHistory(): Promise<History | null> {
     const usable = (raw: string, from: string): History | null => {
       const h: unknown = JSON.parse(raw);
       const problem = historyProblem(h);
       if (problem === null) return h as History;
+      // A document the contract rejects is otherwise indistinguishable from one
+      // never downloaded, so say which field failed.
       console.warn(`history.json from the ${from} rejected: ${problem}`);
       return null;
     };
@@ -170,11 +188,13 @@ export class TauriTransport implements DesktopCapabilities {
       const raw = await resolveInvoke()<string | null>('cached_history');
       if (raw) best = usable(raw, 'cache');
     } catch {
+      // corrupt/absent cache → refresh decides
     }
     try {
       const r = await resolveInvoke()<{ updated: boolean; body: string | null }>('refresh_history');
       if (r.updated && r.body) best = usable(r.body, 'refresh') ?? best;
     } catch {
+      // IPC fault: keep whatever the cache gave us
     }
     return best;
   }
@@ -195,6 +215,8 @@ export class TauriTransport implements DesktopCapabilities {
     catch (error) { return rethrowInvoke(error); }
     finally { if (this.activePlanRequest === requestId) this.activePlanRequest = null; }
   }
+  // The command returns Option<PendingPlan> - null when there's nothing
+  // queued, matching the HTTP path's 404 → null normalization.
   async getPendingPlan(): Promise<PendingPlan | null> {
     try {
       return await resolveInvoke()<PendingPlan | null>('get_pending_plan');

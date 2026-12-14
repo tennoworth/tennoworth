@@ -1,6 +1,9 @@
 import type { Snapshot, SaveSnapshotInput } from '../domain/snapshot';
 
 
+// The scalar settings the SPA persists. The value is always a short string; the
+// caller owns parsing/validation (the parseInt guard, the VALID_VIEWS set), so
+// the store stays a dumb, byte-faithful key/value - it never interprets a value.
 export type SettingKey =
   | 'filters-open'
   | 'view'
@@ -14,12 +17,15 @@ export type SettingKey =
   /** Sell table columns the user picked, per preset (JSON: preset name, or
    *  'custom' when none is active, to an ordered column-key list). */
   | 'sell-columns'
+  /** Manual Routine checklist state, versioned and validated by the feature. */
   | 'routine-checklist'
   /** Suggested-price rule (JSON, domain/price-rule.ts): basis + platinum offset. */
   | 'price-rule'
   /** Order health filters (JSON, domain/listing-health.ts): tolerance, muted kinds. */
   | 'listing-health'
-  /** `theme.mode` = 'system' | 'light' | 'dark'. public/theme-boot.js reads this key raw before first paint; keep the two in step. */
+  /** Visual theme: `theme.mode` = 'system' | 'light' | 'dark'. Also read RAW
+   *  from localStorage by public/theme-boot.js before first paint (the one
+   *  sanctioned raw read) - keep the key name below in step with it. */
   | 'theme.mode'
   /** Desktop: the App icon choice, 'blue' | 'match' | 'ink' | 'rag'. Native
    *  keeps the resolved colour it applied in its own `app-icon.applied` row. */
@@ -45,10 +51,17 @@ export type SettingKey =
   | 'auto-update';
 
 
+/** The scalar settings every build persists. */
 export interface SettingsStore {
   readonly mode: 'local' | 'tauri';
 
-  /** Must never reject: on a backing-store failure every `getSetting` falls back to its caller default. */
+  /**
+   * Load every scalar setting into an in-memory cache so `getSetting` can be
+   * read synchronously at component-init time - no default-value flash for a
+   * returning user. Called once at boot BEFORE the Svelte app mounts. Must never
+   * reject: a backing-store failure leaves the cache empty and every
+   * `getSetting` falls back to its caller default.
+   */
   hydrate(): Promise<void>;
 
   /** Synchronous after `hydrate()`. `null` = unset (the caller applies its default). */

@@ -4,6 +4,8 @@ import { installTauri, removeTauri } from '../dev/testing/test-utils.js';
 import { createStateStore, LocalStorageStateStore, TauriStateStore, LOCAL_SETTING_KEYS, DESKTOP_SNAPSHOT_KEY } from './state-store';
 import settingKeys from '../../../tests/fixtures/setting-keys.json';
 
+// TauriStateStore + the desktop sniff read the Tauri globals; install/remove
+// them per test so the two modes stay isolated (same pattern as transport.test).
 beforeEach(() => {
   localStorage.clear();
   removeTauri();
@@ -78,6 +80,7 @@ describe('LocalStorageStateStore - key/shape parity with the pre-store code', ()
     expect(localStorage.getItem(lsKey)).toBe(value);
   });
 
+  // Simulate data an older build left behind.
   it.each(CASES)('getSetting(%s) reads a value written by the old direct-localStorage code', async (key, lsKey, value) => {
     localStorage.setItem(lsKey, value);
     const s = new LocalStorageStateStore();
@@ -123,6 +126,7 @@ describe('TauriStateStore - command mapping', () => {
     expect(invoke).toHaveBeenCalledWith('get_setting', { key: 'keep-copies-nudge-dismissed' });
     expect(invoke).toHaveBeenCalledWith('get_setting', { key: 'tray-toast-seen' });
     expect(invoke).toHaveBeenCalledWith('get_setting', { key: 'sell-onboarding-dismissed' });
+    // getSetting is synchronous after hydrate, served from the cache.
     expect(s.getSetting('filters-open')).toBe('1');
     expect(s.getSetting('view')).toBe('baro');
     expect(s.getSetting('keep-copies-nudge-dismissed')).toBeNull();
@@ -144,6 +148,7 @@ describe('TauriStateStore - command mapping', () => {
     const s = new TauriStateStore();
     await s.setSetting('view', 'relics');
     expect(invoke).toHaveBeenCalledWith('set_setting', { key: 'view', value: 'relics' });
+    // Synchronous read reflects the write without another IPC round-trip.
     expect(s.getSetting('view')).toBe('relics');
   });
 
@@ -159,6 +164,8 @@ describe('TauriStateStore - command mapping', () => {
     expect(s.getSetting('dismissed-announcements')).toBe('[]');
   });
 
+  // One write per save: the row the snapshot replaced is deleted by a
+  // native migration, not blanked on every save.
   it('saveSnapshot serializes to the last-owned setting; loadSnapshot deserializes it back', async () => {
     let stored = null;
     const invoke = vi.fn(async (cmd, args) => {

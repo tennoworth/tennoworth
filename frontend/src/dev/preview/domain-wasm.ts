@@ -10,6 +10,12 @@ interface DomainExports {
 
 export const MISSING_DOMAIN_WASM = 'The desktop preview runs the native calculations from WebAssembly. Build them with `bun run build:domain-wasm` in frontend/ (Rust with the wasm32-unknown-unknown target).';
 
+/**
+ * The desktop's `evaluate_domain`, run from the wasm32 build of
+ * rust/market-domain-wasm, so the preview shows native results. The evaluator
+ * returns the native response and throws the native error text - a string, as
+ * the Tauri command rejects with.
+ */
 export async function loadDomainEvaluator(
   fetchModule: () => Promise<Response> = () => fetch(new URL('../generated/market-domain.wasm', import.meta.url)),
 ): Promise<(request: DomainRequest) => DomainResponse> {

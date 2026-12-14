@@ -8,6 +8,7 @@ import type { Market, OwnedRecord, VaultRotation } from '../contracts/data';
 
 const NOW = Date.parse('2026-08-22T00:00:00Z');
 
+// Vault matching is read through the feed's vault row, for a rotation dated ahead.
 function vaultAffects(rotation: VaultRotation, market: Market, held: Map<string, OwnedRecord> | null): string[] {
   const dated = { ...rotation, activation: '2026-08-28T18:00:00Z', expiry: '2026-09-25T18:00:00Z' };
   return buildCalendar({ ...market, de: { vault_rotation: [dated] } }, held, NOW).find((i) => i.kind === 'vault')?.affects ?? [];
@@ -290,7 +291,7 @@ describe('buildCalendar', () => {
   // The producer stamps both fields with the *attempt* when a read failed and
   // there was nothing to carry forward, so `empty_invalid` carries a timestamp
   // that is minutes old while the surface holds no evidence at all. Measuring
-  // age from that stamp reports a failed read as freshly updated.
+  // age from that stamp would report a failed read as freshly updated.
   it('does not measure age from a stamp that records a failed read', () => {
     const market = structuredClone(EVENT_MARKET) as Market;
     market.event_rewards!.events = {
@@ -337,8 +338,8 @@ describe('buildCalendar', () => {
     }
   });
 
-  // At the pipeline's own stale age the calendar says stale too, so a surface
-  // the build warned about never reads as current.
+  // At the pipeline's own stale age the calendar must say stale too, so a
+  // surface the build warned about never reads as current.
   it('turns stale at the age the pipeline warns at', () => {
     const at = (daysAgo: number) => {
       const market = structuredClone(EVENT_MARKET) as Market;
@@ -356,6 +357,8 @@ describe('buildCalendar', () => {
     expect(at(staleDays.stale_days)).toBe(true);
   });
 
+  // The control: an observed surface keeps being measured by its stamp, so a
+  // recent one is fresh and an old one is stale.
   it('still measures an observed surface by its own stamp', () => {
     const fresh = structuredClone(EVENT_MARKET) as Market;
     fresh.event_rewards!.events = {

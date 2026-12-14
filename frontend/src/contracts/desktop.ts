@@ -17,6 +17,14 @@ export interface MarketRefreshResult {
   market?: Market;
 }
 
+/**
+ * The operations the app performs natively. The desktop shell provides these capabilities through Tauri IPC.
+ */
+/**
+ * Automatic-scan preferences and loop status. Generated from the Rust wire
+ * contract, so the cadence list and the field names cannot drift from what the
+ * desktop loop stores and reports.
+ */
 export type { AutoScanSettings, AutoScanStatus } from './generated/desktop';
 export type { ListingOutcomes, OutcomeGroup } from './generated/desktop';
 export type { ItemText } from './generated/desktop';
@@ -25,10 +33,14 @@ import type { AutoScanSettings, AutoScanStatus, NotificationContent, AppIconOutc
 import type { APP_ICON_COLOURS } from './generated/desktop';
 import type { DiagnosticsCapability } from './diagnostics';
 export type { AppIconOutcome } from './generated/desktop';
-/** Trade presence: the user's warframe.market status. */
+/**
+ * Trade presence: the user's warframe.market status. Generated from the Rust
+ * wire contract, like the automatic-scan settings.
+ */
 export type { PresenceChoice, PresenceSettings, PresenceStatus } from './generated/desktop';
 export { PRESENCE_KEEP_FOR_CHOICES } from './generated/desktop';
 import type { PresenceChoice, PresenceSettings, PresenceStatus } from './generated/desktop';
+/** A colour the native side can draw the window and tray icons in. */
 export type AppIconColour = (typeof APP_ICON_COLOURS)[number];
 
 export interface MarketCapability {
@@ -122,9 +134,16 @@ interface PriceReportCapability {
 
 export interface DesktopCapabilities extends DiagnosticsCapability, UsageCapability, PriceReportCapability, MarketCapability, InventoryCapability, OrderCapability, OverlayCapability, AutoScanCapability, PresenceCapability, AppIconCapability, ItemTextCapability, ClipboardCapability { }
 
+// `withGlobalTauri: true` injects `window.__TAURI__` (the public API surface,
+// with `.core.invoke`); `__TAURI_INTERNALS__` is the lower-level object the
+// runtime sniff keys off. Prefer the public core.invoke, fall back to the
+// internals shim.
 export type TauriInvoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 
-// Desktop-only WFM auth: secrets flow webview → Rust once per call and are never returned.
+// Desktop-only WFM auth ops.
+// Not on the DesktopCapabilities interface: the hosted build has no login surface, so
+// these are reachable only from desktop-gated UI. Secrets flow webview → Rust
+// exactly once per call and are never returned.
 
 export interface DesktopWfmStatus {
   /** An encrypted login envelope exists on disk. */
@@ -132,6 +151,8 @@ export interface DesktopWfmStatus {
   /** The desktop process holds the decrypted JWT in memory. */
   unlocked: boolean;
 }
+
+// Live top-of-book prices (desktop only; public WFM v2 endpoint).
 
 export interface LiveTopQuery {
   slug: string;
@@ -180,6 +201,8 @@ export interface BuyerOrder {
   platinum: number;
 }
 
+// Riven auction comps (desktop only; WFM v1 auctions search).
+
 export interface RivenAuctionAttribute {
   url_name: string;
   value: number;
@@ -216,6 +239,8 @@ export interface RivenAuction {
   attributes: RivenAuctionAttribute[];
 }
 
+// Price watches (desktop only).
+
 export interface Watch {
   id: number;
   slug: string;
@@ -227,7 +252,9 @@ export interface Watch {
   threshold: number;
   created_at: string;
   last_price: number | null;
+  /** Unix seconds. */
   last_checked_at: number | null;
+  /** Unix seconds. */
   last_fired_at: number | null;
 }
 
@@ -243,7 +270,7 @@ export interface NewWatch {
 export type { WatchOutcome, WatchOffer, GameNotice } from './generated/desktop';
 export { IN_GAME_CATEGORIES, WATCH_OFFER_FRESH_SECS } from './generated/desktop';
 
-// ---- Trade ledger (desktop only; EE.log detection) ----
+// Trade ledger (desktop only; EE.log detection).
 
 export interface TradeItem {
   name: string;
@@ -253,6 +280,7 @@ export interface TradeItem {
 
 export interface TradeRow {
   id: number;
+  /** Unix seconds. */
   at: number;
   partner: string;
   kind: 'sale' | 'purchase' | 'trade';

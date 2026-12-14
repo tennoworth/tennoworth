@@ -1,6 +1,17 @@
-// DE's item icons are not used: the Fan Content Policy allows game assets only
-// in non-commercial work. A glyph identifies a KIND of thing and is never the
-// only carrier of meaning: every row that shows one also shows its name.
+// Item glyphs, drawn by us.
+//
+// DE publishes an icon for nearly every item in the game and we are not using
+// them: the Fan Content Policy allows game assets only in non-commercial work,
+// and a mirrored PNG per item is real disk for a row that is 20px tall. So
+// these are original marks - one per category, not one per item.
+//
+// House style, matching the app's angular theme: 24×24 box, stroke-only,
+// `currentColor`, 1.5 stroke, mitred joins, square caps, no curves and no
+// rounded corners. They read at 16px, which is the only size that matters.
+//
+// A glyph identifies a KIND of thing. It is never the only carrier of meaning
+// - every row that shows one also shows its name - so a reader who cannot
+// distinguish two marks loses nothing.
 
 export type GlyphName =
   | 'warframe'
@@ -20,6 +31,7 @@ export type GlyphName =
   | 'plat'
   | 'unknown';
 
+/** Path data for each glyph, in a 24×24 box. */
 export const GLYPH_PATHS: Record<GlyphName, string> = {
   warframe: 'M6 9 L12 3 L18 9 L18 16 L12 21 L6 16 Z M6 12 H18',
   primary: 'M3 9 H21 V12 H14 L12 15 H9 L7 12 H3 Z M17 12 V15',
@@ -40,9 +52,13 @@ export const GLYPH_PATHS: Record<GlyphName, string> = {
 };
 
 /**
- * Map a snapshot category or tag to a glyph. Anything unrecognised gets
- * `unknown` rather than a guess: an item wearing the wrong mark is worse than
- * one wearing a blank plate.
+ * Map a snapshot category or tag to a glyph.
+ *
+ * Input is whatever the row carries - `path_to_info.category` ("Warframes",
+ * "Melee") or a WFM tag ("mod", "relic", "prime"). Case and plural are
+ * normalised because the two sources disagree on both. Anything unrecognised
+ * gets `unknown` rather than a guess: an item wearing the wrong mark is worse
+ * than one wearing a blank plate.
  */
 export function glyphFor(category: string | null | undefined): GlyphName {
   if (!category) return 'unknown';

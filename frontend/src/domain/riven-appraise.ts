@@ -1,5 +1,8 @@
-// The price always comes from the user - an offer they received, or their own
-// estimate.
+// Riven appraisal and the comps sample read. Both are native
+// (market_domain::rivens::appraise, which documents why the appraisal reports
+// landmarks rather than a fitted distribution) and run from the view module
+// (native.ts); this file is their call shape. The price always comes from the
+// user - an offer they received, or their own estimate.
 
 import type { RivenAuction } from '../contracts/desktop';
 import type { RivenStatTier } from '../contracts/data';
@@ -10,6 +13,7 @@ export type { Appraisal, AppraisalCaveat, CompsSampleRead };
 
 const num = (v: unknown) => Number(v) || 0;
 
+/** Appraise an offer against a weapon's DE band. */
 export function appraise(
   price: number | null,
   tier: RivenStatTier | null | undefined,
@@ -26,7 +30,8 @@ export function appraise(
   } });
 }
 
-/** What the comps sample on screen is, stated as facts. */
+/** What the comps sample on screen is, stated as facts. WFM's instants are
+ *  read with Date.parse, as the listing-age column beside it reads them. */
 export function describeComps(comps: readonly RivenAuction[], nowMs: number): CompsSampleRead {
   const instant = (ms: number) => (Number.isFinite(ms) ? ms : null);
   return call({ op: 'describe_riven_comps', input: {

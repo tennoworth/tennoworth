@@ -20,6 +20,7 @@ export interface SellRow {
   rank?: number | null;
   /** Of a ranked row's copies, those in use, which it never offers. */
   in_use?: number | null;
+  /** Where those copies are equipped. */
   used_by?: import('./generated/domain').UsedBy | null;
   /** The subtype when it is a variant priced apart (a fish's size). */
   variant?: string | null;

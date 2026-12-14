@@ -1,8 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { LocalStorageStateStore, LOCAL_SETTING_KEYS } from '../adapters/state-store';
 import { initTheme, readThemePref, resolveMode, LOOK, DEFAULT_MODE_PREF } from './theme';
+// The pre-paint boot script, as text: it must know the same key the app
+// persists, and nothing else can pin that (it's a classic script, not a module).
 import bootScript from '../../public/theme-boot.js?raw';
 
+// jsdom has no matchMedia; a stub lets the tests drive "system" resolution.
 function stubMatchMedia(dark: boolean) {
   const listeners = new Set<() => void>();
   const mql = {
@@ -101,6 +104,7 @@ describe('initTheme', () => {
   it('the boot script stamps the same look and reads the same key', () => {
     expect(bootScript).toContain(`'${LOOK}'`);
     expect(bootScript).toContain(LOCAL_SETTING_KEYS['theme.mode']);
+    // The boot script never reads a retired look key.
     expect(bootScript).not.toContain(`getItem('wfminv:theme-look-v1')`);
   });
 });

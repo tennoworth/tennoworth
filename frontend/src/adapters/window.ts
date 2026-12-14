@@ -1,7 +1,9 @@
 import { resolveInvoke } from './runtime';
 import { listenForTauriEvent } from './desktop-update';
 
-// Close goes through CloseRequested like the system button, so it still hides to the tray.
+// The main window draws its own title bar (the status strip), so its buttons
+// call the window plugin directly. Close goes through CloseRequested like the
+// system button did, so it still hides to the tray.
 const call = <T = void>(command: string, args: Record<string, unknown> = {}) => resolveInvoke()<T>(`plugin:window|${command}`, { label: 'main', ...args });
 
 export type ResizeEdge = 'North' | 'NorthEast' | 'East' | 'SouthEast' | 'South' | 'SouthWest' | 'West' | 'NorthWest';
@@ -12,6 +14,7 @@ export interface WindowChrome {
   close(): Promise<void>;
   isMaximized(): Promise<boolean>;
   startResize(edge: ResizeEdge): Promise<void>;
+  /** Called after every resize; maximizing is one. Returns a disposer. */
   onResized(cb: () => void): () => void;
 }
 

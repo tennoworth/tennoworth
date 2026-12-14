@@ -60,13 +60,15 @@ describe('plat', () => {
   });
 
   it('rounds and thousands-separates', () => {
+    // en-US separators; the suite runs with a fixed locale.
     expect(plat(2500)).toBe((2500).toLocaleString());
     expect(plat(2499.6)).toBe((2500).toLocaleString());
     expect(plat(12)).toBe('12');
   });
 
-  // One plat rendering everywhere: a maxed arcane must not read "2500" in one
-  // place and "2,500" in another.
+  // The reason this helper exists: the review modal used avg.toFixed(0) while
+  // the table used Math.round().toLocaleString(), so a maxed arcane read
+  // "2500" in one place and "2,500" in the other.
   it('agrees with the table rendering it used to diverge from', () => {
     expect(plat(2500)).toBe(Math.round(2500).toLocaleString());
   });

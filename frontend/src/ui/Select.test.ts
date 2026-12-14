@@ -1,3 +1,6 @@
+// The drawn dropdown must behave like the native select it replaces: the same
+// name and value for assistive technology, the same keys, and nothing chosen
+// until the user commits.
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import Select from './Select.svelte';

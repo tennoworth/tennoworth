@@ -17,6 +17,7 @@ function tier(over: Partial<RivenStatTier>): RivenStatTier {
   } as RivenStatTier;
 }
 
+/** The native popularity floor (`appraise::LOW_POPULARITY`). */
 const LOW_POPULARITY = 1;
 
 /**
@@ -279,6 +280,7 @@ describe('describeComps', () => {
   });
 });
 
+// The cases both languages read from tests/fixtures/rivens/appraise.json.
 describe('shared fixture', () => {
   it('appraises the shared cases', () => {
     for (const c of fixture.appraise) {

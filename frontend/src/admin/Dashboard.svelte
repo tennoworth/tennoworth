@@ -41,6 +41,7 @@
   let suggestions = $state<Suggestion[]>([]);
   let suggestionError = $state('');
   let suggested = $state<string | null>(restored?.suggested ?? null);
+  // Per browser: a dismissal only hides a proposal, so losing it costs nothing.
   const DISMISSED_KEY = 'tennoworth-admin-dismissed-suggestions-v1';
   function readDismissed(): string[] {
     try { const value = JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '[]'); return Array.isArray(value) ? value.filter(key => typeof key === 'string') : []; }
@@ -76,7 +77,7 @@
   $effect(() => {
     const draft = dirty || pending ? JSON.stringify({ selected, form, baseline, pending, suggested } satisfies SavedDraft) : null;
     try { if (draft) sessionStorage.setItem(DRAFT_KEY, draft); else sessionStorage.removeItem(DRAFT_KEY); }
-    catch { }
+    catch { /* The form still holds the edits; only a reload would lose them. */ }
   });
 
   async function refresh() {
@@ -116,8 +117,9 @@
     catch (cause) { suggestionError = `Calendar suggestions are unavailable: ${cause instanceof Error ? cause.message : 'the market snapshot could not be read.'}`; }
   }
   function dismissSuggestion(key: string) {
+    // Keys of events that have passed are dropped, so the list stays small.
     dismissed = [...dismissed.filter(entry => suggestions.some(suggestion => suggestion.key === entry)), key];
-    try { localStorage.setItem(DISMISSED_KEY, JSON.stringify(dismissed)); } catch { }
+    try { localStorage.setItem(DISMISSED_KEY, JSON.stringify(dismissed)); } catch { /* Hidden until the page reloads. */ }
   }
   onMount(() => {
     void refresh();

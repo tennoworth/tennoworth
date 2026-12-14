@@ -2,6 +2,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { diffOwned, buildSnapshotPayload, serializeSnapshot, deserializeSnapshot } from './snapshot';
 
+// The round-trip both persistence paths share: the desktop store writes these
+// exact bytes into SQLite, and the encrypted export builds the same payload.
 const roundTrip = (input) => deserializeSnapshot(serializeSnapshot(input, Date.now()));
 
 describe('serializeSnapshot / deserializeSnapshot', () => {

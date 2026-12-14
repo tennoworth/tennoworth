@@ -8,6 +8,8 @@ import floorFixture from '../../../tests/fixtures/listing-health/floor.json';
 
 const assessListings = (orders, prefs) => assessReport(orders, prefs).issues;
 const assessListing = (o, prefs) => assessListings([o], prefs);
+// The desktop's verdict on a listing of `quantity` against `owned` scanned
+// copies, as `order_verdicts` sends it on a watched scan.
 const owning = (quantity, owned) => ({
   quantity,
   verdict: { kind: owned === 0 ? 'not_owned' : owned < quantity ? 'excess' : null, listed: quantity, fits: owned < quantity ? owned : null, scanned: owned, given: 0, unsure: 0, certain: true },
@@ -171,6 +173,7 @@ describe('whole-platinum targets', () => {
   });
 
   it('does not let float noise in the lot total add a platinum', () => {
+    // (8.8 - 3) x 5 is 29.000000000000004 in floating point.
     const rule = { rule: { basis: 'low5-avg', offset: -3 }, tolerance: 0, muted: [] };
     const [i] = assessListing(order({ platinum: 7, perTrade: 5, stats: { low5Avg: 8.8 }, live: live({ low_sell: 8, sells: [8] }) }), rule);
     expect(i).toMatchObject({ kind: 'overpriced', suggestedLot: 29 });

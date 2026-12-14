@@ -14,6 +14,8 @@ function scroller(node: HTMLElement): HTMLElement {
   return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
 }
 
+/** `controls` selects the rows inside `node` that hold their place when used;
+ *  `node` is the block that scrolls or gives way as a whole. */
 export function holdPlace(node: HTMLElement, controls = '.bar') {
   let row: Element | null = null;
   let anchor = 0;
@@ -51,6 +53,7 @@ export function holdPlace(node: HTMLElement, controls = '.bar') {
     if (short < -0.5) setHold(hold - short);
   };
 
+  // Without ResizeObserver (jsdom) there is no layout to hold.
   const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(settle);
   if (node.parentElement) observer?.observe(node.parentElement);
   node.addEventListener('pointerdown', mark, true);

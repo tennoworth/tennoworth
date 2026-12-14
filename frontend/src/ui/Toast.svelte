@@ -51,6 +51,7 @@
     line-height: 1.5;
     color: var(--fg);
   }
+  /* The edge is reserved for meaning: only toned toasts carry one. */
   .toast.error { border-left: 3px solid var(--bad); }
   .toast.success { border-left: 3px solid var(--good); }
   .toast-text { min-width: 0; }

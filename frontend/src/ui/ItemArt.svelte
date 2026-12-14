@@ -1,7 +1,11 @@
 <script lang="ts">
+  // Without a name the picture is decorative: the item name sits beside it.
+  // With one, the picture is a button that opens the item in the picture
+  // viewer; the name beside it keeps its own link to warframe.market.
   // A missing or failed picture keeps the slot, so names stay aligned.
   // Not loading="lazy": WebKitGTK never starts a lazy image inside the app's
-  // scrolling main pane.
+  // scrolling main pane, so every row past the first screen stayed blank.
+  // Lists page at 100 rows at most.
   import { t } from '../i18n/i18n.svelte';
   import { itemArtUrl } from './item-art';
   import { showItemArt } from './item-art-viewer.svelte';

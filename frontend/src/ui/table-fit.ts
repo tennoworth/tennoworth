@@ -1,12 +1,29 @@
+// Every table fits its pane in the same steps (design-system.md, "Fitting
+// tables"). Step 0 is the table as designed. Step 1 narrows it: fixed minimum
+// widths give way, cells tighten and headers and names wrap. Each later step
+// hides one more rank of the columns whose header cell carries
+// `data-drop="1|2|3"`, rank 1 first; unmarked columns never hide. Only the
+// header is marked: the rank is copied to the body cells in that column. The
+// scroll box carries the step as `data-fit` and names what is hidden in
+// `data-fit-note`, which shared CSS draws under the table. Sideways scrolling is left only for content that cannot fit
+// even then, such as enlarged text.
+//
+// The same header marks define columns as well as hiding them: `data-group`
+// starts a group of columns (a faint line on its left), and `data-key` marks
+// the column the table is about (a faint wash). Both are copied down like the
+// rank. While the pointer rests on a cell, its column carries `data-hot`, so
+// the reader can see which header a cell belongs to without counting across.
 import { t } from '../i18n/i18n.svelte';
 
 export const MAX_DROP_RANK = 3;
 
+/** The first step at which `fits` holds, or the last step when none does. */
 export function fitStep(fits: (step: number) => boolean, lastStep: number): number {
   for (let step = 0; step < lastStep; step++) if (fits(step)) return step;
   return lastStep;
 }
 
+/** Columns of rank `r` hide from step `r + 1`. */
 export function hidesAt(rank: number, step: number): boolean {
   return rank >= 1 && step >= rank + 1;
 }
@@ -19,17 +36,20 @@ function columnLabel(cell: HTMLElement): string {
   return (cell.dataset.label ?? cell.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
-/** Reports a box's width a frame after it changes: answering inside the
- *  observer callback (as `bind:clientWidth` does) loops. */
+/** Reports a box's width a frame after it changes. A table that plans its
+ *  columns from the width changes its own layout in response; answering
+ *  inside the observer callback (as `bind:clientWidth` does) loops. */
 export function paneWidth(box: HTMLElement, onwidth: (width: number) => void) {
   let frame = 0;
   const report = () => { frame = 0; onwidth(box.clientWidth); };
+  // Without ResizeObserver (jsdom) the box is measured once, like shimmer.ts.
   const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { if (!frame) frame = requestAnimationFrame(report); });
   resize?.observe(box);
   report();
   return { destroy() { resize?.disconnect(); if (frame) cancelAnimationFrame(frame); } };
 }
 
+/** The header marks copied down each column. */
 const COLUMN_MARKS = ['drop', 'group', 'key'] as const;
 type ColumnMarks = Partial<Record<(typeof COLUMN_MARKS)[number], string>>;
 
@@ -40,6 +60,7 @@ function setMarks(cell: HTMLElement, marks: ColumnMarks) {
   }
 }
 
+/** The last header row, one entry per column it spans. */
 function headerColumns(table: HTMLTableElement): ColumnMarks[] | null {
   const headRow = table.tHead?.rows[table.tHead.rows.length - 1];
   if (!headRow) return null;
@@ -52,6 +73,9 @@ function headerColumns(table: HTMLTableElement): ColumnMarks[] | null {
   return columns;
 }
 
+/** Copies each header's marks to the body cells beneath it, and its rank to
+ *  its `<col>`, whose declared width would otherwise hold the column open.
+ *  Rows that span columns (detail rows, empty states) are left whole. */
 export function markColumns(table: HTMLTableElement) {
   const columns = headerColumns(table);
   if (!columns) return;
@@ -67,6 +91,8 @@ export function markColumns(table: HTMLTableElement) {
   }
 }
 
+/** Marks the column under the pointer with `data-hot`, header included.
+ *  `fitTable` installs it; a table that plans its own fit uses it directly. */
 export function columnCursor(box: HTMLElement) {
   let hot: HTMLElement[] = [];
   const clear = () => { for (const cell of hot) delete cell.dataset.hot; hot = []; };
@@ -76,6 +102,7 @@ export function columnCursor(box: HTMLElement) {
     if (!cell || !table || table.parentElement !== box) return clear();
     const width = headerColumns(table)?.length ?? 0;
     const row = cell.parentElement as HTMLTableRowElement;
+    // A cell in a spanning row has no single column.
     if (row.cells.length !== width) return clear();
     const index = (cell as HTMLTableCellElement).cellIndex;
     if (hot[0] && hot.includes(cell as HTMLElement)) return;
@@ -91,6 +118,7 @@ export function columnCursor(box: HTMLElement) {
   return { destroy() { box.removeEventListener('pointerover', over); box.removeEventListener('pointerleave', clear); clear(); } };
 }
 
+/** Fits the table directly inside `box` by measuring it, step by step. */
 export function fitTable(box: HTMLElement) {
   let frame = 0;
   const apply = (step: number) => { box.dataset.fit = String(step); };
@@ -109,6 +137,7 @@ export function fitTable(box: HTMLElement) {
   const schedule = () => { if (!frame) frame = requestAnimationFrame(fit); };
   const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
   resize?.observe(box);
+  // Rows arrive and change after mount; a wider row can need the next step.
   const content = new MutationObserver(schedule);
   content.observe(box, { childList: true, subtree: true, characterData: true });
   void document.fonts?.ready.then(schedule);

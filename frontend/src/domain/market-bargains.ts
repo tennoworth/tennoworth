@@ -1,4 +1,5 @@
-// Mispriced books in the snapshot. A row is a lead to check live.
+// Mispriced books in the snapshot (market_domain::browse::find_bargains, which
+// documents the two shapes and their floors). A row is a lead to check live.
 import type { Market } from '../contracts/data';
 import type { LiveTop } from '../contracts/desktop';
 import type { BargainKind } from '../contracts/generated/web';

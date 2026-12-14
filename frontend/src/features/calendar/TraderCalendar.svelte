@@ -1,10 +1,8 @@
 <script lang="ts">
-  // Dated price shocks, soonest first.
-  //
-  // An unvaulting is the most expensive surprise in prime trading and it is
-  // announced days ahead in worldState - the app just never read it. Rows that
-  // touch something the user holds are marked; rows whose reach we cannot
-  // determine say so rather than reading as "this doesn't affect you".
+  // Dated price shocks, soonest first. An unvaulting is the most expensive
+  // surprise in prime trading and it is announced days ahead in worldState.
+  // Rows that touch something the user holds are marked; rows whose reach we
+  // cannot determine say so rather than reading as "this doesn't affect you".
   import { buildCalendar, type CalendarItem } from '../../domain/calendar-feed';
   import { glyphFor } from '../../ui/glyphs';
   import type { Market, OwnedRecord } from '../../contracts/data';

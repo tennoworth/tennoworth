@@ -1,6 +1,8 @@
 import { DesktopCmdError } from '../contracts/errors';
 import type { TauriInvoke } from '../contracts/desktop';
 
+/** Rethrow an invoke rejection as its typed form. Rust CmdError arrives as a
+ *  plain `{code, message}` object; other commands reject with strings. */
 export function rethrowInvoke(e: unknown): never {
   if (e && typeof e === 'object') {
     const o = e as { code?: unknown; message?: unknown };
@@ -26,6 +28,8 @@ export async function desktopOpenExternalUrl(url: string): Promise<boolean> {
   return await resolveInvoke()<boolean>('open_external_url', { url });
 }
 
+/** Bridge target=_blank links out of Tauri's single webview and into the
+ *  system browser. The Rust command applies the final scheme/host allowlist. */
 export function installDesktopExternalLinkHandler(root: Document = document): () => void {
   if (!isDesktopRuntime()) return () => { };
   const onClick = (event: MouseEvent): void => {
@@ -42,6 +46,11 @@ export function installDesktopExternalLinkHandler(root: Document = document): ()
   return () => root.removeEventListener('click', onClick);
 }
 
+/**
+ * True inside the Tauri desktop webview. Keyed off `__TAURI_INTERNALS__` (the
+ * runtime object Tauri v2 always injects), per the desktop spike - this is a
+ * boot-time constant, not a per-call check.
+ */
 export function isDesktopRuntime(): boolean {
   return (
     typeof globalThis !== 'undefined' &&

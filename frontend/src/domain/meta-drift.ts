@@ -1,3 +1,5 @@
+// Meta Drift's model is native (market_domain::meta_drift, documented there);
+// this file joins its rows to the market's ask and volume and words the delta.
 import type { Market } from '../contracts/data';
 import type { DriftShare, OnlyShare } from '../contracts/generated/web';
 import { call } from './native';

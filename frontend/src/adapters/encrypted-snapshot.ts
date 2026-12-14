@@ -18,6 +18,7 @@ const KEY_LEN_BITS = 256;
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
 
+/** Works for both ArrayBuffer and TypedArray. */
 function toB64(buf: ArrayBuffer | Uint8Array): string {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   let bin = '';
@@ -40,6 +41,10 @@ async function deriveKey(passphrase: string, salt: Uint8Array): Promise<CryptoKe
     false,
     ['deriveKey'],
   );
+  // BufferSource casts: TS 6 narrowed Uint8Array's buffer to ArrayBufferLike,
+  // but WebCrypto's deriveKey signature wants ArrayBufferView<ArrayBuffer>
+  // (excluding SharedArrayBuffer). Our values are fresh random / never shared,
+  // so the cast is safe.
   return crypto.subtle.deriveKey(
     { name: 'PBKDF2', salt: salt as BufferSource, iterations: KDF_ITERATIONS, hash: 'SHA-256' },
     baseKey,
@@ -92,6 +97,7 @@ export async function decryptPayload(blob: EncryptedBlob, passphrase: string): P
   try {
     plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv as BufferSource }, key, ciphertext as BufferSource);
   } catch {
+    // AES-GCM auth failure is the standard "wrong key" signal.
     throw new Error('Wrong passphrase, or the file was modified.');
   }
   try {

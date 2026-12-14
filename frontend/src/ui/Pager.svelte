@@ -6,11 +6,15 @@
   let { window: win, total, label, target, onpage }: {
     window: PageWindow;
     total: number;
+    /** Names the list for assistive technology, e.g. "Trade history pages". */
     label: string;
+    /** The paged list; its top comes back into view after a page change. */
     target?: HTMLElement;
     onpage: (page: number) => void;
   } = $props();
 
+  // The pager sits under up to 100 rows, so after Next the new page would
+  // otherwise open at its bottom.
   async function go(page: number): Promise<void> {
     onpage(page);
     await tick();

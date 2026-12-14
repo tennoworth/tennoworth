@@ -7,6 +7,7 @@ export interface Publisher {
   change(change: Change): Promise<DashboardState>;
   changeEvent(change: EventChange): Promise<DashboardState>;
   publicFeed(): Promise<PublicFeedCheck>;
+  /** The live market snapshot, for its calendar dates. */
   market(): Promise<Market>;
 }
 
@@ -28,6 +29,7 @@ async function call(url: string, body?: unknown): Promise<unknown> {
   } catch {
     throw new Error(unreachable);
   }
+  // An expired Access session never reaches the publisher: the edge redirects to its login page.
   if (response.type === 'opaqueredirect' || response.status === 401) {
     throw new Error('Your sign-in has expired. Unsaved edits stay in this tab: reload the page to sign in again, then retry.');
   }
