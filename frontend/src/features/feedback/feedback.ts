@@ -1,4 +1,4 @@
-import { diagnosticCode, diagnosticError, diagnosticHttpStatus } from '../../contracts/errors';
+import { diagnosticCode, diagnosticError, diagnosticHttpStatus, type DiagnosticDetail } from '../../contracts/errors';
 import type { AutoScanStatus } from '../../contracts/desktop';
 import type { UpdateStatus } from '../../contracts/update';
 import { problemSignatures, type ComponentStates, type ProblemEntry } from '../../contracts/diagnostics';
@@ -19,12 +19,12 @@ export interface FeedbackState {
   view: string;
   phase: string;
   scanning: boolean;
-  scanError: unknown;
+  scanError: DiagnosticDetail | null;
   autoScan: AutoScanStatus | null;
   wfmSession: WfmSession;
   wfmError: unknown;
   marketLoaded: boolean;
-  marketError: unknown;
+  marketError: DiagnosticDetail | null;
   theme: string;
   width: number;
   height: number;
@@ -58,16 +58,16 @@ export function feedbackSnapshot(
     inventory: {
       phase: state.phase,
       scanning: state.scanning,
-      error: diagnosticError(state.scanError),
-      httpStatus: diagnosticHttpStatus(state.scanError),
+      error: state.scanError?.category ?? null,
+      httpStatus: state.scanError?.httpStatus ?? null,
     },
     autoScan: state.autoScan
       ? {
         enabled: state.autoScan.enabled,
         gameRunning: state.autoScan.gameRunning,
         held: state.autoScan.held,
-        error: diagnosticError(state.autoScan.lastError),
-        httpStatus: diagnosticHttpStatus(state.autoScan.lastError),
+        error: state.autoScan.lastError ? (state.autoScan.lastFailure?.category ?? 'unclassified_error') : null,
+        httpStatus: state.autoScan.lastFailure?.httpStatus ?? null,
       }
       : null,
     wfm: {
@@ -75,7 +75,7 @@ export function feedbackSnapshot(
       error: diagnosticCode(state.wfmError) ?? diagnosticError(state.wfmError),
       httpStatus: diagnosticHttpStatus(state.wfmError),
     },
-    market: { loaded: state.marketLoaded, error: diagnosticError(state.marketError) },
+    market: { loaded: state.marketLoaded, error: state.marketError?.category ?? null },
     update: update ? { checked: update.checked, outcome: update.outcome, available: update.available, support: update.support, version: update.version, lastOperation: operation } : { status: 'unavailable', lastOperation: operation },
     environment: { gamingMode: state.gamingMode, webview: state.webview },
     appearance: { theme: state.theme, width: state.width, height: state.height },

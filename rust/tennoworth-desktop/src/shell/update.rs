@@ -8,6 +8,7 @@
 //! bundle signature surfaces later in `install_pending` (minisign against the
 //! pubkey in tauri.conf.json).
 
+use crate::contracts::command_error::{CmdError, ErrorCategory};
 use crate::poison::guard;
 use crate::services::diagnostics::{self, ComponentState, Fault, Problem, ProblemCode};
 use std::sync::Mutex;
@@ -166,6 +167,29 @@ fn classify_check_error(error: &tauri_plugin_updater::Error) -> UpdateCheckOutco
         | Error::TargetNotFound(_)
         | Error::TargetsNotFound(_) => UpdateCheckOutcome::InvalidManifest,
         _ => UpdateCheckOutcome::Unavailable,
+    }
+}
+
+/// The fixed diagnostic category and optional HTTP status of a failed install.
+fn classify_install_error(error: &tauri_plugin_updater::Error) -> (ErrorCategory, Option<u16>) {
+    use tauri_plugin_updater::Error;
+    match error {
+        Error::Minisign(_) | Error::Base64(_) | Error::SignatureUtf8(_) => {
+            (ErrorCategory::SignatureError, None)
+        }
+        Error::Network(_) => (ErrorCategory::ConnectionError, None),
+        Error::Reqwest(e) => {
+            let status = e.status().map(|s| s.as_u16());
+            let category = if e.is_timeout() {
+                ErrorCategory::Timeout
+            } else if status == Some(404) {
+                ErrorCategory::NotFound
+            } else {
+                ErrorCategory::ConnectionError
+            };
+            (category, status)
+        }
+        _ => (ErrorCategory::UnclassifiedError, None),
     }
 }
 
@@ -370,11 +394,13 @@ pub async fn check_and_emit(app: &AppHandle) -> UpdateStatus {
 /// a download error or signature mismatch becomes the banner text, the running
 /// app is untouched, and the update stays retryable. On success the new version
 /// applies when the user restarts.
-pub async fn install_pending(app: &AppHandle) -> Result<(), String> {
-    let update = app
-        .state::<UpdateState>()
-        .pending()
-        .ok_or("No update is pending - check for updates first.")?;
+pub async fn install_pending(app: &AppHandle) -> Result<(), CmdError> {
+    let update = app.state::<UpdateState>().pending().ok_or_else(|| {
+        CmdError::of(
+            "no_pending",
+            "No update is pending - check for updates first.",
+        )
+    })?;
     let pacer = Mutex::new(ProgressPacer::default());
     let total = Mutex::new(None::<u64>);
     let report = |progress: UpdateProgress| {
@@ -402,7 +428,13 @@ pub async fn install_pending(app: &AppHandle) -> Result<(), String> {
                     .install_fault
                     .failed(Problem::new(ProblemCode::InstallFailed));
             }
-            format!("Update could not be installed: {e}")
+            let (category, http_status) = classify_install_error(&e);
+            CmdError::diagnostic(
+                "update_install_failed",
+                format!("Update could not be installed: {e}"),
+                category,
+                http_status,
+            )
         })?;
     app.state::<UpdateState>().install_fault.worked();
     Ok(())
@@ -423,9 +455,10 @@ pub fn update_status(state: State<'_, UpdateState>) -> UpdateStatus {
 }
 
 /// Download + install the pending update from the SPA's "Install update" button
-/// or its automatic-updates choice. Errors surface verbatim in the SPA's banner.
+/// or its automatic-updates choice. Errors surface verbatim in the SPA's banner;
+/// their fixed category and HTTP status ride beside the message.
 #[tauri::command]
-pub async fn install_update(app: AppHandle) -> Result<(), String> {
+pub async fn install_update(app: AppHandle) -> Result<(), CmdError> {
     install_pending(&app).await
 }
 

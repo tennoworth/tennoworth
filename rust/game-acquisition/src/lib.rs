@@ -10,14 +10,17 @@ pub mod error;
 pub mod inventory;
 pub mod scan;
 
-/// The SPA reduces scan failures to fixed categories by reading their text, so
-/// rewording a message here can silently move a real failure into
-/// `unclassified_error`. tests/fixtures/scan-error-categories.json holds the
-/// text both sides check: this asserts the scan produces that text, and
-/// frontend/src/contracts/errors.test.ts asserts its category.
+/// tests/fixtures/scan-error-categories.json holds the message text, failure
+/// kind and diagnostic category each scan source produces: this asserts the
+/// scan produces the text and kind, and the desktop's fixture test asserts the
+/// kind maps to the category and HTTP status (the SPA now reads the typed
+/// category instead of matching this text).
 #[cfg(test)]
 mod message_fixture_tests {
-    use super::{error::ScanError, inventory, scan};
+    use super::{
+        error::{ScanError, ScanFailure},
+        inventory, scan,
+    };
 
     #[derive(serde::Deserialize)]
     struct Fixture {
@@ -29,35 +32,69 @@ mod message_fixture_tests {
         source: String,
         platform: Option<String>,
         message: String,
+        failure: String,
+        #[serde(rename = "httpStatus")]
+        http_status: Option<u16>,
     }
 
-    fn produced(source: &str) -> Option<String> {
+    /// The message and typed failure each fixture source must still produce.
+    fn produced(source: &str) -> Option<(String, ScanFailure)> {
         Some(match source {
-            "game_not_running" => inventory::NOT_RUNNING.to_string(),
-            "no_credentials" => scan::no_creds_message(0),
-            "no_credentials_unusable_pattern" => scan::no_creds_message(2),
-            "endpoint_forbidden" => inventory::short_response_message(
-                reqwest::StatusCode::FORBIDDEN,
-                12,
-                scan::CredSource::RequestUrl,
+            "game_not_running" => (
+                inventory::NOT_RUNNING.to_string(),
+                ScanFailure::GameNotRunning,
             ),
-            "endpoint_not_found" => inventory::short_response_message(
-                reqwest::StatusCode::NOT_FOUND,
-                9,
-                scan::CredSource::LoginId,
+            "no_credentials" => (scan::no_creds_message(0), ScanFailure::CredentialsNotFound),
+            "no_credentials_unusable_pattern" => {
+                (scan::no_creds_message(2), ScanFailure::CredentialsNotFound)
+            }
+            "endpoint_forbidden" => (
+                inventory::short_response_message(
+                    reqwest::StatusCode::FORBIDDEN,
+                    12,
+                    scan::CredSource::RequestUrl,
+                ),
+                ScanFailure::EndpointRejected(403),
             ),
-            "scan_busy" => ScanError::Busy.into_message(),
+            "endpoint_not_found" => (
+                inventory::short_response_message(
+                    reqwest::StatusCode::NOT_FOUND,
+                    9,
+                    scan::CredSource::LoginId,
+                ),
+                ScanFailure::EndpointRejected(404),
+            ),
+            "scan_busy" => (
+                ScanError::Busy.into_message(),
+                ScanError::Busy.failure().expect("busy has a failure kind"),
+            ),
             #[cfg(target_os = "linux")]
-            "ptrace_denied" => scan::ptrace_open_error(
-                "/proc/1/mem",
-                1,
-                std::io::Error::from(std::io::ErrorKind::PermissionDenied),
-            )
-            .to_string(),
+            "ptrace_denied" => (
+                scan::ptrace_open_error(
+                    "/proc/1/mem",
+                    1,
+                    std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+                )
+                .to_string(),
+                ScanFailure::PermissionDenied,
+            ),
             #[cfg(windows)]
-            "open_process_failed" => scan::OPEN_PROCESS_FAILED.to_string(),
+            "open_process_failed" => (
+                scan::OPEN_PROCESS_FAILED.to_string(),
+                ScanFailure::PermissionDenied,
+            ),
             _ => return None,
         })
+    }
+
+    fn failure_name(failure: ScanFailure) -> &'static str {
+        match failure {
+            ScanFailure::GameNotRunning => "game_not_running",
+            ScanFailure::Busy => "scan_busy",
+            ScanFailure::CredentialsNotFound => "credentials_not_found",
+            ScanFailure::PermissionDenied => "permission_denied",
+            ScanFailure::EndpointRejected(_) => "endpoint_rejected",
+        }
     }
 
     #[cfg(target_os = "linux")]
@@ -76,7 +113,7 @@ mod message_fixture_tests {
     }
 
     #[test]
-    fn scan_failures_still_produce_the_text_the_spa_classifies() {
+    fn scan_failures_still_produce_the_text_and_kind_the_spa_reports() {
         let fixture: Fixture = serde_json::from_str(include_str!(
             "../../../tests/fixtures/scan-error-categories.json"
         ))
@@ -88,11 +125,27 @@ mod message_fixture_tests {
                 .as_deref()
                 .is_none_or(|p| p == std::env::consts::OS);
             match produced(&case.source) {
-                Some(text) => assert!(
-                    text.starts_with(&case.message),
-                    "{}: the scan now says {text:?}; update the fixture and the SPA's category",
-                    case.source
-                ),
+                Some((text, failure)) => {
+                    assert!(
+                        text.starts_with(&case.message),
+                        "{}: the scan now says {text:?}; update the fixture",
+                        case.source
+                    );
+                    assert_eq!(
+                        failure_name(failure),
+                        case.failure,
+                        "{}: the failure kind changed; update the fixture",
+                        case.source
+                    );
+                    if let ScanFailure::EndpointRejected(status) = failure {
+                        assert_eq!(
+                            Some(status),
+                            case.http_status,
+                            "{}: the refused HTTP status changed",
+                            case.source
+                        );
+                    }
+                }
                 None => assert!(!here, "{}: no producer for this source", case.source),
             }
         }

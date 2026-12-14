@@ -144,7 +144,7 @@ const PROBE_JS: &str = r#"(function(){
     if (!inv) return Promise.resolve('NO_INVOKE_FN');
     return inv(cmd, args).then(
       function(v){ return { ok: true, value: v === undefined ? null : v }; },
-      function(e){ return { ok: false, code: e && e.code, message: String(e && e.message || e).slice(0, 160) }; }
+      function(e){ return { ok: false, code: e && e.code, category: e && e.category, http_status: e && e.http_status, message: String(e && e.message || e).slice(0, 160) }; }
     );
   }
   function probeFetch(url){
@@ -297,6 +297,20 @@ const PROBE_JS: &str = r#"(function(){
       });
     })
     .then(function(){ return invk('list_snapshots', { limit: 50 }).then(function(v){ R.snapshotsAfterScan = v; }); })
+    // A real scan with no game running rejects with the fixed category and
+    // records the same kind in the problem history, with no HTTP status.
+    .then(function(){ return invkE('scan_inventory').then(function(v){
+      R.scanRejection = v;
+      if (v.ok !== false || v.code !== 'scan_failed' || v.category !== 'game_not_running') {
+        throw new Error('scan_inventory rejection did not carry the typed game_not_running category');
+      }
+      return invk('component_states').then(function(states){
+        R.scanComponent = states && states.scan;
+        if (!R.scanComponent || R.scanComponent.state !== 'failing' || R.scanComponent.code !== 'game_not_running') {
+          throw new Error('scan problem state did not record game_not_running');
+        }
+      });
+    }); })
     // Seed an import snapshot -> source='import' snapshot with item_count == 4.
     .then(function(){ return dropFixture().then(function(v){ R.dropResult = v; return delay(1500); }); })
     .then(function(){ return invk('list_snapshots', { limit: 50 }).then(function(v){ R.snapshotsAfterDrop = v; }); })

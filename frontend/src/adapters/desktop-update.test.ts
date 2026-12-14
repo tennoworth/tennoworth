@@ -49,12 +49,18 @@ describe('command mapping', () => {
     expect(invoke.mock.calls.map((c) => c[0])).toEqual(['update_status']);
   });
 
-  it('installUpdate invokes install_update and surfaces a rejection (bad signature) verbatim', async () => {
-    const invoke = vi.fn().mockRejectedValue('Update could not be installed: signature mismatch');
+  it('installUpdate invokes install_update and surfaces a typed rejection verbatim', async () => {
+    const invoke = vi.fn().mockRejectedValue({
+      code: 'update_install_failed',
+      message: 'Update could not be installed: signature mismatch',
+      category: 'signature_error',
+    });
     installTauri(invoke);
-    await expect(installUpdate()).rejects.toBe(
-      'Update could not be installed: signature mismatch',
-    );
+    await expect(installUpdate()).rejects.toMatchObject({
+      message: 'Update could not be installed: signature mismatch',
+      code: 'update_install_failed',
+      category: 'signature_error',
+    });
     expect(invoke).toHaveBeenCalledWith('install_update');
   });
 
@@ -103,11 +109,23 @@ it('keeps a safe install failure available after reading update status', async (
   const { updateDiagnostics } = await import('./desktop-update');
   const invoke = vi.fn();
   installTauri(invoke);
-  invoke.mockRejectedValueOnce(new Error('404 Not Found https://private/token'));
+  invoke.mockRejectedValueOnce({
+    code: 'update_install_failed',
+    message: 'Update could not be installed: 404 Not Found https://private/token',
+    category: 'not_found',
+    http_status: 404,
+  });
   await expect(installUpdate()).rejects.toThrow('404');
   invoke.mockResolvedValueOnce(NO_UPDATE);
   await updateStatus();
   expect(updateDiagnostics()).toEqual({ operation: 'install', status: 'failed', error: 'not_found' });
+});
+
+it('classifies a JS-origin error without reading its message', async () => {
+  const { updateDiagnostics } = await import('./desktop-update');
+  installTauri(vi.fn().mockRejectedValue(new Error('404 Not Found https://private/token')));
+  await expect(installUpdate()).rejects.toThrow('404');
+  expect(updateDiagnostics()).toEqual({ operation: 'install', status: 'failed', error: 'unclassified_error' });
 });
 
 it.each(['offline', 'rejected', 'invalid_manifest', 'unavailable'])('records a check that ended %s as failed, never completed', async (outcome) => {

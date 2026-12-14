@@ -436,6 +436,11 @@ The registry in `rust/market-domain/src/dispatch.rs` defines a tagged request an
 matching response together. The command computes on a blocking worker and never
 executes orders; existing listing validation, account state and recovery remain
 the authority for mutations.
+Command rejections use the typed `CmdError` shape; the optional `category`
+(fixed `ErrorCategory`, generated into `src/contracts/generated/desktop.ts`) and
+`http_status` are set at the error boundary, so diagnostics and feedback never
+classify an error by its message text. `ProblemCode` remains the stored problem
+history's own add-only vocabulary.
 
 Frontend adapters serialize Maps and optional fields explicitly. Feature
 controllers guard response generations, clear obsolete evidence, expose pending
