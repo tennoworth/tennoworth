@@ -59,7 +59,6 @@ function sources(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) {
-      // Dev-only code (previews, test helpers) does not make a key reachable.
       if (![join(SRC, 'i18n', 'en'), join(SRC, 'i18n', 'locales'), join(SRC, 'dev')].includes(path)) sources(path, out);
     } else if (/\.(ts|svelte)$/.test(name) && !/\.test\.ts$/.test(name)) {
       out.push(path);
@@ -84,7 +83,6 @@ function scan() {
 function reachedBy(template: string, rule: typeof FAMILY | readonly string[], key: string): boolean {
   const [prefix = '', suffix = ''] = template.split('${}');
   if (!key.startsWith(prefix) || !key.endsWith(suffix) || key.length <= prefix.length + suffix.length) return false;
-  // A family's variable is one segment: `a.${}` does not vouch for `a.x.detail`.
   const middle = key.slice(prefix.length, key.length - suffix.length);
   return rule === FAMILY ? !middle.includes('.') : rule.includes(middle);
 }
@@ -102,8 +100,6 @@ describe('English messages', () => {
   });
 
   it('leave a family to its template alone', () => {
-    // A key reached as a plain string is not the family's to vouch for: when
-    // that string goes, the family would keep the key alive.
     const shared = Object.entries(TEMPLATES).filter(([, rule]) => rule === FAMILY)
       .flatMap(([t]) => Object.keys(EN).filter((key) => literals.has(key) && reachedBy(t, FAMILY, key)).map((key) => `${key} (under ${t})`));
     expect(shared.map((s) => `${s} is also a plain string; give the template a member list or move the key`)).toEqual([]);

@@ -5,9 +5,6 @@ import homeMarket from '../../../../tests/fixtures/public-market/home.json';
 
 const sources = import.meta.glob<string>(['../../**/*.ts', '../../**/*.svelte', '!../../**/*.test.ts', '!../../dev/**'], { query: '?raw', import: 'default', eager: true });
 
-// The folders are the rule: src/desktop/ needs the desktop's capabilities,
-// src/site/ is the hosted surface, src/features/ is feature UI either surface
-// may mount, src/ui/ is primitives. Nothing below names a feature.
 const DESKTOP = /^\.\.\/\.\.\/(desktop\/|adapters\/(desktop|services)\.ts$)/;
 const SITE = /^\.\.\/\.\.\/site\//;
 const under = (folder: string) => (path: string) => path.startsWith(`../../${folder}/`);
@@ -43,7 +40,6 @@ describe('architecture boundaries', () => {
   it('keeps domain calculations independent of runtime and presentation', () => {
     const graph = staticGraph();
     for (const [path, source] of Object.entries(sources).filter(([path]) => under('domain')(path))) {
-      // Domain code reads contracts and other domain code, nothing else.
       expect((graph.get(path) ?? []).filter(dependency => !under('domain')(dependency) && !under('contracts')(dependency)), path).toEqual([]);
       const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
       const runtimeCalls: string[] = [];
@@ -80,8 +76,6 @@ describe('architecture boundaries', () => {
   });
 
   it('keeps feature implementations on injected capabilities', () => {
-    // Only main.ts and the two shells choose implementations; everything they
-    // mount receives capabilities.
     const graph = staticGraph();
     const chooses = (path: string) => path === '../../main.ts' || under('desktop/shell')(path) || under('site/shell')(path) || under('adapters')(path) || under('admin')(path);
     for (const [path, dependencies] of graph) {
@@ -124,9 +118,6 @@ describe('architecture boundaries', () => {
   });
 });
 
-// The hosted roots: every module main.ts loads from site/, read from main.ts
-// itself so a new entry cannot be left unchecked, and the prerender entry,
-// which renders the pages main.ts later hydrates.
 const PRERENDER = '../../site/pages/render.ts';
 function hostedEntries(): string[] {
   const loaded = Array.from(sources['../../main.ts'].matchAll(/import\('\.\/(site\/[^']+\.svelte)'\)/g), match => `../../${match[1]}`);
@@ -143,7 +134,6 @@ function graph(runtimeOnly: boolean): Map<string, string[]> {
     const dependencies: string[] = [];
     for (const specifier of imports(source, runtimeOnly)) {
       if (!specifier.startsWith('.')) continue;
-      // Keys are relative to src/dev/gates/, two levels below src/.
       const target = '../..' + new URL(specifier, new URL(path, 'https://source.invalid/src/dev/')).pathname;
       const resolved = [target, target + '.ts', target + '.svelte', target.replace(/\.js$/, '.ts')].find(candidate => candidate in sources);
       if (resolved) dependencies.push(resolved);

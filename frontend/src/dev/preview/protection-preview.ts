@@ -5,7 +5,6 @@ import type { ProtectionInventory, ProtectionPlan, ProtectionState } from '../..
 
 export type Evaluate = (request: DomainRequest) => DomainResponse;
 
-/** What the preview's account holds for `protection_state`. */
 export interface PreviewProtection {
   plan: ProtectionPlan;
   reserveCopies: number;
@@ -29,8 +28,6 @@ function recipe(market: Market, set: string): Recipe {
   return { parts, error };
 }
 
-/** Native holdings over the preview's account, judging its orders as the
- *  desktop does on a scan it watched since. */
 function holdings(evaluate: Evaluate, market: Market, account: PreviewProtection, rows: HeldRow[], scan: 'missing' | 'latest' | 'unverified'): Omit<Holdings, 'issues'> & { issues: string[] } {
   const latest = scan === 'latest';
   const sets = [account.plan.goal, ...(account.orders ?? []).map(order => order.slug)].filter((slug): slug is string => !!slug && (slug === account.plan.goal || slug.endsWith('_set')));
@@ -55,7 +52,6 @@ function holdings(evaluate: Evaluate, market: Market, account: PreviewProtection
     // says were listed since.
     book_at_scan: Object.fromEntries((account.orders ?? []).filter(order => !account.listedSince?.includes(order.id)).map(order => [order.id, order.quantity])), started_at: null, evidence: latest ? { kind: 'watched' } : { kind: 'none', gap: 'no_scan' }, unresolved: 0,
   };
-  // The preview's holdings op words each issue natively (Issue::message).
   return evaluate({ operation: 'holdings', input } as unknown as DomainRequest) as unknown as Omit<Holdings, 'issues'> & { issues: string[] };
 }
 
@@ -74,26 +70,16 @@ function asScanned(market: Market, rows: HeldRow[]): HeldRow[] {
   return [...parts.values()];
 }
 
-/** The desktop's `order_verdicts` for the preview: the sample's own rows as
- *  its latest scan. */
 export function previewOrderVerdicts(evaluate: Evaluate, market: Market, account: PreviewProtection, rows: HeldRow[]): OrderVerdicts {
   if (account.snapshotId == null) return { evidence: { kind: 'none', gap: 'no_scan' }, orders: {}, checked: { count: 0, of: 0 }, watched_until: null };
   const held = holdings(evaluate, market, account, asScanned(market, rows), 'latest');
   return { evidence: { kind: 'watched' }, orders: held.orders, checked: held.listings_checked, watched_until: Date.now() + 24 * 60 * 60 * 1000 };
 }
 
-/**
- * The desktop's `protection_state` for the preview: the rows the view sends,
- * read as the latest scan when they name the preview's snapshot, answered by
- * native holdings compiled to WebAssembly.
- */
 export function previewProtection(evaluate: Evaluate, market: Market, account: PreviewProtection, inventory: ProtectionInventory, scanned: HeldRow[]): ProtectionState {
   const latest = account.snapshotId != null && inventory.snapshot_id === account.snapshotId;
   const scan = account.snapshotId == null ? 'missing' : latest ? 'latest' : 'unverified';
   const held = holdings(evaluate, market, account, scan === 'missing' ? [] : inventory.rows, scan);
-  // What the listings hold is `order_verdicts`' answer, over the sample's
-  // whole scan (`scanned`) as a game scan holds it; the allocation keeps the
-  // rows the view sends.
   const listings = scan === 'latest' ? holdings(evaluate, market, account, asScanned(market, scanned), scan) : held;
   return {
     plan: account.plan, snapshot_id: latest ? account.snapshotId : null,

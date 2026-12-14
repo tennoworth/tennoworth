@@ -22,14 +22,10 @@ const SAMPLE_COMMUNITY_RIVEN_PRICES: CommunityRivenPrice[] = [
 export async function installPreview() {
   const scenario = new URLSearchParams(location.search).get('sample');
   const loadAnnouncements = new HostedTransport().loadAnnouncements;
-  // Loaded once; a missing build rejects each calculation with how to build
-  // it, while the rest of the preview keeps working.
   const domain = loadDomainEvaluator();
   domain.catch(error => console.error(error));
   let market: Promise<Market> | null = null;
   const previewMarket = () => market ??= fetch('/market.json').then(response => response.json() as Promise<Market>);
-  // Started now, so the preview's protection state answers about as
-  // promptly as the IPC it stands in for.
   void previewMarket().catch(() => undefined);
   const preview = scenario !== null
     ? (await import('./preview-data')).createPreview(
@@ -78,13 +74,7 @@ export async function installPreview() {
     overlay_status: { state: 'disabled', backend: 'x11-window', presentationBackend: 'tauri-window', placement: 'anchored', ocrReady: true, ocrLanguage: 'en' },
     setup_overlay_capture: { state: 'watching', backend: 'x11-window', presentationBackend: 'tauri-window', placement: 'anchored', ocrReady: true, ocrLanguage: 'en' },
   };
-  // The automatic-scan status mirrors the stored preferences in the real app
-  // (the loop republishes them every tick), so the preview carries the two
-  // together rather than letting a stale status contradict the toggle.
   let autoScanSettings = { enabled: false, cadenceMinutes: 30, adoptAutomatically: true };
-  // The desktop store keeps settings + the reload-restore snapshot in SQLite
-  // via get_setting/set_setting; back those onto localStorage so a seeded
-  // browser snapshot round-trips exactly like the real thing.
   let protectionPlan: ProtectionPlan = { reserves: {}, goal: null };
   // `price-sharing` offers the opt-in prompt; `price-sharing-error` refuses the save.
   let priceReports = { enabled: false, available: scenario?.startsWith('price-sharing') ?? false, sent_this_week: 0, rivens: false };
@@ -247,11 +237,8 @@ export async function installPreview() {
         .catch(() => null);
     }
     if (cmd === 'copy_text') {
-      // Recorded so a browser check can tell the native route from the webview's own.
       (globalThis as Record<string, unknown>).__previewCopied = String(args?.text);
-      // Also fill the browser clipboard for checks that read it back; WebKit may
-      // refuse or never settle a write no click started, so it is not awaited.
-      try { void navigator.clipboard?.writeText(String(args?.text)).catch(() => {}); } catch { /* best effort */ }
+      try { void navigator.clipboard?.writeText(String(args?.text)).catch(() => {}); } catch { }
       return Promise.resolve(null);
     }
     if (cmd === 'test_notification') return Promise.resolve('Test sent (preview).');
@@ -260,10 +247,6 @@ export async function installPreview() {
   };
   const w = globalThis as Record<string, unknown>;
   w.__TAURI_INTERNALS__ = { invoke };
-  // Event-driven UI (background-scan results, notifications) is invisible in a
-  // preview whose listen() is a no-op. Registering handlers and exposing one
-  // emit entry point lets a browser check drive those surfaces, the same way
-  // the native app pushes them.
   const handlers = new Map<string, (event: { payload: unknown }) => void>();
   w.__TENNOWORTH_PREVIEW_EMIT__ = (name: string, payload: unknown) =>
     handlers.get(name)?.({ payload });

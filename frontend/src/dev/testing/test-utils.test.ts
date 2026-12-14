@@ -10,10 +10,6 @@ describe('ipcAnswer', () => {
   });
 
   it('is how the suites answer, not structuredClone', () => {
-    // Under the VM pool structuredClone returns another realm's objects, which
-    // $state leaves unproxied; a mock built with it tests a component the app
-    // never runs. Adapters and shared UI mount components too, so every suite
-    // is checked except those whose subject is a pure function with no $state.
     const pure = [
       /^\/src\/domain\//,
       /^\/src\/site\/pages\/model\.test\.ts$/,

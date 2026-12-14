@@ -5,13 +5,10 @@ const files = import.meta.glob<string>('../../**/*.svelte', { query: '?raw', imp
 
 const styleOf = (source: string) => (source.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? '').replace(/\/\*[\s\S]*?\*\//g, '');
 
-// Vitest serves CSS imports empty, so the shared sheets are read from disk.
 const sharedSheets = Object.fromEntries(['src/app.css', 'src/shell.css'].map((path) => [path, readFileSync(path, 'utf8')]));
 
 const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
-// app.css defines the tokens, so it is the one sheet that may hold colours;
-// its spacing and text sizes take the same scale as every other sheet.
 const componentSheets: [string, string][] = [
   ...Object.entries(files).map(([file, source]) => [file.replace(/^(\.\.\/)+/, 'src/'), styleOf(source)] as [string, string]),
   ['src/shell.css', withoutComments(sharedSheets['src/shell.css'])],
@@ -48,7 +45,6 @@ const scaleExceptions: { file: string; selector: string; decl: string; why: stri
   },
 ];
 
-// A var() with a fallback is tested as its fallback, so a literal cannot hide there.
 const withoutVars = (value: string) => {
   let out = value;
   for (let prev = ''; prev !== out; ) {
@@ -61,7 +57,6 @@ const withoutVars = (value: string) => {
 const sizeKeyword = /^(?:xx?x?-)?(?:small|large)$|^(?:medium|smaller|larger)$/;
 const fontPrefix = /^(?:normal|italic|oblique|small-caps|bold|bolder|lighter|(?:semi-|extra-|ultra-)?(?:condensed|expanded)|\d{3})$/;
 
-// Splits on spaces and `/` outside parentheses, so `calc(1rem * 0.7)` is one token.
 function fontTokens(value: string): string[] {
   const out: string[] = [];
   let depth = 0;
@@ -75,8 +70,6 @@ function fontTokens(value: string): string[] {
   return out;
 }
 
-// The size slot of the `font` shorthand is the first token after style, weight
-// and stretch; anything there but a variable is a literal size.
 function fontSizeLiteral(value: string): boolean {
   const tokens = fontTokens(value);
   if (tokens.length === 1) return /\d/.test(tokens[0]) || sizeKeyword.test(tokens[0]);
@@ -84,11 +77,9 @@ function fontSizeLiteral(value: string): boolean {
   return size !== undefined && size !== 'V';
 }
 
-// Spacing over 2px in px, or in rem/em at the 16px root.
 const spacingLiteral = (value: string) =>
   [...value.matchAll(/([\d.]+)(px|r?em)\b/g)].some(([, n, unit]) => Number(n) * (unit === 'px' ? 1 : 16) > 2);
 
-// `font-size: 0` hides a label that stays in the accessibility tree; it is not a size.
 function scaleLiterals(css: string): { selector: string; decl: string }[] {
   const found: { selector: string; decl: string }[] = [];
   for (const [, rawSelector, body] of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {

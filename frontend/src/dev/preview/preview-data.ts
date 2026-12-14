@@ -10,7 +10,6 @@ import { previewOrderVerdicts, previewProtection, type Evaluate } from './protec
 import type { ProtectionInventory, ProtectionPlan } from '../../contracts/protection';
 import type { Market } from '../../contracts/data';
 
-// This module is dynamically imported only by the development preview.
 export function createPreview(scenario: string, announcementFeed: AnnouncementFeed | null = null, largeSlugs: string[] = [], native?: { evaluate: Promise<Evaluate>; market: () => Promise<Market> }) {
   const now = Math.floor(Date.now() / 1000);
   const owned = new Map<string, { count: number; name: string; type: string; slug: string; subtype: string | null; kept_lvl: number | null; leveled: number; rank?: number; in_use?: number; used_by?: UsedBy }>([
@@ -35,7 +34,6 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   }
   // `sell-sizes`: one fish in two sizes, each priced by its own tier.
   const sizesSample = scenario === 'sell-sizes';
-  /** The market the sample serves: with `sell-sizes`, the fish priced by size. */
   const marketFor = (market: Market): Market => {
     if (!sizesSample) return market;
     const tier = (low: number) => ({ avg: low, low_sell: low, low5_avg: low, low20_avg: low, top_buy: low - 1, vol: 12, ratio: 1, buys: 2, sells: 6, median_now: low, median_90d: low });
@@ -48,10 +46,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   if (scenario === 'orders-pricing') {
     owned.set('arcane_momentum', { count: 2, name: 'Arcane Momentum', type: 'Arcanes', slug: 'arcane_momentum', subtype: null, kept_lvl: null, leveled: 0 });
   }
-  // Seed rows must not survive based on their position in the current snapshot.
   if (scenario === 'large') owned.clear();
-  // A relic arrives held intact, as a scan reports it, so the large sample
-  // carries the relic plan request of a player with many relics.
   largeSlugs.forEach((slug, i) => {
     const name = slug.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
     const relic = slug.endsWith('_relic');
