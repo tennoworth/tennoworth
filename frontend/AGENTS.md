@@ -205,9 +205,13 @@ through composition rather than importing concrete adapters. Generated contracts
 live in `src/contracts/generated/`; follow ../docs/architecture.md when changing
 native request/response shapes. Browser previews do not verify native registration.
 
-Listing/order commands reject with a typed `{code, message}` CmdError that
+Listing/order commands reject with a typed `{ code, message }` CmdError that
 surfaces as `DesktopCmdError` - `needs_login` opens the sign-in dialog and
-`needs_unlock` opens the saved sign-in (`unlock_jwt`, no input asked).
+`needs_unlock` opens the saved sign-in (`unlock_jwt`, no input asked). A command
+error also carries optional `category` (the fixed `ErrorCategory` generated
+from Rust) and `http_status`; both are set where the error is produced and read
+by diagnostics/feedback, never recovered by matching message text. Controllers
+that show a display string keep the typed detail beside it (`errorDetail`).
 
 An auth-gated surface that fetches on mount (MyOrdersPanel) must route a
 `needs_login` / `needs_unlock` rejection to the auth dialogs via an
@@ -227,12 +231,19 @@ never type an event name as a string literal.
 
 ## Encrypted snapshots
 
-Encrypted snapshot import/export uses WebCrypto through
-`src/adapters/encrypted-snapshot.ts` and `src/contracts/encrypted-snapshot.ts`.
-Preserve the PBKDF2-HMAC-SHA256 (600,000 iterations) and AES-256-GCM envelope,
-with fresh salt and IV for each export. WFM JWT encryption and credentials
-remain Rust-side; snapshot encryption does not permit exposing those secrets.
-Follow ../SECURITY.md for trust boundaries.
+Encrypted snapshot import/export builds its payload in the webview
+(`domain/snapshot.ts::buildSnapshotPayload`) and encrypts/decrypts in Rust
+(`services/inventory/export.rs`; Tauri commands `encrypt_snapshot` /
+`decrypt_snapshot`). Preserve the `wfminv-encrypted-v1` envelope:
+PBKDF2-HMAC-SHA256 (600,000 iterations) and AES-256-GCM, fresh 16-byte salt and
+12-byte IV per export, ciphertext with its 16-byte tag appended. Shipped files
+are data: `tests/fixtures/encrypted-export/old-export.json` pins both
+decryption of a WebCrypto-produced file and the exact writer. The webview keeps
+only the synchronous passphrase-floor check and format pre-screen, and maps
+native error codes to `t()` keys - never render Rust prose. No TS crypto copy,
+not even in the preview (its stub returns fixed plaintext). WFM JWT encryption
+and credentials remain Rust-side; snapshot encryption does not permit exposing
+those secrets. Follow ../SECURITY.md for trust boundaries.
 
 ---
 

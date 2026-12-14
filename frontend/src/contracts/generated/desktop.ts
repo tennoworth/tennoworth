@@ -57,6 +57,10 @@ lastScanAt: number | null,
  */
 lastError: string | null,
 /**
+ * The fixed category and HTTP status of `last_error`, when one was recorded.
+ */
+lastFailure: FailureDetail | null,
+/**
  * Unix seconds of the next scheduled attempt, when one is scheduled.
  */
 nextCheckAt: number | null,
@@ -71,7 +75,17 @@ export type BaroNotificationValue = { best: Array<BaroPick>, more_tradeable: num
 
 export type BaroPick = { name: string, platPerDucat: number, };
 
-export type CmdError = { code: string, message: string, };
+export type CipherParams = { name: string, iv: string, };
+
+export type CmdError = { code: string, message: string,
+/**
+ * Fixed diagnostic category, set where the failure is classified.
+ */
+category?: ErrorCategory,
+/**
+ * HTTP status of the refused/failed request, captured at the boundary.
+ */
+http_status?: number, };
 
 export type ComponentState = { "state": "unknown" } | { "state": "working" } | { "state": "failing", area: ProblemArea, code: ProblemCode, http_status?: number | null, };
 
@@ -81,7 +95,13 @@ export type DigestNotification = { opportunities: Array<DigestOpportunity>, inve
 
 export type DigestOpportunity = { name: string, quantity: number, price: number, };
 
+export type EncryptedBlob = { format: string, created: string, kdf: KdfParams, cipher: CipherParams, ciphertext: string, };
+
+export type ErrorCategory = "game_not_running" | "credentials_not_found" | "scan_busy" | "endpoint_rejected" | "permission_denied" | "numeric_out_of_range" | "not_found" | "timeout" | "signature_error" | "connection_error" | "unclassified_error";
+
 export type Evidence = { "kind": "none", "gap": Gap } | { "kind": "unwatched" } | { "kind": "watched_old" } | { "kind": "watched" };
+
+export type FailureDetail = { category: ErrorCategory, httpStatus?: number, };
 
 export type FrontendFailure = "startup_failed" | "render_failed" | "unhandled_error" | "unhandled_rejection";
 
@@ -278,6 +298,8 @@ ranks: Array<Array<string>>,
  */
 drain: number | null, };
 
+export type KdfParams = { name: string, hash: string, iterations: number, salt: string, };
+
 export type Keep = {
 /**
  * Copies of every unranked item kept back.
@@ -447,7 +469,7 @@ detail: string | null, settings: PresenceSettings, };
 
 export type ProblemArea = "scan" | "definitions" | "market" | "update" | "overlay" | "trades" | "storage" | "wfm" | "crash" | "frontend" | "webview";
 
-export type ProblemCode = "credentials_not_found" | "permission_denied" | "endpoint_rejected" | "unsigned" | "pattern_rejected" | "reward_marker_rejected" | "http_error" | "signature_invalid" | "body_invalid" | "cache_write_failed" | "rejected" | "invalid_manifest" | "unavailable" | "install_failed" | "capture_failed" | "ocr_failed" | "layout_not_found" | "presentation_failed" | "ledger_blocked" | "log_unreadable" | "newer_schema" | "backup_failed" | "open_failed" | "diagnostics_reset" | "auth_rejected" | "keyring_unavailable" | "presence_failed" | "stream_failed" | "listing_unknown_outcome" | "panic" | "abnormal_exit" | "startup_failed" | "render_failed" | "unhandled_error" | "unhandled_rejection" | "page_crashed" | "page_memory_limit" | "page_failed" | "renderer_exited" | "browser_exited" | "gpu_exited";
+export type ProblemCode = "game_not_running" | "scan_busy" | "credentials_not_found" | "permission_denied" | "endpoint_rejected" | "unsigned" | "pattern_rejected" | "reward_marker_rejected" | "http_error" | "signature_invalid" | "body_invalid" | "cache_write_failed" | "rejected" | "invalid_manifest" | "unavailable" | "install_failed" | "capture_failed" | "ocr_failed" | "layout_not_found" | "presentation_failed" | "ledger_blocked" | "log_unreadable" | "newer_schema" | "backup_failed" | "open_failed" | "diagnostics_reset" | "auth_rejected" | "keyring_unavailable" | "presence_failed" | "stream_failed" | "listing_unknown_outcome" | "panic" | "abnormal_exit" | "startup_failed" | "render_failed" | "unhandled_error" | "unhandled_rejection" | "page_crashed" | "page_memory_limit" | "page_failed" | "renderer_exited" | "browser_exited" | "gpu_exited";
 
 export type ProblemEntry = {
 /**

@@ -1,4 +1,4 @@
-import { diagnosticError } from '../contracts/errors';
+import { asError, diagnosticError } from '../contracts/errors';
 import { UPDATE_AVAILABLE_EVENT, UPDATE_PROGRESS_EVENT, type UpdateProgress, type UpdateStatus } from '../contracts/update';
 // Desktop auto-update surface. Desktop-only by construction - every entry
 // point invokes a Tauri command, so nothing here is reachable in the hosted
@@ -29,8 +29,9 @@ async function trackedUpdate<T>(
     lastOperation = { operation, ...settle(result) };
     return result;
   } catch (error) {
-    lastOperation = { operation, status: 'failed', error: diagnosticError(error) };
-    throw error;
+    const failure = asError(error);
+    lastOperation = { operation, status: 'failed', error: diagnosticError(failure) };
+    throw failure;
   }
 }
 
@@ -81,6 +82,8 @@ export function onUpdateProgress(cb: (p: UpdateProgress) => void): () => void {
  * function is safe to call before asynchronous registration finishes.
  */
 export function listenForTauriEvent<T>(event: string, cb: (payload: T) => void): () => void {
+  // SAFETY: Tauri's webview injects __TAURI__.event.listen at runtime; the cast
+  // only names that injected shape for the optional read below.
   const w = globalThis as unknown as {
     __TAURI__?: {
       event?: {
@@ -116,6 +119,7 @@ export function listenForTauriEvent<T>(event: string, cb: (payload: T) => void):
     try {
       unlisten?.();
     } catch {
+      // A failed unlisten cannot be retried or change the listener's state.
     }
     unlisten = undefined;
   };

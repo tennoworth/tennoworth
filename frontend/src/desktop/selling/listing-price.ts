@@ -1,8 +1,7 @@
 import type { Market } from '../../contracts/data';
 import type { ListingCandidate } from '../../contracts/listing';
-import { variantEntry } from '../../domain/market';
 import { call } from '../../domain/native';
-import { rankEvidence, type PriceRule } from '../../domain/price-rule';
+import type { PriceRule } from '../../domain/price-rule';
 
 /** The per-copy price a new listing of this row starts at, for `quantity`
  *  copies (market_domain::listing::listing_price). The listing review
@@ -16,9 +15,19 @@ export function listingPrice(
   rule: PriceRule | null | undefined,
   market: Market | null | undefined,
 ): number {
-  const entry = row.market ?? variantEntry(market?.items?.[row.slug], row.subtype);
+  const item = row.market ?? market?.items?.[row.slug] ?? null;
   return call({
     op: 'listing_price',
-    input: { ask: row.clearing_price, rule: rule ?? null, evidence: rankEvidence(entry, row.rank, lot.bulk), session: row.session != null, bulk: lot.bulk, quantity: lot.quantity },
+    input: {
+      ask: row.clearing_price,
+      rule: rule ?? null,
+      session: row.session != null,
+      bulk: lot.bulk,
+      quantity: lot.quantity,
+      item,
+      apply_variant: row.market == null,
+      subtype: row.subtype ?? undefined,
+      rank: row.rank ?? undefined,
+    },
   });
 }

@@ -1,4 +1,4 @@
-import { encryptPayload } from '../../src/adapters/encrypted-snapshot';
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { pickOption } from '../pick-option';
 
@@ -166,11 +166,14 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByLabel('Extra copies', { exact: true }).fill('5');
     await page.getByRole('button', { name: 'Set quantity', exact: true }).click();
     await page.getByRole('button', { name: 'Save keep rules', exact: true }).click();
-    const backup = await encryptPayload({ invName: 'One copy restored', ts: 1_780_000_000_000, owned: [['primed_flow', { slug: 'primed_flow', name: 'Primed Flow', count: 1, leveled: 0, type: 'RawUpgrades', kept_lvl: null, subtype: null }]], nativeSnapshotId: 1 }, 'review-test-passphrase');
+    // The preview answers decrypt_snapshot with this passphrase's fixed payload;
+    // the file only has to pass the dialog's synchronous envelope pre-screen.
+    const fixture = JSON.parse(readFileSync(new URL('../../../tests/fixtures/encrypted-export/old-export.json', import.meta.url), 'utf8'));
+    const backup = JSON.stringify(fixture.blob);
     await page.getByRole('button', { name: 'Refresh ▾', exact: true }).click();
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Restore…', exact: true }).click();
-    await (await chooser).setFiles({ name: 'inventory.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
+    await (await chooser).setFiles({ name: 'inventory.json', mimeType: 'application/json', buffer: Buffer.from(backup) });
     const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Restore encrypted snapshot' }) });
     await dialog.getByLabel('Passphrase', { exact: true }).fill('review-test-passphrase');
     await dialog.getByRole('button', { name: 'Review restore', exact: true }).click();

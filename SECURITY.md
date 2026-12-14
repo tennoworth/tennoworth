@@ -365,10 +365,15 @@ The encrypted export feature (**Export…** in the scan menu) uses:
   recommendation) for key derivation.
 - **AES-256-GCM** for encryption, with a fresh 12-byte IV and 16-byte
   salt per export.
-- All via the desktop webview's native WebCrypto API. No third-party crypto
-  libraries.
+- The envelope is encrypted and decrypted in Rust using the RustCrypto
+  `pbkdf2` and `aes-gcm` crates; the same `aes-gcm` crate encrypts the WFM
+  sign-in file at rest. The webview only builds the snapshot payload JSON,
+  pre-screens the format and shows the result.
 
-Source: `frontend/src/adapters/encrypted-snapshot.ts`.
+Source: `rust/tennoworth-desktop/src/services/inventory/export.rs` (Tauri
+commands `encrypt_snapshot` / `decrypt_snapshot`). Passphrases are held in
+zeroizing buffers while native code runs; zeroization is best effort - copies
+remain in the webview string, the IPC JSON and the serde buffer.
 
 **The desktop app's saved warframe.market sign-in (`wfm-jwt.enc`)** is
 encrypted with AES-256-GCM under a random key created for each sign-in.

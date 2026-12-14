@@ -30,3 +30,4 @@ mod page;
 pub mod rivens;
 pub mod sell_filter;
 pub mod tags;
+pub mod tiers;

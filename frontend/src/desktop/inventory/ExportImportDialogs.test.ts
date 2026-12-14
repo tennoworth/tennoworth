@@ -3,13 +3,11 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/sv
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import passphraseCases from '../../../../tests/fixtures/passphrase-floor.json';
 import ExportImportDialogs from './ExportImportDialogs.svelte';
-import { encryptPayload, decryptPayload } from '../../adapters/encrypted-snapshot';
+import { DesktopCmdError } from '../../contracts/errors';
 import type { OwnedRiven } from '../../domain/rivens';
 
-vi.mock('../../adapters/encrypted-snapshot', () => ({
-  encryptPayload: vi.fn(),
-  decryptPayload: vi.fn(),
-}));
+const services = vi.hoisted(() => ({ encryptSnapshot: vi.fn(), decryptSnapshot: vi.fn() }));
+vi.mock('../shell/desktop-context', () => ({ useDesktopServices: () => services }));
 
 const encryptedFile = JSON.stringify({
   format: 'wfminv-encrypted-v1',
@@ -58,7 +56,8 @@ async function enterPassphrase() {
 }
 
 beforeEach(() => {
-  vi.mocked(decryptPayload).mockReset();
+  services.decryptSnapshot.mockReset();
+  services.encryptSnapshot.mockReset();
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
     configurable: true,
     value() { this.setAttribute('open', ''); },
@@ -84,18 +83,18 @@ describe('encrypted inventory restore confirmation', () => {
     expect(screen.getByText(/wfminv-backup\.json/)).toBeTruthy();
     expect(document.querySelector('input[type="file"]')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByText('Replace current inventory?').parentElement));
-    expect(decryptPayload).not.toHaveBeenCalled();
+    expect(services.decryptSnapshot).not.toHaveBeenCalled();
     expect(onimport).not.toHaveBeenCalled();
 
     await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('button', { name: 'Review restore' })).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(document.querySelector('input[autocomplete="current-password"]')));
     expect((document.activeElement as HTMLInputElement).value).toBe('correct horse battery staple');
-    expect(decryptPayload).not.toHaveBeenCalled();
+    expect(services.decryptSnapshot).not.toHaveBeenCalled();
   });
 
   it('decrypts and replaces only after Confirm restore', async () => {
-    vi.mocked(decryptPayload).mockResolvedValue(restoredPayload);
+    services.decryptSnapshot.mockResolvedValue(JSON.stringify(restoredPayload));
     const { container, onimport } = mount(inventory(2));
     await chooseBackup(container);
     await enterPassphrase();
@@ -103,9 +102,9 @@ describe('encrypted inventory restore confirmation', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Review restore' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Confirm restore' }));
 
-    await waitFor(() => expect(decryptPayload).toHaveBeenCalledTimes(1));
-    expect(decryptPayload).toHaveBeenCalledWith(
-      expect.objectContaining({ format: 'wfminv-encrypted-v1' }),
+    await waitFor(() => expect(services.decryptSnapshot).toHaveBeenCalledTimes(1));
+    expect(services.decryptSnapshot).toHaveBeenCalledWith(
+      encryptedFile,
       'correct horse battery staple',
     );
     await waitFor(() => expect(onimport).toHaveBeenCalledTimes(1));
@@ -122,7 +121,7 @@ describe('encrypted inventory restore confirmation', () => {
   });
 
   it('restores directly when there is no current inventory to replace', async () => {
-    vi.mocked(decryptPayload).mockResolvedValue(restoredPayload);
+    services.decryptSnapshot.mockResolvedValue(JSON.stringify(restoredPayload));
     const { container, onimport } = mount(new Map());
     await chooseBackup(container);
     await enterPassphrase();
@@ -130,13 +129,13 @@ describe('encrypted inventory restore confirmation', () => {
     expect(screen.queryByRole('button', { name: 'Review restore' })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Decrypt' }));
 
-    await waitFor(() => expect(decryptPayload).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(services.decryptSnapshot).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(onimport).toHaveBeenCalledTimes(1));
     expect(screen.queryByText('Replace current inventory?')).toBeNull();
   });
 
   it('returns to the passphrase form without importing when decryption fails', async () => {
-    vi.mocked(decryptPayload).mockRejectedValue(new Error('Wrong passphrase, or the file was modified.'));
+    services.decryptSnapshot.mockRejectedValue(new DesktopCmdError('wrong_passphrase_or_modified', 'Wrong passphrase, or the file was modified.'));
     const { container, onimport } = mount(inventory(1));
     await chooseBackup(container);
     await enterPassphrase();
@@ -154,14 +153,14 @@ describe('encrypted inventory restore confirmation', () => {
 });
 
 it.each(passphraseCases.filter(test => !test.accepted))('blocks export before encryption: $name', async ({ passphrase }) => {
-  vi.mocked(encryptPayload).mockClear();
+  services.encryptSnapshot.mockClear();
   const { component, container } = mount();
   component.openExport();
   const inputs = container.querySelectorAll('input[autocomplete="new-password"]');
   for (const input of inputs) await fireEvent.input(input, { target: { value: passphrase } });
   await fireEvent.submit(container.querySelector('form')!);
   expect(screen.getByRole('alert').textContent).toContain('at least 12 characters');
-  expect(encryptPayload).not.toHaveBeenCalled();
+  expect(services.encryptSnapshot).not.toHaveBeenCalled();
 });
 
 // Rivens come only from a scan of the raw inventory, which the backup does not
@@ -172,14 +171,14 @@ const riven: OwnedRiven = {
 };
 
 it('an export carries the rivens with the inventory', async () => {
-  vi.mocked(encryptPayload).mockReset().mockResolvedValue({} as never);
+  services.encryptSnapshot.mockReset().mockResolvedValue({} as never);
   Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:backup'), revokeObjectURL: vi.fn() });
   const { component, container } = mount(inventory(1), [riven]);
   component.openExport();
   for (const input of container.querySelectorAll('input[autocomplete="new-password"]')) await fireEvent.input(input, { target: { value: 'correct horse battery staple' } });
   await fireEvent.submit(container.querySelector('form')!);
-  await waitFor(() => expect(encryptPayload).toHaveBeenCalledTimes(1));
-  expect(vi.mocked(encryptPayload).mock.calls[0][0]).toMatchObject({ rivens: [riven] });
+  await waitFor(() => expect(services.encryptSnapshot).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(services.encryptSnapshot.mock.calls[0][0])).toMatchObject({ rivens: [riven] });
 });
 
 it.each([
@@ -188,7 +187,7 @@ it.each([
   // A bad entry saved here would break every view that reads rivens until the next scan.
   ['drops entries that are not whole rivens', { ...restoredPayload, rivens: [null, { ...riven, compat: 5 }, riven] }, [riven]],
 ])('%s', async (_name, payload, expected) => {
-  vi.mocked(decryptPayload).mockResolvedValue(payload);
+  services.decryptSnapshot.mockResolvedValue(JSON.stringify(payload));
   const { container, onimport } = mount(new Map());
   await chooseBackup(container);
   await enterPassphrase();

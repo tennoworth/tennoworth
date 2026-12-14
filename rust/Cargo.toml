@@ -78,6 +78,10 @@ axum = { version = "0.8", default-features = false, features = ["http1", "json",
 rusqlite = { version = "0.43", features = ["bundled", "fallible_uint"] }
 sha2 = "0.11"
 hmac = "0.13"
+# AES-256-GCM for the WFM JWT envelope and the encrypted inventory export.
+aes-gcm = "0.11"
+# Encrypted inventory export KDF; matches the workspace hmac line.
+pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
 libc = "0.2"
 rand = "0.10"
 tempfile = "3.27"
@@ -115,3 +119,17 @@ opt-level = "z"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
+
+# 600,000 PBKDF2 rounds per export/import are unusably slow unoptimized in
+# tests and debug runs; optimize only the crypto crates.
+[profile.dev.package.aes-gcm]
+opt-level = 3
+
+[profile.dev.package.pbkdf2]
+opt-level = 3
+
+[profile.dev.package.hmac]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3

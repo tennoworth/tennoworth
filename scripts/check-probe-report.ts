@@ -50,6 +50,12 @@ if (!Array.isArray(report.cspViolations) || report.cspViolations.length > 0)
 if (report.appMounted !== true) problems.push("appMounted is not true (SPA did not mount)");
 if (report.desktopBadge !== true) problems.push("desktopBadge is not true (SPA is not in Tauri IPC mode)");
 if (report.scanButtonFound !== true) problems.push("scanButtonFound is not true (sell-view scan CTA did not render)");
+if (report.scanRejection?.ok !== false || report.scanRejection?.code !== 'scan_failed' || report.scanRejection?.category !== 'game_not_running' || report.scanRejection?.http_status !== undefined)
+  problems.push('scan_inventory rejection did not carry the typed game_not_running category: ' + JSON.stringify(report.scanRejection));
+if (report.scanComponent?.state !== 'failing' || report.scanComponent?.code !== 'game_not_running')
+  problems.push('scan problem state did not record game_not_running: ' + JSON.stringify(report.scanComponent));
+if (typeof report.scanBannerText !== 'string' || !report.scanBannerText.includes('appear to be running'))
+  problems.push('the scan error notice did not show the not-running message: ' + JSON.stringify(report.scanBannerText));
 if (report.wfm?.loginDialogOpen !== true) problems.push('the WFM header link did not open the login dialog while logged out');
 const estimate = report.estimateListing;
 if (estimate?.listOffered !== false || estimate?.action !== 'Scan game')
@@ -57,6 +63,7 @@ if (estimate?.listOffered !== false || estimate?.action !== 'Scan game')
 const guide = report.columnGuide;
 if (guide?.open !== true || !(guide.entries > 0) || guide.firstEntryVisible !== true)
   problems.push('Column guide did not show its entries in the system webview: ' + JSON.stringify(guide));
+if (report.backupRoundTrip !== true) problems.push('encrypted backup commands did not round-trip in the real app');
 if (typeof report.debugNotify?.count !== 'number' || typeof report.debugNotify?.total_plat !== 'number')
   problems.push('post-scan tray payload was not produced');
 

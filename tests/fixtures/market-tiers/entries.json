@@ -1,0 +1,1326 @@
+{
+  "_comment": "Entry-shaped expectations for market-domain::tiers, read by the Rust resolve() tests and the frontend's market_tiers wasm call. Modes: row (ranked row or priced variant), rank, unit (bulk-book normalisation), evidence (a price rule's bases plus median), priced (the base subtype predicate).",
+  "cases": [
+    {
+      "name": "row: fish size overlays its subtype tier",
+      "queries": [
+        {
+          "mode": "row",
+          "item": {
+            "price_basis": "unit",
+            "avg": 2,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 60,
+            "ratio": 1,
+            "buys": 3,
+            "sells": 9,
+            "tags": [
+              "fish"
+            ],
+            "subtypes": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "medians_7d": [
+              2,
+              2
+            ],
+            "donch_top_90d": 3,
+            "donch_bot_90d": 1,
+            "vol_28d": 20,
+            "by_subtype": {
+              "large": {
+                "avg": 12,
+                "low_sell": 11,
+                "low5_avg": 12,
+                "low20_avg": 13,
+                "top_buy": 9,
+                "vol": 4,
+                "buys": 1,
+                "sells": 2,
+                "median_now": 12,
+                "median_90d": 12,
+                "ratio": 0.5
+              }
+            }
+          },
+          "bulk": false,
+          "apply_variant": false,
+          "subtype": "large"
+        }
+      ],
+      "expect": [
+        {
+          "entry": {
+            "price_basis": "unit",
+            "avg": 12,
+            "low_sell": 11,
+            "top_buy": 9,
+            "vol": 4,
+            "ratio": 0.5,
+            "buys": 1,
+            "sells": 2,
+            "tags": [
+              "fish"
+            ],
+            "subtypes": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "medians_7d": [],
+            "donch_top_90d": 0.0,
+            "donch_bot_90d": 0.0,
+            "vol_28d": 0.0,
+            "by_subtype": {
+              "large": {
+                "avg": 12,
+                "low_sell": 11,
+                "low5_avg": 12,
+                "low20_avg": 13,
+                "top_buy": 9,
+                "vol": 4,
+                "buys": 1,
+                "sells": 2,
+                "median_now": 12,
+                "median_90d": 12,
+                "ratio": 0.5
+              }
+            },
+            "low5_avg": 12,
+            "low20_avg": 13,
+            "median_now": 12,
+            "median_90d": 12
+          },
+          "priced_variant": true,
+          "from_base": false
+        }
+      ]
+    },
+    {
+      "name": "row: a priced variant without a tier has no price",
+      "queries": [
+        {
+          "mode": "row",
+          "item": {
+            "price_basis": "unit",
+            "avg": 2,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 60,
+            "ratio": 1,
+            "buys": 3,
+            "sells": 9,
+            "tags": [
+              "fish"
+            ],
+            "subtypes": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "medians_7d": [
+              2,
+              2
+            ],
+            "donch_top_90d": 3,
+            "donch_bot_90d": 1,
+            "vol_28d": 20,
+            "by_subtype": {
+              "large": {
+                "avg": 12,
+                "low_sell": 11,
+                "low5_avg": 12,
+                "low20_avg": 13,
+                "top_buy": 9,
+                "vol": 4,
+                "buys": 1,
+                "sells": 2,
+                "median_now": 12,
+                "median_90d": 12,
+                "ratio": 0.5
+              }
+            }
+          },
+          "bulk": false,
+          "apply_variant": false,
+          "subtype": "medium"
+        }
+      ],
+      "expect": [
+        {
+          "priced_variant": false,
+          "from_base": false
+        }
+      ]
+    },
+    {
+      "name": "row: an unpriced subtype reads the base entry",
+      "queries": [
+        {
+          "mode": "row",
+          "item": {
+            "price_basis": "unit",
+            "avg": 2,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 60,
+            "ratio": 1,
+            "buys": 3,
+            "sells": 9,
+            "tags": [
+              "fish"
+            ],
+            "subtypes": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "medians_7d": [
+              2,
+              2
+            ],
+            "donch_top_90d": 3,
+            "donch_bot_90d": 1,
+            "vol_28d": 20,
+            "by_subtype": {
+              "large": {
+                "avg": 12,
+                "low_sell": 11,
+                "low5_avg": 12,
+                "low20_avg": 13,
+                "top_buy": 9,
+                "vol": 4,
+                "buys": 1,
+                "sells": 2,
+                "median_now": 12,
+                "median_90d": 12,
+                "ratio": 0.5
+              }
+            }
+          },
+          "bulk": false,
+          "apply_variant": false,
+          "subtype": "radiant"
+        }
+      ],
+      "expect": [
+        {
+          "entry": {
+            "price_basis": "unit",
+            "avg": 2,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 60,
+            "ratio": 1,
+            "buys": 3,
+            "sells": 9,
+            "tags": [
+              "fish"
+            ],
+            "subtypes": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "medians_7d": [
+              2,
+              2
+            ],
+            "donch_top_90d": 3,
+            "donch_bot_90d": 1,
+            "vol_28d": 20,
+            "by_subtype": {
+              "large": {
+                "avg": 12,
+                "low_sell": 11,
+                "low5_avg": 12,
+                "low20_avg": 13,
+                "top_buy": 9,
+                "vol": 4,
+                "buys": 1,
+                "sells": 2,
+                "median_now": 12,
+                "median_90d": 12,
+                "ratio": 0.5
+              }
+            }
+          },
+          "priced_variant": false,
+          "from_base": true
+        }
+      ]
+    },
+    {
+      "name": "row: no subtype reads the base entry",
+      "queries": [
+        {
+          "mode": "row",
+          "item": {
+            "price_basis": "unit",
+            "avg": 2,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 60,
+            "ratio": 1,
+            "buys": 3,
+            "sells": 9,
+            "tags": [
+              "fish"
+            ],
+            "subtypes": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "medians_7d": [
+              2,
+              2
+            ],
+            "donch_top_90d": 3,
+            "donch_bot_90d": 1,
+            "vol_28d": 20,
+            "by_subtype": {
+              "large": {
+                "avg": 12,
+                "low_sell": 11,
+                "low5_avg": 12,
+                "low20_avg": 13,
+                "top_buy": 9,
+                "vol": 4,
+                "buys": 1,
+                "sells": 2,
+                "median_now": 12,
+                "median_90d": 12,
+                "ratio": 0.5
+              }
+            }
+          },
+          "bulk": false,
+          "apply_variant": false
+        }
+      ],
+      "expect": [
+        {
+          "entry": {
+            "price_basis": "unit",
+            "avg": 2,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 60,
+            "ratio": 1,
+            "buys": 3,
+            "sells": 9,
+            "tags": [
+              "fish"
+            ],
+            "subtypes": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "medians_7d": [
+              2,
+              2
+            ],
+            "donch_top_90d": 3,
+            "donch_bot_90d": 1,
+            "vol_28d": 20,
+            "by_subtype": {
+              "large": {
+                "avg": 12,
+                "low_sell": 11,
+                "low5_avg": 12,
+                "low20_avg": 13,
+                "top_buy": 9,
+                "vol": 4,
+                "buys": 1,
+                "sells": 2,
+                "median_now": 12,
+                "median_90d": 12,
+                "ratio": 0.5
+              }
+            }
+          },
+          "priced_variant": false,
+          "from_base": true
+        }
+      ]
+    },
+    {
+      "name": "row: matched rank reads the ranked tier",
+      "queries": [
+        {
+          "mode": "row",
+          "item": {
+            "avg": 3,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "mod"
+            ],
+            "low5_avg": 3.2,
+            "low20_avg": 3.5,
+            "median_now": 3,
+            "median_90d": 2.5,
+            "ducats": 15,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "bulk": false,
+          "apply_variant": false,
+          "rank": 5
+        }
+      ],
+      "expect": [
+        {
+          "entry": {
+            "tags": [
+              "mod"
+            ],
+            "ducats": 15,
+            "avg": 46,
+            "low_sell": 40,
+            "low5_avg": 47,
+            "low20_avg": 49,
+            "top_buy": 35,
+            "vol": 9,
+            "buys": 2,
+            "sells": 8,
+            "median_now": 44,
+            "median_90d": 45,
+            "ratio": 0.0
+          },
+          "priced_variant": false,
+          "from_base": false
+        }
+      ]
+    },
+    {
+      "name": "row: mismatched rank prices nothing",
+      "queries": [
+        {
+          "mode": "row",
+          "item": {
+            "avg": 3,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "mod"
+            ],
+            "low5_avg": 3.2,
+            "low20_avg": 3.5,
+            "median_now": 3,
+            "median_90d": 2.5,
+            "ducats": 15,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "bulk": false,
+          "apply_variant": false,
+          "rank": 3
+        }
+      ],
+      "expect": [
+        {
+          "priced_variant": false,
+          "from_base": false
+        }
+      ]
+    },
+    {
+      "name": "row: explicit rank 0 reads the base entry",
+      "queries": [
+        {
+          "mode": "row",
+          "item": {
+            "avg": 3,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "mod"
+            ],
+            "low5_avg": 3.2,
+            "low20_avg": 3.5,
+            "median_now": 3,
+            "median_90d": 2.5,
+            "ducats": 15,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "bulk": false,
+          "apply_variant": false,
+          "rank": 0
+        }
+      ],
+      "expect": [
+        {
+          "entry": {
+            "avg": 3,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "mod"
+            ],
+            "low5_avg": 3.2,
+            "low20_avg": 3.5,
+            "median_now": 3,
+            "median_90d": 2.5,
+            "ducats": 15,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "priced_variant": false,
+          "from_base": true
+        }
+      ]
+    },
+    {
+      "name": "unit: legacy lot book normalises its book fields when bulk",
+      "queries": [
+        {
+          "mode": "unit",
+          "item": {
+            "avg": 3,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "mod"
+            ],
+            "low5_avg": 3.2,
+            "low20_avg": 3.5,
+            "median_now": 3,
+            "median_90d": 2.5,
+            "ducats": 15,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "bulk": true,
+          "apply_variant": false
+        }
+      ],
+      "expect": [
+        {
+          "entry": {
+            "avg": 3,
+            "low_sell": 0.0,
+            "top_buy": 0.0,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "mod"
+            ],
+            "low5_avg": 0.0,
+            "low20_avg": 0.0,
+            "median_now": 3,
+            "median_90d": 2.5,
+            "ducats": 15,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "priced_variant": false,
+          "from_base": true
+        }
+      ]
+    },
+    {
+      "name": "unit: a non-bulk untagged entry is unchanged",
+      "queries": [
+        {
+          "mode": "unit",
+          "item": {
+            "avg": 3,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "mod"
+            ],
+            "low5_avg": 3.2,
+            "low20_avg": 3.5,
+            "median_now": 3,
+            "median_90d": 2.5,
+            "ducats": 15,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "bulk": false,
+          "apply_variant": false
+        }
+      ],
+      "expect": [
+        {
+          "entry": {
+            "avg": 3,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "mod"
+            ],
+            "low5_avg": 3.2,
+            "low20_avg": 3.5,
+            "median_now": 3,
+            "median_90d": 2.5,
+            "ducats": 15,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "priced_variant": false,
+          "from_base": true
+        }
+      ]
+    },
+    {
+      "name": "unit: a legacy arcane lot book normalises even when not bulk",
+      "queries": [
+        {
+          "mode": "unit",
+          "item": {
+            "avg": 3,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "arcane_enhancement"
+            ],
+            "low5_avg": 5,
+            "low20_avg": 6,
+            "median_now": 4,
+            "median_90d": 3,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "bulk": false,
+          "apply_variant": false
+        }
+      ],
+      "expect": [
+        {
+          "entry": {
+            "avg": 3,
+            "low_sell": 0.0,
+            "top_buy": 0.0,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "arcane_enhancement"
+            ],
+            "low5_avg": 0.0,
+            "low20_avg": 0.0,
+            "median_now": 4,
+            "median_90d": 3,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "priced_variant": false,
+          "from_base": true
+        }
+      ]
+    },
+    {
+      "name": "unit: a stated unit book is never normalised",
+      "queries": [
+        {
+          "mode": "unit",
+          "item": {
+            "price_basis": "unit",
+            "avg": 2,
+            "low_sell": 48,
+            "top_buy": 40,
+            "vol": 10,
+            "ratio": 1,
+            "buys": 2,
+            "sells": 3,
+            "tags": [
+              "relic"
+            ],
+            "low5_avg": 47,
+            "low20_avg": 45,
+            "median_now": 8,
+            "median_90d": 9
+          },
+          "bulk": true,
+          "apply_variant": false
+        }
+      ],
+      "expect": [
+        {
+          "entry": {
+            "price_basis": "unit",
+            "avg": 2,
+            "low_sell": 48,
+            "top_buy": 40,
+            "vol": 10,
+            "ratio": 1,
+            "buys": 2,
+            "sells": 3,
+            "tags": [
+              "relic"
+            ],
+            "low5_avg": 47,
+            "low20_avg": 45,
+            "median_now": 8,
+            "median_90d": 9
+          },
+          "priced_variant": false,
+          "from_base": true
+        }
+      ]
+    },
+    {
+      "name": "evidence: matched rank reads the ranked tier's bases",
+      "queries": [
+        {
+          "mode": "evidence",
+          "item": {
+            "avg": 3,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "mod"
+            ],
+            "low5_avg": 3.2,
+            "low20_avg": 3.5,
+            "median_now": 3,
+            "median_90d": 2.5,
+            "ducats": 15,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "bulk": false,
+          "apply_variant": false,
+          "rank": 5
+        }
+      ],
+      "expect": [
+        {
+          "evidence": {
+            "low5Avg": 47,
+            "low20Avg": 49,
+            "avg48h": 46,
+            "median90d": 45,
+            "median": 44.0
+          }
+        }
+      ]
+    },
+    {
+      "name": "evidence: a rank the snapshot does not describe keeps only the base median",
+      "queries": [
+        {
+          "mode": "evidence",
+          "item": {
+            "avg": 3,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "mod"
+            ],
+            "low5_avg": 3.2,
+            "low20_avg": 3.5,
+            "median_now": 3,
+            "median_90d": 2.5,
+            "ducats": 15,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "bulk": false,
+          "apply_variant": false,
+          "rank": 3
+        }
+      ],
+      "expect": [
+        {
+          "evidence": {
+            "median": 3.0
+          }
+        }
+      ]
+    },
+    {
+      "name": "evidence: no rank reads the base entry",
+      "queries": [
+        {
+          "mode": "evidence",
+          "item": {
+            "avg": 3,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "mod"
+            ],
+            "low5_avg": 3.2,
+            "low20_avg": 3.5,
+            "median_now": 3,
+            "median_90d": 2.5,
+            "ducats": 15,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "bulk": false,
+          "apply_variant": false
+        }
+      ],
+      "expect": [
+        {
+          "evidence": {
+            "low5Avg": 3.2,
+            "low20Avg": 3.5,
+            "avg48h": 3,
+            "median90d": 2.5,
+            "median": 3.0
+          }
+        }
+      ]
+    },
+    {
+      "name": "evidence: variant is applied before the rank/evidence selection",
+      "queries": [
+        {
+          "mode": "evidence",
+          "item": {
+            "price_basis": "unit",
+            "avg": 2,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 60,
+            "ratio": 1,
+            "buys": 3,
+            "sells": 9,
+            "tags": [
+              "fish"
+            ],
+            "subtypes": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "medians_7d": [
+              2,
+              2
+            ],
+            "donch_top_90d": 3,
+            "donch_bot_90d": 1,
+            "vol_28d": 20,
+            "by_subtype": {
+              "large": {
+                "avg": 12,
+                "low_sell": 11,
+                "low5_avg": 12,
+                "low20_avg": 13,
+                "top_buy": 9,
+                "vol": 4,
+                "buys": 1,
+                "sells": 2,
+                "median_now": 12,
+                "median_90d": 12,
+                "ratio": 0.5
+              }
+            }
+          },
+          "bulk": false,
+          "apply_variant": true,
+          "subtype": "large"
+        }
+      ],
+      "expect": [
+        {
+          "evidence": {
+            "low5Avg": 12,
+            "low20Avg": 13,
+            "avg48h": 12,
+            "median90d": 12,
+            "median": 12.0
+          }
+        }
+      ]
+    },
+    {
+      "name": "evidence: a legacy arcane rank normalises its book fields",
+      "queries": [
+        {
+          "mode": "evidence",
+          "item": {
+            "avg": 3,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "arcane_enhancement"
+            ],
+            "low5_avg": 5,
+            "low20_avg": 6,
+            "median_now": 4,
+            "median_90d": 3,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "bulk": false,
+          "apply_variant": false,
+          "rank": 5
+        }
+      ],
+      "expect": [
+        {
+          "evidence": {
+            "low5Avg": 0.0,
+            "low20Avg": 0.0,
+            "avg48h": 46,
+            "median90d": 45,
+            "median": 44.0
+          }
+        }
+      ]
+    },
+    {
+      "name": "priced: exposes the base subtype predicate",
+      "queries": [
+        {
+          "mode": "priced",
+          "item": {
+            "price_basis": "unit",
+            "avg": 2,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 60,
+            "ratio": 1,
+            "buys": 3,
+            "sells": 9,
+            "tags": [
+              "fish"
+            ],
+            "subtypes": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "medians_7d": [
+              2,
+              2
+            ],
+            "donch_top_90d": 3,
+            "donch_bot_90d": 1,
+            "vol_28d": 20,
+            "by_subtype": {
+              "large": {
+                "avg": 12,
+                "low_sell": 11,
+                "low5_avg": 12,
+                "low20_avg": 13,
+                "top_buy": 9,
+                "vol": 4,
+                "buys": 1,
+                "sells": 2,
+                "median_now": 12,
+                "median_90d": 12,
+                "ratio": 0.5
+              }
+            }
+          },
+          "bulk": false,
+          "apply_variant": false,
+          "subtype": "large"
+        },
+        {
+          "mode": "priced",
+          "item": {
+            "price_basis": "unit",
+            "avg": 2,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 60,
+            "ratio": 1,
+            "buys": 3,
+            "sells": 9,
+            "tags": [
+              "fish"
+            ],
+            "subtypes": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "medians_7d": [
+              2,
+              2
+            ],
+            "donch_top_90d": 3,
+            "donch_bot_90d": 1,
+            "vol_28d": 20,
+            "by_subtype": {
+              "large": {
+                "avg": 12,
+                "low_sell": 11,
+                "low5_avg": 12,
+                "low20_avg": 13,
+                "top_buy": 9,
+                "vol": 4,
+                "buys": 1,
+                "sells": 2,
+                "median_now": 12,
+                "median_90d": 12,
+                "ratio": 0.5
+              }
+            }
+          },
+          "bulk": false,
+          "apply_variant": false,
+          "subtype": "radiant"
+        },
+        {
+          "mode": "priced",
+          "item": {
+            "avg": 3,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "mod"
+            ],
+            "low5_avg": 3.2,
+            "low20_avg": 3.5,
+            "median_now": 3,
+            "median_90d": 2.5,
+            "ducats": 15,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "bulk": false,
+          "apply_variant": false
+        }
+      ],
+      "expect": [
+        {
+          "priced_variant": true
+        },
+        {
+          "priced_variant": false
+        },
+        {
+          "priced_variant": false
+        }
+      ]
+    },
+    {
+      "name": "rank: matched and mismatched ranked tiers",
+      "queries": [
+        {
+          "mode": "rank",
+          "item": {
+            "avg": 3,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "mod"
+            ],
+            "low5_avg": 3.2,
+            "low20_avg": 3.5,
+            "median_now": 3,
+            "median_90d": 2.5,
+            "ducats": 15,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "bulk": false,
+          "apply_variant": false,
+          "rank": 5
+        },
+        {
+          "mode": "rank",
+          "item": {
+            "avg": 3,
+            "low_sell": 2,
+            "top_buy": 1,
+            "vol": 30,
+            "ratio": 1,
+            "buys": 4,
+            "sells": 9,
+            "tags": [
+              "mod"
+            ],
+            "low5_avg": 3.2,
+            "low20_avg": 3.5,
+            "median_now": 3,
+            "median_90d": 2.5,
+            "ducats": 15,
+            "ranked": {
+              "rank": 5,
+              "avg": 46,
+              "low_sell": 40,
+              "low5_avg": 47,
+              "low20_avg": 49,
+              "top_buy": 35,
+              "vol": 9,
+              "buys": 2,
+              "sells": 8,
+              "median_now": 44,
+              "median_90d": 45
+            }
+          },
+          "bulk": false,
+          "apply_variant": false,
+          "rank": 3
+        }
+      ],
+      "expect": [
+        {
+          "entry": {
+            "tags": [
+              "mod"
+            ],
+            "ducats": 15,
+            "avg": 46,
+            "low_sell": 40,
+            "low5_avg": 47,
+            "low20_avg": 49,
+            "top_buy": 35,
+            "vol": 9,
+            "buys": 2,
+            "sells": 8,
+            "median_now": 44,
+            "median_90d": 45,
+            "ratio": 0.0
+          },
+          "priced_variant": false
+        },
+        {
+          "priced_variant": false
+        }
+      ]
+    }
+  ]
+}

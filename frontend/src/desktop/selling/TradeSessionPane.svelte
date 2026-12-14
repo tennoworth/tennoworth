@@ -27,7 +27,6 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   };
   const CONFIDENCE: Record<string, MessageKey> = { scanned: 'session.confidence.scanned', tracked: 'session.confidence.tracked', estimated: 'session.confidence.estimated', unknown: 'session.confidence.unknown' };
   const confidenceWord = (value: string) => (CONFIDENCE[value] ? t(CONFIDENCE[value]) : value);
-  import { cachedUnitMarket } from '../../domain/order-prices';
   import type { Market, MarketItemEntry, OwnedRecord, TradeSessionState } from '../../contracts/data';
   import type { ScoredInventoryFact } from '../../contracts/generated/domain';
   import type { Verdict } from '../../contracts/generated/domain';
@@ -96,7 +95,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     type: r.type, hold: r.timing === 'hold' || r.advice === 'hold',
     bulk: sessionData?.bulk_slugs.includes(r.slug) ?? false,
     supported: sessionData?.supported_slugs == null ? undefined : sessionData.supported_slugs.includes(r.slug),
-    market: { ...cachedUnitMarket(market!.items[r.slug], sessionData?.bulk_slugs.includes(r.slug)), ...livePrices[r.slug] },
+    market: { ...market!.items[r.slug], ...livePrices[r.slug] },
   })));
   /** The copies a send may add to the item's listing; the estimate while the orders are unread. */
   function copiesFree(slug: string): number {

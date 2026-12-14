@@ -28,6 +28,16 @@ export function parseScanPayload(result: ScanPayload): { data: import('../contra
   return { data: JSON.parse(result.inventory), snapshotId: result.snapshot_id };
 }
 
+/** Encrypt a snapshot payload JSON string for export (native PBKDF2/AES-GCM). */
+export async function desktopEncryptSnapshot(payloadJson: string, passphrase: string): Promise<import('../contracts/encrypted-snapshot').EncryptedBlob> {
+  try { return await resolveInvoke()('encrypt_snapshot', { payloadJson, passphrase }); } catch (error) { return rethrowInvoke(error); }
+}
+
+/** Decrypt an exported snapshot envelope JSON string (native PBKDF2/AES-GCM). */
+export async function desktopDecryptSnapshot(blobJson: string, passphrase: string): Promise<string> {
+  try { return await resolveInvoke()('decrypt_snapshot', { blobJson, passphrase }); } catch (error) { return rethrowInvoke(error); }
+}
+
 export async function desktopProtectionState(inventory: import('../contracts/protection').ProtectionInventory): Promise<import('../contracts/protection').ProtectionState> {
   try { return await resolveInvoke()('protection_state', { inventory }); } catch (error) { return rethrowInvoke(error); }
 }
@@ -138,7 +148,11 @@ export class TauriTransport implements DesktopCapabilities {
   }
 
   async fetchInventory(): Promise<{ data: import('../contracts/data').Inventory; snapshotId: number | null }> {
-    return parseScanPayload(await resolveInvoke()<ScanPayload>('scan_inventory'));
+    try {
+      return parseScanPayload(await resolveInvoke()<ScanPayload>('scan_inventory'));
+    } catch (error) {
+      return rethrowInvoke(error);
+    }
   }
 
   // The `cached_market` command returns the raw cached body (or null). Parse it
@@ -160,12 +174,12 @@ export class TauriTransport implements DesktopCapabilities {
   // RefreshResult, so this rejects only on a genuine IPC fault. `body` is
   // present only when `updated`; parse it into the Market to swap in.
   async refreshMarket(): Promise<MarketRefreshResult> {
-    const r = await resolveInvoke()<{
-      updated: boolean;
-      updated_at: string | null;
-      etag: string | null;
-      body: string | null;
-    }>('refresh_market');
+    let r: { updated: boolean; updated_at: string | null; etag: string | null; body: string | null };
+    try {
+      r = await resolveInvoke()('refresh_market');
+    } catch (error) {
+      return rethrowInvoke(error);
+    }
     const parsed: unknown = r.updated && r.body ? JSON.parse(r.body) : undefined;
     const market = isMarket(parsed) ? parsed : undefined;
     return { updated: !!r.updated && market !== undefined, updatedAt: r.updated_at ?? null, etag: r.etag ?? null, market };

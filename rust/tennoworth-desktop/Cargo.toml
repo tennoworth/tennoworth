@@ -28,6 +28,9 @@ rand = { workspace = true }
 # anything linking one week to the next.
 hmac = { workspace = true }
 sha2 = { workspace = true }
+# Encrypted inventory export envelope: AES-256-GCM + PBKDF2-HMAC-SHA256.
+aes-gcm = { workspace = true }
+pbkdf2 = { workspace = true }
 
 market-domain = { path = "../market-domain" }
 ts-rs = { workspace = true }
