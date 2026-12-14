@@ -54,9 +54,10 @@ JSON object. In `audit` and `ui-smoke` (`unlisted: run-all`) a changed path
 no filter lists, or an empty diff, makes every filter apply, because their
 required gates count skipped jobs as passing; the publishers compare the
 pushed range (`pushed-range: 'true'`) and publish when there is no previous
-tree. In `audit` and `ui-smoke`, `comment-only: 'true'` also runs
-`scripts/comment-only.ts` against the pull request's or merge group's base and
-head; when every modified file is comment-only it stands every filter down,
+tree. In `audit` and `ui-smoke`, `comment-only: 'true'` also builds and runs the
+`comment-only` binary from `rust/comment-only` against the pull request's or
+merge group's base and head; when every modified file is comment-only it stands
+every filter down,
 leaving the always-on instruction and attribution checks and the required
 gates. The detector is fail-closed: added, deleted, renamed or mode-changed
 files, binaries, unsupported file types, and changes inside raw strings or
@@ -75,8 +76,7 @@ its only installer.
 test of a group of pull requests on the current tip
 ([github-rulesets/](github-rulesets/README.md)). There the pinned paths-filter
 diffs the group's base and head itself, so the same filters apply, and
-`scripts/comment-only.ts` compares the group's base and head trees the same
-way; no build cache (Rust, vcpkg, Playwright) is saved: like a pull request's,
+`rust/comment-only` compares the group's base and head trees the same way; no build cache (Rust, vcpkg, Playwright) is saved: like a pull request's,
 a queue run's caches are scoped to a temporary ref no other run can read.
 setup-bun's own small binary cache still saves on a miss in any event.
 

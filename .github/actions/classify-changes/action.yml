@@ -31,10 +31,10 @@ inputs:
     default: 'ignore'
   comment-only:
     description: >
-      'true' runs scripts/comment-only.ts on pull requests and merge groups when
-      every changed file is comment-only and stands every filter down. It fails
-      closed: unsupported files, binaries, and non-comment edits leave the
-      classification unchanged.
+      'true' runs the comment-only binary from rust/comment-only on pull
+      requests and merge groups when every changed file is comment-only and
+      stands every filter down. It fails closed: unsupported files, binaries,
+      and non-comment edits leave the classification unchanged.
     required: false
     default: 'false'
 outputs:
@@ -149,7 +149,7 @@ runs:
           [ "$EVENT_NAME" = "pull_request" ] ||
           [ "$EVENT_NAME" = "merge_group" ];
         }; then
-          if result=$(bun scripts/comment-only.ts "$base" "$head"); then
+          if result=$(rust/target/debug/comment-only "$base" "$head"); then
             if [ "$result" = "true" ]; then
               echo "Comment-only change: every code filter stands down."
               applies=$(echo "$APPLIES" | jq -c 'map_values(false)')

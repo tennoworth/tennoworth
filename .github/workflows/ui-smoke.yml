@@ -59,10 +59,17 @@ jobs:
       windows_rust: ${{ fromJSON(steps.classify.outputs.applies).windows_rust }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # setup-bun v2.2.0
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      # Comment-only classification runs the rust/comment-only binary; build it
+      # only where the action calls it.
+      - name: Set up Rust for the comment-only classifier
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        uses: ./.github/actions/setup-rust
         with:
-          bun-version-file: .bun-version
+          cache: 'false'
+      - name: Build the comment-only classifier
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        working-directory: rust
+        run: cargo build --locked -p comment-only
       # Mirrors audit.yml: a path no filter recognizes counts as affecting the
       # desktop app. An all-skipped run still reports ui-gate success, so an
       # unlisted file could otherwise merge with no probe run at all. A

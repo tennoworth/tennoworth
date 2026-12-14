@@ -149,9 +149,14 @@ test('comment-only classification stands every filter down only for pull request
     const { workflow, classify: step } = load(name);
     expect({ name, value: step.with['comment-only'] }).toEqual({ name, value: 'true' });
     const steps: any[] = workflow.jobs.changes.steps;
-    const setupBun = steps.findIndex(s => String(s.uses ?? '').startsWith('oven-sh/setup-bun@'));
+    const setupRust = steps.findIndex(s => s.uses === './.github/actions/setup-rust');
+    const build = steps.findIndex(s => s.name === 'Build the comment-only classifier');
     const classifier = steps.findIndex(s => s.id === 'classify');
-    expect({ name, before: setupBun >= 0 && setupBun < classifier }).toEqual({ name, before: true });
+    expect({ name, before: setupRust >= 0 && build > setupRust && classifier > build })
+      .toEqual({ name, before: true });
+    expect({ name, cache: steps[setupRust]?.with?.cache }).toEqual({ name, cache: 'false' });
+    expect({ name, run: steps[build].run, dir: steps[build]['working-directory'] })
+      .toEqual({ name, run: 'cargo build --locked -p comment-only', dir: 'rust' });
   }
   for (const name of ['build-web.yml', 'collector-build.yml']) {
     const { classify: step } = load(name);
@@ -162,14 +167,14 @@ test('comment-only classification stands every filter down only for pull request
   const run = (env: Record<string, string>, result: string, code = 0) => {
     const dir = mkdtempSync(join(tmpdir(), 'comment-only-action-'));
     try {
-      const bin = join(dir, 'bin');
-      mkdirSync(bin);
+      const bin = join(dir, 'rust', 'target', 'debug');
+      mkdirSync(bin, { recursive: true });
       const argsFile = join(dir, 'args');
       writeFileSync(
-        join(bin, 'bun'),
+        join(bin, 'comment-only'),
         `#!/bin/sh\nprintf '%s\\n' "$@" > '${argsFile}'\necho ${JSON.stringify(result)}\nexit ${code}\n`,
       );
-      chmodSync(join(bin, 'bun'), 0o755);
+      chmodSync(join(bin, 'comment-only'), 0o755);
       const output = join(dir, 'output');
       const done = spawnSync('bash', ['-c', step.run], {
         cwd: dir,
@@ -199,13 +204,13 @@ test('comment-only classification stands every filter down only for pull request
     }
   };
   expect(run({}, 'true').applies).toEqual({ rust_code: false, desktop: false });
-  expect(run({}, 'true').args).toEqual(['scripts/comment-only.ts', 'base-sha', 'head-sha']);
+  expect(run({}, 'true').args).toEqual(['base-sha', 'head-sha']);
   expect(run({}, 'false').applies).toEqual(unchanged);
   expect(run({}, 'true', 1).applies).toEqual(unchanged);
   expect(run({ COMMENT_ONLY: 'false' }, 'true').applies).toEqual(unchanged);
   expect(run({ EVENT_NAME: 'push' }, 'true').applies).toEqual(unchanged);
   expect(run({ EVENT_NAME: 'merge_group' }, 'true').args)
-    .toEqual(['scripts/comment-only.ts', 'queue-base', 'queue-head']);
+    .toEqual(['queue-base', 'queue-head']);
 });
 
 test('classify-changes passes paths-filter only inputs its pinned commit declares', () => {
@@ -288,7 +293,6 @@ test('a README-only diff runs instruction and public-surface checks', () => {
   expect(filters.docs_only.some(pattern => new Bun.Glob(pattern).match('README.md'))).toBe(true);
   const job = workflow.jobs['instruction-check'];
   expect(job.steps.map((step: any) => step.run)).toContain('bun test scripts/ci-filters.test.ts');
-  expect(job.steps.map((step: any) => step.run)).toContain('bun test scripts/comment-only.test.ts');
   expect(job.if).toBeUndefined();
   expect(job.steps.map((step: any) => step.run)).toContain('bun scripts/check-agent-instructions.ts');
   expect(job.steps.map((step: any) => step.run)).toContain('bun scripts/check-public-surface.ts');

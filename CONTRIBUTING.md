@@ -100,7 +100,7 @@ also use the maintenance checks. Dependency changes require the corresponding
 dependency audit. Documentation-only changes require link/path checks and execution
 of changed commands where practical, not application builds or runtime suites.
 Comment-only changes likewise need no builds or runtime suites; the CI fast
-path uses `scripts/comment-only.ts` (see [ci.md](docs/ci.md#workflows)).
+path uses `rust/comment-only` (see [ci.md](docs/ci.md#workflows)).
 
 During implementation, run focused checks for quick feedback. Before pushing,
 run the complete applicable set. Required CI gates remain mandatory; local hooks
@@ -113,7 +113,7 @@ For the same reason the workflows fail closed on paths they do not recognize: a
 path that matches no filter runs every gate. Documentation-only changes
 (`**/*.md`, `docs/**`) skip the code gates, and on pull requests and the merge
 queue a diff whose every modified file is comment-only
-(`scripts/comment-only.ts`) stands the code filters down too. The comment-only
+(`rust/comment-only`) stands the code filters down too. The comment-only
 check is fail-closed: added, deleted, renamed or mode-changed files, binaries,
 unsupported file types, and changes inside raw strings or heredocs keep the
 full set. That test is per path, so a diff carrying one unlisted file beside
