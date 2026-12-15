@@ -36,7 +36,9 @@ Maintainer material - knowledge, procedures, plans - lives in the **maintainer
 home**: the `.planning/` directory of the main checkout, a local Git repository
 of its own that this repository ignores. Its path is `.planning/` under the
 first entry of `git worktree list`. Read `knowledge/INDEX.md` there before
-maintainer work. Procedures are
+maintainer work. When you learn a durable maintainer fact, record it in
+`.planning/knowledge/` following `.planning/README.md` (one fact per file,
+listed in the index, with a line in `.planning/knowledge/log.md`). Procedures are
 `skills/<task>/SKILL.md`; if a requested skill is missing, say so rather than
 substituting another. A contributor checkout has no maintainer home, and
 nothing here depends on it.

@@ -120,4 +120,7 @@ these files: no project rules in a tool's private memory, no unused provider
 directories, and no reliance on automatic discovery. After changing skills in
 the maintainer home or a local adapter, run
 `bun scripts/check-agent-instructions.ts --local`, which checks skill
-frontmatter and links and adapter targets on disk.
+frontmatter and links, adapter targets on disk, and - when the maintainer home
+has it - the semantics of `knowledge/` through
+`.planning/tools/knowledge-lint.ts` (missing or unlisted notes, dead links,
+frontmatter, unresolved `[[slugs]]` fail; orphans and stale markers warn).
