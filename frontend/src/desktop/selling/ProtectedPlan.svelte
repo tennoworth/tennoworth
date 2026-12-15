@@ -157,14 +157,14 @@
         <Select label={t('keep.partsForSet')} value={goal} options={goalOptions} onchange={(next) => (goal = next)} disabled={controller.saving} />
       </div>
       <label class="ui-field">{t('keep.findOwned')}<input class="ui-input" type="search" bind:value={search} placeholder={t('keep.searchPlaceholder')} /></label>
-      <div class="ui-toolbar">
+      <div class="ui-toolbar keep-fields">
         <div class="ui-field"><span>{t('keep.itemToKeep')}</span>
           <Select label={t('keep.itemToKeep')} value={selected} options={itemOptions} onchange={(next) => (selected = next)} disabled={controller.saving} />
         </div>
         <label class="ui-field">{t('keep.extraCopies')}
           <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" bind:value={quantity} use:busy={controller.saving} onkeydown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); reserve(); } }} />
         </label>
-        <button class="btn" onclick={reserve} use:busy={controller.saving}>{t('keep.setQuantity')}</button>
+        <button class="btn lg" onclick={reserve} use:busy={controller.saving}>{t('keep.setQuantity')}</button>
       </div>
       {#each Object.entries(reserves) as [slug, count], index (slug)}
         <div class="ui-toolbar"><span>{names.get(slug) ?? slug} ×{count}</span><button class="btn ghost xs remove-rule" use:busy={controller.saving} onclick={() => {
@@ -177,7 +177,7 @@
         }}>{t('keep.remove', { item: names.get(slug) ?? slug })}</button></div>
       {/each}
       {#if formError}<p class="ui-notice" data-tone="bad" role="alert">{formError}</p>{/if}
-      <div class="ui-toolbar"><button class="btn primary" onclick={save} use:busy={controller.saving || keepBusy}>{t(controller.saving ? 'keep.saving' : 'keep.save')}</button><button class="btn ghost" use:busy={controller.saving || keepBusy} onclick={() => dialog.close()}>{t('keep.cancel')}</button></div>
+      <div class="ui-toolbar keep-actions"><button class="btn ghost" use:busy={controller.saving || keepBusy} onclick={() => dialog.close()}>{t('keep.cancel')}</button><button class="btn primary" onclick={save} use:busy={controller.saving || keepBusy}>{t(controller.saving ? 'keep.saving' : 'keep.save')}</button></div>
     </div>
   {/if}
     {#if controller.error}<p class="ui-notice" data-tone="bad" role="alert">{controller.error}</p>{/if}
@@ -205,5 +205,9 @@
   /* Dialog titles are rails, as in listing review. */
   .keep-head { margin: calc(-1 * var(--s5)) calc(-1 * var(--s5)) var(--s4); padding: var(--s2) var(--s5); background: var(--rail-bg); color: var(--rail-fg); box-shadow: inset 0 2px 0 var(--rail-edge); }
   .keep-head h2 { margin: 0; font: 500 var(--text-caption)/1.6 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; }
+  /* The add-rule row mixes labelled fields with a button: bottom-align and give the button the field height. */
+  .keep-fields { align-items: flex-end; }
+  /* Dialog actions sit bottom-right, secondary before primary. */
+  .keep-actions { justify-content: flex-end; }
   table { min-width: 40rem; }
 </style>

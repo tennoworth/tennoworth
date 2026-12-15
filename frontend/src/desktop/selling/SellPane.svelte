@@ -285,6 +285,23 @@
     if (kind === 'kept')  hideAtLvl = HIDE_RANKED_OFF;
     if (PRESET_EMPTY_KINDS.has(kind)) applyPreset('default');
   }
+
+  // Close the filters popover on Escape (after an open Select has had its first
+  // Escape) and return focus to the disclosure summary.
+  function closeOnEscape(node: HTMLDetailsElement) {
+    const onkeydown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || !node.open) return;
+      // An open Select list consumes its own Escape; only the next one closes this popover.
+      if (event.target instanceof Element && event.target.closest('[role="combobox"][aria-expanded="true"], .ui-select-list')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const summary = node.querySelector<HTMLElement>('summary');
+      node.open = false;
+      focusLater(() => summary);
+    };
+    node.addEventListener('keydown', onkeydown);
+    return { destroy() { node.removeEventListener('keydown', onkeydown); } };
+  }
 </script>
 
 <section class="view-header">
@@ -497,14 +514,23 @@
 {/snippet}
 
 {#snippet filtersControl()}
-  <details class="filter-disclosure" open={filtersOpen} ontoggle={toggleFiltersOpen}>
+  <details class="filter-disclosure" open={filtersOpen} ontoggle={toggleFiltersOpen} use:closeOnEscape>
     <summary>
       <span class="dis-label">{t('sell.filters')}</span>
       {#if activeFilterChips.length > 0}<span class="dis-count">{activeFilterChips.length}</span>{/if}
       <span class="muted small">▾</span>
     </summary>
     <div class="filters-panel">
-      <button type="button" class="link" onclick={(event) => { const disclosure = event.currentTarget.closest('details'); if (disclosure) { disclosure.querySelector('summary')?.focus(); disclosure.open = false; } }}>{t('sell.closeFilters')}</button>
+      <div class="filters-head">
+        <span class="filters-title">{t('sell.filters')}</span>
+        <button type="button" class="btn xs" onclick={(event) => {
+          const disclosure = event.currentTarget.closest('details');
+          if (!(disclosure instanceof HTMLDetailsElement)) return;
+          const summary = disclosure.querySelector<HTMLElement>('summary');
+          disclosure.open = false;
+          focusLater(() => summary);
+        }}>{t('sell.closeFilters')}</button>
+      </div>
       <div class="filters">
         <label>
           {t('sell.minAvgPrice')}
@@ -852,7 +878,9 @@
     padding: var(--s3);
     box-shadow: var(--shadow-pop);
   }
-  .filters { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
+  .filters-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding-bottom: var(--s2); margin-bottom: var(--s2); border-bottom: 1px var(--rule) var(--hairline); }
+  .filters-title { font: 600 var(--text-caption)/var(--leading-control) var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .filters { display: flex; gap: var(--s3) var(--s5); align-items: center; flex-wrap: wrap; }
   .filters :is(label, .field) {
     display: inline-flex;
     align-items: center;

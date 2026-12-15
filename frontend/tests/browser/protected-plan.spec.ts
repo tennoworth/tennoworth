@@ -401,3 +401,35 @@ test('Review the goal opens the Keep editor from Gaming Mode on a view without t
   await expect(page.getByText(/choose another goal or none/).first()).toBeVisible();
   await expect(page.getByText('Check WFM listings before posting', { exact: false })).toHaveCount(0);
 });
+
+test('the keep editor lines its field controls and dialog actions on one level', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample=protection');
+  await page.getByRole('button', { name: 'Change what I keep', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'What I’m keeping', exact: true });
+  await expect(dialog).toBeVisible();
+  const item = await dialog.getByRole('combobox', { name: 'Item to keep', exact: true }).boundingBox();
+  const extra = await dialog.getByLabel('Extra copies', { exact: true }).boundingBox();
+  const setQty = await dialog.getByRole('button', { name: 'Set quantity', exact: true }).boundingBox();
+  expect(item).not.toBeNull();
+  expect(extra).not.toBeNull();
+  expect(setQty).not.toBeNull();
+  // Set quantity takes the 32px field height and shares the fields' top and bottom edges.
+  expect(Math.round(setQty!.height), 'Set quantity takes the field height').toBe(32);
+  expect(Math.round(item!.height)).toBe(Math.round(setQty!.height));
+  expect(Math.round(extra!.height)).toBe(Math.round(setQty!.height));
+  expect(Math.round(setQty!.y)).toBe(Math.round(item!.y));
+  expect(Math.round(setQty!.y)).toBe(Math.round(extra!.y));
+  expect(Math.round(setQty!.y + setQty!.height)).toBe(Math.round(item!.y + item!.height));
+  expect(Math.round(extra!.y + extra!.height)).toBe(Math.round(item!.y + item!.height));
+  // Footer actions sit on one baseline at the bottom-right, secondary before primary.
+  const cancel = await dialog.getByRole('button', { name: 'Cancel', exact: true }).boundingBox();
+  const save = await dialog.getByRole('button', { name: 'Save keep rules', exact: true }).boundingBox();
+  const dialogBox = await dialog.boundingBox();
+  expect(cancel).not.toBeNull();
+  expect(save).not.toBeNull();
+  expect(save!.x).toBeGreaterThan(cancel!.x);
+  expect(Math.round(cancel!.y)).toBe(Math.round(save!.y));
+  expect(Math.round(cancel!.height)).toBe(Math.round(save!.height));
+  const contentRight = dialogBox!.x + dialogBox!.width - 25; // 24px padding + 1px border
+  expect(Math.abs((save!.x + save!.width) - contentRight)).toBeLessThanOrEqual(2);
+});
