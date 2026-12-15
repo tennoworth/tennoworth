@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pinSessionSetsMarket } from './sample-market';
 
 /**
  * An interrupted listing batch holds up to two kinds of unfinished work, and
@@ -128,6 +129,7 @@ test('a fish under a keep rule offers its copies per fish, not per size', async 
 });
 
 test('a set row takes its parts\' copies in the batch', async ({ page }) => {
+  await pinSessionSetsMarket(page);
   await page.goto('/?preview-desktop&sample=session-sets');
   await page.locator('.sidebar').getByRole('button', { name: /^Sell/ }).click();
   const sent = await sentItems(page);

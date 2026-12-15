@@ -20,3 +20,28 @@ export async function pinSampleMarket(page: Page) {
     await route.fulfill({ response, json: market });
   });
 }
+
+// The session-sets sample demonstrates a set worth more than its parts beside
+// one whose parts are worth more. A refreshed snapshot can move either market,
+// so pin those entries: Pyrana's set beats its parts, Akbolto's parts beat its
+// set, whatever the day's snapshot says.
+const SESSION_SETS = {
+  pyrana_prime_set: 80, pyrana_prime_barrel: 10, pyrana_prime_blueprint: 12, pyrana_prime_receiver: 8,
+  akbolto_prime_set: 20, akbolto_prime_barrel: 12, akbolto_prime_blueprint: 10, akbolto_prime_receiver: 14, akbolto_prime_link: 8,
+};
+
+export async function pinSessionSetsMarket(page: Page) {
+  await page.route('**/market.json', async (route) => {
+    const response = await route.fetch();
+    const market = await response.json();
+    for (const [slug, price] of Object.entries(SESSION_SETS)) {
+      const item = market.items[slug];
+      if (!item) continue;
+      Object.assign(item, {
+        avg: price, low_sell: price, low5_avg: price, low20_avg: price, top_buy: Math.max(0, price - 1),
+        median_now: price, median_90d: price, medians_7d: Array(7).fill(price), donch_top_90d: price + 2, donch_bot_90d: Math.max(1, price - 2),
+      });
+    }
+    await route.fulfill({ response, json: market });
+  });
+}
