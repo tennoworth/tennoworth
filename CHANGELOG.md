@@ -54,6 +54,25 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
+## 0.10.114 - 2026-12-15
+
+# 🎨 TennoWorth Desktop 0.10.114
+
+TennoWorth Desktop 0.10.114 is ready.
+
+This release smooths two everyday controls for players who list from the app: the Sell filters are easier to open and dismiss, and the Keep editor's controls line up cleanly.
+
+## Changelog (2)
+
+### Selling
+
+- **A clearer Sell filters popover** The Filters popover now has a heading and an outlined Close filters button, with the fields lined up in one row. Escape closes it and returns focus to the Filters button. <!-- app-note {"id":"sell-filters-popover-refined","kind":"improved"} -->
+- **A tidier Keep editor** Set quantity is the same height as the fields beside it, and Cancel and Save keep rules sit together at the bottom right of the dialog. <!-- app-note {"id":"keep-editor-level-controls","kind":"improved"} -->
+
+## Updating
+
+TennoWorth checks for updates automatically at launch and every 30 minutes while it is open. Downloads for Windows and Linux, including Steam Deck, are available in the assets below.
+
 ## 0.10.113 - 2026-12-12
 
 # 🩹 TennoWorth Desktop 0.10.113
