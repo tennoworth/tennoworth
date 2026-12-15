@@ -844,6 +844,9 @@ describe('release signing isolation', () => {
     expect(readme).toContain(`minisign -Vm SHA256SUMS -P ${key}`);
     expect(readme).toContain('curl -fLO https://github.com/tennoworth/tennoworth/releases/latest/download/SHA256SUMS.minisig');
     expect(readme).toContain('command -v minisign');
+    const readmeLinux = readme.slice(readme.indexOf('### Linux'), readme.indexOf('Both builds update themselves'));
+    expect(readmeLinux).toContain('set -euo pipefail');
+    expect(readmeLinux.indexOf('set -euo pipefail')).toBeLessThan(readmeLinux.indexOf('minisign -Vm'));
     // The notes live on the release page, which is what the signature guards
     // against: a key printed there could be replaced with the files.
     const notes = String((jobs.publish.steps ?? []).find(step => step.name?.startsWith('Create the draft release'))?.run);

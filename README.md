@@ -112,6 +112,7 @@ missing (for example `sudo apt install minisign` on Debian/Ubuntu or
 
 ```bash
 (
+  set -euo pipefail
   command -v minisign >/dev/null || { echo "install minisign first" >&2; exit 1; }
   curl -fLO https://github.com/tennoworth/tennoworth/releases/latest/download/TennoWorth-x86_64.AppImage
   curl -fLO https://github.com/tennoworth/tennoworth/releases/latest/download/SHA256SUMS
