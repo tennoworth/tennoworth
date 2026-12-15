@@ -120,9 +120,9 @@ jobs:
           fi
 
           # No per-file .sha256 sidecars on Windows: SHA256SUMS on the release
-          # covers the installer, and `sha256sum --ignore-missing -c SHA256SUMS`
-          # is the single instruction SECURITY.md now gives. Two files saying
-          # the same hash was one file too many.
+          # covers the installer, and SECURITY.md leads with verifying
+          # SHA256SUMS.minisig before `sha256sum --ignore-missing -c SHA256SUMS`.
+          # Two files saying the same hash was one file too many.
           ls -la dist
 
       # Exercise the installer users receive. The ordinary UI smoke runs the

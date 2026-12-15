@@ -264,8 +264,9 @@ list.
 ### Checking that the checksums are ours
 
 A checksum only proves the download matches the list next to it. To know
-the list itself came from our release workflow, check its signature,
-`SHA256SUMS.minisig`, with [minisign](https://jedisct1.github.io/minisign/)
+the list itself came from our release workflow, install
+[minisign](https://jedisct1.github.io/minisign/) (packages for common systems
+and standalone binaries are on its site), then check `SHA256SUMS.minisig`
 before the checksums. Download `SHA256SUMS` and `SHA256SUMS.minisig` from the
 `desktop-v*` release into the same directory:
 
@@ -282,9 +283,9 @@ use it.
 The key above is the release checksum key. It is separate from the
 updater key compiled into the app, and it is printed here, in the
 repository, so that changing it takes a reviewed commit. Take the key
-only from this file (or its history, for an older release), never from a
-release page: whoever could replace the files there could replace a key
-printed beside them.
+only from this repository (this file or `README.md`, or their history for an
+older release), never from a release page: whoever could replace the files
+there could replace a key printed beside them.
 
 ### Windows
 
@@ -332,8 +333,9 @@ chmod +x TennoWorth-x86_64.AppImage
 `TennoWorth-x86_64.AppImage.sha256` is still published as a convenience
 sidecar for checking the AppImage on its own (`sha256sum -c
 TennoWorth-x86_64.AppImage.sha256`). It is plain `sha256sum` output, like
-`SHA256SUMS`; it does not prove the list came from us, so prefer the signed
-list above when it is available.
+`SHA256SUMS`; it proves only that the AppImage matches that sidecar, not
+that the checksum list came from us, so prefer the signed list above when it
+is available.
 
 From then on the app updates itself: it fetches the manifest, verifies the new
 AppImage's minisign `.sig` against the public key compiled into the running

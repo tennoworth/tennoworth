@@ -841,23 +841,106 @@ describe('release signing isolation', () => {
     expect(security).toMatch(/Every release from\s+`desktop-v0\.10\.112` on carries\s+`SHA256SUMS\.minisig`; a later release without\s+one is not ours\./);
     expect(security).toContain('Releases up to `desktop-v0.10.111` predate checksum signing');
     const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-    expect(readme).toContain(`minisign -Vm SHA256SUMS -P ${key}`);
-    expect(readme).toContain('curl -fLO https://github.com/tennoworth/tennoworth/releases/latest/download/SHA256SUMS.minisig');
+    expect(readme).toContain(`minisign -Vm SHA256SUMS -P ${key} | grep -qxF "Trusted comment: tennoworth-checksums $tag"`);
+    expect(readme).toContain('tag=$(curl -fsSLI -o /dev/null -w \'%{url_effective}\'');
     expect(readme).toContain('command -v minisign');
-    const readmeLinux = readme.slice(readme.indexOf('### Linux'), readme.indexOf('Both builds update themselves'));
-    expect(readmeLinux).toContain('set -euo pipefail');
-    expect(readmeLinux.indexOf('set -euo pipefail')).toBeLessThan(readmeLinux.indexOf('minisign -Vm'));
     // The notes live on the release page, which is what the signature guards
     // against: a key printed there could be replaced with the files.
     const notes = String((jobs.publish.steps ?? []).find(step => step.name?.startsWith('Create the draft release'))?.run);
     expect(notes).not.toContain(key);
     expect(notes).toContain('SECURITY.md');
-    const linux = notes.indexOf('**Linux**');
-    const linuxSection = notes.slice(linux, notes.indexOf('\n\n', linux));
-    expect(linuxSection).toContain('SHA256SUMS');
-    expect(linuxSection).toContain('SHA256SUMS.minisig');
-    expect(linuxSection).not.toContain('AppImage.sha256');
+    for (const platform of ['Windows', 'Linux']) {
+      const start = notes.indexOf(`**${platform}**`);
+      expect(start, platform).toBeGreaterThan(-1);
+      const section = notes.slice(start, notes.indexOf('\n\n', start));
+      expect(section, platform).toContain('SHA256SUMS');
+      expect(section, platform).toContain('SHA256SUMS.minisig');
+      expect(section, platform).not.toContain('.sha256');
+    }
     expect(JSON.stringify(jobs.publish.steps), 'publish verifies the list it is handed, never makes its own').not.toContain('xargs sha256sum');
+  });
+
+  test('the README Linux install block fails closed on signature and checksum failures', () => {
+    const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+    const linux = readme.slice(readme.indexOf('### Linux'), readme.indexOf('Both builds update themselves'));
+    const block = linux.match(/```bash\n([\s\S]*?)\n```/)?.[1];
+    expect(block, 'README Linux install block').toBeDefined();
+
+    const dir = mkdtempSync(join(tmpdir(), 'readme-linux-'));
+    try {
+      const bin = join(dir, 'bin');
+      const empty = join(dir, 'empty');
+      mkdirSync(bin);
+      mkdirSync(empty);
+      const log = join(dir, 'calls.log');
+      const stub = (name: string, body: string) => {
+        const file = join(bin, name);
+        writeFileSync(file, `#!/bin/bash\n${body}\n`);
+        chmodSync(file, 0o755);
+      };
+      stub('curl', `
+echo "curl $*" >> "$LOG"
+url="\${@: -1}"
+if [[ "$url" == */releases/latest ]]; then
+  printf 'https://github.com/tennoworth/tennoworth/releases/tag/%s' "\${TAG:-desktop-v9.9.9}"
+  exit 0
+fi
+name="\${url##*/}"
+if [[ "$name" == 'TennoWorth-x86_64.AppImage' ]]; then
+  printf '#!/bin/bash\necho launch >> "$LOG"\n' > "$name"
+else
+  printf 'stub %s\n' "$name" > "$name"
+fi`);
+      stub('minisign', `
+echo "minisign $*" >> "$LOG"
+case "\${MINISIGN_MODE:-ok}" in
+  fail) echo "signature failed" >&2; exit 1;;
+  wrong) echo "Trusted comment: tennoworth-checksums desktop-v0.0.1"; exit 0;;
+  *) echo "Trusted comment: tennoworth-checksums \${TAG:-desktop-v9.9.9}"; exit 0;;
+esac`);
+      stub('sha256sum', `
+echo "sha256sum $*" >> "$LOG"
+if [[ "\${SHA_MODE:-ok}" == fail ]]; then echo "FAILED" >&2; exit 1; fi`);
+
+      const run = (env: Record<string, string> = {}, path = `${bin}:/usr/bin:/bin`) => {
+        writeFileSync(log, '');
+        return spawnSync('/usr/bin/bash', ['-c', block!], {
+          cwd: dir, encoding: 'utf8',
+          env: { ...process.env, PATH: path, LOG: log, TAG: 'desktop-v9.9.9', ...env },
+        });
+      };
+
+      const ok = run();
+      expect(ok.status, ok.stderr).toBe(0);
+      const calls = readFileSync(log, 'utf8').trim().split('\n');
+      expect(calls[0]).toContain('releases/latest');
+      expect(calls.some((line) => line.startsWith('curl ') && line.includes('/releases/download/desktop-v9.9.9/TennoWorth-x86_64.AppImage'))).toBe(true);
+      const minisign = calls.findIndex((line) => line.startsWith('minisign '));
+      const checksum = calls.findIndex((line) => line.startsWith('sha256sum '));
+      const launch = calls.indexOf('launch');
+      expect(minisign).toBeGreaterThan(0);
+      expect(checksum).toBeGreaterThan(minisign);
+      expect(launch).toBeGreaterThan(checksum);
+
+      for (const [env, label] of [
+        [{ MINISIGN_MODE: 'fail' }, 'failed signature'],
+        [{ MINISIGN_MODE: 'wrong' }, 'wrong trusted comment'],
+        [{ SHA_MODE: 'fail' }, 'failed checksum'],
+      ] as const) {
+        const result = run(env as Record<string, string>);
+        expect(result.status, `${label}: ${result.stderr}`).not.toBe(0);
+        const runLog = readFileSync(log, 'utf8');
+        expect(runLog, label).not.toContain('launch');
+        if (label !== 'failed checksum') expect(runLog, label).not.toContain('sha256sum ');
+      }
+
+      const missing = run({}, empty);
+      expect(missing.status).not.toBe(0);
+      expect(missing.stderr).toContain('install minisign first');
+      expect(readFileSync(log, 'utf8')).toBe('');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   // audit's market-data job installs minisign, so CI never skips these.

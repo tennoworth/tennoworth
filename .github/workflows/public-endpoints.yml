@@ -1,8 +1,8 @@
 name: public-endpoints
 
 # Checks from outside what installed apps fetch: the update manifest, its
-# downloads, the release checksum signature and the signed data. The box checks
-# its own files, so it cannot notice that users cannot reach them.
+# downloads, the live release's signed checksum list and the signed data. The
+# box checks its own files, so it cannot notice that users cannot reach them.
 #
 # Three attempts, five minutes apart, so a short outage does not fail the run.
 # GitHub can delay scheduled runs, and stops them after long inactivity in a
@@ -33,7 +33,7 @@ jobs:
     # A fork's schedule would add requests and has no keys.
     if: github.repository == 'tennoworth/tennoworth'
     runs-on: ubuntu-26.04
-    timeout-minutes: 50
+    timeout-minutes: 55
     env:
       # Public keys, the same variables release builds compile in.
       TENNOWORTH_ARTIFACT_PUBLIC_KEY: ${{ vars.TENNOWORTH_ARTIFACT_PUBLIC_KEY }}

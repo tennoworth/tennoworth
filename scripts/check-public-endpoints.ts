@@ -6,8 +6,7 @@
 // downloads. A reachable download does not prove that an update works.
 //
 // Needs `minisign` and, as release builds do, TENNOWORTH_ARTIFACT_PUBLIC_KEY
-// and TENNOWORTH_WFM_POLICY_PUBLIC_KEY. The release checksum key is pinned
-// below, matching the release workflow and SECURITY.md.
+// and TENNOWORTH_WFM_POLICY_PUBLIC_KEY.
 //
 // `--only market,history` runs those checks alone and `--attempts 1` fails on
 // the first miss: the release preflight uses both, to refuse a release while
@@ -23,12 +22,12 @@ import { join } from 'node:path';
 import { read } from './lib/repo';
 
 export const MANIFEST_URL: string = JSON.parse(read('rust/tennoworth-desktop/tauri.conf.json')).plugins.updater.endpoints[0];
+export const LATEST_RELEASE_URL = 'https://github.com/tennoworth/tennoworth/releases/latest';
 const RELEASES = 'https://github.com/tennoworth/tennoworth/releases/download';
 const SITE = 'https://tennoworth.app';
 export const PLATFORMS = ['windows-x86_64', 'windows-x86_64-nsis', 'linux-x86_64'];
-// CHECKSUMS_PUBLIC_KEY from release-desktop.yml; SECURITY.md prints it. The
-// tests keep the copies equal; a release without SHA256SUMS.minisig under it
-// is not ours.
+// The release checksum key; the workflow, README.md and SECURITY.md must carry
+// the same one.
 export const CHECKSUMS_PUBLIC_KEY = 'RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5';
 
 // The desktop's own limits; the test reads them from its source.
@@ -41,7 +40,7 @@ export const MAX_BYTES = {
 };
 const MAX_MANIFEST_BYTES = 256 * 1024;
 // A checksum list has a handful of lines; an error page is not.
-const MAX_CHECKSUMS_BYTES = 16 * 1024;
+export const MAX_CHECKSUMS_BYTES = 16 * 1024;
 // Every real bundle is far larger; an error page is not.
 const MIN_BUNDLE_BYTES = 1024 * 1024;
 const ATTEMPTS = 3;
@@ -154,16 +153,42 @@ async function checkUpdate({ fetch, updaterKey }: Context): Promise<string> {
   return `version ${JSON.parse(manifest).version}, ${urls.length} downloads`;
 }
 
-/** The live release's checksum list must be signed for its own tag under the
- *  key SECURITY.md prints; a release without a valid SHA256SUMS.minisig fails. */
-async function checkChecksums({ fetch, verify, checksumsKey }: Context): Promise<string> {
-  const manifest = JSON.parse(text(await getOk(fetch, MANIFEST_URL, MAX_MANIFEST_BYTES)));
-  if (typeof manifest.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(manifest.version)) throw new Error('the version is not X.Y.Z');
-  const tag = `desktop-v${manifest.version}`;
+async function latestReleaseTag(fetch: Fetch): Promise<string> {
+  const response = await fetch(LATEST_RELEASE_URL, {
+    headers: { 'cache-control': 'no-cache' },
+    redirect: 'manual',
+    signal: AbortSignal.timeout(REQUEST_MS),
+  });
+  await response.body?.cancel();
+  const location = response.headers.get('location') ?? '';
+  const tag = location.match(/\/releases\/tag\/(desktop-v\d+\.\d+\.\d+)\/?$/)?.[1];
+  if (!tag) throw new Error('the latest release is not a desktop tag');
+  return tag;
+}
+
+/** The live release's signed checksum list must name the manifest's downloads. */
+async function checkChecksums({ fetch, verify, updaterKey, checksumsKey }: Context): Promise<string> {
+  const manifest = text(await getOk(fetch, MANIFEST_URL, MAX_MANIFEST_BYTES));
+  const version = JSON.parse(manifest).version;
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) throw new Error('the version is not X.Y.Z');
+  const urls = checkManifest(manifest, updaterKey);
+  const tag = `desktop-v${version}`;
+  const latest = await latestReleaseTag(fetch);
+  if (latest !== tag) throw new Error(`releases/latest is ${latest}, the updater manifest is ${tag}`);
   const base = `${RELEASES}/${tag}/`;
   const sums = await getOk(fetch, `${base}SHA256SUMS`, MAX_CHECKSUMS_BYTES);
   const signature = text(await getOk(fetch, `${base}SHA256SUMS.minisig`, MAX_BYTES.signature));
   if (verify(sums, signature, checksumsKey) !== `tennoworth-checksums ${tag}`) throw new Error('the checksum signature is for another release');
+  const listed = new Set(
+    text(sums)
+      .split('\n')
+      .map((line) => (line.trim().split(/\s+/).pop() ?? '').replace(/^\*/, ''))
+      .filter(Boolean),
+  );
+  for (const url of urls) {
+    const name = url.split('/').pop() ?? '';
+    if (!listed.has(name)) throw new Error(`${name} is not in SHA256SUMS`);
+  }
   return `${tag} checksums signed`;
 }
 

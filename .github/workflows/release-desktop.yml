@@ -468,9 +468,10 @@ jobs:
 
       # Refuses to publish an incomplete release instead of publishing one and
       # patching it. Every name here is depended on by something: the updater
-      # needs each .sig, SECURITY.md tells Linux users to check the AppImage's
-      # .sha256, and the AppImage's filename is unversioned because the README
-      # and the site link releases/latest/download/ under that exact name.
+      # needs each .sig, SECURITY.md and the release footer lead Linux users
+      # with the signed SHA256SUMS (the AppImage sidecar stays a convenience),
+      # and the AppImage's filename is unversioned because README and the site
+      # reference it by that exact name.
       - name: Verify the inventory is complete
         run: |
           set -euo pipefail
@@ -632,21 +633,24 @@ jobs:
           printf '%s\n\n---\n\n' "$NOTES" > "$notes_file"
           cat >> "$notes_file" <<'EOF'
           **Windows** - one artifact: `TennoWorth_<version>_x64-setup.exe`.
-          Download it with `SHA256SUMS` and `SHA256SUMS.minisig`; verify the
-          signed list below, then check the installer against it. The in-app
-          updater handles later versions on its own.
+          Download it with `SHA256SUMS` and `SHA256SUMS.minisig`; install
+          minisign from your package manager or
+          https://jedisct1.github.io/minisign/ if needed, verify the signed
+          list below, then check the installer against `SHA256SUMS`. The
+          in-app updater handles later versions on its own.
 
           **Linux** - one artifact: `TennoWorth-x86_64.AppImage`. Download it
           with `SHA256SUMS` and `SHA256SUMS.minisig`; verify the signed list
-          below, check it against `SHA256SUMS`, `chmod +x`, run. It self-updates
-          in place and resolves libwayland from the host.
+          below, check the AppImage against `SHA256SUMS`, `chmod +x`, run. It
+          self-updates in place and resolves libwayland from the host.
 
           `SHA256SUMS` lists the installer, the AppImage and their updater
           signatures, and `SHA256SUMS.minisig` signs it. Verify that signature
           with the key printed in the repository's `SECURITY.md`, never with a
           key copied from a release page (this one included), then
           `sha256sum --ignore-missing -c SHA256SUMS`. The AppImage's `.sha256`
-          sidecar remains as a convenience; it does not prove the list is ours.
+          sidecar remains as a convenience; it proves only that the AppImage
+          matches that sidecar, not that the checksum list came from us.
           `.sig` files are minisign signatures for the in-app updater, not
           user-facing checksums - see `SECURITY.md`.
           EOF
