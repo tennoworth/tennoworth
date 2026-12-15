@@ -254,9 +254,12 @@ recovery behaviour, testing exclusions, and known counting limitations.
 ## How to verify a release
 
 Every desktop release on GitHub carries one `SHA256SUMS` file listing the
-installer, the AppImage and their updater signatures, signed by
-`SHA256SUMS.minisig`. Every release from `desktop-v0.10.112` on carries `SHA256SUMS.minisig`; a later release without one is not ours. Verify that
-signature first, then check the download against the authenticated list.
+installer, the AppImage and their updater signatures. Every release from
+`desktop-v0.10.112` on carries `SHA256SUMS.minisig`; a later release without
+one is not ours. Releases up to `desktop-v0.10.111` predate checksum signing
+and have no `SHA256SUMS.minisig`; their list is plain `sha256sum` output only.
+Verify the signature first, then check the download against the authenticated
+list.
 
 ### Checking that the checksums are ours
 

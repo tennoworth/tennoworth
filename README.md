@@ -106,20 +106,27 @@ newer: Ubuntu 24.04, Debian 13, Fedora 40, Linux Mint 22 or a later release.
 Older systems cannot start it; Settings → Updates shows the glibc your system
 has.
 
+Install [`minisign`](https://jedisct1.github.io/minisign/) first if it is
+missing (for example `sudo apt install minisign` on Debian/Ubuntu or
+`sudo dnf install minisign` on Fedora):
+
 ```bash
-curl -fLO https://github.com/tennoworth/tennoworth/releases/latest/download/TennoWorth-x86_64.AppImage
-curl -fLO https://github.com/tennoworth/tennoworth/releases/latest/download/SHA256SUMS
-curl -fLO https://github.com/tennoworth/tennoworth/releases/latest/download/SHA256SUMS.minisig
-minisign -Vm SHA256SUMS -P RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5
-sha256sum --ignore-missing -c SHA256SUMS
-chmod +x TennoWorth-x86_64.AppImage
-./TennoWorth-x86_64.AppImage
+(
+  command -v minisign >/dev/null || { echo "install minisign first" >&2; exit 1; }
+  curl -fLO https://github.com/tennoworth/tennoworth/releases/latest/download/TennoWorth-x86_64.AppImage
+  curl -fLO https://github.com/tennoworth/tennoworth/releases/latest/download/SHA256SUMS
+  curl -fLO https://github.com/tennoworth/tennoworth/releases/latest/download/SHA256SUMS.minisig
+  minisign -Vm SHA256SUMS -P RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5
+  sha256sum --ignore-missing -c SHA256SUMS
+  chmod +x TennoWorth-x86_64.AppImage
+  ./TennoWorth-x86_64.AppImage
+)
 ```
 
 The `minisign` line proves the checksum list came from our release workflow
-(see [SECURITY.md](SECURITY.md#checking-that-the-checksums-are-ours)); without
-`minisign`, `sha256sum --ignore-missing -c SHA256SUMS` still catches a corrupt
-download, but it does not prove the list is ours.
+(see [SECURITY.md](SECURITY.md#checking-that-the-checksums-are-ours)). Without
+that signature, a `sha256sum` match only catches a corrupt download; it does
+not prove the list is ours.
 
 Both builds update themselves. The app checks at launch and every 30 minutes
 while it is open, and **Settings → Check for updates** installs a new version

@@ -838,15 +838,22 @@ describe('release signing isolation', () => {
     expect(raw.subarray(0, 2).toString(), 'Ed25519, which every minisign verifies').toBe('Ed');
     const security = readFileSync(new URL('../SECURITY.md', import.meta.url), 'utf8');
     expect(security).toContain(`minisign -Vm SHA256SUMS -P ${key}`);
-    expect(security).toContain('Every release from `desktop-v0.10.112` on carries `SHA256SUMS.minisig`; a later release without one is not ours.');
+    expect(security).toMatch(/Every release from\s+`desktop-v0\.10\.112` on carries\s+`SHA256SUMS\.minisig`; a later release without\s+one is not ours\./);
+    expect(security).toContain('Releases up to `desktop-v0.10.111` predate checksum signing');
     const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
     expect(readme).toContain(`minisign -Vm SHA256SUMS -P ${key}`);
     expect(readme).toContain('curl -fLO https://github.com/tennoworth/tennoworth/releases/latest/download/SHA256SUMS.minisig');
+    expect(readme).toContain('command -v minisign');
     // The notes live on the release page, which is what the signature guards
     // against: a key printed there could be replaced with the files.
     const notes = String((jobs.publish.steps ?? []).find(step => step.name?.startsWith('Create the draft release'))?.run);
     expect(notes).not.toContain(key);
     expect(notes).toContain('SECURITY.md');
+    const linux = notes.indexOf('**Linux**');
+    const linuxSection = notes.slice(linux, notes.indexOf('\n\n', linux));
+    expect(linuxSection).toContain('SHA256SUMS');
+    expect(linuxSection).toContain('SHA256SUMS.minisig');
+    expect(linuxSection).not.toContain('AppImage.sha256');
     expect(JSON.stringify(jobs.publish.steps), 'publish verifies the list it is handed, never makes its own').not.toContain('xargs sha256sum');
   });
 
