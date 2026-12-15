@@ -1229,3 +1229,30 @@ test('column groups draw one straight line from header to last row, and the poin
   await expect(table.locator('thead th').nth(3)).toHaveAttribute('data-hot', '');
   await expect(table.locator('thead th[data-hot]')).toHaveCount(1);
 });
+
+test('Sell filters popover closes on Escape and returns focus to its trigger', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample');
+  await previewShell(page);
+  const summary = page.locator('.filter-disclosure > summary');
+  await summary.click();
+  const panel = page.locator('.filters-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('.filters-head .filters-title')).toHaveText(/^filters$/i);
+  await expect(panel.getByRole('button', { name: 'Close filters', exact: true })).toBeVisible();
+  // An open Select inside the panel consumes its first Escape.
+  const type = panel.getByRole('combobox', { name: 'Type', exact: true });
+  await type.click();
+  await expect(page.getByRole('listbox', { name: 'Type', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox', { name: 'Type', exact: true })).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  await expect(type).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(summary).toBeFocused();
+  // The outlined Close filters button does the same and restores focus too.
+  await summary.click();
+  await panel.getByRole('button', { name: 'Close filters', exact: true }).click();
+  await expect(panel).toBeHidden();
+  await expect(summary).toBeFocused();
+});
