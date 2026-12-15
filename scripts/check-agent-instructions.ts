@@ -85,7 +85,8 @@ function checkLocal() {
   // The maintainer home sits beside the main checkout's .git, so every worktree
   // resolves the same one; a fresh clone simply has none.
   const commonDir = git(["rev-parse", "--path-format=absolute", "--git-common-dir"]).stdout.toString().trim();
-  const skills = resolve(commonDir || resolve(ROOT, ".git"), "..", ".planning", "skills");
+  const planning = resolve(commonDir || resolve(ROOT, ".git"), "..", ".planning");
+  const skills = resolve(planning, "skills");
   if (existsSync(skills)) {
     for (const entry of readdirSync(skills, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
@@ -107,6 +108,18 @@ function checkLocal() {
         errors.push(`${file}: malformed YAML frontmatter`);
       }
       checkLinks(file, dirname(file), text);
+    }
+  }
+  // The maintainer home's knowledge wiki is linted the same way when it exists;
+  // a contributor checkout has no tools/ there and skips it.
+  const knowledgeLint = resolve(planning, "tools", "knowledge-lint.ts");
+  if (existsSync(knowledgeLint)) {
+    const run = Bun.spawnSync(["bun", knowledgeLint], { stdout: "pipe", stderr: "pipe" });
+    const output = `${run.stdout.toString()}${run.stderr.toString()}`.trim();
+    if (run.exitCode !== 0) {
+      errors.push(`knowledge-lint (${knowledgeLint}) failed:\n${output}`);
+    } else if (output) {
+      console.log(output);
     }
   }
   const adapter = resolve(ROOT, "opencode.json");
