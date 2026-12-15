@@ -838,8 +838,10 @@ describe('release signing isolation', () => {
     expect(raw.subarray(0, 2).toString(), 'Ed25519, which every minisign verifies').toBe('Ed');
     const security = readFileSync(new URL('../SECURITY.md', import.meta.url), 'utf8');
     expect(security).toContain(`minisign -Vm SHA256SUMS -P ${key}`);
+    expect(security).toContain('Every release from `desktop-v0.10.112` on carries `SHA256SUMS.minisig`; a later release without one is not ours.');
     const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
     expect(readme).toContain(`minisign -Vm SHA256SUMS -P ${key}`);
+    expect(readme).toContain('curl -fLO https://github.com/tennoworth/tennoworth/releases/latest/download/SHA256SUMS.minisig');
     // The notes live on the release page, which is what the signature guards
     // against: a key printed there could be replaced with the files.
     const notes = String((jobs.publish.steps ?? []).find(step => step.name?.startsWith('Create the draft release'))?.run);

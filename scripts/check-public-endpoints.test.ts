@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { CHECKS, MANIFEST_URL, MAX_BYTES, PLATFORMS, checkManifest, get, hostLimit, minisign, parseArgs, run, type Context } from './check-public-endpoints';
+import { CHECKSUMS_PUBLIC_KEY, CHECKS, MANIFEST_URL, MAX_BYTES, PLATFORMS, checkManifest, get, hostLimit, minisign, parseArgs, run, type Context } from './check-public-endpoints';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const updaterKey: string = JSON.parse(read('rust/tennoworth-desktop/tauri.conf.json')).plugins.updater.pubkey;
@@ -22,14 +22,16 @@ function manifest(change: (m: any) => void = () => {}) {
 const envelope = (payload: object) => JSON.stringify({ payload: Buffer.from(JSON.stringify(payload)).toString('base64'), signature: 'policy' });
 const good: Record<string, string> = {
   [MANIFEST_URL]: manifest(),
+  [`${base}/SHA256SUMS`]: 'a.exe  hash\n',
+  [`${base}/SHA256SUMS.minisig`]: 'tennoworth-checksums desktop-v1.2.3',
   'https://tennoworth.app/market.json': '{"updated_at":"2026-12-01T10:00:00Z"}',
   'https://tennoworth.app/market.json.minisig': 'market.json',
   'https://tennoworth.app/history.json': '{"generated_at":"2025-01-01T00:00:00Z"}',
   'https://tennoworth.app/history.json.minisig': 'history.json',
   'https://tennoworth.app/wfm-policy.json': envelope({ schema: 1, revision: 2 }),
 };
-/** A healthy service, with some answers replaced. The fake signature is the
- *  name of the file it signs. */
+/** A healthy service, with some answers replaced. The fake artifact signature
+ *  is the name of the file it signs; the checksums one is its trusted comment. */
 function service(changes: Record<string, string | (() => Response)> = {}) {
   const requests: { url: string; init?: RequestInit }[] = [];
   const context: Context = {
@@ -41,11 +43,12 @@ function service(changes: Record<string, string | (() => Response)> = {}) {
       if (url.startsWith(base)) return new Response('x', { status: 206, headers: { 'content-range': 'bytes 0-0/90000000' } });
       return new Response('missing', { status: 404 });
     },
-    verify: (_body, name, key) => {
-      if (name === 'policy' ? key !== 'policy-key' : key !== 'artifact-key') throw new Error('the signature does not match');
-      return `tennoworth-artifact ${name}`;
+    verify: (_body, signature, key) => {
+      if (key === 'checksums-key') return signature;
+      if (signature === 'policy' ? key !== 'policy-key' : key !== 'artifact-key') throw new Error('the signature does not match');
+      return `tennoworth-artifact ${signature}`;
     },
-    now: () => NOW, updaterKey, artifactKey: 'artifact-key', policyKey: 'policy-key',
+    now: () => NOW, updaterKey, checksumsKey: 'checksums-key', artifactKey: 'artifact-key', policyKey: 'policy-key',
   };
   return { context, requests };
 }
@@ -56,16 +59,22 @@ async function failures(changes: Parameters<typeof service>[0]) {
 
 test('a healthy service passes with GET requests only', async () => {
   const { context, requests } = service();
-  expect(await run(context, async () => {}, () => {})).toEqual([]);
+  const lines: string[] = [];
+  expect(await run(context, async () => {}, (line) => lines.push(line))).toEqual([]);
+  expect(lines).toContain('ok checksums: desktop-v1.2.3 checksums signed');
   for (const { url, init } of requests) {
     expect(init?.method ?? 'GET').toBe('GET');
     expect(init?.body).toBeUndefined();
     expect(url).not.toContain('/api/');
   }
-  // Each bundle once, one byte of it.
-  const bundles = requests.filter(({ url }) => url.startsWith(base));
+  // Each bundle once, one byte of it; the checksum list and signature too.
+  const bundles = requests.filter(({ url }) => url.startsWith(base) && !url.split('/').pop()!.startsWith('SHA256SUMS'));
   expect(bundles.map(({ url }) => url)).toEqual([`${base}/a.exe`, `${base}/b.AppImage`]);
   expect(bundles.every(({ init }) => (init?.headers as any).range === 'bytes=0-0')).toBe(true);
+  expect(requests.map(({ url }) => url)).toEqual(expect.arrayContaining([
+    `${base}/SHA256SUMS`,
+    `${base}/SHA256SUMS.minisig`,
+  ]));
 });
 
 test('each kind of bad answer fails its own check', async () => {
@@ -85,14 +94,23 @@ test('each kind of bad answer fails its own check', async () => {
     ['definitions', `${site}/definitions.json`, () => new Response('', { status: 500 })],
     ['definitions', `${site}/definitions.json`, '<!doctype html>'],
     ['definitions', `${site}/definitions.json`, envelope({ schema: 1, revision: 2 })],
-    ['update', MANIFEST_URL, () => new Response('', { status: 404 })],
+    ['checksums', `${base}/SHA256SUMS`, () => new Response('', { status: 404 })],
+    ['checksums', `${base}/SHA256SUMS.minisig`, () => new Response('', { status: 404 })],
+    ['checksums', `${base}/SHA256SUMS.minisig`, 'tennoworth-checksums desktop-v1.2.2'],
+    ['checksums', `${base}/SHA256SUMS.minisig`, 'x'.repeat(MAX_BYTES.signature + 1)],
     ['update', `${base}/b.AppImage`, () => new Response('', { status: 404 })],
     ['update', `${base}/b.AppImage`, () => new Response('x', { status: 206, headers: { 'content-range': 'bytes 0-0/12' } })],
   ];
   for (const [name, url, answer] of cases) {
     expect({ url, failed: (await failures({ [url]: answer })).failed }).toEqual({ url, failed: [name] });
   }
+  // The manifest names the live release, so its failure fails both checks.
+  expect((await failures({ [MANIFEST_URL]: () => new Response('', { status: 404 }) })).failed).toEqual(['update', 'checksums']);
+  expect((await failures({ [MANIFEST_URL]: 'not json' })).failed).toEqual(['update', 'checksums']);
   expect((await failures({ [`${site}/definitions.json`]: envelope({ purpose: 'scan-definitions' }) })).failed).toEqual([]);
+  const wrongKey = service();
+  wrongKey.context.checksumsKey = 'artifact-key';
+  expect(await run(wrongKey.context, async () => {}, () => {}, { checksums: CHECKS.checksums })).toEqual(['checksums']);
 });
 
 test('--allow-stale-market passes an old snapshot and says so, and nothing else', async () => {
@@ -112,6 +130,14 @@ test('--allow-stale-market passes an old snapshot and says so, and nothing else'
     const { context } = service(changes);
     context.allowStaleMarket = true;
     expect(await run(context, async () => {}, () => {}, { market: CHECKS.market })).toEqual(['market']);
+  }
+});
+
+test('the pinned checksum key matches the release workflow and docs', () => {
+  const release = Bun.YAML.parse(read('.github/workflows/release-desktop.yml')) as any;
+  expect(CHECKSUMS_PUBLIC_KEY).toBe(release.env.CHECKSUMS_PUBLIC_KEY);
+  for (const doc of ['SECURITY.md', 'README.md']) {
+    expect(read(doc)).toContain(`minisign -Vm SHA256SUMS -P ${CHECKSUMS_PUBLIC_KEY}`);
   }
 });
 
@@ -234,8 +260,8 @@ test('the workflow only reads, on its own schedule, outside the audit gate', () 
   const job = workflow.jobs['public-endpoints'];
   expect(job.permissions).toBeUndefined();
   expect(job['continue-on-error']).toBeUndefined();
-  // Three attempts of nine requests, each up to a minute, and two waits.
-  expect(job['timeout-minutes']).toBeGreaterThanOrEqual(3 * 9 + 10);
+  // Three attempts of twelve requests, each up to a minute, and two waits.
+  expect(job['timeout-minutes']).toBeGreaterThanOrEqual(3 * 12 + 10);
   expect(job.steps.map((step: any) => step.run)).toContain('bun scripts/check-public-endpoints.ts');
   expect(read('.github/workflows/audit.yml')).not.toContain('run: bun scripts/check-public-endpoints.ts');
 });

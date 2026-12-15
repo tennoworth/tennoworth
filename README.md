@@ -118,8 +118,8 @@ chmod +x TennoWorth-x86_64.AppImage
 
 The `minisign` line proves the checksum list came from our release workflow
 (see [SECURITY.md](SECURITY.md#checking-that-the-checksums-are-ours)); without
-minisign, `sha256sum --ignore-missing -c SHA256SUMS` alone still catches a
-corrupt download.
+`minisign`, `sha256sum --ignore-missing -c SHA256SUMS` still catches a corrupt
+download, but it does not prove the list is ours.
 
 Both builds update themselves. The app checks at launch and every 30 minutes
 while it is open, and **Settings → Check for updates** installs a new version
