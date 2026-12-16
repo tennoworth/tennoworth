@@ -25,6 +25,7 @@ describe('DesktopShowcase', () => {
     const { container } = render(DesktopShowcase);
     await fireEvent.click(screen.getByRole('tab', { name: 'Linux' }));
     const verify = screen.getByRole('heading', { name: 'Verify' }).nextElementSibling?.textContent ?? '';
+    expect(verify).toContain('from 0.10.112 on');
     expect(verify).toContain('SHA256SUMS');
     expect(verify).toContain('SHA256SUMS.minisig');
     expect(verify).not.toContain('.sha256 file');

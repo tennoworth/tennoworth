@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { announce, carriesRelease, main as deliverAnnouncement, shouldCrosspost } from "../.github/actions/announce-release/deliver.mjs";
+import { LINUX_INSTALL_COMMAND } from "../frontend/src/site/showcase/install-command";
 import {
   announcementPayload,
   appNotesCatalog,
@@ -838,8 +839,12 @@ describe('release signing isolation', () => {
     expect(raw.subarray(0, 2).toString(), 'Ed25519, which every minisign verifies').toBe('Ed');
     const security = readFileSync(new URL('../SECURITY.md', import.meta.url), 'utf8');
     expect(security).toContain(`minisign -Vm SHA256SUMS -P ${key}`);
+    expect(security).toMatch(/Every desktop release with downloads\s+\(`desktop-v0\.10\.100` and later\) carries/);
     expect(security).toMatch(/Every release from\s+`desktop-v0\.10\.112` on carries\s+`SHA256SUMS\.minisig`; a later release without\s+one is not ours\./);
-    expect(security).toContain('Releases up to `desktop-v0.10.111` predate checksum signing');
+    expect(security).toMatch(/Releases from\s+`desktop-v0\.10\.100` through `desktop-v0\.10\.111` carry only the plain/);
+    expect(security).toMatch(/downloads for the unsupported 0\.3–0\.9\s+releases were removed/);
+    expect(security).not.toContain('Every desktop release on GitHub carries one');
+    expect(security).not.toContain('Releases up to `desktop-v0.10.111` predate checksum signing');
     const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
     expect(readme).toContain(`minisign -Vm SHA256SUMS -P ${key} | grep -qxF "Trusted comment: tennoworth-checksums $tag"`);
     expect(readme).toContain('tag=$(curl -fsSLI -o /dev/null -w \'%{url_effective}\'');
@@ -858,6 +863,13 @@ describe('release signing isolation', () => {
       expect(section, platform).not.toContain('.sha256');
     }
     expect(JSON.stringify(jobs.publish.steps), 'publish verifies the list it is handed, never makes its own').not.toContain('xargs sha256sum');
+  });
+
+  test('the README Linux install block matches the hosted site command', () => {
+    const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+    const linux = readme.slice(readme.indexOf('### Linux'), readme.indexOf('Both builds update themselves'));
+    const block = linux.match(/```bash\n([\s\S]*?)\n```/)?.[1];
+    expect(block, 'README Linux install block').toBe(LINUX_INSTALL_COMMAND);
   });
 
   test('the README Linux install block fails closed on signature and checksum failures', () => {

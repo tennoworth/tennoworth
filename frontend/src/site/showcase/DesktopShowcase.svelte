@@ -5,6 +5,7 @@
   import { plat, wfmItemUrl } from '../../ui/format';
   import Sparkline from '../../ui/Sparkline.svelte';
   import { hasSparkline } from '../../ui/sparkline';
+  import { LINUX_INSTALL_COMMAND } from './install-command';
   import type { HandoffRow } from '../../domain/market-browse';
 
   // The hand-off panel on the informational landing (hosted site only -
@@ -47,20 +48,7 @@
     linux: {
       title: 'Linux',
       note: 'One file, any distro, self-updating. First run: make it executable, then launch it like any app.',
-      cmd: `(
-  set -euo pipefail
-  command -v minisign >/dev/null || { echo "install minisign first" >&2; exit 1; }
-  tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/tennoworth/tennoworth/releases/latest)
-  tag=\${tag##*/}
-  base="https://github.com/tennoworth/tennoworth/releases/download/$tag"
-  curl -fLO "$base/TennoWorth-x86_64.AppImage"
-  curl -fLO "$base/SHA256SUMS"
-  curl -fLO "$base/SHA256SUMS.minisig"
-  minisign -Vm SHA256SUMS -P RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5 | grep -qxF "Trusted comment: tennoworth-checksums $tag"
-  sha256sum --ignore-missing -c SHA256SUMS
-  chmod +x TennoWorth-x86_64.AppImage
-  ./TennoWorth-x86_64.AppImage
-)`,
+      cmd: LINUX_INSTALL_COMMAND,
       copiable: true,
     },
     windows: {
@@ -267,9 +255,9 @@
 
       <h4>Verify</h4>
       <p class="note">
-        Every release is built in public CI from the tagged commit and carries a signed
-        SHA256SUMS list with a SHA256SUMS.minisig signature, so you can verify what you
-        download before running it. Updates are signed: the app
+        Every release from 0.10.112 on is built in public CI from the tagged commit and
+        carries a signed SHA256SUMS list with a SHA256SUMS.minisig signature, so you
+        can verify what you download before running it. Updates are signed: the app
         verifies each one against a key compiled into the running binary before installing it. The
         Windows build is <strong>unsigned</strong> - no paid certificate - so SmartScreen warns once;
         the app only ever reads the running game's memory and nothing leaves your machine. Full detail in
@@ -331,6 +319,8 @@
      viewports rather than push the +/- marker off the rail. */
   .disc > summary .exp { white-space: nowrap; }
   .snippet-row { display: flex; gap: var(--s2); align-items: stretch; }
+  .snippet-row > :global(.copybtn) { min-height: var(--ctl-xs); }
+  .snippet-row:not(.inline) > :global(.copybtn) { align-self: flex-start; }
   .snippet-row.inline { margin: var(--s2) 0 0; max-width: 34rem; }
   .snippet-row.inline .snippet { padding: var(--s1) var(--s2); font-size: var(--text-caption); white-space: nowrap; }
   .snippet {
