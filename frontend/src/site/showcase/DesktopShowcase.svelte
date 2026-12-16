@@ -318,9 +318,10 @@
   /* The summary's one-line exp must be allowed to ellipsize on narrow
      viewports rather than push the +/- marker off the rail. */
   .disc > summary .exp { white-space: nowrap; }
-  .snippet-row { display: flex; gap: var(--s2); align-items: flex-start; }
+  .snippet-row { display: flex; gap: var(--s2); align-items: stretch; }
   .snippet-row > :global(.copybtn) { min-height: var(--ctl-xs); }
-  .snippet-row.inline { margin: var(--s2) 0 0; max-width: 34rem; align-items: stretch; }
+  .snippet-row:not(.inline) > :global(.copybtn) { align-self: flex-start; }
+  .snippet-row.inline { margin: var(--s2) 0 0; max-width: 34rem; }
   .snippet-row.inline .snippet { padding: var(--s1) var(--s2); font-size: var(--text-caption); white-space: nowrap; }
   .snippet {
     flex: 1; min-width: 0; overflow-x: auto; margin: 0;

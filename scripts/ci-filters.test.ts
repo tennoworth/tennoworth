@@ -299,6 +299,12 @@ test('a README-only diff runs instruction and public-surface checks', () => {
   expect(workflow.jobs['audit-gate'].needs).toContain('instruction-check');
 });
 
+test('README-only changes run the release parity test, and frontend changes run the site test', () => {
+  const { filters } = load('audit.yml');
+  expect(filters.market_data.some(pattern => new Bun.Glob(pattern).match('README.md'))).toBe(true);
+  expect(filters.frontend_runtime.some(pattern => new Bun.Glob(pattern).match('frontend/src/site/showcase/install-command.ts'))).toBe(true);
+});
+
 test('the command-caller check runs on every change, and cargo shear on every Rust code change', () => {
   const { workflow, filters } = load('audit.yml');
   // The callers are in frontend/src and the commands in rust/: a diff to
