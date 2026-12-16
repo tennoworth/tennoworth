@@ -468,9 +468,10 @@ jobs:
 
       # Refuses to publish an incomplete release instead of publishing one and
       # patching it. Every name here is depended on by something: the updater
-      # needs each .sig, SECURITY.md tells Linux users to check the AppImage's
-      # .sha256, and the AppImage's filename is unversioned because the README
-      # and the site link releases/latest/download/ under that exact name.
+      # needs each .sig, SECURITY.md and the release footer lead Linux users
+      # with the signed SHA256SUMS (the AppImage sidecar stays a convenience),
+      # and the AppImage's filename is unversioned because README and the site
+      # reference it by that exact name.
       - name: Verify the inventory is complete
         run: |
           set -euo pipefail
@@ -498,18 +499,18 @@ jobs:
             [ -s "$f" ] || { echo "::error title=Empty signature::$f is empty."; exit 1; }
           done
 
-          # The AppImage sidecar is what SECURITY.md tells Linux users to
-          # trust. Verify it against the bytes about to be uploaded rather than
-          # assuming the build wrote it correctly. Windows ships no sidecars -
+          # The AppImage sidecar remains as a convenience, and must still match
+          # the bytes about to be uploaded; SECURITY.md and the release footer
+          # lead with the signed SHA256SUMS. Windows ships no sidecars -
           # SHA256SUMS, signed by the sign job, is the only checksum file there.
           for f in *.sha256; do
             sha256sum -c "$f"
           done
           ls -la
 
-      # SHA256SUMS, signed by the sign job, is the ONLY checksum file for
-      # Windows; Linux keeps its AppImage sidecar, which SECURITY.md still
-      # documents for checking the AppImage on its own.
+      # SHA256SUMS, signed by the sign job, is the only checksum file users
+      # need; the AppImage sidecar stays as a convenience, documented as
+      # secondary in SECURITY.md.
       # Check what users will check: the signature, for this tag, and that the
       # list names exactly the assets about to be uploaded.
       - name: Verify the signed SHA256SUMS
@@ -632,21 +633,26 @@ jobs:
           printf '%s\n\n---\n\n' "$NOTES" > "$notes_file"
           cat >> "$notes_file" <<'EOF'
           **Windows** - one artifact: `TennoWorth_<version>_x64-setup.exe`.
-          Download it and verify it against `SHA256SUMS`. The in-app updater
-          handles later versions on its own.
+          Download it with `SHA256SUMS` and `SHA256SUMS.minisig`; install
+          minisign from your package manager or
+          https://jedisct1.github.io/minisign/ if needed, verify the signed
+          list below, then check the installer against `SHA256SUMS`. The
+          in-app updater handles later versions on its own.
 
-          **Linux** - one artifact: `TennoWorth-x86_64.AppImage`. Download it,
-          verify it against `TennoWorth-x86_64.AppImage.sha256`, `chmod +x`,
-          run. It self-updates in place and resolves libwayland from the host.
+          **Linux** - one artifact: `TennoWorth-x86_64.AppImage`. Download it
+          with `SHA256SUMS` and `SHA256SUMS.minisig`; verify the signed list
+          below, check the AppImage against `SHA256SUMS`, `chmod +x`, run. It
+          self-updates in place and resolves libwayland from the host.
 
           `SHA256SUMS` lists the installer, the AppImage and their updater
-          signatures, and `SHA256SUMS.minisig` signs it. Check that signature
+          signatures, and `SHA256SUMS.minisig` signs it. Verify that signature
           with the key printed in the repository's `SECURITY.md`, never with a
           key copied from a release page (this one included), then
-          `sha256sum --ignore-missing -c SHA256SUMS`. The AppImage additionally
-          carries its own `.sha256` sidecar. `.sig` files are minisign
-          signatures for the in-app updater, not user-facing checksums - see
-          `SECURITY.md`.
+          `sha256sum --ignore-missing -c SHA256SUMS`. The AppImage's `.sha256`
+          sidecar remains as a convenience; it proves only that the AppImage
+          matches that sidecar, not that the checksum list came from us.
+          `.sig` files are minisign signatures for the in-app updater, not
+          user-facing checksums - see `SECURITY.md`.
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "release $TAG already exists - re-run, reusing it."

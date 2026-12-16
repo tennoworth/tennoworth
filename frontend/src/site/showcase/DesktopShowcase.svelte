@@ -40,14 +40,27 @@
 
   const RELEASES = 'https://github.com/tennoworth/tennoworth/releases/latest';
 
-  // Install blocks - keep the commands byte-identical to README.md's, so the
-  // two can't drift (the Windows row points at the latest release instead of a
-  // one-liner; the app auto-updates from there).
+  // Install blocks - keep the Linux command byte-identical to README.md's, so
+  // the two can't drift (the Windows row points at the latest release instead
+  // of a one-liner; the app auto-updates from there).
   const install = {
     linux: {
       title: 'Linux',
       note: 'One file, any distro, self-updating. First run: make it executable, then launch it like any app.',
-      cmd: 'curl -LO https://github.com/tennoworth/tennoworth/releases/latest/download/TennoWorth-x86_64.AppImage\nchmod +x TennoWorth-x86_64.AppImage\n./TennoWorth-x86_64.AppImage',
+      cmd: `(
+  set -euo pipefail
+  command -v minisign >/dev/null || { echo "install minisign first" >&2; exit 1; }
+  tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/tennoworth/tennoworth/releases/latest)
+  tag=\${tag##*/}
+  base="https://github.com/tennoworth/tennoworth/releases/download/$tag"
+  curl -fLO "$base/TennoWorth-x86_64.AppImage"
+  curl -fLO "$base/SHA256SUMS"
+  curl -fLO "$base/SHA256SUMS.minisig"
+  minisign -Vm SHA256SUMS -P RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5 | grep -qxF "Trusted comment: tennoworth-checksums $tag"
+  sha256sum --ignore-missing -c SHA256SUMS
+  chmod +x TennoWorth-x86_64.AppImage
+  ./TennoWorth-x86_64.AppImage
+)`,
       copiable: true,
     },
     windows: {
@@ -254,8 +267,9 @@
 
       <h4>Verify</h4>
       <p class="note">
-        Every release is built in public CI from the tagged commit and ships a .sha256 file
-        next to each download, so you can confirm what you got matches. Updates are signed: the app
+        Every release is built in public CI from the tagged commit and carries a signed
+        SHA256SUMS list with a SHA256SUMS.minisig signature, so you can verify what you
+        download before running it. Updates are signed: the app
         verifies each one against a key compiled into the running binary before installing it. The
         Windows build is <strong>unsigned</strong> - no paid certificate - so SmartScreen warns once;
         the app only ever reads the running game's memory and nothing leaves your machine. Full detail in

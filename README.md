@@ -106,13 +106,36 @@ newer: Ubuntu 24.04, Debian 13, Fedora 40, Linux Mint 22 or a later release.
 Older systems cannot start it; Settings → Updates shows the glibc your system
 has.
 
+Install [`minisign`](https://jedisct1.github.io/minisign/) first if it is
+missing (for example `sudo apt install minisign` on Debian/Ubuntu or
+`sudo dnf install minisign` on Fedora). On an immutable distro where packages
+are not practical, the project publishes standalone binaries, and
+[SECURITY.md](SECURITY.md#checking-that-the-checksums-are-ours) explains what
+a plain checksum check does and does not prove:
+
 ```bash
-curl -LO https://github.com/tennoworth/tennoworth/releases/latest/download/TennoWorth-x86_64.AppImage
-curl -LO https://github.com/tennoworth/tennoworth/releases/latest/download/TennoWorth-x86_64.AppImage.sha256
-sha256sum -c TennoWorth-x86_64.AppImage.sha256
-chmod +x TennoWorth-x86_64.AppImage
-./TennoWorth-x86_64.AppImage
+(
+  set -euo pipefail
+  command -v minisign >/dev/null || { echo "install minisign first" >&2; exit 1; }
+  tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/tennoworth/tennoworth/releases/latest)
+  tag=${tag##*/}
+  base="https://github.com/tennoworth/tennoworth/releases/download/$tag"
+  curl -fLO "$base/TennoWorth-x86_64.AppImage"
+  curl -fLO "$base/SHA256SUMS"
+  curl -fLO "$base/SHA256SUMS.minisig"
+  minisign -Vm SHA256SUMS -P RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5 | grep -qxF "Trusted comment: tennoworth-checksums $tag"
+  sha256sum --ignore-missing -c SHA256SUMS
+  chmod +x TennoWorth-x86_64.AppImage
+  ./TennoWorth-x86_64.AppImage
+)
 ```
+
+The `minisign` line verifies the signature and requires its trusted comment to
+name the same release tag the downloads came from, proving the checksum list
+came from our release workflow (see
+[SECURITY.md](SECURITY.md#checking-that-the-checksums-are-ours)). Without that
+signature, a `sha256sum` match only catches a corrupt download; it does not
+prove the list is ours.
 
 Both builds update themselves. The app checks at launch and every 30 minutes
 while it is open, and **Settings → Check for updates** installs a new version

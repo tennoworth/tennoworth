@@ -1,5 +1,6 @@
 // Checks, from outside, what the installed apps fetch: the update manifest, its
-// downloads and the signed data. `public-endpoints.yml` runs it on a schedule.
+// downloads, the live release's signed checksum list and the signed data.
+// `public-endpoints.yml` runs it on a schedule.
 //
 // It only sends GET requests, never to a collector, and runs nothing it
 // downloads. A reachable download does not prove that an update works.
@@ -21,9 +22,13 @@ import { join } from 'node:path';
 import { read } from './lib/repo';
 
 export const MANIFEST_URL: string = JSON.parse(read('rust/tennoworth-desktop/tauri.conf.json')).plugins.updater.endpoints[0];
+export const LATEST_RELEASE_URL = 'https://github.com/tennoworth/tennoworth/releases/latest';
 const RELEASES = 'https://github.com/tennoworth/tennoworth/releases/download';
 const SITE = 'https://tennoworth.app';
 export const PLATFORMS = ['windows-x86_64', 'windows-x86_64-nsis', 'linux-x86_64'];
+// The release checksum key; the workflow, README.md and SECURITY.md must carry
+// the same one.
+export const CHECKSUMS_PUBLIC_KEY = 'RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5';
 
 // The desktop's own limits; the test reads them from its source.
 export const MAX_BYTES = {
@@ -34,6 +39,8 @@ export const MAX_BYTES = {
   'wfm-policy.json': 65_536,
 };
 const MAX_MANIFEST_BYTES = 256 * 1024;
+// A checksum list has a handful of lines; an error page is not.
+export const MAX_CHECKSUMS_BYTES = 16 * 1024;
 // Every real bundle is far larger; an error page is not.
 const MIN_BUNDLE_BYTES = 1024 * 1024;
 const ATTEMPTS = 3;
@@ -49,6 +56,7 @@ export interface Context {
   verify: Verify;
   now: () => number;
   updaterKey: string;
+  checksumsKey: string;
   artifactKey: string;
   policyKey: string;
   allowStaleMarket?: boolean;
@@ -145,6 +153,45 @@ async function checkUpdate({ fetch, updaterKey }: Context): Promise<string> {
   return `version ${JSON.parse(manifest).version}, ${urls.length} downloads`;
 }
 
+async function latestReleaseTag(fetch: Fetch): Promise<string> {
+  const response = await fetch(LATEST_RELEASE_URL, {
+    headers: { 'cache-control': 'no-cache' },
+    redirect: 'manual',
+    signal: AbortSignal.timeout(REQUEST_MS),
+  });
+  await response.body?.cancel();
+  const location = response.headers.get('location') ?? '';
+  const tag = location.match(/\/releases\/tag\/(desktop-v\d+\.\d+\.\d+)\/?$/)?.[1];
+  if (!tag) throw new Error('the latest release is not a desktop tag');
+  return tag;
+}
+
+/** The live release's signed checksum list must name the manifest's downloads. */
+async function checkChecksums({ fetch, verify, updaterKey, checksumsKey }: Context): Promise<string> {
+  const manifest = text(await getOk(fetch, MANIFEST_URL, MAX_MANIFEST_BYTES));
+  const version = JSON.parse(manifest).version;
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) throw new Error('the version is not X.Y.Z');
+  const urls = checkManifest(manifest, updaterKey);
+  const tag = `desktop-v${version}`;
+  const latest = await latestReleaseTag(fetch);
+  if (latest !== tag) throw new Error(`releases/latest is ${latest}, the updater manifest is ${tag}`);
+  const base = `${RELEASES}/${tag}/`;
+  const sums = await getOk(fetch, `${base}SHA256SUMS`, MAX_CHECKSUMS_BYTES);
+  const signature = text(await getOk(fetch, `${base}SHA256SUMS.minisig`, MAX_BYTES.signature));
+  if (verify(sums, signature, checksumsKey) !== `tennoworth-checksums ${tag}`) throw new Error('the checksum signature is for another release');
+  const listed = new Set(
+    text(sums)
+      .split('\n')
+      .map((line) => (line.trim().split(/\s+/).pop() ?? '').replace(/^\*/, ''))
+      .filter(Boolean),
+  );
+  for (const url of urls) {
+    const name = url.split('/').pop() ?? '';
+    if (!listed.has(name)) throw new Error(`${name} is not in SHA256SUMS`);
+  }
+  return `${tag} checksums signed`;
+}
+
 /** A file and its signature are replaced one after the other, so both are
  *  fetched again on every attempt. */
 async function checkArtifact({ fetch, verify, artifactKey }: Context, name: 'market.json' | 'history.json', stampKey: string): Promise<string> {
@@ -196,6 +243,7 @@ async function checkDefinitions(context: Context): Promise<string> {
 
 export const CHECKS: Record<string, (context: Context) => Promise<string>> = {
   update: checkUpdate,
+  checksums: checkChecksums,
   market: checkMarket,
   // No age limit: nothing defines how old it may get.
   history: (context) => checkArtifact(context, 'history.json', 'generated_at'),
@@ -265,7 +313,7 @@ if (import.meta.main) {
     process.exit(2);
   }
   const updaterKey: string = JSON.parse(read('rust/tennoworth-desktop/tauri.conf.json')).plugins.updater.pubkey;
-  const context: Context = { fetch, verify: minisign, now: Date.now, updaterKey, artifactKey, policyKey, allowStaleMarket: options.allowStaleMarket };
+  const context: Context = { fetch, verify: minisign, now: Date.now, updaterKey, checksumsKey: CHECKSUMS_PUBLIC_KEY, artifactKey, policyKey, allowStaleMarket: options.allowStaleMarket };
   const failed = await run(context, Bun.sleep, console.log, options.checks, options.attempts);
   for (const name of failed) console.log(`::error title=Public endpoint::${name} failed all ${options.attempts} attempts`);
   process.exit(failed.length ? 1 : 0);

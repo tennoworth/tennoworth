@@ -33,9 +33,9 @@ effect not yet measured), the weekly
 were prerendered from), the weekly `de-endpoints` (the live Digital Extremes
 export check, kept out of `audit` so an outage is visible without reddening
 the run that seeds the default-branch caches), `public-endpoints` (every half
-hour, a read-only check from outside of the update manifest, its downloads and
-the signed data; GitHub can delay or stop scheduled runs, so it is not a
-guaranteed uptime monitor), and the on-demand
+hour, a read-only check from outside of the update manifest, its downloads,
+the live release's signed checksum list and the signed data; GitHub can delay
+or stop scheduled runs, so it is not a guaranteed uptime monitor), and the on-demand
 `ocr-windows-test` and `publish-wfm-policy`. Shared composite actions live in
 `.github/actions/`, which the workflows above call into: `setup-rust`,
 `setup-windows-ocr`, `stage-tessdata`, `setup-tauri-linux` (the Tauri Linux

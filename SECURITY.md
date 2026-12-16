@@ -253,48 +253,59 @@ recovery behaviour, testing exclusions, and known counting limitations.
 
 ## How to verify a release
 
-For each desktop release on GitHub:
+Every desktop release on GitHub carries one `SHA256SUMS` file listing the
+installer, the AppImage and their updater signatures. Every release from
+`desktop-v0.10.112` on carries `SHA256SUMS.minisig`; a later release without
+one is not ours. Releases up to `desktop-v0.10.111` predate checksum signing
+and have no `SHA256SUMS.minisig`; their list is plain `sha256sum` output only.
+Verify the signature first, then check the download against the authenticated
+list.
 
-- **Windows** - there is one installer,
-  `TennoWorth_<version>_x64-setup.exe`, built in public CI from the
-  tagged commit; download it from the `desktop-v*` release and check its
-  SHA-256 against the `SHA256SUMS` file on the same release.
-- **Linux** - there is one artifact, `TennoWorth-x86_64.AppImage`,
-  built in the same public CI from the same tagged commit. Download it
-  and its `.sha256` from the `desktop-v*` release and check them
-  together (`sha256sum -c TennoWorth-x86_64.AppImage.sha256`), then
-  `chmod +x` and run. From then on the app updates itself: it fetches
-  the manifest, verifies the new AppImage's minisign `.sig` against the
-  public key compiled into the running binary, and replaces itself in
-  place. A download that fails that signature check is never installed.
+### Checking that the checksums are ours
 
-Every release carries one `SHA256SUMS` file listing the installer, the
-AppImage and their updater signatures. Because it names files you
-probably did not download, check it with
-`--ignore-missing`, which skips the ones you do not have instead of
-reporting them as failures.
-
-`SHA256SUMS` and the AppImage's `.sha256` are both plain `sha256sum`
-output - the hash, then the filename it belongs to (a `*` before the
-name is `sha256sum`'s binary-mode marker, and `-c` understands it) - so
-the check is one command wherever you have `sha256sum` (Git Bash, WSL,
-or any Linux shell). Download the installer and the checksum file into
-the same directory, then:
+A checksum only proves the download matches the list next to it. To know
+the list itself came from our release workflow, install
+[minisign](https://jedisct1.github.io/minisign/) (packages for common systems
+and standalone binaries are on its site), then check `SHA256SUMS.minisig`
+before the checksums. Download `SHA256SUMS` and `SHA256SUMS.minisig` from the
+`desktop-v*` release into the same directory:
 
 ```bash
-# Windows - the NSIS installer, against the release's SHA256SUMS:
-sha256sum --ignore-missing -c SHA256SUMS
+minisign -Vm SHA256SUMS -P RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5
+```
 
-# Linux - the AppImage, against its own sidecar:
-sha256sum -c TennoWorth-x86_64.AppImage.sha256
+It must print `Signature and comment signature verified` and a trusted
+comment naming the release you downloaded, for example
+`Trusted comment: tennoworth-checksums desktop-v0.10.112`. A different
+key, a different release, or any error means the list is not ours: don't
+use it.
 
-# …or the AppImage against SHA256SUMS, same as Windows:
+The key above is the release checksum key. It is separate from the
+updater key compiled into the app, and it is printed here, in the
+repository, so that changing it takes a reviewed commit. Take the key
+only from this repository (this file or `README.md`, or their history for an
+older release), never from a release page: whoever could replace the files
+there could replace a key printed beside them.
+
+### Windows
+
+There is one installer, `TennoWorth_<version>_x64-setup.exe`, built in public
+CI from the tagged commit. Download it together with `SHA256SUMS` and
+`SHA256SUMS.minisig` from the `desktop-v*` release, verify the signed list
+above, then check the installer against it. Because `SHA256SUMS` names files
+you probably did not download, use `--ignore-missing`, which skips the ones
+you do not have instead of reporting them as failures:
+
+```bash
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
-In PowerShell with no `sha256sum` available, compare by eye instead
-(`Get-FileHash` prints the hash in upper case; `SHA256SUMS` is lower
-case - only the hex digits matter):
+`SHA256SUMS` is plain `sha256sum` output - the hash, then the filename it
+belongs to (a `*` before the name is `sha256sum`'s binary-mode marker, and
+`-c` understands it) - so the check works wherever you have `sha256sum` (Git
+Bash, WSL, or any Linux shell). In PowerShell with no `sha256sum` available,
+compare by eye instead (`Get-FileHash` prints the hash in upper case;
+`SHA256SUMS` is lower case - only the hex digits matter):
 
 ```powershell
 Get-FileHash .\TennoWorth_0.6.1_x64-setup.exe -Algorithm SHA256
@@ -306,30 +317,30 @@ Select-String -Path .\SHA256SUMS -Pattern 'x64-setup\.exe'
 tampered: delete it and re-download. Don't run a binary that fails this
 check.
 
-### Checking that the checksums are ours
+### Linux
 
-A checksum only proves the download matches the list next to it. To know
-the list itself came from our release workflow, check its signature,
-`SHA256SUMS.minisig`, with [minisign](https://jedisct1.github.io/minisign/)
-before the checksums. Download both files into the same directory:
+There is one artifact, `TennoWorth-x86_64.AppImage`, built in the same public
+CI from the same tagged commit. Download it with `SHA256SUMS` and
+`SHA256SUMS.minisig` from the `desktop-v*` release, verify the signed list
+above, then check the AppImage against it:
 
 ```bash
-minisign -Vm SHA256SUMS -P RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5
+sha256sum --ignore-missing -c SHA256SUMS
+chmod +x TennoWorth-x86_64.AppImage
+./TennoWorth-x86_64.AppImage
 ```
 
-It must print `Signature and comment signature verified` and a trusted
-comment naming the release you downloaded, for example
-`Trusted comment: tennoworth-checksums desktop-v0.10.112`. A different
-key, a different release, or any error means the list is not ours: don't
-use it. A release without `SHA256SUMS.minisig` cannot be checked this
-way; only its checksums are available.
+`TennoWorth-x86_64.AppImage.sha256` is still published as a convenience
+sidecar for checking the AppImage on its own (`sha256sum -c
+TennoWorth-x86_64.AppImage.sha256`). It is plain `sha256sum` output, like
+`SHA256SUMS`; it proves only that the AppImage matches that sidecar, not
+that the checksum list came from us, so prefer the signed list above when it
+is available.
 
-The key above is the release checksum key. It is separate from the
-updater key compiled into the app, and it is printed here, in the
-repository, so that changing it takes a reviewed commit. Take the key
-only from this file (or its history, for an older release), never from a
-release page: whoever could replace the files there could replace a key
-printed beside them.
+From then on the app updates itself: it fetches the manifest, verifies the new
+AppImage's minisign `.sig` against the public key compiled into the running
+binary, and replaces itself in place. A download that fails that signature
+check is never installed.
 
 (The `.sig` files next to the installers are a different thing: minisign
 signatures used by the in-app updater, verified against the public key

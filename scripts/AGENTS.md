@@ -61,12 +61,14 @@ for release preparation.
   after reading it; `cargo-audit` in `audit.yml` fails until then.
 - `check-probe-report.ts` - the gate for the TENNOWORTH_PROBE smoke run
   (ui-smoke.yml) in the real system webview; the assertions are the script.
-- `check-public-endpoints.ts` - checks the live update path and signed data
+- `check-public-endpoints.ts` - checks the live update path, the live
+  release's signed `SHA256SUMS` and `.minisig`, and signed data
   (`public-endpoints.yml`; the release preflight runs its `market` and
   `history` checks once). It sends only GET requests, never to a collector,
-  and runs nothing it downloads. Its age limits are read from
-  `../deploy/bin/host-check.sh`, and its test compares its size limits with the
-  desktop's source, so change them there.
+  and runs nothing it downloads. Its checksum key is pinned to the release
+  workflow's public key; its test keeps them equal. Its age limits are read
+  from `../deploy/bin/host-check.sh`, and its test compares its size limits
+  with the desktop's source, so change them there.
 - `check-public-surface.ts` - the publication gate stated in ../AGENTS.md. It
   reads the git index only, so it needs no install and runs on docs-only changes.
 - `check-command-callers.ts` - fails when a command the desktop registers in
