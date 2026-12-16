@@ -5,6 +5,7 @@
   import { plat, wfmItemUrl } from '../../ui/format';
   import Sparkline from '../../ui/Sparkline.svelte';
   import { hasSparkline } from '../../ui/sparkline';
+  import { LINUX_INSTALL_COMMAND } from './install-command';
   import type { HandoffRow } from '../../domain/market-browse';
 
   // The hand-off panel on the informational landing (hosted site only -
@@ -47,20 +48,7 @@
     linux: {
       title: 'Linux',
       note: 'One file, any distro, self-updating. First run: make it executable, then launch it like any app.',
-      cmd: `(
-  set -euo pipefail
-  command -v minisign >/dev/null || { echo "install minisign first" >&2; exit 1; }
-  tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/tennoworth/tennoworth/releases/latest)
-  tag=\${tag##*/}
-  base="https://github.com/tennoworth/tennoworth/releases/download/$tag"
-  curl -fLO "$base/TennoWorth-x86_64.AppImage"
-  curl -fLO "$base/SHA256SUMS"
-  curl -fLO "$base/SHA256SUMS.minisig"
-  minisign -Vm SHA256SUMS -P RWSvRj+QXxibYKqhmmiFYFGeA4UjC8Cxy11bjNHob09jd5lkyokpDKT5 | grep -qxF "Trusted comment: tennoworth-checksums $tag"
-  sha256sum --ignore-missing -c SHA256SUMS
-  chmod +x TennoWorth-x86_64.AppImage
-  ./TennoWorth-x86_64.AppImage
-)`,
+      cmd: LINUX_INSTALL_COMMAND,
       copiable: true,
     },
     windows: {

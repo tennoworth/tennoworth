@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { announce, carriesRelease, main as deliverAnnouncement, shouldCrosspost } from "../.github/actions/announce-release/deliver.mjs";
+import { LINUX_INSTALL_COMMAND } from "../frontend/src/site/showcase/install-command";
 import {
   announcementPayload,
   appNotesCatalog,
@@ -862,6 +863,13 @@ describe('release signing isolation', () => {
       expect(section, platform).not.toContain('.sha256');
     }
     expect(JSON.stringify(jobs.publish.steps), 'publish verifies the list it is handed, never makes its own').not.toContain('xargs sha256sum');
+  });
+
+  test('the README Linux install block matches the hosted site command', () => {
+    const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+    const linux = readme.slice(readme.indexOf('### Linux'), readme.indexOf('Both builds update themselves'));
+    const block = linux.match(/```bash\n([\s\S]*?)\n```/)?.[1];
+    expect(block, 'README Linux install block').toBe(LINUX_INSTALL_COMMAND);
   });
 
   test('the README Linux install block fails closed on signature and checksum failures', () => {
