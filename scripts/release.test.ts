@@ -838,8 +838,12 @@ describe('release signing isolation', () => {
     expect(raw.subarray(0, 2).toString(), 'Ed25519, which every minisign verifies').toBe('Ed');
     const security = readFileSync(new URL('../SECURITY.md', import.meta.url), 'utf8');
     expect(security).toContain(`minisign -Vm SHA256SUMS -P ${key}`);
+    expect(security).toMatch(/Every desktop release with downloads\s+\(`desktop-v0\.10\.100` and later\) carries/);
     expect(security).toMatch(/Every release from\s+`desktop-v0\.10\.112` on carries\s+`SHA256SUMS\.minisig`; a later release without\s+one is not ours\./);
-    expect(security).toContain('Releases up to `desktop-v0.10.111` predate checksum signing');
+    expect(security).toMatch(/Releases from\s+`desktop-v0\.10\.100` through `desktop-v0\.10\.111` carry only the plain/);
+    expect(security).toMatch(/downloads for the unsupported 0\.3–0\.9\s+releases were removed/);
+    expect(security).not.toContain('Every desktop release on GitHub carries one');
+    expect(security).not.toContain('Releases up to `desktop-v0.10.111` predate checksum signing');
     const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
     expect(readme).toContain(`minisign -Vm SHA256SUMS -P ${key} | grep -qxF "Trusted comment: tennoworth-checksums $tag"`);
     expect(readme).toContain('tag=$(curl -fsSLI -o /dev/null -w \'%{url_effective}\'');
