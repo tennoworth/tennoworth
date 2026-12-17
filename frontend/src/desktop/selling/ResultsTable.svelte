@@ -315,6 +315,8 @@
     { key: 'potential_plat', labelKey: 'table.col.potential_plat', align: 'right', width: 8.5 },
   ];
   let ALL_COLUMNS: ColumnDef[] = $derived(COLUMN_DEFS.map((c) => ({ ...c, label: t(c.labelKey) }) as ColumnDef));
+  // Top picks draw the Trend cell of the table below, so the two read as one list.
+  let trendColumn: ColumnDef = $derived(ALL_COLUMNS.find((c) => c.key === 'medians_7d')!);
 
   // Drop the delta column when no prior snapshot is loaded (it would be all
   // zeros); a preset's column allow-list keeps its order so the workflow's
@@ -665,11 +667,11 @@
     <div class="rail picks-head"><h3 class="pending-title">{t('table.topPicks')}</h3><span class="exp" role="status">{t('table.calculating')}</span></div>
     <div class="scroll" aria-hidden="true">
     <table class="picks-table pending">
-      <colgroup><col style="width:28%" /><col style="width:6.25rem" /><col style="width:5.75rem" /><col style="width:5.5rem" /><col /></colgroup>
-      <thead><tr><th class="left">{t('table.col.name')}</th><th class="left"></th><th class="right">{t('table.col.low_sell')}</th><th class="right" data-drop="1">{t('table.col.volume_48h')}</th><th class="left">{t('table.whyListNow')}</th></tr></thead>
+      <colgroup><col style="width:28%" /><col style="width:6.25rem" /><col style="width:5.75rem" /><col style="width:4.5rem" /><col style="width:5.5rem" /><col /></colgroup>
+      <thead><tr><th class="left">{t('table.col.name')}</th><th class="left"></th><th class="right">{t('table.col.low_sell')}</th><th class="left" data-drop="1">{t('table.col.medians_7d')}</th><th class="right" data-drop="2">{t('table.col.volume_48h')}</th><th class="left">{t('table.whyListNow')}</th></tr></thead>
       <tbody>
         {#each { length: 3 } as _, i (i)}
-          <tr class="pick"><td class="left col-name"><span class="ph"></span></td><td class="left pick-act"><span class="ph btn-ph"></span></td><td class="right"><span class="ph short"></span></td><td class="right"><span class="ph short"></span></td><td class="left reason"><span class="ph-line"><span class="ph"></span></span></td></tr>
+          <tr class="pick"><td class="left col-name"><span class="ph"></span></td><td class="left pick-act"><span class="ph btn-ph"></span></td><td class="right"><span class="ph short"></span></td><td class="left"><span class="ph short"></span></td><td class="right"><span class="ph short"></span></td><td class="left reason"><span class="ph-line"><span class="ph"></span></span></td></tr>
         {/each}
       </tbody>
     </table>
@@ -691,12 +693,12 @@
       {#if picks.length > 0}
         <div class="scroll" use:fitTable use:tableNavigation={t('table.topPicksTable')}>
         <table class="picks-table">
-          <colgroup><col style="width:28%" /><col style="width:6.25rem" /><col style="width:5.75rem" /><col style="width:5.5rem" /><col /></colgroup>
-          <thead><tr><th class="left">{t('table.col.name')}</th><th class="left"><span class="sr-only">{t('table.actions')}</span></th><th class="right">{t('table.col.low_sell')}</th><th class="right" data-drop="1">{t('table.col.volume_48h')}</th><th class="left">{t('table.whyListNow')}</th></tr></thead>
+          <colgroup><col style="width:28%" /><col style="width:6.25rem" /><col style="width:5.75rem" /><col style="width:4.5rem" /><col style="width:5.5rem" /><col /></colgroup>
+          <thead><tr><th class="left">{t('table.col.name')}</th><th class="left"><span class="sr-only">{t('table.actions')}</span></th><th class="right">{t('table.col.low_sell')}</th><th class="left" data-drop="1">{t('table.col.medians_7d')}</th><th class="right" data-drop="2">{t('table.col.volume_48h')}</th><th class="left">{t('table.whyListNow')}</th></tr></thead>
           <tbody>
             {#each picks as p, i (p.key ?? p.slug)}
               {#if i === picksCut && picksCutRow}
-                <tr class="pick-cut"><td colspan="5">{@render picksCutRow()}</td></tr>
+                <tr class="pick-cut"><td colspan="6">{@render picksCutRow()}</td></tr>
               {/if}
               <tr class="pick" class:receipt={pickReceipt?.(p)} class:later={picksCut != null && i >= picksCut}>
                 <td class="left col-name">
@@ -705,6 +707,7 @@
                 </td>
                 <td class="left pick-act">{@render pickActions?.(p)}</td>
                 <td class="right col-low_sell">{fmt(p.low_sell, 'low_sell')}</td>
+                <td class="left col-medians_7d">{@render cell(p, trendColumn, rowDelta(p))}</td>
                 <td class="right">{fmt(p.volume_48h, 'volume_48h')}</td>
                 <td class="left reason">{@render pickReason?.(p)}</td>
               </tr>

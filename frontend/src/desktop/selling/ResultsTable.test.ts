@@ -295,3 +295,26 @@ describe('rank and size', () => {
     expect([...container.querySelectorAll('.quantity-note')].map((note) => note.textContent?.trim())).toEqual(['/ sell 6', '/ sell 2']);
   });
 });
+
+describe('Top picks', () => {
+  const pick = (slug: string, medians: number[]): SellRow => ({ ...ROW, slug, name: slug.toUpperCase(), medians_7d: medians, median_90d: 12, delta_90d_pct: -16 });
+
+  it('draw the Trend sparkline of the table below, hiding it before Vol 48h', () => {
+    const { container } = render(ResultsTable, {
+      results: [ROW], deltas: new Map(), visibleColumns: ['name'],
+      picks: [pick('a', [14, 13, 12, 11, 10]), pick('b', [])],
+    });
+    const table = container.querySelector('table.picks-table')!;
+    const heads = [...table.querySelectorAll('thead th')];
+    const trend = heads.find((th) => th.textContent === 'Trend')!;
+    const vol = heads.find((th) => th.textContent === 'Vol 48h')!;
+    expect(heads.indexOf(trend)).toBe(heads.findIndex((th) => th.textContent === 'Low ask') + 1);
+    expect(trend.getAttribute('data-drop')).toBe('1');
+    expect(vol.getAttribute('data-drop')).toBe('2');
+    const cells = [...table.querySelectorAll('tbody td.col-medians_7d')];
+    expect(cells).toHaveLength(2);
+    expect(cells[0].querySelector('svg')).not.toBeNull();
+    expect(cells[1].querySelector('svg')).toBeNull();
+    expect(cells[1].textContent).toBe('-');
+  });
+});
