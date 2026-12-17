@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
-import { flushSync } from 'svelte';
+import { createRawSnippet, flushSync } from 'svelte';
 import ResultsTable from './ResultsTable.svelte';
 import type { SellRow } from '../../contracts/selling';
 
@@ -316,5 +316,24 @@ describe('Top picks', () => {
     expect(cells[0].querySelector('svg')).not.toBeNull();
     expect(cells[1].querySelector('svg')).toBeNull();
     expect(cells[1].textContent).toBe('-');
+  });
+
+  it('keep the loading placeholder and the trade-cut row in step with the real table', () => {
+    const shape = (table: Element) => ({
+      widths: [...table.querySelectorAll('colgroup col')].map((c) => (c as HTMLElement).style.width),
+      drops: [...table.querySelectorAll('thead th')].map((th) => th.getAttribute('data-drop')),
+    });
+    const pending = render(ResultsTable, { results: [ROW], deltas: new Map(), visibleColumns: ['name'], picksPending: true });
+    const skeleton = shape(pending.container.querySelector('table.picks-table.pending')!);
+    pending.unmount();
+
+    const cutRow = createRawSnippet(() => ({ render: () => '<span>after reset</span>' }));
+    const { container } = render(ResultsTable, {
+      results: [ROW], deltas: new Map(), visibleColumns: ['name'],
+      picks: [pick('a', [14, 13, 12]), pick('b', [12, 11, 10])], picksCut: 1, picksCutRow: cutRow,
+    });
+    const table = container.querySelector('table.picks-table:not(.pending)')!;
+    expect(shape(table)).toEqual(skeleton);
+    expect(Number(table.querySelector('tr.pick-cut td')!.getAttribute('colspan'))).toBe(table.querySelectorAll('thead th').length);
   });
 });

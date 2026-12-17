@@ -1,10 +1,10 @@
 import { t } from '../../i18n/i18n.svelte';
 import type { SellRow } from '../../contracts/selling';
 
-// The reason says only what the columns beside it cannot: where the price
-// sits against its 90-day baseline. Low ask and Vol 48h are already on the
-// row; the clearing price is named only when the troll-undercut clamp made it
-// differ from the low ask the row shows.
+// The reason puts into words the 90-day move that the Trend sparkline beside
+// it draws. Low ask and Vol 48h are already on the row; the clearing price is
+// named only when the troll-undercut clamp made it differ from the low ask the
+// row shows.
 export function pickReason(p: SellRow) {
   const price = Math.round(p.clearing_price);
   const clamp = price !== Math.round(p.low_sell) ? t('sell.reasonClears', { price }) : '';

@@ -315,7 +315,6 @@
     { key: 'potential_plat', labelKey: 'table.col.potential_plat', align: 'right', width: 8.5 },
   ];
   let ALL_COLUMNS: ColumnDef[] = $derived(COLUMN_DEFS.map((c) => ({ ...c, label: t(c.labelKey) }) as ColumnDef));
-  // Top picks draw the Trend cell of the table below, so the two read as one list.
   let trendColumn: ColumnDef = $derived(ALL_COLUMNS.find((c) => c.key === 'medians_7d')!);
 
   // Drop the delta column when no prior snapshot is loaded (it would be all
@@ -886,6 +885,7 @@
   .picks-table td.reason { white-space: normal; }
   .picks-table tr.pick-cut td { padding: var(--s1) var(--inset); border-top: 1px solid var(--border); background: var(--panel-2); font-size: var(--text-caption); white-space: normal; }
   .picks-table tr.later { color: var(--muted); }
+  .picks-table tr.later :global(.sparkline) { color: var(--muted); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .picks-table th, .picks-table td { padding-block: var(--s1); }
   .wrap.picks { margin-bottom: var(--stack); overflow: hidden; }
