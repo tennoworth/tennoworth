@@ -76,7 +76,7 @@
   </div>
   {#if confirmClear}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape backs out of the confirmation.) -->
-    <div class="ui-notice ui-toolbar clear-confirm" data-tone="warn" role="group" aria-labelledby="clear-question"
+    <div class="ui-notice ui-toolbar clear-confirm" role="group" aria-labelledby="clear-question"
       onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelClear(); } }}>
       <span id="clear-question">{t('inbox.clearAsk')}</span>
       <button class="btn bad" use:pending={busy} onclick={() => action(async () => { await desktopClearNotifications(); confirmClear = false; focusLater(() => document.querySelector<HTMLElement>('.inbox-controls .btn')); })}>{t('inbox.clearConfirm')}</button>

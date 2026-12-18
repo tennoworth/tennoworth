@@ -177,7 +177,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
       for (const o of out) next.set(o.id, o);
       lastOutcomes = next;
       const hits = out.filter((o) => o.satisfied).length;
-      pushToast(hits ? t('watches.satisfied', { count: hits }) : t('watches.noneSatisfied'));
+      pushToast(hits ? t('watches.satisfied', { count: hits }) : t('watches.noneSatisfied'), hits ? 'success' : 'info');
       await load();
     } catch (e) {
       pushToast(humanError(e), 'error');
@@ -268,7 +268,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
     <button type="submit" class="btn primary" disabled={!picked || threshold < 1 || atLimit} use:busy={adding}
       aria-describedby={atLimit ? 'watch-limit' : undefined}>{t('watches.addButton')}</button>
   </form>
-  {#if atLimit}<p class="ui-notice limit" data-tone="warn" id="watch-limit">{t('watches.limit', { count: MAX_WATCHES })}</p>{/if}
+  {#if atLimit}<p class="ui-notice limit" id="watch-limit">{t('watches.limit', { count: MAX_WATCHES })}</p>{/if}
 
     <div class="foot">{t('watches.foot')}</div>
   </section>

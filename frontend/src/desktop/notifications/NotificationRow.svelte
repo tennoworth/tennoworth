@@ -1,7 +1,7 @@
 <script lang="ts">
   import { busy as pending, focusLater } from '../../ui/keyboard-actions';
   import type { NotificationEntry } from '../../contracts/desktop';
-  import { notificationDate, plat, baroLocation } from '../../ui/format';
+  import { notificationDate, per100Ducats, plat, baroLocation } from '../../ui/format';
   import { announcementSource } from '../../domain/announcements';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   let { entry, now, busy = false, onopen, onread }: {
@@ -38,7 +38,7 @@
         {#if value.best.length}
           <div class="ui-stack best-value">
             <p><strong>{t('note.bestValue')}</strong> · {t(value.prices_stale ? 'note.atStale' : 'note.atSnapshot')}</p>
-            <ul class="digest-list">{#each value.best as pick}<li><span>{pick.name}</span><b>{t('note.perDucat', { price: pick.platPerDucat.toLocaleString(formatLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}</b></li>{/each}</ul>
+            <ul class="digest-list">{#each value.best as pick}<li><span>{pick.name}</span><b>{t('note.per100Ducats', { price: per100Ducats(pick.platPerDucat) })}</b></li>{/each}</ul>
             {#if value.more_tradeable > 0}<p class="evidence">{t('note.moreTradeable', { count: value.more_tradeable })}</p>{/if}
             <p class="evidence">{t('note.prices', { time: stamp(value.price_at) })}</p>
             <p class="keeping-note">{t('note.arrivalWarning')}</p>
@@ -66,7 +66,7 @@
       <details class="schedule-details"><summary>{t('note.timestamps')}</summary><dl><dt>{t('note.inventory')}</dt><dd>{content.inventory_at || t('note.unknown')}</dd><dt>{t('note.pricesLabel')}</dt><dd>{content.price_at || t('note.unknown')}</dd></dl></details>
     </div>
   {:else}<p class="body">{entry.body}</p>{/if}
-  {#if entry.delivery === 'failed'}<p class="ui-notice" data-tone="warn">{t('note.popupFailed')}</p>{/if}
+  {#if entry.delivery === 'failed'}<p class="ui-notice" data-tone="bad">{t('note.popupFailed')}</p>{/if}
   {#if entry.delivery === 'pending'}<p class="evidence">{t('note.popupPending')}</p>{/if}
   <div class="ui-toolbar entry-actions">
     <button class="btn" use:pending={busy} onclick={onopen}>{t(`note.go.${entry.target}`)}</button>

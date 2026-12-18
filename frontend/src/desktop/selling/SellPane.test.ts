@@ -149,10 +149,18 @@ describe('SellPane', () => {
     expect(screen.queryByText(/trades left today/)).toBeNull();
     cleanup();
     // Bulk status unknown (warframe.market locked): ranges, and no guessed divider.
-    renderPane({ results, tradeAllowance: allowance, bulkSlugs: null });
+    renderPane({ results, tradeAllowance: allowance, bulkSlugs: null, wfmState: 'locked' });
     expect(screen.getByText('3–9 trades')).toBeTruthy();
     expect(screen.queryByText(/After the reset/)).toBeNull();
-    expect(screen.getByText('3 trades left today').closest('[title]')?.getAttribute('title')).toMatch(/count each pick’s trades exactly/);
+    const why = () => screen.getByText('3 trades left today').closest('[title]')?.getAttribute('title');
+    expect(why()).toBe('Unlock warframe.market to count each pick’s trades exactly.');
+    // The tooltip names the step the player is actually missing.
+    cleanup();
+    renderPane({ results, tradeAllowance: allowance, bulkSlugs: null, wfmState: 'signed-out' });
+    expect(why()).toBe('Sign in to warframe.market to count each pick’s trades exactly.');
+    cleanup();
+    renderPane({ results, tradeAllowance: allowance, bulkSlugs: null, wfmState: 'unlocked' });
+    expect(why()).not.toMatch(/Unlock|Sign in/);
   });
 
   it('lists the picks after the reset in one batch and draws the day as a gauge', async () => {

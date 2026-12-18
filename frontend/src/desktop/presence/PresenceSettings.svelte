@@ -7,7 +7,8 @@
   import Rich from '../../ui/Rich.svelte';
   import { PRESENCE_CHOICES, presenceLabel, keepForLabel, presenceLine, presenceProblem, presenceUsable } from './presence';
 
-  let { presence }: { presence: PresenceController } = $props();
+  /** `locked`: signed in, with the saved sign-in not opened yet. */
+  let { presence, locked = false }: { presence: PresenceController; locked?: boolean } = $props();
 
   const keepChoices: (number | null)[] = [null, ...PRESENCE_KEEP_FOR_CHOICES];
   let closedChoices = $derived((['invisible', 'online'] as PresenceChoice[]).map((choice) => ({ value: choice, label: presenceLabel(choice) })));
@@ -22,18 +23,23 @@
   {#if !status}
     <p class="inset-note">{t('presence.reading')}</p>
   {:else if !status.signedIn}
-    <p class="inset-note">{t('presence.locked')}</p>
+    <p class="inset-note">{t(locked ? 'presence.locked' : 'presence.signedOut')}</p>
   {:else}
     {#if status.followPaused}
-      <div class="ui-notice" data-tone="warn">
+      <div class="ui-notice">
         <p>{t('presence.pausedNoteSettings')}</p>
         <button type="button" class="btn xs" onclick={() => void presence.followNow()}>{t('presence.followNow')}</button>
       </div>
     {/if}
-    {#if problem}<div class="ui-notice" data-tone="bad"><p>{problem}</p></div>{/if}
+    {#if problem}
+      <div class="ui-notice" data-tone="bad">
+        <p>{problem}</p>
+        {#if status.problem === 'not_verified'}<a href="https://warframe.market/" target="_blank" rel="noopener noreferrer">{t('presence.openWfm')}</a>{/if}
+      </div>
+    {/if}
     {#if presence.error}<div class="ui-notice" data-tone="bad" role="alert"><p>{presence.error}</p></div>{/if}
     <div class="ui-setting-row">
-      <div class="ui-setting-copy"><strong id="presence-status-label">{t('presence.status')}</strong><p>{t('presence.statusHelp', { line: presenceLine(status) })}</p></div>
+      <div class="ui-setting-copy"><strong id="presence-status-label">{t('presence.status')}</strong><p>{status.problem === 'not_verified' ? t('presence.statusHelpPlain') : t('presence.statusHelp', { line: presenceLine(status) })}</p></div>
       <div class="ui-setting-control">
         <div class="ui-segmented" role="group" aria-labelledby="presence-status-label" use:roving>
           {#each PRESENCE_CHOICES as choice (choice)}

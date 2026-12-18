@@ -66,7 +66,7 @@
   {#if error}
     <RetryNotice message={error} onretry={refresh} retrying={loading} />
   {:else if !loading && comparison.error}
-    <p class="ui-notice" data-tone="warn" role="status">{t(`buyers.error.${comparison.error}`)}</p>
+    <p class="ui-notice" data-tone={comparison.error === 'stale' ? 'warn' : comparison.error === 'locked' ? undefined : 'bad'} role="status">{t(`buyers.error.${comparison.error}`)}</p>
   {:else if !loading && comparison.error === null && comparison.covered === 0}
     <!-- Nobody to compare with: sums of zero would read as a result. -->
     <p class="ui-notice" role="status">{t('buyers.none', { item: name })}</p>

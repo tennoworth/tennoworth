@@ -49,6 +49,7 @@
     "expected": {
       "example_prime_part": {
         "advice": "sell_now",
+        "cause": {"kind": "released", "days": 19},
         "reasons": [
           "released 19 d ago - new-prime prices decay toward a floor over the first weeks",
           "30 d move -20%"
@@ -56,6 +57,7 @@
       },
       "example_prime_set": {
         "advice": "sell_now",
+        "cause": {"kind": "released", "days": 19},
         "reasons": [
           "released 19 d ago - new-prime prices decay toward a floor over the first weeks"
         ]
@@ -102,12 +104,14 @@
     "expected": {
       "example_prime_part": {
         "advice": "neutral",
+        "cause": {"kind": "settled"},
         "reasons": [
           "not vaulted"
         ]
       },
       "example_prime_set": {
         "advice": "neutral",
+        "cause": {"kind": "settled"},
         "reasons": [
           "not vaulted"
         ]
@@ -155,12 +159,14 @@
     "expected": {
       "example_prime_part": {
         "advice": "hold",
+        "cause": {"kind": "post_vault", "days": 71},
         "reasons": [
           "vaulted 71 d ago - the post-vault ramp typically runs for months"
         ]
       },
       "example_prime_set": {
         "advice": "hold",
+        "cause": {"kind": "post_vault", "days": 71},
         "reasons": [
           "vaulted 71 d ago - the post-vault ramp typically runs for months"
         ]
@@ -217,6 +223,7 @@
     "expected": {
       "example_prime_part": {
         "advice": "hold",
+        "cause": {"kind": "post_vault", "days": 71},
         "reasons": [
           "vaulted 71 d ago - the post-vault ramp typically runs for months",
           "now ×1.2 its pre-vault price",
@@ -225,6 +232,7 @@
       },
       "example_prime_set": {
         "advice": "hold",
+        "cause": {"kind": "post_vault", "days": 71},
         "reasons": [
           "vaulted 71 d ago - the post-vault ramp typically runs for months"
         ]
@@ -281,6 +289,7 @@
     "expected": {
       "example_prime_part": {
         "advice": "hold",
+        "cause": {"kind": "post_vault", "days": 71},
         "reasons": [
           "vaulted 71 d ago - the post-vault ramp typically runs for months",
           "now ×1.3 its pre-vault price",
@@ -289,6 +298,7 @@
       },
       "example_prime_set": {
         "advice": "hold",
+        "cause": {"kind": "post_vault", "days": 71},
         "reasons": [
           "vaulted 71 d ago - the post-vault ramp typically runs for months"
         ]
@@ -345,6 +355,7 @@
     "expected": {
       "example_prime_part": {
         "advice": "neutral",
+        "cause": {"kind": "settled"},
         "reasons": [
           "vaulted 71 d ago",
           "at 160% of its 1-year high",
@@ -353,6 +364,7 @@
       },
       "example_prime_set": {
         "advice": "hold",
+        "cause": {"kind": "post_vault", "days": 71},
         "reasons": [
           "vaulted 71 d ago - the post-vault ramp typically runs for months"
         ]
@@ -409,6 +421,7 @@
     "expected": {
       "example_prime_part": {
         "advice": "sell_now",
+        "cause": {"kind": "year_high", "pct": 95, "high": 200},
         "reasons": [
           "at 95% of its 1-year high (200p)",
           "30 d move 0%"
@@ -416,6 +429,7 @@
       },
       "example_prime_set": {
         "advice": "neutral",
+        "cause": {"kind": "settled"},
         "reasons": [
           "vaulted 801 d ago"
         ]
@@ -463,12 +477,14 @@
     "expected": {
       "example_prime_part": {
         "advice": "hold",
+        "cause": {"kind": "vault_soon", "date": "2026-09-01", "days": 12},
         "reasons": [
           "vault expected ~2026-09-01 (12 d) - prices typically climb once relics stop dropping"
         ]
       },
       "example_prime_set": {
         "advice": "hold",
+        "cause": {"kind": "vault_soon", "date": "2026-09-01", "days": 12},
         "reasons": [
           "vault expected ~2026-09-01 (12 d) - prices typically climb once relics stop dropping"
         ]
@@ -516,12 +532,14 @@
     "expected": {
       "example_prime_part": {
         "advice": "neutral",
+        "cause": {"kind": "settled"},
         "reasons": [
           "not vaulted"
         ]
       },
       "example_prime_set": {
         "advice": "neutral",
+        "cause": {"kind": "settled"},
         "reasons": [
           "not vaulted"
         ]
@@ -584,6 +602,7 @@
     "expected": {
       "example_prime_part": {
         "advice": "sell_now",
+        "cause": {"kind": "reprint", "until": "2026-09-01"},
         "reasons": [
           "Prime Resurgence is reprinting it until 2026-09-01",
           "price falling: -20% over 30 d"
@@ -591,6 +610,7 @@
       },
       "example_prime_set": {
         "advice": "neutral",
+        "cause": {"kind": "reprint", "until": "2026-09-01"},
         "reasons": [
           "Prime Resurgence is reprinting it until 2026-09-01",
           "no price series yet"
@@ -654,6 +674,7 @@
     "expected": {
       "example_prime_part": {
         "advice": "neutral",
+        "cause": {"kind": "reprint", "until": "2026-09-01"},
         "reasons": [
           "Prime Resurgence is reprinting it until 2026-09-01",
           "price holding so far (0% / 30 d)"
@@ -661,6 +682,7 @@
       },
       "example_prime_set": {
         "advice": "neutral",
+        "cause": {"kind": "reprint", "until": "2026-09-01"},
         "reasons": [
           "Prime Resurgence is reprinting it until 2026-09-01",
           "no price series yet"
@@ -718,6 +740,7 @@
     "expected": {
       "example_prime_part": {
         "advice": "sell_now",
+        "cause": {"kind": "year_high", "pct": 95, "high": 200},
         "reasons": [
           "at 95% of its 1-year high (200p)",
           "30 d move 0%"
@@ -725,6 +748,7 @@
       },
       "example_prime_set": {
         "advice": "neutral",
+        "cause": {"kind": "settled"},
         "reasons": [
           "vaulted 801 d ago"
         ]
@@ -747,7 +771,7 @@
       "now_ms": 1787184000000
     },
     "expected": {
-      "example_prime_set": { "advice": "hold", "reasons": ["vault expected ~2026-10-19 (60 d) - prices typically climb once relics stop dropping"] }
+      "example_prime_set": { "advice": "hold", "cause": {"kind": "vault_soon", "date": "2026-10-19", "days": 60}, "reasons": ["vault expected ~2026-10-19 (60 d) - prices typically climb once relics stop dropping"] }
     }
   },
   {
@@ -766,7 +790,7 @@
       "now_ms": 1787184000000
     },
     "expected": {
-      "example_prime_set": { "advice": "neutral", "reasons": ["not vaulted"] }
+      "example_prime_set": { "advice": "neutral", "cause": {"kind": "settled"}, "reasons": ["not vaulted"] }
     }
   },
   {
@@ -861,14 +885,17 @@
     "expected": {
       "companion_prime_part": {
         "advice": "sell_now",
+        "cause": {"kind": "relic_reprint", "until": "2026-09-01"},
         "reasons": ["Prime Resurgence relics also drop it until 2026-09-01", "price falling: -20% over 30 d"]
       },
       "companion_prime_set": {
         "advice": "neutral",
+        "cause": {"kind": "relic_reprint", "until": "2026-09-01"},
         "reasons": ["Prime Resurgence relics also drop it until 2026-09-01", "no price series yet"]
       },
       "weapon_prime_part": {
         "advice": "sell_now",
+        "cause": {"kind": "reprint", "until": "2026-09-01"},
         "reasons": ["Prime Resurgence is reprinting it until 2026-09-01", "price falling: -20% over 30 d"]
       }
     }
@@ -965,14 +992,17 @@
     "expected": {
       "companion_prime_part": {
         "advice": "neutral",
+        "cause": {"kind": "settled"},
         "reasons": ["vaulted 1167 d ago", "at 80% of its 1-year high", "30 d move -20%"]
       },
       "companion_prime_set": {
         "advice": "neutral",
+        "cause": {"kind": "settled"},
         "reasons": ["vaulted 1167 d ago"]
       },
       "weapon_prime_part": {
         "advice": "neutral",
+        "cause": {"kind": "settled"},
         "reasons": ["vaulted 1167 d ago", "at 80% of its 1-year high", "30 d move -20%"]
       }
     }
@@ -1068,14 +1098,17 @@
     "expected": {
       "companion_prime_part": {
         "advice": "neutral",
+        "cause": {"kind": "settled"},
         "reasons": ["not vaulted", "at 80% of its 1-year high", "30 d move -20%"]
       },
       "companion_prime_set": {
         "advice": "neutral",
+        "cause": {"kind": "settled"},
         "reasons": ["not vaulted"]
       },
       "weapon_prime_part": {
         "advice": "neutral",
+        "cause": {"kind": "settled"},
         "reasons": ["vaulted 1167 d ago", "at 80% of its 1-year high", "30 d move -20%"]
       }
     }
@@ -1106,10 +1139,12 @@
     "expected": {
       "ash_prime_chassis_blueprint": {
         "advice": "sell_now",
+        "cause": {"kind": "unvaulted", "date": "2026-12-09", "days": 1},
         "reasons": ["unvaulted for good 2026-12-09 (1 d ago) - new permanent supply; prices settle lower"]
       },
       "ash_prime_set": {
         "advice": "sell_now",
+        "cause": {"kind": "unvaulted", "date": "2026-12-09", "days": 1},
         "reasons": ["unvaulted for good 2026-12-09 (1 d ago) - new permanent supply; prices settle lower"]
       }
     }
@@ -1140,10 +1175,12 @@
     "expected": {
       "ash_prime_chassis_blueprint": {
         "advice": "sell_now",
+        "cause": {"kind": "unvaulted", "date": "2026-12-09", "days": 89},
         "reasons": ["unvaulted for good 2026-12-09 (89 d ago) - new permanent supply; prices settle lower"]
       },
       "ash_prime_set": {
         "advice": "sell_now",
+        "cause": {"kind": "unvaulted", "date": "2026-12-09", "days": 89},
         "reasons": ["unvaulted for good 2026-12-09 (89 d ago) - new permanent supply; prices settle lower"]
       }
     }
@@ -1174,10 +1211,12 @@
     "expected": {
       "ash_prime_chassis_blueprint": {
         "advice": "neutral",
+        "cause": {"kind": "settled"},
         "reasons": ["not vaulted"]
       },
       "ash_prime_set": {
         "advice": "neutral",
+        "cause": {"kind": "settled"},
         "reasons": ["not vaulted"]
       }
     }
@@ -1202,6 +1241,7 @@
     "expected": {
       "kullervo_prime_set": {
         "advice": "sell_now",
+        "cause": {"kind": "released", "days": 1},
         "reasons": ["released 1 d ago - new-prime prices decay toward a floor over the first weeks"]
       }
     }
@@ -1240,18 +1280,21 @@
     "expected": {
       "kullervo_prime_neuroptics_blueprint": {
         "advice": "sell_now",
+        "cause": {"kind": "released", "days": 1},
         "reasons": [
           "released 1 d ago - new-prime prices decay toward a floor over the first weeks"
         ]
       },
       "kullervo_prime_set": {
         "advice": "sell_now",
+        "cause": {"kind": "released", "days": 1},
         "reasons": [
           "released 1 d ago - new-prime prices decay toward a floor over the first weeks"
         ]
       },
       "kullervo_prime_systems_blueprint": {
         "advice": "sell_now",
+        "cause": {"kind": "released", "days": 1},
         "reasons": [
           "released 1 d ago - new-prime prices decay toward a floor over the first weeks"
         ]

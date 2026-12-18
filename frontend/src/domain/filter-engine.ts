@@ -7,7 +7,7 @@
 // rows from each answer.
 
 import type { ScoredInventoryFact, Verdict } from '../contracts/generated/domain';
-import type { SellFilterRow, EmptyReason as NativeEmptyReason } from '../contracts/generated/web';
+import type { SellFilterRow, SellResult, EmptyReason as NativeEmptyReason } from '../contracts/generated/web';
 import { lookup, resolveMarketTiers } from './market';
 import type { PresetName } from './presets';
 import { crowdedBook } from './book-depth';
@@ -82,6 +82,7 @@ function join(owned: Map<string, OwnedRecord>, market: Market | null | undefined
       ratio: jsNumber(m.ratio), vol: jsNumber(m.vol), median_90d: jsNumber(m.median_90d),
       low5_avg: jsNumber(m.low5_avg), ducats: m.ducats == null ? null : jsNumber(m.ducats), tags: (m.tags ?? []).map(intern),
       vault: market?.vault_status?.[rec.slug] ?? null, advice: advice?.get(rec.slug)?.advice ?? null,
+      cause: advice?.get(rec.slug)?.cause,
     });
   });
   return { joined, rows, tags };
@@ -141,7 +142,7 @@ function rowSet(
   return set;
 }
 
-function buildRow({ key, rec, m, variant }: Joined, market: Market | null | undefined, fact: ScoredInventoryFact, native: { sellable: number; potential_plat: number; raw_value: number; timing: ScoredInventoryFact['timing']; quantity_unknown: boolean }, verdict?: Verdict) {
+function buildRow({ key, rec, m, variant }: Joined, market: Market | null | undefined, fact: ScoredInventoryFact, native: SellResult, verdict?: Verdict) {
   const { clearing_price: row_price, sell_score, patience, ducats, plat_per_100d,
     medians_7d: medians, median_90d, delta_90d_pct, demand } = fact;
   const tags = Array.isArray(m.tags) ? m.tags : [];
@@ -196,7 +197,11 @@ function buildRow({ key, rec, m, variant }: Joined, market: Market | null | unde
     vault_status: market?.vault_status?.[rec.slug] ?? null,
     // Advisor verdict for calendar-dated primes; null on everything else.
     advice: verdict?.advice ?? null,
+    advice_cause: verdict?.cause ?? null,
     advice_reasons: verdict?.reasons ?? [],
+    // The row's one answer: the Advice cell, its sort, the Sell / Wait
+    // preset, the listing review and Top picks all read this.
+    row_advice: native.advice,
     // Resolved once per row and reused by both scoring and DemandCell.
     demand,
   };

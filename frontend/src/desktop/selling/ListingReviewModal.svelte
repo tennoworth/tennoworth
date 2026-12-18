@@ -93,16 +93,16 @@
         </p>
 
         {#if controller.hasSession}
-          {#if controller.allocationProblem}<p class="ui-notice" data-tone="warn" role="alert">{controller.allocationProblem}</p>{/if}
+          {#if controller.allocationProblem}<p class="ui-notice" data-tone="bad" role="alert">{controller.allocationProblem}</p>{/if}
           <p class="ui-notice" data-tone={controller.canSubmit ? 'good' : 'warn'}>
             {controller.tradeLine}. {t('review.sessionBudget', { budget: controller.plan[0]?.session?.budget ?? '' })}
           </p>
           {#if controller.planNote}<p class="ui-notice" role="status">{controller.planNote}</p>{/if}
-          {#if controller.sessionProblem}<p class="ui-notice" data-tone="warn">{controller.sessionProblem}</p>{/if}
+          {#if controller.sessionProblem}<p class="ui-notice" data-tone={controller.sessionOutdated ? 'warn' : 'bad'}>{controller.sessionProblem}</p>{/if}
           {#if controller.review.problems.includes('over-sellable')}
-            <p class="ui-notice" data-tone="warn">{t('review.overSellable')}</p>
+            <p class="ui-notice" data-tone="bad">{t('review.overSellable')}</p>
           {/if}
-          {#if controller.networkError}<p class="ui-notice" data-tone="warn" role="alert">{controller.networkError}</p>{/if}
+          {#if controller.networkError}<p class="ui-notice" data-tone="bad" role="alert">{controller.networkError}</p>{/if}
           <button class="btn ghost" onclick={() => controller.refreshReviewOrders(false)} use:busy={controller.ordersBusy}>
             {t(controller.ordersBusy ? 'review.checkingOrders' : 'review.refreshOrders')}
           </button>
@@ -259,14 +259,14 @@
 
         {#if controller.marketAccess.message}<p class="ui-notice" data-tone="warn" role="status">{controller.marketAccess.message}</p>{/if}
         {#if confirmDiscard}
-          <div class="ui-notice discard" data-tone="warn" role="alertdialog" aria-labelledby="rm-discard">
+          <div class="ui-notice discard" role="alertdialog" aria-labelledby="rm-discard">
             <span id="rm-discard">{t('review.discardAsk')}</span>
             <button class="btn keep" onclick={keepEditing}>{t('review.keepEditing')}</button>
-            <button class="btn" onclick={controller.close}>{t('review.discard')}</button>
+            <button class="btn bad" onclick={controller.close}>{t('review.discard')}</button>
           </div>
         {/if}
         <!-- A session review shows this with its order checks above. -->
-        {#if !controller.hasSession && controller.networkError}<p class="ui-notice" data-tone="warn" role="alert">{controller.networkError}</p>{/if}
+        {#if !controller.hasSession && controller.networkError}<p class="ui-notice" data-tone="bad" role="alert">{controller.networkError}</p>{/if}
         <footer>
           <div class="totals">
             <span><Rich text={t('review.items', { count: controller.selectedCount })} /></span>
@@ -396,8 +396,7 @@
   .bulkrow .spacer { flex: 1; }
   .live-err { color: var(--bad); font-size: var(--text-caption); }
   td.live-cell { white-space: nowrap; font-variant-numeric: tabular-nums; }
-  td.live-cell.above .verdict { color: var(--warn); margin-left: var(--s1); }
-  td.live-cell.belowbid .verdict { color: var(--warn); margin-left: var(--s1); }
+  td.live-cell:is(.above, .belowbid) .verdict { color: var(--fg); font-weight: 600; margin-left: var(--s1); }
   button.linkish {
     background: none;
     border: 0;
@@ -449,8 +448,8 @@
     margin-left: var(--s1);
   }
   /* Leveled gear cannot be traded at all (a game rule, not a preference like
-     Keep copies), so it gets the warm tint ResultsTable uses. */
-  .leveled-note { color: var(--warn); }
+     Keep copies), so it reads in ink, above the muted kept note. */
+  .leveled-note { color: var(--fg); }
   .kept-note { color: var(--muted); }
   input[type="number"] {
     font: inherit;
@@ -464,7 +463,7 @@
     padding: var(--s1);
   }
   input[type="number"]:disabled { color: var(--muted); background: var(--panel-2); }
-  input[type="number"].off { border-color: var(--warn); }
+  input[type="number"].off { border-color: var(--warn); border-style: dashed; }
   /* As .ui-field: a value the send would refuse is marked invalid. */
   input[type="number"][aria-invalid="true"] { border-color: var(--bad); }
   footer {

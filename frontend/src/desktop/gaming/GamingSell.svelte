@@ -30,7 +30,7 @@
     blockReason: string | null;
     actionLabel: string | null;
     tradeAllowance: TradeAllowance | null;
-    /** Why the hold/sell advisor failed, when picks are still shown: they
+    /** Why the prime calendar advisor failed, when picks are still shown: they
      *  then include rows it would hold, so the layout says so, as the desktop
      *  layout does. */
     adviceError: string | null;
@@ -42,7 +42,7 @@
     marketLoadError: string | null;
     marketReloading: boolean;
     onreloadmarket: () => void;
-    /** Why the picks cannot be worked out (the Hold/sell preset without its
+    /** Why the picks cannot be worked out (the Sell / Wait preset without its
      *  advice, for one), shown instead of a wait that would never end. */
     calculationError: string | null;
     onlist: (rows?: SellRow | SellRow[]) => void;
@@ -72,13 +72,13 @@
     {/if}
   </header>
   {#if hasInventory && !canList}
-    <div class="gm-notice" role="status">
+    <div class="gm-notice caution-edge" role="status">
       <p>{blockReason}</p>
       <button type="button" class="gm-action primary" data-pad-default onclick={oncheck}><kbd class="gm-key">X</kbd>{actionLabel ?? t('sell.checkListings')}</button>
     </div>
   {/if}
   {#if hasInventory && adviceError}
-    <div class="gm-notice" role="status">
+    <div class="gm-notice" data-tone="bad" role="status">
       <p>{t('shell.adviceUnavailable', { error: adviceError })}</p>
       <button type="button" class="gm-action" use:busy={adviceRetrying} onclick={onretry}>{adviceRetrying ? t('shell.retryingCalculations') : t('shell.retryCalculations')}</button>
     </div>

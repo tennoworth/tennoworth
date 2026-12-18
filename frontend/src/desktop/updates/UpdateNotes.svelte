@@ -111,7 +111,7 @@
 {#if error || saveError}
   <div class="notes-feedback">
     {#if error}<div class="ui-notice" role="status">{error} <button class="btn xs" onclick={open}>{t('notes.retry')}</button></div>{/if}
-    {#if saveError}<div class="ui-notice" data-tone="warn" role="status">{t('notes.saveFailed')} <button class="btn xs" onclick={saveAcknowledgement}>{t('notes.retrySave')}</button></div>{/if}
+    {#if saveError}<div class="ui-notice" data-tone="bad" role="status">{t('notes.saveFailed')} <button class="btn xs" onclick={saveAcknowledgement}>{t('notes.retrySave')}</button></div>{/if}
     <button class="btn xs" onclick={() => { error = ''; saveError = false; }}>{t('notes.dismiss')}</button>
   </div>
 {/if}
@@ -163,7 +163,7 @@
   dialog.update-notes .change-group > h3 { margin:0 0 var(--s4); font:600 var(--text-caption) var(--font-ui); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
   .change + .change { margin-top:var(--s4); padding-top:var(--s4); border-top:1px var(--rule) var(--hairline); }
   /* Only action-needed items carry an edge: it is the one group that asks the reader to do something. */
-  .action-needed .change { padding-left:var(--s4); border-left:2px solid var(--warn); }
+  .action-needed .change { padding-left:var(--s4); border-left:2px solid var(--fg); }
   .change h4 { margin:0 0 var(--s1); font:600 var(--text-body)/var(--leading-body) var(--font-body); }
   .change p, .release p { margin:0; color:var(--muted); font-size:var(--text-control); }
   .platform { margin-left:var(--s2); font:var(--text-caption) var(--font-mono); color:var(--muted); }

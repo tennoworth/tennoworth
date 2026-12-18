@@ -1,5 +1,5 @@
-import type { DemandRead } from './generated/domain';
-import type { SellSortKey } from './generated/web';
+import type { Cause, DemandRead } from './generated/domain';
+import type { RowAdvice, SellSortKey } from './generated/web';
 
 /** The Sell table's column order: a column and its direction (-1 is
  *  descending). The rows come back from native already in it. */
@@ -47,7 +47,13 @@ export interface SellRow {
   quantity_unknown?: boolean;
   /** Advisor verdict for calendar-dated primes; null elsewhere. */
   advice?: 'sell_now' | 'hold' | 'neutral' | null;
+  /** What decided `advice`, with the numbers its short reason prints. */
+  advice_cause?: Cause | null;
+  /** The advisor's full English detail, for the tooltip. */
   advice_reasons?: string[];
+  /** The row's one answer, decided natively (sell_filter::row_advice); null
+   *  is an empty Advice cell. */
+  row_advice?: RowAdvice | null;
   patience: boolean;
   /** 20+ asks within 10% of each other (domain/book-depth.ts). */
   crowded: boolean;

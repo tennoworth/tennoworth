@@ -77,20 +77,32 @@ export function searchItems(
   query: string,
   limit = 12
 ): BrowseRow[] {
+  return searchMatches(market, index, query, limit).rows;
+}
+
+/** `limit` matches from the `start`th best, and how many names matched in all. */
+export function searchMatches(
+  market: Market | null | undefined,
+  index: BrowseIndex,
+  query: string,
+  limit = 12,
+  start = 0
+): { rows: BrowseRow[]; total: number } {
   const q = query.trim().toLowerCase();
   const items = market?.items;
-  if (!q || !items) return [];
+  if (!q || !items) return { rows: [], total: 0 };
   const vault = market?.vault_status;
   // One call per keystroke over every priced name. Measured 2026-11-23 against
   // the real market.json (3,893 names): ~1 ms with the request's encoding.
   const listed = index.names.filter((n) => items[n.slug]);
   const hits = call({ op: 'search_items', input: {
-    query: q, limit, names: listed.map((n) => [n.nameLower, toNumber(items[n.slug]!.vol)]),
+    query: q, limit: listed.length, names: listed.map((n) => [n.nameLower, toNumber(items[n.slug]!.vol)]),
   } });
-  return hits.map((i) => {
+  const rows = hits.slice(start, start + limit).map((i) => {
     const { slug } = listed[i]!;
     return toRow(index, slug, items[slug]!, vault?.[slug]);
   });
+  return { rows, total: hits.length };
 }
 
 export interface MoversOpts {

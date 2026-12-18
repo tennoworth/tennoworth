@@ -54,7 +54,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     /** The quantity the row opened with, before any edit. */
     planned: number;
     session?: SessionConstraint;
-    /** The calendar advisor says to hold this item. */
+    /** The Advice column says to wait on this item. */
     held: boolean;
     /** The copies a session send may list now, once they fell below the
      *  row's own listing: no quantity sends then, so the row is left out. */
@@ -156,10 +156,10 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
 
   function initialPlanFor(rows: InputRow[]): PlanRow[] {
     return rows.map((r) => {
-      // A batch keeps the rows the advisor says to hold, so the player can
-      // overrule it, but does not send them unless the player does. A row
-      // listed on its own was chosen, so it starts ticked.
-      const held = r.advice === 'hold';
+      // A batch keeps the rows the Advice column says to wait on, so the
+      // player can overrule it, but does not send them unless the player
+      // does. A row listed on its own was chosen, so it starts ticked.
+      const held = r.row_advice?.act === 'wait';
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Copies on the row's own open order count
@@ -223,6 +223,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       ordersReady = false;
       sessionRemaining = null;
       sessionProblem = null;
+      sessionOutdated = false;
       planNote = null;
       replannedWithOrders = false;
       untrack(() => {
@@ -250,6 +251,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   let ordersBusy = $state(false);
   let sessionRemaining = $state<number | null>(null);
   let sessionProblem = $state<string | null>(null);
+  /** A day or snapshot change makes the batch out of date, a caution like a
+   *  changed inventory; only a failed read is an error. */
+  let sessionOutdated = $state(false);
 
   /** Said once a listing changed under the batch and the plan was made again. */
   let planNote = $state<string | null>(null);
@@ -268,11 +272,11 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       sessionRemaining = state.allowance.remaining;
       for (const row of plan) row.bulk = state.bulk_slugs.includes(row.slug);
       capRows(state);
-      sessionProblem = context && state.allowance.snapshot_id === context.snapshot_id && state.allowance.utc_day === context.utc_day
-        ? null : t('listing.dayChanged');
+      sessionOutdated = !(context && state.allowance.snapshot_id === context.snapshot_id && state.allowance.utc_day === context.utc_day);
+      sessionProblem = sessionOutdated ? t('listing.dayChanged') : null;
       await tick();
       return sessionProblem == null;
-    } catch (e) { if (input.open && epoch === reviewEpoch) sessionProblem = humanError(e); return false; }
+    } catch (e) { if (input.open && epoch === reviewEpoch) { sessionOutdated = false; sessionProblem = humanError(e); } return false; }
   }
 
   /** Caps each session row at the copies its send may list now, counted
@@ -669,6 +673,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     get ordersBusy() { return ordersBusy; },
     get sessionRemaining() { return sessionRemaining; },
     get sessionProblem() { return sessionProblem; },
+    get sessionOutdated() { return sessionOutdated; },
     get planNote() { return planNote; },
     /** The batch's trades, worded as the pane words its plan's. */
     get tradeLine() { return sessionTradeLine(review.trades ?? null, review.listed_trades ?? null, sessionRemaining); },

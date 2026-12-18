@@ -106,6 +106,17 @@ pub struct SellResultsQuery {
     pub deltas: Vec<f64>,
 }
 
+/// One answer for a row outside the Sell table. Set picks and Trade Session
+/// have the calendar's verdict for a set but no price position, since a set
+/// built from parts is not a scored row; they send `neutral`.
+#[cfg(feature = "desktop-views")]
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct RowAdviceQuery {
+    /// `null` where the calendar has nothing on the row.
+    pub verdict: Option<advisor::Verdict>,
+    pub timing: crate::scoring::Timing,
+}
+
 /// Sell row sets held between calls. A filter change re-runs the table, the
 /// chip counts and the previous scan's summary; re-sending their rows each time
 /// spent most of a keystroke reading the same inventory again. The page puts a
@@ -274,6 +285,14 @@ web_operations! {
     SellResults: SellResultsQuery => Vec<sell_filter::SellResult> = |input: SellResultsQuery|
         sell_rows::with(input.rows, |set| sell_filter::sell_results(set, &input.filters, input.sort, &input.deltas)),
     #[cfg(feature = "desktop-views")]
+    RowAdvice: RowAdviceQuery => Option<sell_filter::RowAdvice> = |input: RowAdviceQuery| Ok::<_, String>(
+        sell_filter::row_advice(
+            input.verdict.as_ref().map(|v| &v.advice),
+            input.verdict.as_ref().map(|v| &v.cause),
+            &input.timing,
+        )
+    ),
+    #[cfg(feature = "desktop-views")]
     SellTags: SellRowsQuery => Vec<sell_filter::AvailableTag> = |input: SellRowsQuery|
         sell_rows::with(input.rows, |set| sell_filter::available_tags(set, &input.filters)),
     #[cfg(feature = "desktop-views")]
@@ -389,6 +408,26 @@ mod tests {
 
     #[cfg(feature = "desktop-views")]
     #[test]
+    fn set_picks_gets_the_sell_tables_answer_for_a_calendar_verdict() {
+        let answer = |advice: &str, cause: Value| {
+            call(json!({ "op": "row_advice", "input": {
+                "verdict": { "advice": advice, "cause": cause, "reasons": [] }, "timing": "neutral" } }))["result"]
+                .clone()
+        };
+        let reprint = json!({ "kind": "reprint", "until": "2026-09-01" });
+        assert_eq!(
+            answer("hold", json!({ "kind": "post_vault", "days": 3 }))["act"],
+            "wait"
+        );
+        assert_eq!(
+            answer("neutral", reprint),
+            json!({ "act": null, "basis": "calendar", "overruled": false })
+        );
+        assert_eq!(answer("neutral", json!({ "kind": "settled" })), Value::Null);
+    }
+
+    #[cfg(feature = "desktop-views")]
+    #[test]
     fn a_held_sell_row_set_answers_each_filter_until_dropped() {
         let row = |avg: f64| {
             json!({ "name": "Item", "count": 1, "type": "Mods", "kept_lvl": null, "leveled": 0, "subtype": null,
@@ -432,7 +471,7 @@ mod tests {
 
     #[test]
     fn picks_leave_out_advisor_holds_and_lead_with_sell_now() {
-        // Hold / Sell: two sell-now rows and four the advisor says to hold,
+        // Sell / Wait: two sell-now rows and four the advisor says to hold,
         // which score higher.
         let row = |score: f64, advice: &str| json!({ "sellable": 1, "patience": false, "hold": false, "score": score, "advice": advice });
         let rows = json!([

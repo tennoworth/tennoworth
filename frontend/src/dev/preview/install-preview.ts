@@ -113,7 +113,8 @@ export async function installPreview() {
   const presenceCase = new URLSearchParams(location.search).get('presence');
   const presenceAt = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
   let presence: PresenceStatus = {
-    signedIn: preview !== null && scenario !== 'logged-out', connected: presenceCase !== 'unreachable',
+    // As natively, the status channel is signed in only while the session is open.
+    signedIn: preview !== null && !['logged-out', 'locked', 'keyring-unavailable'].includes(scenario ?? ''), connected: presenceCase !== 'unreachable',
     status: 'ingame', statusUntil: presenceAt(10), statusSetAt: presenceAt(-12),
     managed: true, following: true, followPaused: false, gameRunning: true, problem: null, detail: null,
     settings: { followGame: true, whenClosed: 'invisible', keepForMinutes: null },
@@ -122,6 +123,7 @@ export async function installPreview() {
   if (presenceCase === 'closed') presence = { ...presence, status: 'invisible', statusUntil: null, managed: false, gameRunning: false };
   if (presenceCase === 'unverified') presence = { ...presence, status: 'invisible', statusUntil: null, managed: false, gameRunning: false, problem: 'not_verified', detail: 'app.errors.userNotVerified' };
   if (presenceCase === 'unreachable') presence = { ...presence, status: null, statusUntil: null, statusSetAt: null, managed: false, problem: 'unreachable' };
+  let keyringSignedOut = false;
   const pushPresence = () => {
     const emit = (globalThis as Record<string, unknown>).__TENNOWORTH_PREVIEW_EMIT__ as ((name: string, payload: unknown) => void) | undefined;
     emit?.(PRESENCE_CHANGED_EVENT, structuredClone(presence));
@@ -190,15 +192,20 @@ export async function installPreview() {
       if (cmd === 'get_setting') return Promise.resolve(localStorage.getItem('routine-checklist'));
       if (cmd === 'set_setting') { localStorage.setItem('routine-checklist', String(args.value)); return Promise.resolve(null); }
     }
+    // The status channel follows the session, as it does natively.
+    if (preview && (cmd === 'unlock_jwt' || cmd === 'wfm_logout') && scenario !== 'keyring-unavailable') {
+      return preview(cmd, args).then((result) => { presence = { ...presence, signedIn: cmd === 'unlock_jwt' }; pushPresence(); return result; });
+    }
     // `keyring-unavailable`: a saved sign-in whose keyring does not answer.
     if (scenario === 'keyring-unavailable') {
-      if (cmd === 'wfm_auth_status') return Promise.resolve({ logged_in: true, unlocked: false });
-      if (cmd === 'fetch_orders') return Promise.reject({ code: 'needs_unlock', message: 'Opening your saved warframe.market sign-in.' });
+      if (cmd === 'wfm_logout') keyringSignedOut = true;
+      if (cmd === 'wfm_auth_status') return Promise.resolve({ logged_in: !keyringSignedOut, unlocked: false });
+      if (cmd === 'fetch_orders') return Promise.reject(keyringSignedOut ? { code: 'needs_login', message: 'Sign in to warframe.market.' } : { code: 'needs_unlock', message: 'Opening your saved warframe.market sign-in.' });
       if (cmd === 'unlock_jwt') return Promise.reject({ code: 'keyring_unavailable', message: 'Your system keyring didn’t answer (org.freedesktop.secrets was not provided by any .service files).' });
     }
     // `sell-sizes` serves a snapshot whose fish sizes carry their own prices.
     if (preview && cmd === 'cached_market' && scenario === 'sell-sizes') return preview(cmd, args);
-    if (preview && ['protection_state', 'save_protection_plan', 'get_keep_copies', 'set_keep_copies', 'get_setting', 'set_setting', 'fetch_orders', 'list_watches', 'list_trades', 'order_verdicts', 'apply_quantity_fix', 'set_trade_reading', 'listing_outcomes', 'set_listing_outcomes', 'set_auto_close', 'get_pending_plan', 'eelog_status', 'riven_comps', 'wfm_auth_status', 'wfm_logout', 'live_top_prices', 'trade_session_state', 'submit_plan', 'bulk_visibility', 'list_notifications', 'mark_notifications_read', 'clear_notifications', 'get_notification_preferences', 'set_notification_preferences', 'test_notification', 'latest_watch_offer', 'dismiss_watch_offer', 'copy_watch_whisper', 'recheck_watch_offer', 'delete_watch', 'check_watches_now'].includes(cmd)) return preview(cmd, args);
+    if (preview && ['protection_state', 'save_protection_plan', 'get_keep_copies', 'set_keep_copies', 'get_setting', 'set_setting', 'fetch_orders', 'list_watches', 'list_trades', 'order_verdicts', 'apply_quantity_fix', 'set_trade_reading', 'listing_outcomes', 'set_listing_outcomes', 'set_auto_close', 'get_pending_plan', 'eelog_status', 'riven_comps', 'wfm_auth_status', 'wfm_logout', 'unlock_jwt', 'live_top_prices', 'trade_session_state', 'submit_plan', 'bulk_visibility', 'list_notifications', 'mark_notifications_read', 'clear_notifications', 'get_notification_preferences', 'set_notification_preferences', 'test_notification', 'latest_watch_offer', 'dismiss_watch_offer', 'copy_watch_whisper', 'recheck_watch_offer', 'delete_watch', 'check_watches_now'].includes(cmd)) return preview(cmd, args);
     if (cmd === 'save_protection_plan') { protectionPlan = JSON.parse(JSON.stringify(args?.plan)) as ProtectionPlan; return Promise.resolve(null); }
     if (cmd === 'protection_state') {
       const snapshot = JSON.parse(localStorage.getItem('last-owned-v2') ?? '{"owned":[]}') as { owned: unknown[] };

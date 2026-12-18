@@ -3,6 +3,7 @@
   import Rich from '../../ui/Rich.svelte';
   import { onMount } from 'svelte';
   import RetryNotice from '../../ui/RetryNotice.svelte';
+  import { busy, focusLater } from '../../ui/keyboard-actions';
   import type { DesktopCapabilities } from '../../contracts/desktop';
   import type { PriceReportPreferences } from '../../contracts/price-reports';
   let { transport }: { transport: DesktopCapabilities } = $props();
@@ -18,6 +19,18 @@
     catch { failed={ where: 'share', message: t('prices.loadFailed'), retry: load }; }
   }
   onMount(() => { void load(); });
+  // Deleting cannot be undone, so it asks first, as Clear history does.
+  let asking = $state(false);
+  let group: HTMLElement | null = null;
+  const find = (selector: string) => () => group?.querySelector<HTMLElement>(selector);
+  function ask() {
+    asking = true;
+    focusLater(find('.erase-confirm .keep'));
+  }
+  function closeQuestion() {
+    asking = false;
+    focusLater(find('.erase'));
+  }
   async function change(enabled: boolean) {
     saving=true; failed=null; erased=false;
     try { preference=await transport.setPriceReportPreferences(enabled); }
@@ -43,11 +56,13 @@
     }
     catch { failed={ where: 'erase', message: t('prices.eraseFailed'), retry: erase }; }
     finally { erasing=false; }
+    // Try again repeats a delete already confirmed, so there is no question to close.
+    if (asking) closeQuestion();
   }
 </script>
 <!-- Beside usage sharing in Settings' "This app" panel: a set-once consent
      whose full terms sit in a disclosure. -->
-<div class="ui-section-group" id="settings-price-sharing" tabindex="-1" aria-labelledby="price-settings-title">
+<div class="ui-section-group" id="settings-price-sharing" tabindex="-1" aria-labelledby="price-settings-title" bind:this={group}>
   <h4 id="price-settings-title">{t('prices.title')}</h4>
   <div class="ui-setting-row">
     <div class="ui-setting-copy">
@@ -75,8 +90,18 @@
       <strong>{t('prices.remove')}</strong>
       <p>{t('prices.removeHelp')}</p>
     </div>
-    <div class="ui-setting-control"><button type="button" class="btn ghost" disabled={!preference?.available || erasing} onclick={erase}>{t(erasing ? 'prices.deleting' : 'prices.delete')}</button></div>
+    <div class="ui-setting-control"><button type="button" class="btn ghost erase" disabled={!preference?.available} aria-expanded={asking} use:busy={erasing} onclick={() => (asking ? closeQuestion() : ask())}
+      onkeydown={(event) => { if (event.key === 'Escape' && asking && !erasing) { event.preventDefault(); event.stopPropagation(); closeQuestion(); } }}>{t('prices.delete')}</button></div>
   </div>
+  {#if asking}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape backs out of the question.) -->
+    <div class="ui-notice ui-toolbar erase-confirm" role="group" aria-labelledby="erase-question"
+      onkeydown={(event) => { if (event.key === 'Escape' && !erasing) { event.preventDefault(); event.stopPropagation(); closeQuestion(); } }}>
+      <span id="erase-question">{t('prices.askDelete')}</span>
+      <button type="button" class="btn bad" use:busy={erasing} onclick={erase}>{t(erasing ? 'prices.deleting' : 'prices.confirmDelete')}</button>
+      <button type="button" class="btn keep" use:busy={erasing} onclick={closeQuestion}>{t('prices.cancelDelete')}</button>
+    </div>
+  {/if}
   {@render failure('erase')}
   <details class="terms">
     <summary>{t('privacy.whatIsSent')}</summary>
@@ -103,4 +128,5 @@
   .terms > p { margin: var(--s2) 0 0; max-width: 65ch; font-size: var(--text-control); line-height: var(--leading-body); color: var(--muted); }
   .note { margin: var(--s3) var(--inset) 0; font-size: var(--text-control); color: var(--muted); }
   .failure { margin: var(--s2) var(--inset) 0; }
+  .erase-confirm { margin: var(--s3) var(--inset) 0; }
 </style>

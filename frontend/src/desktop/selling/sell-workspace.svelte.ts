@@ -49,6 +49,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     goalUnresolved: !!protection.state?.goal_unresolved,
     protectionError: protection.error,
     wfmUnlocked: listing.wfmStatus?.unlocked ?? false,
+    wfmSignedIn: listing.wfmStatus?.logged_in ?? false,
     unknown: protection.state?.unknown ?? 0,
     unchecked: protection.state?.unchecked ?? 0,
   });
@@ -98,6 +99,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // Spread a fresh object so the derived's identity changes whenever it
   // recomputes - re-selecting a preset then re-applies its sort.
   let presetSort = $derived.by(() => {
+    void filters.presetPresses;
     const sort = preset?.defaultSort;
     return sort ? { ...sort } : null;
   });
@@ -118,7 +120,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   });
 
   // The year-long history loads once, on demand, the first time a surface
-  // that uses advice opens (the Hold/Sell preset or the Set picks view).
+  // that uses advice opens (the Sell / Wait preset or the Set picks view).
   // Verdicts degrade to the calendar-only rules until it lands.
   const historyResult = new DomainResult<History | null>(() => null);
   let advisorHistory = $derived(historyResult.value);

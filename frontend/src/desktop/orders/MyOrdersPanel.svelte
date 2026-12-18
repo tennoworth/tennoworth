@@ -13,9 +13,9 @@
   import { MAX_PLATINUM } from '../../domain/limits';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import Missing from '../../ui/Missing.svelte';
-  let { transport, market = null, sessionEpoch = 0, onauthrequired, marketStaleness = null, onsummary, banner, active = true, activity, healthPrefs, onchanged, onkeeprules }: OrdersInput & { banner?: Snippet; activity?: ActivityLog } = $props();
+  let { transport, market = null, sessionEpoch = 0, onauthrequired, asked, marketStaleness = null, onsummary, banner, active = true, activity, healthPrefs, onchanged, onkeeprules }: OrdersInput & { banner?: Snippet; activity?: ActivityLog } = $props();
 
-  const controller = createOrdersController({ get transport() { return transport; }, get market() { return market; }, get sessionEpoch() { return sessionEpoch; }, get onauthrequired() { return onauthrequired; }, get onsummary() { return onsummary; }, get active() { return active; }, get healthPrefs() { return healthPrefs; }, get onchanged() { return onchanged; }, get onkeeprules() { return onkeeprules; } }, useDesktopServices());
+  const controller = createOrdersController({ get transport() { return transport; }, get market() { return market; }, get sessionEpoch() { return sessionEpoch; }, get onauthrequired() { return onauthrequired; }, get asked() { return asked; }, get onsummary() { return onsummary; }, get active() { return active; }, get healthPrefs() { return healthPrefs; }, get onchanged() { return onchanged; }, get onkeeprules() { return onkeeprules; } }, useDesktopServices());
   // Rows on screen but not freshly confirmed (refreshing, or the refresh
   // failed): they stay readable, and changes wait for a confirmed list.
   let unconfirmed = $derived(controller.phase !== 'done');
@@ -116,7 +116,7 @@
     <h3>{t('orders.listings')}</h3>
     <span class="exp">
       {#if controller.phase === 'loading' || controller.phase === 'idle'}{t(controller.orders.length > 0 ? 'orders.refreshing' : 'orders.fetching')}
-      {:else if controller.phase === 'locked'}{t('orders.unlockRequired')}
+      {:else if controller.phase === 'locked'}{t(controller.authCode === 'needs_login' ? 'orders.signedOut' : 'orders.unlockRequired')}
       {:else if controller.phase === 'error'}{t('orders.couldNotLoad')}
       {:else if controller.queue.length > 0}{t('orders.needAttention', { issues: controller.counts.issues, count: controller.orders.length })}{liveAt ? t('orders.livePricesFrom', { time: liveAt }) : ''}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
       {:else if controller.liveTop.quotes.size > 0}{t('orders.noIssuesLive', { count: controller.orders.length })}{liveAt ? t('orders.at', { time: liveAt }) : ''}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
@@ -134,9 +134,9 @@
   {#if controller.health.length > 0}
     <div class="bar">
       <span class="chips">
-        {#if controller.healthSummary.overpriced}<span class="chip warn">{t('orders.chip.overpriced', { count: controller.healthSummary.overpriced })}</span>{/if}
-        {#if controller.healthSummary.underbid}<span class="chip warn">{t('orders.chip.underbid', { count: controller.healthSummary.underbid })}</span>{/if}
-        {#if controller.healthSummary.underpriced}<span class="chip warn">{t('orders.chip.underpriced', { count: controller.healthSummary.underpriced })}</span>{/if}
+        {#if controller.healthSummary.overpriced}<span class="chip fix">{t('orders.chip.overpriced', { count: controller.healthSummary.overpriced })}</span>{/if}
+        {#if controller.healthSummary.underbid}<span class="chip fix">{t('orders.chip.underbid', { count: controller.healthSummary.underbid })}</span>{/if}
+        {#if controller.healthSummary.underpriced}<span class="chip fix">{t('orders.chip.underpriced', { count: controller.healthSummary.underpriced })}</span>{/if}
         {#if controller.healthSummary.excessQty}<span class="chip">{t('orders.chip.excess', { count: controller.healthSummary.excessQty })}</span>{/if}
         {#if controller.healthSummary.notOwned}<span class="chip" class:bad={controller.health.some((h) => h.kind === 'not-owned' && !controller.uncertain(h))}>{t('orders.chip.notOwned', { count: controller.healthSummary.notOwned })}</span>{/if}
         {#if controller.healthSummary.keptQty}<span class="chip">{t('orders.chip.kept', { count: controller.healthSummary.keptQty })}</span>{/if}
@@ -176,7 +176,16 @@
     <RetryNotice message={t(controller.orders.length > 0 ? 'orders.refreshFailed' : 'orders.loadFailed', { error: controller.error ?? '' })} onretry={controller.loadOrders} />
   {/if}
   {#if controller.phase === 'locked'}
-    <div class="line"><span class="exp">{t('orders.unlockToSee')}</span></div>
+    <div class="line locked">
+      {#if controller.authCode === 'needs_login'}
+        <span class="exp">{t('orders.signInToSee')}</span>
+        <button type="button" class="btn primary" onclick={() => controller.requestAuth('needs_login')}>{t('orders.signIn')}</button>
+      {:else}
+        <span class="exp">{t('orders.unlockToSee')}</span>
+        <button type="button" class="btn primary" onclick={() => controller.requestAuth('needs_unlock')}>{t('orders.unlock')}</button>
+        <button type="button" class="btn" onclick={() => controller.requestAuth('needs_login')}>{t('orders.signInAgain')}</button>
+      {/if}
+    </div>
   {:else if controller.phase === 'done' && controller.orders.length === 0}
     <div class="line"><span class="exp">{t('orders.none')}</span></div>
   {:else if controller.orders.length > 0}
@@ -204,8 +213,13 @@
             {@const busy = controller.busyIds.has(o.id)}
             {@const live = controller.liveTop.quotes.size > 0 ? controller.liveForOrder(o) : null}
             {@const issues = controller.queue.filter((q) => q.id === o.id)}
-            <tr class:busy class:attn={issues.length > 0} class:confirming={controller.confirmId === o.id || (controller.healthConfirmId === o.id && issues.length > 0)}>
-              <td class="l"><span class="item-id">{#if o.slug}<ItemArt slug={o.slug} name={controller.itemName(o)} />{/if}<span>{controller.itemName(o)}{#if controller.itemTier(o)}<span class="muted">{' · '}{controller.itemTier(o)}</span>{/if}</span></span></td>
+            {@const confirming = controller.confirmId === o.id || (controller.healthConfirmId === o.id && issues.length > 0)}
+            <!-- Only a verdict the app can't vouch for is a caution: a quantity it
+                 may have miscounted, or a drift read off the snapshot, where the
+                 cheapest ask could be the player's own. -->
+            {@const unsure = issues.length > 0 && issues.every((q) => q.kind !== 'health' || controller.uncertain(q.h))}
+            <tr class:busy class:confirming>
+              <td class="l" class:action-edge={issues.length > 0 && !confirming && !unsure} class:caution-edge={unsure && !confirming}><span class="item-id">{#if o.slug}<ItemArt slug={o.slug} name={controller.itemName(o)} />{/if}<span>{controller.itemName(o)}{#if controller.itemTier(o)}<span class="muted">{' · '}{controller.itemTier(o)}</span>{/if}</span></span></td>
               <td class="l act fix">
                 {#each issues as q (q.key)}
                   {#if q.kind === 'health'}
@@ -247,7 +261,7 @@
                 {#each issues as q (q.key)}
                   {#if q.kind === 'health'}
                     {@const may = controller.uncertain(q.h)}
-                    <span class="issue" class:warn={q.h.kind === 'overpriced' || q.h.kind === 'underbid' || q.h.kind === 'underpriced'} class:bad={q.h.kind === 'not-owned' && !may} title={controller.healthWhy(q.h)}>
+                    <span class="issue" class:fix={!may && (q.h.kind === 'overpriced' || q.h.kind === 'underbid' || q.h.kind === 'underpriced')} class:may class:bad={q.h.kind === 'not-owned' && !may} title={controller.healthWhy(q.h)}>
                       {#if q.h.kind === 'overpriced' || q.h.kind === 'underbid' || q.h.kind === 'underpriced'}
                         <span class="to">{Number(q.h.current.toFixed(2))}p → <b>{Number(q.h.suggested.toFixed(2))}p</b></span>
                         {q.h.kind === 'overpriced' ? controller.overpricedText : q.h.kind === 'underpriced' ? controller.underpricedText : t('orders.health.underbid')}
@@ -270,7 +284,7 @@
                       {/if}
                     </span>
                   {:else}
-                    <span class="issue" class:warn={q.d.kind === 'overpriced'} title={controller.driftWhy(q.d)}>
+                    <span class="issue may" title={controller.driftWhy(q.d)}>
                       <span class="to">{Number(q.d.listed.toFixed(2))}p → <b>{q.d.suggested}p</b></span>
                       {t(q.d.kind === 'overpriced' ? 'orders.drift.over' : 'orders.drift.under', { pct: Math.round(q.d.delta_pct * 100) })}
                       {#if q.d.thin}<span class="tag thin" title={t('orders.thinTitle', { volume: LIQUID_VOL })}>{t('orders.thin')}</span>{/if}
@@ -321,8 +335,9 @@
   /* Bars may wrap on a narrow desk (the seg + filter + three buttons). */
   .bar { flex-wrap: wrap; row-gap: var(--s1); padding-top: var(--s1); padding-bottom: var(--s1); }
   .chips { display: inline-flex; gap: var(--s1); }
-  /* Open issues are a caution to act on; the selected inversion still wins. */
-  .ui-segmented > .issues:not([aria-pressed="true"]) { color: var(--warn); }
+  /* Open issues are something to act on, so ink and weight; the selected
+     inversion still wins. */
+  .ui-segmented > .issues:not([aria-pressed="true"]) { color: var(--fg); font-weight: 600; }
   .chip {
     display: inline-flex; align-items: center;
     height: var(--ctl-xs);
@@ -330,11 +345,8 @@
     font-size: var(--text-caption); color: var(--muted);
     border: 1px solid var(--border); border-radius: var(--radius-tag);
   }
-  .chip.warn { color: var(--warn); border-color: var(--warn); }
+  .chip.fix { color: var(--fg); border-color: var(--fg); }
   .chip.bad { color: var(--bad); border-color: var(--bad); }
-  /* A row with something to fix carries the caution edge; the words in the
-     Health cell say what, the edge only repeats it. */
-  tr.attn td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
   /* Item and Health split the slack; Health wraps rather than widening the
      table. The minimums leave room for a classic 15px scrollbar (Windows) at
      1200px with Delete's Confirm open. */
@@ -346,7 +358,10 @@
   .orders table.tw td.act { white-space: nowrap; }
   td.health-cell { font-family: var(--font-body); font-size: var(--text-caption); white-space: normal; color: var(--muted); }
   td.health-cell .issue { display: block; }
-  td.health-cell .issue.warn { color: var(--warn); }
+  td.health-cell .issue.fix { color: var(--fg); }
+  /* The dashed amber edge carries the doubt; the words stay muted so a thin
+     tag inside the line still stands out as its own caution. */
+  td.health-cell .issue.may { padding-left: var(--s1); border-left: 2px dashed var(--warn); }
   td.health-cell .issue.bad { color: var(--bad); }
   td.health-cell .to { font-family: var(--font-mono); color: var(--muted); margin-right: var(--s1); }
   td.health-cell .to b { color: var(--fg); font-weight: 600; }

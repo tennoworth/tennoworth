@@ -14,7 +14,7 @@
   // re-skins with the theme and can only drift if someone edits it.
   //
   // The column heads, verdict words and reason sentences below are the app's
-  // OWN strings (ResultsTable's pills, the advisor's verdicts, listing-health's
+  // OWN strings (ResultsTable's fact tags, the Advice column's verdicts, listing-health's
   // "above the lowest other ask", the watch conditions, the relic planner's
   // "p / crack"). Keep them that way: the point of the rail is that the
   // visitor recognises the real thing when they open it. Every NUMBER is
@@ -82,7 +82,19 @@
   // Embedded in the desktop hand-off panel on the hosted landing: no panel
   // chrome of its own, and the Sell tab shows the visitor's own rows (the
   // hand-off table) instead of a sample, so the two pitches are one.
-  let { ownRows, embedded = false }: { ownRows?: import('svelte').Snippet; embedded?: boolean } = $props();
+  let {
+    ownRows,
+    embedded = false,
+    title = 'The rest of the app, in miniature',
+    getApp = { href: '#desktop', label: '↑ get the app' },
+  }: {
+    ownRows?: import('svelte').Snippet;
+    embedded?: boolean;
+    /** The downloads page has no first part for "the rest of" to follow. */
+    title?: string;
+    /** Where the downloads are on this page. */
+    getApp?: { href: string; label: string };
+  } = $props();
   let active = $state<TabId>('sell');
 
   function focusTab(id: TabId): void {
@@ -111,11 +123,11 @@
   // Invented priorities for the miniature; the real Sell view
   // derives them from price, turnover, and bounded DE usage.
   const sell = [
-    { item: 'Ash Prime Systems', tag: 'vaulted', own: 2, score: 76, avg: 38 },
-    { item: 'Primed Continuity', tag: 'peak', own: 1, score: 61, avg: 61 },
-    { item: 'Nekros Prime Blueprint', tag: '', own: 4, score: 54, avg: 27 },
-    { item: 'Braton Prime Receiver', tag: '', own: 6, score: 33, avg: 11 },
-    { item: 'Arcane Nullifier', tag: 'patience', own: 3, score: 0, avg: 24 },
+    { item: 'Ash Prime Systems', tag: 'vaulted', label: 'vaulted', own: 2, score: 76, avg: 38 },
+    { item: 'Primed Continuity', tag: 'crowded', label: 'crowded', own: 1, score: 61, avg: 61 },
+    { item: 'Nekros Prime Blueprint', tag: '', label: '', own: 4, score: 54, avg: 27 },
+    { item: 'Braton Prime Receiver', tag: '', label: '', own: 6, score: 33, avg: 11 },
+    { item: 'Arcane Nullifier', tag: 'patience', label: 'slow seller', own: 3, score: 0, avg: 24 },
   ];
 
   // One set: three parts held, one missing. The verdict below compares
@@ -159,23 +171,34 @@
   const ledgerNet = ledger.reduce((n, t) => n + t.plat, 0);
 
   const orders = [
-    { item: 'Arcane Grace', listed: 96, live: 96, fix: '', why: 'top of book', bad: false },
-    { item: 'Primed Flow', listed: 52, live: 44, fix: '52p → 44p', why: 'above the lowest other ask', bad: true },
-    { item: 'Saryn Prime Set', listed: 88, live: 88, fix: '', why: 'top of book', bad: false },
+    { item: 'Arcane Grace', listed: 96, live: 96, fix: '', why: 'top of book', attn: false },
+    { item: 'Primed Flow', listed: 52, live: 44, fix: '52p → 44p', why: 'above the lowest other ask', attn: true },
+    { item: 'Saryn Prime Set', listed: 88, live: 88, fix: '', why: 'top of book', attn: false },
   ];
 
+  // The Advice cell as the app draws it: the verdict, its short reason under
+  // it, and the full reasons in the tooltip.
   const advisor = [
     {
       item: 'Ash Prime Set',
-      verdict: 'hold',
-      hold: true,
+      verdict: 'Wait',
+      sell: false,
+      why: 'vaulted 96 d ago',
       reason: 'vaulted 96 d ago - the post-vault ramp typically runs for months · now ×1.3 its pre-vault price · 30 d move +7%',
     },
     {
       item: 'Nidus Prime Blueprint',
-      verdict: 'sell now',
-      hold: false,
+      verdict: 'Sell now',
+      sell: true,
+      why: 'Resurgence until Sep 2',
       reason: 'Prime Resurgence is reprinting it until 2026-09-02 · price falling: −11% over 30 d',
+    },
+    {
+      item: 'Primed Flow',
+      verdict: 'Sell now',
+      sell: true,
+      why: 'near 90-day high',
+      reason: 'Price is near its 90-day high - a good moment to list this one.',
     },
   ];
 </script>
@@ -219,7 +242,7 @@
                 <tbody>
                   {#each sell as r (r.item)}
                     <tr>
-                      <td class="l">{r.item}{#if r.tag}<span class="tag {r.tag}">{r.tag}</span>{/if}</td>
+                      <td class="l">{r.item}{#if r.tag}<span class="tag {r.tag}">{r.label}</span>{/if}</td>
                       <td>{r.own}</td>
                       <td class="score">{#if r.score}{r.score}{:else}<span class="faint">-</span>{/if}</td>
                       <td>{r.avg}<span class="unit">p</span></td>
@@ -325,7 +348,7 @@
                       <td class="l"><span class="type" class:buy={e.plat < 0}>{e.kind}</span></td>
                       <td class="l">{e.item}</td>
                       <td class="l">{e.who}</td>
-                      <td class:good={e.plat > 0} class:bad={e.plat < 0}>{e.plat > 0 ? '+' : '−'}{Math.abs(e.plat)}<span class="unit">p</span></td>
+                      <td class:good={e.plat > 0}>{e.plat > 0 ? '+' : '−'}{Math.abs(e.plat)}<span class="unit">p</span></td>
                     </tr>
                   {/each}
                   <tr class="sum">
@@ -349,7 +372,7 @@
                       <td class="l">{o.item}</td>
                       <td class="fg">{o.listed}<span class="unit">p</span></td>
                       <td>{o.live}<span class="unit">p</span></td>
-                      <td class="reason" class:bad={o.bad}>
+                      <td class="reason" class:fix={o.attn}>
                         {#if o.fix}<span class="fix">{o.fix}</span>{/if}{o.why}
                       </td>
                     </tr>
@@ -362,14 +385,12 @@
                 <thead><tr>
                   <th class="l">Item</th>
                   <th class="l">Advice</th>
-                  <th class="l">Because</th>
                 </tr></thead>
                 <tbody>
                   {#each advisor as a (a.item)}
                     <tr>
                       <td class="l">{a.item}</td>
-                      <td class="l verdict"><span class="tag" class:hold={a.hold} class:peak={!a.hold}>{a.verdict}</span></td>
-                      <td class="reason">{a.reason}</td>
+                      <td class="l"><span class="answer" title={a.reason}><span class="say" class:sell={a.sell}>{a.verdict}</span><span class="why">{a.why}</span></span></td>
                     </tr>
                   {/each}
                 </tbody>
@@ -405,7 +426,7 @@
 {:else}
 <section class="wrap tw rail-panel" aria-labelledby="feature-rail-h">
   <div class="rail">
-    <h3 id="feature-rail-h">The rest of the app, in miniature</h3>
+    <h3 id="feature-rail-h">{title}</h3>
     <span class="exp">Eight surfaces behind the scan · every number below is a sample</span>
   </div>
 
@@ -414,7 +435,7 @@
   <div class="line">
     <span class="exp">All of it runs on your machine against the inventory the scan read. Nothing is uploaded; no warframe.market login until you list.</span>
     <span class="grow"></span>
-    <a href="#desktop">↑ get the app</a>
+    <a href={getApp.href}>{getApp.label}</a>
   </div>
 </section>
 {/if}
@@ -480,20 +501,20 @@
   .mini .note { font-family: var(--font-body); }
   .mini .fix { font-weight: 600; color: var(--fg); margin-right: var(--s2); }
   .mini tr.sum td { border-top: 1px solid var(--border); color: var(--muted); }
-  .mini tr.sum td.score { color: var(--good); }
+  .mini tr.sum td.score { color: var(--fg); }
   /* Relic drop rarity, as the planner shows it: a single C / U / R initial in
      front of the name (its own column would get stretched by auto layout). */
   .mini .rar { display: inline-block; width: 1.25rem; font-family: var(--font-mono); font-weight: 600; color: var(--muted); }
   .mini .rar.U { color: var(--muted); }
-  .mini .rar.R { color: var(--warn); }
+  .mini .rar.R { color: var(--fg); }
   .mini .good { color: var(--good); }
-  .mini .bad { color: var(--bad); }
   .mini .fg { color: var(--fg); }
-  /* The shared tag rule carries a left margin for the "Item …tag" case; a tag
-     that IS the cell shouldn't be indented by it. */
-  /* A tag alone in its cell needs no gap; one after a name keeps it - text
-     nodes are invisible to :first-child, so this cannot key off position. */
-  .mini td.verdict > .tag { margin-inline-start: 0; }
+  /* ResultsTable's Advice cell: a square and the verdict, the reason muted under it. */
+  .answer { display: block; cursor: help; }
+  .say { display: block; font: 600 var(--text-control)/1rem var(--font-ui); color: var(--fg); }
+  .say.sell { color: var(--good); }
+  .say::before { content: ''; display: inline-block; width: 0.4375rem; height: 0.4375rem; margin-inline-end: var(--s1); background: currentColor; vertical-align: 0.0625rem; }
+  .answer .why { display: block; font: var(--text-caption)/1rem var(--font-body); color: var(--muted); }
 
   .verdict {
     margin: 0;

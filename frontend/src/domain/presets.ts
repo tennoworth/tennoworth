@@ -25,8 +25,8 @@ export interface Preset {
   /** Spares mode narrows sellable copies to duplicate mods/arcanes without
    *  overriding the player's keep-copy limit. */
   sparesOnly?: boolean;
-  /** Hold/Sell mode: only rows the advisor has a verdict for (calendar-dated
-   *  primes) - the native advisor, market_domain::advisor. */
+  /** Sell / Wait mode: only calendar-dated primes whose Advice cell says
+   *  something (market_domain::sell_filter, passes_advice). */
   adviceOnly?: boolean;
   defaultSort?: TableSort;
 }

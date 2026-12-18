@@ -9,6 +9,7 @@ import BuildVsBuy from './BuildVsBuy.svelte';
 import ItemArt from '../../ui/ItemArt.svelte';
 import Rich from '../../ui/Rich.svelte';
 import { formatLocale, t } from '../../i18n/i18n.svelte';
+import { setAdvice } from './advice';
   let { inventory, setSurfaceAge, keepSection, guidanceUnavailable, setResult, setRecos, adviceMap, onretry }: {
     inventory: InventoryController;
     setSurfaceAge: string | null;
@@ -37,7 +38,7 @@ import { formatLocale, t } from '../../i18n/i18n.svelte';
           <div data-shell class="vh-end">
             <div data-shell class="ui-totals" role="group" aria-label={t('sets.summary')}>
               <div data-shell class="cell"><span data-shell class="k">{t('sets.opportunities')}</span><span data-shell class="v">{setRecos.length}</span></div>
-              <div data-shell class="cell"><span data-shell class="k">{t('sets.net')}</span><span data-shell class="v up">+{setRecos.reduce((n, r) => n + r.net_plat, 0).toLocaleString(formatLocale())}<span data-shell class="unit">p</span></span></div>
+              <div data-shell class="cell"><span data-shell class="k">{t('sets.net')}</span><span data-shell class="v good">+{setRecos.reduce((n, r) => n + r.net_plat, 0).toLocaleString(formatLocale())}<span data-shell class="unit">p</span></span></div>
             </div>
           </div>
         {/if}
@@ -58,7 +59,7 @@ import { formatLocale, t } from '../../i18n/i18n.svelte';
             <thead data-shell><tr data-shell><th data-shell class="l set-name">{t('sets.col.set')}</th><th data-shell class="l verb">{t('sets.col.do')}</th><th data-shell>{t('sets.col.net')}</th><th data-shell>{t('sets.col.volume')}</th><th data-shell class="l reco-detail">{t('sets.col.detail')}</th></tr></thead>
             <tbody data-shell>
           {#each setRecos as r, i (r.set_slug)}
-            {@const av = adviceMap.get(r.set_slug)}
+            {@const av = setAdvice(adviceMap.get(r.set_slug))}
             <tr data-shell>
               <td data-shell class="l set-name">
                 <span data-shell class="rank">{i + 1}</span>
@@ -73,9 +74,14 @@ import { formatLocale, t } from '../../i18n/i18n.svelte';
                     {t('sets.duplicates', { count: r.extras ?? 0 })}
                   {/if}
                 </span>
-                {#if av}
-                  <span data-shell class="tag advice advice-{av.advice}" title={av.reasons.join(' · ')}>
-                    {av.advice === 'sell_now' ? t('table.advice.sell_now') : av.advice === 'hold' ? t('table.advice.hold') : av.advice === 'neutral' ? t('table.advice.neutral') : av.advice}<span class="visually-hidden">: {av.reasons.join('; ')}</span>
+                <!-- The Sell table's answer; no opinion shows nothing. -->
+                {#if av?.verdict}
+                  <span data-shell class="tag advice {av.verdict === 'sell' ? 'advice-sell_now' : 'wait'}" title={av.title}>
+                    {t(av.verdict === 'sell' ? 'table.verdict.sell' : 'table.verdict.wait')}<span class="visually-hidden">: {av.why}</span>
+                  </span>
+                {:else if av?.note}
+                  <span data-shell class="tag advice {av.note}" title={av.title}>
+                    {t('table.note.reprint')}<span class="visually-hidden">: {av.why}</span>
                   </span>
                 {/if}
               </td>

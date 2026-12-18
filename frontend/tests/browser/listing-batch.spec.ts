@@ -84,6 +84,9 @@ test('a finished batch reports its counts as one sentence', async ({ page }) => 
   await page.goto('/?preview-desktop&sample');
   await page.getByRole('button', { name: 'List on WFM', exact: true }).click();
   const dialog = page.getByRole('dialog');
+  // The sample's dip starts unticked, as every row the Advice column says to
+  // wait on does; tick it so the batch sends more than one row.
+  await dialog.getByRole('checkbox', { name: /^Include Arcane Energize/ }).check();
   await dialog.getByRole('button', { name: /^Send \d+ listings$/ }).click();
   const lead = dialog.locator('p.lead').first();
   await expect(lead).toContainText(/\d+ created · \d+ updated\./);

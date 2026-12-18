@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { datedHistory } from './model';
+  import { datedHistory, formatStampUtcTime } from './model';
+  import { plat } from '../../ui/format';
+  import { fitTable } from '../../ui/table-fit';
   import { tableNavigation } from '../../ui/keyboard.svelte';
   import { pageWindow } from '../../ui/paging';
   import Pager from '../../ui/Pager.svelte';
@@ -13,8 +15,6 @@
   onMount(() => { enhanced = true; });
   let target = $state<HTMLDivElement>();
   let win = $derived(pageWindow(history?.rows.length ?? 0, page));
-  // "2026-12-17T00:00:00Z" reads as "2026-12-17 00:00 UTC", like the snapshot stamp.
-  const stamp = (iso: string) => iso.replace('T', ' ').replace(/:\d\d(\.\d+)?Z$/, ' UTC');
   async function fetchHistory() {
     if (historyState === 'loading') return;
     historyState = 'loading';
@@ -33,9 +33,9 @@
   {#if historyState === 'loading'}<p role="status">Loading the public history file…</p>{/if}
   {#if historyState === 'unavailable'}<p role="status">Dated history is unavailable or cannot be matched to this item. The snapshot comparison is unchanged.</p>{/if}
   {#if history && historyState === 'ready'}
-    <p>Source: relics.run via TennoWorth’s public history export. Through {history.through}; generated {stamp(history.generated)}. Newest dates first. A missing median can mean no reported trades or missing source data; volume is shown separately when known.</p>
-    <div class="public-table" bind:this={target} use:tableNavigation={'Dated price history'}><table class="tw"><thead><tr><th>Date (UTC)</th><th>Daily median</th><th>Reported volume</th></tr></thead><tbody>
-      {#each history.rows.slice(win.start, win.end) as row}<tr><td>{row.date}</td><td>{#if row.median == null}<Missing reason="No median in the source for this day" />{:else}{row.median} p{/if}</td><td>{#if row.volume == null}<Missing reason="No volume in the source for this day" />{:else}{row.volume}{/if}</td></tr>{/each}
+    <p>Source: relics.run via TennoWorth’s public history export. Through {history.through}; generated {formatStampUtcTime(history.generated)}. Newest dates first. A dash is a day with no median: no reported trades, or missing source data. Volume is shown separately when known.</p>
+    <div class="public-table scroll" bind:this={target} use:fitTable use:tableNavigation={'Dated price history'}><table class="tw"><thead><tr><th class="l">Date (UTC)</th><th>Daily median</th><th>Reported volume</th></tr></thead><tbody>
+      {#each history.rows.slice(win.start, win.end) as row}<tr><td class="l">{row.date}</td><td class="price">{#if row.median == null}<Missing reason="No median in the source for this day" />{:else}{plat(row.median)}<span class="unit">p</span>{/if}</td><td>{#if row.volume == null}<Missing reason="No volume in the source for this day" />{:else}{row.volume.toLocaleString('en')}{/if}</td></tr>{/each}
     </tbody></table></div>
     <Pager window={win} total={history.rows.length} label="Price history pages" {target} onpage={next => page = next} />
   {/if}

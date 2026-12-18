@@ -44,7 +44,7 @@ test('a failed interactive shell leaves the prerendered homepage readable', asyn
   expect(blocked).toBeGreaterThan(0);
 });
 
-for (const mode of ['light', 'dark'] as const) for (const size of [{ width:320, height:740 }, { width:900, height:480 }, { width:1440, height:900 }]) {
+for (const mode of ['light', 'dark'] as const) for (const size of [{ width:320, height:740 }, { width:820, height:1180 }, { width:900, height:480 }, { width:1440, height:900 }]) {
   test(`public pages retain their theme and fit ${mode} ${size.width}x${size.height}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: mode }); await page.setViewportSize(size);
     const errors: string[] = [];
@@ -55,12 +55,69 @@ for (const mode of ['light', 'dark'] as const) for (const size of [{ width:320, 
       await expect(page.getByRole('heading', { level:1 })).toHaveCount(1);
       await expect(page.getByRole('radio', { name: 'System' })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      // Tables fit their pane through the fit steps rather than scrolling sideways unseen.
+      expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.public-table')].filter(box => box.scrollWidth > box.clientWidth + 1).length), path).toBe(0);
       expect(await page.locator('html').getAttribute('data-mode')).toBe(mode);
       await page.screenshot({ path: `test-results/public/${test.info().project.name}-${mode}-${size.width}-${path.split('/').filter(Boolean).join('-')}.png` });
     }
     expect(errors).toEqual([]);
   });
 }
+
+// Number columns size to their content: a fixed width once cut the biggest
+// movers to "▲15…" at every desktop width, which the fit cannot see.
+for (const size of [{ width:320, height:740 }, { width:390, height:844 }, { width:768, height:1024 }, { width:820, height:1180 }, { width:1360, height:880 }, { width:1920, height:1080 }]) test(`landing table cells are never cut ${size.width}`, async ({ page }) => {
+  await page.setViewportSize(size);
+  await page.goto('/?q=prime');
+  await expect(page.locator('.mini-table').first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator('.handoff-table')).toBeVisible();
+  const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('main table.tw :is(td, th)')]
+    .filter(cell => cell.getClientRects().length && cell.scrollWidth > cell.clientWidth + 1).map(cell => cell.textContent?.trim()));
+  expect(cut).toEqual([]);
+});
+
+// The strip reserves the market's age while the snapshot loads, so its
+// arrival does not move the page; and a phone keeps the documented rows.
+for (const width of [320, 390, 768, 1360]) test(`the site strip keeps its height when the market arrives ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 });
+  let release!: () => void;
+  const held = new Promise<void>(done => { release = done; });
+  await page.route('**/market.json', async route => { await held; await route.continue(); });
+  await page.goto('/');
+  await expect(page.locator('.landing-loading')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const strip = page.locator('header.statusbar');
+  const loading = (await strip.boundingBox())!.height;
+  release();
+  await expect(page.locator('.mini-table').first()).toBeVisible();
+  expect((await strip.boundingBox())!.height).toBe(loading);
+  if (width <= 390) {
+    const rows = await strip.evaluate(header => new Set([...header.children].filter(c => c.getClientRects().length).map(c => Math.round(c.getBoundingClientRect().top))).size);
+    expect(rows).toBe(width < 375 ? 3 : 2);
+  }
+});
+
+// The phone menu is a popover: Escape, a click outside and focus leaving close it.
+test('the phone menu closes like a popover', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const menu = page.locator('details.site-menu');
+  await expect(menu.locator('summary')).toHaveAccessibleName('Site menu');
+  await menu.locator('summary').click();
+  await expect(menu).toHaveJSProperty('open', true);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveJSProperty('open', false);
+  await expect(menu.locator('summary')).toBeFocused();
+  await menu.locator('summary').click();
+  await page.mouse.click(5, 700);
+  await expect(menu).toHaveJSProperty('open', false);
+  await menu.locator('summary').click();
+  await page.keyboard.press('Tab');
+  await expect(menu).toHaveJSProperty('open', true);
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
+  await expect(menu).toHaveJSProperty('open', false);
+});
 
 // A fit measures straight after setting each step, so anything that delays
 // layout (the reduced-motion rule once gave every property a 0.01ms
@@ -87,6 +144,17 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) test(`fitted t
   }));
   expect(settled.tables).toBeGreaterThan(0);
   expect(settled).toMatchObject({ changes: 0, overflowing: 0 });
+});
+
+// Before the page runs there is no fit, so a guide table must fit a phone as built.
+for (const width of [320, 390]) test(`guide tables fit a phone without JavaScript ${width}`, async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width, height: 800 } });
+  const page = await context.newPage();
+  for (const path of ['/tools/ducats-vs-platinum/', '/what-to-sell/', '/guides/sell-prime-sets-or-parts/', itemPath('bo_prime_set')]) {
+    await page.goto(`http://127.0.0.1:5189${path}`);
+    expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.public-table')].filter(box => box.scrollWidth > box.clientWidth + 1).length), path).toBe(0);
+  }
+  await context.close();
 });
 
 test('dated answers survive without JavaScript', async ({ browser }) => {
@@ -122,15 +190,16 @@ test('new snapshots replace comparisons together; older or malformed data cannot
   newer.items.bo_prime_set.median_now = 999;
   await page.route('**/market.json', route => route.fulfill({ json:newer }));
   await page.goto('/items/bo_prime_set/');
-  await expect(page.getByRole('status')).toContainText('Snapshot checked');
-  await expect(page.getByText('999 p', { exact:true }).first()).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('Updated to the newer snapshot');
+  await expect(page.getByText('999p', { exact:true }).first()).toBeVisible();
   await expect(page.locator('time')).toHaveAttribute('datetime', newer.updated_at);
   const older = structuredClone(bundled); older.updated_at = new Date(bundledAt - 60 * 60 * 1000).toISOString(); older.items.bo_prime_set.median_now = 888;
   await page.route('**/market.json', route => route.fulfill({ json:older }));
   await page.reload();
-  await expect(page.getByRole('status')).toContainText('Snapshot checked');
+  // A check that finds nothing newer says nothing: the notice already dates the figures.
+  await expect(page.getByRole('status')).toHaveText('');
   await expect(page.locator('time')).toHaveAttribute('datetime', bundled.updated_at);
-  await expect(page.getByText('888 p', { exact:true })).toHaveCount(0);
+  await expect(page.getByText('888p', { exact:true })).toHaveCount(0);
   await page.route('**/market.json', route => route.fulfill({ json:null }));
   await page.reload();
   await expect(page.getByRole('status')).toContainText('Refresh unavailable');
@@ -163,7 +232,7 @@ test('ducat comparisons exclude set totals in initial HTML and after a snapshot 
   snapshot.items.bo_prime_set.median_now = 0.01;
   await page.route('**/market.json', route => route.fulfill({json:snapshot}));
   await page.goto('/tools/ducats-vs-platinum/');
-  await expect(page.getByRole('status')).toContainText('Snapshot checked');
+  await expect(page.getByRole('status')).toContainText('Updated to the newer snapshot');
   await expect(page.locator('tbody')).not.toContainText('Prime Set');
   await page.getByRole('searchbox').fill('Bo Prime Ornament');
   await expect(page.locator('tbody')).toContainText('Bo Prime Ornament');
@@ -280,7 +349,7 @@ test('a newer snapshot refreshes the decision atomically while the built preview
   // The refreshed block legitimately shows 70p and 65p; the built parts total is
   // only proof of a stale render when the snapshot did not land on either.
   if (![65, 70].includes(built.answer.partsTotal)) await expect(block).not.toContainText(priceText(built.answer.partsTotal));
-  await expect(page.getByText('65 p', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('65p', { exact: true }).first()).toBeVisible();
   await expect(block.locator('pre')).toContainText('65p');
   await expect(block.locator('pre')).toContainText('not evidence of sale speed');
   const html = await (await request.get(itemPath('bo_prime_set'))).text();
@@ -306,7 +375,8 @@ test('decision answer survives without JavaScript and announces copy failure', a
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto('http://127.0.0.1:5189' + itemPath('bo_prime_set'));
-  await expect(page.getByRole('heading', { name: builtBo().text.headline })).toBeVisible();
+  // The advice is the summary's title; the fact it rests on follows.
+  await expect(page.getByRole('heading', { name: builtBo().text.advice })).toBeVisible();
   await expect(page.locator('.decision-quantities')).toHaveText('One set versus 4 component copies across 3 distinct items.');
   await expect(page.getByRole('button', { name: 'Copy decision' })).toBeDisabled();
   await expect(page.getByText('Decision text')).toBeVisible();
@@ -365,7 +435,7 @@ test('equal or older snapshots do not replace the decision', async ({ page }) =>
   await page.goto(itemPath('bo_prime_set'));
   await expect(page.locator('.decision')).not.toContainText('777p');
   await expect(page.locator('.decision')).toContainText(builtBo().text.headline);
-  await expect(page.getByRole('status')).toContainText('Snapshot checked');
+  await expect(page.getByRole('status')).toHaveText('');
 });
 
 test('decision is before the prose and exposes component orders on set pages only', async ({ page }) => {

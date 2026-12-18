@@ -140,11 +140,11 @@ function rarityInitial(rarity: string): string {
                   </td>
                 {/each}
                 <td data-shell class="price" title={sellsIntact(p) ? t('relic.sellAll', { count: p.owned, price: plat(p.sell_now) }) : t('relic.crackAll')}>≈{plat(advisedValue(p))}<span data-shell class="unit">p</span></td>
-                <td data-shell class:bad-text={p.sell_now > p.epp} title={t('relic.orSellHelp')}>{#if p.sell_now > 0}{plat(p.sell_now)}<span data-shell class="unit">{t('relic.each')}</span>{:else}<Missing reason={t('table.noAsk')} />{/if}</td>
+                <td data-shell class:ok-text={p.sell_now > p.epp} title={t('relic.orSellHelp')}>{#if p.sell_now > 0}{plat(p.sell_now)}<span data-shell class="unit">{t('relic.each')}</span>{:else}<Missing reason={t('table.noAsk')} />{/if}</td>
                 <td data-shell class="l why">
                   {#if cracking && p.decision}{t('relic.yourCall', { advice: verdictText(p.decision) })}
                   {:else if p.decision}{verdictText(p.decision)}{/if}
-                  <span data-shell class:bad-text={p.moving_count < p.total_rewards / 2}>{t('relic.moving', { moving: p.moving_count, total: p.total_rewards })}</span>
+                  <span data-shell class:warn={p.moving_count < p.total_rewards / 2}>{t('relic.moving', { moving: p.moving_count, total: p.total_rewards })}</span>
                   <details data-shell class="relic-rewards">
                     <summary data-shell>{t('relic.topDrops')}</summary>
                     <ul data-shell>

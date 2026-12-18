@@ -6,6 +6,7 @@ import type { PublicMarket } from '../../contracts/data';
 
 vi.mock('../../adapters/market', () => ({ loadPublicMarket: vi.fn(() => new Promise(() => {})), revalidatePublicMarket: vi.fn(), startHostedMarketRevalidation: vi.fn(() => () => {}) }));
 
+vi.stubGlobal('__APP_COMMIT__', 'fixture');
 afterEach(cleanup);
 
 const initial = publicData({

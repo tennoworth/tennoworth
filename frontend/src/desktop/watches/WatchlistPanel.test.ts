@@ -145,6 +145,16 @@ describe('WatchlistPanel', () => {
   });
 });
 
+it('reports a check with no hits as information, not success', async () => {
+  installTauri(makeInvoke({ watches: [] as unknown[] }), undefined);
+  render(WatchlistPanel, { props: { market } });
+  await screen.findByText('No watches yet. Pick an item above.');
+  await fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
+  const toast = (await screen.findByText('No watch is satisfied right now.')).closest('.toast');
+  expect(toast?.classList.contains('info')).toBe(true);
+  expect(toast?.classList.contains('success')).toBe(false);
+});
+
 it.each(['manual', 'destroy'])('cancels a watch toast timer on %s dismissal', async dismissal => {
   const store = { watches: [] as unknown[] };
   installTauri(makeInvoke(store), undefined);

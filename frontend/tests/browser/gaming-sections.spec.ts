@@ -128,7 +128,7 @@ test('gaming layout: a Sell pick opens a review that can send every copy', async
   await expect(dialog.getByRole('spinbutton', { name: /price/i }).first()).toHaveValue(quote[2]!);
 });
 
-// Without the hold/sell advice the picks include rows it would hold. The
+// Without the prime calendar advice the picks include rows it would hold. The
 // desktop layout warns with Retry; the pad layout listed them with no sign.
 async function refuseAdvice(page: Page) {
   await page.addInitScript(() => {
@@ -164,13 +164,13 @@ async function refuseAdvice(page: Page) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`${theme} gaming layout: Sell now says when hold/sell advice failed and retries it`, async ({ page }, testInfo) => {
+  test(`${theme} gaming layout: Sell now says when the prime calendar advice failed and retries it`, async ({ page }, testInfo) => {
     await refuseAdvice(page);
     await page.emulateMedia({ colorScheme: theme });
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/?preview-desktop&gaming&sample');
-    const notice = page.locator('.gm-pane:not([hidden]) .gm-notice').filter({ hasText: 'Hold/sell advice unavailable' });
-    await expect(notice).toContainText('Hold/sell advice unavailable: history unavailable');
+    const notice = page.locator('.gm-pane:not([hidden]) .gm-notice').filter({ hasText: 'Prime calendar advice unavailable' });
+    await expect(notice).toContainText('Prime calendar advice unavailable: history unavailable');
     // A opens the top pick; Retry is one move up.
     const first = page.locator('.gm-row').first();
     await expect(first).toBeFocused();
@@ -203,7 +203,7 @@ for (const layout of ['gaming', 'desktop'] as const) {
     await refuseAdvice(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(layout === 'gaming' ? '/?preview-desktop&gaming&sample' : '/?preview-desktop&sample');
-    const notice = page.locator(layout === 'gaming' ? '.gm-pane:not([hidden]) .gm-notice' : '.ui-notice').filter({ hasText: 'Hold/sell advice unavailable' });
+    const notice = page.locator(layout === 'gaming' ? '.gm-pane:not([hidden]) .gm-notice' : '.ui-notice').filter({ hasText: 'Prime calendar advice unavailable' });
     const retry = notice.getByRole('button', { name: 'Retry calculations' });
     await expect(retry).toBeVisible();
     await retry.focus();
@@ -226,20 +226,65 @@ for (const layout of ['gaming', 'desktop'] as const) {
   });
 }
 
-// With the Hold/sell preset the advice is the calculation itself: Sell now
+// With the Sell / Wait preset the advice is the calculation itself: Sell now
 // says the calculation failed, rather than warning about picks it does not
 // have above a wait that never ends.
-test('gaming layout: the Hold/sell preset shows its failed calculation, not the advice warning', async ({ page }) => {
+test('gaming layout: the Sell / Wait preset shows its failed calculation, not the advice warning', async ({ page }) => {
   await refuseAdvice(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?preview-desktop&gaming&sample');
   await page.getByRole('tab', { name: 'Setup' }).click();
   await page.getByRole('button', { name: /Use desktop layout/ }).click();
-  await page.getByRole('button', { name: 'Hold / Sell', exact: true }).click();
+  await page.getByRole('button', { name: 'Sell / Wait', exact: true }).click();
   await page.locator('.sidebar').getByRole('button', { name: /^Settings/ }).click();
   await page.getByRole('button', { name: 'Use controller layout' }).click();
   const pane = page.locator('.gm-pane:not([hidden])');
   await expect(pane.getByRole('alert')).toContainText('Sale calculations unavailable: history unavailable');
-  await expect(pane.getByText('Hold/sell advice unavailable', { exact: false })).toHaveCount(0);
+  await expect(pane.getByText('Prime calendar advice unavailable', { exact: false })).toHaveCount(0);
   await expect(pane.getByText('Working out what sells…')).toHaveCount(0);
+});
+
+// Stepping to Orders never puts a dialog in front of the pad: a saved sign-in
+// that opens shows the listings with no press, and one that cannot be opened
+// leaves Unlock and Sign in again on the section.
+test('gaming layout: Orders opens the saved sign-in quietly, and offers the steps when it cannot', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?preview-desktop&gaming&sample=keyring-unavailable');
+  await page.getByRole('tab', { name: 'Orders' }).click();
+  const orders = page.locator('.gm-pane:not([hidden])');
+  await expect(orders.getByText('Unlock warframe.market to see your listings.')).toBeVisible();
+  await expect(orders.getByRole('button', { name: 'Unlock warframe.market' })).toBeVisible();
+  await expect(orders.getByRole('button', { name: 'Sign in again' })).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+
+  await page.goto('/?preview-desktop&gaming&sample=locked');
+  await page.getByRole('tab', { name: 'Orders' }).click();
+  await expect(orders.locator('.gm-row').first()).toBeVisible();
+  await expect(orders.getByText('Unlock warframe.market to see your listings.')).toHaveCount(0);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  // A saved sign-in nothing can open is removed natively: the section then
+  // offers Sign in, not an Unlock that cannot work.
+  await page.goto('/?preview-desktop&gaming&sample=locked');
+  // The preview installs its IPC as the app starts; wrap it once it is there.
+  await expect(page.getByRole('tab', { name: 'Orders' })).toBeVisible();
+  await page.evaluate(() => {
+    const runtime = globalThis as typeof globalThis & {
+      __TAURI__?: { core?: { invoke?: (command: string, args?: Record<string, unknown>) => Promise<unknown> } };
+      __TAURI_INTERNALS__?: { invoke?: (command: string, args?: Record<string, unknown>) => Promise<unknown> };
+    };
+    const original = runtime.__TAURI__?.core?.invoke;
+    if (!original || !runtime.__TAURI__?.core || !runtime.__TAURI_INTERNALS__) return;
+    let gone = false;
+    const unopenable = (command: string, args?: Record<string, unknown>) => {
+      if (command === 'unlock_jwt') { gone = true; return Promise.reject({ code: 'needs_login', message: 'Sign in to warframe.market.' }); }
+      if (command === 'wfm_auth_status' && gone) return Promise.resolve({ logged_in: false, unlocked: false });
+      return original(command, args);
+    };
+    runtime.__TAURI__.core.invoke = unopenable;
+    runtime.__TAURI_INTERNALS__.invoke = unopenable;
+  });
+  await page.getByRole('tab', { name: 'Orders' }).click();
+  await expect(orders.getByText('Sign in to warframe.market to see your listings.')).toBeVisible();
+  await expect(orders.getByRole('button', { name: 'Sign in to warframe.market' })).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
 });

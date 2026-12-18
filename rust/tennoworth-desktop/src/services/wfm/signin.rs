@@ -94,7 +94,7 @@ async fn wait_for_sign_in(app: &AppHandle, platform: &str) -> Result<String, Cmd
         if started.elapsed() > GIVE_UP {
             return Err(CmdError::of(
                 "cancelled",
-                "Sign-in timed out. Log in again to retry.",
+                "Sign-in timed out. Sign in again to retry.",
             ));
         }
         let page = window.url().ok().map(|u| page_label(&u));
