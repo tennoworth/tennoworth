@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import AnnouncementBanner from './AnnouncementBanner.svelte';
   import { t } from '../../i18n/i18n.svelte';
+  import { focusLater } from '../../ui/keyboard-actions';
   import { activeAnnouncements, parseAnnouncements } from '../../domain/announcements';
   import type { AnnouncementFeed } from '../../contracts/generated/desktop';
   import type { SettingsStore } from '../../contracts/state-store';
@@ -46,6 +47,7 @@
       await store?.setSetting('dismissed-announcements', JSON.stringify(next));
       if (store && store.getSetting('dismissed-announcements') !== JSON.stringify(next)) throw new Error('Dismissal was not saved');
       dismissed = next;
+      focusLater();
     } catch { failed = id; }
     finally { saving = false; }
   }

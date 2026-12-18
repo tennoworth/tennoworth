@@ -126,7 +126,7 @@ describe('RivensPanel', () => {
     render(RivensPanel, { props: { market, rivens: resolveRivens(RAW_RIVENS, market) } });
     // The offer check opens under the riven it belongs to.
     expect(screen.queryByRole('spinbutton')).toBeNull();
-    const [open] = await screen.findAllByRole('button', { name: 'Check offer' });
+    const [open] = await screen.findAllByRole('button', { name: /^Check offer / });
     await fireEvent.click(open!);
     const [offer] = await screen.findAllByRole('spinbutton');
     await fireEvent.input(offer!, { target: { value: '200' } });
@@ -241,7 +241,7 @@ describe('RivensPanel', () => {
     const rivens = resolveRivens(RAW_RIVENS, market);
     render(RivensPanel, { props: { market, rivens } });
 
-    const compsButton = (await screen.findAllByRole('button', { name: 'Comps' }))[0];
+    const compsButton = (await screen.findAllByRole('button', { name: /^Comps / }))[0];
     await fireEvent.click(compsButton);
     // Opens on rolls sharing the riven's positive stats.
     await waitFor(() => expect(invoke).toHaveBeenCalledWith('riven_comps', {
@@ -264,13 +264,13 @@ describe('RivensPanel', () => {
     installTauri(makeInvoke(), undefined);
     render(RivensPanel, { props: { market, rivens: resolveRivens(RAW_RIVENS, market) } });
     // Two Acceltra rivens plus the veiled one, whose button is disabled.
-    const buttons = await screen.findAllByRole('button', { name: 'Comps' });
+    const buttons = await screen.findAllByRole('button', { name: /^Comps / });
     expect(buttons).toHaveLength(3);
     await fireEvent.click(buttons[0]);
     await screen.findByText('+88.0% Critical Damage');
     expect(screen.getAllByRole('group', { name: 'Compare with' })).toHaveLength(1);
     expect(screen.getAllByTestId('comps-sample')).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: 'Hide comps' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^Hide comps / })).toHaveLength(1);
   });
 
   it('describes the comps sample as a sample, and can ask for a fresh one', async () => {
@@ -279,7 +279,7 @@ describe('RivensPanel', () => {
     const rivens = resolveRivens(RAW_RIVENS, market);
     render(RivensPanel, { props: { market, rivens } });
 
-    await fireEvent.click((await screen.findAllByRole('button', { name: 'Comps' }))[0]);
+    await fireEvent.click((await screen.findAllByRole('button', { name: /^Comps / }))[0]);
     const sample = await screen.findByTestId('comps-sample');
     expect(sample.textContent).toContain('2 cheapest buyouts');
     expect(sample.textContent).toContain('1 with a spliced trait');
@@ -305,7 +305,7 @@ describe('RivensPanel', () => {
     installTauri(invoke, undefined);
     const rivens = resolveRivens(RAW_RIVENS, market);
     render(RivensPanel, { props: { market, rivens } });
-    const compsButton = (await screen.findAllByRole('button', { name: 'Comps' }))[0];
+    const compsButton = (await screen.findAllByRole('button', { name: /^Comps / }))[0];
     await fireEvent.click(compsButton);
     await screen.findByText(/Couldn.t load comps/);
   });

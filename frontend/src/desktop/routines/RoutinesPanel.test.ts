@@ -116,6 +116,49 @@ describe('RoutinesPanel', () => {
     await waitFor(() => expect(goalTitles()).toEqual(['Review Nightwave acts', 'Maroo’s Ayatan Treasure Hunt', 'Archon Hunt']));
   });
 
+  it('keeps the keyboard in the field after an add, and on the limit note once the list is full', async () => {
+    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, owned: new Map(), now: NOW } });
+    const field = screen.getByLabelText('Add your own item') as HTMLInputElement;
+    for (let i = 1; i <= 15; i += 1) {
+      field.focus();
+      await fireEvent.input(field, { target: { value: `Errand ${i}` } });
+      await fireEvent.keyDown(field, { key: 'Enter' });
+      if (i < 15) await waitFor(() => expect(document.activeElement).toBe(field));
+    }
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText('Up to 20 items. Remove one to add another.')));
+  });
+
+  it('opens an edit in its field, saves on Enter and cancels on Escape', async () => {
+    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, owned: new Map(), now: NOW } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit Keep the Foundry busy' }));
+    const field = screen.getByLabelText('Item text') as HTMLInputElement;
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    await fireEvent.input(field, { target: { value: 'Never saved' } });
+    await fireEvent.keyDown(field, { key: 'Escape' });
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Keep the Foundry busy' })));
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit Keep the Foundry busy' }));
+    await fireEvent.input(screen.getByLabelText('Item text'), { target: { value: 'Build Forma every day' } });
+    await fireEvent.keyDown(screen.getByLabelText('Item text'), { key: 'Enter' });
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Build Forma every day' })));
+  });
+
+  it('adds a monthly goal on Enter and keeps the field for the next one', async () => {
+    await renderMonthly();
+    const field = screen.getByLabelText('Add a monthly goal') as HTMLInputElement;
+    field.focus();
+    await fireEvent.input(field, { target: { value: 'List three ranked mods' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(goalTitles()).toEqual(['List three ranked mods']));
+    expect(field.value).toBe('');
+    await waitFor(() => expect(document.activeElement).toBe(field));
+  });
+
+  it('marks a ticked item as completed in the page language, as text', async () => {
+    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, owned: new Map(), now: NOW } });
+    await fireEvent.click(screen.getAllByRole('checkbox')[0]);
+    expect(document.querySelector('.checklist-items li.done')?.textContent).toContain('Completed');
+  });
+
   it('edits a built-in daily item into the player\'s own item and returns focus to it', async () => {
     render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, owned: new Map(), now: NOW } });
     await fireEvent.click(screen.getByRole('button', { name: 'Edit Keep the Foundry busy' }));

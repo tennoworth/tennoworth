@@ -47,6 +47,29 @@ describe('price sharing prompt', () => {
     expect(screen.queryByRole('region')).toBeNull();
   });
 
+  it('hands focus to Settings once Share sale prices has done its work and gone', async () => {
+    const s = session();
+    render(PriceSharingPrompt, { transport: transport(), session: s.session, active: true, onsettings: () => {} });
+    const share = await screen.findByRole('button', { name: 'Share sale prices' });
+    share.focus();
+    await fireEvent.click(share);
+    const settings = await screen.findByRole('button', { name: 'Settings' });
+    await waitFor(() => expect(document.activeElement).toBe(settings));
+  });
+
+  it('then hands focus to the view when the thanks are closed', async () => {
+    const main = document.createElement('main');
+    main.className = 'workspace';
+    document.body.append(main);
+    render(PriceSharingPrompt, { transport: transport(), session: session().session, active: true, onsettings: () => {} });
+    await fireEvent.click(await screen.findByRole('button', { name: 'Share sale prices' }));
+    const close = await screen.findByRole('button', { name: 'Close' });
+    close.focus();
+    await fireEvent.click(close);
+    await waitFor(() => expect(document.activeElement).toBe(main));
+    main.remove();
+  });
+
   it('keeps the invitation and says nothing changed when saving fails', async () => {
     const s = session();
     render(PriceSharingPrompt, { transport: transport({ setPriceReportPreferences: async () => { throw new Error(); } }), session: s.session, active: true, onsettings: () => {} });

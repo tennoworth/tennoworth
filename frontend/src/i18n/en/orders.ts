@@ -168,4 +168,5 @@ export const ORDERS = {
   'orders.qtySet': m('{item} quantity set to {count}.', 'Toast.'),
   'orders.scanNoLongerHolds': m("Left {item} as it is: the inventory may have changed since the last scan. Scan again to check it.", 'Toast. A not-owned or over-quantity fix is refused because the scan no longer vouches for the inventory.'),
   'orders.fixFailed': m("Couldn't fix {item}: {error}", 'Toast.'),
+  'orders.fixAllFailed': m("Couldn't fix {count} of {total} listings: {items}. They stay in the Fix column.", 'Toast after Fix all. {total} is at least 2; {items} is a comma-separated list of item names.'),
 } satisfies Record<string, Source>;

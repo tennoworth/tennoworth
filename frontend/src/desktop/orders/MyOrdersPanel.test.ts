@@ -139,11 +139,12 @@ describe('MyOrdersPanel listing health', () => {
     const remove = screen.getByRole('button', { name: 'Delete' });
     remove.focus();
     await fireEvent.click(remove);
-    // Arming replaces the button the user was on; focus must follow it rather than
-    // dropping to the document body.
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confirm' }));
+    // Arming replaces the button the user was on; focus must follow to the safe
+    // choice, so a second Enter cannot delete a live order.
+    const cancel = screen.getByRole('button', { name: 'Cancel delete' });
+    expect(document.activeElement).toBe(cancel);
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Cancel delete' }));
+    await fireEvent.click(cancel);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete' }));
   });
 
@@ -371,7 +372,7 @@ describe('MyOrdersPanel after a failed refresh', () => {
     render(MyOrdersPanel, { props: { transport: makeTransport({ fetchOrders }) } });
     await waitFor(() => expect(screen.getByText('Primed Flow')).toBeTruthy());
     await fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain("Couldn't refresh orders"));
+    await waitFor(() => expect(screen.getAllByRole('alert').map((alert) => alert.textContent).join(' ')).toContain("Couldn't refresh orders"));
     expect(screen.getByText('Primed Flow')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Delete Primed Flow · rank 0' }) as HTMLButtonElement).disabled).toBe(true);
   });

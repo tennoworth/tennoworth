@@ -6,18 +6,53 @@
   import { t } from '../../i18n/i18n.svelte';
   import Rich from '../../ui/Rich.svelte';
   import UpdateProgress from './UpdateProgress.svelte';
+  import { busy, focusLater } from '../../ui/keyboard-actions';
 
   let { updates }: { updates: UpdateController } = $props();
+  // One button across check, install and restart, so the press that changes
+  // the state keeps focus on it instead of dropping it to the page.
+  const action = $derived(
+    updates.installed ? { label: t('settings.restart'), primary: true, run: () => updates.restart() }
+      : updates.info?.available ? { label: t(updates.installing ? 'settings.installing' : 'settings.install'), primary: true, run: () => updates.install() }
+        : { label: t(updates.checking ? 'settings.checking' : 'update.checkAgain'), primary: false, run: () => updates.check({ announce: true }) },
+  );
+  // A key press only counts once the label it answers has been on screen a
+  // moment: a held or doubled Enter on Check again must not land on the
+  // Install that replaces it, which starts a download.
+  const SETTLE_MS = 300;
+  let settledAt = 0;
+  let actionButton = $state<HTMLButtonElement>();
+  $effect(() => {
+    void action.label;
+    if (actionButton && document.activeElement === actionButton) settledAt = performance.now() + SETTLE_MS;
+  });
+  // Only a key press is held back (a pointer click has a click count); the
+  // pointer is aimed at the new label already. A fast double-click on Check
+  // again can still reach Install if the check returns between the clicks;
+  // that is accepted, as holding back every click would also swallow the
+  // deliberate one.
+  function run(event: MouseEvent) {
+    if (event.detail === 0 && performance.now() < settledAt) return;
+    action.run();
+  }
+  function skipRepeat(event: KeyboardEvent) {
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+  }
+  function dismiss() {
+    updates.dismissed = true;
+    focusLater();
+  }
 </script>
 
 {#if (updates.announced || updates.info?.available) && !updates.dismissed}
-  <div class="card ui-panel warn-banner general-banner" role="status" data-testid="update-banner">
+  <div class="card ui-panel warn-banner general-banner" data-testid="update-banner">
     <div class="gb-body">
+      <!-- The download meter sits outside the live region, so its ticks are not read out. -->
+      <div role="status">
       {#if updates.installed}
         <Rich text={t('update.installed', { version: updates.info?.version ?? '' })} />
       {:else if updates.installing}
         <Rich text={t('update.installing')} />
-        {#if updates.progress}<UpdateProgress progress={updates.progress} />{/if}
       {:else if updates.checking}
         <Rich text={t('update.checking')} />
       {:else if updates.info?.available}
@@ -41,18 +76,12 @@
         </p>
       {/if}
       {#if updates.error}<p>{updates.error}</p>{/if}
+      </div>
+      {#if updates.installing && !updates.installed && updates.progress}<UpdateProgress progress={updates.progress} />{/if}
     </div>
     <div class="gb-actions">
-      {#if updates.installed}
-        <button class="btn primary" onclick={() => updates.restart()}>{t('settings.restart')}</button>
-      {:else if updates.info?.available}
-        <button class="btn primary" onclick={() => updates.install()} disabled={updates.installing || updates.checking}>
-          {t(updates.installing ? 'settings.installing' : 'settings.install')}
-        </button>
-      {:else}
-        <button class="btn" onclick={() => updates.check({ announce: true })} disabled={updates.checking}>{t(updates.checking ? 'settings.checking' : 'update.checkAgain')}</button>
-      {/if}
-      <button class="gb-dismiss" aria-label={t('update.dismiss')} onclick={() => (updates.dismissed = true)} disabled={updates.installing}>×</button>
+      <button class="btn" bind:this={actionButton} class:primary={action.primary} use:busy={!updates.installed && (updates.installing || updates.checking)} onkeydown={skipRepeat} onclick={run}>{action.label}</button>
+      <button class="gb-dismiss" aria-label={t('update.dismiss')} onclick={dismiss} disabled={updates.installing}>×</button>
     </div>
   </div>
 {/if}

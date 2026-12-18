@@ -234,6 +234,7 @@
   .statusbar .cell .dot[data-shell] { flex: none; }
   .statusbar .cell.act[data-shell] { flex-wrap: nowrap; }
   .statusbar .cell.act .act-label[data-shell] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .statusbar .act-live[data-shell] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .statusbar .cell .note[data-shell] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .statusbar .cell .ducat[data-shell] { color: var(--ducat); }
   .statusbar .cell a[data-shell] { color: var(--accent); text-decoration: none; }

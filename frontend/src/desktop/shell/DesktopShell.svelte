@@ -39,7 +39,7 @@ import type { PlanResponse, TradeAllowance } from '../../contracts/data';
   import { humanError, DesktopCmdError } from '../../contracts/errors';
   import { humanWindow } from '../../ui/format';
   import { decodeChange } from '../../ui/decode';
-  import { busy } from '../../ui/keyboard-actions';
+  import { busy, focusLater } from '../../ui/keyboard-actions';
   
   import { onMount, tick, untrack } from 'svelte';
   import Faq from '../../features/faq/Faq.svelte';
@@ -514,6 +514,21 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let statusStripRef = $state<StatusStrip>();
   let feedbackFromMore = false;
   function openFeedback() { feedbackRef.openFeedback(); }
+
+  // A scan clears its last error as it starts, which would unmount the notice
+  // and the focused Retry with it. The notice stays as it was until the scan
+  // settles; focus then moves on only if the notice has gone.
+  let retrying = $state<{ noTradeables: boolean; error: string } | null>(null);
+  async function retryScan(): Promise<void> {
+    if (inventory.pullingInventory) return;
+    retrying = { noTradeables: inventory.noTradeables && !!inventory.pullError, error: inventory.pullError ?? '' };
+    try {
+      await inventory.pullInventory();
+    } finally {
+      retrying = null;
+      focusLater(() => document.querySelector<HTMLElement>('[data-scan-retry]'), { ifDropped: true });
+    }
+  }
   function captureFeedbackState() {
     const wfmSession: WfmSession = !listing.wfmStatus ? 'unknown' : listing.wfmStatus.unlocked ? 'unlocked' : listing.wfmStatus.logged_in ? 'locked' : 'logged_out';
     const state = {
@@ -723,7 +738,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
       <p data-shell class="sub">{#each richParts(t('firstRun.pitch')) as part, i (i)}{#if part.tag === 'em'}<em data-shell>{part.text}</em>{:else}{part.text}{/if}{/each}</p>
       <p data-shell class="req">{t('firstRun.requirement')}</p>
       <div data-shell class="desktop-scan-row">
-        <button data-shell class="rp-primary" data-testid="desktop-scan" onclick={() => inventory.pullInventory()} disabled={inventory.pullingInventory}>{inventory.pullingInventory ? t('firstRun.scanning') : t('firstRun.scan')}</button>
+        <button data-shell class="rp-primary" data-testid="desktop-scan" onclick={() => inventory.pullInventory()} use:busy={inventory.pullingInventory}>{inventory.pullingInventory ? t('firstRun.scanning') : t('firstRun.scan')}</button>
         <span data-shell class="trust">{t('firstRun.trust')}</span>
       </div>
     </section>
@@ -953,30 +968,30 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   {#if marketAccess.message}
     <div class="ui-notice" data-tone="warn" role="status">{marketAccess.message}</div>
   {/if}
-  {#if inventory.noTradeables && inventory.pullError}
+  {#if retrying ? retrying.noTradeables : inventory.noTradeables && inventory.pullError}
     <section data-shell class="ui-notice ui-stack" data-tone="warn" role="status" aria-label={t('shell.noTradeables')}>
       <strong data-shell>{t('shell.noTradeables')}</strong>
-      <p data-shell>{inventory.pullError}</p>
+      <p data-shell>{retrying?.error ?? inventory.pullError}</p>
       {#if hasInventory}<p data-shell>{t('shell.savedKept')}</p>{/if}
       <div data-shell class="ui-toolbar">
-        <button data-shell class="btn" onclick={() => inventory.pullInventory()} disabled={inventory.pullingInventory}>{t('shell.scanAgain')}</button>
-        <button data-shell class="btn ghost" onclick={() => { inventory.pullError = null; }}>{t('shell.dismissScanNotice')}</button>
+        <button data-shell data-scan-retry class="btn" onclick={retryScan} use:busy={inventory.pullingInventory}>{t('shell.scanAgain')}</button>
+        <button data-shell class="btn ghost" onclick={() => { inventory.pullError = null; focusLater(); }}>{t('shell.dismissScanNotice')}</button>
       </div>
     </section>
-  {:else if inventory.error || inventory.pullError}
+  {:else if retrying || inventory.error || inventory.pullError}
     <section data-shell class="ui-notice ui-stack" data-tone="bad" role="alert" aria-label={t('shell.inventoryUnavailable')}>
       <strong data-shell>{t('shell.refreshFailed')}</strong>
       <p data-shell>{t(hasInventory ? 'shell.showingLast' : 'shell.tryAgain')}</p>
       <details data-shell>
         <summary data-shell>{t('shell.technical')}</summary>
-        <p data-shell class="recovery-details">{inventory.pullError ?? inventory.error}</p>
+        <p data-shell class="recovery-details">{retrying?.error || (inventory.pullError ?? inventory.error)}</p>
       </details>
       <div data-shell class="ui-toolbar">
-        <button data-shell class="btn primary" onclick={() => inventory.pullInventory()} disabled={inventory.pullingInventory}>{t(inventory.pullingInventory ? 'shell.scanning' : 'shell.retryScan')}</button>
+        <button data-shell data-scan-retry class="btn primary" onclick={retryScan} use:busy={inventory.pullingInventory}>{t(inventory.pullingInventory ? 'shell.scanning' : 'shell.retryScan')}</button>
         <button data-shell class="btn" onclick={() => updates.check({ announce: true })}>{t('shell.checkUpdates')}</button>
         <button data-shell class="btn" onclick={() => filters.setView('settings')}>{t('shell.nav.settings')}</button>
         <button data-shell class="btn" onclick={openFeedback}>{t('shell.reportBug')}</button>
-        <button data-shell class="btn ghost" onclick={() => { inventory.error = null; inventory.pullError = null; }}>{t('shell.dismissScanError')}</button>
+        <button data-shell class="btn ghost" onclick={() => { inventory.error = null; inventory.pullError = null; focusLater(); }}>{t('shell.dismissScanError')}</button>
       </div>
     </section>
   {/if}
@@ -986,7 +1001,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         {t('shell.tray')}
       </div>
       <div data-shell class="gb-actions">
-        <button data-shell class="gb-dismiss" aria-label={t('shell.dismiss')} onclick={() => (session.trayHint = false)}>×</button>
+        <button data-shell class="gb-dismiss" aria-label={t('shell.dismiss')} onclick={() => { session.trayHint = false; focusLater(); }}>×</button>
       </div>
     </div>
   {/if}
@@ -997,7 +1012,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
       </div>
       <div data-shell class="gb-actions">
         <button data-shell class="btn" onclick={() => void autoScan.loadPending()}>{t('shell.loadScan')}</button>
-        <button data-shell class="gb-dismiss" aria-label={t('shell.dismiss')} onclick={() => autoScan.dismiss()}>×</button>
+        <button data-shell class="gb-dismiss" aria-label={t('shell.dismiss')} onclick={() => { autoScan.dismiss(); focusLater(); }}>×</button>
       </div>
     </div>
   {/if}

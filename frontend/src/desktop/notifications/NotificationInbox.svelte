@@ -58,6 +58,14 @@
   async function open(entry: NotificationEntry) {
     await action(() => desktopReadNotifications(entry.id));
     onopen(entry.target);
+    focusLater();
+  }
+  // Once nothing is unread the button disables itself. With Unread only on the
+  // list empties and focus goes to the caught-up note; otherwise to the Unread
+  // only box beside it, never to Clear history.
+  async function markAll() {
+    await action(() => desktopReadNotifications());
+    focusLater(() => document.querySelector<HTMLElement>('.inbox .caught-up') ?? document.querySelector<HTMLElement>('.inbox .unread-only'), { ifDropped: true });
   }
 </script>
 <section class="view-header">
@@ -67,9 +75,9 @@
 <section class="ui-panel ui-stack inbox" aria-label={t('inbox.history')} aria-busy={loading || busy}>
   <div class="ui-toolbar inbox-controls">
     <div class="ui-toolbar"><button class="btn" onclick={onsettings}>{t('inbox.settings')}</button>
-    <button class="btn" disabled={!entries.some(n => !n.read)} use:pending={busy} onclick={() => action(() => desktopReadNotifications())}>{t('inbox.markAll')}</button>
+    <button class="btn" disabled={!entries.some(n => !n.read)} use:pending={busy} onclick={markAll}>{t('inbox.markAll')}</button>
     <button class="btn clear-history" disabled={!entries.length} use:pending={busy} onclick={() => { confirmClear = true; focusLater(() => document.querySelector<HTMLElement>('.clear-confirm .keep')); }}>{t('inbox.clear')}</button></div>
-    <label><input type="checkbox" bind:checked={unreadOnly} onchange={() => (page = 0)} /> {t('inbox.unreadOnly')}</label>
+    <label><input type="checkbox" class="unread-only" bind:checked={unreadOnly} onchange={() => (page = 0)} /> {t('inbox.unreadOnly')}</label>
     <span class="history-count">{t('inbox.count', { unread, count: entries.length })}</span>
   </div>
   {#if confirmClear}
@@ -83,7 +91,7 @@
   {/if}
   {#if error}<div class="ui-notice" data-tone="bad" role="alert">{error} <button class="btn xs" use:pending={busy} onclick={load}>{t('inbox.retry')}</button></div>{/if}
   {#if loading}<p role="status">{t('inbox.loading')}</p>
-  {:else if !visible.length && !error}<p>{t(unreadOnly ? 'inbox.caughtUp' : 'inbox.empty')}</p>
+  {:else if !visible.length && !error}<p class="caught-up" tabindex="-1">{t(unreadOnly ? 'inbox.caughtUp' : 'inbox.empty')}</p>
   {:else}
     <ol class="history" bind:this={historyEl}>
       {#each groups as group (group.date.key)}

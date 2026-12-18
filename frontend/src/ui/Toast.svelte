@@ -1,30 +1,63 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { t as tr } from '../i18n/i18n.svelte';
+  import { focusLater } from './keyboard-actions';
   export interface ToastMessage {
     id: number;
     kind: 'error' | 'success';
     text: string;
+    about?: string;
   }
 
   let {
     toasts = [],
     ondismiss,
+    subject,
   }: {
     toasts?: ToastMessage[];
     ondismiss?: (id: number) => void;
+    /** The control a message is about (the row's Fix, ✎ or Remove), where
+     *  focus returns when a focused message goes. */
+    subject?: (about: string | undefined) => HTMLElement | null | undefined;
   } = $props();
+
+  // Focus never moves to another toast: a confirmation fades and would drop
+  // it again. When the focused message goes, however it goes (×, a later
+  // success, a newer error, its fade), focus returns to what it was about,
+  // or to the view when that control is gone.
+  let focused: ToastMessage | null = null;
+  function track(event: FocusEvent): void {
+    const id = Number((event.target as HTMLElement).closest<HTMLElement>('.toast')?.dataset.id);
+    focused = toasts.find(toast => toast.id === id) ?? null;
+  }
+  function leave(event: FocusEvent): void {
+    if (event.relatedTarget) focused = null;
+  }
+  $effect(() => {
+    const present = toasts.map(toast => toast.id);
+    untrack(() => {
+      if (!focused || present.includes(focused.id)) return;
+      const about = focused.about;
+      focused = null;
+      focusLater(() => subject?.(about), { ifDropped: true });
+    });
+  });
 </script>
 
-{#if toasts.length > 0}
-  <div class="toast-stack" role="status" aria-live="polite">
-    {#each toasts as t (t.id)}
-      <div class="toast {t.kind}">
-        <span class="toast-text">{t.text}</span>
-        <button class="toast-dismiss" onclick={() => ondismiss?.(t.id)} aria-label={tr('ui.dismiss')}>×</button>
-      </div>
-    {/each}
-  </div>
-{/if}
+<!-- Both live regions are always in the page, so the first message is read
+     out too. Errors interrupt; confirmations wait their turn. -->
+<div class="toast-stack" onfocusin={track} onfocusout={leave}>
+  {#each [{ kind: 'error', role: 'alert' }, { kind: 'success', role: 'status' }] as group (group.kind)}
+    <div class="toast-group" role={group.role}>
+      {#each toasts.filter(toast => toast.kind === group.kind) as t (t.id)}
+        <div class="toast {t.kind}" data-id={t.id}>
+          <span class="toast-text">{t.text}</span>
+          <button class="toast-dismiss" onclick={() => ondismiss?.(t.id)} aria-label={tr('ui.dismiss')}>×</button>
+        </div>
+      {/each}
+    </div>
+  {/each}
+</div>
 
 <style>
   .toast-stack {
@@ -33,10 +66,11 @@
     right: 18px;
     display: flex;
     flex-direction: column;
-    gap: var(--s2);
     z-index: var(--layer-toast);
     max-width: min(380px, calc(100vw - 36px));
   }
+  .toast-group { display: flex; flex-direction: column; gap: var(--s2); }
+  .toast-group:not(:empty) + .toast-group:not(:empty) { margin-top: var(--s2); }
   .toast {
     display: flex;
     align-items: flex-start;

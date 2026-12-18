@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { busy, closeOnFocusOut, roving } from './keyboard-actions';
+import { busy, closeOnFocusOut, focusLater, roving } from './keyboard-actions';
 
 afterEach(() => { document.body.innerHTML = ''; });
 
@@ -74,4 +74,39 @@ it('closeOnFocusOut closes when focus leaves the popover and its trigger only', 
   inside.focus();
   document.getElementById('out')!.focus();
   expect(close).toHaveBeenCalledOnce();
+});
+
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+it('focusLater sends focus that fell to the page to the view when its target is gone', async () => {
+  document.body.innerHTML = '<main class="workspace"><h2>Sell</h2></main><button id="gone">Dismiss</button>';
+  shown(document.querySelector('h2')!);
+  const gone = document.getElementById('gone')!;
+  gone.focus();
+  gone.remove();
+  focusLater(() => document.getElementById('missing'));
+  await frame();
+  expect(document.activeElement).toBe(document.querySelector('h2'));
+});
+
+it('focusLater with no target leaves focus that is still somewhere usable alone', async () => {
+  document.body.innerHTML = '<main class="workspace"><h2>Sell</h2></main><button id="kept">Kept</button>';
+  const kept = document.getElementById('kept')!;
+  kept.focus();
+  focusLater();
+  await frame();
+  expect(document.activeElement).toBe(kept);
+});
+
+it('focusLater ifDropped moves focus only when it fell to the page', async () => {
+  document.body.innerHTML = '<main class="workspace"><h2>Sell</h2></main><button id="a">A</button><button id="b">B</button>';
+  const [a, b] = [document.getElementById('a')!, document.getElementById('b')!];
+  a.focus();
+  focusLater(() => b, { ifDropped: true });
+  await frame();
+  expect(document.activeElement).toBe(a);
+  (document.activeElement as HTMLElement).blur();
+  focusLater(() => b, { ifDropped: true });
+  await frame();
+  expect(document.activeElement).toBe(b);
 });

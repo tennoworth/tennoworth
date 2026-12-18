@@ -102,6 +102,8 @@
     picks = null, picksCut = null, picksCutRow = undefined, picksHead = undefined, pickActions = undefined, pickReason = undefined, picksEmpty = undefined, pickReceipt = undefined, listedFor = undefined, picksPending = false,
     empty = undefined,
   }: Props = $props();
+  const uid = $props.id();
+  const badgePopoverId = `${uid}-badges`;
 
   // Picks panel collapse - session-only; the rail stays as a one-line reminder.
   let picksOpen = $state(true);
@@ -237,20 +239,52 @@
   const USED_BY_CAP = 3;
   let openUsedBy = $state<Record<string, boolean>>({});
 
-  let openBadgeOverflow = $state<string | null>(null);
-  function toggleBadgeOverflow(key: string, e: MouseEvent): void {
+  // One list at a time, drawn once for the table: an item can sit in Top
+  // picks and in the table below it at once.
+  let openBadges = $state<{ key: string; label: string; badges: BadgeDef[] } | null>(null);
+  let openBadgeOverflow = $derived(openBadges?.key ?? null);
+  let badgeTrigger: HTMLElement | null = null;
+  function toggleBadgeOverflow(key: string, e: MouseEvent, badges: BadgeDef[], label: string): void {
     e.stopPropagation();
-    openBadgeOverflow = openBadgeOverflow === key ? null : key;
+    const trigger = e.currentTarget as HTMLElement;
+    const same = openBadges?.key === key && badgeTrigger === trigger;
+    badgeTrigger = trigger;
+    openBadges = same ? null : { key, label, badges };
   }
   $effect(() => {
     if (!openBadgeOverflow) return;
     const handler = (e: MouseEvent): void => {
       const t = e.target as HTMLElement | null;
-      if (!t?.closest('.badge-overflow-popover, .badge-overflow-btn')) openBadgeOverflow = null;
+      if (!t?.closest('.badge-overflow-popover, .badge-overflow-btn')) openBadges = null;
+    };
+    const escape = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      openBadges = null;
+      if (badgeTrigger?.isConnected) badgeTrigger.focus();
     };
     document.addEventListener('click', handler, true);
-    return () => document.removeEventListener('click', handler, true);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('click', handler, true); document.removeEventListener('keydown', escape); };
   });
+  // The popover opens under its +N button, or above it when the window has
+  // no room below, and follows the button while the table scrolls.
+  function besideTrigger(node: HTMLElement) {
+    const place = () => {
+      const trigger = badgeTrigger;
+      if (!trigger?.isConnected) return;
+      const at = trigger.getBoundingClientRect();
+      const box = node.getBoundingClientRect();
+      const gap = 4;
+      const below = at.bottom + gap + box.height <= window.innerHeight - gap;
+      node.style.top = `${below ? at.bottom + gap : Math.max(gap, at.top - gap - box.height)}px`;
+      node.style.left = `${Math.max(gap, Math.min(at.left, window.innerWidth - box.width - gap))}px`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return { destroy() { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); } };
+  }
 
   // Counts come from the un-pill-filtered rows so an active chip doesn't
   // zero out its siblings; chips with no matching rows aren't rendered.
@@ -529,7 +563,9 @@
           <button
             type="button"
             class="tag badge-overflow-btn"
-            onclick={(e) => toggleBadgeOverflow(rowKey, e)}
+            onclick={(e) => toggleBadgeOverflow(rowKey, e, badges.slice(BADGE_CAP), t('table.moreBadges', { count: hiddenCount, item: r.name || r.slug }))}
+            aria-expanded={openBadgeOverflow === rowKey}
+            aria-controls={openBadgeOverflow === rowKey ? badgePopoverId : undefined}
             aria-label={t('table.moreBadges', { count: hiddenCount, item: r.name || r.slug })}
           >+{hiddenCount}</button>
         {/if}
@@ -537,13 +573,6 @@
         {#if r.in_use && r.used_by}{@render usedByLine(r, r.used_by, rowKey)}{/if}
       </span>
     </span>
-    {#if badges.length > BADGE_CAP && openBadgeOverflow === rowKey}
-      <span class="badge-overflow-popover" role="tooltip">
-        {#each badges.slice(BADGE_CAP) as b}
-          <span class="tag {b.cls}" title={b.title}>{b.label}</span>
-        {/each}
-      </span>
-    {/if}
   {:else if col.key === 'owned'}
     {fmt(r.owned, col.key)}
     {#if quantityStatus}
@@ -870,6 +899,15 @@
     </div>
   {/if}
 </div>
+{#if openBadges}
+  {#key openBadges}
+    <span class="badge-overflow-popover" id={badgePopoverId} role="group" aria-label={openBadges.label} use:besideTrigger>
+      {#each openBadges.badges as b}
+        <span class="tag {b.cls}" title={b.title}>{b.label}</span>
+      {/each}
+    </span>
+  {/key}
+{/if}
 
 <style>
   .wrap {
@@ -1226,8 +1264,8 @@
   .badge-overflow-btn:hover { color: var(--accent); border-color: var(--accent); }
   .badge-overflow-popover {
     position: fixed;
-    bottom: 1rem;
-    left: 1rem;
+    top: 0;
+    left: 0;
     max-height: calc(100dvh - 2rem);
     overflow-y: auto;
     z-index: var(--layer-popover);
