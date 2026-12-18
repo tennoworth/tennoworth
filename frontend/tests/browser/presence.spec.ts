@@ -81,12 +81,19 @@ test('presence settings open at the account panel and keep a refused account rea
   const menu = page.locator('#presence-menu');
   // A refused account cannot pick a status, and the menu says why.
   await expect(menu.getByRole('radio', { name: /^Online Shown as online/ })).toBeDisabled();
-  await expect(menu).toContainText('this account is not verified');
+  await expect(menu).toContainText('this one isn’t verified yet');
+  // The menu is the tallest it gets here; a short window scrolls inside it.
+  await page.setViewportSize({ width: 1200, height: 480 });
+  const box = await menu.boundingBox();
+  expect(box!.y + box!.height).toBeLessThanOrEqual(480);
+  await menu.getByRole('button', { name: 'Presence settings →' }).scrollIntoViewIfNeeded();
+  await expect(menu.getByRole('button', { name: 'Presence settings →' })).toBeInViewport();
 
   await menu.getByRole('button', { name: 'Presence settings →' }).click();
   const group = page.locator('#settings-account [aria-labelledby="set-presence"]');
   await expect(group).toBeVisible();
-  await expect(group.locator('.ui-notice[data-tone="bad"]')).toContainText('not verified');
+  await expect(group.locator('.ui-notice[data-tone="bad"]')).toContainText('isn’t verified');
+  await expect(group.getByRole('link', { name: 'Open warframe.market' })).toHaveAttribute('href', 'https://warframe.market/');
   await expect(group.getByRole('button', { name: 'Online', exact: true })).toBeDisabled();
   await expect(page.locator('.glance')).toContainText('Verify account');
 });

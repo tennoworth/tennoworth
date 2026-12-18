@@ -262,7 +262,8 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
         { url_name: 'damage_vs_infested', value: 0.72, positive: false },
       ],
     }],
-    wfm_auth_status: { logged_in: scenario !== 'logged-out', unlocked: scenario !== 'logged-out' },
+    // `locked`: a saved sign-in not opened yet, which Unlock opens.
+    wfm_auth_status: { logged_in: scenario !== 'logged-out', unlocked: scenario !== 'logged-out' && scenario !== 'locked' },
   };
   // Counted as the app counts them: the copies each item's own unranked
   // listing holds, and the rest free. Signed out, the orders are unread.
@@ -289,6 +290,15 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       return null;
     }
     if (command === 'wfm_logout') { responses.wfm_auth_status = { logged_in: false, unlocked: false }; return null; }
+    if (command === 'unlock_jwt') {
+      const status = responses.wfm_auth_status as { logged_in: boolean; unlocked: boolean };
+      if (!status.logged_in) throw { code: 'needs_login', message: 'Sign in to warframe.market.' };
+      responses.wfm_auth_status = { logged_in: true, unlocked: true };
+      return null;
+    }
+    if (command === 'fetch_orders' && scenario === 'locked' && !(responses.wfm_auth_status as { unlocked: boolean }).unlocked) {
+      throw { code: (responses.wfm_auth_status as { logged_in: boolean }).logged_in ? 'needs_unlock' : 'needs_login', message: 'Opening your saved warframe.market sign-in.' };
+    }
     // The trade samples know bulk status only while warframe.market is unlocked, as the app does.
     if (command === 'trade_session_state' && ['few-trades', 'zero-trades', 'estimated-trades'].includes(scenario)) {
       const unlocked = (responses.wfm_auth_status as { unlocked: boolean }).unlocked;
@@ -303,7 +313,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       const account = {
         plan: structuredClone(protectionPlan), reserveCopies: Number(settings.get('reserve-copies') ?? 0), snapshotId: empty ? null : 1,
         orders: unknown ? null : orders,
-        ordersError: scenario === 'logged-out' ? 'Unlock WFM to account for your current listings.' : 'Current sell orders are unavailable.',
+        ordersError: scenario === 'logged-out' ? 'Sign in to warframe.market to account for your current listings.' : 'Current sell orders are unavailable.',
         listedSince: ['preview-ash'],
       };
       const rows = [...owned].map(([key, row]) => ({ key, slug: row.slug, subtype: row.subtype, rank: row.rank ?? null, count: row.count, leveled: row.leveled, in_use: row.in_use ?? 0 }));

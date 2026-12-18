@@ -201,8 +201,9 @@ test('Top picks recount their trades when warframe.market locks', async ({ page 
   // The per-trade price follows the snapshot; the trade count is the point.
   await expect(page.getByText(/^4 trades · \d+p per trade$/)).toBeVisible();
   await sidebar.getByRole('button', { name: /^Settings/ }).click();
-  await page.getByRole('button', { name: 'Log out' }).click();
-  await page.getByRole('button', { name: 'Confirm log out' }).click();
+  const account = page.locator('#settings-account');
+  await account.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await account.getByRole('button', { name: 'Sign out now', exact: true }).click();
   // Signed out, Sell becomes the estimated Opportunities view over the same picks.
   await sidebar.getByRole('button', { name: /^Opportunities/ }).click();
   // Bulk status is unknown again: ranges, and no guessed divider.

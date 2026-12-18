@@ -403,7 +403,7 @@ impl WfmSession {
         let _logout_guard = self.begin_plan().ok_or_else(|| {
             CmdError::of(
                 "busy",
-                "Wait for the active listing batch to finish before logging out.",
+                "Wait for the active listing batch to finish before signing out.",
             )
         })?;
         match journal_state(&self.pending_path) {
@@ -411,13 +411,13 @@ impl WfmSession {
             JournalState::Unfinished | JournalState::Finished => {
                 return Err(CmdError::of(
                     "pending_plan",
-                    "A listing batch is still saved on this device. Resume or discard it before logging out.",
+                    "A listing batch is still saved on this device. Resume or discard it before signing out.",
                 ))
             }
             JournalState::Unreadable(detail) => {
                 return Err(CmdError::of(
                     "pending_plan",
-                    format!("A saved listing batch could not be read. Discard it before logging out. {detail}"),
+                    format!("A saved listing batch could not be read. Discard it before signing out. {detail}"),
                 ))
             }
         }
@@ -1247,7 +1247,7 @@ mod tests {
             let error = s.logout().unwrap_err();
 
             assert_eq!(error.code, "pending_plan", "{tag}");
-            assert!(error.message.contains("before logging out"), "{tag}");
+            assert!(error.message.contains("before signing out"), "{tag}");
             assert!(s.is_unlocked(), "{tag}");
             assert!(path.exists(), "{tag}");
             assert_eq!(fs::read(&pending).unwrap(), journal, "{tag}");

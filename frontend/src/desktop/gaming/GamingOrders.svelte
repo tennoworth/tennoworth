@@ -11,11 +11,12 @@
     onconnect: () => void;
   } = $props();
   // Getters, so the controller follows the live props rather than a copy.
+  // No onauthrequired: stepping through sections must not open a dialog,
+  // which would hold the pad there; the section offers the dialog instead.
   const controller = untrack(() => createOrdersController({
     get transport() { return input.transport; },
     get market() { return input.market; },
     get sessionEpoch() { return input.sessionEpoch; },
-    get onauthrequired() { return input.onauthrequired; },
     get onsummary() { return input.onsummary; },
     get healthPrefs() { return input.healthPrefs; },
     get onchanged() { return input.onchanged; },
@@ -54,8 +55,9 @@
       {#if controller.healthSummary.overpriced + controller.healthSummary.underbid > 0}<button type="button" class="gm-action" disabled={controller.fixAllBusy} onclick={secondary}><kbd class="gm-key">X</kbd>{t('gaming.fixAll')}</button>{/if}
     {/if}
   </header>
-  {#if !connected && controller.phase !== 'done'}
-    <div class="gm-empty"><p>{t('gaming.ordersLocked')}</p><button type="button" class="gm-action primary" data-pad-default onclick={onconnect}>{t('gaming.connect')}</button></div>
+  {#if (!connected && controller.phase !== 'done') || controller.phase === 'locked'}
+    {@const locked = controller.phase === 'locked' ? controller.authCode === 'needs_unlock' : !!wfmStatus?.logged_in}
+    <div class="gm-empty"><p>{t(locked ? 'gaming.ordersLocked' : 'gaming.ordersSignedOut')}</p><button type="button" class="gm-action primary" data-pad-default onclick={onconnect}>{t(locked ? 'gaming.unlock' : 'gaming.signIn')}</button></div>
   {:else if (controller.phase === 'loading' || controller.phase === 'idle') && !controller.orders.length}
     <div class="gm-empty"><p>{t('gaming.loadingOrders')}</p></div>
   {:else if controller.phase === 'error'}

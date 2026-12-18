@@ -11,9 +11,9 @@
   import { LIQUID_VOL } from '../../domain/sell-priority';
   import { MAX_PLATINUM } from '../../domain/limits';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
-  let { transport, market = null, sessionEpoch = 0, onauthrequired, marketStaleness = null, onsummary, banner, active = true, activity, healthPrefs, onchanged, onkeeprules }: OrdersInput & { banner?: Snippet; activity?: ActivityLog } = $props();
+  let { transport, market = null, sessionEpoch = 0, onauthrequired, asked, marketStaleness = null, onsummary, banner, active = true, activity, healthPrefs, onchanged, onkeeprules }: OrdersInput & { banner?: Snippet; activity?: ActivityLog } = $props();
 
-  const controller = createOrdersController({ get transport() { return transport; }, get market() { return market; }, get sessionEpoch() { return sessionEpoch; }, get onauthrequired() { return onauthrequired; }, get onsummary() { return onsummary; }, get active() { return active; }, get healthPrefs() { return healthPrefs; }, get onchanged() { return onchanged; }, get onkeeprules() { return onkeeprules; } }, useDesktopServices());
+  const controller = createOrdersController({ get transport() { return transport; }, get market() { return market; }, get sessionEpoch() { return sessionEpoch; }, get onauthrequired() { return onauthrequired; }, get asked() { return asked; }, get onsummary() { return onsummary; }, get active() { return active; }, get healthPrefs() { return healthPrefs; }, get onchanged() { return onchanged; }, get onkeeprules() { return onkeeprules; } }, useDesktopServices());
   // Rows on screen but not freshly confirmed (refreshing, or the refresh
   // failed): they stay readable, and changes wait for a confirmed list.
   let unconfirmed = $derived(controller.phase !== 'done');
@@ -109,7 +109,7 @@
     <h3>{t('orders.listings')}</h3>
     <span class="exp">
       {#if controller.phase === 'loading' || controller.phase === 'idle'}{t(controller.orders.length > 0 ? 'orders.refreshing' : 'orders.fetching')}
-      {:else if controller.phase === 'locked'}{t('orders.unlockRequired')}
+      {:else if controller.phase === 'locked'}{t(controller.authCode === 'needs_login' ? 'orders.signedOut' : 'orders.unlockRequired')}
       {:else if controller.phase === 'error'}{t('orders.couldNotLoad')}
       {:else if controller.queue.length > 0}{t('orders.needAttention', { issues: controller.counts.issues, count: controller.orders.length })}{liveAt ? t('orders.livePricesFrom', { time: liveAt }) : ''}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
       {:else if controller.liveTop.quotes.size > 0}{t('orders.noIssuesLive', { count: controller.orders.length })}{liveAt ? t('orders.at', { time: liveAt }) : ''}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
@@ -169,7 +169,16 @@
     <div class="line bad" role="alert">{t(controller.orders.length > 0 ? 'orders.refreshFailed' : 'orders.loadFailed', { error: controller.error ?? '' })}</div>
   {/if}
   {#if controller.phase === 'locked'}
-    <div class="line"><span class="exp">{t('orders.unlockToSee')}</span></div>
+    <div class="line locked">
+      {#if controller.authCode === 'needs_login'}
+        <span class="exp">{t('orders.signInToSee')}</span>
+        <button type="button" class="btn primary" onclick={() => controller.requestAuth('needs_login')}>{t('orders.signIn')}</button>
+      {:else}
+        <span class="exp">{t('orders.unlockToSee')}</span>
+        <button type="button" class="btn primary" onclick={() => controller.requestAuth('needs_unlock')}>{t('orders.unlock')}</button>
+        <button type="button" class="btn" onclick={() => controller.requestAuth('needs_login')}>{t('orders.signInAgain')}</button>
+      {/if}
+    </div>
   {:else if controller.phase === 'done' && controller.orders.length === 0}
     <div class="line"><span class="exp">{t('orders.none')}</span></div>
   {:else if controller.orders.length > 0}

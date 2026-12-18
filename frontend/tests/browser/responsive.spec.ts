@@ -499,7 +499,8 @@ test.describe('desktop responsive layout', () => {
       runtime.__TAURI__.core.invoke = unlocked;
       runtime.__TAURI_INTERNALS__.invoke = unlocked;
     });
-    await page.getByRole('button', { name: 'Check WFM listings', exact: true }).click();
+    // The label still names the signed-out step; the check reads the session again.
+    await page.getByRole('button', { name: 'Sign in to warframe.market', exact: true }).click();
     await page.getByRole('button', { name: 'List on WFM', exact: true }).click();
     const review = page.locator('.modal');
     await expect(review).toBeVisible();

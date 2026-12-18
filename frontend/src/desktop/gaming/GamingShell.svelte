@@ -56,7 +56,7 @@
     onlist: (rows?: SellRow | SellRow[]) => void;
     onscan: () => void;
     onauth: (code: 'needs_login' | 'needs_unlock') => void;
-    onsignout: () => void;
+    onsignout: () => Promise<void>;
     ondesktop: () => void;
   } = $props();
 

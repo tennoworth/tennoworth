@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { busy as pending, roving } from '../../ui/keyboard-actions';
+  import { busy as pending, focusLater, roving } from '../../ui/keyboard-actions';
   import DiagnosticsSettings from './DiagnosticsSettings.svelte';
   import UsageSettings from './UsageSettings.svelte';
   import PriceReportSettings from './PriceReportSettings.svelte';
@@ -47,6 +47,8 @@
     presence?: PresenceController;
     wfmStatus?: DesktopWfmStatus | null;
     onwfmlogout?: () => Promise<void>;
+    /** Opens the sign-in, or the saved sign-in when it is locked. */
+    onwfmauth?: (code: 'needs_login' | 'needs_unlock') => void;
     /** Opens the page at this section (the inbox's "Notification settings",
      *  the price sharing prompt's "What is sent"), unfolding it first. */
     section?: SettingsTarget | null;
@@ -62,7 +64,7 @@
     /** Steam Gaming Mode only: switches back to the controller layout. */
     ongaminglayout?: () => void;
   }
-  let { theme, updates, onwhatsnew, transport, autoScan, appIcon, presence, wfmStatus = null, onwfmlogout, section = null, onsectionshown, active = true, onlanguage, ongaminglayout, store, pricing }: Props = $props();
+  let { theme, updates, onwhatsnew, transport, autoScan, appIcon, presence, wfmStatus = null, onwfmlogout, onwfmauth, section = null, onsectionshown, active = true, onlanguage, ongaminglayout, store, pricing }: Props = $props();
   const display = useDisplay();
   const sections = untrack(() => new SettingsSections(store));
 
@@ -71,6 +73,7 @@
   let overlayError = $state('');
   let savingOverlay = $state(false);
   let confirmingLogout = $state(false);
+  let accountRow = $state<HTMLElement>();
   let loggingOut = $state(false);
   let logoutError = $state('');
   let savingAutoScan = $state(false);
@@ -81,11 +84,17 @@
   // unless they are already on, when their warning must stay in view.
   let troubleshootingOpen = $state(false);
 
+  // Only a real change of session ends the question: a failed sign-out
+  // re-reads the same status, and that must not wipe its error.
+  let sessionKey = '';
   $effect(() => {
-    void wfmStatus?.logged_in;
-    void wfmStatus?.unlocked;
-    confirmingLogout = false;
-    logoutError = '';
+    const key = `${wfmStatus?.logged_in}:${wfmStatus?.unlocked}`;
+    untrack(() => {
+      if (key === sessionKey) return;
+      sessionKey = key;
+      confirmingLogout = false;
+      logoutError = '';
+    });
   });
 
   // Waits for the overlay settings: they load after mount and would push a
@@ -205,6 +214,11 @@
     if (wfmStatus.logged_in) return t('settings.locked');
     return t('settings.signedOut');
   }
+  let signedOut = $derived(!!wfmStatus && !wfmStatus.logged_in && !wfmStatus.unlocked);
+  let locked = $derived(!!wfmStatus && wfmStatus.logged_in && !wfmStatus.unlocked);
+  // The status is shown only for a session this panel knows is open: the
+  // presence channel can lag a sign-out or a lock.
+  let showPresence = $derived(!!presence?.status?.signedIn && (wfmStatus?.unlocked ?? true));
 
   // `revert` puts the control back to the stored value: after a failed save it
   // would otherwise show a value never stored, and the next click would send its opposite.
@@ -271,18 +285,28 @@
     }
   }
 
+  const accountControl = (selector: string) => () => accountRow?.querySelector<HTMLElement>(selector);
+  function askLogout() {
+    logoutError = '';
+    confirmingLogout = true;
+    focusLater(accountControl('.logout-confirm .keep'));
+  }
+  function cancelLogout() {
+    confirmingLogout = false;
+    focusLater(accountControl('.sign-out'));
+  }
   async function logOutWfm() {
     if (!onwfmlogout || loggingOut) return;
-    if (!confirmingLogout) {
-      confirmingLogout = true;
-      return;
-    }
     logoutError = '';
     loggingOut = true;
     try {
       await onwfmlogout();
       confirmingLogout = false;
+      // Sign in replaces the button that asked.
+      focusLater(accountControl('.sign-in, .sign-out'));
     } catch (error) {
+      // The question stays: the reason usually names a step (finish the
+      // saved batch) after which the same answer works.
       logoutError = humanError(error);
     } finally {
       loggingOut = false;
@@ -301,11 +325,11 @@
   <div class="ui-summary-strip glance" aria-label={t('settings.currentState')}>
     {#if autoScan}<a href="#settings-scan" onclick={() => sections.reveal('scan')}><span class="k">{t('settings.autoScan')}</span><strong>{autoScanSummary()}</strong><span>{autoScanStatusText(autoScan.status)}</span></a>{/if}
     {#if transport}<a href="#settings-overlay" onclick={() => sections.reveal('overlay')}><span class="k">{t('settings.relicOverlay')}</span><strong>{overlaySummary()}</strong><span>{overlay?.enabled ? lastRunText() : t('settings.notReading')}</span></a>{/if}
-    {#if presence?.status?.signedIn}
-      <!-- What buyers see is the everyday question; the session is its second line. -->
-      <a href="#settings-account" onclick={() => sections.reveal('account')}><span class="k">warframe.market</span><strong class="with-mark"><PresenceMark kind={presenceMark(presence.status)} />{presenceWord(presence.status)}</strong><span>{t('settings.sessionUnlocked', { line: presenceLine(presence.status) })}</span></a>
+    {#if showPresence && presence?.status}
+      <!-- What buyers see is the everyday question. -->
+      <a href="#settings-account" onclick={() => sections.reveal('account')}><span class="k">warframe.market</span><strong class="with-mark"><PresenceMark kind={presenceMark(presence.status)} />{presenceWord(presence.status)}</strong><span>{presenceLine(presence.status)}</span></a>
     {:else}
-      <a href="#settings-account" onclick={() => sections.reveal('account')}><span class="k">warframe.market</span><strong class:ok={wfmStatus?.unlocked}>{sessionText()}</strong><span>{t('settings.encryptedLogin')}</span></a>
+      <a href="#settings-account" onclick={() => sections.reveal('account')}><span class="k">warframe.market</span><strong class:ok={wfmStatus?.unlocked}>{locked ? t('settings.lockedWord') : sessionText()}</strong><span>{locked ? t('settings.unlockToUse') : signedOut ? t('settings.signInToUse') : ''}</span></a>
     {/if}
   </div>
   <!-- Only sections the cards above do not already link to: each extra link
@@ -403,18 +427,32 @@
 
   <p class="tier">{t('settings.setOnce')}</p>
   <SettingsSection id="account" title={t('settings.account')} {sections}>
-    <div class="ui-setting-row">
-      <div class="ui-setting-copy"><strong>{t('settings.session')}</strong><p>{t(wfmStatus?.logged_in || wfmStatus?.unlocked ? 'settings.logoutHelp' : 'settings.manageLogin')}</p></div>
-      <div class="ui-setting-control">
-        <span class="status" class:ok={wfmStatus?.unlocked}>{sessionText()}</span>
-        {#if wfmStatus?.logged_in || wfmStatus?.unlocked}
-          <button class="btn" class:bad={confirmingLogout} onclick={logOutWfm} use:pending={loggingOut}>{t(loggingOut ? 'settings.loggingOut' : confirmingLogout ? 'settings.confirmLogout' : 'settings.logout')}</button>
-          {#if confirmingLogout}<button class="btn ghost" onclick={() => { confirmingLogout = false; logoutError = ''; }} use:pending={loggingOut}>{t('settings.cancel')}</button>{/if}
-        {/if}
+    <div class="account-session" bind:this={accountRow}>
+      <div class="ui-setting-row">
+        <div class="ui-setting-copy"><strong>{t('settings.session')}</strong><p>{t(signedOut ? 'settings.signInHelp' : locked ? 'settings.lockedHelp' : 'settings.logoutHelp')}</p></div>
+        <div class="ui-setting-control">
+          <span class="status" class:ok={wfmStatus?.unlocked}>{sessionText()}</span>
+          {#if signedOut}
+            {#if onwfmauth}<button type="button" class="btn primary sign-in" onclick={() => onwfmauth('needs_login')}>{t('settings.signIn')}</button>{/if}
+          {:else if wfmStatus}
+            {#if locked && onwfmauth}<button type="button" class="btn primary unlock" onclick={() => onwfmauth('needs_unlock')}>{t('settings.unlock')}</button>{/if}
+            <button type="button" class="btn sign-out" aria-expanded={confirmingLogout} onclick={() => (confirmingLogout ? cancelLogout() : askLogout())}
+              onkeydown={(event) => { if (event.key === 'Escape' && confirmingLogout && !loggingOut) { event.preventDefault(); event.stopPropagation(); cancelLogout(); } }} use:pending={loggingOut}>{t('settings.logout')}</button>
+          {/if}
+        </div>
       </div>
+      {#if confirmingLogout}
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape backs out of the question.) -->
+        <div class="ui-notice ui-toolbar logout-confirm" role="group" aria-labelledby="logout-question"
+          onkeydown={(event) => { if (event.key === 'Escape' && !loggingOut) { event.preventDefault(); event.stopPropagation(); cancelLogout(); } }}>
+          <span id="logout-question">{t('settings.askLogout')}</span>
+          <button type="button" class="btn bad" use:pending={loggingOut} onclick={logOutWfm}>{t(loggingOut ? 'settings.loggingOut' : 'settings.confirmLogout')}</button>
+          <button type="button" class="btn keep" use:pending={loggingOut} onclick={cancelLogout}>{t('settings.cancel')}</button>
+        </div>
+      {/if}
+      {#if logoutError}<p class="error inset" role="alert">{t('settings.logoutFailed', { error: logoutError })}</p>{/if}
     </div>
-    {#if logoutError}<p class="error inset" role="alert">{t('settings.logoutFailed', { error: logoutError })}</p>{/if}
-    {#if presence}<PresenceSettings {presence} />{/if}
+    {#if presence}<PresenceSettings {presence} {locked} />{/if}
   </SettingsSection>
   <SettingsSection id="appearance" title={t('settings.appearance')} {sections}>
     {#if ongaminglayout}
@@ -514,6 +552,7 @@
   .warning { margin: 0; padding-left: var(--s3); border-left: 2px solid var(--warn); color: var(--warn); font-size: var(--text-control); line-height: var(--leading-body); }
   .error { margin: 0; color: var(--bad); font-size: var(--text-control); }
   .warning.manual { margin: 0 var(--inset) var(--s4); }
+  .logout-confirm { margin: 0 var(--inset) var(--s3); }
 
   /* The strip holds one to three cells, depending on what this build offers. */
   .glance { grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }

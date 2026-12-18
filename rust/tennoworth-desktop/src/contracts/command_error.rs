@@ -63,7 +63,7 @@ impl CmdError {
     pub fn needs_login() -> Self {
         Self::of(
             "needs_login",
-            "Log in to warframe.market to create or edit listings.",
+            "Sign in to warframe.market to create or edit listings.",
         )
     }
     pub fn needs_unlock() -> Self {

@@ -51,9 +51,13 @@ fn validate_session_plan(
     let fetched;
     let orders = match orders {
         None if items.iter().any(|i| i.session.is_some()) => {
-            let unlocked = session
-                .require_unlocked()
-                .map_err(|_| "Unlock WFM before checking this batch.")?;
+            let unlocked = session.require_unlocked().map_err(|e| {
+                if e.code == "needs_login" {
+                    "Sign in to warframe.market before checking this batch."
+                } else {
+                    "Unlock warframe.market before checking this batch."
+                }
+            })?;
             fetched = list_user_orders(&unlocked).map_err(PlanValidationError::Market)?;
             Some(&fetched)
         }
@@ -76,9 +80,13 @@ fn validate_session_plan(
     let market = crate::services::market::sellables::MarketData::load(
         &app.state::<crate::services::market::cache::MarketCache>(),
     );
-    let unlocked = session
-        .require_unlocked()
-        .map_err(|_| "Unlock WFM before reviewing this batch.")?;
+    let unlocked = session.require_unlocked().map_err(|e| {
+        if e.code == "needs_login" {
+            "Sign in to warframe.market before reviewing this batch."
+        } else {
+            "Unlock warframe.market before reviewing this batch."
+        }
+    })?;
     let book = orders
         .map(|body| crate::services::trading::trades::own_sell_book(body, &unlocked))
         .transpose()?
@@ -108,9 +116,13 @@ fn validate_send_plan(
         &app.state::<crate::services::market::cache::MarketCache>(),
     );
     let session = app.state::<Arc<WfmSession>>();
-    let unlocked = session
-        .require_unlocked()
-        .map_err(|_| "Unlock WFM before checking this batch.")?;
+    let unlocked = session.require_unlocked().map_err(|e| {
+        if e.code == "needs_login" {
+            "Sign in to warframe.market before checking this batch."
+        } else {
+            "Unlock warframe.market before checking this batch."
+        }
+    })?;
     check_sends(
         &app.state::<Db>(),
         &market,

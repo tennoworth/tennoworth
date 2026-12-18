@@ -218,7 +218,12 @@ An auth-gated surface that fetches on mount (MyOrdersPanel) must route a
 `onauthrequired` prop and refetch when the session unlocks (`sessionEpoch`)
 - never render `humanError(e)` for those codes. That routing is what opens
 the saved sign-in for the surface; without it an unlock that should "just
-work" becomes an error banner.
+work" becomes an error banner. It asks once per session (`sessionEpoch`): a
+keyring that never answers fails the same way on every visit and Refresh, so
+after the first ask the surface shows the state inline with its own Unlock /
+Sign in buttons instead of reopening the dialog. Gaming Mode's Orders never
+opens a dialog, because a modal would hold the pad on a section the player
+is stepping through: it offers Unlock or Sign in on the section instead.
 
 Rust→SPA push events (the tray hint, the update check) go through the
 shared no-op-safe `listenForTauriEvent` in `desktop-update.ts` - not a
