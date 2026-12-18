@@ -92,6 +92,7 @@
     top: 0;
     z-index: var(--layer-chrome);
   }
+  .statusbar.shell-strip[data-shell]:has([aria-expanded="true"]) { z-index: var(--layer-menu); }
   .statusbar .brand[data-shell] {
     display: flex;
     align-items: center;
