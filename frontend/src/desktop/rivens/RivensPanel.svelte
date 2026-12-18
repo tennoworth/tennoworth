@@ -436,7 +436,7 @@
                   <span class="num">{market.rivens.weapons[r.slug].disposition.toFixed(2)}</span>
                   {#if change && change.to !== change.from}
                     {@const up = change.to > change.from}
-                    <span class="dispo-move" class:up class:down={!up} title={t('riven.dispoMove', { from: change.from.toFixed(2), to: change.to.toFixed(2), date: change.seen_at.slice(0, 10) })}>
+                    <span class="dispo-move" title={t('riven.dispoMove', { from: change.from.toFixed(2), to: change.to.toFixed(2), date: change.seen_at.slice(0, 10) })}>
                       {up ? '▲' : '▼'} {Math.abs((change.to - change.from) * 100).toFixed(0)}%
                     </span>
                   {/if}
@@ -605,9 +605,7 @@
   .splices { margin: var(--s1) 0 0; color: var(--muted); font: var(--text-caption)/1.25rem var(--font-body); }
   .splices-label { font-family: var(--font-ui); color: var(--fg); }
   .unread { margin: var(--s1) 0 0; color: var(--warn); font: var(--text-caption)/1.25rem var(--font-body); }
-  .dispo-move { display: block; font-family: var(--font-mono); font-size: var(--text-caption); line-height: 1.25rem; }
-  .dispo-move.up { color: var(--good); }
-  .dispo-move.down { color: var(--warn); }
+  .dispo-move { display: block; font-family: var(--font-mono); font-size: var(--text-caption); line-height: 1.25rem; color: var(--fg); }
   .note { display: block; font-family: var(--font-body); line-height: 1.25rem; white-space: normal; }
   .band { white-space: nowrap; }
   /* Players' reported price sits under DE's band as a second, labelled source. */

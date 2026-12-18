@@ -36,7 +36,7 @@ const scaleExceptions: { file: string; selector: string; decl: string; why: stri
   })),
   {
     file: 'src/app.css',
-    selector: 'html[data-look="yorha"] :is(.wrap.tw > .rail :is(h2, h3), .picks-head h3, .view-header h2)::before',
+    selector: 'html[data-look="yorha"] :is(.wrap.tw > .rail :is(h2, h3), .picks-head h3, .view-header h2, .faq > h2, .public-prose h2:not(.decision-title))::before',
     decl: 'margin-right: 0.6em',
     why: 'The title marker is 0.55em square, so its gap scales with the heading it leads, from a caption rail to the view title.',
   },
@@ -173,4 +173,248 @@ describe('table.tw row rules', () => {
       expect(shorthand, 'use background-color so the row rule survives').toEqual([]);
     });
   }
+});
+
+describe('rail surfaces', () => {
+  // A control on a rail takes the rail's hover tint and focus ring from one
+  // list in app.css. A rail missing from it falls back to the paper hover,
+  // which on the light ink bar sat under rail text at 1.19:1, and to the
+  // --accent ring, which is the ink itself there.
+  const app = withoutComments(sharedSheets['src/app.css']);
+  const rules = (css: string) => [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim().replace(/\s+/g, ' '), body }));
+
+  // Splits on commas outside parentheses.
+  const topLevel = (list: string) => {
+    const out: string[] = [];
+    let depth = 0;
+    let part = '';
+    for (const ch of list) {
+      if (ch === '(') depth++;
+      if (ch === ')') depth--;
+      if (ch === ',' && depth === 0) { out.push(part.trim()); part = ''; } else part += ch;
+    }
+    if (part.trim()) out.push(part.trim());
+    return out;
+  };
+  const argumentOf = (selector: string, fn: string) => {
+    const start = selector.indexOf(`:${fn}(`);
+    if (start < 0) return null;
+    let depth = 0;
+    for (let i = start + fn.length + 1; i < selector.length; i++) {
+      if (selector[i] === '(') depth++;
+      if (selector[i] === ')' && --depth === 0) return selector.slice(start + fn.length + 2, i);
+    }
+    return null;
+  };
+  const unglobal = (selector: string) => {
+    let out = selector;
+    for (let prev = ''; prev !== out; ) { prev = out; out = out.replace(/:global\(((?:[^()]|\([^()]*\))*)\)/g, '$1'); }
+    return out.replace(/^html\[data-look=["']yorha["']\]\s*/, '').trim();
+  };
+
+  // The rail rules are the ones that name the rail list (it starts with the
+  // panel rail) and give its controls the rail's hover or ring.
+  const railRules = rules(app).filter(({ selector, body }) => /:(is|where)\(\.wrap\.tw > \.rail,/.test(selector) && /var\(--rail-hover\)|outline-color:\s*var\(--rail-fg\)/.test(body));
+  const lists = railRules.map(({ selector }) => argumentOf(selector, 'is') ?? argumentOf(selector, 'where'));
+  const surfaces = topLevel(lists[0] ?? '');
+
+  it('repeats one surface list in the focus ring and both hover forms', () => {
+    expect(railRules.map(({ selector }) => selector.replace(/^.*\) /, ''))).toEqual([':focus-visible', 'button:hover:where(:not(:disabled))', '.btn:not(.link):hover:not(:disabled)']);
+    expect(new Set(lists).size, 'the rail rules must share one surface list').toBe(1);
+  });
+
+  // Rails that hold no control yet; each names why it is left out.
+  const railExceptions: { file: string; selector: string; why: string }[] = [
+    { file: 'src/features/calendar/CalendarBoard.svelte', selector: '.ui-panel > header', why: 'Next up heading and its time only.' },
+    { file: 'src/features/calendar/CalendarMonth.svelte', selector: '.day > header', why: 'The chosen day heading and "UTC" only.' },
+    { file: 'src/ui/KeyboardNavigation.svelte', selector: 'dialog.keyboard-dialog header', why: 'The dialog is a dialog.cryptobox, listed as such.' },
+  ];
+  const sheets: [string, string][] = [['src/app.css', app], ...componentSheets];
+  const sources = new Map(Object.entries(files).map(([file, source]) => [file.replace(/^(\.\.\/)+/, 'src/'), source]));
+  const painted = sheets.flatMap(([file, css]) => rules(css)
+    .filter(({ body }) => /(^|[;\s])background(-color)?\s*:\s*var\(--rail-bg\)/.test(body))
+    .flatMap(({ selector }) => topLevel(selector).map((part) => ({ file, selector: unglobal(part) }))));
+
+  // A listed surface covers a rule's selector when they match, or when the
+  // list qualifies it with a class the rule's own component carries. A
+  // :not() on either side only narrows the surface, so it is set aside.
+  const withoutNot = (selector: string) => selector.replace(/:not\([^()]*\)/g, '');
+  const covered = ({ file, selector: painted }: { file: string; selector: string }) => surfaces.some((surface) => {
+    const bare = withoutNot(surface);
+    const selector = withoutNot(painted);
+    if (bare === selector) return true;
+    if (!bare.endsWith(` ${selector}`)) return false;
+    const context = bare.slice(0, -selector.length - 1).match(/\.([\w-]+)/)?.[1];
+    return context !== undefined && (sources.get(file) ?? '').includes(context);
+  });
+
+  it('lists every surface painted with --rail-bg', () => {
+    expect(painted.length).toBeGreaterThan(10);
+    const missing = painted.filter((rule) => !covered(rule) && !railExceptions.some((e) => e.file === rule.file && e.selector === rule.selector));
+    expect(missing.map(({ file, selector }) => `${file}: ${selector}`), 'add the surface to the rail list in app.css').toEqual([]);
+  });
+
+  it('every rail exception still matches an uncovered rail', () => {
+    const stale = railExceptions.filter((e) => !painted.some((rule) => rule.file === e.file && rule.selector === e.selector && !covered(rule)));
+    expect(stale.map((e) => `${e.file}: ${e.selector}`)).toEqual([]);
+  });
+
+  it('no rule written for a control inside a listed rail fills it with paper or ink', () => {
+    // On a rail --hover and --panel-2 are paper in light and the rail itself
+    // in dark; --ink-bar is the light rail itself.
+    const fills = sheets.flatMap(([file, css]) => rules(css)
+      .filter(({ body }) => /(^|[;\s])background(-color)?\s*:\s*var\(--(hover|panel-2|ink-bar)\)/.test(body))
+      .flatMap(({ selector }) => topLevel(selector).map((part) => ({ file, selector: unglobal(part) })))
+      .filter(({ selector }) => surfaces.some((surface) => selector.startsWith(`${surface} `))));
+    expect(fills.map(({ file, selector }) => `${file}: ${selector}`)).toEqual([]);
+  });
+  // CSS specificity as [ids, classes, types]: :is(), :not() and :has() take
+  // their most specific argument, :where() counts nothing.
+  const specificity = (selector: string): number[] => {
+    const add = (a: number[], b: number[]) => a.map((v, i) => v + b[i]);
+    const max = (list: number[][]) => list.reduce((best, s) => (s[0] - best[0] || s[1] - best[1] || s[2] - best[2]) > 0 ? s : best, [0, 0, 0]);
+    let total = [0, 0, 0];
+    let rest = selector.replace(/::[\w-]+/g, ' ');
+    for (;;) {
+      const m = rest.match(/:(is|not|has|where)\(/);
+      if (!m || m.index === undefined) break;
+      const inner = argumentOf(rest.slice(m.index), m[1])!;
+      if (m[1] !== 'where') total = add(total, max(topLevel(inner).map(specificity)));
+      rest = rest.slice(0, m.index) + ' ' + rest.slice(m.index + m[0].length + inner.length + 1);
+    }
+    const ids = (rest.match(/#[\w-]+/g) ?? []).length;
+    const classes = (rest.match(/\.[\w-]+|\[[^\]]*\]|:[\w-]+/g) ?? []).length;
+    const types = (rest.replace(/\[[^\]]*\]|[.#:][\w-]+/g, ' ').match(/(^|[\s>+~])[a-z][\w-]*/gi) ?? []).length;
+    return add(total, [ids, classes, types]);
+  };
+  const outranks = (a: number[], b: number[]) => (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) > 0;
+
+  it('outranks every shared hover that fills a button with paper or ink', () => {
+    // A page-wide rule such as `button:hover { background: var(--hover) }`
+    // reaches every rail control; the rail hover has to win over it there.
+    const [, plain, btn] = railRules.map(({ selector }) => specificity(selector));
+    const shared = [...sheets.slice(0, 1), ['src/shell.css', withoutComments(sharedSheets['src/shell.css'])] as [string, string]].flatMap(([file, css]) => rules(css)
+      .filter(({ body }) => /(^|[;\s])background(-color)?\s*:\s*var\(--(hover|panel-2|ink-bar)\)/.test(body))
+      .flatMap(({ selector }) => topLevel(selector).map((part) => ({ file, selector: part })))
+      .filter(({ selector }) => /:hover/.test(selector) && !/[\s>+~]/.test(selector.replace(/^html(\[[^\]]*\])*\s+/, '').replace(/\([^()]*(\([^()]*\))?[^()]*\)/g, '()')))
+      // shell.css marks its own markup [data-shell], none of which is a rail control.
+      .filter(({ selector }) => /^(html(\[[^\]]*\])*\s+)?(button|\.btn)\b/.test(selector) && !selector.includes('[data-shell]')));
+    expect(shared.length).toBeGreaterThan(1);
+    // Equal specificity is not enough: the sheets' order differs between the
+    // dev server and the build.
+    const winners = shared.filter(({ selector }) => !outranks(/\.btn\b/.test(selector) ? btn : plain, specificity(selector)));
+    expect(winners.map(({ file, selector }) => `${file}: ${selector}`), 'the rail hover rules in app.css must outrank it').toEqual([]);
+  });
+
+  it('counts specificity the way the cascade does', () => {
+    expect(specificity('button:hover:not(:disabled)')).toEqual([0, 2, 1]);
+    expect(specificity('html[data-look="yorha"] :where(.a > .b, .c) button:hover:where(:not(:disabled))')).toEqual([0, 2, 2]);
+    expect(specificity('html[data-look="yorha"] .btn:not(.primary, .link, .ghost):hover:not(:disabled)')).toEqual([0, 5, 1]);
+    expect(specificity('html[data-look="yorha"] :is(.wrap.tw > .rail, dialog.cryptobox:not(.x) header) .btn:not(.link):hover:not(:disabled)')).toEqual([0, 8, 1]);
+  });
+});
+
+describe('one meaning per colour', () => {
+  const rules = (css: string) =>
+    [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim().replace(/\s+/g, ' '), body }));
+  const decls = (body: string) => [...body.matchAll(/(?:^|[;\s])([a-z-]+)\s*:\s*([^;]+)/g)].map(([, prop, value]) => ({ prop, value: value.trim() }));
+
+  // Amber means "don't fully trust this", and its edge is dashed so the
+  // caution never rests on hue alone. Declarations are read in order, so a
+  // side's own shorthand without a dash makes that side solid again whatever
+  // came before; the dash has to end up on every side the amber is drawn on.
+  // Amber handed to a custom property is flagged too, since whatever reads the
+  // property cannot be checked here, and so are an amber underline that is not
+  // dashed and an amber fill with no dashed outline beside it.
+  const edgeProp = /^(border|outline)(?:-(left|right|top|bottom|inline-start|inline-end|block-start|block-end))?(?:-(color|style|width))?$/;
+  const physical: Record<string, string> = { 'inline-start': 'left', 'inline-end': 'right', 'block-start': 'top', 'block-end': 'bottom' };
+  const sidesOf = (base: string, side: string | undefined) =>
+    base === 'outline' ? ['outline'] : side ? [physical[side] ?? side] : ['left', 'right', 'top', 'bottom'];
+  function solidCautionEdges(css: string): string[] {
+    const found: string[] = [];
+    for (const { selector, body } of rules(css)) {
+      const all = decls(body);
+      const dashed = new Map<string, boolean>();
+      const amber = new Map<string, boolean>();
+      for (const { prop, value } of all) {
+        const edge = edgeProp.exec(prop);
+        if (!edge) continue;
+        // A shorthand resets the style and colour it does not name; -color,
+        // -style and -width leave the others.
+        if (edge[3] === 'style' || !edge[3]) for (const side of sidesOf(edge[1], edge[2])) dashed.set(side, /\bdashed\b/.test(value));
+        if (edge[3] === 'color' || !edge[3]) for (const side of sidesOf(edge[1], edge[2])) amber.set(side, value.includes('var(--warn)'));
+      }
+      const underlineDashed = all.some(({ prop, value }) => /^text-decoration(-style)?$/.test(prop) && /\bdashed\b/.test(value));
+      const strokeDashed = all.some(({ prop, value }) => prop === 'stroke-dasharray' && !/^(none|0)$/.test(value));
+      const strokeAmber = all.some(({ prop, value }) => prop === 'stroke' && value.includes('var(--warn)'));
+      // A fill is a caution only with a dashed amber outline around it.
+      const dashedAmberOutline = [...dashed].some(([side, isDashed]) => isDashed && amber.get(side)) || (strokeAmber && strokeDashed);
+      for (const { prop, value } of all) {
+        if (!value.includes('var(--warn)')) continue;
+        const edge = edgeProp.exec(prop);
+        const solid = edge ? sidesOf(edge[1], edge[2]).some((side) => !dashed.get(side))
+          : /^text-decoration/.test(prop) ? !underlineDashed
+          : prop === 'stroke' ? !strokeDashed
+          : /^(background(-color)?|fill)$/.test(prop) ? !dashedAmberOutline
+          : prop.startsWith('--') || prop === 'box-shadow';
+        if (solid) found.push(`${selector} { ${prop}: ${value} }`);
+      }
+    }
+    return found;
+  }
+
+  // Which way a number moved is shown by ▲▼ and signs in ink, never by hue.
+  function colouredDirections(css: string): string[] {
+    return rules(css)
+      .filter(({ selector }) => /\.(up|down|trend|delta|dispo-move|end)\b/.test(selector))
+      .filter(({ body }) => decls(body).some(({ prop, value }) => /^(color|fill|background(-color)?)$/.test(prop) && /var\(--(good|bad|warn)\)/.test(value)))
+      .map(({ selector }) => selector);
+  }
+
+  for (const [file, css] of [...scaleSheets, ['src/shell.css', withoutComments(sharedSheets['src/shell.css'])] as [string, string]]) {
+    it(`${file.split('/').at(-1)} keeps each status hue to its one meaning`, () => {
+      expect(css.includes('--ducat'), 'ducats are ink; the unit or the word carries the meaning').toBe(false);
+      expect(solidCautionEdges(css), 'an amber edge is dashed; an inset shadow cannot be, so use .caution-edge').toEqual([]);
+      expect(colouredDirections(css), 'direction is ink').toEqual([]);
+    });
+  }
+
+  it('sees the shapes it has to catch', () => {
+    expect(solidCautionEdges('.a { border-left: 3px solid var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.a { box-shadow: inset 3px 0 0 var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.a { border-color: var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.a { border-left: 3px dashed var(--warn); }')).toEqual([]);
+    expect(solidCautionEdges('.a { border-color: var(--warn); border-style: dashed; }')).toEqual([]);
+    expect(solidCautionEdges('.a { color: var(--warn); }')).toEqual([]);
+    // Amber reaching an edge through a custom property.
+    expect(solidCautionEdges('[data-kind="x"] { --k: var(--warn); }')).toHaveLength(1);
+    // A dash on one side does not excuse a solid amber edge on another.
+    expect(solidCautionEdges('.a { border-left: 3px dashed var(--border); border-top: 2px solid var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.a { border-left-style: dashed; border-color: var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.a { border-style: dashed; border-left-color: var(--warn); }')).toEqual([]);
+    expect(solidCautionEdges('.a { border-left-style: dashed; border-left-color: var(--warn); }')).toEqual([]);
+    expect(solidCautionEdges('.a { outline: 1px dashed var(--warn); }')).toEqual([]);
+    // A side's own solid shorthand after a dashed `border`.
+    expect(solidCautionEdges('.a { border: 1px dashed var(--border); border-left: 3px solid var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.a { border-left: 3px solid var(--warn); border-left-style: dashed; }')).toEqual([]);
+    // An amber underline is dashed.
+    expect(solidCautionEdges('.a { text-decoration: underline solid var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.a { text-decoration: underline dashed var(--warn); }')).toEqual([]);
+    // An amber fill needs a dashed outline beside it.
+    expect(solidCautionEdges('.dot.stale { background: var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.dot.stale { background: transparent; border: 1px dashed var(--warn); }')).toEqual([]);
+    // The dashed side has to be the amber one.
+    expect(solidCautionEdges('.x { background: var(--warn); border-bottom: 1px dashed var(--border); }')).toHaveLength(1);
+    expect(solidCautionEdges('.x { background: var(--warn); border: 1px dashed var(--warn); }')).toEqual([]);
+    // SVG paint: an amber stroke is dashed, and an amber fill sits inside one.
+    expect(solidCautionEdges('.end { stroke: var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.end { stroke: var(--warn); stroke-dasharray: 2 2; }')).toEqual([]);
+    expect(solidCautionEdges('.end { fill: var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.end { fill: var(--warn); stroke: var(--warn); stroke-dasharray: 2 2; }')).toEqual([]);
+    expect(colouredDirections('.trend.down { color: var(--bad); }')).toHaveLength(1);
+    expect(colouredDirections('table.tw .up, table.tw .good { color: var(--good); }')).toHaveLength(1);
+    expect(colouredDirections('.end.up { fill: var(--good); }')).toHaveLength(1);
+    expect(colouredDirections('.trend.up { color: var(--fg); }')).toEqual([]);
+    expect(colouredDirections('.uptime { color: var(--good); }')).toEqual([]);
+  });
 });

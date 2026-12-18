@@ -889,19 +889,17 @@ fn draw_overlay(
         }) * result.scale;
         let x = box_x + (box_width - card_width) / 2.0;
         let y = box_y;
-        let border = if slot.best_platinum {
-            REWARD_VALUE
-        } else if slot.confidence < crate::overlay::RECOMMENDATION_CONFIDENCE {
-            REWARD_WARNING
-        } else {
-            REWARD_BORDER
-        };
+        let (border, dashed) = card_edge(slot.best_platinum, slot.confidence);
         rounded_rectangle(&context, x, y, card_width, card_height, 7.0);
         REWARD_SURFACE.set_source(&context);
         context.fill_preserve().map_err(cairo_error)?;
         border.set_source(&context);
         context.set_line_width(1.0);
+        if dashed {
+            context.set_dash(&[3.0, 2.0], 0.0);
+        }
         context.stroke().map_err(cairo_error)?;
+        context.set_dash(&[], 0.0);
 
         if slot.best_platinum || (slot.best_ducats && !slot.best_platinum) {
             let label = if slot.best_platinum {
@@ -909,10 +907,11 @@ fn draw_overlay(
             } else {
                 "BEST DUCATS"
             };
+            // The plat pick is the one worth taking; ducats are ink.
             let flag = if slot.best_platinum {
-                REWARD_VALUE
-            } else {
                 REWARD_GOOD
+            } else {
+                REWARD_FG
             };
             rounded_rectangle(&context, x + card_width - 62.0, y - 9.0, 58.0, 17.0, 4.0);
             flag.set_source(&context);
@@ -925,7 +924,7 @@ fn draw_overlay(
                 9.0,
                 FontWeight::Bold,
                 52.0,
-                REWARD_ON_VALUE.rgb(),
+                REWARD_ON_FLAG.rgb(),
                 true,
             )?;
         }
@@ -951,7 +950,7 @@ fn draw_overlay(
             22.0 * result.scale,
             FontWeight::Bold,
             56.0,
-            REWARD_VALUE.rgb(),
+            REWARD_FG.rgb(),
             true,
         )?;
         let facts = format!(
@@ -1027,7 +1026,7 @@ fn draw_notice(
     context.set_line_width(1.0);
     context.stroke().map_err(cairo_error)?;
     // The 3px edge marks a notice that asks for an action (design-system.md).
-    REWARD_VALUE.set_source(&context);
+    REWARD_FG.set_source(&context);
     context.rectangle(1.0, 1.0, 3.0, height);
     context.fill().map_err(cairo_error)?;
     let text_width = width - 30.0;
@@ -1062,7 +1061,7 @@ fn draw_notice(
             12.0,
             FontWeight::Normal,
             text_width,
-            REWARD_VALUE.rgb(),
+            REWARD_FG.rgb(),
             false,
         )?;
     }
@@ -1096,10 +1095,22 @@ const REWARD_SURFACE: Rgba = Rgba(0x1e, 0x19, 0x13, 0xf2);
 const REWARD_FG: Rgba = Rgba(0xd3, 0xc7, 0xa6, 0xff);
 const REWARD_MUTED: Rgba = Rgba(0xa3, 0x97, 0x7a, 0xff);
 const REWARD_BORDER: Rgba = Rgba(0x87, 0x77, 0x5b, 0xff);
-const REWARD_VALUE: Rgba = Rgba(0xcb, 0xa0, 0x5a, 0xff);
 const REWARD_GOOD: Rgba = Rgba(0x84, 0xae, 0x85, 0xff);
-const REWARD_WARNING: Rgba = Rgba(0xcf, 0x83, 0x60, 0xff);
-const REWARD_ON_VALUE: Rgba = Rgba(0x1e, 0x19, 0x13, 0xff);
+const REWARD_WARNING: Rgba = Rgba(0xe0, 0xb0, 0x40, 0xff);
+const REWARD_ON_FLAG: Rgba = Rgba(0x1e, 0x19, 0x13, 0xff);
+
+/// A reward card's edge colour and whether it is dashed. A read the app is not
+/// sure of is a caution even on the best pick, so low confidence wins; the
+/// webview card applies the same order (tests/fixtures/reward-card-edge.json).
+fn card_edge(best_platinum: bool, confidence: f64) -> (Rgba, bool) {
+    if confidence < crate::overlay::RECOMMENDATION_CONFIDENCE {
+        (REWARD_WARNING, true)
+    } else if best_platinum {
+        (REWARD_GOOD, false)
+    } else {
+        (REWARD_BORDER, false)
+    }
+}
 
 #[allow(
     clippy::too_many_arguments,
@@ -1360,12 +1371,33 @@ mod tests {
             ("fg".to_string(), hex(REWARD_FG)),
             ("muted".to_string(), hex(REWARD_MUTED)),
             ("border".to_string(), hex(REWARD_BORDER)),
-            ("value".to_string(), hex(REWARD_VALUE)),
             ("good".to_string(), hex(REWARD_GOOD)),
             ("warning".to_string(), hex(REWARD_WARNING)),
-            ("on-value".to_string(), hex(REWARD_ON_VALUE)),
+            ("on-flag".to_string(), hex(REWARD_ON_FLAG)),
         ]);
         assert_eq!(drawn, fixture);
+    }
+
+    #[test]
+    fn the_card_edge_matches_the_web_overlay() {
+        let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+            "../../../../../tests/fixtures/reward-card-edge.json"
+        ))
+        .unwrap();
+        for case in cases {
+            let (colour, dashed) = card_edge(
+                case["best_platinum"].as_bool().unwrap(),
+                case["confidence"].as_f64().unwrap(),
+            );
+            let role = match colour {
+                c if c == REWARD_WARNING => "warning",
+                c if c == REWARD_GOOD => "good",
+                c if c == REWARD_BORDER => "border",
+                _ => "other",
+            };
+            assert_eq!(role, case["edge"].as_str().unwrap(), "{case}");
+            assert_eq!(dashed, case["dashed"].as_bool().unwrap(), "{case}");
+        }
     }
 
     #[test]

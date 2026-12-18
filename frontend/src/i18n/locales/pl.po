@@ -4525,7 +4525,7 @@ msgctxt "sets.healthy"
 msgid "Healthy set volume."
 msgstr "Zdrowy obrót zestawem."
 
-#. Explanation. Keep <bad> and <good> around the prices; they colour them.
+#. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
 msgctxt "sets.buy"
 msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
@@ -10222,6 +10222,12 @@ msgctxt "inbox.pages"
 msgid "Notification pages"
 msgstr "Strony powiadomień"
 
+#. In a Baro notice, after an item name: what the item sells for per 100 ducats it costs. price is a number with one decimal.
+#, fuzzy
+msgctxt "note.per100Ducats"
+msgid "{price} plat per 100 ducats"
+msgstr "{price} platyny za 100 dukatów"
+
 #. Notification category.
 #, fuzzy
 msgctxt "note.cat.trades"
@@ -10371,12 +10377,6 @@ msgstr "według cen z ostatniej migawki"
 msgctxt "note.atSnapshot"
 msgid "at snapshot asking prices"
 msgstr "według cen z migawki"
-
-#. Platinum per ducat.
-#, fuzzy
-msgctxt "note.perDucat"
-msgid "{price}p/ducat"
-msgstr "{price}p/dukat"
 
 #. Note.
 #, fuzzy
@@ -12973,11 +12973,12 @@ msgctxt "baro.calculating"
 msgid "Calculating scrap plan…"
 msgstr "Liczenie planu oddawania…"
 
-#. Line above the table.
+#. Line above the table, whose ratio column reads p/100d.
 #, fuzzy
+#| msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
 msgctxt "baro.ranked"
-msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
-msgstr "{count, plural, one {# przedmiot} few {# przedmioty} many {# przedmiotów} other {# przedmiotu}} · według platyny zwróconej za wydany dukat."
+msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per 100 ducats spent."
+msgstr "{count, plural, one {# przedmiot} few {# przedmioty} many {# przedmiotów} other {# przedmiotu}} · według platyny zwróconej za 100 wydanych dukatów."
 
 #. Warning.
 #, fuzzy
@@ -13056,24 +13057,17 @@ msgctxt "baro.col.baseline"
 msgid "90d"
 msgstr "90d"
 
-#. Column header: platinum per ducat.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "baro.col.perDucat"
-msgid "p/ducat"
-msgstr "p/dukat"
-
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
 msgstr "Średnia z maksymalnie pięciu najtańszych ofert sprzedaży."
 
-#. Tooltip on the p/ducat column header.
+#. Tooltip on the p/100d column header.
 #, fuzzy
-msgctxt "baro.col.perDucatHint"
-msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr "Platyna ze sprzedaży przedmiotu na każdy dukat jego ceny. Lista jest posortowana według tej wartości."
+msgctxt "baro.col.per100Hint"
+msgid "Platinum the item sells for per 100 ducats it costs. The list is sorted by this."
+msgstr "Platyna, za którą przedmiot się sprzedaje, na każde 100 dukatów jego ceny. Lista jest posortowana według tej wartości."
 
 #. Column header.
 #. Max 12 characters.
@@ -13938,13 +13932,6 @@ msgctxt "market.yearDown"
 msgid "Latest daily median {pct}% below where it was a year ago ({from}p → {to}p; year low {low}p, high {high}p)"
 msgstr "Ostatnia dzienna mediana o {pct}% niższa niż rok temu ({from}p → {to}p; minimum roczne {low}p, maksimum {high}p)"
 
-#. Unit after a change: over one year.
-#. Max 3 characters.
-#, fuzzy
-msgctxt "market.oneYear"
-msgid "1y"
-msgstr "1r"
-
 #. Tooltip.
 #, fuzzy
 msgctxt "market.medianUp"
@@ -14164,6 +14151,25 @@ msgctxt "market.matches"
 msgid "{count, plural, one {Item · # match} other {Item · # matches}}"
 msgstr "{count, plural, one {Przedmiot · # wynik} few {Przedmiot · # wyniki} many {Przedmiot · # wyników} other {Przedmiot · # wyniku}}"
 
+#. Column header when the table shows only some matches: shown is how many rows it holds, # is every match.
+#, fuzzy
+#| msgid "Item · {shown} of {total} matches"
+msgctxt "market.matchesOf"
+msgid "{total, plural, one {Item · {shown} of # match} other {Item · {shown} of # matches}}"
+msgstr "{total, plural, one {Przedmiot · {shown} z # wyniku} few {Przedmiot · {shown} z # wyników} many {Przedmiot · {shown} z # wyników} other {Przedmiot · {shown} z # wyniku}}"
+
+#. Button under the search results: shows every match, 50 to a page. count is how many matched.
+#, fuzzy
+msgctxt "market.browseAll"
+msgid "Browse all {count}"
+msgstr "Przeglądaj wszystkie ({count})"
+
+#. Screen reader name of the pager under the search results.
+#, fuzzy
+msgctxt "market.searchPages"
+msgid "Search result pages"
+msgstr "Strony wyników wyszukiwania"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "market.col.avgSell"
@@ -14209,45 +14215,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "Aktywni kupujący ÷ aktywni sprzedający - > 1 oznacza, że kupujących jest więcej"
 
-#. Column header.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "market.col.own"
-msgid "Own"
-msgstr "Mam"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.ownHelp"
-msgid "How many you own - filled by the desktop scan"
-msgstr "Ile posiadasz - uzupełniane przez skan w aplikacji"
-
-#. Column header.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "market.col.priority"
-msgid "Priority"
-msgstr "Priorytet"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.priorityHelp"
-msgid "Priority from price, likely sell-through, and bounded DE usage - filled by the desktop scan"
-msgstr "Priorytet z ceny, szansy sprzedaży i ograniczonego użycia od DE - uzupełniany przez skan w aplikacji"
-
-#. Column header.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "market.col.stack"
-msgid "Stack value"
-msgstr "Łączna wart."
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.stackHelp"
-msgid "Sellable copies × the 48 h average trade price - filled by the desktop scan"
-msgstr "Kopie na sprzedaż × średnia cena wymiany z 48 h - uzupełniane przez skan w aplikacji"
-
 #. Text before a link. Keep the trailing space.
 #, fuzzy
 msgctxt "market.handoffBefore"
@@ -14280,8 +14247,9 @@ msgstr "Mam · Priorytet · Łączna wartość uzupełnią się po zeskanowaniu 
 
 #. Empty state.
 #, fuzzy
+#| msgid "No priceable items match “{query}”."
 msgctxt "market.noMatch"
-msgid "No priceable items match “{query}”."
+msgid "No tradeable item matches “{query}”. Check the spelling, or try part of the name."
 msgstr "Brak wycenianych przedmiotów pasujących do „{query}”."
 
 #. Tooltip.
@@ -14292,15 +14260,17 @@ msgstr "Porównuje ostatnią cenę z medianą z 90 dni. Kwalifikują się tylko 
 
 #. Section heading.
 #, fuzzy
+#| msgid "▲ Rising"
 msgctxt "market.rising"
-msgid "▲ Rising"
-msgstr "▲ Rosną"
+msgid "Rising"
+msgstr "Rosną"
 
 #. Section heading.
 #, fuzzy
+#| msgid "▼ Falling"
 msgctxt "market.falling"
-msgid "▼ Falling"
-msgstr "▼ Spadają"
+msgid "Falling"
+msgstr "Spadają"
 
 #. Section note.
 #, fuzzy
@@ -14392,17 +14362,12 @@ msgctxt "market.baroTable"
 msgid "Baro stock table"
 msgstr "Tabela asortymentu Baro"
 
-#. Column header.
+#. Note after Baro’s location when the stock listed is from a past visit.
 #, fuzzy
+#| msgid "Last visit’s stock"
 msgctxt "market.lastStock"
-msgid "Last visit’s stock"
-msgstr "Asortyment z ostatniej wizyty"
-
-#. Column header.
-#, fuzzy
-msgctxt "market.stock"
-msgid "Stock"
-msgstr "Asortyment"
+msgid "stock from his last visit"
+msgstr "asortyment z jego ostatniej wizyty"
 
 #. Tooltip.
 #, fuzzy
@@ -15014,8 +14979,8 @@ msgstr "Jak aktualne są ceny?"
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.prices.a"
-msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old, amber under 24 h, red after."
-msgstr "Nasz serwer produkcyjny pobiera dane z warframe.market co 3 godziny i bezpośrednio udostępnia wynikowy <code>market.json</code>. Kropka obok „Dane rynku” jest zielona, gdy migawka ma mniej niż 4 h, pomarańczowa poniżej 24 h, a potem czerwona."
+msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old and plain under 24 h; after that an amber “stale” tag takes its place."
+msgstr "Nasz serwer produkcyjny pobiera dane z warframe.market co 3 godziny i bezpośrednio udostępnia wynikowy <code>market.json</code>. Kropka obok „Dane rynku” jest zielona, gdy migawka ma mniej niż 4 h, i neutralna poniżej 24 h; potem zastępuje ją pomarańczowa etykieta „Nieaktualne”."
 
 #. Question. WFM = warframe.market.
 #, fuzzy

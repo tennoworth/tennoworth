@@ -26,7 +26,7 @@
     <p class="inset-note">{t(locked ? 'presence.locked' : 'presence.signedOut')}</p>
   {:else}
     {#if status.followPaused}
-      <div class="ui-notice" data-tone="warn">
+      <div class="ui-notice">
         <p>{t('presence.pausedNoteSettings')}</p>
         <button type="button" class="btn xs" onclick={() => void presence.followNow()}>{t('presence.followNow')}</button>
       </div>

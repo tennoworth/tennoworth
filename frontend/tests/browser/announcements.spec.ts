@@ -7,6 +7,9 @@ test('a blocked dismissal save leaves the announcement visible and allows retry'
   await page.goto('/');
   const banner = page.getByRole('region', { name: title, exact: true });
   await expect(banner).toBeVisible();
+  // News with a next step takes the solid ink action edge, not the caution dash.
+  await expect(banner).toHaveCSS('border-left-style', 'solid');
+  await expect(banner).toHaveCSS('border-left-color', await page.evaluate(() => getComputedStyle(document.body).color));
   await page.evaluate(() => {
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function(key, value) {

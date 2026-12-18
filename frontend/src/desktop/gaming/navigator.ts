@@ -65,7 +65,8 @@ export function moveFocus(root: HTMLElement, direction: Direction): boolean {
 
 /**
  * A section's first focus: its default control (the top pick), else its first
- * control. A default that arrives later (picks still calculating, behind a
+ * control, else its heading, so the cursor always moves into the section the
+ * player opened and never stays on a tab the pad cannot reach. A default that arrives later (picks still calculating, behind a
  * notice whose button took the focus) takes it when it appears, until the
  * player acts: call the returned function then, so focus the player placed is
  * never moved.
@@ -77,12 +78,22 @@ export function focusSectionDefault(pane: HTMLElement): () => void {
     found.focus({ preventScroll: true });
     return () => {};
   }
-  pane.querySelector<HTMLElement>('button:not([disabled]), [tabindex="0"]')?.focus({ preventScroll: true });
+  const control = () => pane.querySelector<HTMLElement>('button:not([disabled]), [tabindex="0"]');
+  const heading = pane.querySelector<HTMLElement>('h2');
+  const first = control() ?? heading;
+  if (first === heading && heading) rest(heading);
+  else first?.focus({ preventScroll: true });
   const observer = new MutationObserver(() => {
     const late = target();
-    if (!late) return;
-    observer.disconnect();
-    late.focus({ preventScroll: true });
+    if (late) {
+      observer.disconnect();
+      late.focus({ preventScroll: true });
+      return;
+    }
+    // A section still loading starts on its heading; its first control takes
+    // over when it arrives, unless the player has moved.
+    const arrived = control();
+    if (arrived && heading && document.activeElement === heading) arrived.focus({ preventScroll: true });
   });
   observer.observe(pane, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-pad-default', 'disabled'] });
   return () => observer.disconnect();
@@ -93,15 +104,27 @@ export function focusSectionDefault(pane: HTMLElement): () => void {
  * disabled (Scan while scanning), re-rendered (a toggled setting) or arrived
  * late (picks still calculating). Otherwise the next press acts from nowhere
  * and nothing on screen shows where the player is. Focus goes to the control
- * nearest where it last was, else to the surface's default.
+ * nearest where it last was, else to the surface's default, else to the
+ * shown section's heading.
  */
 export function recoverFocus(root: HTMLElement, last: DOMRect | null): boolean {
   const active = document.activeElement;
-  if (active && active !== document.body && active.isConnected) return false;
-  const candidates = focusables(scope(root));
-  if (!candidates.length) return false;
+  // A heading holding the cursor only while its section has nothing to press
+  // gives it up to the first control that appears there.
+  const resting = active instanceof HTMLElement && active.isConnected && active.dataset.padRest !== undefined ? active : null;
+  if (active && active !== document.body && active.isConnected && !resting) return false;
+  const candidates = focusables(resting?.closest<HTMLElement>('.gm-pane') ?? scope(root));
+  if (!candidates.length) {
+    if (resting) return false;
+    // Nothing left to press (Connect became "0 listings"): the section's
+    // heading holds the cursor, as when the section opened with nothing.
+    const heading = scope(root).querySelector<HTMLElement>('.gm-pane:not([hidden]) h2');
+    if (!heading) return false;
+    rest(heading);
+    return true;
+  }
   let target = candidates.find((element) => element.dataset.padDefault !== undefined) ?? candidates[0];
-  if (last) {
+  if (last && !resting) {
     const distance = (element: HTMLElement) => {
       const box = element.getBoundingClientRect();
       return Math.hypot(box.left + box.width / 2 - (last.left + last.width / 2), box.top + box.height / 2 - (last.top + last.height / 2));
@@ -110,6 +133,12 @@ export function recoverFocus(root: HTMLElement, last: DOMRect | null): boolean {
   }
   focus(target);
   return true;
+}
+
+function rest(heading: HTMLElement) {
+  if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
+  heading.dataset.padRest = '';
+  heading.focus({ preventScroll: true });
 }
 
 function step(input: HTMLInputElement, up: boolean) {
@@ -168,7 +197,7 @@ export function startNavigator(root: HTMLElement, handlers: NavigatorHandlers, o
     frame = requestAnimationFrame(poll);
     if (!document.hasFocus()) return;
     const active = document.activeElement;
-    if (active instanceof HTMLElement && active !== document.body && active.isConnected) last = active.getBoundingClientRect();
+    if (active instanceof HTMLElement && active !== document.body && active.isConnected && active.dataset.padRest === undefined) last = active.getBoundingClientRect();
     else recoverFocus(root, last);
     if (typeof navigator.getGamepads !== 'function') return;
     const held = new Set<PadAction>();

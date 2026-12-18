@@ -29,7 +29,7 @@
   let usable = $derived(presenceUsable(status));
   let problem = $derived(status ? presenceProblem(status) : null);
   let aside = $derived(status ? presenceAside(status) : null);
-  let tone = $derived(status?.problem === 'not_verified' ? 'bad' : status && presenceHiddenWhilePlaying(status) ? 'warn' : null);
+  let tone = $derived(status?.problem === 'not_verified' ? 'bad' : status && presenceHiddenWhilePlaying(status) ? 'act' : null);
 
   $effect(() => {
     if (!open) return;
@@ -157,9 +157,10 @@
     color: var(--fg); background: transparent; border: 1px solid var(--border); border-radius: var(--radius-ctl); cursor: pointer; white-space: nowrap;
   }
   .trigger:hover { border-color: var(--accent); }
-  /* Playing while Invisible: the action-needed edge. */
+  /* Playing while Invisible: the ink action edge, since going online is
+     something to do, not a reason to distrust anything. */
   /* The edge is drawn inside the existing padding: widening the trigger here rewrapped the strip. */
-  .trigger[data-tone="warn"] { border-color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
+  .trigger[data-tone="act"] { border-color: var(--fg); box-shadow: inset 3px 0 0 var(--fg); }
   .trigger[data-tone="bad"] { border-color: var(--bad); }
   .aside { display: inline-grid; align-items: center; justify-items: start; }
   .aside > * { grid-area: 1 / 1; }
@@ -191,7 +192,7 @@
   .keep { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s1) var(--s3) var(--s2); }
   hr { width: 100%; margin: var(--s1) 0; border: 0; border-top: 1px var(--rule) var(--hairline); }
   .now { margin: 0; padding: var(--s1) var(--s3); font-size: var(--text-caption); color: var(--muted); }
-  .note { margin: var(--s1) var(--s3); padding-left: var(--s3); border-left: 3px solid var(--warn); font-size: var(--text-caption); line-height: var(--leading-body); color: var(--fg); }
+  .note { margin: var(--s1) var(--s3); padding-left: var(--s3); border-left: 3px solid var(--fg); font-size: var(--text-caption); line-height: var(--leading-body); color: var(--fg); }
   .note.bad { border-left-color: var(--bad); }
   .note .btn { margin-top: var(--s2); }
   .more { padding: var(--s2) var(--s3) var(--s1); text-align: left; font: inherit; font-size: var(--text-caption); color: var(--fg); background: transparent; border: 0; cursor: pointer; }

@@ -690,7 +690,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         <button data-shell type="button" class="nav-item" class:active={effectiveView === 'orders'} aria-current={effectiveView === 'orders' ? 'page' : undefined} onclick={() => filters.setView('orders')}>
           <NavIcon name="orders" />
           <span data-shell class="label">{t('shell.nav.orders')}</span>
-          {#if ordersToFix > 0}<span data-shell class="badge warn" title={t('shell.nav.ordersToFix', { count: ordersToFix })}>{ordersToFix}</span>{/if}
+          {#if ordersToFix > 0}<span data-shell class="badge fix" title={t('shell.nav.ordersToFix', { count: ordersToFix })}>{ordersToFix}</span>{/if}
         </button>
         <button data-shell type="button" class="nav-item" class:active={effectiveView === 'watches'} aria-current={effectiveView === 'watches' ? 'page' : undefined} onclick={() => filters.setView('watches')}>
           <NavIcon name="watches" />
@@ -760,7 +760,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {:else}
     {@render marketAnnouncement()}
     {#if advisorResult.error && !filterState.adviceOnly && ['sell', 'sets', 'session'].includes(effectiveView)}
-      <div class="ui-notice" data-tone="warn" role="status">{t('shell.adviceUnavailable', { error: advisorResult.error })} <button class="btn" use:busy={advisorResult.phase === 'loading'} onclick={() => workspace.calculationEpoch += 1}>{advisorResult.phase === 'loading' ? t('shell.retryingCalculations') : t('shell.retryCalculations')}</button></div>
+      <div class="ui-notice" data-tone="bad" role="status">{t('shell.adviceUnavailable', { error: advisorResult.error })} <button class="btn" use:busy={advisorResult.phase === 'loading'} onclick={() => workspace.calculationEpoch += 1}>{advisorResult.phase === 'loading' ? t('shell.retryingCalculations') : t('shell.retryCalculations')}</button></div>
     {/if}
 
     <!-- Each view stays mounted once visited and is hidden while another is
@@ -997,7 +997,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     </section>
   {/if}
   {#if trayHint}
-    <div data-shell class="card ui-panel warn-banner general-banner" role="status">
+    <div data-shell class="card ui-panel action-banner general-banner" role="status">
       <div data-shell class="gb-body">
         {t('shell.tray')}
       </div>
@@ -1007,7 +1007,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     </div>
   {/if}
   {#if autoScan.pending}
-    <div data-shell class="card ui-panel warn-banner general-banner" role="status">
+    <div data-shell class="card ui-panel action-banner general-banner" role="status">
       <div data-shell class="gb-body">
         {t('shell.autoScanDone', { time: new Date(autoScan.pending.at).toLocaleTimeString(formatLocale()) })}
       </div>

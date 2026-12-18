@@ -82,7 +82,19 @@
   // Embedded in the desktop hand-off panel on the hosted landing: no panel
   // chrome of its own, and the Sell tab shows the visitor's own rows (the
   // hand-off table) instead of a sample, so the two pitches are one.
-  let { ownRows, embedded = false }: { ownRows?: import('svelte').Snippet; embedded?: boolean } = $props();
+  let {
+    ownRows,
+    embedded = false,
+    title = 'The rest of the app, in miniature',
+    getApp = { href: '#desktop', label: '↑ get the app' },
+  }: {
+    ownRows?: import('svelte').Snippet;
+    embedded?: boolean;
+    /** The downloads page has no first part for "the rest of" to follow. */
+    title?: string;
+    /** Where the downloads are on this page. */
+    getApp?: { href: string; label: string };
+  } = $props();
   let active = $state<TabId>('sell');
 
   function focusTab(id: TabId): void {
@@ -159,9 +171,9 @@
   const ledgerNet = ledger.reduce((n, t) => n + t.plat, 0);
 
   const orders = [
-    { item: 'Arcane Grace', listed: 96, live: 96, fix: '', why: 'top of book', bad: false },
-    { item: 'Primed Flow', listed: 52, live: 44, fix: '52p → 44p', why: 'above the lowest other ask', bad: true },
-    { item: 'Saryn Prime Set', listed: 88, live: 88, fix: '', why: 'top of book', bad: false },
+    { item: 'Arcane Grace', listed: 96, live: 96, fix: '', why: 'top of book', attn: false },
+    { item: 'Primed Flow', listed: 52, live: 44, fix: '52p → 44p', why: 'above the lowest other ask', attn: true },
+    { item: 'Saryn Prime Set', listed: 88, live: 88, fix: '', why: 'top of book', attn: false },
   ];
 
   const advisor = [
@@ -325,7 +337,7 @@
                       <td class="l"><span class="type" class:buy={e.plat < 0}>{e.kind}</span></td>
                       <td class="l">{e.item}</td>
                       <td class="l">{e.who}</td>
-                      <td class:good={e.plat > 0} class:bad={e.plat < 0}>{e.plat > 0 ? '+' : '−'}{Math.abs(e.plat)}<span class="unit">p</span></td>
+                      <td class:good={e.plat > 0}>{e.plat > 0 ? '+' : '−'}{Math.abs(e.plat)}<span class="unit">p</span></td>
                     </tr>
                   {/each}
                   <tr class="sum">
@@ -349,7 +361,7 @@
                       <td class="l">{o.item}</td>
                       <td class="fg">{o.listed}<span class="unit">p</span></td>
                       <td>{o.live}<span class="unit">p</span></td>
-                      <td class="reason" class:bad={o.bad}>
+                      <td class="reason" class:fix={o.attn}>
                         {#if o.fix}<span class="fix">{o.fix}</span>{/if}{o.why}
                       </td>
                     </tr>
@@ -405,7 +417,7 @@
 {:else}
 <section class="wrap tw rail-panel" aria-labelledby="feature-rail-h">
   <div class="rail">
-    <h3 id="feature-rail-h">The rest of the app, in miniature</h3>
+    <h3 id="feature-rail-h">{title}</h3>
     <span class="exp">Eight surfaces behind the scan · every number below is a sample</span>
   </div>
 
@@ -414,7 +426,7 @@
   <div class="line">
     <span class="exp">All of it runs on your machine against the inventory the scan read. Nothing is uploaded; no warframe.market login until you list.</span>
     <span class="grow"></span>
-    <a href="#desktop">↑ get the app</a>
+    <a href={getApp.href}>{getApp.label}</a>
   </div>
 </section>
 {/if}
@@ -480,14 +492,13 @@
   .mini .note { font-family: var(--font-body); }
   .mini .fix { font-weight: 600; color: var(--fg); margin-right: var(--s2); }
   .mini tr.sum td { border-top: 1px solid var(--border); color: var(--muted); }
-  .mini tr.sum td.score { color: var(--good); }
+  .mini tr.sum td.score { color: var(--fg); }
   /* Relic drop rarity, as the planner shows it: a single C / U / R initial in
      front of the name (its own column would get stretched by auto layout). */
   .mini .rar { display: inline-block; width: 1.25rem; font-family: var(--font-mono); font-weight: 600; color: var(--muted); }
   .mini .rar.U { color: var(--muted); }
-  .mini .rar.R { color: var(--warn); }
+  .mini .rar.R { color: var(--fg); }
   .mini .good { color: var(--good); }
-  .mini .bad { color: var(--bad); }
   .mini .fg { color: var(--fg); }
   /* The shared tag rule carries a left margin for the "Item …tag" case; a tag
      that IS the cell shouldn't be indented by it. */

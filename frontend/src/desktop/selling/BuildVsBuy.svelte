@@ -112,7 +112,7 @@
               {:else if path.savingVsSet > 0}
                 <span class="good">−{Math.round(path.savingVsSet)}p</span>
               {:else if path.savingVsSet < 0}
-                <span class="bad">+{Math.round(-path.savingVsSet)}p</span>
+                +{Math.round(-path.savingVsSet)}p
               {:else}
                 0p
               {/if}
@@ -207,9 +207,6 @@
   }
   .good {
     color: var(--good);
-  }
-  .bad {
-    color: var(--bad);
   }
   .unknown {
     color: var(--muted);

@@ -78,7 +78,7 @@
         {@const tier = listed ? controller.itemTier(listed) : ''}
         <li>
           {#if controller.canFix(issue)}
-            <button type="button" class="gm-row issue" data-pad-default={index === padDefault ? '' : undefined} disabled={controller.busyIds.has(issue.id)} onclick={() => { if (controller.healthConfirmId === issue.id) { controller.healthConfirmId = null; void controller.applyFix(issue); } else controller.armOrFix(issue); }}>
+            <button type="button" class="gm-row issue" class:action-edge={!controller.uncertain(issue)} class:caution-edge={controller.uncertain(issue)} data-pad-default={index === padDefault ? '' : undefined} disabled={controller.busyIds.has(issue.id)} onclick={() => { if (controller.healthConfirmId === issue.id) { controller.healthConfirmId = null; void controller.applyFix(issue); } else controller.armOrFix(issue); }}>
               <span class="gm-main">
                 <span class="gm-name">{issue.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
                 <span class="gm-sub">{controller.healthWhy(issue)}</span>
@@ -87,7 +87,7 @@
             </button>
           {:else if controller.keepRulesFor(issue)}
             <!-- Nothing to lower to: keeping fewer is the fix the pad can reach. -->
-            <button type="button" class="gm-row issue" data-pad-default={index === padDefault ? '' : undefined} onclick={() => controller.keepRulesFor(issue)?.()}>
+            <button type="button" class="gm-row issue" class:action-edge={!controller.uncertain(issue)} class:caution-edge={controller.uncertain(issue)} data-pad-default={index === padDefault ? '' : undefined} onclick={() => controller.keepRulesFor(issue)?.()}>
               <span class="gm-main">
                 <span class="gm-name">{issue.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
                 <span class="gm-sub">{controller.healthWhy(issue)}</span>
@@ -96,7 +96,7 @@
             </button>
           {:else}
             <!-- svelte-ignore a11y_no_noninteractive_tabindex (Nothing to press: the reason says what the player can do, and the row still takes focus so the cursor shows where they are, as a Ledger row does.) -->
-            <div class="gm-row issue static" tabindex="0" data-pad-default={index === padDefault ? '' : undefined}>
+            <div class="gm-row issue static" class:action-edge={!controller.uncertain(issue)} class:caution-edge={controller.uncertain(issue)} tabindex="0" data-pad-default={index === padDefault ? '' : undefined}>
               <span class="gm-main">
                 <span class="gm-name">{issue.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
                 <span class="gm-sub">{controller.healthWhy(issue)}</span>

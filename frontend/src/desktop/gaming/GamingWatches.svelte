@@ -109,7 +109,7 @@
     <ul class="gm-list" data-pad-scroll bind:this={list}>
       {#each watches as w, row (w.id)}
         <li>
-          <button type="button" class="gm-row" class:issue={hit(w)} data-pad-default={row === 0 ? '' : undefined}
+          <button type="button" class="gm-row" class:hit={hit(w)} data-pad-default={row === 0 ? '' : undefined}
             data-item-slug={w.slug} data-item-name={w.name} disabled={busy === w.id}
             aria-label={armed === w.id ? t('watches.confirmRemove', { item: w.name }) : t('watches.removeItem', { item: w.subtype ? `${w.name} · ${w.subtype}` : w.name })}
             onclick={() => press(w, row)} onblur={() => { if (armed === w.id) armed = null; }}>

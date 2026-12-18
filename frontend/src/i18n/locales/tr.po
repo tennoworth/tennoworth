@@ -4525,7 +4525,7 @@ msgctxt "sets.healthy"
 msgid "Healthy set volume."
 msgstr "Sağlıklı set hacmi."
 
-#. Explanation. Keep <bad> and <good> around the prices; they colour them.
+#. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
 msgctxt "sets.buy"
 msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
@@ -10222,6 +10222,12 @@ msgctxt "inbox.pages"
 msgid "Notification pages"
 msgstr "Bildirim sayfaları"
 
+#. In a Baro notice, after an item name: what the item sells for per 100 ducats it costs. price is a number with one decimal.
+#, fuzzy
+msgctxt "note.per100Ducats"
+msgid "{price} plat per 100 ducats"
+msgstr "100 Ducat başına {price} plat"
+
 #. Notification category.
 #, fuzzy
 msgctxt "note.cat.trades"
@@ -10371,12 +10377,6 @@ msgstr "son verideki satış fiyatlarıyla"
 msgctxt "note.atSnapshot"
 msgid "at snapshot asking prices"
 msgstr "verideki satış fiyatlarıyla"
-
-#. Platinum per ducat.
-#, fuzzy
-msgctxt "note.perDucat"
-msgid "{price}p/ducat"
-msgstr "{price}p/Ducat"
 
 #. Note.
 #, fuzzy
@@ -12973,11 +12973,12 @@ msgctxt "baro.calculating"
 msgid "Calculating scrap plan…"
 msgstr "Ducata çevirme planı hesaplanıyor…"
 
-#. Line above the table.
+#. Line above the table, whose ratio column reads p/100d.
 #, fuzzy
+#| msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
 msgctxt "baro.ranked"
-msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
-msgstr "{count, plural, one {# öge} other {# öge}} · harcanan Ducat başına geri dönen plata göre sıralı."
+msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per 100 ducats spent."
+msgstr "{count, plural, one {# öge} other {# öge}} · harcanan her 100 Ducat başına geri dönen plata göre sıralı."
 
 #. Warning.
 #, fuzzy
@@ -13056,24 +13057,17 @@ msgctxt "baro.col.baseline"
 msgid "90d"
 msgstr "90g"
 
-#. Column header: platinum per ducat.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "baro.col.perDucat"
-msgid "p/ducat"
-msgstr "p/Ducat"
-
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
 msgstr "En ucuz satış fiyatlarından en fazla beşinin ortalaması."
 
-#. Tooltip on the p/ducat column header.
+#. Tooltip on the p/100d column header.
 #, fuzzy
-msgctxt "baro.col.perDucatHint"
-msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr "Eşyanın maliyetindeki her Ducat başına satıldığı platin. Liste buna göre sıralanır."
+msgctxt "baro.col.per100Hint"
+msgid "Platinum the item sells for per 100 ducats it costs. The list is sorted by this."
+msgstr "Ögenin, maliyetinin her 100 Ducat’ı başına satıldığı platin. Liste buna göre sıralanır."
 
 #. Column header.
 #. Max 12 characters.
@@ -13938,13 +13932,6 @@ msgctxt "market.yearDown"
 msgid "Latest daily median {pct}% below where it was a year ago ({from}p → {to}p; year low {low}p, high {high}p)"
 msgstr "Son günlük medyan bir yıl öncesinin %{pct} altında ({from}p → {to}p; yıllık en düşük {low}p, en yüksek {high}p)"
 
-#. Unit after a change: over one year.
-#. Max 3 characters.
-#, fuzzy
-msgctxt "market.oneYear"
-msgid "1y"
-msgstr "1y"
-
 #. Tooltip.
 #, fuzzy
 msgctxt "market.medianUp"
@@ -14164,6 +14151,25 @@ msgctxt "market.matches"
 msgid "{count, plural, one {Item · # match} other {Item · # matches}}"
 msgstr "{count, plural, one {Öge · # eşleşme} other {Öge · # eşleşme}}"
 
+#. Column header when the table shows only some matches: shown is how many rows it holds, # is every match.
+#, fuzzy
+#| msgid "Item · {shown} of {total} matches"
+msgctxt "market.matchesOf"
+msgid "{total, plural, one {Item · {shown} of # match} other {Item · {shown} of # matches}}"
+msgstr "{total, plural, one {Öge · # eşleşmeden {shown}} other {Öge · # eşleşmeden {shown}}}"
+
+#. Button under the search results: shows every match, 50 to a page. count is how many matched.
+#, fuzzy
+msgctxt "market.browseAll"
+msgid "Browse all {count}"
+msgstr "Tümüne göz at ({count})"
+
+#. Screen reader name of the pager under the search results.
+#, fuzzy
+msgctxt "market.searchPages"
+msgid "Search result pages"
+msgstr "Arama sonucu sayfaları"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "market.col.avgSell"
@@ -14209,45 +14215,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "Canlı alıcılar ÷ canlı satıcılar - > 1, alıcıların satıcılardan fazla olduğu anlamına gelir"
 
-#. Column header.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "market.col.own"
-msgid "Own"
-msgstr "Sahip"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.ownHelp"
-msgid "How many you own - filled by the desktop scan"
-msgstr "Kaç tanesine sahip olduğun - masaüstü taramasıyla doldurulur"
-
-#. Column header.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "market.col.priority"
-msgid "Priority"
-msgstr "Öncelik"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.priorityHelp"
-msgid "Priority from price, likely sell-through, and bounded DE usage - filled by the desktop scan"
-msgstr "Fiyat, olası satılma oranı ve sınırlı DE kullanım verisinden öncelik - masaüstü taramasıyla doldurulur"
-
-#. Column header.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "market.col.stack"
-msgid "Stack value"
-msgstr "Yığın değeri"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.stackHelp"
-msgid "Sellable copies × the 48 h average trade price - filled by the desktop scan"
-msgstr "Satılabilir kopyalar × 48 saatlik ortalama takas fiyatı - masaüstü taramasıyla doldurulur"
-
 #. Text before a link. Keep the trailing space.
 #, fuzzy
 msgctxt "market.handoffBefore"
@@ -14280,8 +14247,9 @@ msgstr "Sahip · Öncelik · Yığın değeri, Envanterini taradığında dolar 
 
 #. Empty state.
 #, fuzzy
+#| msgid "No priceable items match “{query}”."
 msgctxt "market.noMatch"
-msgid "No priceable items match “{query}”."
+msgid "No tradeable item matches “{query}”. Check the spelling, or try part of the name."
 msgstr "“{query}” ile eşleşen fiyatlanabilir öge yok."
 
 #. Tooltip.
@@ -14292,15 +14260,17 @@ msgstr "Son fiyatı 90 günlük medyanla karşılaştırır. Yalnızca 48 saatte
 
 #. Section heading.
 #, fuzzy
+#| msgid "▲ Rising"
 msgctxt "market.rising"
-msgid "▲ Rising"
-msgstr "▲ Yükselenler"
+msgid "Rising"
+msgstr "Yükselenler"
 
 #. Section heading.
 #, fuzzy
+#| msgid "▼ Falling"
 msgctxt "market.falling"
-msgid "▼ Falling"
-msgstr "▼ Düşenler"
+msgid "Falling"
+msgstr "Düşenler"
 
 #. Section note.
 #, fuzzy
@@ -14392,17 +14362,12 @@ msgctxt "market.baroTable"
 msgid "Baro stock table"
 msgstr "Baro stok tablosu"
 
-#. Column header.
+#. Note after Baro’s location when the stock listed is from a past visit.
 #, fuzzy
+#| msgid "Last visit’s stock"
 msgctxt "market.lastStock"
-msgid "Last visit’s stock"
-msgstr "Son ziyaretin stoku"
-
-#. Column header.
-#, fuzzy
-msgctxt "market.stock"
-msgid "Stock"
-msgstr "Stok"
+msgid "stock from his last visit"
+msgstr "son ziyaretindeki stok"
 
 #. Tooltip.
 #, fuzzy
@@ -15014,8 +14979,8 @@ msgstr "Fiyatlar ne kadar güncel?"
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.prices.a"
-msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old, amber under 24 h, red after."
-msgstr "Üretim sunucumuz warframe.market verisini her 3 saatte bir çeker ve ortaya çıkan <code>market.json</code> dosyasını doğrudan sunar. “Pazar verisi” yanındaki nokta, veri 4 saatten yeniyse yeşil, 24 saatten yeniyse sarı, daha eskiyse kırmızıdır."
+msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old and plain under 24 h; after that an amber “stale” tag takes its place."
+msgstr "Üretim sunucumuz warframe.market verisini her 3 saatte bir çeker ve ortaya çıkan <code>market.json</code> dosyasını doğrudan sunar. “Pazar verisi” yanındaki nokta, veri 4 saatten yeniyse yeşil, 24 saatten yeniyse nötr renktedir; daha eskiyse yerini sarı bir “Eski” etiketi alır."
 
 #. Question. WFM = warframe.market.
 #, fuzzy

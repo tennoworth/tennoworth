@@ -453,7 +453,7 @@ test('selling tables label pick facts and retain readable item identities', asyn
   await page.goto('/?preview-desktop&sample');
   await page.locator('.sidebar').getByRole('button', { name: /^Sell/ }).click();
   const picks = page.getByRole('region', { name: 'Top picks', exact: true });
-  await expect(picks.getByRole('columnheader')).toHaveText(['Item', 'Actions', 'Low ask', 'Vol 48h', 'Why list now']);
+  await expect(picks.getByRole('columnheader')).toHaveText(['Item', 'Actions', 'Low ask', 'Trend', 'Vol 48h', 'Why list now']);
   for (const selector of ['.picks-table td:first-child', '.results tbody td:first-child']) {
     const widths = await page.locator(selector).evaluateAll(cells => cells.map(cell => cell.getBoundingClientRect().width));
     expect(widths.length).toBeGreaterThan(0);
@@ -1024,7 +1024,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.locator('.sidebar').getByRole('button', { name: /^Notifications/ }).click();
     const body = page.locator('.notification-entry .entry-content');
     await expect(body).toContainText('Primed Flow');
-    await expect(body).toContainText('0.29p/ducat');
+    await expect(body).toContainText('28.6 plat per 100 ducats');
     await expect(body.locator('.yield-strip')).toContainText('180d');
     await expect(body).toContainText('Arrival can depress prices; resale is not guaranteed.');
     for (const width of [1440, 768, 320]) {
@@ -1037,7 +1037,7 @@ for (const theme of ['light', 'dark'] as const) {
     const board = page.locator('.board');
     const priced = board.getByRole('row', { name: /Primed Flow/ });
     await expect(priced).toContainText('100p');
-    await expect(priced).toContainText('0.29');
+    await expect(priced).toContainText('28.6p');
     await expect(priced).toContainText('buy · hold');
     await expect(page.locator('.baro-detail')).toContainText('180d');
     await expect(page.locator('.baro-detail')).toContainText('4');
@@ -1256,3 +1256,132 @@ test('Sell filters popover closes on Escape and returns focus to its trigger', a
   await expect(panel).toBeHidden();
   await expect(summary).toBeFocused();
 });
+
+// A control measured against what it sits on: its text on its own fill, its
+// fill against its parent's, and its focus outline against what is behind
+// the outline (its own fill when drawn inside, the parent's when outside).
+async function onRail(control: Locator) {
+  return control.evaluate((element) => {
+    const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const rgb = (value: string) => { canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = value; canvas.fillRect(0, 0, 1, 1); return [...canvas.getImageData(0, 0, 1, 1).data]; };
+    const luminance = ([r, g, b]: number[]) => [r, g, b].map(v => v / 255)
+      .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+      .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+    const ratio = (a: number[], b: number[]) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+    const fillOf = (node: Element | null) => {
+      for (; node; node = node.parentElement) { const colour = rgb(getComputedStyle(node).backgroundColor); if (colour[3] > 128) return colour; }
+      return [255, 255, 255, 255];
+    };
+    const style = getComputedStyle(element);
+    const fill = fillOf(element), rail = fillOf(element.parentElement);
+    const behind = parseFloat(style.outlineOffset) < 0 ? fill : rail;
+    return {
+      text: ratio(rgb(style.color), fill),
+      fill: fill.join(),
+      fillVsRail: ratio(fill, rail),
+      outline: style.outlineStyle === 'none' || parseFloat(style.outlineWidth) === 0 ? 1 : ratio(rgb(style.outlineColor), behind),
+    };
+  });
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`${scheme} controls on title rails stay readable on hover and focus, and the controller cursor is never a fill`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/?preview-desktop&gaming&sample=session');
+    const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+    await expect(tab('Sell now')).toHaveAttribute('aria-selected', 'true');
+    const away = () => page.mouse.move(1, 790);
+
+    // An unselected tab under the pointer takes the rail's own tint.
+    await tab('Rewards').hover();
+    let state = await onRail(tab('Rewards'));
+    expect(state.text).toBeGreaterThanOrEqual(4.5);
+    expect(state.fillVsRail).toBeGreaterThan(1.2);
+    // The selected tab is the inversion, and stays so under the pointer.
+    await tab('Sell now').hover();
+    state = await onRail(tab('Sell now'));
+    expect(state.text).toBeGreaterThanOrEqual(4.5);
+    expect(state.fillVsRail).toBeGreaterThanOrEqual(3);
+    await away();
+    // The controller cursor is an outline and never a fill, so it cannot be
+    // mistaken for the selected tab: an unselected tab under it stays
+    // unfilled, and the selected tab keeps exactly its own fill.
+    const selected = await onRail(tab('Sell now'));
+    expect(selected.outline).toBe(1);
+    await tab('Rewards').focus();
+    state = await onRail(tab('Rewards'));
+    expect(state.text).toBeGreaterThanOrEqual(4.5);
+    expect(state.fillVsRail).toBeLessThan(1.1);
+    expect(state.outline).toBeGreaterThanOrEqual(3);
+    // Its outline reaches past the tab (offset plus width) but stops short
+    // of the selected neighbour's fill, so the two never read as one shape.
+    const reach = await tab('Rewards').evaluate((el) => { const s = getComputedStyle(el); return parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth); });
+    const [selectedBox, cursorBox] = [(await tab('Sell now').boundingBox())!, (await tab('Rewards').boundingBox())!];
+    expect(cursorBox.x - reach - (selectedBox.x + selectedBox.width)).toBeGreaterThanOrEqual(2);
+    expect(cursorBox.y - reach).toBeGreaterThanOrEqual(0);
+    await tab('Sell now').focus();
+    state = await onRail(tab('Sell now'));
+    expect(state.fill).toBe(selected.fill);
+    expect(state.outline).toBeGreaterThanOrEqual(3);
+    // The same cursor on a pick: an outline over the row's own fill.
+    const row = page.locator('.gm-pane:not([hidden]) .gm-row').first();
+    const rowRest = await onRail(row);
+    await row.focus();
+    state = await onRail(row);
+    expect(state.fill).toBe(rowRest.fill);
+    expect(state.outline).toBeGreaterThanOrEqual(3);
+
+    // Opening a section moves the cursor into it, never leaving it on a tab
+    // the pad cannot reach.
+    await tab('Orders').click();
+    const shown = () => page.locator('.gm-pane:not([hidden])').evaluate((pane) => pane.contains(document.activeElement));
+    await expect.poll(shown).toBe(true);
+    await page.keyboard.press('PageDown');
+    await expect(tab('Watches')).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(shown).toBe(true);
+    // A section with nothing to press puts the cursor on its heading.
+    await page.goto('/?preview-desktop&gaming&sample=empty');
+    await tab('Orders').click();
+    await expect(page.locator('.gm-pane:not([hidden]) h2')).toBeFocused();
+    // An Orders issue row under the cursor shows the 6px square.
+    await page.goto('/?preview-desktop&gaming&sample=orders-unowned');
+    await tab('Orders').click();
+    const issue = page.locator('.gm-pane:not([hidden]) .gm-row.issue').first();
+    await expect(issue).toBeFocused();
+    const square = await issue.evaluate((el) => { const s = getComputedStyle(el, '::after'); return { content: s.content, width: s.width, height: s.height, top: s.top, left: s.left, position: s.position }; });
+    expect(square).toMatchObject({ content: '""', width: '6px', height: '6px', position: 'absolute' });
+    const rowBox = (await issue.boundingBox())!;
+    const squareTop = await issue.evaluate((el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el, '::after'); return r.top + parseFloat(s.top) - parseFloat(s.height) / 2; });
+    expect(squareTop).toBeGreaterThan(rowBox.y);
+    expect(squareTop + 6).toBeLessThan(rowBox.y + rowBox.height);
+    // The inset outline covers the row's meaning edge, so the edge moves
+    // inside it; a dashed caution edge has to move too, or under the cursor
+    // nothing says the fix is uncertain.
+    for (const edge of ['action-edge', 'caution-edge']) {
+      await issue.evaluate((el, kind) => { el.classList.remove('action-edge', 'caution-edge'); el.classList.add(kind); }, edge);
+      await expect(issue).toBeFocused();
+      expect(await issue.evaluate((el) => getComputedStyle(el, '::before').left), edge).toBe('3px');
+    }
+
+    await page.setViewportSize({ width: 1360, height: 880 });
+    await page.goto('/?preview-desktop&sample=large');
+    await previewShell(page);
+    await page.getByRole('button', { name: 'List on WFM', exact: true }).click();
+    const close = page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).first();
+    await close.hover();
+    state = await onRail(close);
+    expect(state.text).toBeGreaterThanOrEqual(4.5);
+    expect(state.fillVsRail).toBeGreaterThan(1.2);
+    await page.keyboard.press('Escape');
+
+    await page.locator('.sidebar').getByRole('button', { name: 'Calendar', exact: true }).click();
+    await page.locator('main').getByRole('button', { name: 'Month', exact: true }).click();
+    const previous = page.locator('main .mhead button').first();
+    await previous.focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(previous).toBeFocused();
+    expect((await onRail(previous)).outline).toBeGreaterThanOrEqual(3);
+  });
+}

@@ -89,6 +89,10 @@ describe('MyOrdersPanel listing health', () => {
     ledger(NOT_OWNED);
     render(MyOrdersPanel, { props: { transport } });
     await screen.findByText('1 not owned');
+    // A verdict the app vouches for is something to act on: ink edge, not a caution.
+    const first = document.querySelector('td.health-cell .issue')!.closest('tr')!.querySelector('td.l')!;
+    expect(first.classList.contains('action-edge')).toBe(true);
+    expect(first.classList.contains('caution-edge')).toBe(false);
     await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     // Removing a live listing is consequential: one click arms, it does not act.
     expect(transport.deleteOrder).not.toHaveBeenCalled();
@@ -284,6 +288,9 @@ describe('MyOrdersPanel order verdicts', () => {
     expect(screen.getByText('1 not owned').classList.contains('bad')).toBe(false);
     expect(cell.closest('.issue')?.getAttribute('title')).toMatch(/check the listing yourself/);
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    // Only the uncertain verdict keeps the dashed caution.
+    expect(cell.closest('.issue')?.classList.contains('may')).toBe(true);
+    expect(cell.closest('tr')?.querySelector('td.l')?.classList.contains('caution-edge')).toBe(true);
   });
 
   it('advises on a ranked listing past its rank\'s free copies', async () => {

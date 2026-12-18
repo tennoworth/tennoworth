@@ -44,6 +44,9 @@ describe('problem history settings', () => {
     const { transport } = mount(recorded);
     await ready();
     await fireEvent.click(screen.getByRole('button', { name: 'Clear history' }));
+    // A question the player asked for is not a caution; the delete button carries the red.
+    expect(screen.getByRole('group', { name: /Delete the problem history/ }).dataset.tone).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Delete history' }).classList.contains('bad')).toBe(true);
     const cancel = screen.getByRole('button', { name: 'Cancel' });
     await waitFor(() => expect(document.activeElement).toBe(cancel));
     await fireEvent.keyDown(cancel, { key: 'Escape' });
@@ -110,7 +113,8 @@ describe('problem history settings', () => {
 
   it('says when the history cannot be saved or read', async () => {
     mount({ ...recorded, saved: false });
-    expect(await screen.findByText(/last only until TennoWorth closes/)).toBeTruthy();
+    // Entries being lost is a failure, so it reads in red rather than as a caution.
+    expect((await screen.findByText(/last only until TennoWorth closes/)).classList.contains('bad')).toBe(true);
     cleanup();
     const getDiagnostics = vi.fn<DiagnosticsCapability['getDiagnostics']>().mockRejectedValueOnce(new Error('busy')).mockResolvedValue(recorded);
     mount(recorded, { getDiagnostics });

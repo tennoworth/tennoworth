@@ -29,6 +29,18 @@ describe('RelicPlannerView', () => {
     expect(within(screen.getByRole('group', { name: 'Relics summary' })).getByText(/≈225/)).toBeTruthy();
   });
 
+  it('shows the winning Or sell price as the advice, never as an error', () => {
+    const plan = [entry('Meso O2 Relic', 9, 6.3, 15, 'sell-intact'), entry('Meso T7 Relic', 17, 5.3, 4, 'crack')];
+    const relicResult = new DomainResult<RelicPlanEntry[]>(() => []);
+    relicResult.value = plan;
+    relicResult.phase = 'done';
+    render(RelicPlannerView, { props: { relicResult, relicPlan: plan, relicSurfaceAge: null, onretry: () => {} } });
+    const [selling, cracking] = screen.getAllByTitle(/When this beats the crack EV, selling wins/);
+    expect(selling.classList.contains('ok-text')).toBe(true);
+    expect(cracking.classList.contains('ok-text')).toBe(false);
+    expect(document.querySelector('.bad-text')).toBeNull();
+  });
+
   it("cracks a relic anyway on the player's say-so, counts the crack and remembers it", async () => {
     const plan = [entry('Meso O2 Relic', 9, 6.3, 15, 'sell-intact'), entry('Meso T7 Relic', 17, 5.3, 0, 'crack')];
     const relicResult = new DomainResult<RelicPlanEntry[]>(() => []);

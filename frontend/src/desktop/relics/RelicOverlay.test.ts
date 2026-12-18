@@ -3,6 +3,7 @@ import { cleanup, screen, waitFor } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import fixture from '../../../../tests/fixtures/relic-ocr/result.json';
 import rewardPalette from '../../../../tests/fixtures/reward-palette.json';
+import cardEdges from '../../../../tests/fixtures/reward-card-edge.json';
 import { readFileSync } from 'node:fs';
 import { installTauri, removeTauri } from '../../dev/testing/test-utils.js';
 import RelicOverlay from './RelicOverlay.svelte';
@@ -67,6 +68,34 @@ describe('RelicOverlay', () => {
     expect(screen.getAllByText('BEST PLAT')).toHaveLength(1);
     expect(screen.getByText(/check name · 87%/)).toBeTruthy();
     expect(screen.getByText('180p').closest('article')?.textContent).not.toContain('BEST PLAT');
+    // A cached price is less certain than a live one and must not share its hue.
+    expect(screen.getByText('180p').closest('article')?.querySelector('.source')?.classList.contains('cached')).toBe(true);
+    expect(screen.getByText('42p').closest('article')?.querySelector('.source')?.classList.contains('cached')).toBe(false);
+  });
+
+  it('draws each card edge as the Wayland card does, low confidence first', async () => {
+    const handlers: Record<string, (event: { payload: unknown }) => void> = {};
+    installTauri(vi.fn(async () => null), vi.fn((name, handler) => {
+      handlers[name] = handler;
+      return Promise.resolve(() => {});
+    }));
+    render(RelicOverlay);
+    const slots = cardEdges.map((edge, index) => ({ ...fixture.slots[0], index, name: `Case ${index}`, bestPlatinum: edge.best_platinum, bestDucats: false, confidence: edge.confidence }));
+    handlers['relic-overlay:update']({ payload: { ...fixture, slots } });
+    await screen.findByText('Case 0');
+    // The stylesheet keys the edge on these classes: uncertain is the dashed
+    // warning edge, best the good one, neither the plain border.
+    const drawn = cardEdges.map((_, index) => {
+      const card = screen.getByText(`Case ${index}`).closest('article')!.classList;
+      // Both classes at once would leave the edge to rule order, the way the two
+      // renderers once disagreed.
+      if (card.contains('uncertain') && card.contains('best')) return { edge: 'both', dashed: false };
+      return card.contains('uncertain') ? { edge: 'warning', dashed: true } : card.contains('best') ? { edge: 'good', dashed: false } : { edge: 'border', dashed: false };
+    });
+    expect(drawn).toEqual(cardEdges.map(({ edge, dashed }) => ({ edge, dashed })));
+    const css = readFileSync('src/desktop/relics/RelicOverlay.svelte', 'utf8');
+    expect(css).toMatch(/\.reward\.uncertain \.inner \{[^}]*var\(--reward-warning\)[^}]*dashed/);
+    expect(css).toMatch(/\.reward\.best \.inner \{[^}]*var\(--reward-good\)/);
   });
 
   it('renders a missed reward placeholder without any recommendation', async () => {

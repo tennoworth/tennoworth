@@ -414,7 +414,7 @@
       <details class="troubleshooting" bind:open={troubleshootingOpen}>
         <summary>{t('settings.troubleshooting')}</summary>
         <div class="ui-setting-row"><div class="ui-setting-copy"><label for="overlay-diagnostics">{t('settings.diagnostics')}</label><p>{t('settings.diagnosticsHelp')}</p></div><label class="ui-setting-check"><input id="overlay-diagnostics" type="checkbox" checked={overlay.diagnostics} disabled={!overlay.enabled} use:pending={savingOverlay} onchange={(event) => saveOverlay({ ...overlay!, diagnostics: event.currentTarget.checked })}><span>{t('settings.enabled')}</span></label></div>
-        {#if overlay.diagnostics}<div class="diagnostics"><p class="warning">{t('settings.diagnosticsWarning')}</p><div class="ui-toolbar"><button class="btn" onclick={() => diagnosticsAction('open')}>{t('settings.openDiagnostics')}</button><button class="btn" onclick={() => diagnosticsAction('clear')}>{t('settings.clearDiagnostics')}</button></div></div>{/if}
+        {#if overlay.diagnostics}<div class="diagnostics"><p class="side-note">{t('settings.diagnosticsWarning')}</p><div class="ui-toolbar"><button class="btn" onclick={() => diagnosticsAction('open')}>{t('settings.openDiagnostics')}</button><button class="btn" onclick={() => diagnosticsAction('clear')}>{t('settings.clearDiagnostics')}</button></div></div>{/if}
         <div class="requirements">
           {#if overlayStatus}<p class="status">{t('settings.backends', { capture: overlayStatus.backend, display: overlayStatus.presentationBackend })}</p>{/if}
           <p class="exp">{t('settings.requirements')}</p>
@@ -521,10 +521,10 @@
     {/if}
     {#if updates?.linuxRequirement}
       {@const requirement = updates.linuxRequirement}
-      <p class="warning manual" data-testid="settings-linux-requirement">{[t('settings.linuxRequirement', { required: requirement.glibc_required }), requirement.glibc_found ? t('settings.linuxRequirementFound', { found: requirement.glibc_found }) : ''].filter(Boolean).join(' ')}</p>
+      <p class="side-note manual" data-testid="settings-linux-requirement">{[t('settings.linuxRequirement', { required: requirement.glibc_required }), requirement.glibc_found ? t('settings.linuxRequirementFound', { found: requirement.glibc_found }) : ''].filter(Boolean).join(' ')}</p>
     {/if}
     {#if updates?.needsManualInstall}
-      <p class="warning manual" data-testid="settings-update-manual-install">{t('settings.manualBefore')}<a href={LATEST_RELEASE_URL} target="_blank" rel="noopener noreferrer">{t('settings.latestRelease')}</a>{t('settings.manualAfter')}</p>
+      <p class="side-note manual action" data-testid="settings-update-manual-install">{t('settings.manualBefore')}<a href={LATEST_RELEASE_URL} target="_blank" rel="noopener noreferrer">{t('settings.latestRelease')}</a>{t('settings.manualAfter')}</p>
     {/if}
     {#if updates?.error}<p class="error inset" role="alert">{updates.error}</p>{/if}
   </SettingsSection>
@@ -549,9 +549,12 @@
   .status.ok::before, .glance strong.ok::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: var(--s2); background: var(--good); vertical-align: 1px; }
   .good { color: var(--good); }
   .diagnostics { padding: 0 var(--inset) var(--s4); display: flex; flex-direction: column; gap: var(--s3); }
-  .warning { margin: 0; padding-left: var(--s3); border-left: 2px solid var(--warn); color: var(--warn); font-size: var(--text-control); line-height: var(--leading-body); }
+  /* Notes about the player's own action or system are plain ink; installing by
+     hand is a next step, so it takes the ink action edge. */
+  .side-note { margin: 0; padding-left: var(--s3); border-left: 2px solid var(--border); color: var(--fg); font-size: var(--text-control); line-height: var(--leading-body); }
+  .side-note.action { border-left-color: var(--fg); }
   .error { margin: 0; color: var(--bad); font-size: var(--text-control); }
-  .warning.manual { margin: 0 var(--inset) var(--s4); }
+  .side-note.manual { margin: 0 var(--inset) var(--s4); }
   .logout-confirm { margin: 0 var(--inset) var(--s3); }
 
   /* The strip holds one to three cells, depending on what this build offers. */

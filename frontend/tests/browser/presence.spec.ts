@@ -172,27 +172,27 @@ for (const theme of ['light', 'dark'] as const) test(`${theme} playing while Inv
   const go = strip.getByRole('button', { name: 'Go online' });
   await expect(strip.locator('.presence .tag.auto')).toBeVisible();
   await expect(go).toHaveCount(0);
-  await expect(trigger).not.toHaveAttribute('data-tone', 'warn');
+  await expect(trigger).not.toHaveAttribute('data-tone', 'act');
 
   await trigger.click();
   await page.locator('#presence-menu input[value="invisible"]').check();
   await expect(trigger).toHaveAttribute('aria-busy', 'false');
   await page.keyboard.press('Escape');
-  await expect(trigger).toHaveAttribute('data-tone', 'warn');
+  await expect(trigger).toHaveAttribute('data-tone', 'act');
   await expect(strip.locator('.presence .tag.auto')).toHaveCount(0);
   await page.screenshot({ path: `test-results/responsive/presence-invisible-playing-${theme}.png`, clip: { x: 0, y: 0, width: page.viewportSize()!.width, height: 120 } });
 
   await go.click();
   await expect(trigger.locator('.current')).toHaveText(/Online in game/i);
   await expect(go).toHaveCount(0);
-  await expect(trigger).not.toHaveAttribute('data-tone', 'warn');
+  await expect(trigger).not.toHaveAttribute('data-tone', 'act');
 });
 
 test('Invisible after the game closes is expected: no warning, no Go online', async ({ page }) => {
   await page.goto('/?preview-desktop&sample&presence=closed');
   const strip = page.locator('.statusbar');
   await expect(strip.locator('.presence .trigger .current')).toHaveText(/Invisible/i);
-  await expect(strip.locator('.presence .trigger')).not.toHaveAttribute('data-tone', 'warn');
+  await expect(strip.locator('.presence .trigger')).not.toHaveAttribute('data-tone', 'act');
   await expect(strip.locator('.presence .tag.auto')).toBeVisible();
   await expect(strip.getByRole('button', { name: 'Go online' })).toHaveCount(0);
 });

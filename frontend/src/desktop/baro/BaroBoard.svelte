@@ -13,7 +13,7 @@
   import { useDesktopServices } from '../shell/desktop-context';
   const { ducatPlan, baroValue } = useDesktopServices();
   import { glyphFor } from '../../ui/glyphs';
-  import { plat } from '../../ui/format';
+  import { per100Ducats, plat } from '../../ui/format';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import Rich from '../../ui/Rich.svelte';
   import type { Market, OwnedRecord } from '../../contracts/data';
@@ -94,9 +94,6 @@
   const verdictHint = (verdict: BaroVerdict) => t(`baro.hint.${verdict}`);
   const count = (n: number) => n.toLocaleString(formatLocale());
 
-  function ratio(n: number | null): string {
-    return n == null ? '-' : n.toLocaleString(formatLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }
   function credits(n: number | null | undefined): string {
     if (!n) return '-';
     return n >= 999_500
@@ -157,7 +154,7 @@
           <th scope="col" class="num">{t('baro.col.credits')}</th>
           <th scope="col" class="num" data-group>{t('baro.col.now')}</th>
           <th scope="col" class="num">{t('baro.col.baseline')}</th>
-          <th scope="col" class="num" data-group>{t('baro.col.perDucat')}</th>
+          <th scope="col" class="num" data-group>{t('table.col.plat_per_100d')}</th>
           <th scope="col" data-group data-key>{t('baro.col.verdict')}</th>
         </tr>
       </thead>
@@ -170,11 +167,11 @@
                 {row.item}
               </span>
             </th>
-            <td class="num ducat">{row.ducats == null ? '-' : count(row.ducats)}</td>
+            <td class="num">{row.ducats == null ? '-' : count(row.ducats)}</td>
             <td class="num muted">{credits(row.credits)}</td>
             <td class="num">{row.price == null ? '-' : `${plat(row.price, { useGrouping: false })}p`}</td>
             <td class="num muted">{row.baseline == null ? '-' : `${plat(row.baseline, { useGrouping: false })}p`}</td>
-            <td class="num">{ratio(row.platPerDucat)}</td>
+            <td class="num">{per100Ducats(row.platPerDucat)}{row.platPerDucat == null ? '' : 'p'}</td>
             <td>
               <span class="tag {row.verdict}" title={verdictHint(row.verdict)}>
                 {verdictLabel(row.verdict)}<span class="visually-hidden">: {verdictHint(row.verdict)}</span>
@@ -248,8 +245,10 @@
   .budget {
     max-width: 32rem;
   }
+  /* A shortfall is a fact to plan around, not doubt, so it is ink with weight. */
   .short {
-    color: var(--warn);
+    color: var(--fg);
+    font-weight: 600;
   }
   .stale {
     color: var(--warn);
@@ -308,9 +307,6 @@
   .muted {
     color: var(--muted);
   }
-  .ducat {
-    color: var(--ducat);
-  }
 
   .tag {
     margin-inline-start: 0;
@@ -353,7 +349,6 @@
     flex: 1 1 auto;
   }
   .pick-d {
-    color: var(--ducat);
     font-variant-numeric: tabular-nums;
   }
   .pick-p {
