@@ -1285,17 +1285,77 @@ async function onRail(control: Locator) {
 }
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`${scheme} controls on title rails stay readable on hover and focus`, async ({ page }) => {
+  test(`${scheme} controls on title rails stay readable on hover and focus, and the controller cursor is never a fill`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/?preview-desktop&gaming&sample=session');
     const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+    await expect(tab('Sell now')).toHaveAttribute('aria-selected', 'true');
+    const away = () => page.mouse.move(1, 790);
 
     // An unselected tab under the pointer takes the rail's own tint.
     await tab('Rewards').hover();
     let state = await onRail(tab('Rewards'));
     expect(state.text).toBeGreaterThanOrEqual(4.5);
     expect(state.fillVsRail).toBeGreaterThan(1.2);
+    // The selected tab is the inversion, and stays so under the pointer.
+    await tab('Sell now').hover();
+    state = await onRail(tab('Sell now'));
+    expect(state.text).toBeGreaterThanOrEqual(4.5);
+    expect(state.fillVsRail).toBeGreaterThanOrEqual(3);
+    await away();
+    // The controller cursor is an outline and never a fill, so it cannot be
+    // mistaken for the selected tab: an unselected tab under it stays
+    // unfilled, and the selected tab keeps exactly its own fill.
+    const selected = await onRail(tab('Sell now'));
+    expect(selected.outline).toBe(1);
+    await tab('Rewards').focus();
+    state = await onRail(tab('Rewards'));
+    expect(state.text).toBeGreaterThanOrEqual(4.5);
+    expect(state.fillVsRail).toBeLessThan(1.1);
+    expect(state.outline).toBeGreaterThanOrEqual(3);
+    // Its outline reaches past the tab (offset plus width) but stops short
+    // of the selected neighbour's fill, so the two never read as one shape.
+    const reach = await tab('Rewards').evaluate((el) => { const s = getComputedStyle(el); return parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth); });
+    const [selectedBox, cursorBox] = [(await tab('Sell now').boundingBox())!, (await tab('Rewards').boundingBox())!];
+    expect(cursorBox.x - reach - (selectedBox.x + selectedBox.width)).toBeGreaterThanOrEqual(2);
+    expect(cursorBox.y - reach).toBeGreaterThanOrEqual(0);
+    await tab('Sell now').focus();
+    state = await onRail(tab('Sell now'));
+    expect(state.fill).toBe(selected.fill);
+    expect(state.outline).toBeGreaterThanOrEqual(3);
+    // The same cursor on a pick: an outline over the row's own fill.
+    const row = page.locator('.gm-pane:not([hidden]) .gm-row').first();
+    const rowRest = await onRail(row);
+    await row.focus();
+    state = await onRail(row);
+    expect(state.fill).toBe(rowRest.fill);
+    expect(state.outline).toBeGreaterThanOrEqual(3);
+
+    // Opening a section moves the cursor into it, never leaving it on a tab
+    // the pad cannot reach.
+    await tab('Orders').click();
+    const shown = () => page.locator('.gm-pane:not([hidden])').evaluate((pane) => pane.contains(document.activeElement));
+    await expect.poll(shown).toBe(true);
+    await page.keyboard.press('PageDown');
+    await expect(tab('Watches')).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(shown).toBe(true);
+    // A section with nothing to press puts the cursor on its heading.
+    await page.goto('/?preview-desktop&gaming&sample=empty');
+    await tab('Orders').click();
+    await expect(page.locator('.gm-pane:not([hidden]) h2')).toBeFocused();
+    // An Orders issue row under the cursor shows the 6px square.
+    await page.goto('/?preview-desktop&gaming&sample=orders-unowned');
+    await tab('Orders').click();
+    const issue = page.locator('.gm-pane:not([hidden]) .gm-row.issue').first();
+    await expect(issue).toBeFocused();
+    const square = await issue.evaluate((el) => { const s = getComputedStyle(el, '::after'); return { content: s.content, width: s.width, height: s.height, top: s.top, left: s.left, position: s.position }; });
+    expect(square).toMatchObject({ content: '""', width: '6px', height: '6px', position: 'absolute' });
+    const rowBox = (await issue.boundingBox())!;
+    const squareTop = await issue.evaluate((el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el, '::after'); return r.top + parseFloat(s.top) - parseFloat(s.height) / 2; });
+    expect(squareTop).toBeGreaterThan(rowBox.y);
+    expect(squareTop + 6).toBeLessThan(rowBox.y + rowBox.height);
+
     await page.setViewportSize({ width: 1360, height: 880 });
     await page.goto('/?preview-desktop&sample=large');
     await previewShell(page);

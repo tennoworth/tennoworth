@@ -60,6 +60,20 @@ describe('pad actions', () => {
     expect(document.activeElement?.id).toBe('low');
   });
 
+  it('focus that fell to the page with nothing left to press goes to the section heading', () => {
+    // Orders' Connect turns into "0 listings", which is not a control.
+    document.body.innerHTML = '<main><div class="gm-pane"><h2 id="title">Orders</h2><p>0 listings</p></div><div class="gm-pane" hidden><h2>Watches</h2></div></main>';
+    (document.activeElement as HTMLElement | null)?.blur();
+    const root = document.querySelector('main')!;
+    expect(recoverFocus(root, null)).toBe(true);
+    expect(document.activeElement?.id).toBe('title');
+    // It holds the cursor only until something to press appears there.
+    expect(recoverFocus(root, null)).toBe(false);
+    root.querySelector('.gm-pane')!.insertAdjacentHTML('beforeend', '<button id="row">Row</button><button id="pick" data-pad-default>Pick</button>');
+    expect(recoverFocus(root, new DOMRect(0, 0, 10, 10))).toBe(true);
+    expect(document.activeElement?.id).toBe('pick');
+  });
+
   it('left and right step a focused number field; up and down never change it', () => {
     document.body.innerHTML = '<main><input id="n" type="number" value="5" min="1" max="9"></main>';
     const input = document.getElementById('n') as HTMLInputElement;
@@ -101,6 +115,24 @@ describe('section default focus', () => {
     addPick(root);
     await Promise.resolve();
     expect(document.activeElement?.id).toBe('retry');
+  });
+
+  it('falls back to the section heading when the section has no control', () => {
+    document.body.innerHTML = '<button id="tab" tabindex="-1">Orders</button><main><header><h2 id="title">Orders</h2></header><p>Nothing listed.</p></main>';
+    document.getElementById('tab')!.focus();
+    focusSectionDefault(document.querySelector('main')!);
+    expect(document.activeElement?.id).toBe('title');
+    expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('moves from the heading to the first control when it arrives', async () => {
+    document.body.innerHTML = '<main><h2 id="title">Orders</h2><ul></ul></main>';
+    const root = document.querySelector('main')!;
+    focusSectionDefault(root);
+    expect(document.activeElement?.id).toBe('title');
+    root.querySelector('ul')!.innerHTML = '<li><button id="row">Row</button></li>';
+    await Promise.resolve();
+    expect(document.activeElement?.id).toBe('row');
   });
 
   it('takes a default that is already there', () => {

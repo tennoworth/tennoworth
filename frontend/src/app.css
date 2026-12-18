@@ -136,6 +136,30 @@ html[data-layout="gaming"] { font-size: 18px; }
 /* A pad moves focus from script, which :focus-visible does not mark, so the
    dialogs Gaming Mode borrows from the desktop layout draw any focus. */
 html[data-layout="gaming"] :focus { outline: 3px solid var(--fg); outline-offset: 2px; }
+/* Gaming Mode's controller cursor, on every pad-focused control: a thick
+   ink outline (the rail's text colour on the tab rail) plus the row cursor's
+   square, and never a fill. A fill says "chosen" (the selected tab, a primary
+   action), so "where I am" must never look like it. Rows sit in scrolling
+   lists, so their outline is drawn inside; tabs and actions draw it outside,
+   on the surface around them, which also keeps it clear of a selected tab's
+   or a primary action's own fill, with a 2px gap. The square is ::after,
+   so it never collides with a meaning edge drawn on a row's ::before. Forced colours
+   repaint author colours, so there the outline and square take the system
+   Highlight. */
+:root :is(.gm-row, .gm-card, .gm-action, .gm-tab):focus { position: relative; outline: 3px solid var(--fg); outline-offset: 1px; }
+:root :is(.gm-row, .gm-card):focus { outline-offset: -3px; }
+:root .gm-tab:focus { outline-color: var(--rail-fg); outline-offset: 2px; }
+:root .gm-action:focus { outline-offset: 2px; }
+:root .gm-tab:not([aria-selected="true"]):focus { color: var(--rail-fg); }
+:root :is(.gm-row, .gm-card, .gm-action, .gm-tab):focus::after {
+  content: ""; position: absolute; left: var(--s1); top: 50%; width: 6px; height: 6px;
+  transform: translateY(-50%); background: currentColor;
+}
+:root :is(.gm-row, .gm-card):focus::after { left: var(--s2); }
+@media (forced-colors: active) {
+  :root:root :is(.gm-row, .gm-card, .gm-action, .gm-tab):focus { outline-color: Highlight; }
+  :root :is(.gm-row, .gm-card, .gm-action, .gm-tab):focus::after { forced-color-adjust: none; background: Highlight; }
+}
 
 /* ---------- yorha: paper & ink (default look; light) ----------------------- */
 /* `html:not([data-look])` = the boot script didn't run (desktop build before

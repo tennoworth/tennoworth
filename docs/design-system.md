@@ -265,7 +265,7 @@ narrow and enlarged layouts. This is a measured layout value, not a fixed spacer
 
 | Pattern | Contract |
 |---|---|
-| Panels and title rails | Clear heading, restrained inversion, faded internal separation. Panel and dialog titles are always rails; controls may sit in a rail, status chips may not; titles and adjacent status copy may wrap. Anything placed on a rail uses the `--rail-*` pair, whatever its heading level; rail buttons are outlined in that pair rather than filled. A hovered rail control takes `--rail-hover` (`--rail-fg` 14% into `--rail-bg`) with `--rail-fg` text, never the paper `--hover` or the ink inversion, which on the light bar is the bar itself; its focus ring is `--rail-fg`. The rail surfaces are one list in `app.css`, repeated in the focus-ring rule and the two hover rules; `design-system.test.ts` keeps the three copies identical, fails when a rule paints `--rail-bg` on a surface missing from the list, and fails when a shared hover that fills a button with paper or ink would outrank the rail hover. Select Controls on rails in the living styleguide's Data state control |
+| Panels and title rails | Clear heading, restrained inversion, faded internal separation. Panel and dialog titles are always rails; controls may sit in a rail, status chips may not; titles and adjacent status copy may wrap. Anything placed on a rail uses the `--rail-*` pair, whatever its heading level; rail buttons are outlined in that pair rather than filled. A hovered rail control takes `--rail-hover` (`--rail-fg` 14% into `--rail-bg`) with `--rail-fg` text, never the paper `--hover` or the ink inversion, which on the light bar is the bar itself; its focus ring is `--rail-fg`. The rail surfaces are one list in `app.css`, repeated in the focus-ring rule and the two hover rules; `design-system.test.ts` keeps the three copies identical, fails when a rule paints `--rail-bg` on a surface missing from the list, and fails when a shared hover that fills a button with paper or ink would outrank the rail hover. A tab group on a rail marks its selected tab as the inversion (`--rail-fg` fill, `--rail-bg` text), as `.ui-segmented` does. Select Controls on rails in the living styleguide's Data state control |
 | Toolbars | Group related controls; allow wrapping without changing the logical or keyboard order. A control row that mixes labelled fields with a button aligns their control edges (bottom-aligned) and gives the button the field height (`btn lg` for 32px inputs) |
 | Tag filters | The Sell view's market tags keep one line: the broadest item types and slots (never rarity, the catch-all weapon, or names), then any selected tag, then a dashed `+ N more` button. It opens a list under the line, closed by Escape, with a box that narrows it as you type (letters running on inside a name, or the start of each name word in any order: "kit jat" finds Jat Kittag) and the tags grouped as the game sorts items: type, slot and class, rarity, relic era, companions, then the mods that belong to one Warframe, weapon or companion. Each group is a bounded `--panel-2` box under its caption; the small groups share a row. Nothing moves under the pointer: a tag picked in the list stays there, pressed, and joins the line when the list closes; Clear and the OR note keep reserved space in the list's search row; a chip reserves its bold width. The filter bars hold their place while the Top picks above them change height (`ui/hold-place.ts`): growth is scrolled away, and a shrink the scroll cannot absorb is held as a gap that later growth fills. Breeds fold into their species (a Huras Kubrow's precepts are kubrow mods), category tags read as words, and names read as the game writes them. Check it in `?preview-desktop&sample=large` |
 | Buttons and links | Clear action labels, consistent emphasis, visible focus; navigation uses links and actions use buttons. Links carry a solid `--faint` underline; inside table cells it shows only on row hover or focus |
@@ -982,7 +982,9 @@ persists (`layout`).
   (`html[data-layout="gaming"]`) and every control is at least 48px tall.
   Text roles and tokens are the shared ones; only the root grows.
 - Six sections in a title rail, in a fixed order: Sell now, Rewards, Orders,
-  Watches, Ledger, Setup. LB and RB step through them; Menu opens Setup.
+  Watches, Ledger, Setup. LB and RB step through them; Menu opens Setup. The
+  selected section's tab is the rail's inversion; a hovered tab takes
+  `--rail-hover`.
 - Watches lists each price watch as a row: its rule, today's price and when it
   last hit. A arms Remove and a second A removes; leaving the row disarms it,
   as Orders arms a fix. X checks every watch now. Adding a watch needs the item
@@ -1005,8 +1007,15 @@ persists (`layout`).
   picture viewer, in Sell now, Watches and Ledger, with its copy buttons; Copy
   name takes the focus so A copies at once. The legend shows the button only
   in those sections; a Ledger trade of several items opens none.
-- Exactly one focused control, drawn as the ink inversion with the row cursor's
-  square, whether focus came from the pad, a key or the pointer. Focus moves by
+- Exactly one focused control, the controller cursor, whether focus came from
+  the pad, a key or the pointer: a 3px outline plus the row cursor's square,
+  and never a fill. A fill means chosen (the selected tab, a primary action),
+  so where the player is never looks like what is chosen, in either theme.
+  The control keeps its own fill under the cursor. The outline is `--fg`
+  (`--rail-fg` on the tab rail), drawn inside a row, which sits in a scrolling
+  list, and outside a tab or action: at least 6.4:1 in light and 8:1 in dark
+  against what it is drawn on. In forced colours the outline and square take
+  the system Highlight. The rule lives once, in `app.css`. Tabs sit far enough apart that a cursor beside the selected tab never touches its fill, and a selected tab reserves its bold width so selecting one moves none of the others. Opening a section, by tab, LB/RB or Page Up/Down, moves the cursor into it: its default control, else its first control, else its heading until a control arrives; the cursor never stays on a tab, which the pad cannot reach. Focus moves by
   direction to the nearest control (`spatial.ts`), and within an open dialog
   only. A, B, X and Y always mean select, back, the section's own action and
   scan; a legend along the foot names them for the section on screen.
@@ -1031,8 +1040,9 @@ persists (`layout`).
   whose clipboard does not reach the game. The code is drawn locally as SVG,
   dark modules on `--qr-light` in both themes because scanners read that way
   round, with a four-module quiet zone and at least 4 pixels a module on the
-  1280 by 800 screen. The living styleguide does not carry Gaming Mode
-  patterns; `gaming-offer.spec.ts` covers both themes at that size.
+  1280 by 800 screen. The living styleguide carries only the section tabs
+  (Controls on rails); `gaming-offer.spec.ts` covers the offer in both themes
+  at that size.
 
 ### In-game notice
 
