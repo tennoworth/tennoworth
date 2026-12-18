@@ -276,7 +276,8 @@ test('dated history loads only on demand, preserves gaps, pages and retries fail
   const region = page.locator('.public-table').filter({has:page.getByRole('columnheader',{name:'Date (UTC)'})});
   await expect(region.locator('tbody tr')).toHaveCount(100);
   await expect(region.locator('tbody tr').first()).toContainText(through);
-  await expect(region.locator('tbody tr').first().locator('td').nth(1)).toHaveText('-');
+  await expect(region.locator('tbody tr').first().locator('[title="No median in the source for this day"]')).toHaveText(/^-/);
+  await expect(page.getByText('The dated table requires JavaScript', { exact: false })).toHaveCount(0);
   await page.getByRole('navigation',{name:'Price history pages'}).getByRole('button',{name:'Next'}).click();
   await expect(region.locator('tbody tr')).toHaveCount(20);
   await page.getByRole('radio',{name:'Dark',exact:true}).click();
@@ -321,6 +322,8 @@ test('decision summaries and dated metadata are in the initial HTML for pilot se
   expect(bo).toContain(builtBo().text.headline);
   expect(bo).toContain('One set versus 4 component copies across 3 distinct items.');
   expect(bo).toContain('<title>Bo Prime Set Prices &amp; Selling Context | TennoWorth</title>');
+  // A reader without JavaScript is told why the dated table never loads.
+  expect(bo).toContain('The dated table requires JavaScript.');
   const part = await (await request.get(itemPath('bo_prime_blueprint'))).text();
   expect(part).not.toContain('Set or parts?');
   expect(part).not.toContain('Check part orders');

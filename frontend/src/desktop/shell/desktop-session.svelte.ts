@@ -79,15 +79,9 @@ export function createDesktopSession({ inventory, listing, transport, store, ser
     await inventory.restore();
 
     // Cold landing (no saved inventory): preload the snapshot so the no-install
-    // MarketBrowser has data to show. Best-effort - a failure just hides the
-    // browser; the install steps below it still work.
-    if (!inventory.market) {
-      try {
-        inventory.market = await inventory.loadBestMarket();
-      } catch (e) {
-        console.error(e);
-      }
-    }
+    // MarketBrowser has data to show. A failure hides the browser; the install
+    // steps below it still work.
+    await inventory.preloadMarket();
 
     // Desktop only: start after the bundled/cached copy is on screen. The loop
     // retries on reconnect and every 30 minutes, so an offline launch recovers

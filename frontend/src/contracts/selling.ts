@@ -42,6 +42,9 @@ export interface SellRow {
   potential_plat: number;
   raw_value: number;
   sell_score: number;
+  /** No allocation places the row's copies: priority, stack value and raw
+   *  value are unknown, shown missing and sorted last. Absent is known. */
+  quantity_unknown?: boolean;
   /** Advisor verdict for calendar-dated primes; null elsewhere. */
   advice?: 'sell_now' | 'hold' | 'neutral' | null;
   /** What decided `advice`, with the numbers its short reason prints. */

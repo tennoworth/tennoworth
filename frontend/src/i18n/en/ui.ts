@@ -7,6 +7,8 @@ export const UI = {
   'ui.copy': m('Copy', 'Button.', 10),
   'ui.copyCommand': m('Copy command: {command}', 'Screen reader name.'),
   'ui.copied': m('Copied ✓', 'Button after copying.', 10),
+  'ui.retry': m('Try again', 'Button beside an error: repeats what failed (a load or a save).'),
+  'ui.retrying': m('Trying again…', 'The Try again button while it runs.'),
   'art.show': m('Show the picture of {item}', 'Screen reader name and tooltip of an item picture in a list. item is an item name.'),
   'art.title': m('Item picture', 'Title of the picture viewer dialog.'),
   'art.close': m('Close', 'Button in the picture viewer.', 10),

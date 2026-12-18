@@ -615,6 +615,12 @@ msgctxt "sell.unavailable"
 msgid "Unavailable"
 msgstr "無法計算"
 
+#. Tooltip and screen reader text of the … shown in place of a total while it is calculated.
+#, fuzzy
+msgctxt "sell.calculatingTotal"
+msgid "Calculating…"
+msgstr "正在計算…"
+
 #. Totals row label: the platinum value of everything sellable. Shown in capitals.
 #. Max 18 characters.
 #, fuzzy
@@ -2473,6 +2479,42 @@ msgstr "出售 {sell} · {keep}"
 msgctxt "table.sellUnavailable"
 msgid "unavailable"
 msgstr "未知"
+
+#. Tooltip and screen reader text of a dash in the Priority, Stack value or Raw value column.
+#, fuzzy
+msgctxt "table.sellUnknown"
+msgid "Unknown until the copies you can sell are known"
+msgstr "在知道可出售的數量之前未知"
+
+#. Tooltip and screen reader text of a dash in the Low ask or Raw value column.
+#, fuzzy
+msgctxt "table.noAsk"
+msgid "No sell orders in this snapshot"
+msgstr "此快照中沒有賣單"
+
+#. Tooltip and screen reader text of a dash in the Ducats or plat per 100 ducats column.
+#, fuzzy
+msgctxt "table.noDucats"
+msgid "Baro Ki’Teer does not take this item for ducats"
+msgstr "Baro Ki’Teer 不接受用此物品換取杜卡德金幣"
+
+#. Tooltip and screen reader text of a dash in the Top buy column.
+#, fuzzy
+msgctxt "table.noBid"
+msgid "No buy orders in this snapshot"
+msgstr "此快照中沒有買單"
+
+#. Tooltip and screen reader text of a dash in the Played column.
+#, fuzzy
+msgctxt "table.noUsage"
+msgid "No usage data for this item"
+msgstr "沒有此物品的使用資料"
+
+#. Tooltip and screen reader text of a dash in the Trend or Δ 90d column.
+#, fuzzy
+msgctxt "table.noHistory"
+msgid "Not enough price history in this snapshot"
+msgstr "此快照中的價格歷史不足"
 
 #. Own column, after the owned count: "/ sell 3". Keep it short.
 #. Max 10 characters.
@@ -5052,6 +5094,12 @@ msgctxt "buyers.gapMore"
 msgid "For those same {covered} covered units: {ask}p at your listing reference; {gap}p more at these bids."
 msgstr "同樣涵蓋的 {covered} 個單位：以你的上架參考價為 {ask}p；以這些買價計算多 {gap}p。"
 
+#. Result when no visible buy order takes these units; item is an item name.
+#, fuzzy
+msgctxt "buyers.none"
+msgid "No visible buy order takes your {item} right now. Listing it is the way to sell."
+msgstr "目前沒有可見的買單接收你的 {item}。上架出售才能賣出。"
+
 #. Result note.
 #, fuzzy
 msgctxt "buyers.checked"
@@ -5783,6 +5831,12 @@ msgctxt "shell.loadingScan"
 msgid "Loading your saved scan…"
 msgstr "正在載入你已儲存的掃描…"
 
+#. Status while the market snapshot loads.
+#, fuzzy
+msgctxt "shell.loadingMarket"
+msgid "Loading market prices…"
+msgstr "正在載入市場價格…"
+
 #. Status.
 #, fuzzy
 msgctxt "shell.calculating"
@@ -5991,6 +6045,18 @@ msgstr "複製指令：{command}"
 msgctxt "ui.copied"
 msgid "Copied ✓"
 msgstr "已複製 ✓"
+
+#. Button beside an error: repeats what failed (a load or a save).
+#, fuzzy
+msgctxt "ui.retry"
+msgid "Try again"
+msgstr "重試"
+
+#. The Try again button while it runs.
+#, fuzzy
+msgctxt "ui.retrying"
+msgid "Trying again…"
+msgstr "正在重試…"
 
 #. Screen reader name and tooltip of an item picture in a list. item is an item name.
 msgctxt "art.show"
@@ -6833,6 +6899,30 @@ msgctxt "orders.col.lot"
 msgid "Lot price"
 msgstr "批次價格"
 
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.unchecked"
+msgid "Not checked yet: press Check live"
+msgstr "尚未檢查：請點擊即時檢查"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.failed"
+msgid "The live check failed for this item"
+msgstr "此物品的即時檢查失敗"
+
+#. Tooltip and screen reader text of a dash in the Live ask column.
+#, fuzzy
+msgctxt "orders.live.noAsk"
+msgid "No other online sell orders right now"
+msgstr "目前沒有其他線上賣單"
+
+#. Tooltip and screen reader text of a dash in the Live bid column.
+#, fuzzy
+msgctxt "orders.live.noBid"
+msgid "No online buy orders right now"
+msgstr "目前沒有線上買單"
+
 #. Column header.
 #. Max 10 characters.
 #, fuzzy
@@ -7485,6 +7575,12 @@ msgctxt "inventory.nothingTradeable"
 msgid "The scan found items, but nothing in them is tradeable on warframe.market (quest items, resources, and brand-new content have no listings)."
 msgstr "掃描找到了物品，但其中沒有任何可在 warframe.market 上交易的物品（任務物品、資源和全新內容沒有上架單）。"
 
+#. Error before a Reload market button, shown when prices cannot load and there is no saved scan.
+#, fuzzy
+msgctxt "inventory.pricesOfflineNoScan"
+msgid "Couldn’t load the price snapshot - you may be offline. Prices will be unavailable until it loads. Reload to retry."
+msgstr "無法載入價格快照，你可能處於離線狀態。載入完成前價格無法使用。重新載入以重試。"
+
 #. Error.
 #, fuzzy
 msgctxt "inventory.pricesOffline"
@@ -8007,6 +8103,12 @@ msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "無法載入交易紀錄：{error}"
 
+#. Status while the trade record loads.
+#, fuzzy
+msgctxt "ledger.loading"
+msgid "Loading your trades…"
+msgstr "正在載入你的交易…"
+
 #. Empty state.
 #, fuzzy
 msgctxt "ledger.empty"
@@ -8442,6 +8544,12 @@ msgstr "無法載入追蹤：{error}"
 msgctxt "watches.none"
 msgid "No watches yet. Pick an item above."
 msgstr "尚無追蹤。請在上方選擇物品。"
+
+#. Status while the saved watches load.
+#, fuzzy
+msgctxt "watches.loading"
+msgid "Loading your watches…"
+msgstr "正在載入你的價格提醒…"
 
 #. Column header.
 #. Max 12 characters.
@@ -9799,12 +9907,6 @@ msgctxt "privacy.unavailable"
 msgid "Sharing is disabled in this build or launch."
 msgstr "此版本或此次啟動已停用分享。"
 
-#. Error.
-#, fuzzy
-msgctxt "privacy.saveFailed"
-msgid "Could not save this preference. Retry before restarting the app."
-msgstr "無法儲存此偏好設定。請在重新啟動應用程式前重試。"
-
 #. Disclosure.
 #, fuzzy
 msgctxt "privacy.whatIsSent"
@@ -9816,6 +9918,24 @@ msgstr "會傳送與不會傳送的內容"
 msgctxt "prices.loadFailed"
 msgid "Could not load the price sharing preference. No change has been made."
 msgstr "無法載入價格分享偏好設定。沒有進行任何變更。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.onFailed"
+msgid "Couldn’t turn price sharing on."
+msgstr "無法開啟價格分享。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.offFailed"
+msgid "Couldn’t turn price sharing off."
+msgstr "無法關閉價格分享。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.rivensFailed"
+msgid "Couldn’t add riven trades to price sharing."
+msgstr "無法將裂罅 Mod 交易加入價格分享。"
 
 #. Error.
 #, fuzzy
@@ -10023,6 +10143,18 @@ msgstr "會傳送什麼"
 msgctxt "usage.loadFailed"
 msgid "Could not load usage preference. No change has been made."
 msgstr "無法載入使用狀況偏好設定。沒有進行任何變更。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.onFailed"
+msgid "Couldn’t turn usage sharing on."
+msgstr "無法開啟使用情況分享。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.offFailed"
+msgid "Couldn’t turn usage sharing off."
+msgstr "無法關閉使用情況分享。"
 
 #. Group heading.
 #, fuzzy
@@ -10671,6 +10803,12 @@ msgstr "無法讀取通知偏好設定。請重試。"
 msgctxt "notify.saved"
 msgid "Preferences saved."
 msgstr "偏好設定已儲存。"
+
+#. Error before a Try again button; change names the setting, like “Price watches popup”.
+#, fuzzy
+msgctxt "notify.saveFailed"
+msgid "Couldn’t save “{change}”."
+msgstr "無法儲存「{change}」。"
 
 #. Button.
 #, fuzzy
@@ -12005,17 +12143,17 @@ msgctxt "relic.title"
 msgid "Relics"
 msgstr "遺物"
 
+#. Tooltip and screen reader text of a dash in a refinement column.
+#, fuzzy
+msgctxt "relic.noRung"
+msgid "No expected value at this refinement"
+msgstr "此精煉等級沒有期望值"
+
 #. Line under the heading.
 #, fuzzy
 msgctxt "relic.loading"
 msgid "Expected values are being calculated from your inventory and the current snapshot."
 msgstr "正在根據你的倉庫和目前快照計算預期值。"
-
-#. Line under the heading.
-#, fuzzy
-msgctxt "relic.failed"
-msgid "Expected values are unavailable until the calculation succeeds."
-msgstr "計算成功前無法取得預期值。"
 
 #. Line under the heading.
 #, fuzzy
@@ -15588,6 +15726,12 @@ msgstr "開始倒數"
 msgctxt "cal.nothingConfirmed"
 msgid "Nothing confirmed is coming up in the market data yet."
 msgstr "市場資料中尚無已確認的即將到來事件。"
+
+#. Empty "Next up" panel while the price snapshot failed to load.
+#, fuzzy
+msgctxt "cal.waitingForMarket"
+msgid "Market dates appear once the price snapshot loads."
+msgstr "價格快照載入後會顯示市場日期。"
 
 #. Empty state.
 #, fuzzy

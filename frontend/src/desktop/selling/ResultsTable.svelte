@@ -17,6 +17,8 @@
   import type { SellSortKey } from '../../contracts/generated/web';
   import { useDisplay } from '../../ui/display.svelte';
   import ItemArt from '../../ui/ItemArt.svelte';
+  import Missing from '../../ui/Missing.svelte';
+  import { rowQuantity } from './row-quantity';
   import Rich from '../../ui/Rich.svelte';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { holdPlace } from '../../ui/hold-place';
@@ -538,7 +540,7 @@
   {#if col.key === 'usage'}
     <!-- Usage share + liquidity read. Sits beside price because its only job
          is to separate two rows that look identical on price and spread. -->
-    {#if r.demand}<DemandCell demand={r.demand} />{:else}<span class="muted">-</span>{/if}
+    {#if r.demand}<DemandCell demand={r.demand} />{:else}<Missing reason={t('table.noUsage')} />{/if}
   {:else if col.key === 'name'}
     {@const badges = rowBadges(r)}
     {@const besideName = verdictBesideName || r.set ? rowAdvice(r) : null}
@@ -580,11 +582,7 @@
   {:else if col.key === 'owned'}
     {fmt(r.owned, col.key)}
     {#if quantityStatus}
-      <!-- A set has no allocation of its own, a part a set row sells has fewer
-           copies left than its allocation says, and a fish size shares its
-           fish's allocation with the other sizes: all three read the row. -->
-      {@const ranked = r.in_use != null && r.rank ? allocation?.ranked?.[r.slug]?.[r.rank] : undefined}
-      {@const quantity = r.set ? { estimated: r.sellable, available: r.sellable, protected: 0 } : r.in_use != null ? ranked : (r.in_sets || r.variant) && allocation?.items[r.slug] ? { ...allocation.items[r.slug], estimated: r.sellable, available: r.sellable } : allocation?.items[r.slug]}
+      {@const quantity = rowQuantity(r, allocation)}
       {@const sellText = quantity?.estimated == null ? null : estimatedGuidance ? t('table.sellEstimated', { count: quantity.estimated }) : quantity.available ?? null}
       {@const keepText = quantity?.protected == null ? t('table.keepUnknown') : r.in_use != null ? t('table.inUse', { count: quantity.protected }) : t('table.keep', { count: quantity.protected })}
       <!-- Only the sell count on the row: with the keep count too it wrapped
@@ -606,8 +604,14 @@
       <span class="delta zero">·</span>
     {/if}
   {:else if col.key === 'low_sell' && r.set}
-    {fmt(r.low_sell, col.key)}
+    {#if r.low_sell > 0}{fmt(r.low_sell, col.key)}{:else}<Missing reason={t('table.noAsk')} />{/if}
     <span class="set-sub" title={t('table.set.partsTitle')}>{t('table.set.partsAsk', { plat: fmt(r.set.partsLowSell, col.key) })}</span>
+  {:else if col.key === 'low_sell' && !(r.low_sell > 0)}
+    <Missing reason={t('table.noAsk')} />
+  {:else if (col.key === 'sell_score' || col.key === 'potential_plat' || col.key === 'raw_value') && r.quantity_unknown}
+    <Missing reason={t('table.sellUnknown')} />
+  {:else if col.key === 'top_buy' && !(r.top_buy > 0)}
+    <Missing reason={t('table.noBid')} />
   {:else if col.key === 'advice' && r.set}
     <span class="tag set-verdict" class:set-wins={r.set.setWins} title={setVerdictTitle(r.set)}>{r.set.setWins ? t('table.set.set') : t('table.set.parts')}</span>
     {#if Math.round(Math.abs(r.set.gap))}<span class="set-sub">{t('table.set.gap', { plat: Math.round(Math.abs(r.set.gap)) })}</span>{/if}
@@ -637,13 +641,14 @@
         <span class="ducat-badge" title={t('table.dealTitle')}>{t('table.deal')}</span>
       {/if}
     {:else}
-      <span class="muted">-</span>
+      <Missing reason={t('table.noDucats')} />
     {/if}
   {:else if col.key === 'plat_per_100d'}
     {#if r.plat_per_100d != null}
       {fmt(r.plat_per_100d, col.key)}
     {:else}
-      <span class="muted">-</span>
+      <!-- With ducats but no price there is nothing to divide, not a refusal. -->
+      <Missing reason={r.ducats != null ? t('table.noAsk') : t('table.noDucats')} />
     {/if}
   {:else if col.key === 'raw_value'}
     {#if r.raw_value > 0}
@@ -651,19 +656,21 @@
       {#if r.low5_avg > 0}
         <span class="ask-avg" title={t('table.askAvgTitle')}>@{fmt(r.low5_avg, 'plat_per_100d')}</span>
       {/if}
+    {:else if !(r.low5_avg > 0) && !(r.avg_price > 0)}
+      <Missing reason={t('table.noAsk')} />
     {:else}
-      <span class="muted">-</span>
+      {fmt(0, col.key)}
     {/if}
   {:else if col.key === 'medians_7d'}
     {#if hasSparkline(r.medians_7d)}
       <Sparkline class="sparkline" series={r.medians_7d} baseline={r.median_90d}
         title={r.median_90d != null ? t('table.sparkTitleBaseline', { values: r.medians_7d.join(', '), median: r.median_90d }) : t('table.sparkTitle', { values: r.medians_7d.join(', ') })} />
     {:else}
-      <span class="muted">-</span>
+      <Missing reason={t('table.noHistory')} />
     {/if}
   {:else if col.key === 'delta_90d_pct'}
     {#if r.delta_90d_pct == null}
-      <span class="muted">-</span>
+      <Missing reason={t('table.noHistory')} />
     {:else if r.delta_90d_pct >= 1}
       <span class="trend up" title={t('table.trendUpTitle', { pct: r.delta_90d_pct.toFixed(0) })}>▲{r.delta_90d_pct.toFixed(0)}%</span>
     {:else if r.delta_90d_pct <= -1}
@@ -746,7 +753,7 @@
                   {@render cell(p, columns[0], rowDelta(p))}
                 </td>
                 <td class="left pick-act">{@render pickActions?.(p)}</td>
-                <td class="right col-low_sell">{fmt(p.low_sell, 'low_sell')}</td>
+                <td class="right col-low_sell">{#if p.low_sell > 0}{fmt(p.low_sell, 'low_sell')}{:else}<Missing reason={t('table.noAsk')} />{/if}</td>
                 <td class="left col-medians_7d">{@render cell(p, trendColumn, rowDelta(p))}</td>
                 <td class="right">{fmt(p.volume_48h, 'volume_48h')}</td>
                 <td class="left reason">{@render pickReason?.(p)}</td>

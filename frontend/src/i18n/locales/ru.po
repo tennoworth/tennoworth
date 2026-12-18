@@ -615,6 +615,12 @@ msgctxt "sell.unavailable"
 msgid "Unavailable"
 msgstr "Недоступно"
 
+#. Tooltip and screen reader text of the … shown in place of a total while it is calculated.
+#, fuzzy
+msgctxt "sell.calculatingTotal"
+msgid "Calculating…"
+msgstr "Вычисляется…"
+
 #. Totals row label: the platinum value of everything sellable. Shown in capitals.
 #. Max 18 characters.
 #, fuzzy
@@ -2473,6 +2479,42 @@ msgstr "Продать {sell} · {keep}"
 msgctxt "table.sellUnavailable"
 msgid "unavailable"
 msgstr "неизвестно"
+
+#. Tooltip and screen reader text of a dash in the Priority, Stack value or Raw value column.
+#, fuzzy
+msgctxt "table.sellUnknown"
+msgid "Unknown until the copies you can sell are known"
+msgstr "Неизвестно, пока не ясно, сколько копий можно продать"
+
+#. Tooltip and screen reader text of a dash in the Low ask or Raw value column.
+#, fuzzy
+msgctxt "table.noAsk"
+msgid "No sell orders in this snapshot"
+msgstr "В этом снимке нет заказов на продажу"
+
+#. Tooltip and screen reader text of a dash in the Ducats or plat per 100 ducats column.
+#, fuzzy
+msgctxt "table.noDucats"
+msgid "Baro Ki’Teer does not take this item for ducats"
+msgstr "Баро Ки’Тир не принимает этот предмет за дукаты"
+
+#. Tooltip and screen reader text of a dash in the Top buy column.
+#, fuzzy
+msgctxt "table.noBid"
+msgid "No buy orders in this snapshot"
+msgstr "В этом снимке нет заказов на покупку"
+
+#. Tooltip and screen reader text of a dash in the Played column.
+#, fuzzy
+msgctxt "table.noUsage"
+msgid "No usage data for this item"
+msgstr "Нет данных об использовании этого предмета"
+
+#. Tooltip and screen reader text of a dash in the Trend or Δ 90d column.
+#, fuzzy
+msgctxt "table.noHistory"
+msgid "Not enough price history in this snapshot"
+msgstr "В этом снимке недостаточно истории цен"
 
 #. Own column, after the owned count: "/ sell 3". Keep it short.
 #. Max 10 characters.
@@ -5052,6 +5094,12 @@ msgctxt "buyers.gapMore"
 msgid "For those same {covered} covered units: {ask}p at your listing reference; {gap}p more at these bids."
 msgstr "За те же покрытые единицы ({covered}): {ask}p по цене вашего лота; по этим предложениям на {gap}p больше."
 
+#. Result when no visible buy order takes these units; item is an item name.
+#, fuzzy
+msgctxt "buyers.none"
+msgid "No visible buy order takes your {item} right now. Listing it is the way to sell."
+msgstr "Сейчас ни один видимый заказ на покупку не берёт ваш {item}. Чтобы продать, выставьте заказ."
+
 #. Result note.
 #, fuzzy
 msgctxt "buyers.checked"
@@ -5783,6 +5831,12 @@ msgctxt "shell.loadingScan"
 msgid "Loading your saved scan…"
 msgstr "Загрузка сохранённого скана…"
 
+#. Status while the market snapshot loads.
+#, fuzzy
+msgctxt "shell.loadingMarket"
+msgid "Loading market prices…"
+msgstr "Загрузка рыночных цен…"
+
 #. Status.
 #, fuzzy
 msgctxt "shell.calculating"
@@ -5991,6 +6045,18 @@ msgstr "Копировать команду: {command}"
 msgctxt "ui.copied"
 msgid "Copied ✓"
 msgstr "Скопир. ✓"
+
+#. Button beside an error: repeats what failed (a load or a save).
+#, fuzzy
+msgctxt "ui.retry"
+msgid "Try again"
+msgstr "Повторить"
+
+#. The Try again button while it runs.
+#, fuzzy
+msgctxt "ui.retrying"
+msgid "Trying again…"
+msgstr "Повтор…"
 
 #. Screen reader name and tooltip of an item picture in a list. item is an item name.
 msgctxt "art.show"
@@ -6833,6 +6899,30 @@ msgctxt "orders.col.lot"
 msgid "Lot price"
 msgstr "Цена лота"
 
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.unchecked"
+msgid "Not checked yet: press Check live"
+msgstr "Ещё не проверено: нажмите «Проверить сейчас»"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.failed"
+msgid "The live check failed for this item"
+msgstr "Проверка не удалась для этого предмета"
+
+#. Tooltip and screen reader text of a dash in the Live ask column.
+#, fuzzy
+msgctxt "orders.live.noAsk"
+msgid "No other online sell orders right now"
+msgstr "Сейчас нет других заказов на продажу онлайн"
+
+#. Tooltip and screen reader text of a dash in the Live bid column.
+#, fuzzy
+msgctxt "orders.live.noBid"
+msgid "No online buy orders right now"
+msgstr "Сейчас нет заказов на покупку онлайн"
+
 #. Column header.
 #. Max 10 characters.
 #, fuzzy
@@ -7485,6 +7575,12 @@ msgctxt "inventory.nothingTradeable"
 msgid "The scan found items, but nothing in them is tradeable on warframe.market (quest items, resources, and brand-new content have no listings)."
 msgstr "Скан нашёл предметы, но ни один из них не продаётся на warframe.market (у квестовых предметов, ресурсов и совсем нового контента нет лотов)."
 
+#. Error before a Reload market button, shown when prices cannot load and there is no saved scan.
+#, fuzzy
+msgctxt "inventory.pricesOfflineNoScan"
+msgid "Couldn’t load the price snapshot - you may be offline. Prices will be unavailable until it loads. Reload to retry."
+msgstr "Не удалось загрузить снимок цен - возможно, нет подключения. Цены будут недоступны, пока он не загрузится. Перезагрузите, чтобы повторить."
+
 #. Error.
 #, fuzzy
 msgctxt "inventory.pricesOffline"
@@ -8007,6 +8103,12 @@ msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "Не удалось загрузить журнал: {error}"
 
+#. Status while the trade record loads.
+#, fuzzy
+msgctxt "ledger.loading"
+msgid "Loading your trades…"
+msgstr "Загрузка ваших сделок…"
+
 #. Empty state.
 #, fuzzy
 msgctxt "ledger.empty"
@@ -8442,6 +8544,12 @@ msgstr "Не удалось загрузить слежения: {error}"
 msgctxt "watches.none"
 msgid "No watches yet. Pick an item above."
 msgstr "Слежений пока нет. Выберите предмет выше."
+
+#. Status while the saved watches load.
+#, fuzzy
+msgctxt "watches.loading"
+msgid "Loading your watches…"
+msgstr "Загрузка ваших ценовых оповещений…"
 
 #. Column header.
 #. Max 12 characters.
@@ -9799,12 +9907,6 @@ msgctxt "privacy.unavailable"
 msgid "Sharing is disabled in this build or launch."
 msgstr "Отправка отключена в этой сборке или при этом запуске."
 
-#. Error.
-#, fuzzy
-msgctxt "privacy.saveFailed"
-msgid "Could not save this preference. Retry before restarting the app."
-msgstr "Не удалось сохранить эту настройку. Повторите, прежде чем перезапускать приложение."
-
 #. Disclosure.
 #, fuzzy
 msgctxt "privacy.whatIsSent"
@@ -9816,6 +9918,24 @@ msgstr "Что отправляется, а что нет"
 msgctxt "prices.loadFailed"
 msgid "Could not load the price sharing preference. No change has been made."
 msgstr "Не удалось загрузить настройку отправки цен. Ничего не изменено."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.onFailed"
+msgid "Couldn’t turn price sharing on."
+msgstr "Не удалось включить отправку цен."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.offFailed"
+msgid "Couldn’t turn price sharing off."
+msgstr "Не удалось выключить отправку цен."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.rivensFailed"
+msgid "Couldn’t add riven trades to price sharing."
+msgstr "Не удалось добавить сделки с ривенами в отправку цен."
 
 #. Error.
 #, fuzzy
@@ -10023,6 +10143,18 @@ msgstr "Что отправляется"
 msgctxt "usage.loadFailed"
 msgid "Could not load usage preference. No change has been made."
 msgstr "Не удалось загрузить настройку статистики использования. Ничего не изменено."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.onFailed"
+msgid "Couldn’t turn usage sharing on."
+msgstr "Не удалось включить отправку данных об использовании."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.offFailed"
+msgid "Couldn’t turn usage sharing off."
+msgstr "Не удалось выключить отправку данных об использовании."
 
 #. Group heading.
 #, fuzzy
@@ -10671,6 +10803,12 @@ msgstr "Не удалось прочитать настройки уведомл
 msgctxt "notify.saved"
 msgid "Preferences saved."
 msgstr "Настройки сохранены."
+
+#. Error before a Try again button; change names the setting, like “Price watches popup”.
+#, fuzzy
+msgctxt "notify.saveFailed"
+msgid "Couldn’t save “{change}”."
+msgstr "Не удалось сохранить «{change}»."
 
 #. Button.
 #, fuzzy
@@ -12005,17 +12143,17 @@ msgctxt "relic.title"
 msgid "Relics"
 msgstr "Реликвии"
 
+#. Tooltip and screen reader text of a dash in a refinement column.
+#, fuzzy
+msgctxt "relic.noRung"
+msgid "No expected value at this refinement"
+msgstr "Нет ожидаемой ценности при этой очистке"
+
 #. Line under the heading.
 #, fuzzy
 msgctxt "relic.loading"
 msgid "Expected values are being calculated from your inventory and the current snapshot."
 msgstr "Ожидаемая ценность рассчитывается по вашему инвентарю и текущему снимку."
-
-#. Line under the heading.
-#, fuzzy
-msgctxt "relic.failed"
-msgid "Expected values are unavailable until the calculation succeeds."
-msgstr "Ожидаемая ценность недоступна, пока расчёт не завершится успешно."
 
 #. Line under the heading.
 #, fuzzy
@@ -15588,6 +15726,12 @@ msgstr "Через"
 msgctxt "cal.nothingConfirmed"
 msgid "Nothing confirmed is coming up in the market data yet."
 msgstr "В рыночных данных пока нет подтверждённых предстоящих событий."
+
+#. Empty "Next up" panel while the price snapshot failed to load.
+#, fuzzy
+msgctxt "cal.waitingForMarket"
+msgid "Market dates appear once the price snapshot loads."
+msgstr "Рыночные даты появятся после загрузки снимка цен."
 
 #. Empty state.
 #, fuzzy

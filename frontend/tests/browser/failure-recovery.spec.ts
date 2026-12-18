@@ -61,3 +61,67 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+// The views built on prices wait behind one gate in the shell: a market on its
+// way is loading, a failed one offers the reload, and with no scan the market
+// is not on its way, so each view shows its own empty state.
+test('market views wait for the market, offer its reload, and are empty without a scan', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/market.json', async (route) => { await held; await route.continue(); });
+  await page.goto('/?preview-desktop&sample');
+  const nav = page.locator('.sidebar');
+  await nav.getByRole('button', { name: /^Relics/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Loading market prices' })).toBeVisible();
+  await expect(page.getByText('No relics in your inventory.')).toHaveCount(0);
+  release();
+  await expect(page.getByRole('status').filter({ hasText: 'Loading market prices' })).toHaveCount(0);
+
+  await page.unroute('**/market.json');
+  await page.route('**/market.json', (route) => route.fulfill({ status: 503, body: 'offline' }));
+  await page.goto('/?preview-desktop&sample');
+  await nav.getByRole('button', { name: /^Relics/ }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reload market', exact: true })).toBeVisible();
+
+  await page.unroute('**/market.json');
+  await page.goto('/?preview-desktop&sample');
+  await nav.getByRole('button', { name: /^Settings/ }).click();
+  await page.getByRole('button', { name: 'Refresh ▾', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear…', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear saved scan', exact: true }).click();
+  await nav.getByRole('button', { name: /^Relics/ }).click();
+  await expect(page.getByText('No relics in your inventory.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /Loading/ })).toHaveCount(0);
+});
+
+// With no owned row placed, the sidebar count is unknown under every preset:
+// a preset that shows only rows it can count must not turn it into a number.
+test('the sidebar sell count stays unknown under every preset when no copies are placed', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample=empty');
+  const badge = page.locator('.sidebar').getByRole('button', { name: /^Opportunities/ }).locator('.badge');
+  await expect(badge).toHaveText('-');
+  for (const preset of ['Sets', 'Vaulted', 'Ducats', 'Default']) {
+    await page.getByRole('button', { name: preset, exact: true }).click();
+    await expect(badge).toHaveText('-');
+  }
+  // A filter that leaves no rows at all still says nothing about the count.
+  await page.locator('details.filter-disclosure > summary').click();
+  await page.getByRole('spinbutton', { name: /Min avg price/ }).fill('100000');
+  await expect(page.locator('main.workspace tbody tr')).toHaveCount(0);
+  await expect(badge).toHaveText('-');
+});
+
+// Offline on first run: the calendar does not wait on a market that failed.
+// It shows the failure with its reload, and the player's routines under it.
+test('an offline first-run calendar shows the failure and the routines instead of waiting', async ({ page }) => {
+  await page.route('**/market.json', (route) => route.fulfill({ status: 503, body: 'offline' }));
+  await page.route('**/announcements.json', (route) => route.fulfill({ status: 503, body: 'offline' }));
+  await page.goto('/?preview-desktop');
+  await page.getByRole('button', { name: /Settings/ }).first().click();
+  await page.locator('.sidebar').getByRole('button', { name: /^Calendar/ }).click();
+  await expect(page.getByRole('heading', { name: 'Calendar', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reload market', exact: true })).toBeVisible();
+  await expect(page.getByText(/Daily reset/).first()).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Loading the calendar' })).toHaveCount(0);
+});

@@ -75,6 +75,7 @@ export const CALENDAR = {
   'cal.endsIn': m('Ends in', 'Countdown caption.', 10),
   'cal.in': m('In', 'Countdown caption: starts in.', 10),
   'cal.nothingConfirmed': m('Nothing confirmed is coming up in the market data yet.', 'Empty state.'),
+  'cal.waitingForMarket': m('Market dates appear once the price snapshot loads.', 'Empty "Next up" panel while the price snapshot failed to load.'),
   'cal.nothing': m('Nothing scheduled.', 'Empty state.'),
   'cal.until': m('until', 'Date tile caption for an ongoing event.', 6),
   'cal.est': m('est.', 'Tag: estimated date.', 5),

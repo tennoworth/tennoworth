@@ -8,6 +8,8 @@ import { onMount, tick } from 'svelte';
 import MarketBrowser from '../../features/market/MarketBrowser.svelte';
 import MarketAnnouncement from '../../features/announcements/MarketAnnouncement.svelte';
 import DesktopShowcase from '../showcase/DesktopShowcase.svelte';
+import RetryNotice from '../../ui/RetryNotice.svelte';
+import LoadingRows from '../../ui/LoadingRows.svelte';
 import Faq from '../../features/faq/Faq.svelte';
 import UsageChart from '../showcase/UsageChart.svelte';
 import CalendarView from '../../features/calendar/CalendarView.svelte';
@@ -84,18 +86,12 @@ let marketFreshness = $derived(marketFreshnessBucket(market?.updated_at, display
     
 
     {#if marketError && !market}
-      <div class="ui-notice" data-tone="bad" role="alert">
-        Couldn't load the market snapshot, so search and the price lists are unavailable right now.
-        <button class="btn" onclick={() => (marketAttempt += 1)}>Retry</button>
-      </div>
+      <RetryNotice message="Couldn't load the market snapshot, so search and the price lists are unavailable right now." onretry={() => (marketAttempt += 1)} />
       <DesktopShowcase />
     {:else if !market}
       <!-- The market panels' space is held while the snapshot loads, so the sections below never sit at the top and then drop ~3000px when it arrives. -->
       <div data-shell class="landing-loading">
-        <p class="ui-notice" role="status">Loading market prices…</p>
-        <div data-shell class="restoring" aria-hidden="true">
-          {#each { length: 10 }, i (i)}<div data-shell class="ph-row"><span data-shell></span><span data-shell></span><span data-shell></span></div>{/each}
-        </div>
+        <LoadingRows framed rows={10} label="Loading market prices…" />
       </div>
     {:else}
       

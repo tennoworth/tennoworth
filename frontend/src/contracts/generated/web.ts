@@ -1163,7 +1163,12 @@ fact?: SellFilterFact,
 /**
  * The protected allocation capping the fact's quantity; absent is uncapped.
  */
-allocation?: JsNumber, };
+allocation?: JsNumber,
+/**
+ * No allocation places the row's copies, so its priority and values are
+ * unknown, not the 0 the empty allocation would make them.
+ */
+quantity_unknown?: boolean, };
 
 export type SellFilters = { min_price: JsNumber, min_owned: JsNumber, type_filter: string, hide_at_lvl: JsNumber, active_tags: Array<string>, vault_only: boolean, ducats_only: boolean, min_vol: JsNumber, min_median: JsNumber,
 /**
@@ -1176,7 +1181,12 @@ types_any: Array<string>, spares_only: boolean,
  */
 advice_only: boolean, };
 
-export type SellResult = { index: number, sellable: number, potential_plat: number, raw_value: number, timing: Timing, advice: RowAdvice | null, };
+export type SellResult = { index: number, sellable: number, potential_plat: number, raw_value: number, timing: Timing, advice: RowAdvice | null,
+/**
+ * The row's priority, stack value and raw value are unknown: the page
+ * shows them as missing and every sort on them puts the row last.
+ */
+quantity_unknown: boolean, };
 
 export type SellResultsQuery = {
 /**

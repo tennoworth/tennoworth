@@ -1,6 +1,9 @@
 <script lang="ts">
   import { fitTable } from '../../ui/table-fit';
   import Select from '../../ui/Select.svelte';
+  import RetryNotice from '../../ui/RetryNotice.svelte';
+  import LoadingRows from '../../ui/LoadingRows.svelte';
+  import Missing from '../../ui/Missing.svelte';
   import { tableNavigation } from '../../ui/keyboard.svelte';
   import ItemHistory from '../../site/pages/ItemHistory.svelte';
   import DecisionSummary from '../../site/pages/DecisionSummary.svelte';
@@ -226,9 +229,9 @@
     {#if dataState === 'estimates'}
       <div class="specimens ui-stack"><h2>Estimated opportunities</h2><p class="numeric">Known estimated value: 30p</p><p class="ui-notice" data-tone="good">✓ Keep rules applied to this inventory. Existing WFM listings still need checking.</p><p class="ui-notice" data-tone="bad"><strong>! We can’t calculate what you can sell yet</strong> Invalid inventory quantities block sale totals. Scan game again.</p><p class="ui-notice" data-tone="warn">Estimates honor inventory protection. Current WFM listings are not accounted for. Quantities unavailable for 1 item; known totals exclude it.</p><div class="ui-toolbar"><button class="btn" disabled>List on WFM</button><button class="btn primary" onclick={() => message = 'Recheck protection before listing. Imported backups require a game scan; review edits are kept.'}>Recheck protection</button></div></div>
     {:else if dataState === 'loading'}
-      <div class="specimens" role="status" aria-busy="true">Loading sample inventory…</div>
+      <div class="specimens ui-stack"><LoadingRows framed label="Loading sample inventory…" /><p>A value the app does not know: <Missing reason="No sell orders in this snapshot" /> (hover for the reason), and <Missing mark="…" reason="Calculating…" /> while it calculates. Neither is ever 0.</p></div>
     {:else if dataState === 'error'}
-      <div class="specimens ui-stack"><div class="ui-toolbar"><strong>Using saved scan</strong><time datetime="2026-09-08T12:00:00Z">As of 8 September 2026, 12:00 UTC · 2d ago</time><span class="bad">Last refresh failed</span></div><p class="ui-notice" data-tone="warn">Alternative outcome: <strong>No tradeable items found.</strong> Showing saved inventory; this scan did not replace its quantities.</p><p class="ui-notice" data-tone="bad" role="alert">Inventory could not be refreshed. Saved items remain available.</p><div><button class="btn" onclick={() => dataState = 'populated'}>Retry sample load</button></div></div>
+      <div class="specimens ui-stack"><div class="ui-toolbar"><strong>Using saved scan</strong><time datetime="2026-09-08T12:00:00Z">As of 8 September 2026, 12:00 UTC · 2d ago</time><span class="bad">Last refresh failed</span></div><p class="ui-notice" data-tone="warn">Alternative outcome: <strong>No tradeable items found.</strong> Showing saved inventory; this scan did not replace its quantities.</p><RetryNotice message="Inventory could not be refreshed. Saved items remain available." label="Retry sample load" onretry={() => { dataState = 'populated'; }} /></div>
     {:else if dataState === 'empty' || visibleRows.length === 0}
       <div class="specimens ui-stack"><h2>{dataState === 'empty' ? 'No inventory yet' : 'No matching items'}</h2><p>{dataState === 'empty' ? 'Scan the game to see owned items. This reference uses sample data only.' : 'Try a shorter name or reset the filter.'}</p><div><button class="btn" onclick={() => { dataState = 'populated'; filter = ''; }}>Show sample inventory</button></div></div>
     {:else}

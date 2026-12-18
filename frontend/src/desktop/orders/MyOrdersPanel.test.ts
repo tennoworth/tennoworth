@@ -433,3 +433,19 @@ describe('MyOrdersPanel kept-copies listings', () => {
     expect(screen.queryByRole('button', { name: /Change the keep rules/ })).toBeNull();
   });
 });
+
+// A live price dash says why: not checked yet, the check failed for that
+// row, or nobody is listing. A failed check must not read as an empty book.
+it('gives each missing live price its own reason', async () => {
+  installTauri(vi.fn(async (cmd: string) => cmd === 'live_top_prices' ? [
+    { slug: 'primed_flow', rank: 0, subtype: null, low_sell: null, top_buy: null, sells: [], buys: [], error: 'timed out' },
+    { slug: 'ash_prime_blueprint', rank: null, subtype: null, low_sell: null, top_buy: null, sells: [], buys: [], error: null },
+  ] : verdictsInvoke()(cmd)), undefined);
+  render(MyOrdersPanel, { props: { transport: makeTransport() } });
+  await screen.findByText('Primed Flow');
+  expect(screen.getAllByTitle('Not checked yet: press Check live')).toHaveLength(4);
+  await fireEvent.click(screen.getByRole('button', { name: 'Check live' }));
+  await waitFor(() => expect(screen.getAllByTitle('The live check failed for this item')).toHaveLength(2));
+  expect(screen.getByTitle('No other online sell orders right now')).toBeTruthy();
+  expect(screen.getByTitle('No online buy orders right now')).toBeTruthy();
+});

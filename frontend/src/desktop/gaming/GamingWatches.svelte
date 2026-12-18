@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
   import { t } from '../../i18n/i18n.svelte';
+  import { busy as waiting } from '../../ui/keyboard-actions';
   import { useDesktopServices } from '../shell/desktop-context';
   import { WATCH_FIRED_EVENT } from '../../contracts/events';
   import { MAX_WATCHES, type Watch, type WatchOutcome } from '../../contracts/desktop';
@@ -31,6 +32,7 @@
     oncount(next.length);
   }
 
+  let retrying = $state(false);
   async function load() {
     const mine = ++generation;
     try {
@@ -39,6 +41,10 @@
     } catch (error) {
       if (mine === generation) loadError = humanError(error);
     }
+  }
+  async function retry() {
+    retrying = true;
+    try { await load(); } finally { retrying = false; }
   }
 
   onMount(() => {
@@ -100,7 +106,10 @@
   </header>
   {#if note}<p class="gm-tip muted" role="status">{note}</p>{/if}
   {#if loadError}
-    <div class="gm-empty"><p role="alert">{t('watches.loadFailed', { error: loadError })}</p></div>
+    <div class="gm-notice" data-tone="bad" role="alert">
+      <p>{t('watches.loadFailed', { error: loadError })}</p>
+      <button type="button" class="gm-action" data-pad-default use:waiting={retrying} onclick={retry}>{retrying ? t('ui.retrying') : t('ui.retry')}</button>
+    </div>
   {:else if watches === null}
     <div class="gm-empty"><p>{t('gaming.loadingWatches')}</p></div>
   {:else if !watches.length}

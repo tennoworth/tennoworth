@@ -89,6 +89,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   import type { StateStore } from '../../contracts/state-store';
   import type { ListingCandidate } from '../../contracts/listing';
   import { reviewRow, sessionReviewRows } from '../selling/listing-review.svelte';
+  import LoadingRows from '../../ui/LoadingRows.svelte';
+  import RetryNotice from '../../ui/RetryNotice.svelte';
   import { PricingController } from '../settings/pricing.svelte';
   import { MAX_PLAN_ITEMS } from '../../domain/limits';
   import type { SettingsTarget } from '../settings/sections.svelte';
@@ -156,7 +158,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     const label = target.querySelector('.label')?.textContent?.trim() ?? target.getAttribute('aria-label') ?? target.textContent?.trim() ?? '';
     const badge = target.querySelector('.badge')?.textContent?.trim();
     const box = target.getBoundingClientRect();
-    tip = { text: badge && badge !== '—' ? `${label} · ${badge}` : label, top: box.top + box.height / 2, left: box.right + 6 };
+    tip = { text: badge && badge !== '-' ? `${label} · ${badge}` : label, top: box.top + box.height / 2, left: box.right + 6 };
   }
   const hideTip = () => { tip = null; };
   const inventory = untrack(() => new InventoryController(store, transport, { loadMarket, loadCatalogs, normalizeInventory: normalizeInventoryNative }));
@@ -344,7 +346,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   // informational site), fall back to Sell rather than rendering an empty pane.
   let effectiveView = $derived.by<View>(() => {
     if (filters.view === 'baro' && !showBaroCard) return 'sell';
-    if (filters.view === 'meta' && !buildMetaDrift(inventory.market)) return 'sell';
+    if (filters.view === 'meta' && !buildMetaDrift(inventory.market) && !marketPending) return 'sell';
     return filters.view;
   });
 
@@ -383,6 +385,10 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   // Every owned row with ANY market match - no preset/filter applied. The
   // sidebar Sell badge pins to this so it stays stable while filters change.
   let sellableCount = $derived([...defaultFacts.value.values()].filter(row => row.sellable > 0 && (guidanceAvailability.get(row.key) ?? 0) > 0).length);
+  // When no owned row's copies are placed the count is unknown, not 0. It
+  // reads every owned row, not the filtered ones, so a preset cannot turn it
+  // into a number.
+  let sellableUnknown = $derived(inventory.resolved.owned.size > 0 && [...inventory.resolved.owned.keys()].every((key) => workspace.quantityUnknownKeys.has(key)));
   let unresolvedSummary = $derived(
     Object.entries(inventory.resolved.unresolved)
       .map(([k, v]) => `${k}: ${v}`)
@@ -588,6 +594,13 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   });
 
   let restoring = $derived(!inventory.restored && !hasInventory);
+  // With no scan, saved or new, there is nothing of the player's to price, so
+  // the views built on prices neither wait for the market nor stand behind its
+  // failure: each shows its own empty state. Calendar shows a failure either
+  // way, since its market dates are missing for everyone.
+  let marketPending = $derived(!inventory.market && !inventory.marketLoadError && (restoring || hasInventory));
+  let marketFailed = $derived(!inventory.market && !!inventory.marketLoadError);
+  let marketBlocked = $derived(marketPending || (marketFailed && hasInventory));
 
   // Steam Gaming Mode opens the controller layout unless the player chose the
   // desktop one; the choice persists either way.
@@ -604,10 +617,21 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
 <FeedbackDialog bind:this={feedbackRef} captureState={captureFeedbackState} {transport} services={notesServices} onclosed={() => { if (feedbackFromMore) statusStripRef?.focusMore(); feedbackFromMore = false; }} />
 
+<!-- One gate for the views built on prices: while the market is really on
+     its way they hold their place, and a failed load offers the reload. -->
+{#snippet marketGate(title: string)}
+  <section data-shell class="view-header"><h2 data-shell>{title}</h2></section>
+  {#if marketFailed}{@render marketRetry()}
+  {:else}<LoadingRows framed rows={6} label={restoring ? t('shell.loadingScan') : t('shell.loadingMarket')} />{/if}
+{/snippet}
+{#snippet marketRetry()}
+  <RetryNotice message={inventory.marketLoadError ?? ''} onretry={() => inventory.reloadMarket()} retrying={inventory.marketReloading} label={t('sell.reloadMarket')} busyLabel={t('sell.reloadingMarket')} />
+{/snippet}
+
 {#if gamingLayout}
 <GamingShell
-  ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} {results} ready={calculationsReady && !calculationError} pending={!guidanceUnavailable && (calculationPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} adviceRetrying={advisorResult.phase === 'loading'} calculationError={guidanceUnavailable ? null : calculationError} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
-  scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? t('gaming.scannedAgo', { age: inventoryFreshness }) : t('gaming.notScanned')}
+  ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} {results} ready={calculationsReady && !calculationError} pending={!guidanceUnavailable && (calculationPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} {restoring} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} adviceRetrying={advisorResult.phase === 'loading'} calculationError={guidanceUnavailable ? null : calculationError} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
+  scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? t('gaming.scannedAgo', { age: inventoryFreshness }) : restoring ? t('shell.loadingScan') : t('gaming.notScanned')}
   wfmStatus={listing.wfmStatus} {ordersUnlocking} {autoScan} overlayPort={transport}
   ordersInput={{ get transport() { return transport; }, get market() { return inventory.market; }, get sessionEpoch() { return listing.sessionEpoch; }, onauthrequired: (code) => void quietUnlockForOrders(code), asked: ordersAsked, onsummary: (s) => (listing.ordersSummary = s), get healthPrefs() { return pricing.healthPrefs; }, onchanged: refreshHoldings, get onkeeprules() { return keepRulesAction; } }}
   onlist={(rows) => void listing.openListingFlow(rows ? (Array.isArray(rows) ? rows : [rows]).map(forReview) : null)}
@@ -632,7 +656,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
           <!-- Pinned to the unfiltered sellable count: with a narrow preset
                active (Vaulted on a no-vaulted inventory), a filter-driven
                "Sell 0" reads as "your inventory got wiped". -->
-          {#if hasInventory}<span data-shell class="badge">{defaultFacts.phase === 'done' && !guidanceUnavailable ? sellableCount : '—'}</span>{/if}
+          {#if hasInventory}<span data-shell class="badge">{defaultFacts.phase === 'done' && !guidanceUnavailable && !sellableUnknown ? sellableCount : '-'}</span>{/if}
         </button>
         
           <button data-shell type="button" class="nav-item" class:active={effectiveView === 'session'} aria-current={effectiveView === 'session' ? 'page' : undefined} onclick={() => filters.setView('session')}>
@@ -641,7 +665,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
           <button data-shell type="button" class="nav-item" class:active={effectiveView === 'sets'} aria-current={effectiveView === 'sets' ? 'page' : undefined} onclick={() => filters.setView('sets')}>
           <NavIcon name="sets" />
             <span data-shell class="label">{t('shell.nav.sets')}</span>
-            <span data-shell class="badge">{setResult.phase === 'done' ? setRecos.length : '—'}</span>
+            <span data-shell class="badge">{setResult.phase === 'done' ? setRecos.length : '-'}</span>
           </button>
         <!-- Hidden only once the plan is known to be empty, so the nav does not
              shift when relic values arrive after the inventory. -->
@@ -649,7 +673,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
           <button data-shell type="button" class="nav-item" class:active={effectiveView === 'relics'} aria-current={effectiveView === 'relics' ? 'page' : undefined} onclick={() => filters.setView('relics')}>
           <NavIcon name="relics" />
             <span data-shell class="label">{t('shell.nav.relics')}</span>
-            <span data-shell class="badge">{relicResult.phase === 'done' ? relicPlan.length : '—'}</span>
+            <span data-shell class="badge">{relicResult.phase === 'done' ? relicPlan.length : '-'}</span>
           </button>
         {/if}
         <!-- Shown from the scan itself, not once prices arrive, so the nav does
@@ -769,19 +793,12 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {#if effectiveView === 'sell' && restoring}
       <!-- Startup is still looking for the saved scan: hold the Sell layout
            with placeholder rows so the real ones fill in where they will stay. -->
-      <section data-shell class="view-header">
-        <h2 data-shell>{t('shell.sellTitle')}</h2>
-        <p data-shell class="lede" role="status">{t('shell.loadingScan')}</p>
-      </section>
-      <div data-shell class="restoring" aria-hidden="true">
-        {#each { length: 3 } as _, i (i)}<div data-shell class="ph-row pick"><span data-shell></span><span data-shell></span><span data-shell></span></div>{/each}
-        <div data-shell class="ph-gap"></div>
-        {#each { length: 8 } as _, i (i)}<div data-shell class="ph-row"><span data-shell></span><span data-shell></span><span data-shell></span></div>{/each}
-      </div>
+      <section data-shell class="view-header"><h2 data-shell>{t('shell.sellTitle')}</h2></section>
+      <LoadingRows framed rows={11} label={t('shell.loadingScan')} />
     {/if}
     {#if visited.has('sell') && !restoring}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'sell' && !restoring)}>
-      <SellPane keep={keepSection} {receipts} allSellable={defaultFacts.phase === 'done' && !guidanceUnavailable ? sellableCount : null} {tradeAllowance} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} priceRule={pricing.rule} market={inventory.market} onmakevisible={makeReceiptVisible} onopenorders={() => filters.setView('orders')}
+      <SellPane keep={keepSection} {receipts} allSellable={defaultFacts.phase === 'done' && !guidanceUnavailable && !sellableUnknown ? sellableCount : null} {tradeAllowance} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} priceRule={pricing.rule} market={inventory.market} onmakevisible={makeReceiptVisible} onopenorders={() => filters.setView('orders')}
         bind:minPrice={filters.minPrice} bind:minOwned={filters.minOwned} bind:typeFilter={filters.typeFilter} bind:hideAtLvl={filters.hideAtLvl} bind:activeTags={filters.activeTags}
         bind:tableView={workspace.tableView} bind:sort={workspace.sort}
         resolved={inventory.resolved} allocation={allocationMatches ? protection.state : null} {results} deltas={inventory.deltas} {totalPotential}
@@ -816,12 +833,14 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('relics')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'relics')}>
-      <RelicPlannerView bind:relicShowAll {relicResult} {relicSurfaceAge} {relicPlan} {crackAnyway} onretry={() => workspace.calculationEpoch += 1} />
+      {#if marketBlocked}{@render marketGate(t('relic.title'))}
+      {:else}<RelicPlannerView bind:relicShowAll {relicResult} {relicSurfaceAge} {relicPlan} {crackAnyway} onretry={() => workspace.calculationEpoch += 1} />{/if}
     </div>
     {/if}
     {#if visited.has('rivens')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'rivens')}>
-      <RivensPanel market={inventory.market} rivens={resolvedRivens} />
+      {#if marketBlocked}{@render marketGate(t('riven.title'))}
+      {:else}<RivensPanel market={inventory.market} rivens={resolvedRivens} />{/if}
     </div>
     {/if}
     {#if visited.has('baro')}
@@ -836,12 +855,16 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('calendar')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'calendar')}>
-      <CalendarView market={inventory.market} owned={inventory.resolved.owned} now={displayNow} loadAnnouncements={notesServices.desktopAnnouncements} {store} surface="desktop" extra={routines.calendarEvents(displayNow)} onopenroutines={() => filters.setView('routines')} />
+      {#if marketPending}{@render marketGate(t('cal.title'))}
+      {:else}<CalendarView market={inventory.market} owned={inventory.resolved.owned} now={displayNow} loadAnnouncements={notesServices.desktopAnnouncements} {store} surface="desktop" extra={routines.calendarEvents(displayNow)} onopenroutines={() => filters.setView('routines')} marketNotice={marketFailed ? marketRetry : undefined} />{/if}
     </div>
     {/if}
     {#if visited.has('meta')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'meta')}>
-      <MetaDriftPanel market={inventory.market} />
+      <!-- Offered only while the market loads (see effectiveView); a failed
+           load hides the view, so there is nothing to show but the wait. -->
+      {#if marketPending}{@render marketGate(t('drift.title'))}
+      {:else}<MetaDriftPanel market={inventory.market} />{/if}
     </div>
     {/if}
     {#if visited.has('orders')}

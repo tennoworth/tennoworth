@@ -68,6 +68,7 @@ export const SHELL = {
   'shell.retryingCalculations': m('Retrying…', 'The Retry calculations button while the retry runs.'),
   'shell.sellTitle': m('Sell', 'View heading.'),
   'shell.loadingScan': m('Loading your saved scan…', 'Status.'),
+  'shell.loadingMarket': m('Loading market prices…', 'Status while the market snapshot loads.'),
   'shell.calculating': m('Calculating safe quantities and sale values…', 'Status.'),
   'shell.salesUnavailable': m('Sale calculations unavailable: {error}', 'Error; error is technical.'),
   'shell.faqTitle': m('FAQ', 'View heading.'),

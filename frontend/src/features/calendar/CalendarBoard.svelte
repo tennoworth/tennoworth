@@ -7,7 +7,9 @@
   import { DAY, countdown, utcDay, utcPart, utcTime, weekStart } from './time';
   import { wordsOf } from './wording';
 
-  let { events, now, surface }: { events: CalendarEvent[]; now: number; surface: 'desktop' | 'hosted' } = $props();
+  // Without the market its dates are unknown, so an empty board must not say
+  // the market holds nothing.
+  let { events, now, surface, marketMissing = false }: { events: CalendarEvent[]; now: number; surface: 'desktop' | 'hosted'; marketMissing?: boolean } = $props();
   let open = $state<string | null>(null);
 
   // Only a confirmed date earns the countdown. An event under way counts down
@@ -34,7 +36,7 @@
         <div class="next-what"><strong>{wordsOf(next).title}</strong><span>{wordsOf(next).detail}</span></div>
       </div>
     {:else}
-      <p class="hint">{t('cal.nothingConfirmed')}</p>
+      <p class="hint">{t(marketMissing ? 'cal.waitingForMarket' : 'cal.nothingConfirmed')}</p>
     {/if}
   </section>
 

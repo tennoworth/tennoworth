@@ -33,6 +33,7 @@ export const WATCHES = {
   'watches.count': m('{count} of {max}', 'Beside the heading.'),
   'watches.loadFailed': m("Couldn't load watches: {error}", 'Error.'),
   'watches.none': m('No watches yet. Pick an item above.', 'Empty state.'),
+  'watches.loading': m('Loading your watches…', 'Status while the saved watches load.'),
   'watches.col.item': m('Item', 'Column header.', 12),
   'watches.col.condition': m('Condition', 'Column header.', 12),
   'watches.col.lastSeen': m('Last seen', 'Column header.', 14),

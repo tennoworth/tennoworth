@@ -22,6 +22,7 @@
   import { TAG_GROUPS, tagGroup, topTags, type TagGroup } from '../../domain/tag-groups';
   import { tagLabel, tagMatches } from './tag-labels';
   import Rich from '../../ui/Rich.svelte';
+  import Missing from '../../ui/Missing.svelte';
   import { shimmer } from '../../ui/shimmer';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { weekendNudge } from '../../domain/weekend';
@@ -114,6 +115,8 @@
   // which cannot change the answer. $derived recomputes only when results does.
   let calculationReady = $derived(!calculationPending && !calculationError);
   let sellableCount = $derived(results.filter((r) => r.sellable > 0).length);
+  // With no row's copies known, a count or value of 0 would be a guess.
+  let quantitiesUnknown = $derived(results.length > 0 && results.every((r) => r.quantity_unknown));
 
   // Since-last-scan deltas for the summary cells. prevSummary is the previous
   // snapshot pushed through the same filter cascade, so each Δ is in the cell's
@@ -323,13 +326,13 @@
     </div>
     <div class="cell">
       <span class="k">{t(estimatedGuidance ? 'sell.opportunities' : 'sell.sellable')}</span>
-      <span class="v" title={allSellable != null ? t('sell.sellableTitleOfAll', { all: allSellable }) : t('sell.sellableTitle')}>{calculationReady ? sellableCount.toLocaleString(formatLocale()) : t('sell.unavailable')}{#if calculationReady && allSellable != null && allSellable !== sellableCount}<span class="unit">{t('sell.ofAll', { all: allSellable })}</span>{/if}</span>
-      {#if calculationReady && fmtDelta(sellableDelta)}<span class="d" class:up={(sellableDelta ?? 0) > 0} class:down={(sellableDelta ?? 0) < 0}>{fmtDelta(sellableDelta)}</span>{/if}
+      <span class="v" title={allSellable != null ? t('sell.sellableTitleOfAll', { all: allSellable }) : t('sell.sellableTitle')}>{#if calculationPending}<Missing mark="…" reason={t('sell.calculatingTotal')} />{:else if !calculationReady}{t('sell.unavailable')}{:else if quantitiesUnknown}<Missing reason={t('table.sellUnknown')} />{:else}{sellableCount.toLocaleString(formatLocale())}{#if allSellable != null && allSellable !== sellableCount}<span class="unit">{t('sell.ofAll', { all: allSellable })}</span>{/if}{/if}</span>
+      {#if calculationReady && !quantitiesUnknown && fmtDelta(sellableDelta)}<span class="d" class:up={(sellableDelta ?? 0) > 0} class:down={(sellableDelta ?? 0) < 0}>{fmtDelta(sellableDelta)}</span>{/if}
     </div>
     <div class="cell">
       <span class="k">{t(unavailableCount ? 'sell.knownEstimatedValue' : estimatedGuidance ? 'sell.estimatedValue' : 'sell.stackValue')}</span>
-      <span class="v">{calculationReady ? totalPotential.toLocaleString(formatLocale(), { maximumFractionDigits: 0 }) : t('sell.unavailable')}{#if calculationReady}<span class="unit">p</span>{/if}</span>
-      {#if calculationReady && fmtDelta(potentialDelta)}<span class="d" class:up={(potentialDelta ?? 0) > 0} class:down={(potentialDelta ?? 0) < 0}>{fmtDelta(potentialDelta, 'p')}</span>{/if}
+      <span class="v">{#if calculationPending}<Missing mark="…" reason={t('sell.calculatingTotal')} />{:else if !calculationReady}{t('sell.unavailable')}{:else if quantitiesUnknown}<Missing reason={t('table.sellUnknown')} />{:else}{totalPotential.toLocaleString(formatLocale(), { maximumFractionDigits: 0 })}<span class="unit">p</span>{/if}</span>
+      {#if calculationReady && !quantitiesUnknown && fmtDelta(potentialDelta)}<span class="d" class:up={(potentialDelta ?? 0) > 0} class:down={(potentialDelta ?? 0) < 0}>{fmtDelta(potentialDelta, 'p')}</span>{/if}
     </div>
     {#if ordersSummary}
       <div class="cell">

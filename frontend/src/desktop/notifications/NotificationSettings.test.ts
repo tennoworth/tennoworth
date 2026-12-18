@@ -45,3 +45,31 @@ describe('NotificationSettings in game', () => {
     expect((box as HTMLInputElement).disabled).toBe(true);
   });
 });
+
+// A failed save names the change and Try again repeats it; a failed load
+// offers to load the preferences again.
+it('retries a failed save and a failed load from the notice', async () => {
+  let stored = preferences();
+  let failSave = true;
+  let failLoad = true;
+  installTauri(vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+    if (cmd === 'get_notification_preferences') { if (failLoad) throw new Error('store offline'); return ipcAnswer(stored); }
+    if (cmd === 'set_notification_preferences') {
+      if (failSave) throw new Error('disk full');
+      stored = ipcAnswer(args!.preferences as NotificationPreferences); return ipcAnswer(stored);
+    }
+    throw new Error(`unexpected ${cmd}`);
+  }), undefined);
+  render(NotificationSettings, { props: {} });
+  expect((await screen.findByRole('alert')).textContent).toContain('store offline');
+  failLoad = false;
+  await fireEvent.click(screen.getByRole('button', { name: 'Retry loading preferences' }));
+  const box = await screen.findByRole('checkbox', { name: 'Price watches in game' });
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  await fireEvent.click(box);
+  expect((await screen.findByRole('alert')).textContent).toContain('Couldn’t save “Price watches in game”.');
+  failSave = false;
+  await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(stored.categories.watches.in_game).toBe(true));
+  expect(screen.queryByRole('alert')).toBeNull();
+});

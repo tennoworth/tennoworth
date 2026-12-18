@@ -58,15 +58,17 @@
     <span data-shell class="sub">warframe.market prices, ranked by what actually sells</span>
   </div>
   <div data-shell class="cell market">
-    {#if freshness === 'stale'}
+    {#if failed}
+      <span data-shell class="dot failed" role="img" aria-label="Market data failed to load"></span>
+      <span data-shell>Market</span>
+      <b data-shell>failed</b>
+    {:else if freshness === 'stale'}
       <span data-shell>Market</span>
       <span data-shell class="tag stale">Stale<span class="age"> · {staleness}</span></span>
     {:else}
       <span data-shell class="dot {freshness}" role="img" aria-label="Market data {freshness}"></span>
       <span data-shell>Market</span>
-      {#if failed}
-        <b data-shell>-</b>
-      {:else if loading}
+      {#if loading}
         <!-- Placeholders as wide as a typical age, so its arrival does not
              re-wrap the strip and move the page. -->
         <b data-shell class="pending">-</b><span data-shell class="reserve" aria-hidden="true">· aging</span>

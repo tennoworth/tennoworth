@@ -8,6 +8,7 @@
   import type { CommunityRivenPrice, RollVote } from '../../contracts/price-reports';
   import CopyButton from '../../ui/CopyButton.svelte';
   import Pager from '../../ui/Pager.svelte';
+  import RetryNotice from '../../ui/RetryNotice.svelte';
   import { pageWindow } from '../../ui/paging';
 
   import type { RivenAuction, RivenStatFilter } from '../../contracts/desktop';
@@ -168,10 +169,10 @@
     if (compsBusy === q.key) return;
     if (!force && compsCache.has(q.key)) return;
     compsBusy = q.key;
-    compsError = new Map(compsError).set(q.key, '');
     try {
       const auctions = await desktopRivenComps(row.riven.slug, q.stats);
       compsCache = new Map(compsCache).set(q.key, auctions);
+      compsError = new Map(compsError).set(q.key, '');
     } catch (e) {
       compsError = new Map(compsError).set(q.key, humanError(e));
     } finally {
@@ -503,7 +504,7 @@
                     {/if}
                   </div>
                   {#if compsError.get(query.key)}
-                    <div class="muted bad">{t('riven.compsFailed', { error: compsError.get(query.key) ?? '' })}</div>
+                    <RetryNotice message={t('riven.compsFailed', { error: compsError.get(query.key) ?? '' })} onretry={() => loadComps(row, true)} retrying={compsBusy === query.key} />
                   {:else if compsBusy === query.key}
                     <div class="muted">{t('riven.fetchingFor', { weapon: r.weaponName ?? t('riven.thisRiven') })}</div>
                   {:else if comps && comps.length === 0}

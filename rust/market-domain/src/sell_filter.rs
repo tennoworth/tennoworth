@@ -95,6 +95,11 @@ pub struct SellFilterRow {
     #[serde(default)]
     #[ts(optional)]
     pub allocation: Option<JsNumber>,
+    /// No allocation places the row's copies, so its priority and values are
+    /// unknown, not the 0 the empty allocation would make them.
+    #[serde(default)]
+    #[ts(optional)]
+    pub quantity_unknown: Option<bool>,
 }
 
 /// The rows the filters run over, with their market tags each once: an
@@ -277,6 +282,9 @@ pub struct SellResult {
     pub raw_value: f64,
     pub timing: Timing,
     pub advice: Option<RowAdvice>,
+    /// The row's priority, stack value and raw value are unknown: the page
+    /// shows them as missing and every sort on them puts the row last.
+    pub quantity_unknown: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -468,18 +476,26 @@ fn sort_value<'a>(
         SellSortKey::Name => Some(SortValue::Text(&r.name)),
         SellSortKey::Owned => number(r.count.0),
         SellSortKey::Delta => number(delta),
-        SellSortKey::SellScore => number(fact.sell_score.0),
+        SellSortKey::SellScore => number(fact.sell_score.0).filter(|_| !result.quantity_unknown),
         SellSortKey::AvgPrice => number(r.avg.0),
-        SellSortKey::LowSell => number(r.low_sell.0),
-        SellSortKey::TopBuy => number(r.top_buy.0),
+        // No ask on warframe.market is 0 in the snapshot; nobody can list
+        // under 1p, so it is a missing value, not the cheapest one.
+        SellSortKey::LowSell => number(r.low_sell.0).filter(|_| r.low_sell.0 > 0.0),
+        // No bid is 0 in the snapshot, the same missing value as no ask.
+        SellSortKey::TopBuy => number(r.top_buy.0).filter(|_| r.top_buy.0 > 0.0),
         SellSortKey::Delta90dPct => optional(fact.delta_90d_pct),
         SellSortKey::Volume48h => number(r.vol.0),
         SellSortKey::Ratio => number(r.ratio.0),
         SellSortKey::Advice => advice_rank(result.advice),
         SellSortKey::Ducats => optional(fact.ducats),
         SellSortKey::PlatPer100d => optional(fact.plat_per_100d),
-        SellSortKey::RawValue => number(result.raw_value),
-        SellSortKey::PotentialPlat => number(result.potential_plat),
+        // With no ask and no average the row has no price, so its raw value is
+        // missing; with a price and nothing sellable it is a real 0.
+        SellSortKey::RawValue => number(result.raw_value)
+            .filter(|_| !result.quantity_unknown && (r.low5_avg.0 > 0.0 || r.avg.0 > 0.0)),
+        SellSortKey::PotentialPlat => {
+            number(result.potential_plat).filter(|_| !result.quantity_unknown)
+        }
     }
 }
 
@@ -569,8 +585,14 @@ pub fn sell_results(
         // same dip kept falling instead, so the generic hold would contradict it.
         let advice = row_advice(r.advice.as_ref(), r.cause.as_ref(), &fact.timing);
         let timing = shown_timing(&fact.timing, advice);
+        let quantity_unknown = r.quantity_unknown == Some(true);
         out.push((
-            fact.sell_score.0,
+            // The default order is by priority, so an unknown one sinks there too.
+            if quantity_unknown {
+                f64::NAN
+            } else {
+                fact.sell_score.0
+            },
             SellResult {
                 index,
                 sellable,
@@ -578,12 +600,14 @@ pub fn sell_results(
                 raw_value: sellable * unit,
                 timing,
                 advice,
+                quantity_unknown,
             },
         ));
     }
     // A stable sort on a total order: -0 is 0 as JS compares it, and a NaN
-    // score (score_inventory never gives one) sinks rather than leaving the
-    // order undefined, as JS would.
+    // score sinks rather than leaving the order undefined, as JS would. The
+    // NaN is deliberate: a row with unknown copies is pushed with one above
+    // so that it sinks in the default order.
     let key = |score: f64| {
         if score.is_nan() {
             f64::NEG_INFINITY
@@ -795,6 +819,65 @@ mod tests {
     }
 
     const REPRINT: &str = r#"{"kind": "reprint", "until": "2026-09-01"}"#;
+
+    #[test]
+    fn a_row_without_an_ask_or_a_bid_sinks_in_either_direction() {
+        let rows = [
+            row(json!({"low_sell": 0, "fact": fact(30.0, json!({}))})),
+            row(json!({"low_sell": 20, "fact": fact(20.0, json!({}))})),
+            row(json!({"low_sell": 5, "fact": fact(10.0, json!({}))})),
+        ];
+        assert_eq!(sorted(&rows, "low_sell", false, &[]), [2, 1, 0]);
+        assert_eq!(sorted(&rows, "low_sell", true, &[]), [1, 2, 0]);
+        let bids = [
+            row(json!({"top_buy": 0, "fact": fact(30.0, json!({}))})),
+            row(json!({"top_buy": 20, "fact": fact(20.0, json!({}))})),
+            row(json!({"top_buy": 5, "fact": fact(10.0, json!({}))})),
+        ];
+        assert_eq!(sorted(&bids, "top_buy", false, &[]), [2, 1, 0]);
+        assert_eq!(sorted(&bids, "top_buy", true, &[]), [1, 2, 0]);
+    }
+
+    #[test]
+    fn a_row_with_unknown_copies_sinks_on_every_value_sort() {
+        let rows = [
+            row(
+                json!({"avg": 50, "low5_avg": 50, "quantity_unknown": true, "fact": fact(90.0, json!({}))}),
+            ),
+            row(json!({"avg": 10, "low5_avg": 10, "fact": fact(20.0, json!({}))})),
+            row(
+                json!({"avg": 30, "low5_avg": 30, "quantity_unknown": false, "fact": fact(10.0, json!({}))}),
+            ),
+        ];
+        for key in ["sell_score", "potential_plat", "raw_value"] {
+            let asc = if key == "sell_score" {
+                [2, 1, 0]
+            } else {
+                [1, 2, 0]
+            };
+            let desc = if key == "sell_score" {
+                [1, 2, 0]
+            } else {
+                [2, 1, 0]
+            };
+            assert_eq!(sorted(&rows, key, false, &[]), asc, "{key} ascending");
+            assert_eq!(sorted(&rows, key, true, &[]), desc, "{key} descending");
+        }
+        // Nothing sellable at a known price is a real 0, which sorts as one;
+        // no price at all is missing and sinks.
+        let priced = [
+            row(json!({"avg": 40, "low5_avg": 40, "fact": fact(10.0, json!({"sellable": 0}))})),
+            row(json!({"avg": 0, "low5_avg": 0, "fact": fact(20.0, json!({}))})),
+            row(json!({"avg": 10, "low5_avg": 10, "fact": fact(30.0, json!({}))})),
+        ];
+        assert_eq!(sorted(&priced, "raw_value", false, &[]), [0, 2, 1]);
+        assert_eq!(sorted(&priced, "raw_value", true, &[]), [2, 0, 1]);
+        let unknown: Vec<bool> = sell_results(&set(&rows), &filters(json!({})), BEST_FIRST, &[])
+            .iter()
+            .map(|r| r.quantity_unknown)
+            .collect();
+        assert_eq!(unknown, [false, false, true]);
+    }
 
     #[test]
     fn advice_sorts_by_the_answer_the_cell_shows() {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { t } from '../../i18n/i18n.svelte';
+  import { busy } from '../../ui/keyboard-actions';
   import { useDesktopServices } from '../shell/desktop-context';
   import { LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT } from '../../contracts/events';
   import type { EeLogStatus, TradeRow } from '../../contracts/desktop';
@@ -27,6 +28,11 @@
   let loadError = $state<string | null>(null);
   let generation = 0;
 
+  let retrying = $state(false);
+  async function retry() {
+    retrying = true;
+    try { await load(); } finally { retrying = false; }
+  }
   async function load() {
     const mine = ++generation;
     try {
@@ -82,7 +88,10 @@
     <div class="gm-notice" data-tone="bad" role="status"><p><Rich text={'ledger' in paused ? t('ledger.pausedSave') : t('ledger.pausedRead', { reason: paused.log.error })} /></p></div>
   {/if}
   {#if loadError}
-    <div class="gm-empty"><p role="alert">{t('ledger.loadFailed', { error: loadError })}</p></div>
+    <div class="gm-notice" data-tone="bad" role="alert">
+      <p>{t('ledger.loadFailed', { error: loadError })}</p>
+      <button type="button" class="gm-action" data-pad-default use:busy={retrying} onclick={retry}>{retrying ? t('ui.retrying') : t('ui.retry')}</button>
+    </div>
   {:else if trades === null}
     <div class="gm-empty"><p>{t('gaming.loadingLedger')}</p></div>
   {:else if !trades.length}

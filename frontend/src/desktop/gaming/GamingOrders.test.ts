@@ -82,6 +82,24 @@ it('shows a verdict the app cannot vouch for as a row with nothing to press', as
   expect(screen.getByRole('status').textContent).toContain('1 to check');
 });
 
+// A refresh that fails keeps the orders already loaded and shows the error
+// above them, with Retry; only a first load that fails has nothing to keep.
+it('keeps the loaded orders when a refresh fails', async () => {
+  desktop({});
+  const fetchOrders = vi.fn().mockResolvedValueOnce([listing('barrel', 'Barrel')]).mockRejectedValue(new Error('network down'));
+  const transport = { fetchOrders, updateOrder: vi.fn() } as unknown as DesktopCapabilities;
+  const market = { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market;
+  const view = render(GamingOrders, { props: {
+    input: { transport, market, sessionEpoch: 0 },
+    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
+  } });
+  await screen.findByText('Barrel');
+  await view.rerender({ input: { transport, market, sessionEpoch: 1 } });
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't refresh orders: network down");
+  expect(screen.getByText('Barrel')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+});
+
 it.each([true, false])('tries the saved sign-in once without a dialog, and offers Unlock and Sign in again when it fails (opens: %s)', async (opens) => {
   installTauri(vi.fn(async (cmd: string) => cmd === 'order_verdicts' ? { evidence: { kind: 'watched' }, orders: {}, checked: { count: 0, of: 0 }, watched_until: null } : null), undefined);
   const fetchOrders = vi.fn().mockRejectedValue(new DesktopCmdError('needs_unlock', 'Opening your saved warframe.market sign-in.'));

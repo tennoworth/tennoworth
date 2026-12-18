@@ -313,3 +313,32 @@ it.each(['manual', 'destroy'])('cancels a ledger toast timer on %s dismissal', a
   else view.unmount();
   expect(cancelled).toHaveBeenCalledWith(timer);
 });
+
+// Loading is not empty, and a failed load offers Try again beside it.
+it('holds its place while loading, and retries a failed load from the notice', async () => {
+  let answer!: (value: typeof trades) => void;
+  let loads = 0;
+  installTauri(vi.fn(async (cmd: string) => {
+    if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: true, recording: 'recording' };
+    if (cmd === 'listing_outcomes') return null;
+    if (cmd !== 'list_trades') throw new Error(`unexpected ${cmd}`);
+    loads += 1;
+    if (loads === 1) return new Promise<typeof trades>((yes) => { answer = yes; });
+    if (loads === 2) throw new Error('Ledger offline');
+    return trades;
+  }), undefined);
+  const view = render(LedgerPanel, { props: {} });
+  await waitFor(() => expect(loads).toBe(1));
+  expect(screen.getByRole('status').textContent).toContain('Loading your trades');
+  expect(screen.queryByText(/No trades recorded yet/)).toBeNull();
+  expect(screen.queryByText(/confirmed trade/)).toBeNull();
+  answer([]);
+  await screen.findByText(/No trades recorded yet/);
+  view.unmount();
+  render(LedgerPanel, { props: {} });
+  expect((await screen.findByRole('alert')).textContent).toContain('Ledger offline');
+  expect(screen.queryByText(/confirmed trade/)).toBeNull();
+  await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await screen.findByText('Primed Flow', { selector: 'td' });
+  expect(screen.getByText(/2 confirmed trades/)).toBeTruthy();
+});

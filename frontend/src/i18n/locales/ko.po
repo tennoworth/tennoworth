@@ -615,6 +615,12 @@ msgctxt "sell.unavailable"
 msgid "Unavailable"
 msgstr "계산 불가"
 
+#. Tooltip and screen reader text of the … shown in place of a total while it is calculated.
+#, fuzzy
+msgctxt "sell.calculatingTotal"
+msgid "Calculating…"
+msgstr "계산 중…"
+
 #. Totals row label: the platinum value of everything sellable. Shown in capitals.
 #. Max 18 characters.
 #, fuzzy
@@ -2473,6 +2479,42 @@ msgstr "판매 {sell} · {keep}"
 msgctxt "table.sellUnavailable"
 msgid "unavailable"
 msgstr "알 수 없음"
+
+#. Tooltip and screen reader text of a dash in the Priority, Stack value or Raw value column.
+#, fuzzy
+msgctxt "table.sellUnknown"
+msgid "Unknown until the copies you can sell are known"
+msgstr "팔 수 있는 수량을 알 때까지 알 수 없음"
+
+#. Tooltip and screen reader text of a dash in the Low ask or Raw value column.
+#, fuzzy
+msgctxt "table.noAsk"
+msgid "No sell orders in this snapshot"
+msgstr "이 스냅샷에 판매 주문 없음"
+
+#. Tooltip and screen reader text of a dash in the Ducats or plat per 100 ducats column.
+#, fuzzy
+msgctxt "table.noDucats"
+msgid "Baro Ki’Teer does not take this item for ducats"
+msgstr "바로 키티어는 이 아이템을 두캇으로 받지 않습니다"
+
+#. Tooltip and screen reader text of a dash in the Top buy column.
+#, fuzzy
+msgctxt "table.noBid"
+msgid "No buy orders in this snapshot"
+msgstr "이 스냅샷에 구매 주문 없음"
+
+#. Tooltip and screen reader text of a dash in the Played column.
+#, fuzzy
+msgctxt "table.noUsage"
+msgid "No usage data for this item"
+msgstr "이 아이템의 사용 데이터 없음"
+
+#. Tooltip and screen reader text of a dash in the Trend or Δ 90d column.
+#, fuzzy
+msgctxt "table.noHistory"
+msgid "Not enough price history in this snapshot"
+msgstr "이 스냅샷에 가격 기록이 충분하지 않음"
 
 #. Own column, after the owned count: "/ sell 3". Keep it short.
 #. Max 10 characters.
@@ -5052,6 +5094,12 @@ msgctxt "buyers.gapMore"
 msgid "For those same {covered} covered units: {ask}p at your listing reference; {gap}p more at these bids."
 msgstr "같은 {covered}개 기준: 등록 기준가로는 {ask}p, 이 구매가로는 {gap}p 많습니다."
 
+#. Result when no visible buy order takes these units; item is an item name.
+#, fuzzy
+msgctxt "buyers.none"
+msgid "No visible buy order takes your {item} right now. Listing it is the way to sell."
+msgstr "지금 {item}을(를) 받는 구매 주문이 보이지 않습니다. 판매하려면 등록하세요."
+
 #. Result note.
 #, fuzzy
 msgctxt "buyers.checked"
@@ -5783,6 +5831,12 @@ msgctxt "shell.loadingScan"
 msgid "Loading your saved scan…"
 msgstr "저장된 스캔 불러오는 중…"
 
+#. Status while the market snapshot loads.
+#, fuzzy
+msgctxt "shell.loadingMarket"
+msgid "Loading market prices…"
+msgstr "시장 가격을 불러오는 중…"
+
 #. Status.
 #, fuzzy
 msgctxt "shell.calculating"
@@ -5991,6 +6045,18 @@ msgstr "명령어 복사: {command}"
 msgctxt "ui.copied"
 msgid "Copied ✓"
 msgstr "복사됨 ✓"
+
+#. Button beside an error: repeats what failed (a load or a save).
+#, fuzzy
+msgctxt "ui.retry"
+msgid "Try again"
+msgstr "다시 시도"
+
+#. The Try again button while it runs.
+#, fuzzy
+msgctxt "ui.retrying"
+msgid "Trying again…"
+msgstr "다시 시도하는 중…"
 
 #. Screen reader name and tooltip of an item picture in a list. item is an item name.
 msgctxt "art.show"
@@ -6833,6 +6899,30 @@ msgctxt "orders.col.lot"
 msgid "Lot price"
 msgstr "묶음 가격"
 
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.unchecked"
+msgid "Not checked yet: press Check live"
+msgstr "아직 확인 안 함: 실시간 확인을 누르세요"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.failed"
+msgid "The live check failed for this item"
+msgstr "이 아이템의 실시간 확인에 실패했습니다"
+
+#. Tooltip and screen reader text of a dash in the Live ask column.
+#, fuzzy
+msgctxt "orders.live.noAsk"
+msgid "No other online sell orders right now"
+msgstr "지금 온라인 상태의 다른 판매 주문 없음"
+
+#. Tooltip and screen reader text of a dash in the Live bid column.
+#, fuzzy
+msgctxt "orders.live.noBid"
+msgid "No online buy orders right now"
+msgstr "지금 온라인 구매 주문 없음"
+
 #. Column header.
 #. Max 10 characters.
 #, fuzzy
@@ -7485,6 +7575,12 @@ msgctxt "inventory.nothingTradeable"
 msgid "The scan found items, but nothing in them is tradeable on warframe.market (quest items, resources, and brand-new content have no listings)."
 msgstr "아이템은 찾았지만 warframe.market에서 거래 가능한 것이 없습니다(퀘스트 아이템, 자원, 갓 나온 콘텐츠는 등록이 없습니다)."
 
+#. Error before a Reload market button, shown when prices cannot load and there is no saved scan.
+#, fuzzy
+msgctxt "inventory.pricesOfflineNoScan"
+msgid "Couldn’t load the price snapshot - you may be offline. Prices will be unavailable until it loads. Reload to retry."
+msgstr "가격 스냅샷을 불러오지 못했습니다. 오프라인일 수 있습니다. 불러올 때까지 가격을 사용할 수 없습니다. 다시 불러와 재시도하세요."
+
 #. Error.
 #, fuzzy
 msgctxt "inventory.pricesOffline"
@@ -8007,6 +8103,12 @@ msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "거래 장부를 불러오지 못했습니다: {error}"
 
+#. Status while the trade record loads.
+#, fuzzy
+msgctxt "ledger.loading"
+msgid "Loading your trades…"
+msgstr "거래 내역을 불러오는 중…"
+
 #. Empty state.
 #, fuzzy
 msgctxt "ledger.empty"
@@ -8442,6 +8544,12 @@ msgstr "감시 목록을 불러오지 못했습니다: {error}"
 msgctxt "watches.none"
 msgid "No watches yet. Pick an item above."
 msgstr "아직 감시가 없습니다. 위에서 아이템을 고르세요."
+
+#. Status while the saved watches load.
+#, fuzzy
+msgctxt "watches.loading"
+msgid "Loading your watches…"
+msgstr "가격 알림을 불러오는 중…"
 
 #. Column header.
 #. Max 12 characters.
@@ -9799,12 +9907,6 @@ msgctxt "privacy.unavailable"
 msgid "Sharing is disabled in this build or launch."
 msgstr "이 빌드 또는 실행에서는 공유가 꺼져 있습니다."
 
-#. Error.
-#, fuzzy
-msgctxt "privacy.saveFailed"
-msgid "Could not save this preference. Retry before restarting the app."
-msgstr "이 설정을 저장하지 못했습니다. 앱을 다시 시작하기 전에 다시 시도하세요."
-
 #. Disclosure.
 #, fuzzy
 msgctxt "privacy.whatIsSent"
@@ -9816,6 +9918,24 @@ msgstr "보내는 것과 보내지 않는 것"
 msgctxt "prices.loadFailed"
 msgid "Could not load the price sharing preference. No change has been made."
 msgstr "가격 공유 설정을 불러오지 못했습니다. 바뀐 것은 없습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.onFailed"
+msgid "Couldn’t turn price sharing on."
+msgstr "가격 공유를 켜지 못했습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.offFailed"
+msgid "Couldn’t turn price sharing off."
+msgstr "가격 공유를 끄지 못했습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.rivensFailed"
+msgid "Couldn’t add riven trades to price sharing."
+msgstr "리븐 거래를 가격 공유에 추가하지 못했습니다."
 
 #. Error.
 #, fuzzy
@@ -10023,6 +10143,18 @@ msgstr "보내는 내용"
 msgctxt "usage.loadFailed"
 msgid "Could not load usage preference. No change has been made."
 msgstr "사용 현황 설정을 불러오지 못했습니다. 바뀐 것은 없습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.onFailed"
+msgid "Couldn’t turn usage sharing on."
+msgstr "사용 현황 공유를 켜지 못했습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.offFailed"
+msgid "Couldn’t turn usage sharing off."
+msgstr "사용 현황 공유를 끄지 못했습니다."
 
 #. Group heading.
 #, fuzzy
@@ -10671,6 +10803,12 @@ msgstr "알림 설정을 읽지 못했습니다. 다시 시도하세요."
 msgctxt "notify.saved"
 msgid "Preferences saved."
 msgstr "설정을 저장했습니다."
+
+#. Error before a Try again button; change names the setting, like “Price watches popup”.
+#, fuzzy
+msgctxt "notify.saveFailed"
+msgid "Couldn’t save “{change}”."
+msgstr "“{change}”을(를) 저장하지 못했습니다."
 
 #. Button.
 #, fuzzy
@@ -12005,17 +12143,17 @@ msgctxt "relic.title"
 msgid "Relics"
 msgstr "성유물"
 
+#. Tooltip and screen reader text of a dash in a refinement column.
+#, fuzzy
+msgctxt "relic.noRung"
+msgid "No expected value at this refinement"
+msgstr "이 정제 단계의 기대값 없음"
+
 #. Line under the heading.
 #, fuzzy
 msgctxt "relic.loading"
 msgid "Expected values are being calculated from your inventory and the current snapshot."
 msgstr "소지품과 현재 스냅샷으로 기댓값을 계산하는 중입니다."
-
-#. Line under the heading.
-#, fuzzy
-msgctxt "relic.failed"
-msgid "Expected values are unavailable until the calculation succeeds."
-msgstr "계산에 성공할 때까지 기댓값을 사용할 수 없습니다."
 
 #. Line under the heading.
 #, fuzzy
@@ -15588,6 +15726,12 @@ msgstr "시작까지"
 msgctxt "cal.nothingConfirmed"
 msgid "Nothing confirmed is coming up in the market data yet."
 msgstr "시장 데이터에 아직 확정된 일정이 없습니다."
+
+#. Empty "Next up" panel while the price snapshot failed to load.
+#, fuzzy
+msgctxt "cal.waitingForMarket"
+msgid "Market dates appear once the price snapshot loads."
+msgstr "가격 스냅샷을 불러오면 시장 일정이 표시됩니다."
 
 #. Empty state.
 #, fuzzy

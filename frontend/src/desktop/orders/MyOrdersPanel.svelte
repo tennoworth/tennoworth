@@ -8,9 +8,11 @@
   import { createOrdersController, type OrdersInput } from './controller.svelte';
   import Toast from '../../ui/Toast.svelte';
   import ItemArt from '../../ui/ItemArt.svelte';
+  import RetryNotice from '../../ui/RetryNotice.svelte';
   import { LIQUID_VOL } from '../../domain/sell-priority';
   import { MAX_PLATINUM } from '../../domain/limits';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
+  import Missing from '../../ui/Missing.svelte';
   let { transport, market = null, sessionEpoch = 0, onauthrequired, asked, marketStaleness = null, onsummary, banner, active = true, activity, healthPrefs, onchanged, onkeeprules }: OrdersInput & { banner?: Snippet; activity?: ActivityLog } = $props();
 
   const controller = createOrdersController({ get transport() { return transport; }, get market() { return market; }, get sessionEpoch() { return sessionEpoch; }, get onauthrequired() { return onauthrequired; }, get asked() { return asked; }, get onsummary() { return onsummary; }, get active() { return active; }, get healthPrefs() { return healthPrefs; }, get onchanged() { return onchanged; }, get onkeeprules() { return onkeeprules; } }, useDesktopServices());
@@ -73,6 +75,11 @@
       const rows = [...document.querySelectorAll<HTMLElement>('.orders-table .delete[data-order]')];
       return rowButton(o.id, 'delete')() ?? rows[Math.min(index, rows.length - 1)] ?? document.querySelector<HTMLElement>('.order-search');
     });
+  }
+  // Why a live price is a dash: not checked yet, the check failed for the
+  // row, or nobody is listing; the three must not read alike.
+  function liveMissing(live: { error?: string | null } | null | undefined, none: 'orders.live.noAsk' | 'orders.live.noBid'): string {
+    return !live ? t('orders.live.unchecked') : live.error ? t('orders.live.failed') : t(none);
   }
 </script>
 
@@ -139,7 +146,7 @@
     </div>
   {/if}
   {#if controller.liveTop.phase === 'error' && controller.liveTop.error}
-    <div class="line bad">{t('orders.liveFailed', { error: controller.liveTop.error })}</div>
+    <RetryNotice message={t('orders.liveFailed', { error: controller.liveTop.error })} onretry={controller.checkLive} />
   {/if}
   <div class="bar order-filters">
     <span class="ui-segmented" role="group" aria-label={t('orders.show')} use:roving>
@@ -166,7 +173,7 @@
   </div>
 
   {#if controller.phase === 'error'}
-    <div class="line bad" role="alert">{t(controller.orders.length > 0 ? 'orders.refreshFailed' : 'orders.loadFailed', { error: controller.error ?? '' })}</div>
+    <RetryNotice message={t(controller.orders.length > 0 ? 'orders.refreshFailed' : 'orders.loadFailed', { error: controller.error ?? '' })} onretry={controller.loadOrders} />
   {/if}
   {#if controller.phase === 'locked'}
     <div class="line locked">
@@ -248,8 +255,8 @@
                   <button class="btn xs ghost edit" data-order={o.id} onclick={() => editPrice(o)} disabled={unconfirmed} use:waiting={busy} title={t('orders.editPrice')} aria-label={t('orders.editPriceFor', { item: controller.itemLabel(o) })}>✎</button>
                 {/if}
               </td>
-              <td>{#if live && !live.error && live.low_sell != null}{Number(live.low_sell.toFixed(2))}<span class="unit">p</span>{:else}<span class="muted">-</span>{/if}</td>
-              <td>{#if live && !live.error && live.top_buy != null}{Number(live.top_buy.toFixed(2))}<span class="unit">p</span>{:else}<span class="muted">-</span>{/if}</td>
+              <td>{#if live && !live.error && live.low_sell != null}{Number(live.low_sell.toFixed(2))}<span class="unit">p</span>{:else}<Missing reason={liveMissing(live, 'orders.live.noAsk')} />{/if}</td>
+              <td>{#if live && !live.error && live.top_buy != null}{Number(live.top_buy.toFixed(2))}<span class="unit">p</span>{:else}<Missing reason={liveMissing(live, 'orders.live.noBid')} />{/if}</td>
               <td class="l health-cell">
                 {#each issues as q (q.key)}
                   {#if q.kind === 'health'}
@@ -340,7 +347,6 @@
   }
   .chip.fix { color: var(--fg); border-color: var(--fg); }
   .chip.bad { color: var(--bad); border-color: var(--bad); }
-  .line.bad { color: var(--bad); }
   /* Item and Health split the slack; Health wraps rather than widening the
      table. The minimums leave room for a classic 15px scrollbar (Windows) at
      1200px with Delete's Confirm open. */

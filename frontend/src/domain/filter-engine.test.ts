@@ -55,6 +55,16 @@ describe('the table order', () => {
     expect(order({ key: 'top_buy', dir: 1 })).toEqual(['c', 'a', 'b']);
     expect(order({ key: 'ducats', dir: 1 })).toEqual(['b', 'c', 'a']);
   });
+  // A row whose copies nothing places carries that onto the row, and its
+  // priority and values sort last whichever way the column runs.
+  it('marks rows with unknown copies and sorts their values last', () => {
+    const unknown = new Set(['b']);
+    const run = (sort) => computeResults(recs, mkt, baseFilters(), facts, undefined, undefined, sort, undefined, unknown);
+    expect(run().map((r) => r.slug)).toEqual(['c', 'a', 'b']);
+    expect(run({ key: 'sell_score', dir: 1 }).map((r) => r.slug)).toEqual(['a', 'c', 'b']);
+    expect(run({ key: 'potential_plat', dir: -1 }).at(-1).slug).toBe('b');
+    expect(run().map((r) => r.quantity_unknown)).toEqual([false, false, true]);
+  });
 });
 
 describe('computeResults', () => {

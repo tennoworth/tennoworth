@@ -315,6 +315,49 @@ describe('rank and size', () => {
   });
 });
 
+describe('Top picks', () => {
+  const pick = (slug: string, medians: number[]): SellRow => ({ ...ROW, slug, name: slug.toUpperCase(), medians_7d: medians, median_90d: 12, delta_90d_pct: -16 });
+
+  it('draw the Trend sparkline of the table below, hiding it before Vol 48h', () => {
+    const { container } = render(ResultsTable, {
+      results: [ROW], deltas: new Map(), visibleColumns: ['name'],
+      picks: [pick('a', [14, 13, 12, 11, 10]), pick('b', [])],
+    });
+    const table = container.querySelector('table.picks-table')!;
+    const heads = [...table.querySelectorAll('thead th')];
+    const trend = heads.find((th) => th.textContent === 'Trend')!;
+    const vol = heads.find((th) => th.textContent === 'Vol 48h')!;
+    expect(heads.indexOf(trend)).toBe(heads.findIndex((th) => th.textContent === 'Low ask') + 1);
+    expect(trend.getAttribute('data-drop')).toBe('1');
+    expect(vol.getAttribute('data-drop')).toBe('2');
+    const cells = [...table.querySelectorAll('tbody td.col-medians_7d')];
+    expect(cells).toHaveLength(2);
+    expect(cells[0].querySelector('svg')).not.toBeNull();
+    expect(cells[1].querySelector('svg')).toBeNull();
+    // Starts-with rather than equality: a dash may carry a visually hidden reason after it.
+    expect(cells[1].textContent!.trim()).toMatch(/^-/);
+  });
+
+  it('keep the loading placeholder and the trade-cut row in step with the real table', () => {
+    const shape = (table: Element) => ({
+      widths: [...table.querySelectorAll('colgroup col')].map((c) => (c as HTMLElement).style.width),
+      drops: [...table.querySelectorAll('thead th')].map((th) => th.getAttribute('data-drop')),
+    });
+    const pending = render(ResultsTable, { results: [ROW], deltas: new Map(), visibleColumns: ['name'], picksPending: true });
+    const skeleton = shape(pending.container.querySelector('table.picks-table.pending')!);
+    pending.unmount();
+
+    const cutRow = createRawSnippet(() => ({ render: () => '<span>after reset</span>' }));
+    const { container } = render(ResultsTable, {
+      results: [ROW], deltas: new Map(), visibleColumns: ['name'],
+      picks: [pick('a', [14, 13, 12]), pick('b', [12, 11, 10])], picksCut: 1, picksCutRow: cutRow,
+    });
+    const table = container.querySelector('table.picks-table:not(.pending)')!;
+    expect(shape(table)).toEqual(skeleton);
+    expect(Number(table.querySelector('tr.pick-cut td')!.getAttribute('colspan'))).toBe(table.querySelectorAll('thead th').length);
+  });
+});
+
 describe('one answer per row', () => {
   // Native decides each row's answer (sell_filter::row_advice); the table
   // words it. A second row with an answer keeps the column on screen.
@@ -417,45 +460,51 @@ describe('one answer per row', () => {
   });
 });
 
-describe('Top picks', () => {
-  const pick = (slug: string, medians: number[]): SellRow => ({ ...ROW, slug, name: slug.toUpperCase(), medians_7d: medians, median_90d: 12, delta_90d_pct: -16 });
+// Missing is not zero: a value the snapshot or the allocation does not give
+// is a dash with its reason, never a 0 a player would read as worthless.
+describe('unknown values', () => {
+  const columns = ['name', 'low_sell', 'top_buy', 'sell_score', 'potential_plat', 'raw_value'];
+  const cell = (container: HTMLElement, key: string) => container.querySelector(`tbody td.col-${key}`)!;
 
-  it('draw the Trend sparkline of the table below, hiding it before Vol 48h', () => {
-    const { container } = render(ResultsTable, {
-      results: [ROW], deltas: new Map(), visibleColumns: ['name'],
-      picks: [pick('a', [14, 13, 12, 11, 10]), pick('b', [])],
-    });
-    const table = container.querySelector('table.picks-table')!;
-    const heads = [...table.querySelectorAll('thead th')];
-    const trend = heads.find((th) => th.textContent === 'Trend')!;
-    const vol = heads.find((th) => th.textContent === 'Vol 48h')!;
-    expect(heads.indexOf(trend)).toBe(heads.findIndex((th) => th.textContent === 'Low ask') + 1);
-    expect(trend.getAttribute('data-drop')).toBe('1');
-    expect(vol.getAttribute('data-drop')).toBe('2');
-    const cells = [...table.querySelectorAll('tbody td.col-medians_7d')];
-    expect(cells).toHaveLength(2);
-    expect(cells[0].querySelector('svg')).not.toBeNull();
-    expect(cells[1].querySelector('svg')).toBeNull();
-    // Starts-with rather than equality: a dash may carry a visually hidden reason after it.
-    expect(cells[1].textContent!.trim()).toMatch(/^-/);
+  it('shows a missing ask and bid as a reasoned dash', () => {
+    const { container } = render(ResultsTable, { results: [{ ...ROW, low_sell: 0, top_buy: 0 }], deltas: new Map(), visibleColumns: columns });
+    expect(cell(container, 'low_sell').querySelector('[title="No sell orders in this snapshot"]')?.textContent).toContain('-');
+    expect(cell(container, 'top_buy').querySelector('[title="No buy orders in this snapshot"]')?.textContent).toContain('-');
+    expect(cell(container, 'low_sell').textContent).not.toMatch(/\b0\b/);
   });
 
-  it('keep the loading placeholder and the trade-cut row in step with the real table', () => {
-    const shape = (table: Element) => ({
-      widths: [...table.querySelectorAll('colgroup col')].map((c) => (c as HTMLElement).style.width),
-      drops: [...table.querySelectorAll('thead th')].map((th) => th.getAttribute('data-drop')),
-    });
-    const pending = render(ResultsTable, { results: [ROW], deltas: new Map(), visibleColumns: ['name'], picksPending: true });
-    const skeleton = shape(pending.container.querySelector('table.picks-table.pending')!);
-    pending.unmount();
+  it('shows Priority, Stack value and Raw value as unknown when no allocation places the copies', () => {
+    const { container } = render(ResultsTable, { results: [{ ...ROW, quantity_unknown: true }], deltas: new Map(), visibleColumns: columns });
+    for (const key of ['sell_score', 'potential_plat', 'raw_value']) {
+      expect(cell(container, key).querySelector('[title="Unknown until the copies you can sell are known"]'), key).not.toBeNull();
+      expect(cell(container, key).textContent, key).not.toMatch(/\d/);
+    }
+  });
 
-    const cutRow = createRawSnippet(() => ({ render: () => '<span>after reset</span>' }));
-    const { container } = render(ResultsTable, {
-      results: [ROW], deltas: new Map(), visibleColumns: ['name'],
-      picks: [pick('a', [14, 13, 12]), pick('b', [12, 11, 10])], picksCut: 1, picksCutRow: cutRow,
-    });
-    const table = container.querySelector('table.picks-table:not(.pending)')!;
-    expect(shape(table)).toEqual(skeleton);
-    expect(Number(table.querySelector('tr.pick-cut td')!.getAttribute('colspan'))).toBe(table.querySelectorAll('thead th').length);
+  // Nothing left to sell at a known 40p ask is a real 0; only a row with no
+  // price at all is missing.
+  it('keeps a real zero raw value apart from a missing price', () => {
+    const { container, unmount } = render(ResultsTable, { results: [{ ...ROW, sellable: 0, low_sell: 40, low5_avg: 40, raw_value: 0 }], deltas: new Map(), visibleColumns: columns });
+    expect(cell(container, 'raw_value').querySelector('.missing')).toBeNull();
+    expect(cell(container, 'raw_value').textContent).toMatch(/\b0\b/);
+    unmount();
+    const none = render(ResultsTable, { results: [{ ...ROW, low_sell: 0, low5_avg: 0, avg_price: 0, raw_value: 0 }], deltas: new Map(), visibleColumns: columns });
+    expect(cell(none.container, 'raw_value').querySelector('[title="No sell orders in this snapshot"]')).not.toBeNull();
+  });
+
+  it('gives a missing ducat value its reason', () => {
+    const { container, unmount } = render(ResultsTable, { results: [{ ...ROW, ducats: null, plat_per_100d: null }], deltas: new Map(), visibleColumns: ['name', 'ducats', 'plat_per_100d'] });
+    for (const key of ['ducats', 'plat_per_100d']) expect(cell(container, key).querySelector('[title="Baro Ki’Teer does not take this item for ducats"]'), key).not.toBeNull();
+    unmount();
+    // Ducats but no price: nothing to divide, which is not Baro refusing it.
+    const priced = render(ResultsTable, { results: [{ ...ROW, ducats: 45, plat_per_100d: null }], deltas: new Map(), visibleColumns: ['name', 'ducats', 'plat_per_100d'] });
+    expect(cell(priced.container, 'plat_per_100d').querySelector('[title="No sell orders in this snapshot"]')).not.toBeNull();
+  });
+
+  it('shows the values once the copies are known', () => {
+    const { container } = render(ResultsTable, { results: [ROW], deltas: new Map(), visibleColumns: columns });
+    expect(cell(container, 'low_sell').textContent).toContain('10');
+    expect(cell(container, 'sell_score').textContent).toContain('20');
+    expect(container.querySelector('tbody [title]')?.getAttribute('title') ?? '').not.toContain('Unknown');
   });
 });
