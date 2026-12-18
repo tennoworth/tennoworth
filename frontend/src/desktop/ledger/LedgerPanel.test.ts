@@ -77,6 +77,9 @@ describe('LedgerPanel', () => {
     await screen.findByText('+25p');          // all-time net 45 − 20
     expect(screen.getByText('+45p', { selector: 'td' })).toBeTruthy();
     expect(screen.getByText('−20p')).toBeTruthy();
+    // A purchase is money spent, not an error: ink with its sign, never red.
+    expect(screen.getByText('−20p').classList.contains('bad')).toBe(false);
+    expect(screen.getByText('+45p', { selector: 'td' }).classList.contains('good')).toBe(true);
     expect(screen.getByText('listing updated')).toBeTruthy();
     expect(screen.getByText('Ash Prime Blueprint ×2')).toBeTruthy();
   });
@@ -198,6 +201,8 @@ describe('LedgerPanel', () => {
     // know their trades are missing, and what to do about it.
     expect(screen.getByText(/not in the history below yet/)).toBeTruthy();
     expect(screen.getByText(/database is locked/)).toBeTruthy();
+    // Trades going missing is a failure, so the notice is red, not a caution.
+    expect(screen.getByText(/database is locked/).closest('.ui-notice')?.getAttribute('data-tone')).toBe('bad');
   });
 
   it('names the log, not the ledger, when the log itself could not be read', async () => {
@@ -210,6 +215,7 @@ describe('LedgerPanel', () => {
     await screen.findByText(/Trade recording paused/);
     expect(screen.getByText(/may not be recorded/)).toBeTruthy();
     expect(screen.queryByText(/not in the history below yet/)).toBeNull();
+    expect(screen.getByText(/may not be recorded/).closest('.ui-notice')?.getAttribute('data-tone')).toBe('bad');
   });
 
   it('shows no pause notice while recording is healthy', async () => {
