@@ -133,6 +133,7 @@ describe('public set-versus-parts decision', () => {
     expect(answer).toMatchObject({ outcome: 'set-higher', setRule: { wins: false, volume_ok: false }, setPrice: 30, partsTotal: 14, gap: 16, componentCopies: 2, distinctComponents: 1, setVolume48h: 0 });
     const text = decisionText(answer!);
     expect(text.headline).toBe('The set is 16p above the summed parts.');
+    expect(text.evidence).not.toContain('Snapshot');
     expect(text.verdict).toBe("TennoWorth's set rule, applied to these medians, says sell the parts: the set leads by 16p, but its reported volume of 0/48h is under the 5/48h it asks for.");
     expect(text.clipboard).toContain(text.verdict);
     expect(text.ogDescription).not.toContain('rule');
@@ -149,6 +150,7 @@ describe('public set-versus-parts decision', () => {
     const answer = decisionAnswer(publicData(liquid), 'bo_prime_set')!;
     expect(answer).toMatchObject({ outcome: 'set-higher', setRule: { wins: true } });
     expect(decisionText(answer).verdict).toBe("TennoWorth's set rule, applied to these medians, says sell the set: it leads by 16p, at least the 5p margin (the greater of 5p and 10% of the parts) the rule asks for, and its reported volume of 5/48h clears 5/48h.");
+    expect(decisionText(answer).advice).toBe('By median prices: sell the set');
     const thin = structuredClone(liquid); thin.items.bo_prime_set.median_now = 18;
     expect(decisionText(decisionAnswer(publicData(thin), 'bo_prime_set')!).verdict).toBe("TennoWorth's set rule, applied to these medians, says sell the parts, but it is close: the set leads by only 4p, inside the 5p margin (the greater of 5p and 10% of the parts) the rule asks of the set.");
     const unavailable = structuredClone(market); delete unavailable.items.bo_prime_ornament.median_now;
@@ -158,6 +160,7 @@ describe('public set-versus-parts decision', () => {
     const higher = structuredClone(market); higher.items.bo_prime_set.median_now = 5;
     expect(decisionAnswer(publicData(higher), 'bo_prime_set')).toMatchObject({ outcome: 'parts-higher', gap: -9 });
     expect(decisionText(decisionAnswer(publicData(higher), 'bo_prime_set')!).verdict).toBe("TennoWorth's set rule, applied to these medians, says sell the parts: they lead the set by 9p.");
+    expect(decisionText(decisionAnswer(publicData(higher), 'bo_prime_set')!).advice).toBe('By median prices: sell the parts');
     const tie = structuredClone(market); tie.items.bo_prime_set.median_now = 14;
     const tieAnswer = decisionAnswer(publicData(tie), 'bo_prime_set')!;
     expect(tieAnswer.outcome).toBe('tie');
@@ -173,6 +176,9 @@ describe('public set-versus-parts decision', () => {
     const noVolumeAnswer = decisionAnswer(publicData(noVolume), 'bo_prime_set')!;
     expect(noVolumeAnswer.setRule).toBeNull();
     expect(decisionText(noVolumeAnswer).verdict).toBe('');
+    // Without the rule's answer the title falls back to the fact.
+    expect(decisionText(noVolumeAnswer).advice).toBe(decisionText(noVolumeAnswer).headline);
+    expect(decisionText(tieAnswer).advice).toBe('By median prices: sell the parts (close)');
     expect(decisionText(noVolumeAnswer).evidence).toContain('Set reported volume: unavailable.');
     expect(decisionText(tieAnswer).evidence).toContain('Source: warframe.market');
     expect(decisionText(tieAnswer).evidence).toContain('does not establish which sells faster');

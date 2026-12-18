@@ -1415,10 +1415,15 @@ median above or below the quantity-weighted sum of its component medians? — an
 then hands the reader to current orders or the desktop app. It is not a personal
 sell list and does not expose inventory, earnings or an intended sale.
 
-- Below the quantities, a separate paragraph (never the heading) states what
-  TennoWorth's set rule says on these medians and names the condition that
-  decided it: the lead against the margin the rule asks for, or the set's
-  reported volume against its floor. When the gap is inside the margin either
+- The summary's title is the rule's answer, marked as coming from median
+  prices ("By median prices: sell the set", "By median prices: sell the parts
+  (close)"), so the advice is the loudest line without reading as a live
+  quote: the desktop app applies the same rule to live asks, and the two can
+  differ. Without the rule's answer (no reported set volume) the title is the
+  gap itself. Below the quantities, a separate paragraph states what
+  TennoWorth's set rule says on these medians, with the gap printed once
+  there, and names the condition that decided it: the lead against the
+  margin the rule asks for, or the set's reported volume against its floor. When the gap is inside the margin either
   way, it says the two sales are close instead of presenting a plat or two as a
   clear call. It is phrased as the rule applied to the page's medians, not as
   what the desktop app would do, because the app applies the rule to live
@@ -1430,8 +1435,10 @@ sell list and does not expose inventory, earnings or an intended sale.
   component copies into a claim about listings, buyers or sale speed. The parts
   total is labelled as a quantity-weighted sum, not a bundle median, and the
   48-hour volume is labelled as the set's reported volume only.
-- The snapshot timestamp is the only date shown; per-item observation dates are
-  explicitly unavailable. Missing prices or quantities suppress the verdict and
+- The snapshot timestamp is the only date shown, once, in the summary's head;
+  per-item observation dates are explicitly unavailable. The orders link is
+  the primary action and Copy decision a quiet one; the two prices sit in one
+  `.ui-totals` strip. Missing prices or quantities suppress the verdict and
   keep the known values, orders links and explanation. Ties and parts-positive
   cases use their own wording.
 - `Copy decision` copies the same model-derived text shown in the disclosure,

@@ -372,7 +372,8 @@ test('decision answer survives without JavaScript and announces copy failure', a
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto('http://127.0.0.1:5189' + itemPath('bo_prime_set'));
-  await expect(page.getByRole('heading', { name: builtBo().text.headline })).toBeVisible();
+  // The advice is the summary's title; the fact it rests on follows.
+  await expect(page.getByRole('heading', { name: builtBo().text.advice })).toBeVisible();
   await expect(page.locator('.decision-quantities')).toHaveText('One set versus 4 component copies across 3 distinct items.');
   await expect(page.getByRole('button', { name: 'Copy decision' })).toBeDisabled();
   await expect(page.getByText('Decision text')).toBeVisible();
