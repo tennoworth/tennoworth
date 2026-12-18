@@ -9,6 +9,7 @@ import { serializeSnapshot } from '../../domain/snapshot';
 import { previewOrderVerdicts, previewProtection, type Evaluate } from './protection-preview';
 import type { ProtectionInventory, ProtectionPlan } from '../../contracts/protection';
 import type { Market } from '../../contracts/data';
+import { selectDrifted } from '../../domain/order-drift';
 
 // This module is dynamically imported only by the development preview.
 export function createPreview(scenario: string, announcementFeed: AnnouncementFeed | null = null, largeSlugs: string[] = [], native?: { evaluate: Promise<Evaluate>; market: () => Promise<Market> }) {
@@ -186,7 +187,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       { id: 'preview-momentum', platinum: 21, visible: true, quantity: 1, rank: 5, name: 'Arcane Momentum', slug: 'arcane_momentum', item_id: 'arcane_momentum', side: 'sell' as const, per_trade: null, subtype: null },
       { id: 'preview-pyrana', platinum: 45, visible: true, quantity: 1, name: 'Pyrana Prime Set', slug: 'pyrana_prime_set', item_id: 'pyrana_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
     ] : [
-      // Priced at the snapshot in `orders-listed-since`, so only the count shows.
+      // Repriced to the snapshot in `orders-listed-since`; see the first fetch.
       { id: 'preview-order', platinum: scenario === 'orders-listed-since' ? 60 : 90, visible: true, quantity: 2, name: 'Pyrana Prime Set', slug: 'pyrana_prime_set', item_id: 'pyrana_prime_set', side: 'sell' as const, per_trade: null, subtype: null },
       ...(sessionSample ? [{ id: 'preview-flow', platinum: 26, visible: true, quantity: 5, rank: 0, name: 'Primed Flow', slug: 'primed_flow', item_id: 'primed_flow', side: 'sell' as const, per_trade: null, subtype: null }] : []),
       // An unranked listing of every copy held, which a keep rule then cuts
@@ -283,7 +284,19 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       orders_read: read, listings: read ? orders.filter((o) => o.visible).length : null,
     };
   })());
+  // `orders-listed-since` must show only the unchecked count, so its listings
+  // sit at the bundled snapshot's own clearing price: a fixed price drifts into
+  // a price issue whenever the snapshot is refreshed.
+  let listedSincePriced = scenario !== 'orders-listed-since';
   return async (command: string, args?: Record<string, unknown>): Promise<unknown> => {
+    if (command === 'fetch_orders' && !listedSincePriced && native) {
+      listedSincePriced = true;
+      const market = await native.market();
+      const rows = responses.fetch_orders as Array<{ id: string; slug: string; name: string; platinum: number }>;
+      const suggested = new Map(selectDrifted(rows.map(row => ({ id: row.id, slug: row.slug, name: row.name, platinum: row.platinum, type: 'sell', item: market.items[row.slug] })))
+        .map(drift => [drift.id, drift.suggested]));
+      responses.fetch_orders = rows.map(row => ({ ...row, platinum: suggested.get(row.id) ?? row.platinum }));
+    }
     if (command === 'save_protection_plan') {
       if (scenario === 'protection-save-error') throw new Error('Sample protection save failed. Your edits are retained.');
       protectionPlan = JSON.parse(JSON.stringify(args?.plan)) as ProtectionPlan;

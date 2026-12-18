@@ -54,6 +54,48 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
+## 0.10.115 - 2026-12-18
+
+# 🧭 TennoWorth Desktop 0.10.115
+
+TennoWorth Desktop 0.10.115 is ready.
+
+This release is for everyone who decides what to sell from the app. Every screen now gives the same answer: each Sell row says Sell now or Wait with its reason, Sell, Set picks and Trade Session agree on whether to sell a set or its parts, and a price the app is unsure of is marked as such instead of shown as a confident number. Colours now mean one thing each, controls stay readable in every theme and state, and keyboard, sign-in and loading screens always offer a way forward.
+
+## Changelog (13)
+
+### Selling
+
+- **One answer per Sell row** The Advice column now says Sell now or Wait, with a short reason. The calendar decides when it has an opinion; otherwise the price's position in its 90-day range does. The Hold / Sell preset is now Sell / Wait and opens sorted by advice, and List on WFM starts with every Wait row unticked. <!-- app-note {"id":"sell-one-answer","kind":"improved"} -->
+- **Sets get one answer everywhere** Sell, Set picks and Trade Session now use the same rule to decide between selling a set and selling its parts, so they no longer contradict each other. <!-- app-note {"id":"sets-one-answer","kind":"fixed"} -->
+- **Missing prices show as missing** An item with no live ask or an unknown count shows a dash with its reason instead of 0, and it sorts last. <!-- app-note {"id":"missing-not-zero","kind":"fixed"} -->
+- **A Trend column in Top picks** Each pick shows its recent price trend, so you can see at a glance whether to sell now or wait. <!-- app-note {"id":"top-picks-trend","kind":"improved"} -->
+- **Trade Session prices you can check** Batches list at the market price. When that price is far from the 48-hour average, the row says by how much and why. A relisted order now shows its change per unit. <!-- app-note {"id":"session-price-caution","kind":"improved"} -->
+- **Interrupted batches stay in view** An unfinished batch now also shows on Trade Session and names its items, a new batch leaves those items out, and Discard asks first. <!-- app-note {"id":"interrupted-batch-in-session","kind":"fixed"} -->
+- **No reprice from old prices** My orders no longer offers a one-click reprice from snapshot prices alone. It asks you to check live prices first. <!-- app-note {"id":"reprice-after-live-check","kind":"fixed"} -->
+- **Relic, ducat and build prices agree with Sell** A rarely traded item with no market median yet is no longer priced at its one high ask in the relic planner, the ducat plan, Baro's ducat suggestions or Build vs buy. Like the Sell list, they now cap it near its few recent trades. <!-- app-note {"id":"thin-market-planner-prices","kind":"fixed"} -->
+
+### Appearance
+
+- **Colours mean one thing each** Green means worth acting on, a dashed amber edge means don't fully trust this, and red means something broke. Price direction is shown with ▲ and ▼. <!-- app-note {"id":"one-meaning-per-colour","kind":"improved"} -->
+- **Readable controls on dark bars** Gaming Mode's tabs and the buttons on dark title bars stay readable when hovered or focused. The selected tab is filled, and the controller cursor is an outline with a square. <!-- app-note {"id":"readable-dark-bars","kind":"fixed"} -->
+
+### Account
+
+- **A way forward when signed out or locked** Settings offers Sign in and Unlock. A saved sign-in that can't be opened asks once instead of on every visit, and Gaming Mode's Orders opens it quietly. Sign out starts on Cancel. <!-- app-note {"id":"account-way-forward","kind":"fixed"} -->
+
+### Accessibility
+
+- **Keyboard focus stays where you are** Closing a notice, dialog or menu returns focus to a sensible place, Escape and Enter behave the same everywhere, and an error notice stays until you dismiss it or the action succeeds. <!-- app-note {"id":"keyboard-focus-kept","kind":"improved"} -->
+
+### Reliability
+
+- **Loading is not empty** Views say they are loading instead of saying you have nothing, and every load or save error has Try again. <!-- app-note {"id":"loading-not-empty","kind":"fixed"} -->
+
+## Updating
+
+TennoWorth checks for updates automatically at launch and every 30 minutes while it is open. Downloads for Windows and Linux, including Steam Deck, are available in the assets below.
+
 ## 0.10.114 - 2026-12-15
 
 # 🎨 TennoWorth Desktop 0.10.114

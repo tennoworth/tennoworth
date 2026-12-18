@@ -1,5 +1,5 @@
 {
-  "version": "0.10.114",
+  "version": "0.10.115",
   "coverage_since": "0.7.1",
   "releases": [
     {
@@ -2975,6 +2975,155 @@
           "kind": "improved",
           "title": "A tidier Keep editor",
           "body": "Set quantity is the same height as the fields beside it, and Cancel and Save keep rules sit together at the bottom right of the dialog.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        }
+      ]
+    },
+    {
+      "version": "0.10.115",
+      "date": "2026-12-18",
+      "changes": [
+        {
+          "id": "sell-one-answer",
+          "kind": "improved",
+          "title": "One answer per Sell row",
+          "body": "The Advice column now says Sell now or Wait, with a short reason. The calendar decides when it has an opinion; otherwise the price's position in its 90-day range does. The Hold / Sell preset is now Sell / Wait and opens sorted by advice, and List on WFM starts with every Wait row unticked.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "sets-one-answer",
+          "kind": "fixed",
+          "title": "Sets get one answer everywhere",
+          "body": "Sell, Set picks and Trade Session now use the same rule to decide between selling a set and selling its parts, so they no longer contradict each other.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "missing-not-zero",
+          "kind": "fixed",
+          "title": "Missing prices show as missing",
+          "body": "An item with no live ask or an unknown count shows a dash with its reason instead of 0, and it sorts last.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "top-picks-trend",
+          "kind": "improved",
+          "title": "A Trend column in Top picks",
+          "body": "Each pick shows its recent price trend, so you can see at a glance whether to sell now or wait.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "session-price-caution",
+          "kind": "improved",
+          "title": "Trade Session prices you can check",
+          "body": "Batches list at the market price. When that price is far from the 48-hour average, the row says by how much and why. A relisted order now shows its change per unit.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "interrupted-batch-in-session",
+          "kind": "fixed",
+          "title": "Interrupted batches stay in view",
+          "body": "An unfinished batch now also shows on Trade Session and names its items, a new batch leaves those items out, and Discard asks first.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "reprice-after-live-check",
+          "kind": "fixed",
+          "title": "No reprice from old prices",
+          "body": "My orders no longer offers a one-click reprice from snapshot prices alone. It asks you to check live prices first.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "thin-market-planner-prices",
+          "kind": "fixed",
+          "title": "Relic, ducat and build prices agree with Sell",
+          "body": "A rarely traded item with no market median yet is no longer priced at its one high ask in the relic planner, the ducat plan, Baro's ducat suggestions or Build vs buy. Like the Sell list, they now cap it near its few recent trades.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "one-meaning-per-colour",
+          "kind": "improved",
+          "title": "Colours mean one thing each",
+          "body": "Green means worth acting on, a dashed amber edge means don't fully trust this, and red means something broke. Price direction is shown with ▲ and ▼.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "readable-dark-bars",
+          "kind": "fixed",
+          "title": "Readable controls on dark bars",
+          "body": "Gaming Mode's tabs and the buttons on dark title bars stay readable when hovered or focused. The selected tab is filled, and the controller cursor is an outline with a square.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "account-way-forward",
+          "kind": "fixed",
+          "title": "A way forward when signed out or locked",
+          "body": "Settings offers Sign in and Unlock. A saved sign-in that can't be opened asks once instead of on every visit, and Gaming Mode's Orders opens it quietly. Sign out starts on Cancel.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "keyboard-focus-kept",
+          "kind": "improved",
+          "title": "Keyboard focus stays where you are",
+          "body": "Closing a notice, dialog or menu returns focus to a sensible place, Escape and Enter behave the same everywhere, and an error notice stays until you dismiss it or the action succeeds.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "loading-not-empty",
+          "kind": "fixed",
+          "title": "Loading is not empty",
+          "body": "Views say they are loading instead of saying you have nothing, and every load or save error has Try again.",
           "platforms": [
             "windows",
             "linux"
