@@ -3,7 +3,7 @@
   import { pilotItems, itemPath } from './pages';
   import { keyboard, searchShortcut, tableNavigation } from '../../ui/keyboard.svelte';
   import { buildMetaDrift } from '../../domain/meta-drift';
-  import { baroLocation, humanWindow, plat, wfmItemUrl } from '../../ui/format';
+  import { baroLocation, humanWindow, per100Ducats, plat, wfmItemUrl } from '../../ui/format';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import Rich from '../../ui/Rich.svelte';
   import { onMount, onDestroy, type Snippet } from 'svelte';
@@ -435,7 +435,7 @@
               <th class="l">{t('market.col.item')}</th>
               <th data-drop="1" title={t('market.ducatPrice')}>{t('market.col.ducats')}</th>
               <th title={t('baro.col.nowHint')}>{t('baro.col.now')}</th>
-              <th title={t('baro.col.perDucatHint')}>{t('baro.col.perDucat')}</th>
+              <th title={t('baro.col.per100Hint')}>{t('table.col.plat_per_100d')}</th>
             </tr></thead>
             <tbody>
               {#each baroStockAll ? baroStock : baroStock.slice(0, BARO_PREVIEW) as s (s.name)}
@@ -443,7 +443,7 @@
                   <td class="l">{#if s.slug}<a href={wfmItemUrl(s.slug)} target="_blank" rel="noopener noreferrer">{s.name}</a>{:else}{s.name}{/if}</td>
                   <td>{#if s.ducats != null}<span class="ducat">{s.ducats}</span>{:else}<span class="faint">-</span>{/if}</td>
                   <td class="price">{@render price(s.price)}</td>
-                  <td>{s.perDucat != null ? s.perDucat.toLocaleString(formatLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-'}</td>
+                  <td>{per100Ducats(s.perDucat)}{#if s.perDucat != null}<span class="unit">p</span>{/if}</td>
                 </tr>
               {/each}
             </tbody>

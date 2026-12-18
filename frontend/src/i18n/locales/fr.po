@@ -10095,6 +10095,12 @@ msgctxt "inbox.pages"
 msgid "Notification pages"
 msgstr "Pages des notifications"
 
+#. In a Baro notice, after an item name: what the item sells for per 100 ducats it costs. price is a number with one decimal.
+#, fuzzy
+msgctxt "note.per100Ducats"
+msgid "{price} plat per 100 ducats"
+msgstr "{price} platine pour 100 ducats"
+
 #. Notification category.
 #, fuzzy
 msgctxt "note.cat.trades"
@@ -10244,12 +10250,6 @@ msgstr "aux prix demandés du dernier instantané"
 msgctxt "note.atSnapshot"
 msgid "at snapshot asking prices"
 msgstr "aux prix demandés de l’instantané"
-
-#. Platinum per ducat.
-#, fuzzy
-msgctxt "note.perDucat"
-msgid "{price}p/ducat"
-msgstr "{price}p/Ducat"
 
 #. Note.
 #, fuzzy
@@ -12810,11 +12810,12 @@ msgctxt "baro.calculating"
 msgid "Calculating scrap plan…"
 msgstr "Calcul du plan de cession…"
 
-#. Line above the table.
+#. Line above the table, whose ratio column reads p/100d.
 #, fuzzy
+#| msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
 msgctxt "baro.ranked"
-msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
-msgstr "{count, plural, one {# objet} other {# objets}} · classés par platine récupérée par Ducat dépensé."
+msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per 100 ducats spent."
+msgstr "{count, plural, one {# objet} other {# objets}} · classés par platine récupérée pour 100 Ducats dépensés."
 
 #. Warning.
 #, fuzzy
@@ -12893,24 +12894,17 @@ msgctxt "baro.col.baseline"
 msgid "90d"
 msgstr "90 j"
 
-#. Column header: platinum per ducat.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "baro.col.perDucat"
-msgid "p/ducat"
-msgstr "p/Ducat"
-
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
 msgstr "La moyenne d’au plus cinq des prix demandés les plus bas."
 
-#. Tooltip on the p/ducat column header.
+#. Tooltip on the p/100d column header.
 #, fuzzy
-msgctxt "baro.col.perDucatHint"
-msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr "Platine obtenu à la vente par Ducat dépensé. La liste est triée selon cette valeur."
+msgctxt "baro.col.per100Hint"
+msgid "Platinum the item sells for per 100 ducats it costs. The list is sorted by this."
+msgstr "Platine que rapporte l’objet pour 100 ducats de son prix. La liste est triée selon cette valeur."
 
 #. Column header.
 #. Max 12 characters.

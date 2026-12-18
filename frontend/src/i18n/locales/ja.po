@@ -10095,6 +10095,12 @@ msgctxt "inbox.pages"
 msgid "Notification pages"
 msgstr "通知のページ"
 
+#. In a Baro notice, after an item name: what the item sells for per 100 ducats it costs. price is a number with one decimal.
+#, fuzzy
+msgctxt "note.per100Ducats"
+msgid "{price} plat per 100 ducats"
+msgstr "100 デュカあたり {price} プラチナ"
+
 #. Notification category.
 #, fuzzy
 msgctxt "note.cat.trades"
@@ -10244,12 +10250,6 @@ msgstr "最後のデータの売値基準"
 msgctxt "note.atSnapshot"
 msgid "at snapshot asking prices"
 msgstr "データの売値基準"
-
-#. Platinum per ducat.
-#, fuzzy
-msgctxt "note.perDucat"
-msgid "{price}p/ducat"
-msgstr "{price}p/デュカット"
 
 #. Note.
 #, fuzzy
@@ -12810,11 +12810,12 @@ msgctxt "baro.calculating"
 msgid "Calculating scrap plan…"
 msgstr "交換の計画を計算中…"
 
-#. Line above the table.
+#. Line above the table, whose ratio column reads p/100d.
 #, fuzzy
+#| msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
 msgctxt "baro.ranked"
-msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
-msgstr "{count, plural, other {# アイテム}} · 消費デュカットあたりの見返りプラチナ順。"
+msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per 100 ducats spent."
+msgstr "{count, plural, other {# アイテム}} · 消費 100 デュカットあたりの見返りプラチナ順。"
 
 #. Warning.
 #, fuzzy
@@ -12893,24 +12894,17 @@ msgctxt "baro.col.baseline"
 msgid "90d"
 msgstr "90日"
 
-#. Column header: platinum per ducat.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "baro.col.perDucat"
-msgid "p/ducat"
-msgstr "p/デュカ"
-
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
 msgstr "最安の売値から最大5件の平均です。"
 
-#. Tooltip on the p/ducat column header.
+#. Tooltip on the p/100d column header.
 #, fuzzy
-msgctxt "baro.col.perDucatHint"
-msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr "1デュカットあたりの売値（プラチナ）です。リストはこの値で並んでいます。"
+msgctxt "baro.col.per100Hint"
+msgid "Platinum the item sells for per 100 ducats it costs. The list is sorted by this."
+msgstr "コスト 100 デュカあたりの売却プラチナ。この値で並べ替えています。"
 
 #. Column header.
 #. Max 12 characters.
