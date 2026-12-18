@@ -5685,6 +5685,12 @@ msgctxt "shell.loadingScan"
 msgid "Loading your saved scan…"
 msgstr "กำลังโหลดผลสแกนที่บันทึกไว้…"
 
+#. Status while the market snapshot loads.
+#, fuzzy
+msgctxt "shell.loadingMarket"
+msgid "Loading market prices…"
+msgstr "กำลังโหลดราคาตลาด…"
+
 #. Status.
 #, fuzzy
 msgctxt "shell.calculating"
@@ -5893,6 +5899,18 @@ msgstr "คัดลอกคำสั่ง: {command}"
 msgctxt "ui.copied"
 msgid "Copied ✓"
 msgstr "คัดลอกแล้ว ✓"
+
+#. Button beside an error: repeats what failed (a load or a save).
+#, fuzzy
+msgctxt "ui.retry"
+msgid "Try again"
+msgstr "ลองอีกครั้ง"
+
+#. The Try again button while it runs.
+#, fuzzy
+msgctxt "ui.retrying"
+msgid "Trying again…"
+msgstr "กำลังลองอีกครั้ง…"
 
 #. Screen reader name and tooltip of an item picture in a list. item is an item name.
 msgctxt "art.show"
@@ -7357,6 +7375,12 @@ msgctxt "inventory.nothingTradeable"
 msgid "The scan found items, but nothing in them is tradeable on warframe.market (quest items, resources, and brand-new content have no listings)."
 msgstr "การสแกนพบไอเทม แต่ไม่มีอะไรที่เทรดบน warframe.market ได้ (ไอเทมเควสต์ ทรัพยากร และเนื้อหาใหม่ล่าสุดไม่มีรายการขาย)"
 
+#. Error before a Reload market button, shown when prices cannot load and there is no saved scan.
+#, fuzzy
+msgctxt "inventory.pricesOfflineNoScan"
+msgid "Couldn’t load the price snapshot - you may be offline. Prices will be unavailable until it loads. Reload to retry."
+msgstr "โหลดสแนปช็อตราคาไม่ได้ คุณอาจออฟไลน์อยู่ ราคาจะใช้ไม่ได้จนกว่าจะโหลดเสร็จ โหลดใหม่เพื่อลองอีกครั้ง"
+
 #. Error.
 #, fuzzy
 msgctxt "inventory.pricesOffline"
@@ -7879,6 +7903,12 @@ msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "โหลดบัญชีเทรดไม่ได้: {error}"
 
+#. Status while the trade record loads.
+#, fuzzy
+msgctxt "ledger.loading"
+msgid "Loading your trades…"
+msgstr "กำลังโหลดการเทรดของคุณ…"
+
 #. Empty state.
 #, fuzzy
 msgctxt "ledger.empty"
@@ -8314,6 +8344,12 @@ msgstr "โหลดรายการเฝ้าไม่ได้: {error}"
 msgctxt "watches.none"
 msgid "No watches yet. Pick an item above."
 msgstr "ยังไม่มีรายการเฝ้า เลือกไอเทมด้านบน"
+
+#. Status while the saved watches load.
+#, fuzzy
+msgctxt "watches.loading"
+msgid "Loading your watches…"
+msgstr "กำลังโหลดการเฝ้าราคาของคุณ…"
 
 #. Column header.
 #. Max 12 characters.
@@ -11794,17 +11830,17 @@ msgctxt "relic.title"
 msgid "Relics"
 msgstr "เรลิก"
 
+#. Tooltip and screen reader text of a dash in a refinement column.
+#, fuzzy
+msgctxt "relic.noRung"
+msgid "No expected value at this refinement"
+msgstr "ไม่มีมูลค่าที่คาดไว้ในระดับการขัดเกลานี้"
+
 #. Line under the heading.
 #, fuzzy
 msgctxt "relic.loading"
 msgid "Expected values are being calculated from your inventory and the current snapshot."
 msgstr "กำลังคำนวณมูลค่าที่คาดว่าจะได้จากคลังของคุณและสแนปช็อตปัจจุบัน"
-
-#. Line under the heading.
-#, fuzzy
-msgctxt "relic.failed"
-msgid "Expected values are unavailable until the calculation succeeds."
-msgstr "ยังไม่มีมูลค่าที่คาดว่าจะได้จนกว่าการคำนวณจะสำเร็จ"
 
 #. Line under the heading.
 #, fuzzy
@@ -15395,6 +15431,12 @@ msgstr "เริ่มใน"
 msgctxt "cal.nothingConfirmed"
 msgid "Nothing confirmed is coming up in the market data yet."
 msgstr "ยังไม่มีอะไรที่ยืนยันแล้วว่ากำลังจะมาในข้อมูลตลาด"
+
+#. Empty "Next up" panel while the price snapshot failed to load.
+#, fuzzy
+msgctxt "cal.waitingForMarket"
+msgid "Market dates appear once the price snapshot loads."
+msgstr "วันที่ของตลาดจะแสดงเมื่อโหลดสแนปช็อตราคาแล้ว"
 
 #. Empty state.
 #, fuzzy

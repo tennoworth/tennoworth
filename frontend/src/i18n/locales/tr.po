@@ -5685,6 +5685,12 @@ msgctxt "shell.loadingScan"
 msgid "Loading your saved scan…"
 msgstr "Kayıtlı taraman yükleniyor…"
 
+#. Status while the market snapshot loads.
+#, fuzzy
+msgctxt "shell.loadingMarket"
+msgid "Loading market prices…"
+msgstr "Piyasa fiyatları yükleniyor…"
+
 #. Status.
 #, fuzzy
 msgctxt "shell.calculating"
@@ -5893,6 +5899,18 @@ msgstr "Komutu kopyala: {command}"
 msgctxt "ui.copied"
 msgid "Copied ✓"
 msgstr "Kopyalandı"
+
+#. Button beside an error: repeats what failed (a load or a save).
+#, fuzzy
+msgctxt "ui.retry"
+msgid "Try again"
+msgstr "Tekrar dene"
+
+#. The Try again button while it runs.
+#, fuzzy
+msgctxt "ui.retrying"
+msgid "Trying again…"
+msgstr "Tekrar deneniyor…"
 
 #. Screen reader name and tooltip of an item picture in a list. item is an item name.
 msgctxt "art.show"
@@ -7357,6 +7375,12 @@ msgctxt "inventory.nothingTradeable"
 msgid "The scan found items, but nothing in them is tradeable on warframe.market (quest items, resources, and brand-new content have no listings)."
 msgstr "Tarama ögeler buldu, ancak hiçbiri warframe.market'te takas edilemiyor (görev ögeleri, kaynaklar ve yepyeni içeriklerin ilanı yoktur)."
 
+#. Error before a Reload market button, shown when prices cannot load and there is no saved scan.
+#, fuzzy
+msgctxt "inventory.pricesOfflineNoScan"
+msgid "Couldn’t load the price snapshot - you may be offline. Prices will be unavailable until it loads. Reload to retry."
+msgstr "Fiyat anlık görüntüsü yüklenemedi - çevrimdışı olabilirsin. Yüklenene kadar fiyatlar kullanılamaz. Tekrar denemek için yeniden yükle."
+
 #. Error.
 #, fuzzy
 msgctxt "inventory.pricesOffline"
@@ -7879,6 +7903,12 @@ msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "Defter yüklenemedi: {error}"
 
+#. Status while the trade record loads.
+#, fuzzy
+msgctxt "ledger.loading"
+msgid "Loading your trades…"
+msgstr "Takasların yükleniyor…"
+
 #. Empty state.
 #, fuzzy
 msgctxt "ledger.empty"
@@ -8314,6 +8344,12 @@ msgstr "Takipler yüklenemedi: {error}"
 msgctxt "watches.none"
 msgid "No watches yet. Pick an item above."
 msgstr "Henüz takip yok. Yukarıdan bir öge seç."
+
+#. Status while the saved watches load.
+#, fuzzy
+msgctxt "watches.loading"
+msgid "Loading your watches…"
+msgstr "Fiyat takiplerin yükleniyor…"
 
 #. Column header.
 #. Max 12 characters.
@@ -11794,17 +11830,17 @@ msgctxt "relic.title"
 msgid "Relics"
 msgstr "Relikler"
 
+#. Tooltip and screen reader text of a dash in a refinement column.
+#, fuzzy
+msgctxt "relic.noRung"
+msgid "No expected value at this refinement"
+msgstr "Bu arıtma düzeyinde beklenen değer yok"
+
 #. Line under the heading.
 #, fuzzy
 msgctxt "relic.loading"
 msgid "Expected values are being calculated from your inventory and the current snapshot."
 msgstr "Beklenen değerler Envanterinden ve mevcut veriden hesaplanıyor."
-
-#. Line under the heading.
-#, fuzzy
-msgctxt "relic.failed"
-msgid "Expected values are unavailable until the calculation succeeds."
-msgstr "Hesaplama başarılı olana kadar beklenen değerler kullanılamıyor."
 
 #. Line under the heading.
 #, fuzzy
@@ -15395,6 +15431,12 @@ msgstr "Başlamaya"
 msgctxt "cal.nothingConfirmed"
 msgid "Nothing confirmed is coming up in the market data yet."
 msgstr "Pazar verisinde henüz doğrulanmış yaklaşan bir şey yok."
+
+#. Empty "Next up" panel while the price snapshot failed to load.
+#, fuzzy
+msgctxt "cal.waitingForMarket"
+msgid "Market dates appear once the price snapshot loads."
+msgstr "Piyasa tarihleri fiyat anlık görüntüsü yüklenince görünür."
 
 #. Empty state.
 #, fuzzy

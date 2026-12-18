@@ -306,7 +306,7 @@ for (const scenario of ['empty', 'error', 'loading']) {
       await page.locator('.sidebar').getByRole('button', { name }).click();
       await expect(page.locator('main.workspace')).toContainText(
         scenario === 'error' ? /Sample connection failure/ :
-        scenario === 'loading' ? /Fetching|No watches|No trades/i : /No active listings|No watches|No trades/i,
+        scenario === 'loading' ? /Fetching|Loading your watches|Loading your trades/i : /No active listings|No watches|No trades/i,
       );
       await assertDocumentFits(page);
       // Views stay mounted once visited, so only the pane on screen counts.

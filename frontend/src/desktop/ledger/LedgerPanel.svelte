@@ -18,6 +18,8 @@ import type { TradeReading } from '../../contracts/generated/web';
   import Toast from '../../ui/Toast.svelte';
   import Pager from '../../ui/Pager.svelte';
   import Meter from '../../ui/Meter.svelte';
+  import LoadingRows from '../../ui/LoadingRows.svelte';
+  import RetryNotice from '../../ui/RetryNotice.svelte';
   import { pageWindow } from '../../ui/paging';
   import { plat, shortStamp } from '../../ui/format';
   import { createToastQueue } from '../../ui/toast-queue.svelte';
@@ -33,6 +35,8 @@ import type { TradeReading } from '../../contracts/generated/web';
   let trades = $state<TradeRow[]>([]);
   let status = $state<EeLogStatus | null>(null);
   let loadError = $state<string | null>(null);
+  // Until the first answer the record is unknown, not empty.
+  let loaded = $state(false);
   let autoClose = $state(true);
   let savingAutoClose = $state(false);
   /** Null until read, and when the read failed: the ledger must not fail with it. */
@@ -72,6 +76,7 @@ import type { TradeReading } from '../../contracts/generated/web';
       ]);
       if (disposed || generation !== loadGeneration) return;
       trades = rows;
+      loaded = true;
       status = st;
       outcomes = listed;
       autoClose = st.auto_close;
@@ -331,7 +336,7 @@ import type { TradeReading } from '../../contracts/generated/web';
   {/if}
 
   <section class="wrap tw" aria-labelledby="ledger-history-title">
-    <div class="rail"><h3 id="ledger-history-title">{tr('ledger.history')}</h3><span class="exp">{tr('ledger.confirmed', { count: trades.length })}{#if trades.length}{` · ${tr('ledger.soldBought', { sold: all.sales, bought: all.purchases })}`}{/if}</span></div>
+    <div class="rail"><h3 id="ledger-history-title">{tr('ledger.history')}</h3>{#if loaded && !loadError}<span class="exp">{tr('ledger.confirmed', { count: trades.length })}{#if trades.length}{` · ${tr('ledger.soldBought', { sold: all.sales, bought: all.purchases })}`}{/if}</span>{/if}</div>
   <!-- Open, as meters: it answers "did listing through TennoWorth work?" at a
        glance. Never announced; an empty or disabled record stays one line. -->
   {#if outcomes && !loadError}
@@ -356,7 +361,9 @@ import type { TradeReading } from '../../contracts/generated/web';
     </details>
   {/if}
   {#if loadError}
-    <div class="ui-notice" data-tone="bad" role="alert">{tr('ledger.loadFailed', { error: loadError })}</div>
+    <RetryNotice message={tr('ledger.loadFailed', { error: loadError })} onretry={load} />
+  {:else if !loaded}
+    <LoadingRows label={tr('ledger.loading')} />
   {:else if trades.length === 0}
     <div class="ui-notice">{tr('ledger.empty')}</div>
   {:else}

@@ -6,6 +6,9 @@ import { plat, wfmItemUrl } from '../../ui/format';
 import { formatLocale, t } from '../../i18n/i18n.svelte';
 import type { MessageKey } from '../../i18n/en';
 import ItemArt from '../../ui/ItemArt.svelte';
+import LoadingRows from '../../ui/LoadingRows.svelte';
+import Missing from '../../ui/Missing.svelte';
+import RetryNotice from '../../ui/RetryNotice.svelte';
 import { REFINE_WORTH_IT } from '../../contracts/generated/web';
 import type { RelicDecision } from '../../contracts/generated/domain';
 import type { CrackAnyway } from './crack-anyway.svelte';
@@ -80,8 +83,6 @@ function rarityInitial(rarity: string): string {
         <p data-shell class="lede">
           {#if relicResult.phase === 'loading'}
             {t('relic.loading')}
-          {:else if relicResult.error}
-            {t('relic.failed')}
           {:else}
             {t('relic.lede')}
           {/if}
@@ -99,9 +100,9 @@ function rarityInitial(rarity: string): string {
         {/if}
       </section>
       {#if relicResult.phase === 'loading'}
-        <div class="ui-notice" role="status">{t('relic.calculating')}</div>
+        <LoadingRows framed label={t('relic.calculating')} />
       {:else if relicResult.error}
-        <div class="ui-notice" data-tone="bad" role="alert">{t('relic.unavailable', { error: relicResult.error })} <button class="btn" onclick={onretry}>{t('relic.retry')}</button></div>
+        <RetryNotice message={t('relic.unavailable', { error: relicResult.error })} {onretry} label={t('relic.retry')} />
       {:else if relicPlan.length > 0}
         <section data-shell class="wrap tw relic-planner">
           <div data-shell class="rail"><h3 data-shell>{t('relic.decisions')}</h3><span data-shell class="exp">{relicPlan.length > relicVisible.length ? t('relic.topOf', { shown: relicVisible.length, total: relicPlan.length }) : t('relic.count', { count: relicPlan.length })} · {t('relic.perCrack')}</span></div>
@@ -135,11 +136,11 @@ function rarityInitial(rarity: string): string {
                   {@const r = rung(p.decision, refinement)}
                   <td data-shell class="lad" class:pick={(cracking ? 'intact' : pickedRung(p.decision)) === refinement}
                     title={r ? (r.traces ? t('relic.rungTraces', { rung: rungName(refinement), ev: decimal(r.ev, 1), traces: r.traces, perTrace: decimal(r.platPerTrace, 2) }) : t('relic.rungHelp', { rung: rungName(refinement), ev: decimal(r.ev, 1) })) : undefined}>
-                    {#if r}<span data-shell class="lv">{decimal(r.ev, 1)}</span><span data-shell class="lbar" aria-hidden="true"><i data-shell style="width:{Math.max(4, (r.ev / max) * 100)}%"></i></span>{:else}<span data-shell class="muted">-</span>{/if}
+                    {#if r}<span data-shell class="lv">{decimal(r.ev, 1)}</span><span data-shell class="lbar" aria-hidden="true"><i data-shell style="width:{Math.max(4, (r.ev / max) * 100)}%"></i></span>{:else}<Missing reason={t('relic.noRung')} />{/if}
                   </td>
                 {/each}
                 <td data-shell class="price" title={sellsIntact(p) ? t('relic.sellAll', { count: p.owned, price: plat(p.sell_now) }) : t('relic.crackAll')}>≈{plat(advisedValue(p))}<span data-shell class="unit">p</span></td>
-                <td data-shell class:bad-text={p.sell_now > p.epp} title={t('relic.orSellHelp')}>{#if p.sell_now > 0}{plat(p.sell_now)}<span data-shell class="unit">{t('relic.each')}</span>{:else}<span data-shell class="muted">-</span>{/if}</td>
+                <td data-shell class:bad-text={p.sell_now > p.epp} title={t('relic.orSellHelp')}>{#if p.sell_now > 0}{plat(p.sell_now)}<span data-shell class="unit">{t('relic.each')}</span>{:else}<Missing reason={t('table.noAsk')} />{/if}</td>
                 <td data-shell class="l why">
                   {#if cracking && p.decision}{t('relic.yourCall', { advice: verdictText(p.decision) })}
                   {:else if p.decision}{verdictText(p.decision)}{/if}

@@ -54,6 +54,7 @@ export const LEDGER = {
   'ledger.keepRecord': m('Keep a record of listings sent from TennoWorth', 'Checkbox.'),
   'ledger.keepRecordNote': m('Stays on this device. Turning it off deletes the record.', 'Note.'),
   'ledger.loadFailed': m("Couldn't load the ledger: {error}", 'Error.'),
+  'ledger.loading': m('Loading your trades…', 'Status while the trade record loads.'),
   'ledger.empty': m('No trades recorded yet. Complete a trade in-game with TennoWorth running and it appears here.', 'Empty state.'),
   'ledger.col.when': m('When', 'Column header.', 10),
   'ledger.col.trade': m('Trade', 'Column header.', 8),

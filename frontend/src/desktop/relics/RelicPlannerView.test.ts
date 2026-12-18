@@ -62,3 +62,13 @@ describe('RelicPlannerView', () => {
     expect(saved.get('relic-crack-anyway')).toBe('[]');
   });
 });
+
+// The shell holds the view back while the scan or the market is on its way;
+// past that, an idle plan (no relics owned, or a market without relic
+// rewards) never finishes, so it is the empty state, not a wait.
+it('shows the empty state for a plan that has nothing to run on', () => {
+  const relicResult = new DomainResult<RelicPlanEntry[]>(() => []);
+  render(RelicPlannerView, { props: { relicResult, relicPlan: [], relicSurfaceAge: null, onretry: () => {} } });
+  expect(screen.getByText('No relics in your inventory.')).toBeTruthy();
+  expect(screen.queryByRole('status')).toBeNull();
+});

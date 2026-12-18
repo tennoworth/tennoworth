@@ -2,7 +2,7 @@
   import { roving } from '../../ui/keyboard-actions';
   // The dated things that move Warframe prices, in three views of one list:
   // Board for "what's next", Month for the familiar grid, Lanes for overlaps.
-  import { onMount, setContext, untrack } from 'svelte';
+  import { onMount, setContext, untrack, type Snippet } from 'svelte';
   import { calendarEvents, type CalendarEvent, type EventKind } from '../../domain/calendar-events';
   import { parseAnnouncements } from '../../domain/announcements';
   import type { Market, OwnedRecord } from '../../contracts/data';
@@ -12,10 +12,11 @@
   import CalendarMonth from './CalendarMonth.svelte';
   import CalendarLanes from './CalendarLanes.svelte';
   import { t } from '../../i18n/i18n.svelte';
+  import LoadingRows from '../../ui/LoadingRows.svelte';
   import { HIDDEN_BY_DEFAULT, KINDS, OPEN_ROUTINES, kindLabel, kindsFor } from './kinds';
 
   type View = 'board' | 'month' | 'lanes';
-  let { market, owned = null, now, loadAnnouncements, store, surface, heading = 'h2', extra = [], onopenroutines }: {
+  let { market, owned = null, now, loadAnnouncements, store, surface, heading = 'h2', extra = [], onopenroutines, marketNotice }: {
     market: Market | null;
     owned?: Map<string, OwnedRecord> | null;
     now: number;
@@ -26,6 +27,9 @@
     /** Events this surface adds on its own: the desktop's routine resets. */
     extra?: CalendarEvent[];
     onopenroutines?: () => void;
+    /** Shown when the market failed to load; the dates that need no market
+     *  (notices, routines) still show beneath it. */
+    marketNotice?: Snippet;
   } = $props();
   setContext(OPEN_ROUTINES, () => onopenroutines?.());
 
@@ -42,6 +46,7 @@
   let view = $state<View>(saved.view);
   let hidden = $state<EventKind[]>(saved.hidden);
   let feed = $state<AnnouncementFeed | null>(null);
+  let feedSettled = $state(untrack(() => !loadAnnouncements));
 
   function persist() {
     void store?.setSetting('calendar', JSON.stringify({ view, hidden })).catch(() => { /* The choice still applies until reload. */ });
@@ -56,7 +61,8 @@
     let active = true;
     loadAnnouncements?.().then(value => { const parsed = parseAnnouncements(value); if (active && parsed) feed = parsed; })
       // Notices are one source among several; the rest of the calendar stands without them.
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { if (active) feedSettled = true; });
     return () => { active = false; };
   });
 
@@ -85,10 +91,14 @@
     <span class="hint">{t('cal.dashed')}</span>
   </fieldset>
 
-  {#if !market && !feed}
-    <p class="ui-notice" role="status">{t('cal.loading')}</p>
+  {@render marketNotice?.()}
+  <!-- Only the notices are awaited: the shell has already waited for a market
+       on its way, and the routines need nothing, so this never waits on a
+       market that is not coming. -->
+  {#if !market && !feed && !feedSettled}
+    <LoadingRows framed label={t('cal.loading')} />
   {:else if view === 'board'}
-    <CalendarBoard {events} {now} {surface} />
+    <CalendarBoard {events} {now} {surface} marketMissing={!market} />
   {:else if view === 'month'}
     <CalendarMonth {events} {now} {surface} />
   {:else}

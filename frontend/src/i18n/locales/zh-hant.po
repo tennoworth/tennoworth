@@ -5685,6 +5685,12 @@ msgctxt "shell.loadingScan"
 msgid "Loading your saved scan…"
 msgstr "正在載入你已儲存的掃描…"
 
+#. Status while the market snapshot loads.
+#, fuzzy
+msgctxt "shell.loadingMarket"
+msgid "Loading market prices…"
+msgstr "正在載入市場價格…"
+
 #. Status.
 #, fuzzy
 msgctxt "shell.calculating"
@@ -5893,6 +5899,18 @@ msgstr "複製指令：{command}"
 msgctxt "ui.copied"
 msgid "Copied ✓"
 msgstr "已複製 ✓"
+
+#. Button beside an error: repeats what failed (a load or a save).
+#, fuzzy
+msgctxt "ui.retry"
+msgid "Try again"
+msgstr "重試"
+
+#. The Try again button while it runs.
+#, fuzzy
+msgctxt "ui.retrying"
+msgid "Trying again…"
+msgstr "正在重試…"
 
 #. Screen reader name and tooltip of an item picture in a list. item is an item name.
 msgctxt "art.show"
@@ -7357,6 +7375,12 @@ msgctxt "inventory.nothingTradeable"
 msgid "The scan found items, but nothing in them is tradeable on warframe.market (quest items, resources, and brand-new content have no listings)."
 msgstr "掃描找到了物品，但其中沒有任何可在 warframe.market 上交易的物品（任務物品、資源和全新內容沒有上架單）。"
 
+#. Error before a Reload market button, shown when prices cannot load and there is no saved scan.
+#, fuzzy
+msgctxt "inventory.pricesOfflineNoScan"
+msgid "Couldn’t load the price snapshot - you may be offline. Prices will be unavailable until it loads. Reload to retry."
+msgstr "無法載入價格快照，你可能處於離線狀態。載入完成前價格無法使用。重新載入以重試。"
+
 #. Error.
 #, fuzzy
 msgctxt "inventory.pricesOffline"
@@ -7879,6 +7903,12 @@ msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "無法載入交易紀錄：{error}"
 
+#. Status while the trade record loads.
+#, fuzzy
+msgctxt "ledger.loading"
+msgid "Loading your trades…"
+msgstr "正在載入你的交易…"
+
 #. Empty state.
 #, fuzzy
 msgctxt "ledger.empty"
@@ -8314,6 +8344,12 @@ msgstr "無法載入追蹤：{error}"
 msgctxt "watches.none"
 msgid "No watches yet. Pick an item above."
 msgstr "尚無追蹤。請在上方選擇物品。"
+
+#. Status while the saved watches load.
+#, fuzzy
+msgctxt "watches.loading"
+msgid "Loading your watches…"
+msgstr "正在載入你的價格提醒…"
 
 #. Column header.
 #. Max 12 characters.
@@ -11794,17 +11830,17 @@ msgctxt "relic.title"
 msgid "Relics"
 msgstr "遺物"
 
+#. Tooltip and screen reader text of a dash in a refinement column.
+#, fuzzy
+msgctxt "relic.noRung"
+msgid "No expected value at this refinement"
+msgstr "此精煉等級沒有期望值"
+
 #. Line under the heading.
 #, fuzzy
 msgctxt "relic.loading"
 msgid "Expected values are being calculated from your inventory and the current snapshot."
 msgstr "正在根據你的倉庫和目前快照計算預期值。"
-
-#. Line under the heading.
-#, fuzzy
-msgctxt "relic.failed"
-msgid "Expected values are unavailable until the calculation succeeds."
-msgstr "計算成功前無法取得預期值。"
 
 #. Line under the heading.
 #, fuzzy
@@ -15395,6 +15431,12 @@ msgstr "開始倒數"
 msgctxt "cal.nothingConfirmed"
 msgid "Nothing confirmed is coming up in the market data yet."
 msgstr "市場資料中尚無已確認的即將到來事件。"
+
+#. Empty "Next up" panel while the price snapshot failed to load.
+#, fuzzy
+msgctxt "cal.waitingForMarket"
+msgid "Market dates appear once the price snapshot loads."
+msgstr "價格快照載入後會顯示市場日期。"
 
 #. Empty state.
 #, fuzzy

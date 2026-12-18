@@ -4,6 +4,7 @@ import { m, type Source } from '../source';
 export const BACKUP = {
   'inventory.notFound': m("The scan didn't find a recognizable inventory in the game's memory. Make sure Warframe is running and you're past the login screen, then try again.", 'Scan error.'),
   'inventory.nothingTradeable': m('The scan found items, but nothing in them is tradeable on warframe.market (quest items, resources, and brand-new content have no listings).', 'Scan result.'),
+  'inventory.pricesOfflineNoScan': m('Couldn’t load the price snapshot - you may be offline. Prices will be unavailable until it loads. Reload to retry.', 'Error before a Reload market button, shown when prices cannot load and there is no saved scan.'),
   'inventory.pricesOffline': m('Couldn’t load the price snapshot - you may be offline. Your saved inventory is shown below; prices and rankings will be unavailable until it loads. Reload to retry.', 'Error.'),
   'backup.mismatch': m("Passphrases don't match.", 'Error.'),
   'backup.tooShort': m('Passphrase must be at least 12 characters - same floor as your login passphrase.', 'Error.'),

@@ -8,7 +8,7 @@
   import { listingPrice } from '../selling/listing-price';
   import { busy } from '../../ui/keyboard-actions';
 
-  let { results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry }: {
+  let { results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry }: {
     results: SellRow[];
     market: Market | null;
     priceRule: PriceRule;
@@ -22,6 +22,8 @@
      *  unknown, so nothing will be worked out) leaves only the block notice. */
     pending: boolean;
     hasInventory: boolean;
+    /** Startup is still looking for the saved scan: no inventory is unknown, not missing. */
+    restoring?: boolean;
     canList: boolean;
     /** Why listing waits (no scan, signed out, quantities unchecked), and the
      *  button that clears it; the same ones the desktop layout shows. */
@@ -87,7 +89,9 @@
       <button type="button" class="gm-action" use:busy={marketReloading} onclick={onreloadmarket}>{marketReloading ? t('sell.reloadingMarket') : t('sell.reloadMarket')}</button>
     </div>
   {/if}
-  {#if !hasInventory}
+  {#if !hasInventory && restoring}
+    <div class="gm-empty" role="status"><p>{t('shell.loadingScan')}</p></div>
+  {:else if !hasInventory}
     <div class="gm-empty"><strong>{t('gaming.needScanTitle')}</strong><p>{t('gaming.needScanBody')}</p></div>
   {:else if !ready && calculationError}
     <div class="gm-notice" data-tone="bad" role="alert">

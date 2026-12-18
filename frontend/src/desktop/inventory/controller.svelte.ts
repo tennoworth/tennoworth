@@ -91,6 +91,23 @@ export class InventoryController {
     return this.persist(() => this.store.clearSnapshot());
   }
 
+  /** Loads the snapshot for a first-run window that has no scan yet. A failure
+   *  is kept, so the views built on prices offer the reload instead of
+   *  waiting; the next load that lands clears it. */
+  async preloadMarket(): Promise<void> {
+    // A restore that already failed has said so in its own words.
+    if (this.market || this.marketLoadError) return;
+    try {
+      this.market = await this.loadBestMarket();
+    } catch (e) {
+      console.error(e);
+      if (!this.market) {
+        this.marketLoadError = t('inventory.pricesOfflineNoScan');
+        this.marketFailure = errorDetail(e);
+      }
+    }
+  }
+
   async loadBestMarket(): Promise<Market> {
     const cached = await this.transport.loadCachedMarket();
     return cached ?? (await this.sources.loadMarket());
@@ -158,11 +175,21 @@ export class InventoryController {
     try {
       const [catalogs, market] = await Promise.all([
         this.catalogs ?? this.sources.loadCatalogs(),
-        this.market ?? this.loadBestMarket(),
+        this.market ?? this.loadBestMarket().catch((e: unknown) => {
+          // Kept even when a newer load superseded this one: with no market
+          // and no error, the price-built views would wait with no reload.
+          if (!this.market) {
+            this.marketLoadError = t('inventory.pricesOffline');
+            this.marketFailure = errorDetail(e);
+          }
+          throw e;
+        }),
       ]);
       if (generation !== this.generation) return;
       this.catalogs = catalogs;
       this.market = market;
+      this.marketLoadError = null;
+      this.marketFailure = null;
       const { owned, unresolved, flatCount } = await this.sources.normalizeInventory(data, catalogs, market);
       if (generation !== this.generation) return;
       const rivens = extractRivens(data);

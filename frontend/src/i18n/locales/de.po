@@ -5685,6 +5685,12 @@ msgctxt "shell.loadingScan"
 msgid "Loading your saved scan…"
 msgstr "Dein gespeicherter Scan wird geladen…"
 
+#. Status while the market snapshot loads.
+#, fuzzy
+msgctxt "shell.loadingMarket"
+msgid "Loading market prices…"
+msgstr "Marktpreise werden geladen…"
+
 #. Status.
 #, fuzzy
 msgctxt "shell.calculating"
@@ -5893,6 +5899,18 @@ msgstr "Befehl kopieren: {command}"
 msgctxt "ui.copied"
 msgid "Copied ✓"
 msgstr "Kopiert ✓"
+
+#. Button beside an error: repeats what failed (a load or a save).
+#, fuzzy
+msgctxt "ui.retry"
+msgid "Try again"
+msgstr "Erneut versuchen"
+
+#. The Try again button while it runs.
+#, fuzzy
+msgctxt "ui.retrying"
+msgid "Trying again…"
+msgstr "Neuer Versuch…"
 
 #. Screen reader name and tooltip of an item picture in a list. item is an item name.
 msgctxt "art.show"
@@ -7357,6 +7375,12 @@ msgctxt "inventory.nothingTradeable"
 msgid "The scan found items, but nothing in them is tradeable on warframe.market (quest items, resources, and brand-new content have no listings)."
 msgstr "Der Scan hat Gegenstände gefunden, aber nichts davon ist auf warframe.market handelbar (Questgegenstände, Ressourcen und ganz neue Inhalte haben keine Angebote)."
 
+#. Error before a Reload market button, shown when prices cannot load and there is no saved scan.
+#, fuzzy
+msgctxt "inventory.pricesOfflineNoScan"
+msgid "Couldn’t load the price snapshot - you may be offline. Prices will be unavailable until it loads. Reload to retry."
+msgstr "Der Preis-Snapshot konnte nicht geladen werden - vielleicht bist du offline. Preise sind erst verfügbar, wenn er geladen ist. Zum erneuten Versuch neu laden."
+
 #. Error.
 #, fuzzy
 msgctxt "inventory.pricesOffline"
@@ -7879,6 +7903,12 @@ msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "Das Handelsbuch konnte nicht geladen werden: {error}"
 
+#. Status while the trade record loads.
+#, fuzzy
+msgctxt "ledger.loading"
+msgid "Loading your trades…"
+msgstr "Deine Trades werden geladen…"
+
 #. Empty state.
 #, fuzzy
 msgctxt "ledger.empty"
@@ -8314,6 +8344,12 @@ msgstr "Preisalarme konnten nicht geladen werden: {error}"
 msgctxt "watches.none"
 msgid "No watches yet. Pick an item above."
 msgstr "Noch keine Preisalarme. Wähle oben einen Gegenstand."
+
+#. Status while the saved watches load.
+#, fuzzy
+msgctxt "watches.loading"
+msgid "Loading your watches…"
+msgstr "Deine Preiswächter werden geladen…"
 
 #. Column header.
 #. Max 12 characters.
@@ -11794,17 +11830,17 @@ msgctxt "relic.title"
 msgid "Relics"
 msgstr "Relikte"
 
+#. Tooltip and screen reader text of a dash in a refinement column.
+#, fuzzy
+msgctxt "relic.noRung"
+msgid "No expected value at this refinement"
+msgstr "Kein Erwartungswert bei dieser Veredelung"
+
 #. Line under the heading.
 #, fuzzy
 msgctxt "relic.loading"
 msgid "Expected values are being calculated from your inventory and the current snapshot."
 msgstr "Erwartungswerte werden aus deinem Inventar und dem aktuellen Snapshot berechnet."
-
-#. Line under the heading.
-#, fuzzy
-msgctxt "relic.failed"
-msgid "Expected values are unavailable until the calculation succeeds."
-msgstr "Erwartungswerte sind nicht verfügbar, bis die Berechnung gelingt."
 
 #. Line under the heading.
 #, fuzzy
@@ -15395,6 +15431,12 @@ msgstr "In"
 msgctxt "cal.nothingConfirmed"
 msgid "Nothing confirmed is coming up in the market data yet."
 msgstr "In den Marktdaten ist noch nichts Bestätigtes in Sicht."
+
+#. Empty "Next up" panel while the price snapshot failed to load.
+#, fuzzy
+msgctxt "cal.waitingForMarket"
+msgid "Market dates appear once the price snapshot loads."
+msgstr "Marktdaten erscheinen, sobald der Preis-Snapshot geladen ist."
 
 #. Empty state.
 #, fuzzy

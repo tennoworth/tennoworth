@@ -161,3 +161,33 @@ it.each(['manual', 'destroy'])('cancels a watch toast timer on %s dismissal', as
   else view.unmount();
   expect(cancelled).toHaveBeenCalledWith(timer);
 });
+
+// Loading is not empty, and a failed load offers Try again beside it.
+it('holds its place while loading, and retries a failed load from the notice', async () => {
+  let answer!: (value: unknown[]) => void;
+  let loads = 0;
+  const watch = { id: 1, slug: 'primed_flow', name: 'Primed Flow', side: 'sell', threshold: 15, rank: 0, subtype: null,
+    created_at: 'now', last_price: null, last_checked_at: null, last_fired_at: null };
+  installTauri(vi.fn(async (cmd: string) => {
+    if (cmd !== 'list_watches') throw new Error(`unexpected ${cmd}`);
+    loads += 1;
+    if (loads === 1) return new Promise<unknown[]>((yes) => { answer = yes; });
+    if (loads === 2) throw new Error('Watch store offline');
+    return [watch];
+  }), undefined);
+  const view = render(WatchlistPanel, { props: { market } });
+  await waitFor(() => expect(loads).toBe(1));
+  expect(screen.getByRole('status').textContent).toContain('Loading your watches');
+  expect(screen.queryByText(/No watches yet/)).toBeNull();
+  expect(screen.queryByText(/ of 30/)).toBeNull();
+  answer([]);
+  await screen.findByText(/No watches yet/);
+  view.unmount();
+  render(WatchlistPanel, { props: { market } });
+  expect((await screen.findByRole('alert')).textContent).toContain('Watch store offline');
+  expect(screen.queryByText(/ of 30/)).toBeNull();
+  await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await screen.findByRole('button', { name: /^Remove / });
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByText('1 of 30')).toBeTruthy();
+});
