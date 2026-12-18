@@ -788,7 +788,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('session')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'session')}>
-      <TradeSessionPane active={effectiveView === 'session'} sessionEpoch={listing.sessionEpoch} keep={keepSection} {listingBlockReason} onrecheck={checkListingRequirements} {listingActionLabel} owned={inventory.resolved.owned} market={inventory.market} advice={adviceMap} nativeFacts={workspace.sessionFacts.value} factsPhase={workspace.sessionFacts.phase} factsError={workspace.sessionFacts.error} onretryFacts={() => workspace.calculationEpoch += 1} {availability}
+      <TradeSessionPane active={effectiveView === 'session'} sessionEpoch={listing.sessionEpoch} keep={keepSection} {listingBlockReason} onrecheck={checkListingRequirements} {listingActionLabel} owned={inventory.resolved.owned} market={inventory.market} advice={adviceMap} nativeFacts={workspace.sessionFacts.value} setFacts={workspace.setFacts.value} factsPhase={workspace.sessionFacts.phase} factsError={workspace.sessionFacts.error} onretryFacts={() => workspace.calculationEpoch += 1} {availability}
         scanning={inventory.pullingInventory} onscan={async () => { await inventory.pullInventory(); await protection.refresh(); }} onreview={(plan, request, state) => { if (!listingQuantitiesKnown) return; listing.openListingFlow(sessionReviewRows(plan.rows, {
           snapshotId: inventory.nativeSnapshotId, session: { snapshot_id: state.allowance.snapshot_id!, utc_day: state.allowance.utc_day, budget: request.budget },
         }), request); }} />

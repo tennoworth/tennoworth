@@ -69,7 +69,7 @@ export const SESSION = {
   'session.col.why': m('Why this item', 'Column header.', 16),
   'session.rowCounts': m('{sellable} confirmed sellable / {owned} owned · rank 0 where applicable', 'Under an item name.'),
   'session.perSet': m('Per set: {parts}', 'Under a set name: its parts.'),
-  'session.partsReference': m('Parts reference: {reference} · set ask {ask}p', 'Under a set name.'),
+  'session.setWins': m('Sells better as a set: its parts ask {reference} together.', 'Under a set name; reference is a price such as "47p".'),
   'session.unknown': m('Unknown', 'In place of a price.'),
   'session.compareBuyers': m('Compare buyers', 'Button.'),
   'session.compareBuyersFor': m('Compare buyers for {item}', 'Screen reader name.'),

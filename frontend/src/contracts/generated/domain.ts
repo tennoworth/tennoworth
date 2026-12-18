@@ -285,11 +285,38 @@ listed_hidden?: boolean, };
 
 export type SetPart = { slug: string, component_name: string, };
 
-export type SetReco = { kind: SetRecoKind, set_slug: string, set_name: string, set_low_sell?: number, set_top_buy?: number, set_vol?: number, parts: Array<SetRecoPart>, parts_low_sell?: number, missing?: Array<MissingSetPart>, missing_cost?: number, instant_uplift?: number, extras?: number, extras_plat?: number, net_plat: number, };
+export type SetReco = { kind: SetRecoKind, set_slug: string, set_name: string, set_low_sell?: number, set_top_buy?: number, set_vol?: number, parts: Array<SetRecoPart>, parts_low_sell?: number, missing?: Array<MissingSetPart>, missing_cost?: number, instant_uplift?: number, extras?: number, extras_plat?: number,
+/**
+ * Whole sets the owned parts make, on a row whose parts make one.
+ */
+sets?: number,
+/**
+ * The set-or-parts answer ([`sells_as_set`]) on a row whose parts make
+ * a whole set: true sells those sets, false sells every part. Absent
+ * when a price is unknown, and then the parts are sold as parts.
+ */
+set_wins?: boolean,
+/**
+ * The part copies the row lists as parts: the spares past the sets it
+ * sells, or every copy when the parts sell better.
+ */
+spares?: Array<SpareCopies>,
+/**
+ * Sales in 48h of what the row sells: the set's when it sells sets,
+ * otherwise the slowest of the parts it lists.
+ */
+sell_vol?: number,
+/**
+ * What the row is worth: the uplift over the owned parts for a set to
+ * complete, otherwise what its sets and spares sell for.
+ */
+net_plat: number, };
 
 export type SetRecoKind = "near-complete" | "complete-with-extras" | "extras";
 
 export type SetRecoPart = { slug: string, name: string, count: number, required: number, low_sell: number, };
+
+export type SpareCopies = { slug: string, name: string, count: number, low_sell: number, };
 
 export type Timing = "hold" | "drop" | "peak" | "neutral";
 

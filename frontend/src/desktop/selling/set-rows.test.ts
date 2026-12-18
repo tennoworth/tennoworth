@@ -73,7 +73,8 @@ describe('set copies offered by Sell and Trade Session', () => {
         key: part.slug, slug: part.slug, name: part.slug, owned: part.owned, sellable: part.available, leveled: 0, type: 'Prime',
         hold: false, bulk: false, market: { low_sell: 'low_sell' in part ? part.low_sell : 0 } as MarketItemEntry,
       }));
-      const offered = sessionSetReferences(parts, Object.fromEntries(request.sets.map((set) => [set.slug, set.parts as Record<string, number>])));
+      const items = Object.fromEntries(request.parts.map((part) => [part.slug, { low_sell: 'low_sell' in part ? part.low_sell : 0 } as MarketItemEntry]));
+      const offered = sessionSetReferences(parts, Object.fromEntries(request.sets.map((set) => [set.slug, set.parts as Record<string, number>])), items);
       expect(offered.map((set) => [set.slug, set.owned, set.parts_low_sell])).toEqual(result.sets.map((set) => [set.slug, set.owned, set.parts_low_sell]));
     });
   }

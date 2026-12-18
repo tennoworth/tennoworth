@@ -148,6 +148,8 @@ impl MarketData {
                         .map(|p| (p.slug.clone(), p.required))
                         .collect(),
                     takes_copies: set.set_wins,
+                    set_low_sell: None,
+                    set_vol: None,
                 })
                 .collect(),
             parts: copies

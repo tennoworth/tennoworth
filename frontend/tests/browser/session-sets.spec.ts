@@ -13,31 +13,49 @@ const AKBOLTO = {
 // Pyrana Prime asks 63p as a set against 42p for its parts: a set that wins.
 const PYRANA = {pyrana_prime_set: {avg: 63.3, low_sell: 63,low5_avg: 65.4,low20_avg: 111.9, top_buy: 30, price_basis: 'unit', vol: 42, ratio: 0.25, buys: 5, sells: 20, tags: ['weapon','prime','secondary','set'], ducats: 160, median_now: 64,median_90d: 65,medians_7d: [64,65,64,63,60,64,64],donch_top_90d: 85,donch_bot_90d: 60,vol_28d: 24.4}, pyrana_prime_barrel: {avg: 5.8, low_sell: 10,low5_avg: 10.4,low20_avg: 13.7, top_buy: 0, price_basis: 'unit', vol: 16, ratio: 0, buys: 0, sells: 7, tags: ['component','weapon','prime'], ducats: 15, median_now: 6,median_90d: 5,medians_7d: [6,5,5,5,5.5,5,6],donch_top_90d: 10,donch_bot_90d: 5,vol_28d: 10}, pyrana_prime_blueprint: {avg: 35.9, low_sell: 25,low5_avg: 34.4,low20_avg: 40, top_buy: 30, price_basis: 'unit', vol: 36, ratio: 0.33, buys: 2, sells: 6, tags: ['weapon','prime','secondary','blueprint'], ducats: 100, median_now: 39,median_90d: 38.5,medians_7d: [40,39,35,35,40,34.5,39],donch_top_90d: 58,donch_bot_90d: 34,vol_28d: 18.5}, pyrana_prime_receiver: {avg: 7.1, low_sell: 7,low5_avg: 8,low20_avg: 12.4, top_buy: 1, price_basis: 'unit', vol: 29, ratio: 0.07, buys: 1, sells: 15, tags: ['component','weapon','prime'], ducats: 45, median_now: 7,median_90d: 8,medians_7d: [7,7,7,7,8,8,7],donch_top_90d: 10,donch_bot_90d: 6,vol_28d: 11.9}};
 
-test('complete sets compete with their parts and edited quantities cannot reuse components', async ({ page }) => {
+// Trade Session gives the answer Sell gives: Akbolto Prime's parts ask more
+// than its set, so they go out as parts; Pyrana Prime's set wins and takes
+// its parts' copies, so no Pyrana part is offered beside it.
+test('Trade Session sells a set only when Sell would, and never its parts beside it', async ({ page }) => {
   await page.route('**/market.json', async route => {
     const market = await (await route.fetch()).json();
     Object.assign(market.items, AKBOLTO, PYRANA);
     await route.fulfill({ json: market });
   });
   await page.goto('/?preview-desktop&sample=session-sets');
-  await page.getByRole('button', { name: /^Plat per Trade/ }).click();
-  // Three trades: Pyrana Prime's set, Akbolto Prime's set and a part beside it.
-  await page.getByLabel('Trade budget').fill('3');
+  await page.getByRole('button', { name: /^Trade Session/ }).first().click();
+  await page.getByRole('button', { name: /^Max Value/ }).click();
+  await page.getByLabel('Trade budget').fill('20');
   const table = page.locator('.session-table');
-  await expect(table).toContainText('Akbolto Prime Set');
+  await expect(table).toContainText('Pyrana Prime Set');
+  await expect(table).toContainText('Barrel, Blueprint, Receiver');
+  await expect(table).toContainText('Sells better as a set: its parts ask 42p together.');
+  await expect(table).not.toContainText('Akbolto Prime Set');
+  await expect(table).not.toContainText('Pyrana Prime Barrel');
   await expect(table).toContainText('Akbolto Prime Receiver');
-  await expect(table).toContainText('Akbolto Prime Barrel ×2');
   await page.getByText('Target and complete sets', { exact: true }).click();
   await page.getByLabel('Include complete owned sets').uncheck();
-  await expect(table).not.toContainText('Akbolto Prime Set');
-  await page.getByLabel('Include complete owned sets').check();
+  await expect(table).not.toContainText('Pyrana Prime Set');
+});
+
+// A set's row takes its parts' copies, so an edit cannot list more sets than
+// those copies make: the review rejects the batch rather than reuse a part.
+test('edited quantities cannot reuse components', async ({ page }) => {
+  await page.route('**/market.json', async route => {
+    const market = await (await route.fetch()).json();
+    Object.assign(market.items, AKBOLTO, PYRANA);
+    await route.fulfill({ json: market });
+  });
+  await page.goto('/?preview-desktop&sample=session-sets');
+  await page.getByRole('button', { name: /^Trade Session/ }).first().click();
+  await page.getByRole('button', { name: /^Max Value/ }).click();
+  await page.getByLabel('Trade budget').fill('20');
+  await expect(page.locator('.session-table')).toContainText('Pyrana Prime Set');
   await page.getByRole('button', { name: 'Review batch', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  const set = dialog.locator('tbody tr').filter({ hasText: 'Akbolto Prime Set' });
+  const set = dialog.locator('tbody tr').filter({ hasText: 'Pyrana Prime Set' });
   await expect(set).toBeVisible();
   await set.locator('input[type="number"]').first().fill('2');
-  // The part selected beside this set consumes one of the same components;
-  // two sets need the complete pool, so the edited batch must be rejected.
   await expect(dialog).toContainText('reuse components');
   await expect(dialog.getByRole('button', { name: /^Send/ })).toBeDisabled();
 });
@@ -58,8 +76,12 @@ test('Trade Session offers a set that wins in Sell', async ({ page }) => {
   const rows = page.locator('td.col-owned').locator('xpath=ancestor::table').locator('tbody tr');
   await expect(rows.filter({ hasText: 'Pyrana Prime Set' }).locator('.set-verdict')).toHaveText(/^set$/i);
   await page.getByRole('button', { name: /^Trade Session/ }).first().click();
+  // Sell's price position has the set near its 90-day low, which Plat per
+  // Trade waits out; Max Value still lists it.
   await page.getByRole('button', { name: /^Plat per Trade/ }).click();
   await page.getByLabel('Trade budget').fill('20');
+  await expect(page.locator('.session-batch details')).toContainText('Pyrana Prime Set: Near its 90-day low');
+  await page.getByRole('button', { name: /^Max Value/ }).click();
   await expect(page.locator('.session-table')).toContainText('Pyrana Prime Set');
 });
 

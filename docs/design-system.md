@@ -242,7 +242,12 @@ already listed · K left today", and the batch adds a muted count of live
 listings outside it. With the orders unread the batch goes on the estimates
 under a warn notice; when a listing changes under an open review, the review
 plans the batch again, says so in one status line, keeps what was typed on
-unchanged rows, and sends nothing in that click. Its expanded listing review scrolls as a whole in short windows
+unchanged rows, and sends nothing in that click. A set is offered only when it
+sells better than its parts, the answer Sell and Set picks give
+(`planners::sells_as_set`), with Sell's price position for its hold; its
+parts' copies go to the set first, and its row names the parts by their short
+names and what they ask together; a set left out names the parts that wait
+with it. Its expanded listing review scrolls as a whole in short windows
 while keeping a usable table region; before/after order details must not collapse
 the editable rows. The keyboard boundary also handles focus moving to the document
 when a focused refresh button temporarily disables itself.
@@ -465,8 +470,12 @@ rather than substituting the install pitch.
 Settings and FAQ use a bounded 64rem reading width. Every other view, Set
 picks, Relics and Routines included, uses the workspace width, so the right
 edge does not move between views; prose inside a panel caps its own line
-length. Ranked lists are tables: Set picks (a plain Do column, net plat and
-set volume aligned) and Relics (one row per relic, the refinement ladder as
+length. Ranked lists are tables: Set picks (a plain Do column, a Plat column
+and the 48h volume of what the row sells aligned; a complete set's row says
+Sell sets or List parts by the set-or-parts answer, names the spare parts, and
+shows the set's advice only when it sells or completes the set; without a
+set price there is no verdict, and the row just lists the parts; "+" marks a
+completion gain only, and the To list total leaves those out) and Relics (one row per relic, the refinement ladder as
 four cells on one scale with the chosen rung inverted, picked only for a crack
 or refine verdict). Under a Sell intact or Refine decision a quiet text button
 reads "I'll crack this one anyway". It speaks in the player's voice on

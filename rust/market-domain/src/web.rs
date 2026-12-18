@@ -107,8 +107,9 @@ pub struct SellResultsQuery {
 }
 
 /// One answer for a row outside the Sell table. Set picks and Trade Session
-/// have the calendar's verdict for a set but no price position, since a set
-/// built from parts is not a scored row; they send `neutral`.
+/// have the calendar's verdict for a set; a set built from parts is not a
+/// scored row and sends `neutral`, while Trade Session sends the timing of a
+/// set Sell scored as its own row, so its hold matches Sell's.
 #[cfg(feature = "desktop-views")]
 #[derive(Debug, Clone, Deserialize, TS)]
 pub struct RowAdviceQuery {

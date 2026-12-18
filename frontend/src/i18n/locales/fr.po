@@ -4321,11 +4321,11 @@ msgctxt "session.perSet"
 msgid "Per set: {parts}"
 msgstr "Par set : {parts}"
 
-#. Under a set name.
+#. Under a set name; reference is a price such as "47p".
 #, fuzzy
-msgctxt "session.partsReference"
-msgid "Parts reference: {reference} · set ask {ask}p"
-msgstr "Référence des pièces : {reference} · prix du set {ask}p"
+msgctxt "session.setWins"
+msgid "Sells better as a set: its parts ask {reference} together."
+msgstr "Rapporte plus en set : ses pièces demandent {reference} au total."
 
 #. In place of a price.
 #, fuzzy
@@ -4407,8 +4407,9 @@ msgstr "Sets conseillés"
 
 #. Line under the heading. plat = platinum.
 #, fuzzy
+#| msgid "{count} prime sets checked against your inventory, ranked by net plat."
 msgctxt "sets.lede"
-msgid "{count} prime sets checked against your inventory, ranked by net plat."
+msgid "{count} prime sets checked against your inventory, ranked by plat."
 msgstr "{count} sets Prime comparés à votre Inventaire, classés par gain net en platine."
 
 #. Warning after the line; age is like "3 d ago".
@@ -4430,12 +4431,12 @@ msgctxt "sets.opportunities"
 msgid "Opportunities"
 msgstr "Opportunités"
 
-#. Total label: net platinum gain.
-#. Max 8 characters.
+#. Total label: platinum from the sets and parts the picks say to list.
+#. Max 10 characters.
 #, fuzzy
-msgctxt "sets.net"
-msgid "Net"
-msgstr "Net"
+msgctxt "sets.toList"
+msgid "To list"
+msgstr "À lister"
 
 #. In place of the table.
 #, fuzzy
@@ -4469,8 +4470,9 @@ msgstr "Opportunités de sets"
 
 #. Beside the panel heading.
 #, fuzzy
+#| msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
 msgctxt "sets.count"
-msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
+msgid "{count, plural, one {# pick} other {# picks}} · ranked by plat"
 msgstr "{count, plural, one {# choix} other {# choix}} · classés par gain net"
 
 #. Column header.
@@ -4487,18 +4489,19 @@ msgctxt "sets.col.do"
 msgid "Do"
 msgstr "Action"
 
-#. Column header.
+#. Column header: what listing brings, or what completing a set gains (shown with +).
 #. Max 8 characters.
 #, fuzzy
-msgctxt "sets.col.net"
-msgid "Net"
-msgstr "Net"
+msgctxt "sets.col.value"
+msgid "Plat"
+msgstr "Plat"
 
-#. Column header: sets traded in 48 hours.
+#. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
-msgid "Set vol 48h"
+msgid "Vol 48h"
 msgstr "Vol. set 48h"
 
 #. Column header.
@@ -4514,11 +4517,17 @@ msgctxt "sets.ownParts"
 msgid "own {owned}/{required}"
 msgstr "{owned}/{required} possédées"
 
-#. Under a set name.
+#. Under a set name: whole sets the owned parts make.
 #, fuzzy
-msgctxt "sets.sparesFull"
-msgid "{count, plural, one {# spare + full set} other {# spares + full set}}"
-msgstr "{count, plural, one {# double + set complet} other {# doubles + set complet}}"
+msgctxt "sets.fullSets"
+msgid "{count, plural, one {# full set} other {# full sets}}"
+msgstr "{count, plural, one {# set complet} other {# sets complets}}"
+
+#. Under a set name: listing the parts brings more than the set.
+#, fuzzy
+msgctxt "sets.partsWin"
+msgid "parts sell better"
+msgstr "les pièces rapportent plus"
 
 #. Under a set name.
 #, fuzzy
@@ -4539,6 +4548,20 @@ msgstr "Compléter"
 msgctxt "sets.listSpares"
 msgid "List spares"
 msgstr "Vendre doubles"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.sellSets"
+msgid "Sell sets"
+msgstr "Vendre sets"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.listParts"
+msgid "List parts"
+msgstr "Lister pièces"
 
 #. Tooltip.
 #, fuzzy
@@ -4610,9 +4633,27 @@ msgstr "Vendre immédiatement à la meilleure offre d’achat de {bid}p ferait <
 
 #. Explanation. Keep <b>.
 #, fuzzy
-msgctxt "sets.fullPlusExtras"
-msgid "{count, plural, one {You hold a full set plus # spare blueprint. List the extra at <b>{plat}p</b>.} other {You hold a full set plus # spare blueprints. List the extras at <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {Vous avez un set complet plus # Schéma en double. Publiez-le à <b>{plat}p</b>.} other {Vous avez un set complet plus # Schémas en double. Publiez-les à <b>{plat}p</b>.}}"
+msgctxt "sets.sellWhole"
+msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
+msgstr "{count, plural, one {Vendez le set complet à <b>{ask}p</b> : il rapporte assez plus que ses pièces.} other {Vendez les # sets complets à <b>{ask}p</b> chacun : le set rapporte assez plus que ses pièces.}}"
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.sparesBeside"
+msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
+msgstr "Listez les pièces en trop à côté pour <b>{plat}p</b> : {parts}."
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.partsBeatSet"
+msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
+msgstr "Le set ne rapporte pas plus que ses pièces, listez donc les pièces pour <b>{plat}p</b> : {parts}."
+
+#. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.noSetPrice"
+msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
+msgstr "Aucun prix de set à comparer ; listez les pièces pour <b>{plat}p</b> : {parts}."
 
 #. Explanation. Keep <b>.
 #, fuzzy

@@ -32,7 +32,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   import type { ScoredInventoryFact } from '../../contracts/generated/domain';
   import type { Verdict } from '../../contracts/generated/domain';
 
-  let { owned, market, advice, scanning, onscan, onreview, nativeFacts = new Map(), factsPhase = 'done', factsError = null, onretryFacts, availability, listingBlockReason = null, onrecheck, listingActionLabel, keep, active = true, sessionEpoch = 0 }: {
+  let { owned, market, advice, scanning, onscan, onreview, nativeFacts = new Map(), setFacts = new Map(), factsPhase = 'done', factsError = null, onretryFacts, availability, listingBlockReason = null, onrecheck, listingActionLabel, keep, active = true, sessionEpoch = 0 }: {
     keep?: Snippet;
     /** Bumped when the WFM session changes; live prices belong to one account. */
     sessionEpoch?: number;
@@ -40,6 +40,8 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     active?: boolean;
     owned: Map<string, OwnedRecord>; market: Market | null;
     nativeFacts?: Map<string, ScoredInventoryFact>;
+    /** Sell's scoring of its set rows, whose price position a set here shares. */
+    setFacts?: Map<string, ScoredInventoryFact>;
     /** Where the scoring behind `nativeFacts` stands: a batch planned from
      *  facts still loading, or from a failed scoring, would read as "nothing
      *  to sell" when the truth is "not calculated". */
@@ -108,16 +110,18 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     return { listed: copies?.listed ?? 0, listed_per_trade: copies?.listed_per_trade ?? 0, holds: copies?.holds ?? null, listed_hidden: copies?.hidden ?? false, verdict: copies?.verdict };
   }
   // The sets the market prices, with each one's parts reference; their
-  // copies are counted natively with the parts'.
+  // copies are counted natively with the parts'. A set is offered only when
+  // it sells better than its parts, the answer Sell and Set picks give, so
+  // the batch never sells a set those views say to break up.
   let setRecipes = $derived(market && sessionData ? Object.fromEntries(Object.entries(sessionData.set_recipes ?? {}).filter(([slug]) => market.items[slug])) : {});
-  let setReferences = $derived(sessionSetReferences(parts, setRecipes));
+  let setReferences = $derived(market ? sessionSetReferences(parts, setRecipes, market.items) : []);
   let candidates = $derived.by<SessionCandidate[]>(() => {
     if (!includeSets || !market) return parts;
-    const sets: SessionCandidate[] = Object.entries(setRecipes).filter(([slug]) => copiesFree(slug) > 0).map(([slug, components]) => ({
+    const sets: SessionCandidate[] = Object.entries(setRecipes).filter(([slug]) => copiesFree(slug) > 0 && setReferences.find(set => set.slug === slug)?.set_wins === true).map(([slug, components]) => ({
       key: slug, slug, name: `${market.set_to_parts?.[slug]?.name ?? slug} Set`,
       // The parts back a set's listing too, so the sets they make count it.
       owned: setReferences.find(set => set.slug === slug)?.owned ?? 0,
-      sellable: copiesFree(slug), ...listedOn(slug), leveled: 0, subtype: null, type: 'Set', hold: setAnswer(advice.get(slug))?.act === 'wait',
+      sellable: copiesFree(slug), ...listedOn(slug), leveled: 0, subtype: null, type: 'Set', hold: setAnswer(advice.get(slug), setFacts.get(`${slug}|`)?.timing)?.act === 'wait',
       bulk: false, supported: true, components, market: { ...market.items[slug], ...livePrices[slug] } }));
     return [...parts, ...sets];
   });
@@ -314,8 +318,12 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
                   {#if row.listed}<small>{t('session.listedNote', { listed: row.listed })}</small>{/if}
                   {#if row.components}
                     {@const reference = setReferences.find(set => set.slug === row.slug)?.parts_low_sell ?? null}
-                    <small>{t('session.perSet', { parts: Object.entries(row.components).map(([slug, count]) => `${parts.find(part => part.slug === slug)?.name ?? slug} ×${count}`).join(', ') })}</small>
-                    <small>{t('session.partsReference', { reference: reference == null ? t('session.unknown') : `${Number(reference.toFixed(2))}p`, ask: row.platinum })}</small>
+                    {@const prefix = row.name.replace(/ Set$/, ' ')}
+                    <small>{t('session.perSet', { parts: Object.entries(row.components).map(([slug, count]) => {
+                      const name = parts.find(part => part.slug === slug)?.name ?? slug;
+                      return `${name.startsWith(prefix) ? name.slice(prefix.length) : name}${count > 1 ? ` ×${count}` : ''}`;
+                    }).join(', ') })}</small>
+                    {#if reference != null}<small>{t('session.setWins', { reference: `${Number(reference.toFixed(2))}p` })}</small>{/if}
                   {/if}
                   <button class="btn ghost xs compare-buyers" data-row={row.key} aria-expanded={buyerSelection?.key === row.key} aria-label={t('session.compareBuyersFor', { item: row.name })} onclick={() => compareBuyers(row)}>{t('session.compareBuyers')}</button>
                 </td>

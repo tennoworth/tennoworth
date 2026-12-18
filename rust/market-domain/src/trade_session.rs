@@ -487,6 +487,97 @@ pub enum CapKind {
     Budget,
 }
 
+fn valid_set(candidate: &SessionCandidate) -> bool {
+    candidate.slug.ends_with("_set")
+        && candidate.components.as_ref().is_some_and(|parts| {
+            !parts.is_empty()
+                && parts
+                    .iter()
+                    .all(|(slug, count)| slug != &candidate.slug && safe(*count) && *count > 0.0)
+                && parts.values().sum::<f64>() <= f64::from(MAX_PER_TRADE)
+        })
+}
+
+/// A set in the batch takes its parts' copies first, as Sell's set rows do
+/// (`planners::allocate_sets`): a part copy that makes an offered set is not
+/// offered again as a part, so the batch never breaks up a set Sell would
+/// sell whole. The pane offers only sets that sell better than their parts
+/// (`planners::sells_as_set`). `pool` is each part's sellable copies.
+fn reserve_set_copies(
+    candidates: &mut [SessionCandidate],
+    pool: &BTreeMap<String, f64>,
+) -> BTreeMap<String, String> {
+    use crate::planners::{allocate_sets, AllocateSetsRequest, PartStock, SetToAllocate};
+    let sets: Vec<SetToAllocate> = candidates
+        .iter()
+        .filter(|candidate| valid_set(candidate))
+        .filter_map(|candidate| {
+            Some(SetToAllocate {
+                slug: candidate.slug.clone(),
+                parts: candidate.components.clone()?,
+                takes_copies: true,
+                set_low_sell: None,
+                set_vol: None,
+            })
+        })
+        .collect();
+    if sets.is_empty() {
+        return BTreeMap::new();
+    }
+    let allocation = allocate_sets(&AllocateSetsRequest {
+        sets,
+        parts: pool
+            .iter()
+            .map(|(slug, copies)| PartStock {
+                slug: slug.clone(),
+                owned: *copies,
+                available: *copies,
+                low_sell: None,
+            })
+            .collect(),
+    });
+    let set_names: BTreeMap<&str, &str> = candidates
+        .iter()
+        .map(|c| (c.slug.as_str(), c.name.as_str()))
+        .collect();
+    // The set each part gives copies to.
+    let mut absorbed = BTreeMap::new();
+    for set in allocation.sets.iter().filter(|set| set.copies > 0.0) {
+        for part in allocation.available.keys() {
+            let used = allocation.in_sets.get(part).copied().unwrap_or(0.0);
+            let in_this = candidates.iter().any(|c| {
+                c.slug == set.slug
+                    && c.components
+                        .as_ref()
+                        .is_some_and(|parts| parts.contains_key(part))
+            });
+            if used > 0.0 && in_this {
+                if let Some(name) = set_names.get(set.slug.as_str()) {
+                    absorbed
+                        .entry(part.clone())
+                        .or_insert_with(|| (*name).to_owned());
+                }
+            }
+        }
+    }
+    for candidate in candidates.iter_mut() {
+        if let Some(set) = allocation
+            .sets
+            .iter()
+            .find(|set| set.slug == candidate.slug)
+        {
+            if valid_set(candidate) {
+                candidate.sellable = count(candidate.sellable).min(set.copies);
+            }
+        } else if let Some(left) = allocation.available.get(&candidate.slug) {
+            if candidate.components.is_none() && pool.contains_key(&candidate.slug) {
+                candidate.sellable = *left;
+            }
+        }
+    }
+    absorbed
+}
+
 pub fn select_session(request: SessionRequest) -> SessionPlan {
     let maximum = f64::from(MAX_PLATINUM);
     let cap = if safe(request.budget) {
@@ -535,8 +626,14 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
         .collect();
     let component_limits = available.clone();
     let listings = request.listings.filter(|n| safe(*n) && *n >= 0.0);
+    let mut candidates = request.candidates;
+    let in_sets = reserve_set_copies(&mut candidates, &available);
+    let names: BTreeMap<String, String> = candidates
+        .iter()
+        .map(|c| (c.slug.clone(), c.name.clone()))
+        .collect();
     let mut eligible = Vec::new();
-    for candidate in request.candidates {
+    for candidate in candidates {
         let m = &crate::tiers::cached_unit(candidate.market.clone(), candidate.bulk);
         let priced = PricedEntry {
             vol: number(m, "vol"),
@@ -548,14 +645,7 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
         };
         let price = clearing_price(&priced).ceil();
         let volume = priced.vol.max(0.0);
-        let valid_set = candidate.slug.ends_with("_set")
-            && candidate.components.as_ref().is_some_and(|parts| {
-                !parts.is_empty()
-                    && parts.iter().all(|(slug, count)| {
-                        slug != &candidate.slug && safe(*count) && *count > 0.0
-                    })
-                    && parts.values().sum::<f64>() <= f64::from(MAX_PER_TRADE)
-            });
+        let valid_set = valid_set(&candidate);
         let unsupported = candidate.supported == Some(false)
             || candidate.subtype.as_ref().is_some_and(|s| !s.is_empty())
             || ((candidate.components.is_some() || candidate.slug.ends_with("_set")) && !valid_set)
@@ -569,6 +659,13 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
             // A send keeps an order's visibility, so copies added to a
             // hidden one would spend trades on a listing nobody can buy from.
             Some("Hidden on warframe.market - show it in My orders.".to_owned())
+        } else if in_sets.contains_key(&candidate.slug)
+            && count(candidate.sellable) <= 0.0
+            && listed_copies(&candidate) <= 0.0
+        {
+            // Every copy went to the set: its row, or its line among the
+            // exclusions, names this part.
+            continue;
         } else if !safe(candidate.sellable)
             || candidate.sellable <= 0.0
             || !safe(candidate.owned)
@@ -625,9 +722,20 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
             None => Some("No confirmed sellable copies after protection and trade checks.".into()),
         });
         let (Some(lot), None) = (lot, reason.clone()) else {
+            let mut reason = reason.unwrap_or_default();
+            // A set left out keeps the part copies it took, so they are
+            // named here rather than vanishing from the batch.
+            let held: Vec<&str> = in_sets
+                .iter()
+                .filter(|(_, set)| **set == candidate.name)
+                .map(|(part, _)| names.get(part).map_or(part.as_str(), String::as_str))
+                .collect();
+            if !held.is_empty() {
+                reason = format!("{reason} Its parts wait with it: {}.", held.join(", "));
+            }
             result.excluded.push(SessionExclusion {
                 name: candidate.name,
-                reason: reason.unwrap_or_default(),
+                reason,
             });
             continue;
         };
@@ -1644,6 +1752,66 @@ mod tests {
         assert_eq!(chosen.rows[0].bid, None);
         assert_eq!(chosen.rows[0].platinum, 30.0);
         assert!(chosen.rows[0].reason.contains("Thin market"));
+    }
+    #[test]
+    fn a_set_in_the_batch_keeps_its_parts_copies() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/trade-session/sets.json"
+        ))
+        .unwrap();
+        let mut candidates: Vec<SessionCandidate> = fixture["owned"].as_object().unwrap().iter().map(|(slug, count)| {
+            serde_json::from_value(serde_json::json!({"key":slug,"slug":slug,"name":slug,"owned":count,"sellable":count,
+                "leveled":0,"type":"Prime","hold":false,"bulk":false,
+                "market":{"low_sell":fixture["part_prices"][slug],"median_now":fixture["part_prices"][slug],"vol":30}})).unwrap()
+        }).collect();
+        candidates.push(serde_json::from_value(serde_json::json!({"key":"example_set","slug":"example_set","name":"Example Set",
+            "owned":2,"sellable":2,"leveled":0,"type":"Set","hold":false,"bulk":false,"components":fixture["parts"],
+            "market":{"low_sell":fixture["set_price"],"median_now":fixture["set_price"],"vol":30}})).unwrap());
+        for mode in [
+            SessionMode::Fast,
+            SessionMode::PerTrade,
+            SessionMode::Clear,
+            SessionMode::Max,
+        ] {
+            let chosen = plan(candidates.clone(), mode, 20.0, None);
+            let set = chosen
+                .rows
+                .iter()
+                .find(|r| r.candidate.slug == "example_set");
+            assert_eq!(
+                set.map(|r| r.quantity),
+                fixture["expected_sets"].as_f64(),
+                "{mode:?}"
+            );
+            for row in chosen
+                .rows
+                .iter()
+                .filter(|r| r.candidate.components.is_none())
+            {
+                assert!(
+                    row.quantity
+                        <= fixture["expected_left"][&row.candidate.slug]
+                            .as_f64()
+                            .unwrap(),
+                    "{mode:?}: {} sells a copy its set needs",
+                    row.candidate.slug
+                );
+            }
+        }
+        // A set held back keeps its parts' copies, and says which.
+        candidates.last_mut().unwrap().hold = true;
+        let chosen = plan(candidates, SessionMode::Fast, 20.0, None);
+        let set = chosen
+            .excluded
+            .iter()
+            .find(|e| e.name == "Example Set")
+            .unwrap();
+        assert!(
+            set.reason
+                .contains("Its parts wait with it: barrel, blueprint, receiver."),
+            "{}",
+            set.reason
+        );
     }
     #[test]
     fn invalid_budgets_allocate_nothing() {

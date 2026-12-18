@@ -26,7 +26,12 @@ copies: number,
  * What one set's worth of parts asks for together; null when a part
  * has no ask.
  */
-parts_low_sell: number | null, };
+parts_low_sell: number | null,
+/**
+ * [`sells_as_set`] on the set's and its parts' asks, when the request
+ * gave the set's.
+ */
+set_wins?: boolean, };
 
 export type Appraisal = { dist: Distribution | null,
 /**
@@ -1407,10 +1412,14 @@ export type SetToAllocate = { slug: string,
 parts: { [key in string]: number },
 /**
  * Whether the set may take copies from its parts. Sell gives them only
- * to a set that sells better than its parts; Trade Session lets every
- * set compete with its parts for the day's trades.
+ * to a set that sells better than its parts.
  */
-takes_copies: boolean, };
+takes_copies: boolean,
+/**
+ * The set's lowest ask and 48h volume, for its set-or-parts answer
+ * ([`AllocatedSet::set_wins`]).
+ */
+set_low_sell?: number, set_vol?: number, };
 
 export type SetVerdict = { wins: boolean,
 /**

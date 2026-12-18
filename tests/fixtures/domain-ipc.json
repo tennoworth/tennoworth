@@ -1181,6 +1181,8 @@
         ],
         "extras": 4,
         "extras_plat": 0,
+        "spares": [{"slug": "a", "name": "a", "count": 3, "low_sell": 0}, {"slug": "b", "name": "b", "count": 1, "low_sell": 0}],
+        "sell_vol": 0,
         "net_plat": 0
       }
     ]

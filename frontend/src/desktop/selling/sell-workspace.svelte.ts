@@ -413,6 +413,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get defaultFacts() { return defaultFacts; },
     /** Facts for Trade Session: scored on `availability`, before any set takes its parts. */
     get sessionFacts() { return sessionFacts; },
+    get setFacts() { return setFacts; },
     get spareFacts() { return spareFacts; },
     get previousFacts() { return previousFacts; },
     get setResult() { return setResult; },

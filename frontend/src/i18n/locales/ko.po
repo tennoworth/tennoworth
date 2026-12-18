@@ -4321,11 +4321,11 @@ msgctxt "session.perSet"
 msgid "Per set: {parts}"
 msgstr "세트당: {parts}"
 
-#. Under a set name.
+#. Under a set name; reference is a price such as "47p".
 #, fuzzy
-msgctxt "session.partsReference"
-msgid "Parts reference: {reference} · set ask {ask}p"
-msgstr "부품 기준: {reference} · 세트 판매가 {ask}p"
+msgctxt "session.setWins"
+msgid "Sells better as a set: its parts ask {reference} together."
+msgstr "세트로 파는 편이 낫습니다: 부품 합계 {reference}."
 
 #. In place of a price.
 #, fuzzy
@@ -4407,8 +4407,9 @@ msgstr "세트 추천"
 
 #. Line under the heading. plat = platinum.
 #, fuzzy
+#| msgid "{count} prime sets checked against your inventory, ranked by net plat."
 msgctxt "sets.lede"
-msgid "{count} prime sets checked against your inventory, ranked by net plat."
+msgid "{count} prime sets checked against your inventory, ranked by plat."
 msgstr "Prime 세트 {count}개를 소지품과 대조해 순이익 플래티넘 순으로 정렬했습니다."
 
 #. Warning after the line; age is like "3 d ago".
@@ -4430,12 +4431,12 @@ msgctxt "sets.opportunities"
 msgid "Opportunities"
 msgstr "판매 기회"
 
-#. Total label: net platinum gain.
-#. Max 8 characters.
+#. Total label: platinum from the sets and parts the picks say to list.
+#. Max 10 characters.
 #, fuzzy
-msgctxt "sets.net"
-msgid "Net"
-msgstr "순이익"
+msgctxt "sets.toList"
+msgid "To list"
+msgstr "등록 예정"
 
 #. In place of the table.
 #, fuzzy
@@ -4469,8 +4470,9 @@ msgstr "세트 기회"
 
 #. Beside the panel heading.
 #, fuzzy
+#| msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
 msgctxt "sets.count"
-msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
+msgid "{count, plural, one {# pick} other {# picks}} · ranked by plat"
 msgstr "{count, plural, other {추천 #개}} · 순이익 순"
 
 #. Column header.
@@ -4487,18 +4489,19 @@ msgctxt "sets.col.do"
 msgid "Do"
 msgstr "할 일"
 
-#. Column header.
+#. Column header: what listing brings, or what completing a set gains (shown with +).
 #. Max 8 characters.
 #, fuzzy
-msgctxt "sets.col.net"
-msgid "Net"
-msgstr "순이익"
+msgctxt "sets.col.value"
+msgid "Plat"
+msgstr "Plat"
 
-#. Column header: sets traded in 48 hours.
+#. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
-msgid "Set vol 48h"
+msgid "Vol 48h"
 msgstr "세트 48h 거래"
 
 #. Column header.
@@ -4514,11 +4517,17 @@ msgctxt "sets.ownParts"
 msgid "own {owned}/{required}"
 msgstr "보유 {owned}/{required}"
 
-#. Under a set name.
+#. Under a set name: whole sets the owned parts make.
 #, fuzzy
-msgctxt "sets.sparesFull"
-msgid "{count, plural, one {# spare + full set} other {# spares + full set}}"
-msgstr "{count, plural, other {여분 #개 + 완성 세트}}"
+msgctxt "sets.fullSets"
+msgid "{count, plural, one {# full set} other {# full sets}}"
+msgstr "{count, plural, one {완성 세트 #개} other {완성 세트 #개}}"
+
+#. Under a set name: listing the parts brings more than the set.
+#, fuzzy
+msgctxt "sets.partsWin"
+msgid "parts sell better"
+msgstr "부품이 더 이득"
 
 #. Under a set name.
 #, fuzzy
@@ -4539,6 +4548,20 @@ msgstr "세트 완성"
 msgctxt "sets.listSpares"
 msgid "List spares"
 msgstr "여분 등록"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.sellSets"
+msgid "Sell sets"
+msgstr "세트 판매"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.listParts"
+msgid "List parts"
+msgstr "부품 등록"
 
 #. Tooltip.
 #, fuzzy
@@ -4610,9 +4633,27 @@ msgstr "최고 구매가 {bid}p에 바로 팔면 그 부품들보다 <bad>−{am
 
 #. Explanation. Keep <b>.
 #, fuzzy
-msgctxt "sets.fullPlusExtras"
-msgid "{count, plural, one {You hold a full set plus # spare blueprint. List the extra at <b>{plat}p</b>.} other {You hold a full set plus # spare blueprints. List the extras at <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {완성 세트와 여분 설계도 #개를 보유 중입니다. 여분을 <b>{plat}p</b>에 등록하세요.} other {완성 세트와 여분 설계도 #개를 보유 중입니다. 여분을 <b>{plat}p</b>에 등록하세요.}}"
+msgctxt "sets.sellWhole"
+msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
+msgstr "{count, plural, one {완성 세트를 <b>{ask}p</b>에 판매: 부품보다 충분히 비쌉니다.} other {완성 세트 #개를 각 <b>{ask}p</b>에 판매: 세트가 부품보다 충분히 비쌉니다.}}"
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.sparesBeside"
+msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
+msgstr "남는 부품도 <b>{plat}p</b>에 함께 등록: {parts}."
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.partsBeatSet"
+msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
+msgstr "세트가 부품보다 낫지 않으니 부품을 <b>{plat}p</b>에 등록: {parts}."
+
+#. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.noSetPrice"
+msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
+msgstr "비교할 세트 가격이 없습니다. 부품을 <b>{plat}p</b>에 등록: {parts}."
 
 #. Explanation. Keep <b>.
 #, fuzzy

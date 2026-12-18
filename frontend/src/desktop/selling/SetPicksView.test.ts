@@ -29,3 +29,23 @@ it('compares building and buying only for the set whose section is opened', asyn
   await vi.waitFor(() => expect(buildPlan).toHaveBeenCalledTimes(1));
   expect((buildPlan.mock.calls[0] as unknown[])[0]).toBe('two_set');
 });
+
+// Without a set price there is no set-or-parts verdict, so the row must not
+// claim the parts beat the set.
+it('says a set without a price has nothing to compare, not that its parts win', () => {
+  const complete = (slug: string, set_wins?: boolean): SetReco => ({ kind: 'complete-with-extras', set_slug: slug, set_name: slug, parts: [{ slug: `${slug}_a`, name: 'A', count: 2, required: 1, low_sell: 5 }],
+    sets: 1, spares: [{ slug: `${slug}_a`, name: 'A', count: 2 }], net_plat: 10, ...(set_wins === undefined ? {} : { set_wins }) } as SetReco);
+  const setRecos = [complete('lost_set', false), complete('unpriced_set')];
+  const market = { items: {}, set_to_parts: {} };
+  render(SetPicksView, {
+    props: { inventory: { market, resolved: { owned: new Map() } } as unknown as InventoryController, setSurfaceAge: null, keepSection: createRawSnippet(() => ({ render: () => '<div></div>' })), guidanceUnavailable: false,
+      setResult: { phase: 'done', error: null, value: setRecos } as unknown as DomainResult<SetReco[]>, setRecos, adviceMap: new Map(), onretry: () => {} },
+    context: new Map([[DESKTOP_CONTEXT, { buildPlan: vi.fn(() => new Promise(() => {})) }]]),
+  });
+  const [lost, unpriced] = screen.getAllByRole('row').slice(1);
+  expect(lost.textContent).toContain('parts sell better');
+  expect(lost.textContent).toContain("doesn't beat its parts");
+  expect(unpriced.textContent).not.toContain('parts sell better');
+  expect(unpriced.textContent).not.toContain("doesn't beat its parts");
+  expect(unpriced.textContent).toContain('No set price to compare');
+});

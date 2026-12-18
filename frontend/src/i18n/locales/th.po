@@ -4321,11 +4321,11 @@ msgctxt "session.perSet"
 msgid "Per set: {parts}"
 msgstr "ต่อเซ็ต: {parts}"
 
-#. Under a set name.
+#. Under a set name; reference is a price such as "47p".
 #, fuzzy
-msgctxt "session.partsReference"
-msgid "Parts reference: {reference} · set ask {ask}p"
-msgstr "อ้างอิงชิ้นส่วน: {reference} · ราคาขายเซ็ต {ask}p"
+msgctxt "session.setWins"
+msgid "Sells better as a set: its parts ask {reference} together."
+msgstr "ขายเป็นเซ็ตคุ้มกว่า: ชิ้นส่วนรวมกันตั้งราคา {reference}"
 
 #. In place of a price.
 #, fuzzy
@@ -4407,8 +4407,9 @@ msgstr "เซ็ตแนะนำ"
 
 #. Line under the heading. plat = platinum.
 #, fuzzy
+#| msgid "{count} prime sets checked against your inventory, ranked by net plat."
 msgctxt "sets.lede"
-msgid "{count} prime sets checked against your inventory, ranked by net plat."
+msgid "{count} prime sets checked against your inventory, ranked by plat."
 msgstr "ตรวจเซ็ต Prime {count} เซ็ตกับคลังของคุณ เรียงตามแพลทินัมสุทธิ"
 
 #. Warning after the line; age is like "3 d ago".
@@ -4430,12 +4431,12 @@ msgctxt "sets.opportunities"
 msgid "Opportunities"
 msgstr "โอกาสขาย"
 
-#. Total label: net platinum gain.
-#. Max 8 characters.
+#. Total label: platinum from the sets and parts the picks say to list.
+#. Max 10 characters.
 #, fuzzy
-msgctxt "sets.net"
-msgid "Net"
-msgstr "สุทธิ"
+msgctxt "sets.toList"
+msgid "To list"
+msgstr "รอลงขาย"
 
 #. In place of the table.
 #, fuzzy
@@ -4469,8 +4470,9 @@ msgstr "โอกาสของเซ็ต"
 
 #. Beside the panel heading.
 #, fuzzy
+#| msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
 msgctxt "sets.count"
-msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
+msgid "{count, plural, one {# pick} other {# picks}} · ranked by plat"
 msgstr "{count, plural, other {# รายการ}} · เรียงตามแพลทินัมสุทธิ"
 
 #. Column header.
@@ -4487,18 +4489,19 @@ msgctxt "sets.col.do"
 msgid "Do"
 msgstr "ทำ"
 
-#. Column header.
+#. Column header: what listing brings, or what completing a set gains (shown with +).
 #. Max 8 characters.
 #, fuzzy
-msgctxt "sets.col.net"
-msgid "Net"
-msgstr "สุทธิ"
+msgctxt "sets.col.value"
+msgid "Plat"
+msgstr "Plat"
 
-#. Column header: sets traded in 48 hours.
+#. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
-msgid "Set vol 48h"
+msgid "Vol 48h"
 msgstr "เซ็ต 48 ชม."
 
 #. Column header.
@@ -4514,11 +4517,17 @@ msgctxt "sets.ownParts"
 msgid "own {owned}/{required}"
 msgstr "มี {owned}/{required}"
 
-#. Under a set name.
+#. Under a set name: whole sets the owned parts make.
 #, fuzzy
-msgctxt "sets.sparesFull"
-msgid "{count, plural, one {# spare + full set} other {# spares + full set}}"
-msgstr "{count, plural, other {ของซ้ำ # + เซ็ตครบ}}"
+msgctxt "sets.fullSets"
+msgid "{count, plural, one {# full set} other {# full sets}}"
+msgstr "{count, plural, one {เซ็ตเต็ม # เซ็ต} other {เซ็ตเต็ม # เซ็ต}}"
+
+#. Under a set name: listing the parts brings more than the set.
+#, fuzzy
+msgctxt "sets.partsWin"
+msgid "parts sell better"
+msgstr "ขายแยกชิ้นคุ้มกว่า"
 
 #. Under a set name.
 #, fuzzy
@@ -4539,6 +4548,20 @@ msgstr "ทำเซ็ตให้ครบ"
 msgctxt "sets.listSpares"
 msgid "List spares"
 msgstr "ลงขายของซ้ำ"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.sellSets"
+msgid "Sell sets"
+msgstr "ขายเป็นเซ็ต"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.listParts"
+msgid "List parts"
+msgstr "ลงขายชิ้นส่วน"
 
 #. Tooltip.
 #, fuzzy
@@ -4610,9 +4633,27 @@ msgstr "การขายทันทีให้ราคารับซื้
 
 #. Explanation. Keep <b>.
 #, fuzzy
-msgctxt "sets.fullPlusExtras"
-msgid "{count, plural, one {You hold a full set plus # spare blueprint. List the extra at <b>{plat}p</b>.} other {You hold a full set plus # spare blueprints. List the extras at <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {คุณมีเซ็ตครบพร้อมพิมพ์เขียวเกินมา # ชิ้น ลงขายส่วนเกินที่ <b>{plat}p</b>} other {คุณมีเซ็ตครบพร้อมพิมพ์เขียวเกินมา # ชิ้น ลงขายส่วนเกินที่ <b>{plat}p</b>}}"
+msgctxt "sets.sellWhole"
+msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
+msgstr "{count, plural, one {ขายเซ็ตเต็มในราคา <b>{ask}p</b>: คุ้มกว่าขายแยกชิ้นมากพอ} other {ขายเซ็ตเต็ม # เซ็ต ราคาเซ็ตละ <b>{ask}p</b>: เซ็ตคุ้มกว่าขายแยกชิ้นมากพอ}}"
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.sparesBeside"
+msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
+msgstr "ลงขายชิ้นส่วนที่เหลือคู่กันในราคา <b>{plat}p</b>: {parts}"
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.partsBeatSet"
+msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
+msgstr "เซ็ตไม่คุ้มกว่าขายแยกชิ้น จึงควรลงขายชิ้นส่วนในราคา <b>{plat}p</b>: {parts}"
+
+#. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.noSetPrice"
+msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
+msgstr "ไม่มีราคาเซ็ตให้เทียบ ลงขายชิ้นส่วนที่ <b>{plat}p</b>: {parts}."
 
 #. Explanation. Keep <b>.
 #, fuzzy

@@ -1,5 +1,5 @@
 import type { SellRow } from '../../contracts/selling';
-import type { Cause, Verdict as CalendarVerdict } from '../../contracts/generated/domain';
+import type { Cause, Timing, Verdict as CalendarVerdict } from '../../contracts/generated/domain';
 import type { RowAdvice as NativeAdvice } from '../../contracts/generated/web';
 import { call } from '../../domain/native';
 import { formatLocale, t } from '../../i18n/i18n.svelte';
@@ -83,9 +83,10 @@ export function setAdvice(verdict: CalendarVerdict | undefined): RowAdvice | nul
   return rowAdvice({ row_advice: setAnswer(verdict), advice_cause: verdict.cause, advice_reasons: verdict.reasons });
 }
 
-/** The native answer for a set built from parts, which has no price position:
- *  Set picks words it, Trade Session holds a Wait back. */
-export function setAnswer(verdict: CalendarVerdict | undefined): NativeAdvice | null {
-  if (!verdict) return null;
-  return call({ op: 'row_advice', input: { verdict, timing: 'neutral' } });
+/** The native answer for a set: Set picks words it, Trade Session holds a
+ *  Wait back. A set built from parts has no price position; one Sell scored
+ *  as its own row passes that row's timing, so the hold matches Sell's. */
+export function setAnswer(verdict: CalendarVerdict | undefined, timing: Timing = 'neutral'): NativeAdvice | null {
+  if (!verdict && timing === 'neutral') return null;
+  return call({ op: 'row_advice', input: { verdict: verdict ?? null, timing } });
 }
