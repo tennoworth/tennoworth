@@ -2,7 +2,7 @@
   import { t as tr } from '../i18n/i18n.svelte';
   export interface ToastMessage {
     id: number;
-    kind: 'error' | 'success';
+    kind: 'error' | 'success' | 'info';
     text: string;
   }
 
@@ -51,7 +51,8 @@
     line-height: 1.5;
     color: var(--fg);
   }
-  /* The edge is reserved for meaning: only toned toasts carry one. */
+  /* The edge is reserved for meaning: only toned toasts carry one. A result
+     with nothing gained or broken is info and takes none. */
   .toast.error { border-left: 3px solid var(--bad); }
   .toast.success { border-left: 3px solid var(--good); }
   .toast-text { min-width: 0; }

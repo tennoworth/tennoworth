@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { datedHistory } from './model';
+  import { datedHistory, formatStampUtcTime } from './model';
+  import { plat } from '../../ui/format';
+  import { fitTable } from '../../ui/table-fit';
   import { tableNavigation } from '../../ui/keyboard.svelte';
   import { pageWindow } from '../../ui/paging';
   import Pager from '../../ui/Pager.svelte';
@@ -30,9 +32,9 @@
   {#if historyState === 'loading'}<p role="status">Loading the public history file…</p>{/if}
   {#if historyState === 'unavailable'}<p role="status">Dated history is unavailable or cannot be matched to this item. The snapshot comparison is unchanged.</p>{/if}
   {#if history && historyState === 'ready'}
-    <p>Source: relics.run via TennoWorth’s public history export. Through {history.through}; generated {history.generated}. Newest dates first. A missing median can mean no reported trades or missing source data; volume is shown separately when known.</p>
-    <div class="public-table" bind:this={target} use:tableNavigation={'Dated price history'}><table class="tw"><thead><tr><th>Date (UTC)</th><th>Daily median</th><th>Reported volume</th></tr></thead><tbody>
-      {#each history.rows.slice(win.start, win.end) as row}<tr><td>{row.date}</td><td>{row.median == null ? 'Unavailable' : `${row.median} p`}</td><td>{row.volume ?? 'Unavailable'}</td></tr>{/each}
+    <p>Source: relics.run via TennoWorth’s public history export. Through {history.through}; generated {formatStampUtcTime(history.generated)}. Newest dates first. A dash is a day with no median: no reported trades, or missing source data. Volume is shown separately when known.</p>
+    <div class="public-table scroll" bind:this={target} use:fitTable use:tableNavigation={'Dated price history'}><table class="tw"><thead><tr><th class="l">Date (UTC)</th><th>Daily median</th><th>Reported volume</th></tr></thead><tbody>
+      {#each history.rows.slice(win.start, win.end) as row}<tr><td class="l">{row.date}</td><td class="price">{plat(row.median)}{#if row.median != null}<span class="unit">p</span>{/if}</td><td>{row.volume == null ? '-' : row.volume.toLocaleString('en')}</td></tr>{/each}
     </tbody></table></div>
     <Pager window={win} total={history.rows.length} label="Price history pages" {target} onpage={next => page = next} />
   {/if}

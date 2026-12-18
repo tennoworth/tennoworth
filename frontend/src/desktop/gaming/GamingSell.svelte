@@ -70,13 +70,13 @@
     {/if}
   </header>
   {#if hasInventory && !canList}
-    <div class="gm-notice" role="status">
+    <div class="gm-notice caution-edge" role="status">
       <p>{blockReason}</p>
       <button type="button" class="gm-action primary" data-pad-default onclick={oncheck}><kbd class="gm-key">X</kbd>{actionLabel ?? t('sell.checkListings')}</button>
     </div>
   {/if}
   {#if hasInventory && adviceError}
-    <div class="gm-notice" role="status">
+    <div class="gm-notice" data-tone="bad" role="status">
       <p>{t('shell.adviceUnavailable', { error: adviceError })}</p>
       <button type="button" class="gm-action" use:busy={adviceRetrying} onclick={onretry}>{adviceRetrying ? t('shell.retryingCalculations') : t('shell.retryCalculations')}</button>
     </div>

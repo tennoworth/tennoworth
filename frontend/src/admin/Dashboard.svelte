@@ -284,7 +284,7 @@
   h1 { margin: 0; font-size: var(--text-heading); }
   .admin-workspace { display: grid; grid-template-columns: minmax(14rem, 1fr) minmax(0, 2fr); gap: var(--s4); align-items: start; }
   .ui-panel > header { margin: calc(-1 * var(--s3)) calc(-1 * var(--inset)) 0; padding: var(--s3) var(--inset); background: var(--rail-bg); color: var(--rail-fg); border-bottom: 2px solid var(--rail-edge); }
-  .ui-panel > header button { border-color: var(--rail-fg); color: var(--rail-fg); }
+  .ui-panel > header button { background: transparent; border-color: var(--rail-fg); color: var(--rail-fg); }
   .ui-panel > header button:disabled { background: transparent; color: var(--rail-muted); border: 1px dotted var(--rail-muted); }
   .ui-panel > header span { color: var(--rail-muted); }
   fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: var(--s3); }

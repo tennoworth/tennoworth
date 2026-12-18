@@ -38,7 +38,7 @@ import { setAdvice } from './advice';
           <div data-shell class="vh-end">
             <div data-shell class="ui-totals" role="group" aria-label={t('sets.summary')}>
               <div data-shell class="cell"><span data-shell class="k">{t('sets.opportunities')}</span><span data-shell class="v">{setRecos.length}</span></div>
-              <div data-shell class="cell"><span data-shell class="k">{t('sets.net')}</span><span data-shell class="v up">+{setRecos.reduce((n, r) => n + r.net_plat, 0).toLocaleString(formatLocale())}<span data-shell class="unit">p</span></span></div>
+              <div data-shell class="cell"><span data-shell class="k">{t('sets.net')}</span><span data-shell class="v good">+{setRecos.reduce((n, r) => n + r.net_plat, 0).toLocaleString(formatLocale())}<span data-shell class="unit">p</span></span></div>
             </div>
           </div>
         {/if}

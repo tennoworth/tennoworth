@@ -86,13 +86,11 @@ export interface DecisionAnswer {
   parts: DecisionPart[];
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 /** Stable UTC day label; avoids locale-dependent SSR/hydration text. */
 export function formatStampUtc(stamp: string): string {
   const date = new Date(stamp);
   if (!Number.isFinite(date.getTime())) return 'Unknown date';
-  return `${String(date.getUTCDate()).padStart(2, '0')} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+  return date.toISOString().slice(0, 10);
 }
 
 export function formatStampUtcTime(stamp: string): string {
@@ -163,6 +161,8 @@ export function decisionAnswer(data: PublicData, slug: string): DecisionAnswer |
 }
 
 export function decisionText(answer: DecisionAnswer): {
+  /** What the set rule says, in a few words; the fact headline when the rule has no answer. */
+  advice: string;
   headline: string;
   verdict: string;
   quantities: string;
@@ -187,7 +187,7 @@ export function decisionText(answer: DecisionAnswer): {
     : `${answer.componentCopies} component ${answer.componentCopies === 1 ? 'copy' : 'copies'}`;
   const quantities = `One set versus ${copies} across ${answer.distinctComponents} distinct ${answer.distinctComponents === 1 ? 'item' : 'items'}.`;
   const volume = answer.setVolume48h == null ? 'Set reported volume: unavailable.' : `Set reported volume: ${answer.setVolume48h}/48h.`;
-  const evidence = `Snapshot ${stamp} · ${answer.platform} · ${volume} Source: warframe.market. Latest daily medians; individual observation dates unavailable. Parts total = quantity-weighted sum of component medians, not a bundle median. Estimates, not live offers; data may be stale. This does not establish which sells faster.`;
+  const evidence = `${volume} Source: warframe.market. Latest daily medians; individual observation dates unavailable. Parts total = quantity-weighted sum of component medians, not a bundle median. Estimates, not live offers; data may be stale. This does not establish which sells faster.`;
   const reason = answer.reason === 'invalid-snapshot' ? 'snapshot timestamp unavailable'
     : answer.reason === 'incomparable-data' ? 'snapshot platform is not comparable'
     : answer.reason === 'missing-data' ? `missing price or quantity${answer.missing.length ? `: ${answer.missing.join(', ')}` : ''}`
@@ -201,7 +201,19 @@ export function decisionText(answer: DecisionAnswer): {
   const ogDescription = answer.outcome === 'unavailable'
     ? `The set-versus-parts comparison is unavailable (${reason}). ${answer.platform} snapshot ${day}; estimates, not live offers.`
     : `${headline} ${quantities} Snapshot ${day} · ${answer.platform}. Latest daily medians; estimates, not live offers.`;
-  return { headline, verdict, quantities, evidence, clipboard, ogTitle, ogDescription };
+  return { advice: ruleAdvice(answer) ?? headline, headline, verdict, quantities, evidence, clipboard, ogTitle, ogDescription };
+}
+
+/** The rule's answer as the summary's title. It says it comes from median
+ *  prices: the desktop app applies the same rule to live asks and can
+ *  disagree, so the page must not read as a live quote. The gap stays in the
+ *  paragraph below, printed once. */
+function ruleAdvice(answer: DecisionAnswer): string | null {
+  const rule = answer.setRule;
+  if (!rule) return null;
+  if (rule.wins) return 'By median prices: sell the set';
+  if (!rule.lead_ok && (rule.lead >= 0 || -rule.lead < rule.edge_needed)) return 'By median prices: sell the parts (close)';
+  return 'By median prices: sell the parts';
 }
 
 /** The set rule's answer on these medians, naming the condition that decided

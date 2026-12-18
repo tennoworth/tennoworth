@@ -1,0 +1,7 @@
+[
+  { "best_platinum": true, "confidence": 0.6, "edge": "warning", "dashed": true },
+  { "best_platinum": true, "confidence": 0.95, "edge": "good", "dashed": false },
+  { "best_platinum": true, "confidence": 0.9, "edge": "good", "dashed": false },
+  { "best_platinum": false, "confidence": 0.6, "edge": "warning", "dashed": true },
+  { "best_platinum": false, "confidence": 0.95, "edge": "border", "dashed": false }
+]

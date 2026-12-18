@@ -367,7 +367,7 @@
 {/if}
 
 {#if sellOnboardingDismissed && !keepCopiesNudgeDismissed && reserveCopies === 0}
-  <div class="card warn-banner keep-nudge">
+  <div class="card action-banner keep-nudge">
     <div class="kn-body">
       <strong>{t('sell.keepNudgeTitle')}</strong>
       <span class="muted"><Rich text={t('sell.keepNudgeBody')} /></span>
@@ -474,7 +474,7 @@
     <span class="pick-actions"><button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => undoSnooze(p.key ?? p.slug)} aria-label={t('sell.undoHiding', { item: p.name })}>{t('sell.undo')}</button></span>
   {:else if listed}
     <span class="pick-actions">
-      <span class="tag" class:hold={listed.visible === false} title={t(listed.visible === false ? 'sell.listedHiddenTitle' : listed.visible ? 'sell.listedVisibleTitle' : 'sell.listedUpdatedTitle')}>{t('sell.listedTag', { state: t(listed.visible === false ? 'sell.listedHidden' : listed.visible ? 'sell.listedVisible' : 'sell.listedUpdated') })}</span>
+      <span class="tag" title={t(listed.visible === false ? 'sell.listedHiddenTitle' : listed.visible ? 'sell.listedVisibleTitle' : 'sell.listedUpdatedTitle')}>{t('sell.listedTag', { state: t(listed.visible === false ? 'sell.listedHidden' : listed.visible ? 'sell.listedVisible' : 'sell.listedUpdated') })}</span>
       {#if listed.visible === false && listed.orderId && onmakevisible}<button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => onmakevisible(listed)} aria-label={t('sell.makeVisibleLabel', { item: p.name })}>{t('sell.makeVisible')}</button>{/if}
     </span>
   {:else}
@@ -925,7 +925,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--s3);
-    border-left: 3px solid var(--warn);
+    border-left: 3px solid var(--fg);
   }
   .keep-nudge .kn-body { min-width: 0; }
   .keep-nudge strong { color: var(--fg); font-weight: 600; font-size: var(--text-control); }

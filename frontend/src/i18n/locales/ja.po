@@ -4584,7 +4584,7 @@ msgctxt "sets.healthy"
 msgid "Healthy set volume."
 msgstr "セットの取引量は健全です。"
 
-#. Explanation. Keep <bad> and <good> around the prices; they colour them.
+#. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
 msgctxt "sets.buy"
 msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
@@ -10185,6 +10185,12 @@ msgctxt "inbox.pages"
 msgid "Notification pages"
 msgstr "通知のページ"
 
+#. In a Baro notice, after an item name: what the item sells for per 100 ducats it costs. price is a number with one decimal.
+#, fuzzy
+msgctxt "note.per100Ducats"
+msgid "{price} plat per 100 ducats"
+msgstr "100 デュカあたり {price} プラチナ"
+
 #. Notification category.
 #, fuzzy
 msgctxt "note.cat.trades"
@@ -10334,12 +10340,6 @@ msgstr "最後のデータの売値基準"
 msgctxt "note.atSnapshot"
 msgid "at snapshot asking prices"
 msgstr "データの売値基準"
-
-#. Platinum per ducat.
-#, fuzzy
-msgctxt "note.perDucat"
-msgid "{price}p/ducat"
-msgstr "{price}p/デュカット"
 
 #. Note.
 #, fuzzy
@@ -12900,11 +12900,12 @@ msgctxt "baro.calculating"
 msgid "Calculating scrap plan…"
 msgstr "交換の計画を計算中…"
 
-#. Line above the table.
+#. Line above the table, whose ratio column reads p/100d.
 #, fuzzy
+#| msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
 msgctxt "baro.ranked"
-msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
-msgstr "{count, plural, other {# アイテム}} · 消費デュカットあたりの見返りプラチナ順。"
+msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per 100 ducats spent."
+msgstr "{count, plural, other {# アイテム}} · 消費 100 デュカットあたりの見返りプラチナ順。"
 
 #. Warning.
 #, fuzzy
@@ -12983,24 +12984,17 @@ msgctxt "baro.col.baseline"
 msgid "90d"
 msgstr "90日"
 
-#. Column header: platinum per ducat.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "baro.col.perDucat"
-msgid "p/ducat"
-msgstr "p/デュカ"
-
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
 msgstr "最安の売値から最大5件の平均です。"
 
-#. Tooltip on the p/ducat column header.
+#. Tooltip on the p/100d column header.
 #, fuzzy
-msgctxt "baro.col.perDucatHint"
-msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr "1デュカットあたりの売値（プラチナ）です。リストはこの値で並んでいます。"
+msgctxt "baro.col.per100Hint"
+msgid "Platinum the item sells for per 100 ducats it costs. The list is sorted by this."
+msgstr "コスト 100 デュカあたりの売却プラチナ。この値で並べ替えています。"
 
 #. Column header.
 #. Max 12 characters.
@@ -13847,13 +13841,6 @@ msgctxt "market.yearDown"
 msgid "Latest daily median {pct}% below where it was a year ago ({from}p → {to}p; year low {low}p, high {high}p)"
 msgstr "最新の日別中央値は1年前より {pct}% 低い（{from}p → {to}p、年間最安 {low}p、最高 {high}p）"
 
-#. Unit after a change: over one year.
-#. Max 3 characters.
-#, fuzzy
-msgctxt "market.oneYear"
-msgid "1y"
-msgstr "1年"
-
 #. Tooltip.
 #, fuzzy
 msgctxt "market.medianUp"
@@ -14073,6 +14060,25 @@ msgctxt "market.matches"
 msgid "{count, plural, one {Item · # match} other {Item · # matches}}"
 msgstr "{count, plural, other {アイテム · # 件一致}}"
 
+#. Column header when the table shows only some matches: shown is how many rows it holds, # is every match.
+#, fuzzy
+#| msgid "Item · {shown} of {total} matches"
+msgctxt "market.matchesOf"
+msgid "{total, plural, one {Item · {shown} of # match} other {Item · {shown} of # matches}}"
+msgstr "{total, plural, other {アイテム · # 件中 {shown} 件}}"
+
+#. Button under the search results: shows every match, 50 to a page. count is how many matched.
+#, fuzzy
+msgctxt "market.browseAll"
+msgid "Browse all {count}"
+msgstr "全 {count} 件を見る"
+
+#. Screen reader name of the pager under the search results.
+#, fuzzy
+msgctxt "market.searchPages"
+msgid "Search result pages"
+msgstr "検索結果のページ"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "market.col.avgSell"
@@ -14118,45 +14124,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "オンラインの購入者数 ÷ 販売者数。1より大きければ購入者の方が多い"
 
-#. Column header.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "market.col.own"
-msgid "Own"
-msgstr "所持"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.ownHelp"
-msgid "How many you own - filled by the desktop scan"
-msgstr "所持数。デスクトップ版のスキャンで表示されます"
-
-#. Column header.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "market.col.priority"
-msgid "Priority"
-msgstr "優先度"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.priorityHelp"
-msgid "Priority from price, likely sell-through, and bounded DE usage - filled by the desktop scan"
-msgstr "価格、売れる見込み、上限付きの DE 使用率から算出する優先度。デスクトップ版のスキャンで表示されます"
-
-#. Column header.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "market.col.stack"
-msgid "Stack value"
-msgstr "合計価値"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.stackHelp"
-msgid "Sellable copies × the 48 h average trade price - filled by the desktop scan"
-msgstr "売却可能数 × 48時間の平均取引価格。デスクトップ版のスキャンで表示されます"
-
 #. Text before a link. Keep the trailing space.
 #, fuzzy
 msgctxt "market.handoffBefore"
@@ -14189,8 +14156,9 @@ msgstr "所持 · 優先度 · 合計価値は、インベントリをスキャ�
 
 #. Empty state.
 #, fuzzy
+#| msgid "No priceable items match “{query}”."
 msgctxt "market.noMatch"
-msgid "No priceable items match “{query}”."
+msgid "No tradeable item matches “{query}”. Check the spelling, or try part of the name."
 msgstr "「{query}」に一致する価格付きのアイテムはありません。"
 
 #. Tooltip.
@@ -14201,15 +14169,17 @@ msgstr "最新の価格を90日中央値と比較します。48時間で20件以
 
 #. Section heading.
 #, fuzzy
+#| msgid "▲ Rising"
 msgctxt "market.rising"
-msgid "▲ Rising"
-msgstr "▲ 上昇"
+msgid "Rising"
+msgstr "上昇"
 
 #. Section heading.
 #, fuzzy
+#| msgid "▼ Falling"
 msgctxt "market.falling"
-msgid "▼ Falling"
-msgstr "▼ 下落"
+msgid "Falling"
+msgstr "下落"
 
 #. Section note.
 #, fuzzy
@@ -14301,17 +14271,12 @@ msgctxt "market.baroTable"
 msgid "Baro stock table"
 msgstr "Baro の販売品の表"
 
-#. Column header.
+#. Note after Baro’s location when the stock listed is from a past visit.
 #, fuzzy
+#| msgid "Last visit’s stock"
 msgctxt "market.lastStock"
-msgid "Last visit’s stock"
-msgstr "前回の販売品"
-
-#. Column header.
-#, fuzzy
-msgctxt "market.stock"
-msgid "Stock"
-msgstr "販売品"
+msgid "stock from his last visit"
+msgstr "前回の来訪時の販売品"
 
 #. Tooltip.
 #, fuzzy
@@ -14924,8 +14889,8 @@ msgstr "価格はどのくらい新しいですか？"
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.prices.a"
-msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old, amber under 24 h, red after."
-msgstr "本番サーバーが3時間ごとに warframe.market からデータを取得し、生成した <code>market.json</code> をそのまま配信しています。「マーケットデータ」の横の点は、データが4時間未満なら緑、24時間未満なら黄、それ以降は赤になります。"
+msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old and plain under 24 h; after that an amber “stale” tag takes its place."
+msgstr "本番サーバーが3時間ごとに warframe.market からデータを取得し、生成した <code>market.json</code> をそのまま配信しています。「マーケットデータ」の横の点は、データが4時間未満なら緑、24時間未満なら無彩色で、それ以降は黄色の「古い」タグに置き換わります。"
 
 #. Question. WFM = warframe.market.
 #, fuzzy
