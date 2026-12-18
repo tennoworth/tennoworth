@@ -1541,9 +1541,10 @@ msgstr "캘린더 기반 조언이 있는 보유 아이템이 없습니다."
 
 #. Empty state.
 #, fuzzy
+#| msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
 msgctxt "sell.emptyAdviceBody"
-msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
-msgstr "보유 / 판매는 출시일과 볼트일이 있는 Prime 아이템(부품, 설계도, 세트)을 다룹니다. 성유물, 모드, Prime이 아닌 장비는 기준이 될 일정이 없습니다."
+msgid "Sell / Wait covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
+msgstr "판매/대기는 출시일과 볼트 날짜가 있는 프라임(부품, 설계도, 세트)을 다룹니다. 유물, 모드, 프라임이 아닌 장비에는 캘린더가 없습니다."
 
 #. Empty state heading.
 #, fuzzy
@@ -1784,18 +1785,20 @@ msgctxt "sell.preset.sets.hint"
 msgid "only set-tagged rows"
 msgstr "세트 태그가 붙은 행만"
 
-#. Preset button.
+#. Preset button: rows the Advice column gives a verdict or a note for. "Sell now" and "Wait" are the Advice column's verdicts.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Hold / Sell"
 msgctxt "sell.preset.holdsell"
-msgid "Hold / Sell"
-msgstr "보유 / 판매"
+msgid "Sell / Wait"
+msgstr "판매/대기"
 
 #. Preset explanation. Resurgence is a game event (Prime Resurgence).
 #, fuzzy
+#| msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
 msgctxt "sell.preset.holdsell.hint"
-msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
-msgstr "Prime 아이템의 일정 기반 조언 - 출시 후 하락, 리서전스 물량, 볼트 후 상승. 칩에 마우스를 올리면 수치가 나옵니다"
+msgid "your primes the Advice column has an answer for - release decay, Resurgence floods, post-vault ramps, or the price where the calendar is quiet; hover an answer for why"
+msgstr "조언 열에 답이 있는 프라임 - 출시 후 하락, 리서전스 물량, 볼트 후 상승, 또는 캘린더가 조용할 때의 가격; 이유는 답에 마우스를 올려 확인"
 
 #. Preset button.
 #. Max 12 characters.
@@ -5699,11 +5702,12 @@ msgctxt "shell.colourMode"
 msgid "Colour mode"
 msgstr "색상 모드"
 
-#. Warning; error is technical.
+#. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy
+#| msgid "Hold/sell advice unavailable: {error}"
 msgctxt "shell.adviceUnavailable"
-msgid "Hold/sell advice unavailable: {error}"
-msgstr "보유/판매 조언을 사용할 수 없음: {error}"
+msgid "Prime calendar advice unavailable: {error}"
+msgstr "프라임 캘린더 조언을 사용할 수 없음: {error}"
 
 #. Button.
 #, fuzzy

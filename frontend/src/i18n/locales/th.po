@@ -1541,9 +1541,10 @@ msgstr "ไม่มีของที่คุณมีซึ่งมีคำ
 
 #. Empty state.
 #, fuzzy
+#| msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
 msgctxt "sell.emptyAdviceBody"
-msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
-msgstr "ถือ / ขาย ครอบคลุม Prime ที่มีวันวางจำหน่ายและวันเข้า Vault ทั้งชิ้นส่วน พิมพ์เขียว และเซ็ต เรลิก ม็อด และอุปกรณ์ที่ไม่ใช่ Prime ไม่มีปฏิทินให้อ้างอิง"
+msgid "Sell / Wait covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
+msgstr "ขาย/รอ ครอบคลุมไพรม์ที่มีวันออกและวันเข้าคลัง - ชิ้นส่วน พิมพ์เขียว และเซต เรลิก ม็อด และอุปกรณ์ที่ไม่ใช่ไพรม์ไม่มีปฏิทินให้อ้างอิง"
 
 #. Empty state heading.
 #, fuzzy
@@ -1784,18 +1785,20 @@ msgctxt "sell.preset.sets.hint"
 msgid "only set-tagged rows"
 msgstr "เฉพาะแถวที่มีแท็กเซ็ต"
 
-#. Preset button.
+#. Preset button: rows the Advice column gives a verdict or a note for. "Sell now" and "Wait" are the Advice column's verdicts.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Hold / Sell"
 msgctxt "sell.preset.holdsell"
-msgid "Hold / Sell"
-msgstr "ถือ / ขาย"
+msgid "Sell / Wait"
+msgstr "ขาย/รอ"
 
 #. Preset explanation. Resurgence is a game event (Prime Resurgence).
 #, fuzzy
+#| msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
 msgctxt "sell.preset.holdsell.hint"
-msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
-msgstr "คำแนะนำตามปฏิทินสำหรับ Prime ของคุณ ราคาตกหลังวางจำหน่าย ของล้นช่วง Resurgence ราคาขึ้นหลังเข้า Vault ชี้ที่ชิปเพื่อดูตัวเลข"
+msgid "your primes the Advice column has an answer for - release decay, Resurgence floods, post-vault ramps, or the price where the calendar is quiet; hover an answer for why"
+msgstr "ไพรม์ที่คอลัมน์คำแนะนำมีคำตอบ - ราคาตกหลังออก, ของล้นจาก Resurgence, ราคาขึ้นหลังเข้าคลัง หรือราคาเมื่อปฏิทินไม่มีอะไร; วางเมาส์บนคำตอบเพื่อดูเหตุผล"
 
 #. Preset button.
 #. Max 12 characters.
@@ -5699,11 +5702,12 @@ msgctxt "shell.colourMode"
 msgid "Colour mode"
 msgstr "โหมดสี"
 
-#. Warning; error is technical.
+#. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy
+#| msgid "Hold/sell advice unavailable: {error}"
 msgctxt "shell.adviceUnavailable"
-msgid "Hold/sell advice unavailable: {error}"
-msgstr "ไม่มีคำแนะนำถือ/ขาย: {error}"
+msgid "Prime calendar advice unavailable: {error}"
+msgstr "คำแนะนำจากปฏิทินไพรม์ใช้ไม่ได้: {error}"
 
 #. Button.
 #, fuzzy

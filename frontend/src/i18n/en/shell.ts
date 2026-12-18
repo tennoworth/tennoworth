@@ -63,7 +63,7 @@ export const SHELL = {
   'shell.trust': m('Trust & safety', 'Footer link and FAQ heading.'),
   'shell.build': m('build {commit}', 'Tooltip on the version number.'),
   'shell.colourMode': m('Colour mode', 'Theme switcher label.'),
-  'shell.adviceUnavailable': m('Hold/sell advice unavailable: {error}', 'Warning; error is technical.'),
+  'shell.adviceUnavailable': m('Prime calendar advice unavailable: {error}', 'Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.'),
   'shell.retryCalculations': m('Retry calculations', 'Button.'),
   'shell.retryingCalculations': m('Retrying…', 'The Retry calculations button while the retry runs.'),
   'shell.sellTitle': m('Sell', 'View heading.'),

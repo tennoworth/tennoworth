@@ -34,7 +34,7 @@ set-completion plays, relic expected value, Riven context, and listing health.
   state, ducat value, owned count, and reserved copies instead of collapsing
   them into one unexplained number.
 - Provides focused views for spare mods and Arcanes, ducat fodder, movers,
-  sets, hold/sell timing, and vaulted or soon-to-vault items.
+  sets, sell-or-wait timing, and vaulted or soon-to-vault items.
 - Compares scans so newly acquired and recently removed sellables are visible.
 - Protects per-item quantities and the components of a pinned set goal across
   selling recommendations and ducat planning, alongside the global keep-copy

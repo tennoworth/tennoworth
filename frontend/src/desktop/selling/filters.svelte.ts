@@ -32,6 +32,8 @@ export class FilterController {
     this.columnChoice = parseColumnChoice(this.store.getSetting('sell-columns'));
   }
   minPrice = $state(PRESETS.default.minPrice);
+  /** Counts preset presses, so pressing the active preset again restores its sort. */
+  presetPresses = $state(0);
   minOwned = $state(1);
   reserveCopies = $state(
     0
@@ -92,5 +94,6 @@ export class FilterController {
     this.typeFilter = values.typeFilter;
     this.activeTags = values.activeTags;
     this.activePreset = name;
+    this.presetPresses += 1;
   }
 }

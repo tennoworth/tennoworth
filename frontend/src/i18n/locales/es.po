@@ -1541,9 +1541,10 @@ msgstr "Nada de lo que tienes tiene consejos según el calendario."
 
 #. Empty state.
 #, fuzzy
+#| msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
 msgctxt "sell.emptyAdviceBody"
-msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
-msgstr "Espera/Venta cubre los Prime con fechas de lanzamiento y de entrada en la Bóveda: partes, planos y conjuntos. Las reliquias, los mods y el equipo no Prime no tienen calendario con el que medir el momento."
+msgid "Sell / Wait covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
+msgstr "Vender/Esperar cubre primes con fechas de lanzamiento y de cámara: partes, planos y conjuntos. Las reliquias, los mods y el equipo no prime no tienen calendario."
 
 #. Empty state heading.
 #, fuzzy
@@ -1784,18 +1785,20 @@ msgctxt "sell.preset.sets.hint"
 msgid "only set-tagged rows"
 msgstr "solo filas con la etiqueta de conjunto"
 
-#. Preset button.
+#. Preset button: rows the Advice column gives a verdict or a note for. "Sell now" and "Wait" are the Advice column's verdicts.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Hold / Sell"
 msgctxt "sell.preset.holdsell"
-msgid "Hold / Sell"
-msgstr "Espera/Venta"
+msgid "Sell / Wait"
+msgstr "Vender/Esp."
 
 #. Preset explanation. Resurgence is a game event (Prime Resurgence).
 #, fuzzy
+#| msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
 msgctxt "sell.preset.holdsell.hint"
-msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
-msgstr "consejos según el calendario para tus Prime: caída tras el lanzamiento, saturación por Resurgimiento, subidas tras la Bóveda; pasa el cursor sobre una etiqueta para ver las cifras"
+msgid "your primes the Advice column has an answer for - release decay, Resurgence floods, post-vault ramps, or the price where the calendar is quiet; hover an answer for why"
+msgstr "tus primes con respuesta en la columna Consejo - caída tras el lanzamiento, oleadas de Resurgence, subidas tras la cámara, o el precio cuando el calendario calla; pasa el cursor por una respuesta para ver el motivo"
 
 #. Preset button.
 #. Max 12 characters.
@@ -5699,11 +5702,12 @@ msgctxt "shell.colourMode"
 msgid "Colour mode"
 msgstr "Modo de color"
 
-#. Warning; error is technical.
+#. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy
+#| msgid "Hold/sell advice unavailable: {error}"
 msgctxt "shell.adviceUnavailable"
-msgid "Hold/sell advice unavailable: {error}"
-msgstr "Consejos de esperar/vender no disponibles: {error}"
+msgid "Prime calendar advice unavailable: {error}"
+msgstr "Consejo del calendario prime no disponible: {error}"
 
 #. Button.
 #, fuzzy
