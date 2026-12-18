@@ -62,7 +62,7 @@ TennoWorth Desktop 0.10.115 is ready.
 
 This release is for everyone who decides what to sell from the app. Every screen now gives the same answer: each Sell row says Sell now or Wait with its reason, Sell, Set picks and Trade Session agree on whether to sell a set or its parts, and a price the app is unsure of is marked as such instead of shown as a confident number. Colours now mean one thing each, controls stay readable in every theme and state, and keyboard, sign-in and loading screens always offer a way forward.
 
-## Changelog (12)
+## Changelog (13)
 
 ### Selling
 
@@ -73,6 +73,7 @@ This release is for everyone who decides what to sell from the app. Every screen
 - **Trade Session prices you can check** Batches list at the market price. When that price is far from the 48-hour average, the row says by how much and why. A relisted order now shows its change per unit. <!-- app-note {"id":"session-price-caution","kind":"improved"} -->
 - **Interrupted batches stay in view** An unfinished batch now also shows on Trade Session and names its items, a new batch leaves those items out, and Discard asks first. <!-- app-note {"id":"interrupted-batch-in-session","kind":"fixed"} -->
 - **No reprice from old prices** My orders no longer offers a one-click reprice from snapshot prices alone. It asks you to check live prices first. <!-- app-note {"id":"reprice-after-live-check","kind":"fixed"} -->
+- **Relic, ducat and build prices agree with Sell** A rarely traded item with no market median yet is no longer priced at its one high ask in the relic planner, the ducat plan, Baro's ducat suggestions or Build vs buy. Like the Sell list, they now cap it near its few recent trades. <!-- app-note {"id":"thin-market-planner-prices","kind":"fixed"} -->
 
 ### Appearance
 

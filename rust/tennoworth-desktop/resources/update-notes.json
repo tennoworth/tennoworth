@@ -3065,6 +3065,17 @@
           "supersedes": []
         },
         {
+          "id": "thin-market-planner-prices",
+          "kind": "fixed",
+          "title": "Relic, ducat and build prices agree with Sell",
+          "body": "A rarely traded item with no market median yet is no longer priced at its one high ask in the relic planner, the ducat plan, Baro's ducat suggestions or Build vs buy. Like the Sell list, they now cap it near its few recent trades.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
           "id": "one-meaning-per-colour",
           "kind": "improved",
           "title": "Colours mean one thing each",
