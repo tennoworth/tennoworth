@@ -136,6 +136,30 @@ html[data-layout="gaming"] { font-size: 18px; }
 /* A pad moves focus from script, which :focus-visible does not mark, so the
    dialogs Gaming Mode borrows from the desktop layout draw any focus. */
 html[data-layout="gaming"] :focus { outline: 3px solid var(--fg); outline-offset: 2px; }
+/* Gaming Mode's controller cursor, on every pad-focused control: a thick
+   ink outline (the rail's text colour on the tab rail) plus the row cursor's
+   square, and never a fill. A fill says "chosen" (the selected tab, a primary
+   action), so "where I am" must never look like it. Rows sit in scrolling
+   lists, so their outline is drawn inside; tabs and actions draw it outside,
+   on the surface around them, which also keeps it clear of a selected tab's
+   or a primary action's own fill, with a 2px gap. The square is ::after,
+   so it never collides with a meaning edge drawn on a row's ::before. Forced colours
+   repaint author colours, so there the outline and square take the system
+   Highlight. */
+:root :is(.gm-row, .gm-card, .gm-action, .gm-tab):focus { position: relative; outline: 3px solid var(--fg); outline-offset: 1px; }
+:root :is(.gm-row, .gm-card):focus { outline-offset: -3px; }
+:root .gm-tab:focus { outline-color: var(--rail-fg); outline-offset: 2px; }
+:root .gm-action:focus { outline-offset: 2px; }
+:root .gm-tab:not([aria-selected="true"]):focus { color: var(--rail-fg); }
+:root :is(.gm-row, .gm-card, .gm-action, .gm-tab):focus::after {
+  content: ""; position: absolute; left: var(--s1); top: 50%; width: 6px; height: 6px;
+  transform: translateY(-50%); background: currentColor;
+}
+:root :is(.gm-row, .gm-card):focus::after { left: var(--s2); }
+@media (forced-colors: active) {
+  :root:root :is(.gm-row, .gm-card, .gm-action, .gm-tab):focus { outline-color: Highlight; }
+  :root :is(.gm-row, .gm-card, .gm-action, .gm-tab):focus::after { forced-color-adjust: none; background: Highlight; }
+}
 
 /* ---------- yorha: paper & ink (default look; light) ----------------------- */
 /* `html:not([data-look])` = the boot script didn't run (desktop build before
@@ -173,6 +197,11 @@ html[data-look="yorha"] {
   --rail-fg: var(--on-ink);
   --rail-muted: var(--on-ink-muted);
   --rail-edge: var(--ink-bar);
+  /* Hover on a rail is a tint of the rail's own text, never the paper
+     --hover, which on the light ink bar sat under paper text at 1.19:1.
+     Both modes derive it here: rail-fg on it is 4.7:1 light, 5.8:1 dark;
+     rail-muted is not (4.0:1), so a hovered rail control takes rail-fg. */
+  --rail-hover: color-mix(in srgb, var(--rail-fg) 14%, var(--rail-bg));
   --grid: rgba(70, 66, 47, 0.07);
   --hatch: rgba(70, 66, 47, 0.035);
   --scrim: rgba(70, 66, 47, 0.45);
@@ -969,7 +998,6 @@ html[data-look="yorha"] .wrap.tw > .rail .rail-toggle:hover { color: var(--rail-
 /* Rail actions (Settings' overlay preview, test notification): outlined in the
    rail's pair, because a panel-2 button on the light ink bar reads as a hole. */
 html[data-look="yorha"] .wrap.tw > .rail .btn:not(.link) { color: var(--rail-fg); background: transparent; border-color: var(--rail-muted); }
-html[data-look="yorha"] .wrap.tw > .rail .btn:not(.link):hover:not(:disabled) { background: color-mix(in srgb, var(--rail-fg) 12%, transparent); color: var(--rail-fg); }
 html[data-look="yorha"] .wrap.tw > .rail .btn:not(.link):disabled { color: var(--rail-muted); background: transparent; border-color: var(--rail-muted); }
 html[data-look="yorha"] .wrap.tw > .bar { border-bottom-color: var(--hairline); }
 html[data-look="yorha"] .wrap.tw .lbl { font-weight: 500; letter-spacing: 0.14em; }
@@ -993,14 +1021,12 @@ html[data-look="yorha"] .modal > header h2, html[data-look="yorha"] dialog.crypt
 html[data-look="yorha"] .modal > header .x { color: var(--rail-fg); border-color: var(--rail-fg); }
 html[data-look="yorha"] dialog.cryptobox header { padding: var(--s2) var(--s3); margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) 0; }
 html[data-look="yorha"] dialog.cryptobox header p { color: var(--rail-muted); }
-/* Focus ring on the rails: the global ring is --accent, which in light IS
-   the ink (~1.1:1 on the bar) - paint it in the rail's foreground. */
-html[data-look="yorha"] .wrap.tw > .rail :focus-visible,
-html[data-look="yorha"] .picks-head :focus-visible,
-html[data-look="yorha"] .card > h3:first-child :focus-visible,
-html[data-look="yorha"] .faq > h2 :focus-visible,
-html[data-look="yorha"] .modal > header :focus-visible,
-html[data-look="yorha"] dialog.cryptobox header :focus-visible { outline-color: var(--rail-fg); }
+/* Every rail surface, in one list: anything placed on one takes the rail's
+   focus ring and hover. The global ring is --accent, which in light IS the
+   ink (1.4:1 on the bar), so the ring is the rail's foreground. Update notes
+   opt out of the rail header and keep the paper one. A rule elsewhere that
+   paints --rail-bg must name its surface here (design-system.test.ts). */
+html[data-look="yorha"] :is(.wrap.tw > .rail, .picks-head, .card > h3:first-child, .faq > h2, .public-prose h2, .modal > header, dialog.cryptobox:not(.update-notes) header, .mhead, .gm-rail, .keep-head, .routine-advice > summary, .language-picker .rail, .admin-page .ui-panel > header, .events > header) :focus-visible { outline-color: var(--rail-fg); }
 html[data-look="yorha"] th.active { color: var(--fg); }
 html[data-look="yorha"] .picks-head { border-bottom-color: var(--hairline); }
 /* Freshness dot = 7px outlined square, filled by state. */
@@ -1094,6 +1120,14 @@ html[data-look="yorha"] .wrap table.tw tbody tr:not(:first-child):is(:hover, :fo
 }
 /* Secondary buttons invert on hover, as the selection does. */
 html[data-look="yorha"] .btn:not(.primary, .link, .ghost):hover:not(:disabled) { background: var(--ink-bar); color: var(--on-ink); border-color: var(--ink-bar); }
+/* On a rail neither paper hover works: the base button rule's --hover sits
+   under paper text, and the ink inversion above is the light bar itself. A
+   hovered rail control takes the rail's own tint. The plain button form
+   stays weak (:where) so a component's selected or focused state still wins;
+   the .btn form has to outrank the inversion, the ghost fill and a rail's
+   transparent resting fill. Same list as the focus ring rule above. */
+html[data-look="yorha"] :where(.wrap.tw > .rail, .picks-head, .card > h3:first-child, .faq > h2, .public-prose h2, .modal > header, dialog.cryptobox:not(.update-notes) header, .mhead, .gm-rail, .keep-head, .routine-advice > summary, .language-picker .rail, .admin-page .ui-panel > header, .events > header) button:hover:where(:not(:disabled)) { background: var(--rail-hover); color: var(--rail-fg); }
+html[data-look="yorha"] :is(.wrap.tw > .rail, .picks-head, .card > h3:first-child, .faq > h2, .public-prose h2, .modal > header, dialog.cryptobox:not(.update-notes) header, .mhead, .gm-rail, .keep-head, .routine-advice > summary, .language-picker .rail, .admin-page .ui-panel > header, .events > header) .btn:not(.link):hover:not(:disabled) { background: var(--rail-hover); color: var(--rail-fg); border-color: var(--rail-fg); }
 
 /* Item art for the Visual list display: an ink duotone that sits in the
    paper (multiply) or glows faintly from the bench (screen), never a colour
