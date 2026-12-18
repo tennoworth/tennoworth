@@ -1355,6 +1355,14 @@ for (const scheme of ['light', 'dark'] as const) {
     const squareTop = await issue.evaluate((el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el, '::after'); return r.top + parseFloat(s.top) - parseFloat(s.height) / 2; });
     expect(squareTop).toBeGreaterThan(rowBox.y);
     expect(squareTop + 6).toBeLessThan(rowBox.y + rowBox.height);
+    // The inset outline covers the row's meaning edge, so the edge moves
+    // inside it; a dashed caution edge has to move too, or under the cursor
+    // nothing says the fix is uncertain.
+    for (const edge of ['action-edge', 'caution-edge']) {
+      await issue.evaluate((el, kind) => { el.classList.remove('action-edge', 'caution-edge'); el.classList.add(kind); }, edge);
+      await expect(issue).toBeFocused();
+      expect(await issue.evaluate((el) => getComputedStyle(el, '::before').left), edge).toBe('3px');
+    }
 
     await page.setViewportSize({ width: 1360, height: 880 });
     await page.goto('/?preview-desktop&sample=large');

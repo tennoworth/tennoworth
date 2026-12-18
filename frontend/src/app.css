@@ -156,7 +156,7 @@ html[data-layout="gaming"] :focus { outline: 3px solid var(--fg); outline-offset
 }
 :root :is(.gm-row, .gm-card):focus::after { left: var(--s2); }
 /* The inset outline covers a row's meaning edge, so the edge moves inside it. */
-:root .gm-row:focus:is(.action-edge, .caution-edge)::before { left: 3px; }
+:root:root .gm-row:focus:is(.action-edge, .caution-edge)::before { left: 3px; }
 @media (forced-colors: active) {
   :root:root :is(.gm-row, .gm-card, .gm-action, .gm-tab):focus { outline-color: Highlight; }
   :root :is(.gm-row, .gm-card, .gm-action, .gm-tab):focus::after { forced-color-adjust: none; background: Highlight; }
