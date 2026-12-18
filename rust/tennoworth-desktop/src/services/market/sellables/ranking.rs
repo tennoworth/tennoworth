@@ -148,6 +148,8 @@ impl MarketData {
                         .map(|p| (p.slug.clone(), p.required))
                         .collect(),
                     takes_copies: set.set_wins,
+                    set_low_sell: None,
+                    set_vol: None,
                 })
                 .collect(),
             parts: copies
@@ -385,6 +387,32 @@ pub(crate) mod tests {
                 "reprint_prime_set"
             ]
         );
+    }
+
+    // A snapshot without a 48h median: Sell reads the 90-day median in its
+    // place, which sits at the channel's floor, and says Wait.
+    #[test]
+    fn a_dip_without_a_current_median_is_no_pick_as_on_sells_table() {
+        let market: MarketData = serde_json::from_value(json!({
+            "items": {"dip_mod": {
+                "low_sell": 110, "top_buy": 100, "vol": 20, "avg": 110,
+                "median_90d": 110, "donch_top_90d": 200, "donch_bot_90d": 100,
+            }},
+        }))
+        .unwrap();
+        let timing = market.items["dip_mod"].timing();
+        assert_eq!(timing, Timing::Hold);
+        let row = SellableRow {
+            name: "dip_mod".to_owned(),
+            slug: "dip_mod".to_owned(),
+            sellable_qty: 1,
+            price: 110.0,
+            score: 50.0,
+            patience: false,
+            timing,
+            avg: 110.0,
+        };
+        assert!(top_picks(&[row], &json!({}), 0, sell_priority::MAX_PICKS).is_empty());
     }
 
     fn set_market(set_low_sell: f64) -> MarketData {

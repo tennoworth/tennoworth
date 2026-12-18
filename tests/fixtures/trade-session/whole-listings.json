@@ -1353,7 +1353,8 @@
       "lots": {
         "braton_prime_barrel": {
           "per_trade": 2,
-          "visible": false
+          "visible": false,
+          "platinum": 26
         }
       },
       "recipes": {},
@@ -1363,6 +1364,7 @@
           "estimated": 3,
           "listed": 2,
           "listed_per_trade": 2,
+          "listed_platinum": 13.0,
           "holds": 4,
           "hidden": true,
           "cap": 3

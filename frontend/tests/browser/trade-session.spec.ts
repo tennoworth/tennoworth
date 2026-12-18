@@ -189,9 +189,26 @@ for (const scenario of ['zero-trades', 'unknown-trades']) {
     await page.goto(`/?preview-desktop&sample=${scenario}`);
     await page.locator('.sidebar').getByRole('button', { name: 'Trade Session', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Review batch', exact: true })).toBeDisabled();
-    await expect(page.getByText(scenario === 'zero-trades' ? /No trades remaining/ : 'Trade allowance unknown', { exact: scenario !== 'zero-trades' })).toBeVisible();
+    await expect(page.getByText(scenario === 'zero-trades' ? /No trades left today/ : 'Trade allowance unknown', { exact: scenario !== 'zero-trades' })).toBeVisible();
+    // The budget hint never reads "Up to 0" and the disabled button says why.
+    await expect(page.getByText(/Up to 0/)).toHaveCount(0);
+    if (scenario === 'unknown-trades') await expect(page.getByText("Scan the game to read today's trades left.")).toBeVisible();
   });
 }
+
+// An empty batch leads with the reason that kept the items out, where the
+// player is looking, instead of a list of things to try.
+test('an empty batch says what kept the items out', async ({ page }) => {
+  // The shipped snapshot, where nothing in this sample can be listed.
+  await page.unrouteAll();
+  await page.goto('/?preview-desktop&sample=few-trades');
+  await page.locator('.sidebar').getByRole('button', { name: 'Trade Session', exact: true }).click();
+  const batch = page.locator('.session-batch');
+  await expect(batch).toContainText(/Nothing to list\. The \d+ items left out say why below\./);
+  // The list is open, so the real reason is in view without a click.
+  await expect(batch.locator('details li', { hasText: 'Primed Flow' })).toBeVisible();
+  await expect(batch.locator('details li', { hasText: 'Primed Flow' })).toContainText('listing already takes 5 of the 3 trades left today');
+});
 
 test('Top picks recount their trades when warframe.market locks', async ({ page }) => {
   await page.goto('/?preview-desktop&sample=few-trades');

@@ -23,6 +23,16 @@ import { setAdvice } from './advice';
   // Each comparison is a native calculation over the snapshot, so it runs
   // when its section is first opened rather than for every collapsed row.
   let buildOpened = $state<Record<string, boolean>>({});
+  // A complete set's row sells the sets only when they beat their parts
+  // (planners::sells_as_set, the answer Sell and Trade Session give).
+  const sellsSets = (r: SetReco) => r.kind === 'complete-with-extras' && r.set_wins === true;
+  // Near-complete rows show the gain from completing a set; the others what
+  // listing brings. Only the latter add up to plat the player can list.
+  let toList = $derived(setRecos.filter((r) => r.kind !== 'near-complete').reduce((n, r) => n + r.net_plat, 0));
+  function spareList(r: SetReco): string {
+    const prefix = `${r.set_name} `;
+    return (r.spares ?? []).map((s) => `${s.name.startsWith(prefix) ? s.name.slice(prefix.length) : s.name}${s.count > 1 ? ` ×${s.count}` : ''}`).join(', ');
+  }
 
 </script>
 
@@ -38,7 +48,7 @@ import { setAdvice } from './advice';
           <div data-shell class="vh-end">
             <div data-shell class="ui-totals" role="group" aria-label={t('sets.summary')}>
               <div data-shell class="cell"><span data-shell class="k">{t('sets.opportunities')}</span><span data-shell class="v">{setRecos.length}</span></div>
-              <div data-shell class="cell"><span data-shell class="k">{t('sets.net')}</span><span data-shell class="v good">+{setRecos.reduce((n, r) => n + r.net_plat, 0).toLocaleString(formatLocale())}<span data-shell class="unit">p</span></span></div>
+              {#if toList > 0}<div data-shell class="cell"><span data-shell class="k">{t('sets.toList')}</span><span data-shell class="v">{toList.toLocaleString(formatLocale())}<span data-shell class="unit">p</span></span></div>{/if}
             </div>
           </div>
         {/if}
@@ -56,10 +66,11 @@ import { setAdvice } from './advice';
                compare down a column; the verb is a plain "Do" column, not a button. -->
           <div data-shell class="scroll" use:fitTable>
           <table data-shell class="tw set-table">
-            <thead data-shell><tr data-shell><th data-shell class="l set-name">{t('sets.col.set')}</th><th data-shell class="l verb">{t('sets.col.do')}</th><th data-shell>{t('sets.col.net')}</th><th data-shell>{t('sets.col.volume')}</th><th data-shell class="l reco-detail">{t('sets.col.detail')}</th></tr></thead>
+            <thead data-shell><tr data-shell><th data-shell class="l set-name">{t('sets.col.set')}</th><th data-shell class="l verb">{t('sets.col.do')}</th><th data-shell>{t('sets.col.value')}</th><th data-shell>{t('sets.col.volume')}</th><th data-shell class="l reco-detail">{t('sets.col.detail')}</th></tr></thead>
             <tbody data-shell>
           {#each setRecos as r, i (r.set_slug)}
-            {@const av = setAdvice(adviceMap.get(r.set_slug))}
+            {@const av = setAdvice(adviceMap.get(r.set_slug), inventory.market?.items?.[r.set_slug])}
+            {@const judged = r.kind === 'near-complete' || sellsSets(r)}
             <tr data-shell>
               <td data-shell class="l set-name">
                 <span data-shell class="rank">{i + 1}</span>
@@ -69,26 +80,27 @@ import { setAdvice } from './advice';
                   {#if r.kind === 'near-complete'}
                     {t('sets.ownParts', { owned: r.parts.reduce((n, p) => n + Math.min(p.count, p.required), 0), required: r.parts.reduce((n, p) => n + p.required, 0) })}
                   {:else if r.kind === 'complete-with-extras'}
-                    {t('sets.sparesFull', { count: r.extras ?? 0 })}
+                    {r.set_wins === false ? t('sets.partsWin') : t('sets.fullSets', { count: r.sets ?? 0 })}
                   {:else}
                     {t('sets.duplicates', { count: r.extras ?? 0 })}
                   {/if}
                 </span>
-                <!-- The Sell table's answer; no opinion shows nothing. -->
-                {#if av?.verdict}
+                <!-- The Sell table's answer, shown only on a row that sells or completes a set,
+                     since it judges the set; no opinion shows nothing. -->
+                {#if av?.verdict && judged}
                   <span data-shell class="tag advice {av.verdict === 'sell' ? 'advice-sell_now' : 'wait'}" title={av.title}>
                     {t(av.verdict === 'sell' ? 'table.verdict.sell' : 'table.verdict.wait')}<span class="visually-hidden">: {av.why}</span>
                   </span>
-                {:else if av?.note}
+                {:else if av?.note && judged}
                   <span data-shell class="tag advice {av.note}" title={av.title}>
                     {t('table.note.reprint')}<span class="visually-hidden">: {av.why}</span>
                   </span>
                 {/if}
               </td>
-              <td data-shell class="l verb">{t(r.kind === 'near-complete' ? 'sets.completeSet' : 'sets.listSpares')}</td>
-              <td data-shell class="price">+{r.net_plat}<span data-shell class="unit">p</span></td>
+              <td data-shell class="l verb">{t(r.kind === 'near-complete' ? 'sets.completeSet' : sellsSets(r) ? 'sets.sellSets' : r.kind === 'complete-with-extras' ? 'sets.listParts' : 'sets.listSpares')}</td>
+              <td data-shell class="price">{r.kind === 'near-complete' ? '+' : ''}{r.net_plat}<span data-shell class="unit">p</span></td>
               <td data-shell>
-                {#if r.set_vol !== undefined && (r.kind === 'near-complete' || r.kind === 'complete-with-extras')}
+                {#if r.set_vol !== undefined && (r.kind === 'near-complete' || sellsSets(r))}
                   {#if r.set_vol < 1}
                     <span data-shell class="set-liq cold" title={t('sets.rarelyTitle')}>{t('sets.rarely')}<span class="visually-hidden">{t('sets.rarelySr')}</span></span>
                   {:else if r.set_vol < 5}
@@ -96,6 +108,7 @@ import { setAdvice } from './advice';
                   {:else}
                     <span data-shell class="set-liq moving" title={t('sets.healthy')}>{r.set_vol}</span>
                   {/if}
+                {:else if r.sell_vol !== undefined}{r.sell_vol}
                 {:else}<span data-shell class="muted">-</span>{/if}
               </td>
               <td data-shell class="l reco-detail">
@@ -107,7 +120,15 @@ import { setAdvice } from './advice';
                     <Rich text={t(r.instant_uplift >= 0 ? 'sets.instantGain' : 'sets.instantLoss', { bid: r.set_top_buy, amount: Math.abs(r.instant_uplift) })} />
                   {/if}
                 {:else if r.kind === 'complete-with-extras'}
-                  <Rich text={t('sets.fullPlusExtras', { count: r.extras ?? 0, plat: r.extras_plat ?? '' })} />
+                  {#if sellsSets(r)}
+                    <Rich text={t('sets.sellWhole', { count: r.sets ?? 0, ask: r.set_low_sell ?? '' })} />
+                    {#if r.spares?.length}<Rich text={t('sets.sparesBeside', { plat: r.extras_plat ?? '', parts: spareList(r) })} />{/if}
+                  {:else if r.set_wins === false}
+                    <Rich text={t('sets.partsBeatSet', { plat: r.net_plat, parts: spareList(r) })} />
+                  {:else}
+                    <!-- No set price, so no verdict: the parts are what can be listed. -->
+                    <Rich text={t('sets.noSetPrice', { plat: r.net_plat, parts: spareList(r) })} />
+                  {/if}
                 {:else}
                   <Rich text={t('sets.duplicateParts', { count: r.extras ?? 0, plat: r.extras_plat ?? '' })} />
                 {/if}

@@ -4194,9 +4194,28 @@ msgstr "未知"
 
 #. Warning.
 #, fuzzy
+#| msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
 msgctxt "session.noTrades"
-msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
+msgid "No trades left today, so no new batch is planned: every sale takes a trade. Your WFM listings stay as they are. The allowance resets at 00:00 UTC."
 msgstr "没有剩余的交易次数。此批次为只读；已有的 WFM 挂单不受影响。交易次数在 00:00 UTC 重置。"
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.batchSaved"
+msgid "Resume or discard the interrupted batch above first."
+msgstr "请先继续或放弃上方中断的批次。"
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.scanForAllowance"
+msgid "Scan the game to read today's trades left."
+msgstr "扫描游戏以读取今日剩余交易次数。"
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.budgetRange"
+msgid "{count, plural, one {Set a budget of 1 trade.} other {Set a budget from 1 to # trades.}}"
+msgstr "{count, plural, one {将预算设为 1 次交易。} other {将预算设为 1 到 # 次交易。}}"
 
 #. Panel heading.
 #, fuzzy
@@ -4246,6 +4265,38 @@ msgstr "未能读取订单 - 未计入在售挂单"
 msgctxt "session.listedNote"
 msgid "Relists the {listed} already listed"
 msgstr "重新上架已挂出的 {listed} 个"
+
+#. Marker under a batch price far below the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceUnder"
+msgid "▼ {pct}%"
+msgstr "▼ {pct}%"
+
+#. Marker under a batch price far above the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceOver"
+msgid "▲ {pct}%"
+msgstr "▲ {pct}%"
+
+#. In the Why column of a batch row whose price is far below the 48h average.
+#, fuzzy
+msgctxt "session.cautionUnder"
+msgid "{pct}% under the 48h average ({avg}p): check before sending."
+msgstr "低于48小时均价（{avg}p）{pct}%：发送前请检查。"
+
+#. In the Why column of a batch row whose price is far above the 48h average.
+#, fuzzy
+msgctxt "session.cautionOver"
+msgid "{pct}% over the 48h average ({avg}p): check it will sell before sending."
+msgstr "高于48小时均价（{avg}p）{pct}%：发送前请确认能卖出。"
+
+#. Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.
+#, fuzzy
+msgctxt "session.listedCut"
+msgid "Relists {listed} · {from}p → {to}p"
+msgstr "重新上架 {listed} 件 · {from}p → {to}p"
 
 #. Button while busy.
 #, fuzzy
@@ -4393,11 +4444,11 @@ msgctxt "session.perSet"
 msgid "Per set: {parts}"
 msgstr "每套：{parts}"
 
-#. Under a set name.
+#. Under a set name; reference is a price such as "47p".
 #, fuzzy
-msgctxt "session.partsReference"
-msgid "Parts reference: {reference} · set ask {ask}p"
-msgstr "部件参考：{reference} · 套装卖价 {ask}p"
+msgctxt "session.setWins"
+msgid "Sells better as a set: its parts ask {reference} together."
+msgstr "整套卖更划算：部件合计要价 {reference}。"
 
 #. In place of a price.
 #, fuzzy
@@ -4459,6 +4510,19 @@ msgctxt "session.noBatch"
 msgid "No eligible batch yet. Scan the game, check protected quantities, or choose another intent."
 msgstr "暂无符合条件的批次。请扫描游戏、检查受保护数量，或选择其他意图。"
 
+#. In place of the table; reason is a sentence from the planner.
+#, fuzzy
+#| msgid "{count, plural, one {Nothing to list. # item is out: {reason}} other {Nothing to list. # items are out, the most for this reason: {reason}}}"
+msgctxt "session.noBatchBecause"
+msgid "{count, plural, one {Nothing to list: {reason}} other {Nothing to list. All # items are out: {reason}}}"
+msgstr "{count, plural, other {没有可上架的。全部 # 件物品被排除：{reason}}}"
+
+#. In place of the table, above the list of items left out and their reasons.
+#, fuzzy
+msgctxt "session.noBatchMixed"
+msgid "{count, plural, one {Nothing to list. The item left out says why below.} other {Nothing to list. The # items left out say why below.}}"
+msgstr "{count, plural, one {没有可上架的。被排除物品的原因见下方。} other {没有可上架的。# 件被排除物品的原因见下方。}}"
+
 #. Disclosure.
 #, fuzzy
 msgctxt "session.excluded"
@@ -4479,8 +4543,9 @@ msgstr "套装推荐"
 
 #. Line under the heading. plat = platinum.
 #, fuzzy
+#| msgid "{count} prime sets checked against your inventory, ranked by net plat."
 msgctxt "sets.lede"
-msgid "{count} prime sets checked against your inventory, ranked by net plat."
+msgid "{count} prime sets checked against your inventory, ranked by plat."
 msgstr "已对照你的仓库检查 {count} 个 Prime 套装，按净白金收益排序。"
 
 #. Warning after the line; age is like "3 d ago".
@@ -4502,12 +4567,12 @@ msgctxt "sets.opportunities"
 msgid "Opportunities"
 msgstr "机会"
 
-#. Total label: net platinum gain.
-#. Max 8 characters.
+#. Total label: platinum from the sets and parts the picks say to list.
+#. Max 10 characters.
 #, fuzzy
-msgctxt "sets.net"
-msgid "Net"
-msgstr "净收益"
+msgctxt "sets.toList"
+msgid "To list"
+msgstr "待上架"
 
 #. In place of the table.
 #, fuzzy
@@ -4541,8 +4606,9 @@ msgstr "套装机会"
 
 #. Beside the panel heading.
 #, fuzzy
+#| msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
 msgctxt "sets.count"
-msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
+msgid "{count, plural, one {# pick} other {# picks}} · ranked by plat"
 msgstr "{count, plural, other {# 项推荐}} · 按净白金收益排序"
 
 #. Column header.
@@ -4559,18 +4625,19 @@ msgctxt "sets.col.do"
 msgid "Do"
 msgstr "操作"
 
-#. Column header.
+#. Column header: what listing brings, or what completing a set gains (shown with +).
 #. Max 8 characters.
 #, fuzzy
-msgctxt "sets.col.net"
-msgid "Net"
-msgstr "净收益"
+msgctxt "sets.col.value"
+msgid "Plat"
+msgstr "Plat"
 
-#. Column header: sets traded in 48 hours.
+#. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
-msgid "Set vol 48h"
+msgid "Vol 48h"
 msgstr "套装48h成交"
 
 #. Column header.
@@ -4586,11 +4653,17 @@ msgctxt "sets.ownParts"
 msgid "own {owned}/{required}"
 msgstr "拥有 {owned}/{required}"
 
-#. Under a set name.
+#. Under a set name: whole sets the owned parts make.
 #, fuzzy
-msgctxt "sets.sparesFull"
-msgid "{count, plural, one {# spare + full set} other {# spares + full set}}"
-msgstr "{count, plural, other {# 件多余 + 完整套装}}"
+msgctxt "sets.fullSets"
+msgid "{count, plural, one {# full set} other {# full sets}}"
+msgstr "{count, plural, one {# 整套} other {# 整套}}"
+
+#. Under a set name: listing the parts brings more than the set.
+#, fuzzy
+msgctxt "sets.partsWin"
+msgid "parts sell better"
+msgstr "部件更划算"
 
 #. Under a set name.
 #, fuzzy
@@ -4611,6 +4684,20 @@ msgstr "凑齐套装"
 msgctxt "sets.listSpares"
 msgid "List spares"
 msgstr "上架多余品"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.sellSets"
+msgid "Sell sets"
+msgstr "整套出售"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.listParts"
+msgid "List parts"
+msgstr "上架部件"
 
 #. Tooltip.
 #, fuzzy
@@ -4682,9 +4769,27 @@ msgstr "以 {bid}p 的最高收价立即出售，比卖那些部件<bad>少 {amo
 
 #. Explanation. Keep <b>.
 #, fuzzy
-msgctxt "sets.fullPlusExtras"
-msgid "{count, plural, one {You hold a full set plus # spare blueprint. List the extra at <b>{plat}p</b>.} other {You hold a full set plus # spare blueprints. List the extras at <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {你持有一套完整套装外加 # 张多余蓝图。以 <b>{plat}p</b> 上架多余的部分。} other {你持有一套完整套装外加 # 张多余蓝图。以 <b>{plat}p</b> 上架多余的部分。}}"
+msgctxt "sets.sellWhole"
+msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
+msgstr "{count, plural, one {以 <b>{ask}p</b> 出售整套：比拆开卖部件划算得多。} other {以每套 <b>{ask}p</b> 出售 # 整套：整套比拆开卖部件划算得多。}}"
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.sparesBeside"
+msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
+msgstr "同时以 <b>{plat}p</b> 上架多余部件：{parts}。"
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.partsBeatSet"
+msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
+msgstr "整套不比部件划算，因此以 <b>{plat}p</b> 上架部件：{parts}。"
+
+#. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.noSetPrice"
+msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
+msgstr "没有整套价格可比较；以 <b>{plat}p</b> 上架部件：{parts}。"
 
 #. Explanation. Keep <b>.
 #, fuzzy
@@ -4985,6 +5090,42 @@ msgstr "在“我的订单”中查看"
 msgctxt "listing.discard"
 msgid "Discard"
 msgstr "放弃"
+
+#. Banner text; items is a list such as "Primed Flow ×2, Ash Prime Set".
+#, fuzzy
+msgctxt "listing.waitingItems"
+msgid "Waiting: {items}"
+msgstr "等待中：{items}"
+
+#. Ends a shortened item list.
+#, fuzzy
+msgctxt "listing.moreItems"
+msgid "{count, plural, one {# more} other {# more}}"
+msgstr "{count, plural, one {另外 # 个} other {另外 # 个}}"
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardAsk"
+msgid "Discard this batch? Items not sent yet stay unsent and are no longer tracked here. Listings already on WFM stay there."
+msgstr "放弃这个批次？尚未发送的物品将不会发送，这里也不再跟踪。已在 WFM 上的挂单会保留。"
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardRecordAsk"
+msgid "Discard this record? Listings already on WFM stay there."
+msgstr "放弃这条记录？已在 WFM 上的挂单会保留。"
+
+#. Button.
+#, fuzzy
+msgctxt "listing.discardConfirm"
+msgid "Discard batch"
+msgstr "放弃批次"
+
+#. Button: back out of discarding.
+#, fuzzy
+msgctxt "listing.keepBatch"
+msgid "Keep it"
+msgstr "保留"
 
 #. Banner heading.
 #, fuzzy
@@ -6613,6 +6754,12 @@ msgstr "无法载入订单"
 
 #. Panel status.
 #, fuzzy
+msgctxt "orders.mayNeedAttention"
+msgid "{count, plural, one {# listing may be off the last market snapshot} other {# listings may be off the last market snapshot}} · check live before repricing"
+msgstr "{count, plural, one {# 个挂单可能与最新市场快照不符} other {# 个挂单可能与最新市场快照不符}} · 改价前请实时检查"
+
+#. Panel status.
+#, fuzzy
 msgctxt "orders.needAttention"
 msgid "{issues} of {count, plural, one {# listing needs} other {# listings need}} attention · fixes apply immediately"
 msgstr "{count, plural, other {# 个挂单}}中有 {issues} 个需要处理 · 修正立即生效"
@@ -6994,12 +7141,6 @@ msgctxt "orders.cancelDelete"
 msgid "Cancel delete"
 msgstr "取消删除"
 
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.repriceTitle"
-msgid "Update this listing to {price}p per unit on warframe.market"
-msgstr "在 warframe.market 上将此挂单更新为每件 {price}p"
-
 #. Fix button.
 #. Max 10 characters.
 #, fuzzy
@@ -7175,16 +7316,18 @@ msgctxt "orders.health.kept"
 msgid "sells copies you keep"
 msgstr "在出售你保留的物品"
 
-#. Health cell: price above the last market snapshot.
+#. Health cell: price above the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "above market ({pct}% cut, snapshot)"
 msgctxt "orders.drift.over"
-msgid "above market ({pct}% cut, snapshot)"
+msgid "may be above market ({pct}% cut by the snapshot)"
 msgstr "高于市场（建议降 {pct}%，快照）"
 
-#. Health cell: price below the last market snapshot.
+#. Health cell: price below the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "under market ({pct}% raise, snapshot)"
 msgctxt "orders.drift.under"
-msgid "under market ({pct}% raise, snapshot)"
+msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "低于市场（建议涨 {pct}%，快照）"
 
 #. Tooltip.
@@ -7526,18 +7669,6 @@ msgstr "无法更新可见性：{error}"
 msgctxt "orders.lotTooHigh"
 msgid "Suggested lot total exceeds the listing price limit. Review the lot on WFM."
 msgstr "建议的批次总价超过了挂单价格上限。请在 WFM 上核对该批次。"
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repricedLot"
-msgid "{item} repriced to {total}p per lot ({unit}p / unit)."
-msgstr "{item} 已重新定价为每批 {total}p（每件 {unit}p）。"
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repriceFailed"
-msgid "Couldn't reprice: {error}"
-msgstr "无法重新定价：{error}"
 
 #. Toast.
 #, fuzzy
@@ -8881,6 +9012,12 @@ msgstr "来自每三小时刷新一次的市场快照：收价高于最低卖价
 msgctxt "offer.copy"
 msgid "Copy whisper"
 msgstr "复制私聊"
+
+#. Button on a price watch hit that is no longer listed.
+#, fuzzy
+msgctxt "offer.dismissGone"
+msgid "Dismiss"
+msgstr "关闭"
 
 #. Button.
 #, fuzzy

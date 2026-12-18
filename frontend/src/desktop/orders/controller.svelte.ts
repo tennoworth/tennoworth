@@ -312,26 +312,6 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     );
   });
 
-  // Applies the suggestion as a normal price edit - same transport call and
-  // success assertion, so a WFM rejection cannot silently desync the row.
-  async function reprice(row: DriftRow): Promise<void> {
-    const o = orders.find((x) => x.id === row.id);
-    if (!o) return;
-    markBusy(row.id, true);
-    try {
-      const total = orderLotPrice(row.suggested, o.per_trade);
-      if (total == null || total > MAX_PLATINUM) throw new Error(t('orders.lotTooHigh'));
-      assertOrderOk(await input.transport.updateOrder(row.id, { platinum: total }));
-      o.platinum = total;
-      orders = [...orders];
-      pushToast(t('orders.repricedLot', { item: row.name, total, unit: row.suggested }));
-    } catch (e) {
-      pushToast(t('orders.repriceFailed', { error: humanError(e) }), 'error');
-    } finally {
-      markBusy(row.id, false);
-    }
-  }
-
   // "Check live" asks WFM for the exact-tier top-of-book of every SELL listing
   // with the user's own order already excluded (wfm-trading does that by
   // username), then `assessListings` turns it plus the last scan's owned
@@ -511,14 +491,10 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   type Show = 'all' | 'sell' | 'buy' | 'hidden' | 'issues';
   let show = $state<Show>('all');
   let nameFilter = $state('');
-  // Orders with something in the fix queue (a live/scan health issue, or the
-  // snapshot-drift fallback), so the "Issues" segment narrows to them.
-  let issueIds = $derived.by(() => {
-    const ids = new Set<string>();
-    for (const h of health) ids.add(h.id);
-    if (liveTop.quotes.size === 0) for (const d of drifted) ids.add(d.id);
-    return ids;
-  });
+  // Orders with a live or scan health issue, so the "Issues" segment narrows
+  // to them. Snapshot drift is not one: a days-old price only says the
+  // listing may be off, until a live check says it is.
+  let issueIds = $derived(new Set(health.map((h) => h.id)));
   let counts = $derived({
     all: orders.length,
     sell: orders.filter((o) => o.side !== 'buy').length,
@@ -655,7 +631,6 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     saveEdit,
     removeOne,
     bulkSetVisible,
-    reprice,
     liveForOrder,
     checkLive,
     applyFix,

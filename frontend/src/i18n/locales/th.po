@@ -4194,9 +4194,28 @@ msgstr "ไม่ทราบ"
 
 #. Warning.
 #, fuzzy
+#| msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
 msgctxt "session.noTrades"
-msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
+msgid "No trades left today, so no new batch is planned: every sale takes a trade. Your WFM listings stay as they are. The allowance resets at 00:00 UTC."
 msgstr "ไม่เหลือเทรดแล้ว ชุดนี้ดูได้อย่างเดียว รายการขายบน WFM ที่มีอยู่ไม่เปลี่ยนแปลง โควตาจะรีเซ็ตเวลา 00:00 UTC"
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.batchSaved"
+msgid "Resume or discard the interrupted batch above first."
+msgstr "ทำต่อหรือยกเลิกชุดที่ค้างอยู่ด้านบนก่อน"
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.scanForAllowance"
+msgid "Scan the game to read today's trades left."
+msgstr "สแกนเกมเพื่ออ่านจำนวนเทรดที่เหลือวันนี้"
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.budgetRange"
+msgid "{count, plural, one {Set a budget of 1 trade.} other {Set a budget from 1 to # trades.}}"
+msgstr "{count, plural, one {ตั้งงบ 1 เทรด} other {ตั้งงบตั้งแต่ 1 ถึง # เทรด}}"
 
 #. Panel heading.
 #, fuzzy
@@ -4246,6 +4265,38 @@ msgstr "อ่านคำสั่งซื้อขายไม่ได้ - 
 msgctxt "session.listedNote"
 msgid "Relists the {listed} already listed"
 msgstr "ลงขายใหม่ {listed} ชิ้นที่ลงไว้แล้ว"
+
+#. Marker under a batch price far below the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceUnder"
+msgid "▼ {pct}%"
+msgstr "▼ {pct}%"
+
+#. Marker under a batch price far above the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceOver"
+msgid "▲ {pct}%"
+msgstr "▲ {pct}%"
+
+#. In the Why column of a batch row whose price is far below the 48h average.
+#, fuzzy
+msgctxt "session.cautionUnder"
+msgid "{pct}% under the 48h average ({avg}p): check before sending."
+msgstr "ต่ำกว่าค่าเฉลี่ย 48 ชม. ({avg}p) {pct}%: ตรวจสอบก่อนส่ง"
+
+#. In the Why column of a batch row whose price is far above the 48h average.
+#, fuzzy
+msgctxt "session.cautionOver"
+msgid "{pct}% over the 48h average ({avg}p): check it will sell before sending."
+msgstr "สูงกว่าค่าเฉลี่ย 48 ชม. ({avg}p) {pct}%: ตรวจสอบว่าจะขายได้ก่อนส่ง"
+
+#. Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.
+#, fuzzy
+msgctxt "session.listedCut"
+msgid "Relists {listed} · {from}p → {to}p"
+msgstr "ลงขายใหม่ {listed} ชิ้น · {from}p → {to}p"
 
 #. Button while busy.
 #, fuzzy
@@ -4393,11 +4444,11 @@ msgctxt "session.perSet"
 msgid "Per set: {parts}"
 msgstr "ต่อเซ็ต: {parts}"
 
-#. Under a set name.
+#. Under a set name; reference is a price such as "47p".
 #, fuzzy
-msgctxt "session.partsReference"
-msgid "Parts reference: {reference} · set ask {ask}p"
-msgstr "อ้างอิงชิ้นส่วน: {reference} · ราคาขายเซ็ต {ask}p"
+msgctxt "session.setWins"
+msgid "Sells better as a set: its parts ask {reference} together."
+msgstr "ขายเป็นเซ็ตคุ้มกว่า: ชิ้นส่วนรวมกันตั้งราคา {reference}"
 
 #. In place of a price.
 #, fuzzy
@@ -4459,6 +4510,19 @@ msgctxt "session.noBatch"
 msgid "No eligible batch yet. Scan the game, check protected quantities, or choose another intent."
 msgstr "ยังไม่มีชุดที่เข้าเกณฑ์ สแกนเกม ตรวจจำนวนที่กันไว้ หรือเลือกจุดประสงค์อื่น"
 
+#. In place of the table; reason is a sentence from the planner.
+#, fuzzy
+#| msgid "{count, plural, one {Nothing to list. # item is out: {reason}} other {Nothing to list. # items are out, the most for this reason: {reason}}}"
+msgctxt "session.noBatchBecause"
+msgid "{count, plural, one {Nothing to list: {reason}} other {Nothing to list. All # items are out: {reason}}}"
+msgstr "{count, plural, other {ไม่มีอะไรให้ลงขาย ทั้ง # รายการถูกตัดออก: {reason}}}"
+
+#. In place of the table, above the list of items left out and their reasons.
+#, fuzzy
+msgctxt "session.noBatchMixed"
+msgid "{count, plural, one {Nothing to list. The item left out says why below.} other {Nothing to list. The # items left out say why below.}}"
+msgstr "{count, plural, one {ไม่มีอะไรให้ลงขาย เหตุผลที่ไอเทมถูกตัดออกอยู่ด้านล่าง} other {ไม่มีอะไรให้ลงขาย เหตุผลที่ไอเทม # ชิ้นถูกตัดออกอยู่ด้านล่าง}}"
+
 #. Disclosure.
 #, fuzzy
 msgctxt "session.excluded"
@@ -4479,8 +4543,9 @@ msgstr "เซ็ตแนะนำ"
 
 #. Line under the heading. plat = platinum.
 #, fuzzy
+#| msgid "{count} prime sets checked against your inventory, ranked by net plat."
 msgctxt "sets.lede"
-msgid "{count} prime sets checked against your inventory, ranked by net plat."
+msgid "{count} prime sets checked against your inventory, ranked by plat."
 msgstr "ตรวจเซ็ต Prime {count} เซ็ตกับคลังของคุณ เรียงตามแพลทินัมสุทธิ"
 
 #. Warning after the line; age is like "3 d ago".
@@ -4502,12 +4567,12 @@ msgctxt "sets.opportunities"
 msgid "Opportunities"
 msgstr "โอกาสขาย"
 
-#. Total label: net platinum gain.
-#. Max 8 characters.
+#. Total label: platinum from the sets and parts the picks say to list.
+#. Max 10 characters.
 #, fuzzy
-msgctxt "sets.net"
-msgid "Net"
-msgstr "สุทธิ"
+msgctxt "sets.toList"
+msgid "To list"
+msgstr "รอลงขาย"
 
 #. In place of the table.
 #, fuzzy
@@ -4541,8 +4606,9 @@ msgstr "โอกาสของเซ็ต"
 
 #. Beside the panel heading.
 #, fuzzy
+#| msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
 msgctxt "sets.count"
-msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
+msgid "{count, plural, one {# pick} other {# picks}} · ranked by plat"
 msgstr "{count, plural, other {# รายการ}} · เรียงตามแพลทินัมสุทธิ"
 
 #. Column header.
@@ -4559,18 +4625,19 @@ msgctxt "sets.col.do"
 msgid "Do"
 msgstr "ทำ"
 
-#. Column header.
+#. Column header: what listing brings, or what completing a set gains (shown with +).
 #. Max 8 characters.
 #, fuzzy
-msgctxt "sets.col.net"
-msgid "Net"
-msgstr "สุทธิ"
+msgctxt "sets.col.value"
+msgid "Plat"
+msgstr "Plat"
 
-#. Column header: sets traded in 48 hours.
+#. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
-msgid "Set vol 48h"
+msgid "Vol 48h"
 msgstr "เซ็ต 48 ชม."
 
 #. Column header.
@@ -4586,11 +4653,17 @@ msgctxt "sets.ownParts"
 msgid "own {owned}/{required}"
 msgstr "มี {owned}/{required}"
 
-#. Under a set name.
+#. Under a set name: whole sets the owned parts make.
 #, fuzzy
-msgctxt "sets.sparesFull"
-msgid "{count, plural, one {# spare + full set} other {# spares + full set}}"
-msgstr "{count, plural, other {ของซ้ำ # + เซ็ตครบ}}"
+msgctxt "sets.fullSets"
+msgid "{count, plural, one {# full set} other {# full sets}}"
+msgstr "{count, plural, one {เซ็ตเต็ม # เซ็ต} other {เซ็ตเต็ม # เซ็ต}}"
+
+#. Under a set name: listing the parts brings more than the set.
+#, fuzzy
+msgctxt "sets.partsWin"
+msgid "parts sell better"
+msgstr "ขายแยกชิ้นคุ้มกว่า"
 
 #. Under a set name.
 #, fuzzy
@@ -4611,6 +4684,20 @@ msgstr "ทำเซ็ตให้ครบ"
 msgctxt "sets.listSpares"
 msgid "List spares"
 msgstr "ลงขายของซ้ำ"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.sellSets"
+msgid "Sell sets"
+msgstr "ขายเป็นเซ็ต"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.listParts"
+msgid "List parts"
+msgstr "ลงขายชิ้นส่วน"
 
 #. Tooltip.
 #, fuzzy
@@ -4682,9 +4769,27 @@ msgstr "การขายทันทีให้ราคารับซื้
 
 #. Explanation. Keep <b>.
 #, fuzzy
-msgctxt "sets.fullPlusExtras"
-msgid "{count, plural, one {You hold a full set plus # spare blueprint. List the extra at <b>{plat}p</b>.} other {You hold a full set plus # spare blueprints. List the extras at <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {คุณมีเซ็ตครบพร้อมพิมพ์เขียวเกินมา # ชิ้น ลงขายส่วนเกินที่ <b>{plat}p</b>} other {คุณมีเซ็ตครบพร้อมพิมพ์เขียวเกินมา # ชิ้น ลงขายส่วนเกินที่ <b>{plat}p</b>}}"
+msgctxt "sets.sellWhole"
+msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
+msgstr "{count, plural, one {ขายเซ็ตเต็มในราคา <b>{ask}p</b>: คุ้มกว่าขายแยกชิ้นมากพอ} other {ขายเซ็ตเต็ม # เซ็ต ราคาเซ็ตละ <b>{ask}p</b>: เซ็ตคุ้มกว่าขายแยกชิ้นมากพอ}}"
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.sparesBeside"
+msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
+msgstr "ลงขายชิ้นส่วนที่เหลือคู่กันในราคา <b>{plat}p</b>: {parts}"
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.partsBeatSet"
+msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
+msgstr "เซ็ตไม่คุ้มกว่าขายแยกชิ้น จึงควรลงขายชิ้นส่วนในราคา <b>{plat}p</b>: {parts}"
+
+#. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.noSetPrice"
+msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
+msgstr "ไม่มีราคาเซ็ตให้เทียบ ลงขายชิ้นส่วนที่ <b>{plat}p</b>: {parts}."
 
 #. Explanation. Keep <b>.
 #, fuzzy
@@ -4985,6 +5090,42 @@ msgstr "ตรวจในออเดอร์ของฉัน"
 msgctxt "listing.discard"
 msgid "Discard"
 msgstr "ละทิ้ง"
+
+#. Banner text; items is a list such as "Primed Flow ×2, Ash Prime Set".
+#, fuzzy
+msgctxt "listing.waitingItems"
+msgid "Waiting: {items}"
+msgstr "รออยู่: {items}"
+
+#. Ends a shortened item list.
+#, fuzzy
+msgctxt "listing.moreItems"
+msgid "{count, plural, one {# more} other {# more}}"
+msgstr "{count, plural, one {อีก #} other {อีก #}}"
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardAsk"
+msgid "Discard this batch? Items not sent yet stay unsent and are no longer tracked here. Listings already on WFM stay there."
+msgstr "ทิ้งชุดนี้หรือไม่ ไอเทมที่ยังไม่ได้ส่งจะไม่ถูกส่งและจะไม่ถูกติดตามที่นี่อีก รายการที่อยู่บน WFM แล้วจะยังอยู่ที่นั่น"
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardRecordAsk"
+msgid "Discard this record? Listings already on WFM stay there."
+msgstr "ทิ้งบันทึกนี้หรือไม่ รายการที่อยู่บน WFM แล้วจะยังอยู่ที่นั่น"
+
+#. Button.
+#, fuzzy
+msgctxt "listing.discardConfirm"
+msgid "Discard batch"
+msgstr "ทิ้งชุดนี้"
+
+#. Button: back out of discarding.
+#, fuzzy
+msgctxt "listing.keepBatch"
+msgid "Keep it"
+msgstr "เก็บไว้"
 
 #. Banner heading.
 #, fuzzy
@@ -6613,6 +6754,12 @@ msgstr "โหลดออเดอร์ไม่ได้"
 
 #. Panel status.
 #, fuzzy
+msgctxt "orders.mayNeedAttention"
+msgid "{count, plural, one {# listing may be off the last market snapshot} other {# listings may be off the last market snapshot}} · check live before repricing"
+msgstr "{count, plural, one {รายการ # รายการอาจคลาดจากสแนปช็อตตลาดล่าสุด} other {รายการ # รายการอาจคลาดจากสแนปช็อตตลาดล่าสุด}} · ตรวจสดก่อนปรับราคา"
+
+#. Panel status.
+#, fuzzy
 msgctxt "orders.needAttention"
 msgid "{issues} of {count, plural, one {# listing needs} other {# listings need}} attention · fixes apply immediately"
 msgstr "{issues} จาก {count, plural, other {# รายการขาย}}ต้องแก้ไข · แก้แล้วมีผลทันที"
@@ -6994,12 +7141,6 @@ msgctxt "orders.cancelDelete"
 msgid "Cancel delete"
 msgstr "ยกเลิกการลบ"
 
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.repriceTitle"
-msgid "Update this listing to {price}p per unit on warframe.market"
-msgstr "อัปเดตรายการขายนี้เป็น {price}p ต่อชิ้นบน warframe.market"
-
 #. Fix button.
 #. Max 10 characters.
 #, fuzzy
@@ -7175,16 +7316,18 @@ msgctxt "orders.health.kept"
 msgid "sells copies you keep"
 msgstr "ขายของที่คุณเก็บไว้"
 
-#. Health cell: price above the last market snapshot.
+#. Health cell: price above the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "above market ({pct}% cut, snapshot)"
 msgctxt "orders.drift.over"
-msgid "above market ({pct}% cut, snapshot)"
+msgid "may be above market ({pct}% cut by the snapshot)"
 msgstr "สูงกว่าตลาด (ลด {pct}%, สแนปช็อต)"
 
-#. Health cell: price below the last market snapshot.
+#. Health cell: price below the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "under market ({pct}% raise, snapshot)"
 msgctxt "orders.drift.under"
-msgid "under market ({pct}% raise, snapshot)"
+msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "ต่ำกว่าตลาด (ขึ้น {pct}%, สแนปช็อต)"
 
 #. Tooltip.
@@ -7526,18 +7669,6 @@ msgstr "อัปเดตการแสดงผลไม่ได้: {error}
 msgctxt "orders.lotTooHigh"
 msgid "Suggested lot total exceeds the listing price limit. Review the lot on WFM."
 msgstr "ยอดล็อตที่แนะนำเกินขีดจำกัดราคาลงขาย ตรวจล็อตบน WFM"
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repricedLot"
-msgid "{item} repriced to {total}p per lot ({unit}p / unit)."
-msgstr "ปรับราคา {item} เป็น {total}p ต่อล็อต ({unit}p / ชิ้น)"
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repriceFailed"
-msgid "Couldn't reprice: {error}"
-msgstr "ปรับราคาไม่ได้: {error}"
 
 #. Toast.
 #, fuzzy
@@ -8881,6 +9012,12 @@ msgstr "จากสแนปช็อตตลาดที่รีเฟรช
 msgctxt "offer.copy"
 msgid "Copy whisper"
 msgstr "คัดลอกข้อความกระซิบ"
+
+#. Button on a price watch hit that is no longer listed.
+#, fuzzy
+msgctxt "offer.dismissGone"
+msgid "Dismiss"
+msgstr "ปิด"
 
 #. Button.
 #, fuzzy

@@ -219,11 +219,17 @@ describe('MyOrdersPanel listing health', () => {
       { ...ORDERS[1], platinum: 50, quantity: 6, per_trade: 6 },
     ]) });
     render(MyOrdersPanel, { props: { transport, market, marketStaleness: '3 d ago' } });
-    const cut = await screen.findByText(/44% cut, snapshot/);
+    const cut = await screen.findByText(/may be above market \(44% cut by the snapshot\)/);
     expect(cut.getAttribute('title')).toBe("Matching the last snapshot's clearing price (50p) cuts your ask by 44% - a starting point, not a quote.");
     // A 50p lot of 6 is 8.33p a unit, not 8.333333333333334p.
     expect(screen.getByText('8.33p →', { exact: false })).toBeTruthy();
     expect(screen.getByText(/last market snapshot \(updated 3 d ago\)/)).toBeTruthy();
+    // A days-old snapshot is not a fix: the row asks for a live check, and
+    // nothing counts as needing a fix until one confirms it.
+    expect(screen.queryByRole('button', { name: 'Reprice' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Check live' }).length).toBeGreaterThan(1);
+    expect(screen.queryByText('Needs fixing')).toBeNull();
+    expect(screen.getByText(/may be off the last market snapshot/)).toBeTruthy();
   });
 
   it('reprices a bulk order with a lot total while comparing fractional unit prices', async () => {

@@ -555,6 +555,11 @@ listed: number | null,
  */
 listed_per_trade: number | null,
 /**
+ * That order's price per copy, when one is listed: WFM prices a lot,
+ * so a lot of 6 at 48p lists each copy at 8p.
+ */
+listed_platinum?: number,
+/**
  * The most the item's own order can list (see
  * [`SessionCandidate::holds`]). Null when the orders are unread.
  */

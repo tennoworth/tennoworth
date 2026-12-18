@@ -269,13 +269,13 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   // listing holds, and the rest free. Signed out, the orders are unread.
   Object.assign(responses.trade_session_state as object, ((): { copies: Record<string, unknown>; orders_read: boolean; listings: number | null } => {
     const read = scenario !== 'logged-out';
-    const orders = (responses.fetch_orders as Array<{ quantity: number; slug: string; rank?: number; subtype: string | null; side: string; per_trade: number | null; visible: boolean }>)
+    const orders = (responses.fetch_orders as Array<{ quantity: number; platinum: number; slug: string; rank?: number; subtype: string | null; side: string; per_trade: number | null; visible: boolean }>)
       .filter((o) => o.side === 'sell');
     const listedOn = (slug: string) => read ? orders.find((o) => o.slug === slug && !o.rank && !o.subtype) : undefined;
     const copies = (slug: string, count: number) => {
       const order = listedOn(slug);
       return { estimated: count, free: read ? Math.max(0, count - (order?.quantity ?? 0)) : null, listed: read ? order?.quantity ?? 0 : null,
-        listed_per_trade: order ? order.per_trade ?? 1 : null, holds: read ? count : null, hidden: read && order?.visible === false, cap: count };
+        listed_per_trade: order ? order.per_trade ?? 1 : null, ...(order ? { listed_platinum: order.platinum / (order.per_trade ?? 1) } : {}), holds: read ? count : null, hidden: read && order?.visible === false, cap: count };
     };
     return {
       copies: { ...Object.fromEntries([...owned].map(([slug, row]) => [slug, copies(slug, row.count)])),

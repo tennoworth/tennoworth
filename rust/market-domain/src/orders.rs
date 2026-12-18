@@ -119,7 +119,7 @@ pub struct OwnSellOrder {
     pub rank: Option<u64>,
     pub subtype: Option<String>,
     pub quantity: u32,
-    /// The asking price of one copy.
+    /// The price of one lot (`per_trade` copies), as WFM stores it.
     pub platinum: u64,
     /// The copies one trade of it moves: 1 when the market names no lot.
     pub per_trade: u32,

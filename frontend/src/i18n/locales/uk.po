@@ -4194,9 +4194,28 @@ msgstr "невідомо"
 
 #. Warning.
 #, fuzzy
+#| msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
 msgctxt "session.noTrades"
-msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
+msgid "No trades left today, so no new batch is planned: every sale takes a trade. Your WFM listings stay as they are. The allowance resets at 00:00 UTC."
 msgstr "Обмінів не лишилося. Цей пакет лише для перегляду; наявні лоти на WFM не змінено. Ліміт скидається о 00:00 UTC."
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.batchSaved"
+msgid "Resume or discard the interrupted batch above first."
+msgstr "Спершу продовжте або скасуйте перервану партію вище."
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.scanForAllowance"
+msgid "Scan the game to read today's trades left."
+msgstr "Проскануйте гру, щоб дізнатися, скільки обмінів лишилося сьогодні."
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.budgetRange"
+msgid "{count, plural, one {Set a budget of 1 trade.} other {Set a budget from 1 to # trades.}}"
+msgstr "{count, plural, one {Задайте бюджет в 1 обмін.} few {Задайте бюджет від 1 до # обмінів.} many {Задайте бюджет від 1 до # обмінів.} other {Задайте бюджет від 1 до # обміну.}}"
 
 #. Panel heading.
 #, fuzzy
@@ -4246,6 +4265,38 @@ msgstr "Замовлення не прочитано - активні лоти �
 msgctxt "session.listedNote"
 msgid "Relists the {listed} already listed"
 msgstr "Перевиставляє вже виставлені: {listed}"
+
+#. Marker under a batch price far below the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceUnder"
+msgid "▼ {pct}%"
+msgstr "▼ {pct}%"
+
+#. Marker under a batch price far above the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceOver"
+msgid "▲ {pct}%"
+msgstr "▲ {pct}%"
+
+#. In the Why column of a batch row whose price is far below the 48h average.
+#, fuzzy
+msgctxt "session.cautionUnder"
+msgid "{pct}% under the 48h average ({avg}p): check before sending."
+msgstr "На {pct}% нижче середньої за 48г ({avg}p): перевірте перед надсиланням."
+
+#. In the Why column of a batch row whose price is far above the 48h average.
+#, fuzzy
+msgctxt "session.cautionOver"
+msgid "{pct}% over the 48h average ({avg}p): check it will sell before sending."
+msgstr "На {pct}% вище середньої за 48г ({avg}p): перевірте, чи продасться, перед надсиланням."
+
+#. Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.
+#, fuzzy
+msgctxt "session.listedCut"
+msgid "Relists {listed} · {from}p → {to}p"
+msgstr "Перевиставляє {listed} · {from}p → {to}p"
 
 #. Button while busy.
 #, fuzzy
@@ -4393,11 +4444,11 @@ msgctxt "session.perSet"
 msgid "Per set: {parts}"
 msgstr "За набір: {parts}"
 
-#. Under a set name.
+#. Under a set name; reference is a price such as "47p".
 #, fuzzy
-msgctxt "session.partsReference"
-msgid "Parts reference: {reference} · set ask {ask}p"
-msgstr "Орієнтир за частинами: {reference} · ціна продажу набору {ask}p"
+msgctxt "session.setWins"
+msgid "Sells better as a set: its parts ask {reference} together."
+msgstr "Вигідніше набором: частини разом коштують {reference}."
 
 #. In place of a price.
 #, fuzzy
@@ -4459,6 +4510,19 @@ msgctxt "session.noBatch"
 msgid "No eligible batch yet. Scan the game, check protected quantities, or choose another intent."
 msgstr "Придатної партії ще немає. Відскануйте гру, перевірте захищені кількості або оберіть іншу мету."
 
+#. In place of the table; reason is a sentence from the planner.
+#, fuzzy
+#| msgid "{count, plural, one {Nothing to list. # item is out: {reason}} other {Nothing to list. # items are out, the most for this reason: {reason}}}"
+msgctxt "session.noBatchBecause"
+msgid "{count, plural, one {Nothing to list: {reason}} other {Nothing to list. All # items are out: {reason}}}"
+msgstr "{count, plural, one {Нічого виставляти: {reason}} few {Нічого виставляти. Усі # предмети виключено: {reason}} many {Нічого виставляти. Усі # предметів виключено: {reason}} other {Нічого виставляти. Усі # предмета виключено: {reason}}}"
+
+#. In place of the table, above the list of items left out and their reasons.
+#, fuzzy
+msgctxt "session.noBatchMixed"
+msgid "{count, plural, one {Nothing to list. The item left out says why below.} other {Nothing to list. The # items left out say why below.}}"
+msgstr "{count, plural, one {Нічого виставити. Причину виключення предмета вказано нижче.} few {Нічого виставити. Причини виключення # предметів вказано нижче.} many {Нічого виставити. Причини виключення # предметів вказано нижче.} other {Нічого виставити. Причини виключення # предмета вказано нижче.}}"
+
 #. Disclosure.
 #, fuzzy
 msgctxt "session.excluded"
@@ -4479,8 +4543,9 @@ msgstr "Вибір наборів"
 
 #. Line under the heading. plat = platinum.
 #, fuzzy
+#| msgid "{count} prime sets checked against your inventory, ranked by net plat."
 msgctxt "sets.lede"
-msgid "{count} prime sets checked against your inventory, ranked by net plat."
+msgid "{count} prime sets checked against your inventory, ranked by plat."
 msgstr "Наборів Prime, звірених з вашим інвентарем: {count}; упорядковано за чистим прибутком у платині."
 
 #. Warning after the line; age is like "3 d ago".
@@ -4502,12 +4567,12 @@ msgctxt "sets.opportunities"
 msgid "Opportunities"
 msgstr "Можливості"
 
-#. Total label: net platinum gain.
-#. Max 8 characters.
+#. Total label: platinum from the sets and parts the picks say to list.
+#. Max 10 characters.
 #, fuzzy
-msgctxt "sets.net"
-msgid "Net"
-msgstr "Чистими"
+msgctxt "sets.toList"
+msgid "To list"
+msgstr "Виставити"
 
 #. In place of the table.
 #, fuzzy
@@ -4541,8 +4606,9 @@ msgstr "Можливості для наборів"
 
 #. Beside the panel heading.
 #, fuzzy
+#| msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
 msgctxt "sets.count"
-msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
+msgid "{count, plural, one {# pick} other {# picks}} · ranked by plat"
 msgstr "{count, plural, one {# варіант} few {# варіанти} many {# варіантів} other {# варіанта}} · за чистим прибутком"
 
 #. Column header.
@@ -4559,18 +4625,19 @@ msgctxt "sets.col.do"
 msgid "Do"
 msgstr "Дія"
 
-#. Column header.
+#. Column header: what listing brings, or what completing a set gains (shown with +).
 #. Max 8 characters.
 #, fuzzy
-msgctxt "sets.col.net"
-msgid "Net"
-msgstr "Чистими"
+msgctxt "sets.col.value"
+msgid "Plat"
+msgstr "Plat"
 
-#. Column header: sets traded in 48 hours.
+#. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
-msgid "Set vol 48h"
+msgid "Vol 48h"
 msgstr "Обсяг 48 год"
 
 #. Column header.
@@ -4586,11 +4653,17 @@ msgctxt "sets.ownParts"
 msgid "own {owned}/{required}"
 msgstr "є {owned}/{required}"
 
-#. Under a set name.
+#. Under a set name: whole sets the owned parts make.
 #, fuzzy
-msgctxt "sets.sparesFull"
-msgid "{count, plural, one {# spare + full set} other {# spares + full set}}"
-msgstr "{count, plural, one {# зайва + повний набір} few {# зайві + повний набір} many {# зайвих + повний набір} other {# зайвої + повний набір}}"
+msgctxt "sets.fullSets"
+msgid "{count, plural, one {# full set} other {# full sets}}"
+msgstr "{count, plural, one {# повний набір} few {# повні набори} many {# повних наборів} other {# повного набору}}"
+
+#. Under a set name: listing the parts brings more than the set.
+#, fuzzy
+msgctxt "sets.partsWin"
+msgid "parts sell better"
+msgstr "частини вигідніші"
 
 #. Under a set name.
 #, fuzzy
@@ -4611,6 +4684,20 @@ msgstr "Зібрати набір"
 msgctxt "sets.listSpares"
 msgid "List spares"
 msgstr "Продати зайве"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.sellSets"
+msgid "Sell sets"
+msgstr "Продати набори"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.listParts"
+msgid "List parts"
+msgstr "Частини окремо"
 
 #. Tooltip.
 #, fuzzy
@@ -4682,9 +4769,27 @@ msgstr "Миттєвий продаж за найвищою ціною купі�
 
 #. Explanation. Keep <b>.
 #, fuzzy
-msgctxt "sets.fullPlusExtras"
-msgid "{count, plural, one {You hold a full set plus # spare blueprint. List the extra at <b>{plat}p</b>.} other {You hold a full set plus # spare blueprints. List the extras at <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {У вас повний набір і ще # зайвий кресленик. Виставте зайвий за <b>{plat}p</b>.} other {У вас повний набір і ще {count, plural, one {# зайвий кресленик} few {# зайві кресленики} many {# зайвих креслеників} other {# зайвого кресленика}}. Виставте зайві за <b>{plat}p</b>.}}"
+msgctxt "sets.sellWhole"
+msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
+msgstr "{count, plural, one {Продайте # повний набір по <b>{ask}p</b>: він помітно вигідніший за свої частини.} few {Продайте # повні набори по <b>{ask}p</b>: набір помітно вигідніший за свої частини.} many {Продайте # повних наборів по <b>{ask}p</b>: набір помітно вигідніший за свої частини.} other {Продайте # повного набору по <b>{ask}p</b>: набір помітно вигідніший за свої частини.}}"
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.sparesBeside"
+msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
+msgstr "Поруч виставте зайві частини за <b>{plat}p</b>: {parts}."
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.partsBeatSet"
+msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
+msgstr "Набір не вигідніший за свої частини, тож виставте частини за <b>{plat}p</b>: {parts}."
+
+#. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.noSetPrice"
+msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
+msgstr "Немає ціни набору для порівняння; виставте частини за <b>{plat}p</b>: {parts}."
 
 #. Explanation. Keep <b>.
 #, fuzzy
@@ -4985,6 +5090,42 @@ msgstr "Переглянути в «Моїх замовленнях»"
 msgctxt "listing.discard"
 msgid "Discard"
 msgstr "Відкинути"
+
+#. Banner text; items is a list such as "Primed Flow ×2, Ash Prime Set".
+#, fuzzy
+msgctxt "listing.waitingItems"
+msgid "Waiting: {items}"
+msgstr "Чекають: {items}"
+
+#. Ends a shortened item list.
+#, fuzzy
+msgctxt "listing.moreItems"
+msgid "{count, plural, one {# more} other {# more}}"
+msgstr "{count, plural, one {ще #} few {ще #} many {ще #} other {ще #}}"
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardAsk"
+msgid "Discard this batch? Items not sent yet stay unsent and are no longer tracked here. Listings already on WFM stay there."
+msgstr "Скасувати цю партію? Ще не надіслані предмети так і лишаться ненадісланими й більше не відстежуються тут. Оголошення, вже розміщені на WFM, залишаться там."
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardRecordAsk"
+msgid "Discard this record? Listings already on WFM stay there."
+msgstr "Видалити цей запис? Оголошення, вже розміщені на WFM, залишаться там."
+
+#. Button.
+#, fuzzy
+msgctxt "listing.discardConfirm"
+msgid "Discard batch"
+msgstr "Скасувати партію"
+
+#. Button: back out of discarding.
+#, fuzzy
+msgctxt "listing.keepBatch"
+msgid "Keep it"
+msgstr "Залишити"
 
 #. Banner heading.
 #, fuzzy
@@ -6613,6 +6754,12 @@ msgstr "не вдалося завантажити замовлення"
 
 #. Panel status.
 #, fuzzy
+msgctxt "orders.mayNeedAttention"
+msgid "{count, plural, one {# listing may be off the last market snapshot} other {# listings may be off the last market snapshot}} · check live before repricing"
+msgstr "{count, plural, one {# оголошення може відрізнятися від останнього знімка ринку} few {# оголошення можуть відрізнятися від останнього знімка ринку} many {# оголошень можуть відрізнятися від останнього знімка ринку} other {# оголошення можуть відрізнятися від останнього знімка ринку}} · перевірте наживо перед зміною ціни"
+
+#. Panel status.
+#, fuzzy
 msgctxt "orders.needAttention"
 msgid "{issues} of {count, plural, one {# listing needs} other {# listings need}} attention · fixes apply immediately"
 msgstr "{issues} з {count, plural, one {# лота потребують} few {# лотів потребують} many {# лотів потребують} other {# лота потребують}} уваги · виправлення застосовуються одразу"
@@ -6994,12 +7141,6 @@ msgctxt "orders.cancelDelete"
 msgid "Cancel delete"
 msgstr "Скасувати видалення"
 
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.repriceTitle"
-msgid "Update this listing to {price}p per unit on warframe.market"
-msgstr "Змінити ціну цього лота на warframe.market на {price}p за одиницю"
-
 #. Fix button.
 #. Max 10 characters.
 #, fuzzy
@@ -7175,16 +7316,18 @@ msgctxt "orders.health.kept"
 msgid "sells copies you keep"
 msgstr "продає копії, які ви залишаєте"
 
-#. Health cell: price above the last market snapshot.
+#. Health cell: price above the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "above market ({pct}% cut, snapshot)"
 msgctxt "orders.drift.over"
-msgid "above market ({pct}% cut, snapshot)"
+msgid "may be above market ({pct}% cut by the snapshot)"
 msgstr "вище ринку (знизити на {pct}%, знімок)"
 
-#. Health cell: price below the last market snapshot.
+#. Health cell: price below the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "under market ({pct}% raise, snapshot)"
 msgctxt "orders.drift.under"
-msgid "under market ({pct}% raise, snapshot)"
+msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "нижче ринку (підняти на {pct}%, знімок)"
 
 #. Tooltip.
@@ -7526,18 +7669,6 @@ msgstr "Не вдалося змінити видимість: {error}"
 msgctxt "orders.lotTooHigh"
 msgid "Suggested lot total exceeds the listing price limit. Review the lot on WFM."
 msgstr "Запропонована сума за лот перевищує ліміт ціни. Перевірте лот на WFM."
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repricedLot"
-msgid "{item} repriced to {total}p per lot ({unit}p / unit)."
-msgstr "{item}: нова ціна {total}p за лот ({unit}p / од.)."
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repriceFailed"
-msgid "Couldn't reprice: {error}"
-msgstr "Не вдалося змінити ціну: {error}"
 
 #. Toast.
 #, fuzzy
@@ -8881,6 +9012,12 @@ msgstr "Зі знімка ринку, що оновлюється кожні т�
 msgctxt "offer.copy"
 msgid "Copy whisper"
 msgstr "Копіювати шепіт"
+
+#. Button on a price watch hit that is no longer listed.
+#, fuzzy
+msgctxt "offer.dismissGone"
+msgid "Dismiss"
+msgstr "Закрити"
 
 #. Button.
 #, fuzzy

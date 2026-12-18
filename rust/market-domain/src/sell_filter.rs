@@ -11,10 +11,10 @@
 //! ([`JsNumber`]): the clauses compare them as the views did, including a
 //! missing field failing every comparison.
 
-use crate::advisor::{Advice, Cause};
+use crate::advisor::{Advice, Cause, Verdict};
 use crate::js::{self, JsNumber};
 use crate::math::sell_priority;
-use crate::scoring::Timing;
+use crate::scoring::{self, ScoringMarketEntry, Timing};
 use crate::tags::{self, TagGroup};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -252,6 +252,22 @@ pub fn row_advice(
         (_, Timing::Drop) => price(None),
         (_, Timing::Neutral) => None,
     }
+}
+
+/// A set's one answer wherever it is shown: its Sell row, Set picks and Trade
+/// Session. The inputs are the ones the Sell row has, the calendar's verdict
+/// and the set's own price position, so a set reads the same in all three. A
+/// set with no market entry has no price position.
+pub fn set_advice(
+    verdict: Option<&Verdict>,
+    market: Option<&ScoringMarketEntry>,
+) -> Option<RowAdvice> {
+    let timing = market.map_or(Timing::Neutral, scoring::price_timing);
+    row_advice(
+        verdict.map(|v| &v.advice),
+        verdict.map(|v| &v.cause),
+        &timing,
+    )
 }
 
 /// The price position as the row shows it: the "dip" and "near high" chips
@@ -1104,6 +1120,107 @@ mod tests {
         assert_eq!(timing(json!("hold"), none.clone(), "peak"), Timing::Neutral);
         assert_eq!(timing(json!("neutral"), reprint, "peak"), Timing::Peak);
         assert_eq!(timing(none.clone(), none, "drop"), Timing::Drop);
+    }
+
+    // A set's answer outside the Sell table must be its Sell row's: the same
+    // verdict and the price position its row is scored with. Each case runs
+    // the set through score_inventory and sell_results as Sell does.
+    #[test]
+    fn a_set_answers_as_its_sell_row_does() {
+        // A 90-day channel of 100-200p; the median places the set in it.
+        let entry = |median: f64| -> ScoringMarketEntry {
+            serde_json::from_value(json!({
+                "vol": 20, "low_sell": median, "avg": median, "median_now": median,
+                "median_90d": 150, "donch_top_90d": 200, "donch_bot_90d": 100, "top_buy": median,
+            }))
+            .unwrap()
+        };
+        let verdict = |advice: &str, cause: Value| -> Verdict {
+            serde_json::from_value(json!({ "advice": advice, "cause": cause, "reasons": [] }))
+                .unwrap()
+        };
+        let sell_row = |m: &ScoringMarketEntry, verdict: Option<&Verdict>| {
+            let owned: crate::inventory::OwnedItem = serde_json::from_value(json!({
+                "count": 1, "name": "Akbolto Prime Set", "type": "Set", "slug": "akbolto_prime_set",
+                "subtype": null, "kept_lvl": null, "leveled": 0,
+            }))
+            .unwrap();
+            let facts = scoring::score_inventory(scoring::ScoreInventoryRequest {
+                owned: vec![("akbolto_prime_set|".into(), owned)],
+                market: scoring::ScoringMarket {
+                    items: [("akbolto_prime_set".to_owned(), m.clone())].into(),
+                    ..Default::default()
+                },
+                reserve_copies: 0.0,
+                spares_only: false,
+                availability: None,
+            })
+            .unwrap();
+            let timing = serde_json::to_value(&facts[0].timing).unwrap();
+            let advice = verdict.map_or(Value::Null, |v| serde_json::to_value(&v.advice).unwrap());
+            let cause = verdict.map_or(Value::Null, |v| serde_json::to_value(&v.cause).unwrap());
+            results(
+                &[row(json!({ "fact": { "sellable": 1, "sell_score": 10, "timing": timing }, "advice": advice, "cause": cause }))],
+                &filters(json!({})),
+            )[0]
+            .advice
+        };
+        let (dip, peak, middle) = (entry(110.0), entry(195.0), entry(150.0));
+        let at = |act, basis, overruled| {
+            Some(RowAdvice {
+                act,
+                basis,
+                overruled,
+            })
+        };
+        let reprint = verdict("neutral", serde_json::from_str(REPRINT).unwrap());
+        let vaulted = verdict("hold", json!({ "kind": "post_vault", "days": 21 }));
+        let released = verdict("sell_now", json!({ "kind": "released", "days": 9 }));
+        let cases: [(&ScoringMarketEntry, Option<&Verdict>, Option<RowAdvice>); 8] = [
+            // With nothing on the calendar the price position decides.
+            (&dip, None, at(Some(Act::Wait), Basis::Price, false)),
+            (&peak, None, at(Some(Act::SellNow), Basis::Price, false)),
+            (&middle, None, None),
+            // The calendar overrules the price, and says so at a peak.
+            (
+                &peak,
+                Some(&vaulted),
+                at(Some(Act::Wait), Basis::Calendar, true),
+            ),
+            (
+                &dip,
+                Some(&released),
+                at(Some(Act::SellNow), Basis::Calendar, false),
+            ),
+            // A reprint the advisor calls neutral stays the calendar's: a note
+            // on a dip, sell now at a high.
+            (&dip, Some(&reprint), at(None, Basis::Calendar, false)),
+            (
+                &peak,
+                Some(&reprint),
+                at(Some(Act::SellNow), Basis::Calendar, false),
+            ),
+            (
+                &middle,
+                Some(&vaulted),
+                at(Some(Act::Wait), Basis::Calendar, false),
+            ),
+        ];
+        for (m, v, want) in cases {
+            assert_eq!(set_advice(v, Some(m)), want, "{v:?} at {:?}", m.median_now);
+            assert_eq!(
+                sell_row(m, v),
+                want,
+                "Sell row: {v:?} at {:?}",
+                m.median_now
+            );
+        }
+        // Without a market entry only the calendar speaks.
+        assert_eq!(
+            set_advice(Some(&vaulted), None),
+            at(Some(Act::Wait), Basis::Calendar, false)
+        );
+        assert_eq!(set_advice(None, None), None);
     }
 
     #[test]

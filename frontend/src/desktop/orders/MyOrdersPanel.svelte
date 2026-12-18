@@ -118,6 +118,7 @@
       {#if controller.phase === 'loading' || controller.phase === 'idle'}{t(controller.orders.length > 0 ? 'orders.refreshing' : 'orders.fetching')}
       {:else if controller.phase === 'locked'}{t(controller.authCode === 'needs_login' ? 'orders.signedOut' : 'orders.unlockRequired')}
       {:else if controller.phase === 'error'}{t('orders.couldNotLoad')}
+      {:else if controller.counts.issues === 0 && controller.queue.length > 0}{t('orders.mayNeedAttention', { count: controller.queue.length })}
       {:else if controller.queue.length > 0}{t('orders.needAttention', { issues: controller.counts.issues, count: controller.orders.length })}{liveAt ? t('orders.livePricesFrom', { time: liveAt }) : ''}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
       {:else if controller.liveTop.quotes.size > 0}{t('orders.noIssuesLive', { count: controller.orders.length })}{liveAt ? t('orders.at', { time: liveAt }) : ''}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
       {:else if partlyChecked && controller.measured.count === 0}{t('orders.nothingFlagged')}{t('orders.quantitiesSome', { count: 0, total: controller.measured.of })}
@@ -232,7 +233,8 @@
                     {@const keepRules = controller.keepRulesFor(q.h)}
                     {#if keepRules}<button class="btn xs ghost" onclick={keepRules} title={controller.healthWhy(q.h)} aria-label={t('orders.keepRulesFor', { item: controller.itemLabel(o) })}>{t('orders.action.keepRules')}</button>{/if}
                   {:else}
-                    <button class="btn xs" onclick={() => controller.reprice(q.d)} disabled={unconfirmed} use:waiting={busy} title={t('orders.repriceTitle', { price: q.d.suggested })}>{t('orders.action.reprice')}</button>
+                    <!-- A snapshot price is days old: the fix is offered once a live check confirms it. -->
+                    <button class="btn xs" onclick={controller.checkLive} use:waiting={controller.liveTop.phase === 'running'} title={t('orders.checkLiveTitle')}>{t('orders.checkLive')}</button>
                   {/if}
                 {/each}
               </td>

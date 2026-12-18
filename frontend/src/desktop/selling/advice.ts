@@ -1,6 +1,8 @@
 import type { SellRow } from '../../contracts/selling';
+import type { MarketItemEntry } from '../../contracts/data';
 import type { Cause, Verdict as CalendarVerdict } from '../../contracts/generated/domain';
 import type { RowAdvice as NativeAdvice } from '../../contracts/generated/web';
+import { resolveMarketTiers, scoringEntry } from '../../domain/market';
 import { call } from '../../domain/native';
 import { formatLocale, t } from '../../i18n/i18n.svelte';
 
@@ -75,17 +77,17 @@ export function rowAdvice(r: Pick<SellRow, 'row_advice' | 'advice_cause' | 'advi
   return { verdict, note, why, title: overruled ? `${detail} · ${overruled}` : detail, overruled };
 }
 
-/** The answer for a set Set picks suggests: the calendar's verdict through
- *  the Sell table's rule, with no price position, since a set to build is
- *  not a scored row. */
-export function setAdvice(verdict: CalendarVerdict | undefined): RowAdvice | null {
-  if (!verdict) return null;
-  return rowAdvice({ row_advice: setAnswer(verdict), advice_cause: verdict.cause, advice_reasons: verdict.reasons });
+/** A set's answer as Set picks words it. */
+export function setAdvice(verdict: CalendarVerdict | undefined, entry: MarketItemEntry | null | undefined): RowAdvice | null {
+  return rowAdvice({ row_advice: setAnswer(verdict, entry), advice_cause: verdict?.cause, advice_reasons: verdict?.reasons });
 }
 
-/** The native answer for a set built from parts, which has no price position:
- *  Set picks words it, Trade Session holds a Wait back. */
-export function setAnswer(verdict: CalendarVerdict | undefined): NativeAdvice | null {
-  if (!verdict) return null;
-  return call({ op: 'row_advice', input: { verdict, timing: 'neutral' } });
+/** A set's one answer, the one its Sell row gives (sell_filter::set_advice):
+ *  the calendar's verdict and the set's own price position, read from its
+ *  snapshot entry as the scorer reads it. Set picks words it; Trade Session
+ *  holds a Wait back. */
+export function setAnswer(verdict: CalendarVerdict | undefined, entry: MarketItemEntry | null | undefined): NativeAdvice | null {
+  const [tier] = entry ? resolveMarketTiers([{ mode: 'row', item: entry, bulk: false, apply_variant: false }]) : [];
+  const priced = tier?.entry as MarketItemEntry | null | undefined;
+  return call({ op: 'set_advice', input: { verdict: verdict ?? null, market: priced ? scoringEntry(priced) : null } });
 }

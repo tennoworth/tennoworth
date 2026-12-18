@@ -291,7 +291,33 @@ already listed · K left today", and the batch adds a muted count of live
 listings outside it. With the orders unread the batch goes on the estimates
 under a warn notice; when a listing changes under an open review, the review
 plans the batch again, says so in one status line, keeps what was typed on
-unchanged rows, and sends nothing in that click. Its expanded listing review scrolls as a whole in short windows
+unchanged rows, and sends nothing in that click. A set is offered only when it
+sells better than its parts, the answer Sell and Set picks give
+(`planners::sells_as_set`), and it is held on the Wait its Sell row gives
+(`sell_filter::set_advice`); its
+parts' copies go to the set first, and its row names the parts by their short
+names and what they ask together; a set left out names the parts that wait
+with it. A batch row lists at the market's clearing price, the price Sell and
+My orders show. One more than 30% under or over the 48h average carries a
+one-line marker under the ask on the dashed `--warn` edge ("▼ 33%" or
+"▲ 41%", the native signed percent rounded away from the band so it never
+reads 30%), and the full caution as visible text in the Why column ("33%
+under the 48h average (29.5p): check before sending."); the player decides.
+At the first fitting step the Why column keeps 14rem, so in English and
+German at 1200x480 and 1360x880 a cautioned row is no taller than the same
+row without the caution; at the narrower steps it gives way like the other
+columns. A row that relists a live
+order shows the price change per copy ("Relists 5 · 26p → 20p"), whatever lot
+the order is listed in. Review batch says beside itself why it is off (a saved
+batch, an unknown allowance, a budget out of range); an empty batch leads with
+the reason when every item shares it (in English only, since the planner
+words its reasons in English), and the excluded list opens when it is
+short. With an interrupted batch saved, its banner shows here as on Sell, its
+items are left out of the plan, and Review batch stays off until it is resumed
+or discarded. The banner names the items it still holds ("Waiting: Primed
+Flow ×2, …") and asks before Discard in a plain inline question row, with no
+tone edge of its own and the destructive button red; Keep it takes focus,
+Escape backs out to Discard, and after a discard focus returns to the view. Its expanded listing review scrolls as a whole in short windows
 while keeping a usable table region; before/after order details must not collapse
 the editable rows. The keyboard boundary also handles focus moving to the document
 when a focused refresh button temporarily disables itself.
@@ -572,8 +598,12 @@ rather than substituting the install pitch.
 Settings and FAQ use a bounded 64rem reading width. Every other view, Set
 picks, Relics and Routines included, uses the workspace width, so the right
 edge does not move between views; prose inside a panel caps its own line
-length. Ranked lists are tables: Set picks (a plain Do column, net plat and
-set volume aligned) and Relics (one row per relic, the refinement ladder as
+length. Ranked lists are tables: Set picks (a plain Do column, a Plat column
+and the 48h volume of what the row sells aligned; a complete set's row says
+Sell sets or List parts by the set-or-parts answer, names the spare parts, and
+shows the set's advice only when it sells or completes the set; without a
+set price there is no verdict, and the row just lists the parts; "+" marks a
+completion gain only, and the To list total leaves those out) and Relics (one row per relic, the refinement ladder as
 four cells on one scale with the chosen rung inverted, picked only for a crack
 or refine verdict; the Or sell price is green when selling intact is the
 advice, and a thin "rewards moving" count is amber). Under a Sell intact or Refine decision a quiet text button
@@ -591,6 +621,10 @@ leave no copy to lower to; it opens the Keep editor as Review the goal does.
 Gaming Mode's Orders row does the same with its one action. While the crafting
 goal does not resolve, such a row offers nothing, since no saved rule can
 change it.
+A price drift read from the market snapshot is not a fix either: the cell
+says "may be above market" on the dashed `--warn` edge, the row has no action
+edge and does not count as needing a fix, and its button is Check live. Only
+a live check's verdict offers Reprice.
 What a listing holds is the desktop's verdict on it against the last scan.
 A verdict the app can vouch for (it watched every trade since the scan) is a
 fix, with the ink action edge on its row. One it cannot is advice: the
@@ -882,8 +916,10 @@ of a column. Three marks on a header cell define its column, and
   `set`, vaulted, vaulting soon, relic, aug, slow seller and crowded. The
   filter chips for the price reasons read near high, dip and falling, in the
   colour of the verdict they lead to, and leave out a row whose calendar
-  answer differs. Set picks shows the same answer, from the calendar alone,
-  since a set to build has no price position yet.
+  answer differs. A set's answer comes from one native call,
+  `sell_filter::set_advice`, on the calendar's verdict and the set's own
+  price position, so its Sell row, Set picks and Trade Session cannot differ;
+  a set the snapshot does not price has the calendar's answer alone.
 - `data-key` washes the column the table is about, header included
   (`--col-key`, `--col-key-head`): Verdict on Rivens and Baro, Potential on
   Trade Session, Health on My orders, Margin on Bargains, the price being set in
@@ -1231,7 +1267,10 @@ update banner: who and what at which price, the whisper in mono so it can be
 selected, Copy whisper, Watches and Dismiss. It says how long ago the order was
 seen, rechecks warframe.market once when the app comes to the front, and says
 whether the order is still there, a gone order in dashed amber since the hit
-may now be stale; it leaves after 15 minutes. The desktop
+may now be stale; it leaves after 15 minutes. Once the
+recheck finds the order gone, Dismiss is the primary action and Copy whisper a
+plain one, in Gaming Mode too; on the Watches view the banner drops its
+Watches button. The desktop
 preview takes `&sample=watch-offer` (and `watch-offer-gone`) to show it.
 
 Keep native window behavior and Windows/Linux constraints explicit. If native

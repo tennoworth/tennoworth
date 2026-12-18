@@ -144,6 +144,8 @@ impl MarketEntry {
     /// picks and the digest answer each row as the table does.
     fn timing(&self) -> market_domain::scoring::Timing {
         let channel = market_domain::scoring::ScoringMarketEntry {
+            median_now: Some(self.median_now),
+            median_90d: Some(self.median_90d),
             vol: Some(self.vol),
             vol_28d: Some(self.vol_28d),
             low_sell: Some(self.low_sell),
@@ -152,7 +154,7 @@ impl MarketEntry {
             donch_bot_90d: Some(self.donch_bot_90d),
             ..Default::default()
         };
-        market_domain::scoring::timing(self.median_now, &channel)
+        market_domain::scoring::price_timing(&channel)
     }
 }
 

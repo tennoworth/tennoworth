@@ -11,6 +11,7 @@
   let { onwatches }: { onwatches?: () => void } = $props();
   const watch = new WatchOfferState(useDesktopServices());
   onMount(() => watch.start());
+  function dismiss() { void watch.dismiss(); requestAnimationFrame(focusView); }
 </script>
 
 {#if watch.fresh}
@@ -27,9 +28,15 @@
       {#if watch.copyError}<p class="state" role="alert">{watch.copyError}</p>{/if}
     </div>
     <div class="gb-actions">
-      <button class="btn primary" onclick={() => watch.copy()}>{t(watch.copied ? 'offer.copied' : 'offer.copy')}</button>
+      <!-- Once the recheck finds the offer gone, whispering is no longer the next step: dismissing is. -->
+      {#if fresh.still_listed === false}
+        <button class="btn primary" onclick={dismiss}>{t('offer.dismissGone')}</button>
+        <button class="btn" onclick={() => watch.copy()}>{t(watch.copied ? 'offer.copied' : 'offer.copy')}</button>
+      {:else}
+        <button class="btn primary" onclick={() => watch.copy()}>{t(watch.copied ? 'offer.copied' : 'offer.copy')}</button>
+      {/if}
       {#if onwatches}<button class="btn" onclick={onwatches}>{t('offer.watches')}</button>{/if}
-      <button class="gb-dismiss" aria-label={t('offer.dismiss')} onclick={() => { void watch.dismiss(); requestAnimationFrame(focusView); }}>×</button>
+      <button class="gb-dismiss" aria-label={t('offer.dismiss')} onclick={dismiss}>×</button>
     </div>
   </div>
 {/if}

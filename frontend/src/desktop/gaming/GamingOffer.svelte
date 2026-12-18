@@ -25,6 +25,7 @@
     const active = document.activeElement;
     if ((!active || active === document.body || dialog?.contains(active)) && phoneButton?.isConnected) phoneButton.focus({ preventScroll: true });
   }
+  let gone = $derived(watch.fresh?.still_listed === false);
   function dismiss() {
     if (dialog?.open) dialog.close();
     void watch.dismiss();
@@ -44,9 +45,10 @@
       {#if watch.copyError}<p class="gm-sub" role="alert">{watch.copyError}</p>{/if}
     </div>
     <div class="gm-offer-actions">
-      <button type="button" class="gm-action primary" onclick={() => watch.copy()}>{t(watch.copied ? 'offer.copied' : 'offer.copy')}</button>
+      <!-- Once the recheck finds the offer gone, whispering is no longer the next step: dismissing is. -->
+      <button type="button" class="gm-action" class:primary={!gone} onclick={() => watch.copy()}>{t(watch.copied ? 'offer.copied' : 'offer.copy')}</button>
       <button type="button" class="gm-action" bind:this={phoneButton} onclick={openPhone}>{t('gaming.offerPhone')}</button>
-      <button type="button" class="gm-action" onclick={dismiss}>{t('gaming.offerDismiss')}</button>
+      <button type="button" class="gm-action" class:primary={gone} onclick={dismiss}>{t('gaming.offerDismiss')}</button>
     </div>
   </section>
   <dialog bind:this={dialog} class="cryptobox gm-phone" aria-labelledby="gm-phone-title" onclose={phoneClosed}>

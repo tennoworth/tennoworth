@@ -18,6 +18,7 @@ function edge(listing: Partial<ListingController>): string[] {
     listing: { pendingPlan: null, resumePhase: 'idle', resumeResults: [], resumeError: null, durabilityError: null, resumeUnresolved: false, ...listing } as unknown as ListingController,
     marketAccess: { mutationsBlocked: false } as WfmAccessController,
     onorders: () => {},
+    nameOf: (slug: string) => slug,
   } });
   const banner = document.querySelector('.pending-banner')!;
   return ['act', 'uncertain', 'failed'].filter((name) => banner.classList.contains(name));

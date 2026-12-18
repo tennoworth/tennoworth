@@ -4,7 +4,7 @@
 import { resolveInvoke, rethrowInvoke } from './runtime';
 import type { BaroStock, Inventory, Market, MarketItemEntry, OwnedRecord } from '../contracts/data';
 import type { Catalogs } from '../contracts/catalogs';
-import { resolveMarketTiers, unrankedOwned } from '../domain/market';
+import { resolveMarketTiers, scoringEntry, unrankedOwned } from '../domain/market';
 import type {
   AdvisorRequest, BuildPath, BuildPlan, DomainRequest, DomainResponse, DucatPlan, OwnedItem, RecipeEntry,
   RelicPlanEntry, ScoringMarketEntry, ScrapCandidate, SessionRequest, SetPart, SetReco, CompleteSet,
@@ -88,14 +88,7 @@ export async function scoreInventoryNative(owned: Map<string, OwnedRecord>, mark
     if (!m) return;
     // A variant or a rank priced apart goes under its owned key, which the
     // scorer reads before the slug (and for a rank, instead of it).
-    items[answer?.from_base ? rec.slug : key] = {
-      vol: m.vol ?? null, low_sell: m.low_sell ?? null, avg: m.avg ?? null,
-      median_now: m.median_now ?? null, median_90d: m.median_90d ?? null, thin_median: m.thin_median ?? null,
-      low5_avg: m.low5_avg ?? null, ducats: m.ducats ?? null,
-      donch_top_90d: m.donch_top_90d ?? null, donch_bot_90d: m.donch_bot_90d ?? null,
-      vol_28d: m.vol_28d ?? null,
-      top_buy: m.top_buy ?? null, medians_7d: Array.isArray(m.medians_7d) ? m.medians_7d : [],
-    };
+    items[answer?.from_base ? rec.slug : key] = scoringEntry(m);
   });
   const rows = await callDomain('score_inventory', {
     owned: [...owned].map(([key, rec]): [string, OwnedItem] => [key, { ...rec, subtype: rec.subtype ?? null, kept_lvl: rec.kept_lvl ?? null, leveled: rec.leveled ?? 0 }]),

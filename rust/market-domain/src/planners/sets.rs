@@ -55,7 +55,37 @@ pub struct SetReco {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub extras_plat: Option<f64>,
+    /// Whole sets the owned parts make, on a row whose parts make one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sets: Option<f64>,
+    /// The set-or-parts answer ([`sells_as_set`]) on a row whose parts make
+    /// a whole set: true sells those sets, false sells every part. Absent
+    /// when a price is unknown, and then the parts are sold as parts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub set_wins: Option<bool>,
+    /// The part copies the row lists as parts: the spares past the sets it
+    /// sells, or every copy when the parts sell better.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub spares: Option<Vec<SpareCopies>>,
+    /// Sales in 48h of what the row sells: the set's when it sells sets,
+    /// otherwise the slowest of the parts it lists.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sell_vol: Option<f64>,
+    /// What the row is worth: the uplift over the owned parts for a set to
+    /// complete, otherwise what its sets and spares sell for.
     pub net_plat: f64,
+}
+/// Copies of one part a Set picks row lists as parts.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct SpareCopies {
+    pub slug: String,
+    pub name: String,
+    pub count: f64,
+    pub low_sell: f64,
 }
 /// A set is the better sale only when it beats its parts by at least this
 /// much plat and this share of the parts' total, whichever is more: a few plat
@@ -112,6 +142,21 @@ pub fn set_verdict(set_price: f64, parts_total: f64, set_volume: f64) -> SetVerd
 
 pub fn set_beats_parts(set_price: f64, parts_total: f64, set_volume: f64) -> bool {
     set_verdict(set_price, parts_total, set_volume).wins
+}
+
+/// Whether a complete set is sold as the set rather than as its parts: the
+/// set rule on the set's lowest ask and 48h volume against one set's worth of
+/// parts at their lowest asks. Sell, Set picks and Trade Session all answer
+/// with this, so the three never disagree about one set. `None` when the set
+/// or a part has no ask; nothing is then sold as a set.
+pub fn sells_as_set(
+    set_price: f64,
+    set_volume: f64,
+    parts: impl IntoIterator<Item = (f64, Option<f64>)>,
+) -> Option<bool> {
+    let parts = parts_ask(parts)?;
+    (set_price.is_finite() && set_price > 0.0)
+        .then(|| set_beats_parts(set_price, parts, set_volume))
 }
 
 /// One set's price against its parts' total, per set; volume is the set's
@@ -176,13 +221,17 @@ pub fn complete_sets(r: &PlannerRequest) -> Vec<CompleteSet> {
             .fold(f64::INFINITY, f64::min);
         let set_entry = entry(&r.market, slug);
         let set_low_sell = field(set_entry, "low_sell");
-        let parts_low_sell = parts_ask(rows.iter().map(|p| (p.required, Some(p.low_sell))));
-        let Some(parts_low_sell) =
-            parts_low_sell.filter(|_| copies >= 1.0 && copies.is_finite() && set_low_sell > 0.0)
-        else {
+        let set_vol = field(set_entry, "vol");
+        let asks = || rows.iter().map(|p| (p.required, Some(p.low_sell)));
+        let (Some(parts_low_sell), Some(set_wins)) = (
+            parts_ask(asks()),
+            sells_as_set(set_low_sell, set_vol, asks()),
+        ) else {
             continue;
         };
-        let set_vol = field(set_entry, "vol");
+        if !(copies >= 1.0 && copies.is_finite()) {
+            continue;
+        }
         out.push(CompleteSet {
             set_slug: slug.clone(),
             set_name: name(info, "name"),
@@ -191,7 +240,7 @@ pub fn complete_sets(r: &PlannerRequest) -> Vec<CompleteSet> {
             set_low_sell,
             set_vol,
             parts_low_sell,
-            set_wins: set_beats_parts(set_low_sell, parts_low_sell, set_vol),
+            set_wins,
         });
     }
     out
@@ -216,9 +265,16 @@ pub struct SetToAllocate {
     /// Part slug to the copies one set needs.
     pub parts: BTreeMap<String, f64>,
     /// Whether the set may take copies from its parts. Sell gives them only
-    /// to a set that sells better than its parts; Trade Session lets every
-    /// set compete with its parts for the day's trades.
+    /// to a set that sells better than its parts.
     pub takes_copies: bool,
+    /// The set's lowest ask and 48h volume, for its set-or-parts answer
+    /// ([`AllocatedSet::set_wins`]).
+    #[serde(default)]
+    #[ts(optional)]
+    pub set_low_sell: Option<f64>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub set_vol: Option<f64>,
 }
 
 /// One part's copies as [`allocate_sets`] reads them.
@@ -252,6 +308,11 @@ pub struct AllocatedSet {
     /// What one set's worth of parts asks for together; null when a part
     /// has no ask.
     pub parts_low_sell: Option<f64>,
+    /// [`sells_as_set`] on the set's and its parts' asks, when the request
+    /// gave the set's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub set_wins: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -266,8 +327,9 @@ pub struct SetAllocation {
 
 /// The copies of each set the parts make. Sell and Trade Session both count
 /// sets with this, from the same listable part copies: Sell gives copies only
-/// to a set that beats its parts, Trade Session to every set. A set that does
-/// not take copies is still counted, with none to offer.
+/// to a set that beats its parts, and Trade Session offers only a set whose
+/// `set_wins` says so. A set that does not take copies is still counted, with
+/// none to offer.
 ///
 /// No set in the snapshot shares a part with another today. If one ever
 /// does, slug order is only a tie-break that keeps two sets from counting
@@ -331,15 +393,19 @@ pub fn allocate_sets(request: &AllocateSetsRequest) -> SetAllocation {
                 *in_sets.entry((*slug).to_owned()).or_default() += copies * required;
             }
         }
+        let asks = || {
+            parts
+                .iter()
+                .map(|(_, required, part)| (*required, part.low_sell))
+        };
         sets.push(AllocatedSet {
             slug: recipe.slug.clone(),
             owned,
             copies,
-            parts_low_sell: parts_ask(
-                parts
-                    .iter()
-                    .map(|(_, required, part)| (*required, part.low_sell)),
-            ),
+            parts_low_sell: parts_ask(asks()),
+            set_wins: recipe
+                .set_low_sell
+                .and_then(|price| sells_as_set(price, recipe.set_vol.unwrap_or(0.0), asks())),
         });
     }
     SetAllocation {
@@ -362,6 +428,7 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             (0.0, 0.0, 0.0, 0.0, 0.0);
         let mut missing = Vec::new();
         let mut rows = Vec::new();
+        let mut vols = Vec::new();
         for p in parts {
             let part_slug = name(p, "slug");
             let part_name = name(p, "component_name");
@@ -374,7 +441,9 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
                 .map(|rec| rec.count)
                 .sum();
             let required = field(p, "quantity").floor().max(1.0);
-            let low_sell = field(entry(&r.market, &part_slug), "low_sell");
+            let part_entry = entry(&r.market, &part_slug);
+            let low_sell = field(part_entry, "low_sell");
+            vols.push(field(part_entry, "vol"));
             let owned_for_set = cnt.min(required);
             let shortfall = (required - cnt).max(0.0);
             required_units += required;
@@ -421,18 +490,72 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             instant_uplift: None,
             extras: None,
             extras_plat: None,
+            sets: None,
+            set_wins: None,
+            spares: None,
+            sell_vol: None,
             net_plat: 0.0,
         };
+        // What a row lists as parts: each part's copies past `keep` of it.
+        let listed = |reco: &SetReco, keep: &dyn Fn(&SetRecoPart) -> f64| {
+            let spares: Vec<(SpareCopies, f64)> = reco
+                .parts
+                .iter()
+                .zip(&vols)
+                .filter(|(p, _)| p.count > keep(p))
+                .map(|(p, vol)| {
+                    let spare = SpareCopies {
+                        slug: p.slug.clone(),
+                        name: p.name.clone(),
+                        count: p.count - keep(p),
+                        low_sell: p.low_sell,
+                    };
+                    (spare, *vol)
+                })
+                .collect();
+            let slowest = spares.iter().map(|(_, vol)| *vol).reduce(f64::min);
+            let spares: Vec<SpareCopies> = spares.into_iter().map(|(spare, _)| spare).collect();
+            let copies: f64 = spares.iter().map(|s| s.count).sum();
+            let plat: f64 = spares.iter().map(|s| s.count * s.low_sell).sum();
+            (spares, copies, plat, slowest)
+        };
         if owned_units == required_units {
+            // Parts for at least one whole set. The row is shown when there
+            // is more than one set's worth, as before; what it says to do is
+            // the set-or-parts answer Sell and Trade Session give too.
             if extra_copies <= 0.0 {
                 continue;
             }
+            let whole = reco
+                .parts
+                .iter()
+                .map(|p| (p.count / p.required).floor())
+                .fold(f64::INFINITY, f64::min);
+            let wins = sells_as_set(
+                set_price,
+                vol,
+                reco.parts.iter().map(|p| (p.required, Some(p.low_sell))),
+            );
+            let keep = |p: &SetRecoPart| match wins {
+                Some(true) => whole * p.required,
+                _ => 0.0,
+            };
+            let (spares, copies, plat, slowest) = listed(&reco, &keep);
             reco.kind = SetRecoKind::CompleteWithExtras;
             reco.set_low_sell = Some(set_price);
             reco.set_vol = Some(vol);
-            reco.extras = Some(extra_copies);
-            reco.extras_plat = Some(extras_plat);
-            reco.net_plat = extras_plat;
+            reco.sets = Some(whole);
+            reco.set_wins = wins;
+            reco.extras = Some(copies);
+            reco.extras_plat = Some(plat);
+            if wins == Some(true) {
+                reco.sell_vol = Some(vol);
+                reco.net_plat = whole * set_price + plat;
+            } else {
+                reco.sell_vol = slowest;
+                reco.net_plat = plat;
+            }
+            reco.spares = Some(spares);
         } else if required_units - owned_units <= 2.0
             && set_price > 0.0
             && missing.iter().all(|p| p.low_sell > 0.0)
@@ -452,8 +575,11 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             reco.instant_uplift = (set_buy > 0.0).then_some(set_buy - cost - parts_sum);
             reco.net_plat = uplift;
         } else if extra_copies > 0.0 {
+            let (spares, _, _, slowest) = listed(&reco, &|p| p.required);
             reco.extras = Some(extra_copies);
             reco.extras_plat = Some(extras_plat);
+            reco.spares = Some(spares);
+            reco.sell_vol = slowest;
             reco.net_plat = extras_plat;
         } else {
             continue;
@@ -544,6 +670,88 @@ mod complete_set_tests {
                 case["name"].as_str().unwrap(),
             );
         }
+    }
+
+    /// Sell's set rows, Trade Session's set offer and Set picks read one
+    /// verdict: a set that loses to its parts is sold as parts everywhere.
+    #[test]
+    fn every_reader_takes_the_same_set_or_parts_verdict() {
+        for (set, wins) in [((60.0, 40.0), true), ((44.0, 40.0), false)] {
+            // 5 a + 3 b make 2 sets, with an a spare past them.
+            let owned = [("a", 5.0), ("b", 3.0)];
+            let sell = complete_sets(&request(&owned, set, &PARTS))[0].set_wins;
+            let session = allocate_sets(&AllocateSetsRequest {
+                sets: vec![SetToAllocate {
+                    slug: "x_set".into(),
+                    parts: [("a".into(), 2.0), ("b".into(), 1.0)].into(),
+                    takes_copies: true,
+                    set_low_sell: Some(set.0),
+                    set_vol: Some(set.1),
+                }],
+                parts: PARTS
+                    .iter()
+                    .zip(owned)
+                    .map(|((slug, _, low), (_, count))| PartStock {
+                        slug: (*slug).into(),
+                        owned: count,
+                        available: count,
+                        low_sell: Some(*low),
+                    })
+                    .collect(),
+            })
+            .sets[0]
+                .set_wins;
+            let picks = set_recos(&request(&owned, set, &PARTS));
+            let pick = picks
+                .iter()
+                .find(|r| !matches!(r.kind, SetRecoKind::NearComplete))
+                .unwrap();
+            assert_eq!(
+                (sell, session, pick.set_wins),
+                (wins, Some(wins), Some(wins))
+            );
+            let spares: Vec<_> = pick
+                .spares
+                .as_ref()
+                .unwrap()
+                .iter()
+                .map(|s| (s.slug.as_str(), s.count))
+                .collect();
+            if wins {
+                assert_eq!(pick.sets, Some(2.0));
+                assert_eq!(
+                    spares,
+                    [("a", 1.0), ("b", 1.0)],
+                    "only copies past the sets are spare"
+                );
+                assert_eq!(pick.net_plat, 2.0 * 60.0 + 10.0 + 20.0);
+                assert_eq!(pick.sell_vol, Some(40.0), "the set's own volume");
+            } else {
+                assert_eq!(
+                    spares,
+                    [("a", 5.0), ("b", 3.0)],
+                    "every copy sells as a part"
+                );
+                assert_eq!(pick.net_plat, 5.0 * 10.0 + 3.0 * 20.0);
+                assert_eq!(
+                    pick.sell_vol,
+                    Some(50.0),
+                    "the parts' volume, not the set's"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_set_has_no_verdict_without_its_own_price() {
+        // (copies one set needs, the part's lowest ask)
+        let asks = [(2.0, Some(10.0)), (1.0, Some(20.0))];
+        assert_eq!(sells_as_set(0.0, 40.0, asks), None);
+        assert_eq!(
+            sells_as_set(60.0, 40.0, [(2.0, Some(10.0)), (1.0, None)]),
+            None
+        );
+        assert_eq!(sells_as_set(60.0, 40.0, asks), Some(true));
     }
 
     #[test]
