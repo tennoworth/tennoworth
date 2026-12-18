@@ -779,9 +779,10 @@ msgstr "恢复"
 
 #. Line under "Top picks".
 #, fuzzy
+#| msgid "Best sells right now: sell-now advice first, then by priority."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now: sell-now advice first, then by priority."
-msgstr "当前最好卖的物品：先列建议“立即出售”的，再按优先级排序。"
+msgid "Best sells now: calendar sell-now first, then by priority."
+msgstr "当前最佳出售：先按 Prime 日历的“立即出售”，再按优先级。"
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
 #, fuzzy
@@ -797,9 +798,10 @@ msgstr "周末：买家比工作日多约四分之一，挂单卖得更快，价
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
+#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
-msgstr "与下方表格的优先级相同——价格 × 预计成交率 × 有限度的 DE 用量权重。它不是预计的每日白金收入。推荐还需在 48 小时内至少有 3 笔交易，并达到 {minScore} 优先级分数才能入选。建议栏为“持有”的物品和需要耐心等待的挂单不计入。"
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on, and slow sellers, are left out."
+msgstr "与下表相同的优先级：价格 × 可能成交 × 有界的 DE 使用率权重。不是每日预期白金。首选还需要至少 3 笔交易/48 小时和 {minScore} 优先级分。建议列说等待的行和滞销品不包含在内。"
 
 #. Tooltip on the trades-left line.
 #, fuzzy
@@ -2038,9 +2040,10 @@ msgstr "没有在售卖单时，改用 可出售 × 均价"
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
+#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
-msgstr "优先级排名，不是预计的每日白金收入。基础值 = min(sellable owned, max(0.05, vol_48h / 2)) × 成交价；然后 DE 用量会施加有限的 0.75×–1.25× 权重。缺失或无效的用量数据视为中性。成交价取最低在线卖价，当该卖价是单个恶意压价时会被拉高到 90 天中位数，因此一个 1p 挂单不会拖垮整行。48 小时内少于 3 笔交易的物品保留其优先级并带有“耐心”标签，但不会进入首选推荐。"
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
+msgstr "优先级排序，不是每日预期白金。Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price；之后 DE 使用率施加 0.75×–1.25× 的有界权重。缺失或无效的使用率视为中性。成交价是最低的在线卖单，若该卖单是孤立的恶意压价，则抬到 90 天中位数，这样一个 1p 卖单不会拖垮一行。48 小时内少于 3 笔交易的物品保留优先级并带“滞销”标签，但不进入首选。"
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -2091,17 +2094,19 @@ msgctxt "table.help.delta_90d_pct.dir"
 msgid "▲ = price rising into a peak (sell now); ▼ = sliding"
 msgstr "▲ = 价格正冲向高点（现在卖）；▼ = 正在下滑"
 
-#. Column guide: Advice.
+#. Column guide: Advice. "Sell now" and "Wait" are the two verdicts the column shows.
 #, fuzzy
+#| msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
 msgctxt "table.help.advice"
-msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
-msgstr "根据 Prime 日程（发布后贬值、Prime 重生复刻、入库后上涨）以及一年的价格历史给出的持有或出售判断。悬停标签可查看背后的具体数据。仅供参考——不会自动执行任何操作。"
+msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because only about half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
+msgstr "每行一个答案，原因写在下方。对有日期事件的 Prime（发布后下跌、复兴复刻、入库后上涨），Prime 日历先做决定，因为它知道将有哪些供应。否则由价格在 90 天区间中的位置决定：接近高点就立即出售，接近低点的回调就等待。在大量抛售中下跌的价格没有结论，因为只有约一半会回升；价格在高点以下稳住时的复兴复刻也没有结论，该行会改为标出复刻。悬停在建议上查看背后的数字。仅为建议，不会自动执行任何操作。"
 
 #. Column guide: how to read Advice.
 #, fuzzy
+#| msgid "sell now = timing favors listing; hold = the ramp is still ahead"
 msgctxt "table.help.advice.dir"
-msgid "sell now = timing favors listing; hold = the ramp is still ahead"
-msgstr "立即出售 = 时机适合上架；持有 = 上涨还在后头"
+msgid "Sell now = list it now; Wait = it is likely to sell higher later; empty = no reason either way"
+msgstr "立即出售 = 现在上架；等待 = 之后可能卖得更高；空白 = 两方面都没有理由"
 
 #. Column guide unit.
 #, fuzzy
@@ -2151,41 +2156,44 @@ msgctxt "table.unit.platPer100Ducats"
 msgid "plat / 100 ducats"
 msgstr "白金 / 100 杜卡德"
 
-#. Badge and filter chip: price near its high.
+#. Filter chip: price near its 90-day high, the reason the Advice column says "Sell now".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "peak"
 msgctxt "table.pill.peak"
-msgid "peak"
-msgstr "高点"
+msgid "near high"
+msgstr "接近高点"
 
-#. Tooltip of the peak filter chip.
+#. Tooltip of the near high filter chip.
 #, fuzzy
 msgctxt "table.pill.peak.what"
 msgid "Price near its 90-day high - a good moment to sell"
 msgstr "价格接近 90 天高点——是出售的好时机"
 
-#. Badge and filter chip: price near its low, consider waiting.
+#. Filter chip: price in a dip near its 90-day low, the reason the Advice column says "Wait".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "hold"
 msgctxt "table.pill.hold"
-msgid "hold"
-msgstr "持有"
+msgid "dip"
+msgstr "回调"
 
-#. Tooltip of the hold filter chip.
+#. Tooltip of the dip filter chip.
 #, fuzzy
 #| msgid "Price near its 90-day low (e.g. Baro just flooded it) - usually recovers, consider waiting"
 msgctxt "table.pill.hold.what"
 msgid "Price near its 90-day low on ordinary volume - about 9 in 10 dips like this recover within a month, consider waiting"
 msgstr "价格接近 90 天低点（例如 Baro 刚大量供货）——通常会回升，可以考虑等待"
 
-#. Badge and filter chip: price near its low on heavy selling, waiting may not pay.
+#. Filter chip, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
 #. Max 10 characters.
 #, fuzzy
+#| msgid "drop"
 msgctxt "table.pill.drop"
-msgid "drop"
-msgstr "下跌"
+msgid "falling"
+msgstr "下跌中"
 
-#. Tooltip of the drop filter chip.
+#. Tooltip of the falling filter chip.
 #, fuzzy
 msgctxt "table.pill.drop.what"
 msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
@@ -2204,14 +2212,15 @@ msgctxt "table.pill.crowded.what"
 msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
 msgstr "20 个或以上卖家的报价相差不到 10%——买家会选最便宜的，想先卖出就跟进最低卖价"
 
-#. Badge and filter chip: sells slowly.
-#. Max 10 characters.
+#. Tag beside an item name and filter chip: the item sells slowly. A fact about the item, not an instruction.
+#. Max 12 characters.
 #, fuzzy
+#| msgid "patience"
 msgctxt "table.pill.patience"
-msgid "patience"
-msgstr "耐心"
+msgid "slow seller"
+msgstr "滞销"
 
-#. Tooltip of the patience filter chip.
+#. Tooltip of the slow seller filter chip.
 #, fuzzy
 msgctxt "table.pill.patience.what"
 msgid "Barely trades (under 3 sales in 48h) - listing it works, selling it takes a while"
@@ -2365,20 +2374,20 @@ msgctxt "table.badge.aug"
 msgid "Syndicate augment mod. Typically 25,000 standing to re-purchase from the issuing syndicate (6 mainline syndicates)."
 msgstr "集团增幅 Mod。从所属集团重新购买通常需要 25,000 声望（共 6 个主要集团）。"
 
-#. Tooltip of the patience badge.
+#. Tooltip of the slow seller tag.
 #, fuzzy
 msgctxt "table.badge.patience"
 msgid "Volume under 2 trades/48h - listing will sit a while before clearing."
 msgstr "成交量低于每 48 小时 2 笔——挂单需要等一段时间才能卖出。"
 
-#. Tooltip of the hold badge.
+#. Tooltip of the "Wait" advice when the price decides it.
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider holding."
-msgstr "价格接近 90 天低点——现在卖等于在谷底出手。常见于 Baro 来访大量供应该 Mod 之后；通常会在几周内回升。可以考虑持有。"
+msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider waiting."
+msgstr "价格在正常成交量下接近 90 天低点——你会卖在低谷。过去一年里，这类回调约有十分之九在一个月内回到常见价格附近，大多数只用了几天。建议等待。"
 
-#. Tooltip of the drop badge.
+#. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy
 msgctxt "table.badge.drop"
 msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
@@ -2390,7 +2399,7 @@ msgctxt "table.badge.crowded"
 msgid "At least 20 sellers ask within 10% of each other. Buyers take the cheapest, so a listing above the lowest ask waits behind the queue; matching it sells first."
 msgstr "至少 20 个卖家的卖价相差不到 10%。买家会选最便宜的，高于最低卖价的挂单只能排在队伍后面；跟进最低卖价才会先卖出。"
 
-#. Tooltip of the peak badge.
+#. Tooltip of the "Sell now" advice when the price decides it.
 #, fuzzy
 msgctxt "table.badge.peak"
 msgid "Price is near its 90-day high - a good moment to list this one."
@@ -2504,26 +2513,19 @@ msgctxt "table.listedCount"
 msgid " · listed {count}"
 msgstr " · 已上架 {count}"
 
-#. Advice chip.
+#. Advice verdict: list this item now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.sell_now"
-msgid "sell now"
+msgctxt "table.verdict.sell"
+msgid "Sell now"
 msgstr "立即出售"
 
-#. Advice chip.
+#. Advice verdict: hold off selling this item for now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.hold"
-msgid "hold"
-msgstr "持有"
-
-#. Advice chip.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "table.advice.neutral"
-msgid "neutral"
-msgstr "中性"
+msgctxt "table.verdict.wait"
+msgid "Wait"
+msgstr "等待"
 
 #. Advice column, the muted reason under "Sell now".
 #. Max 24 characters.
@@ -2551,6 +2553,13 @@ msgstr "大量抛售中下跌"
 msgctxt "table.overruled.sell"
 msgid "price alone: sell now"
 msgstr "仅看价格：立即出售"
+
+#. Advice column, a muted note with no verdict: Prime Resurgence is putting this item back into circulation. Shown where the reason does not fit.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "table.note.reprint"
+msgid "reprint"
+msgstr "复刻"
 
 #. Advice column, the muted reason under "Sell now": a new prime. d = days.
 #. Max 24 characters.
@@ -3072,11 +3081,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "小计"
 
-#. Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.
+#. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
+#| msgid "Advice: hold. Left out unless you tick it."
 msgctxt "review.adviceHold"
-msgid "Advice: hold. Left out unless you tick it."
-msgstr "建议：持有。除非勾选，否则不包含。"
+msgid "Advice: wait. Left out unless you tick it."
+msgstr "建议：等待。除非勾选，否则不包含。"
 
 #. Screen reader name of a row checkbox.
 #, fuzzy

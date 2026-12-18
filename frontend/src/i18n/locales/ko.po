@@ -779,9 +779,10 @@ msgstr "복원"
 
 #. Line under "Top picks".
 #, fuzzy
+#| msgid "Best sells right now: sell-now advice first, then by priority."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now: sell-now advice first, then by priority."
-msgstr "지금 팔기 좋은 아이템: ‘지금 판매’ 조언을 먼저, 그다음 우선순위순."
+msgid "Best sells now: calendar sell-now first, then by priority."
+msgstr "지금 가장 좋은 판매: 먼저 프라임 캘린더의 \"지금 판매\", 그다음 우선순위순."
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
 #, fuzzy
@@ -797,9 +798,10 @@ msgstr "주말: 평일보다 구매자가 약 4분의 1 더 많아 등록한 물
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
+#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
-msgstr "아래 표와 같은 우선순위입니다. 가격 × 판매 가능성 × 제한된 DE 사용량 가중치로 계산하며, 하루 예상 플래티넘이 아닙니다. 추천에 오르려면 48시간 동안 거래 3회 이상, 우선순위 {minScore}점 이상이 필요합니다. 조언 열이 보유라고 한 아이템과 오래 기다려야 하는 등록은 제외됩니다."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on, and slow sellers, are left out."
+msgstr "아래 표와 같은 우선순위: 가격 × 판매 가능성 × 상한이 있는 DE 사용률 가중치. 하루 기대 플래티넘이 아닙니다. 추천에는 최소 3거래/48시간과 {minScore} 우선순위 점수도 필요합니다. 조언 열이 대기라고 하는 행과 느린 판매 품목은 제외됩니다."
 
 #. Tooltip on the trades-left line.
 #, fuzzy
@@ -2038,9 +2040,10 @@ msgstr "활성 판매 호가가 없으면 판매 가능 수량 × 평균으로 �
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
+#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
-msgstr "우선순위 순위이며 하루 예상 플래티넘이 아닙니다. 기본값 = min(판매 가능 보유 수량, max(0.05, vol_48h / 2)) × 체결 가격이며, 여기에 DE 사용량 가중치 0.75×–1.25×가 적용됩니다. 사용량이 없거나 잘못된 경우 중립으로 처리합니다. 체결 가격은 실시간 최저 판매가이지만, 그 판매가가 혼자 튀는 장난성 덤핑이면 90일 중앙값까지 끌어올리므로 1p 등록 하나로 행이 가라앉지 않습니다. 48시간 거래가 3회 미만인 아이템은 우선순위를 유지하고 “인내” 태그가 붙지만 추천 판매에는 들어가지 않습니다."
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
+msgstr "우선순위 순위이며 하루 기대 플래티넘이 아닙니다. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; 이후 DE 사용률이 0.75×–1.25× 범위의 가중치를 적용합니다. 사용률이 없거나 잘못되면 중립입니다. 판매가는 가장 낮은 실시간 매물이며, 그것이 단독 트롤 덤핑이면 90일 중앙값까지 올려 1p 매물이 행을 가라앉히지 못하게 합니다. 48시간 3거래 미만 품목은 우선순위를 유지하고 \"느린 판매\" 태그를 받지만 추천에서는 빠집니다."
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -2091,17 +2094,19 @@ msgctxt "table.help.delta_90d_pct.dir"
 msgid "▲ = price rising into a peak (sell now); ▼ = sliding"
 msgstr "▲ = 정점을 향해 상승 중(지금 판매), ▼ = 하락 중"
 
-#. Column guide: Advice.
+#. Column guide: Advice. "Sell now" and "Wait" are the two verdicts the column shows.
 #, fuzzy
+#| msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
 msgctxt "table.help.advice"
-msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
-msgstr "Prime 일정(출시 후 하락, 리서전스 재출시, 볼트 후 상승)과 1년간의 가격 기록을 바탕으로 한 보유 / 판매 판단입니다. 칩에 마우스를 올리면 근거가 된 정확한 수치가 나옵니다. 조언일 뿐이며 자동으로 실행되는 것은 없습니다."
+msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because only about half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
+msgstr "행마다 답은 하나, 그 아래에 이유. 날짜가 있는 프라임(출시 후 하락, 리서전스 재출시, 볼트 후 상승)은 어떤 물량이 올지 아는 프라임 캘린더가 먼저 정합니다. 그 외에는 90일 범위에서 가격의 위치가 정합니다. 고점 근처면 지금 판매, 저점 근처 하락이면 대기. 대량 매도로 떨어지는 가격은 절반 정도만 회복하므로 판정이 없고, 가격이 고점 아래에서 버티는 동안의 리서전스 재출시도 마찬가지로 행에 재출시가 표시됩니다. 숫자는 조언에 마우스를 올려 확인하세요. 조언일 뿐 자동으로 실행되는 것은 없습니다."
 
 #. Column guide: how to read Advice.
 #, fuzzy
+#| msgid "sell now = timing favors listing; hold = the ramp is still ahead"
 msgctxt "table.help.advice.dir"
-msgid "sell now = timing favors listing; hold = the ramp is still ahead"
-msgstr "지금 판매 = 등록하기 좋은 시기, 보유 = 상승이 아직 남음"
+msgid "Sell now = list it now; Wait = it is likely to sell higher later; empty = no reason either way"
+msgstr "지금 판매 = 지금 등록; 대기 = 나중에 더 비싸게 팔릴 가능성; 빈칸 = 어느 쪽으로도 이유 없음"
 
 #. Column guide unit.
 #, fuzzy
@@ -2151,41 +2156,44 @@ msgctxt "table.unit.platPer100Ducats"
 msgid "plat / 100 ducats"
 msgstr "플래티넘 / 100두캇"
 
-#. Badge and filter chip: price near its high.
+#. Filter chip: price near its 90-day high, the reason the Advice column says "Sell now".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "peak"
 msgctxt "table.pill.peak"
-msgid "peak"
-msgstr "고점"
+msgid "near high"
+msgstr "고점 근처"
 
-#. Tooltip of the peak filter chip.
+#. Tooltip of the near high filter chip.
 #, fuzzy
 msgctxt "table.pill.peak.what"
 msgid "Price near its 90-day high - a good moment to sell"
 msgstr "가격이 90일 최고가 근처입니다. 팔기 좋은 시점입니다"
 
-#. Badge and filter chip: price near its low, consider waiting.
+#. Filter chip: price in a dip near its 90-day low, the reason the Advice column says "Wait".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "hold"
 msgctxt "table.pill.hold"
-msgid "hold"
-msgstr "보유"
+msgid "dip"
+msgstr "저점"
 
-#. Tooltip of the hold filter chip.
+#. Tooltip of the dip filter chip.
 #, fuzzy
 #| msgid "Price near its 90-day low (e.g. Baro just flooded it) - usually recovers, consider waiting"
 msgctxt "table.pill.hold.what"
 msgid "Price near its 90-day low on ordinary volume - about 9 in 10 dips like this recover within a month, consider waiting"
 msgstr "가격이 90일 최저가 근처입니다(예: 바로가 막 물량을 풀었을 때). 대개 회복되니 기다리는 것도 고려하세요"
 
-#. Badge and filter chip: price near its low on heavy selling, waiting may not pay.
+#. Filter chip, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
 #. Max 10 characters.
 #, fuzzy
+#| msgid "drop"
 msgctxt "table.pill.drop"
-msgid "drop"
-msgstr "하락"
+msgid "falling"
+msgstr "하락 중"
 
-#. Tooltip of the drop filter chip.
+#. Tooltip of the falling filter chip.
 #, fuzzy
 msgctxt "table.pill.drop.what"
 msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
@@ -2204,14 +2212,15 @@ msgctxt "table.pill.crowded.what"
 msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
 msgstr "판매자 20명 이상이 서로 10% 이내의 가격에 등록했습니다. 구매자는 가장 싼 것을 고르므로 최저 판매가에 맞춰야 먼저 팔립니다"
 
-#. Badge and filter chip: sells slowly.
-#. Max 10 characters.
+#. Tag beside an item name and filter chip: the item sells slowly. A fact about the item, not an instruction.
+#. Max 12 characters.
 #, fuzzy
+#| msgid "patience"
 msgctxt "table.pill.patience"
-msgid "patience"
-msgstr "인내"
+msgid "slow seller"
+msgstr "느린 판매"
 
-#. Tooltip of the patience filter chip.
+#. Tooltip of the slow seller filter chip.
 #, fuzzy
 msgctxt "table.pill.patience.what"
 msgid "Barely trades (under 3 sales in 48h) - listing it works, selling it takes a while"
@@ -2365,20 +2374,20 @@ msgctxt "table.badge.aug"
 msgid "Syndicate augment mod. Typically 25,000 standing to re-purchase from the issuing syndicate (6 mainline syndicates)."
 msgstr "신디케이트 어그먼트 모드입니다. 해당 신디케이트(주요 신디케이트 6곳)에서 다시 사려면 보통 평판 25,000이 필요합니다."
 
-#. Tooltip of the patience badge.
+#. Tooltip of the slow seller tag.
 #, fuzzy
 msgctxt "table.badge.patience"
 msgid "Volume under 2 trades/48h - listing will sit a while before clearing."
 msgstr "48시간 거래량이 2회 미만입니다. 등록해도 팔리기까지 한동안 걸립니다."
 
-#. Tooltip of the hold badge.
+#. Tooltip of the "Wait" advice when the price decides it.
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider holding."
-msgstr "가격이 90일 최저가 근처입니다. 바닥에서 파는 셈입니다. 바로 방문으로 모드 물량이 풀린 직후에 흔하며, 보통 몇 주에 걸쳐 회복됩니다. 보유를 고려하세요."
+msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider waiting."
+msgstr "평소 거래량에서 가격이 90일 저점 근처입니다. 바닥에서 파는 셈입니다. 지난 1년간 이런 하락 10건 중 약 9건이 한 달 안에 평소 가격 근처로 돌아왔고, 대부분 며칠 만이었습니다. 기다리는 편이 좋습니다."
 
-#. Tooltip of the drop badge.
+#. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy
 msgctxt "table.badge.drop"
 msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
@@ -2390,7 +2399,7 @@ msgctxt "table.badge.crowded"
 msgid "At least 20 sellers ask within 10% of each other. Buyers take the cheapest, so a listing above the lowest ask waits behind the queue; matching it sells first."
 msgstr "판매자 최소 20명이 서로 10% 이내의 가격에 등록했습니다. 구매자는 가장 싼 것을 고르므로 최저 판매가보다 높은 등록은 줄 뒤에서 기다립니다. 최저 판매가에 맞추면 먼저 팔립니다."
 
-#. Tooltip of the peak badge.
+#. Tooltip of the "Sell now" advice when the price decides it.
 #, fuzzy
 msgctxt "table.badge.peak"
 msgid "Price is near its 90-day high - a good moment to list this one."
@@ -2504,26 +2513,19 @@ msgctxt "table.listedCount"
 msgid " · listed {count}"
 msgstr " · {count}개 등록"
 
-#. Advice chip.
+#. Advice verdict: list this item now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.sell_now"
-msgid "sell now"
+msgctxt "table.verdict.sell"
+msgid "Sell now"
 msgstr "지금 판매"
 
-#. Advice chip.
+#. Advice verdict: hold off selling this item for now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.hold"
-msgid "hold"
-msgstr "보유"
-
-#. Advice chip.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "table.advice.neutral"
-msgid "neutral"
-msgstr "중립"
+msgctxt "table.verdict.wait"
+msgid "Wait"
+msgstr "대기"
 
 #. Advice column, the muted reason under "Sell now".
 #. Max 24 characters.
@@ -2551,6 +2553,13 @@ msgstr "대량 매도로 하락 중"
 msgctxt "table.overruled.sell"
 msgid "price alone: sell now"
 msgstr "가격만: 지금 판매"
+
+#. Advice column, a muted note with no verdict: Prime Resurgence is putting this item back into circulation. Shown where the reason does not fit.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "table.note.reprint"
+msgid "reprint"
+msgstr "재출시"
 
 #. Advice column, the muted reason under "Sell now": a new prime. d = days.
 #. Max 24 characters.
@@ -3072,11 +3081,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "소계"
 
-#. Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.
+#. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
+#| msgid "Advice: hold. Left out unless you tick it."
 msgctxt "review.adviceHold"
-msgid "Advice: hold. Left out unless you tick it."
-msgstr "조언: 보유. 체크하지 않으면 제외됩니다."
+msgid "Advice: wait. Left out unless you tick it."
+msgstr "조언: 대기. 체크하지 않으면 제외됩니다."
 
 #. Screen reader name of a row checkbox.
 #, fuzzy

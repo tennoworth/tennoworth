@@ -452,7 +452,7 @@
     </div>
   {:else}
   {@const [lo, hi] = pickTradeRange(p)}
-  <div class="rs" class:hold={p.timing === 'hold'} class:peak={p.timing === 'peak'}>
+  <div class="rs" class:peak={p.timing === 'peak'}>
     <span class="t">
       {pickReason(p)}
       {#if lo > 0 && lo === hi}
@@ -1046,9 +1046,8 @@
   /* Reasons wrap while the adjacent actions retain their own space. */
   .rs { display: flex; align-items: center; gap: var(--s2); min-height: var(--row); font-size: var(--text-control); color: var(--muted); }
   .rs .t { flex: 1 1 0; min-width: 0; white-space: normal; }
-  /* Timing tint mirrors .tag.hold/.tag.peak in ResultsTable - same signal,
-     same colour, so the picks and the table below read as one vocabulary. */
-  .rs.hold .t { color: var(--warn); }
+  /* A pick near its 90-day high reads in Sell now's green, as the table's
+     "near high" chip does. */
   .rs.peak .t { color: var(--good); }
   /* Only the number is data; the unit reads as prose. */
   .rs > .tag { flex-shrink: 0; margin-inline-start: 0; }

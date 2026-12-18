@@ -779,9 +779,10 @@ msgstr "przywróć"
 
 #. Line under "Top picks".
 #, fuzzy
+#| msgid "Best sells right now: sell-now advice first, then by priority."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now: sell-now advice first, then by priority."
-msgstr "Najlepsze do sprzedaży teraz: najpierw rada „sprzedaj”, potem według priorytetu."
+msgid "Best sells now: calendar sell-now first, then by priority."
+msgstr "Najlepsze sprzedaże teraz: najpierw „Sprzedaj” według kalendarza primów, potem wg priorytetu."
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
 #, fuzzy
@@ -797,9 +798,10 @@ msgstr "Weekend: około jedną czwartą więcej kupujących niż w tygodniu, wi�
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
+#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
-msgstr "Ten sam Priorytet co w tabeli poniżej - cena × prawdopodobieństwo sprzedaży × ograniczona waga użycia od DE. To nie jest oczekiwana platyna dziennie. Propozycje potrzebują też co najmniej 3 wymian/48h i {minScore} pkt priorytetu, by przejść próg. Pomijane są rzeczy, które kolumna Rada każe trzymać, oraz oferty na cierpliwych."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on, and slow sellers, are left out."
+msgstr "Ten sam priorytet co w tabeli poniżej - cena × prawdopodobna sprzedaż × ograniczona waga użycia DE. To nie oczekiwana platyna na dzień. Typy wymagają też co najmniej 3 transakcji/48 h i {minScore} punktów priorytetu. Pomijane są wiersze, przy których kolumna Rada mówi czekaj, oraz te ze słabym zbytem."
 
 #. Tooltip on the trades-left line.
 #, fuzzy
@@ -2038,9 +2040,10 @@ msgstr "gdy nie ma aktywnych ofert sprzedaży, liczone jako Na sprzedaż × Śr.
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
+#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
-msgstr "Ranking priorytetu, a nie oczekiwana platyna dziennie. Baza = min(sellable owned, max(0.05, vol_48h / 2)) × cena zamknięcia; użycie od DE nakłada potem ograniczoną wagę 0.75×–1.25×. Brakujące lub błędne dane o użyciu są neutralne. Cena zamknięcia to najniższa aktywna oferta, podniesiona do mediany z 90 dni, gdy ta oferta jest samotnym trollowym podcięciem, więc jedna oferta za 1p nie zatopi wiersza. Przedmioty poniżej 3 wymian / 48 h zachowują priorytet i dostają tag „cierpliwie”, ale nie trafiają do Najlepszych propozycji."
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
+msgstr "Ranking priorytetu, a nie oczekiwana platyna na dzień. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; potem użycie DE nakłada ograniczoną wagę 0,75×–1,25×. Brak lub błędne użycie jest neutralne. Cena zbytu to najniższa aktywna oferta, podniesiona do 90-dniowej mediany, gdy ta oferta jest pojedynczym trollowym podcięciem, aby oferta za 1p nie zatopiła wiersza. Przedmioty poniżej 3 transakcji / 48 h zachowują priorytet i dostają tag „słaby zbyt”, ale nie trafiają do najlepszych typów."
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -2091,17 +2094,19 @@ msgctxt "table.help.delta_90d_pct.dir"
 msgid "▲ = price rising into a peak (sell now); ▼ = sliding"
 msgstr "▲ = cena rośnie ku szczytowi (sprzedaj teraz); ▼ = spada"
 
-#. Column guide: Advice.
+#. Column guide: Advice. "Sell now" and "Wait" are the two verdicts the column shows.
 #, fuzzy
+#| msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
 msgctxt "table.help.advice"
-msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
-msgstr "Decyzja „trzymaj czy sprzedaj” na podstawie kalendarza Prime (spadek po premierze, powroty w Resurgence, wzrosty po Skarbcu) i roku historii cen. Najedź na plakietkę, by zobaczyć dokładne liczby. To tylko porada - nic nie dzieje się automatycznie."
+msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because only about half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
+msgstr "Jedna odpowiedź na wiersz, z powodem pod spodem. Dla primów z datami (spadek po premierze, dodruki Resurgence, wzrost po skarbcu) najpierw decyduje kalendarz primów, bo wie, jaka podaż nadchodzi. W pozostałych przypadkach decyduje miejsce ceny w jej 90-dniowym zakresie: blisko szczytu oznacza sprzedaj, dołek blisko minimum oznacza czekaj. Cena spadająca przy dużej sprzedaży nie dostaje werdyktu, bo odbija tylko około połowa, podobnie dodruk Resurgence, dopóki cena trzyma się poniżej szczytu: wiersz podaje wtedy dodruk. Najedź na radę, aby zobaczyć liczby. To tylko rada - nic nie dzieje się automatycznie."
 
 #. Column guide: how to read Advice.
 #, fuzzy
+#| msgid "sell now = timing favors listing; hold = the ramp is still ahead"
 msgctxt "table.help.advice.dir"
-msgid "sell now = timing favors listing; hold = the ramp is still ahead"
-msgstr "sprzedaj = moment sprzyja wystawieniu; trzymaj = wzrost jeszcze przed nami"
+msgid "Sell now = list it now; Wait = it is likely to sell higher later; empty = no reason either way"
+msgstr "Sprzedaj = wystaw teraz; Czekaj = później prawdopodobnie sprzeda się drożej; puste = brak powodu w żadną stronę"
 
 #. Column guide unit.
 #, fuzzy
@@ -2151,41 +2156,44 @@ msgctxt "table.unit.platPer100Ducats"
 msgid "plat / 100 ducats"
 msgstr "plat / 100 dukatów"
 
-#. Badge and filter chip: price near its high.
+#. Filter chip: price near its 90-day high, the reason the Advice column says "Sell now".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "peak"
 msgctxt "table.pill.peak"
-msgid "peak"
-msgstr "szczyt"
+msgid "near high"
+msgstr "blisko max"
 
-#. Tooltip of the peak filter chip.
+#. Tooltip of the near high filter chip.
 #, fuzzy
 msgctxt "table.pill.peak.what"
 msgid "Price near its 90-day high - a good moment to sell"
 msgstr "Cena blisko szczytu z 90 dni - dobry moment na sprzedaż"
 
-#. Badge and filter chip: price near its low, consider waiting.
+#. Filter chip: price in a dip near its 90-day low, the reason the Advice column says "Wait".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "hold"
 msgctxt "table.pill.hold"
-msgid "hold"
-msgstr "trzymaj"
+msgid "dip"
+msgstr "dołek"
 
-#. Tooltip of the hold filter chip.
+#. Tooltip of the dip filter chip.
 #, fuzzy
 #| msgid "Price near its 90-day low (e.g. Baro just flooded it) - usually recovers, consider waiting"
 msgctxt "table.pill.hold.what"
 msgid "Price near its 90-day low on ordinary volume - about 9 in 10 dips like this recover within a month, consider waiting"
 msgstr "Cena blisko dołka z 90 dni (np. Baro właśnie zalał rynek) - zwykle odbija, rozważ poczekanie"
 
-#. Badge and filter chip: price near its low on heavy selling, waiting may not pay.
+#. Filter chip, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
 #. Max 10 characters.
 #, fuzzy
+#| msgid "drop"
 msgctxt "table.pill.drop"
-msgid "drop"
-msgstr "spadek"
+msgid "falling"
+msgstr "spada"
 
-#. Tooltip of the drop filter chip.
+#. Tooltip of the falling filter chip.
 #, fuzzy
 msgctxt "table.pill.drop.what"
 msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
@@ -2204,14 +2212,15 @@ msgctxt "table.pill.crowded.what"
 msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
 msgstr "20 lub więcej sprzedających w granicach 10% od siebie - kupujący biorą najtańsze, więc wyrównaj do najniższej oferty sprzedaży, by sprzedać pierwszy"
 
-#. Badge and filter chip: sells slowly.
-#. Max 10 characters.
+#. Tag beside an item name and filter chip: the item sells slowly. A fact about the item, not an instruction.
+#. Max 12 characters.
 #, fuzzy
+#| msgid "patience"
 msgctxt "table.pill.patience"
-msgid "patience"
-msgstr "cierpliwie"
+msgid "slow seller"
+msgstr "słaby zbyt"
 
-#. Tooltip of the patience filter chip.
+#. Tooltip of the slow seller filter chip.
 #, fuzzy
 msgctxt "table.pill.patience.what"
 msgid "Barely trades (under 3 sales in 48h) - listing it works, selling it takes a while"
@@ -2365,20 +2374,20 @@ msgctxt "table.badge.aug"
 msgid "Syndicate augment mod. Typically 25,000 standing to re-purchase from the issuing syndicate (6 mainline syndicates)."
 msgstr "Mod wzmocnienia syndykatu. Zwykle 25 000 reputacji, by odkupić go od syndykatu (6 głównych syndykatów)."
 
-#. Tooltip of the patience badge.
+#. Tooltip of the slow seller tag.
 #, fuzzy
 msgctxt "table.badge.patience"
 msgid "Volume under 2 trades/48h - listing will sit a while before clearing."
 msgstr "Obrót poniżej 2 wymian/48h - oferta trochę poczeka na sprzedaż."
 
-#. Tooltip of the hold badge.
+#. Tooltip of the "Wait" advice when the price decides it.
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider holding."
-msgstr "Cena blisko dołka z 90 dni - sprzedawałbyś w dołku. Typowe tuż po wizycie Baro, która zalewa rynek tym modem; zwykle odbija w ciągu tygodni. Rozważ trzymanie."
+msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider waiting."
+msgstr "Cena jest blisko 90-dniowego minimum przy zwykłym wolumenie - sprzedawałbyś w dołku. W ostatnim roku około 9 na 10 takich dołków wróciło w ciągu miesiąca blisko zwykłej ceny, większość w kilka dni. Lepiej poczekać."
 
-#. Tooltip of the drop badge.
+#. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy
 msgctxt "table.badge.drop"
 msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
@@ -2390,7 +2399,7 @@ msgctxt "table.badge.crowded"
 msgid "At least 20 sellers ask within 10% of each other. Buyers take the cheapest, so a listing above the lowest ask waits behind the queue; matching it sells first."
 msgstr "Co najmniej 20 sprzedających ustawia ceny w granicach 10% od siebie. Kupujący biorą najtańsze, więc oferta powyżej najniższej czeka w kolejce; wyrównanie do niej sprzedaje się pierwsze."
 
-#. Tooltip of the peak badge.
+#. Tooltip of the "Sell now" advice when the price decides it.
 #, fuzzy
 msgctxt "table.badge.peak"
 msgid "Price is near its 90-day high - a good moment to list this one."
@@ -2504,26 +2513,19 @@ msgctxt "table.listedCount"
 msgid " · listed {count}"
 msgstr " · wystawione {count}"
 
-#. Advice chip.
+#. Advice verdict: list this item now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.sell_now"
-msgid "sell now"
-msgstr "sprzedaj"
+msgctxt "table.verdict.sell"
+msgid "Sell now"
+msgstr "Sprzedaj"
 
-#. Advice chip.
+#. Advice verdict: hold off selling this item for now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.hold"
-msgid "hold"
-msgstr "trzymaj"
-
-#. Advice chip.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "table.advice.neutral"
-msgid "neutral"
-msgstr "neutralnie"
+msgctxt "table.verdict.wait"
+msgid "Wait"
+msgstr "Czekaj"
 
 #. Advice column, the muted reason under "Sell now".
 #. Max 24 characters.
@@ -2551,6 +2553,13 @@ msgstr "spada przy dużej sprzedaży"
 msgctxt "table.overruled.sell"
 msgid "price alone: sell now"
 msgstr "sama cena: sprzedaj"
+
+#. Advice column, a muted note with no verdict: Prime Resurgence is putting this item back into circulation. Shown where the reason does not fit.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "table.note.reprint"
+msgid "reprint"
+msgstr "dodruk"
 
 #. Advice column, the muted reason under "Sell now": a new prime. d = days.
 #. Max 24 characters.
@@ -3072,11 +3081,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "Suma"
 
-#. Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.
+#. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
+#| msgid "Advice: hold. Left out unless you tick it."
 msgctxt "review.adviceHold"
-msgid "Advice: hold. Left out unless you tick it."
-msgstr "Rada: trzymaj. Pominięte, chyba że to zaznaczysz."
+msgid "Advice: wait. Left out unless you tick it."
+msgstr "Rada: czekaj. Pominięte, chyba że to zaznaczysz."
 
 #. Screen reader name of a row checkbox.
 #, fuzzy
