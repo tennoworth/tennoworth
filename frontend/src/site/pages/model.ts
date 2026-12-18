@@ -86,13 +86,11 @@ export interface DecisionAnswer {
   parts: DecisionPart[];
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 /** Stable UTC day label; avoids locale-dependent SSR/hydration text. */
 export function formatStampUtc(stamp: string): string {
   const date = new Date(stamp);
   if (!Number.isFinite(date.getTime())) return 'Unknown date';
-  return `${String(date.getUTCDate()).padStart(2, '0')} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+  return date.toISOString().slice(0, 10);
 }
 
 export function formatStampUtcTime(stamp: string): string {

@@ -139,8 +139,8 @@ describe('public set-versus-parts decision', () => {
     expect(text.quantities).toBe('One set versus 2 component copies across 1 distinct item.');
     expect(text.clipboard).toContain('set 30p vs 14p summed parts');
     expect(text.clipboard).toContain('https://tennoworth.app/items/bo_prime_set/');
-    expect(formatStampUtc('2026-10-20T12:00:00Z')).toBe('20 Oct 2026');
-    expect(formatStampUtcTime('2026-10-20T12:00:00Z')).toBe('20 Oct 2026 12:00 UTC');
+    expect(formatStampUtc('2026-10-20T12:00:00Z')).toBe('2026-10-20');
+    expect(formatStampUtcTime('2026-10-20T12:00:00Z')).toBe('2026-10-20 12:00 UTC');
     expect(priceText(30)).toBe('30p');
     expect(priceText(null)).toBe('Unavailable');
   });

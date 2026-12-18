@@ -62,6 +62,61 @@ for (const mode of ['light', 'dark'] as const) for (const size of [{ width:320, 
   });
 }
 
+// Number columns size to their content: a fixed width once cut the biggest
+// movers to "▲15…" at every desktop width, which the fit cannot see.
+for (const size of [{ width:320, height:740 }, { width:390, height:844 }, { width:768, height:1024 }, { width:820, height:1180 }, { width:1360, height:880 }, { width:1920, height:1080 }]) test(`landing table cells are never cut ${size.width}`, async ({ page }) => {
+  await page.setViewportSize(size);
+  await page.goto('/?q=prime');
+  await expect(page.locator('.mini-table').first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator('.handoff-table')).toBeVisible();
+  const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('main table.tw :is(td, th)')]
+    .filter(cell => cell.getClientRects().length && cell.scrollWidth > cell.clientWidth + 1).map(cell => cell.textContent?.trim()));
+  expect(cut).toEqual([]);
+});
+
+// The strip reserves the market's age while the snapshot loads, so its
+// arrival does not move the page; and a phone keeps the documented rows.
+for (const width of [320, 390, 768, 1360]) test(`the site strip keeps its height when the market arrives ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 });
+  let release!: () => void;
+  const held = new Promise<void>(done => { release = done; });
+  await page.route('**/market.json', async route => { await held; await route.continue(); });
+  await page.goto('/');
+  await expect(page.locator('.landing-loading')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const strip = page.locator('header.statusbar');
+  const loading = (await strip.boundingBox())!.height;
+  release();
+  await expect(page.locator('.mini-table').first()).toBeVisible();
+  expect((await strip.boundingBox())!.height).toBe(loading);
+  if (width <= 390) {
+    const rows = await strip.evaluate(header => new Set([...header.children].filter(c => c.getClientRects().length).map(c => Math.round(c.getBoundingClientRect().top))).size);
+    expect(rows).toBe(width < 375 ? 3 : 2);
+  }
+});
+
+// The phone menu is a popover: Escape, a click outside and focus leaving close it.
+test('the phone menu closes like a popover', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const menu = page.locator('details.site-menu');
+  await expect(menu.locator('summary')).toHaveAccessibleName('Site menu');
+  await menu.locator('summary').click();
+  await expect(menu).toHaveJSProperty('open', true);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveJSProperty('open', false);
+  await expect(menu.locator('summary')).toBeFocused();
+  await menu.locator('summary').click();
+  await page.mouse.click(5, 700);
+  await expect(menu).toHaveJSProperty('open', false);
+  await menu.locator('summary').click();
+  await page.keyboard.press('Tab');
+  await expect(menu).toHaveJSProperty('open', true);
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
+  await expect(menu).toHaveJSProperty('open', false);
+});
+
 // A fit measures straight after setting each step, so anything that delays
 // layout (the reduced-motion rule once gave every property a 0.01ms
 // transition) makes it measure the previous step and never settle.

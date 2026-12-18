@@ -936,7 +936,7 @@ html[data-look="yorha"] ::selection { background: var(--ink-bar); color: var(--o
 /* Tracked condensed caps for the titles; weight 500, never bold - 400 read
    thin beside the 600 panel titles. */
 html[data-look="yorha"] .view-header h2 { font: 500 var(--text-metric-lg)/1.1 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; }
-html[data-look="yorha"] .statusbar .brand h1 { font: 500 var(--text-section)/1.2 var(--font-ui); letter-spacing: 0.18em; text-transform: uppercase; }
+html[data-look="yorha"] .statusbar .brand :is(h1, .brand-title) { font: 500 var(--text-section)/1.2 var(--font-ui); letter-spacing: 0.18em; text-transform: uppercase; }
 html[data-look="yorha"] .nav-label,
 html[data-look="yorha"] th,
 html[data-look="yorha"] .summary .cell .k { font-weight: 500; letter-spacing: 0.14em; }
@@ -1060,7 +1060,6 @@ html[data-look="yorha"] .summary .cell .k { font-weight: 500; letter-spacing: 0.
 .public-prose > p, .public-prose > ol, .public-prose > dl { max-width: 64rem; line-height: var(--leading-body); }
 .public-prose h1 { margin-block: 0; font-size: var(--text-heading); }
 .public-prose h2 { margin-block: var(--s3) 0; padding: var(--s2) var(--s3); color: var(--rail-fg); background-color: var(--rail-bg); border-top: 2px solid var(--rail-edge); font-size: var(--text-section); }
-.public-brand, .public-footer { padding: var(--inset); border-bottom: 1px var(--rule) var(--rule-ink); }
 .public-table { overflow-x: auto; max-width: 100%; }
 .public-table table { min-width: 34rem; width: 100%; }
 .public-table th, .public-table td { padding: var(--cell); text-align: right; }

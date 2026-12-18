@@ -451,6 +451,18 @@ the page body. Sections that are one part of a longer page (Meta Drift on the
 hosted and first-run pages) show their top ten with an in-place Show all; a
 search lifts the limit, and the dedicated desktop view shows everything.
 
+The site's strip names its links in the order the landing runs (Desktop app,
+Calendar, FAQ). Below 35rem it keeps two rows: the brand beside the market's
+age, then Baro's countdown beside one Menu ▾ holding the links; the tagline
+gives way there. Below 23rem, where the brand and the age no longer share a
+row, it takes three: the brand beside Menu, the age, then Baro. The menu is a
+native disclosure, so it works without JavaScript; with it, Escape, a click
+outside or focus leaving closes it. While the snapshot loads the strip holds
+its final height, so the page does not move when the age arrives. The guide
+pages carry the same strip and footer (`SiteHeader.svelte`,
+`SiteFooter.svelte`), and every page writes the snapshot time as the desktop
+app does ("2026-12-15 09:29 UTC").
+
 Market search ranks a name holding the query as a whole word first, then one
 starting a word, then a match inside a word, each by volume, so "prime" lists
 Prime sets and parts before Primed mods. It shows the best twelve under a

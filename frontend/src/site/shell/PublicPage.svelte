@@ -15,7 +15,8 @@
   import { HostedTransport } from '../../adapters/hosted';
   import { loadPublicMarket, revalidatePublicMarket, startHostedMarketRevalidation } from '../../adapters/market';
   import type { ThemeController } from '../../ui/theme';
-  import ThemeSwitcher from '../../ui/ThemeSwitcher.svelte';
+  import SiteHeader from './SiteHeader.svelte';
+  import SiteFooter from './SiteFooter.svelte';
   let { heading, kind, initial, slug = '', published, theme }: { heading: string; kind: string; initial: PublicData; slug?: string; published: string[]; theme?: ThemeController } = $props();
   // The build snapshot is the hydration boundary; replace its comparison atomically.
   // svelte-ignore state_referenced_locally
@@ -24,6 +25,8 @@
   let enhanced = $state(false);
   let query = $state('');
   let sort = $state('cost');
+  // Null until the page runs: the strip then shows the snapshot's age rather than its day.
+  let now = $state<number | null>(null);
   const price = (n: number | null | undefined) => n == null ? 'Unavailable' : `${Number(n.toFixed(2))} p`;
   const transport = new HostedTransport();
   let candidates = $derived(activityCandidates(data));
@@ -31,7 +34,9 @@
   let decision = $derived(decisionAnswer(data, slug));
   let rows = $derived(ducatParts(data).filter(i => i.name.toLowerCase().includes(query.toLowerCase())).sort((a,b) => sort === 'cost' ? a.price! / a.ducats! - b.price! / b.ducats! : a.name.localeCompare(b.name)).slice(0, 60));
   onMount(() => {
-    if (kind === 'desktop' || kind === 'troubleshooting' || kind === 'not-found') return;
+    now = Date.now();
+    const clock = window.setInterval(() => { now = Date.now(); }, 60_000);
+    if (kind === 'desktop' || kind === 'troubleshooting' || kind === 'not-found') return () => window.clearInterval(clock);
     enhanced = true;
     status = 'Checking for a newer snapshot…';
     let active = true;
@@ -53,12 +58,12 @@
         if (active) status = 'Refresh unavailable. The displayed snapshot remains visible with its original date.';
       }
     });
-    return () => { active = false; stop(); };
+    return () => { active = false; stop(); window.clearInterval(clock); };
   });
 </script>
 <a class="skip-navigation" href="#public-content">Skip to content</a>
 <main data-shell class="landing public-page" id="public-content" tabindex="-1">
-  <header class="ui-toolbar public-brand"><a href="/">TennoWorth</a><span>What’s worth selling in Warframe</span></header>
+  <SiteHeader stamp={data.stamp} {now} />
   {#if !decision}<Links />{/if}
   <section class="ui-panel public-prose">
     <h1>{heading}</h1>
@@ -180,7 +185,7 @@
   </section>
   {#if decision}<Links />{/if}
   {#if kind === 'desktop'}<Faq />{/if}
-  <footer class="ui-toolbar public-footer"><a href="/">Market search</a><a href="https://github.com/tennoworth/tennoworth">Source code</a><a href="https://discord.gg/rTEsjdk8hy">Discord</a><span>Fan project. Not affiliated with Digital Extremes or warframe.market. Item images from the Warframe Wiki, © Digital Extremes.</span>{#if theme}<ThemeSwitcher {theme} compact />{/if}</footer>
+  <SiteFooter stamp={data.stamp} {theme} />
 </main>
 {#snippet itemLink(value: string)}
   {@const name = data.items.find(i => i.slug === value)?.name ?? value.replaceAll('_', ' ')}
