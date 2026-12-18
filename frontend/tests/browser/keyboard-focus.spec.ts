@@ -51,6 +51,13 @@ test('dismissing a market announcement hands focus to the view', async ({ page }
   await expect(heading(page)).toBeFocused();
 });
 
+test('Review report opens the feedback dialog on Report a bug', async ({ page }) => {
+  await shell(page, 'crash');
+  await page.getByRole('button', { name: 'Review report' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('link', { name: /^Report a bug/ })).toBeFocused();
+});
+
 test('Routines edit, add and limit keep the keyboard in place', async ({ page }) => {
   await shell(page);
   await openView(page, 'Routines');
@@ -165,7 +172,7 @@ test('Trade Session compares buyers under the row, with a visible focus mark', a
   await expect(compare).toBeFocused();
 });
 
-test('Retry scan keeps focus while it scans', async ({ page }) => {
+test('Retry scan keeps focus while it scans, and Report a bug opens on the bug option', async ({ page }) => {
   await shell(page);
   await page.getByRole('button', { name: /^Refresh/ }).click();
   await page.getByRole('button', { name: 'Scan game' }).click();
@@ -176,6 +183,8 @@ test('Retry scan keeps focus while it scans', async ({ page }) => {
   await expect(retry).toBeFocused();
   await expect(retry).toHaveText('Retry scan');
   await expect(retry).toBeFocused();
+  await page.locator('section.ui-notice').getByRole('button', { name: 'Report a bug' }).click();
+  await expect(page.getByRole('link', { name: /^Report a bug/ })).toBeFocused();
 });
 
 test('every riven row names its buttons after its own riven', async ({ page }) => {

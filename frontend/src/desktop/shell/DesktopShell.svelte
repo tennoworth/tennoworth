@@ -514,6 +514,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let statusStripRef = $state<StatusStrip>();
   let feedbackFromMore = false;
   function openFeedback() { feedbackRef.openFeedback(); }
+  function reportBug() { feedbackRef.openFeedback('bug'); }
 
   // A scan clears its last error as it starts, which would unmount the notice
   // and the focused Retry with it. The notice stays as it was until the scan
@@ -900,7 +901,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         <p data-shell>{t('crash.viewBody')}</p>
         <div data-shell class="ui-toolbar">
           <button data-shell type="button" class="btn primary" onclick={retryWorkspace}>{t('problems.retry')}</button>
-          <button data-shell type="button" class="btn" onclick={openFeedback}>{t('shell.reportBug')}</button>
+          <button data-shell type="button" class="btn" onclick={reportBug}>{t('shell.reportBug')}</button>
         </div>
       </section>
     {/snippet}
@@ -990,7 +991,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         <button data-shell data-scan-retry class="btn primary" onclick={retryScan} use:busy={inventory.pullingInventory}>{t(inventory.pullingInventory ? 'shell.scanning' : 'shell.retryScan')}</button>
         <button data-shell class="btn" onclick={() => updates.check({ announce: true })}>{t('shell.checkUpdates')}</button>
         <button data-shell class="btn" onclick={() => filters.setView('settings')}>{t('shell.nav.settings')}</button>
-        <button data-shell class="btn" onclick={openFeedback}>{t('shell.reportBug')}</button>
+        <button data-shell class="btn" onclick={reportBug}>{t('shell.reportBug')}</button>
         <button data-shell class="btn ghost" onclick={() => { inventory.error = null; inventory.pullError = null; focusLater(); }}>{t('shell.dismissScanError')}</button>
       </div>
     </section>
@@ -1018,7 +1019,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   {/if}
   <WatchOfferBanner onwatches={() => filters.setView('watches')} />
   <!-- Kept out of first run and of trading, where it would compete with the task. -->
-  <CrashNotice bind:outcome={crashOutcome} active={crashActive} take={() => transport.takeCrashNotice()} onreview={openFeedback} />
+  <CrashNotice bind:outcome={crashOutcome} active={crashActive} take={() => transport.takeCrashNotice()} onreview={reportBug} />
   <PriceSharingPrompt {transport} session={prompts} active={promptsActive && effectiveView !== 'settings'} onsettings={() => { settingsSection = 'price-sharing'; filters.setView('settings'); }} />
   <SupportPrompt session={prompts} active={promptsActive} />
     <DesktopUpdateBanner {updates} />
@@ -1052,7 +1053,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   onclose={() => { listing.reviewRowsOverride = null; listing.reviewSessionRequest = null; void protection.refresh(); void listing.refreshPendingPlan(); }}
 />
 
-  <WfmAuthDialogs bind:this={wfmAuthDialogsRef} onunlocked={(next) => { listing.handleWfmUnlocked(next); void protection.refresh(); }} onautherror={(error) => (wfmAuthFailure = error)} onreport={openFeedback} />
+  <WfmAuthDialogs bind:this={wfmAuthDialogsRef} onunlocked={(next) => { listing.handleWfmUnlocked(next); void protection.refresh(); }} onautherror={(error) => (wfmAuthFailure = error)} onreport={reportBug} />
 
 <ExportImportDialogs
   bind:this={exportImportRef}

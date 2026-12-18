@@ -45,8 +45,13 @@
     let mounted = true;
     const controls = () => [...node.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]')]
       .filter(el => !el.matches(':disabled, [tabindex="-1"]') && el.getClientRects().length > 0);
-    // Prices are what a review is for, so it opens on the first one.
-    queueMicrotask(() => { if (mounted) (node.querySelector<HTMLElement>('input.price:not(:disabled)') ?? controls()[0])?.focus(); });
+    // It opens on its title: no single key there changes the batch (Space on a
+    // tick box would untick a row, arrows on a price would change it).
+    queueMicrotask(() => {
+      if (!mounted) return;
+      const title = node.querySelector<HTMLElement>('#rm-title');
+      if (title) { title.tabIndex = -1; title.focus(); } else controls()[0]?.focus();
+    });
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); escape(); }
@@ -55,7 +60,7 @@
       const first = available[0];
       const last = available.at(-1);
       if (!node.contains(document.activeElement)) { event.preventDefault(); first?.focus(); }
-      else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (event.shiftKey && (document.activeElement === first || !available.includes(document.activeElement as HTMLElement))) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     };
     // A refresh disables its focused button briefly; browsers can move focus

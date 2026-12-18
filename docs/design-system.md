@@ -422,7 +422,8 @@ border as `.ui-field` does. Its reason, with what would pass ("10p or more
 passes"), is the field's tooltip and its `aria-describedby`; a scan rank past
 the item's top rank, which has no field, turns the rank text `--bad` with its
 reason as the tooltip. The footer repeats the first one with the item
-name in `--bad` beside the disabled Send. A batch keeps the rows the Advice
+name in `--bad` beside the disabled Send. The review opens with focus on its
+title, where no single key changes the batch; Tab moves into it. A batch keeps the rows the Advice
 column says to hold, but starts them unticked with a muted "Advice: hold" line
 under the name, so the player overrules the advice deliberately; a row listed
 on its own starts ticked. The live column's ▲ compares the
@@ -581,7 +582,8 @@ looks the same.
 
 After a panic, `CrashNotice.svelte` offers Review report once. It uses the
 `general-banner` pattern without a toned edge, says nothing has been sent, and
-opens the normal Send feedback preview. It waits until startup has looked for
+opens the normal Send feedback preview with focus on Report a bug, since the
+player asked to review a crash report. It waits until startup has looked for
 the saved scan and stays out of trading and listing review. It may appear on
 first run, unlike other prompts, because the first scan can be what crashed, and
 it doesn't count against their limits; no other prompt appears in that launch.
