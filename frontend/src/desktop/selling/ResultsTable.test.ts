@@ -315,7 +315,8 @@ describe('Top picks', () => {
     expect(cells).toHaveLength(2);
     expect(cells[0].querySelector('svg')).not.toBeNull();
     expect(cells[1].querySelector('svg')).toBeNull();
-    expect(cells[1].textContent).toBe('-');
+    // Starts-with rather than equality: a dash may carry a visually hidden reason after it.
+    expect(cells[1].textContent!.trim()).toMatch(/^-/);
   });
 
   it('keep the loading placeholder and the trade-cut row in step with the real table', () => {
