@@ -164,8 +164,12 @@ guessed from the name and category `path_to_info` carries for its WFM
 ordered list of candidates (`candidates`); `resolve` takes the first the
 state does not remember as a 404, so a wrong guess costs one request and the
 item moves to its next candidate on the following run, while a file already
-found keeps its place. A name with `&` or `'` tries the bare spelling, then
-the one that keeps them, which is the wiki's usual form. It runs from
+found keeps its place. When every candidate is a remembered 404, it takes the
+one asked longest ago, so the monthly retry walks them in turn. A slug takes
+one recorded file at most: sources sharing a name are different items (the
+Flawed mods), never a fallback. A part only `path_to_info` names tries its
+base item before its own name. A name with `&` or `'` tries the bare
+spelling, then the one that keeps them, which is the wiki's usual form. It runs from
 its own daily `tennoworth-art.timer`, never the sweep. The timer fires within
 a random hour, so a run is skipped only when the last one was under 20 hours
 ago; and when a sweep holds the output directory, `art` waits up to 30 minutes
