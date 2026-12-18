@@ -96,7 +96,14 @@ contract, so it lives in [`../AGENTS.md`](../AGENTS.md) rather than here.
 
 ## Pipeline output
 
-`scrape` runs the full WFM scrape to CSV; `build` renders `market.json` and
+`scrape` runs the full WFM scrape to CSV. It keeps an item that traded in the
+last 48 hours (`--min-volume`) or, with `--min-volume-28d`, one that averaged
+that many trades a day over the four weeks before and has a 90-day median: a
+relic that trades a few times a month is still something a player owns and
+wants priced. Such a row has `vol` 0 and `avg` at its 90-day median
+(`weighted_avg_48h`'s fallback); without a median it would publish `avg` 0,
+which Sell reads as worthless, so it is dropped. Statistics go first and
+decide the gate, so a dropped item never costs its orders request. `build` renders `market.json` and
 `wfstat-catalog.json` and is the complete snapshot/catalog generator. It also
 writes `market-public.json` just before `market.json`: the fields listed in
 `tests/fixtures/public-market/fields.json`, which the site's prerendered pages

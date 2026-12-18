@@ -60,7 +60,11 @@ sign() {
     -t "tennoworth-artifact $1" </dev/null >/dev/null &&
     mv -f "$PUBLISH/.$1.minisig.tmp" "$PUBLISH/$1.minisig"
 }
-SCRAPE_ARGS=(--filter "" --exclude "" --min-volume 1 --out "$CSV")
+# An item with no trade in 48 hours is still priced when it averaged 0.1 a day
+# over the four weeks before (about two trades): monthly relics and mods are
+# things players own. They cost an orders request each, about 16 more minutes
+# a sweep on 2026-12-18's catalogue.
+SCRAPE_ARGS=(--filter "" --exclude "" --min-volume 1 --min-volume-28d 0.1 --out "$CSV")
 # Daily medians move once a day and the 48-hour figures drift slowly, while
 # the order book moves every sweep. A replay of an observation corpus
 # (317 sweeps, 2026-09-16 to 2026-10-13) put six hours at 42% fewer requests

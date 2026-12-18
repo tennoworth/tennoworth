@@ -606,6 +606,11 @@ pub fn analyze_item(
 /// (8.0 → "8"), the int/float split the frozen CSVs carry; the fixture
 /// comparator parses numerically regardless.
 fn fmt_num(x: f64) -> String {
+    // An empty f64 sum is -0.0 (a row kept for its monthly trades has no
+    // 48-hour days), which would print as `-0`.
+    if x == 0.0 {
+        return "0".into();
+    }
     format!("{x}")
 }
 
@@ -719,6 +724,13 @@ pub struct ScrapeConfig {
     pub platform: String,
     pub limit: usize,
     pub min_volume: i64,
+    /// Also keep an item whose mean daily volume over the four weeks before
+    /// the 48-hour window (`vol_28d`, one decimal) reaches this, even with no
+    /// trade in the last 48 hours. A relic or mod that trades a few times a
+    /// month is still worth pricing for a player who owns one; on the 48-hour
+    /// gate alone about 970 such items dropped out of a sweep. Such an item
+    /// also needs a 90-day median to price it by. `0` turns it off.
+    pub min_volume_28d: f64,
     pub out: PathBuf,
     pub checkpoint_every: usize,
     pub max_coercions: u64,
@@ -739,6 +751,7 @@ impl Default for ScrapeConfig {
             platform: "pc".into(),
             limit: 0,
             min_volume: 5,
+            min_volume_28d: 0.0,
             out: PathBuf::from("wfm_results.csv"),
             checkpoint_every: 100,
             max_coercions: DEFAULT_MAX_COERCIONS,
@@ -821,10 +834,9 @@ fn first_seen(cache: Option<&Cache>, slug: &str, now: jiff::Timestamp) -> Option
 }
 
 /// Fetch and analyze one catalog item. The statistics call goes first: its 48h
-/// volume decides the min-volume gate on its own, so an item that would be
-/// dropped anyway never costs the orders call (~30% of the catalog is
-/// zero-volume over 48h). The kept set and every row in it are identical to
-/// fetching both unconditionally.
+/// and 28-day volumes decide the keep gate on their own, so an item that would
+/// be dropped anyway never costs the orders call. The kept set and every row
+/// in it are identical to fetching both unconditionally.
 fn scan_item(
     http: &dyn ScrapeHttp,
     sleeper: &dyn Sleeper,
@@ -884,7 +896,12 @@ fn scan_item(
         }
     };
 
-    if stage.volume_48h < cfg.min_volume as f64 {
+    // Kept for its monthly trades only with a 90-day baseline: with no 48-hour
+    // trade, `avg` is that median (`weighted_avg_48h`), and a series too short
+    // for one would publish `avg` 0, read as worthless by Sell.
+    let monthly =
+        cfg.min_volume_28d > 0.0 && stage.vol_28d >= cfg.min_volume_28d && stage.median_90d > 0.0;
+    if stage.volume_48h < cfg.min_volume as f64 && !monthly {
         return Ok(Scanned {
             row: None,
             entry,
@@ -1275,6 +1292,70 @@ mod tests {
         assert!(text.starts_with(&HEADER.join(",")));
         assert!(text.contains("volt_prime_barrel"));
         assert!(!text.contains("thin_item"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn an_item_traded_this_month_but_not_in_48h_is_kept_at_its_90_day_median() {
+        let day = |offset: i64| {
+            let date = jiff::civil::Date::constant(1970, 1, 1)
+                + market_domain::stamp::days(FIXTURE_TODAY - offset);
+            format!("{date}T00:00:00.000+00:00")
+        };
+        // Three trades in the four weeks before the 48h window (0.1 a day)
+        // and one older, none in the last 48 hours.
+        let rows: Vec<Value> = [80, 20, 12, 5]
+            .iter()
+            .map(|&d| json!({"datetime": day(d), "volume": 1, "median": 12}))
+            .collect();
+        let mut r: HashMap<String, Value> = HashMap::new();
+        r.insert(
+            format!("{API_ROOT}/v2/items"),
+            json!({"data": [{"slug": "monthly_relic", "i18n": {"en": {"name": "Monthly Relic"}}, "tags": ["relic"]}]}),
+        );
+        r.insert(
+            format!("{API_ROOT}/v1/items/monthly_relic/statistics"),
+            json!({"payload": {"statistics_closed": {"48hours": [], "90days": rows}}}),
+        );
+        r.insert(
+            format!("{API_ROOT}/v2/orders/item/monthly_relic"),
+            json!({"data": [ing("sell", 15)]}),
+        );
+        let http = FixtureScrapeHttp::new(r.clone());
+        let dir = std::env::temp_dir().join(format!("wfmscrape_monthly_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut c = cfg(&dir.join("run.csv"));
+        c.now = jiff::Timestamp::UNIX_EPOCH + market_domain::stamp::days(FIXTURE_TODAY);
+
+        // The 48-hour gate alone drops it, so the run keeps nothing.
+        assert!(run_scrape(&http, &NoopSleeper, &c).is_err());
+
+        c.min_volume_28d = 0.1;
+        let summary = run_scrape(&http, &NoopSleeper, &c).unwrap();
+        assert_eq!(summary.kept, 1);
+        let mut reader = csv::Reader::from_path(dir.join("run.csv")).unwrap();
+        let header = reader.headers().unwrap().clone();
+        let row = reader.records().next().unwrap().unwrap();
+        let col = |name: &str| &row[header.iter().position(|h| h == name).unwrap()];
+        assert_eq!(col("url_name"), "monthly_relic");
+        assert_eq!(col("volume_48h"), "0");
+        assert_eq!(col("avg_price_48h"), "12");
+        assert_eq!(col("vol_28d"), "0.1");
+
+        // Three trades on two days is no 90-day baseline: nothing to price it by.
+        let thin: Vec<Value> = [(20, 2), (12, 1)]
+            .iter()
+            .map(|&(d, v)| json!({"datetime": day(d), "volume": v, "median": 12}))
+            .chain(std::iter::once(
+                json!({"datetime": day(80), "volume": 0, "median": 0}),
+            ))
+            .collect();
+        r.insert(
+            format!("{API_ROOT}/v1/items/monthly_relic/statistics"),
+            json!({"payload": {"statistics_closed": {"48hours": [], "90days": thin}}}),
+        );
+        let http = FixtureScrapeHttp::new(r);
+        assert!(run_scrape(&http, &NoopSleeper, &c).is_err());
         std::fs::remove_dir_all(&dir).ok();
     }
 
