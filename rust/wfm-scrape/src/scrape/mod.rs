@@ -607,7 +607,7 @@ pub fn analyze_item(
 /// comparator parses numerically regardless.
 fn fmt_num(x: f64) -> String {
     // An empty f64 sum is -0.0 (a row kept for its monthly trades has no
-    // 48-hour days), which would print as `-0`.
+    // 48-hour days), which the CSV would carry as `-0`.
     if x == 0.0 {
         return "0".into();
     }
@@ -918,8 +918,11 @@ fn scan_item(
     let analyzed = analyze_orders(item, &stage, Some(orders), co)?;
     if let Some(analyzed) = &analyzed {
         // The book was actually read, so its emptiness is evidence the next
-        // sweep may act on.
-        entry.empty_book = analyzed.row.live_buys == 0 && analyzed.row.live_sells == 0;
+        // sweep may act on. An item kept for its monthly trades alone often
+        // has an empty book; that contradicts nothing, and would refetch its
+        // statistics every sweep.
+        entry.empty_book =
+            stage.volume_48h > 0.0 && analyzed.row.live_buys == 0 && analyzed.row.live_sells == 0;
     }
     Ok(Scanned {
         row: analyzed.map(|analyzed| analyzed.row),
@@ -1185,8 +1188,9 @@ pub fn run_scrape(
     // fresh timestamp. Fail instead, leaving `--out` untouched.
     if rows.is_empty() {
         return Err(format!(
-            "kept 0 of {total} scanned items (min-volume {}); refusing to replace {}",
+            "kept 0 of {total} scanned items (min-volume {}, min-volume-28d {}); refusing to replace {}",
             cfg.min_volume,
+            cfg.min_volume_28d,
             cfg.out.display()
         ));
     }
@@ -1315,7 +1319,7 @@ mod tests {
         );
         r.insert(
             format!("{API_ROOT}/v1/items/monthly_relic/statistics"),
-            json!({"payload": {"statistics_closed": {"48hours": [], "90days": rows}}}),
+            json!({"payload": {"statistics_closed": {"48hours": [], "90days": rows.clone()}}}),
         );
         r.insert(
             format!("{API_ROOT}/v2/orders/item/monthly_relic"),
@@ -1328,7 +1332,8 @@ mod tests {
         c.now = jiff::Timestamp::UNIX_EPOCH + market_domain::stamp::days(FIXTURE_TODAY);
 
         // The 48-hour gate alone drops it, so the run keeps nothing.
-        assert!(run_scrape(&http, &NoopSleeper, &c).is_err());
+        let err = run_scrape(&http, &NoopSleeper, &c).unwrap_err();
+        assert!(err.starts_with("kept 0 of"), "{err}");
 
         c.min_volume_28d = 0.1;
         let summary = run_scrape(&http, &NoopSleeper, &c).unwrap();
@@ -1354,8 +1359,41 @@ mod tests {
             format!("{API_ROOT}/v1/items/monthly_relic/statistics"),
             json!({"payload": {"statistics_closed": {"48hours": [], "90days": thin}}}),
         );
+        let http = FixtureScrapeHttp::new(r.clone());
+        let err = run_scrape(&http, &NoopSleeper, &c).unwrap_err();
+        assert!(err.starts_with("kept 0 of"), "{err}");
+
+        // An empty book on a monthly item is normal, not a reason to refetch
+        // its statistics next sweep.
+        r.insert(
+            format!("{API_ROOT}/v1/items/monthly_relic/statistics"),
+            json!({"payload": {"statistics_closed": {"48hours": [], "90days": rows}}}),
+        );
+        r.insert(
+            format!("{API_ROOT}/v2/orders/item/monthly_relic"),
+            json!({"data": []}),
+        );
+        let item = CatalogItem {
+            slug: "monthly_relic".into(),
+            name: "Monthly Relic".into(),
+            tags: vec![],
+            ducats: None,
+            max_rank: None,
+            subtypes: vec![],
+        };
         let http = FixtureScrapeHttp::new(r);
-        assert!(run_scrape(&http, &NoopSleeper, &c).is_err());
+        let scanned = scan_item(
+            &http,
+            &NoopSleeper,
+            &c,
+            None,
+            None,
+            &item,
+            &mut Coercions::new(),
+        )
+        .unwrap();
+        assert!(scanned.row.is_some());
+        assert!(!scanned.entry.empty_book);
         std::fs::remove_dir_all(&dir).ok();
     }
 

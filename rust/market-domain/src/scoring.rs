@@ -310,7 +310,14 @@ fn current_median(m: &ScoringMarketEntry) -> f64 {
 /// An item's price position, from its market entry alone. A scored row and a
 /// set answered outside the Sell table both read it, so a set's Advice cannot
 /// differ between them.
+///
+/// An item with no trade in 48 hours has no current price: its `median_now`
+/// is the median of its last traded day, which can be weeks old, so it gives
+/// no Sell now or Wait.
 pub fn price_timing(m: &ScoringMarketEntry) -> Timing {
+    if m.vol.is_some_and(|v| v <= 0.0) {
+        return Timing::Neutral;
+    }
     timing(current_median(m), m)
 }
 
@@ -495,6 +502,21 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn an_item_with_no_48h_trade_has_no_price_timing() {
+        let trough = |vol: f64| ScoringMarketEntry {
+            median_now: Some(12.0),
+            median_90d: Some(30.0),
+            vol: Some(vol),
+            low_sell: Some(12.0),
+            donch_top_90d: Some(50.0),
+            donch_bot_90d: Some(10.0),
+            ..Default::default()
+        };
+        assert_eq!(price_timing(&trough(1.0)), Timing::Hold);
+        assert_eq!(price_timing(&trough(0.0)), Timing::Neutral);
     }
 
     #[test]

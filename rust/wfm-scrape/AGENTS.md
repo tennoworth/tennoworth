@@ -102,10 +102,12 @@ that many trades a day over the four weeks before and has a 90-day median: a
 relic that trades a few times a month is still something a player owns and
 wants priced. Such a row has `vol` 0 and `avg` at its 90-day median
 (`weighted_avg_48h`'s fallback); without a median it would publish `avg` 0,
-which Sell reads as worthless, so it is dropped. Statistics go first and
-decide the gate, so a dropped item never costs its orders request. `build` renders `market.json` and
-`wfstat-catalog.json` and is the complete snapshot/catalog generator. It also
-writes `market-public.json` just before `market.json`: the fields listed in
+which Sell reads as worthless, so it is dropped. Its `median_now` is its last
+traded day's, so `scoring::price_timing` gives it no Sell now or Wait, and its
+empty book is not the `empty_book` contradiction that refetches statistics.
+Statistics go first and decide the gate, so a dropped item never costs its
+orders request. `build` renders `market.json` and `wfstat-catalog.json` and is
+the complete snapshot/catalog generator. It also writes `market-public.json` just before `market.json`: the fields listed in
 `tests/fixtures/public-market/fields.json`, which the site's prerendered pages
 refresh from (the frontend checks they give the same page data), and
 `market-home.json`, the snapshot without the desktop-only fields in
