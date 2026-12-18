@@ -48,7 +48,15 @@ let resumeErr = $derived(listing.resumeResults.filter(r => r.status !== 'ok').le
 </script>
 
   {#if listing.pendingPlan || listing.resumePhase !== 'idle'}
-    <section data-shell class="card ui-panel pending-banner" bind:this={root}>
+    <!-- The edge follows the phase: a failure is red, a batch to resume is an
+         action, and only listings whose outcome is unknown are a caution. -->
+    {@const settled = !['running', 'done', 'error'].includes(listing.resumePhase) && !!listing.pendingPlan}
+    {@const interrupted = settled && !!batch}
+    <section data-shell class="card ui-panel pending-banner"
+      class:failed={listing.resumePhase === 'error' || (settled && (!batch || !!listing.durabilityError))}
+      class:uncertain={interrupted && !listing.durabilityError && uncertainRemaining > 0}
+      class:act={interrupted && !listing.durabilityError && uncertainRemaining === 0}
+      bind:this={root}>
       {#if listing.resumePhase === 'running'}
         <div data-shell class="row">
           <div data-shell class="src">
@@ -74,7 +82,7 @@ let resumeErr = $derived(listing.resumeResults.filter(r => r.status !== 'ok').le
       {:else if listing.resumePhase === 'error'}
         <div data-shell class="row">
           <div data-shell class="src">
-            <span data-shell class="dot stale" aria-hidden="true"></span>
+            <span data-shell class="dot failed" aria-hidden="true"></span>
             <strong data-shell>{t('listing.resumeFailed')}</strong>
             <span data-shell class="muted bad">{listing.resumeError}</span>
           </div>
@@ -110,7 +118,7 @@ let resumeErr = $derived(listing.resumeResults.filter(r => r.status !== 'ok').le
       {:else if listing.pendingPlan}
         <div data-shell class="row">
           <div data-shell class="src">
-            <span data-shell class="dot stale" aria-hidden="true"></span>
+            <span data-shell class="dot failed" aria-hidden="true"></span>
             <strong data-shell>{t('listing.completedSaved')}</strong>
             <span data-shell class="muted">{listing.durabilityError ?? t('listing.notCleared')}</span>
           </div>

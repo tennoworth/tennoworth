@@ -37,6 +37,9 @@ import type { DesktopServices } from '../../contracts/services';
     /** Desktop lock-state rejection → parent opens the saved sign-in, or the
      *  sign-in dialog when there is none. */
     onauthrequired?: (code: 'needs_login' | 'needs_unlock') => void;
+    /** The session onauthrequired last fired for, shared by every orders
+     *  view so a remounted one does not ask again; own state when absent. */
+    asked?: { epoch?: number };
     /** Age of `market`, e.g. "3 d ago"; null when unknown. The snapshot can lag
      *  far behind its usual three-hour cadence, so its age is shown, not assumed. */
     marketStaleness?: string | null;
@@ -64,6 +67,12 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   const liveTop = new LiveTopController(services);
   type Phase = 'idle' | 'loading' | 'locked' | 'done' | 'error';
   let phase = $state<Phase>('idle');
+  // Which dialog the locked state needs, so the panel can offer it.
+  let authCode = $state<'needs_login' | 'needs_unlock' | null>(null);
+  // The session the dialog last opened by itself for. A saved sign-in the
+  // keyring will not open fails the same way on every load, so asking again
+  // on each visit and Refresh only put the same dialog back in the way.
+  const asked = input.asked ?? {};
   let error = $state<string | null>(null);
   let orders = $state<OwnOrder[]>([]);
   let busyIds = $state<Set<string>>(new Set());
@@ -113,9 +122,14 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
         // the sessionEpoch bump re-fires this fetch on success.
         if (e instanceof DesktopCmdError && (e.code === 'needs_login' || e.code === 'needs_unlock')) {
           phase = 'locked';
+          authCode = e.code;
           // A hidden view never asks for sign-in: the user may have just
-          // logged out elsewhere. Returning to it loads again and asks then.
-          if (input.active ?? true) input.onauthrequired?.(e.code);
+          // signed out elsewhere. Returning to it loads again and asks then,
+          // once per session; after that the panel offers the dialog.
+          if ((input.active ?? true) && asked.epoch !== (input.sessionEpoch ?? 0)) {
+            asked.epoch = input.sessionEpoch ?? 0;
+            input.onauthrequired?.(e.code);
+          }
           return;
         }
         error = humanError(e);
@@ -601,7 +615,14 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     const key = d.kind === 'overpriced' ? (d.thin ? 'orders.drift.whyOverThin' : 'orders.drift.whyOver') : (d.thin ? 'orders.drift.whyUnderThin' : 'orders.drift.whyUnder');
     return t(key, { price: d.suggested, pct });
   }
+  /** Opens the dialog the locked state needs; `needs_login` for Sign in again. */
+  function requestAuth(code: 'needs_login' | 'needs_unlock' | null = authCode): void {
+    if (code) input.onauthrequired?.(code);
+  }
+
   return {
+    requestAuth,
+    get authCode() { return authCode; },
     dismissToast,
     dispose,
     loadOrders,

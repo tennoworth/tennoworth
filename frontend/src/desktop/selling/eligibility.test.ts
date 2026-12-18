@@ -24,7 +24,8 @@ function ready(over: Partial<EligibilityInputs> = {}): EligibilityInputs {
 
 describe('listingBlockReason', () => {
   it.each([
-    { name: 'locked session before unread listings', over: { wfmUnlocked: false, unchecked: 1 }, reason: 'Connect WFM to check current listings before posting.' },
+    { name: 'signed out before unread listings', over: { wfmUnlocked: false, unchecked: 1 }, reason: 'Sign in to warframe.market to check your current listings before posting.' },
+    { name: 'locked session before unread listings', over: { wfmUnlocked: false, wfmSignedIn: true, unchecked: 1 }, reason: 'Unlock warframe.market to check your current listings before posting.' },
     { name: 'unchecked rows', over: { unchecked: 1 }, reason: 'Current WFM listings could not be checked. Recheck before posting.' },
     { name: 'every row checked', over: { unchecked: 0 }, reason: null },
   ])('checks account and live-listing evidence: $name', ({ over, reason }) => {
@@ -128,5 +129,8 @@ describe('listingActionLabel', () => {
     expect(listingActionLabel(ready({ unknown: 1 }))).toBe('Recheck protection');
     // Nothing unknown means nothing to recheck, not a blocked gate.
     expect(listingActionLabel(ready({ unknown: 0 }))).toBe('Check WFM listings');
+    // The listings check opens the account's dialog first, so it says which.
+    expect(listingActionLabel(ready({ wfmUnlocked: false }))).toBe('Sign in to warframe.market');
+    expect(listingActionLabel(ready({ wfmUnlocked: false, wfmSignedIn: true }))).toBe('Unlock warframe.market');
   });
 });

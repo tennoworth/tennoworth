@@ -48,7 +48,7 @@
   <div class="ui-setting-copy">
     <label for="health-tolerance">{t('settings.healthTolerance')}</label>
     <p>{t('settings.healthToleranceHelp')}</p>
-    {#if toleranceError}<p class="ui-notice" data-tone="warn" role="alert">{toleranceError}</p>{/if}
+    {#if toleranceError}<p class="ui-notice" data-tone="bad" role="alert">{toleranceError}</p>{/if}
   </div>
   <div class="ui-setting-control">
     <span class="tolerance">

@@ -17,6 +17,8 @@
   let pop = $state<HTMLDivElement>();
   /** Horizontal nudge that keeps the menu inside the window wherever the strip wrapped the trigger. */
   let shift = $state(0);
+  /** Room below the strip, so a short window scrolls the menu instead of cutting it off. */
+  let room = $state<number | null>(null);
   const keepChoices: (number | null)[] = [null, ...PRESENCE_KEEP_FOR_CHOICES];
   // Every word the trigger can show, so its width never depends on which one
   // is showing. A changing width rewrapped the status strip and moved the
@@ -27,7 +29,7 @@
   let usable = $derived(presenceUsable(status));
   let problem = $derived(status ? presenceProblem(status) : null);
   let aside = $derived(status ? presenceAside(status) : null);
-  let tone = $derived(status?.problem === 'not_verified' ? 'bad' : status && presenceHiddenWhilePlaying(status) ? 'warn' : null);
+  let tone = $derived(status?.problem === 'not_verified' ? 'bad' : status && presenceHiddenWhilePlaying(status) ? 'act' : null);
 
   $effect(() => {
     if (!open) return;
@@ -59,6 +61,7 @@
       if (right > innerWidth - gutter) next = innerWidth - gutter - right;
       if (left + next < gutter) next = gutter - left;
       shift = next;
+      room = Math.max(0, innerHeight - box.top - gutter);
     };
     fit();
     addEventListener('resize', fit);
@@ -104,8 +107,10 @@
       <span class="sizer btn primary xs go" aria-hidden="true">{t('presence.goOnline')}</span>
     </span>
     {#if open}
-      <div id="presence-menu" class="pop" data-tauri-drag-region="false" role="dialog" aria-label={t('presence.menu')} bind:this={pop} style:translate="{shift}px 0" use:closeOnFocusOut={{ trigger: () => trigger, close: () => (open = false) }}>
+      <div id="presence-menu" class="pop" data-tauri-drag-region="false" role="dialog" aria-label={t('presence.menu')} bind:this={pop} style:translate="{shift}px 0" style:max-height={room == null ? undefined : `${room}px`} use:closeOnFocusOut={{ trigger: () => trigger, close: () => (open = false) }}>
         <p class="head">{t('presence.buyersSee')}</p>
+        <!-- First, because it is why the choices below are off. -->
+        {#if problem}<p class="note bad">{problem}</p>{/if}
         <fieldset bind:this={choices} disabled={!usable}>
           <legend class="visually-hidden">{t('presence.status')}</legend>
           {#each PRESENCE_CHOICES as choice (choice)}
@@ -129,11 +134,10 @@
           <input type="checkbox" checked={status.settings.followGame} use:busy={presence.savingSettings} onchange={(e) => void presence.saveSettings({ ...status.settings, followGame: e.currentTarget.checked })}>
           <span class="txt"><b>{t('presence.follow')}</b><small>{t('presence.followShort', { closed: presenceLabel(status.settings.whenClosed) })}</small></span>
         </label>
-        <p class="now">{presenceLine(status)}</p>
+        {#if !problem}<p class="now">{presenceLine(status)}</p>{/if}
         {#if status.followPaused}
           <div class="note">{t('presence.pausedNote')} <button type="button" class="btn xs" onclick={() => { trigger?.focus(); void presence.followNow(); }}>{t('presence.followNow')}</button></div>
         {/if}
-        {#if problem}<p class="note bad">{problem}</p>{/if}
         {#if presence.error}<p class="note bad" role="alert">{presence.error}</p>{/if}
         {#if onsettings}
           <hr>
@@ -153,9 +157,10 @@
     color: var(--fg); background: transparent; border: 1px solid var(--border); border-radius: var(--radius-ctl); cursor: pointer; white-space: nowrap;
   }
   .trigger:hover { border-color: var(--accent); }
-  /* Playing while Invisible: the action-needed edge. */
+  /* Playing while Invisible: the ink action edge, since going online is
+     something to do, not a reason to distrust anything. */
   /* The edge is drawn inside the existing padding: widening the trigger here rewrapped the strip. */
-  .trigger[data-tone="warn"] { border-color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
+  .trigger[data-tone="act"] { border-color: var(--fg); box-shadow: inset 3px 0 0 var(--fg); }
   .trigger[data-tone="bad"] { border-color: var(--bad); }
   .aside { display: inline-grid; align-items: center; justify-items: start; }
   .aside > * { grid-area: 1 / 1; }
@@ -172,6 +177,7 @@
     display: flex; flex-direction: column; width: min(19rem, calc(100vw - 2rem)); padding: var(--s2) 0;
     font: var(--text-control)/1.35 var(--font-body); text-transform: none; letter-spacing: normal; white-space: normal;
     color: var(--fg); background: var(--panel-2); border: 1px solid var(--fg); box-shadow: var(--shadow-pop);
+    overflow-y: auto; overscroll-behavior: contain;
   }
   .head, .k { margin: 0; padding: var(--s1) var(--s3) var(--s2); font: 600 var(--text-caption)/1.3 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
   .k { padding: 0; }
@@ -186,7 +192,7 @@
   .keep { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s1) var(--s3) var(--s2); }
   hr { width: 100%; margin: var(--s1) 0; border: 0; border-top: 1px var(--rule) var(--hairline); }
   .now { margin: 0; padding: var(--s1) var(--s3); font-size: var(--text-caption); color: var(--muted); }
-  .note { margin: var(--s1) var(--s3); padding-left: var(--s3); border-left: 3px solid var(--warn); font-size: var(--text-caption); line-height: var(--leading-body); color: var(--fg); }
+  .note { margin: var(--s1) var(--s3); padding-left: var(--s3); border-left: 3px solid var(--fg); font-size: var(--text-caption); line-height: var(--leading-body); color: var(--fg); }
   .note.bad { border-left-color: var(--bad); }
   .note .btn { margin-top: var(--s2); }
   .more { padding: var(--s2) var(--s3) var(--s1); text-align: left; font: inherit; font-size: var(--text-caption); color: var(--fg); background: transparent; border: 0; cursor: pointer; }

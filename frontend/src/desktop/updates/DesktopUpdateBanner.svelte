@@ -11,7 +11,7 @@
 </script>
 
 {#if (updates.announced || updates.info?.available) && !updates.dismissed}
-  <div class="card ui-panel warn-banner general-banner" role="status" data-testid="update-banner">
+  <div class="card ui-panel action-banner general-banner" role="status" data-testid="update-banner">
     <div class="gb-body">
       {#if updates.installed}
         <Rich text={t('update.installed', { version: updates.info?.version ?? '' })} />

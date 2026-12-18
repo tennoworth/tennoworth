@@ -809,6 +809,30 @@ msgctxt "sell.unlockToCount"
 msgid "Unlock warframe.market to count each pick’s trades exactly."
 msgstr "Desbloquea warframe.market para contar con exactitud los intercambios de cada recomendación."
 
+#. Tooltip on the trades-left line.
+#, fuzzy
+msgctxt "sell.signInToCount"
+msgid "Sign in to warframe.market to count each pick’s trades exactly."
+msgstr "Inicia sesión en warframe.market para contar con exactitud los intercambios de cada sugerencia."
+
+#. Under the Top picks heading while their List buttons are off.
+#, fuzzy
+msgctxt "sell.picksSignIn"
+msgid "Sign in to warframe.market to list these picks."
+msgstr "Inicia sesión en warframe.market para publicar estas sugerencias."
+
+#. Under the Top picks heading while their List buttons are off.
+#, fuzzy
+msgctxt "sell.picksUnlock"
+msgid "Unlock warframe.market to list these picks."
+msgstr "Desbloquea warframe.market para publicar estas sugerencias."
+
+#. Tooltip on the trades-left line while signed in.
+#, fuzzy
+msgctxt "sell.bulkUnknown"
+msgid "warframe.market hasn’t said yet which items trade in bulk, so each pick’s trades are a range."
+msgstr "warframe.market aún no ha indicado qué objetos se venden por lotes, así que los intercambios de cada sugerencia son un rango."
+
 #. Trades-left line. A player has a daily limit of trades.
 #, fuzzy
 msgctxt "sell.noTradesLeft"
@@ -963,8 +987,8 @@ msgstr "{lo}–{hi} intercambios"
 #. Tooltip on a trade range.
 #, fuzzy
 msgctxt "sell.tradeRangeTitle"
-msgid "Bulk items move up to 6 copies per trade, others one. Which this is needs an unlocked warframe.market session."
-msgstr "Los objetos en lote mueven hasta 6 copias por intercambio; los demás, una. Saber cuál es requiere una sesión desbloqueada de warframe.market."
+msgid "Bulk items move up to 6 copies per trade, others one. warframe.market says which while you’re signed in."
+msgstr "Los objetos por lotes se venden hasta 6 copias por intercambio; los demás, una. warframe.market indica cuál es mientras tienes la sesión iniciada."
 
 #. Tag: few trades, so a buyer may take a while.
 #. Max 8 characters.
@@ -3727,11 +3751,17 @@ msgctxt "keep.details"
 msgid "Quantity details"
 msgstr "Detalles de cantidad"
 
-#. Button: sign in to warframe.market.
+#. Button: opens the warframe.market sign-in.
 #, fuzzy
-msgctxt "keep.connectWfm"
-msgid "Connect WFM"
-msgstr "Conectar WFM"
+msgctxt "keep.signIn"
+msgid "Sign in to warframe.market"
+msgstr "Entrar en warframe.market"
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "keep.unlock"
+msgid "Unlock warframe.market"
+msgstr "Desbloquear warframe.market"
 
 #. Explanation.
 #, fuzzy
@@ -4671,7 +4701,7 @@ msgctxt "sets.healthy"
 msgid "Healthy set volume."
 msgstr "Volumen de conjuntos saludable."
 
-#. Explanation. Keep <bad> and <good> around the prices; they colour them.
+#. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
 msgctxt "sets.buy"
 msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
@@ -4779,11 +4809,17 @@ msgctxt "listing.block.someUnknown"
 msgid "Protection quantities are unavailable for some items. Recheck before listing."
 msgstr "Las cantidades protegidas no están disponibles para algunos objetos. Vuelve a comprobar antes de publicar."
 
-#. Why listing is blocked. WFM = warframe.market.
+#. Why listing is blocked.
 #, fuzzy
 msgctxt "listing.block.connect"
-msgid "Connect WFM to check current listings before posting."
-msgstr "Conecta WFM para revisar tus publicaciones actuales antes de publicar."
+msgid "Sign in to warframe.market to check your current listings before posting."
+msgstr "Inicia sesión en warframe.market para revisar tus publicaciones actuales antes de publicar."
+
+#. Why listing is blocked: the saved sign-in is not opened yet.
+#, fuzzy
+msgctxt "listing.block.unlock"
+msgid "Unlock warframe.market to check your current listings before posting."
+msgstr "Desbloquea warframe.market para revisar tus publicaciones actuales antes de publicar."
 
 #. Why listing is blocked.
 #, fuzzy
@@ -4811,6 +4847,20 @@ msgstr "Revisar objetivo"
 msgctxt "listing.action.recheck"
 msgid "Recheck protection"
 msgstr "Comprobar protección"
+
+#. Button that clears the block.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "listing.action.signIn"
+msgid "Sign in to warframe.market"
+msgstr "Entrar en warframe.market"
+
+#. Button that clears the block.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "listing.action.unlock"
+msgid "Unlock warframe.market"
+msgstr "Desbloquear warframe.market"
 
 #. Review dialog warning.
 #, fuzzy
@@ -5110,14 +5160,14 @@ msgstr "Elige una cantidad entera positiva y una referencia de publicación vál
 #. Error.
 #, fuzzy
 msgctxt "buyers.error.unavailable"
-msgid "Buyer coverage is unavailable. Check buyers to try again."
-msgstr "La cobertura de compradores no está disponible. Consulta los compradores para reintentarlo."
+msgid "Buyer coverage is unavailable. Refresh buyers to try again."
+msgstr "La cobertura de compradores no está disponible. Actualiza los compradores para volver a intentarlo."
 
 #. Error.
 #, fuzzy
 msgctxt "buyers.error.locked"
-msgid "Unlock your WFM account, then check again to exclude your own orders."
-msgstr "Desbloquea tu cuenta de WFM y vuelve a consultar para excluir tus propias órdenes."
+msgid "Unlock warframe.market, then refresh buyers to leave out your own orders."
+msgstr "Desbloquea warframe.market y luego actualiza los compradores para dejar fuera tus propias órdenes."
 
 #. Error.
 #, fuzzy
@@ -5939,8 +5989,8 @@ msgstr "Orientación estimada"
 #. Notice.
 #, fuzzy
 msgctxt "shell.estimatedNote"
-msgid "Estimates apply your keep rules. Existing WFM listings are not subtracted. Check WFM listings before posting."
-msgstr "Las estimaciones aplican tus reglas de reserva. No se restan las publicaciones existentes en WFM. Revisa tus publicaciones en WFM antes de publicar."
+msgid "Estimates apply your keep rules. Your current warframe.market listings are not subtracted until they are checked."
+msgstr "Las estimaciones aplican tus reglas de conservación. Tus publicaciones actuales en warframe.market no se restan hasta que se comprueben."
 
 #. Link to a donation page.
 #. Max 18 characters.
@@ -6618,11 +6668,17 @@ msgctxt "orders.fetching"
 msgid "Fetching orders…"
 msgstr "Obteniendo órdenes…"
 
-#. Panel status.
+#. Panel status: the saved sign-in is not opened.
 #, fuzzy
 msgctxt "orders.unlockRequired"
-msgid "unlock required"
-msgstr "hay que desbloquear"
+msgid "locked"
+msgstr "bloqueada"
+
+#. Panel status.
+#, fuzzy
+msgctxt "orders.signedOut"
+msgid "signed out"
+msgstr "sesión cerrada"
 
 #. Panel status.
 #, fuzzy
@@ -6859,6 +6915,30 @@ msgstr "No se pudieron cargar las órdenes: {error}"
 msgctxt "orders.unlockToSee"
 msgid "Unlock warframe.market to see your orders."
 msgstr "Desbloquea warframe.market para ver tus órdenes."
+
+#. In place of the table.
+#, fuzzy
+msgctxt "orders.signInToSee"
+msgid "Sign in to warframe.market to see your orders."
+msgstr "Inicia sesión en warframe.market para ver tus órdenes."
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "orders.unlock"
+msgid "Unlock"
+msgstr "Desbloquear"
+
+#. Button: opens the warframe.market sign-in.
+#, fuzzy
+msgctxt "orders.signIn"
+msgid "Sign in"
+msgstr "Iniciar sesión"
+
+#. Button: replaces a saved sign-in that cannot be opened.
+#, fuzzy
+msgctxt "orders.signInAgain"
+msgid "Sign in again"
+msgstr "Volver a iniciar sesión"
 
 #. In place of the table.
 #, fuzzy
@@ -8999,20 +9079,26 @@ msgstr "Comprobando la sesión…"
 #. Account status.
 #, fuzzy
 msgctxt "settings.unlocked"
-msgid "Signed in · session unlocked"
-msgstr "Sesión iniciada · desbloqueada"
+msgid "Signed in"
+msgstr "Sesión iniciada"
 
-#. Account status.
+#. Account status: the saved sign-in is not opened yet; Unlock opens it.
 #, fuzzy
 msgctxt "settings.locked"
-msgid "Signed in · session locked"
+msgid "Signed in · locked"
 msgstr "Sesión iniciada · bloqueada"
+
+#. Summary card: signed in, but the saved sign-in is not opened yet.
+#, fuzzy
+msgctxt "settings.lockedWord"
+msgid "Locked"
+msgstr "Bloqueada"
 
 #. Account status.
 #, fuzzy
 msgctxt "settings.signedOut"
-msgid "Not signed in"
-msgstr "Sin sesión iniciada"
+msgid "Signed out"
+msgstr "Sesión cerrada"
 
 #. Cadence option.
 #, fuzzy
@@ -9056,17 +9142,17 @@ msgctxt "settings.notReading"
 msgid "Reward screens are not read."
 msgstr "No se leen las pantallas de recompensas."
 
-#. Summary; line says what buyers see.
+#. Summary card while signed out.
 #, fuzzy
-msgctxt "settings.sessionUnlocked"
-msgid "{line} · session unlocked"
-msgstr "{line} · sesión desbloqueada"
+msgctxt "settings.signInToUse"
+msgid "Sign in to list and show your status"
+msgstr "Inicia sesión para publicar y mostrar tu estado"
 
-#. Summary.
+#. Summary card while the saved sign-in is locked.
 #, fuzzy
-msgctxt "settings.encryptedLogin"
-msgid "Encrypted login on this device"
-msgstr "Inicio de sesión cifrado en este dispositivo"
+msgctxt "settings.unlockToUse"
+msgid "Unlock to show or change your status"
+msgstr "Desbloquea para mostrar o cambiar tu estado"
 
 #. Screen reader name of the jump links.
 #, fuzzy
@@ -9321,33 +9407,56 @@ msgstr "Sesión de la cuenta"
 
 #. Setting help.
 #, fuzzy
-#| msgid "Logging out removes the encrypted login saved on this device, forgets its remembered unlock key, and discards any interrupted local listing batch. Your listings on warframe.market are not changed."
 msgctxt "settings.logoutHelp"
-msgid "Logging out removes the encrypted login saved on this device and forgets its remembered unlock key. Resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
-msgstr "Cerrar sesión elimina el inicio de sesión cifrado guardado en este dispositivo, olvida su clave de desbloqueo recordada y descarta cualquier lote local de publicaciones interrumpido. Tus publicaciones en warframe.market no cambian."
+msgid "Signing out removes the encrypted sign-in saved on this device and forgets its remembered unlock key. Resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
+msgstr "Cerrar sesión elimina la sesión cifrada guardada en este dispositivo y olvida su clave de desbloqueo. Antes reanuda o descarta el lote de publicaciones guardado. Tus publicaciones en warframe.market no cambian."
 
-#. Setting help.
+#. Setting help while signed out.
 #, fuzzy
-msgctxt "settings.manageLogin"
-msgid "Manage the encrypted login saved on this device."
-msgstr "Gestiona el inicio de sesión cifrado guardado en este dispositivo."
+msgctxt "settings.signInHelp"
+msgid "Sign in to list, reprice and show your status on warframe.market. The sign-in is saved encrypted on this device."
+msgstr "Inicia sesión para publicar, cambiar precios y mostrar tu estado en warframe.market. La sesión se guarda cifrada en este dispositivo."
+
+#. Setting help while the saved sign-in is locked.
+#, fuzzy
+msgctxt "settings.lockedHelp"
+msgid "Your sign-in is saved on this device but not opened yet. Unlock opens it without asking for anything. Signing out removes it and forgets its unlock key; resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
+msgstr "Tu sesión está guardada en este dispositivo pero aún no se ha abierto. Desbloquear la abre sin pedirte nada. Cerrar sesión la elimina y olvida su clave de desbloqueo; antes reanuda o descarta el lote de publicaciones guardado. Tus publicaciones en warframe.market no cambian."
+
+#. Button: opens the warframe.market sign-in.
+#, fuzzy
+msgctxt "settings.signIn"
+msgid "Sign in"
+msgstr "Iniciar sesión"
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "settings.unlock"
+msgid "Unlock"
+msgstr "Desbloquear"
+
+#. Inline question before signing out.
+#, fuzzy
+msgctxt "settings.askLogout"
+msgid "Sign out of warframe.market on this device?"
+msgstr "¿Cerrar sesión de warframe.market en este dispositivo?"
 
 #. Button while busy.
 #, fuzzy
 msgctxt "settings.loggingOut"
-msgid "Logging out…"
+msgid "Signing out…"
 msgstr "Cerrando sesión…"
 
-#. Button.
+#. Button that answers the sign-out question.
 #, fuzzy
 msgctxt "settings.confirmLogout"
-msgid "Confirm log out"
-msgstr "Confirmar cierre de sesión"
+msgid "Sign out now"
+msgstr "Cerrar ya"
 
 #. Button.
 #, fuzzy
 msgctxt "settings.logout"
-msgid "Log out"
+msgid "Sign out"
 msgstr "Cerrar sesión"
 
 #. Button.
@@ -9359,7 +9468,7 @@ msgstr "Cancelar"
 #. Error.
 #, fuzzy
 msgctxt "settings.logoutFailed"
-msgid "Couldn’t log out: {error}"
+msgid "Couldn’t sign out: {error}"
 msgstr "No se pudo cerrar sesión: {error}"
 
 #. Section heading and link.
@@ -9900,6 +10009,24 @@ msgctxt "prices.delete"
 msgid "Delete recent reports"
 msgstr "Borrar informes recientes"
 
+#. Inline question before deleting.
+#, fuzzy
+msgctxt "prices.askDelete"
+msgid "Delete this install’s reports from this week and last week? This can’t be undone."
+msgstr "¿Eliminar los informes de esta instalación de esta semana y la anterior? No se puede deshacer."
+
+#. Button that answers the question.
+#, fuzzy
+msgctxt "prices.confirmDelete"
+msgid "Delete reports"
+msgstr "Eliminar informes"
+
+#. Button.
+#, fuzzy
+msgctxt "prices.cancelDelete"
+msgid "Cancel"
+msgstr "Cancelar"
+
 #. Terms.
 #, fuzzy
 msgctxt "prices.terms1"
@@ -10322,6 +10449,12 @@ msgctxt "inbox.pages"
 msgid "Notification pages"
 msgstr "Páginas de notificaciones"
 
+#. In a Baro notice, after an item name: what the item sells for per 100 ducats it costs. price is a number with one decimal.
+#, fuzzy
+msgctxt "note.per100Ducats"
+msgid "{price} plat per 100 ducats"
+msgstr "{price} plat por cada 100 ducados"
+
 #. Notification category.
 #, fuzzy
 msgctxt "note.cat.trades"
@@ -10471,12 +10604,6 @@ msgstr "a los precios de venta de la última instantánea"
 msgctxt "note.atSnapshot"
 msgid "at snapshot asking prices"
 msgstr "a los precios de venta de la instantánea"
-
-#. Platinum per ducat.
-#, fuzzy
-msgctxt "note.perDucat"
-msgid "{price}p/ducat"
-msgstr "{price}p/ducado"
 
 #. Note.
 #, fuzzy
@@ -10828,7 +10955,7 @@ msgstr "La ventana de warframe.market se cerró antes de que iniciaras sesión."
 #. Dialog heading.
 #, fuzzy
 msgctxt "auth.loginTitle"
-msgid "Log in to warframe.market"
+msgid "Sign in to warframe.market"
 msgstr "Iniciar sesión en warframe.market"
 
 #. Dialog text. WFM = warframe.market.
@@ -10837,6 +10964,12 @@ msgstr "Iniciar sesión en warframe.market"
 msgctxt "auth.loginLede"
 msgid "You sign in on warframe.market’s own page - your WFM password never passes through TennoWorth. The sign-in is saved encrypted on this device, so you stay signed in."
 msgstr "Inicias sesión en la propia página de warframe.market: tu contraseña de WFM nunca pasa por TennoWorth. El token de sesión se cifra en este PC con una frase de contraseña que tú eliges."
+
+#. Dialog text in the paste-a-token mode.
+#, fuzzy
+msgctxt "auth.tokenLede"
+msgid "Sign in on warframe.market in your own browser, then paste its session token here. TennoWorth checks it with warframe.market and saves it encrypted on this device."
+msgstr "Inicia sesión en warframe.market en tu propio navegador y pega aquí su token de sesión. TennoWorth lo comprueba con warframe.market y lo guarda cifrado en este dispositivo."
 
 #. Field label; the token guide refers to it.
 #, fuzzy
@@ -10954,6 +11087,36 @@ msgctxt "auth.unlocking"
 msgid "Unlocking…"
 msgstr "Desbloqueando…"
 
+#. Unlock error on Linux. Keep the product names.
+#, fuzzy
+msgctxt "auth.keyring"
+msgid "Your system’s password store (GNOME Keyring or KWallet) didn’t answer. Start or unlock it, then Try again. Or sign in again: without a password store, TennoWorth keeps the key in a file only your user account can read."
+msgstr "El almacén de contraseñas del sistema (GNOME Keyring o KWallet) no respondió. Inícialo o desbloquéalo y pulsa Reintentar. O vuelve a iniciar sesión: sin almacén de contraseñas, TennoWorth guarda la clave en un archivo que solo tu cuenta de usuario puede leer."
+
+#. Unlock error on Windows. Keep the product name.
+#, fuzzy
+msgctxt "auth.keyringWindows"
+msgid "Windows Credential Manager didn’t answer. Try again in a moment, or sign in again: TennoWorth then keeps the key in a file only your user account can read."
+msgstr "Windows Credential Manager no respondió. Vuelve a intentarlo en un momento o inicia sesión de nuevo: TennoWorth guardará la clave en un archivo que solo tu cuenta de usuario puede leer."
+
+#. Unlock error: the key file exists but cannot be read.
+#, fuzzy
+msgctxt "auth.keyFile"
+msgid "TennoWorth couldn’t read the file that holds the key to your saved sign-in. Sign in again to replace it."
+msgstr "TennoWorth no pudo leer el archivo con la clave de tu sesión guardada. Vuelve a iniciar sesión para reemplazarlo."
+
+#. Unlock error in the controller layout.
+#, fuzzy
+msgctxt "auth.keyringGaming"
+msgid "Steam Gaming Mode usually runs no password store, so the saved sign-in can’t be opened here. Sign in again: TennoWorth then keeps the key in a file only your user account can read."
+msgstr "Steam Gaming Mode no suele tener un almacén de contraseñas, así que aquí no se puede abrir la sesión guardada. Vuelve a iniciar sesión: TennoWorth guardará la clave en un archivo que solo tu cuenta de usuario puede leer."
+
+#. Disclosure holding the system’s own error text, for a bug report.
+#, fuzzy
+msgctxt "auth.details"
+msgid "Technical details"
+msgstr "Detalles técnicos"
+
 #. Screen reader name of the browser choice.
 #, fuzzy
 msgctxt "guide.browser"
@@ -11017,8 +11180,8 @@ msgstr "Pégalo en <b>{field}</b>, arriba."
 #. Note.
 #, fuzzy
 msgctxt "guide.note"
-msgid "TennoWorth checks the token with warframe.market before saving it, encrypted. It signs in as you, so don’t share it. Close the tab rather than logging out of warframe.market there - logging out may end this token too."
-msgstr "TennoWorth comprueba el token con warframe.market antes de guardarlo, cifrado. Inicia sesión en tu nombre, así que no lo compartas. Cierra la pestaña en lugar de cerrar sesión en warframe.market desde ella: cerrar sesión también podría invalidar este token."
+msgid "TennoWorth checks the token with warframe.market before saving it, encrypted. It signs in as you, so don’t share it. Close the tab rather than signing out of warframe.market there - signing out may end this token too."
+msgstr "TennoWorth comprueba el token con warframe.market antes de guardarlo cifrado. Inicia sesión como tú, así que no lo compartas. Cierra la pestaña en lugar de cerrar sesión en warframe.market allí: cerrar sesión puede invalidar también este token."
 
 #. Band note: the other reroll tier was used.
 #, fuzzy
@@ -13037,11 +13200,12 @@ msgctxt "baro.calculating"
 msgid "Calculating scrap plan…"
 msgstr "Calculando el plan de desguace…"
 
-#. Line above the table.
+#. Line above the table, whose ratio column reads p/100d.
 #, fuzzy
+#| msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
 msgctxt "baro.ranked"
-msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
-msgstr "{count, plural, one {# objeto} other {# objetos}} · ordenados por plat obtenido por ducado gastado."
+msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per 100 ducats spent."
+msgstr "{count, plural, one {# objeto} other {# objetos}} · ordenados por plat obtenido por cada 100 ducados gastados."
 
 #. Warning.
 #, fuzzy
@@ -13120,24 +13284,17 @@ msgctxt "baro.col.baseline"
 msgid "90d"
 msgstr "90d"
 
-#. Column header: platinum per ducat.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "baro.col.perDucat"
-msgid "p/ducat"
-msgstr "p/ducado"
-
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
 msgstr "La media de hasta cinco de los precios de venta más bajos."
 
-#. Tooltip on the p/ducat column header.
+#. Tooltip on the p/100d column header.
 #, fuzzy
-msgctxt "baro.col.perDucatHint"
-msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr "Platino por el que se vende el objeto por cada ducado que cuesta. La lista se ordena por este valor."
+msgctxt "baro.col.per100Hint"
+msgid "Platinum the item sells for per 100 ducats it costs. The list is sorted by this."
+msgstr "Platino por el que se vende el objeto por cada 100 ducados que cuesta. La lista se ordena por esto."
 
 #. Column header.
 #. Max 12 characters.
@@ -13356,8 +13513,8 @@ msgstr "Conectando…"
 #. Status line.
 #, fuzzy
 msgctxt "presence.line.notVerified"
-msgid "warframe.market refused: account not verified"
-msgstr "warframe.market lo rechazó: cuenta no verificada"
+msgid "Account not verified on warframe.market"
+msgstr "Cuenta no verificada en warframe.market"
 
 #. Status line.
 #, fuzzy
@@ -13422,8 +13579,14 @@ msgstr "Fijado en warframe.market"
 #. Problem.
 #, fuzzy
 msgctxt "presence.problem.notVerified"
-msgid "warframe.market refused the change: this account is not verified. Verify it on warframe.market, then choose a status again."
-msgstr "warframe.market rechazó el cambio: esta cuenta no está verificada. Verifícala en warframe.market y vuelve a elegir un estado."
+msgid "warframe.market only shows a status for verified accounts, and this one isn’t verified yet. Verify it on warframe.market, then sign out and back in here, or restart TennoWorth, to choose a status."
+msgstr "warframe.market solo muestra un estado para cuentas verificadas, y esta aún no lo está. Verifícala en warframe.market y luego cierra sesión y vuelve a iniciarla aquí, o reinicia TennoWorth, para elegir un estado."
+
+#. Link to the website, where the account is verified.
+#, fuzzy
+msgctxt "presence.openWfm"
+msgid "Open warframe.market"
+msgstr "Abrir warframe.market"
 
 #. Problem.
 #, fuzzy
@@ -13563,8 +13726,20 @@ msgstr "Leyendo tu estado en warframe.market…"
 #. Note.
 #, fuzzy
 msgctxt "presence.locked"
-msgid "Unlock your warframe.market session to show or change your status. Until then warframe.market keeps whatever it last had."
-msgstr "Desbloquea tu sesión de warframe.market para mostrar o cambiar tu estado. Hasta entonces, warframe.market mantiene el último que tenía."
+msgid "Unlock warframe.market to show or change your status. Until then warframe.market keeps whatever it last had."
+msgstr "Desbloquea warframe.market para mostrar o cambiar tu estado. Hasta entonces warframe.market mantiene el último que tenía."
+
+#. Note while signed out.
+#, fuzzy
+msgctxt "presence.signedOut"
+msgid "Sign in to warframe.market to show or change your status."
+msgstr "Inicia sesión en warframe.market para mostrar o cambiar tu estado."
+
+#. Setting help.
+#, fuzzy
+msgctxt "presence.statusHelpPlain"
+msgid "What other traders see next to your orders."
+msgstr "Lo que otros comerciantes ven junto a tus órdenes."
 
 #. Setting help; line is the status line.
 #, fuzzy
@@ -13984,13 +14159,6 @@ msgctxt "market.yearDown"
 msgid "Latest daily median {pct}% below where it was a year ago ({from}p → {to}p; year low {low}p, high {high}p)"
 msgstr "Última mediana diaria un {pct}% por debajo de hace un año ({from}p → {to}p; mínimo anual {low}p, máximo {high}p)"
 
-#. Unit after a change: over one year.
-#. Max 3 characters.
-#, fuzzy
-msgctxt "market.oneYear"
-msgid "1y"
-msgstr "1a"
-
 #. Tooltip.
 #, fuzzy
 msgctxt "market.medianUp"
@@ -14210,6 +14378,25 @@ msgctxt "market.matches"
 msgid "{count, plural, one {Item · # match} other {Item · # matches}}"
 msgstr "{count, plural, one {Objeto · # resultado} other {Objeto · # resultados}}"
 
+#. Column header when the table shows only some matches: shown is how many rows it holds, # is every match.
+#, fuzzy
+#| msgid "Item · {shown} of {total} matches"
+msgctxt "market.matchesOf"
+msgid "{total, plural, one {Item · {shown} of # match} other {Item · {shown} of # matches}}"
+msgstr "{total, plural, one {Objeto · {shown} de # resultado} other {Objeto · {shown} de # resultados}}"
+
+#. Button under the search results: shows every match, 50 to a page. count is how many matched.
+#, fuzzy
+msgctxt "market.browseAll"
+msgid "Browse all {count}"
+msgstr "Explorar los {count}"
+
+#. Screen reader name of the pager under the search results.
+#, fuzzy
+msgctxt "market.searchPages"
+msgid "Search result pages"
+msgstr "Páginas de resultados"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "market.col.avgSell"
@@ -14255,45 +14442,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "Compradores activos ÷ vendedores activos: > 1 significa que hay más compradores que vendedores"
 
-#. Column header.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "market.col.own"
-msgid "Own"
-msgstr "Tienes"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.ownHelp"
-msgid "How many you own - filled by the desktop scan"
-msgstr "Cuántos tienes: lo rellena el escaneo de escritorio"
-
-#. Column header.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "market.col.priority"
-msgid "Priority"
-msgstr "Prioridad"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.priorityHelp"
-msgid "Priority from price, likely sell-through, and bounded DE usage - filled by the desktop scan"
-msgstr "Prioridad según el precio, la probabilidad de venta y un peso acotado del uso según DE: lo rellena el escaneo de escritorio"
-
-#. Column header.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "market.col.stack"
-msgid "Stack value"
-msgstr "Valor total"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.stackHelp"
-msgid "Sellable copies × the 48 h average trade price - filled by the desktop scan"
-msgstr "Copias vendibles × el precio medio de intercambio de 48 h: lo rellena el escaneo de escritorio"
-
 #. Text before a link. Keep the trailing space.
 #, fuzzy
 msgctxt "market.handoffBefore"
@@ -14326,8 +14474,9 @@ msgstr "Tienes · Prioridad · Valor total se rellenan cuando escaneas tu invent
 
 #. Empty state.
 #, fuzzy
+#| msgid "No priceable items match “{query}”."
 msgctxt "market.noMatch"
-msgid "No priceable items match “{query}”."
+msgid "No tradeable item matches “{query}”. Check the spelling, or try part of the name."
 msgstr "Ningún objeto con precio coincide con “{query}”."
 
 #. Tooltip.
@@ -14338,15 +14487,17 @@ msgstr "Compara el último precio con la mediana de 90 días. Solo cuentan los o
 
 #. Section heading.
 #, fuzzy
+#| msgid "▲ Rising"
 msgctxt "market.rising"
-msgid "▲ Rising"
-msgstr "▲ Al alza"
+msgid "Rising"
+msgstr "Al alza"
 
 #. Section heading.
 #, fuzzy
+#| msgid "▼ Falling"
 msgctxt "market.falling"
-msgid "▼ Falling"
-msgstr "▼ A la baja"
+msgid "Falling"
+msgstr "A la baja"
 
 #. Section note.
 #, fuzzy
@@ -14438,17 +14589,12 @@ msgctxt "market.baroTable"
 msgid "Baro stock table"
 msgstr "Tabla del inventario de Baro"
 
-#. Column header.
+#. Note after Baro’s location when the stock listed is from a past visit.
 #, fuzzy
+#| msgid "Last visit’s stock"
 msgctxt "market.lastStock"
-msgid "Last visit’s stock"
-msgstr "Inventario de la última visita"
-
-#. Column header.
-#, fuzzy
-msgctxt "market.stock"
-msgid "Stock"
-msgstr "Inventario"
+msgid "stock from his last visit"
+msgstr "inventario de su última visita"
 
 #. Tooltip.
 #, fuzzy
@@ -14945,10 +15091,9 @@ msgstr "Lo que nunca sale de tu equipo"
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
-#| msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you log in to warframe.market to post listings, that login token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The desktop app can optionally remember the unlock key in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager) - never the passphrase itself; details in SECURITY.md."
 msgctxt "faq.local.a1"
-msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you log in to warframe.market to post listings, that login token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The key that opens it is kept in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager), or in a file only your user can read where there is no keyring; details in SECURITY.md."
-msgstr "No hay cuentas de TennoWorth ni subida de inventario: el sitio solo descarga la instantánea pública del mercado, y la aplicación de escritorio calcula cada objeto, cada cruce de precios y cada clasificación en tu equipo. Si inicias sesión en warframe.market para publicar, ese token de inicio de sesión se guarda <b>cifrado en el disco</b> (AES-256-GCM) en <code>~/.config/wfminv/</code> (o su equivalente en Windows), y la vista web nunca lo ve: se queda en el proceso de Rust. La aplicación de escritorio puede recordar opcionalmente la clave de desbloqueo en el llavero de tu sistema (KWallet, GNOME Keyring, Administrador de credenciales de Windows), nunca la frase de contraseña en sí; los detalles están en SECURITY.md."
+msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you sign in to warframe.market to post listings, that sign-in token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The key that opens it is kept in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager), or in a file only your user can read where there is no keyring; details in SECURITY.md."
+msgstr "No hay cuentas de TennoWorth ni subida de inventario: el sitio solo descarga la instantánea pública del mercado, y la app de escritorio calcula cada objeto, cruce de precios y clasificación en tu equipo. Si inicias sesión en warframe.market para publicar, ese token de sesión se guarda <b>cifrado en disco</b> (AES-256-GCM) en <code>~/.config/wfminv/</code> (o su equivalente en Windows), y la webview nunca lo ve: se queda en el proceso de Rust. La clave que lo abre se guarda en el llavero del sistema (KWallet, GNOME Keyring, Windows Credential Manager) o, si no hay llavero, en un archivo que solo tu usuario puede leer; detalles en SECURITY.md."
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
@@ -15061,8 +15206,8 @@ msgstr "¿Qué tan actuales son los precios?"
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.prices.a"
-msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old, amber under 24 h, red after."
-msgstr "Nuestro servidor de producción recopila warframe.market cada 3 horas y sirve directamente el <code>market.json</code> resultante. El punto junto a “Datos del mercado” está en verde si la instantánea tiene menos de 4 h, en ámbar si tiene menos de 24 h y en rojo después."
+msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old and plain under 24 h; after that an amber “stale” tag takes its place."
+msgstr "Nuestro servidor de producción recopila warframe.market cada 3 horas y sirve directamente el <code>market.json</code> resultante. El punto junto a “Datos del mercado” está en verde si la instantánea tiene menos de 4 h y en color neutro si tiene menos de 24 h; después lo sustituye una etiqueta ámbar “Caducado”."
 
 #. Question. WFM = warframe.market.
 #, fuzzy
@@ -16172,9 +16317,10 @@ msgid "Scanning…"
 msgstr ""
 
 #. Status.
+#, fuzzy
 msgctxt "gaming.wfmSignedIn"
-msgid "warframe.market connected"
-msgstr ""
+msgid "warframe.market signed in"
+msgstr "warframe.market: sesión iniciada"
 
 #. Status.
 msgctxt "gaming.wfmLocked"
@@ -16182,9 +16328,10 @@ msgid "warframe.market locked"
 msgstr ""
 
 #. Status.
+#, fuzzy
 msgctxt "gaming.wfmSignedOut"
-msgid "warframe.market not connected"
-msgstr ""
+msgid "warframe.market signed out"
+msgstr "warframe.market: sesión cerrada"
 
 #. Sell now heading line. {value} is platinum.
 msgctxt "gaming.sellSummary"
@@ -16330,16 +16477,37 @@ msgctxt "gaming.fixAll"
 msgid "Fix all prices"
 msgstr ""
 
-#. Orders when signed out or locked.
+#. Orders while the saved sign-in is locked.
+#, fuzzy
 msgctxt "gaming.ordersLocked"
-msgid "Connect warframe.market to see your listings."
-msgstr ""
+msgid "Unlock warframe.market to see your listings."
+msgstr "Desbloquea warframe.market para ver tus publicaciones."
+
+#. Orders while signed out.
+#, fuzzy
+msgctxt "gaming.ordersSignedOut"
+msgid "Sign in to warframe.market to see your listings."
+msgstr "Inicia sesión en warframe.market para ver tus publicaciones."
 
 #. Button.
 #. Max 28 characters.
-msgctxt "gaming.connect"
-msgid "Connect warframe.market"
-msgstr ""
+#, fuzzy
+msgctxt "gaming.signIn"
+msgid "Sign in to warframe.market"
+msgstr "Entrar en warframe.market"
+
+#. Button: replaces a saved sign-in that cannot be opened. Max 20 characters.
+#, fuzzy
+msgctxt "gaming.signInAgain"
+msgid "Sign in again"
+msgstr "Volver a entrar"
+
+#. Button.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "gaming.unlock"
+msgid "Unlock warframe.market"
+msgstr "Desbloquear warframe.market"
 
 #. Orders empty state.
 msgctxt "gaming.noOrders"
@@ -16504,6 +16672,25 @@ msgstr ""
 msgctxt "gaming.signOut"
 msgid "Sign out"
 msgstr ""
+
+#. Button, after the first press.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "gaming.confirmSignOut"
+msgid "Confirm sign out"
+msgstr "Confirmar salida"
+
+#. Setup row help after the first press of Sign out.
+#, fuzzy
+msgctxt "gaming.signOutArmed"
+msgid "Press A again to sign out. Your listings stay up."
+msgstr "Pulsa A otra vez para cerrar sesión. Tus publicaciones siguen activas."
+
+#. Setup row help; error is the reason.
+#, fuzzy
+msgctxt "gaming.signOutFailed"
+msgid "Couldn’t sign out: {error}"
+msgstr "No se pudo cerrar sesión: {error}"
 
 #. Settings row title, shown only in Steam Gaming Mode.
 msgctxt "gaming.gamingLayout"

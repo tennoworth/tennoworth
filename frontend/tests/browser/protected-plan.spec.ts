@@ -90,7 +90,8 @@ for (const theme of ['light', 'dark'] as const) {
     }
     await page.getByText('Quantity details', { exact: true }).click();
     await expect(page.getByRole('region', { name: 'Inventory allocation' })).toContainText('Unknown');
-    await page.getByRole('button', { name: 'Check WFM listings', exact: true }).click();
+    // Signed out, the check names the step it starts with.
+    await page.getByTestId('desktop-list-check').filter({ hasText: 'Sign in to warframe.market' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
 
     await page.goto('/?preview-desktop&sample=protection');
@@ -150,7 +151,7 @@ test('protection failures hide estimates and successful listing checks enable re
   await expect(page.getByRole('button', { name: 'Review batch', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: /^Opportunities\s/ }).click();
   await page.evaluate(() => { (window as any).allocationMode = 'checked'; });
-  await page.getByRole('button', { name: 'Check WFM listings', exact: true }).click();
+  await page.getByTestId('desktop-list-check').filter({ hasText: 'Sign in to warframe.market' }).click();
   await expect(page.getByRole('status', { name: 'Estimated guidance' })).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Sell summary' })).toContainText('Sellable');
   await expect(page.getByRole('button', { name: 'List on WFM', exact: true })).toBeEnabled();
@@ -277,11 +278,12 @@ test('logout blocks Trade Session review until current listings are rechecked', 
   await page.goto('/?preview-desktop&sample=session');
   await expect(page.getByRole('button', { name: 'Review batch', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Log out', exact: true }).click();
-  await page.getByRole('button', { name: 'Confirm log out', exact: true }).click();
+  const account = page.locator('#settings-account');
+  await account.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await account.getByRole('button', { name: 'Sign out now', exact: true }).click();
   await page.getByRole('button', { name: 'Trade Session', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Review batch', exact: true })).toBeDisabled();
-  await expect(page.getByText('Connect WFM to check current listings before posting.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Sign in to warframe.market to check your current listings before posting.', { exact: false })).toBeVisible();
   await page.evaluate(() => {
     const w = window as any;
     const original = w.__TAURI__.core.invoke;
@@ -296,7 +298,7 @@ test('logout blocks Trade Session review until current listings are rechecked', 
       return result;
     };
   });
-  await page.getByRole('button', { name: 'Check WFM listings', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in to warframe.market', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Review batch', exact: true })).toBeEnabled();
 });
 

@@ -46,6 +46,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     goalUnresolved: !!protection.state?.goal_unresolved,
     protectionError: protection.error,
     wfmUnlocked: listing.wfmStatus?.unlocked ?? false,
+    wfmSignedIn: listing.wfmStatus?.logged_in ?? false,
     unknown: protection.state?.unknown ?? 0,
     unchecked: protection.state?.unchecked ?? 0,
   });

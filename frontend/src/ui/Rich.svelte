@@ -11,5 +11,5 @@
 
 <style>
   .tone[data-tone='good'] { color: var(--good); }
-  .tone[data-tone='bad'] { color: var(--bad); }
+  .tone[data-tone='bad'] { color: var(--fg); }
 </style>

@@ -47,7 +47,7 @@
     <strong id="price-rule-label">{t('settings.priceRule')}</strong>
     <p>{t('settings.priceRuleHelp')}</p>
     <p class="example" data-testid="price-rule-example">{example}</p>
-    {#if offsetError}<p class="ui-notice" data-tone="warn" role="alert">{offsetError}</p>{/if}
+    {#if offsetError}<p class="ui-notice" data-tone="bad" role="alert">{offsetError}</p>{/if}
     {#if error}<p class="ui-notice" data-tone="bad" role="alert">{t('settings.priceRuleFailed', { error })}</p>{/if}
   </div>
   <div class="ui-setting-control">

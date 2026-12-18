@@ -173,7 +173,7 @@
     background: var(--faint);
   }
   .you {
-    background: var(--warn);
+    background: var(--fg);
   }
   .axis {
     display: flex;

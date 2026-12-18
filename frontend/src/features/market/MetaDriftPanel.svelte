@@ -42,7 +42,7 @@
 {#if !embedded}<section class="view-header"><h2>{t('drift.title')}</h2><p class="lede">{label}</p></section>{/if}
 <section class="wrap tw meta-drift" data-testid="meta-drift">
   <div class="rail">
-    <h3>{t('drift.changes')}</h3>
+    <h3>{t(embedded ? 'drift.title' : 'drift.changes')}</h3>
     {#if embedded}<span class="exp">{label}</span>{/if}
   </div>
   <div class="intro">

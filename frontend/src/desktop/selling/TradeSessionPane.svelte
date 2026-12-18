@@ -299,7 +299,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {#if allowance?.reason}<p class="muted">{allowance.reason}</p>{/if}
     {#if error}<p class="ui-notice" data-tone="bad" role="alert">{error}</p>{/if}
     {#if !loading && allowance?.remaining === 0}
-      <p class="ui-notice" data-tone="warn">{t('session.noTrades')}</p>
+      <p class="ui-notice">{t('session.noTrades')}</p>
     {/if}
   </section>
 
@@ -327,7 +327,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {#if planningError}<p class="ui-notice" data-tone="bad" role="alert">{t('session.planError', { error: planningError })}</p>{/if}
     {#if priceNote}<p role="status">{priceNote}</p>{/if}
     {#if display.target != null}
-      <p class="ui-notice" data-tone={display.shortfall === 0 ? 'good' : 'warn'}>
+      <p class="ui-notice" data-tone={display.shortfall === 0 ? 'good' : undefined}>
         {display.shortfall === 0 ? t('session.covered') : t('session.short', { amount: display.shortfall?.toLocaleString(formatLocale()) ?? '' })}
       </p>
     {/if}
@@ -358,7 +358,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
                 </td>
                 <td>{row.quantity}</td><td>{row.per_trade}</td><td>{row.trades}</td><td>{row.platinum}p<small>{priceSources[row.slug] ?? t('session.cachedReference')}</small>{#if row.price_off?.off != null}
                   <!-- A compact marker keeps the narrow price cell to one line; the Why column says it in full. -->
-                  <small class="caution">{t(row.price_off.off < 0 ? 'session.priceUnder' : 'session.priceOver', { pct: Math.abs(row.price_off.off) })}</small>
+                  <small class="caution caution-edge">{t(row.price_off.off < 0 ? 'session.priceUnder' : 'session.priceOver', { pct: Math.abs(row.price_off.off) })}</small>
                 {/if}</td>
                 <td>{row.bid == null ? t('session.unknown') : `${Number(row.bid.toFixed(2))}p`}</td><td>{(row.quantity - (row.listed ?? 0)) * row.platinum}p</td><td class="reason">{row.reason}{#if row.price_off?.off != null}<span class="caution-note">{t(row.price_off.off < 0 ? 'session.cautionUnder' : 'session.cautionOver', { pct: Math.abs(row.price_off.off), avg: Number(row.price_off.reference.toFixed(2)) })}</span>{/if}</td>
               </tr>
@@ -412,7 +412,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
      stretches the row. */
   .scroll:global([data-fit="1"]) > .session-table th.l:last-child { min-width: 14rem; }
   /* The review's own caution, shown before the review opens. */
-  small.caution { padding-left: var(--s2); border-left: 3px dashed var(--warn); color: var(--fg); text-align: left; white-space: nowrap; }
+  small.caution { padding-left: var(--s2); color: var(--fg); text-align: left; white-space: nowrap; }
   .caution-note { display: block; }
   small { display: block; font-family: var(--font-body); font-size: var(--text-caption); color: var(--muted); line-height: var(--leading-body); white-space: normal; }
   h3 { font-size: var(--text-section); margin: 0; }

@@ -81,12 +81,19 @@ test('presence settings open at the account panel and keep a refused account rea
   const menu = page.locator('#presence-menu');
   // A refused account cannot pick a status, and the menu says why.
   await expect(menu.getByRole('radio', { name: /^Online Shown as online/ })).toBeDisabled();
-  await expect(menu).toContainText('this account is not verified');
+  await expect(menu).toContainText('this one isn’t verified yet');
+  // The menu is the tallest it gets here; a short window scrolls inside it.
+  await page.setViewportSize({ width: 1200, height: 480 });
+  const box = await menu.boundingBox();
+  expect(box!.y + box!.height).toBeLessThanOrEqual(480);
+  await menu.getByRole('button', { name: 'Presence settings →' }).scrollIntoViewIfNeeded();
+  await expect(menu.getByRole('button', { name: 'Presence settings →' })).toBeInViewport();
 
   await menu.getByRole('button', { name: 'Presence settings →' }).click();
   const group = page.locator('#settings-account [aria-labelledby="set-presence"]');
   await expect(group).toBeVisible();
-  await expect(group.locator('.ui-notice[data-tone="bad"]')).toContainText('not verified');
+  await expect(group.locator('.ui-notice[data-tone="bad"]')).toContainText('isn’t verified');
+  await expect(group.getByRole('link', { name: 'Open warframe.market' })).toHaveAttribute('href', 'https://warframe.market/');
   await expect(group.getByRole('button', { name: 'Online', exact: true })).toBeDisabled();
   await expect(page.locator('.glance')).toContainText('Verify account');
 });
@@ -165,27 +172,27 @@ for (const theme of ['light', 'dark'] as const) test(`${theme} playing while Inv
   const go = strip.getByRole('button', { name: 'Go online' });
   await expect(strip.locator('.presence .tag.auto')).toBeVisible();
   await expect(go).toHaveCount(0);
-  await expect(trigger).not.toHaveAttribute('data-tone', 'warn');
+  await expect(trigger).not.toHaveAttribute('data-tone', 'act');
 
   await trigger.click();
   await page.locator('#presence-menu input[value="invisible"]').check();
   await expect(trigger).toHaveAttribute('aria-busy', 'false');
   await page.keyboard.press('Escape');
-  await expect(trigger).toHaveAttribute('data-tone', 'warn');
+  await expect(trigger).toHaveAttribute('data-tone', 'act');
   await expect(strip.locator('.presence .tag.auto')).toHaveCount(0);
   await page.screenshot({ path: `test-results/responsive/presence-invisible-playing-${theme}.png`, clip: { x: 0, y: 0, width: page.viewportSize()!.width, height: 120 } });
 
   await go.click();
   await expect(trigger.locator('.current')).toHaveText(/Online in game/i);
   await expect(go).toHaveCount(0);
-  await expect(trigger).not.toHaveAttribute('data-tone', 'warn');
+  await expect(trigger).not.toHaveAttribute('data-tone', 'act');
 });
 
 test('Invisible after the game closes is expected: no warning, no Go online', async ({ page }) => {
   await page.goto('/?preview-desktop&sample&presence=closed');
   const strip = page.locator('.statusbar');
   await expect(strip.locator('.presence .trigger .current')).toHaveText(/Invisible/i);
-  await expect(strip.locator('.presence .trigger')).not.toHaveAttribute('data-tone', 'warn');
+  await expect(strip.locator('.presence .trigger')).not.toHaveAttribute('data-tone', 'act');
   await expect(strip.locator('.presence .tag.auto')).toBeVisible();
   await expect(strip.getByRole('button', { name: 'Go online' })).toHaveCount(0);
 });

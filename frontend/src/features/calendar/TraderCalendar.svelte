@@ -132,7 +132,7 @@
     font-size: var(--text-caption);
   }
   li.hot .hits {
-    color: var(--warn);
+    color: var(--fg);
   }
   .unknown {
     cursor: help;

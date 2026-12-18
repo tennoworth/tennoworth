@@ -479,7 +479,22 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     return parts.join(' · ') || t('shell.nothingListed');
   }
 
-  let wfmAuthDialogsRef = $state<{ open(code: string, next?: string | null): Promise<void> }>();
+  let wfmAuthDialogsRef = $state<{ open(code: string, next?: string | null): Promise<void>; tryUnlock(): Promise<'unlocked' | 'needs_login' | 'failed'> }>();
+  // Gaming Orders: a saved sign-in that cannot open at all has just been
+  // removed natively, so the section must offer Sign in, not Unlock.
+  let ordersUnlocking = $state(false);
+  async function quietUnlockForOrders(code: 'needs_login' | 'needs_unlock') {
+    if (code !== 'needs_unlock' || !wfmAuthDialogsRef) return;
+    ordersUnlocking = true;
+    try {
+      if ((await wfmAuthDialogsRef.tryUnlock()) === 'needs_login') listing.wfmStatus = await desktopWfmStatus().catch(() => listing.wfmStatus);
+    } finally {
+      ordersUnlocking = false;
+    }
+  }
+  // Shared by every orders view, so remounting one (switching layout) does
+  // not ask again within the same session.
+  const ordersAsked: { epoch?: number } = {};
   // The last sign-in or unlock failure, kept for a bug report after the dialog closes.
   let wfmAuthFailure = $state<unknown>(null);
   async function checkListingRequirements() {
@@ -597,8 +612,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 <GamingShell
   ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} {results} ready={calculationsReady && !calculationError} pending={!guidanceUnavailable && (calculationPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} adviceRetrying={advisorResult.phase === 'loading'} calculationError={guidanceUnavailable ? null : calculationError} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
   scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? t('gaming.scannedAgo', { age: inventoryFreshness }) : t('gaming.notScanned')}
-  wfmStatus={listing.wfmStatus} {autoScan} overlayPort={transport}
-  ordersInput={{ get transport() { return transport; }, get market() { return inventory.market; }, get sessionEpoch() { return listing.sessionEpoch; }, onauthrequired: (code) => wfmAuthDialogsRef?.open(code), onsummary: (s) => (listing.ordersSummary = s), get healthPrefs() { return pricing.healthPrefs; }, onchanged: refreshHoldings, get onkeeprules() { return keepRulesAction; } }}
+  wfmStatus={listing.wfmStatus} {ordersUnlocking} {autoScan} overlayPort={transport}
+  ordersInput={{ get transport() { return transport; }, get market() { return inventory.market; }, get sessionEpoch() { return listing.sessionEpoch; }, onauthrequired: (code) => void quietUnlockForOrders(code), asked: ordersAsked, onsummary: (s) => (listing.ordersSummary = s), get healthPrefs() { return pricing.healthPrefs; }, onchanged: refreshHoldings, get onkeeprules() { return keepRulesAction; } }}
   onlist={(rows) => void listing.openListingFlow(rows ? (Array.isArray(rows) ? rows : [rows]).map(forReview) : null)}
   onscan={() => void inventory.pullInventory()}
   onauth={(code) => wfmAuthDialogsRef?.open(code)}
@@ -679,7 +694,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         <button data-shell type="button" class="nav-item" class:active={effectiveView === 'orders'} aria-current={effectiveView === 'orders' ? 'page' : undefined} onclick={() => filters.setView('orders')}>
           <NavIcon name="orders" />
           <span data-shell class="label">{t('shell.nav.orders')}</span>
-          {#if ordersToFix > 0}<span data-shell class="badge warn" title={t('shell.nav.ordersToFix', { count: ordersToFix })}>{ordersToFix}</span>{/if}
+          {#if ordersToFix > 0}<span data-shell class="badge fix" title={t('shell.nav.ordersToFix', { count: ordersToFix })}>{ordersToFix}</span>{/if}
         </button>
         <button data-shell type="button" class="nav-item" class:active={effectiveView === 'watches'} aria-current={effectiveView === 'watches' ? 'page' : undefined} onclick={() => filters.setView('watches')}>
           <NavIcon name="watches" />
@@ -749,7 +764,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {:else}
     {@render marketAnnouncement()}
     {#if advisorResult.error && !filterState.adviceOnly && ['sell', 'sets', 'session'].includes(effectiveView)}
-      <div class="ui-notice" data-tone="warn" role="status">{t('shell.adviceUnavailable', { error: advisorResult.error })} <button class="btn" use:busy={advisorResult.phase === 'loading'} onclick={() => workspace.calculationEpoch += 1}>{advisorResult.phase === 'loading' ? t('shell.retryingCalculations') : t('shell.retryCalculations')}</button></div>
+      <div class="ui-notice" data-tone="bad" role="status">{t('shell.adviceUnavailable', { error: advisorResult.error })} <button class="btn" use:busy={advisorResult.phase === 'loading'} onclick={() => workspace.calculationEpoch += 1}>{advisorResult.phase === 'loading' ? t('shell.retryingCalculations') : t('shell.retryCalculations')}</button></div>
     {/if}
 
     <!-- Each view stays mounted once visited and is hidden while another is
@@ -784,7 +799,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         applyPreset={(name) => filters.applyPreset(name)} setReserveCopies={(value) => void changeKeep(typeof value === 'number' ? value : value.currentTarget as HTMLInputElement)} toggleFiltersOpen={(event) => filters.toggleFiltersOpen(event)}
         dismissSellOnboarding={() => filters.dismissSellOnboarding()} dismissKeepCopiesNudge={() => filters.dismissKeepCopiesNudge()}
         openListingFlow={(rows) => { if (calculationsReady && !estimatedGuidance) listing.openListingFlow((Array.isArray(rows) ? rows : rows ? [rows] : listableRows).map(forReview)); }}
-        {estimatedGuidance} oncheckListings={checkListingRequirements} canList={listingQuantitiesKnown} {listingActionLabel} unavailableCount={unknownSlugs.size}
+        {estimatedGuidance} oncheckListings={checkListingRequirements} canList={listingQuantitiesKnown} listBlock={listingBlockReason ? { reason: listingBlockReason, account: listingAction === 'listings' && !listing.wfmStatus?.unlocked ? (listing.wfmStatus?.logged_in ? 'locked' : 'signed-out') : null } : null} wfmState={!listing.wfmStatus ? null : listing.wfmStatus.unlocked ? 'unlocked' : listing.wfmStatus.logged_in ? 'locked' : 'signed-out'} {listingActionLabel} unavailableCount={unknownSlugs.size}
         {pendingBanner}
         calculationPending={calculationPending || (hasInventory && !inventory.market && !inventory.marketLoadError)} {calculationError} calculationErrorShown={guidanceUnavailable} onretryCalculation={() => workspace.calculationEpoch += 1}
       />
@@ -844,6 +859,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         sessionEpoch={listing.sessionEpoch}
         {marketStaleness}
         onauthrequired={(code) => wfmAuthDialogsRef?.open(code)}
+        asked={ordersAsked}
         onsummary={(s) => (listing.ordersSummary = s)}
         healthPrefs={pricing.healthPrefs}
         onchanged={refreshHoldings}
@@ -878,7 +894,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('settings')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'settings')}>
-      <SettingsPanel {store} {pricing} active={effectiveView === 'settings'} onlanguage={changeLanguage} {updates} onwhatsnew={() => updateNotesRef?.open()} {theme} {transport} {autoScan} {appIcon} {presence} wfmStatus={listing.wfmStatus} onwfmlogout={() => listing.handleWfmLogout()} ongaminglayout={session.gamingMode ? () => chooseLayout('gaming') : undefined} section={settingsSection} onsectionshown={() => (settingsSection = null)} />
+      <SettingsPanel {store} {pricing} active={effectiveView === 'settings'} onlanguage={changeLanguage} {updates} onwhatsnew={() => updateNotesRef?.open()} {theme} {transport} {autoScan} {appIcon} {presence} wfmStatus={listing.wfmStatus} onwfmlogout={() => listing.handleWfmLogout()} onwfmauth={(code) => wfmAuthDialogsRef?.open(code)} ongaminglayout={session.gamingMode ? () => chooseLayout('gaming') : undefined} section={settingsSection} onsectionshown={() => (settingsSection = null)} />
     </div>
     {/if}
 
@@ -922,7 +938,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 {/if}
 
 {#snippet keepSection()}
-  <ProtectedPlan controller={protection} owned={inventory.resolved.owned} market={inventory.market} onconnect={connectForListings}
+  <ProtectedPlan controller={protection} owned={inventory.resolved.owned} market={inventory.market} onconnect={connectForListings} account={!listing.wfmStatus || listing.wfmStatus.unlocked ? null : listing.wfmStatus.logged_in ? 'locked' : 'signed-out'}
     reserveCopies={filters.reserveCopies} {keepError} onsetKeep={changeKeep}
     unavailableCount={unknownSlugs.size} unavailable={guidanceUnavailable} scanning={inventory.pullingInventory} onscan={() => inventory.pullInventory()} />
   <!-- Only while the listings are what is unchecked: with an unresolved goal
@@ -985,7 +1001,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     </section>
   {/if}
   {#if trayHint}
-    <div data-shell class="card ui-panel warn-banner general-banner" role="status">
+    <div data-shell class="card ui-panel action-banner general-banner" role="status">
       <div data-shell class="gb-body">
         {t('shell.tray')}
       </div>
@@ -995,7 +1011,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     </div>
   {/if}
   {#if autoScan.pending}
-    <div data-shell class="card ui-panel warn-banner general-banner" role="status">
+    <div data-shell class="card ui-panel action-banner general-banner" role="status">
       <div data-shell class="gb-body">
         {t('shell.autoScanDone', { time: new Date(autoScan.pending.at).toLocaleTimeString(formatLocale()) })}
       </div>
@@ -1041,7 +1057,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   onclose={() => { listing.reviewRowsOverride = null; listing.reviewSessionRequest = null; void protection.refresh(); void listing.refreshPendingPlan(); }}
 />
 
-  <WfmAuthDialogs bind:this={wfmAuthDialogsRef} onunlocked={(next) => { listing.handleWfmUnlocked(next); void protection.refresh(); }} onautherror={(error) => (wfmAuthFailure = error)} onreport={openFeedback} />
+  <WfmAuthDialogs bind:this={wfmAuthDialogsRef} gaming={gamingLayout} platform={desktopPlatform} onunlocked={(next) => { listing.handleWfmUnlocked(next); void protection.refresh(); }} onautherror={(error) => (wfmAuthFailure = error)} onreport={openFeedback} />
 
 <ExportImportDialogs
   bind:this={exportImportRef}

@@ -88,7 +88,8 @@ import type { TradeReading } from '../../contracts/generated/web';
       const kind = d.trade.kind;
       const head = kind === 'sale' ? tr('ledger.soldFor', { price: d.trade.plat }) : kind === 'purchase' ? tr('ledger.boughtFor', { price: d.trade.plat }) : tr('ledger.tradeDone');
       const adjusted = d.adjusted.length ? tr('ledger.listingsUpdated', { count: d.adjusted.length }) : '';
-      pushToast(tr('ledger.tradeToast', { head, items: describeItems(d.trade, sets), partner: d.trade.partner, adjusted }));
+      // Only a sale is money gained; a purchase or swap is news, not success.
+      pushToast(tr('ledger.tradeToast', { head, items: describeItems(d.trade, sets), partner: d.trade.partner, adjusted }), kind === 'sale' ? 'success' : 'info');
       void load();
     });
     // A trade is stored before its follow-up, which may wait a minute for the
@@ -240,8 +241,8 @@ import type { TradeReading } from '../../contracts/generated/web';
     <div class="vh-end">
       {#if !loadError && trades.length}
         <div class="ui-totals" role="group" aria-label={tr('ledger.summary')}>
-          <div class="cell" title={tr('ledger.soldBought', { sold: all.sales, bought: all.purchases })}><span class="k">{tr('ledger.netAllTime')}</span><span class="v" class:good={all.net > 0} class:bad={all.net < 0}>{signed(all.net)}</span></div>
-          <div class="cell" title={tr('ledger.soldBought', { sold: week.sales, bought: week.purchases })}><span class="k">{tr('ledger.last7')}</span><span class="v" class:good={week.net > 0} class:bad={week.net < 0}>{signed(week.net)}</span></div>
+          <div class="cell" title={tr('ledger.soldBought', { sold: all.sales, bought: all.purchases })}><span class="k">{tr('ledger.netAllTime')}</span><span class="v" class:good={all.net > 0}>{signed(all.net)}</span></div>
+          <div class="cell" title={tr('ledger.soldBought', { sold: week.sales, bought: week.purchases })}><span class="k">{tr('ledger.last7')}</span><span class="v" class:good={week.net > 0}>{signed(week.net)}</span></div>
           <div class="cell" title={tr('ledger.inOutTitle')}><span class="k">{tr('ledger.inOut')}</span><span class="v">{plat(all.platIn)}p / {plat(all.platOut)}p</span></div>
         </div>
       {/if}
@@ -255,7 +256,9 @@ import type { TradeReading } from '../../contracts/generated/web';
       </p>
     {/if}
     {#if paused}
-      <p class="ui-notice" data-tone="warn" role="status">
+      <!-- A trade that could not be saved or a log that cannot be read is a
+           failure, so it is red. -->
+      <p class="ui-notice" data-tone="bad" role="status">
         {#if ledgerPaused}
           <Rich text={tr('ledger.pausedSave')} /> <span class="muted">({pausedReason})</span>
         {:else}
@@ -372,7 +375,7 @@ import type { TradeReading } from '../../contracts/generated/web';
               <td><span class="kind {t.kind}">{kindLabel(t.kind)}</span></td>
               <td class="l">{#each items as item, i}{i ? ', ' : ''}{item.label}{#if item.parts}{' '}<span class="parts">({item.parts})</span>{/if}{:else}-{/each}{#if t.reading}{' '}<span class="mark">· {tr(out ? 'ledger.notCounted' : 'ledger.edited')}</span>{/if}</td>
               <td class="l muted">{t.partner}</td>
-              <td class="mono r" class:good={t.kind === 'sale' && !out} class:bad={t.kind === 'purchase' && !out}>{platCell(t)}</td>
+              <td class="mono r" class:good={t.kind === 'sale' && !out}>{platCell(t)}</td>
               <td>{#if t.wfm_closed}<span class="muted" title={tr('ledger.listingUpdatedTitle')}>{tr('ledger.listingUpdated')}</span>{/if}</td>
               <td class="act"><button class="btn xs ghost edit" data-trade={t.id} aria-expanded={draft?.id === t.id} onclick={() => (draft?.id === t.id ? closeEditor() : openEditor(t))} title={tr('ledger.editTitle')} aria-label={tr('ledger.edit', { items: items.map((s) => s.label).join(', ') || '-' })}>✎</button></td>
             </tr>
@@ -484,11 +487,9 @@ import type { TradeReading } from '../../contracts/generated/web';
   .sellers .sqty { text-align: right; }
   .r { text-align: right; }
   .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .kind { font-size: var(--text-caption); padding: 1px var(--s2); border-radius: var(--radius-pill); border: 1px solid var(--border); color: var(--muted); }
-  .kind.sale { color: var(--good); border-color: var(--good); }
-  .kind.purchase { color: var(--warn); border-color: var(--warn); }
+  /* The trade type is a status word, not an advice tag: no box, no hue. */
+  .kind { font: 500 var(--text-caption)/1rem var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--fg); }
   .good, .v.good { color: var(--good); }
-  .bad, .v.bad { color: var(--bad); }
   .muted { color: var(--muted); font-family: var(--font-body); }
   .parts { color: var(--muted); }
   .empty { padding: var(--s2) 0; }
