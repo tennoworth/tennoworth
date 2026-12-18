@@ -107,7 +107,8 @@ traded day's, so `scoring::price_timing` gives it no Sell now or Wait, and its
 empty book is not the `empty_book` contradiction that refetches statistics.
 Statistics go first and decide the gate, so a dropped item never costs its
 orders request. `build` renders `market.json` and `wfstat-catalog.json` and is
-the complete snapshot/catalog generator. It also writes `market-public.json` just before `market.json`: the fields listed in
+the complete snapshot/catalog generator. It also writes `market-public.json`
+just before `market.json`: the fields listed in
 `tests/fixtures/public-market/fields.json`, which the site's prerendered pages
 refresh from (the frontend checks they give the same page data), and
 `market-home.json`, the snapshot without the desktop-only fields in

@@ -898,7 +898,9 @@ fn scan_item(
 
     // Kept for its monthly trades only with a 90-day baseline: with no 48-hour
     // trade, `avg` is that median (`weighted_avg_48h`), and a series too short
-    // for one would publish `avg` 0, read as worthless by Sell.
+    // for one would publish `avg` 0, read as worthless by Sell. Only the base
+    // row is gated; a ranked tier with no trades of its own still reads 0, as
+    // it already did for items kept on their 48-hour volume.
     let monthly =
         cfg.min_volume_28d > 0.0 && stage.vol_28d >= cfg.min_volume_28d && stage.median_90d > 0.0;
     if stage.volume_48h < cfg.min_volume as f64 && !monthly {
