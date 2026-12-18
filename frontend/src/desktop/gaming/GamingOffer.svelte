@@ -39,7 +39,7 @@
       <code class="gm-whisper">{fresh.whisper}</code>
       {#if watch.checking}<p class="gm-sub">{t('offer.checking')}</p>
       {:else if fresh.still_listed === true}<p class="gm-sub">{t('offer.stillListed')}</p>
-      {:else if fresh.still_listed === false}<p class="gm-sub warn">{t('offer.gone')}</p>
+      {:else if fresh.still_listed === false}<p class="gm-sub gone">{t('offer.gone')}</p>
       {:else if watch.recheckError}<p class="gm-sub">{t('offer.recheckFailed', { error: watch.recheckError })}</p>{/if}
       {#if watch.copyError}<p class="gm-sub" role="alert">{watch.copyError}</p>{/if}
     </div>
@@ -70,13 +70,14 @@
     margin: var(--s4) var(--s5) 0;
     padding: var(--s3) var(--s4);
     border: 1px solid var(--border);
-    box-shadow: inset 3px 0 0 var(--warn);
+    box-shadow: inset 3px 0 0 var(--fg);
     background: var(--panel);
   }
   .gm-offer-text { display: grid; gap: var(--s1); flex: 1 1 28rem; min-width: 0; }
   .gm-offer-text p { margin: 0; }
+  /* The hit may be stale: the seller's order is gone, so whispering is a gamble. */
+  .gm-offer-text .gone { padding-left: var(--s2); border-left: 2px dashed var(--warn); color: var(--warn); }
   .gm-whisper { font-family: var(--font-mono); font-size: var(--text-caption); overflow-wrap: anywhere; user-select: all; }
-  .gm-sub.warn { color: var(--warn); }
   .gm-offer-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
   /* Wider than the shared dialog's 420px so the code and its explanation sit
      side by side on the Deck's 1280 by 800 screen. */

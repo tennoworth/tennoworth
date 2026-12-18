@@ -76,9 +76,14 @@
     color: var(--good);
   }
   .liq-slow {
-    color: var(--warn);
+    color: var(--fg);
   }
-  .liq-thin,
+  /* Thin is a caution wherever it shows: amber with a dashed cue. */
+  .liq-thin {
+    color: var(--warn);
+    text-decoration: underline dashed var(--warn);
+    text-underline-offset: 2px;
+  }
   .liq-unknown {
     color: var(--muted);
   }
