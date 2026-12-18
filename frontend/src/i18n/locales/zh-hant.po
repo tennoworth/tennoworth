@@ -4955,6 +4955,12 @@ msgctxt "buyers.gapMore"
 msgid "For those same {covered} covered units: {ask}p at your listing reference; {gap}p more at these bids."
 msgstr "同樣涵蓋的 {covered} 個單位：以你的上架參考價為 {ask}p；以這些買價計算多 {gap}p。"
 
+#. Result when no visible buy order takes these units; item is an item name.
+#, fuzzy
+msgctxt "buyers.none"
+msgid "No visible buy order takes your {item} right now. Listing it is the way to sell."
+msgstr "目前沒有可見的買單接收你的 {item}。上架出售才能賣出。"
+
 #. Result note.
 #, fuzzy
 msgctxt "buyers.checked"
@@ -6722,6 +6728,30 @@ msgstr "數量"
 msgctxt "orders.col.lot"
 msgid "Lot price"
 msgstr "批次價格"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.unchecked"
+msgid "Not checked yet: press Check live"
+msgstr "尚未檢查：請點擊即時檢查"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.failed"
+msgid "The live check failed for this item"
+msgstr "此物品的即時檢查失敗"
+
+#. Tooltip and screen reader text of a dash in the Live ask column.
+#, fuzzy
+msgctxt "orders.live.noAsk"
+msgid "No other online sell orders right now"
+msgstr "目前沒有其他線上賣單"
+
+#. Tooltip and screen reader text of a dash in the Live bid column.
+#, fuzzy
+msgctxt "orders.live.noBid"
+msgid "No online buy orders right now"
+msgstr "目前沒有線上買單"
 
 #. Column header.
 #. Max 10 characters.
@@ -9678,12 +9708,6 @@ msgctxt "privacy.unavailable"
 msgid "Sharing is disabled in this build or launch."
 msgstr "此版本或此次啟動已停用分享。"
 
-#. Error.
-#, fuzzy
-msgctxt "privacy.saveFailed"
-msgid "Could not save this preference. Retry before restarting the app."
-msgstr "無法儲存此偏好設定。請在重新啟動應用程式前重試。"
-
 #. Disclosure.
 #, fuzzy
 msgctxt "privacy.whatIsSent"
@@ -9695,6 +9719,24 @@ msgstr "會傳送與不會傳送的內容"
 msgctxt "prices.loadFailed"
 msgid "Could not load the price sharing preference. No change has been made."
 msgstr "無法載入價格分享偏好設定。沒有進行任何變更。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.onFailed"
+msgid "Couldn’t turn price sharing on."
+msgstr "無法開啟價格分享。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.offFailed"
+msgid "Couldn’t turn price sharing off."
+msgstr "無法關閉價格分享。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.rivensFailed"
+msgid "Couldn’t add riven trades to price sharing."
+msgstr "無法將裂罅 Mod 交易加入價格分享。"
 
 #. Error.
 #, fuzzy
@@ -9884,6 +9926,18 @@ msgstr "會傳送什麼"
 msgctxt "usage.loadFailed"
 msgid "Could not load usage preference. No change has been made."
 msgstr "無法載入使用狀況偏好設定。沒有進行任何變更。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.onFailed"
+msgid "Couldn’t turn usage sharing on."
+msgstr "無法開啟使用情況分享。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.offFailed"
+msgid "Couldn’t turn usage sharing off."
+msgstr "無法關閉使用情況分享。"
 
 #. Group heading.
 #, fuzzy
@@ -10532,6 +10586,12 @@ msgstr "無法讀取通知偏好設定。請重試。"
 msgctxt "notify.saved"
 msgid "Preferences saved."
 msgstr "偏好設定已儲存。"
+
+#. Error before a Try again button; change names the setting, like “Price watches popup”.
+#, fuzzy
+msgctxt "notify.saveFailed"
+msgid "Couldn’t save “{change}”."
+msgstr "無法儲存「{change}」。"
 
 #. Button.
 #, fuzzy

@@ -10,28 +10,31 @@ import { type NotificationPreferences, type NotificationCategory } from '../../c
   import { humanError } from '../../contracts/errors';
   import { t } from '../../i18n/i18n.svelte';
   import SettingsSection from '../settings/SettingsSection.svelte';
+  import RetryNotice from '../../ui/RetryNotice.svelte';
   import type { SettingsSections } from '../settings/sections.svelte';
   let { sections }: { sections?: SettingsSections } = $props();
   let preferences = $state<NotificationPreferences | null>(null);
-  let error = $state('');
+  // What the failed request was, so Try again repeats it: a failed save
+  // resends the change the player made rather than reloading over it.
+  let failed = $state<{ kind: 'load' | 'save' | 'test'; retry: () => Promise<void>; message: string } | null>(null);
   let message = $state('');
   let busy = $state(false);
   const label = (category: NotificationCategory) => t(`notify.label.${category}`);
   const TIMED = ['baro', 'calendar', 'digest', 'announcements'] as const;
   const timing = (category: NotificationCategory) => ((TIMED as readonly string[]).includes(category) ? t(`notify.timing.${category as (typeof TIMED)[number]}`) : '');
   async function load() {
-    error = '';
     try {
       const value = await desktopNotificationPreferences();
       if (!value || typeof value.popups !== 'boolean' || NOTIFICATION_CATEGORIES.some(k => typeof value.categories?.[k]?.enabled !== 'boolean' || typeof value.categories?.[k]?.native !== 'boolean')) throw new Error(t('notify.readFailed'));
       preferences = value;
-    } catch (e) { error = humanError(e); }
+      failed = null;
+    } catch (e) { failed = { kind: 'load', retry: load, message: humanError(e) }; }
   }
   onMount(() => { void load(); });
-  async function save(next: NotificationPreferences) {
-    busy = true; error = ''; message = '';
-    try { preferences = await desktopSaveNotificationPreferences(next); message = t('notify.saved'); }
-    catch (e) { error = humanError(e); }
+  async function save(next: NotificationPreferences, what: string) {
+    busy = true; message = '';
+    try { preferences = await desktopSaveNotificationPreferences(next); failed = null; message = t('notify.saved'); }
+    catch (e) { failed = { kind: 'save', retry: () => save(next, what), message: `${t('notify.saveFailed', { change: what })} ${humanError(e)}` }; }
     finally { busy = false; }
   }
   const offersInGame = (category: NotificationCategory) => (IN_GAME_CATEGORIES as readonly string[]).includes(category);
@@ -41,27 +44,28 @@ import { type NotificationPreferences, type NotificationCategory } from '../../c
     const control = event.currentTarget as HTMLInputElement;
     const next = control.checked;
     control.checked = category ? preferences.categories[category][field] : preferences.popups;
+    const what = !category ? t('notify.popups') : t(field === 'enabled' ? 'notify.inInbox' : field === 'native' ? 'notify.popup' : 'notify.inGame', { alert: label(category) });
     void save(category
       ? { ...preferences, categories: { ...preferences.categories, [category]: { ...preferences.categories[category], [field]: next } } }
-      : { ...preferences, popups: next });
+      : { ...preferences, popups: next }, what);
   }
   function changeCopy(event: Event) {
     if (!preferences) return;
     const control = event.currentTarget as HTMLInputElement;
     const next = control.checked;
     control.checked = preferences.copy_whisper;
-    void save({ ...preferences, copy_whisper: next });
+    void save({ ...preferences, copy_whisper: next }, t('notify.copyWhisper'));
   }
   async function test() {
-    busy = true; error = ''; message = '';
-    try { message = await desktopTestNotification(); }
-    catch (e) { error = humanError(e); }
+    busy = true; message = '';
+    try { message = await desktopTestNotification(); failed = null; }
+    catch (e) { failed = { kind: 'test', retry: test, message: humanError(e) }; }
     finally { busy = false; }
   }
 </script>
 <SettingsSection id="notifications" title={t('inbox.title')} {sections}>
   {#snippet actions()}<button class="btn xs" use:pending={busy} onclick={test}>{t('notify.test')}</button>{/snippet}
-  {#if error}<div class="ui-notice notice" data-tone="bad" role="alert">{error} <button class="btn xs" onclick={load} use:pending={busy}>{t('notify.retryLoad')}</button></div>{/if}
+  {#if failed}<div class="notice"><RetryNotice message={failed.message} onretry={failed.retry} retrying={busy} label={failed.kind === 'load' ? t('notify.retryLoad') : undefined} /></div>{/if}
   {#if preferences}
     <div class="ui-setting-row">
       <div class="ui-setting-copy"><label for="notification-popups">{t('notify.popups')}</label><p>{t('notify.popupsHelp')}</p></div>
@@ -87,7 +91,7 @@ import { type NotificationPreferences, type NotificationCategory } from '../../c
       <div class="ui-setting-copy"><label for="notification-copy-whisper">{t('notify.copyWhisper')}</label><p>{t('notify.copyWhisperHelp')}</p></div>
       <label class="ui-setting-check"><input id="notification-copy-whisper" type="checkbox" checked={preferences.copy_whisper} disabled={!anyInGame} use:pending={busy} onchange={changeCopy} /><span>{t('notify.enabled')}</span></label>
     </div>
-  {:else if !error}<p class="inset" role="status">{t('notify.loading')}</p>{/if}
+  {:else if !failed}<p class="inset" role="status">{t('notify.loading')}</p>{/if}
   <p class="inset footnote">{t('notify.footnote')}</p>
   {#if message}<p class="ui-notice notice" data-tone="good" role="status">{message}</p>{/if}
 </SettingsSection>

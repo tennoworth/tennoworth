@@ -4955,6 +4955,12 @@ msgctxt "buyers.gapMore"
 msgid "For those same {covered} covered units: {ask}p at your listing reference; {gap}p more at these bids."
 msgstr "Karşılanan aynı {covered} birim için: ilan referansınla {ask}p; bu tekliflerle {gap}p daha fazla."
 
+#. Result when no visible buy order takes these units; item is an item name.
+#, fuzzy
+msgctxt "buyers.none"
+msgid "No visible buy order takes your {item} right now. Listing it is the way to sell."
+msgstr "Şu anda görünür hiçbir alış emri {item} eşyanı almıyor. Satmanın yolu ilan vermek."
+
 #. Result note.
 #, fuzzy
 msgctxt "buyers.checked"
@@ -6722,6 +6728,30 @@ msgstr "Adet"
 msgctxt "orders.col.lot"
 msgid "Lot price"
 msgstr "Parti fiyatı"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.unchecked"
+msgid "Not checked yet: press Check live"
+msgstr "Henüz kontrol edilmedi: Canlı kontrol et'e bas"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.failed"
+msgid "The live check failed for this item"
+msgstr "Bu eşya için canlı kontrol başarısız oldu"
+
+#. Tooltip and screen reader text of a dash in the Live ask column.
+#, fuzzy
+msgctxt "orders.live.noAsk"
+msgid "No other online sell orders right now"
+msgstr "Şu anda başka çevrimiçi satış emri yok"
+
+#. Tooltip and screen reader text of a dash in the Live bid column.
+#, fuzzy
+msgctxt "orders.live.noBid"
+msgid "No online buy orders right now"
+msgstr "Şu anda çevrimiçi alış emri yok"
 
 #. Column header.
 #. Max 10 characters.
@@ -9678,12 +9708,6 @@ msgctxt "privacy.unavailable"
 msgid "Sharing is disabled in this build or launch."
 msgstr "Paylaşım bu sürümde veya başlatmada devre dışı."
 
-#. Error.
-#, fuzzy
-msgctxt "privacy.saveFailed"
-msgid "Could not save this preference. Retry before restarting the app."
-msgstr "Bu tercih kaydedilemedi. Uygulamayı yeniden başlatmadan önce tekrar dene."
-
 #. Disclosure.
 #, fuzzy
 msgctxt "privacy.whatIsSent"
@@ -9695,6 +9719,24 @@ msgstr "Ne gönderilir, ne gönderilmez"
 msgctxt "prices.loadFailed"
 msgid "Could not load the price sharing preference. No change has been made."
 msgstr "Fiyat paylaşımı tercihi yüklenemedi. Hiçbir değişiklik yapılmadı."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.onFailed"
+msgid "Couldn’t turn price sharing on."
+msgstr "Fiyat paylaşımı açılamadı."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.offFailed"
+msgid "Couldn’t turn price sharing off."
+msgstr "Fiyat paylaşımı kapatılamadı."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.rivensFailed"
+msgid "Couldn’t add riven trades to price sharing."
+msgstr "Riven takasları fiyat paylaşımına eklenemedi."
 
 #. Error.
 #, fuzzy
@@ -9884,6 +9926,18 @@ msgstr "Ne gönderilir"
 msgctxt "usage.loadFailed"
 msgid "Could not load usage preference. No change has been made."
 msgstr "Kullanım tercihi yüklenemedi. Hiçbir değişiklik yapılmadı."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.onFailed"
+msgid "Couldn’t turn usage sharing on."
+msgstr "Kullanım paylaşımı açılamadı."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.offFailed"
+msgid "Couldn’t turn usage sharing off."
+msgstr "Kullanım paylaşımı kapatılamadı."
 
 #. Group heading.
 #, fuzzy
@@ -10532,6 +10586,12 @@ msgstr "Bildirim tercihleri okunamadı. Lütfen tekrar dene."
 msgctxt "notify.saved"
 msgid "Preferences saved."
 msgstr "Tercihler kaydedildi."
+
+#. Error before a Try again button; change names the setting, like “Price watches popup”.
+#, fuzzy
+msgctxt "notify.saveFailed"
+msgid "Couldn’t save “{change}”."
+msgstr "“{change}” kaydedilemedi."
 
 #. Button.
 #, fuzzy

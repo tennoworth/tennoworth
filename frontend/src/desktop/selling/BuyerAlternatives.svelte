@@ -6,6 +6,7 @@
   import type { LiveTop } from '../../contracts/desktop';
   import { wfmItemUrl } from '../../ui/format';
   import { busy } from '../../ui/keyboard-actions';
+  import RetryNotice from '../../ui/RetryNotice.svelte';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
 
   let { slug, name, quantity, ask, onclose }: {
@@ -23,7 +24,6 @@
   async function refresh() {
     const current = ++request;
     loading = true;
-    error = null;
     try {
       const quotes = await desktopLiveTopPrices([{ slug, rank: 0, subtype: null }]);
       if (disposed || current !== request) return;
@@ -64,9 +64,13 @@
   <p>{t('buyers.intro', { ask })}</p>
   <p class="muted">{t('buyers.sample')}</p>
   {#if error}
-    <p class="ui-notice" data-tone="bad" role="alert">{error}</p>
+    <RetryNotice message={error} onretry={refresh} retrying={loading} />
   {:else if !loading && comparison.error}
     <p class="ui-notice" data-tone="warn" role="status">{t(`buyers.error.${comparison.error}`)}</p>
+  {:else if !loading && comparison.error === null && comparison.covered === 0}
+    <!-- Nobody to compare with: sums of zero would read as a result. -->
+    <p class="ui-notice" role="status">{t('buyers.none', { item: name })}</p>
+    <p class="muted">{t('buyers.checked', { time: new Date(comparison.observed ?? '').toLocaleTimeString(formatLocale()) })}</p>
   {:else if !loading && comparison.error === null}
     <p class="ui-notice" role="status">{t('buyers.coverage', { covered: comparison.covered, quantity, value: comparison.value, uncovered: comparison.uncovered })}</p>
     <p>{t(comparison.gap >= 0 ? 'buyers.gapLess' : 'buyers.gapMore', { covered: comparison.covered, ask: comparison.askValue, gap: Math.abs(comparison.gap) })}</p>

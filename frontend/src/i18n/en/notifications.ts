@@ -78,6 +78,7 @@ export const NOTIFICATIONS = {
   'notify.timing.announcements': m('Once per announcement while active. Checks every 15 minutes while the app is running; offline delivery may be delayed.', 'When the alert comes.'),
   'notify.readFailed': m('Notification preferences could not be read. Please retry.', 'Error.'),
   'notify.saved': m('Preferences saved.', 'Status.'),
+  'notify.saveFailed': m('Couldn’t save “{change}”.', 'Error before a Try again button; change names the setting, like “Price watches popup”.'),
   'notify.test': m('Send test notification', 'Button.'),
   'notify.retryLoad': m('Retry loading preferences', 'Button.'),
   'notify.popups': m('Desktop popups', 'Setting.'),

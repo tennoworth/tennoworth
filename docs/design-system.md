@@ -369,6 +369,43 @@ market (Community usage, Questions) wait for it, so a refresh never shows them
 at the top and then drops them below the market panels. A deep link into
 those sections lands once they render.
 
+Loading is not empty. A list or view that is still fetching (Watches, Ledger,
+notification history, the Sell layout at startup, the hosted landing) shows
+`ui/LoadingRows.svelte`: a `role="status"` line naming what loads ("Loading
+your trades…") over static hairline rows, and no count, total or "No … yet"
+line until the answer is in. The views built on prices (Relics, Rivens,
+Calendar, Meta Drift) sit behind one market gate in the desktop shell. While
+a scan is loaded or loading and the market is on its way, the gate shows the
+view's title over loading rows; with no scan there is nothing of the
+player's to price, so the views do not wait. A failed load with a scan shows
+the bad-toned notice with Reload market in Relics and Rivens; Meta Drift is
+offered only while the market loads and drops out of the sidebar when it
+fails. Calendar shows that notice whenever the market failed, scan or not,
+draws the dates that need no market under it, and waits only for the
+notices; its empty Next up says the market dates wait for the snapshot
+rather than that nothing is coming. Past the gate each view shows only its
+own empty state, from its own data.
+
+Missing is not zero. A value the app does not know is `ui/Missing.svelte`: a
+muted `-` whose tooltip and screen reader text give the reason ("No sell
+orders in this snapshot", "Unknown until the copies you can sell are known"),
+and `…` while it calculates; the sidebar's not-yet-known counts use the same
+`-`. In the Sell table a missing Low ask or Top buy, a Raw value with no
+price at all (nothing sellable at a known price is a real 0), and a
+Priority, Stack value or Raw value whose copies no allocation places, sort
+last in either direction (`market_domain::sell_filter`), so a sorted
+column never leads with dashes. Totals built from unknown parts are unknown,
+never a sum that treats them as 0; a check that found nothing says so in
+words ("No visible buy order takes your …") instead of printing sums of zero.
+
+A load or save error offers a way forward. `ui/RetryNotice.svelte` is the
+bad-toned `role="alert"` notice with the action that repeats the failed request
+beside it (Try again, or the specific action: Reload market, Retry loading
+preferences); the button is `use:busy` while the retry runs and the message
+stays until it succeeds. A failed save names what it tried to change and sits
+under that setting. Gaming Mode uses its own `.gm-notice` with a Retry button
+of the same behaviour.
+
 A visited view stays mounted while another is on screen, so its search, page,
 scroll and drafts survive the trip; global shortcuts act only on the view on
 screen. A view that fetches on arrival (My orders) refreshes when it returns

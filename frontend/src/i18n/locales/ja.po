@@ -4955,6 +4955,12 @@ msgctxt "buyers.gapMore"
 msgid "For those same {covered} covered units: {ask}p at your listing reference; {gap}p more at these bids."
 msgstr "対応済みの {covered} 個について：出品の参考価格では {ask}p、これらの買値では {gap}p 多くなります。"
 
+#. Result when no visible buy order takes these units; item is an item name.
+#, fuzzy
+msgctxt "buyers.none"
+msgid "No visible buy order takes your {item} right now. Listing it is the way to sell."
+msgstr "今は{item}を引き受ける買い注文が見当たりません。出品すれば売れます。"
+
 #. Result note.
 #, fuzzy
 msgctxt "buyers.checked"
@@ -6722,6 +6728,30 @@ msgstr "数量"
 msgctxt "orders.col.lot"
 msgid "Lot price"
 msgstr "ロット価格"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.unchecked"
+msgid "Not checked yet: press Check live"
+msgstr "未確認: ライブ確認を押してください"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.failed"
+msgid "The live check failed for this item"
+msgstr "このアイテムのライブ確認に失敗しました"
+
+#. Tooltip and screen reader text of a dash in the Live ask column.
+#, fuzzy
+msgctxt "orders.live.noAsk"
+msgid "No other online sell orders right now"
+msgstr "現在オンラインの他の売り注文なし"
+
+#. Tooltip and screen reader text of a dash in the Live bid column.
+#, fuzzy
+msgctxt "orders.live.noBid"
+msgid "No online buy orders right now"
+msgstr "現在オンラインの買い注文なし"
 
 #. Column header.
 #. Max 10 characters.
@@ -9678,12 +9708,6 @@ msgctxt "privacy.unavailable"
 msgid "Sharing is disabled in this build or launch."
 msgstr "このビルドまたは起動方法では共有は無効です。"
 
-#. Error.
-#, fuzzy
-msgctxt "privacy.saveFailed"
-msgid "Could not save this preference. Retry before restarting the app."
-msgstr "この設定を保存できませんでした。アプリを再起動する前に再試行してください。"
-
 #. Disclosure.
 #, fuzzy
 msgctxt "privacy.whatIsSent"
@@ -9695,6 +9719,24 @@ msgstr "送信されるもの、されないもの"
 msgctxt "prices.loadFailed"
 msgid "Could not load the price sharing preference. No change has been made."
 msgstr "価格共有の設定を読み込めませんでした。変更は行われていません。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.onFailed"
+msgid "Couldn’t turn price sharing on."
+msgstr "価格の共有をオンにできませんでした。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.offFailed"
+msgid "Couldn’t turn price sharing off."
+msgstr "価格の共有をオフにできませんでした。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.rivensFailed"
+msgid "Couldn’t add riven trades to price sharing."
+msgstr "リヴェンの取引を価格の共有に追加できませんでした。"
 
 #. Error.
 #, fuzzy
@@ -9884,6 +9926,18 @@ msgstr "送信されるもの"
 msgctxt "usage.loadFailed"
 msgid "Could not load usage preference. No change has been made."
 msgstr "利用状況の設定を読み込めませんでした。変更は行われていません。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.onFailed"
+msgid "Couldn’t turn usage sharing on."
+msgstr "利用状況の共有をオンにできませんでした。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.offFailed"
+msgid "Couldn’t turn usage sharing off."
+msgstr "利用状況の共有をオフにできませんでした。"
 
 #. Group heading.
 #, fuzzy
@@ -10532,6 +10586,12 @@ msgstr "通知の設定を読み込めませんでした。再試行してくだ
 msgctxt "notify.saved"
 msgid "Preferences saved."
 msgstr "設定を保存しました。"
+
+#. Error before a Try again button; change names the setting, like “Price watches popup”.
+#, fuzzy
+msgctxt "notify.saveFailed"
+msgid "Couldn’t save “{change}”."
+msgstr "「{change}」を保存できませんでした。"
 
 #. Button.
 #, fuzzy

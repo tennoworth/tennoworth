@@ -4955,6 +4955,12 @@ msgctxt "buyers.gapMore"
 msgid "For those same {covered} covered units: {ask}p at your listing reference; {gap}p more at these bids."
 msgstr "같은 {covered}개 기준: 등록 기준가로는 {ask}p, 이 구매가로는 {gap}p 많습니다."
 
+#. Result when no visible buy order takes these units; item is an item name.
+#, fuzzy
+msgctxt "buyers.none"
+msgid "No visible buy order takes your {item} right now. Listing it is the way to sell."
+msgstr "지금 {item}을(를) 받는 구매 주문이 보이지 않습니다. 판매하려면 등록하세요."
+
 #. Result note.
 #, fuzzy
 msgctxt "buyers.checked"
@@ -6722,6 +6728,30 @@ msgstr "수량"
 msgctxt "orders.col.lot"
 msgid "Lot price"
 msgstr "묶음 가격"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.unchecked"
+msgid "Not checked yet: press Check live"
+msgstr "아직 확인 안 함: 실시간 확인을 누르세요"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.failed"
+msgid "The live check failed for this item"
+msgstr "이 아이템의 실시간 확인에 실패했습니다"
+
+#. Tooltip and screen reader text of a dash in the Live ask column.
+#, fuzzy
+msgctxt "orders.live.noAsk"
+msgid "No other online sell orders right now"
+msgstr "지금 온라인 상태의 다른 판매 주문 없음"
+
+#. Tooltip and screen reader text of a dash in the Live bid column.
+#, fuzzy
+msgctxt "orders.live.noBid"
+msgid "No online buy orders right now"
+msgstr "지금 온라인 구매 주문 없음"
 
 #. Column header.
 #. Max 10 characters.
@@ -9678,12 +9708,6 @@ msgctxt "privacy.unavailable"
 msgid "Sharing is disabled in this build or launch."
 msgstr "이 빌드 또는 실행에서는 공유가 꺼져 있습니다."
 
-#. Error.
-#, fuzzy
-msgctxt "privacy.saveFailed"
-msgid "Could not save this preference. Retry before restarting the app."
-msgstr "이 설정을 저장하지 못했습니다. 앱을 다시 시작하기 전에 다시 시도하세요."
-
 #. Disclosure.
 #, fuzzy
 msgctxt "privacy.whatIsSent"
@@ -9695,6 +9719,24 @@ msgstr "보내는 것과 보내지 않는 것"
 msgctxt "prices.loadFailed"
 msgid "Could not load the price sharing preference. No change has been made."
 msgstr "가격 공유 설정을 불러오지 못했습니다. 바뀐 것은 없습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.onFailed"
+msgid "Couldn’t turn price sharing on."
+msgstr "가격 공유를 켜지 못했습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.offFailed"
+msgid "Couldn’t turn price sharing off."
+msgstr "가격 공유를 끄지 못했습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.rivensFailed"
+msgid "Couldn’t add riven trades to price sharing."
+msgstr "리븐 거래를 가격 공유에 추가하지 못했습니다."
 
 #. Error.
 #, fuzzy
@@ -9884,6 +9926,18 @@ msgstr "보내는 내용"
 msgctxt "usage.loadFailed"
 msgid "Could not load usage preference. No change has been made."
 msgstr "사용 현황 설정을 불러오지 못했습니다. 바뀐 것은 없습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.onFailed"
+msgid "Couldn’t turn usage sharing on."
+msgstr "사용 현황 공유를 켜지 못했습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.offFailed"
+msgid "Couldn’t turn usage sharing off."
+msgstr "사용 현황 공유를 끄지 못했습니다."
 
 #. Group heading.
 #, fuzzy
@@ -10532,6 +10586,12 @@ msgstr "알림 설정을 읽지 못했습니다. 다시 시도하세요."
 msgctxt "notify.saved"
 msgid "Preferences saved."
 msgstr "설정을 저장했습니다."
+
+#. Error before a Try again button; change names the setting, like “Price watches popup”.
+#, fuzzy
+msgctxt "notify.saveFailed"
+msgid "Couldn’t save “{change}”."
+msgstr "“{change}”을(를) 저장하지 못했습니다."
 
 #. Button.
 #, fuzzy

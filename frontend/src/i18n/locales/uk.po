@@ -4955,6 +4955,12 @@ msgctxt "buyers.gapMore"
 msgid "For those same {covered} covered units: {ask}p at your listing reference; {gap}p more at these bids."
 msgstr "За ті самі покриті одиниці ({covered}): {ask}p за вашим орієнтиром; на {gap}p більше за цими цінами купівлі."
 
+#. Result when no visible buy order takes these units; item is an item name.
+#, fuzzy
+msgctxt "buyers.none"
+msgid "No visible buy order takes your {item} right now. Listing it is the way to sell."
+msgstr "Зараз жодне видиме замовлення на купівлю не бере ваш {item}. Щоб продати, виставте замовлення."
+
 #. Result note.
 #, fuzzy
 msgctxt "buyers.checked"
@@ -6722,6 +6728,30 @@ msgstr "К-сть"
 msgctxt "orders.col.lot"
 msgid "Lot price"
 msgstr "Ціна лоту"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.unchecked"
+msgid "Not checked yet: press Check live"
+msgstr "Ще не перевірено: натисніть «Перевірити наживо»"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.failed"
+msgid "The live check failed for this item"
+msgstr "Перевірка наживо не вдалася для цього предмета"
+
+#. Tooltip and screen reader text of a dash in the Live ask column.
+#, fuzzy
+msgctxt "orders.live.noAsk"
+msgid "No other online sell orders right now"
+msgstr "Зараз немає інших замовлень на продаж онлайн"
+
+#. Tooltip and screen reader text of a dash in the Live bid column.
+#, fuzzy
+msgctxt "orders.live.noBid"
+msgid "No online buy orders right now"
+msgstr "Зараз немає замовлень на купівлю онлайн"
 
 #. Column header.
 #. Max 10 characters.
@@ -9678,12 +9708,6 @@ msgctxt "privacy.unavailable"
 msgid "Sharing is disabled in this build or launch."
 msgstr "Надсилання вимкнено в цій збірці або для цього запуску."
 
-#. Error.
-#, fuzzy
-msgctxt "privacy.saveFailed"
-msgid "Could not save this preference. Retry before restarting the app."
-msgstr "Не вдалося зберегти цей параметр. Спробуйте ще раз до перезапуску застосунку."
-
 #. Disclosure.
 #, fuzzy
 msgctxt "privacy.whatIsSent"
@@ -9695,6 +9719,24 @@ msgstr "Що надсилається, а що ні"
 msgctxt "prices.loadFailed"
 msgid "Could not load the price sharing preference. No change has been made."
 msgstr "Не вдалося завантажити параметр надсилання цін. Нічого не змінено."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.onFailed"
+msgid "Couldn’t turn price sharing on."
+msgstr "Не вдалося увімкнути надсилання цін."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.offFailed"
+msgid "Couldn’t turn price sharing off."
+msgstr "Не вдалося вимкнути надсилання цін."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.rivensFailed"
+msgid "Couldn’t add riven trades to price sharing."
+msgstr "Не вдалося додати угоди з рівенами до надсилання цін."
 
 #. Error.
 #, fuzzy
@@ -9884,6 +9926,18 @@ msgstr "Що надсилається"
 msgctxt "usage.loadFailed"
 msgid "Could not load usage preference. No change has been made."
 msgstr "Не вдалося завантажити параметр статистики використання. Нічого не змінено."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.onFailed"
+msgid "Couldn’t turn usage sharing on."
+msgstr "Не вдалося увімкнути надсилання даних про використання."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.offFailed"
+msgid "Couldn’t turn usage sharing off."
+msgstr "Не вдалося вимкнути надсилання даних про використання."
 
 #. Group heading.
 #, fuzzy
@@ -10532,6 +10586,12 @@ msgstr "Не вдалося прочитати налаштування спов
 msgctxt "notify.saved"
 msgid "Preferences saved."
 msgstr "Налаштування збережено."
+
+#. Error before a Try again button; change names the setting, like “Price watches popup”.
+#, fuzzy
+msgctxt "notify.saveFailed"
+msgid "Couldn’t save “{change}”."
+msgstr "Не вдалося зберегти «{change}»."
 
 #. Button.
 #, fuzzy

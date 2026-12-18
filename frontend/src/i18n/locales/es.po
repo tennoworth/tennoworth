@@ -4955,6 +4955,12 @@ msgctxt "buyers.gapMore"
 msgid "For those same {covered} covered units: {ask}p at your listing reference; {gap}p more at these bids."
 msgstr "Para esas mismas {covered} unidades cubiertas: {ask}p a tu referencia de publicación; {gap}p más con estas ofertas."
 
+#. Result when no visible buy order takes these units; item is an item name.
+#, fuzzy
+msgctxt "buyers.none"
+msgid "No visible buy order takes your {item} right now. Listing it is the way to sell."
+msgstr "Ninguna orden de compra visible acepta tu {item} ahora mismo. Publicarlo es la forma de venderlo."
+
 #. Result note.
 #, fuzzy
 msgctxt "buyers.checked"
@@ -6722,6 +6728,30 @@ msgstr "Cant."
 msgctxt "orders.col.lot"
 msgid "Lot price"
 msgstr "Precio lote"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.unchecked"
+msgid "Not checked yet: press Check live"
+msgstr "Aún sin comprobar: pulsa Comprobar en vivo"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.failed"
+msgid "The live check failed for this item"
+msgstr "La comprobación en vivo falló para este objeto"
+
+#. Tooltip and screen reader text of a dash in the Live ask column.
+#, fuzzy
+msgctxt "orders.live.noAsk"
+msgid "No other online sell orders right now"
+msgstr "No hay otras órdenes de venta en línea ahora mismo"
+
+#. Tooltip and screen reader text of a dash in the Live bid column.
+#, fuzzy
+msgctxt "orders.live.noBid"
+msgid "No online buy orders right now"
+msgstr "No hay órdenes de compra en línea ahora mismo"
 
 #. Column header.
 #. Max 10 characters.
@@ -9678,12 +9708,6 @@ msgctxt "privacy.unavailable"
 msgid "Sharing is disabled in this build or launch."
 msgstr "Compartir está desactivado en esta versión o en este inicio."
 
-#. Error.
-#, fuzzy
-msgctxt "privacy.saveFailed"
-msgid "Could not save this preference. Retry before restarting the app."
-msgstr "No se pudo guardar esta preferencia. Reinténtalo antes de reiniciar la aplicación."
-
 #. Disclosure.
 #, fuzzy
 msgctxt "privacy.whatIsSent"
@@ -9695,6 +9719,24 @@ msgstr "Qué se envía y qué no"
 msgctxt "prices.loadFailed"
 msgid "Could not load the price sharing preference. No change has been made."
 msgstr "No se pudo cargar la preferencia de compartir precios. No se ha cambiado nada."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.onFailed"
+msgid "Couldn’t turn price sharing on."
+msgstr "No se pudo activar el envío de precios."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.offFailed"
+msgid "Couldn’t turn price sharing off."
+msgstr "No se pudo desactivar el envío de precios."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.rivensFailed"
+msgid "Couldn’t add riven trades to price sharing."
+msgstr "No se pudieron añadir los intercambios de rivens al envío de precios."
 
 #. Error.
 #, fuzzy
@@ -9884,6 +9926,18 @@ msgstr "Qué se envía"
 msgctxt "usage.loadFailed"
 msgid "Could not load usage preference. No change has been made."
 msgstr "No se pudo cargar la preferencia de uso. No se ha cambiado nada."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.onFailed"
+msgid "Couldn’t turn usage sharing on."
+msgstr "No se pudo activar el envío de datos de uso."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.offFailed"
+msgid "Couldn’t turn usage sharing off."
+msgstr "No se pudo desactivar el envío de datos de uso."
 
 #. Group heading.
 #, fuzzy
@@ -10532,6 +10586,12 @@ msgstr "No se pudieron leer las preferencias de notificaciones. Inténtalo de nu
 msgctxt "notify.saved"
 msgid "Preferences saved."
 msgstr "Preferencias guardadas."
+
+#. Error before a Try again button; change names the setting, like “Price watches popup”.
+#, fuzzy
+msgctxt "notify.saveFailed"
+msgid "Couldn’t save “{change}”."
+msgstr "No se pudo guardar «{change}»."
 
 #. Button.
 #, fuzzy

@@ -16,6 +16,7 @@ export const BUYERS = {
   'buyers.coverage': m('{covered} of {quantity} units covered · {value}p visible bid value · {uncovered, plural, one {# unit} other {# units}} without observed coverage.', 'Result summary.'),
   'buyers.gapLess': m('For those same {covered} covered units: {ask}p at your listing reference; {gap}p less at these bids.', 'Result comparison.'),
   'buyers.gapMore': m('For those same {covered} covered units: {ask}p at your listing reference; {gap}p more at these bids.', 'Result comparison.'),
+  'buyers.none': m('No visible buy order takes your {item} right now. Listing it is the way to sell.', 'Result when no visible buy order takes these units; item is an item name.'),
   'buyers.checked': m('Checked {time}. Your own orders are excluded.', 'Result note.'),
   'buyers.tableLabel': m('Compatible buyer quantities', 'Screen reader name of the table.'),
   'buyers.col.buyer': m('Buyer', 'Column header.', 12),

@@ -58,11 +58,13 @@
     <div class="gm-empty"><p>{t('gaming.ordersLocked')}</p><button type="button" class="gm-action primary" data-pad-default onclick={onconnect}>{t('gaming.connect')}</button></div>
   {:else if (controller.phase === 'loading' || controller.phase === 'idle') && !controller.orders.length}
     <div class="gm-empty"><p>{t('gaming.loadingOrders')}</p></div>
-  {:else if controller.phase === 'error'}
-    <div class="gm-empty"><p role="alert">{controller.error}</p></div>
+  {:else if controller.phase === 'error' && !controller.orders.length}
+    {@render failed(t('orders.loadFailed', { error: controller.error ?? '' }))}
   {:else if controller.phase === 'done' && !controller.orders.length}
     <div class="gm-empty"><p>{t('gaming.noOrders')}</p></div>
   {:else}
+    <!-- A failed refresh keeps the orders already loaded and says so above them. -->
+    {#if controller.phase === 'error'}{@render failed(t('orders.refreshFailed', { error: controller.error ?? '' }))}{/if}
     <ul class="gm-list" data-pad-scroll>
       {#each controller.health as issue, index (`${issue.id}:${issue.kind}`)}
         {@const listed = controller.orderById(issue.id)}
@@ -110,3 +112,10 @@
     </ul>
   {/if}
 </section>
+
+{#snippet failed(message: string)}
+  <div class="gm-notice" data-tone="bad" role="alert">
+    <p>{message}</p>
+    <button type="button" class="gm-action" data-pad-default onclick={controller.loadOrders}>{t('ui.retry')}</button>
+  </div>
+{/snippet}
