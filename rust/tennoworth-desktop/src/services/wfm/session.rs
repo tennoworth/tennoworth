@@ -86,6 +86,9 @@ enum KeyringIntent<'a> {
 struct KeyRead {
     keys: Vec<[u8; 32]>,
     unavailable: Option<String>,
+    /// The password store failed, not only the key file: the player's fix
+    /// differs (start the store, or sign in again to replace the file).
+    store_failed: bool,
 }
 
 /// One device-key decision, recorded instead of performed so a test can observe
@@ -355,22 +358,31 @@ impl WfmSession {
             return KeyRead {
                 keys: hook().into_iter().collect(),
                 unavailable: None,
+                store_failed: false,
             };
         }
         use crate::persistence::keyring_store as store;
         let mut read = KeyRead {
             keys: Vec::new(),
             unavailable: None,
+            store_failed: false,
         };
         if self.use_keyring {
             match store::load_key() {
                 Ok(key) => read.keys.extend(key),
-                Err(e) => read.unavailable = Some(e),
+                Err(e) => {
+                    read.unavailable = Some(e);
+                    read.store_failed = true;
+                }
             }
         }
         match store::read_key_file(&self.key_path) {
             Ok(key) => read.keys.extend(key),
-            Err(e) => read.unavailable = Some(e),
+            // A store that also failed keeps its own detail: that is the
+            // one the player is told about.
+            Err(e) => {
+                read.unavailable.get_or_insert(e);
+            }
         }
         read
     }
@@ -548,7 +560,8 @@ impl WfmSession {
     /// means the file can never be opened again, so it is removed with its keys
     /// and the caller hears `needs_login`. A key store that did not answer is
     /// different: the file and keys stay, and the caller hears
-    /// `keyring_unavailable`, which a retry can clear.
+    /// `keyring_unavailable` (or `key_file_unreadable` when only the key file
+    /// failed), which a retry can clear.
     fn open_saved_login(&self, generation: u64) -> Result<(String, String), CmdError> {
         let _credential = guard(&self.credential_file);
         if self.session_generation() != generation {
@@ -567,7 +580,11 @@ impl WfmSession {
             // A store that did not answer may hold the key that opens the file.
             if let Some(detail) = read.unavailable {
                 KEYRING.failed(Problem::new(ProblemCode::KeyringUnavailable));
-                return Err(CmdError::keyring_unavailable(&detail));
+                return Err(if read.store_failed {
+                    CmdError::keyring_unavailable(&detail)
+                } else {
+                    CmdError::key_file_unreadable(&detail)
+                });
             }
             self.discard_unopenable_login(generation)?;
             return Err(CmdError::needs_login());
@@ -633,7 +650,8 @@ impl WfmSession {
     /// Open the saved sign-in with the device's key and warm the WFM catalog,
     /// populating the session. Network: `/v2/items` + `/v2/me`. Missing or
     /// unopenable file → `needs_login`; key store not answering →
-    /// `keyring_unavailable`; catalog/me failure → `wfm` (retryable).
+    /// `keyring_unavailable`; unreadable key file → `key_file_unreadable`;
+    /// catalog/me failure → `wfm` (retryable).
     pub fn unlock(&self) -> Result<(), CmdError> {
         if self.is_unlocked() {
             return Ok(());
@@ -1006,7 +1024,8 @@ mod tests {
 
         crate::services::diagnostics::take_recorded();
         KEYRING.worked();
-        assert_eq!(s.unlock().unwrap_err().code, "keyring_unavailable");
+        // Only the file failed, so the player hears about the file, not a store.
+        assert_eq!(s.unlock().unwrap_err().code, "key_file_unreadable");
         assert_eq!(
             crate::services::diagnostics::take_recorded(),
             [Problem::new(ProblemCode::KeyringUnavailable)]

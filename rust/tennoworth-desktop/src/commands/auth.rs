@@ -88,7 +88,8 @@ pub fn wfm_login_cancel(app: tauri::AppHandle) {
 
 /// Open the saved sign-in with the key this device kept and warm the catalog.
 /// Missing/unopenable file -> `needs_login`; key store not answering ->
-/// `keyring_unavailable`; catalog/me failure -> `wfm` (retryable).
+/// `keyring_unavailable`; unreadable key file -> `key_file_unreadable`;
+/// catalog/me failure -> `wfm` (retryable).
 #[tauri::command]
 pub async fn unlock_jwt(session: State<'_, Arc<WfmSession>>) -> Result<(), CmdError> {
     let s = Arc::clone(&session);
