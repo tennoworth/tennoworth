@@ -82,7 +82,19 @@
   // Embedded in the desktop hand-off panel on the hosted landing: no panel
   // chrome of its own, and the Sell tab shows the visitor's own rows (the
   // hand-off table) instead of a sample, so the two pitches are one.
-  let { ownRows, embedded = false }: { ownRows?: import('svelte').Snippet; embedded?: boolean } = $props();
+  let {
+    ownRows,
+    embedded = false,
+    title = 'The rest of the app, in miniature',
+    getApp = { href: '#desktop', label: '↑ get the app' },
+  }: {
+    ownRows?: import('svelte').Snippet;
+    embedded?: boolean;
+    /** The downloads page has no first part for "the rest of" to follow. */
+    title?: string;
+    /** Where the downloads are on this page. */
+    getApp?: { href: string; label: string };
+  } = $props();
   let active = $state<TabId>('sell');
 
   function focusTab(id: TabId): void {
@@ -405,7 +417,7 @@
 {:else}
 <section class="wrap tw rail-panel" aria-labelledby="feature-rail-h">
   <div class="rail">
-    <h3 id="feature-rail-h">The rest of the app, in miniature</h3>
+    <h3 id="feature-rail-h">{title}</h3>
     <span class="exp">Eight surfaces behind the scan · every number below is a sample</span>
   </div>
 
@@ -414,7 +426,7 @@
   <div class="line">
     <span class="exp">All of it runs on your machine against the inventory the scan read. Nothing is uploaded; no warframe.market login until you list.</span>
     <span class="grow"></span>
-    <a href="#desktop">↑ get the app</a>
+    <a href={getApp.href}>{getApp.label}</a>
   </div>
 </section>
 {/if}

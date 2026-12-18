@@ -458,10 +458,8 @@ gives way there. Below 23rem, where the brand and the age no longer share a
 row, it takes three: the brand beside Menu, the age, then Baro. The menu is a
 native disclosure, so it works without JavaScript; with it, Escape, a click
 outside or focus leaving closes it. While the snapshot loads the strip holds
-its final height, so the page does not move when the age arrives. The guide
-pages carry the same strip and footer (`SiteHeader.svelte`,
-`SiteFooter.svelte`), and every page writes the snapshot time as the desktop
-app does ("2026-12-15 09:29 UTC").
+its final height, so the page does not move when the age arrives. Every page
+writes the snapshot time as the desktop app does ("2026-12-15 09:29 UTC").
 
 Market search ranks a name holding the query as a whole word first, then one
 starting a word, then a match inside a word, each by volume, so "prime" lists
@@ -1366,9 +1364,17 @@ the production dialog with a fictional upgrade state.
 ## Public selling guides
 
 Public decision pages reuse the hosted shell palette, reading typography,
-`.ui-panel`, title rails, `.ui-toolbar`, and `table.tw`. Prose caps its reading
-width; numerical comparisons stay tables that fit their pane, with keyboard
-skip/scroll controls. No separate marketing palette or decorative
+`.ui-panel`, title rails, `.ui-toolbar`, and `table.tw`, under the landing's
+own status strip and footer (`SiteHeader.svelte`, `SiteFooter.svelte`). Their
+section headings are rails with the square marker, names use `td.l` and prices
+`td.price` with the quiet unit, as on the landing. Prose caps its reading
+width; numerical comparisons stay tables that fit their pane through the
+shared fit steps (`use:fitTable`), with keyboard skip/scroll controls. Every
+ducat comparison, on the site and in the app, is platinum per 100 ducats. A guide
+table fits a 320px screen as built, before the fit runs and without
+JavaScript, so its headings wrap and a secondary fact that would otherwise
+need a column (the ducat cost on the ducats tool) sits under the name in a
+muted caption (`td .sub`). No separate marketing palette or decorative
 hero is introduced. Shared selling-guide navigation links the homepage, sets,
 ducats and equally visible Windows/Linux download information.
 
@@ -1436,7 +1442,8 @@ sell list and does not expose inventory, earnings or an intended sale.
   then shows an ageing notice; shared previews can remain older, so the date is
   part of the answer and the page does not promise that previews and the live
   page agree.
-- The set-versus-components table gains an Orders column only on these set
-  pages, so component order links sit beside the quantities they refer to. The
+- The set-versus-components table gains an orders link after each name only
+  on these set pages, so component order links sit beside the quantities they
+  refer to, at every width. The
   public-guide reference in the living styleguide shows the summary with
   fictional data.

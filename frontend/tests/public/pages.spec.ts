@@ -44,7 +44,7 @@ test('a failed interactive shell leaves the prerendered homepage readable', asyn
   expect(blocked).toBeGreaterThan(0);
 });
 
-for (const mode of ['light', 'dark'] as const) for (const size of [{ width:320, height:740 }, { width:900, height:480 }, { width:1440, height:900 }]) {
+for (const mode of ['light', 'dark'] as const) for (const size of [{ width:320, height:740 }, { width:820, height:1180 }, { width:900, height:480 }, { width:1440, height:900 }]) {
   test(`public pages retain their theme and fit ${mode} ${size.width}x${size.height}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: mode }); await page.setViewportSize(size);
     const errors: string[] = [];
@@ -55,6 +55,8 @@ for (const mode of ['light', 'dark'] as const) for (const size of [{ width:320, 
       await expect(page.getByRole('heading', { level:1 })).toHaveCount(1);
       await expect(page.getByRole('radio', { name: 'System' })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      // Tables fit their pane through the fit steps rather than scrolling sideways unseen.
+      expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.public-table')].filter(box => box.scrollWidth > box.clientWidth + 1).length), path).toBe(0);
       expect(await page.locator('html').getAttribute('data-mode')).toBe(mode);
       await page.screenshot({ path: `test-results/public/${test.info().project.name}-${mode}-${size.width}-${path.split('/').filter(Boolean).join('-')}.png` });
     }
@@ -144,6 +146,17 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) test(`fitted t
   expect(settled).toMatchObject({ changes: 0, overflowing: 0 });
 });
 
+// Before the page runs there is no fit, so a guide table must fit a phone as built.
+for (const width of [320, 390]) test(`guide tables fit a phone without JavaScript ${width}`, async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width, height: 800 } });
+  const page = await context.newPage();
+  for (const path of ['/tools/ducats-vs-platinum/', '/what-to-sell/', '/guides/sell-prime-sets-or-parts/', itemPath('bo_prime_set')]) {
+    await page.goto(`http://127.0.0.1:5189${path}`);
+    expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.public-table')].filter(box => box.scrollWidth > box.clientWidth + 1).length), path).toBe(0);
+  }
+  await context.close();
+});
+
 test('dated answers survive without JavaScript', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
@@ -177,15 +190,16 @@ test('new snapshots replace comparisons together; older or malformed data cannot
   newer.items.bo_prime_set.median_now = 999;
   await page.route('**/market.json', route => route.fulfill({ json:newer }));
   await page.goto('/items/bo_prime_set/');
-  await expect(page.getByRole('status')).toContainText('Snapshot checked');
-  await expect(page.getByText('999 p', { exact:true }).first()).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('Updated to the newer snapshot');
+  await expect(page.getByText('999p', { exact:true }).first()).toBeVisible();
   await expect(page.locator('time')).toHaveAttribute('datetime', newer.updated_at);
   const older = structuredClone(bundled); older.updated_at = new Date(bundledAt - 60 * 60 * 1000).toISOString(); older.items.bo_prime_set.median_now = 888;
   await page.route('**/market.json', route => route.fulfill({ json:older }));
   await page.reload();
-  await expect(page.getByRole('status')).toContainText('Snapshot checked');
+  // A check that finds nothing newer says nothing: the notice already dates the figures.
+  await expect(page.getByRole('status')).toHaveText('');
   await expect(page.locator('time')).toHaveAttribute('datetime', bundled.updated_at);
-  await expect(page.getByText('888 p', { exact:true })).toHaveCount(0);
+  await expect(page.getByText('888p', { exact:true })).toHaveCount(0);
   await page.route('**/market.json', route => route.fulfill({ json:null }));
   await page.reload();
   await expect(page.getByRole('status')).toContainText('Refresh unavailable');
@@ -218,7 +232,7 @@ test('ducat comparisons exclude set totals in initial HTML and after a snapshot 
   snapshot.items.bo_prime_set.median_now = 0.01;
   await page.route('**/market.json', route => route.fulfill({json:snapshot}));
   await page.goto('/tools/ducats-vs-platinum/');
-  await expect(page.getByRole('status')).toContainText('Snapshot checked');
+  await expect(page.getByRole('status')).toContainText('Updated to the newer snapshot');
   await expect(page.locator('tbody')).not.toContainText('Prime Set');
   await page.getByRole('searchbox').fill('Bo Prime Ornament');
   await expect(page.locator('tbody')).toContainText('Bo Prime Ornament');
@@ -262,7 +276,7 @@ test('dated history loads only on demand, preserves gaps, pages and retries fail
   const region = page.locator('.public-table').filter({has:page.getByRole('columnheader',{name:'Date (UTC)'})});
   await expect(region.locator('tbody tr')).toHaveCount(100);
   await expect(region.locator('tbody tr').first()).toContainText(through);
-  await expect(region.locator('tbody tr').first()).toContainText('Unavailable');
+  await expect(region.locator('tbody tr').first().locator('td').nth(1)).toHaveText('-');
   await page.getByRole('navigation',{name:'Price history pages'}).getByRole('button',{name:'Next'}).click();
   await expect(region.locator('tbody tr')).toHaveCount(20);
   await page.getByRole('radio',{name:'Dark',exact:true}).click();
@@ -332,7 +346,7 @@ test('a newer snapshot refreshes the decision atomically while the built preview
   // The refreshed block legitimately shows 70p and 65p; the built parts total is
   // only proof of a stale render when the snapshot did not land on either.
   if (![65, 70].includes(built.answer.partsTotal)) await expect(block).not.toContainText(priceText(built.answer.partsTotal));
-  await expect(page.getByText('65 p', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('65p', { exact: true }).first()).toBeVisible();
   await expect(block.locator('pre')).toContainText('65p');
   await expect(block.locator('pre')).toContainText('not evidence of sale speed');
   const html = await (await request.get(itemPath('bo_prime_set'))).text();
@@ -417,7 +431,7 @@ test('equal or older snapshots do not replace the decision', async ({ page }) =>
   await page.goto(itemPath('bo_prime_set'));
   await expect(page.locator('.decision')).not.toContainText('777p');
   await expect(page.locator('.decision')).toContainText(builtBo().text.headline);
-  await expect(page.getByRole('status')).toContainText('Snapshot checked');
+  await expect(page.getByRole('status')).toHaveText('');
 });
 
 test('decision is before the prose and exposes component orders on set pages only', async ({ page }) => {

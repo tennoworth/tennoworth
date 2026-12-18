@@ -1,11 +1,13 @@
 <script lang="ts">
   import { tableNavigation } from '../../ui/keyboard.svelte';
+  import { fitTable } from '../../ui/table-fit';
   import { onMount } from 'svelte';
-  import Select from '../../ui/Select.svelte';
+  import Sparkline from '../../ui/Sparkline.svelte';
+  import { per100Ducats, plat } from '../../ui/format';
   import type { PublicData } from '../pages/model';
   import type { PublicMarket } from '../../contracts/data';
   import { replacesMarket } from '../../domain/market';
-  import { activityCandidates, decisionAnswer, ducatParts, partTotal, publicData } from '../pages/model';
+  import { activityCandidates, decisionAnswer, ducatParts, formatStampUtcTime, partTotal, publicData } from '../pages/model';
   import { itemPath } from '../../features/market/pages';
   import Links from '../pages/Links.svelte';
   import Faq from '../../features/faq/Faq.svelte';
@@ -24,12 +26,13 @@
   let status = $state('Dated build snapshot. Enable JavaScript to check for newer prices.');
   let enhanced = $state(false);
   let query = $state('');
-  let sort = $state('cost');
+  let sort = $state<'cost' | 'name'>('cost');
   // Null until the page runs: the strip then shows the snapshot's age rather than its day.
   let now = $state<number | null>(null);
-  const price = (n: number | null | undefined) => n == null ? 'Unavailable' : `${Number(n.toFixed(2))} p`;
+  const price = (n: number | null | undefined) => n == null ? 'Unavailable' : `${plat(n)}p`;
   const transport = new HostedTransport();
   let candidates = $derived(activityCandidates(data));
+  const count = (n: number | null | undefined) => n == null ? '-' : n.toLocaleString('en');
   let item = $derived(data.items.find(i => i.slug === slug));
   let decision = $derived(decisionAnswer(data, slug));
   let rows = $derived(ducatParts(data).filter(i => i.name.toLowerCase().includes(query.toLowerCase())).sort((a,b) => sort === 'cost' ? a.price! / a.ducats! - b.price! / b.ducats! : a.name.localeCompare(b.name)).slice(0, 60));
@@ -45,8 +48,12 @@
       if (!active) return;
       latest = market;
       if (market.platform !== initial.platform) throw new Error('Snapshot platform changed');
-      if (replacesMarket(data.stamp, market.updated_at, Date.now())) data = publicData(market);
-      status = 'Snapshot checked. Prices are estimates, not live offers.';
+      // The notice above already says what the figures are, so a check that
+      // finds nothing newer stays quiet.
+      if (replacesMarket(data.stamp, market.updated_at, Date.now())) {
+        data = publicData(market);
+        status = 'Updated to the newer snapshot.';
+      } else status = '';
     };
     void loadPublicMarket().then(accept).catch(() => { if (active) status = 'Refresh unavailable. The dated build snapshot remains visible.'; });
     const stop = startHostedMarketRevalidation(async () => {
@@ -78,11 +85,16 @@
     {:else if kind === 'desktop'}
       <p>Find the tradeable items you own that are worth a closer look. TennoWorth ranks your inventory, compares sets and parts, and helps you review your next sale.</p>
       <p>Free and open source for Windows, Linux and Steam Deck. No Overwolf. No TennoWorth account. Your inventory stays on your machine.</p>
+      <div class="ui-toolbar downloads" id="download">
+        <a class="btn primary lg" href="https://github.com/tennoworth/tennoworth/releases/latest">Windows · .exe</a>
+        <a class="btn primary lg" href="https://github.com/tennoworth/tennoworth/releases/latest/download/TennoWorth-x86_64.AppImage">Linux · AppImage</a>
+        <span class="fine">Steam Deck: use the Linux AppImage. Setup for each is below.</span>
+      </div>
       <h2>From inventory to selling decision</h2>
       <ol><li>Launch Warframe and log in, then open TennoWorth.</li><li>Scan inventory. Review your ranked sell list and keep the items you still need.</li><li>Compare sets, parts and ducat value. Check market activity before choosing a price.</li><li>Optionally sign in to warframe.market in the app to review and manage listings.</li></ol>
       <h2>See the selling workflow</h2>
       <p>Illustrative sample data: these miniatures show the desktop workflow, not your inventory or current market prices. Select a view to explore; your actual results depend on the inventory you scan.</p>
-      <FeatureRail />
+      <FeatureRail title="The app, in miniature" getApp={{ href: '#download', label: '↑ Download' }} />
       <h2>Windows</h2>
       <p>Download the .exe installer from the latest release. The installer is unsigned, so Windows SmartScreen may warn. Check the release checksums and trust information before running it.</p>
       <p><a class="btn primary" href="https://github.com/tennoworth/tennoworth/releases/latest">Download for Windows</a></p>
@@ -109,12 +121,12 @@
       {:else}
         <p>Compare {heading}’s dated market median with its longer-term baseline before choosing a listing price. Check current offers and trading activity: a historical median does not guarantee a buyer.</p>
       {/if}
-      {#if !decision}<p class="ui-notice">Snapshot <time datetime={data.stamp}>{data.stamp.replace('T', ' ').replace('Z', ' UTC')}</time> · Platform: {data.platform}. Source: warframe.market. Latest daily medians, not live orders. Data may be stale.</p>{/if}
-      <p role="status">{status}</p>
+      {#if !decision}<p class="ui-notice">Snapshot <time datetime={data.stamp}>{formatStampUtcTime(data.stamp)}</time> · {data.platform.toUpperCase()}. Latest daily medians from warframe.market, not live orders, so they may be out of date.</p>{/if}
+      <p role="status" class:empty={!status}>{status}</p>
       {#if kind === 'decisions'}
-        <h2>Prime listings with observed activity</h2>
-        <div class="public-table" use:tableNavigation={'Active Prime listings'}><table class="tw"><thead><tr><th>Item</th><th>Daily median</th><th>Reported volume (48h)</th><th>Next comparison</th></tr></thead><tbody>
-          {#each candidates as row}<tr><td>{@render itemLink(row.slug)}</td><td>{price(row.price)}</td><td>{row.volume}</td><td><a href="/guides/sell-prime-sets-or-parts/">Sets or parts?</a></td></tr>{:else}<tr><td colspan="4">No priced Prime listings have known positive activity in this snapshot.</td></tr>{/each}
+        <h2>Most traded Prime items in this snapshot</h2>
+        <div class="public-table scroll" use:fitTable use:tableNavigation={'Most traded Prime items'}><table class="tw"><thead><tr><th class="l">Item</th><th>Daily median</th><th>Reported volume (48h)</th></tr></thead><tbody>
+          {#each candidates as row}<tr><td class="l">{@render itemLink(row.slug)}</td><td class="price">{@render plat_(row.price)}</td><td>{count(row.volume)}</td></tr>{:else}<tr><td class="l" colspan="3">No priced Prime listings have known positive activity in this snapshot.</td></tr>{/each}
         </tbody></table></div>
         <h2>Choose your next selling decision</h2>
         <ol><li><strong>Keep what you need.</strong> This site does not know your inventory, crafting plans or available trades. Start by separating spare copies.</li><li><strong>Compare complete sets.</strong> A nominal premium must account for all required parts. <a href="/guides/sell-prime-sets-or-parts/">Work through a set comparison</a>.</li><li><strong>Price the ducat alternative.</strong> Compare the platinum value you would give up by converting an eligible part. <a href="/tools/ducats-vs-platinum/">Review individual Prime parts</a>.</li><li><strong>Check current offers.</strong> Daily medians describe reported trades; current bids and asks may differ. Choose between waiting for your asking price and accepting an available buyer’s offer.</li><li><strong>Review your selling session.</strong> <a href="/guides/warframe-market-items-not-selling/">Check visibility, presence and pricing</a> when listings are quiet.</li></ol>
@@ -123,34 +135,42 @@
       {#if kind === 'sets' || kind === 'item' && data.sets.some(s => s.slug === slug || s.parts.some(p => p.slug === slug))}
         {#each data.sets.filter(s => kind === 'sets' || s.slug === slug || s.parts.some(p => p.slug === slug)) as set}
           <h2 id={decision ? 'set-vs-parts' : undefined}>{set.name}: set versus components</h2>
-          <div class="public-table" use:tableNavigation={`${set.name} price comparison`}><table class="tw"><thead><tr><th>Item</th><th>Quantity</th><th>Daily median per unit</th>{#if decision}<th>Orders</th>{/if}</tr></thead><tbody>
-            <tr><td>{@render itemLink(set.slug)}</td><td>1 set</td><td>{price(data.items.find(i => i.slug === set.slug)?.price)}</td>{#if decision}<td><a href={`https://warframe.market/items/${set.slug}`} target="_blank" rel="noopener noreferrer">Check set orders</a></td>{/if}</tr>
-            {#each set.parts as part}<tr><td>{@render itemLink(part.slug)}</td><td>{part.quantity ?? 'Unknown'}</td><td>{price(data.items.find(i => i.slug === part.slug)?.price)}</td>{#if decision}<td><a href={`https://warframe.market/items/${part.slug}`} target="_blank" rel="noopener noreferrer">Check part orders</a></td>{/if}</tr>{/each}
+          <div class="public-table scroll" use:fitTable use:tableNavigation={`${set.name} price comparison`}><table class="tw"><thead><tr><th class="l">Item</th><th><abbr title="Quantity">Qty</abbr></th><th><abbr title="Latest daily median, per unit">Unit price</abbr></th></tr></thead><tbody>
+            <tr><td class="l">{@render itemLink(set.slug)}{#if decision}{@render orders(set.slug, 'Check set orders')}{/if}</td><td>1 set</td><td class="price">{@render plat_(data.items.find(i => i.slug === set.slug)?.price)}</td></tr>
+            {#each set.parts as part}<tr><td class="l">{@render itemLink(part.slug)}{#if decision}{@render orders(part.slug, 'Check part orders')}{/if}</td><td>{part.quantity ?? 'Unknown'}</td><td class="price">{@render plat_(data.items.find(i => i.slug === part.slug)?.price)}</td></tr>{/each}
           </tbody></table></div>
-          {@const total = partTotal(set, data)}
-          {@const setPrice = data.items.find(i => i.slug === set.slug)?.price}
-          <p>Required parts total: <strong>{price(total)}</strong>. Set minus parts: <strong>{price(total == null || setPrice == null ? null : setPrice - total)}</strong>.</p>
+          <!-- The decision summary already states both totals on a set's own page. -->
+          {#if !decision}
+            {@const total = partTotal(set, data)}
+            {@const setPrice = data.items.find(i => i.slug === set.slug)?.price}
+            <p>Required parts total: <strong>{price(total)}</strong>. Set minus parts: <strong>{price(total == null || setPrice == null ? null : setPrice - total)}</strong>.</p>
+          {/if}
         {/each}
         <h2>Choose the sale, not just the larger number</h2>
         <p>Separate listings take time and may consume more daily trades. A set premium can disappear before every component sells. Check current orders and activity, protect your crafting copies, and compare only the same platform and item variant.</p>
         <p>A tradeable set is a collection of its required components. Do not craft components expecting the finished equipment to remain tradeable; check each item’s trading requirements in game. <a href="https://forums.warframe.com/announcement/44-trading-guide-faq-tips-guidelines/">Read Digital Extremes’ trading guide</a>.</p>
       {/if}
       {#if kind === 'ducats'}
-        <div class="ui-toolbar public-controls"><label>Find a Prime part <input class="ui-input" type="search" disabled={!enhanced} bind:value={query} /></label><span class="order-by">Order by <Select label="Order by" disabled={!enhanced} value={sort} options={[{ value: 'cost', label: 'Lowest platinum per 100 ducats' }, { value: 'name', label: 'Item name' }]} onchange={(next) => (sort = next)} /></span></div>
-        <p>Showing up to 60 priced parts. Platinum per 100 ducats = daily median ÷ ducats × 100. Items without a positive price or ducat value are excluded.</p>
-        <div class="public-table" use:tableNavigation={"Ducat opportunity costs"}><table class="tw"><thead><tr><th>Prime part</th><th>Daily median</th><th>Ducats</th><th>Platinum per 100 ducats</th></tr></thead><tbody>{#each rows as row}<tr><td>{@render itemLink(row.slug)}</td><td>{price(row.price)}</td><td>{row.ducats}</td><td>{price(row.price! / row.ducats! * 100)}</td></tr>{:else}<tr><td colspan="4">No priced parts match this search.</td></tr>{/each}</tbody></table></div>
+        <div class="ui-toolbar public-controls"><label>Find a Prime part <input class="ui-input" type="search" disabled={!enhanced} bind:value={query} /></label></div>
+        <p>Showing up to 60 priced parts, lowest platinum per 100 ducats first. Platinum per 100 ducats (p/100d) = daily median ÷ ducats × 100. Items without a positive price or ducat value are excluded.</p>
+        <div class="public-table scroll" use:fitTable use:tableNavigation={"Ducat opportunity costs"}><table class="tw"><thead><tr>
+          <th class="l" aria-sort={sort === 'name' ? 'ascending' : 'none'}>{@render sortBy('name', 'Prime part')}</th>
+          <th aria-sort={sort === 'cost' ? 'ascending' : 'none'} title="Platinum per 100 ducats">{@render sortBy('cost', 'p/100d')}</th>
+          <th>Daily median</th>
+        </tr></thead><tbody>{#each rows as row}<tr><td class="l">{@render itemLink(row.slug)}<span class="sub"><span class="ducat">{row.ducats}</span> ducats</span></td><td class="price">{per100Ducats(row.price! / row.ducats!)}<span class="unit">p</span></td><td>{@render plat_(row.price)}</td></tr>{:else}<tr><td class="l" colspan="3">No priced parts match this search.</td></tr>{/each}</tbody></table></div>
       {/if}
       {#if kind === 'item'}
         <h2>How to read this comparison</h2>
-        <p>The latest daily median reflects the latest reported day in the price snapshot. The 90-day baseline summarizes daily medians across a longer window; comparing the two gives price context, not a forecast. Reported 48-hour volume helps distinguish a price observation from a market with very little activity.</p>
+        <p>The latest daily median reflects the latest reported day in the price snapshot. The 90-day baseline summarises daily medians across a longer window; comparing the two gives price context, not a forecast. Reported 48-hour volume helps distinguish a price observation from a market with very little activity.</p>
         {#if item?.price != null && item.baseline != null}
           <p>The latest median of {price(item.price)} is {item.price > item.baseline ? 'above' : item.price < item.baseline ? 'below' : 'equal to'} the 90-day baseline of {price(item.baseline)}. Check current orders before deciding whether that difference is worth acting on.</p>
         {:else}<p>There is not enough comparable price evidence to assess the latest median against the baseline.</p>{/if}
         <h2>Price context</h2>
-        <dl><dt>Latest daily median</dt><dd>{price(item?.price)}</dd><dt>90-day median of daily medians</dt><dd>{price(item?.baseline)}</dd><dt>Snapshot volume (48 hours)</dt><dd>{item?.volume ?? 'Unavailable'}</dd><dt>Individual-part ducats</dt><dd>{item?.ducatPart ? item.ducats : 'Unavailable'}</dd></dl>
-        <h2>Recent daily median observations</h2>
-        <p>Available observations in source order, oldest first. The snapshot does not provide an exact date for each entry; these are not a continuous dated history.</p>
-        <ol>{#each item?.recent ?? [] as value}<li>{price(value)}</li>{:else}<li>Recent observations unavailable.</li>{/each}</ol>
+        <dl><dt>Latest daily median</dt><dd>{price(item?.price)}</dd>
+          <dt>Recent daily medians, oldest first</dt>
+          <dd class="recent">{#if item?.recent.length}{#if item.recent.length > 1}<Sparkline series={item.recent} width={84} height={20} baseline={item.baseline} title="Recent daily medians, oldest first: {item.recent.map(v => `${plat(v)}p`).join(', ')}" />{/if}<span>{item.recent.map(v => `${plat(v)}p`).join(' · ')}</span>{:else}Unavailable{/if}</dd>
+          <dt>90-day median of daily medians</dt><dd>{price(item?.baseline)}</dd><dt>Snapshot volume (48 hours)</dt><dd>{item?.volume == null ? 'Unavailable' : count(item.volume)}</dd><dt>Individual-part ducats</dt><dd>{item?.ducatPart ? item.ducats : 'Unavailable'}</dd></dl>
+        <p class="note">The snapshot gives no date for each recent median, so they are not a continuous dated history.</p>
         {#if item?.dated}<ItemHistory {slug} load={() => transport.loadHistory()} />{:else if item}<p>Dated price history is not available for items that trade in tiers, such as relic refinements, fish sizes, crafted or blueprint copies and veiled rivens. The snapshot values above are unchanged.</p>{/if}
         <p><a href="https://warframe.market/items/{slug}" rel="noopener noreferrer">Check current {heading} orders on warframe.market</a></p>
         <p><a href="/guides/sell-prime-sets-or-parts/">How to compare sets and parts</a> · <a href="/tools/ducats-vs-platinum/">Compare ducat opportunity cost</a></p>
@@ -187,7 +207,31 @@
   {#if kind === 'desktop'}<Faq />{/if}
   <SiteFooter stamp={data.stamp} {theme} />
 </main>
+<!-- A table price: whole plat with the quiet unit, or "-" when missing. -->
+{#snippet plat_(n: number | null | undefined)}{plat(n)}{#if n != null}<span class="unit">p</span>{/if}{/snippet}
+{#snippet orders(slug: string, name: string)}<a class="orders" href={`https://warframe.market/items/${slug}`} target="_blank" rel="noopener noreferrer" aria-label={name}>orders ↗</a>{/snippet}
+{#snippet sortBy(key: 'cost' | 'name', label: string)}
+  <button type="button" class="sort" disabled={!enhanced} onclick={() => (sort = key)}>{label}{#if sort === key}<span class="arrow" aria-hidden="true">↑</span>{/if}</button>
+{/snippet}
 {#snippet itemLink(value: string)}
   {@const name = data.items.find(i => i.slug === value)?.name ?? value.replaceAll('_', ' ')}
   <a href={published.includes(value) ? itemPath(value) : `https://warframe.market/items/${value}`}>{name}</a>
 {/snippet}
+
+<style>
+  th button.sort { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--ctl-xs); cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
+  th button.sort:disabled { cursor: default; }
+  th button.sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  th[aria-sort="ascending"] { color: var(--fg); }
+  .downloads { align-items: center; }
+  .downloads .fine { color: var(--muted); font-size: var(--text-caption); }
+  .recent { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+  .note { color: var(--muted); font-size: var(--text-caption); }
+  /* The ducat cost rides under the part's name: three columns fit a phone
+     even before the page runs, with the ratio beside the name. */
+  td .sub { display: block; color: var(--muted); font-size: var(--text-caption); }
+  /* The orders link rides in the name cell, so it stays beside the quantity on a phone. */
+  .orders { margin-left: var(--s2); color: var(--muted); font-size: var(--text-caption); }
+  /* An empty status keeps its live region but takes no room in the prose. */
+  [role="status"].empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>
