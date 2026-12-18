@@ -13757,13 +13757,6 @@ msgctxt "market.yearDown"
 msgid "Latest daily median {pct}% below where it was a year ago ({from}p → {to}p; year low {low}p, high {high}p)"
 msgstr "มัธยฐานรายวันล่าสุดต่ำกว่าเมื่อหนึ่งปีก่อน {pct}% ({from}p → {to}p ต่ำสุดในปี {low}p สูงสุด {high}p)"
 
-#. Unit after a change: over one year.
-#. Max 3 characters.
-#, fuzzy
-msgctxt "market.oneYear"
-msgid "1y"
-msgstr "1ปี"
-
 #. Tooltip.
 #, fuzzy
 msgctxt "market.medianUp"
@@ -13983,6 +13976,25 @@ msgctxt "market.matches"
 msgid "{count, plural, one {Item · # match} other {Item · # matches}}"
 msgstr "{count, plural, other {ไอเทม · ตรงกัน #}}"
 
+#. Column header when the table shows only some matches: shown is how many rows it holds, # is every match.
+#, fuzzy
+#| msgid "Item · {shown} of {total} matches"
+msgctxt "market.matchesOf"
+msgid "{total, plural, one {Item · {shown} of # match} other {Item · {shown} of # matches}}"
+msgstr "{total, plural, other {ไอเทม · {shown} จาก # รายการที่ตรงกัน}}"
+
+#. Button under the search results: shows every match, 50 to a page. count is how many matched.
+#, fuzzy
+msgctxt "market.browseAll"
+msgid "Browse all {count}"
+msgstr "ดูทั้งหมด {count}"
+
+#. Screen reader name of the pager under the search results.
+#, fuzzy
+msgctxt "market.searchPages"
+msgid "Search result pages"
+msgstr "หน้าผลการค้นหา"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "market.col.avgSell"
@@ -14028,45 +14040,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "ผู้ซื้อที่ออนไลน์ ÷ ผู้ขายที่ออนไลน์ > 1 หมายถึงผู้ซื้อมากกว่าผู้ขาย"
 
-#. Column header.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "market.col.own"
-msgid "Own"
-msgstr "มีอยู่"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.ownHelp"
-msgid "How many you own - filled by the desktop scan"
-msgstr "จำนวนที่คุณมี ได้จากการสแกนของแอปเดสก์ท็อป"
-
-#. Column header.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "market.col.priority"
-msgid "Priority"
-msgstr "ความสำคัญ"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.priorityHelp"
-msgid "Priority from price, likely sell-through, and bounded DE usage - filled by the desktop scan"
-msgstr "ลำดับความสำคัญจากราคา โอกาสขายออก และการใช้ของ DE แบบมีขอบเขต ได้จากการสแกนของแอปเดสก์ท็อป"
-
-#. Column header.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "market.col.stack"
-msgid "Stack value"
-msgstr "มูลค่ารวม"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.stackHelp"
-msgid "Sellable copies × the 48 h average trade price - filled by the desktop scan"
-msgstr "จำนวนชิ้นที่ขายได้ × ราคาเทรดเฉลี่ย 48 ชม. ได้จากการสแกนของแอปเดสก์ท็อป"
-
 #. Text before a link. Keep the trailing space.
 #, fuzzy
 msgctxt "market.handoffBefore"
@@ -14099,8 +14072,9 @@ msgstr "มีอยู่ · ความสำคัญ · มูลค่า�
 
 #. Empty state.
 #, fuzzy
+#| msgid "No priceable items match “{query}”."
 msgctxt "market.noMatch"
-msgid "No priceable items match “{query}”."
+msgid "No tradeable item matches “{query}”. Check the spelling, or try part of the name."
 msgstr "ไม่มีไอเทมที่มีราคาตรงกับ “{query}”"
 
 #. Tooltip.
@@ -14111,15 +14085,17 @@ msgstr "เทียบราคาล่าสุดกับมัธยฐา
 
 #. Section heading.
 #, fuzzy
+#| msgid "▲ Rising"
 msgctxt "market.rising"
-msgid "▲ Rising"
-msgstr "▲ ขาขึ้น"
+msgid "Rising"
+msgstr "ขาขึ้น"
 
 #. Section heading.
 #, fuzzy
+#| msgid "▼ Falling"
 msgctxt "market.falling"
-msgid "▼ Falling"
-msgstr "▼ ขาลง"
+msgid "Falling"
+msgstr "ขาลง"
 
 #. Section note.
 #, fuzzy
@@ -14211,17 +14187,12 @@ msgctxt "market.baroTable"
 msgid "Baro stock table"
 msgstr "ตารางสินค้า Baro"
 
-#. Column header.
+#. Note after Baro’s location when the stock listed is from a past visit.
 #, fuzzy
+#| msgid "Last visit’s stock"
 msgctxt "market.lastStock"
-msgid "Last visit’s stock"
-msgstr "สินค้าครั้งที่แล้ว"
-
-#. Column header.
-#, fuzzy
-msgctxt "market.stock"
-msgid "Stock"
-msgstr "สินค้า"
+msgid "stock from his last visit"
+msgstr "สินค้าจากการมาครั้งที่แล้ว"
 
 #. Tooltip.
 #, fuzzy

@@ -13757,13 +13757,6 @@ msgctxt "market.yearDown"
 msgid "Latest daily median {pct}% below where it was a year ago ({from}p → {to}p; year low {low}p, high {high}p)"
 msgstr "Última mediana diaria un {pct}% por debajo de hace un año ({from}p → {to}p; mínimo anual {low}p, máximo {high}p)"
 
-#. Unit after a change: over one year.
-#. Max 3 characters.
-#, fuzzy
-msgctxt "market.oneYear"
-msgid "1y"
-msgstr "1a"
-
 #. Tooltip.
 #, fuzzy
 msgctxt "market.medianUp"
@@ -13983,6 +13976,25 @@ msgctxt "market.matches"
 msgid "{count, plural, one {Item · # match} other {Item · # matches}}"
 msgstr "{count, plural, one {Objeto · # resultado} other {Objeto · # resultados}}"
 
+#. Column header when the table shows only some matches: shown is how many rows it holds, # is every match.
+#, fuzzy
+#| msgid "Item · {shown} of {total} matches"
+msgctxt "market.matchesOf"
+msgid "{total, plural, one {Item · {shown} of # match} other {Item · {shown} of # matches}}"
+msgstr "{total, plural, one {Objeto · {shown} de # resultado} other {Objeto · {shown} de # resultados}}"
+
+#. Button under the search results: shows every match, 50 to a page. count is how many matched.
+#, fuzzy
+msgctxt "market.browseAll"
+msgid "Browse all {count}"
+msgstr "Explorar los {count}"
+
+#. Screen reader name of the pager under the search results.
+#, fuzzy
+msgctxt "market.searchPages"
+msgid "Search result pages"
+msgstr "Páginas de resultados"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "market.col.avgSell"
@@ -14028,45 +14040,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "Compradores activos ÷ vendedores activos: > 1 significa que hay más compradores que vendedores"
 
-#. Column header.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "market.col.own"
-msgid "Own"
-msgstr "Tienes"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.ownHelp"
-msgid "How many you own - filled by the desktop scan"
-msgstr "Cuántos tienes: lo rellena el escaneo de escritorio"
-
-#. Column header.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "market.col.priority"
-msgid "Priority"
-msgstr "Prioridad"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.priorityHelp"
-msgid "Priority from price, likely sell-through, and bounded DE usage - filled by the desktop scan"
-msgstr "Prioridad según el precio, la probabilidad de venta y un peso acotado del uso según DE: lo rellena el escaneo de escritorio"
-
-#. Column header.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "market.col.stack"
-msgid "Stack value"
-msgstr "Valor total"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.stackHelp"
-msgid "Sellable copies × the 48 h average trade price - filled by the desktop scan"
-msgstr "Copias vendibles × el precio medio de intercambio de 48 h: lo rellena el escaneo de escritorio"
-
 #. Text before a link. Keep the trailing space.
 #, fuzzy
 msgctxt "market.handoffBefore"
@@ -14099,8 +14072,9 @@ msgstr "Tienes · Prioridad · Valor total se rellenan cuando escaneas tu invent
 
 #. Empty state.
 #, fuzzy
+#| msgid "No priceable items match “{query}”."
 msgctxt "market.noMatch"
-msgid "No priceable items match “{query}”."
+msgid "No tradeable item matches “{query}”. Check the spelling, or try part of the name."
 msgstr "Ningún objeto con precio coincide con “{query}”."
 
 #. Tooltip.
@@ -14111,15 +14085,17 @@ msgstr "Compara el último precio con la mediana de 90 días. Solo cuentan los o
 
 #. Section heading.
 #, fuzzy
+#| msgid "▲ Rising"
 msgctxt "market.rising"
-msgid "▲ Rising"
-msgstr "▲ Al alza"
+msgid "Rising"
+msgstr "Al alza"
 
 #. Section heading.
 #, fuzzy
+#| msgid "▼ Falling"
 msgctxt "market.falling"
-msgid "▼ Falling"
-msgstr "▼ A la baja"
+msgid "Falling"
+msgstr "A la baja"
 
 #. Section note.
 #, fuzzy
@@ -14211,17 +14187,12 @@ msgctxt "market.baroTable"
 msgid "Baro stock table"
 msgstr "Tabla del inventario de Baro"
 
-#. Column header.
+#. Note after Baro’s location when the stock listed is from a past visit.
 #, fuzzy
+#| msgid "Last visit’s stock"
 msgctxt "market.lastStock"
-msgid "Last visit’s stock"
-msgstr "Inventario de la última visita"
-
-#. Column header.
-#, fuzzy
-msgctxt "market.stock"
-msgid "Stock"
-msgstr "Inventario"
+msgid "stock from his last visit"
+msgstr "inventario de su última visita"
 
 #. Tooltip.
 #, fuzzy

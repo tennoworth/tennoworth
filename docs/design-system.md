@@ -451,6 +451,15 @@ the page body. Sections that are one part of a longer page (Meta Drift on the
 hosted and first-run pages) show their top ten with an in-place Show all; a
 search lifts the limit, and the dedicated desktop view shows everything.
 
+Market search ranks a name holding the query as a whole word first, then one
+starting a word, then a match inside a word, each by volume, so "prime" lists
+Prime sets and parts before Primed mods. It shows the best twelve under a
+header that counts every match ("12 of N matches"); Browse all pages through
+them 50 at a time, the header then counting every match. Enter in the field moves to the first result, and opens a
+lone match only when it has a page on this site. Its columns follow the
+movers' order (Item, Avg, Δ, Trend, then the book), and number columns size to
+their content so no figure is cut.
+
 The hosted landing opens on one statement in the reading face
 (`--text-statement`; no hero, image or display numerals), then search, the
 Rising and Falling movers as twin titled panels, and Vaulted beside Baro's top

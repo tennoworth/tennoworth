@@ -566,7 +566,10 @@ table.tw td {
 table.tw th:first-child, table.tw td:first-child { padding-left: var(--inset); }
 table.tw th:last-child, table.tw td:last-child { padding-right: var(--inset); }
 table.tw th.l, table.tw td.l { text-align: left; }
-table.tw td.l { font-family: var(--font-body); color: var(--fg); white-space: normal; overflow-wrap: anywhere; padding-block: var(--s1); }
+/* A name breaks only between words; a word too long for the whole column may
+   still break. "Conditionin / g" read as two words, and a column that has to
+   split a word is too narrow, so the fit takes the next step instead. */
+table.tw td.l { font-family: var(--font-body); color: var(--fg); white-space: normal; overflow-wrap: break-word; padding-block: var(--s1); }
 table.tw:not(.fixed) th.l { width: 100%; min-width: 10rem; }
 table.tw tbody tr:first-child td { border-top: none; }
 table.tw tbody tr:hover td { background-color: var(--hover-tint); }
