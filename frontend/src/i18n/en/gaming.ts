@@ -54,6 +54,7 @@ export const GAMING = {
   'gaming.ordersLocked': m('Unlock warframe.market to see your listings.', 'Orders while the saved sign-in is locked.'),
   'gaming.ordersSignedOut': m('Sign in to warframe.market to see your listings.', 'Orders while signed out.'),
   'gaming.signIn': m('Sign in to warframe.market', 'Button.', 28),
+  'gaming.signInAgain': m('Sign in again', 'Button: replaces a saved sign-in that cannot be opened. Max 20 characters.'),
   'gaming.unlock': m('Unlock warframe.market', 'Button.', 28),
   'gaming.noOrders': m('No listings yet. List picks from Sell now.', 'Orders empty state.'),
   'gaming.loadingOrders': m('Loading your listings…', 'Loading state.'),

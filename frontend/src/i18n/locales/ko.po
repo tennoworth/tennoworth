@@ -16304,6 +16304,12 @@ msgctxt "gaming.signIn"
 msgid "Sign in to warframe.market"
 msgstr "warframe.market 로그인"
 
+#. Button: replaces a saved sign-in that cannot be opened. Max 20 characters.
+#, fuzzy
+msgctxt "gaming.signInAgain"
+msgid "Sign in again"
+msgstr "다시 로그인"
+
 #. Button.
 #. Max 28 characters.
 #, fuzzy

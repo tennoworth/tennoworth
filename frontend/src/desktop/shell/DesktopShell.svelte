@@ -475,7 +475,19 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     return parts.join(' · ') || t('shell.nothingListed');
   }
 
-  let wfmAuthDialogsRef = $state<{ open(code: string, next?: string | null): Promise<void> }>();
+  let wfmAuthDialogsRef = $state<{ open(code: string, next?: string | null): Promise<void>; tryUnlock(): Promise<'unlocked' | 'needs_login' | 'failed'> }>();
+  // Gaming Orders: a saved sign-in that cannot open at all has just been
+  // removed natively, so the section must offer Sign in, not Unlock.
+  let ordersUnlocking = $state(false);
+  async function quietUnlockForOrders(code: 'needs_login' | 'needs_unlock') {
+    if (code !== 'needs_unlock' || !wfmAuthDialogsRef) return;
+    ordersUnlocking = true;
+    try {
+      if ((await wfmAuthDialogsRef.tryUnlock()) === 'needs_login') listing.wfmStatus = await desktopWfmStatus().catch(() => listing.wfmStatus);
+    } finally {
+      ordersUnlocking = false;
+    }
+  }
   // Shared by every orders view, so remounting one (switching layout) does
   // not ask again within the same session.
   const ordersAsked: { epoch?: number } = {};
@@ -596,8 +608,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 <GamingShell
   ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} {results} ready={calculationsReady && !calculationError} pending={!guidanceUnavailable && (calculationPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} adviceRetrying={advisorResult.phase === 'loading'} calculationError={guidanceUnavailable ? null : calculationError} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
   scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? t('gaming.scannedAgo', { age: inventoryFreshness }) : t('gaming.notScanned')}
-  wfmStatus={listing.wfmStatus} {autoScan} overlayPort={transport}
-  ordersInput={{ get transport() { return transport; }, get market() { return inventory.market; }, get sessionEpoch() { return listing.sessionEpoch; }, asked: ordersAsked, onsummary: (s) => (listing.ordersSummary = s), get healthPrefs() { return pricing.healthPrefs; }, onchanged: refreshHoldings, get onkeeprules() { return keepRulesAction; } }}
+  wfmStatus={listing.wfmStatus} {ordersUnlocking} {autoScan} overlayPort={transport}
+  ordersInput={{ get transport() { return transport; }, get market() { return inventory.market; }, get sessionEpoch() { return listing.sessionEpoch; }, onauthrequired: (code) => void quietUnlockForOrders(code), asked: ordersAsked, onsummary: (s) => (listing.ordersSummary = s), get healthPrefs() { return pricing.healthPrefs; }, onchanged: refreshHoldings, get onkeeprules() { return keepRulesAction; } }}
   onlist={(rows) => void listing.openListingFlow(rows ? (Array.isArray(rows) ? rows : [rows]).map(forReview) : null)}
   onscan={() => void inventory.pullInventory()}
   onauth={(code) => wfmAuthDialogsRef?.open(code)}

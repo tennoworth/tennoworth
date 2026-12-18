@@ -110,3 +110,47 @@ it('tells an unreadable key file apart from a password store that did not answer
   expect(error.querySelector('details')?.textContent).toMatch(/permission denied/);
 });
 
+// Gaming Orders steps through without asking: a working key opens with no
+// press, and a failing one never puts a dialog in front of the pad.
+it('opens the saved sign-in quietly, and on failure shows nothing', async () => {
+  const ok = mount(() => null);
+  expect(await ok.component.tryUnlock()).toBe('unlocked');
+  expect(ok.onunlocked).toHaveBeenCalledWith(null);
+  cleanup();
+  const gone = mount(() => { throw { code: 'needs_login', message: 'Sign in to warframe.market.' }; });
+  expect(await gone.component.tryUnlock()).toBe('needs_login');
+  expect(shown).not.toHaveBeenCalled();
+  cleanup();
+  const broken = mount(() => { throw { code: 'keyring_unavailable', message: 'Your system keyring didn’t answer.' }; });
+  expect(await broken.component.tryUnlock()).toBe('failed');
+  expect(broken.onunlocked).not.toHaveBeenCalled();
+  expect(shown).not.toHaveBeenCalled();
+  expect(isOpen('wfm-unlock-dialog')).toBe(false);
+});
+
+// The section shows Unlock while the quiet attempt still runs; a press then
+// waits for it, and on failure shows that attempt's error without a second
+// unlock (on a hung password store each one waits out its own timeout).
+it.each([true, false])('an Unlock pressed during the quiet attempt waits for it (opens: %s)', async (opens) => {
+  let release!: () => void;
+  const { component, onunlocked, invoke } = mount(() => new Promise<null>((resolve, reject) => {
+    release = () => (opens ? resolve(null) : reject({ code: 'keyring_unavailable', message: 'Your system keyring didn’t answer (timed out).' }));
+  }));
+  const attempt = component.tryUnlock();
+  let settled = false;
+  const press = component.open('needs_unlock', 'list').then(() => { settled = true; });
+  await Promise.resolve(); await Promise.resolve();
+  expect(settled).toBe(false);
+  release();
+  await attempt;
+  await press;
+  expect(invoke.mock.calls.filter(([command]) => command === 'unlock_jwt')).toHaveLength(1);
+  if (opens) {
+    expect(onunlocked).toHaveBeenCalledWith('list');
+    expect(shown).not.toHaveBeenCalled();
+  } else {
+    expect(isOpen('wfm-unlock-dialog')).toBe(true);
+    expect(within(screen.getByTestId('wfm-unlock-dialog')).getByTestId('wfm-auth-error').querySelector('details')?.textContent).toMatch(/timed out/);
+    expect(onunlocked).not.toHaveBeenCalled();
+  }
+});

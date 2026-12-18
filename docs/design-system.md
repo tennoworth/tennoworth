@@ -983,6 +983,13 @@ persists (`layout`).
   Text roles and tokens are the shared ones; only the root grows.
 - Six sections in a title rail, in a fixed order: Sell now, Rewards, Orders,
   Watches, Ledger, Setup. LB and RB step through them; Menu opens Setup.
+- Orders never opens a sign-in dialog, which would hold the pad on a section
+  the player is stepping through. A locked session is opened quietly once per
+  session; if that fails, the section says so and offers Unlock (the default
+  for A) and Sign in again, or Sign in when there is no saved sign-in left.
+  While the quiet attempt runs, Unlock reads Unlocking… and a press joins the
+  attempt, opening the unlock dialog with its error the moment it fails;
+  Sign in again is held until it ends.
 - Watches lists each price watch as a row: its rule, today's price and when it
   last hit. A arms Remove and a second A removes; leaving the row disarms it,
   as Orders arms a fix, and Setup arms Sign out the same way. X checks every

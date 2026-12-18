@@ -3,18 +3,25 @@
   import { t } from '../../i18n/i18n.svelte';
   import { createOrdersController, type OrdersInput } from '../orders/controller.svelte';
   import { useDesktopServices } from '../shell/desktop-context';
+  import { busy } from '../../ui/keyboard-actions';
 
-  let { input, active, wfmStatus, onconnect }: {
+  let { input, active, wfmStatus, unlocking = false, onconnect, onsignin }: {
     input: Omit<OrdersInput, 'active'>;
     active: boolean;
+    /** The quiet attempt is running: Unlock joins it, Sign in again waits. */
+    unlocking?: boolean;
     wfmStatus: { logged_in: boolean; unlocked: boolean } | null;
     onconnect: () => void;
+    onsignin: () => void;
   } = $props();
   // Getters, so the controller follows the live props rather than a copy.
-  // No onauthrequired: stepping through sections must not open a dialog,
-  // which would hold the pad there; the section offers the dialog instead.
+  // The shell's onauthrequired tries the saved sign-in without a dialog,
+  // which would hold the pad on a section it is only stepping through; when
+  // that fails the section offers Unlock and Sign in again itself.
   const controller = untrack(() => createOrdersController({
     get transport() { return input.transport; },
+    get onauthrequired() { return input.onauthrequired; },
+    get asked() { return input.asked; },
     get market() { return input.market; },
     get sessionEpoch() { return input.sessionEpoch; },
     get onsummary() { return input.onsummary; },
@@ -56,8 +63,8 @@
     {/if}
   </header>
   {#if (!connected && controller.phase !== 'done') || controller.phase === 'locked'}
-    {@const locked = controller.phase === 'locked' ? controller.authCode === 'needs_unlock' : !!wfmStatus?.logged_in}
-    <div class="gm-empty"><p>{t(locked ? 'gaming.ordersLocked' : 'gaming.ordersSignedOut')}</p><button type="button" class="gm-action primary" data-pad-default onclick={onconnect}>{t(locked ? 'gaming.unlock' : 'gaming.signIn')}</button></div>
+    {@const locked = controller.phase === 'locked' ? controller.authCode === 'needs_unlock' && wfmStatus?.logged_in !== false : !!wfmStatus?.logged_in}
+    <div class="gm-empty"><p>{t(locked ? 'gaming.ordersLocked' : 'gaming.ordersSignedOut')}</p><button type="button" class="gm-action primary" data-pad-default aria-busy={locked && unlocking} onclick={onconnect}>{t(locked && unlocking ? 'auth.unlocking' : locked ? 'gaming.unlock' : 'gaming.signIn')}</button>{#if locked}<button type="button" class="gm-action" use:busy={unlocking} onclick={onsignin}>{t('gaming.signInAgain')}</button>{/if}</div>
   {:else if (controller.phase === 'loading' || controller.phase === 'idle') && !controller.orders.length}
     <div class="gm-empty"><p>{t('gaming.loadingOrders')}</p></div>
   {:else if controller.phase === 'error'}

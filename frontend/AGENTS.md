@@ -223,7 +223,8 @@ keyring that never answers fails the same way on every visit and Refresh, so
 after the first ask the surface shows the state inline with its own Unlock /
 Sign in buttons instead of reopening the dialog. Gaming Mode's Orders never
 opens a dialog, because a modal would hold the pad on a section the player
-is stepping through: it offers Unlock or Sign in on the section instead.
+is stepping through: it tries the saved sign-in quietly (`tryUnlock`) once
+per session and, if that fails, shows its own Unlock and Sign in again.
 
 Rust→SPA push events (the tray hint, the update check) go through the
 shared no-op-safe `listenForTauriEvent` in `desktop-update.ts` - not a

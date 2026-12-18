@@ -65,6 +65,19 @@ import { DesktopCmdError } from '../../contracts/errors';
     wfmKeyringDetail = null;
     wfmAuthReportable = false;
     authNext = next;
+    // A press during a quiet attempt waits for it rather than being dropped,
+    // and asks only if the saved sign-in still did not open.
+    if (quiet) {
+      const { outcome, err } = await quiet;
+      if (outcome === 'unlocked' && code === 'needs_unlock') return;
+      if (outcome === 'needs_login') code = 'needs_login';
+      else if (outcome === 'failed' && code === 'needs_unlock') {
+        // Its Try again is the retry.
+        failed(err);
+        showUnlockDialog();
+        return;
+      }
+    }
     if (code === 'needs_login') {
       wfmLoginDialog?.showModal();
       // The dialog would focus its first control, so on a controller A would
@@ -73,6 +86,35 @@ import { DesktopCmdError } from '../../contracts/errors';
     } else {
       await performWfmUnlock();
     }
+  }
+
+  type QuietOutcome = 'unlocked' | 'needs_login' | 'failed';
+  // The error travels with the outcome, so a press that waited can show it
+  // at once instead of running the unlock again.
+  let quiet: Promise<{ outcome: QuietOutcome; err?: unknown }> | null = null;
+  /** Opens the saved sign-in with no dialog, whatever the outcome: for a
+   *  surface the pad steps through, where a dialog would hold the pad. The
+   *  surface shows its own Unlock and Sign in when it did not open. */
+  export function tryUnlock(): Promise<QuietOutcome> {
+    if (quiet) return quiet.then((r) => r.outcome);
+    if (wfmAuthBusy) return Promise.resolve('failed');
+    // A press that joins this attempt sets its own next step meanwhile.
+    authNext = null;
+    wfmAuthBusy = true;
+    const attempt = (async (): Promise<{ outcome: QuietOutcome; err?: unknown }> => {
+      try {
+        await desktopWfmUnlock();
+        unlocked();
+        return { outcome: 'unlocked' };
+      } catch (err) {
+        return { outcome: err instanceof DesktopCmdError && err.code === 'needs_login' ? 'needs_login' : 'failed', err };
+      } finally {
+        wfmAuthBusy = false;
+        quiet = null;
+      }
+    })();
+    quiet = attempt;
+    return attempt.then((r) => r.outcome);
   }
 
   function unlocked() {
@@ -126,6 +168,13 @@ import { DesktopCmdError } from '../../contracts/errors';
     }
   }
 
+  function showUnlockDialog() {
+    if (wfmUnlockDialog?.open) return;
+    wfmUnlockDialog?.showModal();
+    // Not the first control, the details disclosure: Try again is the step.
+    wfmUnlockSubmit?.focus();
+  }
+
   // Opens the saved sign-in with the key this device kept. Only a failure puts
   // anything on screen: a sign-in that can no longer open goes straight to the
   // sign-in dialog, anything else (a keyring that did not answer, a network
@@ -147,11 +196,7 @@ import { DesktopCmdError } from '../../contracts/errors';
         open('needs_login', authNext);
       } else {
         failed(err);
-        if (!wfmUnlockDialog?.open) {
-          wfmUnlockDialog?.showModal();
-          // Not the first control, the details disclosure: Try again is the step.
-          wfmUnlockSubmit?.focus();
-        }
+        showUnlockDialog();
       }
     } finally {
       wfmAuthBusy = false;
