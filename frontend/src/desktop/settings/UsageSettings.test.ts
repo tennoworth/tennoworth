@@ -47,4 +47,18 @@ describe('usage consent', () => {
     expect(input.checked).toBe(false);
   });
 
+  // A failed save names what failed and offers Try again, which repeats it.
+  it('retries a failed save from the notice beside the setting', async () => {
+    let fail = true;
+    const save = vi.fn(async (enabled: boolean) => { if (fail) throw new Error('disk full'); return { enabled, available: true }; });
+    render(UsageSettings,{ transport:{ getUsagePreferences:async () => ({enabled:false,available:true}),setUsagePreferences:save } as unknown as DesktopCapabilities });
+    const input=screen.getByRole('checkbox') as HTMLInputElement;
+    await waitFor(() => expect(input.disabled).toBe(false)); await fireEvent.click(input);
+    expect((await screen.findByRole('alert')).textContent).toContain('Couldn’t turn usage sharing on.');
+    fail = false;
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(input.checked).toBe(true));
+    expect(save).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });

@@ -4,7 +4,7 @@
   import { focusLater } from './keyboard-actions';
   export interface ToastMessage {
     id: number;
-    kind: 'error' | 'success';
+    kind: 'error' | 'success' | 'info';
     text: string;
     about?: string;
   }
@@ -47,9 +47,9 @@
 <!-- Both live regions are always in the page, so the first message is read
      out too. Errors interrupt; confirmations wait their turn. -->
 <div class="toast-stack" onfocusin={track} onfocusout={leave}>
-  {#each [{ kind: 'error', role: 'alert' }, { kind: 'success', role: 'status' }] as group (group.kind)}
+  {#each [{ kind: 'error', role: 'alert', kinds: ['error'] }, { kind: 'status', role: 'status', kinds: ['success', 'info'] }] as group (group.kind)}
     <div class="toast-group" role={group.role}>
-      {#each toasts.filter(toast => toast.kind === group.kind) as t (t.id)}
+      {#each toasts.filter(toast => group.kinds.includes(toast.kind)) as t (t.id)}
         <div class="toast {t.kind}" data-id={t.id}>
           <span class="toast-text">{t.text}</span>
           <button class="toast-dismiss" onclick={() => ondismiss?.(t.id)} aria-label={tr('ui.dismiss')}>×</button>
@@ -85,7 +85,8 @@
     line-height: 1.5;
     color: var(--fg);
   }
-  /* The edge is reserved for meaning: only toned toasts carry one. */
+  /* The edge is reserved for meaning: only toned toasts carry one. A result
+     with nothing gained or broken is info and takes none. */
   .toast.error { border-left: 3px solid var(--bad); }
   .toast.success { border-left: 3px solid var(--good); }
   .toast-text { min-width: 0; }

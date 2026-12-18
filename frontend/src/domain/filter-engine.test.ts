@@ -55,6 +55,16 @@ describe('the table order', () => {
     expect(order({ key: 'top_buy', dir: 1 })).toEqual(['c', 'a', 'b']);
     expect(order({ key: 'ducats', dir: 1 })).toEqual(['b', 'c', 'a']);
   });
+  // A row whose copies nothing places carries that onto the row, and its
+  // priority and values sort last whichever way the column runs.
+  it('marks rows with unknown copies and sorts their values last', () => {
+    const unknown = new Set(['b']);
+    const run = (sort) => computeResults(recs, mkt, baseFilters(), facts, undefined, undefined, sort, undefined, unknown);
+    expect(run().map((r) => r.slug)).toEqual(['c', 'a', 'b']);
+    expect(run({ key: 'sell_score', dir: 1 }).map((r) => r.slug)).toEqual(['a', 'c', 'b']);
+    expect(run({ key: 'potential_plat', dir: -1 }).at(-1).slug).toBe('b');
+    expect(run().map((r) => r.quantity_unknown)).toEqual([false, false, true]);
+  });
 });
 
 describe('computeResults', () => {
@@ -187,7 +197,7 @@ describe('Spares preset (typesAny + sparesOnly)', () => {
   });
 });
 
-describe('Hold/Sell preset (adviceOnly)', () => {
+describe('Sell / Wait preset (adviceOnly)', () => {
   it('keeps only rows with a verdict and attaches it to the row', () => {
     const advice = new Map([
       ['gauss_prime_chassis', { advice: 'hold', reasons: ['vaulted 71 d ago'] }],
@@ -219,6 +229,18 @@ describe('Hold/Sell preset (adviceOnly)', () => {
     expect(timing()).toBe('hold');
     expect(timing({ advice: 'hold', reasons: [] })).toBe('hold');
     expect(timing({ advice: 'sell_now', reasons: ['released 9 d ago'] })).toBe('neutral');
+  });
+
+  it('carries the native answer and the cause that words it', () => {
+    const reprint = { kind: 'reprint', until: '2026-09-01' };
+    const [row] = results(
+      owned(rec('a')), market({ a: item() }), baseFilters(), { a: { timing: 'hold' } },
+      new Map([['a', { advice: 'neutral', cause: reprint, reasons: ['Prime Resurgence is reprinting it until 2026-09-01'] }]]),
+    );
+    // A reprint holding its price is a note, not a dip's Wait.
+    expect(row.row_advice).toEqual({ act: null, basis: 'calendar', overruled: false });
+    expect(row.advice_cause).toEqual(reprint);
+    expect(row.timing).toBe('neutral');
   });
 
   it('rows outside the preset still carry no verdict noise', () => {

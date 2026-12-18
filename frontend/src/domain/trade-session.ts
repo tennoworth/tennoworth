@@ -3,7 +3,7 @@
 // call shape and the modes the pane offers.
 import type { MarketItemEntry } from '../contracts/data';
 import { call, jsNumber, native } from './native';
-import type { AllocatedSet, OrderQuantity, SessionBudget, SessionCopies } from '../contracts/generated/web';
+import type { AllocatedSet, OrderQuantity, PriceOff, SessionBudget, SessionCopies } from '../contracts/generated/web';
 
 export type SessionMode = 'fast' | 'per-trade' | 'clear' | 'max';
 export const SESSION_MODES: Array<{ id: SessionMode; name: string; description: string }> = [
@@ -38,6 +38,8 @@ export interface SessionCandidate {
   listed_hidden?: boolean;
   /** The verdict on that order; a flagged one is left to My orders. */
   verdict?: OrderQuantity | null;
+  /** Whether the item waits in an interrupted batch, so is not planned again. */
+  waiting?: boolean;
 }
 
 export interface SessionRow extends SessionCandidate {
@@ -48,6 +50,8 @@ export interface SessionRow extends SessionCandidate {
   trades: number;
   reason: string;
   bid: number | null;
+  /** The listing review's caution on a price more than the band under or over the 48h average. */
+  price_off?: PriceOff;
 }
 
 /** What the native Trade Session selection returns (market_domain::trade_session), with each row's market restored from its candidate. */
@@ -124,14 +128,18 @@ export function splitByTrades<T>(rows: T[], trades: (row: T) => number, remainin
   return { today: rows.slice(0, cut), later: rows.slice(cut), used, laterTrades };
 }
 
-/** Each set's owned count and parts reference (what one set's worth of its
- *  parts asks), by the rule Sell prices its sets with (planners::allocate_sets).
- *  The copies a set may offer are counted natively with the session's state
+/** Each set's owned count, parts reference (what one set's worth of its
+ *  parts asks) and whether it sells better than its parts, by the rule Sell
+ *  and Set picks answer with (planners::allocate_sets, sells_as_set). The
+ *  verdict reads the cached snapshot as theirs do, so a live check on one
+ *  part cannot turn the set's answer around here alone. The copies a set may
+ *  offer are counted natively with the session's state
  *  (trade_session::session_copies), not here. */
-export function sessionSetReferences(parts: readonly SessionCandidate[], recipes: Record<string, Record<string, number>>): AllocatedSet[] {
+export function sessionSetReferences(parts: readonly SessionCandidate[], recipes: Record<string, Record<string, number>>, items: Record<string, MarketItemEntry | undefined>): AllocatedSet[] {
   return call({ op: 'allocate_sets', input: {
-    sets: Object.entries(recipes).map(([slug, components]) => ({ slug, parts: components, takes_copies: true })),
-    parts: parts.filter((part) => !part.subtype).map((part) => ({ slug: part.slug, owned: part.owned, available: part.sellable, low_sell: part.market.low_sell })),
+    sets: Object.entries(recipes).map(([slug, components]) => ({ slug, parts: components, takes_copies: true,
+      set_low_sell: items[slug]?.low_sell ?? undefined, set_vol: items[slug]?.vol ?? undefined })),
+    parts: parts.filter((part) => !part.subtype).map((part) => ({ slug: part.slug, owned: part.owned, available: part.sellable, low_sell: items[part.slug]?.low_sell ?? undefined })),
   } }).sets;
 }
 

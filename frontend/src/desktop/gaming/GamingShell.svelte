@@ -10,6 +10,7 @@
   import GamingOffer from './GamingOffer.svelte';
   import GamingWatches from './GamingWatches.svelte';
   import GamingLedger from './GamingLedger.svelte';
+  import GamingTabs from './GamingTabs.svelte';
   import { showItemArt } from '../../ui/item-art-viewer.svelte';
   import type { SellRow } from '../../contracts/selling';
   import type { Market, OverlaySettings, OverlayStatus, TradeAllowance } from '../../contracts/data';
@@ -20,11 +21,12 @@
   /** Sections whose rows name an item, so View opens its details. */
   const WITH_DETAILS: Section[] = ['sell', 'watches', 'ledger'];
 
-  let { ordersIssues, market, priceRule, bulkSlugs, liveListed, results, ready, pending, hasInventory, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
+  let { ordersIssues, market, priceRule, bulkSlugs, liveListed, results, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, ordersUnlocking = false, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
     results: SellRow[];
     ready: boolean;
     pending: boolean;
     hasInventory: boolean;
+    restoring?: boolean;
     canList: boolean;
     /** Listings that need a fix; X offers "Fix all prices" only when some do. */
     ordersIssues: number;
@@ -53,10 +55,12 @@
       overlayStatus(): Promise<OverlayStatus>;
     };
     ordersInput: Omit<OrdersInput, 'active'>;
+    /** The saved sign-in is being opened quietly for Orders. */
+    ordersUnlocking?: boolean;
     onlist: (rows?: SellRow | SellRow[]) => void;
     onscan: () => void;
     onauth: (code: 'needs_login' | 'needs_unlock') => void;
-    onsignout: () => void;
+    onsignout: () => Promise<void>;
     ondesktop: () => void;
   } = $props();
 
@@ -132,27 +136,23 @@
   });
 
   let secondaryLabel = $derived(({ sell: !hasInventory ? '' : canList ? t('gaming.listAll') : (actionLabel ?? t('sell.checkListings')), rewards: t('gaming.refresh'), orders: ordersIssues ? t('gaming.fixAll') : '', watches: watchCount ? t('watches.checkNow') : '', ledger: '', setup: '' })[section]);
-  let wfmText = $derived(!wfmStatus?.logged_in ? t('gaming.wfmSignedOut') : wfmStatus.unlocked ? t('gaming.wfmSignedIn') : t('gaming.wfmLocked'));
-  const label = (s: Section) => t(`gaming.${s}` as 'gaming.sell');
+  // Blank until the sign-in state is read: "not connected" before then would be a guess.
+  let wfmText = $derived(!wfmStatus ? '' : !wfmStatus.logged_in ? t('gaming.wfmSignedOut') : wfmStatus.unlocked ? t('gaming.wfmSignedIn') : t('gaming.wfmLocked'));
 </script>
 
 <div class="gaming" bind:this={root}>
   <header class="gm-rail">
     <span class="gm-brand" aria-hidden="true"></span>
     <kbd class="gm-key small">LB</kbd>
-    <div class="gm-tabs" role="tablist" aria-label={t('gaming.sections')}>
-      {#each SECTIONS as s (s)}
-        <button type="button" role="tab" class="gm-tab" aria-selected={section === s} tabindex={-1} onclick={() => show(s)}>{label(s)}</button>
-      {/each}
-    </div>
+    <GamingTabs {section} onshow={show} />
     <kbd class="gm-key small">RB</kbd>
-    <p class="gm-status" role="status">{scanning ? t('gaming.scanning') : scanText} · {wfmText}</p>
+    <p class="gm-status" role="status">{scanning ? t('gaming.scanning') : scanText}{#if wfmText} · {wfmText}{/if}</p>
   </header>
   <div class="gm-notices"><GamingOffer /></div>
   <main class="gm-body">
-    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {bulkSlugs} {liveListed} {ready} {pending} {hasInventory} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {adviceRetrying} {calculationError} {marketLoadError} {marketReloading} {onreloadmarket} {onlist} {oncheck} {onretry} /></div>
+    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {bulkSlugs} {liveListed} {ready} {pending} {hasInventory} {restoring} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {adviceRetrying} {calculationError} {marketLoadError} {marketReloading} {onreloadmarket} {onlist} {oncheck} {onretry} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>
-    <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} input={ordersInput} active={section === 'orders'} {wfmStatus} onconnect={connect} /></div>
+    <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} input={ordersInput} active={section === 'orders'} {wfmStatus} unlocking={ordersUnlocking} onconnect={connect} onsignin={() => onauth('needs_login')} /></div>
     <div class="gm-pane" hidden={section !== 'watches'}><GamingWatches bind:this={watches} active={section === 'watches'} oncount={(count) => (watchCount = count)} /></div>
     <div class="gm-pane" hidden={section !== 'ledger'}><GamingLedger {market} active={section === 'ledger'} /></div>
     <div class="gm-pane" hidden={section !== 'setup'}>
@@ -186,25 +186,14 @@
     align-items: center;
     gap: var(--s3);
     padding: 0 var(--s4);
-    min-height: 3.25rem;
+    /* Room above and below a tab for the cursor's outline, which reaches 5px
+       past it; the window edge would clip it otherwise. */
+    min-height: 3.5rem;
     background: var(--rail-bg);
     color: var(--rail-fg);
     border-bottom: 2px solid var(--rail-edge);
   }
   .gm-brand { width: 0.75rem; height: 0.75rem; background: var(--rail-fg); flex: none; }
-  .gm-tabs { display: flex; gap: var(--s1); }
-  .gm-tab {
-    min-height: 2.75rem;
-    padding: 0 var(--s4);
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--rail-muted);
-    font: inherit;
-    font-family: var(--font-ui);
-    font-size: var(--text-section);
-    cursor: pointer;
-  }
-  .gm-tab[aria-selected='true'] { color: var(--rail-fg); border-color: var(--rail-fg); }
   .gm-status { margin: 0 0 0 auto; color: var(--rail-muted); font-size: var(--text-caption); text-align: right; }
   .gm-body { overflow: hidden; padding: var(--s4) var(--s5); min-height: 0; }
   .gm-pane { height: 100%; }
@@ -237,7 +226,7 @@
   .gm-view { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; }
   .gaming :global(.gm-section) { display: flex; flex-direction: column; gap: var(--s3); height: 100%; min-height: 0; }
   .gaming :global(.gm-section > .gm-list) { flex: 1; min-height: 0; }
-  .gaming :global(.gm-notice) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--border); box-shadow: inset 3px 0 0 var(--warn); background: var(--panel); }
+  .gaming :global(.gm-notice) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--border); background: var(--panel); }
   .gaming :global(.gm-notice[data-tone='bad']) { box-shadow: inset 3px 0 0 var(--bad); }
   .gaming :global(.gm-notice p) { margin: 0; flex: 1 1 20rem; }
   .gaming :global(.gm-head) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
@@ -265,7 +254,8 @@
   .gaming :global(.gm-row[aria-disabled="true"]) { opacity: 1; cursor: default; }
   .gaming :global(.gm-row[aria-disabled="true"] .gm-verb) { border-style: dotted; }
   .gaming :global(.gm-row.static) { cursor: default; }
-  .gaming :global(.gm-row.issue) { box-shadow: inset 3px 0 0 var(--warn); }
+  /* A watch that hit is something to act on: the ink action edge. */
+  .gaming :global(.gm-row.hit) { box-shadow: inset 3px 0 0 var(--fg); }
   .gaming :global(.gm-main) { display: grid; gap: 0.125rem; flex: 1; min-width: 0; }
   .gaming :global(.gm-name) { font-weight: 600; overflow-wrap: anywhere; }
   .gaming :global(.gm-sub) { color: var(--muted); font-size: var(--text-caption); }
@@ -294,6 +284,7 @@
     cursor: pointer;
   }
   .gaming :global(.gm-action.primary) { background: var(--ink-bar); color: var(--on-ink); border-color: var(--ink-bar); }
+  .gaming :global(.gm-action[aria-disabled="true"]) { color: var(--muted); cursor: default; }
   .gaming :global(.gm-empty) { display: grid; gap: var(--s3); justify-items: start; align-content: start; max-width: 40rem; padding: var(--s4) 0; }
   .gaming :global(.gm-empty p) { margin: 0; }
   .gaming :global(.gm-cards) { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); align-content: start; }
@@ -301,15 +292,4 @@
   .gaming :global(.gm-card.best) { border-width: 2px; border-color: var(--fg); }
   .gaming :global(.gm-tags) { display: flex; flex-wrap: wrap; gap: var(--s1); }
   .gaming :global(.gm-tip) { margin: 0; font-size: var(--text-caption); }
-
-  /* A pad moves focus from script, which :focus-visible may not mark. */
-  .gaming :global(:is(.gm-row, .gm-card, .gm-action, .gm-tab):focus) {
-    outline: none;
-    background: var(--ink-bar);
-    color: var(--on-ink);
-    border-color: var(--ink-bar);
-  }
-  .gaming :global(:is(.gm-row, .gm-card):focus) { box-shadow: inset 0.5rem 0 0 -0.125rem var(--on-ink); }
-  .gaming :global(:is(.gm-row, .gm-card, .gm-action):focus :is(.gm-sub, .unit, .muted)) { color: var(--on-ink-muted); }
-  .gaming :global(:is(.gm-row, .gm-card):focus :is(.gm-verb, .gm-switch)) { border-color: var(--on-ink); }
 </style>

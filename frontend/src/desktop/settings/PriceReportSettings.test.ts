@@ -44,12 +44,33 @@ describe('price sharing consent', () => {
     expect(input.checked).toBe(false);
   });
 
+  it('asks before deleting, and Escape backs out with nothing deleted', async () => {
+    const erase = vi.fn(async () => {});
+    render(PriceReportSettings, { transport: transport({ erasePriceReports: erase }) });
+    const button = screen.getByRole('button', { name: 'Delete recent reports' }) as HTMLButtonElement;
+    await waitFor(() => expect(button.disabled).toBe(false));
+    await fireEvent.click(button);
+    const cancel = await screen.findByRole('button', { name: 'Cancel' });
+    await waitFor(() => expect(document.activeElement).toBe(cancel));
+    expect(erase).not.toHaveBeenCalled();
+    await fireEvent.keyDown(cancel, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(button));
+    // Escape on the button that opened the question closes it too.
+    await fireEvent.click(button);
+    await screen.findByRole('button', { name: 'Cancel' });
+    await fireEvent.keyDown(button, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull());
+    expect(erase).not.toHaveBeenCalled();
+  });
+
   it('confirms a deletion only when the service accepted it', async () => {
     const erase = vi.fn(async () => {});
     render(PriceReportSettings, { transport: transport({ erasePriceReports: erase }) });
     const button = screen.getByRole('button', { name: 'Delete recent reports' }) as HTMLButtonElement;
     await waitFor(() => expect(button.disabled).toBe(false));
     await fireEvent.click(button);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Delete reports' }));
     await screen.findByText('Recent reports deleted from the service.');
     expect(erase).toHaveBeenCalledOnce();
   });
@@ -59,6 +80,7 @@ describe('price sharing consent', () => {
     const button = screen.getByRole('button', { name: 'Delete recent reports' }) as HTMLButtonElement;
     await waitFor(() => expect(button.disabled).toBe(false));
     await fireEvent.click(button);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Delete reports' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/Nothing was removed/);
     expect(screen.queryByText('Recent reports deleted from the service.')).toBeNull();
   });

@@ -66,25 +66,18 @@
     <span class="decision-kicker">Set or parts?</span>
     <span class="decision-stamp">Snapshot <time datetime={answer.stamp}>{formatStampUtc(answer.stamp)}</time> · {answer.platform}</span>
   </div>
-  <h2 id="decision-title" class="decision-title">{text.headline}</h2>
+  <!-- The rule's answer is the title; the gap and the condition that decided it follow. -->
+  <h2 id="decision-title" class="decision-title">{text.advice}</h2>
   <p class="decision-quantities">{text.quantities}</p>
   {#if text.verdict}<p class="decision-verdict">{text.verdict}</p>{/if}
-  <div class="decision-numbers">
-    <div class="decision-number">
-      <span>Complete set</span>
-      <strong>{priceText(answer.setPrice)}</strong>
-      <small>1 set</small>
-    </div>
-    <div class="decision-number">
-      <span>Summed parts</span>
-      <strong>{priceText(answer.partsTotal)}</strong>
-      <small>{answer.componentCopies ?? 'Unknown'} component {answer.componentCopies === 1 ? 'copy' : 'copies'} · {answer.distinctComponents} {answer.distinctComponents === 1 ? 'item' : 'items'}</small>
-    </div>
+  <div class="ui-totals decision-numbers">
+    <div class="cell"><span class="k">Complete set</span><span class="v">{priceText(answer.setPrice)}</span><span class="sub">1 set</span></div>
+    <div class="cell"><span class="k">Summed parts</span><span class="v">{priceText(answer.partsTotal)}</span><span class="sub">{answer.componentCopies ?? 'Unknown'} component {answer.componentCopies === 1 ? 'copy' : 'copies'} · {answer.distinctComponents} {answer.distinctComponents === 1 ? 'item' : 'items'}</span></div>
   </div>
   <div class="decision-actions">
-    <button type="button" class="btn primary" disabled={!enhanced} onclick={copyDecision}>Copy decision</button>
-    <a class="btn" href={answer.setOrdersUrl} target="_blank" rel="noopener noreferrer">Check current set orders</a>
-    <a class="btn ghost" href="/desktop/">Personalize in the app</a>
+    <a class="btn primary" href={answer.setOrdersUrl} target="_blank" rel="noopener noreferrer">Check current set orders</a>
+    <button type="button" class="btn ghost" disabled={!enhanced} onclick={copyDecision}>Copy decision</button>
+    <a class="btn ghost" href="/desktop/">Personalise in the app</a>
   </div>
   <p class="decision-handoff">Windows, Linux or Steam Deck. Install the desktop app to compare against your locally scanned inventory.</p>
   <p class="decision-evidence">{text.evidence}</p>
@@ -102,14 +95,13 @@
   .decision-head { display: flex; justify-content: space-between; gap: var(--s2); align-items: baseline; border-bottom: 1px solid var(--border); padding-bottom: var(--s2); flex-wrap: wrap; }
   .decision-kicker { font: 500 var(--text-caption) var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
   .decision-stamp { color: var(--muted); font: var(--text-caption) var(--font-mono); }
-  .decision-title { margin: 0 !important; }
+  /* The page's rail, in the reading face: the advice is a sentence, not a label. */
+  .decision-title { margin: 0; padding: var(--s2) var(--s3); font: 600 var(--text-section)/1.3 var(--font-body); letter-spacing: normal; text-transform: none; }
   .decision-quantities { margin: 0; color: var(--muted); font-size: var(--text-control); }
   .decision-verdict { margin: 0; font-size: var(--text-control); }
-  .decision-numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
-  .decision-number { border: 1px solid var(--border); background: var(--panel); padding: var(--s2) var(--s3); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .decision-number span { color: var(--muted); font: 500 var(--text-caption) var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
-  .decision-number strong { font: 600 var(--text-metric-lg) var(--font-mono); }
-  .decision-number small { color: var(--muted); font-size: var(--text-caption); overflow-wrap: anywhere; }
+  .decision-numbers > .cell { flex: 1 1 14rem; padding-block: var(--s2); }
+  .decision-numbers .v { font-size: var(--text-metric); }
+  .decision-numbers .sub { color: var(--muted); }
   .decision-evidence { margin: 0; color: var(--muted); font-size: var(--text-caption); line-height: var(--leading-body); max-width: 80ch; }
   .decision-actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
   .decision-handoff { margin: 0; color: var(--muted); font-size: var(--text-caption); }
@@ -121,6 +113,5 @@
   .decision-table-link { align-self: flex-start; color: var(--muted); font-size: var(--text-caption); }
   @media (max-width: 520px) {
     .decision-actions .btn { flex: 1 1 auto; }
-    .decision-numbers { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   }
 </style>

@@ -149,10 +149,18 @@ describe('SellPane', () => {
     expect(screen.queryByText(/trades left today/)).toBeNull();
     cleanup();
     // Bulk status unknown (warframe.market locked): ranges, and no guessed divider.
-    renderPane({ results, tradeAllowance: allowance, bulkSlugs: null });
+    renderPane({ results, tradeAllowance: allowance, bulkSlugs: null, wfmState: 'locked' });
     expect(screen.getByText('3–9 trades')).toBeTruthy();
     expect(screen.queryByText(/After the reset/)).toBeNull();
-    expect(screen.getByText('3 trades left today').closest('[title]')?.getAttribute('title')).toMatch(/count each pick’s trades exactly/);
+    const why = () => screen.getByText('3 trades left today').closest('[title]')?.getAttribute('title');
+    expect(why()).toBe('Unlock warframe.market to count each pick’s trades exactly.');
+    // The tooltip names the step the player is actually missing.
+    cleanup();
+    renderPane({ results, tradeAllowance: allowance, bulkSlugs: null, wfmState: 'signed-out' });
+    expect(why()).toBe('Sign in to warframe.market to count each pick’s trades exactly.');
+    cleanup();
+    renderPane({ results, tradeAllowance: allowance, bulkSlugs: null, wfmState: 'unlocked' });
+    expect(why()).not.toMatch(/Unlock|Sign in/);
   });
 
   it('lists the picks after the reset in one batch and draws the day as a gauge', async () => {
@@ -271,6 +279,21 @@ it('shows native failure as unavailable values with a retry action', async () =>
 it('shows the filtered sellable count against the whole inventory', () => {
   renderPane({ allSellable: 480 });
   expect(screen.getByRole('group', { name: 'Sell summary' }).textContent).toMatch(/Sellable\s*\d+ of 480/);
+});
+
+// Missing data is not zero: with no row's copies known the totals are
+// unknown, and while they calculate they are pending, never "Unavailable".
+it('marks totals unknown when no copies are placed, and pending while they calculate', async () => {
+  const view = renderPane({ allSellable: 480, results: [row({ quantity_unknown: true })] });
+  const summary = () => screen.getByRole('group', { name: 'Sell summary' });
+  expect(summary().textContent).not.toContain('100p');
+  expect(summary().textContent).not.toContain('of 480');
+  expect(summary().querySelectorAll('[title="Unknown until the copies you can sell are known"]')).toHaveLength(2);
+  await view.rerender({ results: [row()] });
+  expect(summary().textContent).toContain('100p');
+  await view.rerender({ calculationPending: true });
+  expect(summary().textContent).not.toContain('Unavailable');
+  expect(summary().querySelectorAll('[title="Calculating…"]')).toHaveLength(2);
 });
 
 it('hides the total when the filters show every sellable item', () => {

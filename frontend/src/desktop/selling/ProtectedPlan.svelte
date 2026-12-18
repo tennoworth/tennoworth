@@ -7,7 +7,7 @@
   import { t } from '../../i18n/i18n.svelte';
   import { MAX_PROTECTED } from '../../domain/limits';
   import { tierText } from '../../ui/format';
-  let { controller, owned, market, onconnect, reserveCopies, keepError, onsetKeep, unavailableCount, unavailable, onscan, scanning = false }: { controller: ProtectionController; owned: Map<string, OwnedRecord>; market: Market | null; onconnect(): void; reserveCopies: number; keepError: string | null; onsetKeep(input: HTMLInputElement): Promise<void>; unavailableCount: number; unavailable: boolean; onscan(): void; scanning?: boolean } = $props();
+  let { controller, owned, market, onconnect, account = null, reserveCopies, keepError, onsetKeep, unavailableCount, unavailable, onscan, scanning = false }: { controller: ProtectionController; owned: Map<string, OwnedRecord>; market: Market | null; onconnect(): void; account?: 'signed-out' | 'locked' | null; reserveCopies: number; keepError: string | null; onsetKeep(input: HTMLInputElement): Promise<void>; unavailableCount: number; unavailable: boolean; onscan(): void; scanning?: boolean } = $props();
   let editing = $state(false);
   let dialog: HTMLDialogElement;
   let search = $state('');
@@ -126,7 +126,7 @@
   <details>
     <summary>{t('keep.details')}</summary>
     <div class="ui-toolbar"><button class="btn" onclick={() => controller.refresh()} disabled={controller.loading || controller.saving}>{t(controller.loading ? 'keep.checking' : 'keep.recheck')}</button>
-    {#if controller.state?.issues.some(issue => issue.includes('Unlock WFM'))}<button class="btn" onclick={onconnect}>{t('keep.connectWfm')}</button>{/if}</div>
+    {#if account}<button class="btn" onclick={onconnect}>{t(account === 'locked' ? 'keep.unlock' : 'keep.signIn')}</button>{/if}</div>
     <p class="muted">{t('keep.detailsNote')}</p>
     {#if controller.error && !unavailable}<p class="ui-notice" data-tone="bad">{controller.error}</p>{/if}
     {#if controller.state?.issues.length}<ul class="ui-notice" data-tone="warn">{#each controller.state.issues as issue}<li>{issue}</li>{/each}</ul>{/if}
@@ -152,7 +152,7 @@
     <p class="muted">{t('keep.leveledNote')}</p>
   {#if editing}
     <div class="ui-stack">
-      {#if !controller.savedPlan}<p class="ui-notice" data-tone="warn">{t('keep.notLoaded')}</p>{/if}
+      {#if !controller.savedPlan}<p class="ui-notice" data-tone="bad">{t('keep.notLoaded')}</p>{/if}
       <div class="ui-field"><span>{t('keep.partsForSet')}</span>
         <Select label={t('keep.partsForSet')} value={goal} options={goalOptions} onchange={(next) => (goal = next)} disabled={controller.saving} />
       </div>

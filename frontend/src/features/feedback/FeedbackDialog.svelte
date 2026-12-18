@@ -136,7 +136,7 @@ const { updateDiagnostics, updateStatus, desktopOpenExternalUrl } = untrack(() =
       <p data-shell class="feedback-note">{t('feedback.historyHolds')}</p>
     {/if}
     {#if reportedProblems.length || (includeFeedbackState && feedbackState?.signatures.length)}
-      <div data-shell class="ui-notice feedback-problems" data-tone="warn" data-testid="feedback-problems">
+      <div data-shell class="ui-notice feedback-problems" data-testid="feedback-problems">
         <strong data-shell>{t('feedback.included')}</strong>
         <ul data-shell>
           {#each reportedProblems as problem (problem.area)}<li data-shell>{problem.area}: {problem.summary}.</li>{/each}

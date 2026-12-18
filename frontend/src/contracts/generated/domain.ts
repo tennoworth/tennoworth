@@ -32,6 +32,8 @@ export type BuildResult = { plan: BuildPlan, cheapest: BuildPath | null, };
 
 export type CatalogItem = { name: string, category: string | null, };
 
+export type Cause = { "kind": "released", days: number, } | { "kind": "unvaulted", date: string, days: number, } | { "kind": "reprint", until: string, } | { "kind": "relic_reprint", until: string, } | { "kind": "post_vault", days: number, } | { "kind": "year_high", pct: number, high: number, } | { "kind": "vault_soon", date: string, days: number, } | { "kind": "settled" };
+
 export type CompleteSet = { set_slug: string, set_name: string,
 /**
  * Whole sets the owned parts make.
@@ -142,6 +144,22 @@ export type PlannerOwned = { slug: string, name: string, count: number, subtype:
 
 export type PlannerRequest = { owned: Array<PlannerOwned>, market: unknown, limit: number | null, };
 
+export type PriceAnchor = "suggested" | "average";
+
+export type PriceOff = { anchor: PriceAnchor, reference: number,
+/**
+ * The band, in percent, for the message.
+ */
+percent: number,
+/**
+ * How far the price is from the reference, in signed whole percent
+ * (negative under it), for a short marker beside the price. Rounded
+ * away from the band, so a price just past it never reads as the band
+ * itself ("30%") while the message says "more than 30%". Set where the
+ * marker is shown: on a Trade Session row.
+ */
+off?: number, };
+
 export type QuantityKind = "not_owned" | "excess" | "kept" | "over_listed" | "rank_short";
 
 export type RecipeEntry = { build_price?: number, build_time?: number, rush_price?: number, ingredients?: Array<RecipeIngredient>, };
@@ -209,7 +227,13 @@ verdict?: OrderQuantity,
  * it takes no trades today, and the plan leaves its item out: a send
  * keeps it hidden.
  */
-listed_hidden?: boolean, };
+listed_hidden?: boolean,
+/**
+ * Whether the item waits in an interrupted batch. That batch is still
+ * to be resumed or discarded, and listing the item again beside it
+ * would send it twice.
+ */
+waiting?: boolean, };
 
 export type SessionExclusion = { name: string, reason: string, };
 
@@ -250,7 +274,14 @@ remaining?: number,
  */
 listings?: number, };
 
-export type SessionRow = { component_limits: { [key in string]: number }, quantity: number, per_trade: number, platinum: number, trades: number, reason: string, bid: number | null, key: string, slug: string, name: string, owned: number, sellable: number, leveled: number, subtype?: string, type: string, hold: boolean, bulk: boolean, supported?: boolean, market: unknown, components?: { [key in string]: number },
+export type SessionRow = { component_limits: { [key in string]: number }, quantity: number, per_trade: number, platinum: number, trades: number, reason: string, bid: number | null,
+/**
+ * The listing review's caution, when the row's price is more than the
+ * band off the 48h average, under or over it. The row lists at the
+ * market's price either way and says so before the review does; the
+ * player decides.
+ */
+price_off?: PriceOff, key: string, slug: string, name: string, owned: number, sellable: number, leveled: number, subtype?: string, type: string, hold: boolean, bulk: boolean, supported?: boolean, market: unknown, components?: { [key in string]: number },
 /**
  * Copies on the item's own live order. A send replaces that order, so
  * its row starts from them and `sellable` adds to them. 0 when nothing
@@ -279,15 +310,48 @@ verdict?: OrderQuantity,
  * it takes no trades today, and the plan leaves its item out: a send
  * keeps it hidden.
  */
-listed_hidden?: boolean, };
+listed_hidden?: boolean,
+/**
+ * Whether the item waits in an interrupted batch. That batch is still
+ * to be resumed or discarded, and listing the item again beside it
+ * would send it twice.
+ */
+waiting?: boolean, };
 
 export type SetPart = { slug: string, component_name: string, };
 
-export type SetReco = { kind: SetRecoKind, set_slug: string, set_name: string, set_low_sell?: number, set_top_buy?: number, set_vol?: number, parts: Array<SetRecoPart>, parts_low_sell?: number, missing?: Array<MissingSetPart>, missing_cost?: number, instant_uplift?: number, extras?: number, extras_plat?: number, net_plat: number, };
+export type SetReco = { kind: SetRecoKind, set_slug: string, set_name: string, set_low_sell?: number, set_top_buy?: number, set_vol?: number, parts: Array<SetRecoPart>, parts_low_sell?: number, missing?: Array<MissingSetPart>, missing_cost?: number, instant_uplift?: number, extras?: number, extras_plat?: number,
+/**
+ * Whole sets the owned parts make, on a row whose parts make one.
+ */
+sets?: number,
+/**
+ * The set-or-parts answer ([`sells_as_set`]) on a row whose parts make
+ * a whole set: true sells those sets, false sells every part. Absent
+ * when a price is unknown, and then the parts are sold as parts.
+ */
+set_wins?: boolean,
+/**
+ * The part copies the row lists as parts: the spares past the sets it
+ * sells, or every copy when the parts sell better.
+ */
+spares?: Array<SpareCopies>,
+/**
+ * Sales in 48h of what the row sells: the set's when it sells sets,
+ * otherwise the slowest of the parts it lists.
+ */
+sell_vol?: number,
+/**
+ * What the row is worth: the uplift over the owned parts for a set to
+ * complete, otherwise what its sets and spares sell for.
+ */
+net_plat: number, };
 
 export type SetRecoKind = "near-complete" | "complete-with-extras" | "extras";
 
 export type SetRecoPart = { slug: string, name: string, count: number, required: number, low_sell: number, };
+
+export type SpareCopies = { slug: string, name: string, count: number, low_sell: number, };
 
 export type Timing = "hold" | "drop" | "peak" | "neutral";
 
@@ -308,6 +372,6 @@ loadouts: Array<LoadoutName>,
  */
 unplaced: number, };
 
-export type Verdict = { advice: Advice, reasons: Array<string>, };
+export type Verdict = { advice: Advice, cause: Cause, reasons: Array<string>, };
 
 export type YearStats = { latest: number, latestIdx: number, baseline: number, deltaPct: number | null, high: number, low: number, tradedDays: number, };

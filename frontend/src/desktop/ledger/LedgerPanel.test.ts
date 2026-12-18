@@ -77,6 +77,9 @@ describe('LedgerPanel', () => {
     await screen.findByText('+25p');          // all-time net 45 − 20
     expect(screen.getByText('+45p', { selector: 'td' })).toBeTruthy();
     expect(screen.getByText('−20p')).toBeTruthy();
+    // A purchase is money spent, not an error: ink with its sign, never red.
+    expect(screen.getByText('−20p').classList.contains('bad')).toBe(false);
+    expect(screen.getByText('+45p', { selector: 'td' }).classList.contains('good')).toBe(true);
     expect(screen.getByText('listing updated')).toBeTruthy();
     expect(screen.getByText('Ash Prime Blueprint ×2')).toBeTruthy();
   });
@@ -198,6 +201,8 @@ describe('LedgerPanel', () => {
     // know their trades are missing, and what to do about it.
     expect(screen.getByText(/not in the history below yet/)).toBeTruthy();
     expect(screen.getByText(/database is locked/)).toBeTruthy();
+    // Trades going missing is a failure, so the notice is red, not a caution.
+    expect(screen.getByText(/database is locked/).closest('.ui-notice')?.getAttribute('data-tone')).toBe('bad');
   });
 
   it('names the log, not the ledger, when the log itself could not be read', async () => {
@@ -210,6 +215,7 @@ describe('LedgerPanel', () => {
     await screen.findByText(/Trade recording paused/);
     expect(screen.getByText(/may not be recorded/)).toBeTruthy();
     expect(screen.queryByText(/not in the history below yet/)).toBeNull();
+    expect(screen.getByText(/may not be recorded/).closest('.ui-notice')?.getAttribute('data-tone')).toBe('bad');
   });
 
   it('shows no pause notice while recording is healthy', async () => {
@@ -306,4 +312,35 @@ it.each(['manual', 'destroy'])('cancels a ledger toast timer on %s dismissal', a
   if (dismissal === 'manual') await fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
   else view.unmount();
   expect(cancelled).toHaveBeenCalledWith(timer);
+});
+
+// Loading is not empty, and a failed load offers Try again beside it.
+// The panel's toast stack keeps its live regions in the page, empty until a toast arrives.
+const notice = (role: 'status' | 'alert') => screen.queryAllByRole(role).filter((el) => !el.closest('.toast-stack'));
+it('holds its place while loading, and retries a failed load from the notice', async () => {
+  let answer!: (value: typeof trades) => void;
+  let loads = 0;
+  installTauri(vi.fn(async (cmd: string) => {
+    if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: true, recording: 'recording' };
+    if (cmd === 'listing_outcomes') return null;
+    if (cmd !== 'list_trades') throw new Error(`unexpected ${cmd}`);
+    loads += 1;
+    if (loads === 1) return new Promise<typeof trades>((yes) => { answer = yes; });
+    if (loads === 2) throw new Error('Ledger offline');
+    return trades;
+  }), undefined);
+  const view = render(LedgerPanel, { props: {} });
+  await waitFor(() => expect(loads).toBe(1));
+  expect(notice('status').map((el) => el.textContent).join()).toContain('Loading your trades');
+  expect(screen.queryByText(/No trades recorded yet/)).toBeNull();
+  expect(screen.queryByText(/confirmed trade/)).toBeNull();
+  answer([]);
+  await screen.findByText(/No trades recorded yet/);
+  view.unmount();
+  render(LedgerPanel, { props: {} });
+  await waitFor(() => expect(notice('alert').map((el) => el.textContent).join()).toContain('Ledger offline'));
+  expect(screen.queryByText(/confirmed trade/)).toBeNull();
+  await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await screen.findByText('Primed Flow', { selector: 'td' });
+  expect(screen.getByText(/2 confirmed trades/)).toBeTruthy();
 });

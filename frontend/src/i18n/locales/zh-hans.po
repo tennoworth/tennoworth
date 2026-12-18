@@ -615,6 +615,12 @@ msgctxt "sell.unavailable"
 msgid "Unavailable"
 msgstr "不可用"
 
+#. Tooltip and screen reader text of the … shown in place of a total while it is calculated.
+#, fuzzy
+msgctxt "sell.calculatingTotal"
+msgid "Calculating…"
+msgstr "正在计算…"
+
 #. Totals row label: the platinum value of everything sellable. Shown in capitals.
 #. Max 18 characters.
 #, fuzzy
@@ -779,9 +785,10 @@ msgstr "恢复"
 
 #. Line under "Top picks".
 #, fuzzy
+#| msgid "Best sells right now: sell-now advice first, then by priority."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now: sell-now advice first, then by priority."
-msgstr "当前最好卖的物品：先列建议“立即出售”的，再按优先级排序。"
+msgid "Best sells now: calendar sell-now first, then by priority."
+msgstr "当前最佳出售：先按 Prime 日历的“立即出售”，再按优先级。"
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
 #, fuzzy
@@ -797,15 +804,40 @@ msgstr "周末：买家比工作日多约四分之一，挂单卖得更快，价
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
+#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
-msgstr "与下方表格的优先级相同——价格 × 预计成交率 × 有限度的 DE 用量权重。它不是预计的每日白金收入。推荐还需在 48 小时内至少有 3 笔交易，并达到 {minScore} 优先级分数才能入选。建议栏为“持有”的物品和需要耐心等待的挂单不计入。"
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on, and slow sellers, are left out."
+msgstr "与下表相同的优先级：价格 × 可能成交 × 有界的 DE 使用率权重。不是每日预期白金。首选还需要至少 3 笔交易/48 小时和 {minScore} 优先级分。建议列说等待的行和滞销品不包含在内。"
 
 #. Tooltip on the trades-left line.
 #, fuzzy
 msgctxt "sell.unlockToCount"
 msgid "Unlock warframe.market to count each pick’s trades exactly."
 msgstr "解锁 warframe.market 以准确计算每项推荐所需的交易次数。"
+
+#. Tooltip on the trades-left line.
+#, fuzzy
+msgctxt "sell.signInToCount"
+msgid "Sign in to warframe.market to count each pick’s trades exactly."
+msgstr "登录 warframe.market 后可准确计算每条推荐的交易次数。"
+
+#. Under the Top picks heading while their List buttons are off.
+#, fuzzy
+msgctxt "sell.picksSignIn"
+msgid "Sign in to warframe.market to list these picks."
+msgstr "登录 warframe.market 才能上架这些推荐。"
+
+#. Under the Top picks heading while their List buttons are off.
+#, fuzzy
+msgctxt "sell.picksUnlock"
+msgid "Unlock warframe.market to list these picks."
+msgstr "解锁 warframe.market 才能上架这些推荐。"
+
+#. Tooltip on the trades-left line while signed in.
+#, fuzzy
+msgctxt "sell.bulkUnknown"
+msgid "warframe.market hasn’t said yet which items trade in bulk, so each pick’s trades are a range."
+msgstr "warframe.market 尚未说明哪些物品可批量交易，因此每条推荐的交易次数显示为范围。"
 
 #. Trades-left line. A player has a daily limit of trades.
 #, fuzzy
@@ -961,8 +993,8 @@ msgstr "{lo}–{hi} 次交易"
 #. Tooltip on a trade range.
 #, fuzzy
 msgctxt "sell.tradeRangeTitle"
-msgid "Bulk items move up to 6 copies per trade, others one. Which this is needs an unlocked warframe.market session."
-msgstr "批量物品每次交易最多 6 份，其他物品每次一份。要确定属于哪种，需要已解锁的 warframe.market 会话。"
+msgid "Bulk items move up to 6 copies per trade, others one. warframe.market says which while you’re signed in."
+msgstr "批量物品每次交易最多 6 件，其他物品每次 1 件。登录期间由 warframe.market 告知属于哪种。"
 
 #. Tag: few trades, so a buyer may take a while.
 #. Max 8 characters.
@@ -1539,9 +1571,10 @@ msgstr "你拥有的物品都没有基于日程的建议。"
 
 #. Empty state.
 #, fuzzy
+#| msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
 msgctxt "sell.emptyAdviceBody"
-msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
-msgstr "“持有 / 出售”涵盖有发布和入库日期的 Prime——部件、蓝图和套装。遗物、Mod 和非 Prime 装备没有可参照的日程。"
+msgid "Sell / Wait covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
+msgstr "出售/等待涵盖有发布和入库日期的 Prime——部件、蓝图和套装。遗物、MOD 和非 Prime 装备没有日历可依据。"
 
 #. Empty state heading.
 #, fuzzy
@@ -1782,18 +1815,20 @@ msgctxt "sell.preset.sets.hint"
 msgid "only set-tagged rows"
 msgstr "仅显示带套装标签的行"
 
-#. Preset button.
+#. Preset button: rows the Advice column gives a verdict or a note for. "Sell now" and "Wait" are the Advice column's verdicts.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Hold / Sell"
 msgctxt "sell.preset.holdsell"
-msgid "Hold / Sell"
-msgstr "持有 / 出售"
+msgid "Sell / Wait"
+msgstr "出售/等待"
 
 #. Preset explanation. Resurgence is a game event (Prime Resurgence).
 #, fuzzy
+#| msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
 msgctxt "sell.preset.holdsell.hint"
-msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
-msgstr "基于日程的 Prime 建议——发布后贬值、Prime 重生带来的供应激增、入库后的上涨；悬停标签可查看数据"
+msgid "your primes the Advice column has an answer for - release decay, Resurgence floods, post-vault ramps, or the price where the calendar is quiet; hover an answer for why"
+msgstr "建议列有答案的 Prime - 发布后下跌、复兴带来的供应、入库后上涨，或日历没有说法时的价格；悬停在答案上查看原因"
 
 #. Preset button.
 #. Max 12 characters.
@@ -2038,9 +2073,10 @@ msgstr "没有在售卖单时，改用 可出售 × 均价"
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
+#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
-msgstr "优先级排名，不是预计的每日白金收入。基础值 = min(sellable owned, max(0.05, vol_48h / 2)) × 成交价；然后 DE 用量会施加有限的 0.75×–1.25× 权重。缺失或无效的用量数据视为中性。成交价取最低在线卖价，当该卖价是单个恶意压价时会被拉高到 90 天中位数，因此一个 1p 挂单不会拖垮整行。48 小时内少于 3 笔交易的物品保留其优先级并带有“耐心”标签，但不会进入首选推荐。"
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
+msgstr "优先级排序，不是每日预期白金。Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price；之后 DE 使用率施加 0.75×–1.25× 的有界权重。缺失或无效的使用率视为中性。成交价是最低的在线卖单，若该卖单是孤立的恶意压价，则抬到 90 天中位数，这样一个 1p 卖单不会拖垮一行。48 小时内少于 3 笔交易的物品保留优先级并带“滞销”标签，但不进入首选。"
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -2091,17 +2127,19 @@ msgctxt "table.help.delta_90d_pct.dir"
 msgid "▲ = price rising into a peak (sell now); ▼ = sliding"
 msgstr "▲ = 价格正冲向高点（现在卖）；▼ = 正在下滑"
 
-#. Column guide: Advice.
+#. Column guide: Advice. "Sell now" and "Wait" are the two verdicts the column shows.
 #, fuzzy
+#| msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
 msgctxt "table.help.advice"
-msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
-msgstr "根据 Prime 日程（发布后贬值、Prime 重生复刻、入库后上涨）以及一年的价格历史给出的持有或出售判断。悬停标签可查看背后的具体数据。仅供参考——不会自动执行任何操作。"
+msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because only about half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
+msgstr "每行一个答案，原因写在下方。对有日期事件的 Prime（发布后下跌、复兴复刻、入库后上涨），Prime 日历先做决定，因为它知道将有哪些供应。否则由价格在 90 天区间中的位置决定：接近高点就立即出售，接近低点的回调就等待。在大量抛售中下跌的价格没有结论，因为只有约一半会回升；价格在高点以下稳住时的复兴复刻也没有结论，该行会改为标出复刻。悬停在建议上查看背后的数字。仅为建议，不会自动执行任何操作。"
 
 #. Column guide: how to read Advice.
 #, fuzzy
+#| msgid "sell now = timing favors listing; hold = the ramp is still ahead"
 msgctxt "table.help.advice.dir"
-msgid "sell now = timing favors listing; hold = the ramp is still ahead"
-msgstr "立即出售 = 时机适合上架；持有 = 上涨还在后头"
+msgid "Sell now = list it now; Wait = it is likely to sell higher later; empty = no reason either way"
+msgstr "立即出售 = 现在上架；等待 = 之后可能卖得更高；空白 = 两方面都没有理由"
 
 #. Column guide unit.
 #, fuzzy
@@ -2151,41 +2189,44 @@ msgctxt "table.unit.platPer100Ducats"
 msgid "plat / 100 ducats"
 msgstr "白金 / 100 杜卡德"
 
-#. Badge and filter chip: price near its high.
+#. Filter chip: price near its 90-day high, the reason the Advice column says "Sell now".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "peak"
 msgctxt "table.pill.peak"
-msgid "peak"
-msgstr "高点"
+msgid "near high"
+msgstr "接近高点"
 
-#. Tooltip of the peak filter chip.
+#. Tooltip of the near high filter chip.
 #, fuzzy
 msgctxt "table.pill.peak.what"
 msgid "Price near its 90-day high - a good moment to sell"
 msgstr "价格接近 90 天高点——是出售的好时机"
 
-#. Badge and filter chip: price near its low, consider waiting.
+#. Filter chip: price in a dip near its 90-day low, the reason the Advice column says "Wait".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "hold"
 msgctxt "table.pill.hold"
-msgid "hold"
-msgstr "持有"
+msgid "dip"
+msgstr "回调"
 
-#. Tooltip of the hold filter chip.
+#. Tooltip of the dip filter chip.
 #, fuzzy
 #| msgid "Price near its 90-day low (e.g. Baro just flooded it) - usually recovers, consider waiting"
 msgctxt "table.pill.hold.what"
 msgid "Price near its 90-day low on ordinary volume - about 9 in 10 dips like this recover within a month, consider waiting"
 msgstr "价格接近 90 天低点（例如 Baro 刚大量供货）——通常会回升，可以考虑等待"
 
-#. Badge and filter chip: price near its low on heavy selling, waiting may not pay.
+#. Filter chip, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
 #. Max 10 characters.
 #, fuzzy
+#| msgid "drop"
 msgctxt "table.pill.drop"
-msgid "drop"
-msgstr "下跌"
+msgid "falling"
+msgstr "下跌中"
 
-#. Tooltip of the drop filter chip.
+#. Tooltip of the falling filter chip.
 #, fuzzy
 msgctxt "table.pill.drop.what"
 msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
@@ -2204,14 +2245,15 @@ msgctxt "table.pill.crowded.what"
 msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
 msgstr "20 个或以上卖家的报价相差不到 10%——买家会选最便宜的，想先卖出就跟进最低卖价"
 
-#. Badge and filter chip: sells slowly.
-#. Max 10 characters.
+#. Tag beside an item name and filter chip: the item sells slowly. A fact about the item, not an instruction.
+#. Max 12 characters.
 #, fuzzy
+#| msgid "patience"
 msgctxt "table.pill.patience"
-msgid "patience"
-msgstr "耐心"
+msgid "slow seller"
+msgstr "滞销"
 
-#. Tooltip of the patience filter chip.
+#. Tooltip of the slow seller filter chip.
 #, fuzzy
 msgctxt "table.pill.patience.what"
 msgid "Barely trades (under 3 sales in 48h) - listing it works, selling it takes a while"
@@ -2365,20 +2407,20 @@ msgctxt "table.badge.aug"
 msgid "Syndicate augment mod. Typically 25,000 standing to re-purchase from the issuing syndicate (6 mainline syndicates)."
 msgstr "集团增幅 Mod。从所属集团重新购买通常需要 25,000 声望（共 6 个主要集团）。"
 
-#. Tooltip of the patience badge.
+#. Tooltip of the slow seller tag.
 #, fuzzy
 msgctxt "table.badge.patience"
 msgid "Volume under 2 trades/48h - listing will sit a while before clearing."
 msgstr "成交量低于每 48 小时 2 笔——挂单需要等一段时间才能卖出。"
 
-#. Tooltip of the hold badge.
+#. Tooltip of the "Wait" advice when the price decides it.
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider holding."
-msgstr "价格接近 90 天低点——现在卖等于在谷底出手。常见于 Baro 来访大量供应该 Mod 之后；通常会在几周内回升。可以考虑持有。"
+msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider waiting."
+msgstr "价格在正常成交量下接近 90 天低点——你会卖在低谷。过去一年里，这类回调约有十分之九在一个月内回到常见价格附近，大多数只用了几天。建议等待。"
 
-#. Tooltip of the drop badge.
+#. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy
 msgctxt "table.badge.drop"
 msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
@@ -2390,7 +2432,7 @@ msgctxt "table.badge.crowded"
 msgid "At least 20 sellers ask within 10% of each other. Buyers take the cheapest, so a listing above the lowest ask waits behind the queue; matching it sells first."
 msgstr "至少 20 个卖家的卖价相差不到 10%。买家会选最便宜的，高于最低卖价的挂单只能排在队伍后面；跟进最低卖价才会先卖出。"
 
-#. Tooltip of the peak badge.
+#. Tooltip of the "Sell now" advice when the price decides it.
 #, fuzzy
 msgctxt "table.badge.peak"
 msgid "Price is near its 90-day high - a good moment to list this one."
@@ -2437,6 +2479,42 @@ msgstr "出售 {sell} · {keep}"
 msgctxt "table.sellUnavailable"
 msgid "unavailable"
 msgstr "不可用"
+
+#. Tooltip and screen reader text of a dash in the Priority, Stack value or Raw value column.
+#, fuzzy
+msgctxt "table.sellUnknown"
+msgid "Unknown until the copies you can sell are known"
+msgstr "在知道可出售的数量之前未知"
+
+#. Tooltip and screen reader text of a dash in the Low ask or Raw value column.
+#, fuzzy
+msgctxt "table.noAsk"
+msgid "No sell orders in this snapshot"
+msgstr "此快照中没有卖单"
+
+#. Tooltip and screen reader text of a dash in the Ducats or plat per 100 ducats column.
+#, fuzzy
+msgctxt "table.noDucats"
+msgid "Baro Ki’Teer does not take this item for ducats"
+msgstr "Baro Ki’Teer 不接受用此物品换取杜卡德金币"
+
+#. Tooltip and screen reader text of a dash in the Top buy column.
+#, fuzzy
+msgctxt "table.noBid"
+msgid "No buy orders in this snapshot"
+msgstr "此快照中没有买单"
+
+#. Tooltip and screen reader text of a dash in the Played column.
+#, fuzzy
+msgctxt "table.noUsage"
+msgid "No usage data for this item"
+msgstr "没有此物品的使用数据"
+
+#. Tooltip and screen reader text of a dash in the Trend or Δ 90d column.
+#, fuzzy
+msgctxt "table.noHistory"
+msgid "Not enough price history in this snapshot"
+msgstr "此快照中的价格历史不足"
 
 #. Own column, after the owned count: "/ sell 3". Keep it short.
 #. Max 10 characters.
@@ -2504,26 +2582,102 @@ msgctxt "table.listedCount"
 msgid " · listed {count}"
 msgstr " · 已上架 {count}"
 
-#. Advice chip.
+#. Advice verdict: list this item now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.sell_now"
-msgid "sell now"
+msgctxt "table.verdict.sell"
+msgid "Sell now"
 msgstr "立即出售"
 
-#. Advice chip.
+#. Advice verdict: hold off selling this item for now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.hold"
-msgid "hold"
-msgstr "持有"
+msgctxt "table.verdict.wait"
+msgid "Wait"
+msgstr "等待"
 
-#. Advice chip.
-#. Max 10 characters.
+#. Advice column, the muted reason under "Sell now".
+#. Max 24 characters.
 #, fuzzy
-msgctxt "table.advice.neutral"
-msgid "neutral"
-msgstr "中性"
+msgctxt "table.why.peak"
+msgid "near 90-day high"
+msgstr "接近90天高点"
+
+#. Advice column, the muted reason under "Wait".
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.why.hold"
+msgid "dip near 90-day low"
+msgstr "接近90天低点的回调"
+
+#. Advice column, a muted reason with no verdict: the price is near its low while it sells at three times its normal pace.
+#. Max 26 characters.
+#, fuzzy
+msgctxt "table.why.drop"
+msgid "falling on heavy selling"
+msgstr "大量抛售中下跌"
+
+#. Advice column, muted line under a "Wait" or a reprint note from the prime calendar when the price is near its 90-day high.
+#, fuzzy
+msgctxt "table.overruled.sell"
+msgid "price alone: sell now"
+msgstr "仅看价格：立即出售"
+
+#. Advice column, a muted note with no verdict: Prime Resurgence is putting this item back into circulation. Shown where the reason does not fit.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "table.note.reprint"
+msgid "reprint"
+msgstr "复刻"
+
+#. Advice column, the muted reason under "Sell now": a new prime. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.released"
+msgid "released {days} d ago"
+msgstr "{days}天前发布"
+
+#. Advice column, the muted reason under "Sell now": the prime returned to the drop tables for good. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.unvaulted"
+msgid "unvaulted {days} d ago"
+msgstr "{days}天前解除入库"
+
+#. Advice column, the muted reason: Prime Resurgence sells this prime until the date. Resurgence is a game event (Prime Resurgence).
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.reprint"
+msgid "Resurgence until {date}"
+msgstr "复兴至{date}"
+
+#. Advice column, the muted reason: relics Prime Resurgence sells drop this item until the date. Resurgence is a game event (Prime Resurgence).
+#. Max 28 characters.
+#, fuzzy
+msgctxt "table.cause.relicReprint"
+msgid "Resurgence relics until {date}"
+msgstr "复兴遗物至{date}"
+
+#. Advice column, the muted reason under "Wait": vaulted recently, and prices usually keep climbing for months. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.postVault"
+msgid "vaulted {days} d ago"
+msgstr "入库{days}天"
+
+#. Advice column, the muted reason under "Sell now": the price is close to its highest in a year.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.yearHigh"
+msgid "{pct}% of 1-year high"
+msgstr "一年高点的{pct}%"
+
+#. Advice column, the muted reason under "Wait": the prime is expected to leave the drop tables soon. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.vaultSoon"
+msgid "vaults in ~{days} d"
+msgstr "约{days}天后入库"
 
 #. Badge: Baro gives more for this than the market.
 #. Max 6 characters.
@@ -2996,11 +3150,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "小计"
 
-#. Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.
+#. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
+#| msgid "Advice: hold. Left out unless you tick it."
 msgctxt "review.adviceHold"
-msgid "Advice: hold. Left out unless you tick it."
-msgstr "建议：持有。除非勾选，否则不包含。"
+msgid "Advice: wait. Left out unless you tick it."
+msgstr "建议：等待。除非勾选，否则不包含。"
 
 #. Screen reader name of a row checkbox.
 #, fuzzy
@@ -3638,11 +3793,17 @@ msgctxt "keep.details"
 msgid "Quantity details"
 msgstr "数量详情"
 
-#. Button: sign in to warframe.market.
+#. Button: opens the warframe.market sign-in.
 #, fuzzy
-msgctxt "keep.connectWfm"
-msgid "Connect WFM"
-msgstr "连接 WFM"
+msgctxt "keep.signIn"
+msgid "Sign in to warframe.market"
+msgstr "登录 warframe.market"
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "keep.unlock"
+msgid "Unlock warframe.market"
+msgstr "解锁 warframe.market"
 
 #. Explanation.
 #, fuzzy
@@ -4033,9 +4194,28 @@ msgstr "未知"
 
 #. Warning.
 #, fuzzy
+#| msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
 msgctxt "session.noTrades"
-msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
+msgid "No trades left today, so no new batch is planned: every sale takes a trade. Your WFM listings stay as they are. The allowance resets at 00:00 UTC."
 msgstr "没有剩余的交易次数。此批次为只读；已有的 WFM 挂单不受影响。交易次数在 00:00 UTC 重置。"
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.batchSaved"
+msgid "Resume or discard the interrupted batch above first."
+msgstr "请先继续或放弃上方中断的批次。"
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.scanForAllowance"
+msgid "Scan the game to read today's trades left."
+msgstr "扫描游戏以读取今日剩余交易次数。"
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.budgetRange"
+msgid "{count, plural, one {Set a budget of 1 trade.} other {Set a budget from 1 to # trades.}}"
+msgstr "{count, plural, one {将预算设为 1 次交易。} other {将预算设为 1 到 # 次交易。}}"
 
 #. Panel heading.
 #, fuzzy
@@ -4085,6 +4265,38 @@ msgstr "未能读取订单 - 未计入在售挂单"
 msgctxt "session.listedNote"
 msgid "Relists the {listed} already listed"
 msgstr "重新上架已挂出的 {listed} 个"
+
+#. Marker under a batch price far below the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceUnder"
+msgid "▼ {pct}%"
+msgstr "▼ {pct}%"
+
+#. Marker under a batch price far above the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceOver"
+msgid "▲ {pct}%"
+msgstr "▲ {pct}%"
+
+#. In the Why column of a batch row whose price is far below the 48h average.
+#, fuzzy
+msgctxt "session.cautionUnder"
+msgid "{pct}% under the 48h average ({avg}p): check before sending."
+msgstr "低于48小时均价（{avg}p）{pct}%：发送前请检查。"
+
+#. In the Why column of a batch row whose price is far above the 48h average.
+#, fuzzy
+msgctxt "session.cautionOver"
+msgid "{pct}% over the 48h average ({avg}p): check it will sell before sending."
+msgstr "高于48小时均价（{avg}p）{pct}%：发送前请确认能卖出。"
+
+#. Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.
+#, fuzzy
+msgctxt "session.listedCut"
+msgid "Relists {listed} · {from}p → {to}p"
+msgstr "重新上架 {listed} 件 · {from}p → {to}p"
 
 #. Button while busy.
 #, fuzzy
@@ -4232,11 +4444,11 @@ msgctxt "session.perSet"
 msgid "Per set: {parts}"
 msgstr "每套：{parts}"
 
-#. Under a set name.
+#. Under a set name; reference is a price such as "47p".
 #, fuzzy
-msgctxt "session.partsReference"
-msgid "Parts reference: {reference} · set ask {ask}p"
-msgstr "部件参考：{reference} · 套装卖价 {ask}p"
+msgctxt "session.setWins"
+msgid "Sells better as a set: its parts ask {reference} together."
+msgstr "整套卖更划算：部件合计要价 {reference}。"
 
 #. In place of a price.
 #, fuzzy
@@ -4298,6 +4510,19 @@ msgctxt "session.noBatch"
 msgid "No eligible batch yet. Scan the game, check protected quantities, or choose another intent."
 msgstr "暂无符合条件的批次。请扫描游戏、检查受保护数量，或选择其他意图。"
 
+#. In place of the table; reason is a sentence from the planner.
+#, fuzzy
+#| msgid "{count, plural, one {Nothing to list. # item is out: {reason}} other {Nothing to list. # items are out, the most for this reason: {reason}}}"
+msgctxt "session.noBatchBecause"
+msgid "{count, plural, one {Nothing to list: {reason}} other {Nothing to list. All # items are out: {reason}}}"
+msgstr "{count, plural, other {没有可上架的。全部 # 件物品被排除：{reason}}}"
+
+#. In place of the table, above the list of items left out and their reasons.
+#, fuzzy
+msgctxt "session.noBatchMixed"
+msgid "{count, plural, one {Nothing to list. The item left out says why below.} other {Nothing to list. The # items left out say why below.}}"
+msgstr "{count, plural, one {没有可上架的。被排除物品的原因见下方。} other {没有可上架的。# 件被排除物品的原因见下方。}}"
+
 #. Disclosure.
 #, fuzzy
 msgctxt "session.excluded"
@@ -4318,8 +4543,9 @@ msgstr "套装推荐"
 
 #. Line under the heading. plat = platinum.
 #, fuzzy
+#| msgid "{count} prime sets checked against your inventory, ranked by net plat."
 msgctxt "sets.lede"
-msgid "{count} prime sets checked against your inventory, ranked by net plat."
+msgid "{count} prime sets checked against your inventory, ranked by plat."
 msgstr "已对照你的仓库检查 {count} 个 Prime 套装，按净白金收益排序。"
 
 #. Warning after the line; age is like "3 d ago".
@@ -4341,12 +4567,12 @@ msgctxt "sets.opportunities"
 msgid "Opportunities"
 msgstr "机会"
 
-#. Total label: net platinum gain.
-#. Max 8 characters.
+#. Total label: platinum from the sets and parts the picks say to list.
+#. Max 10 characters.
 #, fuzzy
-msgctxt "sets.net"
-msgid "Net"
-msgstr "净收益"
+msgctxt "sets.toList"
+msgid "To list"
+msgstr "待上架"
 
 #. In place of the table.
 #, fuzzy
@@ -4380,8 +4606,9 @@ msgstr "套装机会"
 
 #. Beside the panel heading.
 #, fuzzy
+#| msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
 msgctxt "sets.count"
-msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
+msgid "{count, plural, one {# pick} other {# picks}} · ranked by plat"
 msgstr "{count, plural, other {# 项推荐}} · 按净白金收益排序"
 
 #. Column header.
@@ -4398,18 +4625,19 @@ msgctxt "sets.col.do"
 msgid "Do"
 msgstr "操作"
 
-#. Column header.
+#. Column header: what listing brings, or what completing a set gains (shown with +).
 #. Max 8 characters.
 #, fuzzy
-msgctxt "sets.col.net"
-msgid "Net"
-msgstr "净收益"
+msgctxt "sets.col.value"
+msgid "Plat"
+msgstr "Plat"
 
-#. Column header: sets traded in 48 hours.
+#. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
-msgid "Set vol 48h"
+msgid "Vol 48h"
 msgstr "套装48h成交"
 
 #. Column header.
@@ -4425,11 +4653,17 @@ msgctxt "sets.ownParts"
 msgid "own {owned}/{required}"
 msgstr "拥有 {owned}/{required}"
 
-#. Under a set name.
+#. Under a set name: whole sets the owned parts make.
 #, fuzzy
-msgctxt "sets.sparesFull"
-msgid "{count, plural, one {# spare + full set} other {# spares + full set}}"
-msgstr "{count, plural, other {# 件多余 + 完整套装}}"
+msgctxt "sets.fullSets"
+msgid "{count, plural, one {# full set} other {# full sets}}"
+msgstr "{count, plural, one {# 整套} other {# 整套}}"
+
+#. Under a set name: listing the parts brings more than the set.
+#, fuzzy
+msgctxt "sets.partsWin"
+msgid "parts sell better"
+msgstr "部件更划算"
 
 #. Under a set name.
 #, fuzzy
@@ -4450,6 +4684,20 @@ msgstr "凑齐套装"
 msgctxt "sets.listSpares"
 msgid "List spares"
 msgstr "上架多余品"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.sellSets"
+msgid "Sell sets"
+msgstr "整套出售"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.listParts"
+msgid "List parts"
+msgstr "上架部件"
 
 #. Tooltip.
 #, fuzzy
@@ -4495,7 +4743,7 @@ msgctxt "sets.healthy"
 msgid "Healthy set volume."
 msgstr "套装成交量健康。"
 
-#. Explanation. Keep <bad> and <good> around the prices; they colour them.
+#. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
 msgctxt "sets.buy"
 msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
@@ -4521,9 +4769,27 @@ msgstr "以 {bid}p 的最高收价立即出售，比卖那些部件<bad>少 {amo
 
 #. Explanation. Keep <b>.
 #, fuzzy
-msgctxt "sets.fullPlusExtras"
-msgid "{count, plural, one {You hold a full set plus # spare blueprint. List the extra at <b>{plat}p</b>.} other {You hold a full set plus # spare blueprints. List the extras at <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {你持有一套完整套装外加 # 张多余蓝图。以 <b>{plat}p</b> 上架多余的部分。} other {你持有一套完整套装外加 # 张多余蓝图。以 <b>{plat}p</b> 上架多余的部分。}}"
+msgctxt "sets.sellWhole"
+msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
+msgstr "{count, plural, one {以 <b>{ask}p</b> 出售整套：比拆开卖部件划算得多。} other {以每套 <b>{ask}p</b> 出售 # 整套：整套比拆开卖部件划算得多。}}"
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.sparesBeside"
+msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
+msgstr "同时以 <b>{plat}p</b> 上架多余部件：{parts}。"
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.partsBeatSet"
+msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
+msgstr "整套不比部件划算，因此以 <b>{plat}p</b> 上架部件：{parts}。"
+
+#. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.noSetPrice"
+msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
+msgstr "没有整套价格可比较；以 <b>{plat}p</b> 上架部件：{parts}。"
 
 #. Explanation. Keep <b>.
 #, fuzzy
@@ -4585,11 +4851,17 @@ msgctxt "listing.block.someUnknown"
 msgid "Protection quantities are unavailable for some items. Recheck before listing."
 msgstr "部分物品的保护数量不可用。上架前请重新检查。"
 
-#. Why listing is blocked. WFM = warframe.market.
+#. Why listing is blocked.
 #, fuzzy
 msgctxt "listing.block.connect"
-msgid "Connect WFM to check current listings before posting."
-msgstr "发布前请连接 WFM 以检查当前挂单。"
+msgid "Sign in to warframe.market to check your current listings before posting."
+msgstr "登录 warframe.market，以便在上架前检查你当前的挂单。"
+
+#. Why listing is blocked: the saved sign-in is not opened yet.
+#, fuzzy
+msgctxt "listing.block.unlock"
+msgid "Unlock warframe.market to check your current listings before posting."
+msgstr "解锁 warframe.market，以便在上架前检查你当前的挂单。"
 
 #. Why listing is blocked.
 #, fuzzy
@@ -4617,6 +4889,20 @@ msgstr "检查目标"
 msgctxt "listing.action.recheck"
 msgid "Recheck protection"
 msgstr "重新检查保护"
+
+#. Button that clears the block.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "listing.action.signIn"
+msgid "Sign in to warframe.market"
+msgstr "登录 warframe.market"
+
+#. Button that clears the block.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "listing.action.unlock"
+msgid "Unlock warframe.market"
+msgstr "解锁 warframe.market"
 
 #. Review dialog warning.
 #, fuzzy
@@ -4805,6 +5091,42 @@ msgctxt "listing.discard"
 msgid "Discard"
 msgstr "放弃"
 
+#. Banner text; items is a list such as "Primed Flow ×2, Ash Prime Set".
+#, fuzzy
+msgctxt "listing.waitingItems"
+msgid "Waiting: {items}"
+msgstr "等待中：{items}"
+
+#. Ends a shortened item list.
+#, fuzzy
+msgctxt "listing.moreItems"
+msgid "{count, plural, one {# more} other {# more}}"
+msgstr "{count, plural, one {另外 # 个} other {另外 # 个}}"
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardAsk"
+msgid "Discard this batch? Items not sent yet stay unsent and are no longer tracked here. Listings already on WFM stay there."
+msgstr "放弃这个批次？尚未发送的物品将不会发送，这里也不再跟踪。已在 WFM 上的挂单会保留。"
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardRecordAsk"
+msgid "Discard this record? Listings already on WFM stay there."
+msgstr "放弃这条记录？已在 WFM 上的挂单会保留。"
+
+#. Button.
+#, fuzzy
+msgctxt "listing.discardConfirm"
+msgid "Discard batch"
+msgstr "放弃批次"
+
+#. Button: back out of discarding.
+#, fuzzy
+msgctxt "listing.keepBatch"
+msgid "Keep it"
+msgstr "保留"
+
 #. Banner heading.
 #, fuzzy
 msgctxt "listing.completedSaved"
@@ -4880,14 +5202,14 @@ msgstr "请选择一个正整数数量和有效的挂单参考价。"
 #. Error.
 #, fuzzy
 msgctxt "buyers.error.unavailable"
-msgid "Buyer coverage is unavailable. Check buyers to try again."
-msgstr "买家覆盖数据不可用。请检查买家以重试。"
+msgid "Buyer coverage is unavailable. Refresh buyers to try again."
+msgstr "买家覆盖不可用。刷新买家以重试。"
 
 #. Error.
 #, fuzzy
 msgctxt "buyers.error.locked"
-msgid "Unlock your WFM account, then check again to exclude your own orders."
-msgstr "请解锁你的 WFM 账户，然后再次检查以排除你自己的订单。"
+msgid "Unlock warframe.market, then refresh buyers to leave out your own orders."
+msgstr "解锁 warframe.market，然后刷新买家以排除你自己的订单。"
 
 #. Error.
 #, fuzzy
@@ -4912,6 +5234,12 @@ msgstr "对于同样已覆盖的 {covered} 份：按你的挂单参考价为 {as
 msgctxt "buyers.gapMore"
 msgid "For those same {covered} covered units: {ask}p at your listing reference; {gap}p more at these bids."
 msgstr "对于同样已覆盖的 {covered} 份：按你的挂单参考价为 {ask}p；按这些收价多 {gap}p。"
+
+#. Result when no visible buy order takes these units; item is an item name.
+#, fuzzy
+msgctxt "buyers.none"
+msgid "No visible buy order takes your {item} right now. Listing it is the way to sell."
+msgstr "目前没有可见的买单接收你的 {item}。上架出售才能卖出。"
 
 #. Result note.
 #, fuzzy
@@ -5613,11 +5941,12 @@ msgctxt "shell.colourMode"
 msgid "Colour mode"
 msgstr "颜色模式"
 
-#. Warning; error is technical.
+#. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy
+#| msgid "Hold/sell advice unavailable: {error}"
 msgctxt "shell.adviceUnavailable"
-msgid "Hold/sell advice unavailable: {error}"
-msgstr "持有/出售建议不可用：{error}"
+msgid "Prime calendar advice unavailable: {error}"
+msgstr "Prime 日历建议不可用：{error}"
 
 #. Button.
 #, fuzzy
@@ -5642,6 +5971,12 @@ msgstr "出售"
 msgctxt "shell.loadingScan"
 msgid "Loading your saved scan…"
 msgstr "正在载入你保存的扫描…"
+
+#. Status while the market snapshot loads.
+#, fuzzy
+msgctxt "shell.loadingMarket"
+msgid "Loading market prices…"
+msgstr "正在加载市场价格…"
 
 #. Status.
 #, fuzzy
@@ -5708,8 +6043,8 @@ msgstr "预估指引"
 #. Notice.
 #, fuzzy
 msgctxt "shell.estimatedNote"
-msgid "Estimates apply your keep rules. Existing WFM listings are not subtracted. Check WFM listings before posting."
-msgstr "预估已应用你的保留规则，但未扣除已有的 WFM 挂单。发布前请检查 WFM 挂单。"
+msgid "Estimates apply your keep rules. Your current warframe.market listings are not subtracted until they are checked."
+msgstr "估算会应用你的保留规则。你在 warframe.market 上的当前挂单在核对之前不会被扣除。"
 
 #. Link to a donation page.
 #. Max 18 characters.
@@ -5851,6 +6186,18 @@ msgstr "复制命令：{command}"
 msgctxt "ui.copied"
 msgid "Copied ✓"
 msgstr "已复制 ✓"
+
+#. Button beside an error: repeats what failed (a load or a save).
+#, fuzzy
+msgctxt "ui.retry"
+msgid "Try again"
+msgstr "重试"
+
+#. The Try again button while it runs.
+#, fuzzy
+msgctxt "ui.retrying"
+msgid "Trying again…"
+msgstr "正在重试…"
 
 #. Screen reader name and tooltip of an item picture in a list. item is an item name.
 msgctxt "art.show"
@@ -6387,17 +6734,29 @@ msgctxt "orders.fetching"
 msgid "Fetching orders…"
 msgstr "正在获取订单…"
 
-#. Panel status.
+#. Panel status: the saved sign-in is not opened.
 #, fuzzy
 msgctxt "orders.unlockRequired"
-msgid "unlock required"
-msgstr "需要解锁"
+msgid "locked"
+msgstr "已锁定"
+
+#. Panel status.
+#, fuzzy
+msgctxt "orders.signedOut"
+msgid "signed out"
+msgstr "未登录"
 
 #. Panel status.
 #, fuzzy
 msgctxt "orders.couldNotLoad"
 msgid "couldn't load orders"
 msgstr "无法载入订单"
+
+#. Panel status.
+#, fuzzy
+msgctxt "orders.mayNeedAttention"
+msgid "{count, plural, one {# listing may be off the last market snapshot} other {# listings may be off the last market snapshot}} · check live before repricing"
+msgstr "{count, plural, one {# 个挂单可能与最新市场快照不符} other {# 个挂单可能与最新市场快照不符}} · 改价前请实时检查"
 
 #. Panel status.
 #, fuzzy
@@ -6625,6 +6984,30 @@ msgstr "解锁 warframe.market 以查看你的订单。"
 
 #. In place of the table.
 #, fuzzy
+msgctxt "orders.signInToSee"
+msgid "Sign in to warframe.market to see your orders."
+msgstr "登录 warframe.market 查看你的订单。"
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "orders.unlock"
+msgid "Unlock"
+msgstr "解锁"
+
+#. Button: opens the warframe.market sign-in.
+#, fuzzy
+msgctxt "orders.signIn"
+msgid "Sign in"
+msgstr "登录"
+
+#. Button: replaces a saved sign-in that cannot be opened.
+#, fuzzy
+msgctxt "orders.signInAgain"
+msgid "Sign in again"
+msgstr "重新登录"
+
+#. In place of the table.
+#, fuzzy
 msgctxt "orders.none"
 msgid "No active listings."
 msgstr "没有有效挂单。"
@@ -6662,6 +7045,30 @@ msgstr "数量"
 msgctxt "orders.col.lot"
 msgid "Lot price"
 msgstr "批次价格"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.unchecked"
+msgid "Not checked yet: press Check live"
+msgstr "尚未检查：请点击实时检查"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.failed"
+msgid "The live check failed for this item"
+msgstr "此物品的实时检查失败"
+
+#. Tooltip and screen reader text of a dash in the Live ask column.
+#, fuzzy
+msgctxt "orders.live.noAsk"
+msgid "No other online sell orders right now"
+msgstr "目前没有其他在线卖单"
+
+#. Tooltip and screen reader text of a dash in the Live bid column.
+#, fuzzy
+msgctxt "orders.live.noBid"
+msgid "No online buy orders right now"
+msgstr "目前没有在线买单"
 
 #. Column header.
 #. Max 10 characters.
@@ -6733,12 +7140,6 @@ msgstr "取消"
 msgctxt "orders.cancelDelete"
 msgid "Cancel delete"
 msgstr "取消删除"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.repriceTitle"
-msgid "Update this listing to {price}p per unit on warframe.market"
-msgstr "在 warframe.market 上将此挂单更新为每件 {price}p"
 
 #. Fix button.
 #. Max 10 characters.
@@ -6915,16 +7316,18 @@ msgctxt "orders.health.kept"
 msgid "sells copies you keep"
 msgstr "在出售你保留的物品"
 
-#. Health cell: price above the last market snapshot.
+#. Health cell: price above the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "above market ({pct}% cut, snapshot)"
 msgctxt "orders.drift.over"
-msgid "above market ({pct}% cut, snapshot)"
+msgid "may be above market ({pct}% cut by the snapshot)"
 msgstr "高于市场（建议降 {pct}%，快照）"
 
-#. Health cell: price below the last market snapshot.
+#. Health cell: price below the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "under market ({pct}% raise, snapshot)"
 msgctxt "orders.drift.under"
-msgid "under market ({pct}% raise, snapshot)"
+msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "低于市场（建议涨 {pct}%，快照）"
 
 #. Tooltip.
@@ -7269,18 +7672,6 @@ msgstr "建议的批次总价超过了挂单价格上限。请在 WFM 上核对�
 
 #. Toast.
 #, fuzzy
-msgctxt "orders.repricedLot"
-msgid "{item} repriced to {total}p per lot ({unit}p / unit)."
-msgstr "{item} 已重新定价为每批 {total}p（每件 {unit}p）。"
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repriceFailed"
-msgid "Couldn't reprice: {error}"
-msgstr "无法重新定价：{error}"
-
-#. Toast.
-#, fuzzy
 msgctxt "orders.repriced"
 msgid "{item} repriced to {total}p per lot."
 msgstr "{item} 已重新定价为每批 {total}p。"
@@ -7320,6 +7711,12 @@ msgstr "扫描未在游戏内存中找到可识别的仓库。请确认 Warframe
 msgctxt "inventory.nothingTradeable"
 msgid "The scan found items, but nothing in them is tradeable on warframe.market (quest items, resources, and brand-new content have no listings)."
 msgstr "扫描找到了物品，但其中没有可在 warframe.market 上交易的（任务物品、资源和全新内容没有挂单）。"
+
+#. Error before a Reload market button, shown when prices cannot load and there is no saved scan.
+#, fuzzy
+msgctxt "inventory.pricesOfflineNoScan"
+msgid "Couldn’t load the price snapshot - you may be offline. Prices will be unavailable until it loads. Reload to retry."
+msgstr "无法加载价格快照，你可能处于离线状态。加载完成前价格不可用。重新加载以重试。"
 
 #. Error.
 #, fuzzy
@@ -7843,6 +8240,12 @@ msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "无法载入账本：{error}"
 
+#. Status while the trade record loads.
+#, fuzzy
+msgctxt "ledger.loading"
+msgid "Loading your trades…"
+msgstr "正在加载你的交易…"
+
 #. Empty state.
 #, fuzzy
 msgctxt "ledger.empty"
@@ -8279,6 +8682,12 @@ msgctxt "watches.none"
 msgid "No watches yet. Pick an item above."
 msgstr "暂无监控。请在上方选择一件物品。"
 
+#. Status while the saved watches load.
+#, fuzzy
+msgctxt "watches.loading"
+msgid "Loading your watches…"
+msgstr "正在加载你的价格提醒…"
+
 #. Column header.
 #. Max 12 characters.
 #, fuzzy
@@ -8610,6 +9019,12 @@ msgctxt "offer.copy"
 msgid "Copy whisper"
 msgstr "复制私聊"
 
+#. Button on a price watch hit that is no longer listed.
+#, fuzzy
+msgctxt "offer.dismissGone"
+msgid "Dismiss"
+msgstr "关闭"
+
 #. Button.
 #, fuzzy
 msgctxt "offer.watches"
@@ -8778,19 +9193,25 @@ msgstr "正在检查会话…"
 #. Account status.
 #, fuzzy
 msgctxt "settings.unlocked"
-msgid "Signed in · session unlocked"
-msgstr "已登录 · 会话已解锁"
+msgid "Signed in"
+msgstr "已登录"
 
-#. Account status.
+#. Account status: the saved sign-in is not opened yet; Unlock opens it.
 #, fuzzy
 msgctxt "settings.locked"
-msgid "Signed in · session locked"
-msgstr "已登录 · 会话已锁定"
+msgid "Signed in · locked"
+msgstr "已登录 · 已锁定"
+
+#. Summary card: signed in, but the saved sign-in is not opened yet.
+#, fuzzy
+msgctxt "settings.lockedWord"
+msgid "Locked"
+msgstr "已锁定"
 
 #. Account status.
 #, fuzzy
 msgctxt "settings.signedOut"
-msgid "Not signed in"
+msgid "Signed out"
 msgstr "未登录"
 
 #. Cadence option.
@@ -8835,17 +9256,17 @@ msgctxt "settings.notReading"
 msgid "Reward screens are not read."
 msgstr "不读取奖励界面。"
 
-#. Summary; line says what buyers see.
+#. Summary card while signed out.
 #, fuzzy
-msgctxt "settings.sessionUnlocked"
-msgid "{line} · session unlocked"
-msgstr "{line} · 会话已解锁"
+msgctxt "settings.signInToUse"
+msgid "Sign in to list and show your status"
+msgstr "登录后可上架并显示状态"
 
-#. Summary.
+#. Summary card while the saved sign-in is locked.
 #, fuzzy
-msgctxt "settings.encryptedLogin"
-msgid "Encrypted login on this device"
-msgstr "此设备上的加密登录"
+msgctxt "settings.unlockToUse"
+msgid "Unlock to show or change your status"
+msgstr "解锁后可显示或更改状态"
 
 #. Screen reader name of the jump links.
 #, fuzzy
@@ -9100,33 +9521,56 @@ msgstr "账户会话"
 
 #. Setting help.
 #, fuzzy
-#| msgid "Logging out removes the encrypted login saved on this device, forgets its remembered unlock key, and discards any interrupted local listing batch. Your listings on warframe.market are not changed."
 msgctxt "settings.logoutHelp"
-msgid "Logging out removes the encrypted login saved on this device and forgets its remembered unlock key. Resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
-msgstr "退出登录会删除保存在此设备上的加密登录信息，忘记已记住的解锁密钥，并放弃任何中断的本地挂单批次。你在 warframe.market 上的挂单不会改变。"
+msgid "Signing out removes the encrypted sign-in saved on this device and forgets its remembered unlock key. Resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
+msgstr "退出登录会删除此设备上加密保存的登录信息，并忘记记住的解锁密钥。请先继续或放弃已保存的上架批次。你在 warframe.market 上的挂单不会改变。"
 
-#. Setting help.
+#. Setting help while signed out.
 #, fuzzy
-msgctxt "settings.manageLogin"
-msgid "Manage the encrypted login saved on this device."
-msgstr "管理保存在此设备上的加密登录信息。"
+msgctxt "settings.signInHelp"
+msgid "Sign in to list, reprice and show your status on warframe.market. The sign-in is saved encrypted on this device."
+msgstr "登录后可在 warframe.market 上架、调价并显示你的状态。登录信息加密保存在此设备上。"
+
+#. Setting help while the saved sign-in is locked.
+#, fuzzy
+msgctxt "settings.lockedHelp"
+msgid "Your sign-in is saved on this device but not opened yet. Unlock opens it without asking for anything. Signing out removes it and forgets its unlock key; resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
+msgstr "你的登录信息已保存在此设备上，但尚未打开。解锁会直接打开它，不会询问任何内容。退出登录会删除它并忘记其解锁密钥；请先继续或放弃已保存的上架批次。你在 warframe.market 上的挂单不会改变。"
+
+#. Button: opens the warframe.market sign-in.
+#, fuzzy
+msgctxt "settings.signIn"
+msgid "Sign in"
+msgstr "登录"
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "settings.unlock"
+msgid "Unlock"
+msgstr "解锁"
+
+#. Inline question before signing out.
+#, fuzzy
+msgctxt "settings.askLogout"
+msgid "Sign out of warframe.market on this device?"
+msgstr "要在此设备上退出 warframe.market 吗？"
 
 #. Button while busy.
 #, fuzzy
 msgctxt "settings.loggingOut"
-msgid "Logging out…"
+msgid "Signing out…"
 msgstr "正在退出登录…"
 
-#. Button.
+#. Button that answers the sign-out question.
 #, fuzzy
 msgctxt "settings.confirmLogout"
-msgid "Confirm log out"
-msgstr "确认退出登录"
+msgid "Sign out now"
+msgstr "立即退出登录"
 
 #. Button.
 #, fuzzy
 msgctxt "settings.logout"
-msgid "Log out"
+msgid "Sign out"
 msgstr "退出登录"
 
 #. Button.
@@ -9138,7 +9582,7 @@ msgstr "取消"
 #. Error.
 #, fuzzy
 msgctxt "settings.logoutFailed"
-msgid "Couldn’t log out: {error}"
+msgid "Couldn’t sign out: {error}"
 msgstr "无法退出登录：{error}"
 
 #. Section heading and link.
@@ -9606,12 +10050,6 @@ msgctxt "privacy.unavailable"
 msgid "Sharing is disabled in this build or launch."
 msgstr "此版本或此次启动已禁用共享。"
 
-#. Error.
-#, fuzzy
-msgctxt "privacy.saveFailed"
-msgid "Could not save this preference. Retry before restarting the app."
-msgstr "无法保存此偏好。请在重启应用前重试。"
-
 #. Disclosure.
 #, fuzzy
 msgctxt "privacy.whatIsSent"
@@ -9623,6 +10061,24 @@ msgstr "会发送什么、不会发送什么"
 msgctxt "prices.loadFailed"
 msgid "Could not load the price sharing preference. No change has been made."
 msgstr "无法载入价格共享偏好。未做任何更改。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.onFailed"
+msgid "Couldn’t turn price sharing on."
+msgstr "无法开启价格共享。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.offFailed"
+msgid "Couldn’t turn price sharing off."
+msgstr "无法关闭价格共享。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.rivensFailed"
+msgid "Couldn’t add riven trades to price sharing."
+msgstr "无法将裂罅 Mod 交易加入价格共享。"
 
 #. Error.
 #, fuzzy
@@ -9678,6 +10134,24 @@ msgstr "正在删除…"
 msgctxt "prices.delete"
 msgid "Delete recent reports"
 msgstr "删除近期报告"
+
+#. Inline question before deleting.
+#, fuzzy
+msgctxt "prices.askDelete"
+msgid "Delete this install’s reports from this week and last week? This can’t be undone."
+msgstr "删除此安装本周和上周的报告？此操作无法撤销。"
+
+#. Button that answers the question.
+#, fuzzy
+msgctxt "prices.confirmDelete"
+msgid "Delete reports"
+msgstr "删除报告"
+
+#. Button.
+#, fuzzy
+msgctxt "prices.cancelDelete"
+msgid "Cancel"
+msgstr "取消"
 
 #. Terms.
 #, fuzzy
@@ -9812,6 +10286,18 @@ msgstr "会发送什么"
 msgctxt "usage.loadFailed"
 msgid "Could not load usage preference. No change has been made."
 msgstr "无法载入使用统计偏好。未做任何更改。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.onFailed"
+msgid "Couldn’t turn usage sharing on."
+msgstr "无法开启使用情况共享。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.offFailed"
+msgid "Couldn’t turn usage sharing off."
+msgstr "无法关闭使用情况共享。"
 
 #. Group heading.
 #, fuzzy
@@ -10101,6 +10587,12 @@ msgctxt "inbox.pages"
 msgid "Notification pages"
 msgstr "通知分页"
 
+#. In a Baro notice, after an item name: what the item sells for per 100 ducats it costs. price is a number with one decimal.
+#, fuzzy
+msgctxt "note.per100Ducats"
+msgid "{price} plat per 100 ducats"
+msgstr "每 100 杜卡德 {price} 白金"
+
 #. Notification category.
 #, fuzzy
 msgctxt "note.cat.trades"
@@ -10250,12 +10742,6 @@ msgstr "按上次快照的卖价"
 msgctxt "note.atSnapshot"
 msgid "at snapshot asking prices"
 msgstr "按快照卖价"
-
-#. Platinum per ducat.
-#, fuzzy
-msgctxt "note.perDucat"
-msgid "{price}p/ducat"
-msgstr "{price}p/杜卡德"
 
 #. Note.
 #, fuzzy
@@ -10461,6 +10947,12 @@ msgctxt "notify.saved"
 msgid "Preferences saved."
 msgstr "偏好已保存。"
 
+#. Error before a Try again button; change names the setting, like “Price watches popup”.
+#, fuzzy
+msgctxt "notify.saveFailed"
+msgid "Couldn’t save “{change}”."
+msgstr "无法保存“{change}”。"
+
 #. Button.
 #, fuzzy
 msgctxt "notify.test"
@@ -10607,7 +11099,7 @@ msgstr "在你登录之前，warframe.market 窗口已被关闭。"
 #. Dialog heading.
 #, fuzzy
 msgctxt "auth.loginTitle"
-msgid "Log in to warframe.market"
+msgid "Sign in to warframe.market"
 msgstr "登录 warframe.market"
 
 #. Dialog text. WFM = warframe.market.
@@ -10616,6 +11108,12 @@ msgstr "登录 warframe.market"
 msgctxt "auth.loginLede"
 msgid "You sign in on warframe.market’s own page - your WFM password never passes through TennoWorth. The sign-in is saved encrypted on this device, so you stay signed in."
 msgstr "你在 warframe.market 自己的页面上登录——你的 WFM 密码永远不会经过 TennoWorth。登录令牌会用你选择的密码在此电脑上加密。"
+
+#. Dialog text in the paste-a-token mode.
+#, fuzzy
+msgctxt "auth.tokenLede"
+msgid "Sign in on warframe.market in your own browser, then paste its session token here. TennoWorth checks it with warframe.market and saves it encrypted on this device."
+msgstr "在你自己的浏览器中登录 warframe.market，然后把会话令牌粘贴到这里。TennoWorth 会通过 warframe.market 验证，并加密保存在此设备上。"
 
 #. Field label; the token guide refers to it.
 #, fuzzy
@@ -10733,6 +11231,36 @@ msgctxt "auth.unlocking"
 msgid "Unlocking…"
 msgstr "正在解锁…"
 
+#. Unlock error on Linux. Keep the product names.
+#, fuzzy
+msgctxt "auth.keyring"
+msgid "Your system’s password store (GNOME Keyring or KWallet) didn’t answer. Start or unlock it, then Try again. Or sign in again: without a password store, TennoWorth keeps the key in a file only your user account can read."
+msgstr "系统密码库（GNOME Keyring 或 KWallet）没有响应。请启动或解锁它，然后点重试。或者重新登录：没有密码库时，TennoWorth 会把密钥保存在只有你的用户账户能读取的文件中。"
+
+#. Unlock error on Windows. Keep the product name.
+#, fuzzy
+msgctxt "auth.keyringWindows"
+msgid "Windows Credential Manager didn’t answer. Try again in a moment, or sign in again: TennoWorth then keeps the key in a file only your user account can read."
+msgstr "Windows Credential Manager 没有响应。请稍后重试，或重新登录：TennoWorth 会把密钥保存在只有你的用户账户能读取的文件中。"
+
+#. Unlock error: the key file exists but cannot be read.
+#, fuzzy
+msgctxt "auth.keyFile"
+msgid "TennoWorth couldn’t read the file that holds the key to your saved sign-in. Sign in again to replace it."
+msgstr "TennoWorth 无法读取保存登录信息密钥的文件。请重新登录以替换它。"
+
+#. Unlock error in the controller layout.
+#, fuzzy
+msgctxt "auth.keyringGaming"
+msgid "Steam Gaming Mode usually runs no password store, so the saved sign-in can’t be opened here. Sign in again: TennoWorth then keeps the key in a file only your user account can read."
+msgstr "Steam Gaming Mode 通常没有运行密码库，因此这里无法打开已保存的登录信息。请重新登录：TennoWorth 会把密钥保存在只有你的用户账户能读取的文件中。"
+
+#. Disclosure holding the system’s own error text, for a bug report.
+#, fuzzy
+msgctxt "auth.details"
+msgid "Technical details"
+msgstr "技术详情"
+
 #. Screen reader name of the browser choice.
 #, fuzzy
 msgctxt "guide.browser"
@@ -10796,8 +11324,8 @@ msgstr "将其粘贴到上方的<b>{field}</b>中。"
 #. Note.
 #, fuzzy
 msgctxt "guide.note"
-msgid "TennoWorth checks the token with warframe.market before saving it, encrypted. It signs in as you, so don’t share it. Close the tab rather than logging out of warframe.market there - logging out may end this token too."
-msgstr "TennoWorth 会先向 warframe.market 验证令牌，然后加密保存。它会以你的身份登录，所以请勿分享。请直接关闭标签页，而不要在那里退出 warframe.market——退出登录可能也会使此令牌失效。"
+msgid "TennoWorth checks the token with warframe.market before saving it, encrypted. It signs in as you, so don’t share it. Close the tab rather than signing out of warframe.market there - signing out may end this token too."
+msgstr "TennoWorth 会先通过 warframe.market 验证令牌，再加密保存。它以你的身份登录，请勿分享。请直接关闭标签页，不要在那里退出 warframe.market——退出登录可能也会使此令牌失效。"
 
 #. Band note: the other reroll tier was used.
 #, fuzzy
@@ -11758,17 +12286,17 @@ msgctxt "relic.title"
 msgid "Relics"
 msgstr "遗物"
 
+#. Tooltip and screen reader text of a dash in a refinement column.
+#, fuzzy
+msgctxt "relic.noRung"
+msgid "No expected value at this refinement"
+msgstr "此精炼等级没有期望值"
+
 #. Line under the heading.
 #, fuzzy
 msgctxt "relic.loading"
 msgid "Expected values are being calculated from your inventory and the current snapshot."
 msgstr "正在根据你的仓库和当前快照计算期望值。"
-
-#. Line under the heading.
-#, fuzzy
-msgctxt "relic.failed"
-msgid "Expected values are unavailable until the calculation succeeds."
-msgstr "计算成功之前，期望值不可用。"
 
 #. Line under the heading.
 #, fuzzy
@@ -12823,11 +13351,12 @@ msgctxt "baro.calculating"
 msgid "Calculating scrap plan…"
 msgstr "正在计算兑换规划…"
 
-#. Line above the table.
+#. Line above the table, whose ratio column reads p/100d.
 #, fuzzy
+#| msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
 msgctxt "baro.ranked"
-msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
-msgstr "{count, plural, other {# 件物品}} · 按每杜卡德换回的白金排序。"
+msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per 100 ducats spent."
+msgstr "{count, plural, other {# 件物品}} · 按每 100 杜卡德换回的白金排序。"
 
 #. Warning.
 #, fuzzy
@@ -12906,24 +13435,17 @@ msgctxt "baro.col.baseline"
 msgid "90d"
 msgstr "90天"
 
-#. Column header: platinum per ducat.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "baro.col.perDucat"
-msgid "p/ducat"
-msgstr "p/杜卡德"
-
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
 msgstr "最低的至多五个卖价的平均值。"
 
-#. Tooltip on the p/ducat column header.
+#. Tooltip on the p/100d column header.
 #, fuzzy
-msgctxt "baro.col.perDucatHint"
-msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr "每花费一枚杜卡德金币可卖得的白金。列表按此排序。"
+msgctxt "baro.col.per100Hint"
+msgid "Platinum the item sells for per 100 ducats it costs. The list is sorted by this."
+msgstr "每花费 100 杜卡德该物品可卖出的白金。列表按此排序。"
 
 #. Column header.
 #. Max 12 characters.
@@ -13142,8 +13664,8 @@ msgstr "连接中…"
 #. Status line.
 #, fuzzy
 msgctxt "presence.line.notVerified"
-msgid "warframe.market refused: account not verified"
-msgstr "warframe.market 拒绝：账户未验证"
+msgid "Account not verified on warframe.market"
+msgstr "warframe.market 账户未验证"
 
 #. Status line.
 #, fuzzy
@@ -13208,8 +13730,14 @@ msgstr "在 warframe.market 上设置"
 #. Problem.
 #, fuzzy
 msgctxt "presence.problem.notVerified"
-msgid "warframe.market refused the change: this account is not verified. Verify it on warframe.market, then choose a status again."
-msgstr "warframe.market 拒绝了更改：此账户未验证。请在 warframe.market 上完成验证，然后重新选择状态。"
+msgid "warframe.market only shows a status for verified accounts, and this one isn’t verified yet. Verify it on warframe.market, then sign out and back in here, or restart TennoWorth, to choose a status."
+msgstr "warframe.market 只为已验证的账户显示状态，而此账户尚未验证。请在 warframe.market 上验证，然后在这里退出并重新登录，或重启 TennoWorth，再选择状态。"
+
+#. Link to the website, where the account is verified.
+#, fuzzy
+msgctxt "presence.openWfm"
+msgid "Open warframe.market"
+msgstr "打开 warframe.market"
 
 #. Problem.
 #, fuzzy
@@ -13349,8 +13877,20 @@ msgstr "正在读取你的 warframe.market 状态…"
 #. Note.
 #, fuzzy
 msgctxt "presence.locked"
-msgid "Unlock your warframe.market session to show or change your status. Until then warframe.market keeps whatever it last had."
-msgstr "解锁你的 warframe.market 会话以显示或更改你的状态。在此之前，warframe.market 保持其最后的状态。"
+msgid "Unlock warframe.market to show or change your status. Until then warframe.market keeps whatever it last had."
+msgstr "解锁 warframe.market 才能显示或更改你的状态。在此之前 warframe.market 保留最后的状态。"
+
+#. Note while signed out.
+#, fuzzy
+msgctxt "presence.signedOut"
+msgid "Sign in to warframe.market to show or change your status."
+msgstr "登录 warframe.market 才能显示或更改你的状态。"
+
+#. Setting help.
+#, fuzzy
+msgctxt "presence.statusHelpPlain"
+msgid "What other traders see next to your orders."
+msgstr "其他交易者在你的订单旁看到的状态。"
 
 #. Setting help; line is the status line.
 #, fuzzy
@@ -13770,13 +14310,6 @@ msgctxt "market.yearDown"
 msgid "Latest daily median {pct}% below where it was a year ago ({from}p → {to}p; year low {low}p, high {high}p)"
 msgstr "最新每日中位价比一年前低 {pct}%（{from}p → {to}p；年内最低 {low}p，最高 {high}p）"
 
-#. Unit after a change: over one year.
-#. Max 3 characters.
-#, fuzzy
-msgctxt "market.oneYear"
-msgid "1y"
-msgstr "1年"
-
 #. Tooltip.
 #, fuzzy
 msgctxt "market.medianUp"
@@ -13996,6 +14529,25 @@ msgctxt "market.matches"
 msgid "{count, plural, one {Item · # match} other {Item · # matches}}"
 msgstr "{count, plural, other {物品 · # 个匹配}}"
 
+#. Column header when the table shows only some matches: shown is how many rows it holds, # is every match.
+#, fuzzy
+#| msgid "Item · {shown} of {total} matches"
+msgctxt "market.matchesOf"
+msgid "{total, plural, one {Item · {shown} of # match} other {Item · {shown} of # matches}}"
+msgstr "{total, plural, other {物品 · # 个匹配中的 {shown} 个}}"
+
+#. Button under the search results: shows every match, 50 to a page. count is how many matched.
+#, fuzzy
+msgctxt "market.browseAll"
+msgid "Browse all {count}"
+msgstr "浏览全部 {count}"
+
+#. Screen reader name of the pager under the search results.
+#, fuzzy
+msgctxt "market.searchPages"
+msgid "Search result pages"
+msgstr "搜索结果页"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "market.col.avgSell"
@@ -14041,45 +14593,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "在线买家 ÷ 在线卖家——> 1 表示买家多于卖家"
 
-#. Column header.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "market.col.own"
-msgid "Own"
-msgstr "拥有"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.ownHelp"
-msgid "How many you own - filled by the desktop scan"
-msgstr "你拥有的数量——由桌面版扫描填入"
-
-#. Column header.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "market.col.priority"
-msgid "Priority"
-msgstr "优先级"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.priorityHelp"
-msgid "Priority from price, likely sell-through, and bounded DE usage - filled by the desktop scan"
-msgstr "根据价格、预计成交率和有限度的 DE 用量得出的优先级——由桌面版扫描填入"
-
-#. Column header.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "market.col.stack"
-msgid "Stack value"
-msgstr "总价值"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.stackHelp"
-msgid "Sellable copies × the 48 h average trade price - filled by the desktop scan"
-msgstr "可出售份数 × 48 小时平均成交价——由桌面版扫描填入"
-
 #. Text before a link. Keep the trailing space.
 #, fuzzy
 msgctxt "market.handoffBefore"
@@ -14112,8 +14625,9 @@ msgstr "扫描你的仓库后（刷新 ▾ → 扫描游戏），拥有 · 优�
 
 #. Empty state.
 #, fuzzy
+#| msgid "No priceable items match “{query}”."
 msgctxt "market.noMatch"
-msgid "No priceable items match “{query}”."
+msgid "No tradeable item matches “{query}”. Check the spelling, or try part of the name."
 msgstr "没有可定价的物品匹配“{query}”。"
 
 #. Tooltip.
@@ -14124,15 +14638,17 @@ msgstr "将最新价格与 90 天中位价比较。只有 48 小时内成交 20 
 
 #. Section heading.
 #, fuzzy
+#| msgid "▲ Rising"
 msgctxt "market.rising"
-msgid "▲ Rising"
-msgstr "▲ 上涨"
+msgid "Rising"
+msgstr "上涨"
 
 #. Section heading.
 #, fuzzy
+#| msgid "▼ Falling"
 msgctxt "market.falling"
-msgid "▼ Falling"
-msgstr "▼ 下跌"
+msgid "Falling"
+msgstr "下跌"
 
 #. Section note.
 #, fuzzy
@@ -14224,17 +14740,12 @@ msgctxt "market.baroTable"
 msgid "Baro stock table"
 msgstr "Baro 商品表"
 
-#. Column header.
+#. Note after Baro’s location when the stock listed is from a past visit.
 #, fuzzy
+#| msgid "Last visit’s stock"
 msgctxt "market.lastStock"
-msgid "Last visit’s stock"
+msgid "stock from his last visit"
 msgstr "上次来访的商品"
-
-#. Column header.
-#, fuzzy
-msgctxt "market.stock"
-msgid "Stock"
-msgstr "商品"
 
 #. Tooltip.
 #, fuzzy
@@ -14731,10 +15242,9 @@ msgstr "什么永远不会离开你的电脑"
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
-#| msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you log in to warframe.market to post listings, that login token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The desktop app can optionally remember the unlock key in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager) - never the passphrase itself; details in SECURITY.md."
 msgctxt "faq.local.a1"
-msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you log in to warframe.market to post listings, that login token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The key that opens it is kept in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager), or in a file only your user can read where there is no keyring; details in SECURITY.md."
-msgstr "没有 TennoWorth 账户，也不会上传仓库：网站只下载公开的市场快照，桌面版应用在你的电脑上完成每件物品的计算、价格匹配和排名。如果你登录 warframe.market 来发布挂单，该登录令牌会<b>加密保存在磁盘上</b>（AES-256-GCM），位于 <code>~/.config/wfminv/</code>（或 Windows 上的对应位置），并且网页视图永远看不到它——它只存在于 Rust 进程中。桌面版应用可以选择将解锁密钥记住在你的系统密钥环中（KWallet、GNOME Keyring、Windows Credential Manager）——绝不存储密码本身；详情见 SECURITY.md。"
+msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you sign in to warframe.market to post listings, that sign-in token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The key that opens it is kept in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager), or in a file only your user can read where there is no keyring; details in SECURITY.md."
+msgstr "没有 TennoWorth 账户，也不上传库存：网站只下载公开的市场快照，桌面应用在你的电脑上计算每件物品、价格匹配和排名。如果你登录 warframe.market 来上架，该登录令牌会<b>加密保存在磁盘上</b>（AES-256-GCM），位于 <code>~/.config/wfminv/</code>（或 Windows 上的对应位置），webview 永远看不到它——它留在 Rust 进程中。打开它的密钥保存在系统密钥环中（KWallet、GNOME Keyring、Windows Credential Manager），没有密钥环时则保存在只有你的用户能读取的文件中；详见 SECURITY.md。"
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
@@ -14847,8 +15357,8 @@ msgstr "价格有多新？"
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.prices.a"
-msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old, amber under 24 h, red after."
-msgstr "我们的生产服务器每 3 小时抓取一次 warframe.market，并直接提供生成的 <code>market.json</code>。“市场数据”旁边的圆点在快照不到 4 小时时为绿色，不到 24 小时为琥珀色，超过则为红色。"
+msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old and plain under 24 h; after that an amber “stale” tag takes its place."
+msgstr "我们的生产服务器每 3 小时抓取一次 warframe.market，并直接提供生成的 <code>market.json</code>。“市场数据”旁边的圆点在快照不到 4 小时时为绿色，不到 24 小时为中性色；超过后由琥珀色的“过时”标签取代。"
 
 #. Question. WFM = warframe.market.
 #, fuzzy
@@ -15366,6 +15876,12 @@ msgstr "开始还有"
 msgctxt "cal.nothingConfirmed"
 msgid "Nothing confirmed is coming up in the market data yet."
 msgstr "市场数据中暂无已确认的近期事件。"
+
+#. Empty "Next up" panel while the price snapshot failed to load.
+#, fuzzy
+msgctxt "cal.waitingForMarket"
+msgid "Market dates appear once the price snapshot loads."
+msgstr "价格快照加载后会显示市场日期。"
 
 #. Empty state.
 #, fuzzy
@@ -15958,9 +16474,10 @@ msgid "Scanning…"
 msgstr ""
 
 #. Status.
+#, fuzzy
 msgctxt "gaming.wfmSignedIn"
-msgid "warframe.market connected"
-msgstr ""
+msgid "warframe.market signed in"
+msgstr "warframe.market 已登录"
 
 #. Status.
 msgctxt "gaming.wfmLocked"
@@ -15968,9 +16485,10 @@ msgid "warframe.market locked"
 msgstr ""
 
 #. Status.
+#, fuzzy
 msgctxt "gaming.wfmSignedOut"
-msgid "warframe.market not connected"
-msgstr ""
+msgid "warframe.market signed out"
+msgstr "warframe.market 未登录"
 
 #. Sell now heading line. {value} is platinum.
 msgctxt "gaming.sellSummary"
@@ -16116,16 +16634,37 @@ msgctxt "gaming.fixAll"
 msgid "Fix all prices"
 msgstr ""
 
-#. Orders when signed out or locked.
+#. Orders while the saved sign-in is locked.
+#, fuzzy
 msgctxt "gaming.ordersLocked"
-msgid "Connect warframe.market to see your listings."
-msgstr ""
+msgid "Unlock warframe.market to see your listings."
+msgstr "解锁 warframe.market 查看你的挂单。"
+
+#. Orders while signed out.
+#, fuzzy
+msgctxt "gaming.ordersSignedOut"
+msgid "Sign in to warframe.market to see your listings."
+msgstr "登录 warframe.market 查看你的挂单。"
 
 #. Button.
 #. Max 28 characters.
-msgctxt "gaming.connect"
-msgid "Connect warframe.market"
-msgstr ""
+#, fuzzy
+msgctxt "gaming.signIn"
+msgid "Sign in to warframe.market"
+msgstr "登录 warframe.market"
+
+#. Button: replaces a saved sign-in that cannot be opened. Max 20 characters.
+#, fuzzy
+msgctxt "gaming.signInAgain"
+msgid "Sign in again"
+msgstr "重新登录"
+
+#. Button.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "gaming.unlock"
+msgid "Unlock warframe.market"
+msgstr "解锁 warframe.market"
 
 #. Orders empty state.
 msgctxt "gaming.noOrders"
@@ -16290,6 +16829,25 @@ msgstr ""
 msgctxt "gaming.signOut"
 msgid "Sign out"
 msgstr ""
+
+#. Button, after the first press.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "gaming.confirmSignOut"
+msgid "Confirm sign out"
+msgstr "确认退出登录"
+
+#. Setup row help after the first press of Sign out.
+#, fuzzy
+msgctxt "gaming.signOutArmed"
+msgid "Press A again to sign out. Your listings stay up."
+msgstr "再按一次 A 退出登录。你的挂单会保留。"
+
+#. Setup row help; error is the reason.
+#, fuzzy
+msgctxt "gaming.signOutFailed"
+msgid "Couldn’t sign out: {error}"
+msgstr "无法退出登录：{error}"
 
 #. Settings row title, shown only in Steam Gaming Mode.
 msgctxt "gaming.gamingLayout"

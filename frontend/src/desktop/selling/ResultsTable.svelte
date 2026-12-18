@@ -17,9 +17,12 @@
   import type { SellSortKey } from '../../contracts/generated/web';
   import { useDisplay } from '../../ui/display.svelte';
   import ItemArt from '../../ui/ItemArt.svelte';
+  import Missing from '../../ui/Missing.svelte';
+  import { rowQuantity } from './row-quantity';
   import Rich from '../../ui/Rich.svelte';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { holdPlace } from '../../ui/hold-place';
+  import { rowAdvice, type RowAdvice } from './advice';
   import type { MessageKey } from '../../i18n/en';
 
   interface ColumnBase {
@@ -27,6 +30,9 @@
     labelKey: MessageKey;
     align: 'left' | 'right';
     width: number;   // rem; 0 = takes the remainder
+    /** Width from fit step SHORT_FROM_STEP, where the column's explanation
+     *  line moves into its tooltip so rows keep one height. */
+    shortWidth?: number;
     /** Hides from fit step `drop + 1` when the pane is too narrow (ui/table-fit.ts). */
     drop?: number;
     /** Starts a group of columns: holdings, the ranking, the market, the advice. */
@@ -117,14 +123,16 @@
   // Compact is the denser default; Comfortable restores the shipped 8px cell padding.
   const display = useDisplay();
 
-  // Badge filters: multi-select is OR ("show me peaks and holds"); empty = no filter.
+  // Filter chips: multi-select is OR ("show me dips and slow sellers"); empty = no filter.
+  // The price-position chips filter on the reason the Advice column gives, so
+  // they take its verdict's colour: near high reads as Sell now, dip as Wait.
   type PillKey = 'peak' | 'hold' | 'drop' | 'patience' | 'crowded' | 'vaulted' | 'vaulting-soon' | 'aug';
-  // `what` is the badge's meaning, shown in the chip tooltip: the labels alone
+  // `what` is the chip's meaning, shown in its tooltip: the labels alone
   // read as insider shorthand.
   const PILL_DEFS: { key: PillKey; label: MessageKey; cls: string; what: MessageKey }[] = [
     { key: 'peak', label: 'table.pill.peak', cls: 'peak', what: 'table.pill.peak.what' },
-    { key: 'hold', label: 'table.pill.hold', cls: 'hold', what: 'table.pill.hold.what' },
-    { key: 'drop', label: 'table.pill.drop', cls: 'drop', what: 'table.pill.drop.what' },
+    { key: 'hold', label: 'table.pill.hold', cls: 'wait', what: 'table.pill.hold.what' },
+    { key: 'drop', label: 'table.pill.drop', cls: 'falling', what: 'table.pill.drop.what' },
     { key: 'patience', label: 'table.pill.patience', cls: 'patience', what: 'table.pill.patience.what' },
     { key: 'crowded', label: 'table.pill.crowded', cls: 'crowded', what: 'table.pill.crowded.what' },
     { key: 'vaulted', label: 'table.pill.vaulted', cls: 'vaulted', what: 'table.pill.vaulted.what' },
@@ -177,10 +185,12 @@
 
   interface BadgeDef { cls: string; label: string; title: string; }
 
-  // Ordered per-row status badges - same source facts as rowPills, rendered as
-  // inline outlined chips next to the item name. Capped in the template to
-  // BADGE_CAP visible + a "+N" overflow trigger so a row carrying every badge
-  // does not crowd the name.
+  // Ordered per-row fact tags, rendered as inline outlined chips next to the
+  // item name. What to do about the row is the Advice column's alone. Capped
+  // in the template to BADGE_CAP visible + a "+N" overflow trigger so a row
+  // carrying every tag does not crowd the name; a verdict shown beside the
+  // name takes one of those slots first. It moves there when the Advice
+  // column is hidden, and on a set row, whose Advice cell holds set or parts.
   function rowBadges(r: Row): BadgeDef[] {
     const out: BadgeDef[] = [];
     if (r.set) out.push({ cls: 'set', label: t('table.pill.set'), title: t('table.badge.set', { parts: r.set.parts }) });
@@ -201,18 +211,14 @@
     if (r.crowded) {
       out.push({ cls: 'crowded', label: t('table.pill.crowded'), title: t('table.badge.crowded') });
     }
-    if (r.timing === 'hold') {
-      out.push({ cls: 'hold', label: t('table.pill.hold'), title: t('table.badge.hold') });
-    } else if (r.timing === 'drop') {
-      out.push({ cls: 'drop', label: t('table.pill.drop'), title: t('table.badge.drop') });
-    } else if (r.timing === 'peak') {
-      out.push({ cls: 'peak', label: t('table.pill.peak'), title: t('table.badge.peak') });
-    }
     return out;
   }
   const BADGE_CAP = 2;
   /** A set's verdict and a part's "in set" share the Advice column. */
-  const hasAdviceCell = (r: Row) => !!(r.advice || r.set || r.in_sets);
+  const hasAdviceCell = (r: Row) => !!(rowAdvice(r) || r.set || r.in_sets);
+
+  const VERDICT_LABEL = { sell: 'table.verdict.sell', wait: 'table.verdict.wait' } as const;
+  const NOTE_LABEL = { falling: 'table.pill.drop', reprint: 'table.note.reprint' } as const;
   // Why parts won, when it was not the price: the set's margin or its market.
   function setVerdictTitle(set: NonNullable<Row['set']>): string {
     if (set.setWins) return t('table.set.winsTitle', { plat: Math.round(set.gap), vol: set.setVol });
@@ -342,13 +348,14 @@
     { key: 'volume_48h', labelKey: 'table.col.volume_48h', align: 'right', width: 5.5, drop: 3 },
     { key: 'ratio', labelKey: 'table.col.ratio', align: 'right', width: 5.75, drop: 1 },
     { key: 'usage', labelKey: 'table.col.usage', align: 'left', width: 7.5, noSort: true, drop: 1 },
-    { key: 'advice', labelKey: 'table.col.advice', align: 'left', width: 5.5, drop: 3, group: true },
+    { key: 'advice', labelKey: 'table.col.advice', align: 'left', width: 9.5, shortWidth: 5.5, drop: 3, group: true },
     { key: 'ducats', labelKey: 'table.col.ducats', align: 'right', width: 5.5 },
     { key: 'plat_per_100d', labelKey: 'table.col.plat_per_100d', align: 'right', width: 5, drop: 3 },
     { key: 'raw_value', labelKey: 'table.col.raw_value', align: 'right', width: 7, drop: 3 },
     { key: 'potential_plat', labelKey: 'table.col.potential_plat', align: 'right', width: 8.5 },
   ];
   let ALL_COLUMNS: ColumnDef[] = $derived(COLUMN_DEFS.map((c) => ({ ...c, label: t(c.labelKey) }) as ColumnDef));
+  let trendColumn: ColumnDef = $derived(ALL_COLUMNS.find((c) => c.key === 'medians_7d')!);
 
   // Drop the delta column when no prior snapshot is loaded (it would be all
   // zeros); a preset's column allow-list keeps its order so the workflow's
@@ -391,28 +398,40 @@
   // widths: fixed layout cannot be measured into fitting.
   let paneWidth = $state(0);
   const rootRem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const floorAt = (step: number) => columns.reduce((sum, c) => sum + (hidesAt(c.drop ?? 0, step) ? 0 : c.width ?? 0), 0)
+  /** Advice keeps its reason line through step 1, which only narrows Item, and
+   *  gives it up together with Trend at step 2: at the 1200px minimum the
+   *  verdict alone fits beside the columns the window kept before. */
+  const SHORT_FROM_STEP = 2;
+  const widthAt = (c: ColumnDef, step: number) => (step >= SHORT_FROM_STEP ? c.shortWidth ?? c.width : c.width);
+  const floorAt = (step: number) => columns.reduce((sum, c) => sum + (hidesAt(c.drop ?? 0, step) ? 0 : widthAt(c, step)), 0)
     + (step === 0 ? ITEM_FLOOR_REM : ITEM_NARROW_REM);
   let fitAt = $derived(paneWidth > 0 ? fitStep((step) => floorAt(step) * rootRem() <= paneWidth + 1, MAX_DROP_RANK + 1) : 0);
   let shownColumns = $derived(columns.filter((c) => !hidesAt(c.drop ?? 0, fitAt)));
+  let adviceShort = $derived(fitAt >= SHORT_FROM_STEP);
+  // Wherever the Advice column is not on screen (a preset or the Columns menu
+  // left it out, or a fit step hid it), the verdict moves beside the name.
+  let adviceBesideName = $derived(!shownColumns.some((c) => c.key === 'advice'));
   let fittedNote = $derived(fitNote(columns.filter((c) => hidesAt(c.drop ?? 0, fitAt)).map((c) => c.label)));
   let floorRem = $derived(floorAt(fitAt));
 
   // A preset can carry a default sort (the Ducats preset ranks by
-  // plat-per-100-ducats ascending - best ducat trades first). Re-passing an
-  // equivalent sort must not release a scan hold; writes go inside untrack()
-  // so they don't re-trigger this effect, and a later user header click holds
-  // until the next preset switch.
-  let appliedPresetSort: string | null = null;
+  // plat-per-100-ducats ascending - best ducat trades first). Each press of a
+  // preset hands over a new object and applies it again, so the preset's own
+  // order comes back after a header click; the same object passed again (a
+  // scan) leaves a held order alone.
+  let appliedPresetSort: TableSort | null = null;
+  // The sort a missing column pushed aside: the Advice column is absent until
+  // the rows that fill it arrive, and the order the preset asked for returns
+  // with it unless the player picked another meanwhile.
+  let displacedSort: TableSort | null = null;
   $effect(() => {
-    const key = presetSort?.key;
-    const dir = presetSort?.dir;
-    if (key == null || dir == null) return;
+    const next = presetSort;
+    if (next == null) return;
     untrack(() => {
-      const signature = `${key}|${dir}`;
-      if (signature === appliedPresetSort) return;
-      appliedPresetSort = signature;
-      sort = { key, dir }; heldOrder = null;
+      if (next === appliedPresetSort) return;
+      appliedPresetSort = next;
+      displacedSort = null;
+      sort = { key: next.key, dir: next.dir }; heldOrder = null;
     });
   });
 
@@ -422,14 +441,19 @@
   $effect(() => {
     const cols = columns;
     untrack(() => {
+      if (displacedSort && cols.some((c) => c.key === displacedSort!.key)) {
+        sort = displacedSort; displacedSort = null; heldOrder = null;
+        return;
+      }
       if (!cols.find((c) => c.key === sortKey)) {
         const fallback = cols.find((c): c is SortableColumn => c.align === 'right' && !c.noSort);
-        if (fallback) { sort = { key: fallback.key, dir: sort.dir }; heldOrder = null; }
+        if (fallback) { displacedSort ??= sort; sort = { key: fallback.key, dir: sort.dir }; heldOrder = null; }
       }
     });
   });
 
   function setSort(key: SellSortKey): void {
+    displacedSort = null;
     heldOrder = null;
     if (sortKey === key) sort = { key: sortKey, dir: sortDir === 1 ? -1 : 1 };
     else sort = { key, dir: key === 'name' ? 1 : -1 };
@@ -510,7 +534,7 @@
 {#snippet colgroup()}
   <colgroup>
     {#each shownColumns as col (col.key)}
-      <col style={col.width ? `width:${col.width}rem` : undefined} />
+      <col style={col.width ? `width:${widthAt(col, fitAt)}rem` : undefined} />
     {/each}
   </colgroup>
 {/snippet}
@@ -538,13 +562,23 @@
 
 <!-- One cell renderer for data rows AND pick rows, so the two tables can never
      disagree about what a column shows. -->
-{#snippet cell(r: Row, col: ColumnDef, d: number)}
+{#snippet verdictTag(advice: RowAdvice)}
+  {#if advice.verdict}
+    <span class="tag {advice.verdict === 'sell' ? 'advice-sell_now' : 'wait'}" title={advice.title}>{t(VERDICT_LABEL[advice.verdict])}<span class="sr-only">: {advice.why}</span></span>
+  {:else if advice.note}
+    <span class="tag {advice.note}" title={advice.title}>{t(NOTE_LABEL[advice.note])}<span class="sr-only">: {advice.why}</span></span>
+  {/if}
+{/snippet}
+
+{#snippet cell(r: Row, col: ColumnDef, d: number, verdictBesideName = false)}
   {#if col.key === 'usage'}
     <!-- Usage share + liquidity read. Sits beside price because its only job
          is to separate two rows that look identical on price and spread. -->
-    {#if r.demand}<DemandCell demand={r.demand} />{:else}<span class="muted">-</span>{/if}
+    {#if r.demand}<DemandCell demand={r.demand} />{:else}<Missing reason={t('table.noUsage')} />{/if}
   {:else if col.key === 'name'}
     {@const badges = rowBadges(r)}
+    {@const besideName = verdictBesideName || r.set ? rowAdvice(r) : null}
+    {@const cap = besideName ? BADGE_CAP - 1 : BADGE_CAP}
     {@const rowKey = r.key ?? r.slug}
     <span class="name-clip">
       <ItemArt slug={r.slug} name={r.name || r.slug} />
@@ -555,15 +589,16 @@
           rel="noopener noreferrer"
           >{r.name || r.slug}</a
         >{#if tierText(r.rank, r.variant)}<span class="muted">{' · '}{tierText(r.rank, r.variant)}</span>{/if}
-        {#each badges.slice(0, BADGE_CAP) as b}
+        {#if besideName}{@render verdictTag(besideName)}{/if}
+        {#each badges.slice(0, cap) as b}
           <span class="tag {b.cls}" title={b.title}>{b.label}</span>
         {/each}
-        {#if badges.length > BADGE_CAP}
-          {@const hiddenCount = badges.length - BADGE_CAP}
+        {#if badges.length > cap}
+          {@const hiddenCount = badges.length - cap}
           <button
             type="button"
             class="tag badge-overflow-btn"
-            onclick={(e) => toggleBadgeOverflow(rowKey, e, badges.slice(BADGE_CAP), t('table.moreBadges', { count: hiddenCount, item: r.name || r.slug }))}
+            onclick={(e) => toggleBadgeOverflow(rowKey, e, badges.slice(cap), t('table.moreBadges', { count: hiddenCount, item: r.name || r.slug }))}
             aria-expanded={openBadgeOverflow === rowKey}
             aria-controls={openBadgeOverflow === rowKey ? badgePopoverId : undefined}
             aria-label={t('table.moreBadges', { count: hiddenCount, item: r.name || r.slug })}
@@ -576,11 +611,7 @@
   {:else if col.key === 'owned'}
     {fmt(r.owned, col.key)}
     {#if quantityStatus}
-      <!-- A set has no allocation of its own, a part a set row sells has fewer
-           copies left than its allocation says, and a fish size shares its
-           fish's allocation with the other sizes: all three read the row. -->
-      {@const ranked = r.in_use != null && r.rank ? allocation?.ranked?.[r.slug]?.[r.rank] : undefined}
-      {@const quantity = r.set ? { estimated: r.sellable, available: r.sellable, protected: 0 } : r.in_use != null ? ranked : (r.in_sets || r.variant) && allocation?.items[r.slug] ? { ...allocation.items[r.slug], estimated: r.sellable, available: r.sellable } : allocation?.items[r.slug]}
+      {@const quantity = rowQuantity(r, allocation)}
       {@const sellText = quantity?.estimated == null ? null : estimatedGuidance ? t('table.sellEstimated', { count: quantity.estimated }) : quantity.available ?? null}
       {@const keepText = quantity?.protected == null ? t('table.keepUnknown') : r.in_use != null ? t('table.inUse', { count: quantity.protected }) : t('table.keep', { count: quantity.protected })}
       <!-- Only the sell count on the row: with the keep count too it wrapped
@@ -602,35 +633,51 @@
       <span class="delta zero">·</span>
     {/if}
   {:else if col.key === 'low_sell' && r.set}
-    {fmt(r.low_sell, col.key)}
+    {#if r.low_sell > 0}{fmt(r.low_sell, col.key)}{:else}<Missing reason={t('table.noAsk')} />{/if}
     <span class="set-sub" title={t('table.set.partsTitle')}>{t('table.set.partsAsk', { plat: fmt(r.set.partsLowSell, col.key) })}</span>
+  {:else if col.key === 'low_sell' && !(r.low_sell > 0)}
+    <Missing reason={t('table.noAsk')} />
+  {:else if (col.key === 'sell_score' || col.key === 'potential_plat' || col.key === 'raw_value') && r.quantity_unknown}
+    <Missing reason={t('table.sellUnknown')} />
+  {:else if col.key === 'top_buy' && !(r.top_buy > 0)}
+    <Missing reason={t('table.noBid')} />
   {:else if col.key === 'advice' && r.set}
     <span class="tag set-verdict" class:set-wins={r.set.setWins} title={setVerdictTitle(r.set)}>{r.set.setWins ? t('table.set.set') : t('table.set.parts')}</span>
     {#if Math.round(Math.abs(r.set.gap))}<span class="set-sub">{t('table.set.gap', { plat: Math.round(Math.abs(r.set.gap)) })}</span>{/if}
   {:else if col.key === 'advice' && r.in_sets && r.sellable === 0}
     <span class="tag set-verdict" title={t('table.set.inSetTitle', { count: r.in_sets })}>{t('table.set.inSet')}</span>
   {:else if col.key === 'advice'}
-    {#if r.advice}
-      <span class="tag advice advice-{r.advice}" title={(r.advice_reasons ?? []).join(' · ')}>
-        {r.advice === 'sell_now' ? t('table.advice.sell_now') : r.advice === 'hold' ? t('table.advice.hold') : r.advice === 'neutral' ? t('table.advice.neutral') : r.advice}
+    {@const advice = rowAdvice(r)}
+    {#if advice}
+      <span class="advice" class:tight={fitAt > 0} title={advice.title}>
+        {#if advice.verdict}
+          <span class="verdict {advice.verdict}">{t(VERDICT_LABEL[advice.verdict])}</span>
+        {:else if adviceShort && advice.note}
+          <span class="why">{t(NOTE_LABEL[advice.note])}</span>
+        {/if}
+        {#if adviceShort}
+          <span class="sr-only">{advice.why}{#if advice.overruled}{' · '}{advice.overruled}{/if}</span>
+        {:else}
+          {#if advice.why}<span class="why">{advice.why}</span>{/if}
+          {#if advice.overruled}<span class="why">{advice.overruled}</span>{/if}
+        {/if}
       </span>
-    {:else}
-      <span class="muted">·</span>
     {/if}
   {:else if col.key === 'ducats'}
     {#if r.ducats != null}
-      <span class="ducat-num">{r.ducats}</span>
+      {r.ducats}
       {#if r.plat_per_100d != null && r.plat_per_100d <= DUCAT_DEAL_PLAT_PER_100D}
         <span class="ducat-badge" title={t('table.dealTitle')}>{t('table.deal')}</span>
       {/if}
     {:else}
-      <span class="muted">-</span>
+      <Missing reason={t('table.noDucats')} />
     {/if}
   {:else if col.key === 'plat_per_100d'}
     {#if r.plat_per_100d != null}
-      <span class={r.plat_per_100d <= DUCAT_DEAL_PLAT_PER_100D ? 'ducat-num' : ''}>{fmt(r.plat_per_100d, col.key)}</span>
+      {fmt(r.plat_per_100d, col.key)}
     {:else}
-      <span class="muted">-</span>
+      <!-- With ducats but no price there is nothing to divide, not a refusal. -->
+      <Missing reason={r.ducats != null ? t('table.noAsk') : t('table.noDucats')} />
     {/if}
   {:else if col.key === 'raw_value'}
     {#if r.raw_value > 0}
@@ -638,19 +685,21 @@
       {#if r.low5_avg > 0}
         <span class="ask-avg" title={t('table.askAvgTitle')}>@{fmt(r.low5_avg, 'plat_per_100d')}</span>
       {/if}
+    {:else if !(r.low5_avg > 0) && !(r.avg_price > 0)}
+      <Missing reason={t('table.noAsk')} />
     {:else}
-      <span class="muted">-</span>
+      {fmt(0, col.key)}
     {/if}
   {:else if col.key === 'medians_7d'}
     {#if hasSparkline(r.medians_7d)}
-      <Sparkline class="sparkline" series={r.medians_7d} baseline={r.median_90d} trend={r.delta_90d_pct}
+      <Sparkline class="sparkline" series={r.medians_7d} baseline={r.median_90d}
         title={r.median_90d != null ? t('table.sparkTitleBaseline', { values: r.medians_7d.join(', '), median: r.median_90d }) : t('table.sparkTitle', { values: r.medians_7d.join(', ') })} />
     {:else}
-      <span class="muted">-</span>
+      <Missing reason={t('table.noHistory')} />
     {/if}
   {:else if col.key === 'delta_90d_pct'}
     {#if r.delta_90d_pct == null}
-      <span class="muted">-</span>
+      <Missing reason={t('table.noHistory')} />
     {:else if r.delta_90d_pct >= 1}
       <span class="trend up" title={t('table.trendUpTitle', { pct: r.delta_90d_pct.toFixed(0) })}>▲{r.delta_90d_pct.toFixed(0)}%</span>
     {:else if r.delta_90d_pct <= -1}
@@ -694,11 +743,11 @@
     <div class="rail picks-head"><h3 class="pending-title">{t('table.topPicks')}</h3><span class="exp" role="status">{t('table.calculating')}</span></div>
     <div class="scroll" aria-hidden="true">
     <table class="picks-table pending">
-      <colgroup><col style="width:28%" /><col style="width:6.25rem" /><col style="width:5.75rem" /><col style="width:5.5rem" /><col /></colgroup>
-      <thead><tr><th class="left">{t('table.col.name')}</th><th class="left"></th><th class="right">{t('table.col.low_sell')}</th><th class="right" data-drop="1">{t('table.col.volume_48h')}</th><th class="left">{t('table.whyListNow')}</th></tr></thead>
+      <colgroup><col style="width:28%" /><col style="width:6.25rem" /><col style="width:5.75rem" /><col style="width:4.5rem" /><col style="width:5.5rem" /><col /></colgroup>
+      <thead><tr><th class="left">{t('table.col.name')}</th><th class="left"></th><th class="right">{t('table.col.low_sell')}</th><th class="left" data-drop="1">{t('table.col.medians_7d')}</th><th class="right" data-drop="2">{t('table.col.volume_48h')}</th><th class="left">{t('table.whyListNow')}</th></tr></thead>
       <tbody>
         {#each { length: 3 } as _, i (i)}
-          <tr class="pick"><td class="left col-name"><span class="ph"></span></td><td class="left pick-act"><span class="ph btn-ph"></span></td><td class="right"><span class="ph short"></span></td><td class="right"><span class="ph short"></span></td><td class="left reason"><span class="ph-line"><span class="ph"></span></span></td></tr>
+          <tr class="pick"><td class="left col-name"><span class="ph"></span></td><td class="left pick-act"><span class="ph btn-ph"></span></td><td class="right"><span class="ph short"></span></td><td class="left"><span class="ph short"></span></td><td class="right"><span class="ph short"></span></td><td class="left reason"><span class="ph-line"><span class="ph"></span></span></td></tr>
         {/each}
       </tbody>
     </table>
@@ -720,12 +769,12 @@
       {#if picks.length > 0}
         <div class="scroll" use:fitTable use:tableNavigation={t('table.topPicksTable')}>
         <table class="picks-table">
-          <colgroup><col style="width:28%" /><col style="width:6.25rem" /><col style="width:5.75rem" /><col style="width:5.5rem" /><col /></colgroup>
-          <thead><tr><th class="left">{t('table.col.name')}</th><th class="left"><span class="sr-only">{t('table.actions')}</span></th><th class="right">{t('table.col.low_sell')}</th><th class="right" data-drop="1">{t('table.col.volume_48h')}</th><th class="left">{t('table.whyListNow')}</th></tr></thead>
+          <colgroup><col style="width:28%" /><col style="width:6.25rem" /><col style="width:5.75rem" /><col style="width:4.5rem" /><col style="width:5.5rem" /><col /></colgroup>
+          <thead><tr><th class="left">{t('table.col.name')}</th><th class="left"><span class="sr-only">{t('table.actions')}</span></th><th class="right">{t('table.col.low_sell')}</th><th class="left" data-drop="1">{t('table.col.medians_7d')}</th><th class="right" data-drop="2">{t('table.col.volume_48h')}</th><th class="left">{t('table.whyListNow')}</th></tr></thead>
           <tbody>
             {#each picks as p, i (p.key ?? p.slug)}
               {#if i === picksCut && picksCutRow}
-                <tr class="pick-cut"><td colspan="5">{@render picksCutRow()}</td></tr>
+                <tr class="pick-cut"><td colspan="6">{@render picksCutRow()}</td></tr>
               {/if}
               <tr class="pick" class:receipt={pickReceipt?.(p)} class:later={picksCut != null && i >= picksCut}>
                 <td class="left col-name">
@@ -733,7 +782,8 @@
                   {@render cell(p, columns[0], rowDelta(p))}
                 </td>
                 <td class="left pick-act">{@render pickActions?.(p)}</td>
-                <td class="right col-low_sell">{fmt(p.low_sell, 'low_sell')}</td>
+                <td class="right col-low_sell">{#if p.low_sell > 0}{fmt(p.low_sell, 'low_sell')}{:else}<Missing reason={t('table.noAsk')} />{/if}</td>
+                <td class="left col-medians_7d">{@render cell(p, trendColumn, rowDelta(p))}</td>
                 <td class="right">{fmt(p.volume_48h, 'volume_48h')}</td>
                 <td class="left reason">{@render pickReason?.(p)}</td>
               </tr>
@@ -846,7 +896,7 @@
         {@const d = rowDelta(r)}
         <tr class:row-dim={r.sellable <= 0}>
           {#each shownColumns as col (col.key)}
-            <td class="{col.align} col-{col.key}" data-group={col.group ? '' : undefined} data-key={sortKey === col.key ? '' : undefined}>{@render cell(r, col, d)}</td>
+            <td class="{col.align} col-{col.key}" data-group={col.group ? '' : undefined} data-key={sortKey === col.key ? '' : undefined}>{@render cell(r, col, d, adviceBesideName)}</td>
           {/each}
         </tr>
       {/each}
@@ -921,6 +971,7 @@
   .picks-table td.reason { white-space: normal; }
   .picks-table tr.pick-cut td { padding: var(--s1) var(--inset); border-top: 1px solid var(--border); background: var(--panel-2); font-size: var(--text-caption); white-space: normal; }
   .picks-table tr.later { color: var(--muted); }
+  .picks-table tr.later :global(.sparkline) { color: var(--muted); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .picks-table th, .picks-table td { padding-block: var(--s1); }
   .wrap.picks { margin-bottom: var(--stack); overflow: hidden; }
@@ -998,7 +1049,7 @@
   /* Mirrors the reason cell's own minimum height (SellPane's .rs). */
   .picks-table.pending .ph-line { display: flex; align-items: center; min-height: var(--row); }
   .picks-table.pending .ph.btn-ph { width: 2.75rem; height: var(--ctl-xs); background: transparent; border: 1px dotted var(--hairline); }
-  .held { color: var(--warn); font-size: var(--text-caption); white-space: nowrap; }
+  .held { color: var(--fg); font-size: var(--text-caption); white-space: nowrap; }
   .held .btn { margin-left: var(--s1); }
   tr.pick.receipt td { background: var(--panel-2); }
   .count { color: var(--muted); font-size: var(--text-caption); white-space: nowrap; }
@@ -1136,8 +1187,7 @@
   td a:hover { color: var(--accent); text-decoration: underline; }
   .arrow { color: var(--accent); }
   .delta { font-weight: 500; }
-  .delta.up   { color: var(--good); }
-  .delta.down { color: var(--bad); }
+  .delta:is(.up, .down) { color: var(--fg); }
   .delta.zero { color: var(--muted); }
 
   /* Owned column: a "(N kept)" / "(N leveled)" suffix only appears once
@@ -1149,9 +1199,9 @@
     color: var(--muted);
   }
   /* Leveled gear cannot be traded at all (a game rule, not a preference like
-     Keep copies), so it gets a distinct, warmer tint. */
+     Keep copies), so it reads in ink above the muted kept count. */
   .leveled-note {
-    color: var(--warn);
+    color: var(--fg);
   }
 
   th.nosort { cursor: default; }
@@ -1161,8 +1211,7 @@
     font-size: var(--text-caption);
     font-weight: 500;
   }
-  .trend.up   { color: var(--good); }
-  .trend.down { color: var(--bad); }
+  .trend:is(.up, .down) { color: var(--fg); }
   .trend.flat { color: var(--muted); }
 
   /* Raw-value column: the total leads; the per-unit ask average rides along as
@@ -1174,10 +1223,8 @@
     color: var(--accent);
   }
 
-  /* Ducat column treatment. Warm-gold tint on the number itself so the domain
-     signal reads at a glance; a quiet "deal" badge rather than a row-level
-     highlight (which would compete with sell_score sorting). */
-  .ducat-num { color: var(--ducat); }
+  /* A quiet "deal" badge rather than a row-level highlight, which would
+     compete with sell_score sorting. The column name says ducats. */
   .ducat-badge {
     display: inline-block;
     margin-left: var(--s1);
@@ -1187,7 +1234,7 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
     border: 1px solid currentColor;
-    color: var(--ducat);
+    color: var(--fg);
     border-radius: var(--radius-tag);
     font-family: var(--font-mono);
     vertical-align: middle;
@@ -1279,8 +1326,17 @@
     border-radius: var(--radius-panel);
     box-shadow: var(--shadow-pop);
   }
-  /* Alone in its cell, so no leading gap; the reasons live in the title. */
-  .tag.advice { margin-inline-start: 0; cursor: help; }
+  /* One answer per row: the verdict word, then its reason on quiet lines of
+     its own. A price reason fits beside the verdict in the row's own height;
+     a calendar cause may take a second line until the table starts to
+     narrow. The full reasons and numbers are the title. */
+  .advice { display: block; position: relative; cursor: help; }
+  .name-text .tag { position: relative; }
+  .verdict { display: block; font: 600 var(--text-control)/1rem var(--font-ui); color: var(--fg); }
+  .verdict.sell { color: var(--good); }
+  .verdict::before { content: ''; display: inline-block; width: 0.4375rem; height: 0.4375rem; margin-inline-end: var(--s1); background: currentColor; vertical-align: 0.0625rem; }
+  .advice .why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; font: var(--text-caption)/1rem var(--font-body); color: var(--muted); }
+  .advice.tight .why { -webkit-line-clamp: 1; line-clamp: 1; }
   /* A set row names the parts it is made of under its name, and prices them
      under the set's ask, both quiet: the set's own numbers lead. */
   .set-parts, .set-sub { display: block; color: var(--muted); font-size: var(--text-caption); font-weight: 400; }

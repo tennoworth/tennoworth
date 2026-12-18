@@ -615,6 +615,12 @@ msgctxt "sell.unavailable"
 msgid "Unavailable"
 msgstr "ไม่มีข้อมูล"
 
+#. Tooltip and screen reader text of the … shown in place of a total while it is calculated.
+#, fuzzy
+msgctxt "sell.calculatingTotal"
+msgid "Calculating…"
+msgstr "กำลังคำนวณ…"
+
 #. Totals row label: the platinum value of everything sellable. Shown in capitals.
 #. Max 18 characters.
 #, fuzzy
@@ -779,9 +785,10 @@ msgstr "คืนค่า"
 
 #. Line under "Top picks".
 #, fuzzy
+#| msgid "Best sells right now: sell-now advice first, then by priority."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now: sell-now advice first, then by priority."
-msgstr "ของที่ควรขายที่สุดตอนนี้: คำแนะนำ “ขายเลย” มาก่อน แล้วเรียงตามลำดับความสำคัญ"
+msgid "Best sells now: calendar sell-now first, then by priority."
+msgstr "ขายดีที่สุดตอนนี้: \"ขายเลย\" ตามปฏิทินไพรม์ก่อน แล้วตามลำดับความสำคัญ"
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
 #, fuzzy
@@ -797,15 +804,40 @@ msgstr "สุดสัปดาห์: ผู้ซื้อมากกว่�
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
+#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
-msgstr "ใช้ Priority เดียวกับตารางด้านล่าง คือ ราคา × โอกาสขายได้ × น้ำหนักการใช้ DE แบบมีขอบเขต ไม่ใช่แพลทินัมที่คาดว่าจะได้ต่อวัน ไอเทมแนะนำต้องมีอย่างน้อย 3 เทรด/48 ชม. และ {minScore} คะแนน Priority จึงจะผ่านเกณฑ์ ไม่รวมของที่คอลัมน์คำแนะนำบอกให้ถือไว้และรายการที่ต้องรอนาน"
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on, and slow sellers, are left out."
+msgstr "ลำดับความสำคัญเดียวกับตารางด้านล่าง - ราคา × โอกาสขายออก × น้ำหนักการใช้งาน DE แบบมีกรอบ ไม่ใช่แพลตที่คาดว่าจะได้ต่อวัน ตัวเลือกเด่นยังต้องมีอย่างน้อย 3 การซื้อขาย/48 ชม. และ {minScore} คะแนนความสำคัญ แถวที่คอลัมน์คำแนะนำบอกให้รอก่อนและแถวที่ขายช้าจะไม่ถูกรวม"
 
 #. Tooltip on the trades-left line.
 #, fuzzy
 msgctxt "sell.unlockToCount"
 msgid "Unlock warframe.market to count each pick’s trades exactly."
 msgstr "ปลดล็อก warframe.market เพื่อนับจำนวนเทรดของแต่ละรายการได้แม่นยำ"
+
+#. Tooltip on the trades-left line.
+#, fuzzy
+msgctxt "sell.signInToCount"
+msgid "Sign in to warframe.market to count each pick’s trades exactly."
+msgstr "เข้าสู่ระบบ warframe.market เพื่อนับจำนวนการเทรดของแต่ละรายการแนะนำได้แม่นยำ"
+
+#. Under the Top picks heading while their List buttons are off.
+#, fuzzy
+msgctxt "sell.picksSignIn"
+msgid "Sign in to warframe.market to list these picks."
+msgstr "เข้าสู่ระบบ warframe.market เพื่อลงขายรายการแนะนำเหล่านี้"
+
+#. Under the Top picks heading while their List buttons are off.
+#, fuzzy
+msgctxt "sell.picksUnlock"
+msgid "Unlock warframe.market to list these picks."
+msgstr "ปลดล็อก warframe.market เพื่อลงขายรายการแนะนำเหล่านี้"
+
+#. Tooltip on the trades-left line while signed in.
+#, fuzzy
+msgctxt "sell.bulkUnknown"
+msgid "warframe.market hasn’t said yet which items trade in bulk, so each pick’s trades are a range."
+msgstr "warframe.market ยังไม่ได้บอกว่าไอเทมใดซื้อขายเป็นชุด จำนวนการเทรดของแต่ละรายการแนะนำจึงแสดงเป็นช่วง"
 
 #. Trades-left line. A player has a daily limit of trades.
 #, fuzzy
@@ -961,8 +993,8 @@ msgstr "{lo}–{hi} เทรด"
 #. Tooltip on a trade range.
 #, fuzzy
 msgctxt "sell.tradeRangeTitle"
-msgid "Bulk items move up to 6 copies per trade, others one. Which this is needs an unlocked warframe.market session."
-msgstr "ไอเทมแบบหลายชิ้นเทรดได้สูงสุด 6 ชิ้นต่อครั้ง อื่น ๆ ได้ครั้งละชิ้น ต้องปลดล็อกเซสชัน warframe.market จึงจะรู้ว่าเป็นแบบไหน"
+msgid "Bulk items move up to 6 copies per trade, others one. warframe.market says which while you’re signed in."
+msgstr "ไอเทมแบบชุดขายได้สูงสุด 6 ชิ้นต่อการเทรด ไอเทมอื่นครั้งละหนึ่งชิ้น warframe.market จะบอกว่าเป็นแบบไหนขณะที่คุณเข้าสู่ระบบอยู่"
 
 #. Tag: few trades, so a buyer may take a while.
 #. Max 8 characters.
@@ -1539,9 +1571,10 @@ msgstr "ไม่มีของที่คุณมีซึ่งมีคำ
 
 #. Empty state.
 #, fuzzy
+#| msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
 msgctxt "sell.emptyAdviceBody"
-msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
-msgstr "ถือ / ขาย ครอบคลุม Prime ที่มีวันวางจำหน่ายและวันเข้า Vault ทั้งชิ้นส่วน พิมพ์เขียว และเซ็ต เรลิก ม็อด และอุปกรณ์ที่ไม่ใช่ Prime ไม่มีปฏิทินให้อ้างอิง"
+msgid "Sell / Wait covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
+msgstr "ขาย/รอ ครอบคลุมไพรม์ที่มีวันออกและวันเข้าคลัง - ชิ้นส่วน พิมพ์เขียว และเซต เรลิก ม็อด และอุปกรณ์ที่ไม่ใช่ไพรม์ไม่มีปฏิทินให้อ้างอิง"
 
 #. Empty state heading.
 #, fuzzy
@@ -1782,18 +1815,20 @@ msgctxt "sell.preset.sets.hint"
 msgid "only set-tagged rows"
 msgstr "เฉพาะแถวที่มีแท็กเซ็ต"
 
-#. Preset button.
+#. Preset button: rows the Advice column gives a verdict or a note for. "Sell now" and "Wait" are the Advice column's verdicts.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Hold / Sell"
 msgctxt "sell.preset.holdsell"
-msgid "Hold / Sell"
-msgstr "ถือ / ขาย"
+msgid "Sell / Wait"
+msgstr "ขาย/รอ"
 
 #. Preset explanation. Resurgence is a game event (Prime Resurgence).
 #, fuzzy
+#| msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
 msgctxt "sell.preset.holdsell.hint"
-msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
-msgstr "คำแนะนำตามปฏิทินสำหรับ Prime ของคุณ ราคาตกหลังวางจำหน่าย ของล้นช่วง Resurgence ราคาขึ้นหลังเข้า Vault ชี้ที่ชิปเพื่อดูตัวเลข"
+msgid "your primes the Advice column has an answer for - release decay, Resurgence floods, post-vault ramps, or the price where the calendar is quiet; hover an answer for why"
+msgstr "ไพรม์ที่คอลัมน์คำแนะนำมีคำตอบ - ราคาตกหลังออก, ของล้นจาก Resurgence, ราคาขึ้นหลังเข้าคลัง หรือราคาเมื่อปฏิทินไม่มีอะไร; วางเมาส์บนคำตอบเพื่อดูเหตุผล"
 
 #. Preset button.
 #. Max 12 characters.
@@ -2038,9 +2073,10 @@ msgstr "ใช้ ขายได้ × เฉลี่ย แทน เมื�
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
+#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
-msgstr "เป็นการจัดลำดับความสำคัญ ไม่ใช่แพลทินัมที่คาดว่าจะได้ต่อวัน ฐาน = min(sellable owned, max(0.05, vol_48h / 2)) × ราคาที่ขายออก จากนั้นการใช้ของ DE จะใส่น้ำหนักแบบมีขอบเขต 0.75×–1.25× ถ้าไม่มีข้อมูลการใช้หรือข้อมูลไม่ถูกต้องจะถือเป็นกลาง ราคาที่ขายออกคือราคาขายต่ำสุดที่ออนไลน์ โดยปรับขึ้นเป็นมัธยฐาน 90 วันเมื่อราคานั้นเป็นการตัดราคาป่วนเพียงรายการเดียว เพื่อไม่ให้รายการ 1p รายการเดียวดึงแถวลง ไอเทมที่ต่ำกว่า 3 เทรด / 48 ชม. ยังคงลำดับความสำคัญไว้และได้แท็ก \"รอนาน\" แต่จะไม่อยู่ในรายการแนะนำ"
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
+msgstr "ลำดับความสำคัญ ไม่ใช่แพลตที่คาดว่าจะได้ต่อวัน Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; จากนั้นการใช้งานของ DE จะให้น้ำหนักในกรอบ 0.75×–1.25× ข้อมูลการใช้งานที่ขาดหรือผิดถือเป็นกลาง ราคาขายคือประกาศขายสดที่ต่ำสุด โดยปรับขึ้นเป็นค่ามัธยฐาน 90 วันเมื่อประกาศนั้นเป็นการตัดราคาแบบป่วนเพียงรายเดียว เพื่อไม่ให้ประกาศ 1p ฉุดแถวลง ไอเท็มที่ต่ำกว่า 3 การซื้อขาย / 48 ชม. ยังคงลำดับความสำคัญและได้แท็ก \"ขายช้า\" แต่จะไม่อยู่ในตัวเลือกเด่น"
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -2091,17 +2127,19 @@ msgctxt "table.help.delta_90d_pct.dir"
 msgid "▲ = price rising into a peak (sell now); ▼ = sliding"
 msgstr "▲ = ราคากำลังขึ้นสู่จุดสูงสุด (ขายตอนนี้) ▼ = กำลังลดลง"
 
-#. Column guide: Advice.
+#. Column guide: Advice. "Sell now" and "Wait" are the two verdicts the column shows.
 #, fuzzy
+#| msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
 msgctxt "table.help.advice"
-msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
-msgstr "คำแนะนำถือหรือขายจากปฏิทิน Prime (ราคาตกหลังวางจำหน่าย การกลับมาช่วง Resurgence ราคาขึ้นหลังเข้า Vault) รวมกับประวัติราคาหนึ่งปี ชี้ที่ชิปเพื่อดูตัวเลขที่อยู่เบื้องหลัง เป็นเพียงคำแนะนำ ไม่มีอะไรทำงานอัตโนมัติ"
+msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because only about half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
+msgstr "หนึ่งคำตอบต่อแถว พร้อมเหตุผลด้านล่าง สำหรับไพรม์ที่มีวันสำคัญ (ราคาตกหลังออก, การรีปรินต์ Resurgence, ราคาขึ้นหลังเข้าคลัง) ปฏิทินไพรม์จะตัดสินก่อน เพราะรู้ว่าของจะเข้ามาเท่าไร ไม่เช่นนั้นตำแหน่งราคาในช่วง 90 วันจะตัดสิน: ใกล้จุดสูงคือขายเลย ย่อตัวใกล้จุดต่ำคือรอก่อน ราคาที่ตกเพราะมีคนขายมากจะไม่มีคำตัดสิน เพราะฟื้นได้แค่ราวครึ่งหนึ่ง และการรีปรินต์ Resurgence ขณะที่ราคายังทรงตัวต่ำกว่าจุดสูงก็ไม่มีเช่นกัน แถวจะบอกถึงการรีปรินต์แทน วางเมาส์บนคำแนะนำเพื่อดูตัวเลข เป็นเพียงคำแนะนำ ไม่มีอะไรทำงานอัตโนมัติ"
 
 #. Column guide: how to read Advice.
 #, fuzzy
+#| msgid "sell now = timing favors listing; hold = the ramp is still ahead"
 msgctxt "table.help.advice.dir"
-msgid "sell now = timing favors listing; hold = the ramp is still ahead"
-msgstr "ขายเลย = จังหวะเหมาะกับการลงขาย ถือไว้ = ราคายังขึ้นได้อีก"
+msgid "Sell now = list it now; Wait = it is likely to sell higher later; empty = no reason either way"
+msgstr "ขายเลย = ลงขายตอนนี้; รอก่อน = มีแนวโน้มขายได้แพงกว่าในภายหลัง; ว่าง = ไม่มีเหตุผลทั้งสองทาง"
 
 #. Column guide unit.
 #, fuzzy
@@ -2151,41 +2189,44 @@ msgctxt "table.unit.platPer100Ducats"
 msgid "plat / 100 ducats"
 msgstr "แพลทินัม / 100 Ducat"
 
-#. Badge and filter chip: price near its high.
+#. Filter chip: price near its 90-day high, the reason the Advice column says "Sell now".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "peak"
 msgctxt "table.pill.peak"
-msgid "peak"
-msgstr "จุดสูง"
+msgid "near high"
+msgstr "ใกล้จุดสูง"
 
-#. Tooltip of the peak filter chip.
+#. Tooltip of the near high filter chip.
 #, fuzzy
 msgctxt "table.pill.peak.what"
 msgid "Price near its 90-day high - a good moment to sell"
 msgstr "ราคาใกล้จุดสูงสุดใน 90 วัน เป็นจังหวะดีที่จะขาย"
 
-#. Badge and filter chip: price near its low, consider waiting.
+#. Filter chip: price in a dip near its 90-day low, the reason the Advice column says "Wait".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "hold"
 msgctxt "table.pill.hold"
-msgid "hold"
-msgstr "ถือไว้"
+msgid "dip"
+msgstr "ย่อตัว"
 
-#. Tooltip of the hold filter chip.
+#. Tooltip of the dip filter chip.
 #, fuzzy
 #| msgid "Price near its 90-day low (e.g. Baro just flooded it) - usually recovers, consider waiting"
 msgctxt "table.pill.hold.what"
 msgid "Price near its 90-day low on ordinary volume - about 9 in 10 dips like this recover within a month, consider waiting"
 msgstr "ราคาใกล้จุดต่ำสุดใน 90 วัน (เช่น Baro เพิ่งทำให้ของล้นตลาด) มักฟื้นตัว ลองรอดูก่อน"
 
-#. Badge and filter chip: price near its low on heavy selling, waiting may not pay.
+#. Filter chip, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
 #. Max 10 characters.
 #, fuzzy
+#| msgid "drop"
 msgctxt "table.pill.drop"
-msgid "drop"
-msgstr "ราคาตก"
+msgid "falling"
+msgstr "กำลังตก"
 
-#. Tooltip of the drop filter chip.
+#. Tooltip of the falling filter chip.
 #, fuzzy
 msgctxt "table.pill.drop.what"
 msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
@@ -2204,14 +2245,15 @@ msgctxt "table.pill.crowded.what"
 msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
 msgstr "ผู้ขาย 20 คนขึ้นไปตั้งราคาห่างกันไม่เกิน 10% ผู้ซื้อเลือกรายการที่ถูกที่สุด จึงควรตามราคาขายต่ำสุดเพื่อขายก่อน"
 
-#. Badge and filter chip: sells slowly.
-#. Max 10 characters.
+#. Tag beside an item name and filter chip: the item sells slowly. A fact about the item, not an instruction.
+#. Max 12 characters.
 #, fuzzy
+#| msgid "patience"
 msgctxt "table.pill.patience"
-msgid "patience"
-msgstr "รอนาน"
+msgid "slow seller"
+msgstr "ขายช้า"
 
-#. Tooltip of the patience filter chip.
+#. Tooltip of the slow seller filter chip.
 #, fuzzy
 msgctxt "table.pill.patience.what"
 msgid "Barely trades (under 3 sales in 48h) - listing it works, selling it takes a while"
@@ -2365,20 +2407,20 @@ msgctxt "table.badge.aug"
 msgid "Syndicate augment mod. Typically 25,000 standing to re-purchase from the issuing syndicate (6 mainline syndicates)."
 msgstr "ม็อด Augment ของ Syndicate โดยทั่วไปใช้ 25,000 Standing เพื่อซื้อใหม่จาก Syndicate ที่ออกม็อดนั้น (Syndicate หลัก 6 กลุ่ม)"
 
-#. Tooltip of the patience badge.
+#. Tooltip of the slow seller tag.
 #, fuzzy
 msgctxt "table.badge.patience"
 msgid "Volume under 2 trades/48h - listing will sit a while before clearing."
 msgstr "ปริมาณต่ำกว่า 2 เทรด/48 ชม. รายการขายจะค้างอยู่สักพักก่อนขายออก"
 
-#. Tooltip of the hold badge.
+#. Tooltip of the "Wait" advice when the price decides it.
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider holding."
-msgstr "ราคาใกล้จุดต่ำสุดใน 90 วัน คุณจะขายตอนราคาตกท้องช้าง มักเกิดหลัง Baro มาแล้วทำให้ม็อดล้นตลาด โดยทั่วไปจะฟื้นตัวในไม่กี่สัปดาห์ ลองถือไว้ก่อน"
+msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider waiting."
+msgstr "ราคาอยู่ใกล้จุดต่ำสุด 90 วันด้วยปริมาณปกติ - คุณจะขายตอนราคาตกท้องร่อง ในปีที่ผ่านมา การย่อตัวแบบนี้ราว 9 ใน 10 ครั้งกลับไปใกล้ราคาปกติภายในหนึ่งเดือน ส่วนใหญ่ภายในไม่กี่วัน รอก่อนน่าจะดีกว่า"
 
-#. Tooltip of the drop badge.
+#. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy
 msgctxt "table.badge.drop"
 msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
@@ -2390,7 +2432,7 @@ msgctxt "table.badge.crowded"
 msgid "At least 20 sellers ask within 10% of each other. Buyers take the cheapest, so a listing above the lowest ask waits behind the queue; matching it sells first."
 msgstr "มีผู้ขายอย่างน้อย 20 คนตั้งราคาห่างกันไม่เกิน 10% ผู้ซื้อเลือกรายการที่ถูกที่สุด รายการที่แพงกว่าราคาขายต่ำสุดจึงต้องรอต่อคิว ตั้งราคาเท่ากันจะขายก่อน"
 
-#. Tooltip of the peak badge.
+#. Tooltip of the "Sell now" advice when the price decides it.
 #, fuzzy
 msgctxt "table.badge.peak"
 msgid "Price is near its 90-day high - a good moment to list this one."
@@ -2437,6 +2479,42 @@ msgstr "ขาย {sell} · {keep}"
 msgctxt "table.sellUnavailable"
 msgid "unavailable"
 msgstr "ไม่ทราบ"
+
+#. Tooltip and screen reader text of a dash in the Priority, Stack value or Raw value column.
+#, fuzzy
+msgctxt "table.sellUnknown"
+msgid "Unknown until the copies you can sell are known"
+msgstr "ยังไม่ทราบ จนกว่าจะรู้จำนวนชิ้นที่ขายได้"
+
+#. Tooltip and screen reader text of a dash in the Low ask or Raw value column.
+#, fuzzy
+msgctxt "table.noAsk"
+msgid "No sell orders in this snapshot"
+msgstr "ไม่มีคำสั่งขายในสแนปช็อตนี้"
+
+#. Tooltip and screen reader text of a dash in the Ducats or plat per 100 ducats column.
+#, fuzzy
+msgctxt "table.noDucats"
+msgid "Baro Ki’Teer does not take this item for ducats"
+msgstr "Baro Ki’Teer ไม่รับไอเท็มนี้เพื่อแลกดูแคท"
+
+#. Tooltip and screen reader text of a dash in the Top buy column.
+#, fuzzy
+msgctxt "table.noBid"
+msgid "No buy orders in this snapshot"
+msgstr "ไม่มีคำสั่งซื้อในสแนปช็อตนี้"
+
+#. Tooltip and screen reader text of a dash in the Played column.
+#, fuzzy
+msgctxt "table.noUsage"
+msgid "No usage data for this item"
+msgstr "ไม่มีข้อมูลการใช้งานของไอเท็มนี้"
+
+#. Tooltip and screen reader text of a dash in the Trend or Δ 90d column.
+#, fuzzy
+msgctxt "table.noHistory"
+msgid "Not enough price history in this snapshot"
+msgstr "ประวัติราคาในสแนปช็อตนี้ไม่พอ"
 
 #. Own column, after the owned count: "/ sell 3". Keep it short.
 #. Max 10 characters.
@@ -2504,26 +2582,102 @@ msgctxt "table.listedCount"
 msgid " · listed {count}"
 msgstr " · ลงขาย {count}"
 
-#. Advice chip.
+#. Advice verdict: list this item now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.sell_now"
-msgid "sell now"
+msgctxt "table.verdict.sell"
+msgid "Sell now"
 msgstr "ขายเลย"
 
-#. Advice chip.
+#. Advice verdict: hold off selling this item for now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.hold"
-msgid "hold"
-msgstr "ถือไว้"
+msgctxt "table.verdict.wait"
+msgid "Wait"
+msgstr "รอก่อน"
 
-#. Advice chip.
-#. Max 10 characters.
+#. Advice column, the muted reason under "Sell now".
+#. Max 24 characters.
 #, fuzzy
-msgctxt "table.advice.neutral"
-msgid "neutral"
-msgstr "กลาง ๆ"
+msgctxt "table.why.peak"
+msgid "near 90-day high"
+msgstr "ใกล้จุดสูงสุด 90 วัน"
+
+#. Advice column, the muted reason under "Wait".
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.why.hold"
+msgid "dip near 90-day low"
+msgstr "ย่อตัวใกล้จุดต่ำ 90 วัน"
+
+#. Advice column, a muted reason with no verdict: the price is near its low while it sells at three times its normal pace.
+#. Max 26 characters.
+#, fuzzy
+msgctxt "table.why.drop"
+msgid "falling on heavy selling"
+msgstr "ตกเพราะมีคนขายมาก"
+
+#. Advice column, muted line under a "Wait" or a reprint note from the prime calendar when the price is near its 90-day high.
+#, fuzzy
+msgctxt "table.overruled.sell"
+msgid "price alone: sell now"
+msgstr "ดูแค่ราคา: ขายเลย"
+
+#. Advice column, a muted note with no verdict: Prime Resurgence is putting this item back into circulation. Shown where the reason does not fit.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "table.note.reprint"
+msgid "reprint"
+msgstr "รีปรินต์"
+
+#. Advice column, the muted reason under "Sell now": a new prime. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.released"
+msgid "released {days} d ago"
+msgstr "ออก {days} วันก่อน"
+
+#. Advice column, the muted reason under "Sell now": the prime returned to the drop tables for good. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.unvaulted"
+msgid "unvaulted {days} d ago"
+msgstr "ปลดล็อก {days} วันก่อน"
+
+#. Advice column, the muted reason: Prime Resurgence sells this prime until the date. Resurgence is a game event (Prime Resurgence).
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.reprint"
+msgid "Resurgence until {date}"
+msgstr "Resurgence ถึง {date}"
+
+#. Advice column, the muted reason: relics Prime Resurgence sells drop this item until the date. Resurgence is a game event (Prime Resurgence).
+#. Max 28 characters.
+#, fuzzy
+msgctxt "table.cause.relicReprint"
+msgid "Resurgence relics until {date}"
+msgstr "เรลิก Resurgence ถึง {date}"
+
+#. Advice column, the muted reason under "Wait": vaulted recently, and prices usually keep climbing for months. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.postVault"
+msgid "vaulted {days} d ago"
+msgstr "เข้าคลัง {days} วันก่อน"
+
+#. Advice column, the muted reason under "Sell now": the price is close to its highest in a year.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.yearHigh"
+msgid "{pct}% of 1-year high"
+msgstr "{pct}% ของจุดสูงปี"
+
+#. Advice column, the muted reason under "Wait": the prime is expected to leave the drop tables soon. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.vaultSoon"
+msgid "vaults in ~{days} d"
+msgstr "เข้าคลังใน ~{days} วัน"
 
 #. Badge: Baro gives more for this than the market.
 #. Max 6 characters.
@@ -2996,11 +3150,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "รวมย่อย"
 
-#. Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.
+#. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
+#| msgid "Advice: hold. Left out unless you tick it."
 msgctxt "review.adviceHold"
-msgid "Advice: hold. Left out unless you tick it."
-msgstr "คำแนะนำ: ถือไว้ จะไม่รวมจนกว่าคุณจะติ๊ก"
+msgid "Advice: wait. Left out unless you tick it."
+msgstr "คำแนะนำ: รอก่อน จะไม่รวมจนกว่าคุณจะติ๊ก"
 
 #. Screen reader name of a row checkbox.
 #, fuzzy
@@ -3638,11 +3793,17 @@ msgctxt "keep.details"
 msgid "Quantity details"
 msgstr "รายละเอียดจำนวน"
 
-#. Button: sign in to warframe.market.
+#. Button: opens the warframe.market sign-in.
 #, fuzzy
-msgctxt "keep.connectWfm"
-msgid "Connect WFM"
-msgstr "เชื่อมต่อ WFM"
+msgctxt "keep.signIn"
+msgid "Sign in to warframe.market"
+msgstr "เข้าสู่ระบบ warframe.market"
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "keep.unlock"
+msgid "Unlock warframe.market"
+msgstr "ปลดล็อก warframe.market"
 
 #. Explanation.
 #, fuzzy
@@ -4033,9 +4194,28 @@ msgstr "ไม่ทราบ"
 
 #. Warning.
 #, fuzzy
+#| msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
 msgctxt "session.noTrades"
-msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
+msgid "No trades left today, so no new batch is planned: every sale takes a trade. Your WFM listings stay as they are. The allowance resets at 00:00 UTC."
 msgstr "ไม่เหลือเทรดแล้ว ชุดนี้ดูได้อย่างเดียว รายการขายบน WFM ที่มีอยู่ไม่เปลี่ยนแปลง โควตาจะรีเซ็ตเวลา 00:00 UTC"
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.batchSaved"
+msgid "Resume or discard the interrupted batch above first."
+msgstr "ทำต่อหรือยกเลิกชุดที่ค้างอยู่ด้านบนก่อน"
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.scanForAllowance"
+msgid "Scan the game to read today's trades left."
+msgstr "สแกนเกมเพื่ออ่านจำนวนเทรดที่เหลือวันนี้"
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.budgetRange"
+msgid "{count, plural, one {Set a budget of 1 trade.} other {Set a budget from 1 to # trades.}}"
+msgstr "{count, plural, one {ตั้งงบ 1 เทรด} other {ตั้งงบตั้งแต่ 1 ถึง # เทรด}}"
 
 #. Panel heading.
 #, fuzzy
@@ -4085,6 +4265,38 @@ msgstr "อ่านคำสั่งซื้อขายไม่ได้ - 
 msgctxt "session.listedNote"
 msgid "Relists the {listed} already listed"
 msgstr "ลงขายใหม่ {listed} ชิ้นที่ลงไว้แล้ว"
+
+#. Marker under a batch price far below the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceUnder"
+msgid "▼ {pct}%"
+msgstr "▼ {pct}%"
+
+#. Marker under a batch price far above the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceOver"
+msgid "▲ {pct}%"
+msgstr "▲ {pct}%"
+
+#. In the Why column of a batch row whose price is far below the 48h average.
+#, fuzzy
+msgctxt "session.cautionUnder"
+msgid "{pct}% under the 48h average ({avg}p): check before sending."
+msgstr "ต่ำกว่าค่าเฉลี่ย 48 ชม. ({avg}p) {pct}%: ตรวจสอบก่อนส่ง"
+
+#. In the Why column of a batch row whose price is far above the 48h average.
+#, fuzzy
+msgctxt "session.cautionOver"
+msgid "{pct}% over the 48h average ({avg}p): check it will sell before sending."
+msgstr "สูงกว่าค่าเฉลี่ย 48 ชม. ({avg}p) {pct}%: ตรวจสอบว่าจะขายได้ก่อนส่ง"
+
+#. Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.
+#, fuzzy
+msgctxt "session.listedCut"
+msgid "Relists {listed} · {from}p → {to}p"
+msgstr "ลงขายใหม่ {listed} ชิ้น · {from}p → {to}p"
 
 #. Button while busy.
 #, fuzzy
@@ -4232,11 +4444,11 @@ msgctxt "session.perSet"
 msgid "Per set: {parts}"
 msgstr "ต่อเซ็ต: {parts}"
 
-#. Under a set name.
+#. Under a set name; reference is a price such as "47p".
 #, fuzzy
-msgctxt "session.partsReference"
-msgid "Parts reference: {reference} · set ask {ask}p"
-msgstr "อ้างอิงชิ้นส่วน: {reference} · ราคาขายเซ็ต {ask}p"
+msgctxt "session.setWins"
+msgid "Sells better as a set: its parts ask {reference} together."
+msgstr "ขายเป็นเซ็ตคุ้มกว่า: ชิ้นส่วนรวมกันตั้งราคา {reference}"
 
 #. In place of a price.
 #, fuzzy
@@ -4298,6 +4510,19 @@ msgctxt "session.noBatch"
 msgid "No eligible batch yet. Scan the game, check protected quantities, or choose another intent."
 msgstr "ยังไม่มีชุดที่เข้าเกณฑ์ สแกนเกม ตรวจจำนวนที่กันไว้ หรือเลือกจุดประสงค์อื่น"
 
+#. In place of the table; reason is a sentence from the planner.
+#, fuzzy
+#| msgid "{count, plural, one {Nothing to list. # item is out: {reason}} other {Nothing to list. # items are out, the most for this reason: {reason}}}"
+msgctxt "session.noBatchBecause"
+msgid "{count, plural, one {Nothing to list: {reason}} other {Nothing to list. All # items are out: {reason}}}"
+msgstr "{count, plural, other {ไม่มีอะไรให้ลงขาย ทั้ง # รายการถูกตัดออก: {reason}}}"
+
+#. In place of the table, above the list of items left out and their reasons.
+#, fuzzy
+msgctxt "session.noBatchMixed"
+msgid "{count, plural, one {Nothing to list. The item left out says why below.} other {Nothing to list. The # items left out say why below.}}"
+msgstr "{count, plural, one {ไม่มีอะไรให้ลงขาย เหตุผลที่ไอเทมถูกตัดออกอยู่ด้านล่าง} other {ไม่มีอะไรให้ลงขาย เหตุผลที่ไอเทม # ชิ้นถูกตัดออกอยู่ด้านล่าง}}"
+
 #. Disclosure.
 #, fuzzy
 msgctxt "session.excluded"
@@ -4318,8 +4543,9 @@ msgstr "เซ็ตแนะนำ"
 
 #. Line under the heading. plat = platinum.
 #, fuzzy
+#| msgid "{count} prime sets checked against your inventory, ranked by net plat."
 msgctxt "sets.lede"
-msgid "{count} prime sets checked against your inventory, ranked by net plat."
+msgid "{count} prime sets checked against your inventory, ranked by plat."
 msgstr "ตรวจเซ็ต Prime {count} เซ็ตกับคลังของคุณ เรียงตามแพลทินัมสุทธิ"
 
 #. Warning after the line; age is like "3 d ago".
@@ -4341,12 +4567,12 @@ msgctxt "sets.opportunities"
 msgid "Opportunities"
 msgstr "โอกาสขาย"
 
-#. Total label: net platinum gain.
-#. Max 8 characters.
+#. Total label: platinum from the sets and parts the picks say to list.
+#. Max 10 characters.
 #, fuzzy
-msgctxt "sets.net"
-msgid "Net"
-msgstr "สุทธิ"
+msgctxt "sets.toList"
+msgid "To list"
+msgstr "รอลงขาย"
 
 #. In place of the table.
 #, fuzzy
@@ -4380,8 +4606,9 @@ msgstr "โอกาสของเซ็ต"
 
 #. Beside the panel heading.
 #, fuzzy
+#| msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
 msgctxt "sets.count"
-msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
+msgid "{count, plural, one {# pick} other {# picks}} · ranked by plat"
 msgstr "{count, plural, other {# รายการ}} · เรียงตามแพลทินัมสุทธิ"
 
 #. Column header.
@@ -4398,18 +4625,19 @@ msgctxt "sets.col.do"
 msgid "Do"
 msgstr "ทำ"
 
-#. Column header.
+#. Column header: what listing brings, or what completing a set gains (shown with +).
 #. Max 8 characters.
 #, fuzzy
-msgctxt "sets.col.net"
-msgid "Net"
-msgstr "สุทธิ"
+msgctxt "sets.col.value"
+msgid "Plat"
+msgstr "Plat"
 
-#. Column header: sets traded in 48 hours.
+#. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
-msgid "Set vol 48h"
+msgid "Vol 48h"
 msgstr "เซ็ต 48 ชม."
 
 #. Column header.
@@ -4425,11 +4653,17 @@ msgctxt "sets.ownParts"
 msgid "own {owned}/{required}"
 msgstr "มี {owned}/{required}"
 
-#. Under a set name.
+#. Under a set name: whole sets the owned parts make.
 #, fuzzy
-msgctxt "sets.sparesFull"
-msgid "{count, plural, one {# spare + full set} other {# spares + full set}}"
-msgstr "{count, plural, other {ของซ้ำ # + เซ็ตครบ}}"
+msgctxt "sets.fullSets"
+msgid "{count, plural, one {# full set} other {# full sets}}"
+msgstr "{count, plural, one {เซ็ตเต็ม # เซ็ต} other {เซ็ตเต็ม # เซ็ต}}"
+
+#. Under a set name: listing the parts brings more than the set.
+#, fuzzy
+msgctxt "sets.partsWin"
+msgid "parts sell better"
+msgstr "ขายแยกชิ้นคุ้มกว่า"
 
 #. Under a set name.
 #, fuzzy
@@ -4450,6 +4684,20 @@ msgstr "ทำเซ็ตให้ครบ"
 msgctxt "sets.listSpares"
 msgid "List spares"
 msgstr "ลงขายของซ้ำ"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.sellSets"
+msgid "Sell sets"
+msgstr "ขายเป็นเซ็ต"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.listParts"
+msgid "List parts"
+msgstr "ลงขายชิ้นส่วน"
 
 #. Tooltip.
 #, fuzzy
@@ -4495,7 +4743,7 @@ msgctxt "sets.healthy"
 msgid "Healthy set volume."
 msgstr "ปริมาณเซ็ตดี"
 
-#. Explanation. Keep <bad> and <good> around the prices; they colour them.
+#. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
 msgctxt "sets.buy"
 msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
@@ -4521,9 +4769,27 @@ msgstr "การขายทันทีให้ราคารับซื้
 
 #. Explanation. Keep <b>.
 #, fuzzy
-msgctxt "sets.fullPlusExtras"
-msgid "{count, plural, one {You hold a full set plus # spare blueprint. List the extra at <b>{plat}p</b>.} other {You hold a full set plus # spare blueprints. List the extras at <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {คุณมีเซ็ตครบพร้อมพิมพ์เขียวเกินมา # ชิ้น ลงขายส่วนเกินที่ <b>{plat}p</b>} other {คุณมีเซ็ตครบพร้อมพิมพ์เขียวเกินมา # ชิ้น ลงขายส่วนเกินที่ <b>{plat}p</b>}}"
+msgctxt "sets.sellWhole"
+msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
+msgstr "{count, plural, one {ขายเซ็ตเต็มในราคา <b>{ask}p</b>: คุ้มกว่าขายแยกชิ้นมากพอ} other {ขายเซ็ตเต็ม # เซ็ต ราคาเซ็ตละ <b>{ask}p</b>: เซ็ตคุ้มกว่าขายแยกชิ้นมากพอ}}"
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.sparesBeside"
+msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
+msgstr "ลงขายชิ้นส่วนที่เหลือคู่กันในราคา <b>{plat}p</b>: {parts}"
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.partsBeatSet"
+msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
+msgstr "เซ็ตไม่คุ้มกว่าขายแยกชิ้น จึงควรลงขายชิ้นส่วนในราคา <b>{plat}p</b>: {parts}"
+
+#. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.noSetPrice"
+msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
+msgstr "ไม่มีราคาเซ็ตให้เทียบ ลงขายชิ้นส่วนที่ <b>{plat}p</b>: {parts}."
 
 #. Explanation. Keep <b>.
 #, fuzzy
@@ -4585,11 +4851,17 @@ msgctxt "listing.block.someUnknown"
 msgid "Protection quantities are unavailable for some items. Recheck before listing."
 msgstr "ไม่มีข้อมูลจำนวนที่กันไว้ของบางไอเทม ตรวจอีกครั้งก่อนลงขาย"
 
-#. Why listing is blocked. WFM = warframe.market.
+#. Why listing is blocked.
 #, fuzzy
 msgctxt "listing.block.connect"
-msgid "Connect WFM to check current listings before posting."
-msgstr "เชื่อมต่อ WFM เพื่อตรวจรายการขายปัจจุบันก่อนลงขาย"
+msgid "Sign in to warframe.market to check your current listings before posting."
+msgstr "เข้าสู่ระบบ warframe.market เพื่อตรวจรายการขายปัจจุบันก่อนลงขาย"
+
+#. Why listing is blocked: the saved sign-in is not opened yet.
+#, fuzzy
+msgctxt "listing.block.unlock"
+msgid "Unlock warframe.market to check your current listings before posting."
+msgstr "ปลดล็อก warframe.market เพื่อตรวจรายการขายปัจจุบันก่อนลงขาย"
 
 #. Why listing is blocked.
 #, fuzzy
@@ -4617,6 +4889,20 @@ msgstr "ตรวจเป้าหมาย"
 msgctxt "listing.action.recheck"
 msgid "Recheck protection"
 msgstr "ตรวจการกันไว้อีกครั้ง"
+
+#. Button that clears the block.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "listing.action.signIn"
+msgid "Sign in to warframe.market"
+msgstr "เข้าสู่ระบบ warframe.market"
+
+#. Button that clears the block.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "listing.action.unlock"
+msgid "Unlock warframe.market"
+msgstr "ปลดล็อก warframe.market"
 
 #. Review dialog warning.
 #, fuzzy
@@ -4805,6 +5091,42 @@ msgctxt "listing.discard"
 msgid "Discard"
 msgstr "ละทิ้ง"
 
+#. Banner text; items is a list such as "Primed Flow ×2, Ash Prime Set".
+#, fuzzy
+msgctxt "listing.waitingItems"
+msgid "Waiting: {items}"
+msgstr "รออยู่: {items}"
+
+#. Ends a shortened item list.
+#, fuzzy
+msgctxt "listing.moreItems"
+msgid "{count, plural, one {# more} other {# more}}"
+msgstr "{count, plural, one {อีก #} other {อีก #}}"
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardAsk"
+msgid "Discard this batch? Items not sent yet stay unsent and are no longer tracked here. Listings already on WFM stay there."
+msgstr "ทิ้งชุดนี้หรือไม่ ไอเทมที่ยังไม่ได้ส่งจะไม่ถูกส่งและจะไม่ถูกติดตามที่นี่อีก รายการที่อยู่บน WFM แล้วจะยังอยู่ที่นั่น"
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardRecordAsk"
+msgid "Discard this record? Listings already on WFM stay there."
+msgstr "ทิ้งบันทึกนี้หรือไม่ รายการที่อยู่บน WFM แล้วจะยังอยู่ที่นั่น"
+
+#. Button.
+#, fuzzy
+msgctxt "listing.discardConfirm"
+msgid "Discard batch"
+msgstr "ทิ้งชุดนี้"
+
+#. Button: back out of discarding.
+#, fuzzy
+msgctxt "listing.keepBatch"
+msgid "Keep it"
+msgstr "เก็บไว้"
+
 #. Banner heading.
 #, fuzzy
 msgctxt "listing.completedSaved"
@@ -4880,14 +5202,14 @@ msgstr "เลือกจำนวนเต็มบวกและราคา
 #. Error.
 #, fuzzy
 msgctxt "buyers.error.unavailable"
-msgid "Buyer coverage is unavailable. Check buyers to try again."
-msgstr "ไม่มีข้อมูลผู้ซื้อ ตรวจผู้ซื้อเพื่อลองอีกครั้ง"
+msgid "Buyer coverage is unavailable. Refresh buyers to try again."
+msgstr "ไม่มีข้อมูลผู้ซื้อ รีเฟรชผู้ซื้อเพื่อลองอีกครั้ง"
 
 #. Error.
 #, fuzzy
 msgctxt "buyers.error.locked"
-msgid "Unlock your WFM account, then check again to exclude your own orders."
-msgstr "ปลดล็อกบัญชี WFM แล้วตรวจอีกครั้งเพื่อตัดออเดอร์ของคุณเองออก"
+msgid "Unlock warframe.market, then refresh buyers to leave out your own orders."
+msgstr "ปลดล็อก warframe.market แล้วรีเฟรชผู้ซื้อเพื่อตัดคำสั่งซื้อขายของคุณเองออก"
 
 #. Error.
 #, fuzzy
@@ -4912,6 +5234,12 @@ msgstr "สำหรับ {covered} ชิ้นที่มีผู้รั�
 msgctxt "buyers.gapMore"
 msgid "For those same {covered} covered units: {ask}p at your listing reference; {gap}p more at these bids."
 msgstr "สำหรับ {covered} ชิ้นที่มีผู้รับเหล่านั้น: {ask}p ที่ราคาอ้างอิงของคุณ ได้มากกว่า {gap}p ที่ราคารับซื้อเหล่านี้"
+
+#. Result when no visible buy order takes these units; item is an item name.
+#, fuzzy
+msgctxt "buyers.none"
+msgid "No visible buy order takes your {item} right now. Listing it is the way to sell."
+msgstr "ตอนนี้ไม่มีคำสั่งซื้อที่มองเห็นรับ {item} ของคุณ การลงขายคือทางที่จะขายได้"
 
 #. Result note.
 #, fuzzy
@@ -5613,11 +5941,12 @@ msgctxt "shell.colourMode"
 msgid "Colour mode"
 msgstr "โหมดสี"
 
-#. Warning; error is technical.
+#. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy
+#| msgid "Hold/sell advice unavailable: {error}"
 msgctxt "shell.adviceUnavailable"
-msgid "Hold/sell advice unavailable: {error}"
-msgstr "ไม่มีคำแนะนำถือ/ขาย: {error}"
+msgid "Prime calendar advice unavailable: {error}"
+msgstr "คำแนะนำจากปฏิทินไพรม์ใช้ไม่ได้: {error}"
 
 #. Button.
 #, fuzzy
@@ -5642,6 +5971,12 @@ msgstr "ขาย"
 msgctxt "shell.loadingScan"
 msgid "Loading your saved scan…"
 msgstr "กำลังโหลดผลสแกนที่บันทึกไว้…"
+
+#. Status while the market snapshot loads.
+#, fuzzy
+msgctxt "shell.loadingMarket"
+msgid "Loading market prices…"
+msgstr "กำลังโหลดราคาตลาด…"
 
 #. Status.
 #, fuzzy
@@ -5708,8 +6043,8 @@ msgstr "คำแนะนำโดยประมาณ"
 #. Notice.
 #, fuzzy
 msgctxt "shell.estimatedNote"
-msgid "Estimates apply your keep rules. Existing WFM listings are not subtracted. Check WFM listings before posting."
-msgstr "ค่าประมาณใช้กฎการเก็บของคุณแล้ว แต่ไม่ได้หักรายการขายบน WFM ที่มีอยู่ ตรวจรายการขายบน WFM ก่อนลงขาย"
+msgid "Estimates apply your keep rules. Your current warframe.market listings are not subtracted until they are checked."
+msgstr "ค่าประมาณใช้กฎการเก็บของคุณ รายการขายปัจจุบันบน warframe.market จะยังไม่ถูกหักจนกว่าจะตรวจแล้ว"
 
 #. Link to a donation page.
 #. Max 18 characters.
@@ -5851,6 +6186,18 @@ msgstr "คัดลอกคำสั่ง: {command}"
 msgctxt "ui.copied"
 msgid "Copied ✓"
 msgstr "คัดลอกแล้ว ✓"
+
+#. Button beside an error: repeats what failed (a load or a save).
+#, fuzzy
+msgctxt "ui.retry"
+msgid "Try again"
+msgstr "ลองอีกครั้ง"
+
+#. The Try again button while it runs.
+#, fuzzy
+msgctxt "ui.retrying"
+msgid "Trying again…"
+msgstr "กำลังลองอีกครั้ง…"
 
 #. Screen reader name and tooltip of an item picture in a list. item is an item name.
 msgctxt "art.show"
@@ -6387,17 +6734,29 @@ msgctxt "orders.fetching"
 msgid "Fetching orders…"
 msgstr "กำลังดึงออเดอร์…"
 
-#. Panel status.
+#. Panel status: the saved sign-in is not opened.
 #, fuzzy
 msgctxt "orders.unlockRequired"
-msgid "unlock required"
-msgstr "ต้องปลดล็อก"
+msgid "locked"
+msgstr "ล็อกอยู่"
+
+#. Panel status.
+#, fuzzy
+msgctxt "orders.signedOut"
+msgid "signed out"
+msgstr "ออกจากระบบแล้ว"
 
 #. Panel status.
 #, fuzzy
 msgctxt "orders.couldNotLoad"
 msgid "couldn't load orders"
 msgstr "โหลดออเดอร์ไม่ได้"
+
+#. Panel status.
+#, fuzzy
+msgctxt "orders.mayNeedAttention"
+msgid "{count, plural, one {# listing may be off the last market snapshot} other {# listings may be off the last market snapshot}} · check live before repricing"
+msgstr "{count, plural, one {รายการ # รายการอาจคลาดจากสแนปช็อตตลาดล่าสุด} other {รายการ # รายการอาจคลาดจากสแนปช็อตตลาดล่าสุด}} · ตรวจสดก่อนปรับราคา"
 
 #. Panel status.
 #, fuzzy
@@ -6625,6 +6984,30 @@ msgstr "ปลดล็อก warframe.market เพื่อดูออเด�
 
 #. In place of the table.
 #, fuzzy
+msgctxt "orders.signInToSee"
+msgid "Sign in to warframe.market to see your orders."
+msgstr "เข้าสู่ระบบ warframe.market เพื่อดูคำสั่งซื้อขายของคุณ"
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "orders.unlock"
+msgid "Unlock"
+msgstr "ปลดล็อก"
+
+#. Button: opens the warframe.market sign-in.
+#, fuzzy
+msgctxt "orders.signIn"
+msgid "Sign in"
+msgstr "เข้าสู่ระบบ"
+
+#. Button: replaces a saved sign-in that cannot be opened.
+#, fuzzy
+msgctxt "orders.signInAgain"
+msgid "Sign in again"
+msgstr "เข้าสู่ระบบอีกครั้ง"
+
+#. In place of the table.
+#, fuzzy
 msgctxt "orders.none"
 msgid "No active listings."
 msgstr "ไม่มีรายการขายที่ใช้งานอยู่"
@@ -6662,6 +7045,30 @@ msgstr "จำนวน"
 msgctxt "orders.col.lot"
 msgid "Lot price"
 msgstr "ราคาล็อต"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.unchecked"
+msgid "Not checked yet: press Check live"
+msgstr "ยังไม่ได้ตรวจ: กดตรวจสด"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.failed"
+msgid "The live check failed for this item"
+msgstr "การตรวจสดของไอเท็มนี้ล้มเหลว"
+
+#. Tooltip and screen reader text of a dash in the Live ask column.
+#, fuzzy
+msgctxt "orders.live.noAsk"
+msgid "No other online sell orders right now"
+msgstr "ตอนนี้ไม่มีคำสั่งขายออนไลน์อื่น"
+
+#. Tooltip and screen reader text of a dash in the Live bid column.
+#, fuzzy
+msgctxt "orders.live.noBid"
+msgid "No online buy orders right now"
+msgstr "ตอนนี้ไม่มีคำสั่งซื้อออนไลน์"
 
 #. Column header.
 #. Max 10 characters.
@@ -6733,12 +7140,6 @@ msgstr "ยกเลิก"
 msgctxt "orders.cancelDelete"
 msgid "Cancel delete"
 msgstr "ยกเลิกการลบ"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.repriceTitle"
-msgid "Update this listing to {price}p per unit on warframe.market"
-msgstr "อัปเดตรายการขายนี้เป็น {price}p ต่อชิ้นบน warframe.market"
 
 #. Fix button.
 #. Max 10 characters.
@@ -6915,16 +7316,18 @@ msgctxt "orders.health.kept"
 msgid "sells copies you keep"
 msgstr "ขายของที่คุณเก็บไว้"
 
-#. Health cell: price above the last market snapshot.
+#. Health cell: price above the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "above market ({pct}% cut, snapshot)"
 msgctxt "orders.drift.over"
-msgid "above market ({pct}% cut, snapshot)"
+msgid "may be above market ({pct}% cut by the snapshot)"
 msgstr "สูงกว่าตลาด (ลด {pct}%, สแนปช็อต)"
 
-#. Health cell: price below the last market snapshot.
+#. Health cell: price below the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "under market ({pct}% raise, snapshot)"
 msgctxt "orders.drift.under"
-msgid "under market ({pct}% raise, snapshot)"
+msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "ต่ำกว่าตลาด (ขึ้น {pct}%, สแนปช็อต)"
 
 #. Tooltip.
@@ -7269,18 +7672,6 @@ msgstr "ยอดล็อตที่แนะนำเกินขีดจำ
 
 #. Toast.
 #, fuzzy
-msgctxt "orders.repricedLot"
-msgid "{item} repriced to {total}p per lot ({unit}p / unit)."
-msgstr "ปรับราคา {item} เป็น {total}p ต่อล็อต ({unit}p / ชิ้น)"
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repriceFailed"
-msgid "Couldn't reprice: {error}"
-msgstr "ปรับราคาไม่ได้: {error}"
-
-#. Toast.
-#, fuzzy
 msgctxt "orders.repriced"
 msgid "{item} repriced to {total}p per lot."
 msgstr "ปรับราคา {item} เป็น {total}p ต่อล็อต"
@@ -7320,6 +7711,12 @@ msgstr "การสแกนไม่พบคลังที่จำได้
 msgctxt "inventory.nothingTradeable"
 msgid "The scan found items, but nothing in them is tradeable on warframe.market (quest items, resources, and brand-new content have no listings)."
 msgstr "การสแกนพบไอเทม แต่ไม่มีอะไรที่เทรดบน warframe.market ได้ (ไอเทมเควสต์ ทรัพยากร และเนื้อหาใหม่ล่าสุดไม่มีรายการขาย)"
+
+#. Error before a Reload market button, shown when prices cannot load and there is no saved scan.
+#, fuzzy
+msgctxt "inventory.pricesOfflineNoScan"
+msgid "Couldn’t load the price snapshot - you may be offline. Prices will be unavailable until it loads. Reload to retry."
+msgstr "โหลดสแนปช็อตราคาไม่ได้ คุณอาจออฟไลน์อยู่ ราคาจะใช้ไม่ได้จนกว่าจะโหลดเสร็จ โหลดใหม่เพื่อลองอีกครั้ง"
 
 #. Error.
 #, fuzzy
@@ -7843,6 +8240,12 @@ msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "โหลดบัญชีเทรดไม่ได้: {error}"
 
+#. Status while the trade record loads.
+#, fuzzy
+msgctxt "ledger.loading"
+msgid "Loading your trades…"
+msgstr "กำลังโหลดการเทรดของคุณ…"
+
 #. Empty state.
 #, fuzzy
 msgctxt "ledger.empty"
@@ -8279,6 +8682,12 @@ msgctxt "watches.none"
 msgid "No watches yet. Pick an item above."
 msgstr "ยังไม่มีรายการเฝ้า เลือกไอเทมด้านบน"
 
+#. Status while the saved watches load.
+#, fuzzy
+msgctxt "watches.loading"
+msgid "Loading your watches…"
+msgstr "กำลังโหลดการเฝ้าราคาของคุณ…"
+
 #. Column header.
 #. Max 12 characters.
 #, fuzzy
@@ -8610,6 +9019,12 @@ msgctxt "offer.copy"
 msgid "Copy whisper"
 msgstr "คัดลอกข้อความกระซิบ"
 
+#. Button on a price watch hit that is no longer listed.
+#, fuzzy
+msgctxt "offer.dismissGone"
+msgid "Dismiss"
+msgstr "ปิด"
+
 #. Button.
 #, fuzzy
 msgctxt "offer.watches"
@@ -8778,20 +9193,26 @@ msgstr "กำลังตรวจเซสชัน…"
 #. Account status.
 #, fuzzy
 msgctxt "settings.unlocked"
-msgid "Signed in · session unlocked"
-msgstr "เข้าสู่ระบบแล้ว · ปลดล็อกเซสชันแล้ว"
+msgid "Signed in"
+msgstr "เข้าสู่ระบบแล้ว"
 
-#. Account status.
+#. Account status: the saved sign-in is not opened yet; Unlock opens it.
 #, fuzzy
 msgctxt "settings.locked"
-msgid "Signed in · session locked"
-msgstr "เข้าสู่ระบบแล้ว · เซสชันล็อกอยู่"
+msgid "Signed in · locked"
+msgstr "เข้าสู่ระบบแล้ว · ล็อกอยู่"
+
+#. Summary card: signed in, but the saved sign-in is not opened yet.
+#, fuzzy
+msgctxt "settings.lockedWord"
+msgid "Locked"
+msgstr "ล็อกอยู่"
 
 #. Account status.
 #, fuzzy
 msgctxt "settings.signedOut"
-msgid "Not signed in"
-msgstr "ยังไม่เข้าสู่ระบบ"
+msgid "Signed out"
+msgstr "ออกจากระบบแล้ว"
 
 #. Cadence option.
 #, fuzzy
@@ -8835,17 +9256,17 @@ msgctxt "settings.notReading"
 msgid "Reward screens are not read."
 msgstr "ไม่อ่านหน้าจอรางวัล"
 
-#. Summary; line says what buyers see.
+#. Summary card while signed out.
 #, fuzzy
-msgctxt "settings.sessionUnlocked"
-msgid "{line} · session unlocked"
-msgstr "{line} · ปลดล็อกเซสชันแล้ว"
+msgctxt "settings.signInToUse"
+msgid "Sign in to list and show your status"
+msgstr "เข้าสู่ระบบเพื่อลงขายและแสดงสถานะ"
 
-#. Summary.
+#. Summary card while the saved sign-in is locked.
 #, fuzzy
-msgctxt "settings.encryptedLogin"
-msgid "Encrypted login on this device"
-msgstr "การเข้าสู่ระบบที่เข้ารหัสบนอุปกรณ์นี้"
+msgctxt "settings.unlockToUse"
+msgid "Unlock to show or change your status"
+msgstr "ปลดล็อกเพื่อแสดงหรือเปลี่ยนสถานะ"
 
 #. Screen reader name of the jump links.
 #, fuzzy
@@ -9100,33 +9521,56 @@ msgstr "เซสชันบัญชี"
 
 #. Setting help.
 #, fuzzy
-#| msgid "Logging out removes the encrypted login saved on this device, forgets its remembered unlock key, and discards any interrupted local listing batch. Your listings on warframe.market are not changed."
 msgctxt "settings.logoutHelp"
-msgid "Logging out removes the encrypted login saved on this device and forgets its remembered unlock key. Resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
-msgstr "การออกจากระบบจะลบการเข้าสู่ระบบที่เข้ารหัสซึ่งบันทึกไว้บนอุปกรณ์นี้ ลืมคีย์ปลดล็อกที่จำไว้ และละทิ้งชุดรายการขายในเครื่องที่ถูกขัดจังหวะ รายการขายของคุณบน warframe.market จะไม่เปลี่ยนแปลง"
+msgid "Signing out removes the encrypted sign-in saved on this device and forgets its remembered unlock key. Resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
+msgstr "การออกจากระบบจะลบข้อมูลเข้าสู่ระบบที่เข้ารหัสไว้ในอุปกรณ์นี้และลืมกุญแจปลดล็อกที่จำไว้ ให้ทำชุดรายการขายที่บันทึกไว้ต่อหรือทิ้งก่อน รายการขายของคุณบน warframe.market ไม่เปลี่ยนแปลง"
 
-#. Setting help.
+#. Setting help while signed out.
 #, fuzzy
-msgctxt "settings.manageLogin"
-msgid "Manage the encrypted login saved on this device."
-msgstr "จัดการการเข้าสู่ระบบที่เข้ารหัสซึ่งบันทึกไว้บนอุปกรณ์นี้"
+msgctxt "settings.signInHelp"
+msgid "Sign in to list, reprice and show your status on warframe.market. The sign-in is saved encrypted on this device."
+msgstr "เข้าสู่ระบบเพื่อลงขาย ปรับราคา และแสดงสถานะของคุณบน warframe.market ข้อมูลเข้าสู่ระบบจะถูกเข้ารหัสและบันทึกไว้ในอุปกรณ์นี้"
+
+#. Setting help while the saved sign-in is locked.
+#, fuzzy
+msgctxt "settings.lockedHelp"
+msgid "Your sign-in is saved on this device but not opened yet. Unlock opens it without asking for anything. Signing out removes it and forgets its unlock key; resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
+msgstr "ข้อมูลเข้าสู่ระบบของคุณบันทึกไว้ในอุปกรณ์นี้แต่ยังไม่ได้เปิด ปลดล็อกจะเปิดโดยไม่ถามอะไร การออกจากระบบจะลบข้อมูลนี้และลืมกุญแจปลดล็อก ให้ทำชุดรายการขายที่บันทึกไว้ต่อหรือทิ้งก่อน รายการขายของคุณบน warframe.market ไม่เปลี่ยนแปลง"
+
+#. Button: opens the warframe.market sign-in.
+#, fuzzy
+msgctxt "settings.signIn"
+msgid "Sign in"
+msgstr "เข้าสู่ระบบ"
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "settings.unlock"
+msgid "Unlock"
+msgstr "ปลดล็อก"
+
+#. Inline question before signing out.
+#, fuzzy
+msgctxt "settings.askLogout"
+msgid "Sign out of warframe.market on this device?"
+msgstr "ออกจากระบบ warframe.market บนอุปกรณ์นี้ไหม"
 
 #. Button while busy.
 #, fuzzy
 msgctxt "settings.loggingOut"
-msgid "Logging out…"
+msgid "Signing out…"
 msgstr "กำลังออกจากระบบ…"
 
-#. Button.
+#. Button that answers the sign-out question.
 #, fuzzy
 msgctxt "settings.confirmLogout"
-msgid "Confirm log out"
-msgstr "ยืนยันออกจากระบบ"
+msgid "Sign out now"
+msgstr "ออกจากระบบเลย"
 
 #. Button.
 #, fuzzy
 msgctxt "settings.logout"
-msgid "Log out"
+msgid "Sign out"
 msgstr "ออกจากระบบ"
 
 #. Button.
@@ -9138,8 +9582,8 @@ msgstr "ยกเลิก"
 #. Error.
 #, fuzzy
 msgctxt "settings.logoutFailed"
-msgid "Couldn’t log out: {error}"
-msgstr "ออกจากระบบไม่ได้: {error}"
+msgid "Couldn’t sign out: {error}"
+msgstr "ออกจากระบบไม่สำเร็จ: {error}"
 
 #. Section heading and link.
 #, fuzzy
@@ -9606,12 +10050,6 @@ msgctxt "privacy.unavailable"
 msgid "Sharing is disabled in this build or launch."
 msgstr "การแชร์ถูกปิดในบิลด์หรือการเปิดครั้งนี้"
 
-#. Error.
-#, fuzzy
-msgctxt "privacy.saveFailed"
-msgid "Could not save this preference. Retry before restarting the app."
-msgstr "บันทึกการตั้งค่านี้ไม่ได้ ลองใหม่ก่อนรีสตาร์ตแอป"
-
 #. Disclosure.
 #, fuzzy
 msgctxt "privacy.whatIsSent"
@@ -9623,6 +10061,24 @@ msgstr "อะไรถูกส่งและอะไรไม่ถูกส
 msgctxt "prices.loadFailed"
 msgid "Could not load the price sharing preference. No change has been made."
 msgstr "โหลดการตั้งค่าการแชร์ราคาไม่ได้ ไม่มีการเปลี่ยนแปลงใด ๆ"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.onFailed"
+msgid "Couldn’t turn price sharing on."
+msgstr "เปิดการแชร์ราคาไม่ได้"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.offFailed"
+msgid "Couldn’t turn price sharing off."
+msgstr "ปิดการแชร์ราคาไม่ได้"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.rivensFailed"
+msgid "Couldn’t add riven trades to price sharing."
+msgstr "เพิ่มการเทรดริเวนในการแชร์ราคาไม่ได้"
 
 #. Error.
 #, fuzzy
@@ -9678,6 +10134,24 @@ msgstr "กำลังลบ…"
 msgctxt "prices.delete"
 msgid "Delete recent reports"
 msgstr "ลบรายงานล่าสุด"
+
+#. Inline question before deleting.
+#, fuzzy
+msgctxt "prices.askDelete"
+msgid "Delete this install’s reports from this week and last week? This can’t be undone."
+msgstr "ลบรายงานของการติดตั้งนี้จากสัปดาห์นี้และสัปดาห์ที่แล้วไหม ย้อนกลับไม่ได้"
+
+#. Button that answers the question.
+#, fuzzy
+msgctxt "prices.confirmDelete"
+msgid "Delete reports"
+msgstr "ลบรายงาน"
+
+#. Button.
+#, fuzzy
+msgctxt "prices.cancelDelete"
+msgid "Cancel"
+msgstr "ยกเลิก"
 
 #. Terms.
 #, fuzzy
@@ -9812,6 +10286,18 @@ msgstr "อะไรถูกส่ง"
 msgctxt "usage.loadFailed"
 msgid "Could not load usage preference. No change has been made."
 msgstr "โหลดการตั้งค่าการใช้งานไม่ได้ ไม่มีการเปลี่ยนแปลงใด ๆ"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.onFailed"
+msgid "Couldn’t turn usage sharing on."
+msgstr "เปิดการแชร์ข้อมูลการใช้งานไม่ได้"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.offFailed"
+msgid "Couldn’t turn usage sharing off."
+msgstr "ปิดการแชร์ข้อมูลการใช้งานไม่ได้"
 
 #. Group heading.
 #, fuzzy
@@ -10101,6 +10587,12 @@ msgctxt "inbox.pages"
 msgid "Notification pages"
 msgstr "หน้าการแจ้งเตือน"
 
+#. In a Baro notice, after an item name: what the item sells for per 100 ducats it costs. price is a number with one decimal.
+#, fuzzy
+msgctxt "note.per100Ducats"
+msgid "{price} plat per 100 ducats"
+msgstr "{price} แพลทินัมต่อ 100 Ducat"
+
 #. Notification category.
 #, fuzzy
 msgctxt "note.cat.trades"
@@ -10250,12 +10742,6 @@ msgstr "ที่ราคาขายของสแนปช็อตล่า
 msgctxt "note.atSnapshot"
 msgid "at snapshot asking prices"
 msgstr "ที่ราคาขายของสแนปช็อต"
-
-#. Platinum per ducat.
-#, fuzzy
-msgctxt "note.perDucat"
-msgid "{price}p/ducat"
-msgstr "{price}p/Ducat"
 
 #. Note.
 #, fuzzy
@@ -10461,6 +10947,12 @@ msgctxt "notify.saved"
 msgid "Preferences saved."
 msgstr "บันทึกการตั้งค่าแล้ว"
 
+#. Error before a Try again button; change names the setting, like “Price watches popup”.
+#, fuzzy
+msgctxt "notify.saveFailed"
+msgid "Couldn’t save “{change}”."
+msgstr "บันทึก “{change}” ไม่ได้"
+
 #. Button.
 #, fuzzy
 msgctxt "notify.test"
@@ -10607,7 +11099,7 @@ msgstr "หน้าต่าง warframe.market ถูกปิดก่อน�
 #. Dialog heading.
 #, fuzzy
 msgctxt "auth.loginTitle"
-msgid "Log in to warframe.market"
+msgid "Sign in to warframe.market"
 msgstr "เข้าสู่ระบบ warframe.market"
 
 #. Dialog text. WFM = warframe.market.
@@ -10616,6 +11108,12 @@ msgstr "เข้าสู่ระบบ warframe.market"
 msgctxt "auth.loginLede"
 msgid "You sign in on warframe.market’s own page - your WFM password never passes through TennoWorth. The sign-in is saved encrypted on this device, so you stay signed in."
 msgstr "คุณเข้าสู่ระบบบนหน้าของ warframe.market เอง รหัสผ่าน WFM ของคุณไม่ผ่าน TennoWorth เลย โทเค็นการเข้าสู่ระบบจะถูกเข้ารหัสบนพีซีเครื่องนี้ด้วยรหัสผ่านที่คุณเลือก"
+
+#. Dialog text in the paste-a-token mode.
+#, fuzzy
+msgctxt "auth.tokenLede"
+msgid "Sign in on warframe.market in your own browser, then paste its session token here. TennoWorth checks it with warframe.market and saves it encrypted on this device."
+msgstr "เข้าสู่ระบบ warframe.market ในเบราว์เซอร์ของคุณเอง แล้ววางโทเค็นเซสชันที่นี่ TennoWorth จะตรวจสอบกับ warframe.market และเข้ารหัสบันทึกไว้ในอุปกรณ์นี้"
 
 #. Field label; the token guide refers to it.
 #, fuzzy
@@ -10733,6 +11231,36 @@ msgctxt "auth.unlocking"
 msgid "Unlocking…"
 msgstr "กำลังปลดล็อก…"
 
+#. Unlock error on Linux. Keep the product names.
+#, fuzzy
+msgctxt "auth.keyring"
+msgid "Your system’s password store (GNOME Keyring or KWallet) didn’t answer. Start or unlock it, then Try again. Or sign in again: without a password store, TennoWorth keeps the key in a file only your user account can read."
+msgstr "ที่เก็บรหัสผ่านของระบบ (GNOME Keyring หรือ KWallet) ไม่ตอบสนอง ให้เปิดหรือปลดล็อกแล้วกดลองอีกครั้ง หรือเข้าสู่ระบบอีกครั้ง: ถ้าไม่มีที่เก็บรหัสผ่าน TennoWorth จะเก็บกุญแจในไฟล์ที่บัญชีผู้ใช้ของคุณเท่านั้นอ่านได้"
+
+#. Unlock error on Windows. Keep the product name.
+#, fuzzy
+msgctxt "auth.keyringWindows"
+msgid "Windows Credential Manager didn’t answer. Try again in a moment, or sign in again: TennoWorth then keeps the key in a file only your user account can read."
+msgstr "Windows Credential Manager ไม่ตอบสนอง ลองอีกครั้งในอีกสักครู่ หรือเข้าสู่ระบบอีกครั้ง: TennoWorth จะเก็บกุญแจในไฟล์ที่บัญชีผู้ใช้ของคุณเท่านั้นอ่านได้"
+
+#. Unlock error: the key file exists but cannot be read.
+#, fuzzy
+msgctxt "auth.keyFile"
+msgid "TennoWorth couldn’t read the file that holds the key to your saved sign-in. Sign in again to replace it."
+msgstr "TennoWorth อ่านไฟล์ที่เก็บกุญแจของข้อมูลเข้าสู่ระบบที่บันทึกไว้ไม่ได้ ให้เข้าสู่ระบบอีกครั้งเพื่อแทนที่ไฟล์"
+
+#. Unlock error in the controller layout.
+#, fuzzy
+msgctxt "auth.keyringGaming"
+msgid "Steam Gaming Mode usually runs no password store, so the saved sign-in can’t be opened here. Sign in again: TennoWorth then keeps the key in a file only your user account can read."
+msgstr "Steam Gaming Mode มักไม่มีที่เก็บรหัสผ่าน จึงเปิดข้อมูลเข้าสู่ระบบที่บันทึกไว้ที่นี่ไม่ได้ ให้เข้าสู่ระบบอีกครั้ง: TennoWorth จะเก็บกุญแจในไฟล์ที่บัญชีผู้ใช้ของคุณเท่านั้นอ่านได้"
+
+#. Disclosure holding the system’s own error text, for a bug report.
+#, fuzzy
+msgctxt "auth.details"
+msgid "Technical details"
+msgstr "รายละเอียดทางเทคนิค"
+
 #. Screen reader name of the browser choice.
 #, fuzzy
 msgctxt "guide.browser"
@@ -10796,8 +11324,8 @@ msgstr "วางลงใน <b>{field}</b> ด้านบน"
 #. Note.
 #, fuzzy
 msgctxt "guide.note"
-msgid "TennoWorth checks the token with warframe.market before saving it, encrypted. It signs in as you, so don’t share it. Close the tab rather than logging out of warframe.market there - logging out may end this token too."
-msgstr "TennoWorth จะตรวจโทเค็นกับ warframe.market ก่อนบันทึกแบบเข้ารหัส โทเค็นนี้เข้าสู่ระบบในนามคุณ จึงอย่าแชร์ให้ใคร ให้ปิดแท็บแทนการออกจากระบบ warframe.market ตรงนั้น เพราะการออกจากระบบอาจทำให้โทเค็นนี้ใช้ไม่ได้ด้วย"
+msgid "TennoWorth checks the token with warframe.market before saving it, encrypted. It signs in as you, so don’t share it. Close the tab rather than signing out of warframe.market there - signing out may end this token too."
+msgstr "TennoWorth ตรวจสอบโทเค็นกับ warframe.market ก่อนเข้ารหัสบันทึก โทเค็นนี้เข้าสู่ระบบในนามคุณ จึงอย่าแชร์ ให้ปิดแท็บแทนการออกจากระบบ warframe.market ที่นั่น เพราะการออกจากระบบอาจทำให้โทเค็นนี้หมดอายุด้วย"
 
 #. Band note: the other reroll tier was used.
 #, fuzzy
@@ -11758,17 +12286,17 @@ msgctxt "relic.title"
 msgid "Relics"
 msgstr "เรลิก"
 
+#. Tooltip and screen reader text of a dash in a refinement column.
+#, fuzzy
+msgctxt "relic.noRung"
+msgid "No expected value at this refinement"
+msgstr "ไม่มีมูลค่าที่คาดไว้ในระดับการขัดเกลานี้"
+
 #. Line under the heading.
 #, fuzzy
 msgctxt "relic.loading"
 msgid "Expected values are being calculated from your inventory and the current snapshot."
 msgstr "กำลังคำนวณมูลค่าที่คาดว่าจะได้จากคลังของคุณและสแนปช็อตปัจจุบัน"
-
-#. Line under the heading.
-#, fuzzy
-msgctxt "relic.failed"
-msgid "Expected values are unavailable until the calculation succeeds."
-msgstr "ยังไม่มีมูลค่าที่คาดว่าจะได้จนกว่าการคำนวณจะสำเร็จ"
 
 #. Line under the heading.
 #, fuzzy
@@ -12823,11 +13351,12 @@ msgctxt "baro.calculating"
 msgid "Calculating scrap plan…"
 msgstr "กำลังคำนวณแผนการแลกทิ้ง…"
 
-#. Line above the table.
+#. Line above the table, whose ratio column reads p/100d.
 #, fuzzy
+#| msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
 msgctxt "baro.ranked"
-msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
-msgstr "{count, plural, other {# ไอเทม}} · เรียงตามแพลทินัมที่ได้คืนต่อ Ducat ที่ใช้"
+msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per 100 ducats spent."
+msgstr "{count, plural, other {# ไอเทม}} · เรียงตามแพลทินัมที่ได้คืนต่อ 100 Ducat ที่ใช้"
 
 #. Warning.
 #, fuzzy
@@ -12906,24 +13435,17 @@ msgctxt "baro.col.baseline"
 msgid "90d"
 msgstr "90ว"
 
-#. Column header: platinum per ducat.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "baro.col.perDucat"
-msgid "p/ducat"
-msgstr "p/Ducat"
-
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
 msgstr "ค่าเฉลี่ยของราคาขายที่ถูกที่สุดไม่เกินห้ารายการ"
 
-#. Tooltip on the p/ducat column header.
+#. Tooltip on the p/100d column header.
 #, fuzzy
-msgctxt "baro.col.perDucatHint"
-msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr "แพลทินัมที่ขายได้ต่อ Ducat ที่ใช้ซื้อ รายการเรียงตามค่านี้"
+msgctxt "baro.col.per100Hint"
+msgid "Platinum the item sells for per 100 ducats it costs. The list is sorted by this."
+msgstr "แพลทินัมที่ไอเทมขายได้ต่อทุก 100 Ducat ที่ใช้ซื้อ รายการเรียงตามค่านี้"
 
 #. Column header.
 #. Max 12 characters.
@@ -13142,8 +13664,8 @@ msgstr "กำลังเชื่อมต่อ…"
 #. Status line.
 #, fuzzy
 msgctxt "presence.line.notVerified"
-msgid "warframe.market refused: account not verified"
-msgstr "warframe.market ปฏิเสธ: บัญชียังไม่ได้ยืนยัน"
+msgid "Account not verified on warframe.market"
+msgstr "บัญชี warframe.market ยังไม่ยืนยัน"
 
 #. Status line.
 #, fuzzy
@@ -13208,8 +13730,14 @@ msgstr "ตั้งบน warframe.market"
 #. Problem.
 #, fuzzy
 msgctxt "presence.problem.notVerified"
-msgid "warframe.market refused the change: this account is not verified. Verify it on warframe.market, then choose a status again."
-msgstr "warframe.market ปฏิเสธการเปลี่ยนแปลง: บัญชีนี้ยังไม่ได้ยืนยัน ยืนยันบน warframe.market แล้วเลือกสถานะอีกครั้ง"
+msgid "warframe.market only shows a status for verified accounts, and this one isn’t verified yet. Verify it on warframe.market, then sign out and back in here, or restart TennoWorth, to choose a status."
+msgstr "warframe.market แสดงสถานะเฉพาะบัญชีที่ยืนยันแล้ว และบัญชีนี้ยังไม่ได้ยืนยัน ให้ยืนยันบน warframe.market แล้วออกจากระบบและเข้าสู่ระบบใหม่ที่นี่ หรือรีสตาร์ต TennoWorth เพื่อเลือกสถานะ"
+
+#. Link to the website, where the account is verified.
+#, fuzzy
+msgctxt "presence.openWfm"
+msgid "Open warframe.market"
+msgstr "เปิด warframe.market"
 
 #. Problem.
 #, fuzzy
@@ -13349,8 +13877,20 @@ msgstr "กำลังอ่านสถานะ warframe.market ของค�
 #. Note.
 #, fuzzy
 msgctxt "presence.locked"
-msgid "Unlock your warframe.market session to show or change your status. Until then warframe.market keeps whatever it last had."
-msgstr "ปลดล็อกเซสชัน warframe.market เพื่อแสดงหรือเปลี่ยนสถานะ ระหว่างนี้ warframe.market จะคงสถานะล่าสุดไว้"
+msgid "Unlock warframe.market to show or change your status. Until then warframe.market keeps whatever it last had."
+msgstr "ปลดล็อก warframe.market เพื่อแสดงหรือเปลี่ยนสถานะ จนกว่าจะปลดล็อก warframe.market จะคงสถานะล่าสุดไว้"
+
+#. Note while signed out.
+#, fuzzy
+msgctxt "presence.signedOut"
+msgid "Sign in to warframe.market to show or change your status."
+msgstr "เข้าสู่ระบบ warframe.market เพื่อแสดงหรือเปลี่ยนสถานะของคุณ"
+
+#. Setting help.
+#, fuzzy
+msgctxt "presence.statusHelpPlain"
+msgid "What other traders see next to your orders."
+msgstr "สิ่งที่เทรดเดอร์คนอื่นเห็นข้างคำสั่งซื้อขายของคุณ"
 
 #. Setting help; line is the status line.
 #, fuzzy
@@ -13770,13 +14310,6 @@ msgctxt "market.yearDown"
 msgid "Latest daily median {pct}% below where it was a year ago ({from}p → {to}p; year low {low}p, high {high}p)"
 msgstr "มัธยฐานรายวันล่าสุดต่ำกว่าเมื่อหนึ่งปีก่อน {pct}% ({from}p → {to}p ต่ำสุดในปี {low}p สูงสุด {high}p)"
 
-#. Unit after a change: over one year.
-#. Max 3 characters.
-#, fuzzy
-msgctxt "market.oneYear"
-msgid "1y"
-msgstr "1ปี"
-
 #. Tooltip.
 #, fuzzy
 msgctxt "market.medianUp"
@@ -13996,6 +14529,25 @@ msgctxt "market.matches"
 msgid "{count, plural, one {Item · # match} other {Item · # matches}}"
 msgstr "{count, plural, other {ไอเทม · ตรงกัน #}}"
 
+#. Column header when the table shows only some matches: shown is how many rows it holds, # is every match.
+#, fuzzy
+#| msgid "Item · {shown} of {total} matches"
+msgctxt "market.matchesOf"
+msgid "{total, plural, one {Item · {shown} of # match} other {Item · {shown} of # matches}}"
+msgstr "{total, plural, other {ไอเทม · {shown} จาก # รายการที่ตรงกัน}}"
+
+#. Button under the search results: shows every match, 50 to a page. count is how many matched.
+#, fuzzy
+msgctxt "market.browseAll"
+msgid "Browse all {count}"
+msgstr "ดูทั้งหมด {count}"
+
+#. Screen reader name of the pager under the search results.
+#, fuzzy
+msgctxt "market.searchPages"
+msgid "Search result pages"
+msgstr "หน้าผลการค้นหา"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "market.col.avgSell"
@@ -14041,45 +14593,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "ผู้ซื้อที่ออนไลน์ ÷ ผู้ขายที่ออนไลน์ > 1 หมายถึงผู้ซื้อมากกว่าผู้ขาย"
 
-#. Column header.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "market.col.own"
-msgid "Own"
-msgstr "มีอยู่"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.ownHelp"
-msgid "How many you own - filled by the desktop scan"
-msgstr "จำนวนที่คุณมี ได้จากการสแกนของแอปเดสก์ท็อป"
-
-#. Column header.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "market.col.priority"
-msgid "Priority"
-msgstr "ความสำคัญ"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.priorityHelp"
-msgid "Priority from price, likely sell-through, and bounded DE usage - filled by the desktop scan"
-msgstr "ลำดับความสำคัญจากราคา โอกาสขายออก และการใช้ของ DE แบบมีขอบเขต ได้จากการสแกนของแอปเดสก์ท็อป"
-
-#. Column header.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "market.col.stack"
-msgid "Stack value"
-msgstr "มูลค่ารวม"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.stackHelp"
-msgid "Sellable copies × the 48 h average trade price - filled by the desktop scan"
-msgstr "จำนวนชิ้นที่ขายได้ × ราคาเทรดเฉลี่ย 48 ชม. ได้จากการสแกนของแอปเดสก์ท็อป"
-
 #. Text before a link. Keep the trailing space.
 #, fuzzy
 msgctxt "market.handoffBefore"
@@ -14112,8 +14625,9 @@ msgstr "มีอยู่ · ความสำคัญ · มูลค่า�
 
 #. Empty state.
 #, fuzzy
+#| msgid "No priceable items match “{query}”."
 msgctxt "market.noMatch"
-msgid "No priceable items match “{query}”."
+msgid "No tradeable item matches “{query}”. Check the spelling, or try part of the name."
 msgstr "ไม่มีไอเทมที่มีราคาตรงกับ “{query}”"
 
 #. Tooltip.
@@ -14124,15 +14638,17 @@ msgstr "เทียบราคาล่าสุดกับมัธยฐา
 
 #. Section heading.
 #, fuzzy
+#| msgid "▲ Rising"
 msgctxt "market.rising"
-msgid "▲ Rising"
-msgstr "▲ ขาขึ้น"
+msgid "Rising"
+msgstr "ขาขึ้น"
 
 #. Section heading.
 #, fuzzy
+#| msgid "▼ Falling"
 msgctxt "market.falling"
-msgid "▼ Falling"
-msgstr "▼ ขาลง"
+msgid "Falling"
+msgstr "ขาลง"
 
 #. Section note.
 #, fuzzy
@@ -14224,17 +14740,12 @@ msgctxt "market.baroTable"
 msgid "Baro stock table"
 msgstr "ตารางสินค้า Baro"
 
-#. Column header.
+#. Note after Baro’s location when the stock listed is from a past visit.
 #, fuzzy
+#| msgid "Last visit’s stock"
 msgctxt "market.lastStock"
-msgid "Last visit’s stock"
-msgstr "สินค้าครั้งที่แล้ว"
-
-#. Column header.
-#, fuzzy
-msgctxt "market.stock"
-msgid "Stock"
-msgstr "สินค้า"
+msgid "stock from his last visit"
+msgstr "สินค้าจากการมาครั้งที่แล้ว"
 
 #. Tooltip.
 #, fuzzy
@@ -14731,10 +15242,9 @@ msgstr "สิ่งที่ไม่ออกจากเครื่องข
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
-#| msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you log in to warframe.market to post listings, that login token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The desktop app can optionally remember the unlock key in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager) - never the passphrase itself; details in SECURITY.md."
 msgctxt "faq.local.a1"
-msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you log in to warframe.market to post listings, that login token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The key that opens it is kept in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager), or in a file only your user can read where there is no keyring; details in SECURITY.md."
-msgstr "ไม่มีบัญชี TennoWorth และไม่มีการอัปโหลดคลัง: เว็บไซต์เพียงดาวน์โหลดสแนปช็อตตลาดสาธารณะ และแอปเดสก์ท็อปคำนวณทุกไอเทม การจับคู่ราคา และการจัดอันดับบนเครื่องของคุณ หากคุณเข้าสู่ระบบ warframe.market เพื่อลงขาย โทเค็นการเข้าสู่ระบบนั้นจะถูก<b>เข้ารหัสบนดิสก์</b> (AES-256-GCM) ที่ <code>~/.config/wfminv/</code> (หรือตำแหน่งเทียบเท่าบน Windows) และ webview ไม่เคยเห็นโทเค็นนั้น เพราะอยู่ในโปรเซส Rust แอปเดสก์ท็อปเลือกจำคีย์ปลดล็อกไว้ในคีย์ริงของระบบได้ (KWallet, GNOME Keyring, Windows Credential Manager) แต่ไม่เคยจำรหัสผ่านเอง รายละเอียดอยู่ใน SECURITY.md"
+msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you sign in to warframe.market to post listings, that sign-in token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The key that opens it is kept in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager), or in a file only your user can read where there is no keyring; details in SECURITY.md."
+msgstr "ไม่มีบัญชี TennoWorth และไม่มีการอัปโหลดคลังไอเทม เว็บไซต์ดาวน์โหลดเฉพาะสแนปช็อตตลาดสาธารณะ และแอปเดสก์ท็อปคำนวณทุกไอเทม การจับคู่ราคา และอันดับบนเครื่องของคุณ หากคุณเข้าสู่ระบบ warframe.market เพื่อลงขาย โทเค็นเข้าสู่ระบบนั้นจะถูก<b>เข้ารหัสบนดิสก์</b> (AES-256-GCM) ที่ <code>~/.config/wfminv/</code> (หรือตำแหน่งที่เทียบเท่าบน Windows) และ webview จะไม่เห็นมันเลย - มันอยู่ในโปรเซส Rust กุญแจที่ใช้เปิดเก็บไว้ในคีย์ริงของระบบ (KWallet, GNOME Keyring, Windows Credential Manager) หรือในไฟล์ที่ผู้ใช้ของคุณเท่านั้นอ่านได้เมื่อไม่มีคีย์ริง รายละเอียดใน SECURITY.md"
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
@@ -14847,8 +15357,8 @@ msgstr "ราคาเป็นปัจจุบันแค่ไหน?"
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.prices.a"
-msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old, amber under 24 h, red after."
-msgstr "เซิร์ฟเวอร์ของเราดึงข้อมูลจาก warframe.market ทุก 3 ชั่วโมงและให้บริการ <code>market.json</code> ที่ได้โดยตรง จุดข้าง “ข้อมูลตลาด” เป็นสีเขียวถ้าสแนปช็อตอายุไม่ถึง 4 ชม. สีเหลืองอำพันถ้าไม่ถึง 24 ชม. และสีแดงหลังจากนั้น"
+msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old and plain under 24 h; after that an amber “stale” tag takes its place."
+msgstr "เซิร์ฟเวอร์ของเราดึงข้อมูลจาก warframe.market ทุก 3 ชั่วโมงและให้บริการ <code>market.json</code> ที่ได้โดยตรง จุดข้าง “ข้อมูลตลาด” เป็นสีเขียวถ้าสแนปช็อตอายุไม่ถึง 4 ชม. และเป็นสีปกติถ้าไม่ถึง 24 ชม. หลังจากนั้นจะมีป้าย “เก่าแล้ว” สีเหลืองอำพันแสดงแทน"
 
 #. Question. WFM = warframe.market.
 #, fuzzy
@@ -15366,6 +15876,12 @@ msgstr "เริ่มใน"
 msgctxt "cal.nothingConfirmed"
 msgid "Nothing confirmed is coming up in the market data yet."
 msgstr "ยังไม่มีอะไรที่ยืนยันแล้วว่ากำลังจะมาในข้อมูลตลาด"
+
+#. Empty "Next up" panel while the price snapshot failed to load.
+#, fuzzy
+msgctxt "cal.waitingForMarket"
+msgid "Market dates appear once the price snapshot loads."
+msgstr "วันที่ของตลาดจะแสดงเมื่อโหลดสแนปช็อตราคาแล้ว"
 
 #. Empty state.
 #, fuzzy
@@ -15958,9 +16474,10 @@ msgid "Scanning…"
 msgstr ""
 
 #. Status.
+#, fuzzy
 msgctxt "gaming.wfmSignedIn"
-msgid "warframe.market connected"
-msgstr ""
+msgid "warframe.market signed in"
+msgstr "warframe.market เข้าสู่ระบบแล้ว"
 
 #. Status.
 msgctxt "gaming.wfmLocked"
@@ -15968,9 +16485,10 @@ msgid "warframe.market locked"
 msgstr ""
 
 #. Status.
+#, fuzzy
 msgctxt "gaming.wfmSignedOut"
-msgid "warframe.market not connected"
-msgstr ""
+msgid "warframe.market signed out"
+msgstr "warframe.market ออกจากระบบแล้ว"
 
 #. Sell now heading line. {value} is platinum.
 msgctxt "gaming.sellSummary"
@@ -16116,16 +16634,37 @@ msgctxt "gaming.fixAll"
 msgid "Fix all prices"
 msgstr ""
 
-#. Orders when signed out or locked.
+#. Orders while the saved sign-in is locked.
+#, fuzzy
 msgctxt "gaming.ordersLocked"
-msgid "Connect warframe.market to see your listings."
-msgstr ""
+msgid "Unlock warframe.market to see your listings."
+msgstr "ปลดล็อก warframe.market เพื่อดูรายการขายของคุณ"
+
+#. Orders while signed out.
+#, fuzzy
+msgctxt "gaming.ordersSignedOut"
+msgid "Sign in to warframe.market to see your listings."
+msgstr "เข้าสู่ระบบ warframe.market เพื่อดูรายการขายของคุณ"
 
 #. Button.
 #. Max 28 characters.
-msgctxt "gaming.connect"
-msgid "Connect warframe.market"
-msgstr ""
+#, fuzzy
+msgctxt "gaming.signIn"
+msgid "Sign in to warframe.market"
+msgstr "เข้าสู่ระบบ warframe.market"
+
+#. Button: replaces a saved sign-in that cannot be opened. Max 20 characters.
+#, fuzzy
+msgctxt "gaming.signInAgain"
+msgid "Sign in again"
+msgstr "เข้าสู่ระบบใหม่"
+
+#. Button.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "gaming.unlock"
+msgid "Unlock warframe.market"
+msgstr "ปลดล็อก warframe.market"
 
 #. Orders empty state.
 msgctxt "gaming.noOrders"
@@ -16290,6 +16829,25 @@ msgstr ""
 msgctxt "gaming.signOut"
 msgid "Sign out"
 msgstr ""
+
+#. Button, after the first press.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "gaming.confirmSignOut"
+msgid "Confirm sign out"
+msgstr "ยืนยันออกจากระบบ"
+
+#. Setup row help after the first press of Sign out.
+#, fuzzy
+msgctxt "gaming.signOutArmed"
+msgid "Press A again to sign out. Your listings stay up."
+msgstr "กด A อีกครั้งเพื่อออกจากระบบ รายการขายของคุณยังอยู่"
+
+#. Setup row help; error is the reason.
+#, fuzzy
+msgctxt "gaming.signOutFailed"
+msgid "Couldn’t sign out: {error}"
+msgstr "ออกจากระบบไม่สำเร็จ: {error}"
 
 #. Settings row title, shown only in Steam Gaming Mode.
 msgctxt "gaming.gamingLayout"

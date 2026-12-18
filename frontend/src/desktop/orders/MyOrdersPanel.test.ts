@@ -89,6 +89,10 @@ describe('MyOrdersPanel listing health', () => {
     ledger(NOT_OWNED);
     render(MyOrdersPanel, { props: { transport } });
     await screen.findByText('1 not owned');
+    // A verdict the app vouches for is something to act on: ink edge, not a caution.
+    const first = document.querySelector('td.health-cell .issue')!.closest('tr')!.querySelector('td.l')!;
+    expect(first.classList.contains('action-edge')).toBe(true);
+    expect(first.classList.contains('caution-edge')).toBe(false);
     await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     // Removing a live listing is consequential: one click arms, it does not act.
     expect(transport.deleteOrder).not.toHaveBeenCalled();
@@ -216,11 +220,17 @@ describe('MyOrdersPanel listing health', () => {
       { ...ORDERS[1], platinum: 50, quantity: 6, per_trade: 6 },
     ]) });
     render(MyOrdersPanel, { props: { transport, market, marketStaleness: '3 d ago' } });
-    const cut = await screen.findByText(/44% cut, snapshot/);
+    const cut = await screen.findByText(/may be above market \(44% cut by the snapshot\)/);
     expect(cut.getAttribute('title')).toBe("Matching the last snapshot's clearing price (50p) cuts your ask by 44% - a starting point, not a quote.");
     // A 50p lot of 6 is 8.33p a unit, not 8.333333333333334p.
     expect(screen.getByText('8.33p →', { exact: false })).toBeTruthy();
     expect(screen.getByText(/last market snapshot \(updated 3 d ago\)/)).toBeTruthy();
+    // A days-old snapshot is not a fix: the row asks for a live check, and
+    // nothing counts as needing a fix until one confirms it.
+    expect(screen.queryByRole('button', { name: 'Reprice' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Check live' }).length).toBeGreaterThan(1);
+    expect(screen.queryByText('Needs fixing')).toBeNull();
+    expect(screen.getByText(/may be off the last market snapshot/)).toBeTruthy();
   });
 
   it('reprices a bulk order with a lot total while comparing fractional unit prices', async () => {
@@ -285,6 +295,9 @@ describe('MyOrdersPanel order verdicts', () => {
     expect(screen.getByText('1 not owned').classList.contains('bad')).toBe(false);
     expect(cell.closest('.issue')?.getAttribute('title')).toMatch(/check the listing yourself/);
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    // Only the uncertain verdict keeps the dashed caution.
+    expect(cell.closest('.issue')?.classList.contains('may')).toBe(true);
+    expect(cell.closest('tr')?.querySelector('td.l')?.classList.contains('caution-edge')).toBe(true);
   });
 
   it('advises on a ranked listing past its rank\'s free copies', async () => {
@@ -426,4 +439,20 @@ describe('MyOrdersPanel kept-copies listings', () => {
     await screen.findByRole('button', { name: 'Set qty' });
     expect(screen.queryByRole('button', { name: /Change the keep rules/ })).toBeNull();
   });
+});
+
+// A live price dash says why: not checked yet, the check failed for that
+// row, or nobody is listing. A failed check must not read as an empty book.
+it('gives each missing live price its own reason', async () => {
+  installTauri(vi.fn(async (cmd: string) => cmd === 'live_top_prices' ? [
+    { slug: 'primed_flow', rank: 0, subtype: null, low_sell: null, top_buy: null, sells: [], buys: [], error: 'timed out' },
+    { slug: 'ash_prime_blueprint', rank: null, subtype: null, low_sell: null, top_buy: null, sells: [], buys: [], error: null },
+  ] : verdictsInvoke()(cmd)), undefined);
+  render(MyOrdersPanel, { props: { transport: makeTransport() } });
+  await screen.findByText('Primed Flow');
+  expect(screen.getAllByTitle('Not checked yet: press Check live')).toHaveLength(4);
+  await fireEvent.click(screen.getByRole('button', { name: 'Check live' }));
+  await waitFor(() => expect(screen.getAllByTitle('The live check failed for this item')).toHaveLength(2));
+  expect(screen.getByTitle('No other online sell orders right now')).toBeTruthy();
+  expect(screen.getByTitle('No online buy orders right now')).toBeTruthy();
 });

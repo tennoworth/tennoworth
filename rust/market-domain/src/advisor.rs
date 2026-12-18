@@ -193,9 +193,33 @@ pub enum Advice {
     Hold,
     Neutral,
 }
+/// What decided a verdict, with the numbers the Sell table's short reason
+/// prints, so the page can word it in the player's language. `reasons` keeps
+/// the full English detail for the tooltip.
+#[derive(Clone, Debug, Deserialize, Serialize, TS, PartialEq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Cause {
+    /// A new prime, `days` after release.
+    Released { days: u32 },
+    /// Returned to the drop tables for good on `date`.
+    Unvaulted { date: String, days: u32 },
+    /// The running Prime Resurgence sells it until `until`.
+    Reprint { until: String },
+    /// The running Prime Resurgence's relics drop it until `until`.
+    RelicReprint { until: String },
+    /// Vaulted `days` ago and still climbing toward its post-vault price.
+    PostVault { days: u32 },
+    /// At `pct`% of its 1-year high of `high` platinum.
+    YearHigh { pct: u32, high: u32 },
+    /// Expected to vault on `date`, `days` from now.
+    VaultSoon { date: String, days: u32 },
+    /// Nothing on the calendar moves it.
+    Settled,
+}
 #[derive(Clone, Debug, Deserialize, Serialize, TS, PartialEq)]
 pub struct Verdict {
     pub advice: Advice,
+    pub cause: Cause,
     pub reasons: Vec<String>,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, TS, PartialEq)]
@@ -233,6 +257,8 @@ const VAULT_SOON_DAYS: f64 = 60.0;
 /// measure; revisit it against the Prime Legends' own series.
 const UNVAULT_SELL_DAYS: f64 = 90.0;
 
+const YEAR_HIGH_PCT_CAP: f64 = 999.0;
+
 fn days_since(date: Option<&str>, now: f64) -> Option<f64> {
     Some(((now - date_ms(date?)?) / 86_400_000.0).floor())
 }
@@ -265,6 +291,16 @@ fn fixed_one(n: f64) -> String {
     } else {
         format!("{n:.1}")
     }
+}
+/// A whole count for [`Cause`]: the reasons already print these rounded, and
+/// a value out of range (never seen in a snapshot) saturates.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "saturating by design; the inputs are day counts and percentages"
+)]
+fn whole(n: f64) -> u32 {
+    n.round() as u32
 }
 fn pct(n: f64) -> String {
     format!("{}{}%", if n > 0.0 { "+" } else { "" }, rounded(n * 100.0))
@@ -356,6 +392,7 @@ fn advise(slug: &str, set: &str, request: AdvisorInput<'_>, reprint: &Reprint) -
         slope_reason(&mut reasons, slope);
         return Some(Verdict {
             advice: Advice::SellNow,
+            cause: Cause::Released { days: whole(days) },
             reasons,
         });
     }
@@ -372,6 +409,10 @@ fn advise(slug: &str, set: &str, request: AdvisorInput<'_>, reprint: &Reprint) -
         slope_reason(&mut reasons, slope);
         return Some(Verdict {
             advice: Advice::SellNow,
+            cause: Cause::Unvaulted {
+                date: unvaulted.unwrap_or_default().to_string(),
+                days: whole(days),
+            },
             reasons,
         });
     }
@@ -402,6 +443,11 @@ fn advise(slug: &str, set: &str, request: AdvisorInput<'_>, reprint: &Reprint) -
             } else {
                 format!("Prime Resurgence relics also drop it until {end}")
             }];
+            let cause = if reprinted {
+                Cause::Reprint { until: end }
+            } else {
+                Cause::RelicReprint { until: end }
+            };
             let falling = slope.is_some_and(|s| s <= -0.05);
             reasons.push(match slope {
                 Some(s) if falling => format!("price falling: {} over 30 d", pct(s)),
@@ -414,6 +460,7 @@ fn advise(slug: &str, set: &str, request: AdvisorInput<'_>, reprint: &Reprint) -
                 } else {
                     Advice::Neutral
                 },
+                cause,
                 reasons,
             });
         }
@@ -447,6 +494,7 @@ fn advise(slug: &str, set: &str, request: AdvisorInput<'_>, reprint: &Reprint) -
             slope_reason(&mut reasons, slope);
             return Some(Verdict {
                 advice: Advice::Hold,
+                cause: Cause::PostVault { days: whole(days) },
                 reasons,
             });
         }
@@ -464,6 +512,12 @@ fn advise(slug: &str, set: &str, request: AdvisorInput<'_>, reprint: &Reprint) -
         slope_reason(&mut reasons, slope);
         return Some(Verdict {
             advice: Advice::SellNow,
+            cause: Cause::YearHigh {
+                // A snapshot whose year high is 0 has no ratio; the cell caps
+                // it rather than print a four-billion percent.
+                pct: whole((now / stats.high * 100.0).min(YEAR_HIGH_PCT_CAP)),
+                high: whole(stats.high),
+            },
             reasons,
         });
     }
@@ -475,6 +529,12 @@ fn advise(slug: &str, set: &str, request: AdvisorInput<'_>, reprint: &Reprint) -
     if let Some(days) = to_vault.filter(|d| *d < 0.0 && -*d <= VAULT_SOON_DAYS) {
         return Some(Verdict {
             advice: Advice::Hold,
+            cause: Cause::VaultSoon {
+                date: string(cal, "est_vault_date")
+                    .unwrap_or_default()
+                    .to_string(),
+                days: whole(-days),
+            },
             reasons: vec![format!(
                 "vault expected ~{} ({} d) - prices typically climb once relics stop dropping",
                 string(cal, "est_vault_date").unwrap_or_default(),
@@ -494,6 +554,7 @@ fn advise(slug: &str, set: &str, request: AdvisorInput<'_>, reprint: &Reprint) -
     slope_reason(&mut reasons, slope);
     Some(Verdict {
         advice: Advice::Neutral,
+        cause: Cause::Settled,
         reasons,
     })
 }

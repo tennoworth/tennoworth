@@ -413,56 +413,25 @@ describe('SettingsPanel', () => {
     expect(screen.getByRole('button', { name: 'Install update' })).toBeTruthy();
   });
 
-  it('requires confirmation before logging out of warframe.market', async () => {
-    const { theme } = fakeTheme();
-    const onwfmlogout = vi.fn().mockResolvedValue(undefined);
-    render(SettingsPanel, {
-      props: {
-        theme,
-
-        wfmStatus: { logged_in: true, unlocked: true },
-        onwfmlogout,
-      },
-    });
-
-    expect(account().getByText('Signed in · session unlocked')).toBeTruthy();
-    await fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
-    expect(onwfmlogout).not.toHaveBeenCalled();
-    await fireEvent.click(screen.getByRole('button', { name: 'Confirm log out' }));
-    expect(onwfmlogout).toHaveBeenCalledOnce();
-  });
-
-  it('keeps the logout confirmation open when removing the login fails', async () => {
+  it('keeps the sign-out question open with the reason when removing the sign-in fails', async () => {
     const { theme } = fakeTheme();
     const onwfmlogout = vi.fn().mockRejectedValue(new Error('permission denied'));
-    render(SettingsPanel, {
-      props: {
-        theme,
-
-        wfmStatus: { logged_in: true, unlocked: false },
-        onwfmlogout,
-      },
-    });
-
-    await fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Confirm log out' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('Couldn’t log out: permission denied');
-    expect(screen.getByRole('button', { name: 'Confirm log out' })).toBeTruthy();
+    render(SettingsPanel, { props: { theme, wfmStatus: { logged_in: true, unlocked: false }, onwfmlogout } });
+    await fireEvent.click(account().getByRole('button', { name: 'Sign out' }));
+    await fireEvent.click(within(account().getByRole('group')).getByRole('button', { name: 'Sign out now' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Couldn’t sign out: permission denied');
+    // Looked up again: a captured node would answer even after it left the page.
+    expect(within(account().getByRole('group')).getByRole('button', { name: 'Sign out now' })).toBeTruthy();
   });
 
   it('distinguishes locked and signed-out session states', async () => {
     const { theme } = fakeTheme();
-    render(SettingsPanel, {
-      props: { theme, wfmStatus: { logged_in: true, unlocked: false } },
-    });
-    expect(account().getByText('Signed in · session locked')).toBeTruthy();
-
+    render(SettingsPanel, { props: { theme, wfmStatus: { logged_in: true, unlocked: false } } });
+    expect(account().getByText('Signed in · locked')).toBeTruthy();
     cleanup();
-    render(SettingsPanel, {
-      props: { theme, wfmStatus: { logged_in: false, unlocked: false } },
-    });
-    expect(account().getByText('Not signed in')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
+    render(SettingsPanel, { props: { theme, wfmStatus: { logged_in: false, unlocked: false } } });
+    expect(account().getByText('Signed out')).toBeTruthy();
+    expect(account().queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
 });
 
@@ -579,7 +548,7 @@ describe('SettingsPanel automatic scanning', () => {
     expect(scan.getAttribute('href')).toBe('#settings-scan');
     expect(scan.textContent).toContain('On · every 15 min');
     expect(scan.textContent).toContain('Waiting for Warframe');
-    expect(strip.getByRole('link', { name: /warframe.market/ }).textContent).toContain('Signed in · session locked');
+    expect(strip.getByRole('link', { name: /warframe.market/ }).textContent).toContain('Locked');
     expect(document.getElementById('settings-scan')).toBe(screen.getByRole('region', { name: 'Automatic scan' }));
   });
 });
@@ -772,3 +741,62 @@ function pollingTransportForSections() {
     getPriceReportPreferences: async () => ({ enabled: false, available: false, sent_this_week: 0 }),
   } as unknown as DesktopCapabilities;
 }
+
+describe('warframe.market account', () => {
+  const theme = () => fakeTheme().theme;
+  const account = () => screen.getByRole('region', { name: 'warframe.market account' });
+
+  it('offers Sign in when signed out, and says what it is for', async () => {
+    const onwfmauth = vi.fn();
+    render(SettingsPanel, { props: { theme: theme(), wfmStatus: { logged_in: false, unlocked: false }, onwfmauth } });
+    const glance = screen.getByLabelText('Current state');
+    expect(glance.textContent).toContain('Sign in to list and show your status');
+    expect(within(account()).queryByRole('button', { name: 'Sign out' })).toBeNull();
+    await fireEvent.click(within(account()).getByRole('button', { name: 'Sign in' }));
+    expect(onwfmauth).toHaveBeenCalledWith('needs_login');
+  });
+
+  it('offers Unlock beside Sign out while locked, and never calls the session unlocked', async () => {
+    const onwfmauth = vi.fn();
+    render(SettingsPanel, { props: { theme: theme(), wfmStatus: { logged_in: true, unlocked: false }, onwfmauth } });
+    const glance = screen.getByLabelText('Current state');
+    expect(glance.textContent).toContain('Locked');
+    expect(glance.textContent).not.toMatch(/unlocked/i);
+    const buttons = within(account()).getAllByRole('button').map((b) => b.textContent?.trim()).filter((name) => name === 'Unlock' || name === 'Sign out');
+    expect(buttons).toEqual(['Unlock', 'Sign out']);
+    await fireEvent.click(within(account()).getByRole('button', { name: 'Unlock' }));
+    expect(onwfmauth).toHaveBeenCalledWith('needs_unlock');
+  });
+
+  it('asks before signing out, starts on Cancel, and Escape backs out', async () => {
+    const onwfmlogout = vi.fn(async () => {});
+    render(SettingsPanel, { props: { theme: theme(), wfmStatus: { logged_in: true, unlocked: true }, onwfmlogout } });
+    const signOut = within(account()).getByRole('button', { name: 'Sign out' });
+    await fireEvent.click(signOut);
+    const question = within(account()).getByRole('group', { name: 'Sign out of warframe.market on this device?' });
+    const cancel = within(question).getByRole('button', { name: 'Cancel' });
+    await waitFor(() => expect(document.activeElement).toBe(cancel));
+    await fireEvent.keyDown(cancel, { key: 'Escape' });
+    await waitFor(() => expect(within(account()).queryByRole('group')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(signOut));
+    expect(onwfmlogout).not.toHaveBeenCalled();
+    // Escape on the button that opened the question closes it too.
+    await fireEvent.click(signOut);
+    await fireEvent.keyDown(signOut, { key: 'Escape' });
+    await waitFor(() => expect(within(account()).queryByRole('group')).toBeNull());
+    await fireEvent.click(signOut);
+    await fireEvent.click(within(within(account()).getByRole('group')).getByRole('button', { name: 'Sign out now' }));
+    await waitFor(() => expect(onwfmlogout).toHaveBeenCalledOnce());
+  });
+
+  it('keeps a failed sign-out’s reason on screen when the status is read again', async () => {
+    const view = render(SettingsPanel, { props: { theme: theme(), wfmStatus: { logged_in: true, unlocked: true }, onwfmlogout: async () => {
+      await view.rerender({ wfmStatus: { logged_in: true, unlocked: true } });
+      throw new Error('Resume or discard the saved batch first.');
+    } } });
+    await fireEvent.click(within(account()).getByRole('button', { name: 'Sign out' }));
+    await fireEvent.click(within(within(account()).getByRole('group')).getByRole('button', { name: 'Sign out now' }));
+    expect((await within(account()).findByRole('alert')).textContent).toMatch(/Couldn’t sign out: .*saved batch/);
+    expect(within(account()).getByRole('group', { name: 'Sign out of warframe.market on this device?' })).toBeTruthy();
+  });
+});

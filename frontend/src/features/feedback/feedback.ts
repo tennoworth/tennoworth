@@ -99,6 +99,7 @@ const categoryText: Record<string, string> = {
   connection_error: 'the connection failed',
   unclassified_error: 'an unrecognized error',
   keyring_unavailable: 'the system keyring did not answer',
+  key_file_unreadable: 'the sign-in key file could not be read',
   key_unsaved: 'the sign-in key could not be saved',
   signin_window_failed: 'the sign-in window failed',
   wfm: 'warframe.market returned an error',

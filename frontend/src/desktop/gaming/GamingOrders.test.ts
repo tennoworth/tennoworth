@@ -1,11 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, screen } from '@testing-library/svelte';
+import { cleanup, screen, waitFor } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import GamingOrders from './GamingOrders.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { Market } from '../../contracts/data';
 import type { OrderQuantity, OwnOrder, QuantityKind } from '../../contracts/generated/desktop';
 import { installTauri, removeTauri } from '../../dev/testing/test-utils';
+import { DesktopCmdError } from '../../contracts/errors';
 
 afterEach(() => { cleanup(); removeTauri(); });
 
@@ -23,7 +24,7 @@ it('shows an unfixable kept-copies listing as a row with nothing to press', asyn
   const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel'), listing('stock', 'Stock')]), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
   render(GamingOrders, { props: {
     input: { transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market },
-    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(),
+    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
   } });
   await screen.findByText(/leave 2 copies/);
   const fix = screen.getByRole('button', { name: /Stock/ });
@@ -42,7 +43,7 @@ it('lists every issue of one listing as its own row', async () => {
   const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel')]), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
   render(GamingOrders, { props: {
     input: { transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market },
-    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(),
+    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
   } });
   await screen.findByText(/other listings take the same copies/);
   await screen.findByRole('button', { name: /Barrel/ });
@@ -56,7 +57,7 @@ it('offers the keep rules on a kept-copies listing with nothing to lower to', as
   const onkeeprules = vi.fn();
   render(GamingOrders, { props: {
     input: { transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market, onkeeprules },
-    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(),
+    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
   } });
   await screen.findByText(/leave no copy/);
   const row = screen.getByRole('button', { name: /Barrel/ });
@@ -73,10 +74,93 @@ it('shows a verdict the app cannot vouch for as a row with nothing to press', as
   const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel')]), updateOrder: vi.fn(), applyQuantityFix: vi.fn() } as unknown as DesktopCapabilities;
   render(GamingOrders, { props: {
     input: { transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market },
-    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(),
+    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
   } });
   await screen.findByText(/check the listing yourself/);
   expect(screen.queryByRole('button', { name: /Barrel/ })).toBeNull();
   // Advice is to check, never a fix the pad can make.
   expect(screen.getByRole('status').textContent).toContain('1 to check');
+});
+
+// A refresh that fails keeps the orders already loaded and shows the error
+// above them, with Retry; only a first load that fails has nothing to keep.
+it('keeps the loaded orders when a refresh fails', async () => {
+  desktop({});
+  const fetchOrders = vi.fn().mockResolvedValueOnce([listing('barrel', 'Barrel')]).mockRejectedValue(new Error('network down'));
+  const transport = { fetchOrders, updateOrder: vi.fn() } as unknown as DesktopCapabilities;
+  const market = { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market;
+  const view = render(GamingOrders, { props: {
+    input: { transport, market, sessionEpoch: 0 },
+    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
+  } });
+  await screen.findByText('Barrel');
+  await view.rerender({ input: { transport, market, sessionEpoch: 1 } });
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't refresh orders: network down");
+  expect(screen.getByText('Barrel')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+});
+
+it.each([true, false])('tries the saved sign-in once without a dialog, and offers Unlock and Sign in again when it fails (opens: %s)', async (opens) => {
+  installTauri(vi.fn(async (cmd: string) => cmd === 'order_verdicts' ? { evidence: { kind: 'watched' }, orders: {}, checked: { count: 0, of: 0 }, watched_until: null } : null), undefined);
+  const fetchOrders = vi.fn().mockRejectedValue(new DesktopCmdError('needs_unlock', 'Opening your saved warframe.market sign-in.'));
+  const market = { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market;
+  const onconnect = vi.fn(); const onsignin = vi.fn();
+  const onauthrequired = vi.fn(async () => {
+    if (!opens) return;
+    fetchOrders.mockResolvedValue([listing('barrel', 'Barrel')]);
+    await view.rerender({ input: { transport, market, onauthrequired, sessionEpoch: 1 }, wfmStatus: { logged_in: true, unlocked: true } });
+  });
+  const transport = { fetchOrders, updateOrder: vi.fn() } as unknown as DesktopCapabilities;
+  const view = render(GamingOrders, { props: {
+    input: { transport, market, onauthrequired, sessionEpoch: 0 },
+    active: true, wfmStatus: { logged_in: true, unlocked: false }, onconnect, onsignin,
+  } });
+  await waitFor(() => expect(onauthrequired).toHaveBeenCalledWith('needs_unlock'));
+  if (opens) {
+    await screen.findByText('Barrel');
+  } else {
+    await screen.findByText('Unlock warframe.market to see your listings.');
+    screen.getByRole('button', { name: 'Unlock warframe.market' }).click();
+    screen.getByRole('button', { name: 'Sign in again' }).click();
+    expect(onconnect).toHaveBeenCalledOnce();
+    expect(onsignin).toHaveBeenCalledOnce();
+  }
+  expect(onauthrequired).toHaveBeenCalledOnce();
+});
+
+// The status can still say unlocked when the fetch finds the session locked.
+it('trusts the fetch over a stale status, and offers Sign in once the saved sign-in is gone', async () => {
+  installTauri(vi.fn(async () => null), undefined);
+  const fetchOrders = vi.fn().mockRejectedValue(new DesktopCmdError('needs_unlock', 'Opening your saved warframe.market sign-in.'));
+  const transport = { fetchOrders, updateOrder: vi.fn() } as unknown as DesktopCapabilities;
+  const market = { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market;
+  const view = render(GamingOrders, { props: {
+    input: { transport, market, onauthrequired: vi.fn() },
+    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
+  } });
+  await screen.findByText('Unlock warframe.market to see your listings.');
+  // The quiet attempt found nothing to open, and native removed the file.
+  await view.rerender({ wfmStatus: { logged_in: false, unlocked: false } });
+  await screen.findByText('Sign in to warframe.market to see your listings.');
+  expect(screen.getByRole('button', { name: 'Sign in to warframe.market' })).toBeTruthy();
+});
+
+it('marks Unlock busy while the quiet attempt runs, and holds Sign in again', async () => {
+  installTauri(vi.fn(async () => null), undefined);
+  const fetchOrders = vi.fn().mockRejectedValue(new DesktopCmdError('needs_unlock', 'Opening your saved warframe.market sign-in.'));
+  const transport = { fetchOrders, updateOrder: vi.fn() } as unknown as DesktopCapabilities;
+  const market = { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market;
+  const onsignin = vi.fn();
+  const view = render(GamingOrders, { props: {
+    input: { transport, market, onauthrequired: vi.fn() },
+    active: true, wfmStatus: { logged_in: true, unlocked: false }, unlocking: true, onconnect: vi.fn(), onsignin,
+  } });
+  const unlock = await screen.findByRole('button', { name: 'Unlocking…' });
+  expect(unlock.getAttribute('aria-busy')).toBe('true');
+  screen.getByRole('button', { name: 'Sign in again' }).click();
+  expect(onsignin).not.toHaveBeenCalled();
+  await view.rerender({ unlocking: false });
+  await screen.findByRole('button', { name: 'Unlock warframe.market' });
+  screen.getByRole('button', { name: 'Sign in again' }).click();
+  expect(onsignin).toHaveBeenCalledOnce();
 });

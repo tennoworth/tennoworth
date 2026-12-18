@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
-use market_domain::advisor::{advise_slugs, Advice, AdvisorInput};
+use market_domain::advisor::{advise_slugs, AdvisorInput};
 use market_domain::math::sell_priority;
 use market_domain::planners::{
     allocate_sets, complete_sets, AllocateSetsRequest, PartStock, PlannerOwned, PlannerRequest,
@@ -66,7 +66,7 @@ pub fn rank_sellables(
             price: sell_priority::clearing_price(&priced),
             score: score.sell_score,
             patience: score.patience,
-            hold: entry.hold(),
+            timing: entry.timing(),
             avg: entry.avg,
         });
     }
@@ -148,6 +148,8 @@ impl MarketData {
                         .map(|p| (p.slug.clone(), p.required))
                         .collect(),
                     takes_copies: set.set_wins,
+                    set_low_sell: None,
+                    set_vol: None,
                 })
                 .collect(),
             parts: copies
@@ -182,9 +184,10 @@ impl MarketData {
 
 /// What Top picks name from `rows`, at most `cap`: the calendar advisor's
 /// sell-now rows first, then best score, leaving out a row under the default
-/// preset's price floor, a slow book, a price near its 90-day low, a long-tail
-/// score and a row the advisor says to hold. The tray and the evening digest
-/// both list these, so neither can offer a row Sell's Top picks leave out.
+/// preset's price floor, a slow book, a long-tail score and a row Sell's
+/// Advice column says to wait on (`sell_filter::row_advice`, the answer the
+/// table shows). The tray and the evening digest both list these, so neither
+/// can offer a row Sell's Top picks leave out.
 /// Sell asks the advisor by default, so this does too; `market` is the raw
 /// snapshot the advisor reads its calendar from.
 pub fn top_picks(rows: &[SellableRow], market: &Value, now: i64, cap: usize) -> Vec<SellableRow> {
@@ -202,14 +205,22 @@ pub fn top_picks(rows: &[SellableRow], market: &Value, now: i64, cap: usize) -> 
     let candidates: Vec<_> = shown
         .iter()
         .map(|r| {
-            let advice = advice.get(&r.slug).map(|verdict| &verdict.advice);
+            let verdict = advice.get(&r.slug);
+            let answer = sell_filter::row_advice(
+                verdict.map(|v| &v.advice),
+                verdict.map(|v| &v.cause),
+                &r.timing,
+            );
             sell_priority::PickCandidate {
                 sellable: r.sellable_qty as f64,
                 patience: r.patience,
-                hold: r.hold,
+                hold: answer.is_some_and(|a| a.act == Some(sell_filter::Act::Wait)),
                 score: r.score,
-                advised_hold: advice == Some(&Advice::Hold),
-                sell_now: advice == Some(&Advice::SellNow),
+                advised_hold: false,
+                sell_now: answer.is_some_and(|a| {
+                    a.act == Some(sell_filter::Act::SellNow)
+                        && a.basis == sell_filter::Basis::Calendar
+                }),
             }
         })
         .collect();
@@ -239,6 +250,7 @@ pub fn build_notification(sellables: &[SellableRow]) -> Option<ScanNotification>
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use market_domain::scoring::Timing;
 
     /// A fixture list's name, its rows and the names it picks, in order.
     pub(crate) type PickList = (String, Vec<SellableRow>, Vec<String>);
@@ -275,7 +287,7 @@ pub(crate) mod tests {
                 price: 10.0,
                 score: case["score"].as_f64().unwrap(),
                 patience: case["patience"].as_bool().unwrap(),
-                hold: case["timing"] == "hold",
+                timing: serde_json::from_value(case["timing"].clone()).unwrap_or(Timing::Neutral),
                 avg: case["avg"].as_f64().unwrap_or(f64::INFINITY),
             }
         };
@@ -326,6 +338,81 @@ pub(crate) mod tests {
                 .collect();
             assert_eq!(picked, picks, "{name}");
         }
+    }
+
+    #[test]
+    fn a_dip_the_calendar_overrules_is_still_a_pick_as_on_sells_table() {
+        let now = market_domain::stamp::parse_rfc3339("2026-09-04T13:00:00Z")
+            .unwrap()
+            .as_second();
+        let market = json!({"calendar": {
+            "primes": {
+                "fresh_prime_set": {"released": "2026-09-01"},
+                "reprint_prime_set": {"vaulted": true, "vault_date": "2024-01-01"},
+                "high_reprint_prime_set": {"vaulted": true, "vault_date": "2024-01-01"},
+                "held_prime_set": {"vaulted": false, "est_vault_date": "2026-09-14"},
+            },
+            "resurgence_current": {"from": "2026-09-01", "to": "2026-09-20", "frames": ["reprint_prime_set", "high_reprint_prime_set"]},
+        }});
+        let row = |slug: &str, score: f64, timing: Timing| SellableRow {
+            name: slug.to_owned(),
+            slug: slug.to_owned(),
+            sellable_qty: 1,
+            price: 10.0,
+            score,
+            patience: false,
+            timing,
+            avg: 10.0,
+        };
+        let dip = |slug: &str| row(slug, 50.0, Timing::Hold);
+        let rows = [
+            dip("fresh_prime_set"),
+            dip("reprint_prime_set"),
+            dip("held_prime_set"),
+            dip("plain_mod"),
+            row("high_reprint_prime_set", 30.0, Timing::Peak),
+        ];
+        let picked: Vec<_> = top_picks(&rows, &market, now, sell_priority::MAX_PICKS)
+            .into_iter()
+            .map(|r| r.name)
+            .collect();
+        // Sell now and a reprint note never read Wait; a calendar hold and a
+        // plain dip do. A reprint at its high is the calendar's Sell now, so it
+        // joins the sell-now rows ahead of a higher-scored reprint note.
+        assert_eq!(
+            picked,
+            [
+                "fresh_prime_set",
+                "high_reprint_prime_set",
+                "reprint_prime_set"
+            ]
+        );
+    }
+
+    // A snapshot without a 48h median: Sell reads the 90-day median in its
+    // place, which sits at the channel's floor, and says Wait.
+    #[test]
+    fn a_dip_without_a_current_median_is_no_pick_as_on_sells_table() {
+        let market: MarketData = serde_json::from_value(json!({
+            "items": {"dip_mod": {
+                "low_sell": 110, "top_buy": 100, "vol": 20, "avg": 110,
+                "median_90d": 110, "donch_top_90d": 200, "donch_bot_90d": 100,
+            }},
+        }))
+        .unwrap();
+        let timing = market.items["dip_mod"].timing();
+        assert_eq!(timing, Timing::Hold);
+        let row = SellableRow {
+            name: "dip_mod".to_owned(),
+            slug: "dip_mod".to_owned(),
+            sellable_qty: 1,
+            price: 110.0,
+            score: 50.0,
+            patience: false,
+            timing,
+            avg: 110.0,
+        };
+        assert!(top_picks(&[row], &json!({}), 0, sell_priority::MAX_PICKS).is_empty());
     }
 
     fn set_market(set_low_sell: f64) -> MarketData {

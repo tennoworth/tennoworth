@@ -10,11 +10,13 @@
   import { humanError } from '../../contracts/errors';
   import { t } from '../../i18n/i18n.svelte';
   import Pager from '../../ui/Pager.svelte';
+  import LoadingRows from '../../ui/LoadingRows.svelte';
   import { pageWindow } from '../../ui/paging';
   let { onopen, onsettings }: { onopen: (target: NotificationTarget) => void; onsettings: () => void } = $props();
   let entries = $state<NotificationEntry[]>([]);
   let loading = $state(true);
   let error = $state('');
+  let loaded = $state(false);
   let busy = $state(false);
   let confirmClear = $state(false);
   let unreadOnly = $state(false);
@@ -39,7 +41,7 @@
   let request = 0;
   async function load() {
     const current = ++request;
-    try { const rows = await desktopNotifications(); if (current === request) { entries = rows; error = ''; } }
+    try { const rows = await desktopNotifications(); if (current === request) { entries = rows; loaded = true; error = ''; } }
     catch (e) { if (current === request) error = humanError(e); }
     finally { if (current === request) loading = false; }
   }
@@ -78,11 +80,11 @@
     <button class="btn" disabled={!entries.some(n => !n.read)} use:pending={busy} onclick={markAll}>{t('inbox.markAll')}</button>
     <button class="btn clear-history" disabled={!entries.length} use:pending={busy} onclick={() => { confirmClear = true; focusLater(() => document.querySelector<HTMLElement>('.clear-confirm .keep')); }}>{t('inbox.clear')}</button></div>
     <label><input type="checkbox" class="unread-only" bind:checked={unreadOnly} onchange={() => (page = 0)} /> {t('inbox.unreadOnly')}</label>
-    <span class="history-count">{t('inbox.count', { unread, count: entries.length })}</span>
+    {#if loaded}<span class="history-count">{t('inbox.count', { unread, count: entries.length })}</span>{/if}
   </div>
   {#if confirmClear}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape backs out of the confirmation.) -->
-    <div class="ui-notice ui-toolbar clear-confirm" data-tone="warn" role="group" aria-labelledby="clear-question"
+    <div class="ui-notice ui-toolbar clear-confirm" role="group" aria-labelledby="clear-question"
       onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelClear(); } }}>
       <span id="clear-question">{t('inbox.clearAsk')}</span>
       <button class="btn bad" use:pending={busy} onclick={() => action(async () => { await desktopClearNotifications(); confirmClear = false; focusLater(() => document.querySelector<HTMLElement>('.inbox-controls .btn')); })}>{t('inbox.clearConfirm')}</button>
@@ -90,7 +92,7 @@
     </div>
   {/if}
   {#if error}<div class="ui-notice" data-tone="bad" role="alert">{error} <button class="btn xs" use:pending={busy} onclick={load}>{t('inbox.retry')}</button></div>{/if}
-  {#if loading}<p role="status">{t('inbox.loading')}</p>
+  {#if !loaded}{#if loading}<LoadingRows framed label={t('inbox.loading')} />{/if}
   {:else if !visible.length && !error}<p class="caught-up" tabindex="-1">{t(unreadOnly ? 'inbox.caughtUp' : 'inbox.empty')}</p>
   {:else}
     <ol class="history" bind:this={historyEl}>

@@ -97,7 +97,7 @@
   {/if}
   {#if asking}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape backs out of the confirmation.) -->
-    <div class="ui-notice ui-toolbar history-confirm" data-tone="warn" role="group" aria-labelledby="problems-question"
+    <div class="ui-notice ui-toolbar history-confirm" role="group" aria-labelledby="problems-question"
       onkeydown={(event) => { if (event.key === 'Escape' && !working) { event.preventDefault(); event.stopPropagation(); closeQuestion(); } }}>
       <span id="problems-question">{t(asking === 'off' ? 'problems.askOff' : 'problems.askClear')}</span>
       <button type="button" class="btn bad" use:pending={working} onclick={confirmed}>{t(asking === 'off' ? 'problems.confirmOff' : 'problems.confirmClear')}</button>
@@ -111,7 +111,7 @@
       <button type="button" class="btn xs" use:pending={working} onclick={() => retry(action)}>{t('problems.retry')}</button>
     </div>
   {/if}
-  {#if history?.available && !history.saved}<p class="note warn">{t('problems.notSaved')}</p>{/if}
+  {#if history?.available && !history.saved}<p class="note bad">{t('problems.notSaved')}</p>{/if}
   {#if history?.available}
     <details class="more" ontoggle={(event) => { if (event.currentTarget.open) void load(); }}>
       <summary>{t('problems.view')}</summary>
@@ -143,5 +143,5 @@
   .entries span { color: var(--muted); }
   .history-confirm, .failure { margin: var(--s3) var(--inset) 0; }
   .note { margin: var(--s3) var(--inset) 0; font-size: var(--text-control); color: var(--muted); }
-  .note.warn { color: var(--warn); }
+  .note.bad { color: var(--bad); }
 </style>

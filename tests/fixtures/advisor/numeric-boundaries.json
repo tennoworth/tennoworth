@@ -42,6 +42,7 @@
       "result": {
         "example_prime_set": {
           "advice": "sell_now",
+          "cause": {"kind": "year_high", "pct": 999, "high": 0},
           "reasons": [
             "at Infinity% of its 1-year high (0p)"
           ]
@@ -92,6 +93,7 @@
       "result": {
         "example_prime_set": {
           "advice": "neutral",
+          "cause": {"kind": "settled"},
           "reasons": [
             "not vaulted",
             "at 4503599627370497% of its 1-year high",
@@ -144,6 +146,7 @@
       "result": {
         "example_prime_set": {
           "advice": "neutral",
+          "cause": {"kind": "settled"},
           "reasons": [
             "not vaulted",
             "at 1e+23% of its 1-year high",
@@ -321,6 +324,7 @@
       "result": {
         "example_prime_set": {
           "advice": "sell_now",
+          "cause": {"kind": "year_high", "pct": 100, "high": 10},
           "reasons": [
             "at 100% of its 1-year high (10p)",
             "30 d move +Infinity%"
@@ -372,6 +376,7 @@
       "result": {
         "example_prime_set": {
           "advice": "neutral",
+          "cause": {"kind": "settled"},
           "reasons": [
             "not vaulted",
             "at Infinity% of its 1-year high",
@@ -425,6 +430,7 @@
       "result": {
         "example_prime_set": {
           "advice": "sell_now",
+          "cause": {"kind": "year_high", "pct": 100, "high": 10},
           "reasons": [
             "at 100% of its 1-year high (10p)",
             "30 d move 0%"
@@ -476,6 +482,7 @@
       "result": {
         "example_prime_set": {
           "advice": "neutral",
+          "cause": {"kind": "settled"},
           "reasons": [
             "not vaulted",
             "at 100% of its 1-year high",

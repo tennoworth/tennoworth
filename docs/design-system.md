@@ -62,15 +62,58 @@ The active look is `yorha`; the resolved modes are `light` and `dark`.
 | Decoration | `--faint`, `--hairline`, `--dot`, `--grid`, `--hatch` | Nonessential ornament only; `--faint` never colours readable text, missing-data dashes included |
 | Boundaries | `--border`, `--rule`, `--rule-ink`, `--hairline` | Solid outer outlines in `--border`; inner dividers are a solid, faded line (`1px var(--rule) var(--hairline)`, or `var(--rule-ink)` where the default look wants the outline colour). A free-standing rule (no box to border) is a 1px background, which WebKit snaps to whole pixels. Dotted and dashed are kept for meaning, never separation: disabled controls, fact tags, estimated dates, add actions and data guides |
 | Emphasis | `--accent`, `--on-accent`, `--ink-bar`, `--on-ink`, `--on-ink-muted` | Use matching foreground/background pairs |
-| Title rails | `--rail-bg`, `--rail-fg`, `--rail-muted`, `--rail-edge` | Panel, card, FAQ and dialog title rails. Light: the ink bar. Dark: a raised `--panel-2` band under a 2px rag rule, because the ink fill is reserved for selected state |
+| Title rails | `--rail-bg`, `--rail-fg`, `--rail-muted`, `--rail-edge`, `--rail-hover` | Panel, card, FAQ and dialog title rails. Light: the ink bar. Dark: a raised `--panel-2` band under a 2px rag rule, because the ink fill is reserved for selected state. `--rail-hover` is the hover fill of a control on a rail |
 | Row interaction | `--row-selected`, `--row-selected-hover` | Restrained selected-table fills; hover preserves selection, focus adds an outline |
-| Meaning | `--good`, `--warn`, `--bad`, `--ducat`, `--vault`, `--routine` | Success, caution, error, ducat data, vaulted status, and the player's own routines on the Calendar; not decoration |
+| Meaning | `--good`, `--warn`, `--bad`, `--vault`, `--routine` | One meaning each (see One meaning per colour), then vaulted status and the player's own routines on the Calendar; not decoration |
 | Type | `--font-ui`, `--font-body`, `--font-mono` | Headings/labels, reading, numeric/technical data |
 | Type scale | `--text-caption`, `--text-control`, `--text-body`, `--text-section`, `--text-heading`, `--text-dialog-title`, `--text-metric`, `--text-metric-lg`, `--text-statement`, `--leading-body`, `--leading-control` | Shared text roles and line heights; extend centrally rather than per panel |
 | Rhythm | `--s1` through `--s6`, `--inset`, `--gutter`, `--stack`, `--cell` | Shared spacing and contextual insets |
 | Density | `--ctl-xs`, `--ctl`, `--ctl-lg`, `--row`, `--row-cf`, `--head`, `--rail`, `--bar`, `--strip` | Baseline sizes, not clipping constraints |
 | Shape and layering | `--radius-*`, `--shadow-offset`, `--shadow-pop`, `--scrim` | Square active-theme shapes and restrained overlay separation |
 | Stacking | `--layer-chrome`, `--layer-menu`, `--layer-popover`, `--layer-modal`, `--layer-toast` | Header, menus, floating panels, review overlays, and notifications |
+
+### One meaning per colour
+
+Each status hue means one thing everywhere, so a player who has learned it once
+can trust it on every screen.
+
+| Colour | Token | Means only | For example |
+|---|---|---|---|
+| Green | `--good` | Worth acting on, or money gained | Sell now, a watch that hit, a sale's plat, a send that worked, keep rules applied |
+| Amber | `--warn` | Don't fully trust this | Old or cached prices, estimates, incomplete data, a thin market |
+| Red | `--bad` | Something broke | Errors, failed sends, invalid values, blocked rows |
+| Ink | `--fg`, `--muted` | Everything else | Price direction, purchases and costs, ducats, plain notices, action edges, categories, limits and shortfalls (no trades left, the watch cap, ducats short) |
+
+- Colour is never alone: a word, a sign or a shape always carries the meaning,
+  and the hue repeats it.
+- Caution is dashed as well as amber. Wherever `--warn` draws an edge, border,
+  outline or underline (warn-toned notices, caution tags and chips, a field
+  with a caution), the line is dashed, as estimated Calendar dates already are.
+  An element that owns a left border dashes it; one whose text or row rule
+  must not move takes the shared `.caution-edge`, which draws the dashed edge
+  over its left side without taking width. An inset shadow cannot be dashed,
+  so amber never draws one.
+- Direction is ink. Which way a price, share, count or disposition moved is
+  shown by ▲▼ and signs in ink; a move is not a verdict. A purchase is `−20p`
+  in ink, never red.
+- The action edge is ink. A banner or row that offers a next step (an update,
+  a price-watch hit, a new scan, the tray hint, going online, a listing to
+  fix) takes a solid `--fg` edge (`.action-banner`, or `.action-edge` where
+  the row's text must not move), not amber. Counts of things to fix (the
+  Orders badge, Needs fixing, the Issues filter, the health chips) are ink
+  with weight; a fix verdict the app cannot vouch for, and a drift read off
+  the snapshot, keep the dashed amber.
+- Ducats are ink: the column, unit or word says ducats. `--vault` and
+  `--routine` mark categories, never status, and Calendar kinds use ink tones
+  and those two hues; several share a tone, so a kind is named in words
+  wherever it is drawn.
+- Thin is a caution wherever it shows: the dashed `thin` tag, the dashed
+  set-liquidity word and the dash-underlined Demand word.
+- `design-system.test.ts` fails on a solid amber edge (the dash must end up
+  on every side the amber is drawn, read in declaration order), an amber inset
+  shadow, an amber underline that is not dashed, an amber fill with no dashed
+  outline, `--warn` handed to a custom property, a coloured direction class,
+  or `--ducat`.
 
 - IBM Plex Sans Condensed (`--font-ui`) is for headings and short labels. Uppercase and
   tracking stay limited to short labels, not paragraphs or long item names.
@@ -142,16 +185,22 @@ scoping: a class defined inside one component is not a shared primitive.
 Current shared selectors in `app.css`: `.btn` with `primary`, `ghost`, `bad`,
 `xs`, and `lg` variants; `.wrap.tw` and `table.tw`; `dialog.cryptobox`;
 `.ui-panel`, `.view-header` with `.vh-end`, `.ui-totals`, `.general-banner`, `.ui-stack`, `.ui-toolbar`,
-`.ui-field`, `.ui-input`, `.ui-notice`, `.ui-segmented`, `.shimmer-field`, and `.tag`. Notices use
-`data-tone="good|warn|bad"` for their semantic edge, with explicit readable text
-for meaning. Keep feature-specific sizing local. These selectors are opt-in;
+`.ui-field`, `.ui-input`, `.ui-notice`, `.ui-segmented`, `.shimmer-field`, `.action-banner`,
+`.caution-edge`, `.action-edge`, and `.tag`. Notices use
+`data-tone="good|warn|bad"` for their semantic edge (the warn edge dashed), with
+explicit readable text for meaning; a plain informational notice takes no tone. Keep feature-specific sizing local. These selectors are opt-in;
 do not globally restyle similarly named legacy component classes by accident.
 Inline status tags use the one `.tag` primitive in `app.css`; components may
 position a tag but never recolour it. The border style carries the kind as well
-as the hue: solid for advice (`peak`, `flip`, `hold`, `drop`, `deal`, `stale`, advisor
-verdicts, the Rivens roll verdicts `roll-sellable`, `roll-almost` and `roll-weak`, the set-or-parts verdict `set-wins`, and neutral `patience`/`crowded`/`cheap`/`skip`), dotted for facts (`vaulted`, `soon`, `auto`,
-`aug`, `thin`, `unpriced`, `relic-tag`, `set`). Vaulted uses `--vault`; no tag uses
-`--bad`. Filter chips that select by a tag reuse its class.
+as the hue: solid for advice (`peak`, `flip`, `hold`, `deal`, the Sell verdicts
+`advice-sell_now` and `wait` and the verdictless notes `falling` and `reprint`,
+advisor verdicts, the Rivens roll verdicts `roll-sellable`, `roll-almost` and
+`roll-weak`, the set-or-parts verdict `set-wins`, and neutral `cheap`/`skip`),
+dotted for facts (`vaulted`, `soon`, `auto`, `aug`, `unpriced`, `relic-tag`,
+`set`, `patience`, `crowded`), dashed for cautions (`stale`, `thin`).
+Only advice that says act now is green; waiting verdicts (`hold`, `wait`,
+`roll-almost`) are ink. Vaulted uses `--vault`; cautions use `--warn`; no tag
+uses `--bad`. Filter chips that select by a tag reuse its class.
 Use `table.tw.fixed` when declaring fixed column proportions; setting only
 `table-layout: fixed` leaves the automatic item-column sizing rule active and
 can collapse numeric columns. Verify every column, not just document overflow.
@@ -221,7 +270,7 @@ its neighbour. Orders to
 fix and Baro's countdown are sidebar badges beside the views they open; the
 strip keeps them only on the first-run landing, which has no sidebar. The
 strip's activity cell is the one place scans, listing sends, visibility
-changes and live checks report: a caution square while busy, then the result,
+changes and live checks report: an ink square while busy, then the result,
 which stays until something replaces it. An older result never replaces work
 still in progress.
 Existing analytical table variants retain their feature-specific column layouts.
@@ -243,7 +292,33 @@ already listed · K left today", and the batch adds a muted count of live
 listings outside it. With the orders unread the batch goes on the estimates
 under a warn notice; when a listing changes under an open review, the review
 plans the batch again, says so in one status line, keeps what was typed on
-unchanged rows, and sends nothing in that click. Its expanded listing review scrolls as a whole in short windows
+unchanged rows, and sends nothing in that click. A set is offered only when it
+sells better than its parts, the answer Sell and Set picks give
+(`planners::sells_as_set`), and it is held on the Wait its Sell row gives
+(`sell_filter::set_advice`); its
+parts' copies go to the set first, and its row names the parts by their short
+names and what they ask together; a set left out names the parts that wait
+with it. A batch row lists at the market's clearing price, the price Sell and
+My orders show. One more than 30% under or over the 48h average carries a
+one-line marker under the ask on the dashed `--warn` edge ("▼ 33%" or
+"▲ 41%", the native signed percent rounded away from the band so it never
+reads 30%), and the full caution as visible text in the Why column ("33%
+under the 48h average (29.5p): check before sending."); the player decides.
+At the first fitting step the Why column keeps 14rem, so in English and
+German at 1200x480 and 1360x880 a cautioned row is no taller than the same
+row without the caution; at the narrower steps it gives way like the other
+columns. A row that relists a live
+order shows the price change per copy ("Relists 5 · 26p → 20p"), whatever lot
+the order is listed in. Review batch says beside itself why it is off (a saved
+batch, an unknown allowance, a budget out of range); an empty batch leads with
+the reason when every item shares it (in English only, since the planner
+words its reasons in English), and the excluded list opens when it is
+short. With an interrupted batch saved, its banner shows here as on Sell, its
+items are left out of the plan, and Review batch stays off until it is resumed
+or discarded. The banner names the items it still holds ("Waiting: Primed
+Flow ×2, …") and asks before Discard in a plain inline question row, with no
+tone edge of its own and the destructive button red; Keep it takes focus,
+Escape backs out to Discard, and after a discard focus returns to the view. Its expanded listing review scrolls as a whole in short windows
 while keeping a usable table region; before/after order details must not collapse
 the editable rows. The keyboard boundary also handles focus moving to the document
 when a focused refresh button temporarily disables itself.
@@ -266,16 +341,16 @@ narrow and enlarged layouts. This is a measured layout value, not a fixed spacer
 
 | Pattern | Contract |
 |---|---|
-| Panels and title rails | Clear heading, restrained inversion, faded internal separation. Panel and dialog titles are always rails; controls may sit in a rail, status chips may not; titles and adjacent status copy may wrap. Anything placed on a rail uses the `--rail-*` pair, whatever its heading level; rail buttons are outlined in that pair rather than filled |
+| Panels and title rails | Clear heading, restrained inversion, faded internal separation. Panel and dialog titles are always rails; controls may sit in a rail, status chips may not; titles and adjacent status copy may wrap. Anything placed on a rail uses the `--rail-*` pair, whatever its heading level; rail buttons are outlined in that pair rather than filled. A hovered rail control takes `--rail-hover` (`--rail-fg` 14% into `--rail-bg`) with `--rail-fg` text, never the paper `--hover` or the ink inversion, which on the light bar is the bar itself; its focus ring is `--rail-fg`. The rail surfaces are one list in `app.css`, repeated in the focus-ring rule and the two hover rules; `design-system.test.ts` keeps the three copies identical, fails when a rule paints `--rail-bg` on a surface missing from the list, and fails when a shared hover that fills a button with paper or ink would outrank the rail hover. A tab group on a rail marks its selected tab as the inversion (`--rail-fg` fill, `--rail-bg` text), as `.ui-segmented` does. Select Controls on rails in the living styleguide's Data state control |
 | Toolbars | Group related controls; allow wrapping without changing the logical or keyboard order. A control row that mixes labelled fields with a button aligns their control edges (bottom-aligned) and gives the button the field height (`btn lg` for 32px inputs) |
 | Tag filters | The Sell view's market tags keep one line: the broadest item types and slots (never rarity, the catch-all weapon, or names), then any selected tag, then a dashed `+ N more` button. It opens a list under the line, closed by Escape, with a box that narrows it as you type (letters running on inside a name, or the start of each name word in any order: "kit jat" finds Jat Kittag) and the tags grouped as the game sorts items: type, slot and class, rarity, relic era, companions, then the mods that belong to one Warframe, weapon or companion. Each group is a bounded `--panel-2` box under its caption; the small groups share a row. Nothing moves under the pointer: a tag picked in the list stays there, pressed, and joins the line when the list closes; Clear and the OR note keep reserved space in the list's search row; a chip reserves its bold width. The filter bars hold their place while the Top picks above them change height (`ui/hold-place.ts`): growth is scrolled away, and a shrink the scroll cannot absorb is held as a gap that later growth fills. Breeds fold into their species (a Huras Kubrow's precepts are kubrow mods), category tags read as words, and names read as the game writes them. Check it in `?preview-desktop&sample=large` |
 | Buttons and links | Clear action labels, consistent emphasis, visible focus; navigation uses links and actions use buttons. Links carry a solid `--faint` underline; inside table cells it shows only on row hover or focus |
 | Fields | Persistent accessible labels, units and constraints nearby, actionable validation; placeholders are not labels. Checkboxes and radios use the shared square box in `app.css` (checked is the ink inversion); components may size it, not recolour it. Text-entry focus draws over the field's own border so it reads as one frame. Number fields hide spinner arrows; arrow keys still step. Dropdowns are `Select.svelte`, never a native `<select>`: the platform draws a native select's field and list (a white GTK box and menu on Linux) and neither takes the theme. Its field is the text input's box with a trailing ▾; its list is a menu (`--panel-2`, ink outline, offset shadow) in the top layer, opening below the field or above it when that has more room, and scrolling within the window. The chosen option is the ink inversion and the option under the keyboard or pointer carries the row cursor's square. It keeps a native select's keys (arrows, Home/End, Page Up/Down, typing to jump, Enter, Space, Tab and Escape) and its name and value for assistive technology. Name it with `labelledby` or `label`, not a wrapping `<label>`, which would read the chosen option into the name. Option labels do not repeat the field label |
 | Mode selectors | Explicit selected state and accessible semantics; descriptions remain readable when the group wraps. Single-choice groups use `.ui-segmented` (joined, faded inner rules, wraps rather than scrolls); the selected option is always the ink inversion, whether it is marked with `aria-pressed`, `aria-checked` or `aria-selected`. Mode cards that carry descriptions keep the card shape but use the same selected fill, with a title that outranks the description |
 | Prompt banners | `PromptBanner.svelte` offers something optional that is safe to ignore, such as an opt-in or a support link. It uses the neutral panel with no toned edge, because an invitation is not a warning, and says that ignoring it changes nothing. Its title names the benefit, the body states what happens, and the actions are the accept action, an optional link to the full control, and Not now. A launch shows at most one prompt, never while that launch's automatic “What’s new” is pending or open, and asks are at least a week apart across prompts. Each prompt sets its own delay, launch minimum, gap and ask limit, and may wait for an update launch for its first ask (`frontend/src/desktop/prompts/policies.ts`, highest priority first); showing it counts as an ask, so ignoring it equals Not now, and accepting retires it. Prompts stay out of first run and active trading, and step aside on the view that already holds the full control. Select Prompt banner in the living styleguide's Data state control |
-| Status and notices | Explain what happened, its consequence, and any next action; never rely on color or a transient toast alone for critical information. A live region is in the page before its first message, so that message is read out; a confirmation toast is polite and fades, an error toast is an alert and stays until dismissed or until the same action succeeds, one at a time (a new error replaces it; a batch such as Fix all reports its failures in one). A price check on an edit fades like a confirmation and brings back the error it covered. When a focused error goes, focus returns to the control it was about (the row's Fix, ✎ or Remove), or to the view if that is gone; it never moves to a toast that fades. A 3px left edge is reserved for meaning (toned notices, toned toasts, action-needed notes, Baro's visit window); never nest one edged surface in another. Stale market data is a caution: an outlined `--warn` chip in the header and a warn-toned notice, not a red dot |
+| Status and notices | Explain what happened, its consequence, and any next action; never rely on color or a transient toast alone for critical information. A live region is in the page before its first message, so that message is read out; a confirmation toast is polite and fades, an error toast is an alert and stays until dismissed or until the same action succeeds, one at a time (a new error replaces it; a batch such as Fix all reports its failures in one). A price check on an edit fades like a confirmation and brings back the error it covered. When a focused error goes, focus returns to the control it was about (the row's Fix, ✎ or Remove), or to the view if that is gone; it never moves to a toast that fades. A 3px left edge is reserved for meaning (toned notices, toned toasts, action-needed notes, Baro's visit window): dashed `--warn` for a caution, solid `--good` or `--bad` for a gain or a failure, solid ink for an action or the visit window. A toast with nothing gained or broken (no watch hit) is info and has no edge; never nest one edged surface in another. Stale market data is a caution: a dashed `--warn` chip in the header and a warn-toned notice, not a red dot; a stale inventory dot is a hollow dashed amber square, and a refresh that failed takes the filled red dot. The pending-batch banner's edge follows its phase: ink while a batch waits to resume, dashed amber only while some listings' outcome is unknown, red when resuming or saving failed |
 | Tables | Preserve meaningful columns and item identity; align comparable numbers. Every table fits its pane through the shared fit steps (see Fitting tables), so the page and the table do not scroll sideways at any supported width. Overlay scrollbars hide that a table scrolls, so a scroll box holding a table that still overflows (enlarged text) fades its right edge while more columns sit beyond it, and drops the fade at the end or when the table fits; the sidebar's view list fades its bottom edge the same way on a short window. Prefer content-sized columns (no `fixed` layout) where numbers and buttons have a natural width, so the item and prose columns take the rest. An item picture and its name sit together in `.item-id`, so a long name wraps beside the picture, not under it. Pictures carry no per-image credit; their source is credited in the Item lists setting, where pictures are turned on, and in the site footer. The price a row is about (`td.price`) is ink at 600 with a quiet unit; volume and other context stay muted. A sortable header is a button inside its `th`, which carries `aria-sort`, and its column is wide enough for the label plus the sort arrow. Column explanations live in one Column guide dialog beside the Columns menu, not in per-header popovers. A table's action column sits beside the item, so Top Picks keeps List and hide in view while price and reason scroll. Select Sell table in the living styleguide's Data state control for the production pattern |
-| Sparklines | `Sparkline.svelte` draws recent medians in ink, a dotted `--faint` rule at the 90-day median, and an endpoint dot coloured by the move against that median. The baseline shares the line's scale, so its distance from the line is honest |
+| Sparklines | `Sparkline.svelte` draws recent medians in ink, a dotted `--faint` rule at the 90-day median, and an ink endpoint dot whose height against that rule shows the move; direction is never coloured. The baseline shares the line's scale, so its distance from the line is honest. Sell's Top picks always show a Trend column beside Low ask, whatever the table's Columns choice, because the 7-day shape helps decide between selling now and waiting. To fit, it hides first (rank 1), before Vol 48h (rank 2) |
 | Meters | `Meter.svelte` shows a share of a whole: a short label, the value in words ("9 of 14"), and an `--ink-bar` fill on one square `--panel-2` track. The words carry the value; a share with nothing to judge yet keeps an empty track and says why ("too recent"). Used for Ledger listing outcomes, Baro's ducats from spares, and the update download (bytes of the size and the current speed, then "Installing" on a full track once the installer runs). Select Meters in the living styleguide's Data state control |
 | Range bars | A spread drawn on a shared scale: a `--muted` hairline from minimum to maximum over a dotted `--faint` track, and a 2px ink tick at the median. Every row in the column uses the same scale (Rivens' DE range column: 1p to 10,000p, logarithmic), so rows compare down the column. The values stay as text beside the bar, which is decorative to assistive technology |
 | Disclosures | `<details>` summaries share one glyph from `app.css`: ▸ closed, ▾ open, in the label face. Menus keep a trailing ▾; `+` marks add actions only. Rail section toggles pair the glyph with Show or Hide. Every caret and marker drawn as text (▸ ▾ ▲ ▼ △ ◂ ◈) comes from IBM Plex Math at the front of each stack, since Plex Sans and Mono have none; add a new shape to its subset (`public/fonts/LICENSES.md`) before using it |
@@ -352,8 +427,9 @@ Focus is never dropped to the page. Shared behaviours in
   the same way and send only on Enter, Space or a click.
 - A destructive one-key action asks inline first, with focus on the safe
   choice and Escape backing out: Clear saved scan, Clear history, Remove a
-  watch, Delete an order. Escape in an edited listing review asks before
-  discarding the edits.
+  watch, Delete an order, Sign out, Delete recent reports. The question is an
+  untoned `.ui-notice` (an ink edge); only its destructive button is `bad`.
+  Escape in an edited listing review asks before discarding the edits.
 - A text field that edits in place saves on Enter and cancels on Escape, and
   an add field adds on Enter and keeps focus for the next entry.
 - A text suggestion list is a combobox: the field keeps focus, arrows move
@@ -374,6 +450,43 @@ placeholder rows under its loading notice, and the sections that follow the
 market (Community usage, Questions) wait for it, so a refresh never shows them
 at the top and then drops them below the market panels. A deep link into
 those sections lands once they render.
+
+Loading is not empty. A list or view that is still fetching (Watches, Ledger,
+notification history, the Sell layout at startup, the hosted landing) shows
+`ui/LoadingRows.svelte`: a `role="status"` line naming what loads ("Loading
+your trades…") over static hairline rows, and no count, total or "No … yet"
+line until the answer is in. The views built on prices (Relics, Rivens,
+Calendar, Meta Drift) sit behind one market gate in the desktop shell. While
+a scan is loaded or loading and the market is on its way, the gate shows the
+view's title over loading rows; with no scan there is nothing of the
+player's to price, so the views do not wait. A failed load with a scan shows
+the bad-toned notice with Reload market in Relics and Rivens; Meta Drift is
+offered only while the market loads and drops out of the sidebar when it
+fails. Calendar shows that notice whenever the market failed, scan or not,
+draws the dates that need no market under it, and waits only for the
+notices; its empty Next up says the market dates wait for the snapshot
+rather than that nothing is coming. Past the gate each view shows only its
+own empty state, from its own data.
+
+Missing is not zero. A value the app does not know is `ui/Missing.svelte`: a
+muted `-` whose tooltip and screen reader text give the reason ("No sell
+orders in this snapshot", "Unknown until the copies you can sell are known"),
+and `…` while it calculates; the sidebar's not-yet-known counts use the same
+`-`. In the Sell table a missing Low ask or Top buy, a Raw value with no
+price at all (nothing sellable at a known price is a real 0), and a
+Priority, Stack value or Raw value whose copies no allocation places, sort
+last in either direction (`market_domain::sell_filter`), so a sorted
+column never leads with dashes. Totals built from unknown parts are unknown,
+never a sum that treats them as 0; a check that found nothing says so in
+words ("No visible buy order takes your …") instead of printing sums of zero.
+
+A load or save error offers a way forward. `ui/RetryNotice.svelte` is the
+bad-toned `role="alert"` notice with the action that repeats the failed request
+beside it (Try again, or the specific action: Reload market, Retry loading
+preferences); the button is `use:busy` while the retry runs and the message
+stays until it succeeds. A failed save names what it tried to change and sits
+under that setting. Gaming Mode uses its own `.gm-notice` with a Retry button
+of the same behaviour.
 
 A visited view stays mounted while another is on screen, so its search, page,
 scroll and drafts survive the trip; global shortcuts act only on the view on
@@ -397,7 +510,7 @@ dismissed; only a successful replacement or clearing inventory resets it.
 A market snapshot that fails to load is a bad-toned notice on Sell, in both
 layouts, with Reload market. Reload runs the snapshot load startup uses, the
 button is `use:busy` while it runs, and the notice stays until a snapshot
-lands. The hold/sell advice warning's Retry, and Gaming Mode's Retry on a
+lands. The prime calendar advice warning's Retry, and Gaming Mode's Retry on a
 failed calculation, are busy the same way while the retry runs, with the error
 kept in place, so a second press cannot restart the run and focus stays on the
 button.
@@ -413,7 +526,7 @@ same patterns without treating illustrative mock data as production behavior.
 
 The listing review tells a caution from a refusal. A price more than 30% from
 the one the review suggested (and, on a row with no price rule of its own,
-from the 48-hour average) is a caution: an amber `--warn` border and a
+from the 48-hour average) is a caution: a dashed amber `--warn` border and a
 tooltip, described to assistive technology but not marked invalid, and Send
 stays on. A value the send would refuse (a price outside the listing caps or
 far under the snapshot's lowest ask, a quantity past what the row may list,
@@ -424,20 +537,21 @@ the item's top rank, which has no field, turns the rank text `--bad` with its
 reason as the tooltip. The footer repeats the first one with the item
 name in `--bad` beside the disabled Send. The review opens with focus on its
 title, where no single key changes the batch; Tab moves into it. A batch keeps the rows the Advice
-column says to hold, but starts them unticked with a muted "Advice: hold" line
-under the name, so the player overrules the advice deliberately; a row listed
-on its own starts ticked. The live column's ▲ compares the
+column says to wait on, whether the calendar or the price decided it, but
+starts them unticked with a muted "Advice: wait" line under the name, so the player overrules the advice deliberately; a row
+listed on its own starts ticked. The live column's ▲ compares the
 price with what the player's rule takes from the live asks, plus the My orders
 tolerance, so the price "Use live" sets is never marked ▲. Select Listing
 review in the living styleguide's Data state control for a row in each state.
 
 ## Keeping and quantity status
 
-Use red (`--bad`) for invalid data and blocked calculations, amber (`--warn`)
-for incomplete estimates, and green (`--good`) for successfully applied keep
-rules. Green does not certify listing readiness. Staying logged out, keeping an
-item, or having no crafting goal is neutral. Pair color with explicit text.
-Error notices use a red outline and restrained tinted background in both themes.
+These follow One meaning per colour: red (`--bad`) for invalid data and
+blocked calculations, dashed amber (`--warn`) for incomplete estimates, and
+green (`--good`) for successfully applied keep rules. Green does not certify
+listing readiness. Staying logged out, keeping an item, or having no crafting
+goal is neutral ink. Pair color with explicit text. Error notices use a red
+outline and restrained tinted background in both themes.
 
 Show one primary quantity failure and its recovery action. Suppress derived
 failure notices and ordinary “no picks” messaging while calculations are blocked.
@@ -458,6 +572,25 @@ the page body. Sections that are one part of a longer page (Meta Drift on the
 hosted and first-run pages) show their top ten with an in-place Show all; a
 search lifts the limit, and the dedicated desktop view shows everything.
 
+The site's strip names its links in the order the landing runs (Desktop app,
+Calendar, FAQ). Below 35rem it keeps two rows: the brand beside the market's
+age, then Baro's countdown beside one Menu ▾ holding the links; the tagline
+gives way there. Below 23rem, where the brand and the age no longer share a
+row, it takes three: the brand beside Menu, the age, then Baro. The menu is a
+native disclosure, so it works without JavaScript; with it, Escape, a click
+outside or focus leaving closes it. While the snapshot loads the strip holds
+its final height, so the page does not move when the age arrives. Every page
+writes the snapshot time as the desktop app does ("2026-12-15 09:29 UTC").
+
+Market search ranks a name holding the query as a whole word first, then one
+starting a word, then a match inside a word, each by volume, so "prime" lists
+Prime sets and parts before Primed mods. It shows the best twelve under a
+header that counts every match ("12 of N matches"); Browse all pages through
+them 50 at a time, the header then counting every match. Enter in the field moves to the first result, and opens a
+lone match only when it has a page on this site. Its columns follow the
+movers' order (Item, Avg, Δ, Trend, then the book), and number columns size to
+their content so no figure is cut.
+
 The hosted landing opens on one statement in the reading face
 (`--text-statement`; no hero, image or display numerals), then search, the
 Rising and Falling movers as twin titled panels, and Vaulted beside Baro's top
@@ -472,10 +605,15 @@ rather than substituting the install pitch.
 Settings and FAQ use a bounded 64rem reading width. Every other view, Set
 picks, Relics and Routines included, uses the workspace width, so the right
 edge does not move between views; prose inside a panel caps its own line
-length. Ranked lists are tables: Set picks (a plain Do column, net plat and
-set volume aligned) and Relics (one row per relic, the refinement ladder as
+length. Ranked lists are tables: Set picks (a plain Do column, a Plat column
+and the 48h volume of what the row sells aligned; a complete set's row says
+Sell sets or List parts by the set-or-parts answer, names the spare parts, and
+shows the set's advice only when it sells or completes the set; without a
+set price there is no verdict, and the row just lists the parts; "+" marks a
+completion gain only, and the To list total leaves those out) and Relics (one row per relic, the refinement ladder as
 four cells on one scale with the chosen rung inverted, picked only for a crack
-or refine verdict). Under a Sell intact or Refine decision a quiet text button
+or refine verdict; the Or sell price is green when selling intact is the
+advice, and a thin "rewards moving" count is amber). Under a Sell intact or Refine decision a quiet text button
 reads "I'll crack this one anyway". It speaks in the player's voice on
 purpose, in every language: the player overrules the advice, the tag reads
 Cracking anyway, the Intact rung is picked, the row and the Expected total
@@ -490,10 +628,15 @@ leave no copy to lower to; it opens the Keep editor as Review the goal does.
 Gaming Mode's Orders row does the same with its one action. While the crafting
 goal does not resolve, such a row offers nothing, since no saved rule can
 change it.
+A price drift read from the market snapshot is not a fix either: the cell
+says "may be above market" on the dashed `--warn` edge, the row has no action
+edge and does not count as needing a fix, and its button is Check live. Only
+a live check's verdict offers Reprice.
 What a listing holds is the desktop's verdict on it against the last scan.
 A verdict the app can vouch for (it watched every trade since the scan) is a
-fix. One it cannot is advice: the health cell says "may" ("may be more than
-you own"), takes no bad tone, its reason ends by asking the player to check
+fix, with the ink action edge on its row. One it cannot is advice: the
+health cell says "may" ("may be more than you own") in dashed amber, the row
+takes the caution edge instead, it takes no bad tone, its reason ends by asking the player to check
 or scan again, and it offers no one-click fix and no Keep rules; Gaming
 Mode's row is then one to read. A listing above rank 0 that lists more than
 that rank's free copies is always advice ("more than this rank's free
@@ -752,6 +895,39 @@ of a column. Three marks on a header cell define its column, and
   since a gap inside the tag would not fit the column - and the reason in its
   tooltip. A set that loses is listed only in the Sets view, with nothing to
   sell; a part a winning set uses reads `in set` once none of it is left.
+- Every other Sell row has one answer, in the Advice column, decided once in
+  native code (`sell_filter::row_advice`) for the cell, its sort, the Sell /
+  Wait preset, the listing review, Top picks and Set picks. The prime
+  calendar speaks first when it says sell now or hold, because it knows coming
+  supply, and during a Prime Resurgence reprint: at its 90-day high the
+  coming supply makes it a calendar Sell now, and otherwise it carries a
+  verdictless `reprint` note so a dip never turns it into Wait; otherwise the
+  price's place in its 90-day channel decides: near the high is Sell now, a
+  dip near the low is Wait. A price falling on heavy selling gets no verdict,
+  only its muted reason, since about half of those recover; no opinion leaves
+  the cell empty, and "neutral" is never shown. The Advice sort orders Sell
+  now, Wait, then the notes, the calendar before the price within each.
+  The two verdict words are `--font-ui` 600 behind a small filled square,
+  Sell now in `--good` and Wait in ink, each over a muted one-line reason
+  (a calendar cause may take two), worded in the player's language from the
+  advisor's cause and numbers; when the calendar holds back a price near its
+  high, a muted line says the price alone would sell now. For now the tooltip
+  is the advisor's full reasons in English; it is interim until those
+  reasons are worded in the player's language too. The column keeps its reason through fit step 1
+  and narrows to the verdict alone at step 2, with Trend, the reason moving
+  into the tooltip, so the 1200px minimum keeps the columns and row heights
+  it had. Wherever the column is not on screen (a preset or the Columns menu
+  leaves it out, or a fit step hides it), and on a set row, whose Advice cell
+  holds set or parts, the verdict becomes a solid tag beside the name, in the
+  first of its two tag slots. Otherwise the name
+  carries facts only, as dotted tags:
+  `set`, vaulted, vaulting soon, relic, aug, slow seller and crowded. The
+  filter chips for the price reasons read near high, dip and falling, in the
+  colour of the verdict they lead to, and leave out a row whose calendar
+  answer differs. A set's answer comes from one native call,
+  `sell_filter::set_advice`, on the calendar's verdict and the set's own
+  price position, so its Sell row, Set picks and Trade Session cannot differ;
+  a set the snapshot does not price has the calendar's answer alone.
 - `data-key` washes the column the table is about, header included
   (`--col-key`, `--col-key-head`): Verdict on Rivens and Baro, Potential on
   Trade Session, Health on My orders, Margin on Bargains, the price being set in
@@ -791,7 +967,8 @@ DE's range in ink, labelled "Players", so it never reads as DE's figure.
 A hovered or focus-holding table row shows a 6px `--fg` square in its first
 cell's gutter, drawn as a background layer so nothing moves; `table.tw` keeps
 its row rule as the second layer. Secondary `.btn` controls invert to the
-ink pair on hover, matching the selected state.
+ink pair on hover, matching the selected state, except on a title rail, where
+the inversion is the light bar itself and hover is `--rail-hover` instead.
 
 ### Key legend
 
@@ -857,13 +1034,20 @@ choice offers three views of the same events, remembered per device:
 - **Month** is a wall-calendar grid. Multi-day events are thin rules across the
   days and single moments are timed lines; the chosen day's events sit in a
   panel beside it. When a week is crowded, notices and Baro get lanes before
-  month-long events. On a phone the grid keeps only coloured lines and the day
-  panel carries the words.
+  month-long events. On a phone a multi-day rule keeps its short title,
+  ellipsized, since kinds share tones; a single moment shrinks to its square
+  (dashed when estimated) and the day panel names it.
 - **Lanes** puts one row per kind across eight weeks with an ink line for now,
   so overlaps read at a glance. A kind whose own events overlap, such as alerts
   running together, takes one more row for each, never drawing one over another. It scrolls sideways inside its own panel.
 
-Each kind has a 3px edge colour set once in `app.css` by `data-kind`. An
+Each kind has a 3px edge in its tone (`--k`), set once in `app.css` by
+`data-kind`. Kinds are not status, so the tones are ink, `--border`,
+`--muted`, `--vault` and `--routine`, never `--good`, `--warn` or `--bad`.
+Several kinds share a tone, so the tone only groups them and words name
+them: the filter legend's swatch sits beside the kind's name, Lanes labels
+each row, and month rules, the day panel and Board tiles carry the event's
+title. An
 estimated date is dashed and tagged "est.", never gets a countdown, and says
 there is no advice until DE confirms it. Every event names its source (DE
 worldState, Estimate, TennoWorth notice or Your routines, with a link for
@@ -875,8 +1059,9 @@ Select Calendar in the living styleguide's Data state control.
 
 ## Notification history
 
-Curated market announcements use the existing warn-toned notice and general
-banner on the hosted and desktop shells. On desktop first run they follow the
+Curated market announcements use the notice with the ink action edge
+(`.action-banner`) and general banner on the hosted and desktop shells: they are
+news with a next step, not data to doubt. On desktop first run they follow the
 scan introduction, so scanning remains the first action. They contain plain text, an exact
 deadline in the message, a source link and Dismiss. Dismissal persists per ID
 and is independent of notification read state. A scheduled message waits for
@@ -969,7 +1154,13 @@ Verify readability against representative game imagery and ensure its global
 CSS cannot leak into the hosted site or main desktop window.
 
 The browser-rendered reward overlay uses the `--reward-*` palette, scoped to
-`html.relic-overlay-surface` in `app.css`. Its dark translucent surface stays
+`html.relic-overlay-surface` in `app.css`, and keeps the app's meanings.
+`--reward-good` marks the best plat pick (its edge and flag, with
+`--reward-on-flag` text) and a live price; `--reward-warning` is the app's
+dark caution amber, for a cached price and a low-confidence read, whose card
+edge is dashed. Low confidence wins over the best pick, on the webview card and
+the Wayland one alike (`tests/fixtures/reward-card-edge.json`); the price, the Best ducats flag and action edges are ink
+(`--reward-fg`). Its dark translucent surface stays
 stable in either desktop theme because game imagery determines the background.
 Names and facts wrap; card width accounts for the user-selected scale before
 transforming, so increasing scale does not widen a card beyond its reward slot.
@@ -989,17 +1180,27 @@ persists (`layout`).
   (`html[data-layout="gaming"]`) and every control is at least 48px tall.
   Text roles and tokens are the shared ones; only the root grows.
 - Six sections in a title rail, in a fixed order: Sell now, Rewards, Orders,
-  Watches, Ledger, Setup. LB and RB step through them; Menu opens Setup.
+  Watches, Ledger, Setup. LB and RB step through them; Menu opens Setup. The
+  selected section's tab is the rail's inversion; a hovered tab takes
+  `--rail-hover`.
+- Orders never opens a sign-in dialog, which would hold the pad on a section
+  the player is stepping through. A locked session is opened quietly once per
+  session; if that fails, the section says so and offers Unlock (the default
+  for A) and Sign in again, or Sign in when there is no saved sign-in left.
+  While the quiet attempt runs, Unlock reads Unlocking… and a press joins the
+  attempt, opening the unlock dialog with its error the moment it fails;
+  Sign in again is held until it ends.
 - Watches lists each price watch as a row: its rule, today's price and when it
   last hit. A arms Remove and a second A removes; leaving the row disarms it,
-  as Orders arms a fix. X checks every watch now. Adding a watch needs the item
+  as Orders arms a fix, and Setup arms Sign out the same way. X checks every
+  watch now. Adding a watch needs the item
   search, so it stays in the desktop layout and a tip says so.
-- When the hold/sell advice fails, Sell now shows the desktop layout's
+- When the prime calendar advice fails, Sell now shows the desktop layout's
   warning and Retry above the picks, as a `.gm-notice`, since the picks then
   include rows the advice would hold. A section's first focus is its default
   control, the first pick, even when the picks arrive after the notice; Retry
   is one move up. Once the player presses anything, focus stays where they put
-  it. Under the Hold/sell preset the advice is the calculation itself, so the
+  it. Under the Sell / Wait preset the advice is the calculation itself, so the
   warning gives way, as on the desktop, and the failed calculation replaces
   "Working out what sells" in a bad-toned `.gm-notice` (`data-tone="bad"`, a
   `--bad` edge) with Retry. When no quantity is known nothing is worked out,
@@ -1012,11 +1213,15 @@ persists (`layout`).
   picture viewer, in Sell now, Watches and Ledger, with its copy buttons; Copy
   name takes the focus so A copies at once. The legend shows the button only
   in those sections; a Ledger trade of several items opens none.
-- Exactly one focused control, drawn as the ink inversion with the row cursor's
-  square, whether focus came from the pad, a key or the pointer. A pick that
-  cannot be listed yet stays readable and reachable, its
-  verb dotted; A on it moves the cursor to the notice's action, which names
-  what will happen, and X runs that action directly. Focus moves by
+- Exactly one focused control, the controller cursor, whether focus came from
+  the pad, a key or the pointer: a 3px outline plus the row cursor's square,
+  and never a fill. A fill means chosen (the selected tab, a primary action),
+  so where the player is never looks like what is chosen, in either theme.
+  The control keeps its own fill under the cursor. The outline is `--fg`
+  (`--rail-fg` on the tab rail), drawn inside a row, which sits in a scrolling
+  list, and outside a tab or action: at least 6.4:1 in light and 8:1 in dark
+  against what it is drawn on. In forced colours the outline and square take
+  the system Highlight. The rule lives once, in `app.css`. Tabs sit far enough apart that a cursor beside the selected tab never touches its fill, and a selected tab reserves its bold width so selecting one moves none of the others. Opening a section, by tab, LB/RB or Page Up/Down, moves the cursor into it: its default control, else its first control, else its heading until a control arrives; the cursor never stays on a tab, which the pad cannot reach. A pick that cannot be listed yet stays readable and reachable, its verb dotted; A on it moves the cursor to the notice's action, which names what will happen, and X runs that action directly. Focus moves by
   direction to the nearest control (`spatial.ts`), and within an open dialog
   only. A, B, X and Y always mean select, back, the section's own action and
   scan; a legend along the foot names them for the section on screen.
@@ -1041,8 +1246,9 @@ persists (`layout`).
   whose clipboard does not reach the game. The code is drawn locally as SVG,
   dark modules on `--qr-light` in both themes because scanners read that way
   round, with a four-module quiet zone and at least 4 pixels a module on the
-  1280 by 800 screen. The living styleguide does not carry Gaming Mode
-  patterns; `gaming-offer.spec.ts` covers both themes at that size.
+  1280 by 800 screen. The living styleguide carries only the section tabs
+  (Controls on rails); `gaming-offer.spec.ts` covers the offer in both themes
+  at that size.
 
 ### In-game notice
 
@@ -1050,7 +1256,8 @@ A notification the player chose to see In game appears as one card over the
 focused game window: top right, below the mission area, 420 by 88 units on a
 1080p window and scaled with it. It uses the reward card's `--reward-*`
 palette (`html.game-notice-surface` shares the token block) and its 3px
-`--reward-value` edge marks that it suggests an action. Three lines, each one
+ink (`--reward-fg`) edge marks that it suggests an action, as the app's action
+edge does. Three lines, each one
 line and ellipsized because the surface is sized before its text is known: the
 category in caption capitals, the evidence, and the next step ("Whisper copied
 · press Ctrl+V in chat", or "Switch to TennoWorth to copy the whisper"). Under
@@ -1067,7 +1274,11 @@ banner in the shared `general-banner` pattern with the action edge, like the
 update banner: who and what at which price, the whisper in mono so it can be
 selected, Copy whisper, Watches and Dismiss. It says how long ago the order was
 seen, rechecks warframe.market once when the app comes to the front, and says
-whether the order is still there; it leaves after 15 minutes. The desktop
+whether the order is still there, a gone order in dashed amber since the hit
+may now be stale; it leaves after 15 minutes. Once the
+recheck finds the order gone, Dismiss is the primary action and Copy whisper a
+plain one, in Gaming Mode too; on the Watches view the banner drops its
+Watches button. The desktop
 preview takes `&sample=watch-offer` (and `watch-offer-gone`) to show it.
 
 Keep native window behavior and Windows/Linux constraints explicit. If native
@@ -1288,14 +1499,14 @@ and a 7px mark in a trigger outlined like Refresh ▾, so it reads as a menu
 rather than a label; it opens a menu with the same shape as More ▾. The mark's shape
 carries the state as well as its hue: filled `--good` for Online in game, a
 `--good` outline for Online, a faint `--muted` outline for Invisible, and filled
-`--warn` when the user has something to fix. `PresenceMark.svelte` is its only
+ink when the user has something to do. `PresenceMark.svelte` is its only
 definition, and the word always sits beside it. An account warframe.market
 refuses reads Verify account, with a `--bad` outline.
 
 The cell shows the next step without being opened. Signed out and Locked show
 the state and an ink-outlined Sign in → or Unlock → that opens the matching
 dialog. Invisible while Warframe is running is the costly case, because most
-buyers filter for online sellers: the trigger takes the `--warn` action edge and
+buyers filter for online sellers: the trigger takes the ink action edge and
 a filled Go online sets Online in game in one click. Invisible after the game
 closes is what Follow the game is meant to do, so it stays calm with a dotted
 Auto tag, which marks any status that following is holding. An unreachable
@@ -1304,14 +1515,18 @@ beside the trigger, as the word does inside it, so a status change never
 changes the strip's width or height.
 
 Settings shows the status first on the warframe.market summary card, with the
-session on its second line. The account panel's Trade presence group holds the
+session on its second line; while signed out or locked the card names the
+state and the step instead, and never a status the channel cannot show. The
+account words are one set everywhere: Sign in, Sign out, Unlock, Locked,
+Signed out. The status menu scrolls inside itself when the window is shorter
+than it. The account panel's Trade presence group holds the
 status as a `.ui-segmented` choice, Follow the game with the status chosen for
 when Warframe closes, and keep status for. Follow the game's description
 states warframe.market's rule that Online in game means answering and trading
 within 15 minutes, in plain text before it is enabled: a caution, not something
 to fix, so it takes no tone. Keep status for is disabled, with its
 reason, while following manages the status. A status picked by hand pauses
-following until the next game session: a warn-toned notice says so and offers
+following until the next game session: a plain notice says so and offers
 Follow the game now. A refusal from warframe.market, such as an unverified
 account, is a bad-toned notice. Connection detail sits in a closed
 troubleshooting disclosure. The tray mirrors the strip in a Status submenu.
@@ -1356,9 +1571,17 @@ the production dialog with a fictional upgrade state.
 ## Public selling guides
 
 Public decision pages reuse the hosted shell palette, reading typography,
-`.ui-panel`, title rails, `.ui-toolbar`, and `table.tw`. Prose caps its reading
-width; numerical comparisons stay tables that fit their pane, with keyboard
-skip/scroll controls. No separate marketing palette or decorative
+`.ui-panel`, title rails, `.ui-toolbar`, and `table.tw`, under the landing's
+own status strip and footer (`SiteHeader.svelte`, `SiteFooter.svelte`). Their
+section headings are rails with the square marker, names use `td.l` and prices
+`td.price` with the quiet unit, as on the landing. Prose caps its reading
+width; numerical comparisons stay tables that fit their pane through the
+shared fit steps (`use:fitTable`), with keyboard skip/scroll controls. Every
+ducat comparison, on the site and in the app, is platinum per 100 ducats. A guide
+table fits a 320px screen as built, before the fit runs and without
+JavaScript, so its headings wrap and a secondary fact that would otherwise
+need a column (the ducat cost on the ducats tool) sits under the name in a
+muted caption (`td .sub`). No separate marketing palette or decorative
 hero is introduced. Shared selling-guide navigation links the homepage, sets,
 ducats and equally visible Windows/Linux download information.
 
@@ -1399,10 +1622,15 @@ median above or below the quantity-weighted sum of its component medians? — an
 then hands the reader to current orders or the desktop app. It is not a personal
 sell list and does not expose inventory, earnings or an intended sale.
 
-- Below the quantities, a separate paragraph (never the heading) states what
-  TennoWorth's set rule says on these medians and names the condition that
-  decided it: the lead against the margin the rule asks for, or the set's
-  reported volume against its floor. When the gap is inside the margin either
+- The summary's title is the rule's answer, marked as coming from median
+  prices ("By median prices: sell the set", "By median prices: sell the parts
+  (close)"), so the advice is the loudest line without reading as a live
+  quote: the desktop app applies the same rule to live asks, and the two can
+  differ. Without the rule's answer (no reported set volume) the title is the
+  gap itself. Below the quantities, a separate paragraph states what
+  TennoWorth's set rule says on these medians, with the gap printed once
+  there, and names the condition that decided it: the lead against the
+  margin the rule asks for, or the set's reported volume against its floor. When the gap is inside the margin either
   way, it says the two sales are close instead of presenting a plat or two as a
   clear call. It is phrased as the rule applied to the page's medians, not as
   what the desktop app would do, because the app applies the rule to live
@@ -1414,8 +1642,10 @@ sell list and does not expose inventory, earnings or an intended sale.
   component copies into a claim about listings, buyers or sale speed. The parts
   total is labelled as a quantity-weighted sum, not a bundle median, and the
   48-hour volume is labelled as the set's reported volume only.
-- The snapshot timestamp is the only date shown; per-item observation dates are
-  explicitly unavailable. Missing prices or quantities suppress the verdict and
+- The snapshot timestamp is the only date shown, once, in the summary's head;
+  per-item observation dates are explicitly unavailable. The orders link is
+  the primary action and Copy decision a quiet one; the two prices sit in one
+  `.ui-totals` strip. Missing prices or quantities suppress the verdict and
   keep the known values, orders links and explanation. Ties and parts-positive
   cases use their own wording.
 - `Copy decision` copies the same model-derived text shown in the disclosure,
@@ -1426,7 +1656,8 @@ sell list and does not expose inventory, earnings or an intended sale.
   then shows an ageing notice; shared previews can remain older, so the date is
   part of the answer and the page does not promise that previews and the live
   page agree.
-- The set-versus-components table gains an Orders column only on these set
-  pages, so component order links sit beside the quantities they refer to. The
+- The set-versus-components table gains an orders link after each name only
+  on these set pages, so component order links sit beside the quantities they
+  refer to, at every width. The
   public-guide reference in the living styleguide shows the summary with
   fictional data.

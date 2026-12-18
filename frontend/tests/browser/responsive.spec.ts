@@ -14,7 +14,8 @@ const INVENTORY = {
 };
 
 const SWEEP_WIDTHS = [320, 360, 480, 559, 560, 561, 719, 720, 721, 759, 760, 761, 899, 900, 901, 1200, 1600];
-const DESKTOP_VIEWS = ['(?:Sell|Opportunities)', 'Set picks', 'Baro', 'Routines', 'Meta Drift', 'My orders', 'Price watches', 'Ledger', 'FAQ', 'Settings'];
+// Sell's view, not the Sell / Wait preset inside it.
+const DESKTOP_VIEWS = ['(?:Sell(?! / Wait)|Opportunities)', 'Set picks', 'Baro', 'Routines', 'Meta Drift', 'My orders', 'Price watches', 'Ledger', 'FAQ', 'Settings'];
 
 async function assertDocumentFits(page: Page): Promise<void> {
   const dimensions = await page.evaluate(() => ({
@@ -172,7 +173,8 @@ test.describe('hosted responsive layout', () => {
     await expect(results).toBeVisible();
     expect(await results.evaluate((region) => region.scrollWidth <= region.clientWidth + 1)).toBe(true);
     await expect(results).toHaveAttribute('data-fit-note', /^Hidden to fit this window: .*Trend/);
-    for (const kept of ['Low ask', 'Δ 90d']) await expect(results.getByRole('columnheader', { name: new RegExp(`^${kept}`) })).toBeVisible();
+    // The page's price, Avg, stays beside the change; the book hides before it.
+    for (const kept of ['Avg', 'Δ 90d']) await expect(results.getByRole('columnheader', { name: new RegExp(`^${kept}`) })).toBeVisible();
   });
 
   test('movers show the price on a phone without scrolling the table', async ({ page }) => {
@@ -203,7 +205,9 @@ test('open editors and disclosures survive resizing in both directions', async (
     await expect(quantity).toHaveValue(edited);
     expect(await review.locator('.scroll').evaluate(element => element.clientHeight)).toBeGreaterThanOrEqual(80);
     await review.locator('.scroll').evaluate(element => { element.scrollLeft = element.scrollWidth; });
-    await review.getByRole('button', { name: /^Send \d+ listings$/ }).click({ trial: true });
+    // A dip the Advice column says to wait on starts unticked, so the sample
+    // may send a single listing.
+    await review.getByRole('button', { name: /^Send \d+ listings?$/ }).click({ trial: true });
   }
   await review.getByRole('button', { name: 'Cancel' }).click();
   await page.locator('.filter-disclosure > summary').click();
@@ -306,7 +310,7 @@ for (const scenario of ['empty', 'error', 'loading']) {
       await page.locator('.sidebar').getByRole('button', { name }).click();
       await expect(page.locator('main.workspace')).toContainText(
         scenario === 'error' ? /Sample connection failure/ :
-        scenario === 'loading' ? /Fetching|No watches|No trades/i : /No active listings|No watches|No trades/i,
+        scenario === 'loading' ? /Fetching|Loading your watches|Loading your trades/i : /No active listings|No watches|No trades/i,
       );
       await assertDocumentFits(page);
       // Views stay mounted once visited, so only the pane on screen counts.
@@ -499,7 +503,8 @@ test.describe('desktop responsive layout', () => {
       runtime.__TAURI__.core.invoke = unlocked;
       runtime.__TAURI_INTERNALS__.invoke = unlocked;
     });
-    await page.getByRole('button', { name: 'Check WFM listings', exact: true }).click();
+    // The label still names the signed-out step; the check reads the session again.
+    await page.getByRole('button', { name: 'Sign in to warframe.market', exact: true }).click();
     await page.getByRole('button', { name: 'List on WFM', exact: true }).click();
     const review = page.locator('.modal');
     await expect(review).toBeVisible();

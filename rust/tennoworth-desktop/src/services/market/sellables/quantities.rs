@@ -420,6 +420,7 @@ impl MarketData {
                     market_domain::trade_session::LiveLot {
                         per_trade: order.per_trade,
                         visible: order.visible,
+                        platinum: u32::try_from(order.platinum).ok(),
                     },
                 )
             })

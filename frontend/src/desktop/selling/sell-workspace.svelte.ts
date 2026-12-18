@@ -31,6 +31,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // candidates whose copies are not yet known.
   let listableKeys = $derived(holdings ? [...inventory.resolved.owned.keys()].filter(key => holdings![key]?.identity === 'listable') : pendingListableKeys(inventory.resolved.owned, inventory.market));
   let unknownKeys = $derived(new Set(listableKeys.filter(key => holdings?.[key]?.estimated == null)));
+  // Rows whose copies nothing places (no holdings for the row, or a listable
+  // row native could not estimate): their priority and values are unknown.
+  let quantityUnknownKeys = $derived(new Set([...inventory.resolved.owned.keys()].filter(key => !holdings?.[key] || unknownKeys.has(key))));
   // Allocation ids (see allocationId) whose quantity could not be placed.
   let unknownSlugs = $derived(new Set([...unknownKeys].map(key => allocationId(inventory.resolved.owned.get(key)!))));
   let guidanceUnavailable = $derived(listableKeys.length > 0 && unknownKeys.size === listableKeys.length);
@@ -46,6 +49,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     goalUnresolved: !!protection.state?.goal_unresolved,
     protectionError: protection.error,
     wfmUnlocked: listing.wfmStatus?.unlocked ?? false,
+    wfmSignedIn: listing.wfmStatus?.logged_in ?? false,
     unknown: protection.state?.unknown ?? 0,
     unchecked: protection.state?.unchecked ?? 0,
   });
@@ -95,6 +99,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // Spread a fresh object so the derived's identity changes whenever it
   // recomputes - re-selecting a preset then re-applies its sort.
   let presetSort = $derived.by(() => {
+    void filters.presetPresses;
     const sort = preset?.defaultSort;
     return sort ? { ...sort } : null;
   });
@@ -115,7 +120,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   });
 
   // The year-long history loads once, on demand, the first time a surface
-  // that uses advice opens (the Hold/Sell preset or the Set picks view).
+  // that uses advice opens (the Sell / Wait preset or the Set picks view).
   // Verdicts degrade to the calendar-only rules until it lands.
   const historyResult = new DomainResult<History | null>(() => null);
   let advisorHistory = $derived(historyResult.value);
@@ -234,7 +239,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let listableRows = $derived(!calculationsReady || estimatedGuidance ? [] : stagedRows(results, tableView));
   $effect(() => {
     const facts = guidedSets.sets.size ? new Map([...currentFacts.value, ...setFacts.value]) : currentFacts.value;
-    results = computeFilteredResults(sellOwned, inventory.market, filterState, facts, adviceMap, guidedSets.availability, sort, inventory.deltas).map(row => {
+    results = computeFilteredResults(sellOwned, inventory.market, filterState, facts, adviceMap, guidedSets.availability, sort, inventory.deltas, quantityUnknownKeys).map(row => {
       const set = guidedSets.info.get(row.slug);
       const inSets = guidedSets.inSets.get(row.key ?? row.slug);
       return set ? { ...row, set } : inSets ? { ...row, in_sets: inSets } : row;
@@ -359,6 +364,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get baroState() { return baroState; },
 
     get allocationMatches() { return allocationMatches; },
+    get quantityUnknownKeys() { return quantityUnknownKeys; },
     get unknownSlugs() { return unknownSlugs; },
     get guidanceUnavailable() { return guidanceUnavailable; },
     get eligibilityInputs() { return eligibilityInputs; },

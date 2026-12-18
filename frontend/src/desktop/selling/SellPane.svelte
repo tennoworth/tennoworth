@@ -22,6 +22,7 @@
   import { TAG_GROUPS, tagGroup, topTags, type TagGroup } from '../../domain/tag-groups';
   import { tagLabel, tagMatches } from './tag-labels';
   import Rich from '../../ui/Rich.svelte';
+  import Missing from '../../ui/Missing.svelte';
   import { shimmer } from '../../ui/shimmer';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { weekendNudge } from '../../domain/weekend';
@@ -64,6 +65,10 @@
     calculationErrorShown?: boolean;
     estimatedGuidance?: boolean;
     canList?: boolean;
+    /** Why listing is off, said on each pick's List; `account` when signing in or unlocking clears it. */
+    listBlock?: { reason: string; account: 'signed-out' | 'locked' | null } | null;
+    /** The warframe.market session, which decides what the trades line asks for. */
+    wfmState?: 'signed-out' | 'locked' | 'unlocked' | null;
     unavailableCount?: number;
     listingActionLabel?: string;
     oncheckListings?: () => void;
@@ -101,7 +106,7 @@
     applyPreset, setReserveCopies, toggleFiltersOpen, 
     dismissSellOnboarding, dismissKeepCopiesNudge,
     openListingFlow, receipts, onmakevisible, onopenorders,
-    pendingBanner, keep, estimatedGuidance = false, canList = true, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, calculationError = null, onretryCalculation, calculationErrorShown = false,
+    pendingBanner, keep, estimatedGuidance = false, canList = true, listBlock = null, wfmState = null, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, calculationError = null, onretryCalculation, calculationErrorShown = false,
   tradeAllowance = null, bulkSlugs = null, liveListed = () => 0, priceRule = null, market = null,
   }: Props = $props();
 
@@ -110,6 +115,8 @@
   // which cannot change the answer. $derived recomputes only when results does.
   let calculationReady = $derived(!calculationPending && !calculationError);
   let sellableCount = $derived(results.filter((r) => r.sellable > 0).length);
+  // With no row's copies known, a count or value of 0 would be a guess.
+  let quantitiesUnknown = $derived(results.length > 0 && results.every((r) => r.quantity_unknown));
 
   // Since-last-scan deltas for the summary cells. prevSummary is the previous
   // snapshot pushed through the same filter cascade, so each Δ is in the cell's
@@ -319,13 +326,13 @@
     </div>
     <div class="cell">
       <span class="k">{t(estimatedGuidance ? 'sell.opportunities' : 'sell.sellable')}</span>
-      <span class="v" title={allSellable != null ? t('sell.sellableTitleOfAll', { all: allSellable }) : t('sell.sellableTitle')}>{calculationReady ? sellableCount.toLocaleString(formatLocale()) : t('sell.unavailable')}{#if calculationReady && allSellable != null && allSellable !== sellableCount}<span class="unit">{t('sell.ofAll', { all: allSellable })}</span>{/if}</span>
-      {#if calculationReady && fmtDelta(sellableDelta)}<span class="d" class:up={(sellableDelta ?? 0) > 0} class:down={(sellableDelta ?? 0) < 0}>{fmtDelta(sellableDelta)}</span>{/if}
+      <span class="v" title={allSellable != null ? t('sell.sellableTitleOfAll', { all: allSellable }) : t('sell.sellableTitle')}>{#if calculationPending}<Missing mark="…" reason={t('sell.calculatingTotal')} />{:else if !calculationReady}{t('sell.unavailable')}{:else if quantitiesUnknown}<Missing reason={t('table.sellUnknown')} />{:else}{sellableCount.toLocaleString(formatLocale())}{#if allSellable != null && allSellable !== sellableCount}<span class="unit">{t('sell.ofAll', { all: allSellable })}</span>{/if}{/if}</span>
+      {#if calculationReady && !quantitiesUnknown && fmtDelta(sellableDelta)}<span class="d" class:up={(sellableDelta ?? 0) > 0} class:down={(sellableDelta ?? 0) < 0}>{fmtDelta(sellableDelta)}</span>{/if}
     </div>
     <div class="cell">
       <span class="k">{t(unavailableCount ? 'sell.knownEstimatedValue' : estimatedGuidance ? 'sell.estimatedValue' : 'sell.stackValue')}</span>
-      <span class="v">{calculationReady ? totalPotential.toLocaleString(formatLocale(), { maximumFractionDigits: 0 }) : t('sell.unavailable')}{#if calculationReady}<span class="unit">p</span>{/if}</span>
-      {#if calculationReady && fmtDelta(potentialDelta)}<span class="d" class:up={(potentialDelta ?? 0) > 0} class:down={(potentialDelta ?? 0) < 0}>{fmtDelta(potentialDelta, 'p')}</span>{/if}
+      <span class="v">{#if calculationPending}<Missing mark="…" reason={t('sell.calculatingTotal')} />{:else if !calculationReady}{t('sell.unavailable')}{:else if quantitiesUnknown}<Missing reason={t('table.sellUnknown')} />{:else}{totalPotential.toLocaleString(formatLocale(), { maximumFractionDigits: 0 })}<span class="unit">p</span>{/if}</span>
+      {#if calculationReady && !quantitiesUnknown && fmtDelta(potentialDelta)}<span class="d" class:up={(potentialDelta ?? 0) > 0} class:down={(potentialDelta ?? 0) < 0}>{fmtDelta(potentialDelta, 'p')}</span>{/if}
     </div>
     {#if ordersSummary}
       <div class="cell">
@@ -367,7 +374,7 @@
 {/if}
 
 {#if sellOnboardingDismissed && !keepCopiesNudgeDismissed && reserveCopies === 0}
-  <div class="card warn-banner keep-nudge">
+  <div class="card action-banner keep-nudge">
     <div class="kn-body">
       <strong>{t('sell.keepNudgeTitle')}</strong>
       <span class="muted"><Rich text={t('sell.keepNudgeBody')} /></span>
@@ -425,10 +432,13 @@
     <span class="muted picks-exp picks-weekend">{t(weekend === 'before' ? 'sell.weekendBefore' : 'sell.weekendDuring')}</span>
   {/if}
   {#if tradesLeft != null}
-    <span class="muted picks-trades" role="status" title={tradesLeft > 0 && !bulkSlugs ? t('sell.unlockToCount') : undefined}>
+    <span class="muted picks-trades" role="status" title={tradesLeft > 0 && !bulkSlugs ? t(wfmState === 'locked' ? 'sell.unlockToCount' : wfmState === 'signed-out' ? 'sell.signInToCount' : 'sell.bulkUnknown') : undefined}>
       {#if gauge}<span class="trade-gauge" aria-hidden="true">{#each gauge as cell}<i class={cell}></i>{/each}</span>{/if}
       <span>{#if tradesLeft === 0}{t('sell.noTradesLeft')}{:else if !bulkSlugs}{t(tradeAllowance?.confidence === 'estimated' ? 'sell.aboutTradesLeft' : 'sell.tradesLeft', { count: tradesLeft })}{:else}{t(tradeAllowance?.confidence === 'estimated' ? 'sell.usesAboutTrades' : 'sell.usesTrades', { count: tradesLeft, used: tradeSplit.used })}{/if}{#if tradeSplit.later.length}{' · '}{t('sell.afterResetCount', { count: tradeSplit.later.length })}{/if}</span>
     </span>
+  {/if}
+  {#if !canList && listBlock?.account}
+    <span class="muted picks-exp picks-blocked">{t(listBlock.account === 'locked' ? 'sell.picksUnlock' : 'sell.picksSignIn')}</span>
   {/if}
 {/snippet}
 
@@ -437,7 +447,7 @@
   <span class="cut-label">{t('sell.afterReset', { time: resetIn() })}</span>
   <span class="muted">{tradesLeft === 0 ? t('sell.noTradesLeftSentence') : ''}{t(tradeSplit.later.length === 1 ? 'sell.laterNeedOne' : 'sell.laterNeedMany', { count: tradeSplit.laterTrades })}{tradesLeft ? t('sell.moreThanFree', { count: tradesLeft - tradeSplit.used }) : ''}{t('sell.listingIsFree')}</span>
   {#if unlisted.length}
-    <button type="button" class="pick-list cut-list" disabled={!calculationReady || !canList} onclick={() => { if (calculationReady && canList) openListingFlow(unlisted); }}>{unlisted.length === 1 ? t('sell.listItNow') : t('sell.listTheseNow', { count: unlisted.length })}</button>
+    <button type="button" class="pick-list cut-list" disabled={!calculationReady || !canList} title={!canList ? listBlock?.reason : undefined} onclick={() => { if (calculationReady && canList) openListingFlow(unlisted); }}>{unlisted.length === 1 ? t('sell.listItNow') : t('sell.listTheseNow', { count: unlisted.length })}</button>
   {/if}
 {/snippet}
 
@@ -452,7 +462,7 @@
     </div>
   {:else}
   {@const [lo, hi] = pickTradeRange(p)}
-  <div class="rs" class:hold={p.timing === 'hold'} class:peak={p.timing === 'peak'}>
+  <div class="rs" class:peak={p.timing === 'peak'}>
     <span class="t">
       {pickReason(p)}
       {#if lo > 0 && lo === hi}
@@ -474,12 +484,12 @@
     <span class="pick-actions"><button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => undoSnooze(p.key ?? p.slug)} aria-label={t('sell.undoHiding', { item: p.name })}>{t('sell.undo')}</button></span>
   {:else if listed}
     <span class="pick-actions">
-      <span class="tag" class:hold={listed.visible === false} title={t(listed.visible === false ? 'sell.listedHiddenTitle' : listed.visible ? 'sell.listedVisibleTitle' : 'sell.listedUpdatedTitle')}>{t('sell.listedTag', { state: t(listed.visible === false ? 'sell.listedHidden' : listed.visible ? 'sell.listedVisible' : 'sell.listedUpdated') })}</span>
+      <span class="tag" title={t(listed.visible === false ? 'sell.listedHiddenTitle' : listed.visible ? 'sell.listedVisibleTitle' : 'sell.listedUpdatedTitle')}>{t('sell.listedTag', { state: t(listed.visible === false ? 'sell.listedHidden' : listed.visible ? 'sell.listedVisible' : 'sell.listedUpdated') })}</span>
       {#if listed.visible === false && listed.orderId && onmakevisible}<button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => onmakevisible(listed)} aria-label={t('sell.makeVisibleLabel', { item: p.name })}>{t('sell.makeVisible')}</button>{/if}
     </span>
   {:else}
   <span class="pick-actions">
-    <button class="pick-list" data-pick={p.key ?? p.slug} disabled={!calculationReady || !canList} onclick={() => { if (calculationReady && canList) openListingFlow(p); }} aria-label={t('sell.listItem', { item: p.name })}>{t('sell.list')}</button>
+    <button class="pick-list" data-pick={p.key ?? p.slug} disabled={!calculationReady || !canList} title={!canList ? listBlock?.reason : undefined} onclick={() => { if (calculationReady && canList) openListingFlow(p); }} aria-label={t('sell.listItem', { item: p.name })}>{t('sell.list')}</button>
     <button
       type="button"
       class="pick-snooze"
@@ -925,7 +935,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--s3);
-    border-left: 3px solid var(--warn);
+    border-left: 3px solid var(--fg);
   }
   .keep-nudge .kn-body { min-width: 0; }
   .keep-nudge strong { color: var(--fg); font-weight: 600; font-size: var(--text-control); }
@@ -1046,9 +1056,8 @@
   /* Reasons wrap while the adjacent actions retain their own space. */
   .rs { display: flex; align-items: center; gap: var(--s2); min-height: var(--row); font-size: var(--text-control); color: var(--muted); }
   .rs .t { flex: 1 1 0; min-width: 0; white-space: normal; }
-  /* Timing tint mirrors .tag.hold/.tag.peak in ResultsTable - same signal,
-     same colour, so the picks and the table below read as one vocabulary. */
-  .rs.hold .t { color: var(--warn); }
+  /* A pick near its 90-day high reads in Sell now's green, as the table's
+     "near high" chip does. */
   .rs.peak .t { color: var(--good); }
   /* Only the number is data; the unit reads as prose. */
   .rs > .tag { flex-shrink: 0; margin-inline-start: 0; }

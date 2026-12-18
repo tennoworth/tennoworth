@@ -2317,6 +2317,7 @@
           "trades": 1,
           "reason": "Prioritizes listing value within the budget. Thin market: patience may be needed.",
           "bid": null,
+          "price_off": {"anchor": "average", "reference": 200, "percent": 30, "off": -85},
           "component_limits": {
             "thin": 2
           },

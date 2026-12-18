@@ -201,7 +201,37 @@ it('offers each set the copies its parts make and prices the parts it uses', asy
   render(TradeSessionPane, { props: { owned, market, nativeFacts: new Map([['a|', fact('a|', 4)], ['b|', fact('b|', 5)]]), advice: new Map(), scanning: false, onscan: async () => {}, onreview: vi.fn() } });
   await waitFor(() => expect(services.evaluateTradeSession.mock.calls.at(-1)?.[0].candidates.find((row: { slug: string }) => row.slug === 'x_set'))
     .toMatchObject({ owned: 2, sellable: 1, components: { a: 1, b: 2 }, name: 'X Prime Set' }));
-  await screen.findByText('Parts reference: 18p · set ask 30p');
+  await screen.findByText('Sells better as a set: its parts ask 18p together.');
+});
+
+// Sell, Set picks and Trade Session give one answer per set: a set that does
+// not beat its parts is never offered, and one Sell says to wait on is held.
+it('offers a set only when Sell would sell it, and holds it when Sell says wait', async () => {
+  const fact = (key: string, sellable: number): ScoredInventoryFact => ({
+    key, sellable, clearing_price: 10, sell_score: 20, patience: false, ducats: null, plat_per_100d: null, potential_plat: 20, raw_value: 20,
+    medians_7d: [], median_90d: null, delta_90d_pct: null, timing: 'neutral', demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null },
+  });
+  const entry = (low_sell: number) => ({ avg: low_sell, low_sell, top_buy: 0, vol: 30, buys: 1, sells: 1, ratio: 1 });
+  const mount = async (setAsk: number, channel: Record<string, number> = {}) => {
+    services.evaluateTradeSession.mockClear();
+    services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, copies: { a: copy(2), b: copy(3), x_set: copy(1) }, orders_read: true, listings: 0, bulk_slugs: [],
+      set_recipes: { x_set: { a: 1, b: 2 } } });
+    services.evaluateTradeSession.mockImplementation(async () => ({ ...plan('x'), rows: [] }));
+    const market = { updated_at: '2026-10-02T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
+      items: { a: entry(10), b: entry(4), x_set: { ...entry(setAsk), ...channel } }, set_to_parts: { x_set: { name: 'X Prime', parts: [] } } } as unknown as Market;
+    const record = (slug: string, count: number): OwnedRecord => ({ slug, name: slug, type: 'Prime', count, kept_lvl: null, leveled: 0, subtype: null });
+    const view = render(TradeSessionPane, { props: { owned: new Map([['a|', record('a', 4)], ['b|', record('b', 5)]]), market,
+      nativeFacts: new Map([['a|', fact('a|', 4)], ['b|', fact('b|', 5)]]), advice: new Map(), scanning: false, onscan: async () => {}, onreview: vi.fn() } });
+    await waitFor(() => expect(services.evaluateTradeSession.mock.calls.at(-1)?.[0].candidates.some((row: { slug: string }) => row.slug === 'a')).toBe(true));
+    const set = services.evaluateTradeSession.mock.calls.at(-1)?.[0].candidates.find((row: { slug: string }) => row.slug === 'x_set');
+    view.unmount();
+    return set;
+  };
+  // 20p against 18p of parts is under the 5p margin: Sell lists the parts.
+  expect(await mount(20)).toBeUndefined();
+  // 30p near the bottom of a 28-100p channel is a dip: Sell's set row says wait.
+  expect(await mount(30, { median_now: 30, donch_top_90d: 100, donch_bot_90d: 28 })).toMatchObject({ hold: true });
+  expect(await mount(30, { median_now: 30, donch_top_90d: 40, donch_bot_90d: 10 })).toMatchObject({ hold: false });
 });
 
 it('keeps a typed budget within the batch cap and holds review while it does not fit', async () => {
@@ -274,6 +304,30 @@ describe('whole listings', () => {
     expect(screen.getByText('3 other listings may also use trades today.')).toBeTruthy();
     expect(screen.getByText('Relists the 3 already listed')).toBeTruthy();
     expect(screen.queryByText(/Orders not read/)).toBeNull();
+  });
+
+  // A relist reprices the live order too, so the row shows the change.
+  it('shows the price a relist moves the live order from', async () => {
+    mount({ copies: { Initial: { free: 2, estimated: 5, listed: 3, listed_per_trade: 1, listed_platinum: 14, holds: 5 } }, orders_read: true, listings: 4 },
+      { trades: 1, listed_trades: 3, rows: [{ listed: 3, quantity: 4 } as Plan['rows'][number]] });
+    expect(await screen.findByText('Relists 3 · 14p → 10p')).toBeTruthy();
+  });
+
+  // A compact marker beside the price, and the caution in full in the Why
+  // column, where keyboard and touch users read it too.
+  it('says which way a cautioned price is off the average', async () => {
+    mount({ copies: { Initial: copy(2) }, orders_read: true, listings: 0 },
+      { rows: [{ price_off: { anchor: 'average', reference: 30, percent: 30, off: -67 } } as Plan['rows'][number]] });
+    expect(await screen.findByText('▼ 67%')).toBeTruthy();
+    expect(screen.getByText('67% under the 48h average (30p): check before sending.').closest('td')?.className).toContain('reason');
+  });
+
+  // WFM prices a lot; the native count gives the price per copy, so a lot of
+  // 6 at 40p reads 6.67p, never the lot's 40p.
+  it('compares a relisted lot per copy', async () => {
+    mount({ copies: { Initial: { free: 0, estimated: 12, listed: 12, listed_per_trade: 6, listed_platinum: 40 / 6, holds: 12 } }, orders_read: true, listings: 1 },
+      { trades: 0, listed_trades: 2, rows: [{ listed: 12, quantity: 12, per_trade: 6 } as Plan['rows'][number]] });
+    expect(await screen.findByText('Relists 12 · 6.67p → 10p')).toBeTruthy();
   });
 
   it('plans from the estimate and says so while the orders are unread', async () => {

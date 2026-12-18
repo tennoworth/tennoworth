@@ -1,10 +1,11 @@
 <script lang="ts">
   // A 7px square beside the status word. Shape carries the state as well as
-  // hue: filled in game, outlined online, faint outline invisible, amber when
-  // the user has something to fix. Decorative; the word next to it is the meaning.
+  // hue: filled green in game, outlined online, faint outline invisible, filled
+  // ink when the user has something to do. Decorative; the word next to it is
+  // the meaning.
   import type { PresenceChoice } from '../../contracts/desktop';
 
-  let { kind }: { kind: PresenceChoice | 'warn' } = $props();
+  let { kind }: { kind: PresenceChoice | 'act' } = $props();
 </script>
 
 <span class="mark {kind}" aria-hidden="true"></span>
@@ -14,5 +15,5 @@
   .ingame { background: var(--good); }
   .online { background: transparent; box-shadow: inset 0 0 0 1.5px var(--good); }
   .invisible { background: transparent; box-shadow: inset 0 0 0 1px var(--muted); }
-  .warn { background: var(--warn); }
+  .act { background: var(--fg); }
 </style>

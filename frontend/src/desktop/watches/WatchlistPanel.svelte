@@ -16,6 +16,8 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
   import type { Market } from '../../contracts/data';
   import Toast from '../../ui/Toast.svelte';
   import Select from '../../ui/Select.svelte';
+  import LoadingRows from '../../ui/LoadingRows.svelte';
+  import RetryNotice from '../../ui/RetryNotice.svelte';
   import BargainsPanel from './BargainsPanel.svelte';
   import { createToastQueue } from '../../ui/toast-queue.svelte';
 
@@ -27,6 +29,8 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
 
   let watches = $state<Watch[]>([]);
   let loadError = $state<string | null>(null);
+  // Until the first answer the list is unknown, not empty.
+  let loaded = $state(false);
   let checking = $state(false);
   let lastOutcomes = $state<Map<number, WatchOutcome>>(new Map());
   let busyIds = $state<Set<number>>(new Set());
@@ -77,6 +81,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
       const next = await desktopListWatches();
       if (disposed || generation !== loadGeneration) return;
       watches = next;
+      loaded = true;
       loadError = null;
     } catch (e) {
       if (disposed || generation !== loadGeneration) return;
@@ -180,7 +185,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
       for (const o of out) next.set(o.id, o);
       lastOutcomes = next;
       const hits = out.filter((o) => o.satisfied).length;
-      pushToast(hits ? t('watches.satisfied', { count: hits }) : t('watches.noneSatisfied'), 'success', { about: 'check' });
+      pushToast(hits ? t('watches.satisfied', { count: hits }) : t('watches.noneSatisfied'), hits ? 'success' : 'info', { about: 'check' });
       await load();
     } catch (e) {
       pushToast(humanError(e), 'error', { about: 'check' });
@@ -271,14 +276,17 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
     <button type="submit" class="btn primary" disabled={!picked || threshold < 1 || atLimit} use:busy={adding}
       aria-describedby={atLimit ? 'watch-limit' : undefined}>{t('watches.addButton')}</button>
   </form>
-  {#if atLimit}<p class="ui-notice limit" data-tone="warn" id="watch-limit">{t('watches.limit', { count: MAX_WATCHES })}</p>{/if}
+  {#if atLimit}<p class="ui-notice limit" id="watch-limit">{t('watches.limit', { count: MAX_WATCHES })}</p>{/if}
 
     <div class="foot">{t('watches.foot')}</div>
   </section>
   <section class="wrap tw" aria-labelledby="watch-list-title">
-    <div class="rail"><h3 id="watch-list-title">{t('watches.yours')}</h3><span class="exp">{t('watches.count', { count: watches.length, max: MAX_WATCHES })}</span></div>
+    <div class="rail"><h3 id="watch-list-title">{t('watches.yours')}</h3>{#if loaded}<span class="exp">{t('watches.count', { count: watches.length, max: MAX_WATCHES })}</span>{/if}</div>
   {#if loadError}
-    <div class="ui-notice" data-tone="bad" role="alert">{t('watches.loadFailed', { error: loadError })}</div>
+    <RetryNotice message={t('watches.loadFailed', { error: loadError })} onretry={load} />
+  {/if}
+  {#if !loaded}
+    {#if !loadError}<LoadingRows label={t('watches.loading')} />{/if}
   {:else if watches.length === 0}
     <div class="ui-notice">{t('watches.none')}</div>
   {:else}

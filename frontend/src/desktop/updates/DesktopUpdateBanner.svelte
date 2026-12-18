@@ -45,7 +45,7 @@
 </script>
 
 {#if (updates.announced || updates.info?.available) && !updates.dismissed}
-  <div class="card ui-panel warn-banner general-banner" data-testid="update-banner">
+  <div class="card ui-panel action-banner general-banner" data-testid="update-banner">
     <div class="gb-body">
       <!-- The download meter sits outside the live region, so its ticks are not read out. -->
       <div role="status">

@@ -34,7 +34,7 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 for (const [scenario, expected] of [
-  ['buyers-empty', '0 of'], ['buyers-stale', 'stale'], ['buyers-locked', 'Unlock your WFM account'], ['buyers-error', 'Sample buyer lookup failed.'],
+  ['buyers-empty', 'No visible buy order takes your'], ['buyers-stale', 'stale'], ['buyers-locked', 'Unlock warframe.market, then refresh buyers'], ['buyers-error', 'Sample buyer lookup failed.'],
 ]) {
   test(`${scenario} stays explicit`, async ({ page }) => {
     await page.goto(`/?preview-desktop&sample=${scenario}`);

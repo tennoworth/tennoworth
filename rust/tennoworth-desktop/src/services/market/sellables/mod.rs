@@ -64,8 +64,8 @@ pub struct SellableRow {
     pub score: f64,
     /// Under 3 trades / 48 h: worth listing, too slow for a pick.
     pub patience: bool,
-    /// Priced near its 90-day low; see `MarketEntry::hold`.
-    pub hold: bool,
+    /// Where the price sits in its 90-day channel; see `MarketEntry::timing`.
+    pub timing: market_domain::scoring::Timing,
     /// The snapshot's average price, which Sell's default price floor reads.
     pub avg: f64,
 }
@@ -140,10 +140,12 @@ impl MarketEntry {
         }
     }
 
-    /// Selling near the 90-day low on ordinary volume: Top picks leave these
-    /// out, and so does the digest. A flooded drop stays in: waiting is not the advice.
-    fn hold(&self) -> bool {
+    /// The same price position the Sell table's Advice column reads, so Top
+    /// picks and the digest answer each row as the table does.
+    fn timing(&self) -> market_domain::scoring::Timing {
         let channel = market_domain::scoring::ScoringMarketEntry {
+            median_now: Some(self.median_now),
+            median_90d: Some(self.median_90d),
             vol: Some(self.vol),
             vol_28d: Some(self.vol_28d),
             low_sell: Some(self.low_sell),
@@ -152,8 +154,7 @@ impl MarketEntry {
             donch_bot_90d: Some(self.donch_bot_90d),
             ..Default::default()
         };
-        market_domain::scoring::timing(self.median_now, &channel)
-            == market_domain::scoring::Timing::Hold
+        market_domain::scoring::price_timing(&channel)
     }
 }
 
@@ -1306,7 +1307,7 @@ mod tests {
             price,
             score,
             patience: false,
-            hold: false,
+            timing: market_domain::scoring::Timing::Neutral,
             avg: price,
         }
     }

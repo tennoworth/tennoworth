@@ -128,6 +128,63 @@ it('does not ask for sign-in from the hidden orders view after a logout elsewher
   expect(auth).toHaveBeenCalledWith('needs_login');
 });
 
+it('asks for the saved sign-in once per session, then leaves it to the panel', async () => {
+  const active = reactiveBox(true);
+  const epoch = reactiveBox(0);
+  const auth = vi.fn();
+  const fetchOrders = vi.fn().mockRejectedValue(new DesktopCmdError('needs_unlock', 'Unlock required'));
+  let controller!: ReturnType<typeof createOrdersController>;
+  const stop = controllerTestRoot(() => {
+    controller = createOrdersController({ transport: { fetchOrders } as unknown as DesktopCapabilities, onauthrequired: auth, get active() { return active.value; }, get sessionEpoch() { return epoch.value; } }, {
+      desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue(unchecked),
+    });
+  });
+  cleanups.push(() => { controller.dispose(); stop(); });
+  flushSync();
+  await settle();
+  expect(auth).toHaveBeenCalledTimes(1);
+  expect(controller.phase).toBe('locked');
+  expect(controller.authCode).toBe('needs_unlock');
+  // A keyring that will not answer fails the same way on every return and Refresh.
+  active.value = false;
+  flushSync();
+  active.value = true;
+  flushSync();
+  await settle();
+  await controller.loadOrders();
+  expect(fetchOrders).toHaveBeenCalledTimes(3);
+  expect(auth).toHaveBeenCalledTimes(1);
+  // The panel's own buttons still open the dialogs.
+  controller.requestAuth();
+  controller.requestAuth('needs_login');
+  expect(auth.mock.calls.slice(1)).toEqual([['needs_unlock'], ['needs_login']]);
+  // A new session (a sign-out, say) may ask once more.
+  epoch.value += 1;
+  flushSync();
+  await settle();
+  expect(auth).toHaveBeenCalledTimes(4);
+});
+
+it('a remounted orders view does not ask again in the same session', async () => {
+  const asked: { epoch?: number } = {};
+  const auth = vi.fn();
+  const fetchOrders = vi.fn().mockRejectedValue(new DesktopCmdError('needs_unlock', 'Unlock required'));
+  for (let i = 0; i < 2; i++) {
+    let controller!: ReturnType<typeof createOrdersController>;
+    const stop = controllerTestRoot(() => {
+      controller = createOrdersController({ transport: { fetchOrders } as unknown as DesktopCapabilities, onauthrequired: auth, asked, active: true, sessionEpoch: 0 }, {
+        desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue(unchecked),
+      });
+    });
+    flushSync();
+    await settle();
+    expect(controller.phase).toBe('locked');
+    controller.dispose(); stop();
+  }
+  expect(fetchOrders).toHaveBeenCalledTimes(2);
+  expect(auth).toHaveBeenCalledOnce();
+});
+
 it.each([false, true])('never shows the previous account a live quote after a session change (in flight: %s)', async inFlight => {
   const epoch = reactiveBox(0);
   const active = reactiveBox(true);

@@ -7,7 +7,7 @@
 // rows from each answer.
 
 import type { ScoredInventoryFact, Verdict } from '../contracts/generated/domain';
-import type { SellFilterRow, EmptyReason as NativeEmptyReason } from '../contracts/generated/web';
+import type { SellFilterRow, SellResult, EmptyReason as NativeEmptyReason } from '../contracts/generated/web';
 import { lookup, resolveMarketTiers } from './market';
 import type { PresetName } from './presets';
 import { crowdedBook } from './book-depth';
@@ -82,6 +82,7 @@ function join(owned: Map<string, OwnedRecord>, market: Market | null | undefined
       ratio: jsNumber(m.ratio), vol: jsNumber(m.vol), median_90d: jsNumber(m.median_90d),
       low5_avg: jsNumber(m.low5_avg), ducats: m.ducats == null ? null : jsNumber(m.ducats), tags: (m.tags ?? []).map(intern),
       vault: market?.vault_status?.[rec.slug] ?? null, advice: advice?.get(rec.slug)?.advice ?? null,
+      cause: advice?.get(rec.slug)?.cause,
     });
   });
   return { joined, rows, tags };
@@ -109,9 +110,10 @@ function rowSet(
   advice?: Map<string, Verdict>,
   nativeFacts?: ReadonlyMap<string, ScoredInventoryFact>,
   availability?: ReadonlyMap<string, number>,
+  unknown?: ReadonlySet<string>,
 ): Held {
   const module = native();
-  const inputs = [owned, market, advice, nativeFacts, availability];
+  const inputs = [owned, market, advice, nativeFacts, availability, unknown];
   const at = held.findIndex(h => h.module === module && h.inputs.every((input, i) => input === inputs[i]));
   if (at >= 0) {
     const [hit] = held.splice(at, 1);
@@ -130,6 +132,7 @@ function rowSet(
         };
       }
       if (availability) rows[i]!.allocation = jsNumber(availability.get(key) ?? 0);
+      if (unknown?.has(key)) rows[i]!.quantity_unknown = true;
     });
   }
   const set: Held = { module, inputs, joined, id: call({ op: 'sell_rows_put', input: { tags, rows } }) };
@@ -139,7 +142,7 @@ function rowSet(
   return set;
 }
 
-function buildRow({ key, rec, m, variant }: Joined, market: Market | null | undefined, fact: ScoredInventoryFact, native: { sellable: number; potential_plat: number; raw_value: number; timing: ScoredInventoryFact['timing'] }, verdict?: Verdict) {
+function buildRow({ key, rec, m, variant }: Joined, market: Market | null | undefined, fact: ScoredInventoryFact, native: SellResult, verdict?: Verdict) {
   const { clearing_price: row_price, sell_score, patience, ducats, plat_per_100d,
     medians_7d: medians, median_90d, delta_90d_pct, demand } = fact;
   const tags = Array.isArray(m.tags) ? m.tags : [];
@@ -176,6 +179,7 @@ function buildRow({ key, rec, m, variant }: Joined, market: Market | null | unde
     // is this pile worth at current listings", no liquidity discounting
     // (that's sell_score's job).
     raw_value: native.raw_value,
+    quantity_unknown: native.quantity_unknown,
     sell_score,
     patience,
     crowded: crowdedBook(m),
@@ -193,7 +197,11 @@ function buildRow({ key, rec, m, variant }: Joined, market: Market | null | unde
     vault_status: market?.vault_status?.[rec.slug] ?? null,
     // Advisor verdict for calendar-dated primes; null on everything else.
     advice: verdict?.advice ?? null,
+    advice_cause: verdict?.cause ?? null,
     advice_reasons: verdict?.reasons ?? [],
+    // The row's one answer: the Advice cell, its sort, the Sell / Wait
+    // preset, the listing review and Top picks all read this.
+    row_advice: native.advice,
     // Resolved once per row and reused by both scoring and DemandCell.
     demand,
   };
@@ -215,8 +223,10 @@ export function computeResults(
   availability?: ReadonlyMap<string, number>,
   sort: TableSort = BEST_FIRST,
   deltas?: ReadonlyMap<string, number>,
+  // Rows whose copies nothing places: their values are unknown.
+  unknown?: ReadonlySet<string>,
 ) {
-  const { joined, id } = rowSet(owned, market, advice, nativeFacts, availability);
+  const { joined, id } = rowSet(owned, market, advice, nativeFacts, availability, unknown);
   if (joined.length === 0) return [];
   const order = {
     sort: { key: sort.key, descending: sort.dir === -1 },

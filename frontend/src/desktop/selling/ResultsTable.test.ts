@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
-import { flushSync } from 'svelte';
+import { createRawSnippet, flushSync } from 'svelte';
 import ResultsTable from './ResultsTable.svelte';
 import type { SellRow } from '../../contracts/selling';
 
@@ -35,13 +35,13 @@ const ROW: SellRow = {
   type: 'Weapon', kept_lvl: null, ducats: 15, plat_per_100d: 10,
   avg_price: 10, low_sell: 10, clearing_price: 10, low5_avg: 10, top_buy: 8, volume_48h: 20,
   ratio: 1, potential_plat: 20, raw_value: 20, sell_score: 20,
-  advice: 'hold', patience: false, crowded: false, timing: 'neutral', medians_7d: [],
+  advice: 'hold', row_advice: { act: 'wait', basis: 'calendar', overruled: false }, patience: false, crowded: false, timing: 'neutral', medians_7d: [],
   median_90d: null, delta_90d_pct: null, tags: [], is_augment: false, vault_status: null,
 };
 
 function renderedFloor(columns: string[], withFacts = true): number {
   const { container, unmount } = render(ResultsTable, {
-    results: [{ ...ROW, advice: withFacts ? 'hold' : null }],
+    results: [{ ...ROW, advice: withFacts ? 'hold' : null, row_advice: withFacts ? ROW.row_advice : null }],
     deltas: withFacts ? new Map([['part', 1]]) : new Map(),
     visibleColumns: columns,
   });
@@ -103,7 +103,7 @@ describe('the table floor', () => {
 
   it('charges only rendered facts when delta and advice are unavailable', () => {
     expect(renderedFloor(['name', 'owned', 'delta', 'advice'], false)).toBe(27);
-    expect(renderedFloor(['name', 'owned', 'delta', 'advice'])).toBe(35.25);
+    expect(renderedFloor(['name', 'owned', 'delta', 'advice'])).toBe(39.25);
   });
 
   it('never charges a preset for the Played column, which no preset shows', () => {
@@ -163,6 +163,25 @@ it('releases a held scan order when the preset changes the sort', async () => {
   await rerender({ presetSort: { key: 'low_sell', dir: -1 } });
   expect(sorted(container)).toMatch(/^Low ask/);
   expect(names(container)).toEqual(['B', 'A']);
+});
+
+it('restores the preset sort when the preset is pressed again and when its column arrives', async () => {
+  const sorted = (container: HTMLElement) => container.querySelector('div.wrap.results thead th[aria-sort="descending"]')?.textContent?.trim();
+  const wait = { act: 'wait', basis: 'price', overruled: false } as const;
+  const columns = ['name', 'owned', 'advice', 'low_sell'];
+  // Before the rows that fill Advice arrive, the column is absent and the
+  // table sorts by the first column it can.
+  const { container, getByRole, rerender } = render(ResultsTable, {
+    results: [{ ...ROW, row_advice: null, advice: null }], deltas: new Map(), visibleColumns: columns, presetSort: { key: 'advice', dir: -1 },
+  });
+  expect(sorted(container)).toMatch(/^Own/);
+  await rerender({ results: [{ ...ROW, row_advice: wait }] });
+  expect(sorted(container)).toMatch(/^Advice/);
+  // Pressing the preset again, after a header click, puts its order back.
+  await getByRole('button', { name: /^Low ask/ }).click();
+  expect(sorted(container)).toMatch(/^Low ask/);
+  await rerender({ presetSort: { key: 'advice', dir: -1 } });
+  expect(sorted(container)).toMatch(/^Advice/);
 });
 
 it('shows the rows in the order they arrive and leaves the order to its caller', async () => {
@@ -293,5 +312,199 @@ describe('rank and size', () => {
       deltas: new Map(),
     });
     expect([...container.querySelectorAll('.quantity-note')].map((note) => note.textContent?.trim())).toEqual(['/ sell 6', '/ sell 2']);
+  });
+});
+
+describe('Top picks', () => {
+  const pick = (slug: string, medians: number[]): SellRow => ({ ...ROW, slug, name: slug.toUpperCase(), medians_7d: medians, median_90d: 12, delta_90d_pct: -16 });
+
+  it('draw the Trend sparkline of the table below, hiding it before Vol 48h', () => {
+    const { container } = render(ResultsTable, {
+      results: [ROW], deltas: new Map(), visibleColumns: ['name'],
+      picks: [pick('a', [14, 13, 12, 11, 10]), pick('b', [])],
+    });
+    const table = container.querySelector('table.picks-table')!;
+    const heads = [...table.querySelectorAll('thead th')];
+    const trend = heads.find((th) => th.textContent === 'Trend')!;
+    const vol = heads.find((th) => th.textContent === 'Vol 48h')!;
+    expect(heads.indexOf(trend)).toBe(heads.findIndex((th) => th.textContent === 'Low ask') + 1);
+    expect(trend.getAttribute('data-drop')).toBe('1');
+    expect(vol.getAttribute('data-drop')).toBe('2');
+    const cells = [...table.querySelectorAll('tbody td.col-medians_7d')];
+    expect(cells).toHaveLength(2);
+    expect(cells[0].querySelector('svg')).not.toBeNull();
+    expect(cells[1].querySelector('svg')).toBeNull();
+    // Starts-with rather than equality: a dash may carry a visually hidden reason after it.
+    expect(cells[1].textContent!.trim()).toMatch(/^-/);
+  });
+
+  it('keep the loading placeholder and the trade-cut row in step with the real table', () => {
+    const shape = (table: Element) => ({
+      widths: [...table.querySelectorAll('colgroup col')].map((c) => (c as HTMLElement).style.width),
+      drops: [...table.querySelectorAll('thead th')].map((th) => th.getAttribute('data-drop')),
+    });
+    const pending = render(ResultsTable, { results: [ROW], deltas: new Map(), visibleColumns: ['name'], picksPending: true });
+    const skeleton = shape(pending.container.querySelector('table.picks-table.pending')!);
+    pending.unmount();
+
+    const cutRow = createRawSnippet(() => ({ render: () => '<span>after reset</span>' }));
+    const { container } = render(ResultsTable, {
+      results: [ROW], deltas: new Map(), visibleColumns: ['name'],
+      picks: [pick('a', [14, 13, 12]), pick('b', [12, 11, 10])], picksCut: 1, picksCutRow: cutRow,
+    });
+    const table = container.querySelector('table.picks-table:not(.pending)')!;
+    expect(shape(table)).toEqual(skeleton);
+    expect(Number(table.querySelector('tr.pick-cut td')!.getAttribute('colspan'))).toBe(table.querySelectorAll('thead th').length);
+  });
+});
+
+describe('one answer per row', () => {
+  // Native decides each row's answer (sell_filter::row_advice); the table
+  // words it. A second row with an answer keeps the column on screen.
+  const sell = { act: 'sell_now', basis: 'price', overruled: false } as const;
+  const advice = (over: Partial<SellRow>) => {
+    const { container, unmount } = render(ResultsTable, {
+      results: [{ ...ROW, advice: null, advice_reasons: [], row_advice: null, ...over }, { ...ROW, slug: 'other', key: 'other', sell_score: 0, row_advice: sell }],
+      deltas: new Map(),
+      visibleColumns: ['name', 'low_sell', 'advice'],
+    });
+    const row = container.querySelector('tbody tr')!;
+    const cell = row.querySelector('td.col-advice')!;
+    const out = {
+      verdict: cell.querySelector('.verdict')?.textContent ?? null,
+      lines: [...cell.querySelectorAll('.why')].map((line) => line.textContent),
+      title: cell.querySelector('.advice')?.getAttribute('title') ?? null,
+      text: cell.textContent?.trim(),
+      nameTags: [...row.querySelectorAll('td.col-name .tag')].map((tag) => tag.textContent),
+    };
+    unmount();
+    return out;
+  };
+  const released = ['released 9 d ago - new-prime prices decay toward a floor over the first weeks', '30 d move -4%'];
+  const calendar = (act: 'sell_now' | 'wait' | null, overruled = false) => ({ act, basis: 'calendar', overruled }) as const;
+
+  it('words the calendar cause from its numbers and keeps the detail in the tooltip', () => {
+    const a = advice({ row_advice: calendar('sell_now'), advice_cause: { kind: 'released', days: 9 }, advice_reasons: released });
+    expect(a.verdict).toBe('Sell now');
+    expect(a.lines).toEqual(['released 9 d ago']);
+    expect(a.title).toBe(released.join(' · '));
+    const wait = advice({ row_advice: calendar('wait'), advice_cause: { kind: 'vault_soon', date: '2026-09-01', days: 12 }, advice_reasons: ['vault expected ~2026-09-01 (12 d) - prices typically climb'] });
+    expect(wait).toMatchObject({ verdict: 'Wait', lines: ['vaults in ~12 d'] });
+    // A cause the page has no words for keeps the advisor's English cause.
+    expect(advice({ row_advice: calendar('wait'), advice_reasons: ['vaulted 21 d ago - the post-vault ramp typically runs for months'] }).lines).toEqual(['vaulted 21 d ago']);
+  });
+
+  it('gives the price position its reason when the price answers', () => {
+    expect(advice({ row_advice: sell })).toMatchObject({ verdict: 'Sell now', lines: ['near 90-day high'] });
+    expect(advice({ row_advice: { act: 'wait', basis: 'price', overruled: false } })).toMatchObject({ verdict: 'Wait', lines: ['dip near 90-day low'] });
+  });
+
+  it('says the price alone would sell now when the calendar overrules it', () => {
+    const wait = advice({ row_advice: calendar('wait', true), advice_cause: { kind: 'post_vault', days: 21 }, advice_reasons: ['vaulted 21 d ago'] });
+    expect(wait.verdict).toBe('Wait');
+    expect(wait.lines).toEqual(['vaulted 21 d ago', 'price alone: sell now']);
+    expect(advice({ row_advice: calendar('sell_now'), advice_cause: { kind: 'released', days: 9 }, advice_reasons: released }).lines).toEqual(['released 9 d ago']);
+  });
+
+  it('gives a falling price and a holding reprint a reason but no verdict', () => {
+    const falling = advice({ row_advice: { act: null, basis: 'price', overruled: false } });
+    expect(falling.verdict).toBeNull();
+    expect(falling.lines).toEqual(['falling on heavy selling']);
+    expect(falling.title).toMatch(/only about half/);
+    const reprint = advice({ row_advice: calendar(null), advice_cause: { kind: 'reprint', until: '2026-09-01' }, advice_reasons: ['Prime Resurgence is reprinting it until 2026-09-01', 'price holding so far (-2% / 30 d)'] });
+    expect(reprint.verdict).toBeNull();
+    expect(reprint.lines).toEqual(['Resurgence until Sep 1']);
+    expect(reprint.title).toMatch(/^Prime Resurgence is reprinting it/);
+  });
+
+  it('leaves the cell empty when the row has no answer', () => {
+    expect(advice({ advice: 'neutral', advice_reasons: ['not vaulted'], timing: 'neutral' }).text).toBe('');
+  });
+
+  it('shows a set row its answer beside the name, since its Advice cell holds set or parts', () => {
+    const a = advice({ row_advice: { act: 'wait', basis: 'price', overruled: false }, set: { parts: 'Barrel, Blueprint', partsLowSell: 42, gap: 21, setWins: true, setVol: 42 } });
+    expect(a.text).toMatch(/^set/i);
+    expect(a.nameTags.map((tag) => tag?.replace(/:.*/, ''))).toEqual(['Wait', 'set']);
+  });
+
+  it('keeps only facts beside the name', () => {
+    const a = advice({ row_advice: sell, timing: 'peak', patience: true, crowded: false });
+    expect(a.nameTags).toEqual(['slow seller']);
+  });
+
+  it('moves the answer beside the name where the Advice column is not shown, in a tag slot of its own', () => {
+    const facts = { vault_status: 'vaulted', is_augment: true, set: undefined } as const;
+    const { container } = render(ResultsTable, {
+      results: [
+        { ...ROW, row_advice: { act: 'wait', basis: 'price', overruled: false }, ...facts },
+        { ...ROW, slug: 'b', key: 'b', row_advice: { act: null, basis: 'price', overruled: false } },
+        { ...ROW, slug: 'c', key: 'c', row_advice: calendar(null), advice_cause: { kind: 'reprint', until: '2026-09-01' } },
+        { ...ROW, slug: 'd', key: 'd', row_advice: null, ...facts },
+      ],
+      deltas: new Map(),
+      visibleColumns: ['name', 'low_sell'],
+    });
+    const tags = [...container.querySelectorAll('tbody td.col-name')].map((cell) => [...cell.querySelectorAll('.tag')].map((tag) => tag.firstChild?.textContent));
+    // Two slots: the verdict and one fact, the rest behind "+1".
+    expect(tags).toEqual([['Wait', 'vaulted', '+1'], ['falling'], ['reprint'], ['vaulted', 'aug']]);
+  });
+
+  it('filters by the reason the Advice column gives', async () => {
+    const { container, getByRole } = render(ResultsTable, {
+      results: [{ ...ROW, slug: 'high', key: 'high', name: 'High', timing: 'peak', row_advice: sell }, { ...ROW, slug: 'low', key: 'low', name: 'Low', timing: 'hold', row_advice: { act: 'wait', basis: 'price', overruled: false } }],
+      deltas: new Map(),
+      visibleColumns: ['name', 'advice'],
+    });
+    await getByRole('button', { name: /^dip/ }).click();
+    expect([...container.querySelectorAll('tbody td.col-name a')].map((a) => a.textContent)).toEqual(['Low']);
+  });
+});
+
+// Missing is not zero: a value the snapshot or the allocation does not give
+// is a dash with its reason, never a 0 a player would read as worthless.
+describe('unknown values', () => {
+  const columns = ['name', 'low_sell', 'top_buy', 'sell_score', 'potential_plat', 'raw_value'];
+  const cell = (container: HTMLElement, key: string) => container.querySelector(`tbody td.col-${key}`)!;
+
+  it('shows a missing ask and bid as a reasoned dash', () => {
+    const { container } = render(ResultsTable, { results: [{ ...ROW, low_sell: 0, top_buy: 0 }], deltas: new Map(), visibleColumns: columns });
+    expect(cell(container, 'low_sell').querySelector('[title="No sell orders in this snapshot"]')?.textContent).toContain('-');
+    expect(cell(container, 'top_buy').querySelector('[title="No buy orders in this snapshot"]')?.textContent).toContain('-');
+    expect(cell(container, 'low_sell').textContent).not.toMatch(/\b0\b/);
+  });
+
+  it('shows Priority, Stack value and Raw value as unknown when no allocation places the copies', () => {
+    const { container } = render(ResultsTable, { results: [{ ...ROW, quantity_unknown: true }], deltas: new Map(), visibleColumns: columns });
+    for (const key of ['sell_score', 'potential_plat', 'raw_value']) {
+      expect(cell(container, key).querySelector('[title="Unknown until the copies you can sell are known"]'), key).not.toBeNull();
+      expect(cell(container, key).textContent, key).not.toMatch(/\d/);
+    }
+  });
+
+  // Nothing left to sell at a known 40p ask is a real 0; only a row with no
+  // price at all is missing.
+  it('keeps a real zero raw value apart from a missing price', () => {
+    const { container, unmount } = render(ResultsTable, { results: [{ ...ROW, sellable: 0, low_sell: 40, low5_avg: 40, raw_value: 0 }], deltas: new Map(), visibleColumns: columns });
+    expect(cell(container, 'raw_value').querySelector('.missing')).toBeNull();
+    expect(cell(container, 'raw_value').textContent).toMatch(/\b0\b/);
+    unmount();
+    const none = render(ResultsTable, { results: [{ ...ROW, low_sell: 0, low5_avg: 0, avg_price: 0, raw_value: 0 }], deltas: new Map(), visibleColumns: columns });
+    expect(cell(none.container, 'raw_value').querySelector('[title="No sell orders in this snapshot"]')).not.toBeNull();
+  });
+
+  it('gives a missing ducat value its reason', () => {
+    const { container, unmount } = render(ResultsTable, { results: [{ ...ROW, ducats: null, plat_per_100d: null }], deltas: new Map(), visibleColumns: ['name', 'ducats', 'plat_per_100d'] });
+    for (const key of ['ducats', 'plat_per_100d']) expect(cell(container, key).querySelector('[title="Baro Ki’Teer does not take this item for ducats"]'), key).not.toBeNull();
+    unmount();
+    // Ducats but no price: nothing to divide, which is not Baro refusing it.
+    const priced = render(ResultsTable, { results: [{ ...ROW, ducats: 45, plat_per_100d: null }], deltas: new Map(), visibleColumns: ['name', 'ducats', 'plat_per_100d'] });
+    expect(cell(priced.container, 'plat_per_100d').querySelector('[title="No sell orders in this snapshot"]')).not.toBeNull();
+  });
+
+  it('shows the values once the copies are known', () => {
+    const { container } = render(ResultsTable, { results: [ROW], deltas: new Map(), visibleColumns: columns });
+    expect(cell(container, 'low_sell').textContent).toContain('10');
+    expect(cell(container, 'sell_score').textContent).toContain('20');
+    expect(container.querySelector('tbody [title]')?.getAttribute('title') ?? '').not.toContain('Unknown');
   });
 });

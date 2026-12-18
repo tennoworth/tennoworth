@@ -6,6 +6,7 @@
 
 import { call } from './native';
 import { LIQUID_VOL, MIN_PICK_SCORE } from '../contracts/generated/web';
+import type { RowAdvice } from '../contracts/generated/web';
 
 /** The thin-book line the tags print and the Top-picks floor the picks
  *  tooltip prints, generated from market_domain::math::sell_priority. */
@@ -13,31 +14,29 @@ export { LIQUID_VOL, MIN_PICK_SCORE };
 
 const num = (v: unknown) => Number(v) || 0;
 
-// Where today's median sits in its 90-day channel: native scoring::timing
-// decides it (tests/fixtures/sell-priority/timing.json). "hold" is a dip near
-// the 90-day low, "drop" the same on heavy selling, "peak" a corroborated high.
-export type TimingState = 'hold' | 'drop' | 'peak' | 'neutral';
-
 // Only the fields selectPicks reads. Generic so the caller's full row passes
 // through untouched: the picks UI and the listing modal need most of it.
 export interface PickCandidate {
   sellable: number;
   patience: boolean;
   sell_score: number;
-  /** A "hold" row sells near its 90-day low; a pick is "sell this now". */
-  timing?: TimingState;
-  /** The calendar advisor's verdict: its holds are no picks, its sell-now rows lead. */
-  advice?: 'sell_now' | 'hold' | 'neutral' | null;
+  /** The row's Advice answer (sell_filter::row_advice): a Wait is no pick,
+   *  and the calendar's Sell now leads. */
+  row_advice?: RowAdvice | null;
 }
 
-/** The Top picks of `rows`: the advisor's sell-now rows first, then best
+/** The Top picks of `rows`: the calendar's Sell now rows first, then best
  *  score, whatever order the rows come in (the Sell table's are in the
- *  player's column sort). A row the advisor says to hold is no pick. The tray
- *  and the evening digest apply the same rule (sellables::top_picks). */
+ *  player's column sort). A row the Advice column says to wait on is no pick.
+ *  The tray and the evening digest apply the same rule (sellables::top_picks). */
 export function selectPicks<T extends PickCandidate>(rows: T[], { cap }: { cap?: number } = {}): T[] {
   if (rows.length === 0) return [];
   const picked = call({ op: 'select_picks', input: {
-    rows: rows.map(r => ({ sellable: num(r.sellable), patience: r.patience, hold: r.timing === 'hold', score: num(r.sell_score), advice: r.advice ?? undefined })),
+    rows: rows.map(r => ({
+      sellable: num(r.sellable), patience: r.patience, score: num(r.sell_score),
+      hold: r.row_advice?.act === 'wait',
+      advice: r.row_advice?.act === 'sell_now' && r.row_advice.basis === 'calendar' ? 'sell_now' : undefined,
+    })),
     ...(cap === undefined ? {} : { cap }),
   } });
   return picked.map(i => rows[i]!);

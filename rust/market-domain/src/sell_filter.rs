@@ -11,10 +11,10 @@
 //! ([`JsNumber`]): the clauses compare them as the views did, including a
 //! missing field failing every comparison.
 
-use crate::advisor::Advice;
+use crate::advisor::{Advice, Cause, Verdict};
 use crate::js::{self, JsNumber};
 use crate::math::sell_priority;
-use crate::scoring::Timing;
+use crate::scoring::{self, ScoringMarketEntry, Timing};
 use crate::tags::{self, TagGroup};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -44,7 +44,8 @@ pub struct SellFilters {
     /// Any of these row types; empty restricts nothing.
     pub types_any: Vec<String>,
     pub spares_only: bool,
-    /// Only rows the advisor has a verdict for.
+    /// Only rows the advisor has a verdict for whose Advice cell says
+    /// something.
     pub advice_only: bool,
 }
 
@@ -82,6 +83,10 @@ pub struct SellFilterRow {
     pub tags: Vec<usize>,
     pub vault: Option<String>,
     pub advice: Option<Advice>,
+    /// What decided `advice`; absent with it.
+    #[serde(default)]
+    #[ts(optional)]
+    pub cause: Option<Cause>,
     /// Absent when the native scorer has not answered for the row.
     #[serde(default)]
     #[ts(optional)]
@@ -90,6 +95,11 @@ pub struct SellFilterRow {
     #[serde(default)]
     #[ts(optional)]
     pub allocation: Option<JsNumber>,
+    /// No allocation places the row's copies, so its priority and values are
+    /// unknown, not the 0 the empty allocation would make them.
+    #[serde(default)]
+    #[ts(optional)]
+    pub quantity_unknown: Option<bool>,
 }
 
 /// The rows the filters run over, with their market tags each once: an
@@ -150,6 +160,135 @@ pub const BEST_FIRST: SellSort = SellSort {
     descending: true,
 };
 
+/// What a Sell row tells the player to do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Act {
+    SellNow,
+    Wait,
+}
+
+/// Who answered for a row: the prime calendar, or where today's price sits in
+/// its 90-day channel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Basis {
+    Calendar,
+    Price,
+}
+
+/// The one answer a Sell row gives. The table, its Advice sort, the Sell /
+/// Wait preset, the listing review and Set picks all read this, so none of
+/// them can say something the Advice cell does not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+pub struct RowAdvice {
+    /// `None` is a note without an order: a Resurgence reprint while the
+    /// price holds, or a price falling on heavy selling.
+    pub act: Option<Act>,
+    pub basis: Basis,
+    /// The calendar decided against selling, and the price alone would say
+    /// sell now.
+    pub overruled: bool,
+}
+
+impl RowAdvice {
+    /// Sell now, then wait, then a note; the calendar before the price within
+    /// each, since it knows about supply that today's price does not show yet.
+    fn rank(self) -> f64 {
+        let act = match self.act {
+            Some(Act::SellNow) => 3.0,
+            Some(Act::Wait) => 2.0,
+            None => 1.0,
+        };
+        act + if self.basis == Basis::Calendar {
+            0.5
+        } else {
+            0.0
+        }
+    }
+}
+
+fn reprinting(cause: Option<&Cause>) -> bool {
+    matches!(
+        cause,
+        Some(Cause::Reprint { .. } | Cause::RelicReprint { .. })
+    )
+}
+
+/// A row's one answer from the calendar advisor's verdict and the price
+/// position. The calendar speaks first because it knows about coming supply.
+/// A Resurgence reprint the advisor calls neutral (the price is holding so
+/// far) stays the calendar's: its dips did not recover (see
+/// [`crate::advisor`]), so a dip there must not turn into "wait" and hide the
+/// reprint, and at its high the coming supply and the price both say sell. Everything the calendar has nothing to say on, which is every
+/// non-prime, goes by price. A drop gives no order: only about half recover
+/// within a month, so the row says why instead.
+pub fn row_advice(
+    advice: Option<&Advice>,
+    cause: Option<&Cause>,
+    timing: &Timing,
+) -> Option<RowAdvice> {
+    let calendar = |act| {
+        Some(RowAdvice {
+            act,
+            basis: Basis::Calendar,
+            overruled: act != Some(Act::SellNow) && *timing == Timing::Peak,
+        })
+    };
+    let price = |act| {
+        Some(RowAdvice {
+            act,
+            basis: Basis::Price,
+            overruled: false,
+        })
+    };
+    match (advice, timing) {
+        (Some(Advice::SellNow), _) => calendar(Some(Act::SellNow)),
+        (Some(Advice::Hold), _) => calendar(Some(Act::Wait)),
+        (Some(Advice::Neutral), Timing::Peak) if reprinting(cause) => calendar(Some(Act::SellNow)),
+        (Some(Advice::Neutral), _) if reprinting(cause) => calendar(None),
+        (_, Timing::Peak) => price(Some(Act::SellNow)),
+        (_, Timing::Hold) => price(Some(Act::Wait)),
+        (_, Timing::Drop) => price(None),
+        (_, Timing::Neutral) => None,
+    }
+}
+
+/// A set's one answer wherever it is shown: its Sell row, Set picks and Trade
+/// Session. The inputs are the ones the Sell row has, the calendar's verdict
+/// and the set's own price position, so a set reads the same in all three. A
+/// set with no market entry has no price position.
+pub fn set_advice(
+    verdict: Option<&Verdict>,
+    market: Option<&ScoringMarketEntry>,
+) -> Option<RowAdvice> {
+    let timing = market.map_or(Timing::Neutral, scoring::price_timing);
+    row_advice(
+        verdict.map(|v| &v.advice),
+        verdict.map(|v| &v.cause),
+        &timing,
+    )
+}
+
+/// The price position as the row shows it: the "dip" and "near high" chips
+/// filter on it, and their colours promise Wait and Sell now, so a position
+/// the calendar overrules reads neutral.
+fn shown_timing(timing: &Timing, advice: Option<RowAdvice>) -> Timing {
+    let calendar = advice.filter(|a| a.basis == Basis::Calendar);
+    match (timing, calendar.map(|a| a.act)) {
+        (Timing::Hold, Some(act)) if act != Some(Act::Wait) => Timing::Neutral,
+        (Timing::Peak, Some(act)) if act != Some(Act::SellNow) => Timing::Neutral,
+        _ => timing.clone(),
+    }
+}
+
+/// A row's answer from its own fields; a row without a score has no price
+/// position yet.
+fn advice_of(r: &SellFilterRow) -> Option<RowAdvice> {
+    let timing = r.fact.as_ref().map_or(&Timing::Neutral, |f| &f.timing);
+    row_advice(r.advice.as_ref(), r.cause.as_ref(), timing)
+}
+
 /// A row that passed, by its index in the request.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct SellResult {
@@ -158,6 +297,10 @@ pub struct SellResult {
     pub potential_plat: f64,
     pub raw_value: f64,
     pub timing: Timing,
+    pub advice: Option<RowAdvice>,
+    /// The row's priority, stack value and raw value are unknown: the page
+    /// shows them as missing and every sort on them puts the row last.
+    pub quantity_unknown: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -258,7 +401,10 @@ fn passes_type(r: &SellFilterRow, c: &Cascade) -> bool {
     c.f.type_filter == "all" || item_type == Some(&c.f.type_filter)
 }
 fn passes_advice(r: &SellFilterRow, c: &Cascade) -> bool {
-    !c.f.advice_only || r.advice.is_some()
+    // A calendar neutral that falls back to a quiet price leaves the cell
+    // empty, and a preset row with nothing to read only hides the ones that
+    // speak.
+    !c.f.advice_only || (r.advice.is_some() && advice_of(r).is_some())
 }
 fn passes_spares(r: &SellFilterRow, c: &Cascade) -> bool {
     let kept = r.kept_lvl.map(|k| k.0).filter(|k| k.is_finite());
@@ -329,16 +475,10 @@ fn optional(n: Option<JsNumber>) -> Option<SortValue<'static>> {
     n.and_then(|n| number(n.0))
 }
 
-/// Advice orders by urgency, not alphabetically: sell now, then hold, then
-/// neutral, so the actionable rows lead a descending sort.
-fn advice_rank(advice: Option<&Advice>) -> Option<SortValue<'static>> {
-    advice.map(|a| {
-        SortValue::Number(match a {
-            Advice::SellNow => 3.0,
-            Advice::Hold => 2.0,
-            Advice::Neutral => 1.0,
-        })
-    })
+/// Advice orders by the answer the cell shows, most urgent first in a
+/// descending sort; an empty cell has no value and sinks.
+fn advice_rank(advice: Option<RowAdvice>) -> Option<SortValue<'static>> {
+    advice.map(|a| SortValue::Number(a.rank()))
 }
 
 fn sort_value<'a>(
@@ -352,18 +492,26 @@ fn sort_value<'a>(
         SellSortKey::Name => Some(SortValue::Text(&r.name)),
         SellSortKey::Owned => number(r.count.0),
         SellSortKey::Delta => number(delta),
-        SellSortKey::SellScore => number(fact.sell_score.0),
+        SellSortKey::SellScore => number(fact.sell_score.0).filter(|_| !result.quantity_unknown),
         SellSortKey::AvgPrice => number(r.avg.0),
-        SellSortKey::LowSell => number(r.low_sell.0),
-        SellSortKey::TopBuy => number(r.top_buy.0),
+        // No ask on warframe.market is 0 in the snapshot; nobody can list
+        // under 1p, so it is a missing value, not the cheapest one.
+        SellSortKey::LowSell => number(r.low_sell.0).filter(|_| r.low_sell.0 > 0.0),
+        // No bid is 0 in the snapshot, the same missing value as no ask.
+        SellSortKey::TopBuy => number(r.top_buy.0).filter(|_| r.top_buy.0 > 0.0),
         SellSortKey::Delta90dPct => optional(fact.delta_90d_pct),
         SellSortKey::Volume48h => number(r.vol.0),
         SellSortKey::Ratio => number(r.ratio.0),
-        SellSortKey::Advice => advice_rank(r.advice.as_ref()),
+        SellSortKey::Advice => advice_rank(result.advice),
         SellSortKey::Ducats => optional(fact.ducats),
         SellSortKey::PlatPer100d => optional(fact.plat_per_100d),
-        SellSortKey::RawValue => number(result.raw_value),
-        SellSortKey::PotentialPlat => number(result.potential_plat),
+        // With no ask and no average the row has no price, so its raw value is
+        // missing; with a price and nothing sellable it is a real 0.
+        SellSortKey::RawValue => number(result.raw_value)
+            .filter(|_| !result.quantity_unknown && (r.low5_avg.0 > 0.0 || r.avg.0 > 0.0)),
+        SellSortKey::PotentialPlat => {
+            number(result.potential_plat).filter(|_| !result.quantity_unknown)
+        }
     }
 }
 
@@ -451,25 +599,31 @@ pub fn sell_results(
         // dip won back ~20% within four weeks. Where the advisor says sell now
         // (a new prime, or a Resurgence reprint and its relic companions) the
         // same dip kept falling instead, so the generic hold would contradict it.
-        let timing = if fact.timing == Timing::Hold && r.advice == Some(Advice::SellNow) {
-            Timing::Neutral
-        } else {
-            fact.timing.clone()
-        };
+        let advice = row_advice(r.advice.as_ref(), r.cause.as_ref(), &fact.timing);
+        let timing = shown_timing(&fact.timing, advice);
+        let quantity_unknown = r.quantity_unknown == Some(true);
         out.push((
-            fact.sell_score.0,
+            // The default order is by priority, so an unknown one sinks there too.
+            if quantity_unknown {
+                f64::NAN
+            } else {
+                fact.sell_score.0
+            },
             SellResult {
                 index,
                 sellable,
                 potential_plat: sellable * r.avg.0,
                 raw_value: sellable * unit,
                 timing,
+                advice,
+                quantity_unknown,
             },
         ));
     }
     // A stable sort on a total order: -0 is 0 as JS compares it, and a NaN
-    // score (score_inventory never gives one) sinks rather than leaving the
-    // order undefined, as JS would.
+    // score sinks rather than leaving the order undefined, as JS would. The
+    // NaN is deliberate: a row with unknown copies is pushed with one above
+    // so that it sinks in the default order.
     let key = |score: f64| {
         if score.is_nan() {
             f64::NEG_INFINITY
@@ -676,15 +830,130 @@ mod tests {
         assert_eq!(sorted(&rows, "top_buy", true, &[]), [0, 1, 2]);
     }
 
+    fn timed(score: f64, timing: &str) -> Value {
+        fact(score, json!({ "timing": timing }))
+    }
+
+    const REPRINT: &str = r#"{"kind": "reprint", "until": "2026-09-01"}"#;
+
     #[test]
-    fn advice_sorts_by_urgency() {
+    fn a_row_without_an_ask_or_a_bid_sinks_in_either_direction() {
         let rows = [
-            row(json!({"advice": "neutral", "fact": fact(30.0, json!({}))})),
-            row(json!({"advice": null, "fact": fact(25.0, json!({}))})),
-            row(json!({"advice": "sell_now", "fact": fact(20.0, json!({}))})),
-            row(json!({"advice": "hold", "fact": fact(10.0, json!({}))})),
+            row(json!({"low_sell": 0, "fact": fact(30.0, json!({}))})),
+            row(json!({"low_sell": 20, "fact": fact(20.0, json!({}))})),
+            row(json!({"low_sell": 5, "fact": fact(10.0, json!({}))})),
         ];
-        assert_eq!(sorted(&rows, "advice", true, &[]), [2, 3, 0, 1]);
+        assert_eq!(sorted(&rows, "low_sell", false, &[]), [2, 1, 0]);
+        assert_eq!(sorted(&rows, "low_sell", true, &[]), [1, 2, 0]);
+        let bids = [
+            row(json!({"top_buy": 0, "fact": fact(30.0, json!({}))})),
+            row(json!({"top_buy": 20, "fact": fact(20.0, json!({}))})),
+            row(json!({"top_buy": 5, "fact": fact(10.0, json!({}))})),
+        ];
+        assert_eq!(sorted(&bids, "top_buy", false, &[]), [2, 1, 0]);
+        assert_eq!(sorted(&bids, "top_buy", true, &[]), [1, 2, 0]);
+    }
+
+    #[test]
+    fn a_row_with_unknown_copies_sinks_on_every_value_sort() {
+        let rows = [
+            row(
+                json!({"avg": 50, "low5_avg": 50, "quantity_unknown": true, "fact": fact(90.0, json!({}))}),
+            ),
+            row(json!({"avg": 10, "low5_avg": 10, "fact": fact(20.0, json!({}))})),
+            row(
+                json!({"avg": 30, "low5_avg": 30, "quantity_unknown": false, "fact": fact(10.0, json!({}))}),
+            ),
+        ];
+        for key in ["sell_score", "potential_plat", "raw_value"] {
+            let asc = if key == "sell_score" {
+                [2, 1, 0]
+            } else {
+                [1, 2, 0]
+            };
+            let desc = if key == "sell_score" {
+                [1, 2, 0]
+            } else {
+                [2, 1, 0]
+            };
+            assert_eq!(sorted(&rows, key, false, &[]), asc, "{key} ascending");
+            assert_eq!(sorted(&rows, key, true, &[]), desc, "{key} descending");
+        }
+        // Nothing sellable at a known price is a real 0, which sorts as one;
+        // no price at all is missing and sinks.
+        let priced = [
+            row(json!({"avg": 40, "low5_avg": 40, "fact": fact(10.0, json!({"sellable": 0}))})),
+            row(json!({"avg": 0, "low5_avg": 0, "fact": fact(20.0, json!({}))})),
+            row(json!({"avg": 10, "low5_avg": 10, "fact": fact(30.0, json!({}))})),
+        ];
+        assert_eq!(sorted(&priced, "raw_value", false, &[]), [0, 2, 1]);
+        assert_eq!(sorted(&priced, "raw_value", true, &[]), [2, 0, 1]);
+        let unknown: Vec<bool> = sell_results(&set(&rows), &filters(json!({})), BEST_FIRST, &[])
+            .iter()
+            .map(|r| r.quantity_unknown)
+            .collect();
+        assert_eq!(unknown, [false, false, true]);
+    }
+
+    #[test]
+    fn advice_sorts_by_the_answer_the_cell_shows() {
+        let reprint: Value = serde_json::from_str(REPRINT).unwrap();
+        let rows = [
+            row(json!({"advice": "neutral", "fact": timed(90.0, "neutral")})),
+            row(json!({"advice": null, "fact": timed(80.0, "drop")})),
+            row(json!({"advice": null, "fact": timed(70.0, "hold")})),
+            row(json!({"advice": "hold", "fact": timed(60.0, "neutral")})),
+            row(json!({"advice": null, "fact": timed(50.0, "peak")})),
+            row(json!({"advice": "sell_now", "fact": timed(40.0, "hold")})),
+            row(json!({"advice": "neutral", "cause": reprint, "fact": timed(75.0, "hold")})),
+            row(json!({"advice": "neutral", "fact": timed(20.0, "peak")})),
+        ];
+        // Calendar sell now, price sell now, calendar wait, price wait, the
+        // reprint note, the falling note, then the empty cell.
+        assert_eq!(sorted(&rows, "advice", true, &[]), [5, 4, 7, 3, 2, 6, 1, 0]);
+    }
+
+    #[test]
+    fn the_calendar_answers_first_and_the_price_for_the_rest() {
+        let reprint: Value = serde_json::from_str(REPRINT).unwrap();
+        let cause: Cause = serde_json::from_value(reprint).unwrap();
+        let answer = |advice: Option<Advice>, cause: Option<&Cause>, timing: Timing| {
+            row_advice(advice.as_ref(), cause, &timing).map(|a| (a.act, a.basis, a.overruled))
+        };
+        let (sell, wait) = (Some(Act::SellNow), Some(Act::Wait));
+        use Basis::{Calendar, Price};
+        // The calendar decides, whatever the price says, and says so when the
+        // price alone would have said sell now.
+        assert_eq!(
+            answer(Some(Advice::SellNow), None, Timing::Hold),
+            Some((sell, Calendar, false))
+        );
+        assert_eq!(
+            answer(Some(Advice::Hold), None, Timing::Peak),
+            Some((wait, Calendar, true))
+        );
+        assert_eq!(
+            answer(Some(Advice::Hold), None, Timing::Hold),
+            Some((wait, Calendar, false))
+        );
+        // A reprint holding its price is a note, never a dip's wait.
+        assert_eq!(
+            answer(Some(Advice::Neutral), Some(&cause), Timing::Hold),
+            Some((None, Calendar, false))
+        );
+        assert_eq!(
+            answer(Some(Advice::Neutral), Some(&cause), Timing::Peak),
+            Some((sell, Calendar, false))
+        );
+        // A calendar neutral with nothing behind it, and no calendar at all, go
+        // by price; a drop is a note, a quiet price says nothing.
+        assert_eq!(
+            answer(Some(Advice::Neutral), Some(&Cause::Settled), Timing::Hold),
+            Some((wait, Price, false))
+        );
+        assert_eq!(answer(None, None, Timing::Peak), Some((sell, Price, false)));
+        assert_eq!(answer(None, None, Timing::Drop), Some((None, Price, false)));
+        assert_eq!(answer(None, None, Timing::Neutral), None);
     }
 
     fn indices(rows: &[Value], f: &SellFilters) -> Vec<usize> {
@@ -751,8 +1020,18 @@ mod tests {
             indices(&rows, &filters(json!({"ducats_only": true}))),
             [0, 3]
         );
-        let rows = [row(json!({"advice": "hold"})), row(json!({}))];
-        assert_eq!(indices(&rows, &filters(json!({"advice_only": true}))), [0]);
+        // The calendar's rows whose cell says something, whoever answered.
+        let rows = [
+            row(json!({"advice": "hold"})),
+            row(json!({})),
+            row(json!({"advice": "neutral"})),
+            row(json!({"advice": "neutral", "fact": timed(10.0, "peak")})),
+            row(json!({"fact": timed(10.0, "peak")})),
+        ];
+        assert_eq!(
+            indices(&rows, &filters(json!({"advice_only": true}))),
+            [0, 3]
+        );
     }
 
     #[test]
@@ -809,19 +1088,139 @@ mod tests {
     }
 
     #[test]
-    fn a_sell_now_verdict_replaces_the_near_low_hold() {
-        let timing = |advice: Value| {
-            let fact = json!({"sellable": 1, "sell_score": 10, "timing": "hold"});
+    fn a_price_position_the_calendar_overrules_reads_neutral() {
+        let reprint: Value = serde_json::from_str(REPRINT).unwrap();
+        let timing = |advice: Value, cause: Value, raw: &str| {
             results(
-                &[row(json!({"fact": fact, "advice": advice}))],
+                &[row(
+                    json!({"fact": timed(10.0, raw), "advice": advice, "cause": cause}),
+                )],
                 &filters(json!({})),
             )[0]
             .timing
             .clone()
         };
-        assert_eq!(timing(Value::Null), Timing::Hold);
-        assert_eq!(timing(json!("hold")), Timing::Hold);
-        assert_eq!(timing(json!("sell_now")), Timing::Neutral);
+        let none = Value::Null;
+        assert_eq!(timing(none.clone(), none.clone(), "hold"), Timing::Hold);
+        assert_eq!(timing(json!("hold"), none.clone(), "hold"), Timing::Hold);
+        assert_eq!(
+            timing(json!("sell_now"), none.clone(), "hold"),
+            Timing::Neutral
+        );
+        assert_eq!(
+            timing(json!("neutral"), reprint.clone(), "hold"),
+            Timing::Neutral
+        );
+        assert_eq!(timing(json!("neutral"), none.clone(), "hold"), Timing::Hold);
+        // "near high" promises sell now, so a calendar wait drops it.
+        assert_eq!(
+            timing(json!("sell_now"), none.clone(), "peak"),
+            Timing::Peak
+        );
+        assert_eq!(timing(json!("hold"), none.clone(), "peak"), Timing::Neutral);
+        assert_eq!(timing(json!("neutral"), reprint, "peak"), Timing::Peak);
+        assert_eq!(timing(none.clone(), none, "drop"), Timing::Drop);
+    }
+
+    // A set's answer outside the Sell table must be its Sell row's: the same
+    // verdict and the price position its row is scored with. Each case runs
+    // the set through score_inventory and sell_results as Sell does.
+    #[test]
+    fn a_set_answers_as_its_sell_row_does() {
+        // A 90-day channel of 100-200p; the median places the set in it.
+        let entry = |median: f64| -> ScoringMarketEntry {
+            serde_json::from_value(json!({
+                "vol": 20, "low_sell": median, "avg": median, "median_now": median,
+                "median_90d": 150, "donch_top_90d": 200, "donch_bot_90d": 100, "top_buy": median,
+            }))
+            .unwrap()
+        };
+        let verdict = |advice: &str, cause: Value| -> Verdict {
+            serde_json::from_value(json!({ "advice": advice, "cause": cause, "reasons": [] }))
+                .unwrap()
+        };
+        let sell_row = |m: &ScoringMarketEntry, verdict: Option<&Verdict>| {
+            let owned: crate::inventory::OwnedItem = serde_json::from_value(json!({
+                "count": 1, "name": "Akbolto Prime Set", "type": "Set", "slug": "akbolto_prime_set",
+                "subtype": null, "kept_lvl": null, "leveled": 0,
+            }))
+            .unwrap();
+            let facts = scoring::score_inventory(scoring::ScoreInventoryRequest {
+                owned: vec![("akbolto_prime_set|".into(), owned)],
+                market: scoring::ScoringMarket {
+                    items: [("akbolto_prime_set".to_owned(), m.clone())].into(),
+                    ..Default::default()
+                },
+                reserve_copies: 0.0,
+                spares_only: false,
+                availability: None,
+            })
+            .unwrap();
+            let timing = serde_json::to_value(&facts[0].timing).unwrap();
+            let advice = verdict.map_or(Value::Null, |v| serde_json::to_value(&v.advice).unwrap());
+            let cause = verdict.map_or(Value::Null, |v| serde_json::to_value(&v.cause).unwrap());
+            results(
+                &[row(json!({ "fact": { "sellable": 1, "sell_score": 10, "timing": timing }, "advice": advice, "cause": cause }))],
+                &filters(json!({})),
+            )[0]
+            .advice
+        };
+        let (dip, peak, middle) = (entry(110.0), entry(195.0), entry(150.0));
+        let at = |act, basis, overruled| {
+            Some(RowAdvice {
+                act,
+                basis,
+                overruled,
+            })
+        };
+        let reprint = verdict("neutral", serde_json::from_str(REPRINT).unwrap());
+        let vaulted = verdict("hold", json!({ "kind": "post_vault", "days": 21 }));
+        let released = verdict("sell_now", json!({ "kind": "released", "days": 9 }));
+        let cases: [(&ScoringMarketEntry, Option<&Verdict>, Option<RowAdvice>); 8] = [
+            // With nothing on the calendar the price position decides.
+            (&dip, None, at(Some(Act::Wait), Basis::Price, false)),
+            (&peak, None, at(Some(Act::SellNow), Basis::Price, false)),
+            (&middle, None, None),
+            // The calendar overrules the price, and says so at a peak.
+            (
+                &peak,
+                Some(&vaulted),
+                at(Some(Act::Wait), Basis::Calendar, true),
+            ),
+            (
+                &dip,
+                Some(&released),
+                at(Some(Act::SellNow), Basis::Calendar, false),
+            ),
+            // A reprint the advisor calls neutral stays the calendar's: a note
+            // on a dip, sell now at a high.
+            (&dip, Some(&reprint), at(None, Basis::Calendar, false)),
+            (
+                &peak,
+                Some(&reprint),
+                at(Some(Act::SellNow), Basis::Calendar, false),
+            ),
+            (
+                &middle,
+                Some(&vaulted),
+                at(Some(Act::Wait), Basis::Calendar, false),
+            ),
+        ];
+        for (m, v, want) in cases {
+            assert_eq!(set_advice(v, Some(m)), want, "{v:?} at {:?}", m.median_now);
+            assert_eq!(
+                sell_row(m, v),
+                want,
+                "Sell row: {v:?} at {:?}",
+                m.median_now
+            );
+        }
+        // Without a market entry only the calendar speaks.
+        assert_eq!(
+            set_advice(Some(&vaulted), None),
+            at(Some(Act::Wait), Basis::Calendar, false)
+        );
+        assert_eq!(set_advice(None, None), None);
     }
 
     #[test]

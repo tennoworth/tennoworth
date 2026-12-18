@@ -615,6 +615,12 @@ msgctxt "sell.unavailable"
 msgid "Unavailable"
 msgstr "계산 불가"
 
+#. Tooltip and screen reader text of the … shown in place of a total while it is calculated.
+#, fuzzy
+msgctxt "sell.calculatingTotal"
+msgid "Calculating…"
+msgstr "계산 중…"
+
 #. Totals row label: the platinum value of everything sellable. Shown in capitals.
 #. Max 18 characters.
 #, fuzzy
@@ -779,9 +785,10 @@ msgstr "복원"
 
 #. Line under "Top picks".
 #, fuzzy
+#| msgid "Best sells right now: sell-now advice first, then by priority."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now: sell-now advice first, then by priority."
-msgstr "지금 팔기 좋은 아이템: ‘지금 판매’ 조언을 먼저, 그다음 우선순위순."
+msgid "Best sells now: calendar sell-now first, then by priority."
+msgstr "지금 가장 좋은 판매: 먼저 프라임 캘린더의 \"지금 판매\", 그다음 우선순위순."
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
 #, fuzzy
@@ -797,15 +804,40 @@ msgstr "주말: 평일보다 구매자가 약 4분의 1 더 많아 등록한 물
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
+#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
-msgstr "아래 표와 같은 우선순위입니다. 가격 × 판매 가능성 × 제한된 DE 사용량 가중치로 계산하며, 하루 예상 플래티넘이 아닙니다. 추천에 오르려면 48시간 동안 거래 3회 이상, 우선순위 {minScore}점 이상이 필요합니다. 조언 열이 보유라고 한 아이템과 오래 기다려야 하는 등록은 제외됩니다."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on, and slow sellers, are left out."
+msgstr "아래 표와 같은 우선순위: 가격 × 판매 가능성 × 상한이 있는 DE 사용률 가중치. 하루 기대 플래티넘이 아닙니다. 추천에는 최소 3거래/48시간과 {minScore} 우선순위 점수도 필요합니다. 조언 열이 대기라고 하는 행과 느린 판매 품목은 제외됩니다."
 
 #. Tooltip on the trades-left line.
 #, fuzzy
 msgctxt "sell.unlockToCount"
 msgid "Unlock warframe.market to count each pick’s trades exactly."
 msgstr "warframe.market 잠금을 해제하면 추천마다 필요한 거래 수를 정확히 셉니다."
+
+#. Tooltip on the trades-left line.
+#, fuzzy
+msgctxt "sell.signInToCount"
+msgid "Sign in to warframe.market to count each pick’s trades exactly."
+msgstr "각 추천의 거래 횟수를 정확히 세려면 warframe.market에 로그인하세요."
+
+#. Under the Top picks heading while their List buttons are off.
+#, fuzzy
+msgctxt "sell.picksSignIn"
+msgid "Sign in to warframe.market to list these picks."
+msgstr "이 추천을 등록하려면 warframe.market에 로그인하세요."
+
+#. Under the Top picks heading while their List buttons are off.
+#, fuzzy
+msgctxt "sell.picksUnlock"
+msgid "Unlock warframe.market to list these picks."
+msgstr "이 추천을 등록하려면 warframe.market 잠금을 해제하세요."
+
+#. Tooltip on the trades-left line while signed in.
+#, fuzzy
+msgctxt "sell.bulkUnknown"
+msgid "warframe.market hasn’t said yet which items trade in bulk, so each pick’s trades are a range."
+msgstr "warframe.market이 아직 어떤 아이템을 묶음으로 거래하는지 알려 주지 않아 각 추천의 거래 횟수는 범위로 표시됩니다."
 
 #. Trades-left line. A player has a daily limit of trades.
 #, fuzzy
@@ -961,8 +993,8 @@ msgstr "거래 {lo}–{hi}회"
 #. Tooltip on a trade range.
 #, fuzzy
 msgctxt "sell.tradeRangeTitle"
-msgid "Bulk items move up to 6 copies per trade, others one. Which this is needs an unlocked warframe.market session."
-msgstr "대량 아이템은 거래 1회에 최대 6개, 그 외는 1개씩 거래됩니다. 어느 쪽인지 알려면 warframe.market 세션 잠금을 해제해야 합니다."
+msgid "Bulk items move up to 6 copies per trade, others one. warframe.market says which while you’re signed in."
+msgstr "묶음 아이템은 거래당 최대 6개, 나머지는 1개씩 팔립니다. 로그인한 동안 warframe.market이 어느 쪽인지 알려 줍니다."
 
 #. Tag: few trades, so a buyer may take a while.
 #. Max 8 characters.
@@ -1539,9 +1571,10 @@ msgstr "캘린더 기반 조언이 있는 보유 아이템이 없습니다."
 
 #. Empty state.
 #, fuzzy
+#| msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
 msgctxt "sell.emptyAdviceBody"
-msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
-msgstr "보유 / 판매는 출시일과 볼트일이 있는 Prime 아이템(부품, 설계도, 세트)을 다룹니다. 성유물, 모드, Prime이 아닌 장비는 기준이 될 일정이 없습니다."
+msgid "Sell / Wait covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
+msgstr "판매/대기는 출시일과 볼트 날짜가 있는 프라임(부품, 설계도, 세트)을 다룹니다. 유물, 모드, 프라임이 아닌 장비에는 캘린더가 없습니다."
 
 #. Empty state heading.
 #, fuzzy
@@ -1782,18 +1815,20 @@ msgctxt "sell.preset.sets.hint"
 msgid "only set-tagged rows"
 msgstr "세트 태그가 붙은 행만"
 
-#. Preset button.
+#. Preset button: rows the Advice column gives a verdict or a note for. "Sell now" and "Wait" are the Advice column's verdicts.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Hold / Sell"
 msgctxt "sell.preset.holdsell"
-msgid "Hold / Sell"
-msgstr "보유 / 판매"
+msgid "Sell / Wait"
+msgstr "판매/대기"
 
 #. Preset explanation. Resurgence is a game event (Prime Resurgence).
 #, fuzzy
+#| msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
 msgctxt "sell.preset.holdsell.hint"
-msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
-msgstr "Prime 아이템의 일정 기반 조언 - 출시 후 하락, 리서전스 물량, 볼트 후 상승. 칩에 마우스를 올리면 수치가 나옵니다"
+msgid "your primes the Advice column has an answer for - release decay, Resurgence floods, post-vault ramps, or the price where the calendar is quiet; hover an answer for why"
+msgstr "조언 열에 답이 있는 프라임 - 출시 후 하락, 리서전스 물량, 볼트 후 상승, 또는 캘린더가 조용할 때의 가격; 이유는 답에 마우스를 올려 확인"
 
 #. Preset button.
 #. Max 12 characters.
@@ -2038,9 +2073,10 @@ msgstr "활성 판매 호가가 없으면 판매 가능 수량 × 평균으로 �
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
+#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
-msgstr "우선순위 순위이며 하루 예상 플래티넘이 아닙니다. 기본값 = min(판매 가능 보유 수량, max(0.05, vol_48h / 2)) × 체결 가격이며, 여기에 DE 사용량 가중치 0.75×–1.25×가 적용됩니다. 사용량이 없거나 잘못된 경우 중립으로 처리합니다. 체결 가격은 실시간 최저 판매가이지만, 그 판매가가 혼자 튀는 장난성 덤핑이면 90일 중앙값까지 끌어올리므로 1p 등록 하나로 행이 가라앉지 않습니다. 48시간 거래가 3회 미만인 아이템은 우선순위를 유지하고 “인내” 태그가 붙지만 추천 판매에는 들어가지 않습니다."
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
+msgstr "우선순위 순위이며 하루 기대 플래티넘이 아닙니다. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; 이후 DE 사용률이 0.75×–1.25× 범위의 가중치를 적용합니다. 사용률이 없거나 잘못되면 중립입니다. 판매가는 가장 낮은 실시간 매물이며, 그것이 단독 트롤 덤핑이면 90일 중앙값까지 올려 1p 매물이 행을 가라앉히지 못하게 합니다. 48시간 3거래 미만 품목은 우선순위를 유지하고 \"느린 판매\" 태그를 받지만 추천에서는 빠집니다."
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -2091,17 +2127,19 @@ msgctxt "table.help.delta_90d_pct.dir"
 msgid "▲ = price rising into a peak (sell now); ▼ = sliding"
 msgstr "▲ = 정점을 향해 상승 중(지금 판매), ▼ = 하락 중"
 
-#. Column guide: Advice.
+#. Column guide: Advice. "Sell now" and "Wait" are the two verdicts the column shows.
 #, fuzzy
+#| msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
 msgctxt "table.help.advice"
-msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
-msgstr "Prime 일정(출시 후 하락, 리서전스 재출시, 볼트 후 상승)과 1년간의 가격 기록을 바탕으로 한 보유 / 판매 판단입니다. 칩에 마우스를 올리면 근거가 된 정확한 수치가 나옵니다. 조언일 뿐이며 자동으로 실행되는 것은 없습니다."
+msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because only about half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
+msgstr "행마다 답은 하나, 그 아래에 이유. 날짜가 있는 프라임(출시 후 하락, 리서전스 재출시, 볼트 후 상승)은 어떤 물량이 올지 아는 프라임 캘린더가 먼저 정합니다. 그 외에는 90일 범위에서 가격의 위치가 정합니다. 고점 근처면 지금 판매, 저점 근처 하락이면 대기. 대량 매도로 떨어지는 가격은 절반 정도만 회복하므로 판정이 없고, 가격이 고점 아래에서 버티는 동안의 리서전스 재출시도 마찬가지로 행에 재출시가 표시됩니다. 숫자는 조언에 마우스를 올려 확인하세요. 조언일 뿐 자동으로 실행되는 것은 없습니다."
 
 #. Column guide: how to read Advice.
 #, fuzzy
+#| msgid "sell now = timing favors listing; hold = the ramp is still ahead"
 msgctxt "table.help.advice.dir"
-msgid "sell now = timing favors listing; hold = the ramp is still ahead"
-msgstr "지금 판매 = 등록하기 좋은 시기, 보유 = 상승이 아직 남음"
+msgid "Sell now = list it now; Wait = it is likely to sell higher later; empty = no reason either way"
+msgstr "지금 판매 = 지금 등록; 대기 = 나중에 더 비싸게 팔릴 가능성; 빈칸 = 어느 쪽으로도 이유 없음"
 
 #. Column guide unit.
 #, fuzzy
@@ -2151,41 +2189,44 @@ msgctxt "table.unit.platPer100Ducats"
 msgid "plat / 100 ducats"
 msgstr "플래티넘 / 100두캇"
 
-#. Badge and filter chip: price near its high.
+#. Filter chip: price near its 90-day high, the reason the Advice column says "Sell now".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "peak"
 msgctxt "table.pill.peak"
-msgid "peak"
-msgstr "고점"
+msgid "near high"
+msgstr "고점 근처"
 
-#. Tooltip of the peak filter chip.
+#. Tooltip of the near high filter chip.
 #, fuzzy
 msgctxt "table.pill.peak.what"
 msgid "Price near its 90-day high - a good moment to sell"
 msgstr "가격이 90일 최고가 근처입니다. 팔기 좋은 시점입니다"
 
-#. Badge and filter chip: price near its low, consider waiting.
+#. Filter chip: price in a dip near its 90-day low, the reason the Advice column says "Wait".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "hold"
 msgctxt "table.pill.hold"
-msgid "hold"
-msgstr "보유"
+msgid "dip"
+msgstr "저점"
 
-#. Tooltip of the hold filter chip.
+#. Tooltip of the dip filter chip.
 #, fuzzy
 #| msgid "Price near its 90-day low (e.g. Baro just flooded it) - usually recovers, consider waiting"
 msgctxt "table.pill.hold.what"
 msgid "Price near its 90-day low on ordinary volume - about 9 in 10 dips like this recover within a month, consider waiting"
 msgstr "가격이 90일 최저가 근처입니다(예: 바로가 막 물량을 풀었을 때). 대개 회복되니 기다리는 것도 고려하세요"
 
-#. Badge and filter chip: price near its low on heavy selling, waiting may not pay.
+#. Filter chip, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
 #. Max 10 characters.
 #, fuzzy
+#| msgid "drop"
 msgctxt "table.pill.drop"
-msgid "drop"
-msgstr "하락"
+msgid "falling"
+msgstr "하락 중"
 
-#. Tooltip of the drop filter chip.
+#. Tooltip of the falling filter chip.
 #, fuzzy
 msgctxt "table.pill.drop.what"
 msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
@@ -2204,14 +2245,15 @@ msgctxt "table.pill.crowded.what"
 msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
 msgstr "판매자 20명 이상이 서로 10% 이내의 가격에 등록했습니다. 구매자는 가장 싼 것을 고르므로 최저 판매가에 맞춰야 먼저 팔립니다"
 
-#. Badge and filter chip: sells slowly.
-#. Max 10 characters.
+#. Tag beside an item name and filter chip: the item sells slowly. A fact about the item, not an instruction.
+#. Max 12 characters.
 #, fuzzy
+#| msgid "patience"
 msgctxt "table.pill.patience"
-msgid "patience"
-msgstr "인내"
+msgid "slow seller"
+msgstr "느린 판매"
 
-#. Tooltip of the patience filter chip.
+#. Tooltip of the slow seller filter chip.
 #, fuzzy
 msgctxt "table.pill.patience.what"
 msgid "Barely trades (under 3 sales in 48h) - listing it works, selling it takes a while"
@@ -2365,20 +2407,20 @@ msgctxt "table.badge.aug"
 msgid "Syndicate augment mod. Typically 25,000 standing to re-purchase from the issuing syndicate (6 mainline syndicates)."
 msgstr "신디케이트 어그먼트 모드입니다. 해당 신디케이트(주요 신디케이트 6곳)에서 다시 사려면 보통 평판 25,000이 필요합니다."
 
-#. Tooltip of the patience badge.
+#. Tooltip of the slow seller tag.
 #, fuzzy
 msgctxt "table.badge.patience"
 msgid "Volume under 2 trades/48h - listing will sit a while before clearing."
 msgstr "48시간 거래량이 2회 미만입니다. 등록해도 팔리기까지 한동안 걸립니다."
 
-#. Tooltip of the hold badge.
+#. Tooltip of the "Wait" advice when the price decides it.
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider holding."
-msgstr "가격이 90일 최저가 근처입니다. 바닥에서 파는 셈입니다. 바로 방문으로 모드 물량이 풀린 직후에 흔하며, 보통 몇 주에 걸쳐 회복됩니다. 보유를 고려하세요."
+msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider waiting."
+msgstr "평소 거래량에서 가격이 90일 저점 근처입니다. 바닥에서 파는 셈입니다. 지난 1년간 이런 하락 10건 중 약 9건이 한 달 안에 평소 가격 근처로 돌아왔고, 대부분 며칠 만이었습니다. 기다리는 편이 좋습니다."
 
-#. Tooltip of the drop badge.
+#. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy
 msgctxt "table.badge.drop"
 msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
@@ -2390,7 +2432,7 @@ msgctxt "table.badge.crowded"
 msgid "At least 20 sellers ask within 10% of each other. Buyers take the cheapest, so a listing above the lowest ask waits behind the queue; matching it sells first."
 msgstr "판매자 최소 20명이 서로 10% 이내의 가격에 등록했습니다. 구매자는 가장 싼 것을 고르므로 최저 판매가보다 높은 등록은 줄 뒤에서 기다립니다. 최저 판매가에 맞추면 먼저 팔립니다."
 
-#. Tooltip of the peak badge.
+#. Tooltip of the "Sell now" advice when the price decides it.
 #, fuzzy
 msgctxt "table.badge.peak"
 msgid "Price is near its 90-day high - a good moment to list this one."
@@ -2437,6 +2479,42 @@ msgstr "판매 {sell} · {keep}"
 msgctxt "table.sellUnavailable"
 msgid "unavailable"
 msgstr "알 수 없음"
+
+#. Tooltip and screen reader text of a dash in the Priority, Stack value or Raw value column.
+#, fuzzy
+msgctxt "table.sellUnknown"
+msgid "Unknown until the copies you can sell are known"
+msgstr "팔 수 있는 수량을 알 때까지 알 수 없음"
+
+#. Tooltip and screen reader text of a dash in the Low ask or Raw value column.
+#, fuzzy
+msgctxt "table.noAsk"
+msgid "No sell orders in this snapshot"
+msgstr "이 스냅샷에 판매 주문 없음"
+
+#. Tooltip and screen reader text of a dash in the Ducats or plat per 100 ducats column.
+#, fuzzy
+msgctxt "table.noDucats"
+msgid "Baro Ki’Teer does not take this item for ducats"
+msgstr "바로 키티어는 이 아이템을 두캇으로 받지 않습니다"
+
+#. Tooltip and screen reader text of a dash in the Top buy column.
+#, fuzzy
+msgctxt "table.noBid"
+msgid "No buy orders in this snapshot"
+msgstr "이 스냅샷에 구매 주문 없음"
+
+#. Tooltip and screen reader text of a dash in the Played column.
+#, fuzzy
+msgctxt "table.noUsage"
+msgid "No usage data for this item"
+msgstr "이 아이템의 사용 데이터 없음"
+
+#. Tooltip and screen reader text of a dash in the Trend or Δ 90d column.
+#, fuzzy
+msgctxt "table.noHistory"
+msgid "Not enough price history in this snapshot"
+msgstr "이 스냅샷에 가격 기록이 충분하지 않음"
 
 #. Own column, after the owned count: "/ sell 3". Keep it short.
 #. Max 10 characters.
@@ -2504,26 +2582,102 @@ msgctxt "table.listedCount"
 msgid " · listed {count}"
 msgstr " · {count}개 등록"
 
-#. Advice chip.
+#. Advice verdict: list this item now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.sell_now"
-msgid "sell now"
+msgctxt "table.verdict.sell"
+msgid "Sell now"
 msgstr "지금 판매"
 
-#. Advice chip.
+#. Advice verdict: hold off selling this item for now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.hold"
-msgid "hold"
-msgstr "보유"
+msgctxt "table.verdict.wait"
+msgid "Wait"
+msgstr "대기"
 
-#. Advice chip.
-#. Max 10 characters.
+#. Advice column, the muted reason under "Sell now".
+#. Max 24 characters.
 #, fuzzy
-msgctxt "table.advice.neutral"
-msgid "neutral"
-msgstr "중립"
+msgctxt "table.why.peak"
+msgid "near 90-day high"
+msgstr "90일 고점 근처"
+
+#. Advice column, the muted reason under "Wait".
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.why.hold"
+msgid "dip near 90-day low"
+msgstr "90일 저점 근처 하락"
+
+#. Advice column, a muted reason with no verdict: the price is near its low while it sells at three times its normal pace.
+#. Max 26 characters.
+#, fuzzy
+msgctxt "table.why.drop"
+msgid "falling on heavy selling"
+msgstr "대량 매도로 하락 중"
+
+#. Advice column, muted line under a "Wait" or a reprint note from the prime calendar when the price is near its 90-day high.
+#, fuzzy
+msgctxt "table.overruled.sell"
+msgid "price alone: sell now"
+msgstr "가격만: 지금 판매"
+
+#. Advice column, a muted note with no verdict: Prime Resurgence is putting this item back into circulation. Shown where the reason does not fit.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "table.note.reprint"
+msgid "reprint"
+msgstr "재출시"
+
+#. Advice column, the muted reason under "Sell now": a new prime. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.released"
+msgid "released {days} d ago"
+msgstr "{days}일 전 출시"
+
+#. Advice column, the muted reason under "Sell now": the prime returned to the drop tables for good. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.unvaulted"
+msgid "unvaulted {days} d ago"
+msgstr "{days}일 전 언볼트"
+
+#. Advice column, the muted reason: Prime Resurgence sells this prime until the date. Resurgence is a game event (Prime Resurgence).
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.reprint"
+msgid "Resurgence until {date}"
+msgstr "{date}까지 리서전스"
+
+#. Advice column, the muted reason: relics Prime Resurgence sells drop this item until the date. Resurgence is a game event (Prime Resurgence).
+#. Max 28 characters.
+#, fuzzy
+msgctxt "table.cause.relicReprint"
+msgid "Resurgence relics until {date}"
+msgstr "{date}까지 리서전스 유물"
+
+#. Advice column, the muted reason under "Wait": vaulted recently, and prices usually keep climbing for months. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.postVault"
+msgid "vaulted {days} d ago"
+msgstr "{days}일 전 볼트"
+
+#. Advice column, the muted reason under "Sell now": the price is close to its highest in a year.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.yearHigh"
+msgid "{pct}% of 1-year high"
+msgstr "연중 고점의 {pct}%"
+
+#. Advice column, the muted reason under "Wait": the prime is expected to leave the drop tables soon. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.vaultSoon"
+msgid "vaults in ~{days} d"
+msgstr "약 {days}일 후 볼트"
 
 #. Badge: Baro gives more for this than the market.
 #. Max 6 characters.
@@ -2996,11 +3150,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "소계"
 
-#. Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.
+#. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
+#| msgid "Advice: hold. Left out unless you tick it."
 msgctxt "review.adviceHold"
-msgid "Advice: hold. Left out unless you tick it."
-msgstr "조언: 보유. 체크하지 않으면 제외됩니다."
+msgid "Advice: wait. Left out unless you tick it."
+msgstr "조언: 대기. 체크하지 않으면 제외됩니다."
 
 #. Screen reader name of a row checkbox.
 #, fuzzy
@@ -3638,11 +3793,17 @@ msgctxt "keep.details"
 msgid "Quantity details"
 msgstr "수량 상세"
 
-#. Button: sign in to warframe.market.
+#. Button: opens the warframe.market sign-in.
 #, fuzzy
-msgctxt "keep.connectWfm"
-msgid "Connect WFM"
-msgstr "WFM 연결"
+msgctxt "keep.signIn"
+msgid "Sign in to warframe.market"
+msgstr "warframe.market 로그인"
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "keep.unlock"
+msgid "Unlock warframe.market"
+msgstr "warframe.market 잠금 해제"
 
 #. Explanation.
 #, fuzzy
@@ -4033,9 +4194,28 @@ msgstr "알 수 없음"
 
 #. Warning.
 #, fuzzy
+#| msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
 msgctxt "session.noTrades"
-msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
+msgid "No trades left today, so no new batch is planned: every sale takes a trade. Your WFM listings stay as they are. The allowance resets at 00:00 UTC."
 msgstr "남은 거래가 없습니다. 이 묶음은 읽기 전용이며 기존 WFM 등록은 바뀌지 않습니다. 한도는 00:00 UTC에 초기화됩니다."
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.batchSaved"
+msgid "Resume or discard the interrupted batch above first."
+msgstr "먼저 위의 중단된 배치를 재개하거나 버리세요."
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.scanForAllowance"
+msgid "Scan the game to read today's trades left."
+msgstr "게임을 스캔해 오늘 남은 거래 수를 읽으세요."
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.budgetRange"
+msgid "{count, plural, one {Set a budget of 1 trade.} other {Set a budget from 1 to # trades.}}"
+msgstr "{count, plural, one {예산을 거래 1회로 정하세요.} other {예산을 거래 1~#회로 정하세요.}}"
 
 #. Panel heading.
 #, fuzzy
@@ -4085,6 +4265,38 @@ msgstr "주문을 읽지 못함 - 활성 등록은 포함되지 않음"
 msgctxt "session.listedNote"
 msgid "Relists the {listed} already listed"
 msgstr "이미 등록된 {listed}개를 다시 등록합니다"
+
+#. Marker under a batch price far below the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceUnder"
+msgid "▼ {pct}%"
+msgstr "▼ {pct}%"
+
+#. Marker under a batch price far above the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceOver"
+msgid "▲ {pct}%"
+msgstr "▲ {pct}%"
+
+#. In the Why column of a batch row whose price is far below the 48h average.
+#, fuzzy
+msgctxt "session.cautionUnder"
+msgid "{pct}% under the 48h average ({avg}p): check before sending."
+msgstr "48h 평균({avg}p)보다 {pct}% 낮음: 보내기 전에 확인하세요."
+
+#. In the Why column of a batch row whose price is far above the 48h average.
+#, fuzzy
+msgctxt "session.cautionOver"
+msgid "{pct}% over the 48h average ({avg}p): check it will sell before sending."
+msgstr "48h 평균({avg}p)보다 {pct}% 높음: 팔릴지 보내기 전에 확인하세요."
+
+#. Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.
+#, fuzzy
+msgctxt "session.listedCut"
+msgid "Relists {listed} · {from}p → {to}p"
+msgstr "{listed}개 재등록 · {from}p → {to}p"
 
 #. Button while busy.
 #, fuzzy
@@ -4232,11 +4444,11 @@ msgctxt "session.perSet"
 msgid "Per set: {parts}"
 msgstr "세트당: {parts}"
 
-#. Under a set name.
+#. Under a set name; reference is a price such as "47p".
 #, fuzzy
-msgctxt "session.partsReference"
-msgid "Parts reference: {reference} · set ask {ask}p"
-msgstr "부품 기준: {reference} · 세트 판매가 {ask}p"
+msgctxt "session.setWins"
+msgid "Sells better as a set: its parts ask {reference} together."
+msgstr "세트로 파는 편이 낫습니다: 부품 합계 {reference}."
 
 #. In place of a price.
 #, fuzzy
@@ -4298,6 +4510,19 @@ msgctxt "session.noBatch"
 msgid "No eligible batch yet. Scan the game, check protected quantities, or choose another intent."
 msgstr "아직 조건에 맞는 묶음이 없습니다. 게임을 스캔하거나, 보호 수량을 확인하거나, 다른 목적을 고르세요."
 
+#. In place of the table; reason is a sentence from the planner.
+#, fuzzy
+#| msgid "{count, plural, one {Nothing to list. # item is out: {reason}} other {Nothing to list. # items are out, the most for this reason: {reason}}}"
+msgctxt "session.noBatchBecause"
+msgid "{count, plural, one {Nothing to list: {reason}} other {Nothing to list. All # items are out: {reason}}}"
+msgstr "{count, plural, other {등록할 것이 없습니다. 아이템 #개 모두 제외: {reason}}}"
+
+#. In place of the table, above the list of items left out and their reasons.
+#, fuzzy
+msgctxt "session.noBatchMixed"
+msgid "{count, plural, one {Nothing to list. The item left out says why below.} other {Nothing to list. The # items left out say why below.}}"
+msgstr "{count, plural, one {등록할 것이 없습니다. 제외된 이유는 아래에 있습니다.} other {등록할 것이 없습니다. 제외된 #개의 이유는 아래에 있습니다.}}"
+
 #. Disclosure.
 #, fuzzy
 msgctxt "session.excluded"
@@ -4318,8 +4543,9 @@ msgstr "세트 추천"
 
 #. Line under the heading. plat = platinum.
 #, fuzzy
+#| msgid "{count} prime sets checked against your inventory, ranked by net plat."
 msgctxt "sets.lede"
-msgid "{count} prime sets checked against your inventory, ranked by net plat."
+msgid "{count} prime sets checked against your inventory, ranked by plat."
 msgstr "Prime 세트 {count}개를 소지품과 대조해 순이익 플래티넘 순으로 정렬했습니다."
 
 #. Warning after the line; age is like "3 d ago".
@@ -4341,12 +4567,12 @@ msgctxt "sets.opportunities"
 msgid "Opportunities"
 msgstr "판매 기회"
 
-#. Total label: net platinum gain.
-#. Max 8 characters.
+#. Total label: platinum from the sets and parts the picks say to list.
+#. Max 10 characters.
 #, fuzzy
-msgctxt "sets.net"
-msgid "Net"
-msgstr "순이익"
+msgctxt "sets.toList"
+msgid "To list"
+msgstr "등록 예정"
 
 #. In place of the table.
 #, fuzzy
@@ -4380,8 +4606,9 @@ msgstr "세트 기회"
 
 #. Beside the panel heading.
 #, fuzzy
+#| msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
 msgctxt "sets.count"
-msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
+msgid "{count, plural, one {# pick} other {# picks}} · ranked by plat"
 msgstr "{count, plural, other {추천 #개}} · 순이익 순"
 
 #. Column header.
@@ -4398,18 +4625,19 @@ msgctxt "sets.col.do"
 msgid "Do"
 msgstr "할 일"
 
-#. Column header.
+#. Column header: what listing brings, or what completing a set gains (shown with +).
 #. Max 8 characters.
 #, fuzzy
-msgctxt "sets.col.net"
-msgid "Net"
-msgstr "순이익"
+msgctxt "sets.col.value"
+msgid "Plat"
+msgstr "Plat"
 
-#. Column header: sets traded in 48 hours.
+#. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
-msgid "Set vol 48h"
+msgid "Vol 48h"
 msgstr "세트 48h 거래"
 
 #. Column header.
@@ -4425,11 +4653,17 @@ msgctxt "sets.ownParts"
 msgid "own {owned}/{required}"
 msgstr "보유 {owned}/{required}"
 
-#. Under a set name.
+#. Under a set name: whole sets the owned parts make.
 #, fuzzy
-msgctxt "sets.sparesFull"
-msgid "{count, plural, one {# spare + full set} other {# spares + full set}}"
-msgstr "{count, plural, other {여분 #개 + 완성 세트}}"
+msgctxt "sets.fullSets"
+msgid "{count, plural, one {# full set} other {# full sets}}"
+msgstr "{count, plural, one {완성 세트 #개} other {완성 세트 #개}}"
+
+#. Under a set name: listing the parts brings more than the set.
+#, fuzzy
+msgctxt "sets.partsWin"
+msgid "parts sell better"
+msgstr "부품이 더 이득"
 
 #. Under a set name.
 #, fuzzy
@@ -4450,6 +4684,20 @@ msgstr "세트 완성"
 msgctxt "sets.listSpares"
 msgid "List spares"
 msgstr "여분 등록"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.sellSets"
+msgid "Sell sets"
+msgstr "세트 판매"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.listParts"
+msgid "List parts"
+msgstr "부품 등록"
 
 #. Tooltip.
 #, fuzzy
@@ -4495,7 +4743,7 @@ msgctxt "sets.healthy"
 msgid "Healthy set volume."
 msgstr "세트 거래량 양호."
 
-#. Explanation. Keep <bad> and <good> around the prices; they colour them.
+#. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
 msgctxt "sets.buy"
 msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
@@ -4521,9 +4769,27 @@ msgstr "최고 구매가 {bid}p에 바로 팔면 그 부품들보다 <bad>−{am
 
 #. Explanation. Keep <b>.
 #, fuzzy
-msgctxt "sets.fullPlusExtras"
-msgid "{count, plural, one {You hold a full set plus # spare blueprint. List the extra at <b>{plat}p</b>.} other {You hold a full set plus # spare blueprints. List the extras at <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {완성 세트와 여분 설계도 #개를 보유 중입니다. 여분을 <b>{plat}p</b>에 등록하세요.} other {완성 세트와 여분 설계도 #개를 보유 중입니다. 여분을 <b>{plat}p</b>에 등록하세요.}}"
+msgctxt "sets.sellWhole"
+msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
+msgstr "{count, plural, one {완성 세트를 <b>{ask}p</b>에 판매: 부품보다 충분히 비쌉니다.} other {완성 세트 #개를 각 <b>{ask}p</b>에 판매: 세트가 부품보다 충분히 비쌉니다.}}"
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.sparesBeside"
+msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
+msgstr "남는 부품도 <b>{plat}p</b>에 함께 등록: {parts}."
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.partsBeatSet"
+msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
+msgstr "세트가 부품보다 낫지 않으니 부품을 <b>{plat}p</b>에 등록: {parts}."
+
+#. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.noSetPrice"
+msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
+msgstr "비교할 세트 가격이 없습니다. 부품을 <b>{plat}p</b>에 등록: {parts}."
 
 #. Explanation. Keep <b>.
 #, fuzzy
@@ -4585,11 +4851,17 @@ msgctxt "listing.block.someUnknown"
 msgid "Protection quantities are unavailable for some items. Recheck before listing."
 msgstr "일부 아이템의 보호 수량을 알 수 없습니다. 등록하기 전에 다시 확인하세요."
 
-#. Why listing is blocked. WFM = warframe.market.
+#. Why listing is blocked.
 #, fuzzy
 msgctxt "listing.block.connect"
-msgid "Connect WFM to check current listings before posting."
-msgstr "등록하기 전에 WFM을 연결해 현재 등록을 확인하세요."
+msgid "Sign in to warframe.market to check your current listings before posting."
+msgstr "등록하기 전에 현재 판매 목록을 확인하려면 warframe.market에 로그인하세요."
+
+#. Why listing is blocked: the saved sign-in is not opened yet.
+#, fuzzy
+msgctxt "listing.block.unlock"
+msgid "Unlock warframe.market to check your current listings before posting."
+msgstr "등록하기 전에 현재 판매 목록을 확인하려면 warframe.market 잠금을 해제하세요."
 
 #. Why listing is blocked.
 #, fuzzy
@@ -4617,6 +4889,20 @@ msgstr "목표 검토"
 msgctxt "listing.action.recheck"
 msgid "Recheck protection"
 msgstr "보호 수량 다시 확인"
+
+#. Button that clears the block.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "listing.action.signIn"
+msgid "Sign in to warframe.market"
+msgstr "warframe.market 로그인"
+
+#. Button that clears the block.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "listing.action.unlock"
+msgid "Unlock warframe.market"
+msgstr "warframe.market 잠금 해제"
 
 #. Review dialog warning.
 #, fuzzy
@@ -4805,6 +5091,42 @@ msgctxt "listing.discard"
 msgid "Discard"
 msgstr "버리기"
 
+#. Banner text; items is a list such as "Primed Flow ×2, Ash Prime Set".
+#, fuzzy
+msgctxt "listing.waitingItems"
+msgid "Waiting: {items}"
+msgstr "대기 중: {items}"
+
+#. Ends a shortened item list.
+#, fuzzy
+msgctxt "listing.moreItems"
+msgid "{count, plural, one {# more} other {# more}}"
+msgstr "{count, plural, one {외 #개} other {외 #개}}"
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardAsk"
+msgid "Discard this batch? Items not sent yet stay unsent and are no longer tracked here. Listings already on WFM stay there."
+msgstr "이 배치를 버릴까요? 아직 보내지 않은 아이템은 보내지 않은 채로 남고 여기서 더 이상 추적되지 않습니다. 이미 WFM에 있는 등록은 그대로 남습니다."
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardRecordAsk"
+msgid "Discard this record? Listings already on WFM stay there."
+msgstr "이 기록을 버릴까요? 이미 WFM에 있는 등록은 그대로 남습니다."
+
+#. Button.
+#, fuzzy
+msgctxt "listing.discardConfirm"
+msgid "Discard batch"
+msgstr "배치 버리기"
+
+#. Button: back out of discarding.
+#, fuzzy
+msgctxt "listing.keepBatch"
+msgid "Keep it"
+msgstr "유지"
+
 #. Banner heading.
 #, fuzzy
 msgctxt "listing.completedSaved"
@@ -4880,14 +5202,14 @@ msgstr "양의 정수 수량과 유효한 등록 기준가를 선택하세요."
 #. Error.
 #, fuzzy
 msgctxt "buyers.error.unavailable"
-msgid "Buyer coverage is unavailable. Check buyers to try again."
-msgstr "구매자 정보를 사용할 수 없습니다. 구매자 확인을 다시 시도하세요."
+msgid "Buyer coverage is unavailable. Refresh buyers to try again."
+msgstr "구매자 정보를 사용할 수 없습니다. 구매자를 새로 고쳐 다시 시도하세요."
 
 #. Error.
 #, fuzzy
 msgctxt "buyers.error.locked"
-msgid "Unlock your WFM account, then check again to exclude your own orders."
-msgstr "WFM 계정 잠금을 해제한 뒤 다시 확인하면 내 주문이 제외됩니다."
+msgid "Unlock warframe.market, then refresh buyers to leave out your own orders."
+msgstr "내 주문을 제외하려면 warframe.market 잠금을 해제한 뒤 구매자를 새로 고치세요."
 
 #. Error.
 #, fuzzy
@@ -4912,6 +5234,12 @@ msgstr "같은 {covered}개 기준: 등록 기준가로는 {ask}p, 이 구매가
 msgctxt "buyers.gapMore"
 msgid "For those same {covered} covered units: {ask}p at your listing reference; {gap}p more at these bids."
 msgstr "같은 {covered}개 기준: 등록 기준가로는 {ask}p, 이 구매가로는 {gap}p 많습니다."
+
+#. Result when no visible buy order takes these units; item is an item name.
+#, fuzzy
+msgctxt "buyers.none"
+msgid "No visible buy order takes your {item} right now. Listing it is the way to sell."
+msgstr "지금 {item}을(를) 받는 구매 주문이 보이지 않습니다. 판매하려면 등록하세요."
 
 #. Result note.
 #, fuzzy
@@ -5613,11 +5941,12 @@ msgctxt "shell.colourMode"
 msgid "Colour mode"
 msgstr "색상 모드"
 
-#. Warning; error is technical.
+#. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy
+#| msgid "Hold/sell advice unavailable: {error}"
 msgctxt "shell.adviceUnavailable"
-msgid "Hold/sell advice unavailable: {error}"
-msgstr "보유/판매 조언을 사용할 수 없음: {error}"
+msgid "Prime calendar advice unavailable: {error}"
+msgstr "프라임 캘린더 조언을 사용할 수 없음: {error}"
 
 #. Button.
 #, fuzzy
@@ -5642,6 +5971,12 @@ msgstr "판매"
 msgctxt "shell.loadingScan"
 msgid "Loading your saved scan…"
 msgstr "저장된 스캔 불러오는 중…"
+
+#. Status while the market snapshot loads.
+#, fuzzy
+msgctxt "shell.loadingMarket"
+msgid "Loading market prices…"
+msgstr "시장 가격을 불러오는 중…"
 
 #. Status.
 #, fuzzy
@@ -5708,8 +6043,8 @@ msgstr "추정 안내"
 #. Notice.
 #, fuzzy
 msgctxt "shell.estimatedNote"
-msgid "Estimates apply your keep rules. Existing WFM listings are not subtracted. Check WFM listings before posting."
-msgstr "추정치에는 보관 규칙이 적용되지만 기존 WFM 등록은 빠지지 않습니다. 등록하기 전에 WFM 등록을 확인하세요."
+msgid "Estimates apply your keep rules. Your current warframe.market listings are not subtracted until they are checked."
+msgstr "추정치에는 보관 규칙이 적용됩니다. warframe.market의 현재 판매 목록은 확인될 때까지 빼지 않습니다."
 
 #. Link to a donation page.
 #. Max 18 characters.
@@ -5851,6 +6186,18 @@ msgstr "명령어 복사: {command}"
 msgctxt "ui.copied"
 msgid "Copied ✓"
 msgstr "복사됨 ✓"
+
+#. Button beside an error: repeats what failed (a load or a save).
+#, fuzzy
+msgctxt "ui.retry"
+msgid "Try again"
+msgstr "다시 시도"
+
+#. The Try again button while it runs.
+#, fuzzy
+msgctxt "ui.retrying"
+msgid "Trying again…"
+msgstr "다시 시도하는 중…"
 
 #. Screen reader name and tooltip of an item picture in a list. item is an item name.
 msgctxt "art.show"
@@ -6387,17 +6734,29 @@ msgctxt "orders.fetching"
 msgid "Fetching orders…"
 msgstr "주문 가져오는 중…"
 
-#. Panel status.
+#. Panel status: the saved sign-in is not opened.
 #, fuzzy
 msgctxt "orders.unlockRequired"
-msgid "unlock required"
-msgstr "잠금 해제 필요"
+msgid "locked"
+msgstr "잠김"
+
+#. Panel status.
+#, fuzzy
+msgctxt "orders.signedOut"
+msgid "signed out"
+msgstr "로그아웃됨"
 
 #. Panel status.
 #, fuzzy
 msgctxt "orders.couldNotLoad"
 msgid "couldn't load orders"
 msgstr "주문을 불러오지 못함"
+
+#. Panel status.
+#, fuzzy
+msgctxt "orders.mayNeedAttention"
+msgid "{count, plural, one {# listing may be off the last market snapshot} other {# listings may be off the last market snapshot}} · check live before repricing"
+msgstr "{count, plural, one {등록 #건이 최근 시장 스냅샷과 다를 수 있습니다} other {등록 #건이 최근 시장 스냅샷과 다를 수 있습니다}} · 가격 변경 전에 실시간 확인"
 
 #. Panel status.
 #, fuzzy
@@ -6625,6 +6984,30 @@ msgstr "주문을 보려면 warframe.market 잠금을 해제하세요."
 
 #. In place of the table.
 #, fuzzy
+msgctxt "orders.signInToSee"
+msgid "Sign in to warframe.market to see your orders."
+msgstr "주문을 보려면 warframe.market에 로그인하세요."
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "orders.unlock"
+msgid "Unlock"
+msgstr "잠금 해제"
+
+#. Button: opens the warframe.market sign-in.
+#, fuzzy
+msgctxt "orders.signIn"
+msgid "Sign in"
+msgstr "로그인"
+
+#. Button: replaces a saved sign-in that cannot be opened.
+#, fuzzy
+msgctxt "orders.signInAgain"
+msgid "Sign in again"
+msgstr "다시 로그인"
+
+#. In place of the table.
+#, fuzzy
 msgctxt "orders.none"
 msgid "No active listings."
 msgstr "활성 등록이 없습니다."
@@ -6662,6 +7045,30 @@ msgstr "수량"
 msgctxt "orders.col.lot"
 msgid "Lot price"
 msgstr "묶음 가격"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.unchecked"
+msgid "Not checked yet: press Check live"
+msgstr "아직 확인 안 함: 실시간 확인을 누르세요"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.failed"
+msgid "The live check failed for this item"
+msgstr "이 아이템의 실시간 확인에 실패했습니다"
+
+#. Tooltip and screen reader text of a dash in the Live ask column.
+#, fuzzy
+msgctxt "orders.live.noAsk"
+msgid "No other online sell orders right now"
+msgstr "지금 온라인 상태의 다른 판매 주문 없음"
+
+#. Tooltip and screen reader text of a dash in the Live bid column.
+#, fuzzy
+msgctxt "orders.live.noBid"
+msgid "No online buy orders right now"
+msgstr "지금 온라인 구매 주문 없음"
 
 #. Column header.
 #. Max 10 characters.
@@ -6733,12 +7140,6 @@ msgstr "취소"
 msgctxt "orders.cancelDelete"
 msgid "Cancel delete"
 msgstr "삭제 취소"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.repriceTitle"
-msgid "Update this listing to {price}p per unit on warframe.market"
-msgstr "warframe.market에서 이 등록을 개당 {price}p로 수정"
 
 #. Fix button.
 #. Max 10 characters.
@@ -6915,16 +7316,18 @@ msgctxt "orders.health.kept"
 msgid "sells copies you keep"
 msgstr "보관할 사본을 판매 중"
 
-#. Health cell: price above the last market snapshot.
+#. Health cell: price above the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "above market ({pct}% cut, snapshot)"
 msgctxt "orders.drift.over"
-msgid "above market ({pct}% cut, snapshot)"
+msgid "may be above market ({pct}% cut by the snapshot)"
 msgstr "시세보다 높음 ({pct}% 인하, 스냅샷)"
 
-#. Health cell: price below the last market snapshot.
+#. Health cell: price below the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "under market ({pct}% raise, snapshot)"
 msgctxt "orders.drift.under"
-msgid "under market ({pct}% raise, snapshot)"
+msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "시세보다 낮음 ({pct}% 인상, 스냅샷)"
 
 #. Tooltip.
@@ -7269,18 +7672,6 @@ msgstr "추천 묶음 합계가 등록 가격 한도를 넘습니다. WFM에서 
 
 #. Toast.
 #, fuzzy
-msgctxt "orders.repricedLot"
-msgid "{item} repriced to {total}p per lot ({unit}p / unit)."
-msgstr "{item} 가격을 묶음당 {total}p(개당 {unit}p)로 수정했습니다."
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repriceFailed"
-msgid "Couldn't reprice: {error}"
-msgstr "가격을 수정하지 못했습니다: {error}"
-
-#. Toast.
-#, fuzzy
 msgctxt "orders.repriced"
 msgid "{item} repriced to {total}p per lot."
 msgstr "{item} 가격을 묶음당 {total}p로 수정했습니다."
@@ -7320,6 +7711,12 @@ msgstr "게임 메모리에서 인식 가능한 소지품을 찾지 못했습니
 msgctxt "inventory.nothingTradeable"
 msgid "The scan found items, but nothing in them is tradeable on warframe.market (quest items, resources, and brand-new content have no listings)."
 msgstr "아이템은 찾았지만 warframe.market에서 거래 가능한 것이 없습니다(퀘스트 아이템, 자원, 갓 나온 콘텐츠는 등록이 없습니다)."
+
+#. Error before a Reload market button, shown when prices cannot load and there is no saved scan.
+#, fuzzy
+msgctxt "inventory.pricesOfflineNoScan"
+msgid "Couldn’t load the price snapshot - you may be offline. Prices will be unavailable until it loads. Reload to retry."
+msgstr "가격 스냅샷을 불러오지 못했습니다. 오프라인일 수 있습니다. 불러올 때까지 가격을 사용할 수 없습니다. 다시 불러와 재시도하세요."
 
 #. Error.
 #, fuzzy
@@ -7843,6 +8240,12 @@ msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "거래 장부를 불러오지 못했습니다: {error}"
 
+#. Status while the trade record loads.
+#, fuzzy
+msgctxt "ledger.loading"
+msgid "Loading your trades…"
+msgstr "거래 내역을 불러오는 중…"
+
 #. Empty state.
 #, fuzzy
 msgctxt "ledger.empty"
@@ -8279,6 +8682,12 @@ msgctxt "watches.none"
 msgid "No watches yet. Pick an item above."
 msgstr "아직 감시가 없습니다. 위에서 아이템을 고르세요."
 
+#. Status while the saved watches load.
+#, fuzzy
+msgctxt "watches.loading"
+msgid "Loading your watches…"
+msgstr "가격 알림을 불러오는 중…"
+
 #. Column header.
 #. Max 12 characters.
 #, fuzzy
@@ -8610,6 +9019,12 @@ msgctxt "offer.copy"
 msgid "Copy whisper"
 msgstr "귓속말 복사"
 
+#. Button on a price watch hit that is no longer listed.
+#, fuzzy
+msgctxt "offer.dismissGone"
+msgid "Dismiss"
+msgstr "닫기"
+
 #. Button.
 #, fuzzy
 msgctxt "offer.watches"
@@ -8778,20 +9193,26 @@ msgstr "세션 확인 중…"
 #. Account status.
 #, fuzzy
 msgctxt "settings.unlocked"
-msgid "Signed in · session unlocked"
-msgstr "로그인됨 · 세션 잠금 해제됨"
+msgid "Signed in"
+msgstr "로그인됨"
 
-#. Account status.
+#. Account status: the saved sign-in is not opened yet; Unlock opens it.
 #, fuzzy
 msgctxt "settings.locked"
-msgid "Signed in · session locked"
-msgstr "로그인됨 · 세션 잠김"
+msgid "Signed in · locked"
+msgstr "로그인됨 · 잠김"
+
+#. Summary card: signed in, but the saved sign-in is not opened yet.
+#, fuzzy
+msgctxt "settings.lockedWord"
+msgid "Locked"
+msgstr "잠김"
 
 #. Account status.
 #, fuzzy
 msgctxt "settings.signedOut"
-msgid "Not signed in"
-msgstr "로그인 안 됨"
+msgid "Signed out"
+msgstr "로그아웃됨"
 
 #. Cadence option.
 #, fuzzy
@@ -8835,17 +9256,17 @@ msgctxt "settings.notReading"
 msgid "Reward screens are not read."
 msgstr "보상 화면을 읽지 않습니다."
 
-#. Summary; line says what buyers see.
+#. Summary card while signed out.
 #, fuzzy
-msgctxt "settings.sessionUnlocked"
-msgid "{line} · session unlocked"
-msgstr "{line} · 세션 잠금 해제됨"
+msgctxt "settings.signInToUse"
+msgid "Sign in to list and show your status"
+msgstr "로그인하면 등록하고 상태를 표시할 수 있습니다"
 
-#. Summary.
+#. Summary card while the saved sign-in is locked.
 #, fuzzy
-msgctxt "settings.encryptedLogin"
-msgid "Encrypted login on this device"
-msgstr "이 기기에 암호화된 로그인 저장됨"
+msgctxt "settings.unlockToUse"
+msgid "Unlock to show or change your status"
+msgstr "잠금을 해제하면 상태를 표시하거나 바꿀 수 있습니다"
 
 #. Screen reader name of the jump links.
 #, fuzzy
@@ -9100,33 +9521,56 @@ msgstr "계정 세션"
 
 #. Setting help.
 #, fuzzy
-#| msgid "Logging out removes the encrypted login saved on this device, forgets its remembered unlock key, and discards any interrupted local listing batch. Your listings on warframe.market are not changed."
 msgctxt "settings.logoutHelp"
-msgid "Logging out removes the encrypted login saved on this device and forgets its remembered unlock key. Resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
-msgstr "로그아웃하면 이 기기에 저장된 암호화 로그인과 기억된 잠금 해제 키가 삭제되고, 중단된 로컬 등록 묶음도 버려집니다. warframe.market의 등록은 바뀌지 않습니다."
+msgid "Signing out removes the encrypted sign-in saved on this device and forgets its remembered unlock key. Resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
+msgstr "로그아웃하면 이 기기에 암호화해 저장한 로그인 정보를 지우고 기억한 잠금 해제 키도 잊습니다. 먼저 저장된 등록 묶음을 이어서 하거나 버리세요. warframe.market의 판매 목록은 바뀌지 않습니다."
 
-#. Setting help.
+#. Setting help while signed out.
 #, fuzzy
-msgctxt "settings.manageLogin"
-msgid "Manage the encrypted login saved on this device."
-msgstr "이 기기에 저장된 암호화 로그인을 관리합니다."
+msgctxt "settings.signInHelp"
+msgid "Sign in to list, reprice and show your status on warframe.market. The sign-in is saved encrypted on this device."
+msgstr "로그인하면 warframe.market에서 등록, 가격 조정, 상태 표시를 할 수 있습니다. 로그인 정보는 이 기기에 암호화되어 저장됩니다."
+
+#. Setting help while the saved sign-in is locked.
+#, fuzzy
+msgctxt "settings.lockedHelp"
+msgid "Your sign-in is saved on this device but not opened yet. Unlock opens it without asking for anything. Signing out removes it and forgets its unlock key; resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
+msgstr "로그인 정보가 이 기기에 저장되어 있지만 아직 열리지 않았습니다. 잠금 해제는 아무것도 묻지 않고 엽니다. 로그아웃하면 정보를 지우고 잠금 해제 키도 잊습니다. 먼저 저장된 등록 묶음을 이어서 하거나 버리세요. warframe.market의 판매 목록은 바뀌지 않습니다."
+
+#. Button: opens the warframe.market sign-in.
+#, fuzzy
+msgctxt "settings.signIn"
+msgid "Sign in"
+msgstr "로그인"
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "settings.unlock"
+msgid "Unlock"
+msgstr "잠금 해제"
+
+#. Inline question before signing out.
+#, fuzzy
+msgctxt "settings.askLogout"
+msgid "Sign out of warframe.market on this device?"
+msgstr "이 기기에서 warframe.market 로그아웃할까요?"
 
 #. Button while busy.
 #, fuzzy
 msgctxt "settings.loggingOut"
-msgid "Logging out…"
+msgid "Signing out…"
 msgstr "로그아웃 중…"
 
-#. Button.
+#. Button that answers the sign-out question.
 #, fuzzy
 msgctxt "settings.confirmLogout"
-msgid "Confirm log out"
-msgstr "로그아웃 확인"
+msgid "Sign out now"
+msgstr "지금 로그아웃"
 
 #. Button.
 #, fuzzy
 msgctxt "settings.logout"
-msgid "Log out"
+msgid "Sign out"
 msgstr "로그아웃"
 
 #. Button.
@@ -9138,7 +9582,7 @@ msgstr "취소"
 #. Error.
 #, fuzzy
 msgctxt "settings.logoutFailed"
-msgid "Couldn’t log out: {error}"
+msgid "Couldn’t sign out: {error}"
 msgstr "로그아웃하지 못했습니다: {error}"
 
 #. Section heading and link.
@@ -9606,12 +10050,6 @@ msgctxt "privacy.unavailable"
 msgid "Sharing is disabled in this build or launch."
 msgstr "이 빌드 또는 실행에서는 공유가 꺼져 있습니다."
 
-#. Error.
-#, fuzzy
-msgctxt "privacy.saveFailed"
-msgid "Could not save this preference. Retry before restarting the app."
-msgstr "이 설정을 저장하지 못했습니다. 앱을 다시 시작하기 전에 다시 시도하세요."
-
 #. Disclosure.
 #, fuzzy
 msgctxt "privacy.whatIsSent"
@@ -9623,6 +10061,24 @@ msgstr "보내는 것과 보내지 않는 것"
 msgctxt "prices.loadFailed"
 msgid "Could not load the price sharing preference. No change has been made."
 msgstr "가격 공유 설정을 불러오지 못했습니다. 바뀐 것은 없습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.onFailed"
+msgid "Couldn’t turn price sharing on."
+msgstr "가격 공유를 켜지 못했습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.offFailed"
+msgid "Couldn’t turn price sharing off."
+msgstr "가격 공유를 끄지 못했습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.rivensFailed"
+msgid "Couldn’t add riven trades to price sharing."
+msgstr "리븐 거래를 가격 공유에 추가하지 못했습니다."
 
 #. Error.
 #, fuzzy
@@ -9678,6 +10134,24 @@ msgstr "삭제 중…"
 msgctxt "prices.delete"
 msgid "Delete recent reports"
 msgstr "최근 보고 삭제"
+
+#. Inline question before deleting.
+#, fuzzy
+msgctxt "prices.askDelete"
+msgid "Delete this install’s reports from this week and last week? This can’t be undone."
+msgstr "이 설치본의 이번 주와 지난주 보고서를 삭제할까요? 되돌릴 수 없습니다."
+
+#. Button that answers the question.
+#, fuzzy
+msgctxt "prices.confirmDelete"
+msgid "Delete reports"
+msgstr "보고서 삭제"
+
+#. Button.
+#, fuzzy
+msgctxt "prices.cancelDelete"
+msgid "Cancel"
+msgstr "취소"
 
 #. Terms.
 #, fuzzy
@@ -9812,6 +10286,18 @@ msgstr "보내는 내용"
 msgctxt "usage.loadFailed"
 msgid "Could not load usage preference. No change has been made."
 msgstr "사용 현황 설정을 불러오지 못했습니다. 바뀐 것은 없습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.onFailed"
+msgid "Couldn’t turn usage sharing on."
+msgstr "사용 현황 공유를 켜지 못했습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.offFailed"
+msgid "Couldn’t turn usage sharing off."
+msgstr "사용 현황 공유를 끄지 못했습니다."
 
 #. Group heading.
 #, fuzzy
@@ -10101,6 +10587,12 @@ msgctxt "inbox.pages"
 msgid "Notification pages"
 msgstr "알림 페이지"
 
+#. In a Baro notice, after an item name: what the item sells for per 100 ducats it costs. price is a number with one decimal.
+#, fuzzy
+msgctxt "note.per100Ducats"
+msgid "{price} plat per 100 ducats"
+msgstr "100두캇당 플래티넘 {price}"
+
 #. Notification category.
 #, fuzzy
 msgctxt "note.cat.trades"
@@ -10250,12 +10742,6 @@ msgstr "마지막 스냅샷 판매가 기준"
 msgctxt "note.atSnapshot"
 msgid "at snapshot asking prices"
 msgstr "스냅샷 판매가 기준"
-
-#. Platinum per ducat.
-#, fuzzy
-msgctxt "note.perDucat"
-msgid "{price}p/ducat"
-msgstr "{price}p/두캇"
 
 #. Note.
 #, fuzzy
@@ -10461,6 +10947,12 @@ msgctxt "notify.saved"
 msgid "Preferences saved."
 msgstr "설정을 저장했습니다."
 
+#. Error before a Try again button; change names the setting, like “Price watches popup”.
+#, fuzzy
+msgctxt "notify.saveFailed"
+msgid "Couldn’t save “{change}”."
+msgstr "“{change}”을(를) 저장하지 못했습니다."
+
 #. Button.
 #, fuzzy
 msgctxt "notify.test"
@@ -10607,7 +11099,7 @@ msgstr "로그인하기 전에 warframe.market 창이 닫혔습니다."
 #. Dialog heading.
 #, fuzzy
 msgctxt "auth.loginTitle"
-msgid "Log in to warframe.market"
+msgid "Sign in to warframe.market"
 msgstr "warframe.market 로그인"
 
 #. Dialog text. WFM = warframe.market.
@@ -10616,6 +11108,12 @@ msgstr "warframe.market 로그인"
 msgctxt "auth.loginLede"
 msgid "You sign in on warframe.market’s own page - your WFM password never passes through TennoWorth. The sign-in is saved encrypted on this device, so you stay signed in."
 msgstr "로그인은 warframe.market 자체 페이지에서 하므로 WFM 비밀번호는 TennoWorth를 거치지 않습니다. 로그인 토큰은 직접 정한 암호로 이 PC에 암호화되어 저장됩니다."
+
+#. Dialog text in the paste-a-token mode.
+#, fuzzy
+msgctxt "auth.tokenLede"
+msgid "Sign in on warframe.market in your own browser, then paste its session token here. TennoWorth checks it with warframe.market and saves it encrypted on this device."
+msgstr "자신의 브라우저에서 warframe.market에 로그인한 뒤 세션 토큰을 여기에 붙여 넣으세요. TennoWorth가 warframe.market에서 확인하고 이 기기에 암호화해 저장합니다."
 
 #. Field label; the token guide refers to it.
 #, fuzzy
@@ -10733,6 +11231,36 @@ msgctxt "auth.unlocking"
 msgid "Unlocking…"
 msgstr "잠금 해제 중…"
 
+#. Unlock error on Linux. Keep the product names.
+#, fuzzy
+msgctxt "auth.keyring"
+msgid "Your system’s password store (GNOME Keyring or KWallet) didn’t answer. Start or unlock it, then Try again. Or sign in again: without a password store, TennoWorth keeps the key in a file only your user account can read."
+msgstr "시스템 비밀번호 저장소(GNOME Keyring 또는 KWallet)가 응답하지 않았습니다. 저장소를 시작하거나 잠금을 해제한 뒤 다시 시도하세요. 또는 다시 로그인하세요. 비밀번호 저장소가 없으면 TennoWorth는 내 사용자 계정만 읽을 수 있는 파일에 키를 보관합니다."
+
+#. Unlock error on Windows. Keep the product name.
+#, fuzzy
+msgctxt "auth.keyringWindows"
+msgid "Windows Credential Manager didn’t answer. Try again in a moment, or sign in again: TennoWorth then keeps the key in a file only your user account can read."
+msgstr "Windows Credential Manager가 응답하지 않았습니다. 잠시 후 다시 시도하거나 다시 로그인하세요. 그러면 TennoWorth가 내 사용자 계정만 읽을 수 있는 파일에 키를 보관합니다."
+
+#. Unlock error: the key file exists but cannot be read.
+#, fuzzy
+msgctxt "auth.keyFile"
+msgid "TennoWorth couldn’t read the file that holds the key to your saved sign-in. Sign in again to replace it."
+msgstr "TennoWorth가 저장된 로그인의 키가 든 파일을 읽지 못했습니다. 다시 로그인해 파일을 바꾸세요."
+
+#. Unlock error in the controller layout.
+#, fuzzy
+msgctxt "auth.keyringGaming"
+msgid "Steam Gaming Mode usually runs no password store, so the saved sign-in can’t be opened here. Sign in again: TennoWorth then keeps the key in a file only your user account can read."
+msgstr "Steam Gaming Mode에는 보통 비밀번호 저장소가 없어서 여기서는 저장된 로그인을 열 수 없습니다. 다시 로그인하세요. 그러면 TennoWorth가 내 사용자 계정만 읽을 수 있는 파일에 키를 보관합니다."
+
+#. Disclosure holding the system’s own error text, for a bug report.
+#, fuzzy
+msgctxt "auth.details"
+msgid "Technical details"
+msgstr "기술 세부 정보"
+
 #. Screen reader name of the browser choice.
 #, fuzzy
 msgctxt "guide.browser"
@@ -10796,8 +11324,8 @@ msgstr "위의 <b>{field}</b> 칸에 붙여넣으세요."
 #. Note.
 #, fuzzy
 msgctxt "guide.note"
-msgid "TennoWorth checks the token with warframe.market before saving it, encrypted. It signs in as you, so don’t share it. Close the tab rather than logging out of warframe.market there - logging out may end this token too."
-msgstr "TennoWorth는 토큰을 암호화해 저장하기 전에 warframe.market에서 확인합니다. 토큰은 본인으로 로그인하는 수단이므로 공유하지 마세요. 그곳에서 warframe.market 로그아웃을 하지 말고 탭만 닫으세요. 로그아웃하면 이 토큰도 만료될 수 있습니다."
+msgid "TennoWorth checks the token with warframe.market before saving it, encrypted. It signs in as you, so don’t share it. Close the tab rather than signing out of warframe.market there - signing out may end this token too."
+msgstr "TennoWorth는 토큰을 warframe.market에서 확인한 뒤 암호화해 저장합니다. 토큰은 사용자로 로그인하므로 공유하지 마세요. 그곳에서 warframe.market 로그아웃 대신 탭을 닫으세요. 로그아웃하면 이 토큰도 끝날 수 있습니다."
 
 #. Band note: the other reroll tier was used.
 #, fuzzy
@@ -11758,17 +12286,17 @@ msgctxt "relic.title"
 msgid "Relics"
 msgstr "성유물"
 
+#. Tooltip and screen reader text of a dash in a refinement column.
+#, fuzzy
+msgctxt "relic.noRung"
+msgid "No expected value at this refinement"
+msgstr "이 정제 단계의 기대값 없음"
+
 #. Line under the heading.
 #, fuzzy
 msgctxt "relic.loading"
 msgid "Expected values are being calculated from your inventory and the current snapshot."
 msgstr "소지품과 현재 스냅샷으로 기댓값을 계산하는 중입니다."
-
-#. Line under the heading.
-#, fuzzy
-msgctxt "relic.failed"
-msgid "Expected values are unavailable until the calculation succeeds."
-msgstr "계산에 성공할 때까지 기댓값을 사용할 수 없습니다."
 
 #. Line under the heading.
 #, fuzzy
@@ -12823,11 +13351,12 @@ msgctxt "baro.calculating"
 msgid "Calculating scrap plan…"
 msgstr "처분 계획 계산 중…"
 
-#. Line above the table.
+#. Line above the table, whose ratio column reads p/100d.
 #, fuzzy
+#| msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
 msgctxt "baro.ranked"
-msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
-msgstr "{count, plural, other {아이템 #개}} · 두캇당 돌려받는 플래티넘 순."
+msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per 100 ducats spent."
+msgstr "{count, plural, other {아이템 #개}} · 100두캇당 돌려받는 플래티넘 순."
 
 #. Warning.
 #, fuzzy
@@ -12906,24 +13435,17 @@ msgctxt "baro.col.baseline"
 msgid "90d"
 msgstr "90일"
 
-#. Column header: platinum per ducat.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "baro.col.perDucat"
-msgid "p/ducat"
-msgstr "p/두캇"
-
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
 msgstr "가장 싼 판매가 최대 5개의 평균입니다."
 
-#. Tooltip on the p/ducat column header.
+#. Tooltip on the p/100d column header.
 #, fuzzy
-msgctxt "baro.col.perDucatHint"
-msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr "비용 두캇 1개당 판매 플래티넘입니다. 목록은 이 값으로 정렬됩니다."
+msgctxt "baro.col.per100Hint"
+msgid "Platinum the item sells for per 100 ducats it costs. The list is sorted by this."
+msgstr "비용 100두캇당 판매 플래티넘. 목록은 이 값으로 정렬됩니다."
 
 #. Column header.
 #. Max 12 characters.
@@ -13142,8 +13664,8 @@ msgstr "연결 중…"
 #. Status line.
 #, fuzzy
 msgctxt "presence.line.notVerified"
-msgid "warframe.market refused: account not verified"
-msgstr "warframe.market 거부: 인증되지 않은 계정"
+msgid "Account not verified on warframe.market"
+msgstr "warframe.market 계정 미인증"
 
 #. Status line.
 #, fuzzy
@@ -13208,8 +13730,14 @@ msgstr "warframe.market에서 설정됨"
 #. Problem.
 #, fuzzy
 msgctxt "presence.problem.notVerified"
-msgid "warframe.market refused the change: this account is not verified. Verify it on warframe.market, then choose a status again."
-msgstr "warframe.market이 변경을 거부했습니다. 이 계정은 인증되지 않았습니다. warframe.market에서 인증한 뒤 상태를 다시 고르세요."
+msgid "warframe.market only shows a status for verified accounts, and this one isn’t verified yet. Verify it on warframe.market, then sign out and back in here, or restart TennoWorth, to choose a status."
+msgstr "warframe.market은 인증된 계정에만 상태를 표시하며 이 계정은 아직 인증되지 않았습니다. warframe.market에서 인증한 뒤 여기서 로그아웃했다가 다시 로그인하거나 TennoWorth를 다시 시작해 상태를 선택하세요."
+
+#. Link to the website, where the account is verified.
+#, fuzzy
+msgctxt "presence.openWfm"
+msgid "Open warframe.market"
+msgstr "warframe.market 열기"
 
 #. Problem.
 #, fuzzy
@@ -13349,8 +13877,20 @@ msgstr "warframe.market 상태 읽는 중…"
 #. Note.
 #, fuzzy
 msgctxt "presence.locked"
-msgid "Unlock your warframe.market session to show or change your status. Until then warframe.market keeps whatever it last had."
-msgstr "상태를 표시하거나 바꾸려면 warframe.market 세션 잠금을 해제하세요. 그때까지 warframe.market은 마지막 상태를 유지합니다."
+msgid "Unlock warframe.market to show or change your status. Until then warframe.market keeps whatever it last had."
+msgstr "상태를 표시하거나 바꾸려면 warframe.market 잠금을 해제하세요. 그때까지 warframe.market은 마지막 상태를 유지합니다."
+
+#. Note while signed out.
+#, fuzzy
+msgctxt "presence.signedOut"
+msgid "Sign in to warframe.market to show or change your status."
+msgstr "상태를 표시하거나 바꾸려면 warframe.market에 로그인하세요."
+
+#. Setting help.
+#, fuzzy
+msgctxt "presence.statusHelpPlain"
+msgid "What other traders see next to your orders."
+msgstr "다른 거래자가 내 주문 옆에서 보는 상태입니다."
 
 #. Setting help; line is the status line.
 #, fuzzy
@@ -13770,13 +14310,6 @@ msgctxt "market.yearDown"
 msgid "Latest daily median {pct}% below where it was a year ago ({from}p → {to}p; year low {low}p, high {high}p)"
 msgstr "최근 일별 중앙값이 1년 전보다 {pct}% 낮습니다 ({from}p → {to}p, 연중 최저 {low}p, 최고 {high}p)"
 
-#. Unit after a change: over one year.
-#. Max 3 characters.
-#, fuzzy
-msgctxt "market.oneYear"
-msgid "1y"
-msgstr "1년"
-
 #. Tooltip.
 #, fuzzy
 msgctxt "market.medianUp"
@@ -13996,6 +14529,25 @@ msgctxt "market.matches"
 msgid "{count, plural, one {Item · # match} other {Item · # matches}}"
 msgstr "{count, plural, other {아이템 · #개 일치}}"
 
+#. Column header when the table shows only some matches: shown is how many rows it holds, # is every match.
+#, fuzzy
+#| msgid "Item · {shown} of {total} matches"
+msgctxt "market.matchesOf"
+msgid "{total, plural, one {Item · {shown} of # match} other {Item · {shown} of # matches}}"
+msgstr "{total, plural, other {아이템 · #개 중 {shown}개}}"
+
+#. Button under the search results: shows every match, 50 to a page. count is how many matched.
+#, fuzzy
+msgctxt "market.browseAll"
+msgid "Browse all {count}"
+msgstr "{count}개 모두 둘러보기"
+
+#. Screen reader name of the pager under the search results.
+#, fuzzy
+msgctxt "market.searchPages"
+msgid "Search result pages"
+msgstr "검색 결과 페이지"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "market.col.avgSell"
@@ -14041,45 +14593,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "실시간 구매자 ÷ 실시간 판매자 - 1보다 크면 구매자가 더 많음"
 
-#. Column header.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "market.col.own"
-msgid "Own"
-msgstr "보유"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.ownHelp"
-msgid "How many you own - filled by the desktop scan"
-msgstr "보유 수량 - 데스크톱 스캔으로 채워짐"
-
-#. Column header.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "market.col.priority"
-msgid "Priority"
-msgstr "우선순위"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.priorityHelp"
-msgid "Priority from price, likely sell-through, and bounded DE usage - filled by the desktop scan"
-msgstr "가격, 판매 가능성, 제한된 DE 사용량으로 계산한 우선순위 - 데스크톱 스캔으로 채워짐"
-
-#. Column header.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "market.col.stack"
-msgid "Stack value"
-msgstr "총 가치"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.stackHelp"
-msgid "Sellable copies × the 48 h average trade price - filled by the desktop scan"
-msgstr "판매 가능 수량 × 48시간 평균 거래가 - 데스크톱 스캔으로 채워짐"
-
 #. Text before a link. Keep the trailing space.
 #, fuzzy
 msgctxt "market.handoffBefore"
@@ -14112,8 +14625,9 @@ msgstr "보유 · 우선순위 · 총 가치는 소지품을 스캔하면 채워
 
 #. Empty state.
 #, fuzzy
+#| msgid "No priceable items match “{query}”."
 msgctxt "market.noMatch"
-msgid "No priceable items match “{query}”."
+msgid "No tradeable item matches “{query}”. Check the spelling, or try part of the name."
 msgstr "“{query}”에 해당하는 시세 있는 아이템이 없습니다."
 
 #. Tooltip.
@@ -14124,15 +14638,17 @@ msgstr "최근 가격을 90일 중앙값과 비교합니다. 48시간 판매 20�
 
 #. Section heading.
 #, fuzzy
+#| msgid "▲ Rising"
 msgctxt "market.rising"
-msgid "▲ Rising"
-msgstr "▲ 상승"
+msgid "Rising"
+msgstr "상승"
 
 #. Section heading.
 #, fuzzy
+#| msgid "▼ Falling"
 msgctxt "market.falling"
-msgid "▼ Falling"
-msgstr "▼ 하락"
+msgid "Falling"
+msgstr "하락"
 
 #. Section note.
 #, fuzzy
@@ -14224,17 +14740,12 @@ msgctxt "market.baroTable"
 msgid "Baro stock table"
 msgstr "바로 판매 품목 표"
 
-#. Column header.
+#. Note after Baro’s location when the stock listed is from a past visit.
 #, fuzzy
+#| msgid "Last visit’s stock"
 msgctxt "market.lastStock"
-msgid "Last visit’s stock"
-msgstr "지난 방문 판매 품목"
-
-#. Column header.
-#, fuzzy
-msgctxt "market.stock"
-msgid "Stock"
-msgstr "판매 품목"
+msgid "stock from his last visit"
+msgstr "지난 방문 때의 판매 품목"
 
 #. Tooltip.
 #, fuzzy
@@ -14731,10 +15242,9 @@ msgstr "PC 밖으로 절대 나가지 않는 것"
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
-#| msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you log in to warframe.market to post listings, that login token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The desktop app can optionally remember the unlock key in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager) - never the passphrase itself; details in SECURITY.md."
 msgctxt "faq.local.a1"
-msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you log in to warframe.market to post listings, that login token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The key that opens it is kept in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager), or in a file only your user can read where there is no keyring; details in SECURITY.md."
-msgstr "TennoWorth 계정도, 소지품 업로드도 없습니다. 사이트는 공개 시세 스냅샷만 내려받고, 데스크톱 앱은 모든 아이템, 가격 연결, 순위를 내 PC에서 계산합니다. 등록을 올리려고 warframe.market에 로그인하면 그 로그인 토큰은 <code>~/.config/wfminv/</code>(또는 Windows의 해당 위치)에 <b>암호화되어 디스크에 저장</b>되며(AES-256-GCM), 웹뷰는 이를 볼 수 없고 Rust 프로세스 안에만 머뭅니다. 데스크톱 앱은 선택적으로 잠금 해제 키를 OS 키링(KWallet, GNOME Keyring, Windows Credential Manager)에 기억할 수 있으며, 암호 자체는 저장하지 않습니다. 자세한 내용은 SECURITY.md에 있습니다."
+msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you sign in to warframe.market to post listings, that sign-in token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The key that opens it is kept in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager), or in a file only your user can read where there is no keyring; details in SECURITY.md."
+msgstr "TennoWorth 계정도, 인벤토리 업로드도 없습니다. 사이트는 공개 마켓 스냅샷만 내려받고, 데스크톱 앱은 모든 아이템, 가격 대조, 순위를 내 컴퓨터에서 계산합니다. 판매 등록을 위해 warframe.market에 로그인하면 그 로그인 토큰은 <code>~/.config/wfminv/</code>(또는 Windows의 해당 위치)에 <b>디스크에 암호화되어</b>(AES-256-GCM) 저장되며, webview는 이를 절대 보지 않고 Rust 프로세스 안에 남습니다. 이를 여는 키는 OS 키링(KWallet, GNOME Keyring, Windows Credential Manager)에, 키링이 없으면 내 사용자만 읽을 수 있는 파일에 보관됩니다. 자세한 내용은 SECURITY.md를 참고하세요."
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
@@ -14847,8 +15357,8 @@ msgstr "가격은 얼마나 최신인가요?"
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.prices.a"
-msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old, amber under 24 h, red after."
-msgstr "운영 서버가 3시간마다 warframe.market을 수집해 그 결과인 <code>market.json</code>을 바로 제공합니다. “시장 데이터” 옆의 점은 스냅샷이 4시간 이내면 초록색, 24시간 이내면 주황색, 그 이후면 빨간색입니다."
+msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old and plain under 24 h; after that an amber “stale” tag takes its place."
+msgstr "운영 서버가 3시간마다 warframe.market을 수집해 그 결과인 <code>market.json</code>을 바로 제공합니다. “시장 데이터” 옆의 점은 스냅샷이 4시간 이내면 초록색, 24시간 이내면 무채색이며, 그 이후에는 주황색 “오래됨” 태그로 바뀝니다."
 
 #. Question. WFM = warframe.market.
 #, fuzzy
@@ -15366,6 +15876,12 @@ msgstr "시작까지"
 msgctxt "cal.nothingConfirmed"
 msgid "Nothing confirmed is coming up in the market data yet."
 msgstr "시장 데이터에 아직 확정된 일정이 없습니다."
+
+#. Empty "Next up" panel while the price snapshot failed to load.
+#, fuzzy
+msgctxt "cal.waitingForMarket"
+msgid "Market dates appear once the price snapshot loads."
+msgstr "가격 스냅샷을 불러오면 시장 일정이 표시됩니다."
 
 #. Empty state.
 #, fuzzy
@@ -15958,9 +16474,10 @@ msgid "Scanning…"
 msgstr ""
 
 #. Status.
+#, fuzzy
 msgctxt "gaming.wfmSignedIn"
-msgid "warframe.market connected"
-msgstr ""
+msgid "warframe.market signed in"
+msgstr "warframe.market 로그인됨"
 
 #. Status.
 msgctxt "gaming.wfmLocked"
@@ -15968,9 +16485,10 @@ msgid "warframe.market locked"
 msgstr ""
 
 #. Status.
+#, fuzzy
 msgctxt "gaming.wfmSignedOut"
-msgid "warframe.market not connected"
-msgstr ""
+msgid "warframe.market signed out"
+msgstr "warframe.market 로그아웃됨"
 
 #. Sell now heading line. {value} is platinum.
 msgctxt "gaming.sellSummary"
@@ -16116,16 +16634,37 @@ msgctxt "gaming.fixAll"
 msgid "Fix all prices"
 msgstr ""
 
-#. Orders when signed out or locked.
+#. Orders while the saved sign-in is locked.
+#, fuzzy
 msgctxt "gaming.ordersLocked"
-msgid "Connect warframe.market to see your listings."
-msgstr ""
+msgid "Unlock warframe.market to see your listings."
+msgstr "판매 목록을 보려면 warframe.market 잠금을 해제하세요."
+
+#. Orders while signed out.
+#, fuzzy
+msgctxt "gaming.ordersSignedOut"
+msgid "Sign in to warframe.market to see your listings."
+msgstr "판매 목록을 보려면 warframe.market에 로그인하세요."
 
 #. Button.
 #. Max 28 characters.
-msgctxt "gaming.connect"
-msgid "Connect warframe.market"
-msgstr ""
+#, fuzzy
+msgctxt "gaming.signIn"
+msgid "Sign in to warframe.market"
+msgstr "warframe.market 로그인"
+
+#. Button: replaces a saved sign-in that cannot be opened. Max 20 characters.
+#, fuzzy
+msgctxt "gaming.signInAgain"
+msgid "Sign in again"
+msgstr "다시 로그인"
+
+#. Button.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "gaming.unlock"
+msgid "Unlock warframe.market"
+msgstr "warframe.market 잠금 해제"
 
 #. Orders empty state.
 msgctxt "gaming.noOrders"
@@ -16290,6 +16829,25 @@ msgstr ""
 msgctxt "gaming.signOut"
 msgid "Sign out"
 msgstr ""
+
+#. Button, after the first press.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "gaming.confirmSignOut"
+msgid "Confirm sign out"
+msgstr "로그아웃 확인"
+
+#. Setup row help after the first press of Sign out.
+#, fuzzy
+msgctxt "gaming.signOutArmed"
+msgid "Press A again to sign out. Your listings stay up."
+msgstr "로그아웃하려면 A를 한 번 더 누르세요. 판매 목록은 그대로 남습니다."
+
+#. Setup row help; error is the reason.
+#, fuzzy
+msgctxt "gaming.signOutFailed"
+msgid "Couldn’t sign out: {error}"
+msgstr "로그아웃하지 못했습니다: {error}"
 
 #. Settings row title, shown only in Steam Gaming Mode.
 msgctxt "gaming.gamingLayout"

@@ -209,12 +209,12 @@ describe('TauriTransport op → invoke mapping', () => {
   });
 
   it('a CmdError rejection surfaces as DesktopCmdError with its code (needs_login)', async () => {
-    const invoke = vi.fn().mockRejectedValue({ code: 'needs_login', message: 'Log in to warframe.market to create or edit listings.' });
+    const invoke = vi.fn().mockRejectedValue({ code: 'needs_login', message: 'Sign in to warframe.market to create or edit listings.' });
     installTauri(invoke);
     const err = await new TauriTransport().submitPlan([]).catch((e) => e);
     expect(err).toBeInstanceOf(DesktopCmdError);
     expect(err.code).toBe('needs_login');
-    expect(err.message).toMatch(/Log in to warframe.market/);
+    expect(err.message).toMatch(/Sign in to warframe.market/);
   });
 
   it('needs_unlock rejections keep their code too (locked session, login on disk)', async () => {

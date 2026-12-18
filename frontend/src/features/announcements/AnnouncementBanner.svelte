@@ -7,7 +7,8 @@
   } = $props();
 </script>
 
-<section class="ui-notice general-banner market-announcement" data-tone="warn" aria-label={message.title}>
+<!-- An announcement is news with a next step, so it takes the ink action edge. -->
+<section class="ui-notice action-banner general-banner market-announcement" aria-label={message.title}>
   <div class="gb-body ui-stack">
     <strong>{message.title}</strong>
     <p>{message.body}</p>

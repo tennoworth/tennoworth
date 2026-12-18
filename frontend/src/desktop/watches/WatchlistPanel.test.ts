@@ -145,6 +145,16 @@ describe('WatchlistPanel', () => {
   });
 });
 
+it('reports a check with no hits as information, not success', async () => {
+  installTauri(makeInvoke({ watches: [] as unknown[] }), undefined);
+  render(WatchlistPanel, { props: { market } });
+  await screen.findByText('No watches yet. Pick an item above.');
+  await fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
+  const toast = (await screen.findByText('No watch is satisfied right now.')).closest('.toast');
+  expect(toast?.classList.contains('info')).toBe(true);
+  expect(toast?.classList.contains('success')).toBe(false);
+});
+
 it.each(['manual', 'destroy'])('cancels a watch toast timer on %s dismissal', async dismissal => {
   const store = { watches: [] as unknown[] };
   installTauri(makeInvoke(store), undefined);
@@ -160,4 +170,36 @@ it.each(['manual', 'destroy'])('cancels a watch toast timer on %s dismissal', as
   if (dismissal === 'manual') await fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
   else view.unmount();
   expect(cancelled).toHaveBeenCalledWith(timer);
+});
+
+// Loading is not empty, and a failed load offers Try again beside it.
+// The panel's toast stack keeps its live regions in the page, empty until a toast arrives.
+const notice = (role: 'status' | 'alert') => screen.queryAllByRole(role).filter((el) => !el.closest('.toast-stack'));
+it('holds its place while loading, and retries a failed load from the notice', async () => {
+  let answer!: (value: unknown[]) => void;
+  let loads = 0;
+  const watch = { id: 1, slug: 'primed_flow', name: 'Primed Flow', side: 'sell', threshold: 15, rank: 0, subtype: null,
+    created_at: 'now', last_price: null, last_checked_at: null, last_fired_at: null };
+  installTauri(vi.fn(async (cmd: string) => {
+    if (cmd !== 'list_watches') throw new Error(`unexpected ${cmd}`);
+    loads += 1;
+    if (loads === 1) return new Promise<unknown[]>((yes) => { answer = yes; });
+    if (loads === 2) throw new Error('Watch store offline');
+    return [watch];
+  }), undefined);
+  const view = render(WatchlistPanel, { props: { market } });
+  await waitFor(() => expect(loads).toBe(1));
+  expect(notice('status').map((el) => el.textContent).join()).toContain('Loading your watches');
+  expect(screen.queryByText(/No watches yet/)).toBeNull();
+  expect(screen.queryByText(/ of 30/)).toBeNull();
+  answer([]);
+  await screen.findByText(/No watches yet/);
+  view.unmount();
+  render(WatchlistPanel, { props: { market } });
+  await waitFor(() => expect(notice('alert').map((el) => el.textContent).join()).toContain('Watch store offline'));
+  expect(screen.queryByText(/ of 30/)).toBeNull();
+  await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await screen.findByRole('button', { name: /^Remove / });
+  expect(notice('alert')).toEqual([]);
+  expect(screen.getByText('1 of 30')).toBeTruthy();
 });

@@ -1,29 +1,27 @@
 <script lang="ts">
-import { t } from '../../i18n/i18n.svelte';
 import Introduction from '../pages/Introduction.svelte';
 import Links from '../pages/Links.svelte';
-import KeyboardNavigation from '../../ui/KeyboardNavigation.svelte';
 import { ago, marketFreshness as marketFreshnessBucket } from '../../ui/format';
+import SiteHeader from './SiteHeader.svelte';
+import SiteFooter from './SiteFooter.svelte';
 import { onMount, tick } from 'svelte';
 import MarketBrowser from '../../features/market/MarketBrowser.svelte';
 import MarketAnnouncement from '../../features/announcements/MarketAnnouncement.svelte';
 import DesktopShowcase from '../showcase/DesktopShowcase.svelte';
-import ThemeSwitcher from '../../ui/ThemeSwitcher.svelte';
+import RetryNotice from '../../ui/RetryNotice.svelte';
+import LoadingRows from '../../ui/LoadingRows.svelte';
 import Faq from '../../features/faq/Faq.svelte';
 import UsageChart from '../showcase/UsageChart.svelte';
 import CalendarView from '../../features/calendar/CalendarView.svelte';
 import { loadHomeMarket, revalidateHomeMarket, startHostedMarketRevalidation } from '../../adapters/market';
 import { HostedTransport } from '../../adapters/hosted';
-import { baroLocation, humanWindow } from '../../ui/format';
+import { baroLocation } from '../../ui/format';
 import { baroPhase } from '../../domain/baro-board';
-import { bugReportUrl, improvementUrl } from '../../features/feedback/feedback';
 import type { ThemeController } from '../../ui/theme';
 import type { Market } from '../../contracts/data';
 import type { SettingsStore } from '../../contracts/state-store';
 let { theme, store }: { theme: ThemeController; store?: SettingsStore } = $props();
-const APP_COMMIT = __APP_COMMIT__;
 const transport = new HostedTransport();
-const reportUrl = bugReportUrl({ surface: 'Website', version: `build ${APP_COMMIT}` });
 // Raw: the snapshot is only replaced whole, and deep state proxied every read of it.
 let market = $state.raw<Market | null>(null);
 // A failed load must say so, rather than dropping silently to the install pitch.
@@ -36,11 +34,6 @@ $effect(() => {
   loadHomeMarket().then(value => { if (active) market = value; }).catch((error) => { console.error(error); if (active) marketError = true; });
   return () => { active = false; };
 });
-let snapshotStamp = $derived.by(() => {
-    const t = Date.parse(market?.updated_at ?? '');
-    if (!Number.isFinite(t)) return '';
-    return new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-  });
 let voidTrader = $derived.by(() => {
     const b = market?.baro;
     if (!b) return null;
@@ -83,7 +76,7 @@ let marketFreshness = $derived(marketFreshnessBucket(market?.updated_at, display
 
 <a class="skip-navigation" href={market ? '#item-search' : '#hosted-content'} onclick={(event) => { event.preventDefault(); (document.querySelector<HTMLElement>('[data-shortcut-search]') ?? document.getElementById('hosted-content'))?.focus(); }}>{market ? 'Skip to item search' : 'Skip to content'}</a>
 <main id="hosted-content" tabindex="-1" data-shell class="landing" >
-  {@render statusStrip()}
+  <SiteHeader home stamp={market?.updated_at ?? null} now={displayNow} loading={!market && !marketError} failed={marketError && !market} baro={baroState} baroPending={!market && !marketError} />
   <!-- One lede line under the strip (the strip's descriptor already says what this is); search is the first control. -->
   <Introduction />
 
@@ -93,18 +86,12 @@ let marketFreshness = $derived(marketFreshnessBucket(market?.updated_at, display
     
 
     {#if marketError && !market}
-      <div class="ui-notice" data-tone="warn" role="alert">
-        Couldn't load the market snapshot, so search and the price lists are unavailable right now.
-        <button class="btn" onclick={() => (marketAttempt += 1)}>Retry</button>
-      </div>
+      <RetryNotice message="Couldn't load the market snapshot, so search and the price lists are unavailable right now." onretry={() => (marketAttempt += 1)} />
       <DesktopShowcase />
     {:else if !market}
       <!-- The market panels' space is held while the snapshot loads, so the sections below never sit at the top and then drop ~3000px when it arrives. -->
       <div data-shell class="landing-loading">
-        <p class="ui-notice" role="status">Loading market prices…</p>
-        <div data-shell class="restoring" aria-hidden="true">
-          {#each { length: 10 }, i (i)}<div data-shell class="ph-row"><span data-shell></span><span data-shell></span><span data-shell></span></div>{/each}
-        </div>
+        <LoadingRows framed rows={10} label="Loading market prices…" />
       </div>
     {:else}
       
@@ -131,97 +118,9 @@ let marketFreshness = $derived(marketFreshnessBucket(market?.updated_at, display
   {/if}
 
   <Links />
-  <footer data-shell class="sitefoot">
-    <KeyboardNavigation {store} />
-    <span data-shell class="grow">{t('shell.footer')}</span>
-    {#if market?.updated_at}<span data-shell title={t('shell.snapshotTitle')}>{t('shell.snapshot', { time: snapshotStamp })}</span>{/if}
-    <a data-shell href="#trust">{t('shell.trust')}</a>
-    <a data-shell href={reportUrl} target="_blank" rel="noopener noreferrer">Report a problem</a>
-    <a data-shell href={improvementUrl} target="_blank" rel="noopener noreferrer">Suggest an improvement</a>
-    <!-- Not in the header: there the extra link wraps the row in wider
-         fallback fonts until Plex loads, shifting the whole page. -->
-    <a data-shell href="https://discord.gg/rTEsjdk8hy" target="_blank" rel="noopener noreferrer">Discord</a>
-    <span data-shell class="ver" title="build {APP_COMMIT}">{APP_COMMIT}</span>
-    <!-- The theme control's home is Settings → Appearance, inside the shell.
-         A visitor who never searches never reaches the shell, so the mode
-         control also sits here - quiet, right-aligned, on the footer's own
-         type scale - rather than leaving the hosted site unable to override
-         the OS scheme. -->
-    <div data-shell class="foot-theme"><ThemeSwitcher {theme} compact label="Colour mode" /></div>
-  </footer>
+  <SiteFooter home stamp={market?.updated_at ?? null} {theme} {store} shortcuts />
 </main>
 
-{#snippet statusStrip()}
-  <!-- Shell-level status strip: one 40px spine on the landing AND the
-       workspace. In the shell its brand cell sits exactly over the sidebar
-       column; the rest answers "is what I'm looking at still true?" -
-       inventory age, market age, orders to fix, Baro, WFM session. Rare
-       inventory actions (Export / Restore / Clear) live one click deeper in
-       the Refresh menu. -->
-  <header data-shell class="statusbar"  >
-    <div data-shell class="brand">
-      <h1 data-shell>TennoWorth</h1>
-      <span data-shell class="sub">warframe.market prices, ranked by what actually sells</span>
-    </div>
-    
-    <div data-shell class="cell">
-      {#if marketFreshness === 'stale'}
-        <span data-shell>Market</span>
-        <span data-shell class="tag stale">Stale · {marketStaleness}</span>
-      {:else}
-        <span data-shell class="dot {marketFreshness}" role="img" aria-label="Market data {marketFreshness}"></span>
-        <span data-shell>Market</span>
-        {#if !market && !marketError}
-          <!-- Placeholders as wide as a typical age, so its arrival does not
-               re-wrap the strip and move the page. -->
-          <b data-shell class="pending">-</b><span data-shell class="reserve" aria-hidden="true">· aging</span>
-        {:else}
-          <b data-shell>{marketStaleness ?? '-'}</b>
-          {#if marketFreshness !== 'unknown'}<span data-shell>· {marketFreshness}</span>{/if}
-        {/if}
-      {/if}
-    </div>
-    
-    {#if baroState && baroState.phase !== 'unknown'}
-      <div data-shell class="cell baro">
-        <span data-shell class="ducat" aria-hidden="true">⌬</span>
-        <span data-shell>{baroState.phase === 'here' ? 'Baro leaves in' : 'Baro arrives in'}</span>
-        <b data-shell>{humanWindow(baroState.windowMs)}</b>
-      </div>
-    {:else if !market && !marketError}
-      <!-- Holds the cell's place while the snapshot loads: the strip re-wrapped
-           when it appeared and pushed the page down. -->
-      <div data-shell class="cell baro">
-        <span data-shell class="ducat" aria-hidden="true">⌬</span>
-        <span data-shell>Baro arrives in</span>
-        <b data-shell class="pending">-</b>
-      </div>
-    {/if}
-    <span data-shell class="grow"></span>
-    
-      <nav data-shell class="cell end site-links" aria-label="Site">
-        <a data-shell href="#calendar">Calendar</a>
-        <a data-shell href="#faq">FAQ</a>
-        <a data-shell href="#desktop">Desktop app ↓</a>
-        {@render projectLinkAnchors()}
-      </nav>
-    
-  </header>
-{/snippet}
-{#snippet projectLinkAnchors()}
-  <a data-shell class="project-link" href="https://github.com/tennoworth/tennoworth" target="_blank" rel="noopener noreferrer">
-    <svg data-shell class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
-      <path data-shell d="M12 2.7a9.5 9.5 0 0 0-3 18.5c.5.1.7-.2.7-.5v-1.9c-2.8.6-3.4-1.2-3.4-1.2-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 0 1.6 1 1.6 1 .9 1.6 2.4 1.1 3 .8.1-.7.4-1.1.7-1.3-2.2-.3-4.6-1.1-4.6-4.7 0-1 .4-1.9 1-2.6-.1-.3-.4-1.3.1-2.6 0 0 .8-.3 2.7 1a9.2 9.2 0 0 1 4.9 0c1.9-1.3 2.7-1 2.7-1 .5 1.3.2 2.3.1 2.6.6.7 1 1.6 1 2.6 0 3.7-2.4 4.5-4.6 4.7.4.3.7.9.7 1.8v2.8c0 .4.2.6.7.5A9.5 9.5 0 0 0 12 2.7Z" />
-    </svg>
-    <span data-shell>GitHub</span>
-  </a>
-  <a data-shell class="project-link" href="https://ko-fi.com/prowly" target="_blank" rel="noopener noreferrer">
-    <svg data-shell viewBox="0 0 24 24" aria-hidden="true">
-      <path data-shell d="M4 7 H17 V16 H6 L4 14 Z M17 9 H19 L21 11 V13 L19 15 H17 M7 10 L10 13 L14 9" />
-    </svg>
-    <span data-shell>Buy me a coffee</span>
-  </a>
-{/snippet}
 {#snippet handoffPanel(rows: import('svelte').ComponentProps<typeof DesktopShowcase>['rows'])}
   <DesktopShowcase {rows} />
 {/snippet}

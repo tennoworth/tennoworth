@@ -33,6 +33,7 @@ export const WATCHES = {
   'watches.count': m('{count} of {max}', 'Beside the heading.'),
   'watches.loadFailed': m("Couldn't load watches: {error}", 'Error.'),
   'watches.none': m('No watches yet. Pick an item above.', 'Empty state.'),
+  'watches.loading': m('Loading your watches…', 'Status while the saved watches load.'),
   'watches.col.item': m('Item', 'Column header.', 12),
   'watches.col.condition': m('Condition', 'Column header.', 12),
   'watches.col.lastSeen': m('Last seen', 'Column header.', 14),
@@ -86,6 +87,7 @@ export const WATCHES = {
   'bargains.holdsBy': m('still {price}p · {seller}', 'Live column: price and the seller\'s in-game name.'),
   'bargains.foot': m('From the market snapshot, refreshed every three hours: a bid over the cheapest ask (flip), or one ask far under a book that agrees on the usual price (cheap). Items with under 10 trades in 48 hours are left out, and so are bids far over the usual price.', 'Note under the table.'),
   'offer.copy': m('Copy whisper', 'Button.'),
+  'offer.dismissGone': m('Dismiss', 'Button on a price watch hit that is no longer listed.'),
   'offer.watches': m('Watches', 'Button.'),
   'offer.dismiss': m('Dismiss price watch hit', 'Screen reader name of ×.'),
 } satisfies Record<string, Source>;

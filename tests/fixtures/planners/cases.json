@@ -248,6 +248,8 @@
         ],
         "extras": 4,
         "extras_plat": 0,
+        "spares": [{"slug": "a", "name": "a", "count": 3, "low_sell": 0}, {"slug": "b", "name": "b", "count": 1, "low_sell": 0}],
+        "sell_vol": 0,
         "net_plat": 0
       }
     ]
@@ -1373,6 +1375,8 @@
         ],
         "extras": 4,
         "extras_plat": 44,
+        "spares": [{"slug": "a", "name": "a", "count": 1, "low_sell": 44}, {"slug": "c", "name": "c", "count": 3, "low_sell": 0}],
+        "sell_vol": 2,
         "net_plat": 44
       },
       {
@@ -1411,6 +1415,8 @@
         ],
         "extras": 4,
         "extras_plat": 44,
+        "spares": [{"slug": "a", "name": "a", "count": 1, "low_sell": 44}, {"slug": "c", "name": "c", "count": 3, "low_sell": 0}],
+        "sell_vol": 2,
         "net_plat": 44
       }
     ]
@@ -4113,6 +4119,8 @@
         ],
         "extras": 5,
         "extras_plat": 0,
+        "spares": [{"slug": "c", "name": "c", "count": 3, "low_sell": 0}, {"slug": "d", "name": "d", "count": 2, "low_sell": 0}],
+        "sell_vol": 4,
         "net_plat": 0
       }
     ]
@@ -5352,6 +5360,8 @@
         ],
         "extras": 9,
         "extras_plat": 288,
+        "spares": [{"slug": "a", "name": "a", "count": 4, "low_sell": 58}, {"slug": "b", "name": "b", "count": 1, "low_sell": 0}, {"slug": "d", "name": "d", "count": 4, "low_sell": 14}],
+        "sell_vol": 0,
         "net_plat": 288
       },
       {
@@ -5390,6 +5400,8 @@
         ],
         "extras": 9,
         "extras_plat": 288,
+        "spares": [{"slug": "a", "name": "a", "count": 4, "low_sell": 58}, {"slug": "b", "name": "b", "count": 1, "low_sell": 0}, {"slug": "d", "name": "d", "count": 4, "low_sell": 14}],
+        "sell_vol": 0,
         "net_plat": 288
       }
     ]
@@ -6595,6 +6607,8 @@
         ],
         "extras": 3,
         "extras_plat": 74,
+        "spares": [{"slug": "c", "name": "c", "count": 1, "low_sell": 56}, {"slug": "d", "name": "d", "count": 2, "low_sell": 9}],
+        "sell_vol": 2,
         "net_plat": 74
       }
     ]
@@ -7974,6 +7988,8 @@
         ],
         "extras": 3,
         "extras_plat": 58,
+        "spares": [{"slug": "a", "name": "a", "count": 1, "low_sell": 2}, {"slug": "c", "name": "c", "count": 2, "low_sell": 28}],
+        "sell_vol": 8,
         "net_plat": 58
       },
       {
@@ -8012,6 +8028,8 @@
         ],
         "extras": 3,
         "extras_plat": 58,
+        "spares": [{"slug": "a", "name": "a", "count": 1, "low_sell": 2}, {"slug": "c", "name": "c", "count": 2, "low_sell": 28}],
+        "sell_vol": 8,
         "net_plat": 58
       }
     ]
@@ -9387,6 +9405,8 @@
         ],
         "extras": 3,
         "extras_plat": 131,
+        "spares": [{"slug": "b", "name": "b", "count": 2, "low_sell": 50}, {"slug": "c", "name": "c", "count": 1, "low_sell": 31}],
+        "sell_vol": 5,
         "net_plat": 131
       }
     ]

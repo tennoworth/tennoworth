@@ -24,6 +24,45 @@ test('a never-sent item offers Resume', async ({ page }) => {
   await expect(banner).toContainText('1 pending');
   await expect(banner.getByRole('button', { name: 'Resume' })).toBeVisible();
   await expect(banner.getByRole('button', { name: 'Discard' })).toBeVisible();
+  // It names what it is waiting to send.
+  await expect(banner).toContainText('Waiting: Primed Flow');
+});
+
+test('Discard asks first, and Escape keeps the batch', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample=batch-pending');
+  const banner = page.locator('section', { hasText: PENDING }).last();
+  await banner.getByRole('button', { name: 'Discard' }).click();
+  const ask = banner.getByRole('group');
+  await expect(ask).toContainText('Discard this batch?');
+  await expect(ask.getByRole('button', { name: 'Keep it' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(ask).toHaveCount(0);
+  await expect(banner).toContainText('1 pending');
+  await banner.getByRole('button', { name: 'Discard' }).click();
+  await banner.getByRole('button', { name: 'Discard batch' }).click();
+  await expect(page.locator('section', { hasText: PENDING })).toHaveCount(0);
+  // The buttons went with the banner; focus returns to the view.
+  await expect(page.locator('body')).not.toBeFocused();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest('main') != null)).toBe(true);
+});
+
+// Nothing new is sent while a batch is saved, so Trade Session shows the
+// banner too, says why Review batch is off, and leaves the waiting item out.
+test('Trade Session shows the interrupted batch and plans around it', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample=batch-pending');
+  await page.getByRole('button', { name: /^Trade Session/ }).first().click();
+  const pane = page.locator('.view-pane:not([hidden])');
+  await expect(pane.locator('section', { hasText: PENDING })).toContainText('Waiting: Primed Flow');
+  await expect(pane.getByRole('button', { name: 'Review batch', exact: true })).toBeDisabled();
+  await expect(pane).toContainText('Resume or discard the interrupted batch above first.');
+  await expect(pane.locator('.session-batch details')).toContainText('Primed Flow: Waiting in an interrupted batch');
+  // Sell shows the same banner, hidden: focus stays in this one.
+  const banner = pane.locator('section', { hasText: PENDING });
+  await banner.getByRole('button', { name: 'Discard' }).click();
+  await expect(banner.getByRole('group').getByRole('button', { name: 'Keep it' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(banner.getByRole('group')).toHaveCount(0);
+  await expect(banner.getByRole('button', { name: 'Discard' })).toBeFocused();
 });
 
 test('an unconfirmed outcome says so and offers Resume beside My Orders', async ({ page }) => {
@@ -84,6 +123,9 @@ test('a finished batch reports its counts as one sentence', async ({ page }) => 
   await page.goto('/?preview-desktop&sample');
   await page.getByRole('button', { name: 'List on WFM', exact: true }).click();
   const dialog = page.getByRole('dialog');
+  // The sample's dip starts unticked, as every row the Advice column says to
+  // wait on does; tick it so the batch sends more than one row.
+  await dialog.getByRole('checkbox', { name: /^Include Arcane Energize/ }).check();
   await dialog.getByRole('button', { name: /^Send \d+ listings$/ }).click();
   const lead = dialog.locator('p.lead').first();
   await expect(lead).toContainText(/\d+ created · \d+ updated\./);

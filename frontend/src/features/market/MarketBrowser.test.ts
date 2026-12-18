@@ -29,7 +29,7 @@ const history: History = {
 };
 
 describe('MarketBrowser 1-year view', () => {
-  it('does not load history at mount; loads on toggle and shows Δ1y', async () => {
+  it('does not load history at mount; loads on toggle and shows the year change', async () => {
     const loadHistory = vi.fn().mockResolvedValue(history);
     render(MarketBrowser, { props: { market, loadHistory } });
     expect(loadHistory).not.toHaveBeenCalled();
@@ -37,7 +37,7 @@ describe('MarketBrowser 1-year view', () => {
     await screen.findAllByText('Primed Flow'); // search row + top-movers/vaulted lists may repeat it
     await fireEvent.click(screen.getByRole('button', { name: '1 year' }));
     await waitFor(() => expect(loadHistory).toHaveBeenCalledTimes(1));
-    await screen.findAllByText('▲100% 1y');
+    await screen.findAllByText('▲100%');
     expect(screen.getByText(/through 2026-08-15/)).toBeTruthy();
     // toggling back does not refetch
     await fireEvent.click(screen.getByRole('button', { name: '1 year' }));
@@ -139,5 +139,23 @@ describe('MarketBrowser search URL', () => {
     vi.advanceTimersByTime(250);
     await fireEvent.blur(input());
     expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('MarketBrowser search', () => {
+  const names = Array.from({ length: 14 }, (_, i) => `item ${String.fromCharCode(97 + i)} prime set`);
+  const many = {
+    ...market,
+    catalog: Object.fromEntries(names.map((n) => [n, n.replaceAll(' ', '_')])),
+    items: Object.fromEntries(names.map((n, i) => [n.replaceAll(' ', '_'), { avg: 10, low_sell: 9, top_buy: 8, vol: 100 - i, ratio: 1, median_now: 10, median_90d: 10 }])),
+  } as unknown as Market;
+
+  // The table shows the best twelve; its header must not call them every match.
+  it('counts every match in the header and shows them all on request', async () => {
+    render(MarketBrowser, { props: { market: many } });
+    await fireEvent.input(screen.getByLabelText('Search items'), { target: { value: 'prime' } });
+    expect(screen.getByRole('columnheader', { name: 'Item · 12 of 14 matches' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Browse all 14' }));
+    expect(screen.getByRole('columnheader', { name: 'Item · 14 matches' })).toBeTruthy();
   });
 });

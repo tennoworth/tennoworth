@@ -105,6 +105,36 @@ describe('inventory lifecycle', () => {
     expect(c.pullError).toBe('Warframe is not running');
   });
 
+  // With no market and no error the price-built views would wait with no way
+  // forward, so every market load that fails leaves its error until one lands.
+  it('keeps a failed market load from a scan or a first-run preload, and clears it once one lands', async () => {
+    const scanned = new InventoryController(store(), { fetchInventory: vi.fn(), loadCachedMarket: vi.fn(), refreshMarket: vi.fn() }, sources);
+    scanned.catalogs = { uniqueToInfo: new Map() };
+    await scanned.handleInventory({ name: 'scan', data: {} as import('../../contracts/data').Inventory }).catch(() => {});
+    expect(scanned.market).toBeNull();
+    expect(scanned.marketLoadError).toContain('Couldn’t load the price snapshot');
+
+    // A restore that already failed keeps its own words and is not fetched again.
+    const restoreLoads = vi.fn(async () => { throw new Error('offline'); });
+    const restored = new InventoryController(store(snapshot), { fetchInventory: vi.fn(), loadCachedMarket: vi.fn(), refreshMarket: vi.fn() }, { ...sources, loadMarket: restoreLoads });
+    await restored.restore();
+    const restoreMessage = restored.marketLoadError;
+    expect(restoreMessage).toContain('Your saved inventory is shown below');
+    await restored.preloadMarket();
+    expect(restored.marketLoadError).toBe(restoreMessage);
+    expect(restoreLoads).toHaveBeenCalledTimes(1);
+
+    let online = false;
+    const firstRun = new InventoryController(store(), { fetchInventory: vi.fn(), loadCachedMarket: vi.fn(), refreshMarket: vi.fn() },
+      { ...sources, loadMarket: async () => { if (!online) throw new Error('offline'); return { items: {} } as Market; } });
+    await firstRun.preloadMarket();
+    expect(firstRun.marketLoadError).toContain('Prices will be unavailable until it loads');
+    online = true;
+    await firstRun.reloadMarket();
+    expect(firstRun.market).not.toBeNull();
+    expect(firstRun.marketLoadError).toBeNull();
+  });
+
 });
 
 describe('listing lifecycle', () => {
@@ -130,7 +160,7 @@ describe('listing lifecycle', () => {
 
   it('shows the saved batch when logout is refused to keep it', async () => {
     const plan = { plan_id: 'saved', started_at: '2026-09-08', items: [] } as PendingPlan;
-    const refusal = new DesktopCmdError('pending_plan', 'A listing batch is still saved on this device. Resume or discard it before logging out.');
+    const refusal = new DesktopCmdError('pending_plan', 'A listing batch is still saved on this device. Resume or discard it before signing out.');
     const c = new ListingController({ getPendingPlan: vi.fn().mockResolvedValue(plan), resumePendingPlan: vi.fn(), discardPendingPlan: vi.fn(), status: async () => ({ logged_in: true, unlocked: true }), logout: async () => { throw refusal; } }, vi.fn());
     c.wfmStatus = { logged_in: true, unlocked: true };
     await expect(c.handleWfmLogout()).rejects.toBe(refusal);

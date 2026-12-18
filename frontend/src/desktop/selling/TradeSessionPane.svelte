@@ -4,6 +4,7 @@
   const { desktopTradeSessionState, desktopLiveTopPrices, listenForTauriEvent, evaluateTradeSession } = useDesktopServices();
   import { onMount, onDestroy, untrack, type Snippet } from 'svelte';
   import BuyerAlternatives from './BuyerAlternatives.svelte';
+  import { setAnswer } from './advice';
   import { busy, focusLater, roving } from '../../ui/keyboard-actions';
   import { LiveTopController } from './live-top.svelte';
   const liveTop = new LiveTopController({ desktopLiveTopPrices, listenForTauriEvent });
@@ -17,7 +18,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   
   import { humanError } from '../../contracts/errors';
   import { shortStamp } from '../../ui/format';
-  import { formatLocale, t } from '../../i18n/i18n.svelte';
+  import { formatLocale, i18n, t } from '../../i18n/i18n.svelte';
   import type { MessageKey } from '../../i18n/en';
   const MODE_TEXT: Record<SessionMode, [MessageKey, MessageKey]> = {
     fast: ['session.mode.fast', 'session.mode.fast.what'],
@@ -31,8 +32,14 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   import type { ScoredInventoryFact } from '../../contracts/generated/domain';
   import type { Verdict } from '../../contracts/generated/domain';
 
-  let { owned, market, advice, scanning, onscan, onreview, nativeFacts = new Map(), factsPhase = 'done', factsError = null, onretryFacts, availability, listingBlockReason = null, onrecheck, listingActionLabel, keep, active = true, sessionEpoch = 0 }: {
+  let { owned, market, advice, scanning, onscan, onreview, nativeFacts = new Map(), factsPhase = 'done', factsError = null, onretryFacts, availability, listingBlockReason = null, onrecheck, listingActionLabel, keep, pending, batchSaved = false, waitingSlugs = new Set(), active = true, sessionEpoch = 0 }: {
     keep?: Snippet;
+    /** The interrupted-batch banner, shown here as on Sell. */
+    pending?: Snippet;
+    /** Whether a batch is saved; nothing new is sent until it is resumed or discarded. */
+    batchSaved?: boolean;
+    /** Items still to send or confirm in the saved batch. */
+    waitingSlugs?: ReadonlySet<string>;
     /** Bumped when the WFM session changes; live prices belong to one account. */
     sessionEpoch?: number;
     /** Whether the view is on screen; it stays mounted while hidden. */
@@ -92,7 +99,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     key: r.key, slug: r.slug, name: r.name, owned: r.owned, leveled: r.leveled,
     sellable: Math.min(r.sellable, copiesFree(r.slug)), subtype: r.subtype,
     ...(r.subtype ? {} : listedOn(r.slug)),
-    type: r.type, hold: r.timing === 'hold' || r.advice === 'hold',
+    type: r.type, hold: r.row_advice?.act === 'wait', waiting: waitingSlugs.has(r.slug),
     bulk: sessionData?.bulk_slugs.includes(r.slug) ?? false,
     supported: sessionData?.supported_slugs == null ? undefined : sessionData.supported_slugs.includes(r.slug),
     market: { ...market!.items[r.slug], ...livePrices[r.slug] },
@@ -107,16 +114,18 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     return { listed: copies?.listed ?? 0, listed_per_trade: copies?.listed_per_trade ?? 0, holds: copies?.holds ?? null, listed_hidden: copies?.hidden ?? false, verdict: copies?.verdict };
   }
   // The sets the market prices, with each one's parts reference; their
-  // copies are counted natively with the parts'.
+  // copies are counted natively with the parts'. A set is offered only when
+  // it sells better than its parts, the answer Sell and Set picks give, so
+  // the batch never sells a set those views say to break up.
   let setRecipes = $derived(market && sessionData ? Object.fromEntries(Object.entries(sessionData.set_recipes ?? {}).filter(([slug]) => market.items[slug])) : {});
-  let setReferences = $derived(sessionSetReferences(parts, setRecipes));
+  let setReferences = $derived(market ? sessionSetReferences(parts, setRecipes, market.items) : []);
   let candidates = $derived.by<SessionCandidate[]>(() => {
     if (!includeSets || !market) return parts;
-    const sets: SessionCandidate[] = Object.entries(setRecipes).filter(([slug]) => copiesFree(slug) > 0).map(([slug, components]) => ({
+    const sets: SessionCandidate[] = Object.entries(setRecipes).filter(([slug]) => copiesFree(slug) > 0 && setReferences.find(set => set.slug === slug)?.set_wins === true).map(([slug, components]) => ({
       key: slug, slug, name: `${market.set_to_parts?.[slug]?.name ?? slug} Set`,
       // The parts back a set's listing too, so the sets they make count it.
       owned: setReferences.find(set => set.slug === slug)?.owned ?? 0,
-      sellable: copiesFree(slug), ...listedOn(slug), leveled: 0, subtype: null, type: 'Set', hold: advice.get(slug)?.advice === 'hold',
+      sellable: copiesFree(slug), ...listedOn(slug), leveled: 0, subtype: null, type: 'Set', hold: setAnswer(advice.get(slug), market.items[slug])?.act === 'wait', waiting: waitingSlugs.has(slug),
       bulk: false, supported: true, components, market: { ...market.items[slug], ...livePrices[slug] } }));
     return [...parts, ...sets];
   });
@@ -154,6 +163,24 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     untrack(() => { if (buyerSelection) focusLater(() => document.querySelector<HTMLElement>('.buyer-alternatives h3'), { ifDropped: true }); });
   });
   let allowance = $derived(sessionData?.allowance);
+  // Why Review batch is off, said beside it. The listing block and a failed
+  // plan have notices of their own; an empty batch says why below.
+  let reviewBlock = $derived.by<string | null>(() => {
+    if (loading || planning || listingBlockReason || planningError || error) return null;
+    if (batchSaved) return t('session.batchSaved');
+    if (allowance?.remaining == null) return t('session.scanForAllowance');
+    if (allowance.remaining === 0) return null;
+    if (!budgetFits(budget, cap)) return t('session.budgetRange', { count: cap });
+    return null;
+  });
+  // An empty batch says what kept the items out, in the native planner's
+  // words, rather than a list of things to try: the one reason when they
+  // share it, else the list of reasons opens below.
+  let topExclusion = $derived.by(() => {
+    const counts = new Map<string, number>();
+    for (const row of plan.excluded) counts.set(row.reason, (counts.get(row.reason) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1])[0] ?? null;
+  });
 
   async function refresh() {
     const current = ++request;
@@ -231,6 +258,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   <p class="lede">{t('session.lede')}</p>
 </section>
 {@render keep?.()}
+{@render pending?.()}
 
 <div class="ui-stack">
   <section class="ui-panel session-setup" aria-label={t('session.setup')}>
@@ -246,11 +274,11 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
       </div>
       <label class="ui-field budget-field">{t('session.budget')}
         <input class="ui-input" aria-label={t('session.budget')} type="number" min="1" max={cap} step="1"
-          bind:value={budget} disabled={cap === 0} aria-describedby="budget-limit"
+          bind:value={budget} disabled={cap === 0} aria-describedby={cap > 0 ? 'budget-limit' : undefined}
           aria-invalid={cap > 0 && !budgetFits(budget, cap) ? 'true' : undefined}
           onchange={() => { if (budget != null) budget = clampBudget(budget, cap); }} />
       </label>
-      <span class="muted" id="budget-limit">{t(cap > 0 && cap === allowance?.remaining ? 'session.cantExceed' : 'session.upTo', { count: cap })}</span>
+      {#if cap > 0}<span class="muted" id="budget-limit">{t(cap === allowance?.remaining ? 'session.cantExceed' : 'session.upTo', { count: cap })}</span>{/if}
     </div>
     <p class="muted">{t(MODE_TEXT[mode][1])}</p>
     <details class="session-options">
@@ -278,7 +306,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {#if allowance?.reason}<p class="muted">{allowance.reason}</p>{/if}
     {#if error}<p class="ui-notice" data-tone="bad" role="alert">{error}</p>{/if}
     {#if !loading && allowance?.remaining === 0}
-      <p class="ui-notice" data-tone="warn">{t('session.noTrades')}</p>
+      <p class="ui-notice">{t('session.noTrades')}</p>
     {/if}
   </section>
 
@@ -293,8 +321,10 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
       <button class="btn ghost" onclick={refreshPrices} disabled={planning || !!planningError || !plan.rows.length || cap === 0} use:busy={liveBusy}>
         {t(liveBusy ? 'session.checkingPrices' : 'session.checkPrices')}
       </button>
-      <button class="btn primary" disabled={!!listingBlockReason || loading || planning || !!planningError || !!error || !budgetFits(budget, cap) || !plan.rows.length || liveBusy}
-        onclick={() => !listingBlockReason && sessionData && planned && onreview(plan, planned, sessionData)}>{t('session.review')}</button>
+      <button class="btn primary" disabled={!!listingBlockReason || batchSaved || loading || planning || !!planningError || !!error || !budgetFits(budget, cap) || !plan.rows.length || liveBusy}
+        aria-describedby={reviewBlock ? 'review-block' : undefined}
+        onclick={() => !listingBlockReason && !batchSaved && sessionData && planned && onreview(plan, planned, sessionData)}>{t('session.review')}</button>
+      {#if reviewBlock}<span class="muted" id="review-block">{reviewBlock}</span>{/if}
     </div>
     <p class="trade-line">{sessionTradeLine(display.trades, display.listed_trades, allowance?.remaining ?? null)}</p>
     {#if sessionData && !sessionData.orders_read}<p class="ui-notice" data-tone="warn" role="status">{t('session.ordersUnread')}</p>
@@ -304,7 +334,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {#if planningError}<p class="ui-notice" data-tone="bad" role="alert">{t('session.planError', { error: planningError })}</p>{/if}
     {#if priceNote}<p role="status">{priceNote}</p>{/if}
     {#if display.target != null}
-      <p class="ui-notice" data-tone={display.shortfall === 0 ? 'good' : 'warn'}>
+      <p class="ui-notice" data-tone={display.shortfall === 0 ? 'good' : undefined}>
         {display.shortfall === 0 ? t('session.covered') : t('session.short', { amount: display.shortfall?.toLocaleString(formatLocale()) ?? '' })}
       </p>
     {/if}
@@ -317,16 +347,27 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
             {#each display.rows as row (row.key)}
               <tr>
                 <td class="l">{row.name}<small>{t('session.rowCounts', { sellable: row.sellable, owned: row.owned })}</small>
-                  {#if row.listed}<small>{t('session.listedNote', { listed: row.listed })}</small>{/if}
+                  {#if row.listed}
+                    <!-- The relist moves the live order's price too, which the player should see before sending. -->
+                    {@const from = sessionData?.copies[row.slug]?.listed_platinum}
+                    <small>{from != null && Number(from.toFixed(2)) !== row.platinum ? t('session.listedCut', { listed: row.listed, from: Number(from.toFixed(2)), to: row.platinum }) : t('session.listedNote', { listed: row.listed })}</small>
+                  {/if}
                   {#if row.components}
                     {@const reference = setReferences.find(set => set.slug === row.slug)?.parts_low_sell ?? null}
-                    <small>{t('session.perSet', { parts: Object.entries(row.components).map(([slug, count]) => `${parts.find(part => part.slug === slug)?.name ?? slug} ×${count}`).join(', ') })}</small>
-                    <small>{t('session.partsReference', { reference: reference == null ? t('session.unknown') : `${Number(reference.toFixed(2))}p`, ask: row.platinum })}</small>
+                    {@const prefix = row.name.replace(/ Set$/, ' ')}
+                    <small>{t('session.perSet', { parts: Object.entries(row.components).map(([slug, count]) => {
+                      const name = parts.find(part => part.slug === slug)?.name ?? slug;
+                      return `${name.startsWith(prefix) ? name.slice(prefix.length) : name}${count > 1 ? ` ×${count}` : ''}`;
+                    }).join(', ') })}</small>
+                    {#if reference != null}<small>{t('session.setWins', { reference: `${Number(reference.toFixed(2))}p` })}</small>{/if}
                   {/if}
                   <button class="btn ghost xs compare-buyers" data-row={row.key} aria-expanded={buyerSelection?.key === row.key} aria-label={t('session.compareBuyersFor', { item: row.name })} onclick={() => compareBuyers(row)}>{t('session.compareBuyers')}</button>
                 </td>
-                <td>{row.quantity}</td><td>{row.per_trade}</td><td>{row.trades}</td><td>{row.platinum}p<small>{priceSources[row.slug] ?? t('session.cachedReference')}</small></td>
-                <td>{row.bid == null ? t('session.unknown') : `${Number(row.bid.toFixed(2))}p`}</td><td>{(row.quantity - (row.listed ?? 0)) * row.platinum}p</td><td class="reason">{row.reason}</td>
+                <td>{row.quantity}</td><td>{row.per_trade}</td><td>{row.trades}</td><td>{row.platinum}p<small>{priceSources[row.slug] ?? t('session.cachedReference')}</small>{#if row.price_off?.off != null}
+                  <!-- A compact marker keeps the narrow price cell to one line; the Why column says it in full. -->
+                  <small class="caution caution-edge">{t(row.price_off.off < 0 ? 'session.priceUnder' : 'session.priceOver', { pct: Math.abs(row.price_off.off) })}</small>
+                {/if}</td>
+                <td>{row.bid == null ? t('session.unknown') : `${Number(row.bid.toFixed(2))}p`}</td><td>{(row.quantity - (row.listed ?? 0)) * row.platinum}p</td><td class="reason">{row.reason}{#if row.price_off?.off != null}<span class="caution-note">{t(row.price_off.off < 0 ? 'session.cautionUnder' : 'session.cautionOver', { pct: Math.abs(row.price_off.off), avg: Number(row.price_off.reference.toFixed(2)) })}</span>{/if}</td>
               </tr>
               {#if buyerSelection?.key === row.key}
                 <tr class="drawer-row">
@@ -344,10 +385,17 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
       </div>
       <p class="muted">{t('session.tradesNote')}</p>
     {:else if !loading && !planning && !planningError && factsPhase !== 'loading' && !factsError}
-      <p>{t('session.noBatch')}</p>
+      <!-- The planner words its reasons in English, so other languages do not quote one in their headline; the list below still shows it. -->
+      {#if topExclusion && topExclusion[1] === plan.excluded.length && i18n.language === 'en'}
+        <p>{t('session.noBatchBecause', { reason: topExclusion[0], count: topExclusion[1] })}</p>
+      {:else if topExclusion}
+        <p>{t('session.noBatchMixed', { count: plan.excluded.length })}</p>
+      {:else}
+        <p>{t('session.noBatch')}</p>
+      {/if}
     {/if}
     {#if plan.excluded.length}
-      <details><summary>{t('session.excluded', { count: plan.excluded.length })}</summary>
+      <details open={!display.rows.length && plan.excluded.length <= 6}><summary>{t('session.excluded', { count: plan.excluded.length })}</summary>
         <ul>{#each plan.excluded as row}<li>{row.name}: {row.reason}</li>{/each}</ul>
       </details>
     {/if}
@@ -382,6 +430,13 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
      sideways; its own buyer table scrolls inside it. */
   .scroll { container-type: inline-size; }
   .drawer-row td > :global(.buyer-alternatives) { position: sticky; left: 0; box-sizing: border-box; width: 100cqi; max-width: 100cqi; margin: 0; }
+  /* Fitting lets every column give way, and the Item column takes the slack;
+     the Why column keeps room for its reason and a price caution, so neither
+     stretches the row. */
+  .scroll:global([data-fit="1"]) > .session-table th.l:last-child { min-width: 14rem; }
+  /* The review's own caution, shown before the review opens. */
+  small.caution { padding-left: var(--s2); color: var(--fg); text-align: left; white-space: nowrap; }
+  .caution-note { display: block; }
   small { display: block; font-family: var(--font-body); font-size: var(--text-caption); color: var(--muted); line-height: var(--leading-body); white-space: normal; }
   h3 { font-size: var(--text-section); margin: 0; }
   .trade-line { font-size: var(--text-control); font-variant-numeric: tabular-nums; }

@@ -615,6 +615,12 @@ msgctxt "sell.unavailable"
 msgid "Unavailable"
 msgstr "Недоступно"
 
+#. Tooltip and screen reader text of the … shown in place of a total while it is calculated.
+#, fuzzy
+msgctxt "sell.calculatingTotal"
+msgid "Calculating…"
+msgstr "Вычисляется…"
+
 #. Totals row label: the platinum value of everything sellable. Shown in capitals.
 #. Max 18 characters.
 #, fuzzy
@@ -779,9 +785,10 @@ msgstr "вернуть"
 
 #. Line under "Top picks".
 #, fuzzy
+#| msgid "Best sells right now: sell-now advice first, then by priority."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now: sell-now advice first, then by priority."
-msgstr "Лучшие продажи прямо сейчас: сначала совет «продать», затем по приоритету."
+msgid "Best sells now: calendar sell-now first, then by priority."
+msgstr "Лучшие продажи сейчас: сначала «Продать» по календарю праймов, затем по приоритету."
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
 #, fuzzy
@@ -797,15 +804,40 @@ msgstr "Выходные: покупателей примерно на четв�
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
+#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
-msgstr "Тот же приоритет, что в таблице ниже, - цена × вероятность продажи × ограниченный вес статистики DE. Это не ожидаемая платина в день. Для попадания в лучшие нужно также не меньше 3 сделок за 48 ч и {minScore} очков приоритета. Предметы, которые колонка «Совет» велит держать, и медленные лоты исключаются."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on, and slow sellers, are left out."
+msgstr "Тот же приоритет, что и в таблице ниже: цена × вероятный сбыт × ограниченный вес использования в DE. Это не ожидаемая платина в день. Вариантам также нужны минимум 3 сделки/48 ч и {minScore} очков приоритета. Строки, по которым колонка «Совет» говорит ждать, и неходовые не включаются."
 
 #. Tooltip on the trades-left line.
 #, fuzzy
 msgctxt "sell.unlockToCount"
 msgid "Unlock warframe.market to count each pick’s trades exactly."
 msgstr "Разблокируйте warframe.market, чтобы точно посчитать обмены для каждого варианта."
+
+#. Tooltip on the trades-left line.
+#, fuzzy
+msgctxt "sell.signInToCount"
+msgid "Sign in to warframe.market to count each pick’s trades exactly."
+msgstr "Войди в warframe.market, чтобы точно посчитать сделки по каждой рекомендации."
+
+#. Under the Top picks heading while their List buttons are off.
+#, fuzzy
+msgctxt "sell.picksSignIn"
+msgid "Sign in to warframe.market to list these picks."
+msgstr "Войди в warframe.market, чтобы выставить эти рекомендации."
+
+#. Under the Top picks heading while their List buttons are off.
+#, fuzzy
+msgctxt "sell.picksUnlock"
+msgid "Unlock warframe.market to list these picks."
+msgstr "Разблокируй вход в warframe.market, чтобы выставить эти рекомендации."
+
+#. Tooltip on the trades-left line while signed in.
+#, fuzzy
+msgctxt "sell.bulkUnknown"
+msgid "warframe.market hasn’t said yet which items trade in bulk, so each pick’s trades are a range."
+msgstr "warframe.market ещё не сообщил, какие предметы продаются оптом, поэтому сделки по каждой рекомендации указаны диапазоном."
 
 #. Trades-left line. A player has a daily limit of trades.
 #, fuzzy
@@ -961,8 +993,8 @@ msgstr "{lo}–{hi} обменов"
 #. Tooltip on a trade range.
 #, fuzzy
 msgctxt "sell.tradeRangeTitle"
-msgid "Bulk items move up to 6 copies per trade, others one. Which this is needs an unlocked warframe.market session."
-msgstr "Оптовые предметы передаются до 6 копий за обмен, остальные - по одной. Чтобы узнать, какой это случай, нужен разблокированный сеанс warframe.market."
+msgid "Bulk items move up to 6 copies per trade, others one. warframe.market says which while you’re signed in."
+msgstr "Оптовые предметы уходят до 6 штук за сделку, остальные по одной. warframe.market сообщает, какой это случай, пока ты вошёл."
 
 #. Tag: few trades, so a buyer may take a while.
 #. Max 8 characters.
@@ -1539,9 +1571,10 @@ msgstr "Ни для чего из имеющегося нет советов п�
 
 #. Empty state.
 #, fuzzy
+#| msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
 msgctxt "sell.emptyAdviceBody"
-msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
-msgstr "«Держать / Продать» охватывает Prime с датами выхода и ухода в Хранилище - части, чертежи и наборы. У реликвий, модов и не-Prime снаряжения нет календаря для расчёта."
+msgid "Sell / Wait covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
+msgstr "«Продать / Ждать» охватывает праймы с датами выхода и хранилища: части, чертежи и наборы. У реликвий, модов и не-прайм снаряжения нет календаря."
 
 #. Empty state heading.
 #, fuzzy
@@ -1782,18 +1815,20 @@ msgctxt "sell.preset.sets.hint"
 msgid "only set-tagged rows"
 msgstr "только строки с тегом набора"
 
-#. Preset button.
+#. Preset button: rows the Advice column gives a verdict or a note for. "Sell now" and "Wait" are the Advice column's verdicts.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Hold / Sell"
 msgctxt "sell.preset.holdsell"
-msgid "Hold / Sell"
-msgstr "Держ./Прод."
+msgid "Sell / Wait"
+msgstr "Прод./Ждать"
 
 #. Preset explanation. Resurgence is a game event (Prime Resurgence).
 #, fuzzy
+#| msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
 msgctxt "sell.preset.holdsell.hint"
-msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
-msgstr "советы по календарю для ваших Prime - спад после выхода, наплыв при Возрождении, рост после Хранилища; наведите на значок, чтобы увидеть цифры"
+msgid "your primes the Advice column has an answer for - release decay, Resurgence floods, post-vault ramps, or the price where the calendar is quiet; hover an answer for why"
+msgstr "ваши праймы, по которым у колонки «Совет» есть ответ: спад после выхода, волны Resurgence, рост после хранилища или цена, когда календарь молчит; наведите на ответ, чтобы узнать почему"
 
 #. Preset button.
 #. Max 12 characters.
@@ -2038,9 +2073,10 @@ msgstr "если активных лотов на продажу нет, счи�
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
+#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
-msgstr "Рейтинг приоритета, а не ожидаемая платина в день. База = min(sellable owned, max(0.05, vol_48h / 2)) × цена сделки; затем статистика DE даёт ограниченный вес 0.75×–1.25×. Отсутствующая или неверная статистика нейтральна. Цена сделки - самый дешёвый активный лот, поднятый до 90-дневной медианы, если этот лот - одиночный троллинговый демпинг, так что один лот за 1p не утопит строку. Предметы с менее чем 3 сделками за 48 ч сохраняют приоритет и получают тег «терпение», но не попадают в лучшие."
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
+msgstr "Ранг приоритета, а не ожидаемая платина в день. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; затем использование в DE применяет ограниченный вес 0,75×–1,25×. Отсутствующее или неверное использование нейтрально. Цена сбыта — самое низкое живое предложение, поднятое до 90-дневной медианы, если это одиночный троллинговый демпинг, чтобы предложение за 1p не топило строку. Предметы ниже 3 сделок / 48 ч сохраняют приоритет и получают тег «неходовой», но не попадают в лучшие варианты."
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -2091,17 +2127,19 @@ msgctxt "table.help.delta_90d_pct.dir"
 msgid "▲ = price rising into a peak (sell now); ▼ = sliding"
 msgstr "▲ = цена растёт к пику (продавайте); ▼ = снижается"
 
-#. Column guide: Advice.
+#. Column guide: Advice. "Sell now" and "Wait" are the two verdicts the column shows.
 #, fuzzy
+#| msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
 msgctxt "table.help.advice"
-msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
-msgstr "Совет «держать или продать» по календарю Prime (спад после выхода, переиздания при Возрождении, рост после Хранилища) и годовой истории цен. Наведите на значок, чтобы увидеть точные цифры. Только совет - ничего не делается автоматически."
+msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because only about half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
+msgstr "Один ответ на строку, с причиной под ним. Для праймов с датами (спад после выхода, переиздания Resurgence, рост после хранилища) сначала решает календарь праймов, потому что знает, какое предложение придёт. Иначе решает положение цены в её 90-дневном диапазоне: у максимума — продать, провал у минимума — ждать. Цена, падающая на больших продажах, вердикта не получает, потому что восстанавливается лишь около половины таких случаев; не получает его и переиздание Resurgence, пока цена держится ниже максимума: строка называет переиздание. Наведите на совет, чтобы увидеть цифры. Это только совет — ничего не делается автоматически."
 
 #. Column guide: how to read Advice.
 #, fuzzy
+#| msgid "sell now = timing favors listing; hold = the ramp is still ahead"
 msgctxt "table.help.advice.dir"
-msgid "sell now = timing favors listing; hold = the ramp is still ahead"
-msgstr "продать = момент удачный; держать = рост ещё впереди"
+msgid "Sell now = list it now; Wait = it is likely to sell higher later; empty = no reason either way"
+msgstr "Продать = выставляйте сейчас; Ждать = позже, вероятно, продастся дороже; пусто = нет причин ни для того, ни для другого"
 
 #. Column guide unit.
 #, fuzzy
@@ -2151,41 +2189,44 @@ msgctxt "table.unit.platPer100Ducats"
 msgid "plat / 100 ducats"
 msgstr "платина / 100 дукатов"
 
-#. Badge and filter chip: price near its high.
+#. Filter chip: price near its 90-day high, the reason the Advice column says "Sell now".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "peak"
 msgctxt "table.pill.peak"
-msgid "peak"
-msgstr "пик"
+msgid "near high"
+msgstr "у пика"
 
-#. Tooltip of the peak filter chip.
+#. Tooltip of the near high filter chip.
 #, fuzzy
 msgctxt "table.pill.peak.what"
 msgid "Price near its 90-day high - a good moment to sell"
 msgstr "Цена около 90-дневного максимума - удачный момент продать"
 
-#. Badge and filter chip: price near its low, consider waiting.
+#. Filter chip: price in a dip near its 90-day low, the reason the Advice column says "Wait".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "hold"
 msgctxt "table.pill.hold"
-msgid "hold"
-msgstr "держать"
+msgid "dip"
+msgstr "провал"
 
-#. Tooltip of the hold filter chip.
+#. Tooltip of the dip filter chip.
 #, fuzzy
 #| msgid "Price near its 90-day low (e.g. Baro just flooded it) - usually recovers, consider waiting"
 msgctxt "table.pill.hold.what"
 msgid "Price near its 90-day low on ordinary volume - about 9 in 10 dips like this recover within a month, consider waiting"
 msgstr "Цена около 90-дневного минимума (например, Баро только что завалил рынок) - обычно восстанавливается, стоит подождать"
 
-#. Badge and filter chip: price near its low on heavy selling, waiting may not pay.
+#. Filter chip, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
 #. Max 10 characters.
 #, fuzzy
+#| msgid "drop"
 msgctxt "table.pill.drop"
-msgid "drop"
-msgstr "падение"
+msgid "falling"
+msgstr "падает"
 
-#. Tooltip of the drop filter chip.
+#. Tooltip of the falling filter chip.
 #, fuzzy
 msgctxt "table.pill.drop.what"
 msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
@@ -2204,14 +2245,15 @@ msgctxt "table.pill.crowded.what"
 msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
 msgstr "20 и более продавцов с ценами в пределах 10% друг от друга - покупатели берут самое дешёвое, поэтому чтобы продать первым, уравняйте с минимальной ценой продажи"
 
-#. Badge and filter chip: sells slowly.
-#. Max 10 characters.
+#. Tag beside an item name and filter chip: the item sells slowly. A fact about the item, not an instruction.
+#. Max 12 characters.
 #, fuzzy
+#| msgid "patience"
 msgctxt "table.pill.patience"
-msgid "patience"
-msgstr "терпение"
+msgid "slow seller"
+msgstr "неходовой"
 
-#. Tooltip of the patience filter chip.
+#. Tooltip of the slow seller filter chip.
 #, fuzzy
 msgctxt "table.pill.patience.what"
 msgid "Barely trades (under 3 sales in 48h) - listing it works, selling it takes a while"
@@ -2365,20 +2407,20 @@ msgctxt "table.badge.aug"
 msgid "Syndicate augment mod. Typically 25,000 standing to re-purchase from the issuing syndicate (6 mainline syndicates)."
 msgstr "Аугмент синдиката. Обычно стоит 25 000 репутации для повторной покупки у выдавшего синдиката (6 основных синдикатов)."
 
-#. Tooltip of the patience badge.
+#. Tooltip of the slow seller tag.
 #, fuzzy
 msgctxt "table.badge.patience"
 msgid "Volume under 2 trades/48h - listing will sit a while before clearing."
 msgstr "Объём меньше 2 сделок за 48 ч - лот провисит какое-то время, прежде чем продастся."
 
-#. Tooltip of the hold badge.
+#. Tooltip of the "Wait" advice when the price decides it.
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider holding."
-msgstr "Цена около 90-дневного минимума - вы продадите на дне. Так часто бывает сразу после того, как Баро заваливает рынок модом; обычно цена восстанавливается за несколько недель. Стоит подержать."
+msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider waiting."
+msgstr "Цена у 90-дневного минимума при обычном объёме — вы продали бы на дне. За последний год примерно 9 из 10 таких провалов вернулись к обычной цене в течение месяца, большинство за несколько дней. Лучше подождать."
 
-#. Tooltip of the drop badge.
+#. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy
 msgctxt "table.badge.drop"
 msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
@@ -2390,7 +2432,7 @@ msgctxt "table.badge.crowded"
 msgid "At least 20 sellers ask within 10% of each other. Buyers take the cheapest, so a listing above the lowest ask waits behind the queue; matching it sells first."
 msgstr "Не менее 20 продавцов с ценами в пределах 10% друг от друга. Покупатели берут самое дешёвое, поэтому лот выше минимальной цены продажи стоит в очереди; уравняйте с ней, чтобы продать первым."
 
-#. Tooltip of the peak badge.
+#. Tooltip of the "Sell now" advice when the price decides it.
 #, fuzzy
 msgctxt "table.badge.peak"
 msgid "Price is near its 90-day high - a good moment to list this one."
@@ -2437,6 +2479,42 @@ msgstr "Продать {sell} · {keep}"
 msgctxt "table.sellUnavailable"
 msgid "unavailable"
 msgstr "неизвестно"
+
+#. Tooltip and screen reader text of a dash in the Priority, Stack value or Raw value column.
+#, fuzzy
+msgctxt "table.sellUnknown"
+msgid "Unknown until the copies you can sell are known"
+msgstr "Неизвестно, пока не ясно, сколько копий можно продать"
+
+#. Tooltip and screen reader text of a dash in the Low ask or Raw value column.
+#, fuzzy
+msgctxt "table.noAsk"
+msgid "No sell orders in this snapshot"
+msgstr "В этом снимке нет заказов на продажу"
+
+#. Tooltip and screen reader text of a dash in the Ducats or plat per 100 ducats column.
+#, fuzzy
+msgctxt "table.noDucats"
+msgid "Baro Ki’Teer does not take this item for ducats"
+msgstr "Баро Ки’Тир не принимает этот предмет за дукаты"
+
+#. Tooltip and screen reader text of a dash in the Top buy column.
+#, fuzzy
+msgctxt "table.noBid"
+msgid "No buy orders in this snapshot"
+msgstr "В этом снимке нет заказов на покупку"
+
+#. Tooltip and screen reader text of a dash in the Played column.
+#, fuzzy
+msgctxt "table.noUsage"
+msgid "No usage data for this item"
+msgstr "Нет данных об использовании этого предмета"
+
+#. Tooltip and screen reader text of a dash in the Trend or Δ 90d column.
+#, fuzzy
+msgctxt "table.noHistory"
+msgid "Not enough price history in this snapshot"
+msgstr "В этом снимке недостаточно истории цен"
 
 #. Own column, after the owned count: "/ sell 3". Keep it short.
 #. Max 10 characters.
@@ -2504,26 +2582,102 @@ msgctxt "table.listedCount"
 msgid " · listed {count}"
 msgstr " · выставлено {count}"
 
-#. Advice chip.
+#. Advice verdict: list this item now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.sell_now"
-msgid "sell now"
-msgstr "продать"
+msgctxt "table.verdict.sell"
+msgid "Sell now"
+msgstr "Продать"
 
-#. Advice chip.
+#. Advice verdict: hold off selling this item for now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.hold"
-msgid "hold"
-msgstr "держать"
+msgctxt "table.verdict.wait"
+msgid "Wait"
+msgstr "Ждать"
 
-#. Advice chip.
-#. Max 10 characters.
+#. Advice column, the muted reason under "Sell now".
+#. Max 24 characters.
 #, fuzzy
-msgctxt "table.advice.neutral"
-msgid "neutral"
-msgstr "нейтрально"
+msgctxt "table.why.peak"
+msgid "near 90-day high"
+msgstr "у 90-дн. максимума"
+
+#. Advice column, the muted reason under "Wait".
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.why.hold"
+msgid "dip near 90-day low"
+msgstr "провал у 90-дн. минимума"
+
+#. Advice column, a muted reason with no verdict: the price is near its low while it sells at three times its normal pace.
+#. Max 26 characters.
+#, fuzzy
+msgctxt "table.why.drop"
+msgid "falling on heavy selling"
+msgstr "падает на больших продажах"
+
+#. Advice column, muted line under a "Wait" or a reprint note from the prime calendar when the price is near its 90-day high.
+#, fuzzy
+msgctxt "table.overruled.sell"
+msgid "price alone: sell now"
+msgstr "по цене: продать"
+
+#. Advice column, a muted note with no verdict: Prime Resurgence is putting this item back into circulation. Shown where the reason does not fit.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "table.note.reprint"
+msgid "reprint"
+msgstr "переиздание"
+
+#. Advice column, the muted reason under "Sell now": a new prime. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.released"
+msgid "released {days} d ago"
+msgstr "вышел {days} дн. назад"
+
+#. Advice column, the muted reason under "Sell now": the prime returned to the drop tables for good. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.unvaulted"
+msgid "unvaulted {days} d ago"
+msgstr "разблок. {days} дн. назад"
+
+#. Advice column, the muted reason: Prime Resurgence sells this prime until the date. Resurgence is a game event (Prime Resurgence).
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.reprint"
+msgid "Resurgence until {date}"
+msgstr "Resurgence до {date}"
+
+#. Advice column, the muted reason: relics Prime Resurgence sells drop this item until the date. Resurgence is a game event (Prime Resurgence).
+#. Max 28 characters.
+#, fuzzy
+msgctxt "table.cause.relicReprint"
+msgid "Resurgence relics until {date}"
+msgstr "реликвии Resurgence до {date}"
+
+#. Advice column, the muted reason under "Wait": vaulted recently, and prices usually keep climbing for months. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.postVault"
+msgid "vaulted {days} d ago"
+msgstr "в хранилище {days} дн."
+
+#. Advice column, the muted reason under "Sell now": the price is close to its highest in a year.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.yearHigh"
+msgid "{pct}% of 1-year high"
+msgstr "{pct}% годового пика"
+
+#. Advice column, the muted reason under "Wait": the prime is expected to leave the drop tables soon. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.vaultSoon"
+msgid "vaults in ~{days} d"
+msgstr "хранилище через ~{days} дн."
 
 #. Badge: Baro gives more for this than the market.
 #. Max 6 characters.
@@ -2996,11 +3150,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "Сумма"
 
-#. Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.
+#. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
+#| msgid "Advice: hold. Left out unless you tick it."
 msgctxt "review.adviceHold"
-msgid "Advice: hold. Left out unless you tick it."
-msgstr "Совет: держать. Не включено, пока вы не отметите."
+msgid "Advice: wait. Left out unless you tick it."
+msgstr "Совет: ждать. Не включено, пока вы не отметите."
 
 #. Screen reader name of a row checkbox.
 #, fuzzy
@@ -3638,11 +3793,17 @@ msgctxt "keep.details"
 msgid "Quantity details"
 msgstr "Подробности количеств"
 
-#. Button: sign in to warframe.market.
+#. Button: opens the warframe.market sign-in.
 #, fuzzy
-msgctxt "keep.connectWfm"
-msgid "Connect WFM"
-msgstr "Подключить WFM"
+msgctxt "keep.signIn"
+msgid "Sign in to warframe.market"
+msgstr "Войти в warframe.market"
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "keep.unlock"
+msgid "Unlock warframe.market"
+msgstr "Разблокировать вход"
 
 #. Explanation.
 #, fuzzy
@@ -4033,9 +4194,28 @@ msgstr "неизвестно"
 
 #. Warning.
 #, fuzzy
+#| msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
 msgctxt "session.noTrades"
-msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
+msgid "No trades left today, so no new batch is planned: every sale takes a trade. Your WFM listings stay as they are. The allowance resets at 00:00 UTC."
 msgstr "Обменов не осталось. Эта партия только для просмотра; существующие лоты на WFM не изменены. Лимит сбрасывается в 00:00 UTC."
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.batchSaved"
+msgid "Resume or discard the interrupted batch above first."
+msgstr "Сначала продолжите или отмените прерванную партию выше."
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.scanForAllowance"
+msgid "Scan the game to read today's trades left."
+msgstr "Просканируйте игру, чтобы узнать, сколько обменов осталось сегодня."
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.budgetRange"
+msgid "{count, plural, one {Set a budget of 1 trade.} other {Set a budget from 1 to # trades.}}"
+msgstr "{count, plural, one {Задайте бюджет в 1 обмен.} few {Задайте бюджет от 1 до # обменов.} many {Задайте бюджет от 1 до # обменов.} other {Задайте бюджет от 1 до # обмена.}}"
 
 #. Panel heading.
 #, fuzzy
@@ -4085,6 +4265,38 @@ msgstr "Заказы не прочитаны - активные лоты не у
 msgctxt "session.listedNote"
 msgid "Relists the {listed} already listed"
 msgstr "Перевыставляет уже выставленные: {listed}"
+
+#. Marker under a batch price far below the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceUnder"
+msgid "▼ {pct}%"
+msgstr "▼ {pct}%"
+
+#. Marker under a batch price far above the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceOver"
+msgid "▲ {pct}%"
+msgstr "▲ {pct}%"
+
+#. In the Why column of a batch row whose price is far below the 48h average.
+#, fuzzy
+msgctxt "session.cautionUnder"
+msgid "{pct}% under the 48h average ({avg}p): check before sending."
+msgstr "На {pct}% ниже средней за 48ч ({avg}p): проверьте перед отправкой."
+
+#. In the Why column of a batch row whose price is far above the 48h average.
+#, fuzzy
+msgctxt "session.cautionOver"
+msgid "{pct}% over the 48h average ({avg}p): check it will sell before sending."
+msgstr "На {pct}% выше средней за 48ч ({avg}p): проверьте, продастся ли, перед отправкой."
+
+#. Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.
+#, fuzzy
+msgctxt "session.listedCut"
+msgid "Relists {listed} · {from}p → {to}p"
+msgstr "Перевыставляет {listed} · {from}p → {to}p"
 
 #. Button while busy.
 #, fuzzy
@@ -4232,11 +4444,11 @@ msgctxt "session.perSet"
 msgid "Per set: {parts}"
 msgstr "В наборе: {parts}"
 
-#. Under a set name.
+#. Under a set name; reference is a price such as "47p".
 #, fuzzy
-msgctxt "session.partsReference"
-msgid "Parts reference: {reference} · set ask {ask}p"
-msgstr "Цена по частям: {reference} · цена набора {ask}p"
+msgctxt "session.setWins"
+msgid "Sells better as a set: its parts ask {reference} together."
+msgstr "Выгоднее набором: части вместе стоят {reference}."
 
 #. In place of a price.
 #, fuzzy
@@ -4298,6 +4510,19 @@ msgctxt "session.noBatch"
 msgid "No eligible batch yet. Scan the game, check protected quantities, or choose another intent."
 msgstr "Подходящей партии пока нет. Отсканируйте игру, проверьте защищённые количества или выберите другую цель."
 
+#. In place of the table; reason is a sentence from the planner.
+#, fuzzy
+#| msgid "{count, plural, one {Nothing to list. # item is out: {reason}} other {Nothing to list. # items are out, the most for this reason: {reason}}}"
+msgctxt "session.noBatchBecause"
+msgid "{count, plural, one {Nothing to list: {reason}} other {Nothing to list. All # items are out: {reason}}}"
+msgstr "{count, plural, one {Нечего выставлять: {reason}} few {Нечего выставлять. Все # предмета исключены: {reason}} many {Нечего выставлять. Все # предметов исключены: {reason}} other {Нечего выставлять. Все # предмета исключены: {reason}}}"
+
+#. In place of the table, above the list of items left out and their reasons.
+#, fuzzy
+msgctxt "session.noBatchMixed"
+msgid "{count, plural, one {Nothing to list. The item left out says why below.} other {Nothing to list. The # items left out say why below.}}"
+msgstr "{count, plural, one {Нечего выставить. Причина исключения предмета указана ниже.} few {Нечего выставить. Причины исключения # предметов указаны ниже.} many {Нечего выставить. Причины исключения # предметов указаны ниже.} other {Нечего выставить. Причины исключения # предмета указаны ниже.}}"
+
 #. Disclosure.
 #, fuzzy
 msgctxt "session.excluded"
@@ -4318,8 +4543,9 @@ msgstr "Наборы"
 
 #. Line under the heading. plat = platinum.
 #, fuzzy
+#| msgid "{count} prime sets checked against your inventory, ranked by net plat."
 msgctxt "sets.lede"
-msgid "{count} prime sets checked against your inventory, ranked by net plat."
+msgid "{count} prime sets checked against your inventory, ranked by plat."
 msgstr "Наборов Prime, сверенных с вашим инвентарём: {count}. Упорядочены по чистой прибыли в платине."
 
 #. Warning after the line; age is like "3 d ago".
@@ -4341,12 +4567,12 @@ msgctxt "sets.opportunities"
 msgid "Opportunities"
 msgstr "Возможности"
 
-#. Total label: net platinum gain.
-#. Max 8 characters.
+#. Total label: platinum from the sets and parts the picks say to list.
+#. Max 10 characters.
 #, fuzzy
-msgctxt "sets.net"
-msgid "Net"
-msgstr "Прибыль"
+msgctxt "sets.toList"
+msgid "To list"
+msgstr "Выставить"
 
 #. In place of the table.
 #, fuzzy
@@ -4380,8 +4606,9 @@ msgstr "Возможности по наборам"
 
 #. Beside the panel heading.
 #, fuzzy
+#| msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
 msgctxt "sets.count"
-msgid "{count, plural, one {# pick} other {# picks}} · ranked by net plat"
+msgid "{count, plural, one {# pick} other {# picks}} · ranked by plat"
 msgstr "{count, plural, one {# вариант} few {# варианта} many {# вариантов} other {# варианта}} · по чистой прибыли"
 
 #. Column header.
@@ -4398,18 +4625,19 @@ msgctxt "sets.col.do"
 msgid "Do"
 msgstr "Что"
 
-#. Column header.
+#. Column header: what listing brings, or what completing a set gains (shown with +).
 #. Max 8 characters.
 #, fuzzy
-msgctxt "sets.col.net"
-msgid "Net"
-msgstr "Прибыль"
+msgctxt "sets.col.value"
+msgid "Plat"
+msgstr "Plat"
 
-#. Column header: sets traded in 48 hours.
+#. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
-msgid "Set vol 48h"
+msgid "Vol 48h"
 msgstr "Об. наб. 48ч"
 
 #. Column header.
@@ -4425,11 +4653,17 @@ msgctxt "sets.ownParts"
 msgid "own {owned}/{required}"
 msgstr "есть {owned}/{required}"
 
-#. Under a set name.
+#. Under a set name: whole sets the owned parts make.
 #, fuzzy
-msgctxt "sets.sparesFull"
-msgid "{count, plural, one {# spare + full set} other {# spares + full set}}"
-msgstr "{count, plural, one {# лишняя + полный набор} few {# лишние + полный набор} many {# лишних + полный набор} other {# лишней + полный набор}}"
+msgctxt "sets.fullSets"
+msgid "{count, plural, one {# full set} other {# full sets}}"
+msgstr "{count, plural, one {# полный набор} few {# полных набора} many {# полных наборов} other {# полного набора}}"
+
+#. Under a set name: listing the parts brings more than the set.
+#, fuzzy
+msgctxt "sets.partsWin"
+msgid "parts sell better"
+msgstr "части выгоднее"
 
 #. Under a set name.
 #, fuzzy
@@ -4450,6 +4684,20 @@ msgstr "Собрать набор"
 msgctxt "sets.listSpares"
 msgid "List spares"
 msgstr "Продать лишнее"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.sellSets"
+msgid "Sell sets"
+msgstr "Продать наборы"
+
+#. What to do.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sets.listParts"
+msgid "List parts"
+msgstr "Продать части"
 
 #. Tooltip.
 #, fuzzy
@@ -4495,7 +4743,7 @@ msgctxt "sets.healthy"
 msgid "Healthy set volume."
 msgstr "Хороший объём продаж набора."
 
-#. Explanation. Keep <bad> and <good> around the prices; they colour them.
+#. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
 msgctxt "sets.buy"
 msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
@@ -4521,9 +4769,27 @@ msgstr "Мгновенная продажа по лучшей цене поку�
 
 #. Explanation. Keep <b>.
 #, fuzzy
-msgctxt "sets.fullPlusExtras"
-msgid "{count, plural, one {You hold a full set plus # spare blueprint. List the extra at <b>{plat}p</b>.} other {You hold a full set plus # spare blueprints. List the extras at <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {У вас полный набор и # лишний чертёж. Выставьте его за <b>{plat}p</b>.} other {У вас полный набор и лишние чертежи (#). Выставьте их за <b>{plat}p</b>.}}"
+msgctxt "sets.sellWhole"
+msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
+msgstr "{count, plural, one {Продайте # полный набор по <b>{ask}p</b>: он заметно выгоднее своих частей.} few {Продайте # полных набора по <b>{ask}p</b>: набор заметно выгоднее своих частей.} many {Продайте # полных наборов по <b>{ask}p</b>: набор заметно выгоднее своих частей.} other {Продайте # полного набора по <b>{ask}p</b>: набор заметно выгоднее своих частей.}}"
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.sparesBeside"
+msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
+msgstr "Рядом выставьте лишние части за <b>{plat}p</b>: {parts}."
+
+#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.partsBeatSet"
+msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
+msgstr "Набор не выгоднее своих частей, поэтому выставьте части за <b>{plat}p</b>: {parts}."
+
+#. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+msgctxt "sets.noSetPrice"
+msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
+msgstr "Нет цены набора для сравнения; выставьте части за <b>{plat}p</b>: {parts}."
 
 #. Explanation. Keep <b>.
 #, fuzzy
@@ -4585,11 +4851,17 @@ msgctxt "listing.block.someUnknown"
 msgid "Protection quantities are unavailable for some items. Recheck before listing."
 msgstr "Для некоторых предметов количества защиты недоступны. Перепроверьте перед выставлением."
 
-#. Why listing is blocked. WFM = warframe.market.
+#. Why listing is blocked.
 #, fuzzy
 msgctxt "listing.block.connect"
-msgid "Connect WFM to check current listings before posting."
-msgstr "Подключите WFM, чтобы проверить текущие лоты перед размещением."
+msgid "Sign in to warframe.market to check your current listings before posting."
+msgstr "Войди в warframe.market, чтобы проверить текущие лоты перед выставлением."
+
+#. Why listing is blocked: the saved sign-in is not opened yet.
+#, fuzzy
+msgctxt "listing.block.unlock"
+msgid "Unlock warframe.market to check your current listings before posting."
+msgstr "Разблокируй вход в warframe.market, чтобы проверить текущие лоты перед выставлением."
 
 #. Why listing is blocked.
 #, fuzzy
@@ -4617,6 +4889,20 @@ msgstr "Проверить цель"
 msgctxt "listing.action.recheck"
 msgid "Recheck protection"
 msgstr "Перепроверить защиту"
+
+#. Button that clears the block.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "listing.action.signIn"
+msgid "Sign in to warframe.market"
+msgstr "Войти в warframe.market"
+
+#. Button that clears the block.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "listing.action.unlock"
+msgid "Unlock warframe.market"
+msgstr "Разблокировать вход"
 
 #. Review dialog warning.
 #, fuzzy
@@ -4805,6 +5091,42 @@ msgctxt "listing.discard"
 msgid "Discard"
 msgstr "Отменить"
 
+#. Banner text; items is a list such as "Primed Flow ×2, Ash Prime Set".
+#, fuzzy
+msgctxt "listing.waitingItems"
+msgid "Waiting: {items}"
+msgstr "Ожидают: {items}"
+
+#. Ends a shortened item list.
+#, fuzzy
+msgctxt "listing.moreItems"
+msgid "{count, plural, one {# more} other {# more}}"
+msgstr "{count, plural, one {ещё #} few {ещё #} many {ещё #} other {ещё #}}"
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardAsk"
+msgid "Discard this batch? Items not sent yet stay unsent and are no longer tracked here. Listings already on WFM stay there."
+msgstr "Отменить эту партию? Ещё не отправленные предметы так и останутся неотправленными и больше не отслеживаются здесь. Объявления, уже размещённые на WFM, останутся там."
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardRecordAsk"
+msgid "Discard this record? Listings already on WFM stay there."
+msgstr "Удалить эту запись? Объявления, уже размещённые на WFM, останутся там."
+
+#. Button.
+#, fuzzy
+msgctxt "listing.discardConfirm"
+msgid "Discard batch"
+msgstr "Отменить партию"
+
+#. Button: back out of discarding.
+#, fuzzy
+msgctxt "listing.keepBatch"
+msgid "Keep it"
+msgstr "Оставить"
+
 #. Banner heading.
 #, fuzzy
 msgctxt "listing.completedSaved"
@@ -4880,14 +5202,14 @@ msgstr "Выберите целое положительное количест�
 #. Error.
 #, fuzzy
 msgctxt "buyers.error.unavailable"
-msgid "Buyer coverage is unavailable. Check buyers to try again."
-msgstr "Покрытие покупателями недоступно. Проверьте покупателей, чтобы повторить."
+msgid "Buyer coverage is unavailable. Refresh buyers to try again."
+msgstr "Покрытие покупателей недоступно. Обнови покупателей, чтобы попробовать снова."
 
 #. Error.
 #, fuzzy
 msgctxt "buyers.error.locked"
-msgid "Unlock your WFM account, then check again to exclude your own orders."
-msgstr "Разблокируйте аккаунт WFM и проверьте снова, чтобы исключить ваши заказы."
+msgid "Unlock warframe.market, then refresh buyers to leave out your own orders."
+msgstr "Разблокируй вход в warframe.market, затем обнови покупателей, чтобы исключить свои ордера."
 
 #. Error.
 #, fuzzy
@@ -4912,6 +5234,12 @@ msgstr "За те же покрытые единицы ({covered}): {ask}p по 
 msgctxt "buyers.gapMore"
 msgid "For those same {covered} covered units: {ask}p at your listing reference; {gap}p more at these bids."
 msgstr "За те же покрытые единицы ({covered}): {ask}p по цене вашего лота; по этим предложениям на {gap}p больше."
+
+#. Result when no visible buy order takes these units; item is an item name.
+#, fuzzy
+msgctxt "buyers.none"
+msgid "No visible buy order takes your {item} right now. Listing it is the way to sell."
+msgstr "Сейчас ни один видимый заказ на покупку не берёт ваш {item}. Чтобы продать, выставьте заказ."
 
 #. Result note.
 #, fuzzy
@@ -5613,11 +5941,12 @@ msgctxt "shell.colourMode"
 msgid "Colour mode"
 msgstr "Цветовая схема"
 
-#. Warning; error is technical.
+#. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy
+#| msgid "Hold/sell advice unavailable: {error}"
 msgctxt "shell.adviceUnavailable"
-msgid "Hold/sell advice unavailable: {error}"
-msgstr "Советы «держать/продать» недоступны: {error}"
+msgid "Prime calendar advice unavailable: {error}"
+msgstr "Совет по календарю праймов недоступен: {error}"
 
 #. Button.
 #, fuzzy
@@ -5642,6 +5971,12 @@ msgstr "Продажа"
 msgctxt "shell.loadingScan"
 msgid "Loading your saved scan…"
 msgstr "Загрузка сохранённого скана…"
+
+#. Status while the market snapshot loads.
+#, fuzzy
+msgctxt "shell.loadingMarket"
+msgid "Loading market prices…"
+msgstr "Загрузка рыночных цен…"
 
 #. Status.
 #, fuzzy
@@ -5708,8 +6043,8 @@ msgstr "Предварительная оценка"
 #. Notice.
 #, fuzzy
 msgctxt "shell.estimatedNote"
-msgid "Estimates apply your keep rules. Existing WFM listings are not subtracted. Check WFM listings before posting."
-msgstr "Оценки учитывают ваши правила резерва. Существующие лоты WFM не вычитаются. Проверьте лоты WFM перед размещением."
+msgid "Estimates apply your keep rules. Your current warframe.market listings are not subtracted until they are checked."
+msgstr "Оценки учитывают твои правила сохранения. Текущие лоты на warframe.market не вычитаются, пока их не проверят."
 
 #. Link to a donation page.
 #. Max 18 characters.
@@ -5851,6 +6186,18 @@ msgstr "Копировать команду: {command}"
 msgctxt "ui.copied"
 msgid "Copied ✓"
 msgstr "Скопир. ✓"
+
+#. Button beside an error: repeats what failed (a load or a save).
+#, fuzzy
+msgctxt "ui.retry"
+msgid "Try again"
+msgstr "Повторить"
+
+#. The Try again button while it runs.
+#, fuzzy
+msgctxt "ui.retrying"
+msgid "Trying again…"
+msgstr "Повтор…"
 
 #. Screen reader name and tooltip of an item picture in a list. item is an item name.
 msgctxt "art.show"
@@ -6387,17 +6734,29 @@ msgctxt "orders.fetching"
 msgid "Fetching orders…"
 msgstr "Загрузка заказов…"
 
-#. Panel status.
+#. Panel status: the saved sign-in is not opened.
 #, fuzzy
 msgctxt "orders.unlockRequired"
-msgid "unlock required"
-msgstr "нужна разблокировка"
+msgid "locked"
+msgstr "заблокирован"
+
+#. Panel status.
+#, fuzzy
+msgctxt "orders.signedOut"
+msgid "signed out"
+msgstr "вход не выполнен"
 
 #. Panel status.
 #, fuzzy
 msgctxt "orders.couldNotLoad"
 msgid "couldn't load orders"
 msgstr "не удалось загрузить заказы"
+
+#. Panel status.
+#, fuzzy
+msgctxt "orders.mayNeedAttention"
+msgid "{count, plural, one {# listing may be off the last market snapshot} other {# listings may be off the last market snapshot}} · check live before repricing"
+msgstr "{count, plural, one {# объявление может расходиться с последним снимком рынка} few {# объявления могут расходиться с последним снимком рынка} many {# объявлений могут расходиться с последним снимком рынка} other {# объявления могут расходиться с последним снимком рынка}} · проверьте вживую перед сменой цены"
 
 #. Panel status.
 #, fuzzy
@@ -6625,6 +6984,30 @@ msgstr "Разблокируйте warframe.market, чтобы увидеть с
 
 #. In place of the table.
 #, fuzzy
+msgctxt "orders.signInToSee"
+msgid "Sign in to warframe.market to see your orders."
+msgstr "Войди в warframe.market, чтобы увидеть свои ордера."
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "orders.unlock"
+msgid "Unlock"
+msgstr "Разблокировать"
+
+#. Button: opens the warframe.market sign-in.
+#, fuzzy
+msgctxt "orders.signIn"
+msgid "Sign in"
+msgstr "Войти"
+
+#. Button: replaces a saved sign-in that cannot be opened.
+#, fuzzy
+msgctxt "orders.signInAgain"
+msgid "Sign in again"
+msgstr "Войти заново"
+
+#. In place of the table.
+#, fuzzy
 msgctxt "orders.none"
 msgid "No active listings."
 msgstr "Нет активных лотов."
@@ -6662,6 +7045,30 @@ msgstr "Кол-во"
 msgctxt "orders.col.lot"
 msgid "Lot price"
 msgstr "Цена лота"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.unchecked"
+msgid "Not checked yet: press Check live"
+msgstr "Ещё не проверено: нажмите «Проверить сейчас»"
+
+#. Tooltip and screen reader text of a dash in the Live ask or Live bid column.
+#, fuzzy
+msgctxt "orders.live.failed"
+msgid "The live check failed for this item"
+msgstr "Проверка не удалась для этого предмета"
+
+#. Tooltip and screen reader text of a dash in the Live ask column.
+#, fuzzy
+msgctxt "orders.live.noAsk"
+msgid "No other online sell orders right now"
+msgstr "Сейчас нет других заказов на продажу онлайн"
+
+#. Tooltip and screen reader text of a dash in the Live bid column.
+#, fuzzy
+msgctxt "orders.live.noBid"
+msgid "No online buy orders right now"
+msgstr "Сейчас нет заказов на покупку онлайн"
 
 #. Column header.
 #. Max 10 characters.
@@ -6733,12 +7140,6 @@ msgstr "Отмена"
 msgctxt "orders.cancelDelete"
 msgid "Cancel delete"
 msgstr "Отменить удаление"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.repriceTitle"
-msgid "Update this listing to {price}p per unit on warframe.market"
-msgstr "Изменить цену этого лота на warframe.market на {price}p за единицу"
 
 #. Fix button.
 #. Max 10 characters.
@@ -6915,16 +7316,18 @@ msgctxt "orders.health.kept"
 msgid "sells copies you keep"
 msgstr "продаёт копии, которые вы оставляете"
 
-#. Health cell: price above the last market snapshot.
+#. Health cell: price above the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "above market ({pct}% cut, snapshot)"
 msgctxt "orders.drift.over"
-msgid "above market ({pct}% cut, snapshot)"
+msgid "may be above market ({pct}% cut by the snapshot)"
 msgstr "выше рынка (снизить на {pct}%, снимок)"
 
-#. Health cell: price below the last market snapshot.
+#. Health cell: price below the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "under market ({pct}% raise, snapshot)"
 msgctxt "orders.drift.under"
-msgid "under market ({pct}% raise, snapshot)"
+msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "ниже рынка (поднять на {pct}%, снимок)"
 
 #. Tooltip.
@@ -7269,18 +7672,6 @@ msgstr "Предлагаемая сумма лота превышает пред
 
 #. Toast.
 #, fuzzy
-msgctxt "orders.repricedLot"
-msgid "{item} repriced to {total}p per lot ({unit}p / unit)."
-msgstr "Новая цена - {item}: {total}p за лот ({unit}p / шт.)."
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repriceFailed"
-msgid "Couldn't reprice: {error}"
-msgstr "Не удалось изменить цену: {error}"
-
-#. Toast.
-#, fuzzy
 msgctxt "orders.repriced"
 msgid "{item} repriced to {total}p per lot."
 msgstr "Новая цена - {item}: {total}p за лот."
@@ -7320,6 +7711,12 @@ msgstr "Скан не нашёл в памяти игры распознавае
 msgctxt "inventory.nothingTradeable"
 msgid "The scan found items, but nothing in them is tradeable on warframe.market (quest items, resources, and brand-new content have no listings)."
 msgstr "Скан нашёл предметы, но ни один из них не продаётся на warframe.market (у квестовых предметов, ресурсов и совсем нового контента нет лотов)."
+
+#. Error before a Reload market button, shown when prices cannot load and there is no saved scan.
+#, fuzzy
+msgctxt "inventory.pricesOfflineNoScan"
+msgid "Couldn’t load the price snapshot - you may be offline. Prices will be unavailable until it loads. Reload to retry."
+msgstr "Не удалось загрузить снимок цен - возможно, нет подключения. Цены будут недоступны, пока он не загрузится. Перезагрузите, чтобы повторить."
 
 #. Error.
 #, fuzzy
@@ -7843,6 +8240,12 @@ msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "Не удалось загрузить журнал: {error}"
 
+#. Status while the trade record loads.
+#, fuzzy
+msgctxt "ledger.loading"
+msgid "Loading your trades…"
+msgstr "Загрузка ваших сделок…"
+
 #. Empty state.
 #, fuzzy
 msgctxt "ledger.empty"
@@ -8279,6 +8682,12 @@ msgctxt "watches.none"
 msgid "No watches yet. Pick an item above."
 msgstr "Слежений пока нет. Выберите предмет выше."
 
+#. Status while the saved watches load.
+#, fuzzy
+msgctxt "watches.loading"
+msgid "Loading your watches…"
+msgstr "Загрузка ваших ценовых оповещений…"
+
 #. Column header.
 #. Max 12 characters.
 #, fuzzy
@@ -8610,6 +9019,12 @@ msgctxt "offer.copy"
 msgid "Copy whisper"
 msgstr "Копировать сообщение"
 
+#. Button on a price watch hit that is no longer listed.
+#, fuzzy
+msgctxt "offer.dismissGone"
+msgid "Dismiss"
+msgstr "Закрыть"
+
 #. Button.
 #, fuzzy
 msgctxt "offer.watches"
@@ -8778,19 +9193,25 @@ msgstr "Проверка сеанса…"
 #. Account status.
 #, fuzzy
 msgctxt "settings.unlocked"
-msgid "Signed in · session unlocked"
-msgstr "Вход выполнен · сеанс разблокирован"
+msgid "Signed in"
+msgstr "Вход выполнен"
 
-#. Account status.
+#. Account status: the saved sign-in is not opened yet; Unlock opens it.
 #, fuzzy
 msgctxt "settings.locked"
-msgid "Signed in · session locked"
-msgstr "Вход выполнен · сеанс заблокирован"
+msgid "Signed in · locked"
+msgstr "Вход выполнен · заблокирован"
+
+#. Summary card: signed in, but the saved sign-in is not opened yet.
+#, fuzzy
+msgctxt "settings.lockedWord"
+msgid "Locked"
+msgstr "Заблокирован"
 
 #. Account status.
 #, fuzzy
 msgctxt "settings.signedOut"
-msgid "Not signed in"
+msgid "Signed out"
 msgstr "Вход не выполнен"
 
 #. Cadence option.
@@ -8835,17 +9256,17 @@ msgctxt "settings.notReading"
 msgid "Reward screens are not read."
 msgstr "Экраны наград не считываются."
 
-#. Summary; line says what buyers see.
+#. Summary card while signed out.
 #, fuzzy
-msgctxt "settings.sessionUnlocked"
-msgid "{line} · session unlocked"
-msgstr "{line} · сеанс разблокирован"
+msgctxt "settings.signInToUse"
+msgid "Sign in to list and show your status"
+msgstr "Войди, чтобы выставлять лоты и показывать статус"
 
-#. Summary.
+#. Summary card while the saved sign-in is locked.
 #, fuzzy
-msgctxt "settings.encryptedLogin"
-msgid "Encrypted login on this device"
-msgstr "Зашифрованный вход на этом устройстве"
+msgctxt "settings.unlockToUse"
+msgid "Unlock to show or change your status"
+msgstr "Разблокируй, чтобы показать или сменить статус"
 
 #. Screen reader name of the jump links.
 #, fuzzy
@@ -9100,33 +9521,56 @@ msgstr "Сеанс аккаунта"
 
 #. Setting help.
 #, fuzzy
-#| msgid "Logging out removes the encrypted login saved on this device, forgets its remembered unlock key, and discards any interrupted local listing batch. Your listings on warframe.market are not changed."
 msgctxt "settings.logoutHelp"
-msgid "Logging out removes the encrypted login saved on this device and forgets its remembered unlock key. Resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
-msgstr "Выход удаляет зашифрованный вход, сохранённый на этом устройстве, забывает запомненный ключ разблокировки и отменяет прерванную локальную партию лотов. Ваши лоты на warframe.market не меняются."
+msgid "Signing out removes the encrypted sign-in saved on this device and forgets its remembered unlock key. Resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
+msgstr "Выход удаляет зашифрованный вход, сохранённый на этом устройстве, и забывает запомненный ключ разблокировки. Сначала продолжи или отмени сохранённую партию лотов. Твои лоты на warframe.market не меняются."
 
-#. Setting help.
+#. Setting help while signed out.
 #, fuzzy
-msgctxt "settings.manageLogin"
-msgid "Manage the encrypted login saved on this device."
-msgstr "Управление зашифрованным входом на этом устройстве."
+msgctxt "settings.signInHelp"
+msgid "Sign in to list, reprice and show your status on warframe.market. The sign-in is saved encrypted on this device."
+msgstr "Войди, чтобы выставлять лоты, менять цены и показывать статус на warframe.market. Вход сохраняется на этом устройстве в зашифрованном виде."
+
+#. Setting help while the saved sign-in is locked.
+#, fuzzy
+msgctxt "settings.lockedHelp"
+msgid "Your sign-in is saved on this device but not opened yet. Unlock opens it without asking for anything. Signing out removes it and forgets its unlock key; resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
+msgstr "Вход сохранён на этом устройстве, но ещё не открыт. Разблокировка открывает его, ничего не спрашивая. Выход удаляет его и забывает ключ разблокировки; сначала продолжи или отмени сохранённую партию лотов. Твои лоты на warframe.market не меняются."
+
+#. Button: opens the warframe.market sign-in.
+#, fuzzy
+msgctxt "settings.signIn"
+msgid "Sign in"
+msgstr "Войти"
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "settings.unlock"
+msgid "Unlock"
+msgstr "Разблокировать"
+
+#. Inline question before signing out.
+#, fuzzy
+msgctxt "settings.askLogout"
+msgid "Sign out of warframe.market on this device?"
+msgstr "Выйти из warframe.market на этом устройстве?"
 
 #. Button while busy.
 #, fuzzy
 msgctxt "settings.loggingOut"
-msgid "Logging out…"
+msgid "Signing out…"
 msgstr "Выход…"
 
-#. Button.
+#. Button that answers the sign-out question.
 #, fuzzy
 msgctxt "settings.confirmLogout"
-msgid "Confirm log out"
-msgstr "Подтвердить выход"
+msgid "Sign out now"
+msgstr "Выйти сейчас"
 
 #. Button.
 #, fuzzy
 msgctxt "settings.logout"
-msgid "Log out"
+msgid "Sign out"
 msgstr "Выйти"
 
 #. Button.
@@ -9138,7 +9582,7 @@ msgstr "Отмена"
 #. Error.
 #, fuzzy
 msgctxt "settings.logoutFailed"
-msgid "Couldn’t log out: {error}"
+msgid "Couldn’t sign out: {error}"
 msgstr "Не удалось выйти: {error}"
 
 #. Section heading and link.
@@ -9606,12 +10050,6 @@ msgctxt "privacy.unavailable"
 msgid "Sharing is disabled in this build or launch."
 msgstr "Отправка отключена в этой сборке или при этом запуске."
 
-#. Error.
-#, fuzzy
-msgctxt "privacy.saveFailed"
-msgid "Could not save this preference. Retry before restarting the app."
-msgstr "Не удалось сохранить эту настройку. Повторите, прежде чем перезапускать приложение."
-
 #. Disclosure.
 #, fuzzy
 msgctxt "privacy.whatIsSent"
@@ -9623,6 +10061,24 @@ msgstr "Что отправляется, а что нет"
 msgctxt "prices.loadFailed"
 msgid "Could not load the price sharing preference. No change has been made."
 msgstr "Не удалось загрузить настройку отправки цен. Ничего не изменено."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.onFailed"
+msgid "Couldn’t turn price sharing on."
+msgstr "Не удалось включить отправку цен."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.offFailed"
+msgid "Couldn’t turn price sharing off."
+msgstr "Не удалось выключить отправку цен."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "prices.rivensFailed"
+msgid "Couldn’t add riven trades to price sharing."
+msgstr "Не удалось добавить сделки с ривенами в отправку цен."
 
 #. Error.
 #, fuzzy
@@ -9678,6 +10134,24 @@ msgstr "Удаление…"
 msgctxt "prices.delete"
 msgid "Delete recent reports"
 msgstr "Удалить недавние отчёты"
+
+#. Inline question before deleting.
+#, fuzzy
+msgctxt "prices.askDelete"
+msgid "Delete this install’s reports from this week and last week? This can’t be undone."
+msgstr "Удалить отчёты этой установки за эту и прошлую неделю? Это нельзя отменить."
+
+#. Button that answers the question.
+#, fuzzy
+msgctxt "prices.confirmDelete"
+msgid "Delete reports"
+msgstr "Удалить отчёты"
+
+#. Button.
+#, fuzzy
+msgctxt "prices.cancelDelete"
+msgid "Cancel"
+msgstr "Отмена"
 
 #. Terms.
 #, fuzzy
@@ -9812,6 +10286,18 @@ msgstr "Что отправляется"
 msgctxt "usage.loadFailed"
 msgid "Could not load usage preference. No change has been made."
 msgstr "Не удалось загрузить настройку статистики использования. Ничего не изменено."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.onFailed"
+msgid "Couldn’t turn usage sharing on."
+msgstr "Не удалось включить отправку данных об использовании."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "usage.offFailed"
+msgid "Couldn’t turn usage sharing off."
+msgstr "Не удалось выключить отправку данных об использовании."
 
 #. Group heading.
 #, fuzzy
@@ -10101,6 +10587,12 @@ msgctxt "inbox.pages"
 msgid "Notification pages"
 msgstr "Страницы уведомлений"
 
+#. In a Baro notice, after an item name: what the item sells for per 100 ducats it costs. price is a number with one decimal.
+#, fuzzy
+msgctxt "note.per100Ducats"
+msgid "{price} plat per 100 ducats"
+msgstr "{price} платины за 100 дукатов"
+
 #. Notification category.
 #, fuzzy
 msgctxt "note.cat.trades"
@@ -10250,12 +10742,6 @@ msgstr "по ценам продажи из последнего снимка"
 msgctxt "note.atSnapshot"
 msgid "at snapshot asking prices"
 msgstr "по ценам продажи из снимка"
-
-#. Platinum per ducat.
-#, fuzzy
-msgctxt "note.perDucat"
-msgid "{price}p/ducat"
-msgstr "{price}p/дукат"
 
 #. Note.
 #, fuzzy
@@ -10461,6 +10947,12 @@ msgctxt "notify.saved"
 msgid "Preferences saved."
 msgstr "Настройки сохранены."
 
+#. Error before a Try again button; change names the setting, like “Price watches popup”.
+#, fuzzy
+msgctxt "notify.saveFailed"
+msgid "Couldn’t save “{change}”."
+msgstr "Не удалось сохранить «{change}»."
+
 #. Button.
 #, fuzzy
 msgctxt "notify.test"
@@ -10607,8 +11099,8 @@ msgstr "Окно warframe.market закрыто до входа."
 #. Dialog heading.
 #, fuzzy
 msgctxt "auth.loginTitle"
-msgid "Log in to warframe.market"
-msgstr "Вход в warframe.market"
+msgid "Sign in to warframe.market"
+msgstr "Войти в warframe.market"
 
 #. Dialog text. WFM = warframe.market.
 #, fuzzy
@@ -10616,6 +11108,12 @@ msgstr "Вход в warframe.market"
 msgctxt "auth.loginLede"
 msgid "You sign in on warframe.market’s own page - your WFM password never passes through TennoWorth. The sign-in is saved encrypted on this device, so you stay signed in."
 msgstr "Вы входите на собственной странице warframe.market - ваш пароль WFM никогда не проходит через TennoWorth. Токен входа шифруется на этом ПК паролем, который вы выберете."
+
+#. Dialog text in the paste-a-token mode.
+#, fuzzy
+msgctxt "auth.tokenLede"
+msgid "Sign in on warframe.market in your own browser, then paste its session token here. TennoWorth checks it with warframe.market and saves it encrypted on this device."
+msgstr "Войди на warframe.market в своём браузере и вставь сюда его токен сессии. TennoWorth проверит его через warframe.market и сохранит на этом устройстве в зашифрованном виде."
 
 #. Field label; the token guide refers to it.
 #, fuzzy
@@ -10733,6 +11231,36 @@ msgctxt "auth.unlocking"
 msgid "Unlocking…"
 msgstr "Разблокировка…"
 
+#. Unlock error on Linux. Keep the product names.
+#, fuzzy
+msgctxt "auth.keyring"
+msgid "Your system’s password store (GNOME Keyring or KWallet) didn’t answer. Start or unlock it, then Try again. Or sign in again: without a password store, TennoWorth keeps the key in a file only your user account can read."
+msgstr "Хранилище паролей системы (GNOME Keyring или KWallet) не ответило. Запусти или разблокируй его, затем нажми «Повторить». Или войди заново: без хранилища паролей TennoWorth хранит ключ в файле, который может читать только твоя учётная запись."
+
+#. Unlock error on Windows. Keep the product name.
+#, fuzzy
+msgctxt "auth.keyringWindows"
+msgid "Windows Credential Manager didn’t answer. Try again in a moment, or sign in again: TennoWorth then keeps the key in a file only your user account can read."
+msgstr "Windows Credential Manager не ответил. Попробуй ещё раз чуть позже или войди заново: тогда TennoWorth будет хранить ключ в файле, который может читать только твоя учётная запись."
+
+#. Unlock error: the key file exists but cannot be read.
+#, fuzzy
+msgctxt "auth.keyFile"
+msgid "TennoWorth couldn’t read the file that holds the key to your saved sign-in. Sign in again to replace it."
+msgstr "TennoWorth не смог прочитать файл с ключом к сохранённому входу. Войди заново, чтобы заменить его."
+
+#. Unlock error in the controller layout.
+#, fuzzy
+msgctxt "auth.keyringGaming"
+msgid "Steam Gaming Mode usually runs no password store, so the saved sign-in can’t be opened here. Sign in again: TennoWorth then keeps the key in a file only your user account can read."
+msgstr "В Steam Gaming Mode обычно нет хранилища паролей, поэтому сохранённый вход здесь не открыть. Войди заново: тогда TennoWorth будет хранить ключ в файле, который может читать только твоя учётная запись."
+
+#. Disclosure holding the system’s own error text, for a bug report.
+#, fuzzy
+msgctxt "auth.details"
+msgid "Technical details"
+msgstr "Технические подробности"
+
 #. Screen reader name of the browser choice.
 #, fuzzy
 msgctxt "guide.browser"
@@ -10796,8 +11324,8 @@ msgstr "Вставьте его в поле <b>{field}</b> выше."
 #. Note.
 #, fuzzy
 msgctxt "guide.note"
-msgid "TennoWorth checks the token with warframe.market before saving it, encrypted. It signs in as you, so don’t share it. Close the tab rather than logging out of warframe.market there - logging out may end this token too."
-msgstr "TennoWorth проверяет токен на warframe.market и сохраняет его в зашифрованном виде. Токен входит от вашего имени, поэтому никому его не передавайте. Просто закройте вкладку, а не выходите из warframe.market - выход может завершить и этот токен."
+msgid "TennoWorth checks the token with warframe.market before saving it, encrypted. It signs in as you, so don’t share it. Close the tab rather than signing out of warframe.market there - signing out may end this token too."
+msgstr "TennoWorth проверяет токен через warframe.market перед зашифрованным сохранением. Он входит от твоего имени, так что не делись им. Закрой вкладку вместо выхода из warframe.market там: выход может завершить и этот токен."
 
 #. Band note: the other reroll tier was used.
 #, fuzzy
@@ -11758,17 +12286,17 @@ msgctxt "relic.title"
 msgid "Relics"
 msgstr "Реликвии"
 
+#. Tooltip and screen reader text of a dash in a refinement column.
+#, fuzzy
+msgctxt "relic.noRung"
+msgid "No expected value at this refinement"
+msgstr "Нет ожидаемой ценности при этой очистке"
+
 #. Line under the heading.
 #, fuzzy
 msgctxt "relic.loading"
 msgid "Expected values are being calculated from your inventory and the current snapshot."
 msgstr "Ожидаемая ценность рассчитывается по вашему инвентарю и текущему снимку."
-
-#. Line under the heading.
-#, fuzzy
-msgctxt "relic.failed"
-msgid "Expected values are unavailable until the calculation succeeds."
-msgstr "Ожидаемая ценность недоступна, пока расчёт не завершится успешно."
 
 #. Line under the heading.
 #, fuzzy
@@ -12823,11 +13351,12 @@ msgctxt "baro.calculating"
 msgid "Calculating scrap plan…"
 msgstr "Расчёт плана сдачи…"
 
-#. Line above the table.
+#. Line above the table, whose ratio column reads p/100d.
 #, fuzzy
+#| msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
 msgctxt "baro.ranked"
-msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
-msgstr "{count, plural, one {# предмет} few {# предмета} many {# предметов} other {# предмета}} · по платине за потраченный дукат."
+msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per 100 ducats spent."
+msgstr "{count, plural, one {# предмет} few {# предмета} many {# предметов} other {# предмета}} · по платине за 100 потраченных дукатов."
 
 #. Warning.
 #, fuzzy
@@ -12906,24 +13435,17 @@ msgctxt "baro.col.baseline"
 msgid "90d"
 msgstr "90д"
 
-#. Column header: platinum per ducat.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "baro.col.perDucat"
-msgid "p/ducat"
-msgstr "p/дукат"
-
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
 msgstr "Среднее до пяти самых дешёвых лотов."
 
-#. Tooltip on the p/ducat column header.
+#. Tooltip on the p/100d column header.
 #, fuzzy
-msgctxt "baro.col.perDucatHint"
-msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr "Платина с продажи предмета за каждый дукат его цены. Список отсортирован по этому значению."
+msgctxt "baro.col.per100Hint"
+msgid "Platinum the item sells for per 100 ducats it costs. The list is sorted by this."
+msgstr "Платина, за которую продаётся предмет, на каждые 100 дукатов его цены. Список отсортирован по этому значению."
 
 #. Column header.
 #. Max 12 characters.
@@ -13142,8 +13664,8 @@ msgstr "Подключение…"
 #. Status line.
 #, fuzzy
 msgctxt "presence.line.notVerified"
-msgid "warframe.market refused: account not verified"
-msgstr "warframe.market отказал: аккаунт не подтверждён"
+msgid "Account not verified on warframe.market"
+msgstr "Аккаунт на warframe.market не подтверждён"
 
 #. Status line.
 #, fuzzy
@@ -13208,8 +13730,14 @@ msgstr "Задан на warframe.market"
 #. Problem.
 #, fuzzy
 msgctxt "presence.problem.notVerified"
-msgid "warframe.market refused the change: this account is not verified. Verify it on warframe.market, then choose a status again."
-msgstr "warframe.market отклонил изменение: этот аккаунт не подтверждён. Подтвердите его на warframe.market и снова выберите статус."
+msgid "warframe.market only shows a status for verified accounts, and this one isn’t verified yet. Verify it on warframe.market, then sign out and back in here, or restart TennoWorth, to choose a status."
+msgstr "warframe.market показывает статус только для подтверждённых аккаунтов, а этот ещё не подтверждён. Подтверди его на warframe.market, затем выйди и войди снова здесь или перезапусти TennoWorth, чтобы выбрать статус."
+
+#. Link to the website, where the account is verified.
+#, fuzzy
+msgctxt "presence.openWfm"
+msgid "Open warframe.market"
+msgstr "Открыть warframe.market"
 
 #. Problem.
 #, fuzzy
@@ -13349,8 +13877,20 @@ msgstr "Чтение статуса на warframe.market…"
 #. Note.
 #, fuzzy
 msgctxt "presence.locked"
-msgid "Unlock your warframe.market session to show or change your status. Until then warframe.market keeps whatever it last had."
-msgstr "Разблокируйте сеанс warframe.market, чтобы видеть или менять статус. До тех пор warframe.market сохраняет последний статус."
+msgid "Unlock warframe.market to show or change your status. Until then warframe.market keeps whatever it last had."
+msgstr "Разблокируй вход в warframe.market, чтобы показать или сменить статус. До тех пор warframe.market сохраняет последний."
+
+#. Note while signed out.
+#, fuzzy
+msgctxt "presence.signedOut"
+msgid "Sign in to warframe.market to show or change your status."
+msgstr "Войди в warframe.market, чтобы показать или сменить статус."
+
+#. Setting help.
+#, fuzzy
+msgctxt "presence.statusHelpPlain"
+msgid "What other traders see next to your orders."
+msgstr "Что другие торговцы видят рядом с твоими ордерами."
 
 #. Setting help; line is the status line.
 #, fuzzy
@@ -13770,13 +14310,6 @@ msgctxt "market.yearDown"
 msgid "Latest daily median {pct}% below where it was a year ago ({from}p → {to}p; year low {low}p, high {high}p)"
 msgstr "Последняя дневная медиана на {pct}% ниже, чем год назад ({from}p → {to}p; минимум за год {low}p, максимум {high}p)"
 
-#. Unit after a change: over one year.
-#. Max 3 characters.
-#, fuzzy
-msgctxt "market.oneYear"
-msgid "1y"
-msgstr "1г"
-
 #. Tooltip.
 #, fuzzy
 msgctxt "market.medianUp"
@@ -13996,6 +14529,25 @@ msgctxt "market.matches"
 msgid "{count, plural, one {Item · # match} other {Item · # matches}}"
 msgstr "{count, plural, one {Предмет · # совпадение} few {Предмет · # совпадения} many {Предмет · # совпадений} other {Предмет · # совпадения}}"
 
+#. Column header when the table shows only some matches: shown is how many rows it holds, # is every match.
+#, fuzzy
+#| msgid "Item · {shown} of {total} matches"
+msgctxt "market.matchesOf"
+msgid "{total, plural, one {Item · {shown} of # match} other {Item · {shown} of # matches}}"
+msgstr "{total, plural, one {Предмет · {shown} из # совпадения} few {Предмет · {shown} из # совпадений} many {Предмет · {shown} из # совпадений} other {Предмет · {shown} из # совпадения}}"
+
+#. Button under the search results: shows every match, 50 to a page. count is how many matched.
+#, fuzzy
+msgctxt "market.browseAll"
+msgid "Browse all {count}"
+msgstr "Просмотреть все ({count})"
+
+#. Screen reader name of the pager under the search results.
+#, fuzzy
+msgctxt "market.searchPages"
+msgid "Search result pages"
+msgstr "Страницы результатов поиска"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "market.col.avgSell"
@@ -14041,45 +14593,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "Покупатели онлайн ÷ продавцы онлайн - > 1 значит, покупателей больше, чем продавцов"
 
-#. Column header.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "market.col.own"
-msgid "Own"
-msgstr "Есть"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.ownHelp"
-msgid "How many you own - filled by the desktop scan"
-msgstr "Сколько у вас есть - заполняется сканом в приложении"
-
-#. Column header.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "market.col.priority"
-msgid "Priority"
-msgstr "Приоритет"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.priorityHelp"
-msgid "Priority from price, likely sell-through, and bounded DE usage - filled by the desktop scan"
-msgstr "Приоритет по цене, вероятности продажи и ограниченной статистике DE - заполняется сканом в приложении"
-
-#. Column header.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "market.col.stack"
-msgid "Stack value"
-msgstr "Стоим. стека"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.stackHelp"
-msgid "Sellable copies × the 48 h average trade price - filled by the desktop scan"
-msgstr "Копии на продажу × средняя цена сделки за 48 ч - заполняется сканом в приложении"
-
 #. Text before a link. Keep the trailing space.
 #, fuzzy
 msgctxt "market.handoffBefore"
@@ -14112,8 +14625,9 @@ msgstr "Столбцы «Есть», «Приоритет» и «Стоимос�
 
 #. Empty state.
 #, fuzzy
+#| msgid "No priceable items match “{query}”."
 msgctxt "market.noMatch"
-msgid "No priceable items match “{query}”."
+msgid "No tradeable item matches “{query}”. Check the spelling, or try part of the name."
 msgstr "Нет предметов с ценой по запросу «{query}»."
 
 #. Tooltip.
@@ -14124,15 +14638,17 @@ msgstr "Сравнивает последнюю цену с медианой з�
 
 #. Section heading.
 #, fuzzy
+#| msgid "▲ Rising"
 msgctxt "market.rising"
-msgid "▲ Rising"
-msgstr "▲ Растут"
+msgid "Rising"
+msgstr "Растут"
 
 #. Section heading.
 #, fuzzy
+#| msgid "▼ Falling"
 msgctxt "market.falling"
-msgid "▼ Falling"
-msgstr "▼ Падают"
+msgid "Falling"
+msgstr "Падают"
 
 #. Section note.
 #, fuzzy
@@ -14224,17 +14740,12 @@ msgctxt "market.baroTable"
 msgid "Baro stock table"
 msgstr "Таблица ассортимента Баро"
 
-#. Column header.
+#. Note after Baro’s location when the stock listed is from a past visit.
 #, fuzzy
+#| msgid "Last visit’s stock"
 msgctxt "market.lastStock"
-msgid "Last visit’s stock"
-msgstr "Ассортимент прошлого визита"
-
-#. Column header.
-#, fuzzy
-msgctxt "market.stock"
-msgid "Stock"
-msgstr "Ассортимент"
+msgid "stock from his last visit"
+msgstr "ассортимент прошлого визита"
 
 #. Tooltip.
 #, fuzzy
@@ -14731,10 +15242,9 @@ msgstr "Что никогда не покидает ваш компьютер"
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
-#| msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you log in to warframe.market to post listings, that login token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The desktop app can optionally remember the unlock key in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager) - never the passphrase itself; details in SECURITY.md."
 msgctxt "faq.local.a1"
-msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you log in to warframe.market to post listings, that login token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The key that opens it is kept in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager), or in a file only your user can read where there is no keyring; details in SECURITY.md."
-msgstr "Аккаунтов TennoWorth нет, и инвентарь никуда не загружается: сайт только скачивает публичный снимок рынка, а приложение для ПК рассчитывает все предметы, сопоставление цен и рейтинг на вашем компьютере. Если вы входите в warframe.market для размещения лотов, токен входа <b>шифруется на диске</b> (AES-256-GCM) в <code>~/.config/wfminv/</code> (или аналогичной папке в Windows), а webview никогда его не видит - он остаётся в процессе Rust. Приложение может по желанию запомнить ключ разблокировки в связке ключей ОС (KWallet, GNOME Keyring, Windows Credential Manager) - но никогда сам пароль; подробности в SECURITY.md."
+msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you sign in to warframe.market to post listings, that sign-in token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The key that opens it is kept in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager), or in a file only your user can read where there is no keyring; details in SECURITY.md."
+msgstr "Аккаунтов TennoWorth нет, инвентарь никуда не загружается: сайт только скачивает публичный снимок рынка, а приложение считает каждый предмет, сопоставление цен и рейтинг на твоём компьютере. Если ты входишь в warframe.market, чтобы выставлять лоты, токен входа хранится <b>зашифрованным на диске</b> (AES-256-GCM) в <code>~/.config/wfminv/</code> (или аналоге в Windows), и webview его никогда не видит - он остаётся в процессе Rust. Ключ, который его открывает, хранится в связке ключей системы (KWallet, GNOME Keyring, Windows Credential Manager) или, где её нет, в файле, который может читать только твой пользователь; подробности в SECURITY.md."
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
@@ -14847,8 +15357,8 @@ msgstr "Насколько свежие цены?"
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.prices.a"
-msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old, amber under 24 h, red after."
-msgstr "Наш сервер собирает данные с warframe.market каждые 3 часа и напрямую отдаёт получившийся <code>market.json</code>. Точка рядом с «Данные рынка» зелёная, если снимку меньше 4 ч, жёлтая - меньше 24 ч, красная - если старше."
+msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old and plain under 24 h; after that an amber “stale” tag takes its place."
+msgstr "Наш сервер собирает данные с warframe.market каждые 3 часа и напрямую отдаёт получившийся <code>market.json</code>. Точка рядом с «Данные рынка» зелёная, если снимку меньше 4 ч, и нейтральная - если меньше 24 ч; после этого её заменяет жёлтая метка «Устарели»."
 
 #. Question. WFM = warframe.market.
 #, fuzzy
@@ -15366,6 +15876,12 @@ msgstr "Через"
 msgctxt "cal.nothingConfirmed"
 msgid "Nothing confirmed is coming up in the market data yet."
 msgstr "В рыночных данных пока нет подтверждённых предстоящих событий."
+
+#. Empty "Next up" panel while the price snapshot failed to load.
+#, fuzzy
+msgctxt "cal.waitingForMarket"
+msgid "Market dates appear once the price snapshot loads."
+msgstr "Рыночные даты появятся после загрузки снимка цен."
 
 #. Empty state.
 #, fuzzy
@@ -15958,9 +16474,10 @@ msgid "Scanning…"
 msgstr ""
 
 #. Status.
+#, fuzzy
 msgctxt "gaming.wfmSignedIn"
-msgid "warframe.market connected"
-msgstr ""
+msgid "warframe.market signed in"
+msgstr "warframe.market: вход выполнен"
 
 #. Status.
 msgctxt "gaming.wfmLocked"
@@ -15968,9 +16485,10 @@ msgid "warframe.market locked"
 msgstr ""
 
 #. Status.
+#, fuzzy
 msgctxt "gaming.wfmSignedOut"
-msgid "warframe.market not connected"
-msgstr ""
+msgid "warframe.market signed out"
+msgstr "warframe.market: вход не выполнен"
 
 #. Sell now heading line. {value} is platinum.
 msgctxt "gaming.sellSummary"
@@ -16116,16 +16634,37 @@ msgctxt "gaming.fixAll"
 msgid "Fix all prices"
 msgstr ""
 
-#. Orders when signed out or locked.
+#. Orders while the saved sign-in is locked.
+#, fuzzy
 msgctxt "gaming.ordersLocked"
-msgid "Connect warframe.market to see your listings."
-msgstr ""
+msgid "Unlock warframe.market to see your listings."
+msgstr "Разблокируй вход в warframe.market, чтобы увидеть свои лоты."
+
+#. Orders while signed out.
+#, fuzzy
+msgctxt "gaming.ordersSignedOut"
+msgid "Sign in to warframe.market to see your listings."
+msgstr "Войди в warframe.market, чтобы увидеть свои лоты."
 
 #. Button.
 #. Max 28 characters.
-msgctxt "gaming.connect"
-msgid "Connect warframe.market"
-msgstr ""
+#, fuzzy
+msgctxt "gaming.signIn"
+msgid "Sign in to warframe.market"
+msgstr "Войти в warframe.market"
+
+#. Button: replaces a saved sign-in that cannot be opened. Max 20 characters.
+#, fuzzy
+msgctxt "gaming.signInAgain"
+msgid "Sign in again"
+msgstr "Войти заново"
+
+#. Button.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "gaming.unlock"
+msgid "Unlock warframe.market"
+msgstr "Разблокировать вход"
 
 #. Orders empty state.
 msgctxt "gaming.noOrders"
@@ -16290,6 +16829,25 @@ msgstr ""
 msgctxt "gaming.signOut"
 msgid "Sign out"
 msgstr ""
+
+#. Button, after the first press.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "gaming.confirmSignOut"
+msgid "Confirm sign out"
+msgstr "Да, выйти"
+
+#. Setup row help after the first press of Sign out.
+#, fuzzy
+msgctxt "gaming.signOutArmed"
+msgid "Press A again to sign out. Your listings stay up."
+msgstr "Нажми A ещё раз, чтобы выйти. Твои лоты останутся."
+
+#. Setup row help; error is the reason.
+#, fuzzy
+msgctxt "gaming.signOutFailed"
+msgid "Couldn’t sign out: {error}"
+msgstr "Не удалось выйти: {error}"
 
 #. Settings row title, shown only in Steam Gaming Mode.
 msgctxt "gaming.gamingLayout"

@@ -54,7 +54,8 @@ describe('WatchOfferBanner', () => {
   it('rechecks once when the app is in front and says when the order is gone', async () => {
     const { calls } = runtime(() => offer(), () => offer({ rechecked_at: nowSecs(), still_listed: false }));
     render(WatchOfferBanner, { props: {} });
-    await screen.findByText(/No longer listed at your price/);
+    // A gone order makes the hit doubtful, so it reads as a caution.
+    expect((await screen.findByText(/No longer listed at your price/)).classList.contains('gone')).toBe(true);
     window.dispatchEvent(new Event('focus'));
     window.dispatchEvent(new Event('focus'));
     expect(calls.filter((c) => c === 'recheck_watch_offer')).toHaveLength(1);

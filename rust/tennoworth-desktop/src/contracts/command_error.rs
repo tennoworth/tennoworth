@@ -20,7 +20,7 @@ pub enum ErrorCategory {
 
 /// Typed command error serialized to the webview as `{ code, message }`. The SPA
 /// maps `code` to its own error classes (`needs_login`, `needs_unlock`,
-/// `keyring_unavailable`, `no_pending`/`busy`, `pending_plan`,
+/// `keyring_unavailable`, `key_file_unreadable`, `no_pending`/`busy`, `pending_plan`,
 /// `verdict_changed`, and `wfm`/`internal` shown verbatim).
 /// Never carries the JWT, its key, or the WFM password.
 #[derive(Debug, PartialEq, serde::Serialize, ts_rs::TS)]
@@ -63,7 +63,7 @@ impl CmdError {
     pub fn needs_login() -> Self {
         Self::of(
             "needs_login",
-            "Log in to warframe.market to create or edit listings.",
+            "Sign in to warframe.market to create or edit listings.",
         )
     }
     pub fn needs_unlock() -> Self {
@@ -77,6 +77,14 @@ impl CmdError {
         Self::of(
             "keyring_unavailable",
             format!("Your system keyring didn't answer ({detail})."),
+        )
+    }
+    /// The key file exists but cannot be read; no password store failed, so
+    /// starting one would not help. The detail names the path, never the key.
+    pub fn key_file_unreadable(detail: &str) -> Self {
+        Self::of(
+            "key_file_unreadable",
+            format!("The sign-in key file couldn't be read ({detail})."),
         )
     }
     pub fn wfm(e: anyhow::Error) -> Self {

@@ -170,7 +170,7 @@ import type { PresenceController } from '../presence/presence.svelte';
     
       <div data-shell class="cell inv" title={unresolvedCount > 0 ? t('strip.unmatched', { count: unresolvedCount, summary: unresolvedSummary }) : undefined}>
         {#if inventory.inventoryName}
-          <span data-shell class="dot {inventory.refreshFailed ? 'stale' : inventoryFreshness}" role="img" aria-label={inventory.refreshFailed ? t('strip.inventoryFailedLabel') : inventoryStaleness ? t('strip.inventoryRecordedLabel', { age: inventoryStaleness }) : t('strip.inventoryUnknownTime')}></span>
+          <span data-shell class="dot {inventory.refreshFailed ? 'failed' : inventoryFreshness}" role="img" aria-label={inventory.refreshFailed ? t('strip.inventoryFailedLabel') : inventoryStaleness ? t('strip.inventoryRecordedLabel', { age: inventoryStaleness }) : t('strip.inventoryUnknownTime')}></span>
           <span data-shell class="fit-2">{inventory.source === 'import' ? t('strip.imported') : inventory.source === 'saved' || inventory.refreshFailed || inventory.noTradeables ? t('strip.savedScan') : t('strip.inventory')}</span>
           <b data-shell class="file fit-1" title={inventory.inventoryName}>{inventory.inventoryName}</b>
           {#if inventoryTimestamp}

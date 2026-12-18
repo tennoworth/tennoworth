@@ -4,6 +4,7 @@
   import { humanError } from '../../contracts/errors';
   import WfmTokenGuide from './WfmTokenGuide.svelte';
   import Select from '../../ui/Select.svelte';
+  import { busy } from '../../ui/keyboard-actions';
 
   import { t } from '../../i18n/i18n.svelte';
 
@@ -12,11 +13,15 @@
   
 import { DesktopCmdError } from '../../contracts/errors';
 
-  let { onunlocked, onautherror, onreport }: {
+  let { onunlocked, onautherror, onreport, gaming = false, platform = null }: {
     onunlocked: (next: string | null) => void;
     /** A sign-in or unlock failure worth a bug report; cleared on success. */
     onautherror?: (error: unknown) => void;
     onreport?: () => void;
+    /** The controller layout, where Steam Gaming Mode usually has no password store. */
+    gaming?: boolean;
+    /** From `health`: each system has one password store to name. */
+    platform?: string | null;
   } = $props();
 
   let wfmLoginDialog = $state<HTMLDialogElement>();
@@ -29,9 +34,13 @@ import { DesktopCmdError } from '../../contracts/errors';
   // own browser and pastes its JWT cookie.
   let wfmLoginMode = $state<'window' | 'token'>('window');
   let wfmLoginSubmit = $state<HTMLButtonElement>();
+  let wfmUnlockSubmit = $state<HTMLButtonElement>();
   let wfmLoginToken = $state('');
   let wfmAuthBusy = $state(false);
   let wfmAuthError = $state<string | null>(null);
+  // A password store that did not answer gets plain words; the system's own
+  // text stays one click away for a bug report.
+  let wfmKeyringDetail = $state<string | null>(null);
   // A closed window or a keyring that did not answer is the user's to fix, not a bug.
   let wfmAuthReportable = $state(false);
   // What to do once the session unlocks: 'list' re-opens the listing flow the
@@ -40,23 +49,72 @@ import { DesktopCmdError } from '../../contracts/errors';
   let authNext: string | null = null;
 
   function failed(err: unknown) {
-    wfmAuthError = humanError(err);
-    wfmAuthReportable = !(err instanceof DesktopCmdError && err.code === 'keyring_unavailable');
+    const code = err instanceof DesktopCmdError ? err.code : null;
+    const keyring = code === 'keyring_unavailable' || code === 'key_file_unreadable';
+    wfmAuthError = code === 'key_file_unreadable' ? t('auth.keyFile')
+      : !keyring ? humanError(err)
+      : gaming ? t('auth.keyringGaming')
+      : t(platform === 'windows' ? 'auth.keyringWindows' : 'auth.keyring');
+    wfmKeyringDetail = keyring ? humanError(err) : null;
+    wfmAuthReportable = !keyring;
     if (wfmAuthReportable) onautherror?.(err);
   }
 
   export async function open(code: string, next: string | null = null) {
     wfmAuthError = null;
+    wfmKeyringDetail = null;
     wfmAuthReportable = false;
     authNext = next;
+    // A press during a quiet attempt waits for it rather than being dropped,
+    // and asks only if the saved sign-in still did not open.
+    if (quiet) {
+      const { outcome, err } = await quiet;
+      if (outcome === 'unlocked' && code === 'needs_unlock') return;
+      if (outcome === 'needs_login') code = 'needs_login';
+      else if (outcome === 'failed' && code === 'needs_unlock') {
+        // Its Try again is the retry.
+        failed(err);
+        showUnlockDialog();
+        return;
+      }
+    }
     if (code === 'needs_login') {
       wfmLoginDialog?.showModal();
-      // The dialog would focus its first control, the paste-a-token link: one
-      // more press of A on a controller would then ask for a keyboard.
+      // The dialog would focus its first control, so on a controller A would
+      // change the platform instead of starting the sign-in.
       if (wfmLoginMode === 'window') wfmLoginSubmit?.focus();
     } else {
       await performWfmUnlock();
     }
+  }
+
+  type QuietOutcome = 'unlocked' | 'needs_login' | 'failed';
+  // The error travels with the outcome, so a press that waited can show it
+  // at once instead of running the unlock again.
+  let quiet: Promise<{ outcome: QuietOutcome; err?: unknown }> | null = null;
+  /** Opens the saved sign-in with no dialog, whatever the outcome: for a
+   *  surface the pad steps through, where a dialog would hold the pad. The
+   *  surface shows its own Unlock and Sign in when it did not open. */
+  export function tryUnlock(): Promise<QuietOutcome> {
+    if (quiet) return quiet.then((r) => r.outcome);
+    if (wfmAuthBusy) return Promise.resolve('failed');
+    // A press that joins this attempt sets its own next step meanwhile.
+    authNext = null;
+    wfmAuthBusy = true;
+    const attempt = (async (): Promise<{ outcome: QuietOutcome; err?: unknown }> => {
+      try {
+        await desktopWfmUnlock();
+        unlocked();
+        return { outcome: 'unlocked' };
+      } catch (err) {
+        return { outcome: err instanceof DesktopCmdError && err.code === 'needs_login' ? 'needs_login' : 'failed', err };
+      } finally {
+        wfmAuthBusy = false;
+        quiet = null;
+      }
+    })();
+    quiet = attempt;
+    return attempt.then((r) => r.outcome);
   }
 
   function unlocked() {
@@ -72,7 +130,9 @@ import { DesktopCmdError } from '../../contracts/errors';
 
   async function performWfmLogin(e: SubmitEvent) {
     e?.preventDefault();
+    if (wfmAuthBusy) return;
     wfmAuthError = null;
+    wfmKeyringDetail = null;
     wfmAuthReportable = false;
     wfmAuthBusy = true;
     try {
@@ -108,13 +168,22 @@ import { DesktopCmdError } from '../../contracts/errors';
     }
   }
 
+  function showUnlockDialog() {
+    if (wfmUnlockDialog?.open) return;
+    wfmUnlockDialog?.showModal();
+    // Not the first control, the details disclosure: Try again is the step.
+    wfmUnlockSubmit?.focus();
+  }
+
   // Opens the saved sign-in with the key this device kept. Only a failure puts
   // anything on screen: a sign-in that can no longer open goes straight to the
   // sign-in dialog, anything else (a keyring that did not answer, a network
   // failure) to a dialog that can retry.
   async function performWfmUnlock(e?: SubmitEvent) {
     e?.preventDefault();
+    if (wfmAuthBusy) return;
     wfmAuthError = null;
+    wfmKeyringDetail = null;
     wfmAuthReportable = false;
     wfmAuthBusy = true;
     try {
@@ -127,7 +196,7 @@ import { DesktopCmdError } from '../../contracts/errors';
         open('needs_login', authNext);
       } else {
         failed(err);
-        if (!wfmUnlockDialog?.open) wfmUnlockDialog?.showModal();
+        showUnlockDialog();
       }
     } finally {
       wfmAuthBusy = false;
@@ -140,7 +209,7 @@ import { DesktopCmdError } from '../../contracts/errors';
     <header>
       <h3>{t('auth.loginTitle')}</h3>
       <p class="muted">
-        {t('auth.loginLede')}
+        {t(wfmLoginMode === 'token' ? 'auth.tokenLede' : 'auth.loginLede')}
       </p>
     </header>
     {#if wfmLoginMode === 'token'}
@@ -156,20 +225,23 @@ import { DesktopCmdError } from '../../contracts/errors';
         />
       </label>
       <WfmTokenGuide />
-      <p class="forgot-row muted">
-        <button type="button" class="forgot" onclick={() => (wfmLoginMode = 'window')}>{t('auth.useWindow')}</button>
-      </p>
-    {:else}
-      <p class="forgot-row muted">
-        {t('auth.windowBroken')}
-        <button type="button" class="forgot" data-testid="wfm-login-use-token" onclick={() => (wfmLoginMode = 'token')}>{t('auth.pasteToken')}</button>
-        {t('auth.fromBrowser')}
-      </p>
     {/if}
     <div class="field">
       <span>{t('auth.platform')}</span>
       <Select label={t('auth.platform')} value={wfmLoginPlatform} options={platformOptions} onchange={(next) => (wfmLoginPlatform = next)} />
     </div>
+    <!-- The fallback comes after the first step, not before it. -->
+    {#if wfmLoginMode === 'token'}
+      <p class="fallback muted">
+        <button type="button" class="forgot" onclick={() => (wfmLoginMode = 'window')}>{t('auth.useWindow')}</button>
+      </p>
+    {:else}
+      <p class="fallback muted">
+        {t('auth.windowBroken')}
+        <button type="button" class="forgot" data-testid="wfm-login-use-token" onclick={() => (wfmLoginMode = 'token')}>{t('auth.pasteToken')}</button>
+        {t('auth.fromBrowser')}
+      </p>
+    {/if}
     {#if wfmAuthBusy && wfmLoginMode === 'window'}
       <p class="muted" role="status" data-testid="wfm-login-waiting">
         {t('auth.waiting')}
@@ -184,8 +256,8 @@ import { DesktopCmdError } from '../../contracts/errors';
       </div>
     {/if}
     <footer>
-      <button type="button" class="ghost" onclick={cancelWfmLogin}>{t('auth.cancel')}</button>
-      <button type="submit" disabled={wfmAuthBusy} bind:this={wfmLoginSubmit}>
+      <button type="button" class="btn ghost" onclick={cancelWfmLogin}>{t('auth.cancel')}</button>
+      <button type="submit" class="btn primary" use:busy={wfmAuthBusy} bind:this={wfmLoginSubmit}>
         {#if wfmLoginMode === 'token'}
           {t(wfmAuthBusy ? 'auth.checkingToken' : 'auth.saveToken')}
         {:else}
@@ -207,15 +279,18 @@ import { DesktopCmdError } from '../../contracts/errors';
     {#if wfmAuthError}
       <div class="err" id="wfm-unlock-error" role="alert" data-testid="wfm-auth-error">
         {wfmAuthError}
+        {#if wfmKeyringDetail}
+          <details class="detail"><summary>{t('auth.details')}</summary><p>{wfmKeyringDetail}</p></details>
+        {/if}
         {#if wfmAuthReportable && onreport}
           <p class="forgot-row"><button type="button" class="forgot" onclick={onreport}>{t('auth.report')}</button>{t('auth.reportAfter')}</p>
         {/if}
       </div>
     {/if}
     <footer>
-      <button type="button" class="ghost" onclick={() => wfmUnlockDialog?.close()}>{t('auth.cancel')}</button>
-      <button type="button" class="ghost" onclick={goToLogin}>{t('auth.loginAgain')}</button>
-      <button type="submit" disabled={wfmAuthBusy}>{t(wfmAuthBusy ? 'auth.unlocking' : 'auth.retry')}</button>
+      <button type="button" class="btn ghost" onclick={() => wfmUnlockDialog?.close()}>{t('auth.cancel')}</button>
+      <button type="button" class="btn" onclick={goToLogin}>{t('auth.loginAgain')}</button>
+      <button type="submit" class="btn primary" use:busy={wfmAuthBusy} bind:this={wfmUnlockSubmit}>{t(wfmAuthBusy ? 'auth.unlocking' : 'auth.retry')}</button>
     </footer>
   </form>
 </dialog>
@@ -223,6 +298,11 @@ import { DesktopCmdError } from '../../contracts/errors';
 <style>
   /* The dialog.cryptobox shell lives in app.css, shared with ExportImportDialogs. */
   .forgot-row { display: flex; align-items: baseline; gap: var(--s1); margin: 0; }
+  /* One sentence with a link inside it, so it wraps as text. */
+  .fallback { margin: 0; }
+  .detail { margin-top: var(--s2); }
+  .detail > summary { cursor: pointer; }
+  .detail > p { margin: var(--s1) 0 0; font-family: var(--font-mono); font-size: var(--text-caption); overflow-wrap: anywhere; }
   .forgot {
     background: none;
     border: none;
