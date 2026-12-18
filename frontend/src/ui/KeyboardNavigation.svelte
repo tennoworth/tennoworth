@@ -184,7 +184,7 @@
       {#if recording}<p role="status">{recording === 'navigation' ? t('keys.recordingNav', { modifier: keyboard.modifier }) : t('keys.recording')}</p>{/if}
       <!-- The live region stays mounted so a conflict typed while recording is
            announced; a region inserted with its text is often missed. -->
-      <div role="alert">{#if error}<div class="ui-notice" data-tone="warn">{error} {#if saveFailed}<button class="btn" onclick={save}>{t('keys.retrySave')}</button>{/if}</div>{/if}</div>
+      <div role="alert">{#if error}<div class="ui-notice" data-tone="bad">{error} {#if saveFailed}<button class="btn" onclick={save}>{t('keys.retrySave')}</button>{/if}</div>{/if}</div>
     {/if}
   </div>
 </dialog>

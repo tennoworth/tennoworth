@@ -152,7 +152,7 @@
     <p class="muted">{t('keep.leveledNote')}</p>
   {#if editing}
     <div class="ui-stack">
-      {#if !controller.savedPlan}<p class="ui-notice" data-tone="warn">{t('keep.notLoaded')}</p>{/if}
+      {#if !controller.savedPlan}<p class="ui-notice" data-tone="bad">{t('keep.notLoaded')}</p>{/if}
       <div class="ui-field"><span>{t('keep.partsForSet')}</span>
         <Select label={t('keep.partsForSet')} value={goal} options={goalOptions} onchange={(next) => (goal = next)} disabled={controller.saving} />
       </div>

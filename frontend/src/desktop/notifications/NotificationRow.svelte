@@ -66,7 +66,7 @@
       <details class="schedule-details"><summary>{t('note.timestamps')}</summary><dl><dt>{t('note.inventory')}</dt><dd>{content.inventory_at || t('note.unknown')}</dd><dt>{t('note.pricesLabel')}</dt><dd>{content.price_at || t('note.unknown')}</dd></dl></details>
     </div>
   {:else}<p class="body">{entry.body}</p>{/if}
-  {#if entry.delivery === 'failed'}<p class="ui-notice" data-tone="warn">{t('note.popupFailed')}</p>{/if}
+  {#if entry.delivery === 'failed'}<p class="ui-notice" data-tone="bad">{t('note.popupFailed')}</p>{/if}
   {#if entry.delivery === 'pending'}<p class="evidence">{t('note.popupPending')}</p>{/if}
   <div class="ui-toolbar entry-actions">
     <button class="btn" use:pending={busy} onclick={onopen}>{t(`note.go.${entry.target}`)}</button>

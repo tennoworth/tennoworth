@@ -93,7 +93,7 @@ let marketFreshness = $derived(marketFreshnessBucket(market?.updated_at, display
     
 
     {#if marketError && !market}
-      <div class="ui-notice" data-tone="warn" role="alert">
+      <div class="ui-notice" data-tone="bad" role="alert">
         Couldn't load the market snapshot, so search and the price lists are unavailable right now.
         <button class="btn" onclick={() => (marketAttempt += 1)}>Retry</button>
       </div>
