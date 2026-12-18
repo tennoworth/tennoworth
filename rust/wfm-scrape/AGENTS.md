@@ -167,7 +167,8 @@ item moves to its next candidate on the following run, while a file already
 found keeps its place. When every candidate is a remembered 404, it takes the
 one asked longest ago, so the monthly retry walks them in turn. A slug takes
 one recorded file at most: sources sharing a name are different items (the
-Flawed mods), never a fallback. A part only `path_to_info` names tries its
+Flawed mods), never a fallback, and a Flawed mod (a `Beginner` path segment)
+never pictures or describes the real one by name. A part only `path_to_info` names tries its
 base item before its own name. A name with `&` or `'` tries the bare
 spelling, then the one that keeps them, which is the wiki's usual form. It runs from
 its own daily `tennoworth-art.timer`, never the sweep. The timer fires within

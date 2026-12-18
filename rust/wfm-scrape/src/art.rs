@@ -325,6 +325,7 @@ pub fn item_text(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<Str
         .filter_map(|s| Some((*path_to_slug.get(s.path.as_str())?, *s)));
     let by_name = with_text
         .iter()
+        .filter(|s| !flawed(s))
         .filter_map(|s| Some((*name_to_slug.get(&s.name.to_lowercase())?, *s)));
     for (slug, s) in by_path.chain(by_name) {
         if known.contains(slug) {
@@ -604,17 +605,27 @@ fn guessed_files(name: &str, suffix: &str) -> Vec<String> {
     }
 }
 
+/// A Flawed beginner mod: warframestat names it like the real mod, so matched
+/// by name it would lend its card and weaker stats to the item the market
+/// trades. Only a whole `Beginner` path segment counts; DE also has paths
+/// like `.../WeaponCritChanceModBeginnerExpert` for real mods.
+fn flawed(s: &Source) -> bool {
+    s.path.split('/').any(|segment| segment == "Beginner")
+}
+
 /// Which wiki files may picture each known slug ([`known_slugs`]), most
 /// likely first.
 ///
 /// In order: a file warframestat names for the item's game path, then for its
 /// name; a set and its parts share the set's picture (the wiki only has
 /// generic part icons); a part or set still without one uses the item its name
-/// starts with, a recorded file before a guessed one; an item without a
-/// recorded file uses its name (mods their card, `<Name>Mod.png`); a part then
-/// tries the item its name starts with even when no source names that item; a
-/// relic uses its era's intact icon. A guess never beats a file reached
-/// through a recorded one.
+/// starts with, a recorded file before a guessed one; a part only
+/// `path_to_info` names tries the item its name starts with; an item without
+/// a recorded file uses its name (mods their card, `<Name>Mod.png`); any
+/// other part then tries the item its name starts with even when no source
+/// names that item; a relic uses its era's intact icon. A guess never beats a
+/// file reached through a recorded one, and a slug takes one recorded file,
+/// never a Flawed mod's ([`flawed`]).
 ///
 /// An item warframestat does not list yet (it lags each content update by
 /// days) is guessed from the name and category the snapshot's `path_to_info`
@@ -716,6 +727,7 @@ pub fn candidates(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<St
         .filter_map(|s| Some((s.wiki.as_ref()?, *path_to_slug.get(s.path.as_str())?)));
     let by_name_recorded = sources
         .iter()
+        .filter(|s| !flawed(s))
         .filter_map(|s| Some((s.wiki.as_ref()?, *name_to_slug.get(&s.name.to_lowercase())?)));
     for (file, slug) in by_path.chain(by_name_recorded) {
         if has_recorded.insert(slug) {
@@ -1681,6 +1693,44 @@ mod tests {
         assert_eq!(
             candidates(&market, &sources)["serration"],
             ["SerrationMod.png"]
+        );
+    }
+
+    #[test]
+    fn a_flawed_mod_never_pictures_or_describes_the_real_one() {
+        let market = json!({
+            "items": { "quick_thinking": {} },
+            "catalog": { "quick thinking": "quick_thinking" },
+            "path_to_info": {
+                "/Lotus/Upgrades/Mods/Warframe/QuickThinking": {
+                    "slug": "quick_thinking", "name": "Quick Thinking", "category": "Mods"
+                }
+            }
+        });
+        let sources = vec![Source {
+            stats: vec!["+80% Damage to Energy".into()],
+            ..src(
+                "/Lotus/Upgrades/Mods/Warframe/Beginner/QuickThinkingBeginner",
+                "Quick Thinking",
+                "Mods",
+                Some("FlawedQuickThinkingMod.png"),
+            )
+        }];
+        assert_eq!(
+            candidates(&market, &sources)["quick_thinking"],
+            ["QuickThinkingMod.png"]
+        );
+        assert!(!item_text(&market, &sources).contains_key("quick_thinking"));
+        // A real mod whose path merely contains the word keeps its file.
+        let real = vec![src(
+            "/Lotus/Upgrades/Mods/Rifle/WeaponCritChanceModBeginnerExpert",
+            "Quick Thinking",
+            "Mods",
+            Some("QuickThinkingPrecept.png"),
+        )];
+        assert_eq!(
+            candidates(&market, &real)["quick_thinking"][0],
+            "QuickThinkingPrecept.png"
         );
     }
 
