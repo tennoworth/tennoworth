@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildBrowseIndex,
   searchItems,
+  searchMatches,
   topMovers,
   vaultedTop,
   dispositionChanges,
@@ -142,6 +143,12 @@ describe('searchItems', () => {
 
   it('respects the limit', () => {
     expect(searchItems(m, idx, 'item', 1).length).toBe(1);
+  });
+
+  it('lists a whole-word match above a busier longer word, and counts every match', () => {
+    const { rows, total } = searchMatches(m, idx, 'prime', 1);
+    expect(rows.map((r) => r.slug)).toEqual(['mag_prime_set']);
+    expect(total).toBe(3);
   });
 });
 

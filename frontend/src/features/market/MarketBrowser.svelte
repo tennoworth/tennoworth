@@ -3,14 +3,14 @@
   import { pilotItems, itemPath } from './pages';
   import { keyboard, searchShortcut, tableNavigation } from '../../ui/keyboard.svelte';
   import { buildMetaDrift } from '../../domain/meta-drift';
-  import { baroLocation, humanWindow, plat, wfmItemUrl } from '../../ui/format';
+  import { baroLocation, humanWindow, per100Ducats, plat, wfmItemUrl } from '../../ui/format';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import Rich from '../../ui/Rich.svelte';
   import { onMount, onDestroy, type Snippet } from 'svelte';
   import type { Market } from '../../contracts/data';
   import {
     buildBrowseIndex,
-    searchItems,
+    searchMatches,
     topMovers,
     vaultedTop,
     dispositionChanges,
@@ -20,6 +20,8 @@
     type HandoffRow,
   } from '../../domain/market-browse';
   import Sparkline from '../../ui/Sparkline.svelte';
+  import Pager from '../../ui/Pager.svelte';
+  import { pageWindow } from '../../ui/paging';
   import { hasSparkline } from '../../ui/sparkline';
   import { yearViews, type History, type HistorySeries } from '../../domain/history';
   import { baroPhase, stockIsCurrent } from '../../domain/baro-board';
@@ -34,9 +36,9 @@
   //
   // Every list is a table on the workspace's row anatomy
   // (28px head · 32px rows · mono numbers · same column names), so a visitor
-  // reads the same columns here that the app ranks their inventory by. The
-  // search results carry three ghost columns (Own · Priority · Stack value) that
-  // only the desktop scan can fill; `handoff` renders the same rows completed.
+  // reads the same columns here that the app ranks their inventory by. Own,
+  // Priority and Stack value need the desktop scan; `handoff` renders sample
+  // rows with them filled.
   let {
     market,
     staleness = null,
@@ -99,7 +101,28 @@
 
   // Index + the standing reports are pure derivations of the snapshot.
   let index = $derived(buildBrowseIndex(market));
-  let results = $derived(searchItems(market, index, query, 12));
+  const SEARCH_PREVIEW = 12;
+  // Show all pages through the matches: "prime" alone matches hundreds, each
+  // row with its own sparkline.
+  const SEARCH_PAGE = 50;
+  let resultsAll = $state(false);
+  let resultsPage = $state(0);
+  let search = $derived(resultsAll
+    ? searchMatches(market, index, query, SEARCH_PAGE, resultsPage * SEARCH_PAGE)
+    : searchMatches(market, index, query, SEARCH_PREVIEW));
+  let results = $derived(search.rows);
+  let resultsWindow = $derived(pageWindow(search.total, resultsPage, SEARCH_PAGE));
+  let firstResult = $state<HTMLElement>();
+  // Enter takes the keyboard to the first result. A lone match with a page on
+  // this site opens that page; one that would leave for warframe.market only
+  // takes focus, so the visitor is never sent away by a keypress.
+  function onSearchKey(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || event.isComposing || !results.length) return;
+    const link = firstResult?.querySelector<HTMLAnchorElement>('td.l a');
+    if (!link) return;
+    event.preventDefault();
+    if (search.total === 1 && !link.target) link.click(); else link.focus();
+  }
   let movers = $derived(topMovers(market, index, { minVol: 20, minPrice: 10, limit: 8 }));
   let vaulted = $derived(vaultedTop(market, index, 8));
   let dispoChanges = $derived(dispositionChanges(market, 12));
@@ -186,9 +209,9 @@
   }
 </script>
 
-{#snippet itemCell(r: BrowseRow)}
+{#snippet itemCell(r: BrowseRow, vaultTag = true)}
   <a href={handoff && pilotItems.includes(r.slug) ? itemPath(r.slug) : wfmItemUrl(r.slug)} target={handoff && pilotItems.includes(r.slug) ? undefined : "_blank"} rel="noopener noreferrer" title={r.name}>{r.name}</a>
-  {#if r.vault === 'vaulted'}
+  {#if r.vault === 'vaulted' && vaultTag}
     <span class="tag vaulted" title={t('market.vaultedHelp')}>{t('market.vaulted')}</span>
   {:else if r.vault === 'vaulting-soon'}
     <span class="tag soon" title={t('market.soonHelp')}>{t('market.soon')}</span>
@@ -200,9 +223,9 @@
     {@const y = yearFor(r.slug)}
     {#if y && y.stats.deltaPct != null && Math.abs(y.stats.deltaPct) >= 1}
       {#if y.stats.deltaPct > 0}
-        <span class="up" title={t('market.yearUp', { pct: y.stats.deltaPct.toFixed(0), from: y.stats.baseline, to: y.stats.latest, low: y.stats.low, high: y.stats.high })}>▲{y.stats.deltaPct.toFixed(0)}% {t('market.oneYear')}</span>
+        <span class="up" title={t('market.yearUp', { pct: y.stats.deltaPct.toFixed(0), from: y.stats.baseline, to: y.stats.latest, low: y.stats.low, high: y.stats.high })}>▲{y.stats.deltaPct.toFixed(0)}%</span>
       {:else}
-        <span class="down" title={t('market.yearDown', { pct: Math.abs(y.stats.deltaPct).toFixed(0), from: y.stats.baseline, to: y.stats.latest, low: y.stats.low, high: y.stats.high })}>▼{Math.abs(y.stats.deltaPct).toFixed(0)}% {t('market.oneYear')}</span>
+        <span class="down" title={t('market.yearDown', { pct: Math.abs(y.stats.deltaPct).toFixed(0), from: y.stats.baseline, to: y.stats.latest, low: y.stats.low, high: y.stats.high })}>▼{Math.abs(y.stats.deltaPct).toFixed(0)}%</span>
       {/if}
     {:else}
       <span class="flat">·</span>
@@ -241,20 +264,13 @@
 {#snippet price(v: number | null | undefined)}{plat(v)}{#if plat(v) !== '-'}<span class="unit">p</span>{/if}{/snippet}
 
 <!-- Mini table: Item · Avg · Δ 90d · Trend · Vol 48h (+ Ducats). The price sits
-     beside the name so a phone, which scrolls this table locally, shows it
-     without scrolling; volume is the part that scrolls away. -->
+     beside the name so a phone shows it first; trend and volume hide before it.
+     Number columns size to their content, so a big move ("▲153%") or a busy
+     item's volume is never cut. -->
 {#snippet miniTable(rows: BrowseRow[], sortedKey: 'delta' | 'avg', ducats: boolean, emptyText: string, label: string)}
   {#if rows.length}
     <div class="scroll" use:fitTable use:tableNavigation={label}>
-    <table class="tw fixed mini-table" class:with-ducats={ducats}>
-      <colgroup>
-        <col />
-        <col style="width:3.5rem" />
-        <col style="width:3.75rem" />
-        <col style="width:4.5rem" />
-        <col style="width:4rem" />
-        {#if ducats}<col style="width:4rem" />{/if}
-      </colgroup>
+    <table class="tw mini-table" class:with-ducats={ducats}>
       <thead><tr>
         <th class="l">{t('market.col.item')}</th>
         <th class:sorted={sortedKey === 'avg'} title={t('market.col.avgHelp')}>{t('market.col.avg')}</th>
@@ -266,7 +282,7 @@
       <tbody>
         {#each rows as r (r.slug)}
           <tr>
-            <td class="l">{@render itemCell(r)}</td>
+            <td class="l">{@render itemCell(r, !ducats)}</td>
             <td class="price">{@render price(r.avg)}</td>
             <td>{@render deltaCell(r)}</td>
             <td>{@render trendCell(r, 56, 16)}</td>
@@ -292,10 +308,11 @@
           type="text"
           placeholder={t('market.searchHint')}
           bind:value={query}
-          oninput={scheduleQueryUrl}
+          oninput={() => { resultsAll = false; resultsPage = 0; scheduleQueryUrl(); }}
           use:searchShortcut
           id="item-search"
           aria-label={t('market.search')}
+          onkeydown={onSearchKey}
           onfocus={() => (searchFocused = true)}
           onblur={() => {
             searchFocused = false;
@@ -303,7 +320,7 @@
           }}
         />
       </span>
-      <span class="exp">{t('market.searchAbout')} · {#if keyboard.enabled}<Rich text={t('market.toFocus', { key: keyboard.search })} />{/if}</span>
+      <span class="exp">{t('market.searchAbout')}{#if keyboard.enabled}<span class="key-hint">{' · '}<Rich text={t('market.toFocus', { key: keyboard.search })} /></span>{/if}</span>
       {#if loadHistory}
         <button class="btn xs ghost year-toggle" class:on={showYear} onclick={toggleYear} aria-pressed={showYear}
           title={t('market.yearHelp')}>
@@ -319,56 +336,38 @@
     {#if query.trim()}
       {#if results.length}
         <div class="scroll" use:fitTable use:tableNavigation={t('market.searchTable')}>
-        <table class="tw fixed results">
-          <colgroup>
-            <col />
-            <col style="width:3.75rem" />
-            <col style="width:4.75rem" />
-            <col style="width:3.5rem" />
-            <col style="width:4.25rem" />
-            <col style="width:4.25rem" />
-            <col style="width:4rem" />
-            <col style="width:4rem" />
-            <col style="width:4rem" />
-            <col style="width:3.5rem" />
-            <col style="width:5.5rem" />
-            <col style="width:7rem" />
-          </colgroup>
+        <table class="tw results" bind:this={firstResult}>
           <thead><tr>
-            <th class="l">{t('market.matches', { count: results.length })}</th>
+            <th class="l">{!resultsAll && search.total > results.length ? t('market.matchesOf', { shown: results.length, total: search.total }) : t('market.matches', { count: search.total })}</th>
+            <th title={t('market.col.avgSell')}>{t('market.col.avg')}</th>
             <th title={t('market.col.deltaHelp')}>{t(yearMode ? 'market.col.delta1y' : 'market.col.delta')}</th>
             <th data-drop="1" title={t(yearMode ? 'market.col.trendYear' : 'market.col.trendWeek')}>{t('market.col.trend')}</th>
-            <th data-drop="2" title={t('market.col.avgSell')}>{t('market.col.avg')}</th>
-            <th title={t('market.col.lowAskHelp')}>{t('market.col.lowAsk')}</th>
+            <th data-drop="2" title={t('market.col.lowAskHelp')}>{t('market.col.lowAsk')}</th>
             <th data-drop="2" title={t('market.col.topBuyHelp')}>{t('market.col.topBuy')}</th>
             <th data-drop="3" title={t('market.col.volHelp')}>{t('market.col.vol')}</th>
             <th data-drop="1" title={t('market.col.demandHelp')}>{t('market.col.demand')}</th>
             <th data-drop="2" title={t('market.col.ducatsHelp')}>{t('market.col.ducats')}</th>
-            <th data-drop="1" class="ghost g1" title={t('market.col.ownHelp')}>{t('market.col.own')}</th>
-            <th data-drop="1" class="ghost" title={t('market.col.priorityHelp')}>{t('market.col.priority')}</th>
-            <th data-drop="1" class="ghost" title={t('market.col.stackHelp')}>{t('market.col.stack')}</th>
           </tr></thead>
           <tbody>
             {#each results as r (r.slug)}
               <tr>
                 <td class="l">{@render itemCell(r)}</td>
+                <td class="price">{@render price(r.avg)}</td>
                 <td>{@render deltaCell(r)}</td>
                 <td>{@render trendCell(r, 60, 18)}</td>
-                <td class="price">{@render price(r.avg)}</td>
-                <td>{plat(r.lowSell)}</td>
-                <td>{plat(r.topBuy)}</td>
+                <td>{@render price(r.lowSell)}</td>
+                <td>{@render price(r.topBuy)}</td>
                 <td>{r.vol.toLocaleString(formatLocale())}</td>
                 <td>{ratioText(r.ratio)}</td>
                 <td>{#if r.ducats != null}<span class="ducat">{r.ducats}</span>{:else}<span class="faint">-</span>{/if}</td>
-                <td class="ghost g1">·</td>
-                <td class="ghost">·</td>
-                <td class="ghost">·</td>
               </tr>
             {/each}
           </tbody>
         </table>
         </div>
+        {#if resultsAll}<Pager window={resultsWindow} total={search.total} label={t('market.searchPages')} target={firstResult} onpage={(next) => (resultsPage = next)} />{/if}
         <div class="line">
+          {#if search.total > SEARCH_PREVIEW}<button type="button" class="btn xs" aria-expanded={resultsAll} onclick={() => { resultsAll = !resultsAll; resultsPage = 0; }}>{resultsAll ? t('market.showTop', { count: SEARCH_PREVIEW }) : t('market.browseAll', { count: search.total })}</button>{/if}
           {#if handoff}
             <span class="exp">{t('market.handoffBefore')}<a href="#desktop">{t('market.desktopApp')}</a>{t('market.handoffAfter')}</span>
             <span class="grow"></span>
@@ -413,9 +412,8 @@
     {#if baro && baroState}
       <div class="wrap tw baro">
         <div class="rail">
-          <span class="glyph" aria-hidden="true">⌬</span>
           <h3>{t('baro.title')}</h3>
-          <span class="exp">{baro.location}</span>
+          <span class="exp">{baro.location}{#if baroStock.length && baroStockIsPast} · {t('market.lastStock')}{/if}</span>
         </div>
         <div class="body">
           <div class="clock"><small>{baroState.label}</small>{humanWindow(baroState.windowMs)}</div>
@@ -432,21 +430,20 @@
         </div>
         {#if baroStock.length}
           <div class="scroll" use:fitTable use:tableNavigation={t('market.baroTable')}>
-          <table class="tw fixed baro-stock">
-            <colgroup><col /><col style="width:4rem" /><col style="width:4.5rem" /><col style="width:4.5rem" /></colgroup>
+          <table class="tw baro-stock">
             <thead><tr>
-              <th class="l">{t(baroStockIsPast ? 'market.lastStock' : 'market.stock')}</th>
+              <th class="l">{t('market.col.item')}</th>
               <th data-drop="1" title={t('market.ducatPrice')}>{t('market.col.ducats')}</th>
               <th title={t('baro.col.nowHint')}>{t('baro.col.now')}</th>
-              <th title={t('baro.col.perDucatHint')}>{t('baro.col.perDucat')}</th>
+              <th title={t('baro.col.per100Hint')}>{t('table.col.plat_per_100d')}</th>
             </tr></thead>
             <tbody>
               {#each baroStockAll ? baroStock : baroStock.slice(0, BARO_PREVIEW) as s (s.name)}
                 <tr>
                   <td class="l">{#if s.slug}<a href={wfmItemUrl(s.slug)} target="_blank" rel="noopener noreferrer">{s.name}</a>{:else}{s.name}{/if}</td>
                   <td>{#if s.ducats != null}<span class="ducat">{s.ducats}</span>{:else}<span class="faint">-</span>{/if}</td>
-                  <td class="fg">{s.price != null ? plat(s.price) : '-'}</td>
-                  <td>{s.perDucat != null ? s.perDucat.toLocaleString(formatLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-'}</td>
+                  <td class="price">{@render price(s.price)}</td>
+                  <td>{per100Ducats(s.perDucat)}{#if s.perDucat != null}<span class="unit">p</span>{/if}</td>
                 </tr>
               {/each}
             </tbody>
@@ -531,18 +528,14 @@
     color: var(--fg);
   }
   .lookup .exp.note { flex-shrink: 0; }
-  .year-toggle.on { color: var(--fg); border-color: var(--accent); }
+  /* Pressed reads as the ink inversion, like every other pressed choice. */
+  .year-toggle.on, .year-toggle.on:hover:not(:disabled) { background: var(--ink-bar); color: var(--on-ink); border-color: var(--ink-bar); }
+  /* A touch screen has no key to press. */
+  @media (pointer: coarse) { .key-hint { display: none; } }
   .stale-note { color: var(--warn); }
   .thin-hist { font-size: var(--text-caption); color: var(--muted); font-family: var(--font-body); }
-  /* Below the results table's natural width the panel pans sideways rather
-     than squeezing the Item column. */
-  .results { min-width: 59.25rem; }
-  .mini-table { min-width: 27rem; }
-  .mini-table.with-ducats { min-width: 31rem; }
-  /* Four columns with a wrapping name fit the Baro panel's third of a wide
-     page; narrower, Ducats drops first (Now / p/ducat gives it back), so the
+  /* Narrower, Ducats drops first (Now and the ratio give it back), so the
      price and the ratio the list is ranked by stay in view. */
-  .baro-stock { min-width: 20rem; }
   .dispo-table { min-width: 34rem; }
   .dispo-table strong { font-weight: 600; }
   .context { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
@@ -558,7 +551,6 @@
   }
 
   .baro { display: flex; flex-direction: column; }
-  .baro .glyph { color: var(--fg); font-size: var(--text-body); }
   .baro .body { display: flex; flex-direction: column; gap: var(--s2); }
   .baro .clock {
     font-family: var(--font-mono);

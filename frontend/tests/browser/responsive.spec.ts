@@ -172,7 +172,8 @@ test.describe('hosted responsive layout', () => {
     await expect(results).toBeVisible();
     expect(await results.evaluate((region) => region.scrollWidth <= region.clientWidth + 1)).toBe(true);
     await expect(results).toHaveAttribute('data-fit-note', /^Hidden to fit this window: .*Trend/);
-    for (const kept of ['Low ask', 'Δ 90d']) await expect(results.getByRole('columnheader', { name: new RegExp(`^${kept}`) })).toBeVisible();
+    // The page's price, Avg, stays beside the change; the book hides before it.
+    for (const kept of ['Avg', 'Δ 90d']) await expect(results.getByRole('columnheader', { name: new RegExp(`^${kept}`) })).toBeVisible();
   });
 
   test('movers show the price on a phone without scrolling the table', async ({ page }) => {

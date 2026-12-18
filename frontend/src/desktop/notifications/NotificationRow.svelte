@@ -1,7 +1,7 @@
 <script lang="ts">
   import { busy as pending, focusLater } from '../../ui/keyboard-actions';
   import type { NotificationEntry } from '../../contracts/desktop';
-  import { notificationDate, plat, baroLocation } from '../../ui/format';
+  import { notificationDate, per100Ducats, plat, baroLocation } from '../../ui/format';
   import { announcementSource } from '../../domain/announcements';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   let { entry, now, busy = false, onopen, onread }: {
@@ -38,7 +38,7 @@
         {#if value.best.length}
           <div class="ui-stack best-value">
             <p><strong>{t('note.bestValue')}</strong> · {t(value.prices_stale ? 'note.atStale' : 'note.atSnapshot')}</p>
-            <ul class="digest-list">{#each value.best as pick}<li><span>{pick.name}</span><b>{t('note.perDucat', { price: pick.platPerDucat.toLocaleString(formatLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}</b></li>{/each}</ul>
+            <ul class="digest-list">{#each value.best as pick}<li><span>{pick.name}</span><b>{t('note.per100Ducats', { price: per100Ducats(pick.platPerDucat) })}</b></li>{/each}</ul>
             {#if value.more_tradeable > 0}<p class="evidence">{t('note.moreTradeable', { count: value.more_tradeable })}</p>{/if}
             <p class="evidence">{t('note.prices', { time: stamp(value.price_at) })}</p>
             <p class="keeping-note">{t('note.arrivalWarning')}</p>

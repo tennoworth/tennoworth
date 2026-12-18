@@ -65,6 +65,13 @@ export function plat(
   if (v == null || !Number.isFinite(v)) return '-';
   return platFormat(options.useGrouping !== false).format(Math.round(v));
 }
+/** Platinum per 100 ducats: the one scale every ducat comparison uses, on the
+ *  site and in the app, so "35" on Baro's board and on the ducats page mean
+ *  the same trade. One decimal, so a column of them lines up. */
+export function per100Ducats(platPerDucat: number | null | undefined): string {
+  if (platPerDucat == null || !Number.isFinite(platPerDucat)) return '-';
+  return (platPerDucat * 100).toLocaleString(formatLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
 /** A size or a speed in the user's locale: "12.3 MB", "850 kB/s". */
 export function bytes(v: number, perSecond = false): string {
   const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const;

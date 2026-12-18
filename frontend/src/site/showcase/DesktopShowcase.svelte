@@ -103,28 +103,17 @@
 {#snippet handoffRows()}
       {#if rows.length}
         <div class="scroll" use:fitTable>
-        <table class="tw fixed handoff-table">
-          <colgroup>
-            <col />
-            <col style="width:3.5rem" />
-            <col style="width:3.75rem" />
-            <col style="width:4.75rem" />
-            <col style="width:4rem" />
-            <col style="width:3.5rem" />
-            <col style="width:5.5rem" />
-            <col style="width:7rem" />
-            <col style="width:4rem" />
-          </colgroup>
+        <table class="tw handoff-table">
           <thead><tr>
             <th class="l">Item</th>
             <th data-drop="2">Avg</th>
             <th data-drop="3">Δ 90d</th>
             <th data-drop="1">Trend</th>
             <th data-drop="1">Vol 48h</th>
-            <th class="you y1" title="How many you own - read from your inventory by the scan">Own</th>
-            <th data-drop="3" class="you" title="Priority from price × likely sell-through × bounded DE usage; not expected plat/day">Priority</th>
+            <th data-drop="3" class="you y1" title="How many you own - read from your inventory by the scan">Own</th>
+            <th class="you" title="Priority from price × likely sell-through × bounded DE usage; not expected plat/day">Priority</th>
             <th class="you" title="Sellable copies × the 48 h average trade price">Stack value</th>
-            <th class="you"></th>
+            <th data-drop="3" class="you"></th>
           </tr></thead>
           <tbody>
             {#each rows as r (r.slug)}
@@ -172,8 +161,7 @@
       <FeatureRail embedded ownRows={rows.length ? handoffRows : undefined} />
     </div>
     <div class="side">
-      <table class="tw fixed cmp" aria-label="This site versus the desktop app">
-        <colgroup><col /><col style="width:4.25rem" /><col style="width:6.25rem" /></colgroup>
+      <table class="tw cmp" aria-label="This site versus the desktop app">
         <thead><tr><th class="l">&nbsp;</th><th>Site</th><th>App</th></tr></thead>
         <tbody>
           {#each compare as c (c.what)}
@@ -182,7 +170,7 @@
         </tbody>
       </table>
       <div class="cta">
-        <a class="btn lg primary" href={RELEASES} target="_blank" rel="noopener noreferrer">Windows · .exe</a>
+        <a class="btn lg" href={RELEASES} target="_blank" rel="noopener noreferrer">Windows · .exe</a>
         <button type="button" class="btn lg" onclick={() => openInstall(activeOs === 'windows' ? 'linux' : activeOs)} aria-expanded={installOpen} aria-controls="desktop-install">Linux · AppImage</button>
         <span class="fine">free · open source · reads memory only<br />unsigned Windows build - see Install &amp; verify</span>
       </div>
@@ -291,7 +279,8 @@
   .cta { flex-wrap: wrap; }
   .cta .fine { color: var(--muted); /* informational - --faint is decorative-only */ font-size: var(--text-caption); line-height: 1rem; flex-basis: 100%; }
   .cmp { font-size: var(--text-caption); }
-  .cmp td { height: 1.5rem; font-family: var(--font-body); color: var(--muted); }
+  /* Words wrap so the comparison fits the side column on a phone. */
+  .cmp td { height: 1.5rem; font-family: var(--font-body); color: var(--muted); white-space: normal; }
   .cmp td.l { color: var(--fg); }
   .cmp .ok { color: var(--good); }
   .cmp .no { color: var(--muted); }

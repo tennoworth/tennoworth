@@ -62,7 +62,7 @@ The active look is `yorha`; the resolved modes are `light` and `dark`.
 | Decoration | `--faint`, `--hairline`, `--dot`, `--grid`, `--hatch` | Nonessential ornament only; `--faint` never colours readable text, missing-data dashes included |
 | Boundaries | `--border`, `--rule`, `--rule-ink`, `--hairline` | Solid outer outlines in `--border`; inner dividers are a solid, faded line (`1px var(--rule) var(--hairline)`, or `var(--rule-ink)` where the default look wants the outline colour). A free-standing rule (no box to border) is a 1px background, which WebKit snaps to whole pixels. Dotted and dashed are kept for meaning, never separation: disabled controls, fact tags, estimated dates, add actions and data guides |
 | Emphasis | `--accent`, `--on-accent`, `--ink-bar`, `--on-ink`, `--on-ink-muted` | Use matching foreground/background pairs |
-| Title rails | `--rail-bg`, `--rail-fg`, `--rail-muted`, `--rail-edge` | Panel, card, FAQ and dialog title rails. Light: the ink bar. Dark: a raised `--panel-2` band under a 2px rag rule, because the ink fill is reserved for selected state |
+| Title rails | `--rail-bg`, `--rail-fg`, `--rail-muted`, `--rail-edge`, `--rail-hover` | Panel, card, FAQ and dialog title rails. Light: the ink bar. Dark: a raised `--panel-2` band under a 2px rag rule, because the ink fill is reserved for selected state. `--rail-hover` is the hover fill of a control on a rail |
 | Row interaction | `--row-selected`, `--row-selected-hover` | Restrained selected-table fills; hover preserves selection, focus adds an outline |
 | Meaning | `--good`, `--warn`, `--bad`, `--vault`, `--routine` | One meaning each (see One meaning per colour), then vaulted status and the player's own routines on the Calendar; not decoration |
 | Type | `--font-ui`, `--font-body`, `--font-mono` | Headings/labels, reading, numeric/technical data |
@@ -311,7 +311,7 @@ narrow and enlarged layouts. This is a measured layout value, not a fixed spacer
 
 | Pattern | Contract |
 |---|---|
-| Panels and title rails | Clear heading, restrained inversion, faded internal separation. Panel and dialog titles are always rails; controls may sit in a rail, status chips may not; titles and adjacent status copy may wrap. Anything placed on a rail uses the `--rail-*` pair, whatever its heading level; rail buttons are outlined in that pair rather than filled |
+| Panels and title rails | Clear heading, restrained inversion, faded internal separation. Panel and dialog titles are always rails; controls may sit in a rail, status chips may not; titles and adjacent status copy may wrap. Anything placed on a rail uses the `--rail-*` pair, whatever its heading level; rail buttons are outlined in that pair rather than filled. A hovered rail control takes `--rail-hover` (`--rail-fg` 14% into `--rail-bg`) with `--rail-fg` text, never the paper `--hover` or the ink inversion, which on the light bar is the bar itself; its focus ring is `--rail-fg`. The rail surfaces are one list in `app.css`, repeated in the focus-ring rule and the two hover rules; `design-system.test.ts` keeps the three copies identical, fails when a rule paints `--rail-bg` on a surface missing from the list, and fails when a shared hover that fills a button with paper or ink would outrank the rail hover. A tab group on a rail marks its selected tab as the inversion (`--rail-fg` fill, `--rail-bg` text), as `.ui-segmented` does. Select Controls on rails in the living styleguide's Data state control |
 | Toolbars | Group related controls; allow wrapping without changing the logical or keyboard order. A control row that mixes labelled fields with a button aligns their control edges (bottom-aligned) and gives the button the field height (`btn lg` for 32px inputs) |
 | Tag filters | The Sell view's market tags keep one line: the broadest item types and slots (never rarity, the catch-all weapon, or names), then any selected tag, then a dashed `+ N more` button. It opens a list under the line, closed by Escape, with a box that narrows it as you type (letters running on inside a name, or the start of each name word in any order: "kit jat" finds Jat Kittag) and the tags grouped as the game sorts items: type, slot and class, rarity, relic era, companions, then the mods that belong to one Warframe, weapon or companion. Each group is a bounded `--panel-2` box under its caption; the small groups share a row. Nothing moves under the pointer: a tag picked in the list stays there, pressed, and joins the line when the list closes; Clear and the OR note keep reserved space in the list's search row; a chip reserves its bold width. The filter bars hold their place while the Top picks above them change height (`ui/hold-place.ts`): growth is scrolled away, and a shrink the scroll cannot absorb is held as a gap that later growth fills. Breeds fold into their species (a Huras Kubrow's precepts are kubrow mods), category tags read as words, and names read as the game writes them. Check it in `?preview-desktop&sample=large` |
 | Buttons and links | Clear action labels, consistent emphasis, visible focus; navigation uses links and actions use buttons. Links carry a solid `--faint` underline; inside table cells it shows only on row hover or focus |
@@ -320,7 +320,7 @@ narrow and enlarged layouts. This is a measured layout value, not a fixed spacer
 | Prompt banners | `PromptBanner.svelte` offers something optional that is safe to ignore, such as an opt-in or a support link. It uses the neutral panel with no toned edge, because an invitation is not a warning, and says that ignoring it changes nothing. Its title names the benefit, the body states what happens, and the actions are the accept action, an optional link to the full control, and Not now. A launch shows at most one prompt, never while that launch's automatic “What’s new” is pending or open, and asks are at least a week apart across prompts. Each prompt sets its own delay, launch minimum, gap and ask limit, and may wait for an update launch for its first ask (`frontend/src/desktop/prompts/policies.ts`, highest priority first); showing it counts as an ask, so ignoring it equals Not now, and accepting retires it. Prompts stay out of first run and active trading, and step aside on the view that already holds the full control. Select Prompt banner in the living styleguide's Data state control |
 | Status and notices | Explain what happened, its consequence, and any next action; never rely on color or a transient toast alone for critical information. A 3px left edge is reserved for meaning (toned notices, toned toasts, action-needed notes, Baro's visit window): dashed `--warn` for a caution, solid `--good` or `--bad` for a gain or a failure, solid ink for an action or the visit window. A toast with nothing gained or broken (no watch hit) is info and has no edge; never nest one edged surface in another. Stale market data is a caution: a dashed `--warn` chip in the header and a warn-toned notice, not a red dot; a stale inventory dot is a hollow dashed amber square, and a refresh that failed takes the filled red dot. The pending-batch banner's edge follows its phase: ink while a batch waits to resume, dashed amber only while some listings' outcome is unknown, red when resuming or saving failed |
 | Tables | Preserve meaningful columns and item identity; align comparable numbers. Every table fits its pane through the shared fit steps (see Fitting tables), so the page and the table do not scroll sideways at any supported width. Overlay scrollbars hide that a table scrolls, so a scroll box holding a table that still overflows (enlarged text) fades its right edge while more columns sit beyond it, and drops the fade at the end or when the table fits; the sidebar's view list fades its bottom edge the same way on a short window. Prefer content-sized columns (no `fixed` layout) where numbers and buttons have a natural width, so the item and prose columns take the rest. An item picture and its name sit together in `.item-id`, so a long name wraps beside the picture, not under it. Pictures carry no per-image credit; their source is credited in the Item lists setting, where pictures are turned on, and in the site footer. The price a row is about (`td.price`) is ink at 600 with a quiet unit; volume and other context stay muted. A sortable header is a button inside its `th`, which carries `aria-sort`, and its column is wide enough for the label plus the sort arrow. Column explanations live in one Column guide dialog beside the Columns menu, not in per-header popovers. A table's action column sits beside the item, so Top Picks keeps List and hide in view while price and reason scroll. Select Sell table in the living styleguide's Data state control for the production pattern |
-| Sparklines | `Sparkline.svelte` draws recent medians in ink, a dotted `--faint` rule at the 90-day median, and an ink endpoint dot whose height against that rule shows the move; direction is never coloured. The baseline shares the line's scale, so its distance from the line is honest |
+| Sparklines | `Sparkline.svelte` draws recent medians in ink, a dotted `--faint` rule at the 90-day median, and an ink endpoint dot whose height against that rule shows the move; direction is never coloured. The baseline shares the line's scale, so its distance from the line is honest. Sell's Top picks always show a Trend column beside Low ask, whatever the table's Columns choice, because the 7-day shape helps decide between selling now and waiting. To fit, it hides first (rank 1), before Vol 48h (rank 2) |
 | Meters | `Meter.svelte` shows a share of a whole: a short label, the value in words ("9 of 14"), and an `--ink-bar` fill on one square `--panel-2` track. The words carry the value; a share with nothing to judge yet keeps an empty track and says why ("too recent"). Used for Ledger listing outcomes, Baro's ducats from spares, and the update download (bytes of the size and the current speed, then "Installing" on a full track once the installer runs). Select Meters in the living styleguide's Data state control |
 | Range bars | A spread drawn on a shared scale: a `--muted` hairline from minimum to maximum over a dotted `--faint` track, and a 2px ink tick at the median. Every row in the column uses the same scale (Rivens' DE range column: 1p to 10,000p, logarithmic), so rows compare down the column. The values stay as text beside the bar, which is decorative to assistive technology |
 | Disclosures | `<details>` summaries share one glyph from `app.css`: ▸ closed, ▾ open, in the label face. Menus keep a trailing ▾; `+` marks add actions only. Rail section toggles pair the glyph with Show or Hide. Every caret and marker drawn as text (▸ ▾ ▲ ▼ △ ◂ ◈) comes from IBM Plex Math at the front of each stack, since Plex Sans and Mono have none; add a new shape to its subset (`public/fonts/LICENSES.md`) before using it |
@@ -497,6 +497,25 @@ and a More menu (updates, feedback, project links) sit in the header rather than
 the page body. Sections that are one part of a longer page (Meta Drift on the
 hosted and first-run pages) show their top ten with an in-place Show all; a
 search lifts the limit, and the dedicated desktop view shows everything.
+
+The site's strip names its links in the order the landing runs (Desktop app,
+Calendar, FAQ). Below 35rem it keeps two rows: the brand beside the market's
+age, then Baro's countdown beside one Menu ▾ holding the links; the tagline
+gives way there. Below 23rem, where the brand and the age no longer share a
+row, it takes three: the brand beside Menu, the age, then Baro. The menu is a
+native disclosure, so it works without JavaScript; with it, Escape, a click
+outside or focus leaving closes it. While the snapshot loads the strip holds
+its final height, so the page does not move when the age arrives. Every page
+writes the snapshot time as the desktop app does ("2026-12-15 09:29 UTC").
+
+Market search ranks a name holding the query as a whole word first, then one
+starting a word, then a match inside a word, each by volume, so "prime" lists
+Prime sets and parts before Primed mods. It shows the best twelve under a
+header that counts every match ("12 of N matches"); Browse all pages through
+them 50 at a time, the header then counting every match. Enter in the field moves to the first result, and opens a
+lone match only when it has a page on this site. Its columns follow the
+movers' order (Item, Avg, Δ, Trend, then the book), and number columns size to
+their content so no figure is cut.
 
 The hosted landing opens on one statement in the reading face
 (`--text-statement`; no hero, image or display numerals), then search, the
@@ -832,7 +851,8 @@ DE's range in ink, labelled "Players", so it never reads as DE's figure.
 A hovered or focus-holding table row shows a 6px `--fg` square in its first
 cell's gutter, drawn as a background layer so nothing moves; `table.tw` keeps
 its row rule as the second layer. Secondary `.btn` controls invert to the
-ink pair on hover, matching the selected state.
+ink pair on hover, matching the selected state, except on a title rail, where
+the inversion is the light bar itself and hover is `--rail-hover` instead.
 
 ### Key legend
 
@@ -1044,7 +1064,9 @@ persists (`layout`).
   (`html[data-layout="gaming"]`) and every control is at least 48px tall.
   Text roles and tokens are the shared ones; only the root grows.
 - Six sections in a title rail, in a fixed order: Sell now, Rewards, Orders,
-  Watches, Ledger, Setup. LB and RB step through them; Menu opens Setup.
+  Watches, Ledger, Setup. LB and RB step through them; Menu opens Setup. The
+  selected section's tab is the rail's inversion; a hovered tab takes
+  `--rail-hover`.
 - Watches lists each price watch as a row: its rule, today's price and when it
   last hit. A arms Remove and a second A removes; leaving the row disarms it,
   as Orders arms a fix. X checks every watch now. Adding a watch needs the item
@@ -1067,8 +1089,15 @@ persists (`layout`).
   picture viewer, in Sell now, Watches and Ledger, with its copy buttons; Copy
   name takes the focus so A copies at once. The legend shows the button only
   in those sections; a Ledger trade of several items opens none.
-- Exactly one focused control, drawn as the ink inversion with the row cursor's
-  square, whether focus came from the pad, a key or the pointer. Focus moves by
+- Exactly one focused control, the controller cursor, whether focus came from
+  the pad, a key or the pointer: a 3px outline plus the row cursor's square,
+  and never a fill. A fill means chosen (the selected tab, a primary action),
+  so where the player is never looks like what is chosen, in either theme.
+  The control keeps its own fill under the cursor. The outline is `--fg`
+  (`--rail-fg` on the tab rail), drawn inside a row, which sits in a scrolling
+  list, and outside a tab or action: at least 6.4:1 in light and 8:1 in dark
+  against what it is drawn on. In forced colours the outline and square take
+  the system Highlight. The rule lives once, in `app.css`. Tabs sit far enough apart that a cursor beside the selected tab never touches its fill, and a selected tab reserves its bold width so selecting one moves none of the others. Opening a section, by tab, LB/RB or Page Up/Down, moves the cursor into it: its default control, else its first control, else its heading until a control arrives; the cursor never stays on a tab, which the pad cannot reach. Focus moves by
   direction to the nearest control (`spatial.ts`), and within an open dialog
   only. A, B, X and Y always mean select, back, the section's own action and
   scan; a legend along the foot names them for the section on screen.
@@ -1093,8 +1122,9 @@ persists (`layout`).
   whose clipboard does not reach the game. The code is drawn locally as SVG,
   dark modules on `--qr-light` in both themes because scanners read that way
   round, with a four-module quiet zone and at least 4 pixels a module on the
-  1280 by 800 screen. The living styleguide does not carry Gaming Mode
-  patterns; `gaming-offer.spec.ts` covers both themes at that size.
+  1280 by 800 screen. The living styleguide carries only the section tabs
+  (Controls on rails); `gaming-offer.spec.ts` covers the offer in both themes
+  at that size.
 
 ### In-game notice
 
@@ -1410,9 +1440,17 @@ the production dialog with a fictional upgrade state.
 ## Public selling guides
 
 Public decision pages reuse the hosted shell palette, reading typography,
-`.ui-panel`, title rails, `.ui-toolbar`, and `table.tw`. Prose caps its reading
-width; numerical comparisons stay tables that fit their pane, with keyboard
-skip/scroll controls. No separate marketing palette or decorative
+`.ui-panel`, title rails, `.ui-toolbar`, and `table.tw`, under the landing's
+own status strip and footer (`SiteHeader.svelte`, `SiteFooter.svelte`). Their
+section headings are rails with the square marker, names use `td.l` and prices
+`td.price` with the quiet unit, as on the landing. Prose caps its reading
+width; numerical comparisons stay tables that fit their pane through the
+shared fit steps (`use:fitTable`), with keyboard skip/scroll controls. Every
+ducat comparison, on the site and in the app, is platinum per 100 ducats. A guide
+table fits a 320px screen as built, before the fit runs and without
+JavaScript, so its headings wrap and a secondary fact that would otherwise
+need a column (the ducat cost on the ducats tool) sits under the name in a
+muted caption (`td .sub`). No separate marketing palette or decorative
 hero is introduced. Shared selling-guide navigation links the homepage, sets,
 ducats and equally visible Windows/Linux download information.
 
@@ -1453,10 +1491,15 @@ median above or below the quantity-weighted sum of its component medians? — an
 then hands the reader to current orders or the desktop app. It is not a personal
 sell list and does not expose inventory, earnings or an intended sale.
 
-- Below the quantities, a separate paragraph (never the heading) states what
-  TennoWorth's set rule says on these medians and names the condition that
-  decided it: the lead against the margin the rule asks for, or the set's
-  reported volume against its floor. When the gap is inside the margin either
+- The summary's title is the rule's answer, marked as coming from median
+  prices ("By median prices: sell the set", "By median prices: sell the parts
+  (close)"), so the advice is the loudest line without reading as a live
+  quote: the desktop app applies the same rule to live asks, and the two can
+  differ. Without the rule's answer (no reported set volume) the title is the
+  gap itself. Below the quantities, a separate paragraph states what
+  TennoWorth's set rule says on these medians, with the gap printed once
+  there, and names the condition that decided it: the lead against the
+  margin the rule asks for, or the set's reported volume against its floor. When the gap is inside the margin either
   way, it says the two sales are close instead of presenting a plat or two as a
   clear call. It is phrased as the rule applied to the page's medians, not as
   what the desktop app would do, because the app applies the rule to live
@@ -1468,8 +1511,10 @@ sell list and does not expose inventory, earnings or an intended sale.
   component copies into a claim about listings, buyers or sale speed. The parts
   total is labelled as a quantity-weighted sum, not a bundle median, and the
   48-hour volume is labelled as the set's reported volume only.
-- The snapshot timestamp is the only date shown; per-item observation dates are
-  explicitly unavailable. Missing prices or quantities suppress the verdict and
+- The snapshot timestamp is the only date shown, once, in the summary's head;
+  per-item observation dates are explicitly unavailable. The orders link is
+  the primary action and Copy decision a quiet one; the two prices sit in one
+  `.ui-totals` strip. Missing prices or quantities suppress the verdict and
   keep the known values, orders links and explanation. Ties and parts-positive
   cases use their own wording.
 - `Copy decision` copies the same model-derived text shown in the disclosure,
@@ -1480,7 +1525,8 @@ sell list and does not expose inventory, earnings or an intended sale.
   then shows an ageing notice; shared previews can remain older, so the date is
   part of the answer and the page does not promise that previews and the live
   page agree.
-- The set-versus-components table gains an Orders column only on these set
-  pages, so component order links sit beside the quantities they refer to. The
+- The set-versus-components table gains an orders link after each name only
+  on these set pages, so component order links sit beside the quantities they
+  refer to, at every width. The
   public-guide reference in the living styleguide shows the summary with
   fictional data.

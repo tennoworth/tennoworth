@@ -105,7 +105,7 @@
     width: var(--sidebar);
     border-right: 1px solid var(--border);
   }
-  .statusbar .brand h1[data-shell] {
+  .statusbar .brand :is(h1, .brand-title)[data-shell] {
     margin: 0;
     font-size: var(--text-body);
     font-weight: 700;
@@ -235,7 +235,7 @@
   .statusbar .cell.act .act-label[data-shell] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .statusbar .cell .note[data-shell] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .statusbar .cell a[data-shell] { color: var(--accent); text-decoration: none; }
-  .statusbar .cell a + a[data-shell] { margin-left: var(--s2); }
+  .statusbar .cell:not(.site-menu) a + a[data-shell] { margin-left: var(--s2); }
   .project-link[data-shell] {
     display: inline-flex;
     align-items: center;
@@ -673,16 +673,6 @@
       max-width: none;
       max-height: calc(100dvh - 2rem);
       overflow-y: auto;
-    }
-    /* The market age and Baro countdown each end up on a row of their own on a
-       phone. Before the snapshot loads, "Market -" was short enough to sit
-       beside the brand, so its arrival re-wrapped the strip and moved the page. */
-    main.landing > .statusbar .cell:not(.end)[data-shell] { flex-basis: 100%; }
-    .statusbar .site-links[data-shell] {
-      width: 100%;
-      justify-content: center;
-      border-left: none;
-      border-top: 1px var(--rule) var(--hairline);
     }
     .sfoot[data-shell] { min-width: 0; }
     .sfoot .project-links[data-shell] { max-width: 100%; flex-wrap: wrap; }
