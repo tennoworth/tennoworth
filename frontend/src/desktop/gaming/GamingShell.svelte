@@ -260,6 +260,10 @@
     cursor: pointer;
   }
   .gaming :global(.gm-row:disabled) { cursor: default; border-style: dotted; }
+  /* A blocked pick stays readable and reachable, so the player can still walk
+     the picks; its verb is dotted, as a disabled control's edge is. */
+  .gaming :global(.gm-row[aria-disabled="true"]) { opacity: 1; cursor: default; }
+  .gaming :global(.gm-row[aria-disabled="true"] .gm-verb) { border-style: dotted; }
   .gaming :global(.gm-row.static) { cursor: default; }
   .gaming :global(.gm-row.issue) { box-shadow: inset 3px 0 0 var(--warn); }
   .gaming :global(.gm-main) { display: grid; gap: 0.125rem; flex: 1; min-width: 0; }

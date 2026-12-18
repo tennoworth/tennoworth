@@ -209,3 +209,21 @@ test('live regions are in the page before their first message', async ({ page })
   await expect(page.locator('.toast-group[role="alert"]')).toHaveCount(1);
   await expect(page.locator('.toast-group[role="status"]')).toHaveCount(1);
 });
+
+test('Gaming Mode lets the cursor walk blocked picks', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?preview-desktop&sample=keyring-unavailable&gaming');
+  const notice = page.locator('.gm-notice .gm-action.primary');
+  await expect(notice).toBeVisible({ timeout: 30_000 });
+  const rows = page.locator('.gm-row');
+  await expect(rows.first()).toBeVisible();
+  expect(await rows.first().evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+  await notice.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(rows.first()).toBeFocused();
+  // A on a blocked pick only moves the cursor to the notice, whose label says
+  // what will happen; nothing opens.
+  await page.keyboard.press('Enter');
+  await expect(notice).toBeFocused();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+});

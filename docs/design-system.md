@@ -1011,7 +1011,10 @@ persists (`layout`).
   name takes the focus so A copies at once. The legend shows the button only
   in those sections; a Ledger trade of several items opens none.
 - Exactly one focused control, drawn as the ink inversion with the row cursor's
-  square, whether focus came from the pad, a key or the pointer. Focus moves by
+  square, whether focus came from the pad, a key or the pointer. A pick that
+  cannot be listed yet stays readable and reachable, its
+  verb dotted; A on it moves the cursor to the notice's action, which names
+  what will happen, and X runs that action directly. Focus moves by
   direction to the nearest control (`spatial.ts`), and within an open dialog
   only. A, B, X and Y always mean select, back, the section's own action and
   scan; a legend along the foot names them for the section on screen.

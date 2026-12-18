@@ -55,6 +55,15 @@
   let value = $derived(picks.reduce((sum, p) => sum + price(p) * p.sellable, 0));
   let tradesLeft = $derived(tradeAllowance?.remaining ?? null);
 
+  // A pick that cannot be listed yet hands the cursor to the notice, whose
+  // button names what will happen (a scan, a sign-in, a keep setting); A only
+  // moves there, so a second press is a choice made with that label in view.
+  let noticeAction = $state<HTMLButtonElement>();
+  function choose(p: SellRow) {
+    if (canList) onlist(p);
+    else noticeAction?.focus();
+  }
+
   export function secondary() {
     if (!canList) oncheck();
     else if (ready && picks.length) onlist(picks);
@@ -72,7 +81,7 @@
   {#if hasInventory && !canList}
     <div class="gm-notice" role="status">
       <p>{blockReason}</p>
-      <button type="button" class="gm-action primary" data-pad-default onclick={oncheck}><kbd class="gm-key">X</kbd>{actionLabel ?? t('sell.checkListings')}</button>
+      <button type="button" class="gm-action primary" data-pad-default bind:this={noticeAction} onclick={oncheck}><kbd class="gm-key">X</kbd>{actionLabel ?? t('sell.checkListings')}</button>
     </div>
   {/if}
   {#if hasInventory && adviceError}
@@ -102,7 +111,7 @@
     <ul class="gm-list" data-pad-scroll>
       {#each picks as p, index (p.key ?? p.slug)}
         <li>
-          <button type="button" class="gm-row" data-pad-default={index === 0 && canList ? '' : undefined} disabled={!canList} data-item-slug={p.slug} data-item-name={p.name} onclick={() => onlist(p)} aria-label={t('sell.listItem', { item: p.name })}>
+          <button type="button" class="gm-row" data-pad-default={index === 0 && canList ? '' : undefined} aria-disabled={canList ? undefined : 'true'} data-item-slug={p.slug} data-item-name={p.name} onclick={() => choose(p)} aria-label={t('sell.listItem', { item: p.name })}>
             <span class="gm-main">
               <span class="gm-name">{p.name}</span>
               <span class="gm-sub">{pickReason(p)}</span>
