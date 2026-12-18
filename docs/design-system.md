@@ -451,6 +451,25 @@ the page body. Sections that are one part of a longer page (Meta Drift on the
 hosted and first-run pages) show their top ten with an in-place Show all; a
 search lifts the limit, and the dedicated desktop view shows everything.
 
+The site's strip names its links in the order the landing runs (Desktop app,
+Calendar, FAQ). Below 35rem it keeps two rows: the brand beside the market's
+age, then Baro's countdown beside one Menu ▾ holding the links; the tagline
+gives way there. Below 23rem, where the brand and the age no longer share a
+row, it takes three: the brand beside Menu, the age, then Baro. The menu is a
+native disclosure, so it works without JavaScript; with it, Escape, a click
+outside or focus leaving closes it. While the snapshot loads the strip holds
+its final height, so the page does not move when the age arrives. Every page
+writes the snapshot time as the desktop app does ("2026-12-15 09:29 UTC").
+
+Market search ranks a name holding the query as a whole word first, then one
+starting a word, then a match inside a word, each by volume, so "prime" lists
+Prime sets and parts before Primed mods. It shows the best twelve under a
+header that counts every match ("12 of N matches"); Browse all pages through
+them 50 at a time, the header then counting every match. Enter in the field moves to the first result, and opens a
+lone match only when it has a page on this site. Its columns follow the
+movers' order (Item, Avg, Δ, Trend, then the book), and number columns size to
+their content so no figure is cut.
+
 The hosted landing opens on one statement in the reading face
 (`--text-statement`; no hero, image or display numerals), then search, the
 Rising and Falling movers as twin titled panels, and Vaulted beside Baro's top
@@ -1356,9 +1375,17 @@ the production dialog with a fictional upgrade state.
 ## Public selling guides
 
 Public decision pages reuse the hosted shell palette, reading typography,
-`.ui-panel`, title rails, `.ui-toolbar`, and `table.tw`. Prose caps its reading
-width; numerical comparisons stay tables that fit their pane, with keyboard
-skip/scroll controls. No separate marketing palette or decorative
+`.ui-panel`, title rails, `.ui-toolbar`, and `table.tw`, under the landing's
+own status strip and footer (`SiteHeader.svelte`, `SiteFooter.svelte`). Their
+section headings are rails with the square marker, names use `td.l` and prices
+`td.price` with the quiet unit, as on the landing. Prose caps its reading
+width; numerical comparisons stay tables that fit their pane through the
+shared fit steps (`use:fitTable`), with keyboard skip/scroll controls. Every
+ducat comparison, on the site and in the app, is platinum per 100 ducats. A guide
+table fits a 320px screen as built, before the fit runs and without
+JavaScript, so its headings wrap and a secondary fact that would otherwise
+need a column (the ducat cost on the ducats tool) sits under the name in a
+muted caption (`td .sub`). No separate marketing palette or decorative
 hero is introduced. Shared selling-guide navigation links the homepage, sets,
 ducats and equally visible Windows/Linux download information.
 
@@ -1399,10 +1426,15 @@ median above or below the quantity-weighted sum of its component medians? — an
 then hands the reader to current orders or the desktop app. It is not a personal
 sell list and does not expose inventory, earnings or an intended sale.
 
-- Below the quantities, a separate paragraph (never the heading) states what
-  TennoWorth's set rule says on these medians and names the condition that
-  decided it: the lead against the margin the rule asks for, or the set's
-  reported volume against its floor. When the gap is inside the margin either
+- The summary's title is the rule's answer, marked as coming from median
+  prices ("By median prices: sell the set", "By median prices: sell the parts
+  (close)"), so the advice is the loudest line without reading as a live
+  quote: the desktop app applies the same rule to live asks, and the two can
+  differ. Without the rule's answer (no reported set volume) the title is the
+  gap itself. Below the quantities, a separate paragraph states what
+  TennoWorth's set rule says on these medians, with the gap printed once
+  there, and names the condition that decided it: the lead against the
+  margin the rule asks for, or the set's reported volume against its floor. When the gap is inside the margin either
   way, it says the two sales are close instead of presenting a plat or two as a
   clear call. It is phrased as the rule applied to the page's medians, not as
   what the desktop app would do, because the app applies the rule to live
@@ -1414,8 +1446,10 @@ sell list and does not expose inventory, earnings or an intended sale.
   component copies into a claim about listings, buyers or sale speed. The parts
   total is labelled as a quantity-weighted sum, not a bundle median, and the
   48-hour volume is labelled as the set's reported volume only.
-- The snapshot timestamp is the only date shown; per-item observation dates are
-  explicitly unavailable. Missing prices or quantities suppress the verdict and
+- The snapshot timestamp is the only date shown, once, in the summary's head;
+  per-item observation dates are explicitly unavailable. The orders link is
+  the primary action and Copy decision a quiet one; the two prices sit in one
+  `.ui-totals` strip. Missing prices or quantities suppress the verdict and
   keep the known values, orders links and explanation. Ties and parts-positive
   cases use their own wording.
 - `Copy decision` copies the same model-derived text shown in the disclosure,
@@ -1426,7 +1460,8 @@ sell list and does not expose inventory, earnings or an intended sale.
   then shows an ageing notice; shared previews can remain older, so the date is
   part of the answer and the page does not promise that previews and the live
   page agree.
-- The set-versus-components table gains an Orders column only on these set
-  pages, so component order links sit beside the quantities they refer to. The
+- The set-versus-components table gains an orders link after each name only
+  on these set pages, so component order links sit beside the quantities they
+  refer to, at every width. The
   public-guide reference in the living styleguide shows the summary with
   fictional data.

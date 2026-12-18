@@ -10095,6 +10095,12 @@ msgctxt "inbox.pages"
 msgid "Notification pages"
 msgstr "알림 페이지"
 
+#. In a Baro notice, after an item name: what the item sells for per 100 ducats it costs. price is a number with one decimal.
+#, fuzzy
+msgctxt "note.per100Ducats"
+msgid "{price} plat per 100 ducats"
+msgstr "100두캇당 플래티넘 {price}"
+
 #. Notification category.
 #, fuzzy
 msgctxt "note.cat.trades"
@@ -10244,12 +10250,6 @@ msgstr "마지막 스냅샷 판매가 기준"
 msgctxt "note.atSnapshot"
 msgid "at snapshot asking prices"
 msgstr "스냅샷 판매가 기준"
-
-#. Platinum per ducat.
-#, fuzzy
-msgctxt "note.perDucat"
-msgid "{price}p/ducat"
-msgstr "{price}p/두캇"
 
 #. Note.
 #, fuzzy
@@ -12810,11 +12810,12 @@ msgctxt "baro.calculating"
 msgid "Calculating scrap plan…"
 msgstr "처분 계획 계산 중…"
 
-#. Line above the table.
+#. Line above the table, whose ratio column reads p/100d.
 #, fuzzy
+#| msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
 msgctxt "baro.ranked"
-msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per ducat spent."
-msgstr "{count, plural, other {아이템 #개}} · 두캇당 돌려받는 플래티넘 순."
+msgid "{count, plural, one {# item} other {# items}} · ranked by plat returned per 100 ducats spent."
+msgstr "{count, plural, other {아이템 #개}} · 100두캇당 돌려받는 플래티넘 순."
 
 #. Warning.
 #, fuzzy
@@ -12893,24 +12894,17 @@ msgctxt "baro.col.baseline"
 msgid "90d"
 msgstr "90일"
 
-#. Column header: platinum per ducat.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "baro.col.perDucat"
-msgid "p/ducat"
-msgstr "p/두캇"
-
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
 msgid "The average of up to five of the cheapest asks."
 msgstr "가장 싼 판매가 최대 5개의 평균입니다."
 
-#. Tooltip on the p/ducat column header.
+#. Tooltip on the p/100d column header.
 #, fuzzy
-msgctxt "baro.col.perDucatHint"
-msgid "Platinum the item sells for per ducat it costs. The list is sorted by this."
-msgstr "비용 두캇 1개당 판매 플래티넘입니다. 목록은 이 값으로 정렬됩니다."
+msgctxt "baro.col.per100Hint"
+msgid "Platinum the item sells for per 100 ducats it costs. The list is sorted by this."
+msgstr "비용 100두캇당 판매 플래티넘. 목록은 이 값으로 정렬됩니다."
 
 #. Column header.
 #. Max 12 characters.
@@ -13757,13 +13751,6 @@ msgctxt "market.yearDown"
 msgid "Latest daily median {pct}% below where it was a year ago ({from}p → {to}p; year low {low}p, high {high}p)"
 msgstr "최근 일별 중앙값이 1년 전보다 {pct}% 낮습니다 ({from}p → {to}p, 연중 최저 {low}p, 최고 {high}p)"
 
-#. Unit after a change: over one year.
-#. Max 3 characters.
-#, fuzzy
-msgctxt "market.oneYear"
-msgid "1y"
-msgstr "1년"
-
 #. Tooltip.
 #, fuzzy
 msgctxt "market.medianUp"
@@ -13983,6 +13970,25 @@ msgctxt "market.matches"
 msgid "{count, plural, one {Item · # match} other {Item · # matches}}"
 msgstr "{count, plural, other {아이템 · #개 일치}}"
 
+#. Column header when the table shows only some matches: shown is how many rows it holds, # is every match.
+#, fuzzy
+#| msgid "Item · {shown} of {total} matches"
+msgctxt "market.matchesOf"
+msgid "{total, plural, one {Item · {shown} of # match} other {Item · {shown} of # matches}}"
+msgstr "{total, plural, other {아이템 · #개 중 {shown}개}}"
+
+#. Button under the search results: shows every match, 50 to a page. count is how many matched.
+#, fuzzy
+msgctxt "market.browseAll"
+msgid "Browse all {count}"
+msgstr "{count}개 모두 둘러보기"
+
+#. Screen reader name of the pager under the search results.
+#, fuzzy
+msgctxt "market.searchPages"
+msgid "Search result pages"
+msgstr "검색 결과 페이지"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "market.col.avgSell"
@@ -14028,45 +14034,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "실시간 구매자 ÷ 실시간 판매자 - 1보다 크면 구매자가 더 많음"
 
-#. Column header.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "market.col.own"
-msgid "Own"
-msgstr "보유"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.ownHelp"
-msgid "How many you own - filled by the desktop scan"
-msgstr "보유 수량 - 데스크톱 스캔으로 채워짐"
-
-#. Column header.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "market.col.priority"
-msgid "Priority"
-msgstr "우선순위"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.priorityHelp"
-msgid "Priority from price, likely sell-through, and bounded DE usage - filled by the desktop scan"
-msgstr "가격, 판매 가능성, 제한된 DE 사용량으로 계산한 우선순위 - 데스크톱 스캔으로 채워짐"
-
-#. Column header.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "market.col.stack"
-msgid "Stack value"
-msgstr "총 가치"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "market.col.stackHelp"
-msgid "Sellable copies × the 48 h average trade price - filled by the desktop scan"
-msgstr "판매 가능 수량 × 48시간 평균 거래가 - 데스크톱 스캔으로 채워짐"
-
 #. Text before a link. Keep the trailing space.
 #, fuzzy
 msgctxt "market.handoffBefore"
@@ -14099,8 +14066,9 @@ msgstr "보유 · 우선순위 · 총 가치는 소지품을 스캔하면 채워
 
 #. Empty state.
 #, fuzzy
+#| msgid "No priceable items match “{query}”."
 msgctxt "market.noMatch"
-msgid "No priceable items match “{query}”."
+msgid "No tradeable item matches “{query}”. Check the spelling, or try part of the name."
 msgstr "“{query}”에 해당하는 시세 있는 아이템이 없습니다."
 
 #. Tooltip.
@@ -14111,15 +14079,17 @@ msgstr "최근 가격을 90일 중앙값과 비교합니다. 48시간 판매 20�
 
 #. Section heading.
 #, fuzzy
+#| msgid "▲ Rising"
 msgctxt "market.rising"
-msgid "▲ Rising"
-msgstr "▲ 상승"
+msgid "Rising"
+msgstr "상승"
 
 #. Section heading.
 #, fuzzy
+#| msgid "▼ Falling"
 msgctxt "market.falling"
-msgid "▼ Falling"
-msgstr "▼ 하락"
+msgid "Falling"
+msgstr "하락"
 
 #. Section note.
 #, fuzzy
@@ -14211,17 +14181,12 @@ msgctxt "market.baroTable"
 msgid "Baro stock table"
 msgstr "바로 판매 품목 표"
 
-#. Column header.
+#. Note after Baro’s location when the stock listed is from a past visit.
 #, fuzzy
+#| msgid "Last visit’s stock"
 msgctxt "market.lastStock"
-msgid "Last visit’s stock"
-msgstr "지난 방문 판매 품목"
-
-#. Column header.
-#, fuzzy
-msgctxt "market.stock"
-msgid "Stock"
-msgstr "판매 품목"
+msgid "stock from his last visit"
+msgstr "지난 방문 때의 판매 품목"
 
 #. Tooltip.
 #, fuzzy

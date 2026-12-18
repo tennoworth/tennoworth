@@ -36,7 +36,7 @@ const scaleExceptions: { file: string; selector: string; decl: string; why: stri
   })),
   {
     file: 'src/app.css',
-    selector: 'html[data-look="yorha"] :is(.wrap.tw > .rail :is(h2, h3), .picks-head h3, .view-header h2)::before',
+    selector: 'html[data-look="yorha"] :is(.wrap.tw > .rail :is(h2, h3), .picks-head h3, .view-header h2, .faq > h2, .public-prose h2:not(.decision-title))::before',
     decl: 'margin-right: 0.6em',
     why: 'The title marker is 0.55em square, so its gap scales with the heading it leads, from a caption rail to the view title.',
   },

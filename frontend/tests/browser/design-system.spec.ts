@@ -1024,7 +1024,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.locator('.sidebar').getByRole('button', { name: /^Notifications/ }).click();
     const body = page.locator('.notification-entry .entry-content');
     await expect(body).toContainText('Primed Flow');
-    await expect(body).toContainText('0.29p/ducat');
+    await expect(body).toContainText('28.6 plat per 100 ducats');
     await expect(body.locator('.yield-strip')).toContainText('180d');
     await expect(body).toContainText('Arrival can depress prices; resale is not guaranteed.');
     for (const width of [1440, 768, 320]) {
@@ -1037,7 +1037,7 @@ for (const theme of ['light', 'dark'] as const) {
     const board = page.locator('.board');
     const priced = board.getByRole('row', { name: /Primed Flow/ });
     await expect(priced).toContainText('100p');
-    await expect(priced).toContainText('0.29');
+    await expect(priced).toContainText('28.6p');
     await expect(priced).toContainText('buy · hold');
     await expect(page.locator('.baro-detail')).toContainText('180d');
     await expect(page.locator('.baro-detail')).toContainText('4');

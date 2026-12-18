@@ -121,24 +121,46 @@ pub struct SearchRequest {
     pub names: Vec<(String, Option<f64>)>,
 }
 
-/// Prefix matches above mid-word matches, each by volume, so "primed"
-/// surfaces the "Primed ..." mods before "... Primed ..." parts.
+/// How well a name matches: the query as a whole word ("prime" in "Ash Prime
+/// Set") beats the start of a longer word ("Primed Flow"), which beats a match
+/// inside a word. Within each, a name that starts with the query comes first.
+/// Volume then orders each group, so "prime" lists the busy Prime sets and
+/// parts before the Primed mods, and "primed" still puts "Primed ..." mods
+/// before "Arcane Primed ...".
+fn match_rank(name: &str, query: &str) -> Option<(u8, u8)> {
+    let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+    name.match_indices(query)
+        .map(|(at, found)| {
+            let starts_word = !word(name.get(..at).and_then(|s| s.chars().next_back()));
+            let ends_word = !word(name.get(at + found.len()..).and_then(|s| s.chars().next()));
+            let fit = match (starts_word, ends_word) {
+                (true, true) => 0,
+                (true, false) => 1,
+                _ => 2,
+            };
+            (fit, u8::from(at != 0))
+        })
+        .min()
+}
+
+/// Every matching name, best match first (`match_rank`), each rank by volume.
+/// `limit` caps the list; the page sends the number of names to learn the
+/// full count.
 pub fn search(request: &SearchRequest) -> Vec<usize> {
     if request.query.is_empty() {
         return Vec::new();
     }
     let vol = |i: &usize| request.names.get(*i).and_then(|n| n.1);
-    let by_vol = |a: &usize, b: &usize| desc(vol(a), vol(b));
-    let (mut starts, mut contains) = (Vec::new(), Vec::new());
+    let mut ranked: BTreeMap<(u8, u8), Vec<usize>> = BTreeMap::new();
     for (i, (name, _)) in request.names.iter().enumerate() {
-        match name.find(&request.query) {
-            Some(0) => starts.push(i),
-            Some(_) => contains.push(i),
-            None => {}
+        if let Some(rank) = match_rank(name, &request.query) {
+            ranked.entry(rank).or_default().push(i);
         }
     }
-    let mut found = sorted(starts, &by_vol);
-    found.extend(sorted(contains, &by_vol));
+    let mut found: Vec<usize> = ranked
+        .into_values()
+        .flat_map(|group| sorted(group, &|a: &usize, b: &usize| desc(vol(a), vol(b))))
+        .collect();
     found.truncate(request.limit);
     found
 }
@@ -533,12 +555,13 @@ mod tests {
     }
 
     #[test]
-    fn search_ranks_prefixes_then_volume_and_caps() {
+    fn search_ranks_whole_words_then_word_starts_then_volume() {
         let names = vec![
             ("mag prime set".to_string(), Some(50.0)),
             ("primed continuity".to_string(), Some(200.0)),
             ("primed flow".to_string(), Some(300.0)),
             ("arcane primed".to_string(), Some(900.0)),
+            ("sprimer".to_string(), Some(2000.0)),
         ];
         let found = |query: &str, limit| {
             search(&SearchRequest {
@@ -549,6 +572,9 @@ mod tests {
         };
         assert_eq!(found("primed", 12), vec![2, 1, 3]);
         assert_eq!(found("primed", 1), vec![2]);
+        // The whole word beats the start of a longer one, which beats a busier
+        // match inside a word ("sprimer"), wherever in the name each sits.
+        assert_eq!(found("prime", 12), vec![0, 2, 1, 3, 4]);
         assert_eq!(found("", 12), Vec::<usize>::new());
         assert_eq!(found("zzz", 12), Vec::<usize>::new());
     }
