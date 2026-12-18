@@ -3,6 +3,7 @@
   "median_now",
   "median_90d",
   "avg",
+  "thin_median",
   "vol",
   "ducats",
   "top_buy",

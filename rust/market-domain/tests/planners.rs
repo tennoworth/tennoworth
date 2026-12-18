@@ -374,6 +374,68 @@ fn planners_answer_the_same_from_their_declared_market_keys() {
     assert_eq!(rank(Value::Object(declared)), full, "baro_stock_rank");
 }
 
+/// The snapshot test above only sees a field the bundled snapshot happens to
+/// exercise. A day-old item has no medians, so its one 200p ask is capped by
+/// `thin_median` to 15p; a planner sent only the declared item fields must
+/// price it the same, whatever today's snapshot holds.
+#[test]
+fn planners_price_a_thin_market_the_same_from_the_declared_item_fields() {
+    use market_domain::dispatch::DomainRequest;
+    use serde_json::json;
+    let fields: Vec<String> = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/planners/item-fields.json"
+    ))
+    .unwrap();
+    let thin = json!({"low_sell": 200, "vol": 1, "thin_median": 10, "ducats": 45});
+    let market = json!({
+        "items": {"thin_relic": thin, "thin_part": thin, "thin_set": thin},
+        "relic_rewards": {"thin_relic": [
+            {"reward_slug": "thin_part", "reward_name": "Thin Part", "rarity": "rare", "chance": 10}
+        ]},
+    });
+    let owned = |slug: &str, subtype: Option<&str>| json!({"slug": slug, "name": slug, "count": 2, "subtype": subtype});
+    let inputs = [
+        (
+            "relic_plan",
+            json!({"owned": [owned("thin_relic", Some("intact"))], "limit": 3}),
+        ),
+        (
+            "ducat_plan",
+            json!({"owned": [owned("thin_part", None)], "target": 90, "keepAbove": 1000}),
+        ),
+        (
+            "build_plan",
+            json!({"setSlug": "thin_set", "setName": "Thin Set", "owned": [],
+            "parts": [{"slug": "thin_part", "component_name": "Part"}], "recipes": null}),
+        ),
+    ];
+    let run = |operation: &str, input: &Value, market: &Value| {
+        let mut input = input.clone();
+        input["market"] = market.clone();
+        let request: DomainRequest =
+            serde_json::from_value(json!({"operation": operation, "input": input})).unwrap();
+        serde_json::to_value(request.execute().unwrap()).unwrap()
+    };
+    let keep = |market: &Value, kept: &dyn Fn(&str) -> bool| {
+        let mut market = market.clone();
+        for item in market["items"].as_object_mut().unwrap().values_mut() {
+            item.as_object_mut().unwrap().retain(|key, _| kept(key));
+        }
+        market
+    };
+    let declared = keep(&market, &|key| fields.iter().any(|field| field == key));
+    let unthinned = keep(&market, &|key| key != "thin_median");
+    for (operation, input) in &inputs {
+        let full = run(operation, input, &market);
+        assert_ne!(
+            full,
+            run(operation, input, &unthinned),
+            "{operation}: the case must price through thin_median"
+        );
+        compare(&run(operation, input, &declared), &full, operation);
+    }
+}
+
 /// What the webview's relicPlan sends: the intact rows, their reward tables,
 /// and the items those relics and rewards name.
 fn relic_projection(input: &mut Value, market: &mut serde_json::Map<String, Value>) {
