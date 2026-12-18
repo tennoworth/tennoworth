@@ -8,7 +8,7 @@ import pickFloor from '../../../tests/fixtures/sell-priority/pick-floor.json';
 
 describe('selectPicks', () => {
   // Minimal row shape - real callers pass the full `results` row (name,
-  // slug, clearing_price, …); selectPicks only reads these and timing.
+  // slug, clearing_price, …); selectPicks only reads these and row_advice.
   function row(overrides = {}) {
     return { sellable: 5, patience: false, sell_score: 50, ...overrides };
   }
@@ -27,9 +27,14 @@ describe('selectPicks', () => {
     expect(selectPicks(rows)).toEqual([]);
   });
 
-  it('excludes hold rows, which would sell near their 90-day low', () => {
-    const rows = [row({ sell_score: 500, timing: 'hold' }), row({ sell_score: 400, timing: 'peak', key: 'peak' })];
-    expect(selectPicks(rows).map((r) => r.key)).toEqual(['peak']);
+  it('excludes rows the Advice column says to wait on, and leads with the calendar sell now', () => {
+    const answer = (act, basis) => ({ act, basis, overruled: false });
+    const rows = [
+      row({ sell_score: 500, row_advice: answer('wait', 'price') }),
+      row({ sell_score: 400, row_advice: answer('sell_now', 'price'), key: 'peak' }),
+      row({ sell_score: 30, row_advice: answer('sell_now', 'calendar'), key: 'released' }),
+    ];
+    expect(selectPicks(rows).map((r) => r.key)).toEqual(['released', 'peak']);
   });
 
   it('reads a missing score or quantity as zero', () => {

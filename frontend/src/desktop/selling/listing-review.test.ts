@@ -148,8 +148,12 @@ it('drops live prices when the WFM session changes during a review', async () =>
   expect(c.plan[0].platinum).toBe(20);
 });
 
-it('starts the rows the advisor says to hold left out of a batch, but not one listed alone', () => {
-  const held = { ...rows[0], slug: 'ash_prime_set', key: 'ash_prime_set', name: 'Ash Prime Set', advice: 'hold' as const };
+it('starts the rows the Advice column says to wait on left out of a batch, but not one listed alone', () => {
+  const held = { ...rows[0], slug: 'ash_prime_set', key: 'ash_prime_set', name: 'Ash Prime Set', row_advice: { act: 'wait' as const, basis: 'calendar' as const, overruled: false } };
+  // A dip's Wait holds a row back like the calendar's; a reprint note does not.
+  const dip = { ...rows[0], slug: 'dip', key: 'dip', row_advice: { act: 'wait' as const, basis: 'price' as const, overruled: false } };
+  const reprint = { ...rows[0], slug: 'reprint', key: 'reprint', row_advice: { act: null, basis: 'calendar' as const, overruled: false } };
+  expect(setup([dip, reprint]).c.plan.map(r => [r.slug, r.include, r.held])).toEqual([['dip', false, true], ['reprint', true, false]]);
   const { c } = setup([rows[0], held]);
   expect(c.plan.map(r => [r.slug, r.include, r.held])).toEqual([['primed_flow', true, false], ['ash_prime_set', false, true]]);
   expect(c.selectedCount).toBe(1);

@@ -541,6 +541,7 @@
     "expected": {
       "example_prime_part": {
         "advice": "sell_now",
+        "cause": {"kind": "released", "days": 19},
         "reasons": [
           "released 19 d ago - new-prime prices decay toward a floor over the first weeks",
           "30 d move -20%"
@@ -548,6 +549,7 @@
       },
       "example_prime_set": {
         "advice": "sell_now",
+        "cause": {"kind": "released", "days": 19},
         "reasons": [
           "released 19 d ago - new-prime prices decay toward a floor over the first weeks"
         ]

@@ -33,7 +33,7 @@ export interface ListingCandidate {
   bulk?: boolean;
   session?: SessionConstraint;
   market?: MarketItemEntry;
-  /** The calendar advisor's verdict on the row: a row it says to hold
-   *  starts left out of a batch, for the player to tick back in. */
-  advice?: 'sell_now' | 'hold' | 'neutral' | null;
+  /** The Sell table's answer for the row: a row it says to wait on starts
+   *  left out of a batch, for the player to tick back in. */
+  row_advice?: import('./generated/web').RowAdvice | null;
 }

@@ -2525,6 +2525,82 @@ msgctxt "table.advice.neutral"
 msgid "neutral"
 msgstr "中性"
 
+#. Advice column, the muted reason under "Sell now".
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.why.peak"
+msgid "near 90-day high"
+msgstr "接近90天高点"
+
+#. Advice column, the muted reason under "Wait".
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.why.hold"
+msgid "dip near 90-day low"
+msgstr "接近90天低点的回调"
+
+#. Advice column, a muted reason with no verdict: the price is near its low while it sells at three times its normal pace.
+#. Max 26 characters.
+#, fuzzy
+msgctxt "table.why.drop"
+msgid "falling on heavy selling"
+msgstr "大量抛售中下跌"
+
+#. Advice column, muted line under a "Wait" or a reprint note from the prime calendar when the price is near its 90-day high.
+#, fuzzy
+msgctxt "table.overruled.sell"
+msgid "price alone: sell now"
+msgstr "仅看价格：立即出售"
+
+#. Advice column, the muted reason under "Sell now": a new prime. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.released"
+msgid "released {days} d ago"
+msgstr "{days}天前发布"
+
+#. Advice column, the muted reason under "Sell now": the prime returned to the drop tables for good. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.unvaulted"
+msgid "unvaulted {days} d ago"
+msgstr "{days}天前解除入库"
+
+#. Advice column, the muted reason: Prime Resurgence sells this prime until the date. Resurgence is a game event (Prime Resurgence).
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.reprint"
+msgid "Resurgence until {date}"
+msgstr "复兴至{date}"
+
+#. Advice column, the muted reason: relics Prime Resurgence sells drop this item until the date. Resurgence is a game event (Prime Resurgence).
+#. Max 28 characters.
+#, fuzzy
+msgctxt "table.cause.relicReprint"
+msgid "Resurgence relics until {date}"
+msgstr "复兴遗物至{date}"
+
+#. Advice column, the muted reason under "Wait": vaulted recently, and prices usually keep climbing for months. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.postVault"
+msgid "vaulted {days} d ago"
+msgstr "入库{days}天"
+
+#. Advice column, the muted reason under "Sell now": the price is close to its highest in a year.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.yearHigh"
+msgid "{pct}% of 1-year high"
+msgstr "一年高点的{pct}%"
+
+#. Advice column, the muted reason under "Wait": the prime is expected to leave the drop tables soon. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.vaultSoon"
+msgid "vaults in ~{days} d"
+msgstr "约{days}天后入库"
+
 #. Badge: Baro gives more for this than the market.
 #. Max 6 characters.
 #, fuzzy

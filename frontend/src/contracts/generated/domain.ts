@@ -32,6 +32,8 @@ export type BuildResult = { plan: BuildPlan, cheapest: BuildPath | null, };
 
 export type CatalogItem = { name: string, category: string | null, };
 
+export type Cause = { "kind": "released", days: number, } | { "kind": "unvaulted", date: string, days: number, } | { "kind": "reprint", until: string, } | { "kind": "relic_reprint", until: string, } | { "kind": "post_vault", days: number, } | { "kind": "year_high", pct: number, high: number, } | { "kind": "vault_soon", date: string, days: number, } | { "kind": "settled" };
+
 export type CompleteSet = { set_slug: string, set_name: string,
 /**
  * Whole sets the owned parts make.
@@ -308,6 +310,6 @@ loadouts: Array<LoadoutName>,
  */
 unplaced: number, };
 
-export type Verdict = { advice: Advice, reasons: Array<string>, };
+export type Verdict = { advice: Advice, cause: Cause, reasons: Array<string>, };
 
 export type YearStats = { latest: number, latestIdx: number, baseline: number, deltaPct: number | null, high: number, low: number, tradedDays: number, };

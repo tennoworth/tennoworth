@@ -4,6 +4,7 @@
   const { desktopTradeSessionState, desktopLiveTopPrices, listenForTauriEvent, evaluateTradeSession } = useDesktopServices();
   import { onMount, onDestroy, untrack, type Snippet } from 'svelte';
   import BuyerAlternatives from './BuyerAlternatives.svelte';
+  import { setAnswer } from './advice';
   import { busy, focusLater, roving } from '../../ui/keyboard-actions';
   import { LiveTopController } from './live-top.svelte';
   const liveTop = new LiveTopController({ desktopLiveTopPrices, listenForTauriEvent });
@@ -92,7 +93,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     key: r.key, slug: r.slug, name: r.name, owned: r.owned, leveled: r.leveled,
     sellable: Math.min(r.sellable, copiesFree(r.slug)), subtype: r.subtype,
     ...(r.subtype ? {} : listedOn(r.slug)),
-    type: r.type, hold: r.timing === 'hold' || r.advice === 'hold',
+    type: r.type, hold: r.row_advice?.act === 'wait',
     bulk: sessionData?.bulk_slugs.includes(r.slug) ?? false,
     supported: sessionData?.supported_slugs == null ? undefined : sessionData.supported_slugs.includes(r.slug),
     market: { ...market!.items[r.slug], ...livePrices[r.slug] },
@@ -116,7 +117,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
       key: slug, slug, name: `${market.set_to_parts?.[slug]?.name ?? slug} Set`,
       // The parts back a set's listing too, so the sets they make count it.
       owned: setReferences.find(set => set.slug === slug)?.owned ?? 0,
-      sellable: copiesFree(slug), ...listedOn(slug), leveled: 0, subtype: null, type: 'Set', hold: advice.get(slug)?.advice === 'hold',
+      sellable: copiesFree(slug), ...listedOn(slug), leveled: 0, subtype: null, type: 'Set', hold: setAnswer(advice.get(slug))?.act === 'wait',
       bulk: false, supported: true, components, market: { ...market.items[slug], ...livePrices[slug] } }));
     return [...parts, ...sets];
   });

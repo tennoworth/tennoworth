@@ -203,7 +203,9 @@ test('open editors and disclosures survive resizing in both directions', async (
     await expect(quantity).toHaveValue(edited);
     expect(await review.locator('.scroll').evaluate(element => element.clientHeight)).toBeGreaterThanOrEqual(80);
     await review.locator('.scroll').evaluate(element => { element.scrollLeft = element.scrollWidth; });
-    await review.getByRole('button', { name: /^Send \d+ listings$/ }).click({ trial: true });
+    // A dip the Advice column says to wait on starts unticked, so the sample
+    // may send a single listing.
+    await review.getByRole('button', { name: /^Send \d+ listings?$/ }).click({ trial: true });
   }
   await review.getByRole('button', { name: 'Cancel' }).click();
   await page.locator('.filter-disclosure > summary').click();
