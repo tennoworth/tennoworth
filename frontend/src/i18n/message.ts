@@ -126,7 +126,8 @@ export type RichTag = 'em' | 'b' | 'code' | 'kbd' | 'good' | 'bad';
 
 /** Split formatted text on <em>, <b>, <code>, <good> and <bad> so a template
  *  renders them as elements; the text itself is never parsed as HTML. <good>
- *  and <bad> are bold text in the gain or loss colour. */
+ *  is bold text in the gain colour; <bad> is bold ink, since a cost or a loss
+ *  is not a failure and red means something broke. */
 export function richParts(text: string): { text: string; tag: RichTag | null }[] {
   return text.split(/(<(?:em|b|code|kbd|good|bad)>.*?<\/(?:em|b|code|kbd|good|bad)>)/).filter(Boolean).map(part => {
     const tagged = /^<(em|b|code|kbd|good|bad)>(.*)<\/\1>$/.exec(part);
