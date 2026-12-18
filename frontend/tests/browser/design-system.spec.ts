@@ -453,7 +453,7 @@ test('selling tables label pick facts and retain readable item identities', asyn
   await page.goto('/?preview-desktop&sample');
   await page.locator('.sidebar').getByRole('button', { name: /^Sell/ }).click();
   const picks = page.getByRole('region', { name: 'Top picks', exact: true });
-  await expect(picks.getByRole('columnheader')).toHaveText(['Item', 'Actions', 'Low ask', 'Vol 48h', 'Why list now']);
+  await expect(picks.getByRole('columnheader')).toHaveText(['Item', 'Actions', 'Low ask', 'Trend', 'Vol 48h', 'Why list now']);
   for (const selector of ['.picks-table td:first-child', '.results tbody td:first-child']) {
     const widths = await page.locator(selector).evaluateAll(cells => cells.map(cell => cell.getBoundingClientRect().width));
     expect(widths.length).toBeGreaterThan(0);
