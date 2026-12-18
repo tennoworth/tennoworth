@@ -20,6 +20,7 @@
   import Rich from '../../ui/Rich.svelte';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { holdPlace } from '../../ui/hold-place';
+  import { rowAdvice, type RowAdvice } from './advice';
   import type { MessageKey } from '../../i18n/en';
 
   interface ColumnBase {
@@ -27,6 +28,9 @@
     labelKey: MessageKey;
     align: 'left' | 'right';
     width: number;   // rem; 0 = takes the remainder
+    /** Width from fit step SHORT_FROM_STEP, where the column's explanation
+     *  line moves into its tooltip so rows keep one height. */
+    shortWidth?: number;
     /** Hides from fit step `drop + 1` when the pane is too narrow (ui/table-fit.ts). */
     drop?: number;
     /** Starts a group of columns: holdings, the ranking, the market, the advice. */
@@ -115,14 +119,16 @@
   // Compact is the denser default; Comfortable restores the shipped 8px cell padding.
   const display = useDisplay();
 
-  // Badge filters: multi-select is OR ("show me peaks and holds"); empty = no filter.
+  // Filter chips: multi-select is OR ("show me dips and slow sellers"); empty = no filter.
+  // The price-position chips filter on the reason the Advice column gives, so
+  // they take its verdict's colour: near high reads as Sell now, dip as Wait.
   type PillKey = 'peak' | 'hold' | 'drop' | 'patience' | 'crowded' | 'vaulted' | 'vaulting-soon' | 'aug';
-  // `what` is the badge's meaning, shown in the chip tooltip: the labels alone
+  // `what` is the chip's meaning, shown in its tooltip: the labels alone
   // read as insider shorthand.
   const PILL_DEFS: { key: PillKey; label: MessageKey; cls: string; what: MessageKey }[] = [
     { key: 'peak', label: 'table.pill.peak', cls: 'peak', what: 'table.pill.peak.what' },
-    { key: 'hold', label: 'table.pill.hold', cls: 'hold', what: 'table.pill.hold.what' },
-    { key: 'drop', label: 'table.pill.drop', cls: 'drop', what: 'table.pill.drop.what' },
+    { key: 'hold', label: 'table.pill.hold', cls: 'wait', what: 'table.pill.hold.what' },
+    { key: 'drop', label: 'table.pill.drop', cls: 'falling', what: 'table.pill.drop.what' },
     { key: 'patience', label: 'table.pill.patience', cls: 'patience', what: 'table.pill.patience.what' },
     { key: 'crowded', label: 'table.pill.crowded', cls: 'crowded', what: 'table.pill.crowded.what' },
     { key: 'vaulted', label: 'table.pill.vaulted', cls: 'vaulted', what: 'table.pill.vaulted.what' },
@@ -175,10 +181,12 @@
 
   interface BadgeDef { cls: string; label: string; title: string; }
 
-  // Ordered per-row status badges - same source facts as rowPills, rendered as
-  // inline outlined chips next to the item name. Capped in the template to
-  // BADGE_CAP visible + a "+N" overflow trigger so a row carrying every badge
-  // does not crowd the name.
+  // Ordered per-row fact tags, rendered as inline outlined chips next to the
+  // item name. What to do about the row is the Advice column's alone. Capped
+  // in the template to BADGE_CAP visible + a "+N" overflow trigger so a row
+  // carrying every tag does not crowd the name; a verdict shown beside the
+  // name takes one of those slots first. It moves there when the Advice
+  // column is hidden, and on a set row, whose Advice cell holds set or parts.
   function rowBadges(r: Row): BadgeDef[] {
     const out: BadgeDef[] = [];
     if (r.set) out.push({ cls: 'set', label: t('table.pill.set'), title: t('table.badge.set', { parts: r.set.parts }) });
@@ -199,18 +207,14 @@
     if (r.crowded) {
       out.push({ cls: 'crowded', label: t('table.pill.crowded'), title: t('table.badge.crowded') });
     }
-    if (r.timing === 'hold') {
-      out.push({ cls: 'hold', label: t('table.pill.hold'), title: t('table.badge.hold') });
-    } else if (r.timing === 'drop') {
-      out.push({ cls: 'drop', label: t('table.pill.drop'), title: t('table.badge.drop') });
-    } else if (r.timing === 'peak') {
-      out.push({ cls: 'peak', label: t('table.pill.peak'), title: t('table.badge.peak') });
-    }
     return out;
   }
   const BADGE_CAP = 2;
   /** A set's verdict and a part's "in set" share the Advice column. */
-  const hasAdviceCell = (r: Row) => !!(r.advice || r.set || r.in_sets);
+  const hasAdviceCell = (r: Row) => !!(rowAdvice(r) || r.set || r.in_sets);
+
+  const VERDICT_LABEL = { sell: 'table.verdict.sell', wait: 'table.verdict.wait' } as const;
+  const NOTE_LABEL = { falling: 'table.pill.drop', reprint: 'table.note.reprint' } as const;
   // Why parts won, when it was not the price: the set's margin or its market.
   function setVerdictTitle(set: NonNullable<Row['set']>): string {
     if (set.setWins) return t('table.set.winsTitle', { plat: Math.round(set.gap), vol: set.setVol });
@@ -308,7 +312,7 @@
     { key: 'volume_48h', labelKey: 'table.col.volume_48h', align: 'right', width: 5.5, drop: 3 },
     { key: 'ratio', labelKey: 'table.col.ratio', align: 'right', width: 5.75, drop: 1 },
     { key: 'usage', labelKey: 'table.col.usage', align: 'left', width: 7.5, noSort: true, drop: 1 },
-    { key: 'advice', labelKey: 'table.col.advice', align: 'left', width: 5.5, drop: 3, group: true },
+    { key: 'advice', labelKey: 'table.col.advice', align: 'left', width: 9.5, shortWidth: 5.5, drop: 3, group: true },
     { key: 'ducats', labelKey: 'table.col.ducats', align: 'right', width: 5.5 },
     { key: 'plat_per_100d', labelKey: 'table.col.plat_per_100d', align: 'right', width: 5, drop: 3 },
     { key: 'raw_value', labelKey: 'table.col.raw_value', align: 'right', width: 7, drop: 3 },
@@ -358,28 +362,40 @@
   // widths: fixed layout cannot be measured into fitting.
   let paneWidth = $state(0);
   const rootRem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const floorAt = (step: number) => columns.reduce((sum, c) => sum + (hidesAt(c.drop ?? 0, step) ? 0 : c.width ?? 0), 0)
+  /** Advice keeps its reason line through step 1, which only narrows Item, and
+   *  gives it up together with Trend at step 2: at the 1200px minimum the
+   *  verdict alone fits beside the columns the window kept before. */
+  const SHORT_FROM_STEP = 2;
+  const widthAt = (c: ColumnDef, step: number) => (step >= SHORT_FROM_STEP ? c.shortWidth ?? c.width : c.width);
+  const floorAt = (step: number) => columns.reduce((sum, c) => sum + (hidesAt(c.drop ?? 0, step) ? 0 : widthAt(c, step)), 0)
     + (step === 0 ? ITEM_FLOOR_REM : ITEM_NARROW_REM);
   let fitAt = $derived(paneWidth > 0 ? fitStep((step) => floorAt(step) * rootRem() <= paneWidth + 1, MAX_DROP_RANK + 1) : 0);
   let shownColumns = $derived(columns.filter((c) => !hidesAt(c.drop ?? 0, fitAt)));
+  let adviceShort = $derived(fitAt >= SHORT_FROM_STEP);
+  // Wherever the Advice column is not on screen (a preset or the Columns menu
+  // left it out, or a fit step hid it), the verdict moves beside the name.
+  let adviceBesideName = $derived(!shownColumns.some((c) => c.key === 'advice'));
   let fittedNote = $derived(fitNote(columns.filter((c) => hidesAt(c.drop ?? 0, fitAt)).map((c) => c.label)));
   let floorRem = $derived(floorAt(fitAt));
 
   // A preset can carry a default sort (the Ducats preset ranks by
-  // plat-per-100-ducats ascending - best ducat trades first). Re-passing an
-  // equivalent sort must not release a scan hold; writes go inside untrack()
-  // so they don't re-trigger this effect, and a later user header click holds
-  // until the next preset switch.
-  let appliedPresetSort: string | null = null;
+  // plat-per-100-ducats ascending - best ducat trades first). Each press of a
+  // preset hands over a new object and applies it again, so the preset's own
+  // order comes back after a header click; the same object passed again (a
+  // scan) leaves a held order alone.
+  let appliedPresetSort: TableSort | null = null;
+  // The sort a missing column pushed aside: the Advice column is absent until
+  // the rows that fill it arrive, and the order the preset asked for returns
+  // with it unless the player picked another meanwhile.
+  let displacedSort: TableSort | null = null;
   $effect(() => {
-    const key = presetSort?.key;
-    const dir = presetSort?.dir;
-    if (key == null || dir == null) return;
+    const next = presetSort;
+    if (next == null) return;
     untrack(() => {
-      const signature = `${key}|${dir}`;
-      if (signature === appliedPresetSort) return;
-      appliedPresetSort = signature;
-      sort = { key, dir }; heldOrder = null;
+      if (next === appliedPresetSort) return;
+      appliedPresetSort = next;
+      displacedSort = null;
+      sort = { key: next.key, dir: next.dir }; heldOrder = null;
     });
   });
 
@@ -389,14 +405,19 @@
   $effect(() => {
     const cols = columns;
     untrack(() => {
+      if (displacedSort && cols.some((c) => c.key === displacedSort!.key)) {
+        sort = displacedSort; displacedSort = null; heldOrder = null;
+        return;
+      }
       if (!cols.find((c) => c.key === sortKey)) {
         const fallback = cols.find((c): c is SortableColumn => c.align === 'right' && !c.noSort);
-        if (fallback) { sort = { key: fallback.key, dir: sort.dir }; heldOrder = null; }
+        if (fallback) { displacedSort ??= sort; sort = { key: fallback.key, dir: sort.dir }; heldOrder = null; }
       }
     });
   });
 
   function setSort(key: SellSortKey): void {
+    displacedSort = null;
     heldOrder = null;
     if (sortKey === key) sort = { key: sortKey, dir: sortDir === 1 ? -1 : 1 };
     else sort = { key, dir: key === 'name' ? 1 : -1 };
@@ -477,7 +498,7 @@
 {#snippet colgroup()}
   <colgroup>
     {#each shownColumns as col (col.key)}
-      <col style={col.width ? `width:${col.width}rem` : undefined} />
+      <col style={col.width ? `width:${widthAt(col, fitAt)}rem` : undefined} />
     {/each}
   </colgroup>
 {/snippet}
@@ -505,13 +526,23 @@
 
 <!-- One cell renderer for data rows AND pick rows, so the two tables can never
      disagree about what a column shows. -->
-{#snippet cell(r: Row, col: ColumnDef, d: number)}
+{#snippet verdictTag(advice: RowAdvice)}
+  {#if advice.verdict}
+    <span class="tag {advice.verdict === 'sell' ? 'advice-sell_now' : 'wait'}" title={advice.title}>{t(VERDICT_LABEL[advice.verdict])}<span class="sr-only">: {advice.why}</span></span>
+  {:else if advice.note}
+    <span class="tag {advice.note}" title={advice.title}>{t(NOTE_LABEL[advice.note])}<span class="sr-only">: {advice.why}</span></span>
+  {/if}
+{/snippet}
+
+{#snippet cell(r: Row, col: ColumnDef, d: number, verdictBesideName = false)}
   {#if col.key === 'usage'}
     <!-- Usage share + liquidity read. Sits beside price because its only job
          is to separate two rows that look identical on price and spread. -->
     {#if r.demand}<DemandCell demand={r.demand} />{:else}<span class="muted">-</span>{/if}
   {:else if col.key === 'name'}
     {@const badges = rowBadges(r)}
+    {@const besideName = verdictBesideName || r.set ? rowAdvice(r) : null}
+    {@const cap = besideName ? BADGE_CAP - 1 : BADGE_CAP}
     {@const rowKey = r.key ?? r.slug}
     <span class="name-clip">
       <ItemArt slug={r.slug} name={r.name || r.slug} />
@@ -522,11 +553,12 @@
           rel="noopener noreferrer"
           >{r.name || r.slug}</a
         >{#if tierText(r.rank, r.variant)}<span class="muted">{' · '}{tierText(r.rank, r.variant)}</span>{/if}
-        {#each badges.slice(0, BADGE_CAP) as b}
+        {#if besideName}{@render verdictTag(besideName)}{/if}
+        {#each badges.slice(0, cap) as b}
           <span class="tag {b.cls}" title={b.title}>{b.label}</span>
         {/each}
-        {#if badges.length > BADGE_CAP}
-          {@const hiddenCount = badges.length - BADGE_CAP}
+        {#if badges.length > cap}
+          {@const hiddenCount = badges.length - cap}
           <button
             type="button"
             class="tag badge-overflow-btn"
@@ -538,9 +570,9 @@
         {#if r.in_use && r.used_by}{@render usedByLine(r, r.used_by, rowKey)}{/if}
       </span>
     </span>
-    {#if badges.length > BADGE_CAP && openBadgeOverflow === rowKey}
+    {#if badges.length > cap && openBadgeOverflow === rowKey}
       <span class="badge-overflow-popover" role="tooltip">
-        {#each badges.slice(BADGE_CAP) as b}
+        {#each badges.slice(cap) as b}
           <span class="tag {b.cls}" title={b.title}>{b.label}</span>
         {/each}
       </span>
@@ -582,12 +614,21 @@
   {:else if col.key === 'advice' && r.in_sets && r.sellable === 0}
     <span class="tag set-verdict" title={t('table.set.inSetTitle', { count: r.in_sets })}>{t('table.set.inSet')}</span>
   {:else if col.key === 'advice'}
-    {#if r.advice}
-      <span class="tag advice advice-{r.advice}" title={(r.advice_reasons ?? []).join(' · ')}>
-        {r.advice === 'sell_now' ? t('table.advice.sell_now') : r.advice === 'hold' ? t('table.advice.hold') : r.advice === 'neutral' ? t('table.advice.neutral') : r.advice}
+    {@const advice = rowAdvice(r)}
+    {#if advice}
+      <span class="advice" class:tight={fitAt > 0} title={advice.title}>
+        {#if advice.verdict}
+          <span class="verdict {advice.verdict}">{t(VERDICT_LABEL[advice.verdict])}</span>
+        {:else if adviceShort && advice.note}
+          <span class="why">{t(NOTE_LABEL[advice.note])}</span>
+        {/if}
+        {#if adviceShort}
+          <span class="sr-only">{advice.why}{#if advice.overruled}{' · '}{advice.overruled}{/if}</span>
+        {:else}
+          {#if advice.why}<span class="why">{advice.why}</span>{/if}
+          {#if advice.overruled}<span class="why">{advice.overruled}</span>{/if}
+        {/if}
       </span>
-    {:else}
-      <span class="muted">·</span>
     {/if}
   {:else if col.key === 'ducats'}
     {#if r.ducats != null}
@@ -819,7 +860,7 @@
         {@const d = rowDelta(r)}
         <tr class:row-dim={r.sellable <= 0}>
           {#each shownColumns as col (col.key)}
-            <td class="{col.align} col-{col.key}" data-group={col.group ? '' : undefined} data-key={sortKey === col.key ? '' : undefined}>{@render cell(r, col, d)}</td>
+            <td class="{col.align} col-{col.key}" data-group={col.group ? '' : undefined} data-key={sortKey === col.key ? '' : undefined}>{@render cell(r, col, d, adviceBesideName)}</td>
           {/each}
         </tr>
       {/each}
@@ -1240,8 +1281,17 @@
     border-radius: var(--radius-panel);
     box-shadow: var(--shadow-pop);
   }
-  /* Alone in its cell, so no leading gap; the reasons live in the title. */
-  .tag.advice { margin-inline-start: 0; cursor: help; }
+  /* One answer per row: the verdict word, then its reason on quiet lines of
+     its own. A price reason fits beside the verdict in the row's own height;
+     a calendar cause may take a second line until the table starts to
+     narrow. The full reasons and numbers are the title. */
+  .advice { display: block; position: relative; cursor: help; }
+  .name-text .tag { position: relative; }
+  .verdict { display: block; font: 600 var(--text-control)/1rem var(--font-ui); color: var(--fg); }
+  .verdict.sell { color: var(--good); }
+  .verdict::before { content: ''; display: inline-block; width: 0.4375rem; height: 0.4375rem; margin-inline-end: var(--s1); background: currentColor; vertical-align: 0.0625rem; }
+  .advice .why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; font: var(--text-caption)/1rem var(--font-body); color: var(--muted); }
+  .advice.tight .why { -webkit-line-clamp: 1; line-clamp: 1; }
   /* A set row names the parts it is made of under its name, and prices them
      under the set's ask, both quiet: the set's own numbers lead. */
   .set-parts, .set-sub { display: block; color: var(--muted); font-size: var(--text-caption); font-weight: 400; }

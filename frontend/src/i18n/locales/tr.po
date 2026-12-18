@@ -779,9 +779,10 @@ msgstr "geri getir"
 
 #. Line under "Top picks".
 #, fuzzy
+#| msgid "Best sells right now: sell-now advice first, then by priority."
 msgctxt "sell.picksExplain"
-msgid "Best sells right now: sell-now advice first, then by priority."
-msgstr "Şu an en iyi satışlar: önce “şimdi sat” önerisi, sonra önceliğe göre."
+msgid "Best sells now: calendar sell-now first, then by priority."
+msgstr "Şu an en iyi satışlar: önce prime takvimine göre \"Şimdi sat\", sonra önceliğe göre."
 
 #. Line under "Top picks" on Thursday and Friday. Measured from a year of trades.
 #, fuzzy
@@ -797,9 +798,10 @@ msgstr "Hafta sonu: hafta içine göre yaklaşık dörtte bir daha fazla alıcı
 
 #. Tooltip on the picks explanation. plat = platinum.
 #, fuzzy
+#| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
-msgstr "Aşağıdaki tablodaki Öncelik ile aynı - fiyat × olası satılma oranı × sınırlı bir DE kullanım ağırlığı. Beklenen günlük plat değildir. Önerilerin çıtayı geçmesi için ayrıca en az 3 takas/48sa ve {minScore} öncelik puanı gerekir. Öneri sütununun tutmanı söylediği her şey ve sabır isteyen ilanlar hariç tutulur."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on, and slow sellers, are left out."
+msgstr "Aşağıdaki tabloyla aynı öncelik: fiyat × olası satış × sınırlı bir DE kullanım ağırlığı. Günlük beklenen platin değildir. Seçimler ayrıca en az 3 işlem/48 sa ve {minScore} öncelik puanı gerektirir. Tavsiye sütununun bekle dediği satırlar ve yavaş satanlar dışarıda kalır."
 
 #. Tooltip on the trades-left line.
 #, fuzzy
@@ -1563,9 +1565,10 @@ msgstr "Sahip olduğun hiçbir şey için takvime bağlı öneri yok."
 
 #. Empty state.
 #, fuzzy
+#| msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
 msgctxt "sell.emptyAdviceBody"
-msgid "Hold / Sell covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
-msgstr "Tut / Sat, çıkış ve kasa tarihleri olan Prime'ları kapsar - parçalar, kalıplar ve setler. Reliklerin, modların ve Prime olmayan ekipmanın zamanlanacak bir takvimi yok."
+msgid "Sell / Wait covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against."
+msgstr "Sat / Bekle, çıkış ve kasa tarihi olan primeları kapsar: parçalar, planlar ve setler. Relikler, modlar ve prime olmayan ekipmanın takvimi yoktur."
 
 #. Empty state heading.
 #, fuzzy
@@ -1806,18 +1809,20 @@ msgctxt "sell.preset.sets.hint"
 msgid "only set-tagged rows"
 msgstr "yalnızca set etiketli satırlar"
 
-#. Preset button.
+#. Preset button: rows the Advice column gives a verdict or a note for. "Sell now" and "Wait" are the Advice column's verdicts.
 #. Max 12 characters.
 #, fuzzy
+#| msgid "Hold / Sell"
 msgctxt "sell.preset.holdsell"
-msgid "Hold / Sell"
-msgstr "Tut / Sat"
+msgid "Sell / Wait"
+msgstr "Sat/Bekle"
 
 #. Preset explanation. Resurgence is a game event (Prime Resurgence).
 #, fuzzy
+#| msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
 msgctxt "sell.preset.holdsell.hint"
-msgid "calendar-timed advice for your primes - release decay, Resurgence floods, post-vault ramps; hover a chip for the numbers"
-msgstr "Prime'ların için takvime bağlı öneri - çıkış sonrası düşüş, Resurgence dalgaları, kasa sonrası yükselişler; rakamlar için bir çipin üzerine gel"
+msgid "your primes the Advice column has an answer for - release decay, Resurgence floods, post-vault ramps, or the price where the calendar is quiet; hover an answer for why"
+msgstr "Tavsiye sütununun yanıt verdiği primeların - çıkış sonrası düşüş, Resurgence dalgaları, kasa sonrası yükseliş ya da takvim sessizken fiyat; nedenini görmek için bir yanıtın üzerine gelin"
 
 #. Preset button.
 #. Max 12 characters.
@@ -2062,9 +2067,10 @@ msgstr "aktif satış ilanı yoksa Satılabilir × Ort. değerine döner"
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
+#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
-msgstr "Öncelik sıralaması, beklenen günlük plat değil. Taban = min(sellable owned, max(0.05, vol_48h / 2)) × satış fiyatı; ardından DE kullanım verisi sınırlı bir 0.75×–1.25× ağırlık uygular. Eksik veya geçersiz kullanım nötrdür. Satış fiyatı en düşük canlı ilandır; bu ilan tek başına bir trol fiyat kırma ise 90 günlük medyana yükseltilir, böylece tek bir 1p ilan bir satırı batıramaz. 3 takas / 48 sa altındaki ögeler önceliklerini korur ve “sabır” etiketi alır, ancak En iyi öneriler dışında kalır."
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
+msgstr "Öncelik sıralaması, günlük beklenen platin değil. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; ardından DE kullanımı 0,75×–1,25× sınırlı bir ağırlık uygular. Eksik ya da geçersiz kullanım nötrdür. Satış fiyatı en düşük canlı tekliftir; bu teklif tek başına bir trol kırması ise 90 günlük medyana çekilir, böylece 1p'lik bir ilan satırı batırmaz. 48 saatte 3 işlemin altındaki öğeler önceliğini korur ve \"yavaş satar\" etiketi alır, ama en iyi seçimlerin dışında kalır."
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -2115,17 +2121,19 @@ msgctxt "table.help.delta_90d_pct.dir"
 msgid "▲ = price rising into a peak (sell now); ▼ = sliding"
 msgstr "▲ = fiyat zirveye doğru çıkıyor (şimdi sat); ▼ = düşüyor"
 
-#. Column guide: Advice.
+#. Column guide: Advice. "Sell now" and "Wait" are the two verdicts the column shows.
 #, fuzzy
+#| msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
 msgctxt "table.help.advice"
-msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
-msgstr "Prime takviminden (çıkış sonrası düşüş, Resurgence yeniden basımları, kasa sonrası yükselişler) ve bir yıllık fiyat geçmişinden çıkan tut-ya-da-sat kararı. Arkasındaki kesin rakamlar için bir çipin üzerine gel. Yalnızca öneridir - hiçbir şey otomatik yapılmaz."
+msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because only about half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
+msgstr "Her satıra tek yanıt, nedeni altında. Tarihli olayları olan primelarda (çıkış sonrası düşüş, Resurgence yeniden basımları, kasa sonrası yükseliş) önce prime takvimi karar verir, çünkü hangi arzın geleceğini bilir. Aksi halde fiyatın 90 günlük aralıktaki yeri karar verir: zirveye yakınsa şimdi sat, dibe yakın bir düşüşse bekle. Yoğun satışla düşen bir fiyat karar almaz, çünkü bunların yalnızca yarısı kadarı toparlanır; fiyatı zirvesinin altında tutunan bir Resurgence yeniden basımı da almaz: satır bunun yerine yeniden basımı belirtir. Rakamlar için tavsiyenin üzerine gelin. Yalnızca tavsiyedir; hiçbir şey otomatik yapılmaz."
 
 #. Column guide: how to read Advice.
 #, fuzzy
+#| msgid "sell now = timing favors listing; hold = the ramp is still ahead"
 msgctxt "table.help.advice.dir"
-msgid "sell now = timing favors listing; hold = the ramp is still ahead"
-msgstr "şimdi sat = zamanlama ilana koymaktan yana; tut = yükseliş hâlâ önde"
+msgid "Sell now = list it now; Wait = it is likely to sell higher later; empty = no reason either way"
+msgstr "Şimdi sat = şimdi listele; Bekle = sonra muhtemelen daha pahalıya satılır; boş = iki yönde de neden yok"
 
 #. Column guide unit.
 #, fuzzy
@@ -2175,41 +2183,44 @@ msgctxt "table.unit.platPer100Ducats"
 msgid "plat / 100 ducats"
 msgstr "plat / 100 Ducat"
 
-#. Badge and filter chip: price near its high.
+#. Filter chip: price near its 90-day high, the reason the Advice column says "Sell now".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "peak"
 msgctxt "table.pill.peak"
-msgid "peak"
-msgstr "zirve"
+msgid "near high"
+msgstr "zirvede"
 
-#. Tooltip of the peak filter chip.
+#. Tooltip of the near high filter chip.
 #, fuzzy
 msgctxt "table.pill.peak.what"
 msgid "Price near its 90-day high - a good moment to sell"
 msgstr "Fiyat 90 günlük zirvesine yakın - satmak için iyi bir an"
 
-#. Badge and filter chip: price near its low, consider waiting.
+#. Filter chip: price in a dip near its 90-day low, the reason the Advice column says "Wait".
 #. Max 10 characters.
 #, fuzzy
+#| msgid "hold"
 msgctxt "table.pill.hold"
-msgid "hold"
-msgstr "tut"
+msgid "dip"
+msgstr "dipte"
 
-#. Tooltip of the hold filter chip.
+#. Tooltip of the dip filter chip.
 #, fuzzy
 #| msgid "Price near its 90-day low (e.g. Baro just flooded it) - usually recovers, consider waiting"
 msgctxt "table.pill.hold.what"
 msgid "Price near its 90-day low on ordinary volume - about 9 in 10 dips like this recover within a month, consider waiting"
 msgstr "Fiyat 90 günlük dibine yakın (ör. Baro piyasayı yeni doldurdu) - genelde toparlanır, beklemeyi düşün"
 
-#. Badge and filter chip: price near its low on heavy selling, waiting may not pay.
+#. Filter chip, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
 #. Max 10 characters.
 #, fuzzy
+#| msgid "drop"
 msgctxt "table.pill.drop"
-msgid "drop"
-msgstr "düşüş"
+msgid "falling"
+msgstr "düşüyor"
 
-#. Tooltip of the drop filter chip.
+#. Tooltip of the falling filter chip.
 #, fuzzy
 msgctxt "table.pill.drop.what"
 msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
@@ -2228,14 +2239,15 @@ msgctxt "table.pill.crowded.what"
 msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
 msgstr "Birbirine %10 içinde 20 veya daha fazla satıcı var - alıcılar en ucuzunu alır, önce satmak için en düşük satış fiyatına eşitle"
 
-#. Badge and filter chip: sells slowly.
-#. Max 10 characters.
+#. Tag beside an item name and filter chip: the item sells slowly. A fact about the item, not an instruction.
+#. Max 12 characters.
 #, fuzzy
+#| msgid "patience"
 msgctxt "table.pill.patience"
-msgid "patience"
-msgstr "sabır"
+msgid "slow seller"
+msgstr "yavaş satar"
 
-#. Tooltip of the patience filter chip.
+#. Tooltip of the slow seller filter chip.
 #, fuzzy
 msgctxt "table.pill.patience.what"
 msgid "Barely trades (under 3 sales in 48h) - listing it works, selling it takes a while"
@@ -2389,20 +2401,20 @@ msgctxt "table.badge.aug"
 msgid "Syndicate augment mod. Typically 25,000 standing to re-purchase from the issuing syndicate (6 mainline syndicates)."
 msgstr "Sendika augment modu. Genelde veren sendikadan yeniden almak için 25.000 itibar gerekir (6 ana sendika)."
 
-#. Tooltip of the patience badge.
+#. Tooltip of the slow seller tag.
 #, fuzzy
 msgctxt "table.badge.patience"
 msgid "Volume under 2 trades/48h - listing will sit a while before clearing."
 msgstr "Hacim 2 takas/48sa altında - ilan satılmadan önce bir süre bekler."
 
-#. Tooltip of the hold badge.
+#. Tooltip of the "Wait" advice when the price decides it.
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider holding."
-msgstr "Fiyat 90 günlük dibine yakın - dipte satmış olursun. Bir Baro ziyareti modu piyasaya boca ettikten hemen sonra sık görülür; genelde haftalar içinde toparlanır. Tutmayı düşün."
+msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider waiting."
+msgstr "Fiyat normal hacimle 90 günlük dibine yakın - bir çukura satmış olursunuz. Geçen yıl bu tür düşüşlerin yaklaşık 10'da 9'u bir ay içinde olağan fiyata yakın döndü, çoğu birkaç günde. Beklemek daha iyi olabilir."
 
-#. Tooltip of the drop badge.
+#. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy
 msgctxt "table.badge.drop"
 msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
@@ -2414,7 +2426,7 @@ msgctxt "table.badge.crowded"
 msgid "At least 20 sellers ask within 10% of each other. Buyers take the cheapest, so a listing above the lowest ask waits behind the queue; matching it sells first."
 msgstr "En az 20 satıcı birbirine %10 içinde fiyat istiyor. Alıcılar en ucuzunu alır, bu yüzden en düşük satış fiyatının üstündeki bir ilan sıranın arkasında bekler; ona eşitlemek önce satar."
 
-#. Tooltip of the peak badge.
+#. Tooltip of the "Sell now" advice when the price decides it.
 #, fuzzy
 msgctxt "table.badge.peak"
 msgid "Price is near its 90-day high - a good moment to list this one."
@@ -2528,26 +2540,102 @@ msgctxt "table.listedCount"
 msgid " · listed {count}"
 msgstr " · ilanda {count}"
 
-#. Advice chip.
+#. Advice verdict: list this item now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.sell_now"
-msgid "sell now"
-msgstr "şimdi sat"
+msgctxt "table.verdict.sell"
+msgid "Sell now"
+msgstr "Şimdi sat"
 
-#. Advice chip.
+#. Advice verdict: hold off selling this item for now.
 #. Max 10 characters.
 #, fuzzy
-msgctxt "table.advice.hold"
-msgid "hold"
-msgstr "tut"
+msgctxt "table.verdict.wait"
+msgid "Wait"
+msgstr "Bekle"
 
-#. Advice chip.
-#. Max 10 characters.
+#. Advice column, the muted reason under "Sell now".
+#. Max 24 characters.
 #, fuzzy
-msgctxt "table.advice.neutral"
-msgid "neutral"
-msgstr "nötr"
+msgctxt "table.why.peak"
+msgid "near 90-day high"
+msgstr "90 günlük zirveye yakın"
+
+#. Advice column, the muted reason under "Wait".
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.why.hold"
+msgid "dip near 90-day low"
+msgstr "dibe yakın düşüş"
+
+#. Advice column, a muted reason with no verdict: the price is near its low while it sells at three times its normal pace.
+#. Max 26 characters.
+#, fuzzy
+msgctxt "table.why.drop"
+msgid "falling on heavy selling"
+msgstr "yoğun satışla düşüyor"
+
+#. Advice column, muted line under a "Wait" or a reprint note from the prime calendar when the price is near its 90-day high.
+#, fuzzy
+msgctxt "table.overruled.sell"
+msgid "price alone: sell now"
+msgstr "yalnız fiyat: şimdi sat"
+
+#. Advice column, a muted note with no verdict: Prime Resurgence is putting this item back into circulation. Shown where the reason does not fit.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "table.note.reprint"
+msgid "reprint"
+msgstr "yeni basım"
+
+#. Advice column, the muted reason under "Sell now": a new prime. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.released"
+msgid "released {days} d ago"
+msgstr "{days} g önce çıktı"
+
+#. Advice column, the muted reason under "Sell now": the prime returned to the drop tables for good. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.unvaulted"
+msgid "unvaulted {days} d ago"
+msgstr "{days} g önce kasadan çıktı"
+
+#. Advice column, the muted reason: Prime Resurgence sells this prime until the date. Resurgence is a game event (Prime Resurgence).
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.reprint"
+msgid "Resurgence until {date}"
+msgstr "Resurgence {date} kadar"
+
+#. Advice column, the muted reason: relics Prime Resurgence sells drop this item until the date. Resurgence is a game event (Prime Resurgence).
+#. Max 28 characters.
+#, fuzzy
+msgctxt "table.cause.relicReprint"
+msgid "Resurgence relics until {date}"
+msgstr "Resurgence relikleri {date}"
+
+#. Advice column, the muted reason under "Wait": vaulted recently, and prices usually keep climbing for months. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.postVault"
+msgid "vaulted {days} d ago"
+msgstr "{days} g önce kasada"
+
+#. Advice column, the muted reason under "Sell now": the price is close to its highest in a year.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.yearHigh"
+msgid "{pct}% of 1-year high"
+msgstr "yıllık zirvenin %{pct}"
+
+#. Advice column, the muted reason under "Wait": the prime is expected to leave the drop tables soon. d = days.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "table.cause.vaultSoon"
+msgid "vaults in ~{days} d"
+msgstr "~{days} g içinde kasa"
 
 #. Badge: Baro gives more for this than the market.
 #. Max 6 characters.
@@ -3020,11 +3108,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "Ara toplam"
 
-#. Note under an item name: the Advice column says to hold this item for now, so its row starts unticked. "hold" is the Advice chip text.
+#. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
+#| msgid "Advice: hold. Left out unless you tick it."
 msgctxt "review.adviceHold"
-msgid "Advice: hold. Left out unless you tick it."
-msgstr "Öneri: tut. İşaretlemedikçe dahil edilmez."
+msgid "Advice: wait. Left out unless you tick it."
+msgstr "Öneri: bekle. İşaretlemedikçe dahil edilmez."
 
 #. Screen reader name of a row checkbox.
 #, fuzzy
@@ -5663,11 +5752,12 @@ msgctxt "shell.colourMode"
 msgid "Colour mode"
 msgstr "Renk modu"
 
-#. Warning; error is technical.
+#. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy
+#| msgid "Hold/sell advice unavailable: {error}"
 msgctxt "shell.adviceUnavailable"
-msgid "Hold/sell advice unavailable: {error}"
-msgstr "Tut/sat önerisi kullanılamıyor: {error}"
+msgid "Prime calendar advice unavailable: {error}"
+msgstr "Prime takvimi tavsiyesi kullanılamıyor: {error}"
 
 #. Button.
 #, fuzzy

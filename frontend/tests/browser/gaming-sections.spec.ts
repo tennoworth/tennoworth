@@ -128,7 +128,7 @@ test('gaming layout: a Sell pick opens a review that can send every copy', async
   await expect(dialog.getByRole('spinbutton', { name: /price/i }).first()).toHaveValue(quote[2]!);
 });
 
-// Without the hold/sell advice the picks include rows it would hold. The
+// Without the prime calendar advice the picks include rows it would hold. The
 // desktop layout warns with Retry; the pad layout listed them with no sign.
 async function refuseAdvice(page: Page) {
   await page.addInitScript(() => {
@@ -164,13 +164,13 @@ async function refuseAdvice(page: Page) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`${theme} gaming layout: Sell now says when hold/sell advice failed and retries it`, async ({ page }, testInfo) => {
+  test(`${theme} gaming layout: Sell now says when the prime calendar advice failed and retries it`, async ({ page }, testInfo) => {
     await refuseAdvice(page);
     await page.emulateMedia({ colorScheme: theme });
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/?preview-desktop&gaming&sample');
-    const notice = page.locator('.gm-pane:not([hidden]) .gm-notice').filter({ hasText: 'Hold/sell advice unavailable' });
-    await expect(notice).toContainText('Hold/sell advice unavailable: history unavailable');
+    const notice = page.locator('.gm-pane:not([hidden]) .gm-notice').filter({ hasText: 'Prime calendar advice unavailable' });
+    await expect(notice).toContainText('Prime calendar advice unavailable: history unavailable');
     // A opens the top pick; Retry is one move up.
     const first = page.locator('.gm-row').first();
     await expect(first).toBeFocused();
@@ -203,7 +203,7 @@ for (const layout of ['gaming', 'desktop'] as const) {
     await refuseAdvice(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(layout === 'gaming' ? '/?preview-desktop&gaming&sample' : '/?preview-desktop&sample');
-    const notice = page.locator(layout === 'gaming' ? '.gm-pane:not([hidden]) .gm-notice' : '.ui-notice').filter({ hasText: 'Hold/sell advice unavailable' });
+    const notice = page.locator(layout === 'gaming' ? '.gm-pane:not([hidden]) .gm-notice' : '.ui-notice').filter({ hasText: 'Prime calendar advice unavailable' });
     const retry = notice.getByRole('button', { name: 'Retry calculations' });
     await expect(retry).toBeVisible();
     await retry.focus();
@@ -226,21 +226,21 @@ for (const layout of ['gaming', 'desktop'] as const) {
   });
 }
 
-// With the Hold/sell preset the advice is the calculation itself: Sell now
+// With the Sell / Wait preset the advice is the calculation itself: Sell now
 // says the calculation failed, rather than warning about picks it does not
 // have above a wait that never ends.
-test('gaming layout: the Hold/sell preset shows its failed calculation, not the advice warning', async ({ page }) => {
+test('gaming layout: the Sell / Wait preset shows its failed calculation, not the advice warning', async ({ page }) => {
   await refuseAdvice(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?preview-desktop&gaming&sample');
   await page.getByRole('tab', { name: 'Setup' }).click();
   await page.getByRole('button', { name: /Use desktop layout/ }).click();
-  await page.getByRole('button', { name: 'Hold / Sell', exact: true }).click();
+  await page.getByRole('button', { name: 'Sell / Wait', exact: true }).click();
   await page.locator('.sidebar').getByRole('button', { name: /^Settings/ }).click();
   await page.getByRole('button', { name: 'Use controller layout' }).click();
   const pane = page.locator('.gm-pane:not([hidden])');
   await expect(pane.getByRole('alert')).toContainText('Sale calculations unavailable: history unavailable');
-  await expect(pane.getByText('Hold/sell advice unavailable', { exact: false })).toHaveCount(0);
+  await expect(pane.getByText('Prime calendar advice unavailable', { exact: false })).toHaveCount(0);
   await expect(pane.getByText('Working out what sells…')).toHaveCount(0);
 });
 

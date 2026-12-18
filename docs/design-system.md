@@ -192,10 +192,13 @@ explicit readable text for meaning; a plain informational notice takes no tone. 
 do not globally restyle similarly named legacy component classes by accident.
 Inline status tags use the one `.tag` primitive in `app.css`; components may
 position a tag but never recolour it. The border style carries the kind as well
-as the hue: solid for advice (`peak`, `flip`, `hold`, `drop`, `deal`, advisor
-verdicts, the Rivens roll verdicts `roll-sellable`, `roll-almost` and `roll-weak`, the set-or-parts verdict `set-wins`, and neutral `patience`/`crowded`/`cheap`/`skip`), dotted for facts (`vaulted`, `soon`, `auto`,
-`aug`, `unpriced`, `relic-tag`, `set`), dashed for cautions (`stale`, `thin`).
-Only advice that says act now is green; waiting verdicts (`hold`, `drop`,
+as the hue: solid for advice (`peak`, `flip`, `hold`, `deal`, the Sell verdicts
+`advice-sell_now` and `wait` and the verdictless notes `falling` and `reprint`,
+advisor verdicts, the Rivens roll verdicts `roll-sellable`, `roll-almost` and
+`roll-weak`, the set-or-parts verdict `set-wins`, and neutral `cheap`/`skip`),
+dotted for facts (`vaulted`, `soon`, `auto`, `aug`, `unpriced`, `relic-tag`,
+`set`, `patience`, `crowded`), dashed for cautions (`stale`, `thin`).
+Only advice that says act now is green; waiting verdicts (`hold`, `wait`,
 `roll-almost`) are ink. Vaulted uses `--vault`; cautions use `--warn`; no tag
 uses `--bad`. Filter chips that select by a tag reuse its class.
 Use `table.tw.fixed` when declaring fixed column proportions; setting only
@@ -438,7 +441,7 @@ dismissed; only a successful replacement or clearing inventory resets it.
 A market snapshot that fails to load is a bad-toned notice on Sell, in both
 layouts, with Reload market. Reload runs the snapshot load startup uses, the
 button is `use:busy` while it runs, and the notice stays until a snapshot
-lands. The hold/sell advice warning's Retry, and Gaming Mode's Retry on a
+lands. The prime calendar advice warning's Retry, and Gaming Mode's Retry on a
 failed calculation, are busy the same way while the retry runs, with the error
 kept in place, so a second press cannot restart the run and focus stays on the
 button.
@@ -464,9 +467,9 @@ passes"), is the field's tooltip and its `aria-describedby`; a scan rank past
 the item's top rank, which has no field, turns the rank text `--bad` with its
 reason as the tooltip. The footer repeats the first one with the item
 name in `--bad` beside the disabled Send. A batch keeps the rows the Advice
-column says to hold, but starts them unticked with a muted "Advice: hold" line
-under the name, so the player overrules the advice deliberately; a row listed
-on its own starts ticked. The live column's ▲ compares the
+column says to wait on, whether the calendar or the price decided it, but
+starts them unticked with a muted "Advice: wait" line under the name, so the player overrules the advice deliberately; a row
+listed on its own starts ticked. The live column's ▲ compares the
 price with what the player's rule takes from the live asks, plus the My orders
 tolerance, so the price "Use live" sets is never marked ▲. Select Listing
 review in the living styleguide's Data state control for a row in each state.
@@ -813,6 +816,37 @@ of a column. Three marks on a header cell define its column, and
   since a gap inside the tag would not fit the column - and the reason in its
   tooltip. A set that loses is listed only in the Sets view, with nothing to
   sell; a part a winning set uses reads `in set` once none of it is left.
+- Every other Sell row has one answer, in the Advice column, decided once in
+  native code (`sell_filter::row_advice`) for the cell, its sort, the Sell /
+  Wait preset, the listing review, Top picks and Set picks. The prime
+  calendar speaks first when it says sell now or hold, because it knows coming
+  supply, and during a Prime Resurgence reprint: at its 90-day high the
+  coming supply makes it a calendar Sell now, and otherwise it carries a
+  verdictless `reprint` note so a dip never turns it into Wait; otherwise the
+  price's place in its 90-day channel decides: near the high is Sell now, a
+  dip near the low is Wait. A price falling on heavy selling gets no verdict,
+  only its muted reason, since about half of those recover; no opinion leaves
+  the cell empty, and "neutral" is never shown. The Advice sort orders Sell
+  now, Wait, then the notes, the calendar before the price within each.
+  The two verdict words are `--font-ui` 600 behind a small filled square,
+  Sell now in `--good` and Wait in ink, each over a muted one-line reason
+  (a calendar cause may take two), worded in the player's language from the
+  advisor's cause and numbers; when the calendar holds back a price near its
+  high, a muted line says the price alone would sell now. For now the tooltip
+  is the advisor's full reasons in English; it is interim until those
+  reasons are worded in the player's language too. The column keeps its reason through fit step 1
+  and narrows to the verdict alone at step 2, with Trend, the reason moving
+  into the tooltip, so the 1200px minimum keeps the columns and row heights
+  it had. Wherever the column is not on screen (a preset or the Columns menu
+  leaves it out, or a fit step hides it), and on a set row, whose Advice cell
+  holds set or parts, the verdict becomes a solid tag beside the name, in the
+  first of its two tag slots. Otherwise the name
+  carries facts only, as dotted tags:
+  `set`, vaulted, vaulting soon, relic, aug, slow seller and crowded. The
+  filter chips for the price reasons read near high, dip and falling, in the
+  colour of the verdict they lead to, and leave out a row whose calendar
+  answer differs. Set picks shows the same answer, from the calendar alone,
+  since a set to build has no price position yet.
 - `data-key` washes the column the table is about, header included
   (`--col-key`, `--col-key-head`): Verdict on Rivens and Baro, Potential on
   Trade Session, Health on My orders, Margin on Bargains, the price being set in
@@ -1080,12 +1114,12 @@ persists (`layout`).
   as Orders arms a fix, and Setup arms Sign out the same way. X checks every
   watch now. Adding a watch needs the item
   search, so it stays in the desktop layout and a tip says so.
-- When the hold/sell advice fails, Sell now shows the desktop layout's
+- When the prime calendar advice fails, Sell now shows the desktop layout's
   warning and Retry above the picks, as a `.gm-notice`, since the picks then
   include rows the advice would hold. A section's first focus is its default
   control, the first pick, even when the picks arrive after the notice; Retry
   is one move up. Once the player presses anything, focus stays where they put
-  it. Under the Hold/sell preset the advice is the calculation itself, so the
+  it. Under the Sell / Wait preset the advice is the calculation itself, so the
   warning gives way, as on the desktop, and the failed calculation replaces
   "Working out what sells" in a bad-toned `.gm-notice` (`data-tone="bad"`, a
   `--bad` edge) with Retry. When no quantity is known nothing is worked out,

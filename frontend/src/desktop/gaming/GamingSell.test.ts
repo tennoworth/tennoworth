@@ -48,15 +48,15 @@ it('quotes a pick with listed copies at the price its review starts at', () => {
 
 // Without the advisor, picks include rows it would hold; the pad layout says
 // so with Retry, as the desktop layout does.
-it('says when hold/sell advice failed and retries it', async () => {
+it('says when the prime calendar advice failed and retries it', async () => {
   const onretry = vi.fn();
   render(GamingSell, { props: { ...props, adviceError: 'history unavailable', onretry } });
-  expect(screen.getByRole('status').textContent).toContain('Hold/sell advice unavailable: history unavailable');
+  expect(screen.getByRole('status').textContent).toContain('Prime calendar advice unavailable: history unavailable');
   await fireEvent.click(screen.getByRole('button', { name: 'Retry calculations' }));
   expect(onretry).toHaveBeenCalledOnce();
 });
 
-// With the Hold/sell preset the advice failure is the calculation's own
+// With the Sell / Wait preset the advice failure is the calculation's own
 // error: there are no picks to warn about, and "Working out what sells" would
 // never end. The error takes its place, with Retry.
 it('shows a failed calculation instead of a wait that never ends', async () => {

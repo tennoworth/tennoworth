@@ -14,7 +14,8 @@ const INVENTORY = {
 };
 
 const SWEEP_WIDTHS = [320, 360, 480, 559, 560, 561, 719, 720, 721, 759, 760, 761, 899, 900, 901, 1200, 1600];
-const DESKTOP_VIEWS = ['(?:Sell|Opportunities)', 'Set picks', 'Baro', 'Routines', 'Meta Drift', 'My orders', 'Price watches', 'Ledger', 'FAQ', 'Settings'];
+// Sell's view, not the Sell / Wait preset inside it.
+const DESKTOP_VIEWS = ['(?:Sell(?! / Wait)|Opportunities)', 'Set picks', 'Baro', 'Routines', 'Meta Drift', 'My orders', 'Price watches', 'Ledger', 'FAQ', 'Settings'];
 
 async function assertDocumentFits(page: Page): Promise<void> {
   const dimensions = await page.evaluate(() => ({
@@ -204,7 +205,9 @@ test('open editors and disclosures survive resizing in both directions', async (
     await expect(quantity).toHaveValue(edited);
     expect(await review.locator('.scroll').evaluate(element => element.clientHeight)).toBeGreaterThanOrEqual(80);
     await review.locator('.scroll').evaluate(element => { element.scrollLeft = element.scrollWidth; });
-    await review.getByRole('button', { name: /^Send \d+ listings$/ }).click({ trial: true });
+    // A dip the Advice column says to wait on starts unticked, so the sample
+    // may send a single listing.
+    await review.getByRole('button', { name: /^Send \d+ listings?$/ }).click({ trial: true });
   }
   await review.getByRole('button', { name: 'Cancel' }).click();
   await page.locator('.filter-disclosure > summary').click();

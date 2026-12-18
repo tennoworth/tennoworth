@@ -598,7 +598,7 @@ mod tests {
                 price: row["price"].as_f64().unwrap(),
                 score: row["score"].as_f64().unwrap(),
                 patience: false,
-                hold: false,
+                timing: market_domain::scoring::Timing::Neutral,
                 avg: row["price"].as_f64().unwrap(),
             })
             .collect();
@@ -749,7 +749,7 @@ mod tests {
             price: 12.0,
             score: 24.0,
             patience: false,
-            hold: false,
+            timing: market_domain::scoring::Timing::Neutral,
             avg: 12.0,
         }];
         assert!(digest(&m, &rows, START, now, "2026-09-04", 17).is_none());
@@ -766,13 +766,17 @@ mod tests {
         let now = stamp(START).unwrap();
         let m = json!({"updated_at": START});
         let row = |name: &str, score: f64, patience: bool, hold: bool| sellables::SellableRow {
+            timing: if hold {
+                market_domain::scoring::Timing::Hold
+            } else {
+                market_domain::scoring::Timing::Neutral
+            },
             name: name.into(),
             slug: name.to_lowercase(),
             sellable_qty: 1,
             price: 10.0,
             score,
             patience,
-            hold,
             avg: 10.0,
         };
         let rows = vec![
@@ -801,7 +805,7 @@ mod tests {
             price: 10.0,
             score,
             patience: false,
-            hold: false,
+            timing: market_domain::scoring::Timing::Neutral,
             avg: 10.0,
         };
         let rows = vec![

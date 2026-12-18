@@ -54,7 +54,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     /** The quantity the row opened with, before any edit. */
     planned: number;
     session?: SessionConstraint;
-    /** The calendar advisor says to hold this item. */
+    /** The Advice column says to wait on this item. */
     held: boolean;
     /** The copies a session send may list now, once they fell below the
      *  row's own listing: no quantity sends then, so the row is left out. */
@@ -156,10 +156,10 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
 
   function initialPlanFor(rows: InputRow[]): PlanRow[] {
     return rows.map((r) => {
-      // A batch keeps the rows the advisor says to hold, so the player can
-      // overrule it, but does not send them unless the player does. A row
-      // listed on its own was chosen, so it starts ticked.
-      const held = r.advice === 'hold';
+      // A batch keeps the rows the Advice column says to wait on, so the
+      // player can overrule it, but does not send them unless the player
+      // does. A row listed on its own was chosen, so it starts ticked.
+      const held = r.row_advice?.act === 'wait';
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Copies on the row's own open order count

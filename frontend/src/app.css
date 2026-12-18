@@ -743,9 +743,9 @@ table.tw tr.busy td { color: var(--muted); }
 }
 /* Advice: green only when it says act now; waiting is a verdict in ink. */
 .tag:is(.peak, .flip, .advice-sell_now, .roll-sellable, .set-wins) { color: var(--good); }
-.tag:is(.hold, .drop, .advice-hold, .roll-almost, .deal) { color: var(--fg); }
+.tag:is(.hold, .drop, .advice-hold, .wait, .roll-almost, .deal) { color: var(--fg); }
 /* Facts */
-.tag:is(.vaulted, .soon, .vaulting-soon, .aug, .augment, .unpriced, .relic-tag, .auto, .set) { border-style: dotted; }
+.tag:is(.vaulted, .soon, .vaulting-soon, .aug, .augment, .unpriced, .relic-tag, .auto, .set, .patience, .crowded) { border-style: dotted; }
 .tag.vaulted { color: var(--vault); }
 .tag:is(.soon, .vaulting-soon, .aug, .augment) { color: var(--fg); }
 /* Cautions: old data and a thin market make the price less trustworthy. */
