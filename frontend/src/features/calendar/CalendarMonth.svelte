@@ -174,10 +174,13 @@
   .next { justify-content: flex-start; }
   .hint { margin: 0; color: var(--muted); font-size: var(--text-caption); }
   @media (max-width: 640px) {
-    /* A phone shows the shape of the month; the day panel carries the words. */
+    /* A phone keeps the short title on runs, since kinds share tones and a bar
+       with no words could be any of them; a single-day mark goes wordless and
+       the day panel names it. */
     .week { min-height: 3.5rem; }
-    .ev-run, .ev-moment { height: .35rem; padding: 0; }
-    .ev-moment::before { width: .35rem; height: .35rem; margin: 0; vertical-align: top; }
-    .ev-text, .tm, .more { display: none; }
+    .ev-run { padding: 0 2px; line-height: 1.25; }
+    .ev-moment { height: .5rem; padding: 0; }
+    .ev-moment::before { width: .5rem; height: .5rem; margin: 0; vertical-align: top; box-sizing: border-box; }
+    .ev-moment .ev-text, .tm, .more { display: none; }
   }
 </style>
